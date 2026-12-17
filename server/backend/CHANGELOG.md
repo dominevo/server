@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Phone push credentials keep the pictures of a notification under the gated live plane: their live-view reach is their owner's, read at request time, so no re-pair is needed
+
 ## [0.1.161] - 2026-12-16
 
 ### Changed

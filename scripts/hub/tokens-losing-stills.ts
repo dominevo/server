@@ -14,7 +14,9 @@
  *
  * What counts as reach (a conservative reading; the operator reviews the list):
  *   - snapshot: a `capability` / `addon` grant targeting `snapshot` (any access), or `'*'`;
- *   - live view: a `capability` grant targeting `webrtc-session`, or `'*'`.
+ *   - live view: a `capability` grant targeting `webrtc-session`, or `'*'`, or the
+ *     `device-extension` scope of a phone's push credential (its live-view reach is its owner's,
+ *     read at authorize time, so it never shows in the stored scopes).
  * A `'*'` token holds both, so it is never listed. A revoked or expired token is listed with its
  * state so the operator can ignore it, not hidden.
  */
@@ -59,7 +61,10 @@ export function holdsSnapshotReach(scopes: readonly unknown[]): boolean {
 }
 
 export function holdsLiveViewReach(scopes: readonly unknown[]): boolean {
-  return holds(scopes, ['capability'], 'webrtc-session')
+  return (
+    holds(scopes, ['capability'], 'webrtc-session') ||
+    scopes.some((scope) => isRecord(scope) && scope['type'] === 'device-extension')
+  )
 }
 
 export function tokensLosingStills(

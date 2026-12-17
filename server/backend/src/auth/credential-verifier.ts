@@ -88,6 +88,18 @@ export interface Principal {
   readonly credential?: string
   /** The personal device a device credential is bound to (planning#1285); absent on every other principal. */
   readonly deviceBinding?: number
+  /**
+   * Only on a phone's device credential: what its OWNER holds now. The credential's live-view
+   * reach is the owner's, read at authorize time (planning#1282, operator decision D3), so it
+   * needs no stored grant and an existing credential has it without a re-pair.
+   */
+  readonly liveViewOwner?: LiveViewOwner
+}
+
+/** What a device credential's owner holds right now: an admin, or the scopes the user row has. */
+export interface LiveViewOwner {
+  readonly isAdmin: boolean
+  readonly scopes: readonly UserScope[]
 }
 
 /** What the audit of an admin-capable token's use records about the request. */
@@ -402,6 +414,18 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
     return intersectScopes(row.scopes, live, deps.deviceScopeLookup)
   }
 
+  /** A phone's device credential carries its owner's live reach; nothing else does. */
+  const liveViewOwnerOf = async (
+    row: VerifiedTokenRow,
+    isAdmin: boolean,
+  ): Promise<LiveViewOwner | null> => {
+    if (row.deviceBinding === undefined) return null
+    if (!row.scopes.some((s) => s !== ADMIN_SCOPE && s.type === 'device-extension')) return null
+    if (isAdmin) return { isAdmin: true, scopes: [] }
+    const live = await liveScopes(row.subjectId)
+    return live === null ? null : { isAdmin: false, scopes: live }
+  }
+
   const unifiedToken = async (
     claims: CredentialTokenClaims,
     facts: RequestFacts,
@@ -420,6 +444,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
     // user narrows every token the user minted, at the next verify.
     const scopes = subject.isAdmin ? row.scopes : await narrowedToSubject(row)
     if (scopes === null || scopes.length === 0) return null
+    const liveViewOwner = await liveViewOwnerOf(row, subject.isAdmin)
     const principal: Principal = {
       subjectId: row.subjectId,
       username: `token:${row.label}`,
@@ -430,6 +455,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       interactive: false,
       userDelegated: false,
       ...(row.deviceBinding !== undefined ? { deviceBinding: row.deviceBinding } : {}),
+      ...(liveViewOwner !== null ? { liveViewOwner } : {}),
     }
     noteUse('credential-token', row.id, row.subjectId, facts)
     return principal

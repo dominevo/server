@@ -23,11 +23,21 @@
  */
 import { attachUserManagementInternal, staticJwtSigningKey } from '@dominevo/server/system'
 import type { UserManagementInternal } from '@dominevo/server/system'
-import { makeInMemoryRecords, type TokenScope } from '@dominevo/types'
+import {
+  DEVICE_EXTENSION_SCOPE,
+  makeInMemoryRecords,
+  type TokenScope,
+  type UserScope,
+} from '@dominevo/types'
+import type { DeviceScopeLookup } from '@dominevo/server/system'
+import { LIVE_MEDIA_RATE, authorizeLiveMediaRequest } from '../addon-route-auth.js'
+import { createRateLimiter } from '../auth-rate-limit.js'
+import { DEVICE_EXTENSION_GRANTS } from '../device-credential.js'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   bindHubCredentialStores,
   createTrpcContext,
+  hubCredentialVerifier,
   type TrpcRequest,
 } from '../../api/trpc/trpc.context.js'
 import type { AddonRegistryService } from '../../core/addon/addon-registry.service.js'
@@ -46,7 +56,7 @@ const DAY_MS = 86_400_000
 interface DirectoryUser {
   readonly id: string
   isAdmin: boolean
-  scopes: TokenScope[]
+  scopes: UserScope[]
 }
 
 interface SpyLogger {
@@ -94,7 +104,13 @@ async function setup(users: DirectoryUser[], unreadable = false, logger: SpyLogg
     const req = { headers: { authorization: `Bearer ${bearer}` } } as unknown as TrpcRequest
     return (await createTrpcContext(req, auth, registry, logger)).user
   }
-  return { auth, tokens, principalFor, reads: () => reads }
+  /** The principal the DATA-PLANE gate reads: the verifier itself, not the tRPC agent. */
+  const verifiedPrincipalFor = async (bearer: string) =>
+    hubCredentialVerifier({ authService: auth, addonRegistry: registry, logger: null }).verify(
+      bearer,
+      {},
+    )
+  return { auth, tokens, principalFor, verifiedPrincipalFor, reads: () => reads }
 }
 
 afterEach(() => bindHubCredentialStores({ tokenRows: null }))
@@ -299,5 +315,79 @@ describe('a login session never outlives its admin role (planning#857)', () => {
     const principal = await h.principalFor(sessionFor(h, 'u-still'))
     expect(principal?.isAdmin).toBe(true)
     expect(principal?.scopes).toContain('*')
+  })
+})
+
+describe('a phone push credential watches what its owner watches (planning#1282, D3)', () => {
+  const lookup: DeviceScopeLookup = {
+    getAncestors: () => [],
+    getType: (id) => (id === 5 || id === 6 ? 'camera' : null),
+    getLocation: () => null,
+  }
+  /** The scopes an EXISTING credential carries: the extension scope and the stored grants, no live view. */
+  const STORED = [DEVICE_EXTENSION_SCOPE, ...DEVICE_EXTENSION_GRANTS]
+
+  const gate = (
+    principal: NonNullable<
+      Awaited<ReturnType<Awaited<ReturnType<typeof setup>>['verifiedPrincipalFor']>>
+    >,
+    deviceId: number,
+  ) =>
+    authorizeLiveMediaRequest({
+      principal,
+      rest: `/${String(deviceId)}/frame`,
+      lookup,
+      limiter: createRateLimiter(LIVE_MEDIA_RATE),
+      logger: { warn: () => undefined },
+      addonId: 'stream-broker',
+    })
+
+  async function pushPrincipal(owner: DirectoryUser, binding: number | undefined) {
+    const h = await setup([owner])
+    const { token } = await h.tokens.mint({
+      subjectId: owner.id,
+      createdBy: 'device-credential',
+      label: 'push device 6608',
+      scopes: STORED,
+      expiresAt: Date.now() + DAY_MS,
+      ...(binding !== undefined ? { deviceBinding: binding } : {}),
+    })
+    const principal = await h.verifiedPrincipalFor(token)
+    if (principal === null) throw new Error('the credential did not authenticate')
+    return principal
+  }
+
+  const FRIDA: DirectoryUser = {
+    id: 'u-frida',
+    isAdmin: false,
+    scopes: [{ type: 'grants', items: [{ kind: 'device', deviceId: 5 }] }],
+  }
+
+  it('serves a camera its user may watch and refuses one the user may not', async () => {
+    const principal = await pushPrincipal(FRIDA, 6608)
+    expect(gate(principal, 5)).toEqual({ ok: true, deviceId: 5 })
+    expect(gate(principal, 6)).toEqual({ ok: false, status: 404 })
+  })
+
+  it('follows the user: another owner, another cameras, the same stored credential shape', async () => {
+    const gina: DirectoryUser = {
+      id: 'u-gina-push',
+      isAdmin: false,
+      scopes: [{ type: 'grants', items: [{ kind: 'device', deviceId: 6 }] }],
+    }
+    const principal = await pushPrincipal(gina, 6609)
+    expect(gate(principal, 5).ok).toBe(false)
+    expect(gate(principal, 6).ok).toBe(true)
+  })
+
+  it('serves an admin owner every camera', async () => {
+    const principal = await pushPrincipal({ id: 'u-root3', isAdmin: true, scopes: [] }, 6608)
+    expect(gate(principal, 5).ok).toBe(true)
+    expect(gate(principal, 6).ok).toBe(true)
+  })
+
+  it('a token that is not a device credential gets no live-view reach from its owner', async () => {
+    const principal = await pushPrincipal(FRIDA, undefined)
+    expect(gate(principal, 5)).toEqual({ ok: false, status: 404 })
   })
 })

@@ -30,6 +30,13 @@ describe('tokensLosingStills', () => {
     expect(tokensLosingStills([token('b', [snapshot, live]), token('c', ['*'])], 1000)).toEqual([])
   })
 
+  it("does not list a phone's push credential: its live-view reach is its owner's", () => {
+    const push = token('push', [{ type: 'device-extension' }, snapshot], {
+      label: 'push device 6608',
+    })
+    expect(tokensLosingStills([push], 1000)).toEqual([])
+  })
+
   it('reads the addon grant as snapshot reach, and ignores tokens with neither', () => {
     const rows = tokensLosingStills(
       [token('d', [{ type: 'addon', target: 'snapshot', access: ['view'] }]), token('e', [live])],

@@ -11,7 +11,7 @@
  * Pure module — no tRPC machinery — so the spec exercises it directly.
  */
 import { METHOD_ACCESS_MAP } from '@dominevo/server/system'
-import type { CredentialScope } from '@dominevo/types'
+import { ADMIN_SCOPE, type CredentialScope, type UserScope } from '@dominevo/types'
 import { personSessionScopes } from '../../auth/person-session-scopes.js'
 import { type AuthPrincipal, authorize, type DeviceScopeLookup } from '@dominevo/server/system'
 import type { AuthenticatedAgent } from './trpc.context.js'
@@ -99,6 +99,11 @@ export interface LiveMediaCaller {
   readonly scopes: readonly CredentialScope[]
   readonly isAdmin: boolean
   readonly interactive: boolean
+  /** A device credential's owner as it stands now; see `Principal.liveViewOwner`. */
+  readonly liveViewOwner?: {
+    readonly isAdmin: boolean
+    readonly scopes: readonly UserScope[]
+  }
 }
 
 /**
@@ -113,18 +118,33 @@ export function liveMediaAccessOf(
   deviceId: number,
   lookup: DeviceScopeLookup | undefined,
 ): boolean {
+  const asked = (principal: AuthPrincipal): boolean =>
+    authorize(principal, {
+      kind: 'procedure',
+      path: LIVE_MEDIA_PROBE,
+      input: { deviceId },
+      lookup,
+    }).ok
   const scopes =
     caller.interactive && !caller.isAdmin ? personSessionScopes(caller.scopes) : caller.scopes
-  const principal: AuthPrincipal = {
-    subjectId: caller.subjectId,
-    scopes,
-    isAdmin: caller.isAdmin,
-    interactive: caller.interactive,
+  if (
+    asked({
+      subjectId: caller.subjectId,
+      scopes,
+      isAdmin: caller.isAdmin,
+      interactive: caller.interactive,
+    })
+  ) {
+    return true
   }
-  return authorize(principal, {
-    kind: 'procedure',
-    path: LIVE_MEDIA_PROBE,
-    input: { deviceId },
-    lookup,
-  }).ok
+  // A phone's device credential watches what its owner watches: the owner's own live-view
+  // question, as their session would be asked it, never a grant stored on the credential.
+  const owner = caller.liveViewOwner
+  if (owner === undefined) return false
+  return asked({
+    subjectId: caller.subjectId,
+    scopes: owner.isAdmin ? [ADMIN_SCOPE] : personSessionScopes(owner.scopes),
+    isAdmin: owner.isAdmin,
+    interactive: true,
+  })
 }
