@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The stream-broker capability gains offerJpegRelay (a node offers its JPEG picture of a camera to the hub as a node stream)
+- A data plane can declare deviceGate 'live-media': the hub then serves it only to callers a WebRTC live view would serve, per camera and per request.
+- Watch live-image protocol (session, frame, refusal wire) exported from the client entry; the getJpegLiveGrant method and its schemas are removed
+
 ## [0.1.98] - 2026-12-16
 
 ### Changed
@@ -14,12 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The WebRTC session debug answer carries the receiver's bandwidth estimate (receiverEstimateKbps)
 ### Added
 
-- The stream-broker capability gains offerJpegRelay (a node offers its JPEG picture of a camera to the hub as a node stream)
-
 ### Changed
-
-- A data plane can declare deviceGate 'live-media': the hub then serves it only to callers a WebRTC live view would serve, per camera and per request.
-- Watch live-image protocol (session, frame, refusal wire) exported from the client entry; the getJpegLiveGrant method and its schemas are removed
 
 ## [0.1.97] - 2026-12-16
 
@@ -184,8 +185,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Event media can carry an audio kind, with typed reasons when it is omitted, and a rule can ask for the event audio
 
-### Changed
-
 ## [0.1.77] - 2026-12-13
 
 ### Added
@@ -195,8 +194,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - net-reach gains sshOfferShell, sftpOfferDownloadStream and sftpOfferUploadStream so a hub can reach a host through its node
 
 ## [0.1.76] - 2026-12-12
-### Added
-
 ### Changed
 
 - A notification group member still delivering is reported as pending instead of failed
@@ -410,8 +407,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Input helper spec (toggle, number, select, text, date/time) with named write refusals
-
-### Changed
 
 ## [0.1.55] - 2026-12-06
 
@@ -1058,10 +1053,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Addon bundles now carry only the part of the types package they reach: the types build is tree-shakable (one ESM file per module, pure-marked initializers), which cuts addon heap by 35-75 MB and BaseDevice.state reads a schema-free cap-name table
 - Export panels report an Alexa link whose proactive updates are paused as linked, with a push status that can be unknown
 
-### Added
-
-### Changed
-
 ## [1.2.617] - 2026-11-21
 
 ### Added
@@ -1086,8 +1077,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A notification-target instances spec can name the edit-dialog widgets of a kind.
 - Notifier group schema: per-member policy (when, fields, templates, priority, throttle) and the group target kind
-
-### Changed
 
 ## [1.2.614] - 2026-11-20
 

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A watch of a camera held by another node relays small JPEG frames from that node over a node stream instead of pulling the video to the hub
+- A watch or widget now reads a camera picture through the gated live plane (session, then latest-frame long-poll) instead of a signed JPEG link; the signed link and its keychain secret are gone
+- Watch live sessions: parallel opens and concurrent renegotiations no longer overshoot capacity or leak a producer, one caller holds at most 8 sessions, and a failing relay link ends cleanly
+
 ## [0.1.20] - 2026-12-16
 
 ### Changed
@@ -14,12 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A live camera session now steps down a quality rung when the viewer's reported bandwidth stays below the stream's bitrate for 10 s, holds there for a minute, and a startup speed probe can no longer raise it back; the stream debug overlay shows the viewer's bandwidth estimate
 ### Added
 
-- A watch of a camera held by another node relays small JPEG frames from that node over a node stream instead of pulling the video to the hub
-
 ### Changed
-
-- A watch or widget now reads a camera picture through the gated live plane (session, then latest-frame long-poll) instead of a signed JPEG link; the signed link and its keychain secret are gone
-- Watch live sessions: parallel opens and concurrent renegotiations no longer overshoot capacity or leak a producer, one caller holds at most 8 sessions, and a failing relay link ends cleanly
 
 ## [0.1.19] - 2026-12-16
 

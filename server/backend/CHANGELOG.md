@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Live-media data planes are gated per camera by the same check as a WebRTC live view (refusal and unknown camera answer the same 404), with their own 420/min rate bucket per credential.
+- The snapshot media plane answers only what live view would: the WebRTC live-view check runs on every request
+- Watch live pictures: a gated live-media plane is now also enforced on its WebSocket upgrade, with the same 404 and rate limit as HTTP
 - Phone push credentials keep the pictures of a notification under the gated live plane: their live-view reach is their owner's, checked on each request (a narrowed owner takes effect within 30 seconds), so no re-pair is needed
 
 ## [0.1.161] - 2026-12-16
@@ -17,10 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Rebuilt against updated dependencies.
 ### Changed
-
-- Live-media data planes are gated per camera by the same check as a WebRTC live view (refusal and unknown camera answer the same 404), with their own 420/min rate bucket per credential.
-- The snapshot media plane answers only what live view would: the WebRTC live-view check runs on every request
-- Watch live pictures: a gated live-media plane is now also enforced on its WebSocket upgrade, with the same 404 and rate limit as HTTP
 
 ## [0.1.160] - 2026-12-16
 
@@ -138,7 +137,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Rebuilt against updated dependencies.
 ### Changed
-
 
 ## [0.1.142] - 2026-12-15
 
@@ -276,8 +274,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Event media can include the camera audio for notifications (new audio kind on the stream broker capability)
 
-### Changed
-
 ## [0.1.123] - 2026-12-13
 
 ### Added
@@ -289,8 +285,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
-### Added
-
 ## [0.1.121] - 2026-12-12
 
 ### Changed
@@ -528,15 +522,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Input helpers: a Toggle, Number, Select, Text or Date helper whose value you set yourself, kept across restarts (composer side)
 
-### Changed
-
 ## [0.1.94] - 2026-12-06
 
 ### Changed
 
 - Rebuilt against updated dependencies.
-### Changed
-
 ## [0.1.93] - 2026-12-06
 
 ### Changed
@@ -987,8 +977,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The hub announces itself on the local network again when its internal address is the HTTP one
 - A signed-in user who did not use a passkey is now told which of their passkeys are bound to a domain the hub no longer uses, and the Network page can preview which users a new public endpoint would orphan.
-
-### Fixed
 
 ### Fixed
 
@@ -1452,8 +1440,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Rebuilt against updated dependencies.
 
-### Changed
-
 ## [1.2.930] - 2026-11-21
 
 ### Changed
@@ -1491,8 +1477,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Notifications: a notifier group delivers one notification to several notifiers, each member with its own schedule, alarm-state, fields, priority and throttle policy
-
-### Changed
 
 ## [1.2.924] - 2026-11-20
 
@@ -1865,8 +1849,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Rebuilt against updated dependencies.
 
-### Changed
-
 ## [1.2.866] - 2026-11-14
 
 ### Changed
@@ -1940,8 +1922,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Rebuilt against updated dependencies.
 
-### Changed
-
 ## [1.2.855] - 2026-11-13
 
 ### Changed
@@ -1995,8 +1975,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A kind that declares its own role (an Alexa Echo target) is no longer treated as bringing devices because the addon's manifest says so; creating Echo targets works again
 - A remote sends a stored native IR code verbatim to a transmitter that replays its format
-
-### Changed
 
 ## [1.2.847] - 2026-11-12
 
@@ -2137,8 +2115,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Capability method signatures now mark optional cover, fan, climate, lock and media-player methods; bindings report implemented methods
 - Device features are re-derived only from a provider whose node is online; an offline agent's cameras keep theirs
 
-### Fixed
-
 ## [1.2.826] - 2026-11-10
 
 ### Changed
@@ -2196,17 +2172,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Rebuilt against updated dependencies.
 
-### Changed
-
 ## [1.2.818] - 2026-11-09
 
 ### Changed
 
 - Rebuilt against updated dependencies.
-
-### Changed
-
-### Removed
 
 ## [1.2.817] - 2026-11-08
 

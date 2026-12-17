@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The generated system hooks gain the stream-broker offerJpegRelay mutation
+- The generated system hooks drop the removed getJpegLiveGrant method
+
 ## [0.1.71] - 2026-12-16
 
 ### Changed
@@ -14,11 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Viewers without administrator rights no longer trigger a denied camera-metrics request on every camera tile
 ### Added
 
-- The generated system hooks gain the stream-broker offerJpegRelay mutation
-
 ### Removed
-
-- The generated system hooks drop the removed getJpegLiveGrant method
 
 ## [0.1.70] - 2026-12-16
 
@@ -413,7 +414,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-
 ## [0.1.24] - 2026-12-03
 
 ### Changed
@@ -800,8 +800,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The device card footer trend now shows its scale: min and max with the unit, the time span (start to now) and the latest value
-### Changed
-
 ## [1.2.489] - 2026-11-21
 
 ### Changed
