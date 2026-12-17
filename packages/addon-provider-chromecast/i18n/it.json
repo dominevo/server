@@ -1,0 +1,4 @@
+{
+  "manifest.provider-chromecast.name": "Chromecast",
+  "manifest.provider-chromecast.description": "Trova i ricevitori cast nella rete locale e adotta ciascuno come lettore multimediale"
+}

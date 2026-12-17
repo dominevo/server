@@ -11,15 +11,15 @@ import {
   type DiscoveryHit,
   type DiscoveryMode,
   type IDevice,
-} from "@dominevo/types";
-import { chromecastDeviceConfigSchema } from "./config.js";
-import { ChromecastPlayerDevice } from "./devices/chromecast-player-device.js";
-import { castDiscoveryModes, classifyCastHits } from "./discovery.js";
+} from '@dominevo/types'
+import { chromecastDeviceConfigSchema } from './config.js'
+import { ChromecastPlayerDevice } from './devices/chromecast-player-device.js'
+import { castDiscoveryModes, classifyCastHits } from './discovery.js'
 import {
   buildChromecastInstances,
   chromecastConnectionsEntryKind,
   chromecastRecordKinds,
-} from "./instances.js";
+} from './instances.js'
 
 /**
  * Cast-receiver device-provider addon. Receivers are found over mDNS (the scan engine browses, this
@@ -27,36 +27,30 @@ import {
  * the receiver's own id, so adopting the same receiver twice returns the device it already has.
  */
 export class ChromecastProviderAddon extends BaseDeviceProvider {
-  protected readonly addonId = "provider-chromecast";
-  protected readonly providerName = "Chromecast";
-  private instances: ReturnType<typeof buildChromecastInstances> | undefined;
+  protected readonly addonId = 'provider-chromecast'
+  protected readonly providerName = 'Chromecast'
+  private instances: ReturnType<typeof buildChromecastInstances> | undefined
   /** The announced name of a receiver being adopted, read once by `onCreateDevice`. */
-  private readonly pendingNames = new Map<string, string>();
-  protected readonly deviceClasses: Partial<
-    Record<DeviceType, DeviceConstructor<IDevice>>
-  > = {
+  private readonly pendingNames = new Map<string, string>()
+  protected readonly deviceClasses: Partial<Record<DeviceType, DeviceConstructor<IDevice>>> = {
     [DeviceType.MediaPlayer]: ChromecastPlayerDevice,
-  };
+  }
 
   constructor() {
-    super({});
+    super({})
   }
 
   protected override async onInitialize(): Promise<AddonInitResult> {
-    const regs = this.providerRegistrationsFromSuper(
-      await super.onInitialize(),
-    );
-    const records = this.ctx.records;
+    const regs = this.providerRegistrationsFromSuper(await super.onInitialize())
+    const records = this.ctx.records
     if (records === undefined)
-      throw new Error(
-        "provider-chromecast: ctx.records is required (hub-only addon)",
-      );
-    await records.declare(chromecastRecordKinds);
-    this.instances = buildChromecastInstances(records);
+      throw new Error('provider-chromecast: ctx.records is required (hub-only addon)')
+    await records.declare(chromecastRecordKinds)
+    this.instances = buildChromecastInstances(records)
     this.declareRegistrySwitch({
       kind: chromecastConnectionsEntryKind,
       initialBody: (name) => ({ name }),
-    });
+    })
     return {
       providers: [
         ...regs,
@@ -65,71 +59,64 @@ export class ChromecastProviderAddon extends BaseDeviceProvider {
           provider: this.instances.toProvider(),
         },
       ],
-    };
+    }
   }
 
   // ── Discovery: one mDNS browse; the engine hands back the hits ──────────
 
   override async supportsDiscovery(): Promise<boolean> {
-    return true;
+    return true
   }
 
   override async getDiscoveryModes(): Promise<readonly DiscoveryMode[]> {
-    return castDiscoveryModes();
+    return castDiscoveryModes()
   }
 
   override async classifyDiscoveryHits(input: {
-    hits: readonly DiscoveryHit[];
-    params?: Record<string, unknown>;
+    hits: readonly DiscoveryHit[]
+    params?: Record<string, unknown>
   }): Promise<readonly DiscoveryCandidate[]> {
-    return classifyCastHits(input.hits, this.ctx.logger);
+    return classifyCastHits(input.hits, this.ctx.logger)
   }
 
   /** The receiver's id is its identity, so one receiver is one device whatever its address. */
-  protected override generateStableId(
-    _type: DeviceType,
-    config?: Record<string, unknown>,
-  ): string {
-    const castId = config?.["castId"];
-    if (typeof castId !== "string" || castId.length === 0) {
-      throw new Error("provider-chromecast: a receiver needs a castId");
+  protected override generateStableId(_type: DeviceType, config?: Record<string, unknown>): string {
+    const castId = config?.['castId']
+    if (typeof castId !== 'string' || castId.length === 0) {
+      throw new Error('provider-chromecast: a receiver needs a castId')
     }
-    return `cast:${castId}`;
+    return `cast:${castId}`
   }
 
   override async adoptDiscoveredDevice(input: {
-    candidate: DiscoveryCandidate;
+    candidate: DiscoveryCandidate
   }): Promise<DeviceSummary> {
-    const config = chromecastDeviceConfigSchema.parse(
-      input.candidate.prefilledConfig,
-    );
-    const stableId = this.generateStableId(DeviceType.MediaPlayer, config);
-    const existing = (await this.ctx.kernel.devices?.getAll())?.find(
-      (d) => d.stableId === stableId,
-    );
+    const config = chromecastDeviceConfigSchema.parse(input.candidate.prefilledConfig)
+    const stableId = this.generateStableId(DeviceType.MediaPlayer, config)
+    const existing = (await this.ctx.kernel.devices?.getAll())?.find((d) => d.stableId === stableId)
     if (existing !== undefined) {
-      this.ctx.logger.info("cast receiver already adopted", {
+      this.ctx.logger.info('cast receiver already adopted', {
         tags: { deviceId: existing.id },
         meta: { castId: config.castId },
-      });
-      return this.toSummary(existing);
+      })
+      return this.toSummary(existing)
     }
-    this.pendingNames.set(config.castId, input.candidate.suggestedName);
+    this.pendingNames.set(config.castId, input.candidate.suggestedName)
     try {
-      return await this.createDevice({ type: DeviceType.MediaPlayer, config });
+      return await this.createDevice({ type: DeviceType.MediaPlayer, config })
     } finally {
-      this.pendingNames.delete(config.castId);
+      this.pendingNames.delete(config.castId)
     }
   }
 
   // ── Manual creation: not offered — a receiver is found by the scan ──────
 
   override async supportsManualCreation(): Promise<boolean> {
-    return false;
+    return false
   }
 
   protected async onGetCreationSchema(): Promise<ConfigUISchema | null> {
-    return null;
+    return null
   }
 
   protected async onCreateDevice(
@@ -137,16 +124,15 @@ export class ChromecastProviderAddon extends BaseDeviceProvider {
     config: Record<string, unknown>,
   ): Promise<CreateDeviceSpec> {
     if (type !== DeviceType.MediaPlayer) {
-      throw new Error(`provider-chromecast: cannot create a "${type}" device`);
+      throw new Error(`provider-chromecast: cannot create a "${type}" device`)
     }
-    const parsed = chromecastDeviceConfigSchema.parse(config);
+    const parsed = chromecastDeviceConfigSchema.parse(config)
     return {
       meta: {
         type: DeviceType.MediaPlayer,
-        name:
-          this.pendingNames.get(parsed.castId) ?? parsed.model ?? "Chromecast",
+        name: this.pendingNames.get(parsed.castId) ?? parsed.model ?? 'Chromecast',
       },
       config: parsed,
-    };
+    }
   }
 }

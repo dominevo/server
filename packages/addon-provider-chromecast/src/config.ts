@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from 'zod'
 
 /** What a cast receiver's device keeps: where it was last seen, and what it announced about itself. */
 export const chromecastDeviceConfigSchema = z.object({
@@ -6,8 +6,6 @@ export const chromecastDeviceConfigSchema = z.object({
   host: z.string().min(1),
   port: z.number().int(),
   model: z.string().nullable(),
-});
+})
 
-export type ChromecastDeviceConfig = z.infer<
-  typeof chromecastDeviceConfigSchema
->;
+export type ChromecastDeviceConfig = z.infer<typeof chromecastDeviceConfigSchema>

@@ -4,17 +4,17 @@ import {
   type DiscoveryHit,
   type DiscoveryMode,
   type IScopedLogger,
-} from "@dominevo/types";
+} from '@dominevo/types'
 
 /** The mDNS service a cast receiver announces. */
-export const CAST_MDNS_SERVICE = "_googlecast._tcp";
+export const CAST_MDNS_SERVICE = '_googlecast._tcp'
 
 /** The model string a speaker group announces; a group is not a receiver of its own. */
-const GROUP_MODEL = "Google Cast Group";
+const GROUP_MODEL = 'Google Cast Group'
 
 /** How the scan engine finds a receiver: one mDNS browse for the cast service. */
 export function castDiscoveryModes(): readonly DiscoveryMode[] {
-  return [{ kind: "mdns", serviceType: CAST_MDNS_SERVICE }];
+  return [{ kind: 'mdns', serviceType: CAST_MDNS_SERVICE }]
 }
 
 /**
@@ -24,44 +24,46 @@ export function castDiscoveryModes(): readonly DiscoveryMode[] {
  */
 export function classifyCastHits(
   hits: readonly DiscoveryHit[],
-  logger?: Pick<IScopedLogger, "debug" | "info">,
+  logger?: Pick<IScopedLogger, 'debug' | 'info'>,
 ): DiscoveryCandidate[] {
-  const byId = new Map<string, DiscoveryCandidate>();
+  const byId = new Map<string, DiscoveryCandidate>()
   for (const hit of hits) {
-    const mdns = hit.mdns;
-    if (mdns === undefined) continue;
-    const id = (mdns.txt["id"] ?? "").trim();
+    const mdns = hit.mdns
+    if (mdns === undefined) {
+      logger?.debug('cast hit dropped: not an mDNS answer', {
+        meta: { host: hit.host, port: hit.port, modeIndex: hit.modeIndex },
+      })
+      continue
+    }
+    const id = (mdns.txt['id'] ?? '').trim()
     if (id.length === 0) {
-      logger?.debug("cast hit dropped: no id in the announcement", {
+      logger?.debug('cast hit dropped: no id in the announcement', {
         meta: { instance: mdns.instance, host: hit.host },
-      });
-      continue;
+      })
+      continue
     }
-    const model = (mdns.txt["md"] ?? "").trim();
+    const model = (mdns.txt['md'] ?? '').trim()
     if (model === GROUP_MODEL) {
-      logger?.info("cast hit dropped: a speaker group is not a receiver", {
+      logger?.info('cast hit dropped: a speaker group is not a receiver', {
         meta: { instance: mdns.instance, castId: id },
-      });
-      continue;
+      })
+      continue
     }
-    const port = mdns.port > 0 ? mdns.port : hit.port;
-    const name = (mdns.txt["fn"] ?? "").trim();
+    const port = mdns.port > 0 ? mdns.port : hit.port
+    const name = (mdns.txt['fn'] ?? '').trim()
     // Re-insert so the map order follows the newest sighting.
-    byId.delete(id);
+    byId.delete(id)
     byId.set(id, {
       stableId: `cast:${id}`,
       type: DeviceType.MediaPlayer,
-      suggestedName:
-        name.length > 0
-          ? name
-          : (mdns.instance.split("._")[0] ?? mdns.instance),
+      suggestedName: name.length > 0 ? name : (mdns.instance.split('._')[0] ?? mdns.instance),
       prefilledConfig: {
         castId: id,
         host: hit.host,
         port,
         model: model.length > 0 ? model : null,
       },
-    });
+    })
   }
-  return [...byId.values()];
+  return [...byId.values()]
 }
