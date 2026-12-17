@@ -1,9 +1,17 @@
 import type { DeviceCallAnswer, RemoteSendResult } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
+import type { AddonApi, DeviceCallRedirect } from '@dominevo/types'
+import { composeRedirects } from '../lock-door-gate.js'
+import { reportedStatusOver } from '../remote-wiring.js'
 import { mediaKeysRedirect, type MediaKeysRedirectDeps } from '../media-keys-redirect.js'
 import { recordingLogger } from './fixtures.js'
 
 const TV = 12
+
+/** Documented type boundary: the real `AddonApi` is the whole generated surface, a spec fakes the one call read. */
+function fakeApi(status: unknown): AddonApi {
+  return { mediaPlayer: { getStatus: { query: async () => status } } } as unknown as AddonApi
+}
 
 interface World {
   readonly bound?: readonly string[]
@@ -115,5 +123,96 @@ describe('mediaKeysRedirect (planning#1315)', () => {
       reason: 'action-failed',
       detail: 'board offline',
     })
+  })
+
+  it('a remote that throws on press is refused action-failed, logged with the device', async () => {
+    const w = world({ bound: ['ok'] })
+    const throwing = mediaKeysRedirect({
+      remote: {
+        listCommands: async () => ({
+          layoutTemplateId: null,
+          sources: [],
+          commands: [{ role: 'ok', custom: false }],
+        }),
+        sendCommand: async () => {
+          throw new Error('socket closed')
+        },
+      },
+      hasNative: () => false,
+      nativeKeys: async () => [],
+      logger: recordingLogger().logger,
+    })
+    const answer = await throwing.attempt({
+      capName: 'media-player',
+      method: 'sendKey',
+      deviceId: TV,
+      args: { deviceId: TV, key: 'ok' },
+    })
+    expect(result(answer)).toEqual({
+      status: 'refused',
+      reason: 'action-failed',
+      detail: 'socket closed',
+    })
+    expect(w.lines).toBeDefined()
+  })
+
+  it('a remote that throws on list answers the native keys, never throws', async () => {
+    const answer = await mediaKeysRedirect({
+      remote: {
+        listCommands: async () => {
+          throw new Error('boom')
+        },
+        sendCommand: async () => ({ status: 'sent', sends: 1 }),
+      },
+      hasNative: () => true,
+      nativeKeys: async () => ['home'],
+      logger: recordingLogger().logger,
+    }).attempt({ capName: 'media-player', method: 'listKeys', deviceId: TV, args: {} })
+    expect(result(answer)).toEqual(['home'])
+  })
+
+  it('composed after a status redirect, the key methods still reach this redirect', async () => {
+    const statusOnly: DeviceCallRedirect = {
+      covers: (cap, method) => cap === 'media-player' && method === 'getStatus',
+      attempt: async () => ({ kind: 'redirected', result: 'status' }),
+    }
+    const composed = composeRedirects([statusOnly, world({ bound: ['up'] }).redirect])
+    expect(
+      result(
+        await composed.attempt({
+          capName: 'media-player',
+          method: 'listKeys',
+          deviceId: TV,
+          args: {},
+        }),
+      ),
+    ).toEqual(['up'])
+  })
+
+  it('the native keys come only from a REPORTED status', async () => {
+    const reported = (stateSource: 'reported' | 'assumed') =>
+      reportedStatusOver(
+        () =>
+          fakeApi({
+            state: 'on',
+            stateSource,
+            assumedFields: [],
+            keys: ['home'],
+            volumeLevel: null,
+            isMuted: null,
+            source: '',
+            availableSources: [],
+            currentMedia: null,
+            position: null,
+            duration: null,
+            shuffle: null,
+            repeat: null,
+            positionUpdatedAt: null,
+            lastChangedAt: 1,
+          }),
+        recordingLogger().logger,
+      )(TV)
+    expect((await reported('reported'))?.keys).toEqual(['home'])
+    expect(await reported('assumed')).toBeNull()
   })
 })

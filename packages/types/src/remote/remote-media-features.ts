@@ -6,7 +6,6 @@
  * exporter deciding what to offer.
  */
 import { DeviceFeature } from '../device/device-type.js'
-import { isRemoteWidgetRole } from './remote-roles.js'
 
 const FEATURE_ROLES: readonly (readonly [DeviceFeature, readonly string[]])[] = [
   [DeviceFeature.MediaPlayerPower, ['power', 'power_on', 'power_off']],
@@ -17,8 +16,6 @@ const FEATURE_ROLES: readonly (readonly [DeviceFeature, readonly string[]])[] = 
   [DeviceFeature.MediaPlayerNext, ['next']],
   [DeviceFeature.MediaPlayerPrevious, ['previous']],
 ]
-
-const DEDICATED_ROLES: ReadonlySet<string> = new Set(FEATURE_ROLES.flatMap(([, roles]) => roles))
 
 /**
  * The features the bound roles stand for, in a stable order. A source surface
@@ -33,10 +30,8 @@ export function mediaPlayerFeaturesOfRoles(
   const fixed = FEATURE_ROLES.filter(([, wanted]) => wanted.some((role) => bound.has(role))).map(
     ([feature]) => feature,
   )
-  // A button without a dedicated media-player method is a key (a role, or the
-  // operator's own `custom:<key>`); a widget is not pressed.
-  const withKeys = roles.some((role) => !DEDICATED_ROLES.has(role) && !isRemoteWidgetRole(role))
-    ? [...fixed, DeviceFeature.MediaPlayerKeys]
-    : fixed
+  // Every bound role is a key `listKeys` offers and `sendKey` presses (the
+  // dedicated ones too), so a consumer gating on the feature sees exactly that.
+  const withKeys = roles.length > 0 ? [...fixed, DeviceFeature.MediaPlayerKeys] : fixed
   return declaredSources > 0 ? [...withKeys, DeviceFeature.MediaPlayerSelectSource] : withKeys
 }

@@ -48,18 +48,17 @@ describe('media player keys are remote roles', () => {
     }
   })
 
-  it('a button with a dedicated method is no key', () => {
-    expect(mediaPlayerFeaturesOfRoles(['volume_up', 'power'], 0)).not.toContain(
+  it('a button with a dedicated method is a key too: the feature agrees with listKeys', () => {
+    expect(mediaPlayerFeaturesOfRoles(['volume_up', 'power'], 0)).toContain(
       DeviceFeature.MediaPlayerKeys,
     )
   })
 
-  it('any other bound button gives MediaPlayerKeys, a widget alone does not', () => {
+  it('any bound button gives MediaPlayerKeys, nothing bound does not', () => {
     expect(mediaPlayerFeaturesOfRoles(['up', 'ok'], 0)).toContain(DeviceFeature.MediaPlayerKeys)
     expect(mediaPlayerFeaturesOfRoles(['custom:netflix'], 0)).toEqual([
       DeviceFeature.MediaPlayerKeys,
     ])
-    expect(mediaPlayerFeaturesOfRoles(['source_select'], 0)).toEqual([])
     expect(mediaPlayerFeaturesOfRoles([], 0)).toEqual([])
   })
 

@@ -46,10 +46,19 @@ function repeatOf(args: unknown): number {
 }
 
 export function mediaKeysRedirect(deps: MediaKeysRedirectDeps): DeviceCallRedirect {
-  const boundRoles = async (deviceId: number): Promise<readonly string[]> =>
-    deps.remote === undefined
-      ? []
-      : (await deps.remote.listCommands({ deviceId })).commands.map((command) => command.role)
+  /** A remote that throws answers no roles (logged), so the native keys still answer. */
+  const boundRoles = async (deviceId: number): Promise<readonly string[]> => {
+    if (deps.remote === undefined) return []
+    try {
+      return (await deps.remote.listCommands({ deviceId })).commands.map((command) => command.role)
+    } catch (err) {
+      deps.logger.warn('media keys: the remote could not list its commands', {
+        tags: { deviceId },
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+      return []
+    }
+  }
 
   const native = async (deviceId: number): Promise<readonly string[]> =>
     deps.hasNative(deviceId) ? deps.nativeKeys(deviceId) : []
@@ -81,11 +90,21 @@ export function mediaKeysRedirect(deps: MediaKeysRedirectDeps): DeviceCallRedire
     const key = field(call.args, 'key')
     if (typeof key !== 'string') return { kind: 'not-redirected' }
     if (deps.remote !== undefined && (await boundRoles(call.deviceId)).includes(key)) {
-      const sent = await deps.remote.sendCommand({
-        deviceId: call.deviceId,
-        role: key,
-        repeat: repeatOf(call.args),
-      })
+      let sent: Awaited<ReturnType<RemoteService['sendCommand']>>
+      try {
+        sent = await deps.remote.sendCommand({
+          deviceId: call.deviceId,
+          role: key,
+          repeat: repeatOf(call.args),
+        })
+      } catch (err) {
+        return refused(
+          call.deviceId,
+          key,
+          'action-failed',
+          err instanceof Error ? err.message : String(err),
+        )
+      }
       if (sent.status === 'sent') {
         return { kind: 'redirected', result: { status: 'sent', sends: sent.sends } }
       }
