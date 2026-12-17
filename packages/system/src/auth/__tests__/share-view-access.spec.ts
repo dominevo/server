@@ -497,7 +497,12 @@ describe('talk-back', () => {
 describe('camera controls (planning#1173)', () => {
   const noControl: ShareViewGrant = { kind: 'grid-view', deviceIds: [5, 7] }
   const withControl: ShareViewGrant = { kind: 'grid-view', deviceIds: [5, 7], control: true }
-  const CONTROL_METHODS = ['cameraControls.list', 'cameraControls.run'] as const
+  const CONTROL_METHODS = [
+    'cameraControls.list',
+    'cameraControls.run',
+    'deviceTiles.getCameraTiles',
+    'deviceTiles.run',
+  ] as const
 
   it.each(CONTROL_METHODS)('allows %s on its own camera with control', (path) => {
     expect(checkShareViewAccess(withControl, path, { deviceId: 5 })).toEqual({ ok: true })
@@ -516,6 +521,8 @@ describe('camera controls (planning#1173)', () => {
     'intercom.startSession',
     'recording.start',
     'cameraControls.other',
+    'deviceTiles.getTiles',
+    'deviceTiles.listSections',
     'deviceManager.deleteDevice',
     'actions.run',
   ])('does not open %s: control is two methods, not a wider perimeter', (path) => {

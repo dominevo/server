@@ -106,6 +106,23 @@ describe('mintDeviceToken', () => {
     expect(row?.scopes).toContainEqual(DEVICE_EXTENSION_SCOPE)
   })
 
+  it('carries the device-tiles grant to a person that holds it, and only that', async () => {
+    const { tokens, provider } = await setup({
+      carol: {
+        isAdmin: false,
+        scopes: [
+          { type: 'capability', target: 'device-tiles', access: ['view', 'create'] },
+        ] satisfies UserScope[],
+      },
+    })
+    await provider.mintDeviceToken({ ...STAMP, deviceId: DEVICE, ownerUserId: 'carol' })
+    const [row] = await tokens.list('carol')
+    const targets = (row?.scopes ?? []).flatMap((s) =>
+      s !== '*' && s.type === 'capability' ? [s.target] : [],
+    )
+    expect(targets).toEqual(['device-tiles'])
+  })
+
   it('refuses any other caller, and an owner that is not an enabled user', async () => {
     const { provider } = await setup({ alice: ADMIN })
     await expect(

@@ -438,25 +438,25 @@
             {
               "value": "home",
               "label": {
-                "key": "vocab:hero.tile.mode.home",
+                "key": "vocab:hero.access.armLabels.home",
                 "params": {},
-                "text": "Home"
+                "text": "Inserisci in casa"
               }
             },
             {
               "value": "away",
               "label": {
-                "key": "vocab:hero.tile.mode.away",
+                "key": "vocab:hero.access.armLabels.away",
                 "params": {},
-                "text": "Away"
+                "text": "Inserisci fuori casa"
               }
             },
             {
               "value": "night",
               "label": {
-                "key": "vocab:hero.tile.mode.night",
+                "key": "vocab:hero.access.armLabels.night",
                 "params": {},
-                "text": "Night"
+                "text": "Inserisci notte"
               }
             }
           ]
@@ -496,7 +496,7 @@
         "label": {
           "key": "vocab:hero.tile.action.disarm",
           "params": {},
-          "text": "Disarm"
+          "text": "Disattiva"
         },
         "confirm": "disarm",
         "needsInput": true,

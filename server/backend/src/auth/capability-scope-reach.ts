@@ -37,6 +37,9 @@ export const PERSON_MINTABLE_CAPABILITIES: ReadonlySet<string> = new Set([
   // (`subjectLookup`), never the token's scopes, so a token shows and runs no more than the
   // person's session does; a device credential carries it.
   'camera-controls',
+  // `device-tiles` (planning#1282): every method reads the SUBJECT's live row per call and
+  // judges each device by it, as `camera-controls` does.
+  'device-tiles',
 ])
 
 export type CapabilityScopeRow = Extract<UserScope, { readonly type: 'capability' }>

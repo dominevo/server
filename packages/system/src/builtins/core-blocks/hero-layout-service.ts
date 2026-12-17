@@ -11,6 +11,7 @@
 import {
   buildHeroModel,
   projectDeviceTile,
+  projectLinkedActionTile,
   resolveDeviceTile,
   resolveTileCall,
   tileIdentityOf,
@@ -209,6 +210,21 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     canActuate: boolean | undefined,
     locale: Locale,
   ): Promise<DeviceTile | null> {
+    if (item.ref.kind === 'action') {
+      // A linked action is no device: nothing is read, it is always ready.
+      if (item.action === undefined) return null
+      return resolveDeviceTile(
+        projectLinkedActionTile({
+          actionId: item.ref.actionId,
+          name: item.action.name,
+          needsInput: item.action.needsInput,
+          cameraId: item.authority,
+          at: this.deps.now(),
+          ...(item.notification === undefined ? {} : { notification: item.notification }),
+        }),
+        this.deps.lookups(locale),
+      )
+    }
     try {
       const built = await this.read(item.deviceId, canActuate)
       if (built === null) return null

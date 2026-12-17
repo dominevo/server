@@ -21,6 +21,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Rebuilt against updated dependencies.
 ### Changed
 
+- Notification controls: a siren and a plain cover are off by default, a lock, gate and garage are on behind the unlock; each entry says whether it is guarded; device-tiles is served by the hub
+
 ## [0.1.160] - 2026-12-16
 
 ### Changed

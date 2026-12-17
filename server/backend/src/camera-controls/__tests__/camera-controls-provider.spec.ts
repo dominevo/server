@@ -15,14 +15,14 @@ import type {
 } from '@dominevo/types'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
 import { describe, expect, it } from 'vitest'
+import { createCameraControlsProvider } from '../camera-controls-provider.js'
 import {
-  createCameraControlsProvider,
+  subjectLookup,
   type ActionsPort,
-  type CameraControlSubject,
   type DeviceManagerPort,
+  type LinkedSubject,
   type ShownDeviceInfo,
-} from '../camera-controls-provider.js'
-import { subjectLookup } from '../linked-set.js'
+} from '../linked-set.js'
 
 const CAMERA = 10
 const OTHER_CAMERA = 11
@@ -84,7 +84,7 @@ interface World {
 
 function world(
   opts: {
-    subject?: CameraControlSubject | null
+    subject?: LinkedSubject | null
     lockState?: unknown
     statusThrows?: boolean
     devicesThrow?: boolean
@@ -394,7 +394,7 @@ describe('camera-controls list', () => {
 })
 
 describe('camera-controls list — Show in notification (planning#1282)', () => {
-  const ADMIN: CameraControlSubject = {
+  const ADMIN: LinkedSubject = {
     username: 'root',
     isAdmin: true,
     scopes: [],
@@ -458,7 +458,7 @@ describe('camera-controls list — Show in notification (planning#1282)', () => 
 })
 
 describe('camera-controls list — includeHidden (planning#1282)', () => {
-  const ADMIN: CameraControlSubject = { username: 'root', isAdmin: true, scopes: [] }
+  const ADMIN: LinkedSubject = { username: 'root', isAdmin: true, scopes: [] }
   const PIR = 60
   const FLOOD = 61
   const own = (id: number, role: string | null, override?: 'show' | 'hide'): ExtraDevice => ({
@@ -940,7 +940,7 @@ describe('subjectLookup', () => {
 })
 
 describe('camera-controls icon key (planning#1297)', () => {
-  const ADMIN: CameraControlSubject = { username: 'root', isAdmin: true, scopes: [] }
+  const ADMIN: LinkedSubject = { username: 'root', isAdmin: true, scopes: [] }
   const entryOf = async (extra: ExtraDevice): Promise<unknown> => {
     const { provider } = world({ subject: ADMIN, extra: [extra] })
     const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })

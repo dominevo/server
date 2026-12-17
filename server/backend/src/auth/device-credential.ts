@@ -38,6 +38,7 @@ export const DEVICE_TOKEN_CREATOR = 'device-credential'
  */
 export const DEVICE_EXTENSION_GRANTS: readonly TokenScope[] = [
   { type: 'capability', target: 'camera-controls', access: ['view', 'create'] },
+  { type: 'capability', target: 'device-tiles', access: ['view', 'create'] },
   { type: 'capability', target: 'snapshot', access: ['view'] },
   { type: 'capability', target: 'pipeline-analytics', access: ['view'] },
 ]

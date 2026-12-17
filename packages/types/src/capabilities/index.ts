@@ -2330,6 +2330,24 @@ export {
   cameraControlsCapability,
 } from './camera-controls.cap.js'
 export type {
+  DeviceTilesBatchResult,
+  DeviceTilesResult,
+  IDeviceTilesProvider,
+  TileLocation,
+  TileRunRefusal,
+  TileRunResult,
+  TileSections,
+} from './device-tiles.cap.js'
+export {
+  DeviceTilesBatchResultSchema,
+  DeviceTilesResultSchema,
+  TileLocationSchema,
+  TileRunRefusalSchema,
+  TileRunResultSchema,
+  TileSectionsSchema,
+  deviceTilesCapability,
+} from './device-tiles.cap.js'
+export type {
   INodeStreamsProvider,
   NodeStreamOpenInput,
   NodeStreamOpenReply,
@@ -4870,6 +4888,7 @@ import type { snapshotCapability } from './snapshot.cap.js'
 import type { ssoBridgeCapability } from './sso-bridge.cap.js'
 import type { liveViewLinkCapability } from './live-view-link.cap.js'
 import type { cameraControlsCapability } from './camera-controls.cap.js'
+import type { deviceTilesCapability } from './device-tiles.cap.js'
 import type { nodeStreamsCapability } from './node-streams.cap.js'
 import type { storageCapability } from './storage.cap.js'
 import type { storageEvictableCapability } from './storage-evictable.cap.js'
@@ -4950,6 +4969,7 @@ type AnyCapability =
   | typeof ssoBridgeCapability
   | typeof liveViewLinkCapability
   | typeof cameraControlsCapability
+  | typeof deviceTilesCapability
   | typeof nodeStreamsCapability
   | typeof userPasskeysCapability
   | typeof smtpProviderCapability

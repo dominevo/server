@@ -90,6 +90,8 @@ const GRID_VIEW_TALK_METHODS: ReadonlySet<string> = new Set([
 const GRID_VIEW_CONTROL_METHODS: ReadonlySet<string> = new Set([
   'cameraControls.list',
   'cameraControls.run',
+  'deviceTiles.getCameraTiles',
+  'deviceTiles.run',
 ])
 
 /**

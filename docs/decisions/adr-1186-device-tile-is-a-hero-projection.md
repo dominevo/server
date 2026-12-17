@@ -1,0 +1,56 @@
+---
+id: D1186
+title: A device tile is a projection of the hero model, and the hub rebuilds an action's call
+status: accepted
+date: 2026-12-17
+supersedes:
+applies-to:
+  - packages/types/src/device/tile/**
+  - packages/types/src/capabilities/device-tiles.cap.ts
+  - server/backend/src/device-tiles/**
+---
+
+## Context
+
+The notification controls, the watch, widgets and the lock screen each need a small
+card of a device: a glyph, a state, one primary action and at most two secondary
+controls. `camera-controls` answered it for the notification alone, with its own
+family table and its own idea of when a device is "on". A second table beside the
+hero model would have disagreed with the admin hero within a release, and a client
+that sent `cap`, `method` and arguments to run an action would have made the hub a
+generic command relay for any credential a phone holds.
+
+## Decision
+
+A tile is `projectDeviceTile(heroModel)`, one pure function beside `projectDeviceRow`,
+decided by one table (`TILE_LOOK`: tone, animation, primary action and confirmation per
+kind, role and state). Where the hero's eight states cannot say a fact (a jammed lock, a
+cover half open) the model carries `tileState`; the projection never guesses it. The admin
+hero takes its tone and animation from the same table whenever `tileState` is present.
+
+`run` takes a tile reference and an action id, never a cap, a method or arguments. The hub
+rebuilds the model now, refuses an action the tile does not offer (`stale`), resolves the
+model's own call through `TILE_ACTION_SOURCES`, snaps and checks a value, checks the subject
+(ownership, `view`, the right to run that call), and refuses a device credential on a guarded
+tile (lock, gate, garage, alarm) that did not state the phone was unlocked (`phone-locked`).
+A camera's linked action is a tile of its own (`ref.kind === 'action'`), run through
+`actions.run` as the caller.
+
+Every text on the wire is `{ key, params, text }` rendered in the caller's `locale`
+(default `en`: the server holds no user language). `at` is the last state change, so
+`ifChangedSince` can answer `{ unchanged: true }`.
+
+## Consequences
+
+`camera-controls` and `device-tiles` share one linked-set module (who sees and runs what);
+`camera-controls` keeps its shipped shape and gains `guarded` and corrected defaults (a siren
+and a plain cover are off, a lock, gate and garage are on behind the unlock). The projection
+reads the hero, so a device kind with no hero contribution has no tile. A client draws only
+what the table gives it; a new look is a table row, not a client release.
+
+## Enforcement
+
+`tile-look.spec.ts` pins the table, `tile-contract-vectors.json` and `tile-wire-golden.json`
+pin the wire, and `device-tiles-provider.spec.ts` fails if `stale`, `no-access`,
+`not-linked` or `phone-locked` stops being refused. Nothing checks that a new hero kind
+gets a `tileState`; review only.

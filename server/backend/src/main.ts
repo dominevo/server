@@ -52,6 +52,7 @@ import {
 } from '@dominevo/server/system'
 import {
   type IActionsProvider,
+  type IHeroLayoutProvider,
   type IDeviceManagerProvider,
   type ILocalNetworkProvider,
   type IUserManagementProvider,
@@ -105,6 +106,7 @@ import { createLiveViewLinkProvider } from './auth/live-view-link.js'
 import { createLiveViewTalkPorts } from './auth/live-view-talk-ports.js'
 import { createCameraControlsProvider } from './camera-controls/camera-controls-provider.js'
 import { subjectLookup, type LinkedSubject } from './camera-controls/linked-set.js'
+import { createDeviceTilesProvider } from './device-tiles/device-tiles-provider.js'
 import { registerServerUploadRoute } from './api/server-upload'
 import type { AgentDeliveryBroker } from './api/agent-addon-delivery'
 import { registerServerUploadPropagateRoute } from './api/server-upload-propagate'
@@ -857,6 +859,31 @@ async function bootstrap() {
       commandObserver: (obs) => getCommandObserverRegistry().observe(obs),
       commandFollowUp: (target, outcome) => getCommandFollowUpRegistry().run(target, outcome),
       logger: cameraControlsLogger,
+    }),
+  )
+  // Hub-internal `device-tiles` provider (planning#1282): the tile of a device or a linked action,
+  // read through `hero-layout`, run as the caller. Providers are resolved per call.
+  capabilityRegistry.registerProvider(
+    'device-tiles',
+    '$hub',
+    createDeviceTilesProvider({
+      deviceManager: () =>
+        capabilityRegistry.getSingleton<IDeviceManagerProvider>('device-manager') ?? null,
+      actions: () => capabilityRegistry.getSingleton<IActionsProvider>('actions') ?? null,
+      heroLayout: () => capabilityRegistry.getSingleton<IHeroLayoutProvider>('hero-layout') ?? null,
+      deviceList: () =>
+        capabilityRegistry.getSingleton<IDeviceManagerProvider>('device-manager') ?? null,
+      deviceProvider: (cap, deviceId) =>
+        capabilityRegistry.getNativeProvider<Readonly<Record<string, unknown>>>(cap, deviceId) ??
+        capabilityRegistry.getProviderForDevice<Readonly<Record<string, unknown>>>(cap, deviceId),
+      subject: async (userId): Promise<LinkedSubject | null> => {
+        const users = capabilityRegistry.getSingleton<IUserManagementProvider>('user-management')
+        return users === null || users === undefined ? null : subjectLookup(users)(userId)
+      },
+      lookup: makeDeviceScopeLookup(addonRegistry, null),
+      commandObserver: (obs) => getCommandObserverRegistry().observe(obs),
+      commandFollowUp: (target, outcome) => getCommandFollowUpRegistry().run(target, outcome),
+      logger: loggingService.createLogger('device-tiles'),
     }),
   )
   // Every surface that verifies a bearer reads the same stores (D892).

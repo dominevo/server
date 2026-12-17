@@ -97,7 +97,11 @@ export function vocabEnglish(
  * texts is refused, so neither source can erase the other's keys.
  */
 export function vocabCatalogEnglish(root: string): Readonly<Record<string, string>> {
-  const { english, refused } = heroEnglishOfDir(path.join(root, 'packages/types/src/device/hero'))
+  const heroDir = heroEnglishOfDir(path.join(root, 'packages/types/src/device/hero'))
+  // The tile's own phrases (action labels, "Ready") are authored in the same way.
+  const tileDir = heroEnglishOfDir(path.join(root, 'packages/types/src/device/tile'))
+  const english = { ...heroDir.english, ...tileDir.english }
+  const refused = [...heroDir.refused, ...tileDir.refused]
   if (refused.length > 0)
     throw new Error(`hero phrase without a literal key or English: ${refused.join(', ')}`)
   const out: Record<string, string> = { ...vocabEnglish() }

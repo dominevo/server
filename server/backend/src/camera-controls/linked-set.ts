@@ -78,6 +78,22 @@ export interface DeviceManagerPort {
   }): Promise<Readonly<Record<string, unknown>>>
 }
 
+/** The slice of `device-manager` the sections of a small surface are built from. */
+export interface DeviceListPort {
+  listAll(input: { projection: 'slim' }): Promise<readonly SectionDevice[]>
+}
+
+/** What a section is built from: the identity and place of a device. */
+export interface SectionDevice {
+  readonly id: number
+  readonly name: string
+  readonly isCamera: boolean
+  readonly disabled: boolean
+  readonly location: string | null
+  readonly locationId?: string | null | undefined
+  readonly display?: { readonly hidden?: boolean } | undefined
+}
+
 /** What the provider reads of a camera's linked action. */
 export interface LinkedActionInfo {
   readonly id: string

@@ -203,6 +203,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notification groups now show the Dominevo logo instead of a calendar icon
 - A notifier group stamps its id on every member's notification and records a member that accepted but did not send (a muted phone) as skipped, so a fallback member still fires
 - New artifacts builtin: a hub-only protected image store read through one signed-in route, with one-shot upload tickets, https URL import and square crops; the upstream address policy can also refuse private ranges
+- The hero layout serves tiles and resolves a tile action to the model's own call; a share link with camera controls and a phone credential reach the device-tiles read and run
 
 ### Removed
 

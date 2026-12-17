@@ -1,0 +1,512 @@
+/**
+ * `device-tiles` provider (planning#1282): who may see and run a tile. The hero is a fake that
+ * answers tiles and calls; what is under test is every gate the provider owns.
+ */
+import type {
+  CapCaller,
+  DeviceTile,
+  IScopedLogger,
+  LinkedDevice,
+  TileRequest,
+  UserScope,
+} from '@dominevo/types'
+import type { DeviceScopeLookup } from '@dominevo/server/system'
+import { describe, expect, it } from 'vitest'
+import type {
+  ActionsPort,
+  DeviceListPort,
+  DeviceManagerPort,
+  ShownDeviceInfo,
+} from '../../camera-controls/linked-set.js'
+import {
+  createDeviceTilesProvider,
+  tileShownByDefault,
+  type HeroTilesPort,
+} from '../device-tiles-provider.js'
+
+const CAMERA = 10
+const LOCK = 30
+const SWITCH = 31
+const HIDDEN = 32
+const STRANGER = 40
+const OWNED_BY_OTHER = 34
+const SENSOR = 35
+const CALLER: CapCaller = { userId: 'u-alice', isAdmin: false }
+const PHONE: CapCaller = { ...CALLER, deviceBinding: 7 }
+
+// A person's grants decide alone (D1130): a covered device is seen and run.
+const SCOPE: UserScope = {
+  type: 'grants',
+  items: [LOCK, SWITCH, STRANGER, SENSOR, CAMERA].map((deviceId) => ({
+    kind: 'device' as const,
+    deviceId,
+  })),
+}
+// A legacy row set: the hero may be read on those devices, but nothing is run.
+const VIEW_ONLY: readonly UserScope[] = [
+  { type: 'capability', target: 'hero-layout', access: ['view'] },
+  {
+    type: 'device',
+    selector: { kind: 'ids', ids: [LOCK, SWITCH, STRANGER, SENSOR, CAMERA] },
+    access: ['view'],
+  },
+]
+
+const OWNERSHIP: DeviceScopeLookup = {
+  getAncestors: () => [],
+  getType: () => 'device',
+  getLocation: () => null,
+  getOwner: (id) => (id === OWNED_BY_OTHER ? 'u-bob' : null),
+  getGrantees: () => [],
+}
+
+function tileOf(ref: TileRequest['ref'], authority: number, over: Partial<DeviceTile>): DeviceTile {
+  const text = { key: 'k', params: {}, text: 't' }
+  return {
+    v: 1,
+    ref,
+    authority,
+    kind: 'switch',
+    role: 'plug',
+    state: 'off',
+    tone: 'muted',
+    animation: 'none',
+    glyph: 'switch.plug',
+    icon: 'lock',
+    iconOverridden: false,
+    name: 'n',
+    stateText: text,
+    value: null,
+    stateAssumed: false,
+    primary: null,
+    primaryGated: false,
+    secondary: [],
+    guarded: false,
+    at: 100,
+    ...over,
+  }
+}
+
+type TileCallResolution = Awaited<ReturnType<HeroTilesPort['resolveTileCall']>>
+
+interface Opts {
+  readonly subject?: { isAdmin: boolean; scopes: UserScope[] } | null
+  readonly lockState?: string
+  readonly callRefusal?: 'stale' | 'invalid-value' | 'unavailable'
+  readonly commandThrows?: boolean
+  readonly tileAt?: number
+}
+
+function world(opts: Opts = {}) {
+  const ran: { cap: string; method: string; input: unknown }[] = []
+  const actionRuns: { actionId: string; deviceId: number }[] = []
+  const heroItems: TileRequest[][] = []
+  const logs: { message: string; tags: unknown }[] = []
+  const infos: Record<number, ShownDeviceInfo> = {
+    [LOCK]: { features: [], disabled: false, type: 'lock' },
+    [SWITCH]: { features: [], disabled: false, type: 'switch' },
+    [HIDDEN]: { features: [], disabled: false, type: 'switch', display: { hidden: true } },
+    [STRANGER]: { features: [], disabled: false, type: 'switch' },
+    [OWNED_BY_OTHER]: { features: [], disabled: false, type: 'switch' },
+    [SENSOR]: { features: [], disabled: false, type: 'sensor' },
+  }
+  const bound: Record<number, string[]> = {
+    [LOCK]: ['lock-control'],
+    [SWITCH]: ['switch'],
+    [HIDDEN]: ['switch'],
+    [STRANGER]: ['switch'],
+    [OWNED_BY_OTHER]: ['switch'],
+    [SENSOR]: ['battery'],
+  }
+  const link = (id: number, name: string): LinkedDevice => ({
+    deviceId: id,
+    name,
+    location: null,
+    features: [],
+  })
+  const deviceManager: DeviceManagerPort = {
+    getLinkedDevices: async ({ deviceId }) => ({
+      devices:
+        deviceId === CAMERA
+          ? [
+              link(LOCK, 'Front door'),
+              link(SWITCH, 'Porch'),
+              link(HIDDEN, 'Secret'),
+              link(OWNED_BY_OTHER, 'Bob lamp'),
+              link(SENSOR, 'Sensor'),
+            ]
+          : [link(STRANGER, 'Elsewhere')],
+    }),
+    getDevice: async ({ deviceId }) => infos[deviceId] ?? null,
+    getRoleDisplayDefaults: async () => ({ defaults: {} }),
+    getBindings: async ({ deviceId }) => ({
+      entries: (bound[deviceId] ?? []).map((capName) => ({ capName })),
+    }),
+    getBindingsBatch: async ({ deviceIds }) =>
+      deviceIds.map((deviceId) => ({
+        deviceId,
+        entries: (bound[deviceId] ?? []).map((capName) => ({ capName })),
+      })),
+    getDeviceStatusAggregate: async () => ({}),
+  }
+  const deviceList: DeviceListPort = {
+    listAll: async () => [
+      {
+        id: CAMERA,
+        name: 'Cam',
+        isCamera: true,
+        disabled: false,
+        location: 'Yard',
+        locationId: 'r1',
+      },
+      {
+        id: LOCK,
+        name: 'Door',
+        isCamera: false,
+        disabled: false,
+        location: 'Yard',
+        locationId: 'r1',
+      },
+      { id: SWITCH, name: 'Porch', isCamera: false, disabled: false, location: null },
+      {
+        id: HIDDEN,
+        name: 'Secret',
+        isCamera: false,
+        disabled: false,
+        location: 'Yard',
+        display: { hidden: true },
+      },
+      {
+        id: OWNED_BY_OTHER,
+        name: 'Bob',
+        isCamera: false,
+        disabled: false,
+        location: 'Yard',
+        locationId: 'r1',
+      },
+      { id: 99, name: 'Off', isCamera: false, disabled: true, location: 'Yard', locationId: 'r1' },
+    ],
+  }
+  const actions: ActionsPort = {
+    listForCamera: async ({ deviceId }) =>
+      deviceId === CAMERA ? [{ id: 'a-light', name: 'Lights' }] : [{ id: 'a-gate', name: 'Gate' }],
+    getLinks: async () => ({ notificationHiddenActionIds: [] }),
+    run: async ({ actionId, deviceId }) => {
+      actionRuns.push({ actionId, deviceId })
+      return { outcome: 'ran', runId: 'r1' }
+    },
+  }
+  const hero: HeroTilesPort = {
+    getTiles: async ({ items }) => {
+      heroItems.push([...items])
+      return items.map((item) =>
+        tileOf(item.ref, item.authority, {
+          at: opts.tileAt ?? 100,
+          ...(item.deviceId === LOCK
+            ? { kind: 'lock', role: 'lock', state: opts.lockState ?? 'locked', guarded: true }
+            : {}),
+          ...(item.notification === undefined ? {} : { notification: item.notification }),
+        }),
+      )
+    },
+    resolveTileCall: async ({ deviceId, action }): Promise<TileCallResolution> => {
+      if (opts.callRefusal !== undefined) return { status: 'refused', reason: opts.callRefusal }
+      const lock = deviceId === LOCK
+      return {
+        status: 'ok',
+        call: lock
+          ? { cap: 'lock-control', method: action === 'unlock' ? 'unlock' : 'lock', args: {} }
+          : { cap: 'switch', method: 'toggle', args: { on: true } },
+        confirm: null,
+        tile: tileOf({ kind: 'device', deviceId }, deviceId, { guarded: lock }),
+      }
+    },
+  }
+  const record = (message: string, ctx?: { tags?: unknown }): void => {
+    logs.push({ message, tags: ctx?.tags })
+  }
+  const logger: IScopedLogger = {
+    debug: () => undefined,
+    info: record,
+    warn: record,
+    error: record,
+    child: () => logger,
+    withTags: () => logger,
+  }
+  const provider = createDeviceTilesProvider({
+    deviceManager: () => deviceManager,
+    actions: () => actions,
+    heroLayout: () => hero,
+    deviceList: () => deviceList,
+    deviceProvider: (cap) => ({
+      lock: async (input: unknown) => void ran.push({ cap, method: 'lock', input }),
+      unlock: async (input: unknown) => void ran.push({ cap, method: 'unlock', input }),
+      toggle: async (input: unknown) => {
+        if (opts.commandThrows === true) throw new Error('offline')
+        ran.push({ cap, method: 'toggle', input })
+      },
+    }),
+    subject: async () =>
+      opts.subject === null
+        ? null
+        : { username: 'alice', ...(opts.subject ?? { isAdmin: false, scopes: [SCOPE] }) },
+    lookup: OWNERSHIP,
+    logger,
+  })
+  return { provider, ran, actionRuns, heroItems, logs }
+}
+
+const idsOf = (tiles: readonly DeviceTile[]): (number | string)[] =>
+  tiles.map((t) => (t.ref.kind === 'device' ? t.ref.deviceId : t.ref.actionId))
+
+describe('getCameraTiles', () => {
+  it('lists the linked action, then the shown devices the subject sees, all under the camera', async () => {
+    const { provider, heroItems } = world()
+    const r = await provider.getCameraTiles({ deviceId: CAMERA, caller: CALLER })
+    if (r.unchanged) throw new Error('expected tiles')
+    // Hidden, someone else's and a sensor (off by default) are not listed.
+    expect(idsOf(r.tiles)).toEqual(['a-light', LOCK, SWITCH])
+    expect(r.tiles.every((t) => t.authority === CAMERA)).toBe(true)
+    expect(r.tiles.every((t) => t.notification === undefined)).toBe(true)
+    expect(heroItems[0]?.map((i) => i.authority)).toEqual([CAMERA, CAMERA, CAMERA])
+  })
+
+  it('carries the notification choice, and the off-by-default devices, only with includeHidden', async () => {
+    const { provider } = world()
+    const r = await provider.getCameraTiles({
+      deviceId: CAMERA,
+      includeHidden: true,
+      caller: CALLER,
+    })
+    if (r.unchanged) throw new Error('expected tiles')
+    expect(idsOf(r.tiles)).toContain(SENSOR)
+    expect(
+      r.tiles.find((t) => t.ref.kind === 'device' && t.ref.deviceId === SENSOR)?.notification,
+    ).toEqual({ shown: false, byDefault: false })
+    expect(r.tiles.every((t) => t.notification !== undefined)).toBe(true)
+  })
+
+  it('answers unchanged when nothing is newer than the client has', async () => {
+    const { provider } = world({ tileAt: 100 })
+    expect(
+      await provider.getCameraTiles({ deviceId: CAMERA, ifChangedSince: 100, caller: CALLER }),
+    ).toEqual({ unchanged: true })
+    const newer = await provider.getCameraTiles({
+      deviceId: CAMERA,
+      ifChangedSince: 99,
+      caller: CALLER,
+    })
+    expect(newer.unchanged).toBe(false)
+  })
+
+  it('a subject that is not an enabled user is refused, never an empty list', async () => {
+    const { provider } = world({ subject: null })
+    await expect(provider.getCameraTiles({ deviceId: CAMERA, caller: CALLER })).rejects.toThrow(
+      'device tiles are unavailable',
+    )
+  })
+})
+
+describe('getTiles', () => {
+  it('a device the subject cannot see is null, like an unknown one, in request order', async () => {
+    const { provider } = world()
+    const r = await provider.getTiles({
+      deviceIds: [SWITCH, OWNED_BY_OTHER, 12345, LOCK],
+      caller: CALLER,
+    })
+    if (r.unchanged) throw new Error('expected tiles')
+    expect(r.tiles.map((t) => (t === null ? null : t.authority))).toEqual([
+      SWITCH,
+      null,
+      null,
+      LOCK,
+    ])
+  })
+})
+
+describe('listSections', () => {
+  it('lists only what the subject sees: cameras, devices and rooms with their devices', async () => {
+    const { provider } = world()
+    const s = await provider.listSections({ caller: CALLER })
+    expect(s.cameras).toEqual([CAMERA])
+    // Hidden, disabled and someone else's are out.
+    expect(s.devices).toEqual([LOCK, SWITCH])
+    expect(s.locations).toEqual([{ id: 'r1', name: 'Yard', deviceIds: [CAMERA, LOCK] }])
+  })
+})
+
+describe('run a device tile', () => {
+  const lockRun = {
+    deviceId: CAMERA,
+    ref: { kind: 'device', deviceId: LOCK },
+    action: 'unlock',
+  } as const
+
+  it('runs the model call as the subject, observed, and returns the settled tile', async () => {
+    const { provider, ran } = world()
+    const r = await provider.run({ ...lockRun, caller: CALLER })
+    expect(r).toMatchObject({ status: 'ok', pending: false })
+    expect(ran).toEqual([{ cap: 'lock-control', method: 'unlock', input: { deviceId: LOCK } }])
+  })
+
+  it('a lock still moving is pending', async () => {
+    const { provider } = world({ lockState: 'moving' })
+    expect(await provider.run({ ...lockRun, caller: CALLER })).toMatchObject({
+      status: 'ok',
+      pending: true,
+    })
+  })
+
+  it('a device not linked to the camera is not-linked and nothing runs', async () => {
+    const { provider, ran } = world()
+    const r = await provider.run({
+      deviceId: CAMERA,
+      ref: { kind: 'device', deviceId: STRANGER },
+      action: 'turnOn',
+      caller: CALLER,
+    })
+    expect(r).toEqual({ status: 'refused', reason: 'not-linked' })
+    expect(ran).toEqual([])
+  })
+
+  it('a subject who may only view is no-access', async () => {
+    const { provider, ran } = world({ subject: { isAdmin: false, scopes: [...VIEW_ONLY] } })
+    const r = await provider.run({ ...lockRun, caller: CALLER })
+    expect(r).toEqual({ status: 'refused', reason: 'no-access' })
+    expect(ran).toEqual([])
+  })
+
+  it('a phone credential on a guarded tile needs the phone unlocked', async () => {
+    const { provider, ran } = world()
+    expect(await provider.run({ ...lockRun, caller: PHONE })).toEqual({
+      status: 'refused',
+      reason: 'phone-locked',
+    })
+    expect(ran).toEqual([])
+    expect(await provider.run({ ...lockRun, unlocked: true, caller: PHONE })).toMatchObject({
+      status: 'ok',
+    })
+    expect(ran).toHaveLength(1)
+  })
+
+  it('a phone credential on an unguarded tile needs no unlock', async () => {
+    const { provider } = world()
+    const r = await provider.run({
+      deviceId: CAMERA,
+      ref: { kind: 'device', deviceId: SWITCH },
+      action: 'turnOn',
+      caller: PHONE,
+    })
+    expect(r).toMatchObject({ status: 'ok' })
+  })
+
+  it.each([
+    'stale',
+    'invalid-value',
+    'unavailable',
+  ] as const)('the hero refusing %s reaches the caller and nothing runs', async (reason) => {
+    const { provider, ran } = world({ callRefusal: reason })
+    expect(await provider.run({ ...lockRun, caller: CALLER })).toEqual({
+      status: 'refused',
+      reason,
+    })
+    expect(ran).toEqual([])
+  })
+
+  it('a failing command is unavailable, logged with the camera deviceId', async () => {
+    const { provider, logs } = world({ commandThrows: true })
+    const r = await provider.run({
+      deviceId: CAMERA,
+      ref: { kind: 'device', deviceId: SWITCH },
+      action: 'turnOn',
+      caller: CALLER,
+    })
+    expect(r).toEqual({ status: 'refused', reason: 'unavailable' })
+    expect(logs.some((l) => JSON.stringify(l.tags) === JSON.stringify({ deviceId: CAMERA }))).toBe(
+      true,
+    )
+  })
+
+  it('runs a device directly when the tile is its own authority', async () => {
+    const { provider, ran } = world()
+    const r = await provider.run({
+      deviceId: SWITCH,
+      ref: { kind: 'device', deviceId: SWITCH },
+      action: 'turnOn',
+      caller: CALLER,
+    })
+    expect(r).toMatchObject({ status: 'ok' })
+    expect(ran).toHaveLength(1)
+  })
+
+  it('refuses a device the subject may not see, even directly', async () => {
+    const { provider, ran } = world()
+    const r = await provider.run({
+      deviceId: OWNED_BY_OTHER,
+      ref: { kind: 'device', deviceId: OWNED_BY_OTHER },
+      action: 'turnOn',
+      caller: CALLER,
+    })
+    expect(r).toEqual({ status: 'refused', reason: 'no-access' })
+    expect(ran).toEqual([])
+  })
+})
+
+describe('run an action tile', () => {
+  it('runs a linked action as the caller', async () => {
+    const { provider, actionRuns } = world()
+    const r = await provider.run({
+      deviceId: CAMERA,
+      ref: { kind: 'action', actionId: 'a-light' },
+      action: 'run',
+      caller: CALLER,
+    })
+    expect(r).toMatchObject({ status: 'ok' })
+    expect(actionRuns).toEqual([{ actionId: 'a-light', deviceId: CAMERA }])
+  })
+
+  it("another camera's action is not-linked; an action other than run is stale", async () => {
+    const { provider, actionRuns } = world()
+    expect(
+      await provider.run({
+        deviceId: CAMERA,
+        ref: { kind: 'action', actionId: 'a-gate' },
+        action: 'run',
+        caller: CALLER,
+      }),
+    ).toEqual({ status: 'refused', reason: 'not-linked' })
+    expect(
+      await provider.run({
+        deviceId: CAMERA,
+        ref: { kind: 'action', actionId: 'a-light' },
+        action: 'turnOn',
+        caller: CALLER,
+      }),
+    ).toEqual({ status: 'refused', reason: 'stale' })
+    expect(actionRuns).toEqual([])
+  })
+})
+
+describe('the notification default of a tile', () => {
+  const base = { cameraId: CAMERA }
+  it('follows the tile table, except a camera function switch which stays off', () => {
+    const lock = {
+      ...base,
+      caps: ['lock-control'],
+      info: { features: [], disabled: false, type: 'lock' },
+    }
+    const sensor = {
+      ...base,
+      caps: ['battery'],
+      info: { features: [], disabled: false, type: 'sensor' },
+    }
+    const ownSwitch = {
+      ...base,
+      caps: ['switch'],
+      info: { features: [], disabled: false, type: 'switch', parentDeviceId: CAMERA, role: 'pir' },
+    }
+    expect(tileShownByDefault(lock)).toBe(true)
+    expect(tileShownByDefault(sensor)).toBe(false)
+    expect(tileShownByDefault(ownSwitch)).toBe(false)
+  })
+})

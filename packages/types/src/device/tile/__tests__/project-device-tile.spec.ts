@@ -2,7 +2,11 @@ import * as fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { frameworkCatalogLookup } from '../../../i18n/framework-catalogs-node.js'
 import { tileIdentityOf } from '../tile-identity.js'
-import { projectDeviceTile, resolveDeviceTile } from '../project-device-tile.js'
+import {
+  projectDeviceTile,
+  projectLinkedActionTile,
+  resolveDeviceTile,
+} from '../project-device-tile.js'
 import { DeviceTileSchema } from '../tile-schema.js'
 import { resolveTileCall } from '../tile-sources.js'
 import { buildFixture, TILE_FIXTURES, type TileFixture } from './tile-fixtures.js'
@@ -198,5 +202,35 @@ describe('golden wire tiles', () => {
       frameworkCatalogLookup('it'),
     )
     expect(JSON.parse(JSON.stringify(wire))).toEqual(golden.find((g) => g.label === label)?.tile)
+  })
+})
+
+describe('projectLinkedActionTile', () => {
+  const tile = projectLinkedActionTile({
+    actionId: 'a-light',
+    name: 'Lights',
+    needsInput: true,
+    cameraId: 10,
+    at: 5,
+  })
+
+  it('is a ready scene under the camera that runs on one tap', () => {
+    expect(tile).toMatchObject({
+      ref: { kind: 'action', actionId: 'a-light' },
+      authority: 10,
+      kind: 'action',
+      role: 'scene',
+      state: 'ready',
+      glyph: 'action.scene',
+      guarded: false,
+      primary: { id: 'run', needsInput: true, local: false },
+    })
+  })
+
+  it('is a valid wire tile in the caller language', () => {
+    const wire = resolveDeviceTile(tile, frameworkCatalogLookup('it'))
+    expect(DeviceTileSchema.safeParse(wire).success).toBe(true)
+    expect(wire.stateText.text).toBe('Pronto')
+    expect(wire.primary?.label.text).toBe('Esegui')
   })
 })

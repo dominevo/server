@@ -220,6 +220,8 @@ export interface TileRequest {
   readonly authority: number
   readonly iconOverride?: IconKey | undefined
   readonly notification?: TileNotification | undefined
+  /** A linked action's own name and whether it asks for input: an action is no device, nothing is read for it. */
+  readonly action?: { readonly name: string; readonly needsInput: boolean } | undefined
 }
 export const TileRequestSchema: z.ZodType<TileRequest> = z.object({
   deviceId: z.number().int().nonnegative(),
@@ -227,6 +229,7 @@ export const TileRequestSchema: z.ZodType<TileRequest> = z.object({
   authority: z.number().int().nonnegative(),
   iconOverride: IconKeySchema.optional(),
   notification: TileNotificationSchema.optional(),
+  action: z.object({ name: z.string(), needsInput: z.boolean() }).optional(),
 })
 
 /** Why a tile action was not turned into a call. */

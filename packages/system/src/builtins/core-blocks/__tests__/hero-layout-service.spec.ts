@@ -311,6 +311,45 @@ describe('hero-layout tiles (planning#1282)', () => {
     expect(tile?.stateText.key).toMatch(/^vocab:hero\./)
   })
 
+  it('a camera linked action is a ready scene tile under the camera, and nothing is read for it', async () => {
+    let reads = 0
+    const reader: Partial<HeroLayoutReader> = {
+      device: async () => {
+        reads += 1
+        return null
+      },
+    }
+    const [tile] = await service(reader).getTiles({
+      items: [
+        {
+          deviceId: 10,
+          ref: { kind: 'action', actionId: 'a-light' },
+          authority: 10,
+          action: { name: 'Lights', needsInput: false },
+        },
+      ],
+      locale: 'en',
+    })
+    expect(tile).toMatchObject({
+      ref: { kind: 'action', actionId: 'a-light' },
+      authority: 10,
+      kind: 'action',
+      state: 'ready',
+      name: 'Lights',
+      guarded: false,
+      primary: { id: 'run', needsInput: false },
+    })
+    expect(reads).toBe(0)
+  })
+
+  it('an action request without its name is no tile', async () => {
+    const [tile] = await service({}).getTiles({
+      items: [{ deviceId: 10, ref: { kind: 'action', actionId: 'a' }, authority: 10 }],
+      locale: 'en',
+    })
+    expect(tile).toBeNull()
+  })
+
   it('an unknown device and a failed read are both a null tile, the failure logged with the device', async () => {
     const logs: Logged[] = []
     const reader: Partial<HeroLayoutReader> = {
