@@ -405,3 +405,10 @@ on the native one and keeps opening the web Admin from the other. Both are `admi
   The app is in the drawer as "Admin app" for an administrator. A hub whose `dist/rn-app` is not
   built declares only the web Admin; a rebuilt bundle changes `entry.version`, so the viewer fetches
   it again without a package version bump.
+
+## A live picture without WebRTC
+
+A native surface that cannot run WebRTC reads a camera through the gated `live` plane of the
+stream-broker (session, then a latest-frame long-poll). See `docs/architecture/data-planes.md`
+("A gated live picture for a watch") for the wire and `D1186` for why every live-media plane runs
+the WebRTC check per request.

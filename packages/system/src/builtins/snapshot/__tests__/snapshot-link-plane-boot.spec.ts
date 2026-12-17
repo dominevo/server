@@ -54,9 +54,17 @@ function makeLogger(): IScopedLogger {
   } as unknown as IScopedLogger
 }
 
+interface ServedPlane {
+  readonly prefix: string
+  readonly access: string
+  readonly deviceGate?: string
+}
+
 interface Harness {
   readonly provider: ISnapshotProvider
   readonly servedPrefixes: () => readonly string[]
+  /** Every plane served, with the options it was served under. */
+  readonly servedPlanes: () => readonly ServedPlane[]
   readonly store: Record<string, unknown>
   /** Flip the settings store from "not answering" to answering. */
   readonly bringStoreUp: () => void
@@ -70,6 +78,7 @@ interface Harness {
 async function makeHarness(storeUpAtInit: boolean): Promise<Harness> {
   const store: Record<string, unknown> = {}
   const served: string[] = []
+  const planes: ServedPlane[] = []
   let up = storeUpAtInit
 
   const ctx = {
@@ -80,8 +89,13 @@ async function makeHarness(storeUpAtInit: boolean): Promise<Harness> {
     dataDir: freshSnapshotDataDir(),
     kernel: { localNodeId: 'hub', devices: {} as never },
     dataPlane: {
-      serve: vi.fn(async (args: { prefix: string; access: string; handler: DataPlaneHandler }) => {
+      serve: vi.fn(async (args: ServedPlane & { handler: DataPlaneHandler }) => {
         served.push(args.prefix)
+        planes.push({
+          prefix: args.prefix,
+          access: args.access,
+          ...(args.deviceGate !== undefined ? { deviceGate: args.deviceGate } : {}),
+        })
         return {
           baseUrl: 'http://127.0.0.1:0',
           prefix: args.prefix,
@@ -139,12 +153,24 @@ async function makeHarness(storeUpAtInit: boolean): Promise<Harness> {
   return {
     provider: first.provider,
     servedPrefixes: () => served,
+    servedPlanes: () => planes,
     store,
     bringStoreUp: () => {
       up = true
     },
   }
 }
+
+describe('snapshot media plane — the live-media gate', () => {
+  it('is served behind the WebRTC live-view check, and the signed link plane is not', async () => {
+    const h = await makeHarness(true)
+    const media = h.servedPlanes().find((p) => p.prefix === 'media')
+    expect(media).toMatchObject({ access: 'viewer', deviceGate: 'live-media' })
+    // The link plane is public by design (its signature is the authorisation): a gated public
+    // plane is refused by the facility, so it must never carry the gate.
+    expect(h.servedPlanes().find((p) => p.prefix === 'link')?.deviceGate).toBeUndefined()
+  })
+})
 
 describe('snapshot link plane — the settings store is not ready at init', () => {
   it('serves the link plane on a LATER getSnapshotLinks instead of never', async () => {

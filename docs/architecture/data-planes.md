@@ -149,40 +149,31 @@ A link is a bearer of its own: it stays valid until it expires (2-12 h) even aft
 blocked or removed, the same trade-off as D720. A REMOVED item stops serving at once, because the
 delegated file and subtitle handlers look the item up on every request.
 
-## A signed JPEG live link for a watch or a widget: stream-broker `jpeg`
+## A gated live picture for a watch: stream-broker `live` (D1186)
 
-A surface that cannot run WebRTC (a watch, a widget, a notification extension) asks for a camera's
-low-rate picture as plain JPEGs. `cameraStreams.getJpegLiveGrant({ deviceId, slot = 'low', width =
-320, fps = 2, liveIntent? })` returns `{ url, expiresAt, slot, width, fps, liveIntent }`; `url` is a
-root-relative path on the `public` stream-broker plane `/addon/stream-broker/jpeg/<deviceId>.jpg?slot&w&fps[&intent=1]&exp&sig`.
-The method sits on the device-scope `camera-streams` cap (role `device`, access `view`), not on the
-system-scope `stream-broker` cap: a device grant can never reach a system-scope method, so there a
-scoped user could not have minted one. The signature is the snapshot link plane's (`signExpiringUrl`,
-`?exp&sig`, expiry rounded up to a minute so a re-mint is byte-identical, one `404` for every
-refusal) over `(device, slot, width, fps, liveIntent)`; the secret is a stream-broker hidden-state
-secret (`secretStatePaths`, keychain), never the snapshot addon's.
+A surface that cannot run WebRTC (a watch, a widget, a notification extension) reads a camera's
+picture from the `live` plane: `viewer` access, `deviceExtension: true`, `deviceGate: 'live-media'`.
+`deviceGate` is a data-plane option: the hub runs the WebRTC live-view check
+(`webrtcSession.createSession` for the camera in the path) on every request, with its own rate
+bucket; refusal and unknown camera are one 404, and a gated plane declared `public` is refused. The
+snapshot `media` plane carries the same gate.
 
-The holder polls `GET <url>&after=<seq>` (or `If-None-Match: "<seq>"`). One request is one frame, no
-multipart: it is answered at once with the newest frame past `after`, otherwise it parks up to 8 s
-for the next one, then `304` (`204` for a poller holding nothing). `ETag` and `X-Frame-Seq` carry
-the sequence. A producer that ends answers `503`; a refusal answers `503` with
-`X-Jpeg-Live-Refusal: battery-asleep | battery-unavailable | source-unavailable | producer-failed`
-and `Retry-After`, or `404` for a camera with no slot.
+Wire (`@dominevo/types/client`, `watch-live-protocol`): `POST /<deviceId>/session {client, slot, w,
+fps, intent}` answers `{sid, w, fps, slot, ladder, keepaliveMs: 15000, pollMs: 8000, poster}`
+(widths 240/320/480 snapped up, fps 1/2/4 snapped down, default 320 at 2); `PATCH` renegotiates,
+`DELETE` closes. `GET /<deviceId>/frame?sid[&after=<seq>]` answers at once with the newest frame
+when there is no `after`, otherwise parks up to `pollMs` and answers `204` with the unchanged
+`X-Frame-Seq`. Timestamps are integer epoch ms, every answer is `no-store`, a gone or foreign sid is
+`410`, and a refusal carries `X-Live-Refusal`, `Retry-After` on 429/503 and `wakeable` on a sleeping
+battery camera (woken only by `intent: 'play'`). A newer session of the same client and a newer
+poll on the same sid supersede the older; an idle session expires after 15 s.
 
-The producer is `EgressTranscodeManager.acquireJpegFrames`, the third in-process transport next to
-`acquireFragments`: ONE ffmpeg child per `(device, slot, width, fps)` (`fps` + `scale` + `mjpeg` to
-`image2pipe`), refcounted through the same `releaseEgressTranscode`, keeping only the newest JPEG and
-a sequence (no queue: a slow poller is served the newest picture, never a backlog; D9/D18 hold, no
-frame leaves the process). The plane holds one lease per key and releases it after 10 s with no poll
-and no parked poller. A sleeping battery camera is refused unless the link was minted with
-`liveIntent` (signed, so a holder cannot add it); only then is it woken, through
-`wakeBatteryDeviceOnPlay`. Each acquire, release and refusal logs with `tags: { deviceId }`.
-
-The ffmpeg budget is two children per camera and twelve per node (`jpeg-live-limits.ts`), counted
-before the admission gate and including children still starting; beyond it the request is refused
-`503` with `X-Jpeg-Live-Refusal: capacity`. A poller that closes its connection frees its parked
-waiter at once, and a peer that does not take a frame within 10 s is destroyed. The signature is
-checked before the method (`404` before `405`).
+The producer is still `acquireJpegFrames` (one ffmpeg child per `(device, slot, width, fps)`,
+latest frame only, budget two per camera and twelve per node). A session holds one reference; a peer
+that does not take a frame within 10 s is cut (D447). Open sessions count as live viewers
+(`jpeg-watch`). A camera whose source is on another node is produced there: `offerJpegRelay` returns
+a node-stream offer, the hub opens it (`ctx.nodeStreams`) and mirrors length-prefixed JPEGs into a
+plane, skipping any frame the link has not drained.
 
 ## Streaming
 
