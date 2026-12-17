@@ -7,13 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A notifier group's look image is stored in the artifact store (upload, https import, crop, preset, clear on the notification-groups cap); the old image format is still read
+
 ## [0.1.169] - 2026-12-17
 
 ### Changed
 
 - The device-history API gains recordCapSamples (a device records a trail of past readings at their own times); a personal-device report carries a batch of locations.
 - Added notification-groups: an administrator posts to a notifier group from outside, with the same send limits as buckets, a 30-day post history and a look presets catalogue
-- A notifier group's look image is stored in the artifact store (upload, https import, crop, preset, clear on the notification-groups cap); the old image format is still read
 
 ## [0.1.168] - 2026-12-17
 
