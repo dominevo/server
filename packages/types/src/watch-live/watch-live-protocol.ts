@@ -94,7 +94,7 @@ export type WatchLiveSession = z.infer<typeof WatchLiveSessionSchema>
 
 /** The wire reasons of a refusal, as the viewer must act on them. */
 export const WATCH_LIVE_REFUSAL_REASONS = [
-  // 401 — the credential. revoked | scope | invalid: pair again. expired | rotated: refresh, retry.
+  // 401 — the credential. revoked | scope | invalid | expired: pair again. rotated: retry once with the newer token the last rotation returned (pair again if there is none).
   'revoked',
   'scope',
   'invalid',
