@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.70] - 2026-12-17
+
 ### Changed
 
 - An app delivery's still and GIF can be fetched at a smaller width with ?w=<px> (64 to 1280), a HEAD on a delivery's media answers its size, and each media carries its size to the push.
