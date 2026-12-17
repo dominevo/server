@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1799 of 1814 methods.
+ * Coverage: 1803 of 1818 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -503,6 +503,10 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceStateRefresh.refresh": "Re-read a device's state from the source now.",
   "deviceStateRefresh.resubscribe": "Re-establish a device's live state subscription.",
   "deviceStatus.getStatus": "The device's current status as reported by this capability; null when unknown.",
+  "deviceTiles.getCameraTiles": "The tiles a camera shows in its notification: the linked actions then the linked devices, in stored order. notification is on each tile only with includeHidden.",
+  "deviceTiles.getTiles": "The tiles of many devices in one call, in request order.",
+  "deviceTiles.listSections": "The cameras, the other devices and the rooms the caller may see, as ids.",
+  "deviceTiles.run": "Run one action of a tile as the caller. deviceId is the tile's authority.",
   "deviceTransitions.getStatus": "The status of the device transitions tracker.",
   "deviceTransitions.getTransition": "Fetch one stored command by id; null when absent (a derived change has no stored row).",
   "deviceTransitions.listLockPrincipals": "The users a lock has been seen to name, newest first (planning#1234): the rule editor's picker. Read from the lock-operations ledger device-history keeps for every provider, so it answers for a lock that was never asked for its user table and never wakes one. complete is false when the scan stopped at its bound with older rows unread. An answered empty list means no one has operated this lock yet; a failed read is an error, never an empty list.",

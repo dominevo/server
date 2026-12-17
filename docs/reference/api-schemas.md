@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1457 shared schemas.**
+**1462 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -1125,7 +1125,7 @@ Enum: `"ha" \| "addon" \| "imported"`
 ### `CameraControlEntrySchema`
 
 - `{ kind: "action"; actionId: string; name: string; needsInput: boolean; notification?: CameraControlNotificationSchema }`
-- `{ kind: "device"; deviceId: number; name: string; family: CameraControlFamilySchema; ik: <custom>; state: { known: true; value: string } \| { known: false }; control: { kind: "toggle" \| "lock" \| "press" \| "run"; actionId: string; label: string } \| null; confirm: boolean; notification?: CameraControlNotificationSchema }`
+- `{ kind: "device"; deviceId: number; name: string; family: CameraControlFamilySchema; ik: <custom>; state: { known: true; value: string } \| { known: false }; control: { kind: "toggle" \| "lock" \| "press" \| "run"; actionId: string; label: string } \| null; confirm: boolean; guarded: boolean; notification?: CameraControlNotificationSchema }`
 
 ### `CameraControlFamilySchema`
 
@@ -2340,6 +2340,16 @@ Enum: `"open" \| "closed"`
 - `unknown?`: `true`
 - `lastSeenAt?`: `number`
 - `missingSecrets?`: `string[]`
+
+### `DeviceTilesBatchResultSchema`
+
+- `{ unchanged: false; tiles: ({ v: 1; ref: { kind: "device"; deviceId: number } \| { kind: "action"; actionId: string }; authority: number; kind: "light" \| "switch" \| "fan" \| "heater" \| "siren" \| "lock" \| "cover" \| "valve" \| "climate" \| "alarm" \| "action" \| "vacuum" \| "mower" \| "media" \| "sensor-binary" \| "sensor-measurement" \| "camera" \| "generic"; role: string; state: string; tone: "success" \| "warning" \| "danger" \| "primary" \| "info" \| "muted"; animation: "none" \| "pulse" \| "spin"; glyph: "light.light" \| "switch.plug" \| "fan.fan" \| "heater.heater" \| "siren.siren" \| "lock.lock" \| "cover.shutter" \| "cover.blind" \| "cover.curtain" \| "cover.awning" \| "cover.window" \| "cover.garage" \| "cover.gate" \| "cover.door" \| "valve.valve" \| "climate.climate" \| "alarm.alarm" \| "action.button" \| "action.scene" \| "action.script" \| "vacuum.vacuum" \| "mower.mower" \| "media.media" \| "sensor-binary.leak" \| "sensor-binary.smoke" \| "sensor-binary.contact" \| "sensor-binary.motion" \| "sensor-measurement.temperature" \| "camera.camera" \| "generic.generic"; icon: <custom>; iconOverridden: boolean; name: string; stateText: { key: string; params: Record<string, string>; text: string }; value: { key: string; params: Record<string, string>; text: string } \| null; stateAssumed: boolean; primary: { id: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot"; label: {…}; confirm: "unlock" \| "disarm" \| "garage-open" \| null; needsInput: boolean; local: boolean } \| null; primaryGated: boolean; secondary: ({ type: "level"; value: number \| null; step: number } \| { type: "speed"; value: number \| null; steps: number \| null } \| { type: "position"; value: number \| null; canStop: boolean } \| { type: "setpoint"; value: number \| null; unit: "°C" \| "°F"; min: number; max: number; step: number } \| { type: "modes"; current: string \| null; options: {…}[] })[]; guarded: boolean; notification?: { shown: boolean; byDefault: boolean }; at: number } \| null)[]; at: number }`
+- `{ unchanged: true }`
+
+### `DeviceTilesResultSchema`
+
+- `{ unchanged: false; tiles: ({ v: 1; ref: { kind: "device"; deviceId: number } \| { kind: "action"; actionId: string }; authority: number; kind: "light" \| "switch" \| "fan" \| "heater" \| "siren" \| "lock" \| "cover" \| "valve" \| "climate" \| "alarm" \| "action" \| "vacuum" \| "mower" \| "media" \| "sensor-binary" \| "sensor-measurement" \| "camera" \| "generic"; role: string; state: string; tone: "success" \| "warning" \| "danger" \| "primary" \| "info" \| "muted"; animation: "none" \| "pulse" \| "spin"; glyph: "light.light" \| "switch.plug" \| "fan.fan" \| "heater.heater" \| "siren.siren" \| "lock.lock" \| "cover.shutter" \| "cover.blind" \| "cover.curtain" \| "cover.awning" \| "cover.window" \| "cover.garage" \| "cover.gate" \| "cover.door" \| "valve.valve" \| "climate.climate" \| "alarm.alarm" \| "action.button" \| "action.scene" \| "action.script" \| "vacuum.vacuum" \| "mower.mower" \| "media.media" \| "sensor-binary.leak" \| "sensor-binary.smoke" \| "sensor-binary.contact" \| "sensor-binary.motion" \| "sensor-measurement.temperature" \| "camera.camera" \| "generic.generic"; icon: <custom>; iconOverridden: boolean; name: string; stateText: { key: string; params: Record<string, string>; text: string }; value: { key: string; params: Record<string, string>; text: string } \| null; stateAssumed: boolean; primary: { id: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot"; label: {…}; confirm: "unlock" \| "disarm" \| "garage-open" \| null; needsInput: boolean; local: boolean } \| null; primaryGated: boolean; secondary: ({ type: "level"; value: number \| null; step: number } \| { type: "speed"; value: number \| null; steps: number \| null } \| { type: "position"; value: number \| null; canStop: boolean } \| { type: "setpoint"; value: number \| null; unit: "°C" \| "°F"; min: number; max: number; step: number } \| { type: "modes"; current: string \| null; options: {…}[] })[]; guarded: boolean; notification?: { shown: boolean; byDefault: boolean }; at: number })[]; at: number }`
+- `{ unchanged: true }`
 
 ### `DeviceTokenMintInputSchema`
 
@@ -4096,22 +4106,22 @@ Enum: `"queued" \| "running" \| "done" \| "failed" \| "cancelled"`
 - `progress?`: `JobProgressSchema \| null`
 - `failure?`: `JobFailureSchema \| null`
 
-### `JpegRelayOfferInputSchema`
+### `JpegLiveGrantRequestSchema`
 
 - `deviceId`: `number`
+- `slot?`: `CamProfileSchema = "low"`
+- `width?`: `number = 320`
+- `fps?`: `number = 2`
+- `liveIntent?`: `boolean`
+
+### `JpegLiveGrantSchema`
+
+- `url`: `string`
+- `expiresAt`: `number`
 - `slot`: `CamProfileSchema`
 - `width`: `number`
 - `fps`: `number`
 - `liveIntent`: `boolean`
-
-### `JpegRelayOfferReplySchema`
-
-- `{ status: "offer"; offer: { offerId: string; nodeId: string; addonId: string; purpose: string; expiresAtMs: number } }`
-- `{ status: "refused"; reason: JpegRelayRefusalReasonSchema; detail: string }`
-
-### `JpegRelayRefusalReasonSchema`
-
-Enum: `"battery-asleep" \| "battery-unavailable" \| "no-source" \| "source-unavailable" \| "producer-failed" \| "capacity"`
 
 ### `KeychainAdminSecretSchema`
 
@@ -9703,6 +9713,27 @@ Enum: `"jwt-signing-key"`
 ### `TestConnectionStatusEnum`
 
 Enum: `"validated" \| "rejected" \| "inconclusive" \| "unsupported"`
+
+### `TileLocationSchema`
+
+- `id`: `string`
+- `name`: `string`
+- `deviceIds`: `number[]`
+
+### `TileRunRefusalSchema`
+
+Enum: `"not-linked" \| "no-access" \| "phone-locked" \| "stale" \| "invalid-value" \| "unavailable"`
+
+### `TileRunResultSchema`
+
+- `{ status: "ok"; tile: { v: 1; ref: { kind: "device"; deviceId: number } \| { kind: "action"; actionId: string }; authority: number; kind: "light" \| "switch" \| "fan" \| "heater" \| "siren" \| "lock" \| "cover" \| "valve" \| "climate" \| "alarm" \| "action" \| "vacuum" \| "mower" \| "media" \| "sensor-binary" \| "sensor-measurement" \| "camera" \| "generic"; role: string; state: string; tone: "success" \| "warning" \| "danger" \| "primary" \| "info" \| "muted"; animation: "none" \| "pulse" \| "spin"; glyph: "light.light" \| "switch.plug" \| "fan.fan" \| "heater.heater" \| "siren.siren" \| "lock.lock" \| "cover.shutter" \| "cover.blind" \| "cover.curtain" \| "cover.awning" \| "cover.window" \| "cover.garage" \| "cover.gate" \| "cover.door" \| "valve.valve" \| "climate.climate" \| "alarm.alarm" \| "action.button" \| "action.scene" \| "action.script" \| "vacuum.vacuum" \| "mower.mower" \| "media.media" \| "sensor-binary.leak" \| "sensor-binary.smoke" \| "sensor-binary.contact" \| "sensor-binary.motion" \| "sensor-measurement.temperature" \| "camera.camera" \| "generic.generic"; icon: <custom>; iconOverridden: boolean; name: string; stateText: { key: string; params: Record<string, string>; text: string }; value: { key: string; params: Record<string, string>; text: string } \| null; stateAssumed: boolean; primary: { id: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot"; label: {…}; confirm: "unlock" \| "disarm" \| "garage-open" \| null; needsInput: boolean; local: boolean } \| null; primaryGated: boolean; secondary: ({ type: "level"; value: number \| null; step: number } \| { type: "speed"; value: number \| null; steps: number \| null } \| { type: "position"; value: number \| null; canStop: boolean } \| { type: "setpoint"; value: number \| null; unit: "°C" \| "°F"; min: number; max: number; step: number } \| { type: "modes"; current: string \| null; options: {…}[] })[]; guarded: boolean; notification?: { shown: boolean; byDefault: boolean }; at: number } \| null; pending: boolean }`
+- `{ status: "refused"; reason: TileRunRefusalSchema }`
+
+### `TileSectionsSchema`
+
+- `cameras`: `number[]`
+- `devices`: `number[]`
+- `locations`: `TileLocationSchema[]`
 
 ### `TimedRunOptionsSchema`
 

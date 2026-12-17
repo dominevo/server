@@ -98,6 +98,7 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "device-state",
   "device-state-refresh",
   "device-status",
+  "device-tiles",
   "device-transitions",
   "dishwasher",
   "display-palette",

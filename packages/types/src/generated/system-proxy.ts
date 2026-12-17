@@ -35,6 +35,7 @@ import type { deviceHistoryCapability } from '../capabilities/device-history.cap
 import type { deviceManagerCapability } from '../capabilities/device-manager.cap.js'
 import type { deviceProviderCapability } from '../capabilities/device-provider.cap.js'
 import type { deviceStateCapability } from '../capabilities/device-state.cap.js'
+import type { deviceTilesCapability } from '../capabilities/device-tiles.cap.js'
 import type { displayPaletteCapability } from '../capabilities/display-palette.cap.js'
 import type { egressRoutesCapability } from '../capabilities/egress-routes.cap.js'
 import type { faceGalleryCapability } from '../capabilities/face-gallery.cap.js'
@@ -130,6 +131,7 @@ export interface SystemProxy {
   readonly deviceManager: Pick<InferProvider<typeof deviceManagerCapability>, 'allocateDeviceId' | 'migrateDevice' | 'repairMigrationSecrets' | 'registerDevice' | 'removeDevice' | 'persistConfig' | 'renderDeviceTemplates' | 'checkDeviceTemplates' | 'getRoleDisplayDefaults' | 'setRoleDisplayDefaults' | 'listIdentityCandidates' | 'confirmIdentityLink' | 'dismissIdentityLink' | 'unlinkIdentity' | 'relinkIdentity' | 'ensureRoom' | 'listRooms' | 'updateRoom' | 'deleteRoom' | 'listAreas' | 'ensureArea' | 'updateArea' | 'deleteArea' | 'listLocations' | 'addLocation' | 'removeLocation' | 'renameLocation' | 'listLocationIcons' | 'setLocationIcon' | 'listLocationDescriptions' | 'setLocationDescription' | 'listSiteZones' | 'setSiteZone' | 'removeSiteZone' | 'renameSiteZone' | 'setLocationZone' | 'listPersistedByAddon' | 'listAll' | 'search' | 'getChildren' | 'getChildrenBatch' | 'getLinkedDevicesBatch' | 'listDeletedSince' | 'cleanupDeletedDevicesData' | 'removeByIntegration' | 'getBindingsBatch' | 'getAllBindings' | 'listDeviceIdsByCaps' | 'listWrappersForCap' | 'listBindableCapsForDeviceType' | 'discoverDevices' | 'adoptDevice' | 'getCreationSchema' | 'createDevice' | 'testCreationField' | 'adoptionListCandidateFilters' | 'adoptionListCandidates' | 'adoptionRefresh' | 'adoptionAdopt' | 'adoptionRelease' | 'adoptionStartJob' | 'adoptionListJobs' | 'adoptionCancelJob' | 'adoptionGetMode' | 'adoptionSetMode' | 'adoptionListRecords' | 'adoptionResync' | 'discoveryProviders' | 'discoverAllProviders' | 'discoverProvider' | 'listDiscoveryProposals' | 'dismissDiscoveryProposal' | 'reportDiscoveryObservations' | 'runDiscoverySweep' | 'providerCreationType' | 'providerDiscoveryParamsSchema' | 'getDeviceStatusAggregateBatch'>
   readonly deviceProvider: Pick<InferProvider<typeof deviceProviderCapability>, 'start' | 'stop' | 'getStatus' | 'getDevices' | 'reloadDevice' | 'supportsDiscovery' | 'discoverDevices' | 'getDiscoveryModes' | 'classifyDiscoveryHits' | 'getDiscoveryParamsSchema' | 'getManualCreationType' | 'adoptDiscoveredDevice' | 'supportsManualCreation' | 'getChildCreationSchema' | 'createDevice' | 'testCreationField'>
   readonly deviceState: Pick<InferProvider<typeof deviceStateCapability>, 'getAllSnapshots' | 'listClaims'>
+  readonly deviceTiles: Pick<InferProvider<typeof deviceTilesCapability>, 'getTiles' | 'getCameraTiles' | 'listSections' | 'run'>
   readonly displayPalette: Pick<InferProvider<typeof displayPaletteCapability>, 'getPalette' | 'listPresets' | 'setPalette'>
   readonly egressRoutes: Pick<InferProvider<typeof egressRoutesCapability>, 'listRoutes' | 'upsertRoute' | 'deleteRoute' | 'resolveNordPreset' | 'getRuntime' | 'listRuntimes' | 'refreshRoutes' | 'testRoute' | 'restartRoute' | 'acquire' | 'importRoute'>
   readonly faceGallery: Pick<InferProvider<typeof faceGalleryCapability>, 'listIdentities' | 'createIdentity' | 'renameIdentity' | 'deleteIdentity' | 'listIdentitySamples' | 'auditIdentitySamples' | 'removeSample' | 'moveIdentitySample' | 'getFaceMedia' | 'assignFace' | 'unassignFace' | 'deleteFace' | 'assignFaces' | 'unassignFaces' | 'suggestFaceClusters'>
@@ -582,6 +584,13 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
   const deviceStateInterface = {
     getAllSnapshots: (input?: unknown) => dispatch('deviceState', 'getAllSnapshots', 'query', input),
     listClaims: (input?: unknown) => dispatch('deviceState', 'listClaims', 'query', input),
+  }
+
+  const deviceTilesInterface = {
+    getTiles: (input?: unknown) => dispatch('deviceTiles', 'getTiles', 'query', input),
+    getCameraTiles: (input?: unknown) => dispatch('deviceTiles', 'getCameraTiles', 'query', input),
+    listSections: (input?: unknown) => dispatch('deviceTiles', 'listSections', 'query', input),
+    run: (input?: unknown) => dispatch('deviceTiles', 'run', 'mutation', input),
   }
 
   const displayPaletteInterface = {
@@ -1431,6 +1440,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     deviceManager: deviceManagerInterface,
     deviceProvider: deviceProviderInterface,
     deviceState: deviceStateInterface,
+    deviceTiles: deviceTilesInterface,
     displayPalette: displayPaletteInterface,
     egressRoutes: egressRoutesInterface,
     faceGallery: faceGalleryInterface,

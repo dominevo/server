@@ -8,7 +8,7 @@ import { EventCategory } from '../enums/event-category.js'
 
 /**
  * THE cap vocabulary (D920), projected from the declarations of every
- * `*.cap.ts` (D1050): 246 caps (116 device, 130 system).
+ * `*.cap.ts` (D1050): 247 caps (116 device, 131 system).
  * Device caps in their declared picker order, then system caps by name.
  */
 export const CAP_VOCABULARY: CapVocabularyMap = {
@@ -7879,6 +7879,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   'device-state': {
     scope: 'system',
     notOperatorFacing: 'the runtime-state mirror every trigger already reads through',
+  },
+  'device-tiles': {
+    scope: 'system',
+    notOperatorFacing: 'what a small surface draws and taps (notification, watch, widget): a person taps it, it is not an automation step',
   },
   'display-palette': {
     scope: 'system',

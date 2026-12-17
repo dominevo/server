@@ -1385,6 +1385,18 @@ export const useDeviceStateRefreshResubscribe: typeof trpc.deviceStateRefresh.re
 /** Generated alias around `trpc.deviceStatus.getStatus.useQuery`. */
 export const useDeviceStatusGetStatus: typeof trpc.deviceStatus.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.deviceStatus.getStatus.useQuery)
 
+/** Generated alias around `trpc.deviceTiles.getTiles.useQuery`. */
+export const useDeviceTilesGetTiles: typeof trpc.deviceTiles.getTiles.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.getTiles.useQuery)
+
+/** Generated alias around `trpc.deviceTiles.getCameraTiles.useQuery`. */
+export const useDeviceTilesGetCameraTiles: typeof trpc.deviceTiles.getCameraTiles.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.getCameraTiles.useQuery)
+
+/** Generated alias around `trpc.deviceTiles.listSections.useQuery`. */
+export const useDeviceTilesListSections: typeof trpc.deviceTiles.listSections.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.listSections.useQuery)
+
+/** Generated alias around `trpc.deviceTiles.run.useMutation`. */
+export const useDeviceTilesRun: typeof trpc.deviceTiles.run.useMutation = /*#__PURE__*/ alias(() => trpc.deviceTiles.run.useMutation)
+
 /** Generated alias around `trpc.deviceTransitions.listTransitions.useQuery`. */
 export const useDeviceTransitionsListTransitions: typeof trpc.deviceTransitions.listTransitions.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTransitions.listTransitions.useQuery)
 

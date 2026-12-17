@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 711 methods carry a device reference, of which
- * 241 are on SYSTEM-scope caps.
+ * Coverage: 714 methods carry a device reference, of which
+ * 244 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -220,6 +220,9 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'deviceStateRefresh.refresh': [{ name: "deviceId", form: "single", optional: false }, { name: "deviceIds", form: "array", optional: false }] as const,
   'deviceStateRefresh.resubscribe': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceStatus.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'deviceTiles.getCameraTiles': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'deviceTiles.getTiles': [{ name: "deviceIds", form: "array", optional: false }] as const,
+  'deviceTiles.run': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceTransitions.getTransition': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceTransitions.listLockPrincipals': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceTransitions.listTransitions': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -845,6 +848,9 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "deviceState.patchOwnedFields",
   "deviceState.releaseClaim",
   "deviceState.setCapSlice",
+  "deviceTiles.getCameraTiles",
+  "deviceTiles.getTiles",
+  "deviceTiles.run",
   "faceGallery.getFaceByTrack",
   "faceGallery.listRecentFaces",
   "fanPresets.applyPreset",
