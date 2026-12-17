@@ -95,6 +95,7 @@ export const MEDIA_SLICE: Record<string, unknown> = {
   state: 'playing',
   stateSource: 'reported',
   assumedFields: [],
+  keys: [],
   volumeLevel: 40,
   isMuted: false,
   source: 'HDMI 1',

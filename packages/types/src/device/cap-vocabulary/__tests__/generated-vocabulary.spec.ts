@@ -285,6 +285,7 @@ const ADDED_EXCUSES: Readonly<Record<string, readonly string[]>> = {
   switch: ['powerCycle'],
   'timed-run': ['setSettings'],
   'pipeline-analytics': ['setTrackFavourite'],
+  'media-player': ['sendKey'],
 }
 
 /** The entry with the listed method excuses taken out. */

@@ -20,6 +20,7 @@ export function emptyEchoStatus(state: MediaPlayerState, now: number): MediaPlay
     state,
     stateSource: 'reported',
     assumedFields: [],
+    keys: [],
     volumeLevel: null,
     isMuted: null,
     muteReadback: false,

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The media-player status now carries a content id and an idle reason (both always empty for an Echo)
+- Echo media-player status carries the new empty key list
 
 ## [0.1.5] - 2026-12-05
 

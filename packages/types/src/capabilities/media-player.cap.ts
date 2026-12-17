@@ -6,6 +6,7 @@ import {
   optionalMethod,
 } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
+import { RemoteRoleSchema } from '../remote/remote-roles.js'
 import { REMOTE_SOURCE_KINDS } from '../remote/remote-sources.js'
 import { readingMeta } from '../units/quantity.js'
 /**
@@ -142,6 +143,12 @@ export const MediaPlayerStatusSchema = z.object({
       }),
     )
     .optional(),
+  /**
+   * The keys (remote roles) a NATIVE driver really accepts through `sendKey`. A
+   * remote's bound keys are not listed here: `listKeys` answers the union.
+   * Pair with `DeviceFeature.MediaPlayerKeys`.
+   */
+  keys: z.array(RemoteRoleSchema).default([]),
   /** Currently-playing media info. Null when nothing is playing. */
   currentMedia: MediaInfoSchema.nullable(),
   /** Current playback position in ms. Null when not seekable or
@@ -168,6 +175,17 @@ export const MediaPlayerStatusSchema = z.object({
 })
 
 export type MediaPlayerStatus = z.infer<typeof MediaPlayerStatusSchema>
+
+/** What `sendKey` answers: an expected refusal is a value, never a throw. */
+export const MediaPlayerKeyResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('sent'), sends: z.number().int().min(1) }),
+  z.object({
+    status: z.literal('refused'),
+    reason: z.enum(['unsupported-key', 'action-failed']),
+    detail: z.string().optional(),
+  }),
+])
+export type MediaPlayerKeyResult = z.infer<typeof MediaPlayerKeyResultSchema>
 
 /** The most steps one volume / channel step call takes (the remote's repeat bound, D964). */
 export const MEDIA_PLAYER_MAX_STEPS = 50
@@ -494,6 +512,28 @@ export const mediaPlayerCapability = {
         ],
       },
     ),
+    /**
+     * Press a key by its remote role (arrows, ok, back, a digit, a colour, a `custom:<key>` button).
+     * An unsupported key is `refused`, never a throw.
+     */
+    sendKey: optionalMethod(
+      z.object({
+        deviceId: z.number().int().nonnegative(),
+        key: RemoteRoleSchema,
+        repeat: z.number().int().min(1).max(MEDIA_PLAYER_MAX_STEPS).default(1),
+      }),
+      MediaPlayerKeyResultSchema,
+      {
+        kind: 'mutation',
+        auth: 'protected',
+        notOperatorFacing:
+          'a key is pressed by a consumer that already holds the role (an exporter, the remote layout); the operator-facing buttons are the remote actions',
+      },
+    ),
+    /** The keys `sendKey` accepts for this device now (bound remote keys and native keys). */
+    listKeys: optionalMethod(deviceOnly, z.object({ keys: z.array(RemoteRoleSchema) }), {
+      auth: 'protected',
+    }),
     /** Jump to a position in the current media, in milliseconds. */
     seek: optionalMethod(
       z.object({

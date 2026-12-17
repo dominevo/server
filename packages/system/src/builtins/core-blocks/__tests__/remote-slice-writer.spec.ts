@@ -12,6 +12,7 @@ const STATUS: MediaPlayerStatus = {
   isMuted: null,
   source: '',
   availableSources: [],
+  keys: [],
   currentMedia: null,
   position: null,
   duration: null,

@@ -490,6 +490,7 @@ const MEDIA_BASE = {
   state: 'playing',
   stateSource: 'reported',
   assumedFields: [],
+  keys: [],
   volumeLevel: 40,
   isMuted: null,
   source: '',

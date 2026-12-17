@@ -61,6 +61,7 @@ const MEDIA: MediaPlayerStatus = {
   state: 'playing',
   stateSource: 'reported',
   assumedFields: [],
+  keys: [],
   volumeLevel: 40,
   isMuted: false,
   source: 'HDMI 1',

@@ -284,6 +284,8 @@ export enum DeviceFeature {
   MediaPlayerChannelStep = 'media-player-channel-step',
   /** Media player exposes power on / off. */
   MediaPlayerPower = 'media-player-power',
+  /** Media player accepts navigation / transport keys (`sendKey`, `listKeys`). */
+  MediaPlayerKeys = 'media-player-keys',
   /** Presence device carries GPS coordinates (lat/lng/accuracy) in
    *  addition to a textual location. */
   PresenceGps = 'presence-gps',

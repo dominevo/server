@@ -106,6 +106,7 @@ export const DEVICE_FEATURE_REQUIREMENTS = {
   [DeviceFeature.MediaPlayerVolumeStep]: bound('media-player', ['volumeUp', 'volumeDown']),
   [DeviceFeature.MediaPlayerChannelStep]: bound('media-player', ['channelUp', 'channelDown']),
   [DeviceFeature.MediaPlayerPower]: bound('media-player', ['turnOn', 'turnOff']),
+  [DeviceFeature.MediaPlayerKeys]: bound('media-player', ['sendKey', 'listKeys']),
   [DeviceFeature.PresenceGps]: reported(CAP_PENDING),
   [DeviceFeature.NotifierImage]: reported(CAP_PENDING),
   [DeviceFeature.NotifierPriority]: reported(CAP_PENDING),

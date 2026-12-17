@@ -9911,6 +9911,42 @@ export function createCapRouter_mediaPlayer(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
       }),
+    sendKey: protectedProcedure
+      .input(mediaPlayerCapability.methods.sendKey.input.loose())
+      .output(mediaPlayerCapability.methods.sendKey.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-player', nodeId, () => getProvider(ctx), createRemoteProxy)
+        const fn = p.sendKey
+        if (typeof fn !== 'function') {
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'media-player', method: 'sendKey' },
+            'Capability "media-player" provider does not implement "sendKey"',
+          )
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return fn.call(p, methodInput as any)
+      }),
+    listKeys: protectedProcedure
+      .input(mediaPlayerCapability.methods.listKeys.input.loose())
+      .output(mediaPlayerCapability.methods.listKeys.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-player', nodeId, () => getProvider(ctx), createRemoteProxy)
+        const fn = p.listKeys
+        if (typeof fn !== 'function') {
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'media-player', method: 'listKeys' },
+            'Capability "media-player" provider does not implement "listKeys"',
+          )
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return fn.call(p, methodInput as any)
+      }),
     seek: protectedProcedure
       .input(mediaPlayerCapability.methods.seek.input.loose())
       .output(mediaPlayerCapability.methods.seek.output)

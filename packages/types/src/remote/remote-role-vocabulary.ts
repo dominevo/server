@@ -26,6 +26,10 @@ function digit(n: string): RemoteRoleVocabEntry {
   return { label: { key: `vocab:remoteRole.digit_${n}`, en: n }, icon: 'hash', legend: n }
 }
 
+function colorKey(color: string, en: string): RemoteRoleVocabEntry {
+  return { label: { key: `vocab:remoteRole.color_${color}`, en }, icon: 'circle' }
+}
+
 /** One entry per known role: the compiler refuses a role without one. */
 export const REMOTE_ROLE_VOCABULARY: Readonly<Record<RemoteKnownRole, RemoteRoleVocabEntry>> = {
   power: {
@@ -119,6 +123,10 @@ export const REMOTE_ROLE_VOCABULARY: Readonly<Record<RemoteKnownRole, RemoteRole
     label: { key: 'vocab:remoteRole.rewind', en: 'Rewind' },
     icon: 'rewind',
   },
+  color_red: colorKey('red', 'Red'),
+  color_green: colorKey('green', 'Green'),
+  color_yellow: colorKey('yellow', 'Yellow'),
+  color_blue: colorKey('blue', 'Blue'),
   digit_0: digit('0'),
   digit_1: digit('1'),
   digit_2: digit('2'),

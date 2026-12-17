@@ -3765,6 +3765,9 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         ],
       },
     ],
+    notOperatorFacing: {
+      sendKey: 'a key is pressed by a consumer that already holds the role (an exporter, the remote layout); the operator-facing buttons are the remote actions',
+    },
     state: [
       {
         kind: 'enum',

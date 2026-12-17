@@ -37,6 +37,7 @@ const MEDIA_BASE: MediaPlayerStatus = {
   state: 'off',
   stateSource: 'reported',
   assumedFields: [],
+  keys: [],
   volumeLevel: null,
   isMuted: null,
   source: '',

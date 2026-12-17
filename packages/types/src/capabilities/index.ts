@@ -3719,6 +3719,8 @@ export {
   MediaPlayerStatusSchema,
   mediaPlayerCapability,
   MEDIA_PLAYER_MAX_STEPS,
+  MediaPlayerKeyResultSchema,
+  type MediaPlayerKeyResult,
 } from './media-player.cap.js'
 // ── Mesh networks (Tailscale / Headscale / ZeroTier) ────────────────
 //

@@ -7,6 +7,7 @@ const ON: MediaPlayerStatus = {
   state: 'idle',
   stateSource: 'reported',
   assumedFields: [],
+  keys: [],
   volumeLevel: null,
   isMuted: null,
   source: '',

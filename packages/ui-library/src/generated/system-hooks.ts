@@ -2288,6 +2288,12 @@ export const useMediaPlayerSetRepeat: typeof trpc.mediaPlayer.setRepeat.useMutat
 /** Generated alias around `trpc.mediaPlayer.selectSource.useMutation`. */
 export const useMediaPlayerSelectSource: typeof trpc.mediaPlayer.selectSource.useMutation = /*#__PURE__*/ alias(() => trpc.mediaPlayer.selectSource.useMutation)
 
+/** Generated alias around `trpc.mediaPlayer.sendKey.useMutation`. */
+export const useMediaPlayerSendKey: typeof trpc.mediaPlayer.sendKey.useMutation = /*#__PURE__*/ alias(() => trpc.mediaPlayer.sendKey.useMutation)
+
+/** Generated alias around `trpc.mediaPlayer.listKeys.useQuery`. */
+export const useMediaPlayerListKeys: typeof trpc.mediaPlayer.listKeys.useQuery = /*#__PURE__*/ alias(() => trpc.mediaPlayer.listKeys.useQuery)
+
 /** Generated alias around `trpc.mediaPlayer.seek.useMutation`. */
 export const useMediaPlayerSeek: typeof trpc.mediaPlayer.seek.useMutation = /*#__PURE__*/ alias(() => trpc.mediaPlayer.seek.useMutation)
 

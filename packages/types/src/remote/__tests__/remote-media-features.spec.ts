@@ -18,8 +18,11 @@ describe('mediaPlayerFeaturesOfRoles', () => {
   })
 
   it('offers a source surface only for declared sources, never for a bound button', () => {
-    expect(mediaPlayerFeaturesOfRoles(['custom:netflix', 'input'], 0)).toEqual([])
+    expect(mediaPlayerFeaturesOfRoles(['custom:netflix', 'input'], 0)).toEqual([
+      DeviceFeature.MediaPlayerKeys,
+    ])
     expect(mediaPlayerFeaturesOfRoles(['custom:netflix'], 1)).toEqual([
+      DeviceFeature.MediaPlayerKeys,
       DeviceFeature.MediaPlayerSelectSource,
     ])
     expect(mediaPlayerFeaturesOfRoles([], 0)).toEqual([])

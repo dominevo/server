@@ -528,6 +528,7 @@ export class RemoteService implements IRemoteProvider {
           ? { name: source.name, kind: source.kind, number: source.number }
           : { name: source.name, kind: source.kind },
       ),
+      keys: [],
       currentMedia: null,
       position: null,
       duration: null,

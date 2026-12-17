@@ -36,6 +36,7 @@ function nativeStatus(state: MediaPlayerStatus['state']): MediaPlayerStatus {
     state,
     stateSource: 'reported',
     assumedFields: [],
+    keys: [],
     volumeLevel: null,
     isMuted: null,
     source: '',
@@ -491,6 +492,7 @@ describe('the power source', () => {
       state: 'on',
       stateSource: 'reported',
       assumedFields: [],
+      keys: [],
     })
   })
 
@@ -517,6 +519,7 @@ describe('the power source', () => {
       state: 'on',
       stateSource: 'assumed',
       assumedFields: ['state'],
+      keys: [],
     })
   })
 })
@@ -700,6 +703,7 @@ describe('RemoteService.assumedStatus — power truth from the linked plug', () 
       state: 'off',
       stateSource: 'reported',
       assumedFields: [],
+      keys: [],
     })
   })
 
@@ -709,6 +713,7 @@ describe('RemoteService.assumedStatus — power truth from the linked plug', () 
       state: 'standby',
       stateSource: 'assumed',
       assumedFields: ['state'],
+      keys: [],
     })
   })
 
@@ -741,6 +746,7 @@ describe('RemoteService.assumedStatus — power truth from the linked plug', () 
     expect(await w.service.getAssumedStatus({ deviceId: TV })).toMatchObject({
       state: 'on',
       assumedFields: ['state'],
+      keys: [],
     })
   })
 })
@@ -808,6 +814,7 @@ describe('RemoteService — the device media-player slice is written, not only a
         state: 'standby',
         stateSource: 'assumed',
         assumedFields: ['state'],
+        keys: [],
       },
     })
   })

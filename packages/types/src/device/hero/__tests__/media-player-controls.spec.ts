@@ -7,6 +7,7 @@ const PLAYING: MediaPlayerStatus = {
   state: 'playing',
   stateSource: 'reported',
   assumedFields: [],
+  keys: [],
   volumeLevel: 30,
   isMuted: false,
   source: '',

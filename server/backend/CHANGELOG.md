@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The device-history API gains recordCapSamples (a device records a trail of past readings at their own times); a personal-device report carries a batch of locations.
 - Added notification-groups: an administrator posts to a notifier group from outside, with the same send limits as buckets, a 30-day post history and a look presets catalogue
+- Media players take navigation and transport keys by remote role (sendKey, listKeys); the remote gains the four colour keys
 
 ## [0.1.168] - 2026-12-17
 

@@ -18,6 +18,7 @@ const COLD_START: MediaPlayerStatus = {
   state: 'off',
   stateSource: 'reported',
   assumedFields: [],
+  keys: [],
   volumeLevel: null,
   isMuted: null,
   muteReadback: false,
@@ -165,6 +166,7 @@ export function mediaPlayerStatusFromHa(
       state: playerState ?? 'off',
       stateSource: 'reported',
       assumedFields: [],
+      keys: [],
       volumeLevel: readVolumeAsPercent(attrs),
       isMuted,
       // HA reports mute only when `is_volume_muted` is a boolean. Anything else is no readback.
