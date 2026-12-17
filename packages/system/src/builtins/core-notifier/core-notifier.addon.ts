@@ -140,10 +140,12 @@ export class CoreNotifierAddon extends BaseAddon {
         {
           readMemberKinds: async () => {
             const read = await listNotificationTargets(api)
-            if (read.unreadable.length > 0) throw new Error('some targets are unreadable')
-            return new Map(
-              read.targets.map((target) => [target.id, notificationTargetKindOf(target.kind)]),
-            )
+            return {
+              kinds: new Map(
+                read.targets.map((target) => [target.id, notificationTargetKindOf(target.kind)]),
+              ),
+              complete: read.unreadable.length === 0,
+            }
           },
           logger,
         },

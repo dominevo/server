@@ -5111,8 +5111,8 @@ surface; it replaces what `notification-buckets.sendMessage` and `history` were 
 ### A group's look image is an artifact ([D1196](../decisions/adr-1196-a-notifier-groups-look-image-is-two-artifacts-written-commit-first-config-second-delete-last.md))
 
 `requestImageUpload` / `importImageUrl` stage the original under the group's owner record
-(`core-notifier`, `notifier-group-image`, group id; read `signed-in`); `setImage` / `setImageCrop` cut the derived square and store `image: { artifactId, original: { artifactId,
-crop } }`; `clearImage` and a group delete empty the record. Administrator only until S2.6. The push
+(`core-notifier`, `notifier-group-image`, group id; read `signed-in`); `setImage` /
+`setImageCrop` cut the derived square and store `image: { artifactId, original: { artifactId, crop } }`; `clearImage` and a group delete empty the record. Administrator only until S2.6. The push
 carries `bi = artifact:<id>`; the legacy `{hash, mime}` is still read (`asset:<hash>`) until S2.5b.
 The boot reconcile deletes committed artifacts a group does not reference, after a second read.
 

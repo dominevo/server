@@ -29,8 +29,7 @@ config, then delete the replaced ones, so a failure leaves an unreferenced commi
 by the boot reconcile, which repeats its read of the group before deleting, D49) and never a config
 pointing at a deleted body. A group delete empties the owner record. The push says `bi =
 artifact:<id>`; `asset:<hash>` is produced only for the legacy shape, which `groupFaceOf` still reads
-until S2.5b. Gate for now: administrator only (S2.6 widens it to the owner). A preset may name a
-shipped image; it is imported through `ctx.peerBytes` and `artifacts.importTicket`.
+until S2.5b. Gate for now: administrator only (S2.6 widens it to the owner).
 
 ## Consequences
 

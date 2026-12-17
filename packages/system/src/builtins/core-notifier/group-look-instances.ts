@@ -20,9 +20,17 @@ import {
 
 const DERIVED_KEY = 'hasAppMember'
 
+export interface MemberKindRead {
+  readonly kinds: ReadonlyMap<string, string>
+  readonly complete: boolean
+}
+
 export interface GroupLookDeps {
-  /** Target id to target kind (`dominevo-app`, `ntfy`, …); throws when the targets could not be read. */
-  readonly readMemberKinds: () => Promise<ReadonlyMap<string, string>>
+  /**
+   * Target id to target kind (`dominevo-app`, `ntfy`, …) of the targets that answered; `complete` is
+   * false when some holder could not be read. Throws when nothing could be read.
+   */
+  readonly readMemberKinds: () => Promise<MemberKindRead>
   readonly logger: IScopedLogger
 }
 
@@ -48,30 +56,28 @@ export function withGroupLook(
   provider: IIntegrationInstancesProvider,
   deps: GroupLookDeps,
 ): IIntegrationInstancesProvider {
-  async function kindsOrNull(): Promise<ReadonlyMap<string, string> | null> {
+  async function kindsOrNull(): Promise<MemberKindRead> {
     try {
       return await deps.readMemberKinds()
     } catch (err) {
       deps.logger.warn('group look: member kinds not readable, hasAppMember left out', {
         meta: { error: err instanceof Error ? err.message : String(err) },
       })
-      return null
+      return { kinds: new Map(), complete: false }
     }
   }
-  function derived(
-    instance: IntegrationInstance,
-    kinds: ReadonlyMap<string, string> | null,
-  ): IntegrationInstance {
+  function derived(instance: IntegrationInstance, read: MemberKindRead): IntegrationInstance {
     if (
       instance.kind !== `notify-${NOTIFIER_GROUP_KIND}` &&
       instance.kind !== NOTIFIER_GROUP_KIND
     ) {
       return instance
     }
-    if (kinds === null) return instance
     const hasAppMember = memberIds(instance.formValues).some(
-      (id) => kinds.get(id) === DOMINEVO_APP_TARGET_KIND,
+      (id) => read.kinds.get(id) === DOMINEVO_APP_TARGET_KIND,
     )
+    // A member already known to be an app keeps the look shown; "no app" is only claimed from a full read.
+    if (!hasAppMember && !read.complete) return instance
     return {
       ...instance,
       formValues: { ...instance.formValues, [DERIVED_KEY]: hasAppMember },

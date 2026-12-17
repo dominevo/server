@@ -1,12 +1,11 @@
 /**
  * A group's look image on the artifact store (planning#1259 S2.3c): the gate, the order of a write
- * (commit, config, then delete the replaced), re-crop from the kept original, preset import,
+ * (commit, config, then delete the replaced), re-crop from the kept original, a refused URL import,
  * group delete, and the boot reconcile that never destroys on one read (D49).
  *
  * Disarm: drop the `isAdmin` gate -> the non-admin case fails; derive from the derived copy instead
  * of the original -> the re-crop case fails; reconcile on the FIRST read only -> the glitch case
- * fails; skip `release` on delete -> the delete case fails; keep a URL in the config -> the preset
- * case fails.
+ * fails; skip `release` on delete -> the delete case fails.
  */
 import type { ArtifactRow, CapCaller, IScopedLogger, Target } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'

@@ -6,8 +6,10 @@
  * lower-case colour is stored as sent.
  */
 import {
+  BucketColorSchema,
   buildNotificationTargetInstances,
   DOMINEVO_APP_TARGET_KIND,
+  HEX_COLOR_PATTERN,
   type IScopedLogger,
   NotificationTargetStore,
   type TargetOwnership,
@@ -39,7 +41,10 @@ const IMAGE = {
   },
 }
 
-async function world(kinds: Readonly<Record<string, string>>, unreadable = false) {
+async function world(
+  kinds: Readonly<Record<string, string>>,
+  mode: 'ok' | 'throws' | 'partial' = 'ok',
+) {
   const records = await makeRecordsAccessForOwner('core-notifier')
   await records.declare(groupRecordKinds)
   const store = NotificationTargetStore.of(records, 'core-notifier', groupRecordKinds, [
@@ -53,8 +58,8 @@ async function world(kinds: Readonly<Record<string, string>>, unreadable = false
     ),
     {
       readMemberKinds: async () => {
-        if (unreadable) throw new Error('read failed')
-        return new Map(Object.entries(kinds))
+        if (mode === 'throws') throw new Error('read failed')
+        return { kinds: new Map(Object.entries(kinds)), complete: mode === 'ok' }
       },
       logger: quiet,
     },
@@ -91,10 +96,56 @@ describe('hasAppMember', () => {
   })
 
   it('is absent, not false, when the kinds could not be read', async () => {
-    const w = await world({}, true)
+    const w = await world({}, 'throws')
     await w.provider.createInstance({ name: 'G', kind: 'group' })
     const read = await w.provider.getInstance({ id: 'g-1' })
     expect(read !== null && 'hasAppMember' in read.formValues).toBe(false)
+  })
+
+  it('is false in a list for a group with no app member, true beside one that has it', async () => {
+    const w = await world({ 'dominevo-app-1': DOMINEVO_APP_TARGET_KIND, ntfy: 'ntfy' })
+    await w.provider.createInstance({
+      id: 'g-a',
+      name: 'A',
+      kind: 'group',
+      values: { members: [{ targetId: 'ntfy' }] },
+    })
+    await w.provider.createInstance({
+      id: 'g-b',
+      name: 'B',
+      kind: 'group',
+      values: { members: [{ targetId: 'dominevo-app-1' }] },
+    })
+    const byId = new Map((await w.provider.listInstances({})).map((i) => [i.id, i.formValues]))
+    expect(byId.get('g-a')?.['hasAppMember']).toBe(false)
+    expect(byId.get('g-b')?.['hasAppMember']).toBe(true)
+  })
+
+  it('is omitted in a list when the kinds are unreadable', async () => {
+    const w = await world({}, 'throws')
+    await w.provider.createInstance({ id: 'g-a', name: 'A', kind: 'group' })
+    const listed = await w.provider.listInstances({})
+    expect(listed).toHaveLength(1)
+    expect('hasAppMember' in (listed[0]?.formValues ?? {})).toBe(false)
+  })
+
+  it('stays true when another holder is unreadable, and is omitted when no app member is known', async () => {
+    const w = await world({ 'dominevo-app-1': DOMINEVO_APP_TARGET_KIND }, 'partial')
+    await w.provider.createInstance({
+      id: 'g-a',
+      name: 'A',
+      kind: 'group',
+      values: { members: [{ targetId: 'dominevo-app-1' }] },
+    })
+    await w.provider.createInstance({
+      id: 'g-b',
+      name: 'B',
+      kind: 'group',
+      values: { members: [{ targetId: 'ntfy' }] },
+    })
+    const byId = new Map((await w.provider.listInstances({})).map((i) => [i.id, i.formValues]))
+    expect(byId.get('g-a')?.['hasAppMember']).toBe(true)
+    expect('hasAppMember' in (byId.get('g-b') ?? {})).toBe(false)
   })
 
   it('is never stored: a form that sends it writes nothing', async () => {
@@ -132,6 +183,13 @@ describe('the generic save and the look image', () => {
     expect(after?.config['glyph']).toBe('camera')
   })
 
+  it('stores the colour upper-case on update too', async () => {
+    const w = await world({})
+    await w.provider.createInstance({ name: 'G', kind: 'group' })
+    await w.provider.updateInstance({ id: 'g-1', values: { color: '#aabbcc' } })
+    expect((await w.store.getById('g-1'))?.config['color']).toBe('#AABBCC')
+  })
+
   it('stores the colour upper-case', async () => {
     const w = await world({})
     await w.provider.createInstance({
@@ -157,6 +215,22 @@ describe('the look fields of the group form', () => {
         field: 'hasAppMember',
         equals: true,
       })
+    }
+  })
+
+  it('accepts and refuses the same colours as BucketColorSchema, through HEX_COLOR_PATTERN', () => {
+    for (const color of ['#aabbcc', '#AABBCC', '#12345', '#12345G', 'red', '#1234567']) {
+      const viaSchema = BucketColorSchema.safeParse(color).success
+      const viaSave = (() => {
+        try {
+          validateGroupLook({ color })
+          return true
+        } catch {
+          return false
+        }
+      })()
+      expect(viaSave, color).toBe(viaSchema)
+      expect(viaSchema, color).toBe(HEX_COLOR_PATTERN.test(color))
     }
   })
 
