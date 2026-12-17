@@ -2117,6 +2117,24 @@ export const useLowPowerSleepWakeUp: typeof trpc.lowPowerSleep.wakeUp.useMutatio
 /** Generated alias around `trpc.lowPowerSleep.getStatus.useQuery`. */
 export const useLowPowerSleepGetStatus: typeof trpc.lowPowerSleep.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.lowPowerSleep.getStatus.useQuery)
 
+/** Generated alias around `trpc.mediaCast.listTargets.useQuery`. */
+export const useMediaCastListTargets: typeof trpc.mediaCast.listTargets.useQuery = /*#__PURE__*/ alias(() => trpc.mediaCast.listTargets.useQuery)
+
+/** Generated alias around `trpc.mediaCast.start.useMutation`. */
+export const useMediaCastStart: typeof trpc.mediaCast.start.useMutation = /*#__PURE__*/ alias(() => trpc.mediaCast.start.useMutation)
+
+/** Generated alias around `trpc.mediaCast.get.useQuery`. */
+export const useMediaCastGet: typeof trpc.mediaCast.get.useQuery = /*#__PURE__*/ alias(() => trpc.mediaCast.get.useQuery)
+
+/** Generated alias around `trpc.mediaCast.list.useQuery`. */
+export const useMediaCastList: typeof trpc.mediaCast.list.useQuery = /*#__PURE__*/ alias(() => trpc.mediaCast.list.useQuery)
+
+/** Generated alias around `trpc.mediaCast.control.useMutation`. */
+export const useMediaCastControl: typeof trpc.mediaCast.control.useMutation = /*#__PURE__*/ alias(() => trpc.mediaCast.control.useMutation)
+
+/** Generated alias around `trpc.mediaCast.stop.useMutation`. */
+export const useMediaCastStop: typeof trpc.mediaCast.stop.useMutation = /*#__PURE__*/ alias(() => trpc.mediaCast.stop.useMutation)
+
 /** Generated alias around `trpc.mediaLibrary.listSeries.useQuery`. */
 export const useMediaLibraryListSeries: typeof trpc.mediaLibrary.listSeries.useQuery = /*#__PURE__*/ alias(() => trpc.mediaLibrary.listSeries.useQuery)
 

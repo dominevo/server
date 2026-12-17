@@ -24,6 +24,8 @@ export const CAST_FOLLOW_INTERVAL_MS = 2_000
 export const CAST_PROGRESS_INTERVAL_MS = 10_000
 /** A receiver that is `off` or unreadable this long is gone. */
 export const CAST_RECEIVER_GONE_MS = 60_000
+/** The receiver must show the session's own link within this long of the load, else it failed. */
+export const CAST_LOAD_GRACE_MS = 30_000
 /** From this fraction of the duration, an idle receiver means the item was finished. */
 const FINISHED_FRACTION = 0.9
 /** Ended sessions `get` still answers, so a client polling a session learns why it ended. */
@@ -132,6 +134,8 @@ interface LiveSession {
   ended: boolean
   /** True once the receiver was seen showing this item, so an idle before that is "still loading". */
   wasPlaying: boolean
+  /** True once the receiver reported this session's own link as its contentId. */
+  seenOwn: boolean
   lastWriteAt: number
   unreadableSince: number | null
 }
@@ -144,6 +148,12 @@ function sessionState(
 ): CastSession['state'] {
   if (state === 'playing' || state === 'paused' || state === 'buffering') return state
   return previous === 'ended' ? 'ended' : 'loading'
+}
+
+/** Another item (a foreign contentId) or another app (`on` with no contentId) holds the receiver. */
+function isForeign(status: CastReceiverStatus, link: string): boolean {
+  if (status.contentId !== null) return status.contentId !== link
+  return status.state === 'on'
 }
 
 function errorText(error: unknown): string {
@@ -244,6 +254,11 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
     const status = await readStatus(deviceId)
     if (entry.ended) return
     const now = deps.now()
+    if (status !== null && status.contentId === entry.link) entry.seenOwn = true
+    if (!entry.seenOwn && now - session.startedAt >= CAST_LOAD_GRACE_MS) {
+      await end(entry, 'load-failed', { write: false })
+      return
+    }
     if (status === null || status.state === 'off') {
       entry.unreadableSince ??= now
       if (now - entry.unreadableSince >= CAST_RECEIVER_GONE_MS)
@@ -251,7 +266,9 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
       return
     }
     entry.unreadableSince = null
-    if (status.contentId !== null && status.contentId !== entry.link) {
+    // Until the receiver shows OUR link, whatever it reports predates the load: it judges nothing.
+    if (!entry.seenOwn) return
+    if (isForeign(status, entry.link)) {
       await end(entry, 'taken-over', { write: false })
       return
     }
@@ -313,9 +330,8 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
     const status = await readStatus(deviceId)
     return (
       status !== null &&
-      HOLDING_STATES.has(status.state) &&
-      status.contentId !== null &&
-      status.contentId !== link
+      (status.state === 'on' || HOLDING_STATES.has(status.state)) &&
+      isForeign(status, link)
     )
   }
 
@@ -409,6 +425,7 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
         inFlight: false,
         ended: false,
         wasPlaying: false,
+        seenOwn: false,
         lastWriteAt: startedAt,
         unreadableSince: null,
       }

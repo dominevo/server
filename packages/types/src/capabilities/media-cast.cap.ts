@@ -26,13 +26,17 @@ export const CAST_REFUSALS = [
 export const CastRefusalSchema = z.enum(CAST_REFUSALS)
 export type CastRefusal = z.infer<typeof CastRefusalSchema>
 
-/** How a session ended. `taken-over`: the receiver now plays something else. */
+/**
+ * How a session ended. `taken-over`: the receiver now plays something else (another item or
+ * another app). `load-failed`: the receiver never showed this item after the load.
+ */
 export const CAST_END_REASONS = [
   'stopped',
   'finished',
   'taken-over',
   'receiver-gone',
   'link-expired',
+  'load-failed',
 ] as const
 export const CastEndReasonSchema = z.enum(CAST_END_REASONS)
 export type CastEndReason = z.infer<typeof CastEndReasonSchema>

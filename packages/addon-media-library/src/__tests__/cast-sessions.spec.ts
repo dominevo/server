@@ -297,6 +297,8 @@ describe('cast sessions', () => {
 
   it('an unreadable or off receiver for 60 s ends it receiver-gone', async () => {
     const session = await started(r)
+    r.status = playing(100_000)
+    await vi.advanceTimersByTimeAsync(2_000)
     r.status = { state: 'off', position: null, duration: null, contentId: null }
     await vi.advanceTimersByTimeAsync(58_000)
     expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBeNull()
@@ -305,11 +307,71 @@ describe('cast sessions', () => {
       'receiver-gone',
     )
     const second = await started(r)
+    r.status = playing(100_000)
+    await vi.advanceTimersByTimeAsync(2_000)
     r.status = null
     await vi.advanceTimersByTimeAsync(62_000)
     expect((await r.manager.get(ANN, { sessionId: second.sessionId }))?.endedReason).toBe(
       'receiver-gone',
     )
+  })
+
+  it('another app on the receiver (state on, no contentId) ends it taken-over, no write', async () => {
+    const session = await started(r)
+    r.status = playing(100_000)
+    await vi.advanceTimersByTimeAsync(4_000)
+    r.status = { state: 'on', position: 3_000, duration: 60_000, contentId: null }
+    await vi.advanceTimersByTimeAsync(20_000)
+    expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBe(
+      'taken-over',
+    )
+    expect(r.writes).toHaveLength(0)
+  })
+
+  it('a receiver running another app (state on, no contentId) is busy without takeOver', async () => {
+    r.status = { state: 'on', position: 3_000, duration: 60_000, contentId: null }
+    expect(await r.manager.start(ANN, { itemId: ITEM, deviceId: DEVICE, positionMs: 0 })).toEqual({
+      ok: false,
+      reason: 'busy',
+    })
+    expect(r.played).toHaveLength(0)
+    const ok = await r.manager.start(ANN, {
+      itemId: ITEM,
+      deviceId: DEVICE,
+      positionMs: 0,
+      takeOver: true,
+    })
+    expect(ok.ok).toBe(true)
+  })
+
+  it('a stale status from before the load does not end the new session', async () => {
+    const session = await started(r)
+    r.status = playing(5_000, 'https://example.test/previous.mp4')
+    await vi.advanceTimersByTimeAsync(6_000)
+    expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBeNull()
+    r.status = playing(100_000)
+    await vi.advanceTimersByTimeAsync(2_000)
+    r.status = playing(5_000, 'https://example.test/other.mp4')
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBe(
+      'taken-over',
+    )
+  })
+
+  it('never seeing its own link within 30 s ends it load-failed, logged, no write', async () => {
+    const session = await started(r)
+    r.status = playing(5_000, 'https://example.test/previous.mp4')
+    await vi.advanceTimersByTimeAsync(28_000)
+    expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBeNull()
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBe(
+      'load-failed',
+    )
+    expect(r.writes).toHaveLength(0)
+    const ended = r.logs.filter((l) => l.message === 'media-cast session ended')
+    expect(ended).toHaveLength(1)
+    expect(ended[0]?.tags).toEqual({ deviceId: DEVICE })
+    expect(ended[0]?.meta).toMatchObject({ reason: 'load-failed' })
   })
 
   it('idle after playing past 90 % ends it finished, with a final write', async () => {
@@ -439,6 +501,8 @@ describe('cast sessions', () => {
 
   it('each end reason is logged once with the device tag', async () => {
     await started(r)
+    r.status = playing(5_000)
+    await vi.advanceTimersByTimeAsync(2_000)
     r.status = playing(5_000, 'https://example.test/other.mp4')
     await vi.advanceTimersByTimeAsync(10_000)
     const ended = r.logs.filter((l) => l.message === 'media-cast session ended')
