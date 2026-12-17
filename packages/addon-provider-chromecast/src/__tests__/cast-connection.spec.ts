@@ -414,4 +414,27 @@ describe('CastConnection', () => {
     t.drop()
     expect(gone).toHaveBeenCalledTimes(1)
   })
+  it('sets volume and mute on the platform receiver, as a level in 0..1', async () => {
+    c.connect()
+    const vol = c.setVolume(0.35)
+    const volReq = t.last('SET_VOLUME')
+    expect(volReq.namespace).toBe(NS_RECEIVER)
+    expect(volReq.destinationId).toBe('receiver-0')
+    expect(volReq.body['volume']).toEqual({ level: 0.35 })
+    t.receive(NS_RECEIVER, {
+      type: 'RECEIVER_STATUS',
+      requestId: volReq.body['requestId'],
+      status: { volume: { level: 0.35, muted: false } },
+    })
+    await vol
+    const mute = c.setMuted(true)
+    const muteReq = t.last('SET_VOLUME')
+    expect(muteReq.body['volume']).toEqual({ muted: true })
+    t.receive(NS_RECEIVER, {
+      type: 'RECEIVER_STATUS',
+      requestId: muteReq.body['requestId'],
+      status: { volume: { level: 0.35, muted: true } },
+    })
+    await mute
+  })
 })

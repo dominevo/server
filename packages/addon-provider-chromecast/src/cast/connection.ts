@@ -214,6 +214,21 @@ export class CastConnection {
     await this.mediaCommand({ type: 'EDIT_TRACKS_INFO', activeTrackIds: [...trackIds] })
   }
 
+  /** Set the receiver's volume; `level` is 0..1. */
+  async setVolume(level: number): Promise<void> {
+    await this.request(NS_RECEIVER, PLATFORM_RECEIVER_ID, {
+      type: 'SET_VOLUME',
+      volume: { level },
+    })
+  }
+
+  async setMuted(muted: boolean): Promise<void> {
+    await this.request(NS_RECEIVER, PLATFORM_RECEIVER_ID, {
+      type: 'SET_VOLUME',
+      volume: { muted },
+    })
+  }
+
   /** Close the socket. Does not emit `gone`: the caller asked for it. */
   close(): void {
     this.finish(null)

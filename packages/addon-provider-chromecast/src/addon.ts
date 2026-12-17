@@ -76,7 +76,28 @@ export class ChromecastProviderAddon extends BaseDeviceProvider {
     hits: readonly DiscoveryHit[]
     params?: Record<string, unknown>
   }): Promise<readonly DiscoveryCandidate[]> {
-    return classifyCastHits(input.hits, this.ctx.logger)
+    const candidates = classifyCastHits(input.hits, this.ctx.logger)
+    await this.refreshKnownReceivers(candidates)
+    return candidates
+  }
+
+  /** A receiver already adopted that shows up at a new address keeps its device and gets the address. */
+  private async refreshKnownReceivers(candidates: readonly DiscoveryCandidate[]): Promise<void> {
+    const devices = (await this.ctx.kernel.devices?.getAll()) ?? []
+    for (const candidate of candidates) {
+      const known = devices.find((d) => d.stableId === candidate.stableId)
+      if (!(known instanceof ChromecastPlayerDevice)) continue
+      const seen = chromecastDeviceConfigSchema.safeParse(candidate.prefilledConfig)
+      if (!seen.success) continue
+      try {
+        await known.updateReceiverAddress(seen.data)
+      } catch (err) {
+        this.ctx.logger.warn('cast receiver address not updated', {
+          tags: { deviceId: known.id },
+          meta: { err: err instanceof Error ? err.message : String(err) },
+        })
+      }
+    }
   }
 
   /** The receiver's id is its identity, so one receiver is one device whatever its address. */
