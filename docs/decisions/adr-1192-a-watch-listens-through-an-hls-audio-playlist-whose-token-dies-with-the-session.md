@@ -36,9 +36,14 @@ hub's live-media gate on every request, Bearer credential) cannot carry it.
   token dies with it: that window is the residual. There is no separate absolute cap on a
   token: it would cut a long, healthy listen and add nothing the keepalive does not already
   bound.
-- Per-client limit: the hub counts every request to a `public` data plane per real client address
-  and plane (600 a minute, `429 rate-limited`), since there is no credential to count; the plane
-  also bounds a token to 60 requests per 10 s, answered before the session is read.
+- Per-client limit on FAILURES: the hub charges a `public` data plane's per-client, per-plane
+  bucket only when the plane answers 401/403/404/410 (no valid token, a dead one), 60 a minute;
+  a spent bucket is refused up front with `429 rate-limited`. Successes, 429s and 5xx are never
+  charged, so the public planes that legitimately burst (webhooks, push actions, icons) are
+  untouched, and valid-token traffic is bounded by the plane's own 60 requests per 10 s per
+  token, answered before the session is read. The client address is the real one
+  (`clientKeyFromRequest`): behind a relay the hub does not trust (`auth.trustedProxies` unset)
+  every remote user shares one address, so a relay must be listed there.
 - Format: packed audio, ADTS AAC-LC, 16 kHz mono, 32 kbps, ~1 s segments, each opening with the
   ID3 `com.apple.streaming.transportStreamTimestamp` PRIV tag (90 kHz clock, monotonic across
   segments). Playlist: `VERSION:3`, `TARGETDURATION:1`, `INDEPENDENT-SEGMENTS`, 5-segment

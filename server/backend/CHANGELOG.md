@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- A public data plane (a token in the path) is limited per client address, 600 requests a minute
+- A public data plane (a token in the path) refuses a client address after 60 credential failures (401/403/404/410) a minute; successful requests are never limited
 
 ## [0.1.165] - 2026-12-17
 

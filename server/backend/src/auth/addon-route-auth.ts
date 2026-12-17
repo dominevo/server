@@ -44,22 +44,44 @@ export const LIVE_MEDIA_RATE = { windowMs: 60_000, max: 420 } as const
 export const TALK_MEDIA_RATE = { windowMs: 60_000, max: 900 } as const
 
 /**
- * A `public` data plane has no credential to count, so its bucket is the REAL client address and
- * the plane (a token in a path is a bearer secret anyone may try): 600 a minute is ten requests a
- * second, past a player listening to a camera behind a shared address.
+ * A `public` data plane has no credential to count, so a client is judged by its FAILURES: a
+ * request the plane answers 401/403/404/410 (no valid token, a dead one) is charged to the real
+ * client address and plane; successes, 429s and 5xx are not. 60 a minute is one failed guess a
+ * second, far beyond any honest player's retry of a dead playlist and far below the rate that
+ * enumeration or a stale-token loop would burn. Counting every request instead throttled the
+ * planes that legitimately burst (a webhook source, push actions, icons) and, behind an untrusted
+ * relay (`auth.trustedProxies` unset), all remote users share one address.
  */
-export const PUBLIC_PLANE_RATE = { windowMs: 60_000, max: 600 } as const
+export const PUBLIC_PLANE_FAILURE_RATE = { windowMs: 60_000, max: 60 } as const
 
-/** The refusal of a public data plane's per-client bucket, or `null` when the request may go on. */
-export function publicPlaneRefusal(input: {
+/** The statuses of a public plane that mean "this client did not hold a valid credential". */
+export const PUBLIC_PLANE_FAILURE_STATUSES: ReadonlySet<number> = new Set([401, 403, 404, 410])
+
+/** What the guard needs of the raw response: its status at `finish`. */
+export interface PublicPlaneResponse {
+  readonly statusCode: number
+  once(event: 'finish', listener: () => void): unknown
+}
+
+/**
+ * The guard of a public data plane: refuses up front (429) a client whose failure bucket is
+ * spent, and otherwise charges the bucket when the reply turns out to be a credential failure.
+ */
+export function guardPublicPlane(input: {
   readonly access: string
   readonly limiter: RateLimiter
   readonly plane: string
   readonly client: string | null
+  readonly response: PublicPlaneResponse
 }): { readonly retryAfterSeconds: number } | null {
   if (input.access !== 'public' || input.client === null) return null
-  const verdict = input.limiter.check(`public-plane:${input.plane}:${input.client}`)
-  return verdict.allowed ? null : { retryAfterSeconds: verdict.retryAfterSeconds }
+  const key = `public-plane:${input.plane}:${input.client}`
+  const verdict = input.limiter.peek(key)
+  if (!verdict.allowed) return { retryAfterSeconds: verdict.retryAfterSeconds }
+  input.response.once('finish', () => {
+    if (PUBLIC_PLANE_FAILURE_STATUSES.has(input.response.statusCode)) input.limiter.check(key)
+  })
+  return null
 }
 
 /** What an addon's route or data plane declares: the `addon-route` target without its kind. */

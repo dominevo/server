@@ -189,7 +189,8 @@ An audio fetch does NOT keep the session alive (the plane is public; only gated 
 re-authorised): the client keeps the gated frame long-poll `GET /live/<deviceId>/frame?sid=` (or
 `PATCH /live/<deviceId>/session?sid=` with `{}`) running while it listens, and a revoked watch
 loses its audio within the keepalive window. A token is bounded to 60 requests per 10 s, and the
-hub counts every `public` data plane per client address (600 a minute).
+hub charges a `public` data plane's per-client bucket only for credential failures
+(401/403/404/410, 60 a minute, then `429`); behind a relay, list it in `auth.trustedProxies`.
 
 The playlist is packed audio: ADTS AAC-LC 16 kHz mono 32 kbps, ~1 s segments (`seg-<seq>.aac`,
 each opening with the ID3 transportStreamTimestamp tag), `TARGETDURATION:1`, a 5-segment window,
