@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.26] - 2026-12-17
+
 ### Changed
 
 - App pushes carry the media kinds with their sizes, when the push was sent, how long it stays relevant, its kind and whether a sleeping camera would wake on a Live tap; the media list is the last thing a trimmed push gives up.
