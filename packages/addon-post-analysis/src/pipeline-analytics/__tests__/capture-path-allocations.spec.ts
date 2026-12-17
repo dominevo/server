@@ -14,7 +14,7 @@
  */
 import sharp from 'sharp'
 import type { FrameHandle, IScopedLogger } from '@dominevo/types'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { drawBoxedFrame, drawBoxedJpeg } from '../../shared/frame/box-drawer.js'
 import { decodeJpegToRgb } from '../../shared/frame/encode-crop.js'
 import { rankIdentities, type GallerySample } from '../pipeline/face-matcher.js'
@@ -289,12 +289,15 @@ describe('capture-path allocations, before vs after (D867)', () => {
     expect(before).toBeGreaterThan(after * 100)
   })
 
-  it('prints the ledger', () => {
+  // Printed after the file, not by a test of its own: a trailing `it` read `rows`
+  // as the earlier scenarios left them, so it failed whenever the order changed
+  // (`--sequence.shuffle`). Each scenario asserts its own numbers above.
+  afterAll(() => {
+    if (rows.length === 0) return
     const lines = rows.map(
       (r) =>
         `  ${r.scenario.padEnd(42)} before ${mb(r.before).padStart(9)} MB   after ${mb(r.after).padStart(9)} MB   (${ROUNDS} rounds)`,
     )
     process.stdout.write(`\n[D867 allocation ledger]\n${lines.join('\n')}\n`)
-    expect(rows.length).toBe(4)
   })
 })

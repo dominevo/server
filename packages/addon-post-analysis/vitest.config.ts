@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
+import { isolationFor } from '../../vitest.isolation'
 import { vitestWorkers } from '../../vitest.workers'
 
 /**
@@ -22,6 +23,8 @@ const typesNodeEntry = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   '../types/dist/node.mjs',
 )
+
+const isolation = isolationFor(path.dirname(fileURLToPath(import.meta.url)))
 
 /**
  * Vitest config for `@dominevo/addon-post-analysis`.
@@ -58,9 +61,14 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     testTimeout: 20_000,
+    // `npm test` runs the `shared` part (no per-file module isolation) then the
+    // `mocking` part (isolated): measured 308 s -> ~62 s for the suite. Not
+    // `threads`: it segfaults on this package's native modules. See vitest.isolation.ts.
     pool: 'forks',
-    include: ['src/**/*.{spec,test}.ts'],
+    poolOptions: { forks: { isolate: isolation.isolate } },
+    include: isolation.include.length > 0 ? [...isolation.include] : ['src/**/*.{spec,test}.ts'],
     exclude: [
+      ...isolation.exclude,
       '**/node_modules/**',
       '**/dist/**',
       ...(process.env.DOMINEVO_HEAVY_SPECS === '1' ? [] : ['**/*.heavy.spec.*']),
