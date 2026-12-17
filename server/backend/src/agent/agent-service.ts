@@ -1,14 +1,14 @@
-import { createHash } from "node:crypto";
-import { resolveBuiltinsDir } from "../core/addon/package-dir-utils.js";
-import { readClosureBuiltinIds } from "../folded-package.js";
-import * as fs from "node:fs";
-import * as os from "node:os";
-import * as path from "node:path";
+import { createHash } from 'node:crypto'
+import { resolveBuiltinsDir } from '../core/addon/package-dir-utils.js'
+import { readClosureBuiltinIds } from '../folded-package.js'
+import * as fs from 'node:fs'
+import * as os from 'node:os'
+import * as path from 'node:path'
 import type {
   AddonDeploySource,
   RegisterNodeParams,
   RegisterNodeResult,
-} from "@dominevo/server/system";
+} from '@dominevo/server/system'
 import {
   asBrokerLike,
   isAddonDeploySource,
@@ -16,52 +16,37 @@ import {
   mapSignalsToInferenceHardware,
   probePlatform,
   createKernelHwAccel,
-} from "@dominevo/server/system";
-import { type DecodeSlice, readDecodeSlice } from "./decode-slice.js";
-import type {
-  AgentHealth,
-  IMetricsProvider,
-  IScopedLogger,
-} from "@dominevo/types";
+} from '@dominevo/server/system'
+import { type DecodeSlice, readDecodeSlice } from './decode-slice.js'
+import type { AgentHealth, IMetricsProvider, IScopedLogger } from '@dominevo/types'
 
 /** What `$agent.status` and `$agent.health` read from the metrics provider. */
-export type StatusMetricsSource = Pick<IMetricsProvider, "getCached">;
-import {
-  hasUnit,
-  integratedGpuOfUnits,
-  npuOfUnits,
-  unitsOfSlots,
-} from "@dominevo/types";
-import type { Context, ServiceBroker, ServiceSchema } from "moleculer";
-import { Errors } from "moleculer";
-import { applyDeployedBundle } from "./agent-deploy-swap.js";
+export type StatusMetricsSource = Pick<IMetricsProvider, 'getCached'>
+import { hasUnit, integratedGpuOfUnits, npuOfUnits, unitsOfSlots } from '@dominevo/types'
+import type { Context, ServiceBroker, ServiceSchema } from 'moleculer'
+import { Errors } from 'moleculer'
+import { applyDeployedBundle } from './agent-deploy-swap.js'
 import {
   type AgentRunnerRow,
   type AgentRunnerStopResult,
   type AgentUndeployRequest,
   undeployFromAgent,
-} from "./agent-undeploy.js";
-import {
-  applyModelDistribution,
-  type ModelDistributionSeam,
-} from "./apply-model-distribution.js";
-import {
-  applyStageDevUploads,
-  type StageDevUploadsSeam,
-} from "./apply-stage-dev-uploads.js";
-import { unpackDevUploadVersionBundle } from "../api/dev-uploads-bundle.js";
-import { fetchBundleFromHub } from "./fetch-bundle-from-hub.js";
-import { readRunningServerVersion } from "../core/addon/addon-requirements.js";
+} from './agent-undeploy.js'
+import { applyModelDistribution, type ModelDistributionSeam } from './apply-model-distribution.js'
+import { applyStageDevUploads, type StageDevUploadsSeam } from './apply-stage-dev-uploads.js'
+import { unpackDevUploadVersionBundle } from '../api/dev-uploads-bundle.js'
+import { fetchBundleFromHub } from './fetch-bundle-from-hub.js'
+import { readRunningServerVersion } from '../core/addon/addon-requirements.js'
 
 /**
  * Console-backed scoped logger for the deploy swap (the only consumer in this
  * file). `applyDeployedBundle` logs only on the rare restore-after-failed-swap
  * path, so a thin console adapter is sufficient.
  */
-const DEFAULT_DRI_RENDER_NODE = "/dev/dri/renderD128";
+const DEFAULT_DRI_RENDER_NODE = '/dev/dri/renderD128'
 
 /** Bound on the first decode-backend read (it may run nvidia-smi / WMI). */
-const DECODE_PROBE_TIMEOUT_MS = 8_000;
+const DECODE_PROBE_TIMEOUT_MS = 8_000
 
 /**
  * Light decode + detection hardware facts for the agent UI — cheap local
@@ -69,31 +54,30 @@ const DECODE_PROBE_TIMEOUT_MS = 8_000;
  * `software`; `detectionDevices` lists enabled accelerator keys.
  */
 async function buildDecodeDetectionSlice(): Promise<{
-  readonly decode: DecodeSlice | undefined;
-  readonly detectionDevices: readonly string[];
+  readonly decode: DecodeSlice | undefined
+  readonly detectionDevices: readonly string[]
 }> {
   // Bounded like the metrics read: a slow tool probe never hangs `$agent.status`.
   const decode = await readDecodeSlice({
     resolver: localHwAccel,
     logger: deploySwapLogger,
     timeoutMs: DECODE_PROBE_TIMEOUT_MS,
-    driDevice: () =>
-      fs.existsSync(DEFAULT_DRI_RENDER_NODE) ? DEFAULT_DRI_RENDER_NODE : null,
-  });
-  const signals = probePlatform();
-  const inference = mapSignalsToInferenceHardware(signals);
-  const detectionDevices: string[] = [];
-  const units = unitsOfSlots(inference);
-  const gpu = integratedGpuOfUnits(units);
-  const npu = npuOfUnits(units);
-  if (gpu !== null) detectionDevices.push(gpu.type);
-  if (npu !== null) detectionDevices.push(npu.type);
+    driDevice: () => (fs.existsSync(DEFAULT_DRI_RENDER_NODE) ? DEFAULT_DRI_RENDER_NODE : null),
+  })
+  const signals = probePlatform()
+  const inference = mapSignalsToInferenceHardware(signals)
+  const detectionDevices: string[] = []
+  const units = unitsOfSlots(inference)
+  const gpu = integratedGpuOfUnits(units)
+  const npu = npuOfUnits(units)
+  if (gpu !== null) detectionDevices.push(gpu.type)
+  if (npu !== null) detectionDevices.push(npu.type)
   // Only a Coral unit that opens detects; a driverless one is reported by the probe.
-  if (hasUnit(units, "tpu")) detectionDevices.push("coral-edgetpu");
+  if (hasUnit(units, 'tpu')) detectionDevices.push('coral-edgetpu')
   return {
     decode,
     detectionDevices,
-  };
+  }
 }
 
 const deploySwapLogger: IScopedLogger = {
@@ -103,10 +87,10 @@ const deploySwapLogger: IScopedLogger = {
   debug: (msg) => console.debug(`[Agent] ${msg}`),
   child: () => deploySwapLogger,
   withTags: () => deploySwapLogger,
-};
+}
 
 /** The agent's own decode resolver: one inventory read serves every status poll for its TTL. */
-const localHwAccel = createKernelHwAccel({ logger: deploySwapLogger });
+const localHwAccel = createKernelHwAccel({ logger: deploySwapLogger })
 
 /**
  * Shape of the `$process.restart` reply (see
@@ -114,9 +98,9 @@ const localHwAccel = createKernelHwAccel({ logger: deploySwapLogger });
  * on success, `reason` on failure (e.g. the runner could not be resolved).
  */
 interface ProcessRestartResult {
-  readonly success: boolean;
-  readonly reason?: string;
-  readonly pid?: number;
+  readonly success: boolean
+  readonly reason?: string
+  readonly pid?: number
 }
 
 /**
@@ -124,24 +108,24 @@ interface ProcessRestartResult {
  * otherwise. Mirrors the hub reconcile's `AGENT_BOOTSTRAP_PACKAGES`.
  */
 const DEFAULT_AGENT_BOOTSTRAP_PACKAGES: ReadonlySet<string> = new Set([
-  "@dominevo/server",
-  "@dominevo/addon-agent-ui",
-]);
+  '@dominevo/server',
+  '@dominevo/addon-agent-ui',
+])
 
 /** Timeout for the agent-local `$process.restart` delegation. */
-const AGENT_PROCESS_RESTART_TIMEOUT_MS = 30_000;
+const AGENT_PROCESS_RESTART_TIMEOUT_MS = 30_000
 
 function getLocalIps(): string[] {
-  const interfaces = os.networkInterfaces();
-  const ips: string[] = [];
+  const interfaces = os.networkInterfaces()
+  const ips: string[] = []
   for (const ifaces of Object.values(interfaces)) {
-    if (!ifaces) continue;
+    if (!ifaces) continue
     for (const iface of ifaces) {
-      if (iface.internal) continue;
-      ips.push(iface.address);
+      if (iface.internal) continue
+      ips.push(iface.address)
     }
   }
-  return ips;
+  return ips
 }
 
 /**
@@ -153,31 +137,27 @@ function getLocalIps(): string[] {
  * metrics fetch keeps the node visible with a degraded (zeroed) metrics block
  * instead of disappearing.
  */
-async function withTimeout<T>(
-  p: Promise<T>,
-  ms: number,
-  fallback: T,
-): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+async function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
   const timeout = new Promise<T>((resolve) => {
-    timer = setTimeout(() => resolve(fallback), ms);
-  });
+    timer = setTimeout(() => resolve(fallback), ms)
+  })
   try {
-    return await Promise.race([p, timeout]);
+    return await Promise.race([p, timeout])
   } finally {
-    if (timer) clearTimeout(timer);
+    if (timer) clearTimeout(timer)
   }
 }
 
 /** Bound for the metrics snapshot inside status/health — see `withTimeout`. */
-const METRICS_SNAPSHOT_TIMEOUT_MS = 2_000;
+const METRICS_SNAPSHOT_TIMEOUT_MS = 2_000
 
 interface LoadedAddonEntry {
-  readonly id: string;
-  readonly status: string;
+  readonly id: string
+  readonly status: string
   /** Addon DECLARATION version (from the addon manifest). */
-  readonly version?: string;
-  readonly packageName?: string;
+  readonly version?: string
+  readonly packageName?: string
   /**
    * npm PACKAGE version (from the package's package.json) — distinct from the
    * addon declaration `version`. The hub's per-node update check compares the
@@ -185,31 +165,31 @@ interface LoadedAddonEntry {
    * here; reporting the declaration version (often `0.1.0` while the package
    * is `1.0.4`) makes `listUpdates` show a permanent phantom update.
    */
-  readonly packageVersion?: string;
+  readonly packageVersion?: string
   readonly addon?: {
-    shutdown?(): Promise<void>;
-    onHubReachable?(): Promise<void> | void;
-    hubReachable?(): Promise<void>;
-    rehydrateSwitches?(): Promise<void>;
-  };
+    shutdown?(): Promise<void>
+    onHubReachable?(): Promise<void> | void
+    hubReachable?(): Promise<void>
+    rehydrateSwitches?(): Promise<void>
+  }
 }
 
 interface AgentServiceDeps {
-  readonly addonsDir: string;
-  readonly dataDir: string;
+  readonly addonsDir: string
+  readonly dataDir: string
   /** Human-readable agent name from env/config (e.g. "dev-agent-0"). */
-  agentName: string;
+  agentName: string
   /** Path to the agent config file (for persisting renames). */
-  readonly configPath: string;
-  readonly loadedAddons: Map<string, LoadedAddonEntry>;
+  readonly configPath: string
+  readonly loadedAddons: Map<string, LoadedAddonEntry>
   /**
    * Resolver for the current metrics-provider cap. Looked up lazily so the
    * service still answers `$agent.status` even before the metrics addon has
    * finished initializing.
    */
-  readonly getMetricsProvider?: () => StatusMetricsSource | null;
+  readonly getMetricsProvider?: () => StatusMetricsSource | null
   /** Package version of the agent runtime (informational, surfaced via `$agent.health`). */
-  readonly agentVersion?: string;
+  readonly agentVersion?: string
   /**
    * Re-runs the agent's `loadDeployedAddons` discovery pass — picks up new
    * tarballs written under `addonsDir/` by `$agent.deploy` and spawns/wires
@@ -217,7 +197,7 @@ interface AgentServiceDeps {
    * loaded this pass. Wired by `agent-bootstrap.ts`; left optional so test
    * harnesses can build a service without driving the full bootstrap.
    */
-  readonly reloadDeployedAddons?: () => Promise<readonly string[]>;
+  readonly reloadDeployedAddons?: () => Promise<readonly string[]>
   /**
    * Re-derive this node's COMPLETE capability manifest from the live
    * capability registry and re-run the atomic `$hub.registerNode` handshake
@@ -238,7 +218,7 @@ interface AgentServiceDeps {
    * This is a reconcile against the registry, hung on an EXISTING trigger —
    * no timer, no poll, no shadow registry (D3).
    */
-  readonly reconcileNodeRegistration?: () => void;
+  readonly reconcileNodeRegistration?: () => void
   /**
    * `$agent.requestRegistration`: the hub saw this node (re)connect and asks
    * for its complete capability set. The hub drops a node's registration on
@@ -247,7 +227,7 @@ interface AgentServiceDeps {
    * learns it must re-register (2026-10-14). Wired to the agent's upward
    * registration.
    */
-  readonly requestRegistration?: () => void;
+  readonly requestRegistration?: () => void
   /**
    * Called when a group-runner child calls `$agent.registerNode`. The
    * agent-bootstrap wires this to aggregate the child's manifest into the
@@ -255,12 +235,9 @@ interface AgentServiceDeps {
    * the hub. Optional so test harnesses can build the service without the
    * full bootstrap subtree machinery.
    */
-  readonly onChildRegistered?: (params: RegisterNodeParams) => void;
+  readonly onChildRegistered?: (params: RegisterNodeParams) => void
   /** Pull-install a published addon from npm/GHCR (wired by agent-bootstrap). */
-  readonly installFromNpm?: (
-    packageName: string,
-    version: string,
-  ) => Promise<void>;
+  readonly installFromNpm?: (packageName: string, version: string) => Promise<void>
   /**
    * Install a deployed `.tgz` bundle through the agent's `AddonInstaller`
    * (`installFromTgz`): staged extract → `@dominevo/*` manifest strip →
@@ -270,23 +247,21 @@ interface AgentServiceDeps {
    * the pre-#17 path that silently LOSES native deps (sharp on the Mac
    * Electron agent) because it never runs the installer's post-install.
    */
-  readonly installBundleTgz?: (
-    tgzPath: string,
-  ) => Promise<{ name: string; version: string }>;
+  readonly installBundleTgz?: (tgzPath: string) => Promise<{ name: string; version: string }>
   /**
    * Packages this node bootstraps itself (`@dominevo/server/system` +
    * `AddonInstaller.AGENT_PACKAGES`) — `$agent.undeploy` refuses them.
    */
-  readonly bootstrapPackages?: ReadonlySet<string>;
+  readonly bootstrapPackages?: ReadonlySet<string>
   /**
    * Drop a cap proxy from the agent's central registry (the ones
    * `registerGroupRunnerProviders` installs). Wired by agent-bootstrap.
    */
-  readonly unregisterProvider?: (capName: string, addonId: string) => void;
+  readonly unregisterProvider?: (capName: string, addonId: string) => void
 }
 
 interface AgentConfigFileShape {
-  readonly hubAddress?: string;
+  readonly hubAddress?: string
 }
 
 /**
@@ -295,12 +270,10 @@ interface AgentConfigFileShape {
  * Moleculer.
  */
 export interface DeployActionSeam {
-  installFromNpm: (pkg: string, version: string) => Promise<void>;
-  applyBundle: (bundle: Buffer) => Promise<{ addonDir: string }>;
-  fetchBundle: (
-    s: Extract<AddonDeploySource, { kind: "hub-http" }>,
-  ) => Promise<Buffer>;
-  onApplied: (addonDir: string) => void;
+  installFromNpm: (pkg: string, version: string) => Promise<void>
+  applyBundle: (bundle: Buffer) => Promise<{ addonDir: string }>
+  fetchBundle: (s: Extract<AddonDeploySource, { kind: 'hub-http' }>) => Promise<Buffer>
+  onApplied: (addonDir: string) => void
 }
 
 /**
@@ -308,68 +281,59 @@ export interface DeployActionSeam {
  * the routing can be unit-tested without Moleculer or a real filesystem.
  */
 export interface AgentDeployActionResult {
-  readonly success: true;
-  readonly addonId: string;
-  readonly path?: string;
+  readonly success: true
+  readonly addonId: string
+  readonly path?: string
   /**
    * sha256 of the bundle bytes this node actually unpacked. The hub compares it
    * against the bundle it staged and refuses the deploy on a mismatch — the
    * only end-to-end evidence that the bytes running here are the bytes shipped.
    * Absent on the npm source (nothing was streamed).
    */
-  readonly appliedSha256?: string;
+  readonly appliedSha256?: string
 }
 
 export function resolveDeployAction(seam: DeployActionSeam) {
-  const applyAndReport = async (
-    addonId: string,
-    buf: Buffer,
-  ): Promise<AgentDeployActionResult> => {
-    const appliedSha256 = createHash("sha256").update(buf).digest("hex");
-    const { addonDir } = await seam.applyBundle(buf);
-    seam.onApplied(addonDir);
-    return { success: true, addonId, path: addonDir, appliedSha256 };
-  };
+  const applyAndReport = async (addonId: string, buf: Buffer): Promise<AgentDeployActionResult> => {
+    const appliedSha256 = createHash('sha256').update(buf).digest('hex')
+    const { addonDir } = await seam.applyBundle(buf)
+    seam.onApplied(addonDir)
+    return { success: true, addonId, path: addonDir, appliedSha256 }
+  }
   return async (params: {
-    addonId: string;
-    source?: AddonDeploySource;
-    bundle?: Buffer | string;
+    addonId: string
+    source?: AddonDeploySource
+    bundle?: Buffer | string
   }): Promise<AgentDeployActionResult> => {
-    const { addonId, source, bundle } = params;
+    const { addonId, source, bundle } = params
     if (source && isAddonDeploySource(source)) {
-      if (source.kind === "npm") {
-        await seam.installFromNpm(addonId, source.version);
+      if (source.kind === 'npm') {
+        await seam.installFromNpm(addonId, source.version)
         // npm path installs to disk via AddonInstaller and returns no addonDir; the
         // loadedAddons eviction (onApplied) only applies to bundle-extracted installs.
-        return { success: true, addonId };
+        return { success: true, addonId }
       }
-      return applyAndReport(addonId, await seam.fetchBundle(source));
+      return applyAndReport(addonId, await seam.fetchBundle(source))
     }
     // Legacy inline-bundle path (back-compat, removed next release).
     if (bundle === undefined) {
-      throw new Error(
-        "$agent.deploy: no source descriptor and no legacy bundle provided",
-      );
+      throw new Error('$agent.deploy: no source descriptor and no legacy bundle provided')
     }
     return applyAndReport(
       addonId,
-      typeof bundle === "string" ? Buffer.from(bundle, "base64") : bundle,
-    );
-  };
+      typeof bundle === 'string' ? Buffer.from(bundle, 'base64') : bundle,
+    )
+  }
 }
 
 function readHubAddressFromConfig(configPath: string): string | null {
-  if (!configPath) return null;
+  if (!configPath) return null
   try {
-    if (!fs.existsSync(configPath)) return null;
-    const raw = JSON.parse(
-      fs.readFileSync(configPath, "utf-8"),
-    ) as AgentConfigFileShape;
-    return typeof raw.hubAddress === "string" && raw.hubAddress.length > 0
-      ? raw.hubAddress
-      : null;
+    if (!fs.existsSync(configPath)) return null
+    const raw = JSON.parse(fs.readFileSync(configPath, 'utf-8')) as AgentConfigFileShape
+    return typeof raw.hubAddress === 'string' && raw.hubAddress.length > 0 ? raw.hubAddress : null
   } catch {
-    return null;
+    return null
   }
 }
 
@@ -385,29 +349,28 @@ function readHubAddressFromConfig(configPath: string): string | null {
  */
 function readDeployedAddonIds(addonDir: string): readonly string[] {
   try {
-    const manifestPath = path.join(addonDir, "package.json");
-    if (!fs.existsSync(manifestPath)) return [];
-    const raw = JSON.parse(fs.readFileSync(manifestPath, "utf-8")) as {
-      dominevo?: { addons?: readonly { id?: unknown }[] };
-    };
-    const entries = raw.dominevo?.addons ?? [];
-    const ids: string[] = [];
-    for (const entry of entries) {
-      if (typeof entry.id === "string" && entry.id.length > 0)
-        ids.push(entry.id);
+    const manifestPath = path.join(addonDir, 'package.json')
+    if (!fs.existsSync(manifestPath)) return []
+    const raw = JSON.parse(fs.readFileSync(manifestPath, 'utf-8')) as {
+      dominevo?: { addons?: readonly { id?: unknown }[] }
     }
-    return ids;
+    const entries = raw.dominevo?.addons ?? []
+    const ids: string[] = []
+    for (const entry of entries) {
+      if (typeof entry.id === 'string' && entry.id.length > 0) ids.push(entry.id)
+    }
+    return ids
   } catch {
-    return [];
+    return []
   }
 }
 
 function isHubConnected(broker: ServiceBroker): boolean {
   try {
-    const nodes = broker.registry.getNodeList({ onlyAvailable: true });
-    return nodes.some((n) => n.id === "hub");
+    const nodes = broker.registry.getNodeList({ onlyAvailable: true })
+    return nodes.some((n) => n.id === 'hub')
   } catch {
-    return false;
+    return false
   }
 }
 
@@ -419,32 +382,29 @@ function isHubConnected(broker: ServiceBroker): boolean {
  */
 function persistedAgentName(configPath: string, fallback: string): string {
   try {
-    const raw: unknown = JSON.parse(
-      fs.readFileSync(path.resolve(configPath), "utf-8"),
-    );
-    if (typeof raw === "object" && raw !== null && "name" in raw) {
-      const name = raw.name;
-      if (typeof name === "string" && name.trim().length > 0)
-        return name.trim();
+    const raw: unknown = JSON.parse(fs.readFileSync(path.resolve(configPath), 'utf-8'))
+    if (typeof raw === 'object' && raw !== null && 'name' in raw) {
+      const name = raw.name
+      if (typeof name === 'string' && name.trim().length > 0) return name.trim()
     }
   } catch {
     /* no file yet, or unreadable: the in-memory name stands */
   }
-  return fallback;
+  return fallback
 }
 
 function createAgentService(deps: AgentServiceDeps): ServiceSchema {
   return {
-    name: "$agent",
+    name: '$agent',
     actions: {
       status: {
         handler: async (ctx: Context) => {
-          const { broker } = ctx;
-          const cpus = os.cpus();
-          let cpuPercent = 0;
-          let memoryPercent: number | null = null;
-          let freeMemoryBytes: number | null = null;
-          const metrics = deps.getMetricsProvider?.();
+          const { broker } = ctx
+          const cpus = os.cpus()
+          let cpuPercent = 0
+          let memoryPercent: number | null = null
+          let freeMemoryBytes: number | null = null
+          const metrics = deps.getMetricsProvider?.()
           if (metrics) {
             // Bounded so $agent.status never hangs (and drops the node from
             // topology) when the metrics provider is mid-reload/unavailable.
@@ -452,15 +412,15 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
               metrics.getCached(),
               METRICS_SNAPSHOT_TIMEOUT_MS,
               null,
-            );
+            )
             if (snapshot) {
-              cpuPercent = snapshot.cpu.total;
-              memoryPercent = snapshot.memory.percent;
-              freeMemoryBytes = snapshot.memory.availableBytes;
+              cpuPercent = snapshot.cpu.total
+              memoryPercent = snapshot.memory.percent
+              freeMemoryBytes = snapshot.memory.availableBytes
             }
           }
-          const mem = process.memoryUsage();
-          const decodeDetection = await buildDecodeDetectionSlice();
+          const mem = process.memoryUsage()
+          const decodeDetection = await buildDecodeDetectionSlice()
           return {
             nodeId: broker.nodeID,
             // The server this node runs (D989): the hub holds an addon delivery
@@ -474,9 +434,7 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
             cpuModel: cpus[0]?.model,
             totalMemoryMB: Math.round(os.totalmem() / 1024 / 1024),
             freeMemoryMB:
-              freeMemoryBytes === null
-                ? null
-                : Math.round(freeMemoryBytes / 1024 / 1024),
+              freeMemoryBytes === null ? null : Math.round(freeMemoryBytes / 1024 / 1024),
             cpuPercent,
             memoryPercent,
             // The agent's own (core) process, so a topology row can attribute
@@ -508,16 +466,16 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
               version: a.packageVersion ?? a.version,
               packageName: a.packageName,
             })),
-          };
+          }
         },
       },
 
       health: {
         handler: async (ctx: Context): Promise<AgentHealth> => {
-          const { broker } = ctx;
-          let cpuPercent = 0;
-          let memoryPercent: number | null = null;
-          const metrics = deps.getMetricsProvider?.();
+          const { broker } = ctx
+          let cpuPercent = 0
+          let memoryPercent: number | null = null
+          const metrics = deps.getMetricsProvider?.()
           if (metrics) {
             try {
               // Bounded — see $agent.status. Health must answer promptly too.
@@ -525,29 +483,29 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
                 metrics.getCached(),
                 METRICS_SNAPSHOT_TIMEOUT_MS,
                 null,
-              );
+              )
               if (snapshot) {
-                cpuPercent = snapshot.cpu.total;
-                memoryPercent = snapshot.memory.percent;
+                cpuPercent = snapshot.cpu.total
+                memoryPercent = snapshot.memory.percent
               }
             } catch {
               /* metrics may be transiently unavailable */
             }
           }
-          let total = 0;
-          let running = 0;
-          let errored = 0;
+          let total = 0
+          let running = 0
+          let errored = 0
           for (const a of deps.loadedAddons.values()) {
-            total++;
-            if (a.status === "running") running++;
-            else if (a.status === "error") errored++;
+            total++
+            if (a.status === 'running') running++
+            else if (a.status === 'error') errored++
           }
-          const hubAddress = readHubAddressFromConfig(deps.configPath);
+          const hubAddress = readHubAddressFromConfig(deps.configPath)
           return {
             ok: errored === 0,
             nodeId: broker.nodeID,
             name: persistedAgentName(deps.configPath, deps.agentName),
-            version: deps.agentVersion ?? "unknown",
+            version: deps.agentVersion ?? 'unknown',
             uptimeSeconds: Math.round(process.uptime()),
             pid: process.pid,
             hubConnected: isHubConnected(broker),
@@ -556,74 +514,70 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
             cpuPercent,
             memoryPercent,
             checkedAt: new Date().toISOString(),
-          };
+          }
         },
       },
 
       shutdown: {
         handler() {
           // Graceful shutdown — schedule so the Moleculer response goes out first
-          setTimeout(() => process.exit(0), 500);
-          return { success: true };
+          setTimeout(() => process.exit(0), 500)
+          return { success: true }
         },
       },
 
       rename: {
         handler(ctx: Context<{ name: string }>) {
-          const { params, broker } = ctx;
-          const newName = params.name;
-          if (!newName || typeof newName !== "string") {
-            throw new Error("$agent.rename: name is required");
+          const { params, broker } = ctx
+          const newName = params.name
+          if (!newName || typeof newName !== 'string') {
+            throw new Error('$agent.rename: name is required')
           }
-          const oldName = deps.agentName;
+          const oldName = deps.agentName
           // Update in-memory name (affects subsequent $agent.status responses)
-          deps.agentName = newName.trim();
-          broker.logger.info(
-            `Agent renamed: "${oldName}" → "${deps.agentName}"`,
-          );
+          deps.agentName = newName.trim()
+          broker.logger.info(`Agent renamed: "${oldName}" → "${deps.agentName}"`)
           // Persist to config file
           try {
-            const configFile = path.resolve(deps.configPath);
-            let raw: Record<string, unknown> = {};
+            const configFile = path.resolve(deps.configPath)
+            let raw: Record<string, unknown> = {}
             if (fs.existsSync(configFile)) {
               try {
-                raw = JSON.parse(
-                  fs.readFileSync(configFile, "utf-8"),
-                ) as Record<string, unknown>;
+                raw = JSON.parse(fs.readFileSync(configFile, 'utf-8')) as Record<string, unknown>
               } catch {
                 /* corrupt */
               }
             }
-            raw.name = deps.agentName;
-            fs.mkdirSync(path.dirname(configFile), { recursive: true });
-            fs.writeFileSync(configFile, JSON.stringify(raw, null, 2), "utf-8");
-            broker.logger.info(`Agent name persisted to ${configFile}`);
+            raw.name = deps.agentName
+            fs.mkdirSync(path.dirname(configFile), { recursive: true })
+            fs.writeFileSync(configFile, JSON.stringify(raw, null, 2), 'utf-8')
+            broker.logger.info(`Agent name persisted to ${configFile}`)
           } catch (err) {
             broker.logger.warn(
-              "Agent rename: config file write failed (in-memory rename still active)",
+              'Agent rename: config file write failed (in-memory rename still active)',
               { error: String(err) },
-            );
+            )
           }
-          return { success: true, name: deps.agentName };
+          return { success: true, name: deps.agentName }
         },
       },
 
       listAddons: {
         handler() {
-          return [...deps.loadedAddons.keys()];
+          return [...deps.loadedAddons.keys()]
         },
       },
 
       deploy: {
         handler: async (
           ctx: Context<{
-            addonId: string;
-            source?: AddonDeploySource;
-            bundle?: Buffer | string;
-            config?: Record<string, unknown>;
+            addonId: string
+            source?: AddonDeploySource
+            bundle?: Buffer | string
+            config?: Record<string, unknown>
           }>,
         ) => {
-          const { addonId, source, bundle } = ctx.params;
+          const { addonId, source, bundle } = ctx.params
 
           // execFile (no shell) instead of execSync — addonId comes from RPC
           // params and was previously interpolated into a shell command, which
@@ -633,48 +587,37 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
           // event loop for the whole untar, which on a large package starves
           // concurrent hub RPCs ($agent.status heartbeat) long enough for the
           // hub to time them out and drop the node from topology mid-deploy.
-          const { execFile } = await import("node:child_process");
-          const { promisify } = await import("node:util");
-          const execFileAsync = promisify(execFile);
+          const { execFile } = await import('node:child_process')
+          const { promisify } = await import('node:util')
+          const execFileAsync = promisify(execFile)
 
           // Atomic install: extract into a temp dir then swap into place. The
           // old body `rm`'d the live dir THEN untarred — a killed/timed-out
           // untar (e.g. a redeploy whose RPC was cut) left the addon dir
           // MISSING. `applyDeployedBundle` never leaves the live dir absent
           // (the non-atomic-deploy fix).
-          const extract = async (
-            tgz: Buffer,
-            destDir: string,
-          ): Promise<void> => {
-            const tgzPath = path.join(
-              destDir,
-              "..",
-              `.${path.basename(destDir)}.tgz`,
-            );
-            fs.writeFileSync(tgzPath, tgz);
+          const extract = async (tgz: Buffer, destDir: string): Promise<void> => {
+            const tgzPath = path.join(destDir, '..', `.${path.basename(destDir)}.tgz`)
+            fs.writeFileSync(tgzPath, tgz)
             try {
-              await execFileAsync(
-                "tar",
-                ["-xzf", tgzPath, "-C", destDir, "--strip-components=1"],
-                {
-                  timeout: 60000,
-                },
-              );
+              await execFileAsync('tar', ['-xzf', tgzPath, '-C', destDir, '--strip-components=1'], {
+                timeout: 60000,
+              })
             } finally {
               try {
-                fs.unlinkSync(tgzPath);
+                fs.unlinkSync(tgzPath)
               } catch {
                 /* best-effort temp cleanup */
               }
             }
-          };
+          }
 
           const seam: DeployActionSeam = {
             installFromNpm: (pkg, v) => {
               if (!deps.installFromNpm) {
-                throw new Error("npm deploy source unsupported on this agent");
+                throw new Error('npm deploy source unsupported on this agent')
               }
-              return deps.installFromNpm(pkg, v);
+              return deps.installFromNpm(pkg, v)
             },
             // #17: route the bundle through the agent's AddonInstaller when
             // wired — installFromTgz runs the FULL post-install (manifest
@@ -688,15 +631,15 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
               if (deps.installBundleTgz) {
                 const tgzPath = path.join(
                   os.tmpdir(),
-                  `dominevo-deploy-${addonId.replace(/[^\w.-]/g, "_")}-${Date.now()}.tgz`,
-                );
-                fs.writeFileSync(tgzPath, buf);
+                  `dominevo-deploy-${addonId.replace(/[^\w.-]/g, '_')}-${Date.now()}.tgz`,
+                )
+                fs.writeFileSync(tgzPath, buf)
                 try {
-                  const { name } = await deps.installBundleTgz(tgzPath);
-                  return { addonDir: path.join(deps.addonsDir, name) };
+                  const { name } = await deps.installBundleTgz(tgzPath)
+                  return { addonDir: path.join(deps.addonsDir, name) }
                 } finally {
                   try {
-                    fs.unlinkSync(tgzPath);
+                    fs.unlinkSync(tgzPath)
                   } catch {
                     /* best-effort temp cleanup */
                   }
@@ -708,7 +651,7 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
                 bundle: buf,
                 extract,
                 logger: deploySwapLogger,
-              });
+              })
             },
             fetchBundle: (s) => fetchBundleFromHub(s),
             // Evict every addon DECLARATION id this package contributes
@@ -722,12 +665,12 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
             // packages, so we read the extracted manifest to bridge them.
             onApplied: (addonDir) => {
               for (const declId of readDeployedAddonIds(addonDir)) {
-                deps.loadedAddons.delete(declId);
+                deps.loadedAddons.delete(declId)
               }
             },
-          };
+          }
 
-          return resolveDeployAction(seam)({ addonId, source, bundle });
+          return resolveDeployAction(seam)({ addonId, source, bundle })
         },
       },
 
@@ -740,17 +683,17 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
       stageDevUploads: {
         handler: async (
           ctx: Context<{
-            version: string;
-            source: Extract<AddonDeploySource, { kind: "hub-http" }>;
+            version: string
+            source: Extract<AddonDeploySource, { kind: 'hub-http' }>
           }>,
         ) => {
-          const params = ctx.params;
+          const params = ctx.params
           const seam: StageDevUploadsSeam = {
             dataDir: deps.dataDir,
             fetchBundle: (s) => fetchBundleFromHub(s),
             unpack: unpackDevUploadVersionBundle,
-          };
-          return applyStageDevUploads(seam, params);
+          }
+          return applyStageDevUploads(seam, params)
         },
       },
 
@@ -764,16 +707,16 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
       distributeModel: {
         handler: async (
           ctx: Context<{
-            modelId: string;
-            format: string;
-            source: Extract<AddonDeploySource, { kind: "hub-http" }>;
+            modelId: string
+            format: string
+            source: Extract<AddonDeploySource, { kind: 'hub-http' }>
           }>,
         ) => {
-          const params = ctx.params;
-          const { execFile } = await import("node:child_process");
-          const { promisify } = await import("node:util");
-          const execFileAsync = promisify(execFile);
-          const modelsDir = path.join(deps.dataDir, "models");
+          const params = ctx.params
+          const { execFile } = await import('node:child_process')
+          const { promisify } = await import('node:util')
+          const execFileAsync = promisify(execFile)
+          const modelsDir = path.join(deps.dataDir, 'models')
           const seam: ModelDistributionSeam = {
             modelsDir,
             fetchBundle: (s) => fetchBundleFromHub(s),
@@ -781,23 +724,21 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
               const tmp = path.join(
                 destDir,
                 `.dist-${Date.now()}-${Math.random().toString(36).slice(2)}.tgz`,
-              );
-              fs.writeFileSync(tmp, tgz);
+              )
+              fs.writeFileSync(tmp, tgz)
               try {
-                await execFileAsync("tar", ["-xzf", tmp, "-C", destDir], {
-                  timeout: 60000,
-                });
+                await execFileAsync('tar', ['-xzf', tmp, '-C', destDir], { timeout: 60000 })
               } finally {
                 try {
-                  fs.unlinkSync(tmp);
+                  fs.unlinkSync(tmp)
                 } catch {
                   /* best-effort temp cleanup */
                 }
               }
             },
             mkdirp: (dir) => fs.mkdirSync(dir, { recursive: true }),
-          };
-          return applyModelDistribution(seam, params);
+          }
+          return applyModelDistribution(seam, params)
         },
       },
 
@@ -811,42 +752,34 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
        */
       undeploy: {
         handler: async (ctx: Context<AgentUndeployRequest>) => {
-          const { params, broker } = ctx;
-          const bkr = asBrokerLike(broker);
+          const { params, broker } = ctx
+          const bkr = asBrokerLike(broker)
           return undeployFromAgent(
             {
               addonsDir: deps.addonsDir,
               loadedAddons: deps.loadedAddons,
-              bootstrapPackages:
-                deps.bootstrapPackages ?? DEFAULT_AGENT_BOOTSTRAP_PACKAGES,
+              bootstrapPackages: deps.bootstrapPackages ?? DEFAULT_AGENT_BOOTSTRAP_PACKAGES,
               closureBuiltinIds: readClosureBuiltinIds(resolveBuiltinsDir()),
               listRunnersByAddon: (addonId) =>
                 bkr.call<readonly AgentRunnerRow[]>(
-                  "$process.listByAddon",
+                  '$process.listByAddon',
                   { addonId },
-                  {
-                    nodeID: broker.nodeID,
-                    timeout: AGENT_PROCESS_RESTART_TIMEOUT_MS,
-                  },
+                  { nodeID: broker.nodeID, timeout: AGENT_PROCESS_RESTART_TIMEOUT_MS },
                 ),
               stopRunner: (name) =>
                 bkr.call<AgentRunnerStopResult>(
-                  "$process.stop",
+                  '$process.stop',
                   { name },
-                  {
-                    nodeID: broker.nodeID,
-                    timeout: AGENT_PROCESS_RESTART_TIMEOUT_MS,
-                  },
+                  { nodeID: broker.nodeID, timeout: AGENT_PROCESS_RESTART_TIMEOUT_MS },
                 ),
               destroyService: (addonId) => broker.destroyService(addonId),
-              unregisterProvider: (capName, addonId) =>
-                deps.unregisterProvider?.(capName, addonId),
+              unregisterProvider: (capName, addonId) => deps.unregisterProvider?.(capName, addonId),
               respawnSurvivors: deps.reloadDeployedAddons,
               reconcileNodeRegistration: deps.reconcileNodeRegistration,
               logger: deploySwapLogger,
             },
             { addonId: params.addonId, packageName: params.packageName },
-          );
+          )
         },
       },
 
@@ -858,45 +791,40 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
        * surface a per-agent diff in the upload response.
        */
       reload: {
-        handler: async (
-          ctx: Context,
-        ): Promise<{ success: boolean; loaded: readonly string[] }> => {
+        handler: async (ctx: Context): Promise<{ success: boolean; loaded: readonly string[] }> => {
           if (!deps.reloadDeployedAddons) {
-            return { success: false, loaded: [] };
+            return { success: false, loaded: [] }
           }
-          const loaded = await deps.reloadDeployedAddons();
+          const loaded = await deps.reloadDeployedAddons()
           // A runner the crash breaker parked `failed` is retried once when this
           // delivery changed its package version (#346). Bounded in the kernel.
           await asBrokerLike(ctx.broker)
             .call(
-              "$process.retryFailedOnVersionChange",
+              '$process.retryFailedOnVersionChange',
               {},
-              {
-                nodeID: ctx.broker.nodeID,
-                timeout: AGENT_PROCESS_RESTART_TIMEOUT_MS,
-              },
+              { nodeID: ctx.broker.nodeID, timeout: AGENT_PROCESS_RESTART_TIMEOUT_MS },
             )
             .catch((err: unknown) => {
               deploySwapLogger.warn(
                 `failed-runner retry after reload did not run: ${err instanceof Error ? err.message : String(err)}`,
-              );
-            });
+              )
+            })
           // The reload just changed this node's capability set. Re-run the
           // atomic registerNode so the hub's routing authority learns it now,
           // instead of at the next restart / reconnect. Unconditional: an
           // empty `loaded` still covers a RE-load of an existing addon whose
           // manifest gained a capability, and registerNode is an idempotent
           // replace (D3), so a no-op re-register costs one acked RPC.
-          deps.reconcileNodeRegistration?.();
-          return { success: true, loaded };
+          deps.reconcileNodeRegistration?.()
+          return { success: true, loaded }
         },
       },
 
       restart: {
         handler: async (ctx: Context<{ addonId: string }>) => {
-          const { params, broker } = ctx;
-          const bkr = asBrokerLike(broker);
-          const { addonId } = params;
+          const { params, broker } = ctx
+          const bkr = asBrokerLike(broker)
+          const { addonId } = params
           // Delegate to THIS agent's own `$process` service — the SAME primitive
           // the hub uses for a local forked addon (AddonRegistryService.restartAddon
           // → `$process.restart`). `resolveRunnerName` maps `addonId` to its hosting
@@ -906,23 +834,20 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
           // semantics to a hub-local restart. Pin to the agent's own node so the
           // call always hits THIS agent's `$process`, never the hub's.
           const result = await bkr.call<ProcessRestartResult>(
-            "$process.restart",
+            '$process.restart',
             { name: addonId },
-            {
-              nodeID: broker.nodeID,
-              timeout: AGENT_PROCESS_RESTART_TIMEOUT_MS,
-            },
-          );
+            { nodeID: broker.nodeID, timeout: AGENT_PROCESS_RESTART_TIMEOUT_MS },
+          )
           if (!result.success) {
             // Fail loudly so the hub's `nodes.restartAddon` surfaces the real
             // error instead of the old fire-and-forget phantom success.
             throw new Errors.MoleculerError(
-              `$agent.restart: process restart failed for "${addonId}": ${result.reason ?? "unknown"}`,
+              `$agent.restart: process restart failed for "${addonId}": ${result.reason ?? 'unknown'}`,
               500,
-              "AGENT_RESTART_FAILED",
-            );
+              'AGENT_RESTART_FAILED',
+            )
           }
-          return { success: true, addonId, pid: result.pid };
+          return { success: true, addonId, pid: result.pid }
         },
       },
 
@@ -934,9 +859,9 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
        */
       requestRegistration: {
         handler(): { ok: boolean } {
-          if (deps.requestRegistration === undefined) return { ok: false };
-          deps.requestRegistration();
-          return { ok: true };
+          if (deps.requestRegistration === undefined) return { ok: false }
+          deps.requestRegistration()
+          return { ok: true }
         },
       },
 
@@ -948,14 +873,14 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
        */
       registerNode: {
         handler(ctx: Context<RegisterNodeParams>): RegisterNodeResult {
-          const { params } = ctx;
-          deps.onChildRegistered?.(params);
-          return { ok: true };
+          const { params } = ctx
+          deps.onChildRegistered?.(params)
+          return { ok: true }
         },
       },
     },
-  };
+  }
 }
 
-export type { AgentServiceDeps, LoadedAddonEntry };
-export { createAgentService };
+export type { AgentServiceDeps, LoadedAddonEntry }
+export { createAgentService }

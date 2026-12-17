@@ -32,29 +32,22 @@
  * (`assertRequiredInfraResolved`, which names every missing required cap),
  * never through a silent "no addon packages found" early return.
  */
-import * as fs from "node:fs";
-import * as path from "node:path";
-import type { AddonDeclaration } from "@dominevo/types";
-import {
-  readPackageManifestAddons,
-  type GroupCandidate,
-} from "./agent-group-runner.js";
-import { isDeployableToAgent, isIsolatedBuiltin } from "@dominevo/types";
-import {
-  foldedLeftoverReason,
-  isFoldedLeftover,
-  readPackageAddonIds,
-} from "../folded-package.js";
-import { LEGACY_SYSTEM_PACKAGE_NAME } from "../legacy-package-names.js";
+import * as fs from 'node:fs'
+import * as path from 'node:path'
+import type { AddonDeclaration } from '@dominevo/types'
+import { readPackageManifestAddons, type GroupCandidate } from './agent-group-runner.js'
+import { isDeployableToAgent, isIsolatedBuiltin } from '@dominevo/types'
+import { foldedLeftoverReason, isFoldedLeftover, readPackageAddonIds } from '../folded-package.js'
+import { LEGACY_SYSTEM_PACKAGE_NAME } from '../legacy-package-names.js'
 
 /** The framework builtins package. Loaded from the closure, never from a copy. */
-export const BUILTINS_PACKAGE = "@dominevo/server";
+export const BUILTINS_PACKAGE = '@dominevo/server'
 
 function isDir(p: string): boolean {
   try {
-    return fs.statSync(p).isDirectory();
+    return fs.statSync(p).isDirectory()
   } catch {
-    return false;
+    return false
   }
 }
 
@@ -63,8 +56,8 @@ function isDir(p: string): boolean {
  * closure builtins is skipped, and the skip is logged by name and reason.
  */
 export interface FoldedScanRule {
-  readonly builtinIds: ReadonlySet<string>;
-  readonly onSkip: (packageName: string, reason: string) => void;
+  readonly builtinIds: ReadonlySet<string>
+  readonly onSkip: (packageName: string, reason: string) => void
 }
 
 /**
@@ -73,10 +66,8 @@ export interface FoldedScanRule {
  * agents. `hub-forwarder` / `platform-probe` carry `execution` without
  * `isolate` and stay in-process infra.
  */
-export function isAgentSpawnedBuiltin(
-  decl: Pick<AddonDeclaration, "execution">,
-): boolean {
-  return isIsolatedBuiltin(decl) && isDeployableToAgent(decl);
+export function isAgentSpawnedBuiltin(decl: Pick<AddonDeclaration, 'execution'>): boolean {
+  return isIsolatedBuiltin(decl) && isDeployableToAgent(decl)
 }
 
 /**
@@ -91,45 +82,35 @@ export function resolveAddonPackageDirs(
   skipPackages: readonly string[] = [],
   folded?: FoldedScanRule,
 ): string[] {
-  const dirs: string[] = [];
-  if (!fs.existsSync(addonsDir)) return dirs;
-  const skip = new Set(skipPackages);
+  const dirs: string[] = []
+  if (!fs.existsSync(addonsDir)) return dirs
+  const skip = new Set(skipPackages)
   const isFolded = (packageName: string, dir: string): boolean => {
-    if (folded === undefined) return false;
-    if (
-      !isFoldedLeftover(
-        packageName,
-        readPackageAddonIds(dir),
-        folded.builtinIds,
-      )
-    )
-      return false;
-    folded.onSkip(packageName, foldedLeftoverReason(packageName));
-    return true;
-  };
+    if (folded === undefined) return false
+    if (!isFoldedLeftover(packageName, readPackageAddonIds(dir), folded.builtinIds)) return false
+    folded.onSkip(packageName, foldedLeftoverReason(packageName))
+    return true
+  }
 
   for (const name of fs.readdirSync(addonsDir)) {
-    const full = path.join(addonsDir, name);
-    if (name.startsWith("@") && isDir(full)) {
+    const full = path.join(addonsDir, name)
+    if (name.startsWith('@') && isDir(full)) {
       // Scoped packages: @dominevo/addon-xyz
       for (const sub of fs.readdirSync(full)) {
-        const subFull = path.join(full, sub);
-        if (skip.has(`${name}/${sub}`)) continue;
-        if (
-          isDir(subFull) &&
-          fs.existsSync(path.join(subFull, "package.json"))
-        ) {
-          if (isFolded(`${name}/${sub}`, subFull)) continue;
-          dirs.push(subFull);
+        const subFull = path.join(full, sub)
+        if (skip.has(`${name}/${sub}`)) continue
+        if (isDir(subFull) && fs.existsSync(path.join(subFull, 'package.json'))) {
+          if (isFolded(`${name}/${sub}`, subFull)) continue
+          dirs.push(subFull)
         }
       }
-    } else if (isDir(full) && fs.existsSync(path.join(full, "package.json"))) {
-      if (skip.has(name)) continue;
-      dirs.push(full);
+    } else if (isDir(full) && fs.existsSync(path.join(full, 'package.json'))) {
+      if (skip.has(name)) continue
+      dirs.push(full)
     }
   }
 
-  return dirs;
+  return dirs
 }
 
 /**
@@ -145,21 +126,18 @@ export function planAgentAddonScan(
   if (closureSystemDir === null) {
     // No closure copy: fall back to whatever is on disk, including the
     // addon-root builtins, rather than booting with no infra at all.
-    return resolveAddonPackageDirs(addonsDir);
+    return resolveAddonPackageDirs(addonsDir)
   }
   return [
     closureSystemDir,
-    ...resolveAddonPackageDirs(addonsDir, [
-      BUILTINS_PACKAGE,
-      LEGACY_SYSTEM_PACKAGE_NAME,
-    ]),
-  ];
+    ...resolveAddonPackageDirs(addonsDir, [BUILTINS_PACKAGE, LEGACY_SYSTEM_PACKAGE_NAME]),
+  ]
 }
 
 export interface ClosureCandidateSeam {
-  readonly isLoaded: (addonId: string) => boolean;
+  readonly isLoaded: (addonId: string) => boolean
   /** The runner id — the caller derives it with `resolveRunnerId`, nothing here does. */
-  readonly groupIdOf: (decl: AddonDeclaration) => string;
+  readonly groupIdOf: (decl: AddonDeclaration) => string
 }
 
 /** Spawn candidates of the closure's builtins that an agent forks (see `isAgentSpawnedBuiltin`). */
@@ -167,22 +145,22 @@ export function planClosureBuiltinCandidates(
   closureDir: string | null,
   seam: ClosureCandidateSeam,
 ): GroupCandidate[] {
-  if (closureDir === null) return [];
-  const manifest = readPackageManifestAddons(closureDir);
-  if (manifest === null) return [];
-  const out: GroupCandidate[] = [];
+  if (closureDir === null) return []
+  const manifest = readPackageManifestAddons(closureDir)
+  if (manifest === null) return []
+  const out: GroupCandidate[] = []
   for (const decl of manifest.declarations) {
-    if (seam.isLoaded(decl.id)) continue;
-    if (!isAgentSpawnedBuiltin(decl)) continue;
+    if (seam.isLoaded(decl.id)) continue
+    if (!isAgentSpawnedBuiltin(decl)) continue
     out.push({
       groupId: seam.groupIdOf(decl),
       addonId: decl.id,
       addonDir: closureDir,
-      version: decl.version ?? "0.0.0",
+      version: decl.version ?? '0.0.0',
       packageName: manifest.packageName,
       packageVersion: manifest.packageVersion,
       capabilities: decl.capabilities ?? [],
-    });
+    })
   }
-  return out;
+  return out
 }

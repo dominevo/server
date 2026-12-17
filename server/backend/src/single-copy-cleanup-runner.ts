@@ -14,15 +14,12 @@
  * sweep that ends a process is an outage, and the copies it removes exist
  * precisely because a node once could not boot.
  */
-import * as fs from "node:fs";
-import * as path from "node:path";
-import { AddonManifest } from "@dominevo/server/system";
-import {
-  readClosureBuiltinIds,
-  readPackageAddonIds,
-} from "./folded-package.js";
-import { resolveBuiltinsDir } from "./core/addon/package-dir-utils.js";
-import type { CleanupResult } from "./single-copy-cleanup.js";
+import * as fs from 'node:fs'
+import * as path from 'node:path'
+import { AddonManifest } from '@dominevo/server/system'
+import { readClosureBuiltinIds, readPackageAddonIds } from './folded-package.js'
+import { resolveBuiltinsDir } from './core/addon/package-dir-utils.js'
+import type { CleanupResult } from './single-copy-cleanup.js'
 import {
   discoverFoldedLeftovers,
   discoverRedundantCopies,
@@ -30,17 +27,17 @@ import {
   formatCleanupPlan,
   isCleanupEnabled,
   planSingleCopyCleanup,
-} from "./single-copy-cleanup.js";
+} from './single-copy-cleanup.js'
 
 export interface CleanupRunnerOptions {
-  readonly dataDir: string;
+  readonly dataDir: string
   /** `DOMINEVO_ADDONS_DIR` — the ONE directory the loader reads. */
-  readonly addonRoot: string;
+  readonly addonRoot: string
   /** One line per event. The caller decides whether that is a logger or console. */
-  readonly log: (line: string) => void;
+  readonly log: (line: string) => void
 }
 
-const EMPTY_RESULT: CleanupResult = { removed: [], failed: [], refused: true };
+const EMPTY_RESULT: CleanupResult = { removed: [], failed: [], refused: true }
 
 /**
  * Discover, plan, report, sweep. Called only from a point where the role has
@@ -48,18 +45,14 @@ const EMPTY_RESULT: CleanupResult = { removed: [], failed: [], refused: true };
  * re-stated as `bootHealthy: true` here so the pure planner can be exercised
  * from both sides in a test.
  */
-export async function runSingleCopyCleanup(
-  opts: CleanupRunnerOptions,
-): Promise<CleanupResult> {
+export async function runSingleCopyCleanup(opts: CleanupRunnerOptions): Promise<CleanupResult> {
   try {
     if (!isCleanupEnabled(process.env)) {
-      opts.log(
-        "single-copy cleanup disabled by DOMINEVO_SINGLE_COPY_CLEANUP — nothing removed",
-      );
-      return EMPTY_RESULT;
+      opts.log('single-copy cleanup disabled by DOMINEVO_SINGLE_COPY_CLEANUP — nothing removed')
+      return EMPTY_RESULT
     }
 
-    const closureBuiltinIds = readClosureBuiltinIds(resolveBuiltinsDir());
+    const closureBuiltinIds = readClosureBuiltinIds(resolveBuiltinsDir())
     const folded = discoverFoldedLeftovers(
       { addonRoot: opts.addonRoot, closureBuiltinIds },
       {
@@ -68,17 +61,17 @@ export async function runSingleCopyCleanup(
         listScopedPackages: (root) => listScopedPackages(root),
         readAddonIds: (dir) => readPackageAddonIds(dir),
       },
-    );
+    )
     const redundant = discoverRedundantCopies(
       {
         dataDir: opts.dataDir,
         addonRoot: opts.addonRoot,
         closureProvides: (pkg) => {
           try {
-            require.resolve(`${pkg}/package.json`);
-            return true;
+            require.resolve(`${pkg}/package.json`)
+            return true
           } catch {
-            return false;
+            return false
           }
         },
       },
@@ -86,76 +79,70 @@ export async function runSingleCopyCleanup(
         exists: (p) => fs.existsSync(p),
         readVersion: (dir) => readVersion(dir),
       },
-    );
+    )
 
-    const candidates = [...redundant, ...folded];
+    const candidates = [...redundant, ...folded]
     const plan = planSingleCopyCleanup({
-      activeRoot: process.env["DOMINEVO_SERVER_ACTIVE_ROOT"] ?? null,
+      activeRoot: process.env['DOMINEVO_SERVER_ACTIVE_ROOT'] ?? null,
       closureResolvedFrom: resolveSystemPath(),
       bootHealthy: true,
-      nodePathEntries: (process.env["NODE_PATH"] ?? "")
-        .split(process.platform === "win32" ? ";" : ":")
+      nodePathEntries: (process.env['NODE_PATH'] ?? '')
+        .split(process.platform === 'win32' ? ';' : ':')
         .map((entry) => entry.trim())
         .filter((entry) => entry.length > 0),
       candidates,
-    });
+    })
 
-    for (const line of formatCleanupPlan(plan)) opts.log(line);
+    for (const line of formatCleanupPlan(plan)) opts.log(line)
     return await executeSingleCopyCleanup(
       plan,
       {
         exists: (p) => fs.existsSync(p),
         rename: (from, to) => fs.renameSync(from, to),
         remove: async (p) => {
-          await fs.promises.rm(p, { recursive: true, force: true });
+          await fs.promises.rm(p, { recursive: true, force: true })
         },
         dropManifestRow: (pkg) => new AddonManifest(opts.addonRoot).remove(pkg),
       },
       opts.log,
-    );
+    )
   } catch (err) {
     opts.log(
       `single-copy cleanup failed: ${err instanceof Error ? err.message : String(err)} — nothing was removed`,
-    );
-    return EMPTY_RESULT;
+    )
+    return EMPTY_RESULT
   }
 }
 
 /** Where this process actually resolved `@dominevo/server/system`, or `null`. */
 function resolveSystemPath(): string | null {
   try {
-    return require.resolve("@dominevo/server/system/package.json");
+    return require.resolve('@dominevo/server/system/package.json')
   } catch {
-    return null;
+    return null
   }
 }
 
 function readVersion(packageDir: string): string | null {
   try {
-    const raw: unknown = JSON.parse(
-      fs.readFileSync(path.join(packageDir, "package.json"), "utf-8"),
-    );
+    const raw: unknown = JSON.parse(fs.readFileSync(path.join(packageDir, 'package.json'), 'utf-8'))
     const version =
-      typeof raw === "object" && raw !== null
-        ? (raw as { version?: unknown }).version
-        : undefined;
-    return typeof version === "string" ? version : null;
+      typeof raw === 'object' && raw !== null ? (raw as { version?: unknown }).version : undefined
+    return typeof version === 'string' ? version : null
   } catch {
-    return null;
+    return null
   }
 }
 
 /** Every `@dominevo/*` package directory under the addon root. */
-function listScopedPackages(
-  addonRoot: string,
-): { name: string; dir: string }[] {
-  const scope = path.join(addonRoot, "@dominevo");
+function listScopedPackages(addonRoot: string): { name: string; dir: string }[] {
+  const scope = path.join(addonRoot, '@dominevo')
   try {
     return fs
       .readdirSync(scope)
-      .filter((sub) => fs.existsSync(path.join(scope, sub, "package.json")))
-      .map((sub) => ({ name: `@dominevo/${sub}`, dir: path.join(scope, sub) }));
+      .filter((sub) => fs.existsSync(path.join(scope, sub, 'package.json')))
+      .map((sub) => ({ name: `@dominevo/${sub}`, dir: path.join(scope, sub) }))
   } catch {
-    return [];
+    return []
   }
 }

@@ -13,51 +13,49 @@
  * The closure carrier itself (`@dominevo/server`) is never a leftover — its ids
  * are, by definition, all builtin.
  */
-import * as fs from "node:fs";
-import * as path from "node:path";
+import * as fs from 'node:fs'
+import * as path from 'node:path'
 
 /** The package that carries the closure's builtins. */
-export const CLOSURE_CARRIER_PACKAGE = "@dominevo/server";
+export const CLOSURE_CARRIER_PACKAGE = '@dominevo/server'
 
 /** Typed refusal code, shared by the install/update refusals and their logs. */
-export const FOLDED_PACKAGE_CODE = "package-folded-into-closure";
+export const FOLDED_PACKAGE_CODE = 'package-folded-into-closure'
 
 /** The ids a package.json / registry version document declares in `dominevo.addons[]`. */
 export function declaredAddonIds(manifest: unknown): readonly string[] {
-  if (typeof manifest !== "object" || manifest === null) return [];
-  const dominevo: unknown = Reflect.get(manifest, "dominevo");
-  if (typeof dominevo !== "object" || dominevo === null) return [];
-  const addons: unknown = Reflect.get(dominevo, "addons");
-  if (!Array.isArray(addons)) return [];
-  const ids: string[] = [];
+  if (typeof manifest !== 'object' || manifest === null) return []
+  const dominevo: unknown = Reflect.get(manifest, 'dominevo')
+  if (typeof dominevo !== 'object' || dominevo === null) return []
+  const addons: unknown = Reflect.get(dominevo, 'addons')
+  if (!Array.isArray(addons)) return []
+  const ids: string[] = []
   for (const entry of addons) {
-    if (typeof entry !== "object" || entry === null) continue;
-    const id: unknown = Reflect.get(entry, "id");
-    if (typeof id === "string") ids.push(id);
+    if (typeof entry !== 'object' || entry === null) continue
+    const id: unknown = Reflect.get(entry, 'id')
+    if (typeof id === 'string') ids.push(id)
   }
-  return ids;
+  return ids
 }
 
 function readJson(file: string): unknown {
   try {
-    const raw: unknown = JSON.parse(fs.readFileSync(file, "utf-8"));
-    return raw;
+    const raw: unknown = JSON.parse(fs.readFileSync(file, 'utf-8'))
+    return raw
   } catch {
-    return null;
+    return null
   }
 }
 
 /** The addon ids a package directory declares on disk (empty when unreadable). */
 export function readPackageAddonIds(packageDir: string): readonly string[] {
-  return declaredAddonIds(readJson(path.join(packageDir, "package.json")));
+  return declaredAddonIds(readJson(path.join(packageDir, 'package.json')))
 }
 
 /** The addon ids the closure's builtins declare; empty when the closure is not resolvable. */
-export function readClosureBuiltinIds(
-  closureSystemDir: string | null,
-): ReadonlySet<string> {
-  if (closureSystemDir === null) return new Set();
-  return new Set(readPackageAddonIds(closureSystemDir));
+export function readClosureBuiltinIds(closureSystemDir: string | null): ReadonlySet<string> {
+  if (closureSystemDir === null) return new Set()
+  return new Set(readPackageAddonIds(closureSystemDir))
 }
 
 /** Is this package a leftover of a fold, given the ids the closure's builtins declare? */
@@ -66,15 +64,15 @@ export function isFoldedLeftover(
   addonIds: readonly string[],
   closureBuiltinIds: ReadonlySet<string>,
 ): boolean {
-  if (packageName === CLOSURE_CARRIER_PACKAGE) return false;
-  if (!packageName.startsWith("@dominevo/")) return false;
-  if (addonIds.length === 0) return false;
-  return addonIds.every((id) => closureBuiltinIds.has(id));
+  if (packageName === CLOSURE_CARRIER_PACKAGE) return false
+  if (!packageName.startsWith('@dominevo/')) return false
+  if (addonIds.length === 0) return false
+  return addonIds.every((id) => closureBuiltinIds.has(id))
 }
 
 /** The reason line every drop / skip / refusal logs, naming the package. */
 export function foldedLeftoverReason(packageName: string): string {
-  return `${packageName} is folded into the server closure (${FOLDED_PACKAGE_CODE}): every addon it declares is a closure builtin`;
+  return `${packageName} is folded into the server closure (${FOLDED_PACKAGE_CODE}): every addon it declares is a closure builtin`
 }
 
 /**
@@ -83,19 +81,19 @@ export function foldedLeftoverReason(packageName: string): string {
  */
 export function foldedPackagesOfRoster(
   roster: readonly {
-    readonly id: string;
-    readonly packageName?: string | undefined;
+    readonly id: string
+    readonly packageName?: string | undefined
   }[],
   closureBuiltinIds: ReadonlySet<string>,
 ): readonly string[] {
-  const byPackage = new Map<string, string[]>();
+  const byPackage = new Map<string, string[]>()
   for (const entry of roster) {
-    if (entry.packageName === undefined) continue;
-    const ids = byPackage.get(entry.packageName) ?? [];
-    ids.push(entry.id);
-    byPackage.set(entry.packageName, ids);
+    if (entry.packageName === undefined) continue
+    const ids = byPackage.get(entry.packageName) ?? []
+    ids.push(entry.id)
+    byPackage.set(entry.packageName, ids)
   }
   return [...byPackage.entries()]
     .filter(([name, ids]) => isFoldedLeftover(name, ids, closureBuiltinIds))
-    .map(([name]) => name);
+    .map(([name]) => name)
 }
