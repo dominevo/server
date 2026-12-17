@@ -24,10 +24,36 @@ set -euo pipefail
 
 OUT="${1:?usage: changed-files.sh <out-file>}"
 
+# CI checks out at depth 1 (a full-history fetch cost 42-56 s in every job).
+# This script is the only reader of history, and it asks for just as much as the
+# base it diffs against: `history_until '<test>' <refs>…` deepens the shallow
+# clone (the refs and HEAD) in growing steps until the test holds, and unshallows
+# only when the steps ran out. A full clone passes the test at once and fetches
+# nothing.
+history_until() {
+  local test="$1"
+  shift
+  if eval "$test"; then return 0; fi
+  [ "$(git rev-parse --is-shallow-repository)" = true ] || return 1
+  local step=40 n=0
+  while [ "$n" -lt 5 ]; do
+    git fetch --no-tags --quiet --deepen="$step" origin "$@" "$HEAD_SHA" 2>/dev/null || break
+    if eval "$test"; then return 0; fi
+    n=$((n + 1))
+    step=$((step * 4))
+  done
+  git fetch --no-tags --quiet --unshallow origin "$@" "$HEAD_SHA" 2>/dev/null || true
+  eval "$test"
+}
+HEAD_SHA=$(git rev-parse HEAD)
+
 # A staging branch (D1108) is graded against what main already has: the
 # merge-base with origin/main is the affected base, the same files the local
 # `verify:stage` and `ship` compare against.
 if [[ "${GITHUB_REF_NAME:-}" == staging/* ]]; then
+  # origin/main exists only as a remote ref a depth-1 checkout did not fetch.
+  git fetch --no-tags --quiet --depth=1 origin '+refs/heads/main:refs/remotes/origin/main'
+  history_until 'git merge-base origin/main HEAD >/dev/null 2>&1' '+refs/heads/main:refs/remotes/origin/main' || true
   BASE=$(git merge-base origin/main HEAD)
   echo "affected base: $BASE (staging branch, merge-base with origin/main)"
   git diff --name-only "$BASE" HEAD -- . ':(exclude)package-lock.json' > "$OUT"
@@ -43,12 +69,21 @@ if [ -n "${GITHUB_TOKEN:-}" ] && [ -n "${GITHUB_API_URL:-}" ]; then
     2>/dev/null || true)
 fi
 BASE="$LAST_GREEN"
+if [ -n "$BASE" ]; then
+  git cat-file -e "$BASE" 2>/dev/null || git fetch --no-tags --quiet --depth=1 origin "$BASE" 2>/dev/null || true
+  history_until "git merge-base --is-ancestor '$BASE' HEAD" "$BASE" || true
+fi
 if [ -z "$BASE" ] || ! git cat-file -e "$BASE" 2>/dev/null || ! git merge-base --is-ancestor "$BASE" HEAD; then
   echo "no verified ancestor of HEAD on main yet — diffing from the previous push"
   BASE="${EVENT_BEFORE:-}"
 fi
+if [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ] \
+   && ! git cat-file -e "$BASE" 2>/dev/null; then
+  git fetch --no-tags --quiet --depth=1 origin "$BASE" 2>/dev/null || true
+fi
 if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ] \
    || ! git cat-file -e "$BASE" 2>/dev/null; then
+  history_until 'git rev-parse --verify -q HEAD~1 >/dev/null' || true
   BASE=$(git rev-parse HEAD~1)
 fi
 echo "affected base: $BASE (last green: ${LAST_GREEN:-none})"

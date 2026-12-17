@@ -24,8 +24,8 @@ function scriptShards(): string[] {
 }
 
 describe('CI test shards', () => {
-  it('ci.yml runs exactly the shards test-affected.sh knows (plus typecheck and guards)', () => {
-    expect([...scriptShards(), 'typecheck', 'guards'].sort()).toEqual(matrixShards().sort())
+  it('ci.yml runs exactly the shards test-affected.sh knows (plus typecheck, which carries the guards)', () => {
+    expect([...scriptShards(), 'typecheck'].sort()).toEqual(matrixShards().sort())
   })
 
   it('the light lane is spread over three shards, so no one job carries the slow addons', () => {
@@ -36,18 +36,30 @@ describe('CI test shards', () => {
     ])
   })
 
-  it('lists the slowest shards first and guards last: only the last entries queue past 20 concurrent jobs', () => {
-    const order = matrixShards()
-    const queued = order.slice(20)
-    expect(queued).toEqual(['guards'])
-    expect(order.slice(0, 2)).toEqual(['light-a', 'light-c'])
+  it('a run is at most 20 jobs: the hosted concurrency cap, so no job waits for a slot', () => {
+    expect(matrixShards().length).toBeLessThanOrEqual(20)
+    expect(matrixShards()).not.toContain('guards')
   })
 
-  it('splits the cheap ui-library suite in two, so the run stays at 21 jobs', () => {
-    expect(scriptShards().filter((s) => s.startsWith('ui-library-'))).toEqual([
-      'ui-library-1',
-      'ui-library-2',
-    ])
+  it('the guards run inside the typecheck job, which is the only one that builds every dist', () => {
+    const yml = readFileSync('.github/workflows/ci.yml', 'utf8')
+    expect(yml).not.toMatch(/matrix\.shard == 'guards'/)
+    expect(yml).toMatch(/- name: Runner and addon barrel guards \(D28\)\n\s+if: matrix\.shard == 'typecheck'/)
+  })
+
+  it('the light addons are placed by weight, the same in every job, and each group gets some', () => {
+    const groups = new Set(
+      scriptShards()
+        .filter((s) => s.startsWith('light-'))
+        .map((shard) =>
+          execFileSync(
+            'bash',
+            ['scripts/ci/test-affected.sh', '--shard', shard, '--files', 'package.json', '--projects-only'],
+            { encoding: 'utf8' },
+          ).trim(),
+        ),
+    )
+    expect(groups.size).toBe(3)
   })
 
   it('the Nx cache is saved by one job, not by all of them', () => {

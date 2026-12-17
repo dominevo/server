@@ -75,16 +75,20 @@ jobs:
   # same file `npm run verify:push` runs, which executes every shard in turn).
   #
   # Concurrency: hosted `ubuntu-latest` runners, so the cap is the account's
-  # concurrent-job limit (20), not a self-hosted label. 21 jobs per run (19 shards +
-  # `typecheck`, `guards`), so the LAST matrix entry waits for a free slot: the
-  # matrix is listed slowest first and `guards` (the cheapest job) last, which
-  # keeps the queued job off the critical path (planning#1143). A burst of
-  # pushes is still cancelled by the concurrency group.
+  # concurrent-job limit (20), not a self-hosted label. A run is EXACTLY 20 jobs
+  # (19 test shards + `typecheck`): 21 made the last one wait for a slot, and
+  # the queue was 3-7 min on nine shards of a run (planning#319, 2026-12-17).
+  # `guards` is folded into `typecheck`, which is the cheapest job to carry it
+  # (both read every dist). A burst of pushes is still cancelled by the
+  # concurrency group.
   # Each job pays install + the Nx-cache build read on its own VM, which is the
-  # price of parallelism: wall clock is that setup plus the slowest shard.
+  # price of parallelism: wall clock is that setup plus the slowest shard. The
+  # slices are sized from measured vitest durations (the table in
+  # test-affected.sh), so the slowest is as short as the budget of 20 allows.
   #
-  # `typecheck` and `guards` carry what is not a per-project test: the typecheck; the footprint guard, the repo
-  # scripts and the python pool, once per run instead of once per shard.
+  # `typecheck` carries what is not a per-project test: the typecheck; the
+  # footprint and barrel guards, the repo scripts and the python pool, once per
+  # run instead of once per shard.
   #
   # The required-check names changed with this: `tests (<shard>)`.
   tests:
@@ -98,32 +102,42 @@ jobs:
       fail-fast: false
       matrix:
         shard:
-          - light-a
-          - light-c
-          - admin-ui-1
-          - admin-ui-3
-          - admin-ui-2
-          - system-2
-          - system-1
-          - typecheck
           - light-b
           - post-analysis-1
-          - post-analysis-3
           - post-analysis-2
+          - light-c
+          - light-a
+          - admin-ui-1
+          - admin-ui-2
+          - admin-ui-3
+          - admin-ui-4
+          - typecheck
+          - system-1
+          - system-2
+          - system-3
           - core
-          - pipeline-2
           - pipeline-1
-          - server-3
+          - pipeline-2
           - server-1
           - server-2
           - ui-library-1
           - ui-library-2
-          - guards
     steps:
+      # Depth 1: a full-history fetch cost 42-56 s in every job and only
+      # `changed-files.sh` reads history. It deepens just as far as the base it
+      # diffs against (planning#319). `promote` below keeps the full clone.
       - name: Checkout code
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 1
+
+      # The install key. package-lock.json also changes whenever a publish
+      # bumps a workspace package's own version, which is several times a day:
+      # keying the caches on the file made them cold for every run in between
+      # (scripts/ci/lock-hash.mjs hashes only what an install depends on).
+      - name: Hash what the install depends on
+        id: lock
+        run: echo "hash=$(node scripts/ci/lock-hash.mjs)" >> "$GITHUB_OUTPUT"
 
       # The change set of a push / pull request, written once and read by every
       # later step (scoped build, scoped typecheck, footprint guard, tests).
@@ -156,8 +170,13 @@ jobs:
           path: |
             .nx/cache
             .nx/workspace-data
-          key: nx-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'nx.json') }}
+          # Never an exact hit: the entry is written by the nightly under its
+          # own run id and every run restores the newest one by prefix, so the
+          # cache is refreshed daily instead of frozen at the first save of a
+          # lockfile (the key no longer changes with each publish bump).
+          key: nx-${{ runner.os }}-${{ runner.arch }}-${{ steps.lock.outputs.hash }}-${{ hashFiles('nx.json') }}-${{ github.run_id }}
           restore-keys: |
+            nx-${{ runner.os }}-${{ runner.arch }}-${{ steps.lock.outputs.hash }}-${{ hashFiles('nx.json') }}-
             nx-${{ runner.os }}-${{ runner.arch }}-
 
       - name: Point the restored Nx database at this machine
@@ -193,7 +212,7 @@ jobs:
             e2e/node_modules
             packages/*/node_modules
             server/*/node_modules
-          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ hashFiles('package-lock.json', 'patches/**') }}
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ steps.lock.outputs.hash }}-${{ hashFiles('patches/**') }}
 
       - name: Install dependencies
         if: steps.node-modules.outputs.cache-hit != 'true'
@@ -208,7 +227,7 @@ jobs:
             e2e/node_modules
             packages/*/node_modules
             server/*/node_modules
-          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ hashFiles('package-lock.json', 'patches/**') }}
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ steps.lock.outputs.hash }}-${{ hashFiles('patches/**') }}
 
       # `nx.json` lists `@dominevo/nx-plugin` as a workspace plugin, and nx
       # refuses to load a local plugin whose `main` (./dist/index.js) does not
@@ -249,9 +268,9 @@ jobs:
       # planning#319): the full affected build cost 80-130 s in EVERY job although a
       # shard needs the dist of its own project and its dependencies (`test`
       # dependsOn `^build`). `nx run-many -t build --projects=<shard>` builds
-      # exactly those. `typecheck` and `guards` keep the full affected build: the typecheck and
-      # the footprint guard read every package's dist.
-      - name: Build packages (typecheck and guards build affected or all, a test shard its own projects)
+      # exactly those. `typecheck` (which carries the guards) keeps the full affected build: the
+      # typecheck and the footprint guard read every package's dist.
+      - name: Build packages (typecheck builds affected or all, a test shard its own projects)
         run: |
           if [ -f "$RUNNER_TEMP/scope.env" ]; then
             # shellcheck disable=SC1091
@@ -259,7 +278,7 @@ jobs:
           else
             TC_DIRS=ALL
           fi
-          if [ "${{ matrix.shard }}" != "typecheck" ] && [ "${{ matrix.shard }}" != "guards" ]; then
+          if [ "${{ matrix.shard }}" != "typecheck" ]; then
             if [ -f "$RUNNER_TEMP/changed-files.txt" ]; then
               SCOPE_ARGS="--files-from $RUNNER_TEMP/changed-files.txt"
             else
@@ -292,7 +311,7 @@ jobs:
       # So the lane builds the system dist itself when it is not there — from
       # the Nx cache when nothing in it changed. verify:push does the same.
       - name: Build the system dist the D28 guards read
-        if: matrix.shard == 'guards'
+        if: matrix.shard == 'typecheck'
         run: |
           if [ -f packages/system/dist/addon-runner.js ]; then
             echo "packages/system/dist is already built"
@@ -303,7 +322,7 @@ jobs:
           NODE_OPTIONS: "--max-old-space-size=4096"
 
       - name: Runner and addon barrel guards (D28)
-        if: matrix.shard == 'guards'
+        if: matrix.shard == 'typecheck'
         run: scripts/ci/run-barrel-guards.sh all
 
       # D28: no BUILT addon may name ALL_CAPABILITY_DEFINITIONS or grow the
@@ -318,8 +337,8 @@ jobs:
       # moved (all of them bundle it). The nightly / manual run checks all.
       # (planning#319: the footprint guard and the typecheck were one step of
       # one `static` job, the critical path of the run — build 100 s + footprint
-      # 60 s + typecheck 187 s. They are now two jobs, `guards` and `typecheck`,
-      # which only read dist and run side by side.)
+      # 60 s + typecheck 187 s. They were two jobs for a while; they are one again, since
+      # a run is capped at 20 jobs.)
       #
       # D3 (docs/design/2026-10-09-ts7-transition-plan.md): typecheck is out of
       # the three UI `build` gates and runs once here on TypeScript 7 (c1,
@@ -327,7 +346,7 @@ jobs:
       # stays tsc 6 until the Checks parity flip.
       #
       - name: Addon dist footprint (D28)
-        if: matrix.shard == 'guards'
+        if: matrix.shard == 'typecheck'
         run: |
           FOOTPRINT_CMD="npx tsx scripts/check-addon-dist-footprint.ts"
           if [ -f "$RUNNER_TEMP/scope.env" ]; then
@@ -384,14 +403,14 @@ jobs:
       # outlive the job. After the build: the script imports
       # `@dominevo/types/node` from dist.
       - name: Restore the pinned ffmpeg
-        if: matrix.shard != 'typecheck' && matrix.shard != 'guards'
+        if: matrix.shard != 'typecheck'
         uses: actions/cache@v4
         with:
           path: .dominevo-ffmpeg
           key: ffmpeg-${{ runner.os }}-${{ hashFiles('packages/types/src/deps/ffmpeg-artifacts.ts') }}
 
       - name: Provision the pinned ffmpeg (the binary the product runs)
-        if: matrix.shard != 'typecheck' && matrix.shard != 'guards'
+        if: matrix.shard != 'typecheck'
         run: npx tsx scripts/ci-provision-ffmpeg.ts "${{ github.workspace }}/.dominevo-ffmpeg"
         env:
           NODE_OPTIONS: "--max-old-space-size=2048"
@@ -405,7 +424,7 @@ jobs:
       # (scripts/ci/test-affected.sh). Overlapping heavies flaked pipeline
       # timing tests (38132637960 SIGTERM grace; 38133811367 preroll settle).
       - name: Test affected packages (push/PR)
-        if: matrix.shard != 'typecheck' && matrix.shard != 'guards' && (github.event_name == 'push' || github.event_name == 'pull_request')
+        if: matrix.shard != 'typecheck' && (github.event_name == 'push' || github.event_name == 'pull_request')
         run: |
           # The change set was written by `Compute the change set` (base = the
           # last commit main was verified at; see scripts/ci/changed-files.sh).
@@ -460,7 +479,7 @@ jobs:
         timeout-minutes: 60
 
       - name: Test all packages (nightly / manual)
-        if: matrix.shard != 'typecheck' && matrix.shard != 'guards' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        if: matrix.shard != 'typecheck' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         run: scripts/ci/mem-step.sh test-all 12000 -- scripts/ci/test-affected.sh --shard "${{ matrix.shard }}" --all
         env:
           NODE_OPTIONS: "--max-old-space-size=4096"
@@ -479,7 +498,7 @@ jobs:
       # ~35 s, so a push runs it only when `scripts/` moved (what verify:push
       # does); the nightly / manual run always does.
       - name: Test repo scripts
-        if: matrix.shard == 'guards'
+        if: matrix.shard == 'typecheck'
         run: |
           if [ -f "$RUNNER_TEMP/scope.env" ]; then
             . "$RUNNER_TEMP/scope.env"
@@ -495,20 +514,21 @@ jobs:
       # dynamic-batch graph from hanging an NPU-pinned node forever — is
       # defended by those tests and by nothing else.
       - name: Test the inference pool (python)
-        if: matrix.shard == 'guards'
+        if: matrix.shard == 'typecheck'
         run: ./scripts/test-python-pool.sh
 
-      # `.nx` is saved when the key misses. An exact hit is not rewritten, so
-      # unchanged packages stay warm and a changed package rebuilds until the
-      # lockfile or nx.json changes the key. Only this job saves it.
+      # `.nx` is written by the nightly / manual run on main, under its own run
+      # id: a cache saved from a `staging/*` ref is invisible to every other
+      # ref, so a save there would be 25 s of tar nobody restores. Only this job
+      # saves it.
       - name: Save the Nx cache
-        if: success() && matrix.shard == 'typecheck' && steps.nx-cache.outputs.cache-hit != 'true'
+        if: success() && matrix.shard == 'typecheck' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         uses: actions/cache/save@v4
         with:
           path: |
             .nx/cache
             .nx/workspace-data
-          key: nx-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'nx.json') }}
+          key: nx-${{ runner.os }}-${{ runner.arch }}-${{ steps.lock.outputs.hash }}-${{ hashFiles('nx.json') }}-${{ github.run_id }}
 
   # A red nightly used to notify nobody (2026-10-27). On a failed or cancelled
   # scheduled run this opens ONE tracking issue (or comments on the open one);
@@ -591,6 +611,10 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
+      - name: Hash what the install depends on (smart promote)
+        if: steps.moved.outputs.moved == 'true'
+        id: lock
+        run: echo "hash=$(node scripts/ci/lock-hash.mjs)" >> "$GITHUB_OUTPUT"
       - name: Restore node_modules (smart promote)
         if: steps.moved.outputs.moved == 'true'
         id: node-modules
@@ -601,7 +625,7 @@ jobs:
             e2e/node_modules
             packages/*/node_modules
             server/*/node_modules
-          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ hashFiles('package-lock.json', 'patches/**') }}
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ steps.lock.outputs.hash }}-${{ hashFiles('patches/**') }}
       - name: Install dependencies (smart promote)
         if: steps.moved.outputs.moved == 'true' && steps.node-modules.outputs.cache-hit != 'true'
         run: npm ci
