@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.25] - 2026-12-17
+
 ### Changed
 
 - Pair an Apple Watch or other watch from a phone with a five-minute one-shot code; the watch holds its own credential, refreshes it and reports battery.

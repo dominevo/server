@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.163] - 2026-12-17
+
 ### Changed
 
 - A watch pairs through a one-shot grant and holds its own revocable device credential.

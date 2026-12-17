@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.100] - 2026-12-17
+
 ### Changed
 
 - Pairing a watch: new personalDeviceApp createWatchPairing and cancelWatchPairing methods, and a watch surface on the device token mint.
