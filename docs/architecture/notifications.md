@@ -2901,14 +2901,8 @@ placeholders ("Sostituire {{item}}" sends "Sostituire Acqua"), through the same
 `titleTemplateOf` the history uses; a plain name keeps the catalog's
 "Consumabili: 1". An instant send and a grouped burst are unchanged.
 
-**A restart never re-raises an open episode (D49).** A device alert observed
-before the durable ledger answered (`NcAlertRowPort.answered() === false`) is
-held (`coldObservations`) and repeated by the first tick that finds the ledger
-read, judged against the row it holds. Without it the cold mirror raised the
-episode again under a fresh `since`, hence a fresh outbox dedup id: the same low
-tank reached the phone twice. A rule that does not hear the recovery edge
-(`onDeactivation: false`) never sends it on the live path
-(`consumable-recovery-gate.spec.ts`).
+A rule that does not hear the recovery edge (`onDeactivation: false`) never sends
+it on the live path (`consumable-recovery-gate.spec.ts`).
 
 **Preview.** `notificationRules.previewStateSummary` (admin) answers the summary
 a saved rule or a draft would send now, sending nothing — with `split` and the

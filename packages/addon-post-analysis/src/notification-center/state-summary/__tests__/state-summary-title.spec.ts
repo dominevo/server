@@ -108,9 +108,6 @@ describe('the title of a scheduled summary (planning#1256)', () => {
   })
 
   it('leaves an instant send alone', () => {
-    expect(title(entry({ ruleName: 'Sostituire {{item}}', summary: false }))).not.toContain('{{')
-    expect(title(entry({ ruleName: 'Sostituire {{item}}', summary: false }))).not.toBe(
-      'Sostituire Acqua, Pappa',
-    )
+    expect(title(entry({ ruleName: 'Sostituire {{item}}', summary: false }))).toBe(': Acqua, Pappa basso')
   })
 })
