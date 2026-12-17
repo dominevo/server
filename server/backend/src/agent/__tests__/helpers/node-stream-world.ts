@@ -51,6 +51,8 @@ export const quietLogger: IScopedLogger = {
 }
 
 export interface NodeStreamWorld {
+  /** Every warn/error line the hub and the facilities logged, to name a refusal's cause. */
+  readonly logLines: readonly string[]
   readonly hub: NodeStreamsHub
   readonly broker: NodeStreamBroker
   readonly facilities: ReadonlyMap<string, AddonNodeStreamsFacility>
@@ -86,6 +88,21 @@ export interface NodeStreamWorldOptions {
   readonly forkedAgents?: readonly string[]
 }
 
+function recordingLogger(sink: string[]): IScopedLogger {
+  const record = (level: string) => (message: string, context?: unknown) => {
+    sink.push(`${level} ${message} ${JSON.stringify(context ?? null)}`)
+  }
+  const logger: IScopedLogger = {
+    debug: () => undefined,
+    info: () => undefined,
+    warn: record('warn'),
+    error: record('error'),
+    child: () => logger,
+    withTags: () => logger,
+  }
+  return logger
+}
+
 export async function startNodeStreamWorld(
   agentIds: readonly string[],
   options: NodeStreamWorldOptions = {},
@@ -110,6 +127,8 @@ export async function startNodeStreamWorld(
   }
   record('hub', hubLeaf.certPem, 'boot')
 
+  const logLines: string[] = []
+  const worldLogger = recordingLogger(logLines)
   const online = new Set<string>(agentIds)
   const goneListeners = new Set<(nodeId: string) => void>()
   const facilities = new Map<string, AddonNodeStreamsFacility>()
@@ -126,7 +145,11 @@ export async function startNodeStreamWorld(
       dispatchNodeStreamDial: async (nodeId, instruction): Promise<NodeStreamDialOutcome> => {
         const facility = facilities.get(nodeId)
         if (facility === undefined) {
-          return { status: 'refused', code: 'node-unsupported', detail: `no facility on ${nodeId}` }
+          return {
+            status: 'refused',
+            code: 'node-unsupported',
+            detail: `no facility on ${nodeId}`,
+          }
         }
         // A parent that forks the addon records WHICH runner it handed the session to.
         forkedSigners.get(nodeId)?.noteDelivered(forkedRunnerId(nodeId), instruction.sessionId)
@@ -137,7 +160,7 @@ export async function startNodeStreamWorld(
         return () => goneListeners.delete(listener)
       },
     },
-    logger: quietLogger,
+    logger: worldLogger,
     get httpsPort() {
       return httpsPort
     },
@@ -151,7 +174,10 @@ export async function startNodeStreamWorld(
     hubCertPins: () => [pin],
   })
 
-  const server: Server = createServer({ key: hubLeaf.keyPem, cert: hubLeaf.certPem })
+  const server: Server = createServer({
+    key: hubLeaf.keyPem,
+    cert: hubLeaf.certPem,
+  })
   server.on('upgrade', (req, socket, head) => {
     if (!hub.upgrade(req, socket, head)) socket.destroy()
   })
@@ -183,7 +209,7 @@ export async function startNodeStreamWorld(
     if (options.forkedAgents?.includes(nodeId) === true) {
       const signer = createForkedChildSigner({
         getProver: () => async (claims) => signNodeStreamProof(claims, issued.certPem, key),
-        logger: quietLogger,
+        logger: worldLogger,
         nodeId,
       })
       forkedSigners.set(nodeId, signer)
@@ -214,7 +240,7 @@ export async function startNodeStreamWorld(
       nodeId,
       createAddonNodeStreamsFacility({
         addonId: 'spec-addon',
-        logger: quietLogger,
+        logger: worldLogger,
         nodeId,
         requestTicket,
         getProver,
@@ -223,6 +249,7 @@ export async function startNodeStreamWorld(
   }
 
   return {
+    logLines,
     hub,
     broker: hub.broker,
     facilities,

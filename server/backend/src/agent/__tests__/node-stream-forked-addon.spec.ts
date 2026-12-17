@@ -38,7 +38,8 @@ describe('a forked addon on node streams', () => {
     })
     if (offered.kind !== 'offer') throw new Error(`offer refused: ${offered.code}`)
     const opened = await facilityOf(world, 'agent-a').nodeStreams.open(offered.offer)
-    if (opened.kind !== 'session') throw new Error(`open refused: ${opened.code}`)
+    if (opened.kind !== 'session')
+      throw new Error(`open refused: ${opened.code} ${opened.detail} ${world.logLines.join(' | ')}`)
     const offerer = await atOfferer
 
     const gotAtOfferer = nextChunk(offerer)
@@ -52,7 +53,9 @@ describe('a forked addon on node streams', () => {
   })
 
   it('a runner the parent never handed the session to cannot get an offerer proof', async () => {
-    world = await startNodeStreamWorld(['agent-a'], { forkedAgents: ['agent-a'] })
+    world = await startNodeStreamWorld(['agent-a'], {
+      forkedAgents: ['agent-a'],
+    })
     const signer = world.forkedSigners.get('agent-a')
     if (signer === undefined) throw new Error('no signer')
     await expect(
