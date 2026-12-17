@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1814 of 1830 methods.
+ * Coverage: 1821 of 1837 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -775,6 +775,12 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "loginMethod.getLoginMethods": "List the sign-in methods this provider offers on the login page.",
   "lowPowerSleep.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "lowPowerSleep.wakeUp": "Explicitly wake the device from low-power sleep ahead of a streaming session start. Consumers that initiate a stream against a sleeping camera (wake-on-play, the recorder, HomeKit, Alexa, snapshot wrappers) call this with a short timeout before establishing the media pipeline — the broker's own passive wake-on-dial works but adds 5–7 seconds to first-frame. Pre-waking compresses that gap.",
+  "mediaCast.control": "Play, pause or seek the receiver of a live session; seek needs positionMs.",
+  "mediaCast.get": "One session: a live one, or one that ended a moment ago (its endedReason says why).",
+  "mediaCast.list": "The live sessions of the caller (an admin: of everyone).",
+  "mediaCast.listTargets": "Media-player devices that declare the formats they accept, with whether a session holds them.",
+  "mediaCast.start": "Play one item on a receiver, from positionMs. The receiver plays the file's default audio stream (else the first): track selection does not exist yet, so an audioTrackIndex (the ordinal among the audio streams) that names any other stream is refused audio-track. subtitleId is a sidecar id of the item. Refused, with nothing sent to the receiver: container / video-codec / audio-codec / resolution / unknown-probe / audio-track (the receiver cannot play the file as it is), receiver-unavailable (the receiver is not connected), no-lan-origin (the hub has no http address on the LAN), busy (a session or foreign playback holds the receiver and takeOver is not true), not-found (unknown item, not visible to the caller, no file, or not a cast target).",
+  "mediaCast.stop": "Stop the receiver and end the session; the answer is the last position, written as progress.",
   "mediaLibrary.calendar": "Episodes of followed series airing, and followed movies releasing, after today and within days days, soonest first.",
   "mediaLibrary.destination": "Where a file of one season belongs: the season folder the library already sees (named as it is on disk), else the series folder with a season folder named Season NN, else <first series library root>/<Title (Year)>/Season NN. Refused with unknown-follow or no-series-root (no series folder is configured to build a new path in).",
   "mediaLibrary.fetchSubtitle": "Download one search result and keep it as a sidecar of the item: the answer is the new track, served like any other (externalSubtitles). Spends one of the day's downloads; also refused with quota-exhausted. language names the track when the file does not.",
@@ -812,13 +818,14 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaLibrary.wanted": "What a downloader should fetch: episodes aired (air date today or earlier, server date) of a followed series, from fromSeason on (never season 0), with no episode file in the library for that series, season and episode (a multi-episode file covers its range). Oldest air date first. Matching is by TMDB season and episode numbers: a library numbered differently (absolute numbering, split seasons) shows as wanted. A followed movie is listed as kind: 'movie' once its release date is today or earlier and the library holds no file for its TMDB id; limit applies to the merged list, oldest date first.",
   "mediaPlayer.channelDown": "Switch to the previous channel, or move down by the given number of steps.",
   "mediaPlayer.channelUp": "Switch to the next channel, or move up by the given number of steps.",
+  "mediaPlayer.getAcceptedFormats": "The formats the player decodes, so a sender picks a stream it can play.",
   "mediaPlayer.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "mediaPlayer.next": "Skip to the next track.",
   "mediaPlayer.pause": "Pause playback.",
   "mediaPlayer.play": "Start or resume playback.",
   "mediaPlayer.playMedia": "Play the given media (by identifier or URL and kind) on the player.",
   "mediaPlayer.previous": "Go back to the previous track.",
-  "mediaPlayer.seek": "Jump to a position in the current media, in seconds.",
+  "mediaPlayer.seek": "Jump to a position in the current media, in milliseconds.",
   "mediaPlayer.selectSource": "Switch the player to the named input source.",
   "mediaPlayer.setMute": "Mute or unmute the player.",
   "mediaPlayer.setRepeat": "Set the repeat mode (off, one or all).",

@@ -4,7 +4,7 @@
 
 # Decisions
 
-1159 architecture decision records. One file per decision, never
+1160 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1174,6 +1174,7 @@ that rots.
 | D1194 | [A location report is a batch, and the history records each fix at its own time](adr-1194-a-location-report-is-a-batch-and-the-history-records-each-fix-at-its-own-time.md) | ✅ accepted | 2026-12-17 |
 | D1195 | [An external sender posts to a notifier group, and the bucket it replaces goes away](adr-1195-an-external-sender-posts-to-a-notifier-group-and-the-bucket-it-replaces-goes-away.md) | 💭 proposed | 2026-12-17 |
 | D1196 | [A notifier group's look image is two artifacts, written commit first, config second, delete last](adr-1196-a-notifier-groups-look-image-is-two-artifacts-written-commit-first-config-second-delete-last.md) | 💭 proposed | 2026-12-17 |
+| D1197 | [The hub casts; a cast target is a media-player device](adr-1197-the-hub-casts-a-cast-target-is-a-media-player-device.md) | ✅ accepted | 2026-12-17 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next
