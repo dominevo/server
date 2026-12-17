@@ -12,7 +12,7 @@ last-verified: 2026-12-17
 The hub plays a library item on a TV by driving the receiver itself (CastV2).
 The phone is not involved, so the cast survives the phone app closing and the
 hub can write the viewer's progress. The decision and its rejected alternatives
-are in [D1196](../decisions/adr-1196-the-hub-casts-a-cast-target-is-a-media-player-device.md).
+are in [D1197](../decisions/adr-1197-the-hub-casts-a-cast-target-is-a-media-player-device.md).
 
 ## Who does what
 

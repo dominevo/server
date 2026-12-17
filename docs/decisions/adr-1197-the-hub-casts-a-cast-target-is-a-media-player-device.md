@@ -1,5 +1,5 @@
 ---
-id: D1196
+id: D1197
 title: The hub casts; a cast target is a media-player device
 status: accepted
 date: 2026-12-17
