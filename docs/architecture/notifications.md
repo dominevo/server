@@ -5230,6 +5230,23 @@ buttons are rebound; old rows are deleted after a verified second read).
 `scripts/check-nc-no-executor.ts` keeps a step vocabulary, an executor and the
 sequences record kind out of the centre.
 
+### An Action's run mode and numeric bindings ([D1193](../decisions/adr-1193-actions-share-automations-run-mode-and-numeric-inputs-bind-to-variables.md), 2026-12-17)
+
+An Action has the automations' run mode (`single`, `restart`, `queued`, `parallel`),
+default `restart`.
+
+> **A rule that fires an Action which is already running now RESTARTS it by default**:
+> the run in flight is stopped and a new one begins. The replaced run ends
+> `superseded`, which every caller counts as a success (a rule logs `rule action ran`,
+> a parent Action's `action` step carries on). Choose `single` on the Action to keep the
+> old refusal (`skipped-overlap`, logged and traced).
+
+The mode decides before the `minDelaySec` throttle, which only spaces a start when no
+run is in flight. A restart waits (bounded, logged) for the replaced run to wind down
+before the new run's first step. A waited start in a `queued` Action's queue is refused
+by name after a bounded wait. Any numeric step input may be `{ $var }` naming a number
+variable of the Action; a wait also takes a unit.
+
 ## Long operations are progressive alerts ([D1177](../decisions/adr-1177-a-long-operation-is-a-progressive-alert.md), 2026-12-13; supersedes D1105)
 
 A long operation is one alert with a stable id, in progress while it runs:

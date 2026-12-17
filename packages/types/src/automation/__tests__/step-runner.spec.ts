@@ -1,29 +1,29 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { DeviceTemplateRender } from '../../expression/device-template.js'
 import { type ActionVariable, resolveActionVariables } from '../action.js'
+import { buildActionSteps } from '../action-steps.js'
 import { ActionTargetResolver } from '../action-target.js'
-import { evaluateStepCondition } from '../step-condition.js'
 import {
   type ActionStep,
   ActionStepSchema,
-  NarrowActionStepSchema,
   AutomationActionSchema,
   CHOOSE_BRANCHES_MAX,
   CurrentAutomationRecipeSchema,
+  NarrowActionStepSchema,
   nestedStepsOf,
   stepConditionsOf,
   validateRecipeBounds,
 } from '../recipe.js'
+import { evaluateStepCondition } from '../step-condition.js'
 import {
   type CapCall,
   type RunnableStep,
+  type RunStepsOptions,
   repeatCheck,
   resolveStepArgs,
-  type RunStepsOptions,
   runSteps,
   type StepFailure,
 } from '../step-runner.js'
-import { buildActionSteps } from '../action-steps.js'
 import { fakeRegistry, recordingLogger } from './target-fixtures.js'
 
 function options(overrides: Partial<RunStepsOptions> = {}): RunStepsOptions {
@@ -1099,7 +1099,7 @@ describe('runSteps — repeat (#500)', () => {
     const log: string[] = []
     const result = await runSteps(
       [
-        loop({ steps: [body(log)], limit: 3, limitIsTimeout: false }),
+        loop({ steps: [body(log)], limit: () => 3, limitIsTimeout: false }),
         { meta: { kind: 'cap' }, run: async () => void log.push('after') },
       ],
       options(),
@@ -1121,7 +1121,7 @@ describe('runSteps — repeat (#500)', () => {
       [
         loop({
           steps: [body(log)],
-          limit: 5,
+          limit: () => 5,
           limitIsTimeout: true,
           before: async (n) =>
             n < 2 ? { go: true } : { go: false, reason: 'the condition is no longer true' },
@@ -1143,7 +1143,7 @@ describe('runSteps — repeat (#500)', () => {
       [
         loop({
           steps: [body(log)],
-          limit: 5,
+          limit: () => 5,
           limitIsTimeout: true,
           before: async () => ({ go: false, reason: 'the condition is no longer true' }),
         }),
@@ -1161,7 +1161,7 @@ describe('runSteps — repeat (#500)', () => {
       [
         loop({
           steps: [body(log)],
-          limit: 5,
+          limit: () => 5,
           limitIsTimeout: true,
           after: async () => ({ go: false, reason: 'the condition is true' }),
         }),
@@ -1178,7 +1178,7 @@ describe('runSteps — repeat (#500)', () => {
       [
         loop({
           steps: [body(log)],
-          limit: 4,
+          limit: () => 4,
           limitIsTimeout: true,
           before: async () => ({ go: true }),
         }),
@@ -1201,7 +1201,7 @@ describe('runSteps — repeat (#500)', () => {
       [
         loop({
           steps: [body(log)],
-          limit: 4,
+          limit: () => 4,
           limitIsTimeout: true,
           before: async () => {
             throw new Error('hub away')
@@ -1232,7 +1232,7 @@ describe('runSteps — repeat (#500)', () => {
               },
             },
           ],
-          limit: 5,
+          limit: () => 5,
           limitIsTimeout: false,
         }),
         { meta: { kind: 'cap' }, run: async () => undefined },
@@ -1259,7 +1259,7 @@ describe('runSteps — repeat (#500)', () => {
             { meta: { kind: 'stop' }, run: async (scope) => scope.stop('enough', 'ok') },
             body(log),
           ],
-          limit: 5,
+          limit: () => 5,
           limitIsTimeout: false,
         }),
         { meta: { kind: 'cap' }, run: async () => void log.push('after') },
@@ -1278,7 +1278,7 @@ describe('runSteps — repeat (#500)', () => {
       [
         loop({
           steps: [body(log)],
-          limit: 3,
+          limit: () => 3,
           limitIsTimeout: false,
           between: async () => void log.push('pause'),
         }),
@@ -1443,7 +1443,7 @@ describe('two levels of block steps (#500)', () => {
           meta: { kind: 'repeat' },
           run: async () => undefined,
           repeat: {
-            limit: 2,
+            limit: () => 2,
             limitIsTimeout: false,
             steps: [
               {

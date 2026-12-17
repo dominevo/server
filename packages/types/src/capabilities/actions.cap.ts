@@ -36,8 +36,10 @@ import { type CapabilityDefinition, type InferProvider, method } from './capabil
  * (`[invalid-steps]`). `run` declares a `timeoutMs` above that ceiling, so a
  * waited call (an automation step) is never cut by the 60 s transport default.
  *
- * A second `run` of an action that is already running is REFUSED — traced and
- * logged — never queued.
+ * A second `run` of an action that is already running follows the action's run
+ * mode (`restart` by default: the run in flight is replaced and ends
+ * `superseded`; `single` refuses it, traced and logged as `skipped-overlap`;
+ * `queued` and `parallel` per their `max`).
  */
 
 const ActionIdInput = z.object({ actionId: z.string().min(1) })

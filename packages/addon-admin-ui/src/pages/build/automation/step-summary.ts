@@ -11,6 +11,8 @@ import type {
   DeviceIsLeaf,
   Locale,
   AutomationConditionOperator,
+  NumericInput,
+  WaitUnit,
 } from '@dominevo/types'
 import type { TFunction } from 'i18next'
 import { type TargetWords } from '../flow/command-phrase'
@@ -71,10 +73,14 @@ function leafValueText(leaf: DeviceIsLeaf): string {
 function deviceIsText(leaf: DeviceIsLeaf, ctx: StepSummaryContext): string {
   const name = ctx.words.deviceName(leaf.deviceId)
   if (leaf.operator === 'eq' && leaf.value === true) {
-    return ctx.t('automation.stepSummary.isOn', '{{device}} is on', { device: name })
+    return ctx.t('automation.stepSummary.isOn', '{{device}} is on', {
+      device: name,
+    })
   }
   if (leaf.operator === 'eq' && leaf.value === false) {
-    return ctx.t('automation.stepSummary.isOff', '{{device}} is off', { device: name })
+    return ctx.t('automation.stepSummary.isOff', '{{device}} is off', {
+      device: name,
+    })
   }
   const field = leaf.fieldPath.split('.').pop() ?? leaf.fieldPath
   return `${name} · ${field} ${OPERATOR_SYMBOL[leaf.operator]} ${leafValueText(leaf)}`
@@ -98,6 +104,29 @@ export function whenText(when: AutomationWhen, ctx: StepSummaryContext): string 
   return ctx.leafKindLabel(when.kind)
 }
 
+/** A numeric field in a sentence: the number, or the variable it is bound to as `{name}`. */
+export function numericText(value: NumericInput): string {
+  return typeof value === 'number' ? String(value) : `{${value.$var}}`
+}
+
+function waitText(action: Extract<AutomationAction, { kind: 'wait' }>, t: TFunction): string {
+  const unit = action.unit ?? 'seconds'
+  if (typeof action.seconds === 'number' && unit === 'seconds') {
+    return t('automation.stepSummary.wait', 'Wait {{duration}}', {
+      duration: durationText(action.seconds, t),
+    })
+  }
+  const units: Readonly<Record<WaitUnit, string>> = {
+    seconds: t('automation.stepSummary.unitSeconds', 's'),
+    minutes: t('automation.stepSummary.unitMinutes', 'min'),
+    hours: t('automation.stepSummary.unitHours', 'h'),
+  }
+  return t('automation.stepSummary.waitAmount', 'Wait {{amount}} {{unit}}', {
+    amount: numericText(action.seconds),
+    unit: units[unit],
+  })
+}
+
 function guardOf(action: AutomationAction): AutomationWhen | undefined {
   if (
     action.kind === 'command' ||
@@ -117,7 +146,11 @@ function repeatText(
   const { t } = ctx
   const loop = action.loop
   if (loop.by === 'count') {
-    return t('automation.stepSummary.repeatCount', 'Repeat {{count}} times', { count: loop.count })
+    return typeof loop.count === 'number'
+      ? t('automation.stepSummary.repeatCount', 'Repeat {{count}} times', { count: loop.count })
+      : t('automation.stepSummary.repeatCountVar', 'Repeat {{times}} times', {
+          times: numericText(loop.count),
+        })
   }
   if (loop.by === 'forEach') {
     return t('automation.stepSummary.repeatEach', 'Repeat for {{count}} devices', {
@@ -127,7 +160,9 @@ function repeatText(
   const what = whenText(loop.when, ctx)
   return loop.by === 'while'
     ? t('automation.stepSummary.repeatWhile', 'Repeat while {{what}}', { what })
-    : t('automation.stepSummary.repeatUntil', 'Repeat until {{what}}', { what })
+    : t('automation.stepSummary.repeatUntil', 'Repeat until {{what}}', {
+        what,
+      })
 }
 
 function commandTokens(
@@ -153,9 +188,7 @@ function bodyOf(action: AutomationAction, ctx: StepSummaryContext): string {
     case 'command':
       return sentenceText(commandTokens(action, ctx))
     case 'wait':
-      return t('automation.stepSummary.wait', 'Wait {{duration}}', {
-        duration: durationText(action.seconds, t),
-      })
+      return waitText(action, t)
     case 'wait-until':
       return t('automation.stepSummary.waitUntil', 'Wait until {{what}}', {
         what: whenText(action.when, ctx),
@@ -165,7 +198,9 @@ function bodyOf(action: AutomationAction, ctx: StepSummaryContext): string {
         names: Object.keys(action.vars).join(', '),
       })
     case 'stop':
-      return t('automation.stepSummary.stop', 'Stop: {{reason}}', { reason: clip(action.reason) })
+      return t('automation.stepSummary.stop', 'Stop: {{reason}}', {
+        reason: clip(action.reason),
+      })
     case 'notify':
       return action.buttons === undefined || action.buttons.length === 0
         ? t('automation.stepSummary.notify', 'Notify: {{text}}', {
@@ -217,7 +252,9 @@ export function stepSummaryTokens(
       : [{ kind: 'text', text: bodyOf(action, ctx) }]
   const guard = guardOf(action)
   if (guard === undefined) return body
-  const lead = ctx.t('automation.stepSummary.if', 'If {{what}}', { what: whenText(guard, ctx) })
+  const lead = ctx.t('automation.stepSummary.if', 'If {{what}}', {
+    what: whenText(guard, ctx),
+  })
   return [{ kind: 'text', text: `${lead} · ` }, ...body]
 }
 

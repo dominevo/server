@@ -49,12 +49,17 @@ function modeName(value: string): ModeName {
   return MODES.find((m) => m === value) ?? 'single'
 }
 
+/** The modes an action offers: it has no cooldown, and an unset mode restarts. */
+export const ACTION_RUN_MODES: readonly ModeName[] = ['single', 'restart', 'queued', 'parallel']
+
 export interface RunModeSelectorProps {
   readonly value: AutomationRunMode
   readonly onChange: (next: AutomationRunMode) => void
+  /** The modes offered; every mode when absent. */
+  readonly modes?: readonly ModeName[]
 }
 
-export function RunModeSelector({ value, onChange }: RunModeSelectorProps) {
+export function RunModeSelector({ value, onChange, modes = MODES }: RunModeSelectorProps) {
   const { t } = useTranslation()
   const labels: Readonly<Record<ModeName, string>> = {
     single: t('flow.runMode.single', 'Skip it'),
@@ -82,7 +87,7 @@ export function RunModeSelector({ value, onChange }: RunModeSelectorProps) {
         <FixedSelect
           widthClass="w-56"
           value={value.mode}
-          options={MODES.map((m) => ({ value: m, label: labels[m] }))}
+          options={modes.map((m) => ({ value: m, label: labels[m] }))}
           onChange={(e) => onChange(defaultRunMode(modeName(e.target.value)))}
         />
       </label>

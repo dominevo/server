@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A notification rule's action counts a run that a newer start interrupted as done, not failed.
+
 ## [0.1.70] - 2026-12-17
 
 ### Changed

@@ -112,6 +112,18 @@ export class RunGate {
     return false
   }
 
+  /** Drop every trigger still waiting for a slot (the owner was stopped); how many were waiting. */
+  cancelQueued(): number {
+    const waiting = this.pending
+    this.pending = 0
+    return waiting
+  }
+
+  /** One queued trigger gave up waiting (its caller's bound passed); it no longer owns a place in the queue. */
+  cancelOneQueued(): void {
+    if (this.pending > 0) this.pending -= 1
+  }
+
   /** Checked AFTER the conditions pass. Always `ok` outside `cooldown` mode. */
   cooldown(input: CooldownInput): CooldownVerdict {
     if (this.mode.mode !== 'cooldown') return { ok: true, bypassed: false, reason: '' }

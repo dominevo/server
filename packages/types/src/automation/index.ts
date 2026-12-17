@@ -109,6 +109,7 @@ export type { TriggerVariable } from './trigger-variables.js'
 export { triggerLeafVariables, triggerVariablesOf } from './trigger-variables.js'
 export type { CooldownInput, CooldownVerdict, RunGateAdmission } from './run-gate.js'
 export { RunGate } from './run-gate.js'
+export * from './numeric-input.js'
 export type {
   AutomationConditionTraceNode,
   AutomationRunOutcome,

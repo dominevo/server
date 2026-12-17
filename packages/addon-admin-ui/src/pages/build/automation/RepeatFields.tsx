@@ -27,6 +27,7 @@ import type { ScopeVariable } from '../flow/ArgField'
 import { ActionList } from './ActionList'
 import type { AutomationDevice } from './automation-data'
 import { bodyKindsAt, isBodyStep } from './nest-model'
+import { literalOf, NumericBindField } from '../flow/NumericBindField'
 import { PickerLabel } from './FieldPicker'
 import {
   clampCount,
@@ -92,24 +93,40 @@ export function RepeatFields({
             const by = e.target.value
             if (isLoopBy(by) && by !== loop.by) onChange({ ...step, loop: loopFor(by) })
           }}
-          options={LOOP_FORMS.map((by) => ({ value: by, label: formLabel[by] }))}
+          options={LOOP_FORMS.map((by) => ({
+            value: by,
+            label: formLabel[by],
+          }))}
         />
       </div>
 
       {loop.by === 'count' && (
-        <label className="block w-24">
+        <div>
           <PickerLabel>{t('automation.repeat.count', 'Times')}</PickerLabel>
-          <Input
-            type="number"
-            min={1}
-            max={REPEAT_COUNT_MAX}
-            data-testid={`repeat-count-${String(index)}`}
-            value={String(loop.count)}
-            onChange={(e) =>
-              onChange({ ...step, loop: { ...loop, count: clampCount(Number(e.target.value)) } })
-            }
-          />
-        </label>
+          <NumericBindField
+            label={t('automation.repeat.count', 'Times')}
+            value={loop.count}
+            fallback={3}
+            testId={`repeat-count-bind-${String(index)}`}
+            onChange={(count) => onChange({ ...step, loop: { ...loop, count } })}
+          >
+            <Input
+              className="w-24"
+              aria-label={t('automation.repeat.count', 'Times')}
+              type="number"
+              min={1}
+              max={REPEAT_COUNT_MAX}
+              data-testid={`repeat-count-${String(index)}`}
+              value={String(literalOf(loop.count) ?? '')}
+              onChange={(e) =>
+                onChange({
+                  ...step,
+                  loop: { ...loop, count: clampCount(Number(e.target.value)) },
+                })
+              }
+            />
+          </NumericBindField>
+        </div>
       )}
 
       {onCondition && (
@@ -134,36 +151,62 @@ export function RepeatFields({
           />
           {problem !== null && <ErrorBox variant="warning" message={problem} />}
           <div className="flex flex-wrap items-end gap-2">
-            <label className="w-28">
+            <div>
               <PickerLabel>{t('automation.repeat.max', 'At most (rounds)')}</PickerLabel>
-              <Input
-                type="number"
-                min={1}
-                max={REPEAT_ITERATIONS_MAX}
-                data-testid={`repeat-max-${String(index)}`}
-                value={String(loop.maxIterations)}
-                onChange={(e) =>
-                  onChange({
-                    ...step,
-                    loop: { ...loop, maxIterations: clampIterations(Number(e.target.value)) },
-                  })
+              <NumericBindField
+                label={t('automation.repeat.max', 'At most (rounds)')}
+                value={loop.maxIterations}
+                fallback={10}
+                testId={`repeat-max-bind-${String(index)}`}
+                onChange={(maxIterations) =>
+                  onChange({ ...step, loop: { ...loop, maxIterations } })
                 }
-              />
-            </label>
-            <label className="w-40">
+              >
+                <Input
+                  className="w-28"
+                  aria-label={t('automation.repeat.max', 'At most (rounds)')}
+                  type="number"
+                  min={1}
+                  max={REPEAT_ITERATIONS_MAX}
+                  data-testid={`repeat-max-${String(index)}`}
+                  value={String(literalOf(loop.maxIterations) ?? '')}
+                  onChange={(e) =>
+                    onChange({
+                      ...step,
+                      loop: {
+                        ...loop,
+                        maxIterations: clampIterations(Number(e.target.value)),
+                      },
+                    })
+                  }
+                />
+              </NumericBindField>
+            </div>
+            <div>
               <PickerLabel>{t('automation.repeat.wait', 'Pause between rounds')}</PickerLabel>
-              <DurationInput
-                optional
+              <NumericBindField
+                label={t('automation.repeat.wait', 'Pause between rounds')}
                 value={loop.waitS}
-                min={1}
-                max={WAIT_MAX_SECONDS}
-                aria-label={t('automation.repeat.wait', 'Pause between rounds')}
-                testIdPrefix={`repeat-wait-${String(index)}`}
-                onChange={(seconds) =>
-                  onChange({ ...step, loop: setLoopWait(loop, seconds ?? null) })
-                }
-              />
-            </label>
+                fallback={5}
+                testId={`repeat-wait-bind-${String(index)}`}
+                onChange={(waitS) => onChange({ ...step, loop: { ...loop, waitS } })}
+              >
+                <DurationInput
+                  optional
+                  value={literalOf(loop.waitS)}
+                  min={1}
+                  max={WAIT_MAX_SECONDS}
+                  aria-label={t('automation.repeat.wait', 'Pause between rounds')}
+                  testIdPrefix={`repeat-wait-${String(index)}`}
+                  onChange={(seconds) =>
+                    onChange({
+                      ...step,
+                      loop: setLoopWait(loop, seconds ?? null),
+                    })
+                  }
+                />
+              </NumericBindField>
+            </div>
           </div>
           <p className="text-xs text-foreground-subtle">
             {t(
@@ -184,7 +227,10 @@ export function RepeatFields({
             onChange={(next) =>
               onChange({
                 ...step,
-                loop: { ...loop, target: { kind: 'devices', ids: next.map((v) => v.deviceId) } },
+                loop: {
+                  ...loop,
+                  target: { kind: 'devices', ids: next.map((v) => v.deviceId) },
+                },
               })
             }
           />

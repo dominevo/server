@@ -14,23 +14,23 @@
  */
 import { z } from 'zod'
 import { actionEffect } from '../device/cap-vocabulary/action-index.js'
+import { TagIdsFieldSchema, TagsFieldSchema } from '../tags/tag.js'
 import {
   type SiteReading,
   TimeSpecSchema,
   validateTimeSpecForSite,
   WeekdayKeySchema,
 } from '../time/time-spec.js'
-import { NarrowActionStepSchema } from './recipe.js'
+import { NarrowActionStepSchema, waitSecondsOf } from './recipe.js'
 import {
   type AutomationWhen,
   AutomationWhenSchema,
-  TRIGGERED_BY_NEEDS_AUTOMATION,
   hasEventLeaves,
   hasTriggeredByLeaves,
+  TRIGGERED_BY_NEEDS_AUTOMATION,
   validateWhenTree,
 } from './when.js'
 import { stepGuardSiteIssues, type WhenSiteIssue, whenSiteIssues } from './when-site.js'
-import { TagIdsFieldSchema, TagsFieldSchema } from '../tags/tag.js'
 
 /** A `when` tree that is a STATE: no event leaf, and legal as a tree. */
 export const SchedulerStateTreeSchema: z.ZodType<AutomationWhen> = AutomationWhenSchema.superRefine(
@@ -92,7 +92,7 @@ export const DEFAULT_MAX_LATE_MS = 10 * 60_000
 export const SCHEDULER_WAIT_MAX_SECONDS = 300
 
 const SchedulerStepSchema = NarrowActionStepSchema.refine(
-  (step) => step.kind !== 'wait' || step.seconds <= SCHEDULER_WAIT_MAX_SECONDS,
+  (step) => step.kind !== 'wait' || (waitSecondsOf(step) ?? 0) <= SCHEDULER_WAIT_MAX_SECONDS,
   {
     message: `a scheduler point waits at most five minutes (${SCHEDULER_WAIT_MAX_SECONDS} s); put a longer wait in an action`,
     path: ['seconds'],

@@ -21,15 +21,7 @@
 
 import type { AutomationAction } from '@dominevo/types'
 import { AutomationCodeEditor } from '../../../components/code/AutomationCodeEditor'
-import {
-  Badge,
-  Button,
-  DurationInput,
-  Input,
-  Select,
-  Switch,
-  type DeviceListState,
-} from '@dominevo/ui-library'
+import { Badge, Button, Input, Select, Switch, type DeviceListState } from '@dominevo/ui-library'
 import { PARALLEL_STEPS_MAX, STOP_REASON_MAX, WAIT_MAX_SECONDS } from '@dominevo/types'
 import { Trash2 } from 'lucide-react'
 import { CommandStep } from '../flow/CommandStep'
@@ -61,11 +53,16 @@ import { SetVarsFields } from './SetVarsFields'
 import { RepeatFields } from './RepeatFields'
 import { StepGuard, StepIf } from './StepGuard'
 import { WaitUntilFields } from './WaitUntilFields'
-import { clampWait } from './wait-until-model'
+import { clampWaitAmount, withWaitUnit } from './wait-until-model'
+import { DraftNumberInput } from '../flow/DraftNumberInput'
+import { literalOf, NumericBindField } from '../flow/NumericBindField'
 import { Trans, useTranslation } from 'react-i18next'
 import { type StepChoice, type StepKindOption, StepKindPicker } from './StepKindPicker'
 
-export const ACTION_KINDS: readonly { readonly value: ActionKind; readonly labelKey: string }[] = [
+export const ACTION_KINDS: readonly {
+  readonly value: ActionKind
+  readonly labelKey: string
+}[] = [
   { value: 'command', labelKey: 'automation.actionList.kindCap' },
   { value: 'action', labelKey: 'automation.actionList.kindAction' },
   { value: 'notify', labelKey: 'automation.actionList.kindNotify' },
@@ -242,7 +239,10 @@ export function ActionList({
                 onChange={(e) =>
                   onChange(replaceAt(actions, index, newAction(asKind(e.target.value))))
                 }
-                options={kinds.map((k) => ({ value: k.value, label: t(k.labelKey) }))}
+                options={kinds.map((k) => ({
+                  value: k.value,
+                  label: t(k.labelKey),
+                }))}
               />
             </label>
             <div className="ml-auto flex items-center gap-1">
@@ -280,15 +280,54 @@ export function ActionList({
             <div className="flex flex-wrap items-end gap-2">
               <div>
                 <PickerLabel>{t('automation.actionList.waitFor', 'Wait for')}</PickerLabel>
-                <DurationInput
-                  aria-label={t('automation.actionList.waitFor', 'Wait for')}
+                <NumericBindField
+                  label={t('automation.actionList.waitFor', 'Wait for')}
                   value={action.seconds}
-                  max={WAIT_MAX_SECONDS}
-                  fractional
-                  testIdPrefix={`wait-${String(index)}`}
+                  fallback={1}
+                  testId={`wait-${String(index)}`}
                   onChange={(seconds) =>
-                    onChange(replaceAt(actions, index, { ...action, seconds: clampWait(seconds) }))
+                    onChange(replaceAt(actions, index, { ...action, seconds }))
                   }
+                >
+                  <DraftNumberInput
+                    className="w-24"
+                    aria-label={t('automation.actionList.waitFor', 'Wait for')}
+                    data-testid={`wait-amount-${String(index)}`}
+                    value={literalOf(action.seconds)}
+                    onValue={(amount) => {
+                      if (amount === null) return
+                      onChange(
+                        replaceAt(actions, index, {
+                          ...action,
+                          seconds: clampWaitAmount(amount, action.unit),
+                        }),
+                      )
+                    }}
+                  />
+                </NumericBindField>
+              </div>
+              <div className="w-32">
+                <Select
+                  aria-label={t('automation.actionList.waitUnit', 'Unit')}
+                  data-testid={`wait-unit-${String(index)}`}
+                  value={action.unit ?? 'seconds'}
+                  onChange={(e) =>
+                    onChange(replaceAt(actions, index, withWaitUnit(action, e.target.value)))
+                  }
+                  options={[
+                    {
+                      value: 'seconds',
+                      label: t('automation.actionList.unitSeconds', 'seconds'),
+                    },
+                    {
+                      value: 'minutes',
+                      label: t('automation.actionList.unitMinutes', 'minutes'),
+                    },
+                    {
+                      value: 'hours',
+                      label: t('automation.actionList.unitHours', 'hours'),
+                    },
+                  ]}
                 />
               </div>
             </div>
@@ -303,7 +342,12 @@ export function ActionList({
                   value={action.reason}
                   maxLength={STOP_REASON_MAX}
                   onChange={(e) =>
-                    onChange(replaceAt(actions, index, { ...action, reason: e.target.value }))
+                    onChange(
+                      replaceAt(actions, index, {
+                        ...action,
+                        reason: e.target.value,
+                      }),
+                    )
                   }
                 />
               </label>
@@ -323,8 +367,14 @@ export function ActionList({
                     )
                   }
                   options={[
-                    { value: 'ok', label: t('automation.actionList.stopOk', 'A success') },
-                    { value: 'failed', label: t('automation.actionList.stopFailed', 'A failure') },
+                    {
+                      value: 'ok',
+                      label: t('automation.actionList.stopOk', 'A success'),
+                    },
+                    {
+                      value: 'failed',
+                      label: t('automation.actionList.stopFailed', 'A failure'),
+                    },
                   ]}
                 />
               </label>

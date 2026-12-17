@@ -24,20 +24,21 @@
  * repo-wide.
  */
 
+import type { TimeSpec, WeekdayKey } from '../time/time-spec.js'
+import { collectWhenMirrorSources, hasHoldLeaves, hasTimeLeaves } from './condition-eval.js'
+import { holdOf } from './hold.js'
 import type { AutomationAction, AutomationRecipe, AutomationRepeatLoop } from './recipe.js'
 import {
   DEFAULT_TRACE_KEEP,
+  NUMERIC_NEEDS_ACTION,
   nestedStepsOf,
   stepConditionsOf,
   stepGuardOf,
   validateRecipeBounds,
+  waitSecondsOf,
 } from './recipe.js'
-import { commandStepMeta, type StepMeta } from './step-runner.js'
-import type { TimeSpec, WeekdayKey } from '../time/time-spec.js'
-import { hasHoldLeaves, hasTimeLeaves } from './condition-eval.js'
-import { collectWhenMirrorSources } from './condition-eval.js'
-import { holdOf } from './hold.js'
 import { instanceCodeHash } from './recipe-literal.js'
+import { commandStepMeta, type StepMeta } from './step-runner.js'
 import { triggerLeafVariables } from './trigger-variables.js'
 import {
   type AutomationEventLeaf,
@@ -475,11 +476,18 @@ ${
 /** The steps the runner handles itself, or that own more than a body. */
 type BlockStepKind = 'choose' | 'wait-until' | 'parallel' | 'repeat'
 
+/** A wait's length in ms. Only a literal reaches here: a bound wait is refused when the automation is saved. */
+function literalWaitMs(step: Parameters<typeof waitSecondsOf>[0]): number {
+  const seconds = waitSecondsOf(step)
+  if (seconds === null) throw new Error(NUMERIC_NEEDS_ACTION)
+  return seconds * 1000
+}
+
 /** What a plain step does when it runs: the body of its `run`, wherever the step sits. */
 function emitStepBody(action: Exclude<AutomationAction, { kind: BlockStepKind }>): string {
   switch (action.kind) {
     case 'wait':
-      return `        await sleep(${j(action.seconds * 1000)})`
+      return `        await sleep(${j(literalWaitMs(action))})`
     case 'command':
       if (action.onFor !== undefined) {
         // on only if it is off, off again when the time is up: the hold outlives the run
@@ -819,6 +827,7 @@ import {
   runSetBody,
   runWaitUntilBody,
   repeatLoopFields,
+  resolveNumericInput,
   siteFor,
   siteWithModes,
   siteWithPhase,
@@ -1482,6 +1491,7 @@ ${
       now: () => Date.now(),
       isAborted: () => token.aborted,
       info: (message, meta) => ctx.logger.info(message, meta),
+      number: (input, rule) => resolveNumericInput(input, rule, (name) => vars[name]),
     }
     const steps: RunnableStep[] = [
 ${recipe.actions.map((a, i) => emitAction(a, i)).join('\n')}

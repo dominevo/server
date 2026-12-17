@@ -114,4 +114,17 @@ describe('stepSummary', () => {
       stepSummary({ kind: 'command', target: { kind: 'devices', ids: [] }, actionId: '' }, ctx),
     ).toBe('Choose a device command')
   })
+
+  it('a bound number reads as the variable, with the unit', () => {
+    expect(stepSummary({ kind: 'wait', seconds: { $var: 'minutes' }, unit: 'minutes' }, ctx)).toBe(
+      'Wait {minutes} min',
+    )
+    expect(stepSummary({ kind: 'wait', seconds: 5, unit: 'hours' }, ctx)).toBe('Wait 5 h')
+    expect(
+      stepSummary(
+        { kind: 'repeat', loop: { by: 'count', count: { $var: 'tries' } }, steps: [] },
+        ctx,
+      ),
+    ).toBe('Repeat {tries} times')
+  })
 })

@@ -1,4 +1,12 @@
-import type { ActionStep, AutomationBodyStep, AutomationBranchStep } from '../automation/recipe.js'
+import { numericCeiling } from '../automation/numeric-input.js'
+import {
+  type ActionStep,
+  type AutomationBodyStep,
+  type AutomationBranchStep,
+  NUMERIC_RULES,
+  WAIT_MAX_SECONDS,
+  waitSecondsOf,
+} from '../automation/recipe.js'
 
 /**
  * The longest an action run may last, and the transport bound that lets a
@@ -12,10 +20,18 @@ import type { ActionStep, AutomationBodyStep, AutomationBranchStep } from '../au
  * both ends agree on: the provider stops a run that reaches it, and the cap
  * method's `timeoutMs` outlives it, so the transport is never the layer that
  * gives up first.
+ *
+ * A waited start that must QUEUE (run mode `queued`) is bounded by the same
+ * ceiling: it waits in the queue at most `ACTION_QUEUED_WAIT_MAX_MS` (then it is
+ * refused, naming the queue) and the time it waited is taken off its own run's
+ * ceiling, so the call still ends inside the transport timeout.
  */
 
 /** A run still going after this long is stopped and reported `timed-out`. */
 export const ACTION_RUN_MAX_MS = 60 * 60_000
+
+/** The longest a WAITED start sits in a `queued` action's queue before it is refused. */
+export const ACTION_QUEUED_WAIT_MAX_MS = 10 * 60_000
 
 /** Slack above the ceiling so the provider's own `timed-out` answer arrives before the transport gives up. */
 export const ACTION_RUN_TRANSPORT_MARGIN_MS = 30_000
@@ -34,12 +50,19 @@ function repeatMs(step: Extract<TimedStep, { kind: 'repeat' }>): number {
   const body = listMs(step.steps)
   switch (step.loop.by) {
     case 'count':
-      return step.loop.count * body
+      return numericCeiling(step.loop.count, NUMERIC_RULES.repeatCount) * body
     case 'forEach':
       return step.loop.target.ids.length * body
     case 'while':
     case 'until':
-      return step.loop.maxIterations * (body + (step.loop.waitS ?? 0) * 1000)
+      return (
+        numericCeiling(step.loop.maxIterations, NUMERIC_RULES.repeatMaxIterations) *
+        (body +
+          (step.loop.waitS === undefined
+            ? 0
+            : numericCeiling(step.loop.waitS, NUMERIC_RULES.repeatPause)) *
+            1000)
+      )
   }
 }
 
@@ -47,14 +70,19 @@ function repeatMs(step: Extract<TimedStep, { kind: 'repeat' }>): number {
 function stepMs(step: TimedStep): number {
   switch (step.kind) {
     case 'wait': {
-      const own = step.seconds * 1000
+      // a bound wait counts at its worst: the ceiling a wait may take
+      const own = (waitSecondsOf(step) ?? WAIT_MAX_SECONDS) * 1000
       return 'else' in step && step.else !== undefined ? Math.max(own, listMs(step.else)) : own
     }
     case 'wait-until':
-      return step.timeoutS * 1000
+      return numericCeiling(step.timeoutS, NUMERIC_RULES.waitUntilTimeout) * 1000
     case 'probe':
     case 'http-request':
-      return (step.retryUntilSeconds ?? 0) * 1000
+      return (
+        (step.retryUntilSeconds === undefined
+          ? 0
+          : numericCeiling(step.retryUntilSeconds, NUMERIC_RULES.retryWindow)) * 1000
+      )
     case 'repeat':
       return repeatMs(step)
     case 'parallel':

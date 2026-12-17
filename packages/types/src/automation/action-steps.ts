@@ -10,10 +10,16 @@
  * to `ActionStep` without a builder here does not compile.
  */
 import { vocabCall } from '../device/cap-vocabulary/action-index.js'
-import type { ActionStep, AutomationBodyStep, AutomationBranchStep } from './recipe.js'
-import type { AutomationWhen } from './when.js'
+import { resolveNumericInput, waitUnitSeconds } from './numeric-input.js'
+import {
+  type ActionStep,
+  type AutomationBodyStep,
+  type AutomationBranchStep,
+  waitAmountRule,
+} from './recipe.js'
 import {
   type BodyEnv,
+  type RepeatBodyEnv,
   repeatLoopFields,
   runActionBody,
   runHttpBody,
@@ -21,21 +27,21 @@ import {
   runProbeBody,
   runSetBody,
   runWaitUntilBody,
-  type RepeatBodyEnv,
 } from './step-bodies.js'
 import type { StepConditionVerdict } from './step-condition.js'
 import {
   type ActionStepDeps,
   commandStepMeta,
   isPlainRecord,
+  type RunnableStep,
   resolveStepArgs,
   resolveStepArgsWithTemplates,
-  type RunnableStep,
   runForDevices,
   type StepMeta,
   type StepScope,
   type StepVars,
 } from './step-runner.js'
+import type { AutomationWhen } from './when.js'
 
 /** How often a `wait-until` of an Action re-reads its condition when the consumer does not say. */
 export const ACTION_WAIT_POLL_MS = 5_000
@@ -95,6 +101,7 @@ function bodyEnv(ctx: BuildContext): BodyEnv {
     now: deps.now ?? Date.now,
     isAborted: deps.isAborted ?? (() => false),
     info: (message, meta) => deps.info?.(message, meta),
+    number: (input, rule) => resolveNumericInput(input, rule, (name) => bag[name]),
   }
 }
 
@@ -173,7 +180,13 @@ function buildStep(step: BuildableStep, ctx: BuildContext, path: string): Runnab
   const inside: BuildContext = { ...ctx, nested: true }
   switch (step.kind) {
     case 'wait':
-      return { ...common, run: () => deps.sleep(step.seconds * 1000) }
+      return {
+        ...common,
+        run: () => {
+          const amount = env.number(step.seconds, waitAmountRule(step.unit))
+          return deps.sleep(amount * waitUnitSeconds(step.unit) * 1000)
+        },
+      }
     case 'command':
       return { ...common, run: (scope) => runCommand(step, scope, ctx) }
     case 'action': {

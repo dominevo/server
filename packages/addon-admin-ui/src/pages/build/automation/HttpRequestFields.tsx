@@ -16,6 +16,7 @@ import {
 import { Button, Input, Select, Switch, Textarea, DurationInput } from '@dominevo/ui-library'
 import { Plus, Trash2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { literalOf, NumericBindField } from '../flow/NumericBindField'
 import { PickerLabel } from './FieldPicker'
 import { operatorChoices } from './recipe-parts'
 import {
@@ -79,14 +80,22 @@ export function HttpRequestFields({ index, step, onChange }: HttpRequestFieldsPr
         </label>
         <div>
           <PickerLabel>{t('automation.reach.timeout', 'Timeout (s)')}</PickerLabel>
-          <DurationInput
-            aria-label={t('automation.reach.timeout', 'Timeout (s)')}
+          <NumericBindField
+            label={t('automation.reach.timeout', 'Timeout (s)')}
             value={step.timeoutSeconds}
-            min={1}
-            max={HTTP_TIMEOUT_MAX_S}
-            testIdPrefix={`http-timeout-${at}`}
-            onChange={(seconds) => onChange({ ...step, timeoutSeconds: Math.max(1, seconds) })}
-          />
+            fallback={10}
+            testId={`http-timeout-bind-${at}`}
+            onChange={(timeoutSeconds) => onChange({ ...step, timeoutSeconds })}
+          >
+            <DurationInput
+              aria-label={t('automation.reach.timeout', 'Timeout (s)')}
+              value={literalOf(step.timeoutSeconds) ?? 1}
+              min={1}
+              max={HTTP_TIMEOUT_MAX_S}
+              testIdPrefix={`http-timeout-${at}`}
+              onChange={(seconds) => onChange({ ...step, timeoutSeconds: Math.max(1, seconds) })}
+            />
+          </NumericBindField>
         </div>
       </div>
 
@@ -185,8 +194,14 @@ export function HttpRequestFields({ index, step, onChange }: HttpRequestFieldsPr
                   )
                 }
                 options={[
-                  { value: 'status', label: t('automation.reach.ofStatus', 'the status code') },
-                  { value: 'json', label: t('automation.reach.ofJson', 'a JSON field') },
+                  {
+                    value: 'status',
+                    label: t('automation.reach.ofStatus', 'the status code'),
+                  },
+                  {
+                    value: 'json',
+                    label: t('automation.reach.ofJson', 'a JSON field'),
+                  },
                 ]}
               />
             </label>
@@ -199,7 +214,12 @@ export function HttpRequestFields({ index, step, onChange }: HttpRequestFieldsPr
                   spellCheck={false}
                   placeholder="sysInfo.rawUartRemoteAddress" // i18n-ignore: variable path example
                   onChange={(e) =>
-                    onChange(httpExpect(step, { ...expect, fieldPath: e.target.value }))
+                    onChange(
+                      httpExpect(step, {
+                        ...expect,
+                        fieldPath: e.target.value,
+                      }),
+                    )
                   }
                 />
               </label>
@@ -244,13 +264,21 @@ export function HttpRequestFields({ index, step, onChange }: HttpRequestFieldsPr
       <div className="flex flex-wrap items-end gap-2">
         <div>
           <PickerLabel>{t('automation.reach.retry', 'Keep trying for (s)')}</PickerLabel>
-          <DurationInput
-            aria-label={t('automation.reach.retry', 'Keep trying for (s)')}
-            value={step.retryUntilSeconds ?? 0}
-            max={REACH_RETRY_MAX_S}
-            testIdPrefix={`http-retry-${at}`}
-            onChange={(seconds) => onChange(httpRetry(step, seconds > 0 ? seconds : undefined))}
-          />
+          <NumericBindField
+            label={t('automation.reach.retry', 'Keep trying for (s)')}
+            value={step.retryUntilSeconds}
+            fallback={30}
+            testId={`http-retry-bind-${at}`}
+            onChange={(retryUntilSeconds) => onChange({ ...step, retryUntilSeconds })}
+          >
+            <DurationInput
+              aria-label={t('automation.reach.retry', 'Keep trying for (s)')}
+              value={literalOf(step.retryUntilSeconds) ?? 0}
+              max={REACH_RETRY_MAX_S}
+              testIdPrefix={`http-retry-${at}`}
+              onChange={(seconds) => onChange(httpRetry(step, seconds > 0 ? seconds : undefined))}
+            />
+          </NumericBindField>
         </div>
         <label className="w-44">
           <PickerLabel>{t('automation.reach.saveAs', 'Save result as')}</PickerLabel>

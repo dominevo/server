@@ -15,11 +15,11 @@
  */
 
 import type { CommandOriginClaim } from '../audit/device-transition.js'
-import type { HttpFetch, TcpConnect } from './reach-steps.js'
-import type { NotifyBodyEnv, RunActionBodyEnv } from './step-bodies.js'
+import { findVocabAction } from '../device/cap-vocabulary/action-index.js'
 import type { DeviceTemplateRender } from '../expression/device-template.js'
 import type { ActionTarget, ResolvedTarget, ResolveOrigin } from './action-target.js'
-import { findVocabAction } from '../device/cap-vocabulary/action-index.js'
+import type { HttpFetch, TcpConnect } from './reach-steps.js'
+import type { NotifyBodyEnv, RunActionBodyEnv } from './step-bodies.js'
 import type {
   EvaluateStepCondition,
   StepConditionResult,
@@ -27,10 +27,10 @@ import type {
 } from './step-condition.js'
 import {
   type AutomationStepTrace,
-  type NestedStepTrace,
   buildStepArgsTrace,
   MAX_STEP_DEVICE_OUTCOMES,
   MAX_STEP_TEMPLATE_NOTES,
+  type NestedStepTrace,
   type StepDeviceTrace,
 } from './trace.js'
 
@@ -106,8 +106,12 @@ export type RepeatCheck =
 
 export interface RunnableRepeat {
   readonly steps: readonly RunnableStep[]
-  /** The most iterations the loop runs, whatever its condition says. */
-  readonly limit: number
+  /**
+   * The most iterations the loop runs, whatever its condition says. Read when
+   * the loop STARTS, not when it is built: a count bound to a variable is
+   * resolved then, and a refusal fails this step with its message.
+   */
+  readonly limit: () => number
   /** True when reaching `limit` means the condition never ended the loop: traced `timed-out`. */
   readonly limitIsTimeout: boolean
   /** Asked before iteration `n` (0-based): a `while`, or the next device of a list. */
@@ -286,6 +290,7 @@ async function runRepeat(
 ): Promise<RepeatRun> {
   let iterations = 0
   let last: RunStepsResult | undefined
+  const limit = repeat.limit()
   for (;;) {
     if (options.isAborted()) return { iterations, last, timedOut: false }
     const before = await readRepeatCheck(repeat.before, iterations)
@@ -298,9 +303,9 @@ async function runRepeat(
         ...(before.unknown === true ? { unknown: before.reason } : {}),
       }
     }
-    if (iterations >= repeat.limit) {
+    if (iterations >= limit) {
       return repeat.limitIsTimeout
-        ? { iterations, last, ended: `stopped at ${repeat.limit} iterations`, timedOut: true }
+        ? { iterations, last, ended: `stopped at ${limit} iterations`, timedOut: true }
         : { iterations, last, ended: '', timedOut: false }
     }
     last = await runSteps(repeat.steps, {
@@ -322,7 +327,7 @@ async function runRepeat(
         ...(after.unknown === true ? { unknown: after.reason } : {}),
       }
     }
-    if (repeat.between !== undefined && iterations < repeat.limit) await repeat.between()
+    if (repeat.between !== undefined && iterations < limit) await repeat.between()
   }
 }
 
@@ -411,7 +416,24 @@ export async function runSteps(
       continue
     }
     if (step.repeat !== undefined) {
-      const loop = await runRepeat(step.repeat, options, path)
+      let loop: RepeatRun
+      try {
+        loop = await runRepeat(step.repeat, options, path)
+      } catch (err: unknown) {
+        // a bound count, maximum or pause that cannot be resolved: the step fails, the run stops
+        const message = errorMessage(err)
+        failed = true
+        options.onFailure({ index, path, message, deviceId: step.meta.deviceId })
+        traces.push({
+          ...step.meta,
+          path,
+          startedAt,
+          endedAt: options.now(),
+          outcome: 'error',
+          message,
+        })
+        continue
+      }
       const sub = loop.last
       if (loop.unknown !== undefined) {
         options.onGuardUnknown?.({

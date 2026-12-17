@@ -14,9 +14,15 @@
  */
 
 import { z } from 'zod'
-import { AutomationRunOutcomeSchema } from './trace.js'
-import { ActionStepSchema } from './recipe.js'
 import { TagIdsFieldSchema, TagsFieldSchema } from '../tags/tag.js'
+import {
+  ActionStepSchema,
+  type AutomationAction,
+  type AutomationRunMode,
+  AutomationRunModeSchema,
+  numericBindingsOf,
+} from './recipe.js'
+import { AutomationRunOutcomeSchema } from './trace.js'
 
 /** What a variable's value is. `select` takes one of `options`. */
 export const ActionVariableTypeSchema = z.enum(['string', 'number', 'boolean', 'select'])
@@ -154,6 +160,57 @@ export const IDLE_ACTION_STATUS: ActionStatus = {
   lastError: null,
 }
 
+/**
+ * How a start that arrives while the action is running is handled: the SAME
+ * vocabulary as an automation's run mode (`single` / `restart` / `queued` /
+ * `parallel`), minus `cooldown` — an action's own throttle is `minDelaySec`.
+ * Derived from the automation union, never copied, so a mode added there is
+ * decided here too.
+ */
+export const ActionRunModeSchema = AutomationRunModeSchema.refine(
+  (mode): mode is Exclude<AutomationRunMode, { mode: 'cooldown' }> => mode.mode !== 'cooldown',
+  { message: 'an action has no cooldown mode: its throttle is minDelaySec' },
+)
+export type ActionRunMode = z.infer<typeof ActionRunModeSchema>
+
+/** What an action with no stored mode does: a new start replaces the run in flight. The ONE place this default lives. */
+export const DEFAULT_ACTION_RUN_MODE: ActionRunMode = { mode: 'restart' }
+
+/**
+ * The mode a start runs under: the entry's own, else the default. An addon-declared action
+ * carries no mode (its entry is the addon's), so it always gets the default; the restart
+ * stops its source (`action-source.stop`) before the new run begins.
+ */
+export function resolveActionRunMode(entry: {
+  readonly runMode?: ActionRunMode | undefined
+}): ActionRunMode {
+  return entry.runMode ?? DEFAULT_ACTION_RUN_MODE
+}
+
+/**
+ * Why a bound number is refused at save: each `{ $var }` of a numeric step
+ * field must name a variable the action declares, of type `number`. A message
+ * per binding, in step order; empty when every binding is sound.
+ */
+export function numericBindingIssues(
+  steps: readonly AutomationAction[],
+  variables: readonly ActionVariable[] | undefined,
+): string[] {
+  const declared = new Map((variables ?? []).map((v) => [v.name, v.type]))
+  return steps.flatMap((step, index) =>
+    numericBindingsOf(step).flatMap(({ path, ref }) => {
+      const type = declared.get(ref.$var)
+      if (type === 'number') return []
+      const where = `step ${index + 1}${path.includes(' › ') ? ' › ' : ' '}${path}`
+      return [
+        type === undefined
+          ? `${where}: "${ref.$var}" is not a variable of this action`
+          : `${where}: "${ref.$var}" is a ${type} variable, a number is needed`,
+      ]
+    }),
+  )
+}
+
 /** The throttle window of an action, in seconds; absent or 0 = no throttle. */
 export const ActionMinDelaySecSchema = z.number().int().min(0).max(86_400)
 
@@ -178,6 +235,8 @@ export const ActionEntrySchema = z
      * action (two rules, a button, an automation).
      */
     minDelaySec: ActionMinDelaySecSchema.optional(),
+    /** Internal only: what a start does while a run is in flight. Absent = `restart` ({@link resolveActionRunMode}). */
+    runMode: ActionRunModeSchema.optional(),
     /** Internal only: operator tags (D1054). Absent = no tags. */
     tags: TagsFieldSchema.optional(),
     /** The tag ids (D1089); `tags` is kept beside them for one release. */
@@ -193,6 +252,9 @@ export const ActionEntrySchema = z
           path: ['id'],
         })
       }
+      for (const message of numericBindingIssues(entry.steps ?? [], entry.variables)) {
+        ctx.addIssue({ code: 'custom', message, path: ['steps'] })
+      }
       return
     }
     if (entry.steps !== undefined) {
@@ -200,6 +262,13 @@ export const ActionEntrySchema = z
         code: 'custom',
         message: 'only an internal action carries steps',
         path: ['steps'],
+      })
+    }
+    if (entry.runMode !== undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'only an internal action carries a run mode',
+        path: ['runMode'],
       })
     }
     if (!entry.readOnly) {
@@ -225,6 +294,7 @@ export const ActionInputSchema = z.object({
   steps: z.array(ActionStepSchema).min(1).max(50),
   variables: z.array(ActionVariableSchema).max(20).optional(),
   minDelaySec: ActionMinDelaySecSchema.optional(),
+  runMode: ActionRunModeSchema.optional(),
   tags: TagsFieldSchema.optional(),
   /** The tag ids (D1089); `tags` is kept beside them for one release. */
   tagIds: TagIdsFieldSchema.optional(),

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { instanceApiOverTargets } from '../../addon/notification-targets.js'
 import type { IScopedLogger, LogExtras } from '../../interfaces/logging.js'
-import { sendToExportedTarget, type ExportEntityApi } from '../export-entities.js'
+import { type ExportEntityApi, sendToExportedTarget } from '../export-entities.js'
 import { AutomationNotifyStepSchema } from '../recipe.js'
-import { runNotifyBody, type NotifyBodyEnv } from '../step-bodies.js'
+import { type NotifyBodyEnv, runNotifyBody } from '../step-bodies.js'
 
 interface Line {
   readonly level: 'info' | 'warn'
@@ -98,6 +98,7 @@ describe('a notify step with buttons — the body', () => {
       sleep: async () => undefined,
       now: () => 0,
       isAborted: () => false,
+      number: (input) => (typeof input === 'number' ? input : 0),
       info: (message) => void infos.push(message),
       send,
     }

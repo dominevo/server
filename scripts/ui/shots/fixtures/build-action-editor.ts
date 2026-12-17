@@ -1,7 +1,7 @@
 /**
  * Build → Actions editor of an action that uses the full step vocabulary: an
- * http request, a notify, a wait entered in milliseconds, a choose and a
- * repeat (#640). Open with `--route "/automations?tab=actions&action=internal:garden-watering"`.
+ * http request, a notify, a wait entered in milliseconds, a wait bound to a
+ * number variable, the run mode, a choose and a repeat (#640, #1313). Open with `--route "/automations?tab=actions&action=internal:garden-watering"`.
  */
 import { defineFixtures } from './_define'
 import { NOW } from './_time'
@@ -14,8 +14,13 @@ const WIDE_ACTION = {
   addonId: 'core-blocks',
   source: 'internal',
   readOnly: false,
-  variables: [{ name: 'zone', label: 'Zone', type: 'string', default: 'lawn' }],
+  variables: [
+    { name: 'zone', label: 'Zone', type: 'string', default: 'lawn' },
+    { name: 'minutes', label: 'Minutes to water', type: 'number', default: 10 },
+  ],
+  runMode: { mode: 'queued', max: 3 },
   steps: [
+    { kind: 'wait', seconds: { $var: 'minutes' }, unit: 'minutes' },
     { kind: 'wait', seconds: 0.5 },
     { kind: 'wait', seconds: 90 },
     {

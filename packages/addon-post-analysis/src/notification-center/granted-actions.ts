@@ -260,8 +260,10 @@ export async function applyGrantedBypassInput(
  * Run the Action a spent token granted, through the Actions surface.
  *
  * The Action's own `enabled`-style gates are its own: a run the Actions
- * surface refuses (already running, throttled by `minDelaySec`) is reported
- * back as a failure, because the tap asked for it. Throws when the Action did
+ * surface refuses (a `single`-mode Action already running, throttled by
+ * `minDelaySec`, a full queue) is reported back as a failure, because the tap
+ * asked for it. An Action in the default `restart` mode replaces the run in
+ * flight, and the replaced run counts as a success. Throws when the Action did
  * not run to its end — the plane turns that into the page that says so.
  */
 export async function runGrantedAction(

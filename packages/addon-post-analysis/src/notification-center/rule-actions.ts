@@ -207,7 +207,9 @@ export class NcRuleActionRunner {
         deviceId: input.deviceId,
         ...(input.origin !== undefined ? { origin: input.origin } : {}),
       })
-      const ran = result.outcome === 'ran' || result.outcome === 'started'
+      // `superseded` = a newer run of the same Action replaced this one (restart mode): ended early, a success
+      const ran =
+        result.outcome === 'ran' || result.outcome === 'started' || result.outcome === 'superseded'
       const meta = {
         ruleId: input.ruleId,
         rule: input.ruleName,
@@ -219,7 +221,7 @@ export class NcRuleActionRunner {
       if (ran) {
         this.logger.info('rule action ran', { tags: { deviceId: input.deviceId }, meta })
       } else {
-        // A refusal (already running, throttled) or a failed run is on the
+        // A refusal (a `single` Action already running, throttled, a full queue) or a failed run is on the
         // record with its reason — it is work the rule asked for and did not get.
         this.logger.warn('rule action did not run', { tags: { deviceId: input.deviceId }, meta })
       }

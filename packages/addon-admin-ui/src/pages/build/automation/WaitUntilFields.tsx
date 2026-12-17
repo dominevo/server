@@ -10,6 +10,7 @@ import {
 import { DurationInput, ErrorBox, Select } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
 import type { AutomationDevice } from './automation-data'
+import { literalOf, NumericBindField } from '../flow/NumericBindField'
 import { PickerLabel } from './FieldPicker'
 import { guardProblem } from './StepGuard'
 import { WhenTree } from './WhenTree'
@@ -46,14 +47,22 @@ export function WaitUntilFields({ index, step, devices, onChange }: WaitUntilFie
       <div className="flex flex-wrap items-end gap-2">
         <div>
           <PickerLabel>{t('automation.waitUntil.timeout', 'At most')}</PickerLabel>
-          <DurationInput
-            aria-label={t('automation.waitUntil.timeout', 'At most')}
+          <NumericBindField
+            label={t('automation.waitUntil.timeout', 'At most')}
             value={step.timeoutS}
-            min={1}
-            max={WAIT_UNTIL_TIMEOUT_MAX_S}
-            testIdPrefix={`wait-until-timeout-${String(index)}`}
-            onChange={(seconds) => onChange({ ...step, timeoutS: clampTimeout(seconds) })}
-          />
+            fallback={600}
+            testId={`wait-until-timeout-bind-${String(index)}`}
+            onChange={(timeoutS) => onChange({ ...step, timeoutS })}
+          >
+            <DurationInput
+              aria-label={t('automation.waitUntil.timeout', 'At most')}
+              value={literalOf(step.timeoutS) ?? 1}
+              min={1}
+              max={WAIT_UNTIL_TIMEOUT_MAX_S}
+              testIdPrefix={`wait-until-timeout-${String(index)}`}
+              onChange={(seconds) => onChange({ ...step, timeoutS: clampTimeout(seconds) })}
+            />
+          </NumericBindField>
         </div>
         <label className="min-w-56 flex-1">
           <PickerLabel>
@@ -63,14 +72,20 @@ export function WaitUntilFields({ index, step, devices, onChange }: WaitUntilFie
             data-testid={`wait-until-on-timeout-${String(index)}`}
             value={step.onTimeout}
             onChange={(e) =>
-              onChange({ ...step, onTimeout: e.target.value === 'stop' ? 'stop' : 'continue' })
+              onChange({
+                ...step,
+                onTimeout: e.target.value === 'stop' ? 'stop' : 'continue',
+              })
             }
             options={[
               {
                 value: 'continue',
                 label: t('automation.waitUntil.continue', 'Go on with the next step'),
               },
-              { value: 'stop', label: t('automation.waitUntil.stop', 'Stop the run as a failure') },
+              {
+                value: 'stop',
+                label: t('automation.waitUntil.stop', 'Stop the run as a failure'),
+              },
             ]}
           />
         </label>

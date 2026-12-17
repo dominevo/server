@@ -43,9 +43,13 @@ import {
   type DraftProblem,
   draftOf,
   renameVariable,
+  runModeOfDraft,
   TRIGGER_ALARM_PRESET,
   triggerAlarmDraft,
+  withDraftRunMode,
 } from './action-draft'
+import { ACTION_RUN_MODES, RunModeSelector } from '../automation/RunModeSelector'
+import { NumberVariablesProvider } from '../flow/NumericBindField'
 import { needsRunInput } from './run-variables'
 import { RunVariablesDialog } from './RunVariablesDialog'
 import { VariablesSection } from './VariablesSection'
@@ -176,6 +180,14 @@ export function ActionEditor({
   )
   const check = checkDraft(draft)
   const scope = useMemo(() => actionScopeVariables(draft.variables, t), [draft.variables, t])
+  const numberScope = useMemo(
+    () =>
+      actionScopeVariables(
+        draft.variables.filter((v) => v.type === 'number'),
+        t,
+      ),
+    [draft.variables, t],
+  )
   const saving = create.isPending || update.isPending
   const saveError = create.error ?? update.error ?? remove.error ?? run.error
   const needsInput = needsRunInput(entry?.variables ?? [])
@@ -282,29 +294,38 @@ export function ActionEditor({
               onChange={(variables) => setDraft({ ...draft, variables })}
               onRename={(index, name) => setDraft(renameVariable(draft, index, name))}
             />
+            <div className="space-y-1" data-testid="action-run-mode">
+              <RunModeSelector
+                modes={ACTION_RUN_MODES}
+                value={runModeOfDraft(draft)}
+                onChange={(mode) => setDraft(withDraftRunMode(draft, mode))}
+              />
+            </div>
             <TraceBlock
               step="steps"
               title={t('actions.editor.steps', 'Steps')}
               trace={view === null ? null : view.thenBlock}
             >
-              <ActionList
-                actions={draft.steps}
-                devices={devices}
-                flowControl
-                allowedKinds={ACTION_EDITOR_KINDS}
-                stepTones={
-                  view === null
-                    ? undefined
-                    : draft.steps.map((_, i) => stepToneAt(view, i) ?? 'idle')
-                }
-                stepResults={
-                  stepDetails === null
-                    ? undefined
-                    : draft.steps.map((_, i) => stepDetails.find((s) => s.index === i))
-                }
-                variables={scope}
-                onChange={(steps) => setDraft({ ...draft, steps: steps.filter(isActionStep) })}
-              />
+              <NumberVariablesProvider variables={numberScope}>
+                <ActionList
+                  actions={draft.steps}
+                  devices={devices}
+                  flowControl
+                  allowedKinds={ACTION_EDITOR_KINDS}
+                  stepTones={
+                    view === null
+                      ? undefined
+                      : draft.steps.map((_, i) => stepToneAt(view, i) ?? 'idle')
+                  }
+                  stepResults={
+                    stepDetails === null
+                      ? undefined
+                      : draft.steps.map((_, i) => stepDetails.find((s) => s.index === i))
+                  }
+                  variables={scope}
+                  onChange={(steps) => setDraft({ ...draft, steps: steps.filter(isActionStep) })}
+                />
+              </NumberVariablesProvider>
               <p className="text-xs text-foreground-muted">
                 {t(
                   'actions.editor.noCodeStep',

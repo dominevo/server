@@ -2,15 +2,15 @@
  * Running a rule's Actions (planning#473): the centre starts an Action by id through
  * `actions.run` and owns nothing of the run itself.
  */
-import type { ActionEntry, ActionRunResult } from '@dominevo/types'
+import type { ActionEntry, ActionRunResult, IScopedLogger } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
+import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import {
   NcActionCatalog,
   type NcActionsPort,
   NcRuleActionRunner,
   variablesFor,
 } from '../rule-actions.js'
-import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 
 function entry(over: Partial<ActionEntry> & Pick<ActionEntry, 'id'>): ActionEntry {
   return {
@@ -45,9 +45,11 @@ function world(
       return out
     },
   }
-  const logger = makeSilentLogger()
+  const silent = makeSilentLogger()
+  const warnings: string[] = []
+  const logger: IScopedLogger = { ...silent, warn: (message) => void warnings.push(message) }
   const catalog = new NcActionCatalog(port, logger)
-  return { calls, port, catalog, runner: new NcRuleActionRunner(port, catalog, logger) }
+  return { calls, port, catalog, warnings, runner: new NcRuleActionRunner(port, catalog, logger) }
 }
 
 const GATE = entry({
@@ -107,6 +109,19 @@ describe('NcRuleActionRunner.runHook', () => {
       },
       { actionId: 'internal:siren', variables: {}, wait: true, deviceId: 12 },
     ])
+  })
+
+  it('counts a run a restart replaced as a success, and does not log it as one that did not run', async () => {
+    const w = world([GATE], () => ({ runId: 'r', outcome: 'superseded' }))
+    const out = await w.runner.runHook({
+      ruleId: 'r1',
+      ruleName: 'Rule',
+      deviceId: 3,
+      actionIds: ['internal:a'],
+      fire: {},
+    })
+    expect(out).toEqual([{ actionId: 'internal:a', ran: true, outcome: 'superseded' }])
+    expect(w.warnings).not.toContain('rule action did not run')
   })
 
   it('does not let a refused or failing Action cost the next one, and never throws', async () => {

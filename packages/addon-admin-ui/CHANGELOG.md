@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An action's editor now sets what a start does while it runs (interrupt, skip, queue or run alongside), a wait has a unit (seconds, minutes, hours), and number fields of a step can be linked to one of the action's number variables.
+
 ## [0.1.131] - 2026-12-17
 
 ### Changed

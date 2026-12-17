@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue lists an action's run mode and the numeric-input binding.
+
 ## [0.1.50] - 2026-12-17
 
 ### Changed

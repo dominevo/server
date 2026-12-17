@@ -3,24 +3,26 @@
  */
 import {
   ActionMinDelaySecSchema,
+  type ActionRunMode,
+  ActionRunModeSchema,
   ActionStepSchema,
   ActionVariableSchema,
-  TagIdsFieldSchema,
-  TagsFieldSchema,
-  TagBodySchema,
-  type TagBody,
-  TagStyleSchema,
-  type TagStyle,
+  AutomationStateDocSchema,
   type DaylightSettings,
-  type SiteModesSettings,
-  SiteModesSettingsSchema,
   DaylightSettingsSchema,
+  type DefinedRecordKind,
+  defineRecordKinds,
   type Scheduler,
   SchedulerSchema,
-  AutomationStateDocSchema,
+  type SiteModesSettings,
+  SiteModesSettingsSchema,
+  type TagBody,
+  TagBodySchema,
+  TagIdsFieldSchema,
+  type TagStyle,
+  TagStyleSchema,
+  TagsFieldSchema,
   TemplateKindSchema,
-  defineRecordKinds,
-  type DefinedRecordKind,
 } from '@dominevo/types'
 import { z } from 'zod'
 import type { IsolatedRecordKinds } from '../records-isolated.js'
@@ -77,6 +79,7 @@ export type ActionRowBody = {
   readonly steps: z.infer<typeof ActionStepSchema>[]
   readonly variables?: z.infer<typeof ActionVariableSchema>[]
   readonly minDelaySec?: number
+  readonly runMode?: ActionRunMode
   readonly tags?: string[]
   readonly tagIds?: string[]
   readonly createdAt: number
@@ -87,6 +90,7 @@ export const ActionRowBodySchema: z.ZodType<ActionRowBody> = z.object({
   steps: z.array(ActionStepSchema).min(1).max(50),
   variables: z.array(ActionVariableSchema).max(20).optional(),
   minDelaySec: ActionMinDelaySecSchema.optional(),
+  runMode: ActionRunModeSchema.optional(),
   tags: TagsFieldSchema.optional(),
   tagIds: TagIdsFieldSchema.optional(),
   createdAt: z.number(),

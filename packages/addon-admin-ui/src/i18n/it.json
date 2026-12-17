@@ -7224,7 +7224,11 @@
       "stepDisabledHint": "Disattivato: saltato quando l'automazione parte",
       "kindProbe": "Ping / raggiungibilità",
       "kindHttp": "Richiesta HTTP",
-      "waitFor": "Attendi"
+      "waitFor": "Attendi",
+      "waitUnit": "Unità",
+      "unitSeconds": "secondi",
+      "unitMinutes": "minuti",
+      "unitHours": "ore"
     },
     "automationEditor": {
       "name": "Nome",
@@ -7698,7 +7702,12 @@
       "repeatUntil": "Ripeti fino a quando {{what}}",
       "if": "Se {{what}}",
       "notifyButtons_one": "Notifica: {{text}}, con {{count}} pulsante",
-      "notifyButtons_other": "Notifica: {{text}}, con {{count}} pulsanti"
+      "notifyButtons_other": "Notifica: {{text}}, con {{count}} pulsanti",
+      "unitSeconds": "s",
+      "unitMinutes": "min",
+      "unitHours": "h",
+      "waitAmount": "Attendi {{amount}} {{unit}}",
+      "repeatCountVar": "Ripeti {{times}} volte"
     },
     "lockPrincipal": {
       "users": "Aperto da",
@@ -14303,7 +14312,8 @@
       "lastRound": "L'ultimo di {{n}} giri:",
       "stepFailed": "Questo passo e fallito",
       "stepGuard": "Condizione",
-      "runFailed": "L'esecuzione e fallita"
+      "runFailed": "L'esecuzione e fallita",
+      "outcomeSuperseded": "Sostituita da una nuova esecuzione"
     },
     "scope": {
       "className": "cosa ha visto",
@@ -14417,6 +14427,9 @@
       "loudAria": "Livello del rumore forte in dBFS",
       "loudHint": "0 dBFS è il massimo che un microfono può riportare; più è basso, più è negativo. Vale qualsiasi suono così forte, riconosciuto o no.",
       "empty": "Scegli almeno un suono, oppure attiva il rumore forte: senza nessuno dei due non c'è nulla da ascoltare."
+    },
+    "numeric": {
+      "useVariable": "Usa una variabile per {{label}}"
     }
   },
   "remote": {

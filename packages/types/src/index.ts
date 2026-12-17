@@ -1121,6 +1121,7 @@ export type {
   UnitsNormalized,
 } from './automation/index.js'
 export * from './automation/action.js'
+export * from './automation/numeric-input.js'
 export * from './automation/action-target.js'
 export * from './automation/leaf-catalog.js'
 export * from './automation/scheduler.js'

@@ -1,28 +1,30 @@
 import {
+  type ActionEntry,
+  ActionInputSchema,
+  type ActionRunChanged,
+  type ActionStep,
+  type ActionVariable,
   ALL_CAPABILITY_DEFINITIONS,
   type BoundCapsReader,
-  type ActionEntry,
-  type ActionStep,
-  type ActionRunChanged,
   type CapCall,
   type CapCaller,
   canonicalStoredStepTargets,
   commandOrigin,
+  createRecordsAccess,
   type DeviceDirectory,
   DeviceType,
-  createRecordsAccess,
   IDLE_ACTION_STATUS,
 } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 
 import { runWithCapCallContext } from '../../../kernel/cap-call-scope.js'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
-import { ActionsService, type ActionSources } from '../actions-service.js'
+import { type ActionSources, ActionsService } from '../actions-service.js'
 import { ActionsStore } from '../actions-store.js'
 import type { DeviceTemplateDoor } from '../device-template-door.js'
-import type { StepConditionDoor } from '../step-condition-door.js'
 import { coreBlocksRecordKinds } from '../record-kinds.js'
 import { actionOwner, RunsLedger } from '../runs-ledger.js'
+import type { StepConditionDoor } from '../step-condition-door.js'
 import { recordingLogger } from './fixtures.js'
 
 const ADMIN: CapCaller = { userId: 'root', isAdmin: true }
@@ -68,6 +70,10 @@ async function world(options?: {
   readonly boundCaps?: BoundCapsReader
   readonly maxRunMs?: number
   readonly stopGraceMs?: number
+  readonly restartSettleMs?: number
+  readonly queueWaitMaxMs?: number
+  /** Told when the service stops an addon run. */
+  readonly sourceStop?: (input: { addonId: string; actionId: string }) => Promise<void>
   readonly templates?: DeviceTemplateDoor
   readonly conditions?: StepConditionDoor
 }) {
@@ -107,7 +113,9 @@ async function world(options?: {
       sourceRuns.push(input)
       await options?.sourceRun?.()
     },
-    stop: async () => undefined,
+    stop: async (input) => {
+      await options?.sourceStop?.(input)
+    },
   }
   let runs = 0
   const service = new ActionsService({
@@ -128,6 +136,8 @@ async function world(options?: {
     newRunId: () => `run-${(runs += 1)}`,
     ...(options?.maxRunMs === undefined ? {} : { maxRunMs: options.maxRunMs }),
     ...(options?.stopGraceMs === undefined ? {} : { stopGraceMs: options.stopGraceMs }),
+    ...(options?.restartSettleMs === undefined ? {} : { restartSettleMs: options.restartSettleMs }),
+    ...(options?.queueWaitMaxMs === undefined ? {} : { queueWaitMaxMs: options.queueWaitMaxMs }),
   })
   return {
     service,
@@ -273,14 +283,14 @@ describe('actions — internal actions', () => {
     expect(w.calls).toEqual([])
   })
 
-  it('a run started while the action is running is refused, traced and logged — never queued', async () => {
+  it('single mode: a run started while the action is running is refused, traced and logged', async () => {
     let release: () => void = () => undefined
     const gate = new Promise<void>((resolve) => {
       release = resolve
     })
     const w = await world({ invoke: () => gate })
     const { action } = await w.service.create({
-      action: { name: 'Slow', steps: [STEP(1)] },
+      action: { name: 'Slow', steps: [STEP(1)], runMode: { mode: 'single' } },
     })
     const first = await w.service.run({ actionId: action.id, caller: ADMIN })
     expect(first.outcome).toBe('started')
@@ -293,7 +303,8 @@ describe('actions — internal actions', () => {
     expect(w.calls).toHaveLength(1)
     expect(
       w.log.lines.some(
-        (l) => l.message.includes('already running') && l.extras?.meta?.['actionId'] === action.id,
+        (l) =>
+          l.message.includes('already in progress') && l.extras?.meta?.['actionId'] === action.id,
       ),
     ).toBe(true)
     release()
@@ -1353,5 +1364,427 @@ describe('actions — an action that runs actions never loops', () => {
     const result = await w.service.run({ actionId: a.id, wait: true, caller: ADMIN })
     expect(result.outcome).toBe('ran')
     expect(w.calls.map((c) => c.deviceId)).toEqual([7])
+  })
+})
+
+describe('actions — run mode (planning#1313)', () => {
+  const SLOW = (seconds: number): ActionStep[] => [{ kind: 'wait', seconds }, STEP(1)]
+
+  it('an action with no mode restarts: the new start aborts the run in flight, which never sends its command', async () => {
+    vi.useFakeTimers()
+    try {
+      const w = await world()
+      const { action } = await w.service.create({ action: { name: 'Gate', steps: SLOW(60) } })
+      expect(action.runMode).toBeUndefined()
+      const first = await w.service.run({ actionId: action.id, caller: ADMIN })
+      expect(first.outcome).toBe('started')
+      const second = w.service.run({ actionId: action.id, wait: true, caller: ADMIN })
+      await vi.advanceTimersByTimeAsync(61_000)
+      await expect(second).resolves.toMatchObject({ outcome: 'ran' })
+      expect(w.calls).toHaveLength(1)
+      const { traces } = await w.service.getTraces({ actionId: action.id })
+      expect(traces.map((t) => t.outcome).toSorted()).toEqual(['ran', 'superseded'])
+      expect(traces.find((t) => t.outcome === 'ran')?.verdict?.decision).toBe('restart')
+      expect(w.log.lines.some((l) => l.message.includes('action restarting'))).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('queued: a start waits for the run in flight, one past max is refused and traced', async () => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const w = await world({ invoke: () => gate })
+    const { action } = await w.service.create({
+      action: { name: 'Q', steps: [STEP(1)], runMode: { mode: 'queued', max: 1 } },
+    })
+    const first = await w.service.run({ actionId: action.id, caller: ADMIN })
+    const queued = w.service.run({ actionId: action.id, wait: true, caller: ADMIN })
+    const refused = await w.service.run({ actionId: action.id, wait: true, caller: ADMIN })
+    expect(first.outcome).toBe('started')
+    expect(refused.outcome).toBe('skipped-overlap')
+    expect(w.calls).toHaveLength(1)
+    release()
+    await expect(queued).resolves.toMatchObject({ outcome: 'ran' })
+    expect(w.calls).toHaveLength(2)
+    const { traces } = await w.service.getTraces({ actionId: action.id })
+    expect(traces.map((t) => t.verdict?.decision).toSorted()).toEqual(['drop', 'queued', 'run'])
+  })
+
+  it('parallel: up to max runs at once, one more is refused; stop aborts them all', async () => {
+    vi.useFakeTimers()
+    try {
+      const w = await world()
+      const { action } = await w.service.create({
+        action: { name: 'P', steps: SLOW(60), runMode: { mode: 'parallel', max: 2 } },
+      })
+      await w.service.run({ actionId: action.id, caller: ADMIN })
+      await w.service.run({ actionId: action.id, caller: ADMIN })
+      const third = await w.service.run({ actionId: action.id, wait: true, caller: ADMIN })
+      expect(third.outcome).toBe('skipped-overlap')
+      await w.service.stop({ actionId: action.id })
+      await vi.advanceTimersByTimeAsync(1)
+      const { traces } = await w.service.getTraces({ actionId: action.id })
+      expect(traces.map((t) => t.outcome).toSorted()).toEqual([
+        'aborted',
+        'aborted',
+        'skipped-overlap',
+      ])
+      expect(w.calls).toHaveLength(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('update stores the mode, keeps it when omitted, and refuses cooldown', async () => {
+    const w = await world()
+    const { action } = await w.service.create({ action: { name: 'M', steps: [STEP(1)] } })
+    const set = await w.service.update({
+      actionId: action.id,
+      action: { runMode: { mode: 'queued', max: 3 } },
+    })
+    expect(set.action.runMode).toEqual({ mode: 'queued', max: 3 })
+    const renamed = await w.service.update({ actionId: action.id, action: { name: 'M2' } })
+    expect(renamed.action.runMode).toEqual({ mode: 'queued', max: 3 })
+    expect(
+      ActionInputSchema.safeParse({
+        name: 'x',
+        steps: [STEP(1)],
+        runMode: { mode: 'cooldown', minutes: 5 },
+      }).success,
+    ).toBe(false)
+  })
+})
+
+describe('actions — a number bound to a variable (planning#1313)', () => {
+  const MINUTES: ActionVariable = { name: 'minuti', type: 'number' }
+  const WAIT_MINUTES: ActionStep[] = [
+    { kind: 'wait', seconds: { $var: 'minuti' }, unit: 'minutes' },
+    STEP(1),
+  ]
+
+  it('a wait counted in minutes takes its amount from the variable, and sends nothing before it is over', async () => {
+    vi.useFakeTimers()
+    try {
+      const w = await world()
+      const { action } = await w.service.create({
+        action: { name: 'Later', steps: WAIT_MINUTES, variables: [MINUTES] },
+      })
+      const run = w.service.run({
+        actionId: action.id,
+        wait: true,
+        variables: { minuti: 2 },
+        caller: ADMIN,
+      })
+      await vi.advanceTimersByTimeAsync(119_000)
+      expect(w.calls).toHaveLength(0)
+      await vi.advanceTimersByTimeAsync(2_000)
+      await expect(run).resolves.toMatchObject({ outcome: 'ran' })
+      expect(w.calls).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a value past the wait ceiling fails the step with a message naming the variable, and sends nothing', async () => {
+    const w = await world()
+    const { action } = await w.service.create({
+      action: { name: 'Later', steps: WAIT_MINUTES, variables: [MINUTES] },
+    })
+    const result = await w.service.run({
+      actionId: action.id,
+      wait: true,
+      variables: { minuti: 120 },
+      caller: ADMIN,
+    })
+    expect(result.outcome).toBe('failed')
+    expect(result.message).toContain('"minuti"')
+    expect(result.message).toContain('outside 0 to 60')
+    expect(w.calls).toHaveLength(0)
+  })
+
+  it('a repeat count is bound the same way', async () => {
+    const w = await world()
+    const { action } = await w.service.create({
+      action: {
+        name: 'Pulse',
+        variables: [{ name: 'times', type: 'number' }],
+        steps: [
+          {
+            kind: 'repeat',
+            loop: { by: 'count', count: { $var: 'times' } },
+            steps: [
+              {
+                kind: 'command',
+                target: { kind: 'devices', ids: [1] },
+                actionId: 'button.press',
+              },
+            ],
+          },
+        ],
+      },
+    })
+    const result = await w.service.run({
+      actionId: action.id,
+      wait: true,
+      variables: { times: 3 },
+      caller: ADMIN,
+    })
+    expect(result.outcome).toBe('ran')
+    expect(w.calls).toHaveLength(3)
+    const over = await w.service.run({
+      actionId: action.id,
+      wait: true,
+      variables: { times: 21 },
+      caller: ADMIN,
+    })
+    expect(over.outcome).toBe('failed')
+    expect(over.message).toContain('repeat count')
+    expect(w.calls).toHaveLength(3)
+  })
+
+  it('a save is refused when the variable is not declared, or is not a number', async () => {
+    const w = await world()
+    await expect(
+      w.service.create({ action: { name: 'A', steps: WAIT_MINUTES } }),
+    ).rejects.toMatchObject({ code: 'invalid-steps' })
+    await expect(
+      w.service.create({
+        action: { name: 'B', steps: WAIT_MINUTES, variables: [{ name: 'minuti', type: 'string' }] },
+      }),
+    ).rejects.toThrow(/is a string variable, a number is needed/)
+  })
+
+  it('an update that binds an undeclared variable is refused, and the stored action is untouched; a nested one names its block', async () => {
+    const w = await world()
+    const { action } = await w.service.create({ action: { name: 'U', steps: [STEP(1)] } })
+    await expect(
+      w.service.update({ actionId: action.id, action: { steps: WAIT_MINUTES } }),
+    ).rejects.toMatchObject({ code: 'invalid-steps' })
+    await expect(
+      w.service.update({
+        actionId: action.id,
+        action: {
+          steps: [
+            STEP(1),
+            {
+              kind: 'repeat',
+              loop: { by: 'count', count: 2 },
+              steps: [
+                {
+                  kind: 'command',
+                  target: { kind: 'devices', ids: [1] },
+                  actionId: 'button.press',
+                },
+                { kind: 'wait', seconds: { $var: 'ghost' } },
+              ],
+            },
+          ],
+        },
+      }),
+    ).rejects.toThrow(/step 2 › repeat › step 2 seconds: "ghost" is not a variable/)
+    expect((await w.store.get(action.id))?.steps).toEqual([STEP(1)])
+  })
+})
+
+describe('actions — run mode, review fixes (planning#1313)', () => {
+  const SLOW = (seconds: number): ActionStep[] => [{ kind: 'wait', seconds }, STEP(1)]
+  const held = (): { gate: Promise<void>; release: () => void } => {
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    return { gate, release }
+  }
+
+  it('a run a restart replaced ends superseded, a waited caller is told so, and the action never reads stopped while the replacement lives', async () => {
+    vi.useFakeTimers()
+    try {
+      const w = await world()
+      const { action } = await w.service.create({ action: { name: 'Gate', steps: SLOW(60) } })
+      const first = w.service.run({ actionId: action.id, wait: true, caller: ADMIN })
+      await vi.advanceTimersByTimeAsync(1)
+      const second = w.service.run({ actionId: action.id, wait: true, caller: ADMIN })
+      await vi.advanceTimersByTimeAsync(61_000)
+      await expect(first).resolves.toMatchObject({ outcome: 'superseded' })
+      await expect(second).resolves.toMatchObject({ outcome: 'ran' })
+      const stopped = w.events.filter((e) => !e.isRunning)
+      expect(stopped.map((e) => e.runId)).toEqual(['run-2'])
+      expect(w.events.find((e) => e.runId === 'run-1' && e.outcome === 'superseded')).toMatchObject(
+        {
+          isRunning: true,
+          lastError: null,
+        },
+      )
+      const { traces } = await w.service.getTraces({ actionId: action.id })
+      expect(traces.find((t) => t.runId === 'run-1')?.outcome).toBe('superseded')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a parent that runs a child through an action step carries on when the child is restarted', async () => {
+    vi.useFakeTimers()
+    try {
+      const w = await world()
+      const { action: child } = await w.service.create({
+        action: { name: 'Child', steps: SLOW(60) },
+      })
+      const { action: parent } = await w.service.create({
+        action: { name: 'Parent', steps: [{ kind: 'action', actionId: child.id }, STEP(2)] },
+      })
+      const parentRun = w.service.run({ actionId: parent.id, wait: true, caller: ADMIN })
+      await vi.advanceTimersByTimeAsync(1)
+      const restarted = w.service.run({ actionId: child.id, wait: true, caller: ADMIN })
+      await vi.advanceTimersByTimeAsync(61_000)
+      await expect(restarted).resolves.toMatchObject({ outcome: 'ran' })
+      await expect(parentRun).resolves.toMatchObject({ outcome: 'ran' })
+      // the parent went on at once (device 2); the restarted child is still in its wait
+      expect(w.calls.map((c) => c.deviceId)).toEqual([2, 1])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a restart waits for the replaced run to wind down before the new run sends its first command', async () => {
+    vi.useFakeTimers()
+    try {
+      const inFlight = held()
+      let seen = 0
+      const w = await world({
+        invoke: async () => {
+          seen += 1
+          if (seen === 1) await inFlight.gate
+        },
+      })
+      const { action } = await w.service.create({ action: { name: 'R', steps: [STEP(1)] } })
+      const first = w.service.run({ actionId: action.id, wait: true, caller: ADMIN })
+      await vi.advanceTimersByTimeAsync(1)
+      const second = w.service.run({ actionId: action.id, wait: true, caller: ADMIN })
+      await vi.advanceTimersByTimeAsync(100)
+      expect(w.calls).toHaveLength(1)
+      inFlight.release()
+      await vi.advanceTimersByTimeAsync(1)
+      await Promise.all([first, second])
+      expect(w.calls).toHaveLength(2)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a replaced run that does not wind down in time is waited for only so long, and the wait is logged', async () => {
+    vi.useFakeTimers()
+    try {
+      const inFlight = held()
+      let seen = 0
+      const w = await world({
+        restartSettleMs: 50,
+        invoke: async () => {
+          seen += 1
+          if (seen === 1) await inFlight.gate
+        },
+      })
+      const { action } = await w.service.create({ action: { name: 'R', steps: [STEP(1)] } })
+      void w.service.run({ actionId: action.id, wait: true, caller: ADMIN })
+      await vi.advanceTimersByTimeAsync(1)
+      const second = w.service.run({ actionId: action.id, wait: true, caller: ADMIN })
+      await vi.advanceTimersByTimeAsync(60)
+      await expect(second).resolves.toMatchObject({ outcome: 'ran' })
+      expect(w.calls).toHaveLength(2)
+      expect(
+        w.log.lines.some((l) => l.message.includes('did not wait out the run it replaces')),
+      ).toBe(true)
+      inFlight.release()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a restart stops an addon run through its source too', async () => {
+    const stops: string[] = []
+    const pending: Array<() => void> = []
+    const w = await world({
+      addonActions: [addonEntry('ha:script')],
+      sourceRun: () =>
+        new Promise<void>((resolve) => {
+          pending.push(resolve)
+        }),
+      sourceStop: async ({ actionId }) => {
+        stops.push(actionId)
+        pending.shift()?.()
+      },
+    })
+    const first = w.service.run({ actionId: 'ha:script', wait: true, caller: ADMIN })
+    await vi.waitFor(() => expect(w.sourceRuns).toHaveLength(1))
+    const second = w.service.run({ actionId: 'ha:script', wait: true, caller: ADMIN })
+    await vi.waitFor(() => expect(w.sourceRuns).toHaveLength(2))
+    expect(stops).toEqual(['ha:script'])
+    pending.shift()?.()
+    await Promise.all([first, second])
+  })
+
+  it('the run mode decides before the throttle: single in flight reports an overlap, restart in flight replaces', async () => {
+    vi.useFakeTimers()
+    try {
+      const w = await world()
+      const { action: single } = await w.service.create({
+        action: { name: 'S', steps: SLOW(60), minDelaySec: 600, runMode: { mode: 'single' } },
+      })
+      await w.service.run({ actionId: single.id, caller: ADMIN })
+      const refused = await w.service.run({ actionId: single.id, wait: true, caller: ADMIN })
+      expect(refused.outcome).toBe('skipped-overlap')
+      const { action: restart } = await w.service.create({
+        action: { name: 'R', steps: SLOW(60), minDelaySec: 600 },
+      })
+      await w.service.run({ actionId: restart.id, caller: ADMIN })
+      await vi.advanceTimersByTimeAsync(1)
+      const replaced = w.service.run({ actionId: restart.id, wait: true, caller: ADMIN })
+      await vi.advanceTimersByTimeAsync(61_000)
+      await expect(replaced).resolves.toMatchObject({ outcome: 'ran' })
+      // with nothing in flight the throttle still spaces the next start
+      const throttled = await w.service.run({ actionId: restart.id, wait: true, caller: ADMIN })
+      expect(throttled.outcome).toBe('skipped-cooldown')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('a waited start that waits too long in the queue is refused by name, and traced', async () => {
+    const inFlight = held()
+    const w = await world({ invoke: () => inFlight.gate, queueWaitMaxMs: 30 })
+    const { action } = await w.service.create({
+      action: { name: 'Q', steps: [STEP(1)], runMode: { mode: 'queued', max: 2 } },
+    })
+    await w.service.run({ actionId: action.id, caller: ADMIN })
+    const result = await w.service.run({ actionId: action.id, wait: true, caller: ADMIN })
+    expect(result.outcome).toBe('skipped-overlap')
+    expect(result.message).toContain('waited 30 ms for its turn')
+    expect(w.log.lines.some((l) => l.message.includes('action run refused'))).toBe(true)
+    const { traces } = await w.service.getTraces({ actionId: action.id })
+    expect(traces.some((t) => t.outcome === 'skipped-overlap')).toBe(true)
+    inFlight.release()
+  })
+
+  it('stop drops the starts waiting their turn: each is answered aborted, traced and never runs', async () => {
+    const inFlight = held()
+    const w = await world({ invoke: () => inFlight.gate })
+    const { action } = await w.service.create({
+      action: { name: 'Q', steps: [STEP(1)], runMode: { mode: 'queued', max: 2 } },
+    })
+    await w.service.run({ actionId: action.id, caller: ADMIN })
+    const waiting = w.service.run({ actionId: action.id, wait: true, caller: ADMIN })
+    await vi.waitFor(() =>
+      expect(w.log.lines.some((l) => l.message.includes('action run queued'))).toBe(true),
+    )
+    await w.service.stop({ actionId: action.id })
+    await expect(waiting).resolves.toMatchObject({ outcome: 'aborted' })
+    inFlight.release()
+    await vi.waitFor(async () => {
+      const { traces } = await w.service.getTraces({ actionId: action.id })
+      expect(traces.filter((t) => t.outcome === 'aborted')).toHaveLength(1)
+    })
+    expect(w.calls).toHaveLength(1)
   })
 })

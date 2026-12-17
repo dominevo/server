@@ -12,6 +12,9 @@
 
 import {
   type ActionEntry,
+  type ActionRunMode,
+  ActionRunModeSchema,
+  type AutomationRunMode,
   type ActionInput,
   ActionInputSchema,
   type ActionStep,
@@ -28,6 +31,8 @@ export interface ActionDraft {
   readonly tags?: readonly string[]
   /** No editor field sets it yet, but a save must carry what is stored. */
   readonly minDelaySec?: number
+  /** What a start does while a run is in flight; absent = restart. */
+  readonly runMode?: ActionRunMode
 }
 
 export type DraftCheck =
@@ -70,6 +75,7 @@ export function draftOf(entry: ActionEntry | null): ActionDraft {
     variables: entry.variables ?? [],
     ...(entry.tags === undefined ? {} : { tags: entry.tags }),
     ...(entry.minDelaySec === undefined ? {} : { minDelaySec: entry.minDelaySec }),
+    ...(entry.runMode === undefined ? {} : { runMode: entry.runMode }),
   }
 }
 
@@ -122,6 +128,20 @@ function undeclaredVariable(draft: ActionDraft): string | null {
   return variablesUsedBy(draft.steps).find((name) => !declared.has(name)) ?? null
 }
 
+/** The mode an action runs in; an unset mode restarts. */
+export function runModeOfDraft(draft: ActionDraft): ActionRunMode {
+  return draft.runMode ?? { mode: 'restart' }
+}
+
+/** The draft with its run mode set; `restart` is the default and drops the key. */
+export function withDraftRunMode(draft: ActionDraft, picked: AutomationRunMode): ActionDraft {
+  const { runMode: _dropped, ...rest } = draft
+  const parsed = ActionRunModeSchema.safeParse(picked)
+  return !parsed.success || parsed.data.mode === 'restart'
+    ? rest
+    : { ...rest, runMode: parsed.data }
+}
+
 export function checkDraft(draft: ActionDraft): DraftCheck {
   if (draft.name.trim() === '') return { ok: false, reason: { kind: 'name' } }
   if (draft.steps.length === 0) return { ok: false, reason: { kind: 'no-steps' } }
@@ -137,13 +157,17 @@ export function checkDraft(draft: ActionDraft): DraftCheck {
     ...(draft.variables.length === 0 ? {} : { variables: draft.variables }),
     ...(draft.tags === undefined ? {} : { tags: draft.tags }),
     ...(draft.minDelaySec === undefined ? {} : { minDelaySec: draft.minDelaySec }),
+    ...(draft.runMode === undefined ? {} : { runMode: draft.runMode }),
   })
   if (!parsed.success) {
     const issue = parsed.error.issues[0]
     const where = issue === undefined || issue.path.length === 0 ? '' : `${issue.path.join('.')}: `
     return {
       ok: false,
-      reason: { kind: 'schema', message: `${where}${issue?.message ?? 'invalid'}` },
+      reason: {
+        kind: 'schema',
+        message: `${where}${issue?.message ?? 'invalid'}`,
+      },
     }
   }
   return { ok: true, input: parsed.data }

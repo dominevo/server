@@ -12,18 +12,18 @@
 import { randomUUID } from 'node:crypto'
 import {
   type ActionEntry,
-  type ActionInput,
   ActionError,
-  canonicalStoredStepTargets,
+  type ActionInput,
   CORE_BLOCKS_ADDON_ID,
+  canonicalStoredStepTargets,
   IDLE_ACTION_STATUS,
+  INTERNAL_ACTION_PREFIX,
+  type IScopedLogger,
   internalActionId,
   isInternalActionId,
   normalizeTags,
-  INTERNAL_ACTION_PREFIX,
-  StaleStampError,
-  type IScopedLogger,
   type RecordKindHandle,
+  StaleStampError,
 } from '@dominevo/types'
 import { KeyedSerialiser } from '../shared/serialise-per-key.js'
 import { type ActionLinksRowBody, type ActionRowBody, ActionRowBodySchema } from './record-kinds.js'
@@ -86,6 +86,7 @@ export class ActionsStore {
       ...(body.minDelaySec === undefined || body.minDelaySec === 0
         ? {}
         : { minDelaySec: body.minDelaySec }),
+      ...(body.runMode === undefined ? {} : { runMode: body.runMode }),
       ...(body.tags === undefined || body.tags.length === 0 ? {} : { tags: body.tags }),
       status: IDLE_ACTION_STATUS,
     }
@@ -149,6 +150,7 @@ export class ActionsStore {
       ...(input.minDelaySec === undefined || input.minDelaySec === 0
         ? {}
         : { minDelaySec: input.minDelaySec }),
+      ...(input.runMode === undefined ? {} : { runMode: input.runMode }),
       ...tagsBody(input.tags),
       createdAt: at,
       updatedAt: at,
@@ -167,6 +169,7 @@ export class ActionsStore {
       ...(input.minDelaySec === undefined || input.minDelaySec === 0
         ? {}
         : { minDelaySec: input.minDelaySec }),
+      ...(input.runMode === undefined ? {} : { runMode: input.runMode }),
       ...tagsBody(input.tags),
       createdAt: existing.data.createdAt,
       updatedAt: this.now(),

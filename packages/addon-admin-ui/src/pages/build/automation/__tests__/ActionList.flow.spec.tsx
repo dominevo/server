@@ -3,7 +3,7 @@
  * and "continue if this fails" exist where the list is an automation's, and
  * nowhere else.
  */
-import type { AutomationAction } from '@dominevo/types'
+import { type AutomationAction, WAIT_MAX_SECONDS } from '@dominevo/types'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
@@ -40,6 +40,7 @@ vi.mock('@dominevo/ui-library', async () => {
   }
 })
 
+import { NumberVariablesProvider } from '../../flow/NumericBindField'
 import { ActionList } from '../ActionList'
 
 // jsdom has no <dialog> modal API (the step-kind picker is a dialog).
@@ -129,21 +130,53 @@ describe('ActionList flow control', () => {
   })
 })
 
-describe('ActionList wait step: one field per unit', () => {
-  it('shows 90 s as one minute thirty, and a typed part writes the stored seconds', () => {
+describe('ActionList wait step: an amount and its unit', () => {
+  it('shows the amount in seconds by default, and a typed amount is stored as written', () => {
     render(<Harness flow initial={[{ kind: 'wait', seconds: 90 }]} />)
-    expect(screen.getByTestId('wait-0-hours')).toHaveValue(0)
-    expect(screen.getByTestId('wait-0-minutes')).toHaveValue(1)
-    expect(screen.getByTestId('wait-0-seconds')).toHaveValue(30)
-    fireEvent.change(screen.getByTestId('wait-0-minutes'), { target: { value: '5' } })
-    expect(latest).toEqual([{ kind: 'wait', seconds: 330 }])
+    expect(screen.getByTestId('wait-amount-0')).toHaveValue('90')
+    expect(screen.getByTestId('wait-unit-0')).toHaveTextContent('seconds')
+    fireEvent.change(screen.getByTestId('wait-amount-0'), { target: { value: '45' } })
+    expect(latest).toEqual([{ kind: 'wait', seconds: 45 }])
   })
 
-  it('keeps a half second in the seconds field', () => {
+  it('keeps a half second', () => {
     render(<Harness flow initial={[{ kind: 'wait', seconds: 0.5 }]} />)
-    expect(screen.getByTestId('wait-0-seconds')).toHaveValue(0.5)
-    fireEvent.change(screen.getByTestId('wait-0-seconds'), { target: { value: '1.5' } })
+    expect(screen.getByTestId('wait-amount-0')).toHaveValue('0.5')
+    fireEvent.change(screen.getByTestId('wait-amount-0'), { target: { value: '1.5' } })
     expect(latest).toEqual([{ kind: 'wait', seconds: 1.5 }])
+  })
+
+  it('a unit is written as the unit key; seconds drops it', () => {
+    render(<Harness flow initial={[{ kind: 'wait', seconds: 5 }]} />)
+    fireEvent.click(screen.getByTestId('wait-unit-0'))
+    fireEvent.click(screen.getByRole('option', { name: 'minutes' }))
+    expect(latest).toEqual([{ kind: 'wait', seconds: 5, unit: 'minutes' }])
+    fireEvent.click(screen.getByTestId('wait-unit-0'))
+    fireEvent.click(screen.getByRole('option', { name: 'seconds' }))
+    expect(latest).toEqual([{ kind: 'wait', seconds: 5 }])
+  })
+
+  it('an amount past the longest wait in its unit is brought down to it', () => {
+    render(<Harness flow initial={[{ kind: 'wait', seconds: 1, unit: 'hours' }]} />)
+    fireEvent.change(screen.getByTestId('wait-amount-0'), { target: { value: '9999' } })
+    expect(latest).toEqual([{ kind: 'wait', seconds: WAIT_MAX_SECONDS / 3600, unit: 'hours' }])
+  })
+
+  it('in an action editor a wait binds to a number variable and unbinds back to a number', () => {
+    render(
+      <NumberVariablesProvider variables={[{ name: 'minutes', hint: 'number' }]}>
+        <Harness flow initial={[{ kind: 'wait', seconds: 5, unit: 'minutes' }]} />
+      </NumberVariablesProvider>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Use a variable for Wait for' }))
+    fireEvent.click(screen.getByText(/minutes\s+·\s+number/))
+    expect(latest).toEqual([{ kind: 'wait', seconds: { $var: 'minutes' }, unit: 'minutes' }])
+    expect(screen.queryByTestId('wait-amount-0')).toBeNull()
+  })
+
+  it('offers no variable menu outside an action editor', () => {
+    render(<Harness flow initial={[{ kind: 'wait', seconds: 5 }]} />)
+    expect(screen.queryByRole('button', { name: /variable/i })).toBeNull()
   })
 })
 

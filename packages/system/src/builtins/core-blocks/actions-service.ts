@@ -9,9 +9,11 @@
  *  - **Every run is traced the same way**, through the shared step runner
  *    (`runSteps`), into the runs ledger under `action:<actionId>`. An addon
  *    action is one `steps.0`.
- *  - **A second run of an action that is running is refused** — traced as
- *    `skipped-overlap` and logged — never queued (a queue is a decision nobody
- *    made about order and bound).
+ *  - **What a start does while the action runs is its run mode** (planning#1313),
+ *    decided by the automations' own `RunGate` — no second implementation: `restart`
+ *    (the default) aborts the run in flight and starts the new one, `single` refuses
+ *    (traced `skipped-overlap` and logged), `queued` waits its turn up to `max`,
+ *    `parallel` runs up to `max` at once. A refused start is always on the record.
  *  - **Permissions follow the camera (D356).** A camera links the actions the
  *    operator picked; a non-admin may `get` / `run` an action only through a
  *    camera that links it. The router's scope gate proves the caller may see
@@ -24,63 +26,69 @@
  */
 import { randomUUID } from 'node:crypto'
 import {
-  assertStepsOffered,
-  VocabActionError,
+  ACTION_QUEUED_WAIT_MAX_MS,
+  ACTION_RUN_MAX_MS,
   type ActionEntry,
   ActionError,
-  CORE_BLOCKS_ADDON_ID,
-  IDLE_ACTION_STATUS,
   type ActionLinks,
   type ActionLinksSetInput,
-  StaleStampError,
   type ActionRunChanged,
-  ACTION_RUN_MAX_MS,
-  actionWaitTotalMs,
+  type ActionRunMode,
   type ActionRunResult,
+  ActionTargetResolver,
   type ActionVariableValue,
-  addonIdOfActionId,
   ALL_CAPABILITY_DEFINITIONS,
   type AutomationRunOutcome,
   type AutomationRunTrace,
+  type AutomationRunVerdict,
   type AutomationStepTrace,
-  ActionTargetResolver,
+  actionWaitTotalMs,
+  addonIdOfActionId,
+  assertStepsOffered,
   type BoundCapsReader,
   buildActionSteps,
-  chainWith,
-  findActionCycle,
-  type HttpFetch,
-  NO_RUN_CHAIN,
-  type NotifyBodyEnv,
-  refuseRunUnder,
-  type RunChain,
-  type TcpConnect,
-  collectDeviceTemplates,
-  type DeviceDirectory,
-  capUnitResolver,
   type CapCall,
   type CapCaller,
+  CORE_BLOCKS_ADDON_ID,
+  capUnitResolver,
+  chainWith,
+  collectDeviceTemplates,
+  type DeviceDirectory,
+  findActionCycle,
+  type HttpFetch,
   type IActionsProvider,
+  IDLE_ACTION_STATUS,
   type IScopedLogger,
   isInternalActionId,
+  NO_RUN_CHAIN,
+  type NotifyBodyEnv,
   normalizeActionUnits,
+  numericBindingIssues,
   QuantityUnitError,
+  type RunChain,
+  RunGate,
+  type RunnableStep,
+  refuseRunUnder,
+  resolveActionRunMode,
   resolveActionVariables,
   ruleFireOfClaim,
-  type RunnableStep,
   runSteps,
+  StaleStampError,
+  type TcpConnect,
   type TraceValue,
   type UnitResolver,
   type UnitWarning,
+  VocabActionError,
 } from '@dominevo/types'
 import { readCurrentCommandOrigin } from '../../kernel/cap-call-scope.js'
 import type { ActionsStore } from './actions-store.js'
 import { type DeviceTemplateDoor, stepRenderer } from './device-template-door.js'
+import { actionOwner, type RunsLedger, type RunsLedgerView } from './runs-ledger.js'
 import {
   conditionDeps,
   type StepConditionDoor,
   stepConditionEvaluator,
 } from './step-condition-door.js'
-import { actionOwner, type RunsLedger, type RunsLedgerView } from './runs-ledger.js'
 
 /** The ring an Action keeps. */
 const ACTION_TRACE_KEEP = 20
@@ -115,6 +123,10 @@ export interface ActionsServiceDeps {
   readonly maxRunMs?: number
   /** How long a stopped run is given to wind down before its call is answered anyway. */
   readonly stopGraceMs?: number
+  /** How long a `restart` waits for the run it replaces to wind down before the new run starts anyway. */
+  readonly restartSettleMs?: number
+  /** How long a WAITED start sits in a `queued` action's queue; `ACTION_QUEUED_WAIT_MAX_MS` by default. */
+  readonly queueWaitMaxMs?: number
   /** The device template renderer (D1021); absent where there is none, and a templated step then fails. */
   readonly templates?: DeviceTemplateDoor
   /** Reads a conditional step's `if` (#472). */
@@ -133,11 +145,16 @@ export interface ActionRunEffects {
 /** After a timeout stops a run, the call is answered once the run ended or this long passed. */
 const STOP_GRACE_MS = 10_000
 
+/** A restart lets the run it replaces wind down (its device command finishes) for at most this long. */
+const RESTART_SETTLE_MS = 5_000
+
 /** A run in flight: the stop flag and whatever sleeps it can wake. */
 class RunToken {
   aborted = false
   /** Set by the ceiling, so a stopped run is told apart from one the operator stopped. */
   timedOut = false
+  /** Set when a newer run replaced this one (the `restart` mode), so it ends `superseded`, not `aborted`. */
+  superseded = false
   private readonly wakers = new Set<() => void>()
 
   sleep(ms: number): Promise<void> {
@@ -178,6 +195,27 @@ interface RunningRun {
   readonly token: RunToken
   readonly startedAt: number
   readonly addonId: string | null
+  /** Settles when the run has ended and left its slot. */
+  readonly ended: Promise<void>
+  readonly settle: () => void
+}
+
+/**
+ * The runs of ONE action: the gate that admits them (the automations' `RunGate`,
+ * built for the action's mode), the runs in flight, and the starts waiting their
+ * turn. A waiting start is a function that is told whether it may go (`false` = the
+ * action was stopped while it waited).
+ */
+interface ActionLane {
+  readonly mode: ActionRunMode
+  readonly gate: RunGate
+  readonly runs: Map<string, RunningRun>
+  readonly queue: Array<(go: boolean) => void>
+  /**
+   * The newest start admitted to run (`run` / `restart`); a `restart` waiting for the
+   * run it replaces drops out when a newer start came, or `null` when the action was stopped.
+   */
+  latestStart: string | null
 }
 
 type ActionInput = Parameters<IActionsProvider['create']>[0]['action']
@@ -206,12 +244,14 @@ export class ActionsService implements IActionsProvider {
   private readonly templates: DeviceTemplateDoor | undefined
   private readonly conditions: StepConditionDoor | undefined
   private readonly effects: ActionRunEffects | undefined
-  private readonly running = new Map<string, RunningRun>()
+  private readonly lanes = new Map<string, ActionLane>()
   /** Last run START per action — the throttle's memory. */
   private readonly lastStartedAt = new Map<string, number>()
   private readonly maxRunMs: number
   private readonly boundCaps: BoundCapsReader
   private readonly stopGraceMs: number
+  private readonly restartSettleMs: number
+  private readonly queueWaitMaxMs: number
 
   constructor(deps: ActionsServiceDeps) {
     this.store = deps.store
@@ -224,6 +264,8 @@ export class ActionsService implements IActionsProvider {
     this.newRunId = deps.newRunId ?? randomUUID
     this.maxRunMs = deps.maxRunMs ?? ACTION_RUN_MAX_MS
     this.stopGraceMs = deps.stopGraceMs ?? STOP_GRACE_MS
+    this.restartSettleMs = deps.restartSettleMs ?? RESTART_SETTLE_MS
+    this.queueWaitMaxMs = deps.queueWaitMaxMs ?? ACTION_QUEUED_WAIT_MAX_MS
     this.units = deps.units ?? capUnitResolver(ALL_CAPABILITY_DEFINITIONS)
     this.boundCaps = deps.boundCaps
     this.targets = new ActionTargetResolver(deps.directory, deps.logger)
@@ -274,7 +316,8 @@ export class ActionsService implements IActionsProvider {
   }
 
   private overlayStatus(entry: ActionEntry, view: RunsLedgerView | undefined): ActionEntry {
-    const running = this.running.has(entry.id)
+    const lane = this.lanes.get(entry.id)
+    const running = lane !== undefined && lane.gate.activeRuns > 0
     const ran = view !== undefined && view.lastRunStartedAt !== null
     return {
       ...entry,
@@ -400,30 +443,12 @@ export class ActionsService implements IActionsProvider {
     const startedAt = this.now()
     const trigger = this.triggerOf(input, resolved.values)
 
-    if (this.running.has(entry.id)) {
-      const message = 'the action is already running'
-      this.logger.warn(`action run refused — ${message}`, {
-        meta: {
-          actionId: entry.id,
-          runId,
-          ...(input.origin?.blockId === undefined ? {} : { blockId: input.origin.blockId }),
-        },
-      })
-      await this.record(entry.id, {
-        runId,
-        startedAt,
-        endedAt: startedAt,
-        trigger: { ...trigger, outcome: 'pass' },
-        conditions: [],
-        steps: [],
-        outcome: 'skipped-overlap',
-        repeat: 1,
-        lastAt: startedAt,
-      })
-      return { runId, outcome: 'skipped-overlap', message }
-    }
-
-    const throttled = this.throttleOf(entry, startedAt)
+    // The run mode decides first (as the old overlap check did); the throttle only
+    // spaces a start when NO run of the action is in flight, so a restart always
+    // replaces and a `single` action in flight reports `skipped-overlap`.
+    const known = this.lanes.get(entry.id)
+    const busy = known !== undefined && (known.gate.activeRuns > 0 || known.gate.queuedTriggers > 0)
+    const throttled = busy ? null : this.throttleOf(entry, startedAt)
     if (throttled !== null) {
       this.logger.info('action run throttled', {
         meta: {
@@ -446,15 +471,219 @@ export class ActionsService implements IActionsProvider {
       })
       return { runId, outcome: 'skipped-cooldown', message: throttled.message }
     }
-    this.lastStartedAt.set(entry.id, startedAt)
 
+    const lane = this.laneOf(entry)
+    const admission = lane.gate.admit()
+    const verdict: AutomationRunVerdict = {
+      mode: lane.mode,
+      decision: admission.decision,
+      reason: admission.reason,
+    }
+    const meta = {
+      actionId: entry.id,
+      runId,
+      ...(input.origin?.blockId === undefined ? {} : { blockId: input.origin.blockId }),
+    }
+    const waited = input.wait === true
+    const launch = (at: AutomationRunVerdict, limitMs: number): Promise<ActionRunResult> =>
+      this.launch(
+        entry,
+        resolved.values,
+        runId,
+        trigger,
+        readable,
+        chain,
+        input,
+        parent,
+        lane,
+        at,
+        limitMs,
+      )
+    /** A start that never ran still has its line on the record. */
+    const refuse = async (
+      outcome: 'skipped-overlap' | 'aborted' | 'superseded',
+      message: string,
+    ): Promise<ActionRunResult> => {
+      const endedAt = this.now()
+      await this.record(entry.id, {
+        runId,
+        startedAt,
+        endedAt,
+        trigger: { ...trigger, outcome: 'pass' },
+        conditions: [],
+        verdict: { ...verdict, reason: message },
+        steps: [],
+        outcome,
+        repeat: 1,
+        lastAt: endedAt,
+      })
+      return { runId, outcome, message }
+    }
+
+    switch (admission.decision) {
+      case 'drop': {
+        this.logger.warn(`action run refused — ${admission.reason}`, { meta })
+        return refuse('skipped-overlap', admission.reason)
+      }
+      case 'queued': {
+        this.logger.info(`action run queued — ${admission.reason}`, { meta })
+        const queuedAt = this.now()
+        let waiter: (go: boolean) => void = () => undefined
+        const turn = new Promise<boolean>((resolve) => {
+          waiter = resolve
+          lane.queue.push(resolve)
+        })
+        const afterTurn = async (): Promise<ActionRunResult> => {
+          // A WAITED start is held by its caller's transport: it sits in the queue for a
+          // bounded time, then is refused by name instead of outliving the call.
+          let timer: ReturnType<typeof setTimeout> | undefined
+          const gaveUp = waited
+            ? new Promise<'gave-up'>((resolve) => {
+                timer = setTimeout(() => resolve('gave-up'), this.queueWaitMaxMs)
+              })
+            : undefined
+          const first = gaveUp === undefined ? await turn : await Promise.race([turn, gaveUp])
+          clearTimeout(timer)
+          let go = first !== 'gave-up' && first
+          if (first === 'gave-up') {
+            const at = lane.queue.indexOf(waiter)
+            if (at >= 0) {
+              lane.queue.splice(at, 1)
+              lane.gate.cancelOneQueued()
+              const reason = `queued: this start waited ${this.queueWaitMaxMs} ms for its turn and the caller cannot wait longer`
+              this.logger.warn(`action run refused — ${reason}`, { meta })
+              return refuse('skipped-overlap', reason)
+            }
+            go = await turn // the slot was handed over in the same instant
+          }
+          if (!go) {
+            const reason = 'queued: the action was stopped while this start waited'
+            this.logger.info(`action run dropped — ${reason}`, { meta })
+            return refuse('aborted', reason)
+          }
+          const waitedMs = this.now() - queuedAt
+          lane.latestStart = runId
+          // the time spent in the queue counts against the run's ceiling, so a waited call ends inside the transport bound
+          return launch(
+            { ...verdict, reason: `queued, then ran after waiting ${waitedMs} ms` },
+            waited ? Math.max(1, this.maxRunMs - waitedMs) : this.maxRunMs,
+          )
+        }
+        if (waited) return afterTurn()
+        void afterTurn()
+        return { runId, outcome: 'started', message: admission.reason }
+      }
+      case 'restart': {
+        this.logger.info(`action restarting — ${admission.reason}`, { meta })
+        lane.latestStart = runId
+        await this.supersede(entry.id, lane, runId)
+        if (lane.latestStart !== runId) {
+          // a newer start (or a stop) came while this one waited for the run it replaces
+          this.releaseSlot(entry.id, lane)
+          const reason =
+            lane.latestStart === null
+              ? 'restart: the action was stopped while this start waited for the run it replaces'
+              : 'restart: a newer start replaced this one before it began'
+          this.logger.info(`action run dropped — ${reason}`, { meta })
+          return refuse(lane.latestStart === null ? 'aborted' : 'superseded', reason)
+        }
+        break
+      }
+      case 'run':
+        lane.latestStart = runId
+        break
+    }
+    const done = launch(verdict, this.maxRunMs)
+    if (waited) return done
+    void done
+    return { runId, outcome: 'started' }
+  }
+
+  /**
+   * `restart`: stop every run in flight (through the same path a stop takes, so an
+   * addon script is told too), then let them wind down — bounded, and logged when
+   * the bound passes — so the replaced run's device command finishes before the new
+   * run's first step.
+   */
+  private async supersede(actionId: string, lane: ActionLane, newRunId: string): Promise<void> {
+    const old = [...lane.runs.values()]
+    if (old.length === 0) return
+    for (const run of old) run.token.superseded = true
+    await Promise.all(
+      old.map((run) =>
+        this.abortRun(actionId, run).catch((err: unknown) => {
+          this.logger.warn('stopping the run a restart replaces failed', {
+            meta: { actionId, runId: run.runId, replacedBy: newRunId, error: errorMessage(err) },
+          })
+        }),
+      ),
+    )
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const patience = new Promise<'late'>((resolve) => {
+      timer = setTimeout(() => resolve('late'), this.restartSettleMs)
+    })
+    const settled = await Promise.race([Promise.all(old.map((run) => run.ended)), patience])
+    clearTimeout(timer)
+    if (settled === 'late') {
+      this.logger.warn('action restart did not wait out the run it replaces — starting anyway', {
+        meta: {
+          actionId,
+          runId: newRunId,
+          replaced: old.map((run) => run.runId),
+          waitedMs: this.restartSettleMs,
+        },
+      })
+    }
+  }
+
+  /** The lane of an action, built for its CURRENT mode; a lane still busy keeps the mode it was admitted under. */
+  private laneOf(entry: ActionEntry): ActionLane {
+    const mode = resolveActionRunMode(entry)
+    const existing = this.lanes.get(entry.id)
+    if (existing !== undefined) {
+      const idle = existing.gate.activeRuns === 0 && existing.gate.queuedTriggers === 0
+      if (!idle || JSON.stringify(existing.mode) === JSON.stringify(mode)) return existing
+    }
+    const lane: ActionLane = {
+      mode,
+      gate: new RunGate(mode),
+      runs: new Map(),
+      queue: [],
+      latestStart: null,
+    }
+    this.lanes.set(entry.id, lane)
+    return lane
+  }
+
+  /** Start a run whose slot is held; the run is the returned promise (never rejects). */
+  private launch(
+    entry: ActionEntry,
+    values: Readonly<Record<string, ActionVariableValue>>,
+    runId: string,
+    trigger: AutomationRunTrace['trigger'],
+    readable: readonly number[] | undefined,
+    chain: RunChain,
+    input: RunInput,
+    parent: RunToken | undefined,
+    lane: ActionLane,
+    verdict: AutomationRunVerdict,
+    limitMs: number,
+  ): Promise<ActionRunResult> {
+    const startedAt = this.now()
+    this.lastStartedAt.set(entry.id, startedAt)
     const token = new RunToken()
     const unlink = parent === undefined ? undefined : parent.link(token)
-    this.running.set(entry.id, {
+    let settle: () => void = () => undefined
+    const ended = new Promise<void>((resolve) => {
+      settle = resolve
+    })
+    lane.runs.set(runId, {
       runId,
       token,
       startedAt,
       addonId: addonIdOfActionId(entry.id),
+      ended,
+      settle,
     })
     this.emit({
       actionId: entry.id,
@@ -465,7 +694,7 @@ export class ActionsService implements IActionsProvider {
     })
     const done = this.execute(
       entry,
-      resolved.values,
+      values,
       runId,
       startedAt,
       trigger,
@@ -473,11 +702,27 @@ export class ActionsService implements IActionsProvider {
       readable,
       chainWith(chain, entry.id),
       input,
+      lane,
+      verdict,
+      limitMs,
     )
     if (unlink !== undefined) void done.finally(unlink)
-    if (input.wait === true) return done
-    void done
-    return { runId, outcome: 'started' }
+    return done
+  }
+
+  /** The run ended: free its slot, and start the next waiting start when the gate hands it one. */
+  private retire(actionId: string, lane: ActionLane, runId: string): void {
+    const run = lane.runs.get(runId)
+    lane.runs.delete(runId)
+    this.releaseSlot(actionId, lane)
+    run?.settle()
+  }
+
+  /** A slot held by a start (a run, or a restart that never began) is given back. */
+  private releaseSlot(actionId: string, lane: ActionLane): void {
+    if (lane.gate.release()) lane.queue.shift()?.(true)
+    const idle = lane.gate.activeRuns === 0 && lane.gate.queuedTriggers === 0
+    if (idle && this.lanes.get(actionId) === lane) this.lanes.delete(actionId)
   }
 
   /**
@@ -529,11 +774,14 @@ export class ActionsService implements IActionsProvider {
     readable: readonly number[] | undefined,
     chain: RunChain,
     started: RunInput,
+    lane: ActionLane,
+    verdict: AutomationRunVerdict,
+    limitMs: number,
   ): Promise<ActionRunResult> {
     let outcome: AutomationRunOutcome = 'failed'
     let steps: readonly AutomationStepTrace[] = []
     let message: string | undefined
-    const deadline = this.armDeadline(entry.id, runId, token)
+    const deadline = this.armDeadline(entry.id, runId, token, lane, limitMs)
     try {
       const runnable = this.runnableFor(entry, values, token, runId, readable, chain, started)
       const running = runSteps(runnable, {
@@ -562,8 +810,15 @@ export class ActionsService implements IActionsProvider {
       const result = await Promise.race([running, deadline.expired])
       if (result !== 'expired') {
         steps = result.steps
-        outcome = result.failed ? 'failed' : result.aborted ? 'aborted' : 'ran'
+        outcome = result.failed
+          ? 'failed'
+          : result.aborted
+            ? token.superseded && !token.timedOut
+              ? 'superseded'
+              : 'aborted'
+            : 'ran'
         message = result.steps.find((s) => s.outcome === 'error')?.message
+        if (outcome === 'superseded') message = 'replaced by a newer run (restart mode)'
       }
       if (token.timedOut) {
         outcome = 'failed'
@@ -584,6 +839,7 @@ export class ActionsService implements IActionsProvider {
       endedAt,
       trigger,
       conditions: [],
+      verdict,
       steps: [...steps],
       outcome,
       ...(message !== undefined && !steps.some((s) => s.message === message)
@@ -593,11 +849,12 @@ export class ActionsService implements IActionsProvider {
       lastAt: endedAt,
     }
     await this.record(entry.id, trace, startedAt)
-    this.running.delete(entry.id)
+    this.retire(entry.id, lane, runId)
     this.emit({
       actionId: entry.id,
       runId,
-      isRunning: false,
+      // a run that replaced this one (or a start waiting its turn) keeps the action running
+      isRunning: lane.gate.activeRuns > 0,
       outcome,
       lastRunAt: startedAt,
       lastError: outcome === 'failed' ? (message ?? 'the run failed') : null,
@@ -623,6 +880,8 @@ export class ActionsService implements IActionsProvider {
     actionId: string,
     runId: string,
     token: RunToken,
+    lane: ActionLane,
+    limitMs: number,
   ): { readonly expired: Promise<'expired'>; disarm(): void } {
     let grace: ReturnType<typeof setTimeout> | null = null
     let expire: (value: 'expired') => void = () => undefined
@@ -634,13 +893,15 @@ export class ActionsService implements IActionsProvider {
       this.logger.error('action run reached its time limit — stopping it', {
         meta: { actionId, runId, maxRunMs: this.maxRunMs },
       })
-      void this.stop({ actionId }).catch((err: unknown) => {
+      const run = lane.runs.get(runId)
+      const stopping = run === undefined ? Promise.resolve() : this.abortRun(actionId, run)
+      void stopping.catch((err: unknown) => {
         this.logger.warn('stopping a timed-out action run failed', {
           meta: { actionId, runId, error: errorMessage(err) },
         })
       })
       grace = setTimeout(() => expire('expired'), this.stopGraceMs)
-    }, this.maxRunMs)
+    }, limitMs)
     return {
       expired,
       disarm: () => {
@@ -740,21 +1001,32 @@ export class ActionsService implements IActionsProvider {
     }
   }
 
+  /** Stop one run: its token (which wakes a sleeping wait), and the addon script behind it. */
+  private async abortRun(actionId: string, run: RunningRun): Promise<void> {
+    run.token.abort()
+    if (run.addonId !== null) {
+      await this.sources.stop({ addonId: run.addonId, actionId })
+    }
+  }
+
+  /** Stops every run in flight and drops every start still waiting its turn. */
   async stop(input: { actionId: string }): Promise<void> {
-    const run = this.running.get(input.actionId)
-    if (run === undefined) {
+    const lane = this.lanes.get(input.actionId)
+    if (lane === undefined || (lane.runs.size === 0 && lane.queue.length === 0)) {
       this.logger.info('action stop ignored — it is not running', {
         meta: { actionId: input.actionId },
       })
       return
     }
-    run.token.abort()
-    if (run.addonId !== null) {
-      await this.sources.stop({
-        addonId: run.addonId,
-        actionId: input.actionId,
+    lane.latestStart = null
+    const dropped = lane.gate.cancelQueued()
+    for (const resolve of lane.queue.splice(0)) resolve(false)
+    if (dropped > 0) {
+      this.logger.info('action stop dropped the starts waiting their turn', {
+        meta: { actionId: input.actionId, dropped },
       })
     }
+    await Promise.all([...lane.runs.values()].map((run) => this.abortRun(input.actionId, run)))
   }
 
   // ── authoring (internal actions only) ───────────────────────────────────
@@ -763,6 +1035,7 @@ export class ActionsService implements IActionsProvider {
     action: ActionEntry
     warnings?: UnitWarning[]
   }> {
+    this.requireNumericBindings(input.action.steps, input.action.variables, input.action.name)
     this.requireWithinCeiling(input.action.steps, input.action.name)
     await this.requireOffered(input.action.steps, input.action.name)
     const { steps, warnings } = this.normalizeSteps(input.action.steps, input.action.name)
@@ -781,6 +1054,13 @@ export class ActionsService implements IActionsProvider {
     const patch = input.action
     const existing = await this.existingForUpdate(input.actionId, patch)
     // Only a save that WRITES steps is held to the ceiling; renaming an action stored over it must still work.
+    if (patch.steps !== undefined || patch.variables !== undefined) {
+      this.requireNumericBindings(
+        patch.steps ?? existing.steps ?? [],
+        patch.variables ?? existing.variables,
+        patch.name ?? existing.name,
+      )
+    }
     if (patch.steps !== undefined)
       this.requireWithinCeiling(patch.steps, patch.name ?? existing.name)
     if (patch.steps !== undefined)
@@ -799,6 +1079,10 @@ export class ActionsService implements IActionsProvider {
       ...((patch.minDelaySec ?? existing.minDelaySec) === undefined
         ? {}
         : { minDelaySec: patch.minDelaySec ?? existing.minDelaySec }),
+      // Omitted = keep; the mode is replaced, never cleared (absent reads as the default, `restart`)
+      ...((patch.runMode ?? existing.runMode) === undefined
+        ? {}
+        : { runMode: patch.runMode ?? existing.runMode }),
       // Omitted = keep, [] = clear (D1054): an edit that does not mention tags must not wipe them.
       ...((patch.tags ?? existing.tags) === undefined ? {} : { tags: patch.tags ?? existing.tags }),
     })
@@ -872,6 +1156,20 @@ export class ActionsService implements IActionsProvider {
       meta: { action: actionName, actionId, cycle },
     })
     throw new ActionError('cycle', message)
+  }
+
+  /** A number bound to a variable must name a number variable the action declares. */
+  private requireNumericBindings(
+    steps: ActionInput['steps'],
+    variables: ActionInput['variables'],
+    actionName: string,
+  ): void {
+    const issues = numericBindingIssues(steps, variables)
+    if (issues.length === 0) return
+    this.logger.warn('action save refused — a bound number names no number variable', {
+      meta: { action: actionName, issues },
+    })
+    throw new ActionError('invalid-steps', issues.join('; '))
   }
 
   /** An action whose waits alone exceed the run ceiling could never finish: refuse the save. */

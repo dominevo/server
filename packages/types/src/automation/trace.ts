@@ -15,10 +15,10 @@
  * vocabulary so an Action run records the same step shape.
  */
 
-import { OnForHoldsSchema } from './on-for.js'
 import { z } from 'zod'
 import { isSecretMarkerLike } from '../keychain/secret-marker.js'
 import { HoldTraceSchema } from './hold.js'
+import { OnForHoldsSchema } from './on-for.js'
 import { AutomationRunModeSchema } from './recipe.js'
 import { SchedulerOutcomeSchema } from './scheduler.js'
 
@@ -40,6 +40,8 @@ export const AutomationRunOutcomeSchema = z.enum([
   'skipped-overlap',
   'failed',
   'aborted',
+  /** An Action run replaced by a newer one (its `restart` run mode): ended early, counted a success. */
+  'superseded',
 ])
 export type AutomationRunOutcome = z.infer<typeof AutomationRunOutcomeSchema>
 

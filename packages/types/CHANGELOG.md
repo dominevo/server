@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- An action now has a run mode like an automation (default: a new run interrupts the one in flight) and any numeric step input can be bound to a number variable of the action; waits take a unit
+
 ## [0.1.104] - 2026-12-17
 
 ### Changed

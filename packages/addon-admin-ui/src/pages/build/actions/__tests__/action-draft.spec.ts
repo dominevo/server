@@ -5,8 +5,10 @@ import {
   draftOf,
   newVariable,
   renameVariable,
+  runModeOfDraft,
   triggerAlarmDraft,
   variablesUsedBy,
+  withDraftRunMode,
 } from '../action-draft'
 
 const ENTRY: ActionEntry = {
@@ -112,6 +114,43 @@ describe('action draft', () => {
   it('names a new variable with the first free name', () => {
     expect(newVariable([]).name).toBe('value')
     expect(newVariable([{ name: 'value', type: 'string' }]).name).toBe('value2')
+  })
+})
+
+describe('an action run mode', () => {
+  it('an action nobody touched restarts, and the saved input carries no run mode', () => {
+    const draft = draftOf(ENTRY)
+    expect(runModeOfDraft(draft)).toEqual({ mode: 'restart' })
+    const check = checkDraft(draft)
+    expect(check.ok && check.input.runMode).toBeFalsy()
+  })
+
+  it('a picked mode is saved, and choosing restart again drops the key', () => {
+    const queued = withDraftRunMode(draftOf(ENTRY), { mode: 'queued', max: 3 })
+    const check = checkDraft(queued)
+    expect(check.ok && check.input.runMode).toEqual({ mode: 'queued', max: 3 })
+    expect(withDraftRunMode(queued, { mode: 'restart' }).runMode).toBeUndefined()
+  })
+
+  it('a cooldown is refused: an action has none', () => {
+    expect(
+      withDraftRunMode(draftOf(ENTRY), { mode: 'cooldown', minutes: 5 }).runMode,
+    ).toBeUndefined()
+  })
+
+  it('carries the stored mode through the draft', () => {
+    const draft = draftOf({ ...ENTRY, runMode: { mode: 'single' } })
+    expect(runModeOfDraft(draft)).toEqual({ mode: 'single' })
+  })
+
+  it('a step bound to a number variable counts as using it', () => {
+    const draft = {
+      ...draftOf(ENTRY),
+      variables: [{ name: 'minutes', type: 'number' as const }],
+      steps: [{ kind: 'wait' as const, seconds: { $var: 'minutes' }, unit: 'minutes' as const }],
+    }
+    expect(variablesUsedBy(draft.steps)).toEqual(['minutes'])
+    expect(checkDraft(draft).ok).toBe(true)
   })
 })
 

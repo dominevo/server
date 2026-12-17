@@ -8,16 +8,8 @@
  * Pure: everything impure (clock, fetch, a TCP connect, the log) arrives in
  * {@link BodyEnv}.
  */
-import {
-  type AutomationHttpRequestStep,
-  type AutomationRepeatLoop,
-  REPEAT_ITEM_VAR,
-  type AutomationNotifyStep,
-  type AutomationProbeStep,
-  type AutomationRunActionStep,
-  type AutomationSetStep,
-  type AutomationWaitUntilStep,
-} from './recipe.js'
+
+import type { NumericInput, NumericRule } from './numeric-input.js'
 import {
   type HttpFetch,
   reachVars,
@@ -26,8 +18,19 @@ import {
   runProbeStep,
   type TcpConnect,
 } from './reach-steps.js'
+import {
+  type AutomationHttpRequestStep,
+  type AutomationNotifyStep,
+  type AutomationProbeStep,
+  type AutomationRepeatLoop,
+  type AutomationRunActionStep,
+  type AutomationSetStep,
+  type AutomationWaitUntilStep,
+  NUMERIC_RULES,
+  REPEAT_ITEM_VAR,
+} from './recipe.js'
 import type { StepConditionVerdict } from './step-condition.js'
-import { repeatCheck, type RunnableRepeat, type StepScope } from './step-runner.js'
+import { type RunnableRepeat, repeatCheck, type StepScope } from './step-runner.js'
 import { waitTimedOutMessage, waitUntil } from './wait-until.js'
 
 /** The run, as a step body sees it: its bag, a substituter bound to it, and the injected effects. */
@@ -40,6 +43,12 @@ export interface BodyEnv {
   now(): number
   isAborted(): boolean
   info(message: string, meta: Readonly<Record<string, unknown>>): void
+  /**
+   * A numeric field of a step, resolved: a literal as written, a `{ $var }`
+   * read from the run's bag and held to `rule`. Throws a `NumericInputError`
+   * (the step fails with its message). The ONE resolver of a bound number.
+   */
+  number(input: NumericInput, rule: NumericRule): number
 }
 
 function textOf(env: BodyEnv, value: string): string {
@@ -84,23 +93,27 @@ export async function runProbeBody(
   env: ProbeBodyEnv,
 ): Promise<void> {
   const host = textOf(env, step.host)
+  const port = env.number(step.port, NUMERIC_RULES.probePort)
+  const timeoutSeconds = env.number(step.timeoutSeconds, NUMERIC_RULES.probeTimeout)
+  const retryUntilSeconds =
+    step.retryUntilSeconds === undefined
+      ? undefined
+      : env.number(step.retryUntilSeconds, NUMERIC_RULES.retryWindow)
   const probed = await runProbeStep(
     { connect: env.connect, now: env.now, sleep: env.sleep, isAborted: env.isAborted },
     {
       host,
-      port: step.port,
-      timeoutSeconds: step.timeoutSeconds,
+      port,
+      timeoutSeconds,
       ...(step.expect === undefined ? {} : { expect: step.expect }),
-      ...(step.retryUntilSeconds === undefined
-        ? {}
-        : { retryUntilSeconds: step.retryUntilSeconds }),
+      ...(retryUntilSeconds === undefined ? {} : { retryUntilSeconds }),
     },
   )
   if (step.saveAs !== undefined) Object.assign(env.vars, reachVars(step.saveAs, probed.result))
   scope.setAttempts(probed.attempts, probed.message)
   env.info('probe finished', {
     host,
-    port: step.port,
+    port,
     met: probed.met,
     attempts: probed.attempts,
     rttMs: probed.result.rttMs,
@@ -122,6 +135,11 @@ export async function runHttpBody(
   env: HttpBodyEnv,
 ): Promise<void> {
   const url = textOf(env, step.url)
+  const timeoutSeconds = env.number(step.timeoutSeconds, NUMERIC_RULES.httpTimeout)
+  const retryUntilSeconds =
+    step.retryUntilSeconds === undefined
+      ? undefined
+      : env.number(step.retryUntilSeconds, NUMERIC_RULES.retryWindow)
   scope.setArgs({ method: step.method, url: redactUrl(url) })
   const startedAt = env.now()
   const requested = await runHttpStep(
@@ -129,13 +147,11 @@ export async function runHttpBody(
     {
       method: step.method,
       url,
-      timeoutSeconds: step.timeoutSeconds,
+      timeoutSeconds,
       ...(step.headers === undefined ? {} : { headers: substituteTexts(env, step.headers) }),
       ...(step.body === undefined ? {} : { body: textOf(env, step.body) }),
       ...(step.expect === undefined ? {} : { expect: step.expect }),
-      ...(step.retryUntilSeconds === undefined
-        ? {}
-        : { retryUntilSeconds: step.retryUntilSeconds }),
+      ...(retryUntilSeconds === undefined ? {} : { retryUntilSeconds }),
     },
   )
   if (step.saveAs !== undefined) Object.assign(env.vars, reachVars(step.saveAs, requested.result))
@@ -170,15 +186,16 @@ export async function runWaitUntilBody(
   env: WaitUntilBodyEnv,
   path: string,
 ): Promise<void> {
+  const timeoutS = env.number(step.timeoutS, NUMERIC_RULES.waitUntilTimeout)
   const waited = await waitUntil({
     read: env.read,
-    timeoutMs: step.timeoutS * 1000,
+    timeoutMs: timeoutS * 1000,
     now: env.now,
     isAborted: env.isAborted,
     nextWake: env.nextWake,
   })
   if (waited.result !== 'timed-out') return
-  const message = waitTimedOutMessage(step.timeoutS, waited.lastReason)
+  const message = waitTimedOutMessage(timeoutS, waited.lastReason)
   env.info('wait-until timed out', {
     step: path,
     onTimeout: step.onTimeout,
@@ -264,7 +281,8 @@ export async function runActionBody(
     actionId: step.actionId,
     variables: substituteRunVariables(env, step.variables ?? {}),
   })
-  if (result.outcome !== 'ran') {
+  // a child run a restart replaced ended early on purpose: the parent carries on
+  if (result.outcome !== 'ran' && result.outcome !== 'superseded') {
     throw new Error(
       `action ${step.actionId} ${result.outcome}${result.message === undefined ? '' : `: ${result.message}`}`,
     )
@@ -296,14 +314,17 @@ export function repeatLoopFields(
 ): RepeatLoopFields {
   switch (loop.by) {
     case 'count':
-      return { limit: loop.count, limitIsTimeout: false }
+      return {
+        limit: () => env.number(loop.count, NUMERIC_RULES.repeatCount),
+        limitIsTimeout: false,
+      }
     case 'forEach': {
       // `before` is also called once past the last device (the runner reads it
       // before its limit): that call ends the loop.
       const ids = loop.target.ids
       let outer: unknown
       return {
-        limit: ids.length,
+        limit: () => ids.length,
         limitIsTimeout: false,
         before: async (iteration) => {
           if (iteration === 0) outer = env.vars[REPEAT_ITEM_VAR]
@@ -319,10 +340,14 @@ export function repeatLoopFields(
       const check = async () => repeatCheck(loop.by, await env.read(loop.when))
       const waitS = loop.waitS
       return {
-        limit: loop.maxIterations,
+        limit: () => env.number(loop.maxIterations, NUMERIC_RULES.repeatMaxIterations),
         limitIsTimeout: true,
         ...(loop.by === 'while' ? { before: check } : { after: check }),
-        ...(waitS === undefined ? {} : { between: () => env.sleep(waitS * 1000) }),
+        ...(waitS === undefined
+          ? {}
+          : {
+              between: () => env.sleep(env.number(waitS, NUMERIC_RULES.repeatPause) * 1000),
+            }),
       }
     }
   }

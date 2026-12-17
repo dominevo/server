@@ -13,30 +13,30 @@
  * ({@link buildRepairPrompt}), each starting with where it is.
  */
 import type { z } from 'zod'
-import { ALL_CAPABILITY_DEFINITIONS } from '../../generated/capability-router-map.js'
-import { findVocabAction } from '../../device/cap-vocabulary/action-index.js'
-import { DeviceType } from '../../device/device-type.js'
-import { switchRunLimitOf } from '../../device/switch-run-limits.js'
+import { CompositionSchema } from '../../composition/composition.js'
 import {
   buildCapabilityLookup,
   type CompositionSourceDescription,
   type CompositionTargetDescription,
   validateComposition,
 } from '../../composition/validate-composition.js'
-import { CompositionSchema } from '../../composition/composition.js'
+import { findVocabAction } from '../../device/cap-vocabulary/action-index.js'
+import { DeviceType } from '../../device/device-type.js'
+import { switchRunLimitOf } from '../../device/switch-run-limits.js'
+import { areaIncludes } from '../../entities/area-tree.js'
+import { ALL_CAPABILITY_DEFINITIONS } from '../../generated/capability-router-map.js'
+import type { SiteReading } from '../../time/time-spec.js'
+import { ActionInputSchema, numericBindingIssues } from '../action.js'
 import { capUnitResolver } from '../normalize-units.js'
 import { prepareRecipeUnits } from '../prepare-units.js'
 import { CurrentAutomationRecipeSchema, validateRecipeBounds } from '../recipe.js'
+import { SchedulerInputSchema, validateSchedulerInput } from '../scheduler.js'
 import type { AutomationWhen } from '../when.js'
 import { forEachLeaf } from '../when.js'
-import { ActionInputSchema } from '../action.js'
-import { SchedulerInputSchema, validateSchedulerInput } from '../scheduler.js'
-import type { SiteReading } from '../../time/time-spec.js'
 import { recipeSiteIssues, stepGuardSiteIssues } from '../when-site.js'
-import { areaIncludes } from '../../entities/area-tree.js'
 import { isRecord } from './draft-json.js'
-import { sliceCapOf } from './vocabulary-slice.js'
 import type { DraftKind, DraftSite, DraftSiteDevice, DraftValidation } from './draft-types.js'
+import { sliceCapOf } from './vocabulary-slice.js'
 
 const MAX_ISSUES = 8
 const CAMERA_TYPE = 'camera'
@@ -304,6 +304,7 @@ function validateAction(site: DraftSite, json: unknown): DraftValidation {
   const parsed = ActionInputSchema.safeParse(json)
   if (!parsed.success) return { ok: false, issues: zodIssues(parsed.error) }
   const issues = [
+    ...numericBindingIssues(parsed.data.steps, parsed.data.variables),
     ...parsed.data.steps.flatMap((s, i) => stepIssues(site, s, `steps.${i}`)),
     ...stepGuardSiteIssues(parsed.data.steps, readingOf(site), 'steps').map(
       (i) => `${i.path}: ${i.message}`,

@@ -22,32 +22,41 @@
  * {@link AutomationRecipeSchema} (the parse-anywhere schema) converts it on parse. Nothing writes it.
  */
 
-import { type OnForSpec, OnForSpecSchema, onForActionOf } from './on-for.js'
 import { z } from 'zod'
-import { type QuantityValue } from '../units/quantity-input.js'
-import { findVocabAction, tapRunnableVocabAction } from '../device/cap-vocabulary/action-index.js'
 import {
-  NC_DEVICE_COMMAND_BUTTONS_MAX,
   NC_DEVICE_COMMAND_BUTTON_LABEL_MAX,
+  NC_DEVICE_COMMAND_BUTTONS_MAX,
 } from '../capabilities/notification-rules.cap.js'
-import { ActionTargetSchema, type ActionTarget } from './action-target.js'
+import { findVocabAction, tapRunnableVocabAction } from '../device/cap-vocabulary/action-index.js'
+import { type QuantityValue } from '../units/quantity-input.js'
+import { type ActionTarget, ActionTargetSchema } from './action-target.js'
+import { convertLegacyWhen, LegacyConditionSchema, LegacyTriggerSchema } from './legacy-recipe.js'
+import {
+  isNumericVarRef,
+  type NumericInput,
+  type NumericRule,
+  type NumericVarRef,
+  numericInput,
+  WAIT_UNITS,
+  type WaitUnit,
+  waitUnitSeconds,
+} from './numeric-input.js'
+import { type OnForSpec, OnForSpecSchema, onForActionOf } from './on-for.js'
 import { AutomationTemplateLinkSchema } from './template-link.js'
-import { LegacyConditionSchema, LegacyTriggerSchema, convertLegacyWhen } from './legacy-recipe.js'
 import {
   AutomationConditionOperatorSchema,
-  AutomationWhenSchema,
-  MAX_WHEN_DEPTH,
-  MAX_WHEN_LEAVES,
   type AutomationWhen,
-  TRIGGERED_BY_NEEDS_AUTOMATION,
+  AutomationWhenSchema,
   hasTriggeredByLeaves,
   identifiedEventLeaves,
+  MAX_WHEN_DEPTH,
+  MAX_WHEN_LEAVES,
+  TRIGGERED_BY_NEEDS_AUTOMATION,
   triggeredByIssue,
   validateWhenTree,
 } from './when.js'
 
-export type { QuantityValue }
-export type { ActionTarget }
+export type { ActionTarget, QuantityValue }
 
 /**
  * One action step: `wait`, or a device `command`.
@@ -74,11 +83,56 @@ export const stepEnabledShape = {
   enabled: z.boolean().optional(),
 }
 
-export const AutomationWaitStepSchema = z.object({
+/**
+ * The fields of a wait step. `seconds` is the AMOUNT, counted in `unit`
+ * (absent = seconds); the name is kept so a stored step needs no migration.
+ * The amount may be bound to a variable ({@link numericInput}). The ceiling
+ * ({@link WAIT_MAX_SECONDS}) applies AFTER the unit: see {@link refineWait}.
+ */
+export const AutomationWaitStepBaseSchema = z.object({
   kind: z.literal('wait'),
   ...stepEnabledShape,
-  seconds: z.number().min(0).max(WAIT_MAX_SECONDS, WAIT_TOO_LONG),
+  seconds: numericInput(z.number().min(0)),
+  unit: z.enum(WAIT_UNITS).optional(),
 })
+
+/** The bounds a wait amount is held to in its unit (a literal at save, a bound variable at run). */
+export function waitAmountRule(unit: WaitUnit | undefined): NumericRule {
+  return {
+    label: 'wait',
+    min: 0,
+    max: WAIT_MAX_SECONDS / waitUnitSeconds(unit),
+    integer: false,
+  }
+}
+
+/** The ceiling a literal wait is held to, once the unit is applied. */
+function refineWait(
+  step: { readonly seconds: NumericInput; readonly unit?: WaitUnit | undefined },
+  ctx: z.RefinementCtx,
+): void {
+  if (
+    typeof step.seconds === 'number' &&
+    step.seconds * waitUnitSeconds(step.unit) > WAIT_MAX_SECONDS
+  ) {
+    ctx.addIssue({ code: 'custom', message: WAIT_TOO_LONG, path: ['seconds'] })
+  }
+}
+
+export const AutomationWaitStepSchema = AutomationWaitStepBaseSchema.superRefine(refineWait)
+export type AutomationWaitStep = z.infer<typeof AutomationWaitStepSchema>
+
+/**
+ * The seconds a wait lasts, or `null` while its amount is bound to a variable
+ * (the run decides). One conversion for the unit, used by every reader of a
+ * literal wait: the ceiling sum, the scheduler, the codegen.
+ */
+export function waitSecondsOf(step: {
+  readonly seconds: NumericInput
+  readonly unit?: WaitUnit | undefined
+}): number | null {
+  return typeof step.seconds === 'number' ? step.seconds * waitUnitSeconds(step.unit) : null
+}
 
 /**
  * The fields of a command step, before the vocabulary check. A step is
@@ -167,10 +221,9 @@ const elseNeedsIf = {
   path: ['else'],
 }
 
-const GuardedWaitStepSchema = AutomationWaitStepSchema.extend(stepGuardShape).refine(
-  (step) => step.else === undefined || step.if !== undefined,
-  elseNeedsIf,
-)
+const GuardedWaitStepSchema = AutomationWaitStepBaseSchema.extend(stepGuardShape)
+  .superRefine(refineWait)
+  .refine((step) => step.else === undefined || step.if !== undefined, elseNeedsIf)
 const GuardedCommandStepSchema = AutomationCommandStepBaseSchema.extend(stepGuardShape)
   .superRefine(refineKnownAction)
   .refine((step) => step.else === undefined || step.if !== undefined, elseNeedsIf)
@@ -186,6 +239,10 @@ const GuardedCommandStepSchema = AutomationCommandStepBaseSchema.extend(stepGuar
 export const ON_FOR_NEEDS_AUTOMATION =
   '"on for a time" is kept by an automation, which turns the device off later — a list that runs once has nothing left to do that'
 
+/** Why a variable binding is refused outside an Action: only an Action declares variables. */
+export const NUMERIC_NEEDS_ACTION =
+  'a number bound to a variable needs an action: only an action declares variables (use a number here)'
+
 export const NarrowActionStepSchema = z
   .discriminatedUnion('kind', [GuardedWaitStepSchema, GuardedCommandStepSchema])
   .superRefine((step, ctx) => {
@@ -194,6 +251,9 @@ export const NarrowActionStepSchema = z
     }
     if (step.if !== undefined && hasTriggeredByLeaves(step.if)) {
       ctx.addIssue({ code: 'custom', message: TRIGGERED_BY_NEEDS_AUTOMATION, path: ['if'] })
+    }
+    if (step.kind === 'wait' && typeof step.seconds !== 'number') {
+      ctx.addIssue({ code: 'custom', message: NUMERIC_NEEDS_ACTION, path: ['seconds'] })
     }
   })
 export type NarrowActionStep = z.infer<typeof NarrowActionStepSchema>
@@ -336,11 +396,13 @@ const saveAsSchema = z
     message: `the names ${RESERVED_RUN_VARS.join(', ')} belong to the run and cannot be used`,
   })
 
-const retryUntilSecondsSchema = z
-  .number()
-  .int()
-  .min(1)
-  .max(REACH_RETRY_MAX_S, `a retry window is at most ${REACH_RETRY_MAX_S} s`)
+const retryUntilSecondsSchema = numericInput(
+  z
+    .number()
+    .int()
+    .min(1)
+    .max(REACH_RETRY_MAX_S, `a retry window is at most ${REACH_RETRY_MAX_S} s`),
+)
 
 /**
  * Whether a TCP port on a host answers. TCP only: an ICMP echo needs a raw
@@ -360,8 +422,10 @@ export const AutomationProbeStepSchema = z
       .min(1, 'a probe needs a host')
       .max(PROBE_HOST_MAX)
       .regex(/^[^\s/]+$/, 'a host has no spaces or slashes'),
-    port: z.number().int().min(1, 'a port is 1 to 65535').max(65_535, 'a port is 1 to 65535'),
-    timeoutSeconds: z.number().int().min(1).max(PROBE_TIMEOUT_MAX_S),
+    port: numericInput(
+      z.number().int().min(1, 'a port is 1 to 65535').max(65_535, 'a port is 1 to 65535'),
+    ),
+    timeoutSeconds: numericInput(z.number().int().min(1).max(PROBE_TIMEOUT_MAX_S)),
     expect: z.enum(['reachable', 'unreachable']).optional(),
     /** Keep probing every {@link REACH_RETRY_INTERVAL_S} s until the expectation holds, for this long. */
     retryUntilSeconds: retryUntilSecondsSchema.optional(),
@@ -428,7 +492,7 @@ export const AutomationHttpRequestStepSchema = z
       })
       .optional(),
     body: z.string().max(HTTP_BODY_MAX).optional(),
-    timeoutSeconds: z.number().int().min(1).max(HTTP_TIMEOUT_MAX_S),
+    timeoutSeconds: numericInput(z.number().int().min(1).max(HTTP_TIMEOUT_MAX_S)),
     expect: AutomationHttpExpectSchema.optional(),
     retryUntilSeconds: retryUntilSecondsSchema.optional(),
     saveAs: saveAsSchema.optional(),
@@ -471,14 +535,16 @@ export const AutomationWaitUntilStepSchema = z
     kind: z.literal('wait-until'),
     ...stepEnabledShape,
     when: AutomationWhenSchema,
-    timeoutS: z
-      .number()
-      .int()
-      .min(1, 'a wait needs a timeout of at least one second')
-      .max(
-        WAIT_UNTIL_TIMEOUT_MAX_S,
-        `a wait for a condition is at most six hours (${WAIT_UNTIL_TIMEOUT_MAX_S} s)`,
-      ),
+    timeoutS: numericInput(
+      z
+        .number()
+        .int()
+        .min(1, 'a wait needs a timeout of at least one second')
+        .max(
+          WAIT_UNTIL_TIMEOUT_MAX_S,
+          `a wait for a condition is at most six hours (${WAIT_UNTIL_TIMEOUT_MAX_S} s)`,
+        ),
+    ),
     onTimeout: z.enum(['continue', 'stop']),
   })
   .strict()
@@ -553,6 +619,32 @@ export type AutomationParallelStep = z.infer<typeof AutomationParallelStepSchema
 
 export const REPEAT_COUNT_MAX = 20
 export const REPEAT_ITERATIONS_MAX = 50
+
+/**
+ * The bounds a bound variable is held to, per field: the same ones the literal
+ * schema above enforces at save. The ONE table {@link resolveNumericInput}
+ * is called with.
+ */
+export const NUMERIC_RULES = {
+  waitUntilTimeout: {
+    label: 'wait-until timeout',
+    min: 1,
+    max: WAIT_UNTIL_TIMEOUT_MAX_S,
+    integer: true,
+  },
+  repeatCount: { label: 'repeat count', min: 1, max: REPEAT_COUNT_MAX, integer: true },
+  repeatMaxIterations: {
+    label: 'repeat maximum',
+    min: 1,
+    max: REPEAT_ITERATIONS_MAX,
+    integer: true,
+  },
+  repeatPause: { label: 'repeat pause', min: 1, max: WAIT_MAX_SECONDS, integer: true },
+  probePort: { label: 'probe port', min: 1, max: 65_535, integer: true },
+  probeTimeout: { label: 'probe timeout', min: 1, max: PROBE_TIMEOUT_MAX_S, integer: true },
+  httpTimeout: { label: 'http timeout', min: 1, max: HTTP_TIMEOUT_MAX_S, integer: true },
+  retryWindow: { label: 'retry window', min: 1, max: REACH_RETRY_MAX_S, integer: true },
+} as const satisfies Record<string, NumericRule>
 export const REPEAT_STEPS_MAX = STEP_ELSE_MAX
 export const REPEAT_DEVICES_MAX = 50
 /** The run variable a loop over devices writes before each iteration: the device id. */
@@ -563,16 +655,18 @@ const REPEAT_NEEDS_MAX = 'a repeat on a condition needs a maximum number of iter
 /** A loop on a condition: the bound is mandatory, so a run never loops without an end. */
 const repeatConditionShape = {
   when: AutomationWhenSchema,
-  maxIterations: z
-    .number({ error: REPEAT_NEEDS_MAX })
-    .int()
-    .min(1, REPEAT_NEEDS_MAX)
-    .max(
-      REPEAT_ITERATIONS_MAX,
-      `a repeat on a condition runs at most ${REPEAT_ITERATIONS_MAX} times`,
-    ),
+  maxIterations: numericInput(
+    z
+      .number({ error: REPEAT_NEEDS_MAX })
+      .int()
+      .min(1, REPEAT_NEEDS_MAX)
+      .max(
+        REPEAT_ITERATIONS_MAX,
+        `a repeat on a condition runs at most ${REPEAT_ITERATIONS_MAX} times`,
+      ),
+  ),
   /** A pause between two iterations, never after the last. */
-  waitS: z.number().int().min(1).max(WAIT_MAX_SECONDS, WAIT_TOO_LONG).optional(),
+  waitS: numericInput(z.number().int().min(1).max(WAIT_MAX_SECONDS, WAIT_TOO_LONG)).optional(),
 }
 
 /** What decides how many times a `repeat` runs. */
@@ -580,11 +674,13 @@ export const AutomationRepeatLoopSchema = z.discriminatedUnion('by', [
   z
     .object({
       by: z.literal('count'),
-      count: z
-        .number()
-        .int()
-        .min(1)
-        .max(REPEAT_COUNT_MAX, `a repeat runs at most ${REPEAT_COUNT_MAX} times`),
+      count: numericInput(
+        z
+          .number()
+          .int()
+          .min(1)
+          .max(REPEAT_COUNT_MAX, `a repeat runs at most ${REPEAT_COUNT_MAX} times`),
+      ),
     })
     .strict(),
   /** Read BEFORE each iteration: false at the start runs nothing. */
@@ -892,6 +988,94 @@ export function stepConditionsOf(action: AutomationAction): StepConditionRef[] {
   return when === undefined ? [] : [{ path: 'if', when }]
 }
 
+/** A numeric field bound to a variable, and where it sits under its step. */
+export interface NumericBindingRef {
+  readonly path: string
+  readonly ref: NumericVarRef
+}
+
+function boundIn(path: string, input: NumericInput | undefined): NumericBindingRef[] {
+  return input !== undefined && isNumericVarRef(input) ? [{ path, ref: input }] : []
+}
+
+/** The bound numbers of ONE step, not of the steps it holds (its `else` leaves are its own). */
+function ownNumericBindings(step: AutomationAction): NumericBindingRef[] {
+  const own = ((): NumericBindingRef[] => {
+    switch (step.kind) {
+      case 'wait':
+        return boundIn('seconds', step.seconds)
+      case 'wait-until':
+        return boundIn('timeoutS', step.timeoutS)
+      case 'probe':
+        return [
+          ...boundIn('port', step.port),
+          ...boundIn('timeoutSeconds', step.timeoutSeconds),
+          ...boundIn('retryUntilSeconds', step.retryUntilSeconds),
+        ]
+      case 'http-request':
+        return [
+          ...boundIn('timeoutSeconds', step.timeoutSeconds),
+          ...boundIn('retryUntilSeconds', step.retryUntilSeconds),
+        ]
+      case 'repeat': {
+        const loop = step.loop
+        if (loop.by === 'count') return boundIn('loop.count', loop.count)
+        if (loop.by === 'while' || loop.by === 'until') {
+          return [
+            ...boundIn('loop.maxIterations', loop.maxIterations),
+            ...boundIn('loop.waitS', loop.waitS),
+          ]
+        }
+        return []
+      }
+      default:
+        return []
+    }
+  })()
+  const leaves = step.kind === 'wait' || step.kind === 'command' ? (step.else ?? []) : []
+  return [
+    ...own,
+    ...leaves.flatMap((leaf, at) =>
+      ownNumericBindings(leaf).map((b) => ({ ...b, path: `else.${at}.${b.path}` })),
+    ),
+  ]
+}
+
+/** `prefix` is where the inner step sits (`repeat › step 1`); a binding from a deeper block already starts with its own. */
+function underStep(prefix: string, refs: readonly NumericBindingRef[]): NumericBindingRef[] {
+  return refs.map((b) => ({
+    ...b,
+    path: `${prefix}${b.path.includes(' › ') ? ' › ' : ' '}${b.path}`,
+  }))
+}
+
+/**
+ * Every numeric field of a step (and of the steps it holds) bound to a
+ * variable. The paths read from the step the call was made for, and name the
+ * block each inner step sits in (`repeat › step 1 seconds`).
+ */
+export function numericBindingsOf(step: AutomationAction): NumericBindingRef[] {
+  const inner = (prefix: string, steps: readonly AutomationBodyStep[]): NumericBindingRef[] =>
+    steps.flatMap((child, at) => underStep(`${prefix} › step ${at + 1}`, numericBindingsOf(child)))
+  const held = ((): NumericBindingRef[] => {
+    switch (step.kind) {
+      case 'parallel':
+      case 'repeat':
+        return inner(step.kind, step.steps)
+      case 'choose':
+        return [
+          ...step.branches.flatMap((branch, at) =>
+            inner(`choose › branch ${at + 1}`, branch.steps),
+          ),
+          ...inner('choose › else', step.else ?? []),
+        ]
+      default:
+        return []
+    }
+  })()
+  return [...ownNumericBindings(step), ...held]
+}
+
 /** Every step a block step holds, at both levels, in the order they are written; none for a plain step. */
 export function nestedStepsOf(action: AutomationAction): AutomationBodyStep[] {
   const direct: readonly AutomationBodyStep[] =
@@ -923,6 +1107,9 @@ export function validateRecipeBounds(recipe: AutomationRecipe): string | null {
   const inRules = triggeredByIssue(recipe.when, ids, 'the rules')
   if (inRules !== null) return inRules
   for (const [index, action] of recipe.actions.entries()) {
+    if (numericBindingsOf(action).length > 0) {
+      return `step ${index + 1}: ${NUMERIC_NEEDS_ACTION}`
+    }
     for (const condition of stepConditionsOf(action)) {
       const issue = triggeredByIssue(condition.when, ids, `step ${index + 1}`)
       if (issue !== null) return issue

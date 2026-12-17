@@ -36,6 +36,7 @@ export const OUTCOME_VARIANT: Readonly<Record<AutomationRunOutcome, BadgeVariant
   'skipped-conditions': 'warning',
   'skipped-cooldown': 'neutral',
   'skipped-overlap': 'neutral',
+  superseded: 'neutral',
 }
 
 const TONE_CLASS = {
@@ -66,6 +67,8 @@ export function useOutcomeLabel(): (outcome: AutomationRunOutcome) => string {
         return t('flow.runs.outcomeSkippedConditions', 'Skipped by conditions')
       case 'skipped-cooldown':
         return t('flow.runs.outcomeSkippedCooldown', 'Skipped by cooldown')
+      case 'superseded':
+        return t('flow.runs.outcomeSuperseded', 'Replaced by a new run')
       default:
         return t('flow.runs.outcomeSkippedOverlap', 'Skipped by run mode')
     }

@@ -7149,7 +7149,11 @@
       "stepDisabledHint": "Disabled: skipped when the automation runs",
       "kindProbe": "Ping / reachability",
       "kindHttp": "HTTP request",
-      "waitFor": "Wait for"
+      "waitFor": "Wait for",
+      "waitUnit": "Unit",
+      "unitSeconds": "seconds",
+      "unitMinutes": "minutes",
+      "unitHours": "hours"
     },
     "automationEditor": {
       "name": "Name",
@@ -7623,7 +7627,12 @@
       "repeatUntil": "Repeat until {{what}}",
       "if": "If {{what}}",
       "notifyButtons_one": "Notify: {{text}}, with {{count}} button",
-      "notifyButtons_other": "Notify: {{text}}, with {{count}} buttons"
+      "notifyButtons_other": "Notify: {{text}}, with {{count}} buttons",
+      "unitSeconds": "s",
+      "unitMinutes": "min",
+      "unitHours": "h",
+      "waitAmount": "Wait {{amount}} {{unit}}",
+      "repeatCountVar": "Repeat {{times}} times"
     },
     "lockPrincipal": {
       "users": "Operated by",
@@ -14281,7 +14290,8 @@
       "lastRound": "The last of {{n}} rounds:",
       "stepFailed": "This step failed",
       "stepGuard": "Condition",
-      "runFailed": "The run failed"
+      "runFailed": "The run failed",
+      "outcomeSuperseded": "Replaced by a new run"
     },
     "scope": {
       "className": "what it saw",
@@ -14395,6 +14405,9 @@
       "loudAria": "Loud noise level in dBFS",
       "loudHint": "0 dBFS is the loudest a microphone can report; quieter is more negative. Any sound this loud counts, recognised or not.",
       "empty": "Pick at least one sound, or switch on loud noise: with neither there is nothing to listen for."
+    },
+    "numeric": {
+      "useVariable": "Use a variable for {{label}}"
     }
   },
   "remote": {
