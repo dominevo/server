@@ -215,6 +215,7 @@ Singleton or collection providers, addressed without a device.
 | `log-channels` | 2 | — | — | — | ✓ | `stream-broker` `provider-reolink` |
 | `log-destination` | 4 | — | — | — | ✓ | `winston-logging` `console-logging` `loki-logging` `hub-forwarder` |
 | `login-method` | 1 | — | — | — | ✓ | `auth-oidc` `auth-webauthn` |
+| `media-cast` | 6 | — | — | — | — | `media-library` |
 | `media-library` | 35 | — | — | — | — | `media-library` |
 | `mesh-network` | 6 | — | — | — | — | `tailscale-client` |
 | `metrics-provider` | 11 | — | — | — | — | `metrics-native` |
