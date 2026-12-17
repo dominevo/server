@@ -98,10 +98,12 @@ import {
   timeoutScheduler,
 } from './power-source-service.js'
 import { fanLinkForwardRedirect, type LinkedControlReading } from './fan-link-forward.js'
+import { mediaKeysRedirect } from './media-keys-redirect.js'
 import { remoteCallRedirect } from './remote-call-redirect.js'
 import {
   buildRemoteRuntime,
   REMOTE_SLICE_INPUT_CAPS,
+  reportedStatusOver,
   type RemoteRuntime,
   seedRemoteSlices,
 } from './remote-wiring.js'
@@ -694,6 +696,7 @@ export class CoreBlocksAddon extends BaseAddon {
     this.seedLockDoorGate = () => this.seedGate(gate)
     this.seedLockDoorGate()
     const runtime = this.remoteRuntime
+    const nativeStatus = reportedStatusOver(() => this.ctx.api, this.ctx.logger.child('media-keys'))
     registry.setDeviceCallRedirect(
       composeRedirects([
         ...(runtime === null
@@ -705,6 +708,12 @@ export class CoreBlocksAddon extends BaseAddon {
                 logger: this.ctx.logger.child('remote'),
               }),
             ]),
+        mediaKeysRedirect({
+          ...(runtime === null ? {} : { remote: runtime.remote }),
+          hasNative: (deviceId) => this.hasNativeMediaPlayer(deviceId),
+          nativeKeys: async (deviceId) => (await nativeStatus(deviceId))?.keys ?? [],
+          logger: this.ctx.logger.child('media-keys'),
+        }),
         gate.redirect(),
         fanLinkForwardRedirect(this.fanLinkPorts()),
       ]),
