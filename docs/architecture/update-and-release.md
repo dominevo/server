@@ -1451,7 +1451,9 @@ input (`package.json`, lockfile, `tsconfig*`, `nx.json`, `.github/**`,
 rebase is clean; the log names both sets and the files checked. That sha is a
 rebased combination no run tested, accepted because the sets are disjoint, and
 its CI does not re-run. Otherwise it fails with "main moved" and the reason. A
-ui-library test shard is three jobs (`tests (ui-library-1|2|3)`), like admin-ui.
+ui-library test shard is one job (`tests (ui-library)`); the `guards` job
+builds every dist for the D28 guards, and `typecheck` emits declarations only
+(planning#1327).
 A push by
 `GITHUB_TOKEN` starts no run on main (the sha was tested), and the token cannot
 push `.github/workflows/**`. The local side is `npm run ship`

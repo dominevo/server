@@ -120,8 +120,8 @@ jobs:
           - pipeline-2
           - server-1
           - server-2
-          - ui-library-1
-          - ui-library-2
+          - ui-library
+          - guards
     steps:
       # Depth 1: a full-history fetch cost 42-56 s in every job and only
       # `changed-files.sh` reads history. It deepens just as far as the base it
@@ -268,9 +268,10 @@ jobs:
       # planning#319): the full affected build cost 80-130 s in EVERY job although a
       # shard needs the dist of its own project and its dependencies (`test`
       # dependsOn `^build`). `nx run-many -t build --projects=<shard>` builds
-      # exactly those. `typecheck` (which carries the guards) keeps the full affected build: the
-      # typecheck and the footprint guard read every package's dist.
-      - name: Build packages (typecheck builds affected or all, a test shard its own projects)
+      # exactly those. `guards` keeps the full affected build: the barrel and
+      # footprint guards read every package's dist. `typecheck` emits only the
+      # declarations tsgo reads (`typecheck-prep.mjs`, planning#1327).
+      - name: Build packages (typecheck the declarations, guards affected or all, a test shard its own projects)
         run: |
           if [ -f "$RUNNER_TEMP/scope.env" ]; then
             # shellcheck disable=SC1091
@@ -278,7 +279,15 @@ jobs:
           else
             TC_DIRS=ALL
           fi
-          if [ "${{ matrix.shard }}" != "typecheck" ]; then
+          if [ "${{ matrix.shard }}" = "typecheck" ]; then
+            # tsgo reads declarations only: emit those (~9 s) instead of the
+            # full build (~140 s). The guards shard keeps the full build.
+            if [ -z "$TC_DIRS" ]; then
+              echo "no project affected — nothing to prepare"
+            else
+              scripts/ci/mem-step.sh typecheck-prep 12000 -- node scripts/ci/typecheck-prep.mjs
+            fi
+          elif [ "${{ matrix.shard }}" != "guards" ]; then
             if [ -f "$RUNNER_TEMP/changed-files.txt" ]; then
               SCOPE_ARGS="--files-from $RUNNER_TEMP/changed-files.txt"
             else
@@ -311,7 +320,7 @@ jobs:
       # So the lane builds the system dist itself when it is not there — from
       # the Nx cache when nothing in it changed. verify:push does the same.
       - name: Build the system dist the D28 guards read
-        if: matrix.shard == 'typecheck'
+        if: matrix.shard == 'guards'
         run: |
           if [ -f packages/system/dist/addon-runner.js ]; then
             echo "packages/system/dist is already built"
@@ -322,7 +331,7 @@ jobs:
           NODE_OPTIONS: "--max-old-space-size=4096"
 
       - name: Runner and addon barrel guards (D28)
-        if: matrix.shard == 'typecheck'
+        if: matrix.shard == 'guards'
         run: scripts/ci/run-barrel-guards.sh all
 
       # D28: no BUILT addon may name ALL_CAPABILITY_DEFINITIONS or grow the
@@ -346,7 +355,7 @@ jobs:
       # stays tsc 6 until the Checks parity flip.
       #
       - name: Addon dist footprint (D28)
-        if: matrix.shard == 'typecheck'
+        if: matrix.shard == 'guards'
         run: |
           FOOTPRINT_CMD="npx tsx scripts/check-addon-dist-footprint.ts"
           if [ -f "$RUNNER_TEMP/scope.env" ]; then
@@ -364,6 +373,19 @@ jobs:
       # TSGO_JOBS=3: the projects overlap (tsgo is native, one checker each, the
       # largest program ~3 GB; 3 fit the 16 GB / 4 vCPU hosted runner). Serial
       # the sweep was 187-240 s and `static` was the run's critical path.
+      # tsgo's incremental state (TSGO_CACHE_DIR, D832): restored on every run,
+      # written by the nightly / manual run on main only — a cache saved from a
+      # `staging/*` ref is invisible to every other ref.
+      - name: Restore the tsgo incremental cache
+        if: matrix.shard == 'typecheck'
+        uses: actions/cache/restore@v4
+        with:
+          path: node_modules/.cache/tsgo
+          key: tsgo-${{ runner.os }}-${{ steps.lock.outputs.hash }}-${{ github.run_id }}
+          restore-keys: |
+            tsgo-${{ runner.os }}-${{ steps.lock.outputs.hash }}-
+            tsgo-${{ runner.os }}-
+
       - name: Typecheck (TypeScript 7)
         if: matrix.shard == 'typecheck'
         # A push typechecks the packages it affects (`typecheck-tsgo.ts <dir>…`,
@@ -387,6 +409,13 @@ jobs:
           NODE_OPTIONS: "--max-old-space-size=8192"
           TSGO_JOBS: "3"
 
+      - name: Save the tsgo incremental cache
+        if: success() && matrix.shard == 'typecheck' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        uses: actions/cache/save@v4
+        with:
+          path: node_modules/.cache/tsgo
+          key: tsgo-${{ runner.os }}-${{ steps.lock.outputs.hash }}-${{ github.run_id }}
+
       # The suites that spawn ffmpeg get the binary the PRODUCT runs: the pinned
       # jellyfin-ffmpeg build of `ffmpeg-artifacts.ts`, downloaded by the same
       # code every node boots through (D540) — never whatever the runner
@@ -403,14 +432,14 @@ jobs:
       # outlive the job. After the build: the script imports
       # `@dominevo/types/node` from dist.
       - name: Restore the pinned ffmpeg
-        if: matrix.shard != 'typecheck'
+        if: matrix.shard != 'typecheck' && matrix.shard != 'guards'
         uses: actions/cache@v4
         with:
           path: .dominevo-ffmpeg
           key: ffmpeg-${{ runner.os }}-${{ hashFiles('packages/types/src/deps/ffmpeg-artifacts.ts') }}
 
       - name: Provision the pinned ffmpeg (the binary the product runs)
-        if: matrix.shard != 'typecheck'
+        if: matrix.shard != 'typecheck' && matrix.shard != 'guards'
         run: npx tsx scripts/ci-provision-ffmpeg.ts "${{ github.workspace }}/.dominevo-ffmpeg"
         env:
           NODE_OPTIONS: "--max-old-space-size=2048"
@@ -424,7 +453,7 @@ jobs:
       # (scripts/ci/test-affected.sh). Overlapping heavies flaked pipeline
       # timing tests (38132637960 SIGTERM grace; 38133811367 preroll settle).
       - name: Test affected packages (push/PR)
-        if: matrix.shard != 'typecheck' && (github.event_name == 'push' || github.event_name == 'pull_request')
+        if: matrix.shard != 'typecheck' && matrix.shard != 'guards' && (github.event_name == 'push' || github.event_name == 'pull_request')
         run: |
           # The change set was written by `Compute the change set` (base = the
           # last commit main was verified at; see scripts/ci/changed-files.sh).
@@ -479,7 +508,7 @@ jobs:
         timeout-minutes: 60
 
       - name: Test all packages (nightly / manual)
-        if: matrix.shard != 'typecheck' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        if: matrix.shard != 'typecheck' && matrix.shard != 'guards' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         run: scripts/ci/mem-step.sh test-all 12000 -- scripts/ci/test-affected.sh --shard "${{ matrix.shard }}" --all
         env:
           NODE_OPTIONS: "--max-old-space-size=4096"
@@ -498,7 +527,7 @@ jobs:
       # ~35 s, so a push runs it only when `scripts/` moved (what verify:push
       # does); the nightly / manual run always does.
       - name: Test repo scripts
-        if: ${{ !cancelled() && matrix.shard == 'typecheck' }}
+        if: ${{ !cancelled() && matrix.shard == 'guards' }}
         run: |
           if [ -f "$RUNNER_TEMP/scope.env" ]; then
             . "$RUNNER_TEMP/scope.env"
@@ -517,7 +546,7 @@ jobs:
       # dynamic-batch graph from hanging an NPU-pinned node forever — is
       # defended by those tests and by nothing else.
       - name: Test the inference pool (python)
-        if: ${{ !cancelled() && matrix.shard == 'typecheck' }}
+        if: ${{ !cancelled() && matrix.shard == 'guards' }}
         run: ./scripts/test-python-pool.sh
 
       # `.nx` is written by the nightly / manual run on main, under its own run
@@ -525,7 +554,7 @@ jobs:
       # ref, so a save there would be 25 s of tar nobody restores. Only this job
       # saves it.
       - name: Save the Nx cache
-        if: success() && matrix.shard == 'typecheck' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        if: success() && matrix.shard == 'guards' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         uses: actions/cache/save@v4
         with:
           path: |

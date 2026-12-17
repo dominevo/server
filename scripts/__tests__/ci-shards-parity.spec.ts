@@ -24,8 +24,8 @@ function scriptShards(): string[] {
 }
 
 describe('CI test shards', () => {
-  it('ci.yml runs exactly the shards test-affected.sh knows (plus typecheck, which carries the guards)', () => {
-    expect([...scriptShards(), 'typecheck'].sort()).toEqual(matrixShards().sort())
+  it('ci.yml runs exactly the shards test-affected.sh knows (plus typecheck and guards)', () => {
+    expect([...scriptShards(), 'typecheck', 'guards'].sort()).toEqual(matrixShards().sort())
   })
 
   it('the light lane is spread over three shards, so no one job carries the slow addons', () => {
@@ -38,13 +38,15 @@ describe('CI test shards', () => {
 
   it('a run is at most 20 jobs: the hosted concurrency cap, so no job waits for a slot', () => {
     expect(matrixShards().length).toBeLessThanOrEqual(20)
-    expect(matrixShards()).not.toContain('guards')
   })
 
-  it('the guards run inside the typecheck job, which is the only one that builds every dist', () => {
+  it('the guards run in the guards job, the only one that builds every dist; typecheck reads declarations only', () => {
     const yml = readFileSync('.github/workflows/ci.yml', 'utf8')
-    expect(yml).not.toMatch(/matrix\.shard == 'guards'/)
-    expect(yml).toMatch(/- name: Runner and addon barrel guards \(D28\)\n\s+if: matrix\.shard == 'typecheck'/)
+    expect(yml).toMatch(
+      /- name: Runner and addon barrel guards \(D28\)\n\s+if: matrix\.shard == 'guards'/,
+    )
+    expect(yml).toMatch(/- name: Addon dist footprint \(D28\)\n\s+if: matrix\.shard == 'guards'/)
+    expect(yml).toMatch(/node scripts\/ci\/typecheck-prep\.mjs/)
   })
 
   it('the light addons are placed by weight, the same in every job, and each group gets some', () => {
@@ -54,7 +56,14 @@ describe('CI test shards', () => {
         .map((shard) =>
           execFileSync(
             'bash',
-            ['scripts/ci/test-affected.sh', '--shard', shard, '--files', 'package.json', '--projects-only'],
+            [
+              'scripts/ci/test-affected.sh',
+              '--shard',
+              shard,
+              '--files',
+              'package.json',
+              '--projects-only',
+            ],
             { encoding: 'utf8' },
           ).trim(),
         ),

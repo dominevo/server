@@ -45,7 +45,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     --list-shards)
-      echo "system-1 system-2 system-3 pipeline-1 pipeline-2 post-analysis-1 post-analysis-2 admin-ui-1 admin-ui-2 admin-ui-3 admin-ui-4 ui-library-1 ui-library-2 server-1 server-2 core light-a light-b light-c"
+      echo "system-1 system-2 system-3 pipeline-1 pipeline-2 post-analysis-1 post-analysis-2 admin-ui-1 admin-ui-2 admin-ui-3 admin-ui-4 ui-library server-1 server-2 core light-a light-b light-c"
       exit 0
       ;;
     --projects-only)
@@ -113,8 +113,9 @@ const SHARDS = {
   'admin-ui-2': { p: ['@dominevo/addon-admin-ui'], v: '2/4' },
   'admin-ui-3': { p: ['@dominevo/addon-admin-ui'], v: '3/4' },
   'admin-ui-4': { p: ['@dominevo/addon-admin-ui'], v: '4/4' },
-  'ui-library-1': { p: ['@dominevo/ui-library'], v: '1/2' },
-  'ui-library-2': { p: ['@dominevo/ui-library'], v: '2/2' },
+  // One job since planning#1327: both halves were ~40 s of tests under ~60 s of
+  // setup, and the slot went to the guards shard (full build + D28 guards).
+  'ui-library': { p: ['@dominevo/ui-library'] },
   'server-1': { p: ['@dominevo/server'], v: '1/2' },
   'server-2': { p: ['@dominevo/server'], v: '2/2' },
   core: { p: ['@dominevo/types', '@dominevo/addon-pipeline-orchestrator'] },
