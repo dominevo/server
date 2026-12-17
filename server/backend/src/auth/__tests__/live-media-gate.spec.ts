@@ -23,6 +23,9 @@ import {
   LIVE_MEDIA_RATE,
   authorizeAddonBearer,
   authorizeLiveMediaRequest,
+  deviceLimiterFor,
+  gateLiveMediaPlane,
+  liveMediaRefusalReply,
   liveMediaDeviceIdOf,
   type AddonRouteTarget,
 } from '../addon-route-auth.js'
@@ -241,5 +244,55 @@ describe('liveMediaDeviceIdOf', () => {
     expect(liveMediaDeviceIdOf('/031')).toBeNull()
     expect(liveMediaDeviceIdOf('/31.png')).toBeNull()
     expect(liveMediaDeviceIdOf('/31/../32')).toBe(31)
+  })
+})
+
+describe('the data-plane branch of the hub (main.ts) — what it asks of a plane', () => {
+  const input = (deviceGate: 'live-media' | undefined, rest: string) => ({
+    deviceGate,
+    principal: adminSession(),
+    rest,
+    lookup,
+    limiter: createRateLimiter(LIVE_MEDIA_RATE),
+    logger,
+    addonId: 'stream-broker',
+  })
+
+  it('judges a live-media plane and refuses an unknown camera', () => {
+    expect(gateLiveMediaPlane(input('live-media', `/${String(UNKNOWN)}/frame`))).toEqual({
+      ok: false,
+      status: 404,
+    })
+    expect(gateLiveMediaPlane(input('live-media', `/${String(CAM)}/frame`))).toEqual({
+      ok: true,
+      deviceId: CAM,
+    })
+  })
+
+  it('does not judge a plane that declared no gate', () => {
+    expect(gateLiveMediaPlane(input(undefined, `/${String(UNKNOWN)}/frame`))).toBeNull()
+  })
+
+  it('leaves the device-credential limiter off a gated plane and on every other', () => {
+    const limiter = createRateLimiter(LIVE_MEDIA_RATE)
+    expect(deviceLimiterFor('live-media', limiter)).toEqual({})
+    expect(deviceLimiterFor(undefined, limiter)).toEqual({ deviceLimiter: limiter })
+  })
+
+  it('answers a refusal never cached, with its reason and the wait', () => {
+    expect(liveMediaRefusalReply({ ok: false, status: 404 })).toEqual({
+      status: 404,
+      headers: { 'cache-control': 'no-store', 'x-live-refusal': 'not-found' },
+      body: { error: 'Not found' },
+    })
+    expect(liveMediaRefusalReply({ ok: false, status: 429, retryAfterSeconds: 7 })).toEqual({
+      status: 429,
+      headers: {
+        'cache-control': 'no-store',
+        'x-live-refusal': 'rate-limited',
+        'retry-after': '7',
+      },
+      body: { error: 'Too many requests', reason: 'rate-limited' },
+    })
   })
 })

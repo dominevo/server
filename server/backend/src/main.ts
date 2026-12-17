@@ -163,7 +163,9 @@ import { WsSlowConsumerGuard, wsConnectionFacts } from './api/trpc/ws-slow-consu
 import {
   addonRouteCaller,
   authorizeAddonBearer,
-  authorizeLiveMediaRequest,
+  deviceLimiterFor,
+  gateLiveMediaPlane,
+  liveMediaRefusalReply,
   DEVICE_CREDENTIAL_RATE,
   LIVE_MEDIA_RATE,
 } from './auth/addon-route-auth.js'
@@ -1537,9 +1539,7 @@ async function bootstrap() {
             logger: addonGateLogger,
             // A live-media plane has its own bucket below; the 120/min of a device credential
             // would cut a watch at one request per frame.
-            ...(dpMatch.endpoint.deviceGate === undefined
-              ? { deviceLimiter: deviceCredentialLimiter }
-              : {}),
+            ...deviceLimiterFor(dpMatch.endpoint.deviceGate, deviceCredentialLimiter),
           })
           if (!auth.ok) {
             if (auth.retryAfterSeconds !== undefined) {
@@ -1563,30 +1563,20 @@ async function bootstrap() {
               ...(auth.reason !== undefined ? { reason: auth.reason } : {}),
             })
           }
-          if (dpMatch.endpoint.deviceGate === 'live-media') {
-            // The WebRTC check, per request, on the principal the verifier JUST returned.
-            const live = authorizeLiveMediaRequest({
-              principal: auth.principal,
-              rest: dpMatch.rest,
-              lookup: makeDeviceScopeLookup(addonRegistry, null),
-              limiter: liveMediaLimiter,
-              logger: addonGateLogger,
-              addonId,
-            })
-            if (!live.ok) {
-              if (live.retryAfterSeconds !== undefined) {
-                reply.header('retry-after', String(live.retryAfterSeconds))
-              }
-              return reply
-                .status(live.status)
-                .header('cache-control', 'no-store')
-                .header('x-live-refusal', live.status === 429 ? 'rate-limited' : 'not-found')
-                .send(
-                  live.status === 429
-                    ? { error: 'Too many requests', reason: 'rate-limited' }
-                    : { error: 'Not found' },
-                )
-            }
+          // The WebRTC check, per request, on the principal the verifier JUST returned.
+          const live = gateLiveMediaPlane({
+            deviceGate: dpMatch.endpoint.deviceGate,
+            principal: auth.principal,
+            rest: dpMatch.rest,
+            lookup: makeDeviceScopeLookup(addonRegistry, null),
+            limiter: liveMediaLimiter,
+            logger: addonGateLogger,
+            addonId,
+          })
+          if (live !== null && !live.ok) {
+            const refusal = liveMediaRefusalReply(live)
+            for (const [name, value] of Object.entries(refusal.headers)) reply.header(name, value)
+            return reply.status(refusal.status).send(refusal.body)
           }
           shareHeaders = auth.shareHeaders
           callerUsername = auth.principal.username
@@ -1894,6 +1884,10 @@ async function bootstrap() {
       corsPolicy,
       tickets: socketTickets,
       logger: addonGateLogger,
+      liveMedia: {
+        lookup: makeDeviceScopeLookup(addonRegistry, null),
+        limiter: liveMediaLimiter,
+      },
     })
     // Remove any existing upgrade listeners that might conflict
     const existingUpgradeListeners = httpServer.listeners('upgrade')

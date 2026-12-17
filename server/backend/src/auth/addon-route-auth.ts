@@ -10,6 +10,7 @@
  */
 import type {
   CredentialRefusalReason,
+  DataPlaneDeviceGate,
   CredentialScope,
   IScopedLogger,
   TokenScope,
@@ -187,6 +188,59 @@ export function authorizeLiveMediaRequest(input: {
     return { ok: false, status: 404 }
   }
   return { ok: true, deviceId }
+}
+
+/**
+ * The device gate of a data-plane endpoint, in the ONE place the HTTP path and the WebSocket
+ * upgrade both ask it: `null` for a plane without a gate (nothing to decide), the verdict for a
+ * `'live-media'` one. A gated plane that is refused here is never forwarded.
+ */
+export function gateLiveMediaPlane(input: {
+  readonly deviceGate: DataPlaneDeviceGate | undefined
+  readonly principal: Principal
+  readonly rest: string
+  readonly lookup: DeviceScopeLookup
+  readonly limiter: RateLimiter
+  readonly logger: AddonRouteAuthLogger
+  readonly addonId: string
+}): LiveMediaVerdict | null {
+  if (input.deviceGate !== 'live-media') return null
+  return authorizeLiveMediaRequest(input)
+}
+
+/**
+ * A gated plane has its own bucket, so the device-credential limiter (120/min, one request per
+ * frame would exhaust it) is left off it; every other plane keeps that limiter.
+ */
+export function deviceLimiterFor(
+  deviceGate: DataPlaneDeviceGate | undefined,
+  limiter: RateLimiter,
+): { readonly deviceLimiter?: RateLimiter } {
+  return deviceGate === undefined ? { deviceLimiter: limiter } : {}
+}
+
+export interface LiveMediaRefusalReply {
+  readonly status: 404 | 429
+  readonly headers: Readonly<Record<string, string>>
+  readonly body: { readonly error: string; readonly reason?: string }
+}
+
+/** The reply of a refused live-media request: never cached, the reason in a header. */
+export function liveMediaRefusalReply(
+  verdict: Extract<LiveMediaVerdict, { readonly ok: false }>,
+): LiveMediaRefusalReply {
+  const limited = verdict.status === 429
+  return {
+    status: verdict.status,
+    headers: {
+      'cache-control': 'no-store',
+      'x-live-refusal': limited ? 'rate-limited' : 'not-found',
+      ...(verdict.retryAfterSeconds !== undefined
+        ? { 'retry-after': String(verdict.retryAfterSeconds) }
+        : {}),
+    },
+    body: limited ? { error: 'Too many requests', reason: 'rate-limited' } : { error: 'Not found' },
+  }
 }
 
 /** Who the addon's handler is told is calling. */

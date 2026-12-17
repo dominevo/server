@@ -12,6 +12,8 @@ import { createAddonDataPlaneFacility, DataPlaneRegistry } from '@dominevo/serve
 import type { AddonDataPlaneEndpoint, IScopedLogger } from '@dominevo/types'
 import WebSocket, { WebSocketServer } from 'ws'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { DeviceScopeLookup } from '@dominevo/server/system'
+import { createRateLimiter } from '../../../auth/auth-rate-limit.js'
 import type { CorsPolicy } from '../../cors/register-cors-policy.js'
 import type { CredentialVerifier, Principal } from '../../../auth/credential-verifier.js'
 import {
@@ -100,7 +102,25 @@ function rawUpgrade(port: number, path: string, cookie: string): Promise<number>
   })
 }
 
-async function rig(options: { websocket: boolean; deny?: boolean }): Promise<Rig> {
+interface GateOptions {
+  /** Serve the endpoint with `deviceGate: 'live-media'`. */
+  readonly gated: boolean
+  /** Hand the handler the live-media deps (a gated endpoint without them is refused). */
+  readonly deps: boolean
+}
+
+const CAM = 31
+const gateLookup: DeviceScopeLookup = {
+  getAncestors: () => [],
+  getType: (id) => (id === CAM ? 'camera' : null),
+  getLocation: () => null,
+}
+
+async function rig(options: {
+  websocket: boolean
+  deny?: boolean
+  gate?: GateOptions
+}): Promise<Rig> {
   const seen: IncomingHttpHeaders[] = []
   const urls: string[] = []
   const addonSockets = new Set<WebSocket>()
@@ -124,6 +144,7 @@ async function rig(options: { websocket: boolean; deny?: boolean }): Promise<Rig
   const base = {
     prefix: 'ui',
     access: 'authenticated' as const,
+    ...(options.gate?.gated === true ? { deviceGate: 'live-media' as const } : {}),
     handler: (_req: unknown, res: { writeHead(n: number): { end(): void } }) => {
       res.writeHead(200).end()
     },
@@ -152,6 +173,14 @@ async function rig(options: { websocket: boolean; deny?: boolean }): Promise<Rig
     corsPolicy: policy(options.deny === true),
     tickets,
     logger: log,
+    ...(options.gate?.deps === true
+      ? {
+          liveMedia: {
+            lookup: gateLookup,
+            limiter: createRateLimiter({ windowMs: 60_000, max: 1000 }),
+          },
+        }
+      : {}),
   })
   const trpcUpgrades: string[] = []
   const hub = createServer()
@@ -202,6 +231,50 @@ const echo = (ws: WebSocket): Promise<string> =>
     ws.once('message', (d) => resolve(String(d)))
     ws.send('hi')
   })
+
+describe('addon websocket upgrade — a deviceGate plane (planning#1282)', () => {
+  const headers = { cookie: 'dominevo_session=good' }
+
+  it('upgrades a known camera for a caller the WebRTC check admits', async () => {
+    const r = await rig({ websocket: true, gate: { gated: true, deps: true } })
+    const { status, ws } = await connect(r.port, `/addon/dash/ui/${String(CAM)}/audio`, headers)
+    expect(status).toBe(101)
+    ws?.close()
+    expect(r.seen).toHaveLength(1)
+  })
+
+  it('answers 404 for an unknown camera and never reaches the addon', async () => {
+    const r = await rig({ websocket: true, gate: { gated: true, deps: true } })
+    const { status } = await connect(r.port, '/addon/dash/ui/999/audio', headers)
+    expect(status).toBe(404)
+    expect(r.seen).toHaveLength(0)
+    expect(r.warn).toHaveBeenCalledWith(
+      'live media: refused',
+      expect.objectContaining({ tags: { deviceId: 999 } }),
+    )
+  })
+
+  it('answers 404 for a path that names no camera', async () => {
+    const r = await rig({ websocket: true, gate: { gated: true, deps: true } })
+    const { status } = await connect(r.port, '/addon/dash/ui/audio', headers)
+    expect(status).toBe(404)
+    expect(r.seen).toHaveLength(0)
+  })
+
+  it('fails closed when the handler was built without the gate deps', async () => {
+    const r = await rig({ websocket: true, gate: { gated: true, deps: false } })
+    const { status } = await connect(r.port, `/addon/dash/ui/${String(CAM)}/audio`, headers)
+    expect(status).toBe(404)
+    expect(r.seen).toHaveLength(0)
+  })
+
+  it('an ungated plane is not asked about the camera', async () => {
+    const r = await rig({ websocket: true, gate: { gated: false, deps: true } })
+    const { status, ws } = await connect(r.port, '/addon/dash/ui/999/audio', headers)
+    expect(status).toBe(101)
+    ws?.close()
+  })
+})
 
 describe('addon websocket upgrade (D1133)', () => {
   it('an authenticated upgrade reaches the addon handler and echoes frames', async () => {

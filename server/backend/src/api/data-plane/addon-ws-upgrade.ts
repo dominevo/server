@@ -19,7 +19,9 @@ import {
   CALLER_USERNAME_HEADER,
   type IScopedLogger,
 } from '@dominevo/types'
-import { authorizeAddonBearer } from '../../auth/addon-route-auth.js'
+import { authorizeAddonBearer, gateLiveMediaPlane } from '../../auth/addon-route-auth.js'
+import type { RateLimiter } from '../../auth/auth-rate-limit.js'
+import type { DeviceScopeLookup } from '@dominevo/server/system'
 import type { CredentialVerifier } from '../../auth/credential-verifier.js'
 import type { SocketTicketStore } from '../../auth/socket-ticket-store.js'
 import { SESSION_COOKIE } from '../../auth/session-cookie.js'
@@ -34,6 +36,14 @@ export interface AddonWsUpgradeDeps {
   /** One-shot tickets a web client off the hub's origin opens a socket with (planning#1247). */
   readonly tickets: SocketTicketStore
   readonly logger: IScopedLogger
+  /**
+   * What a `deviceGate: 'live-media'` endpoint is judged with (planning#1282): the same lookup and
+   * bucket the HTTP path uses. Absent, a gated endpoint is refused rather than served ungated.
+   */
+  readonly liveMedia?: {
+    readonly lookup: DeviceScopeLookup
+    readonly limiter: RateLimiter
+  }
 }
 
 /** `true` when the upgrade is an addon one and this branch took it over. */
@@ -184,6 +194,7 @@ export function createAddonWsUpgradeHandler(deps: AddonWsUpgradeDeps): AddonWsUp
           access: endpoint.access,
           share: endpoint.share ?? [],
           ...(endpoint.feature !== undefined ? { feature: endpoint.feature } : {}),
+          ...(endpoint.deviceExtension === true ? { deviceExtension: true } : {}),
         },
         facts: requestFacts(request),
         logger,
@@ -192,6 +203,32 @@ export function createAddonWsUpgradeHandler(deps: AddonWsUpgradeDeps): AddonWsUp
         const line = auth.status === 401 ? '401 Unauthorized' : '403 Forbidden'
         refuse(logger, socket, line, auth.error, addonId)
         return
+      }
+      if (endpoint.deviceGate !== undefined) {
+        // The same per-request device check as the HTTP path: 404 for a refusal and for an
+        // unknown camera alike, a 429 when the credential's bucket is spent.
+        const live =
+          deps.liveMedia === undefined
+            ? ({ ok: false, status: 404 } as const)
+            : gateLiveMediaPlane({
+                deviceGate: endpoint.deviceGate,
+                principal: auth.principal,
+                rest: match.rest,
+                lookup: deps.liveMedia.lookup,
+                limiter: deps.liveMedia.limiter,
+                logger,
+                addonId,
+              })
+        if (live !== null && !live.ok) {
+          refuse(
+            logger,
+            socket,
+            live.status === 429 ? '429 Too Many Requests' : '404 Not Found',
+            'live media gate refused the upgrade',
+            addonId,
+          )
+          return
+        }
       }
       if (auth.shareHeaders !== null) Object.assign(principalHeaders, auth.shareHeaders)
       if (auth.principal.username !== '') {
