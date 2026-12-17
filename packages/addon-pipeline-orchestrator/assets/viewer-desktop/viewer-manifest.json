@@ -1,5 +1,5 @@
 {
-  "version": "0.1.134",
+  "version": "0.1.135",
   "bridgeContract": 1,
   "files": [
     {
@@ -78,9 +78,9 @@
       "sha256": "600fab8c2bc1d16d3ed229872dd999455a8417196d6af2d05a429e842cb68471"
     },
     {
-      "path": "_expo/static/js/web/__common-57fe2d501f20804629610627f4c8d261.js",
-      "size": 16705219,
-      "sha256": "b59f143bb96d9494d94695ca432a548fe7c826fd3d1be98deee24c2ad907b4db"
+      "path": "_expo/static/js/web/__common-66fc7d3d6331c6b2c728ccba4bf51367.js",
+      "size": 16705453,
+      "sha256": "eb3086add445963b4ba1a90e02ba586ce9c3506aa06ebc4b4fe6d349c918e060"
     },
     {
       "path": "_expo/static/js/web/__expo-metro-runtime-ed4c1cfa6193d76fc294130e42bd1916.js",
@@ -223,14 +223,14 @@
       "sha256": "5c907b1d82ebe64d7e76b9ad293be43e7c59abd89a2d5a044f7b593196228954"
     },
     {
-      "path": "_expo/static/js/web/index-97df87b790afdc86eb507ce4921b48d0.js",
-      "size": 1262310,
-      "sha256": "2dc44fdc5ae04b1ac44fd014a221628bfe3d1048aeee59f8c43340da12a1b22c"
-    },
-    {
       "path": "_expo/static/js/web/index-afe99b94a4a53cecee01ab09ead44a94.js",
       "size": 598,
       "sha256": "36e345887a9b079317e21f48fa9b22e36aca1a1ef70a660f24c66367733eeb54"
+    },
+    {
+      "path": "_expo/static/js/web/index-d5557820de67320500dfa40d4dae203a.js",
+      "size": 1262310,
+      "sha256": "545b8486094869bdc712e5b2eb5377be86855125afd81832790a0a2c5470860b"
     },
     {
       "path": "_expo/static/js/web/index-dd14b2bbd7f694d45782d68ec57e0d4a.js",
@@ -665,7 +665,7 @@
     {
       "path": "index.html",
       "size": 4426,
-      "sha256": "fb7ce8ad7293c4f1a2408ad7d799a19e913f828463c6eceadeb0bbd14680049b"
+      "sha256": "3a9d0ddcf3f681f3b5ad5a3f38c62c8ec668eea151520a402bc38cf1236b5b9e"
     },
     {
       "path": "index.template.html",
@@ -690,7 +690,7 @@
     {
       "path": "native-release.json",
       "size": 181,
-      "sha256": "6e346c9d4bed17a23bad03b1263da84bd6a61ce3e9152c068a08b9923994844f"
+      "sha256": "16ea383036b9b454fd7c881f4fe86015f879d520a2c5252dc33360337b3c3612"
     }
   ]
 }
