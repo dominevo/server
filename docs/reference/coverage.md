@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**283 units · 10800 source files · 277 units claimed by at least one document (10781 files).**
+**282 units · 10707 source files · 276 units claimed by at least one document (10688 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -35,7 +35,6 @@ it never describes how the thing works, and it is never re-verified.
 | `server/backend/src/api` | 113 | `api-surface` | `architecture/authentication.md`, `decisions/adr-0892-one-token-format-permissions-are-scopes-and-one-verifier-and-one-matcher-decide-every-request.md`, `decisions/adr-0895-there-is-one-token-and-no-other-bearer-format-a-share-link-is-a-token-and-only-a-login-session-becomes-a-session.md`, +83 more, 9 ADRs | 2026-12-15 |
 | `packages/types/src/device` | 106 | `device-model` | `architecture/device-model.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1023-a-device-hero-is-one-model-with-a-look-per-type-and-role.md`, +47 more, 1 ADR | 2026-12-10 |
 | `packages/cli/src/mcp` | 95 | `tooling` | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `architecture/assisted-setup-mcp.md`, `decisions/adr-1179-a-camera-password-reaches-the-hub-at-creation-through-the-local-drop-file-and-one-confirmation-covers-a-batch.md`, +7 more | 2026-12-07 |
-| `packages/addon-admin-ui/src/rn-app` | 91 | `admin-ui` | `architecture/native-apps.md` _(covers)_, `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, +3 more | 2026-12-15 |
 | `packages/addon-pipeline-orchestrator` | 87 | `pipeline-orchestration`, `zones` | `decisions/adr-1013-one-instance-model.md`, `architecture/inference-devices.md`, `decisions/adr-0650-a-detail-step-the-elected-device-cannot-run-is-delegated-within-the-node.md`, +60 more, 13 ADRs | 2026-12-10 |
 | `packages/addon-provider-reolink` | 81 | `device-providers` | `addons/addon-provider-reolink.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +24 more, 2 ADRs | 2026-11-26 |
 | `packages/addon-admin-ui/src/lib` | 79 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +21 more, 1 ADR | 2026-12-10 |
@@ -193,7 +192,6 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/types/src/keychain` | 6 | `secrets` | `architecture/secrets-keychain.md` _(covers)_, `decisions/adr-0787-a-secret-field-stores-a-keychain-marker-and-the-value-lives-in-the-keychain.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, +1 more | 2026-10-18 |
 | `packages/types/src/vendor-login-proxy` | 6 | — | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0955-vendor-sign-in-through-a-hub-login-proxy-the-vendor-page-opens-under-the-hub-and-the-addon-says-when-it-is-done.md` | — |
 | `packages/addon-admin-ui/src/modules` | 5 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-12-10 |
-| `packages/addon-admin-ui/src/server` | 5 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +4 more | 2026-12-15 |
 | `packages/addon-export-alexa/src/access` | 5 | `ecosystem-exports` | `addons/addon-export-alexa.md` _(covers)_, `decisions/adr-0767-an-alexa-link-reaches-only-what-the-linking-user-may-reach.md`, `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, +4 more, 2 ADRs | 2026-08-26 |
 | `packages/addon-export-alexa/src/egress` | 5 | `ecosystem-exports` | `addons/addon-export-alexa.md` _(covers)_, `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, `decisions/adr-1013-one-instance-model.md`, +3 more, 3 ADRs | 2026-08-26 |
 | `packages/addon-export-alexa/src/state-reports` | 5 | `ecosystem-exports` | `addons/addon-export-alexa.md` _(covers)_, `decisions/adr-0776-alexa-state-changes-are-reported-proactively-from-device-state-changed.md`, `decisions/adr-0869-the-alexa-export-maps-caps-through-one-adapter-registry-covers-first-and-shapes-its-reports.md`, +5 more, 2 ADRs | 2026-08-26 |
@@ -217,6 +215,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/ui-library/src/hotkeys` | 4 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +2 more | 2026-12-10 |
 | `packages/ui-library/src/i18n` | 4 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +2 more | 2026-12-10 |
 | `packages/ui-library/src/icons` | 4 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +2 more | 2026-12-10 |
+| `packages/addon-admin-ui/src/server` | 3 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +3 more | 2026-12-10 |
 | `packages/addon-export-alexa/src/snapshots` | 3 | `ecosystem-exports` | `addons/addon-export-alexa.md` _(covers)_, `decisions/adr-0773-alexa-snapshots-are-signed-ten-minute-token-checked-urls-behind-an-integration-switch.md`, `decisions/adr-0968-an-exporter-may-expose-actions-and-notification-targets-as-list-entries-beside-devices.md`, +4 more, 2 ADRs | 2026-08-26 |
 | `packages/addon-net-tools/src/shared` | 3 | — | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1156-a-network-host-is-reached-from-a-node-with-a-sign-in-the-hub-resolved-and-a-host-key-the-operator-confirmed.md`, `decisions/adr-1170-net-tools-hosts-are-private-to-their-owner-and-reached-through-a-feature-grant.md`, +1 more | — |
 | `packages/addon-pipeline/src/durable` | 3 | `storage` | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0185-a-forked-addons-settings-row-holds-config-not-a-workload.md`, `design/2026-08-29-recorder-heap-what-is-retained.md` _(covers)_, +1 more | 2026-08-30 |

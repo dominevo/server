@@ -17,20 +17,6 @@ export default defineConfig({
   resolve: {
     alias: [
       {
-        find: /^react-native$/,
-        replacement: path.join(
-          repoRoot,
-          'packages/addon-admin-ui/src/rn-app/__tests__/host-stubs/react-native.ts',
-        ),
-      },
-      {
-        find: /^@dominevo\/viewer-kit$/,
-        replacement: path.join(
-          repoRoot,
-          'packages/addon-admin-ui/src/rn-app/__tests__/host-stubs/viewer-kit.ts',
-        ),
-      },
-      {
         find: /^@dominevo\/types\/device-template-catalogue$/,
         replacement: path.join(repoRoot, 'packages/types/src/device-template-catalogue.ts'),
       },
@@ -69,11 +55,6 @@ export default defineConfig({
       {
         find: '@dominevo/ui-library/headless/testing',
         replacement: path.join(repoRoot, 'packages/ui-library/src/headless/testing.ts'),
-      },
-      {
-        // The entry the native Admin app imports: no React-web, no DOM.
-        find: /^@dominevo\/ui-library\/headless$/,
-        replacement: path.join(repoRoot, 'packages/ui-library/src/headless/index.ts'),
       },
       {
         find: '@dominevo/ui-library/testing',

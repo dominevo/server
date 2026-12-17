@@ -8,8 +8,6 @@ covers:
   - packages/viewer-kit/index.d.ts
   - packages/addon-net-tools/src/app-source.ts
   - packages/addon-net-tools/src/rn-app/**
-  - packages/addon-admin-ui/src/server/admin-native-app.ts
-  - packages/addon-admin-ui/src/rn-app/**
   - server/backend/src/api/static/addon-asset-response.ts
   - scripts/check-viewer-kit-parity.ts
 last-verified: 2026-12-15
@@ -307,7 +305,7 @@ runs that source. There is no second copy. Why each step exists:
   its single-file one is bundled file by file, so an app that imports two functions of
   `@dominevo/types` does not carry the whole of it. A value import that reaches a module with a
   heavy dependency of its own (a schema library, the capability catalogue) still brings that in:
-  the Admin app's bundle spec refuses a schema library by name.
+  keep such an import out of an app's bundle.
 
 ## Host API versioning
 
@@ -370,41 +368,6 @@ runs that source. There is no second copy. Why each step exists:
   under 720 px and a side list from it.
 - In this repo: `npm run test:related -- packages/develop/src/rn-plugin` for the build, the addon's own
   specs for the app, and `npx tsx scripts/check-viewer-kit-parity.ts` after a kit change.
-
-## The Admin app
-
-The native Admin app (`packages/addon-admin-ui/src/rn-app`, planning#1178) is an rn-plugin the
-admin-ui addon declares NEXT TO its web Admin app, as a second `app-source` entry
-(`admin-native`, `src/server/admin-native-app.ts`), not in its place. An entry has no fallback and
-the hub does not know which host API the asking viewer speaks: replacing the web entry would leave
-a viewer below host API 5 with no Admin at all. With two entries that viewer shows "update the app"
-on the native one and keeps opening the web Admin from the other. Both are `adminOnly`.
-
-- **Sections.** `src/rn-app/sections/registry.ts` is the one place a section is wired: a
-  `sections/<Name>Section.tsx`, its screens in a folder of its own (`home/`), its strings in
-  `i18n/strings/<id>.ts` with every key prefixed by the section id. Shared pieces live in `shared/`:
-  `useAdminRead` (a cap read parsed into `pending | error | ready`, never an empty list for an
-  unanswered query), `ReadGate` (skeleton, error with Retry, stale note), `Screen`, `usePushedScreen`.
-- **Settings forms.** A form the hub serves (an integration's, a device's merged settings) is
-  planned, validated and written by the shared settings-form engine, imported only from
-  `@dominevo/ui-library/headless`; the kit's `FormSheet` draws it. `forms/` is the seam:
-  `native-fields.ts` says which kit field draws a kind and how its text becomes a value,
-  `sheet-model.ts` what a sheet shows and leaves out (named, never dropped), and
-  `SettingsFormSheet.tsx` holds the draft. Nothing is written before Save, not even a field the web
-  saves at once; a Save sends only what changed, and a refused one keeps the sheet and says why.
-  A device's Config tab (`devices/detail/`) shows the sections the web Config tab shows, one sheet
-  per section, written through `deviceManager.updateDeviceFieldsBatch`.
-- **Preview loop.** Build and deploy the addon to the DEV hub, then open the viewer's web build from
-  viewer main (host API 5) against that hub:
-
-  ```bash
-  npm run build -w packages/addon-admin-ui
-  dominevo deploy packages/addon-admin-ui -s https://<dev-hub>:4443
-  ```
-
-  The app is in the drawer as "Admin app" for an administrator. A hub whose `dist/rn-app` is not
-  built declares only the web Admin; a rebuilt bundle changes `entry.version`, so the viewer fetches
-  it again without a package version bump.
 
 ## A live picture without WebRTC
 

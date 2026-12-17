@@ -59,7 +59,7 @@
   },
   "scripts": {
     "dev": "vite --port 3001",
-    "build": "vite build && vite build -c vite.lib.config.ts && tsx ../../scripts/build-rn-plugin.ts src/rn-app/index.tsx dist/rn-app",
+    "build": "vite build && vite build -c vite.lib.config.ts",
     "build:addon": "tsup",
     "preview": "vite preview",
     "test": "vitest run",
@@ -75,7 +75,6 @@
     "@dominevo/sdk": "*",
     "@dominevo/types": "*",
     "@dominevo/ui-library": "*",
-    "@dominevo/viewer-kit": "*",
     "@module-federation/runtime": "^2.4.0",
     "@module-federation/vite": "^1.16.9",
     "@monaco-editor/react": "^4.7.0",

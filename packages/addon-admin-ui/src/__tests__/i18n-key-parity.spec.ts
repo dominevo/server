@@ -22,8 +22,7 @@ type Catalogue = { readonly [k: string]: Catalogue | string }
 const SRC = path.resolve(__dirname, '..')
 /** The shared composites resolve their words through the host: their keys live in these catalogues too. */
 const UI_LIBRARY_SRC = path.resolve(__dirname, '../../../ui-library/src')
-/** `rn-app` is the native Admin app: it ships its own catalogue and its own parity spec (`rn-app/__tests__`). */
-const SKIP = /(\.spec\.|\.test\.|\.stories\.|__tests__|node_modules|[\\/]rn-app(?:[\\/]|$))/
+const SKIP = /(\.spec\.|\.test\.|\.stories\.|__tests__|node_modules)/
 const KEY_CALL = /(?<![A-Za-z0-9_$])t\(\s*['"`]([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)['"`]/g
 /** `<Trans i18nKey="a.b">`, `<UiTrans uiKey="a.b">` and data tables that store a key (`labelKey: 'a.b'`). */
 const KEY_PROP =
