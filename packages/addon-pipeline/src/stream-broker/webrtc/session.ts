@@ -42,6 +42,12 @@ import type {
 } from './werift-types.js'
 
 /** A trickle ICE candidate exchanged over the signaling channel. */
+/** One RTP payload of a packetized access unit, with its marker bit. */
+export interface VideoRtpItem {
+  readonly payload: Buffer
+  readonly marker: boolean
+}
+
 export interface IceCandidatePayload {
   candidate: string
   sdpMid: string | null
@@ -978,6 +984,9 @@ export class AdaptiveSession {
   /** Throttle: minimum interval between PLI-triggered keyframe re-sends (ms). */
   private static readonly PLI_RESEND_COOLDOWN_MS = 500
   private lastPliResendAt = 0
+  /** Keyframe re-send bookkeeping for the receiver-report / re-send log pair. */
+  private keyframeResendsTotal = 0
+  private lastKeyframeResendAt = 0
   /** Minimum interval between two "PLI refused while recorded owns the
    *  track" lines; the refusals in between are counted into the next one. */
   private static readonly RECORDED_PLI_LOG_INTERVAL_MS = 10_000
@@ -2855,7 +2864,10 @@ export class AdaptiveSession {
         const reports = rtcp?.reports
         if (!reports || reports.length === 0) return
         const mine = reports.find((r) => r.ssrc === sender.ssrc) ?? reports[0]
-        if (mine) this.lastRr = mine
+        if (mine) {
+          this.lastRr = mine
+          this.logReceiverReport(mine)
+        }
         if (this.rrSink && mine) {
           this.rrSink({
             packetsLost: mine.packetsLost ?? mine.cumulativeLost ?? 0,
@@ -2940,6 +2952,33 @@ export class AdaptiveSession {
     }
   }
 
+  /**
+   * One line per incoming RTCP receiver report. The 3 s `webrtc loss` poll
+   * samples `lastRr` and throttles itself; this line is the raw sequence, so
+   * Loki can order each report against the `re-sending cached keyframe` lines
+   * (`resendsTotal`, `sinceLastResendMs`) and show whether the loss jump
+   * starts before or after the first re-send.
+   */
+  private logReceiverReport(rr: WeriftReceiverReport): void {
+    const fractionLost = rr.fractionLost ?? 0
+    this.logger.info('webrtc receiver report', {
+      tags: { deviceId: this.deviceId },
+      meta: {
+        sessionId: this.sessionId,
+        consumerKind: this.consumerKind,
+        fractionLost,
+        lossPct: Math.round((fractionLost / 256) * 100),
+        cumulativeLost: rr.packetsLost ?? rr.cumulativeLost ?? 0,
+        highestSequence: rr.highestSequence ?? 0,
+        jitterMs: Math.round((rr.jitter ?? 0) / 90),
+        rtpPacketsSent: this.rtpPacketsSent,
+        resendsTotal: this.keyframeResendsTotal,
+        sinceLastResendMs:
+          this.lastKeyframeResendAt === 0 ? -1 : Date.now() - this.lastKeyframeResendAt,
+      },
+    })
+  }
+
   private handlePli(): void {
     const now = Date.now()
     this.pliReceivedTotal += 1
@@ -3020,14 +3059,22 @@ export class AdaptiveSession {
       return
     }
 
+    const resendPackets = this.packetizeNals(this.lastKeyframeNals, this.negotiatedCodec).length
     this.logger.info('PLI received — re-sending cached keyframe', {
+      tags: { deviceId: this.deviceId },
       meta: {
         phase: 'session',
         sessionId: this.sessionId,
         nals: this.lastKeyframeNals.length,
         totalBytes: this.lastKeyframeNals.reduce((s, n) => s + n.length, 0),
+        packets: resendPackets,
+        mode: 'burst',
+        sinceLastResendMs: this.lastKeyframeResendAt === 0 ? -1 : now - this.lastKeyframeResendAt,
+        resendsTotal: this.keyframeResendsTotal + 1,
       },
     })
+    this.keyframeResendsTotal += 1
+    this.lastKeyframeResendAt = now
     // Stamp with a CURRENT send-time RTP timestamp (not the cached
     // keyframe's old ts): a resend carrying a past timestamp arrives
     // out-of-order and the receiver discards it, which would perpetuate
@@ -4171,12 +4218,22 @@ export class AdaptiveSession {
     // sendPkt so werift's offsets are set when that packet goes out.
     this.maybeRebaseRtp((this.videoSeqNum + 1) & 0xffff, rtpTs)
 
+    for (const item of this.packetizeNals(nals, codec)) sendPkt(item.payload, item.marker)
+  }
+
+  /**
+   * Packetize one access unit's NALs into RTP payloads: single-NAL packets for
+   * what fits, FU-A (H.264) / FU (H.265) fragments for what does not. The
+   * marker is set on the last packet of the access unit. Pure — no sender.
+   */
+  private packetizeNals(nals: Buffer[], codec: VideoCodec): VideoRtpItem[] {
+    const items: VideoRtpItem[] = []
     for (let i = 0; i < nals.length; i++) {
       const nal = nals[i]!
       const isLastNal = i === nals.length - 1
 
       if (nal.length <= AdaptiveSession.MAX_RTP_PAYLOAD) {
-        sendPkt(nal, isLastNal)
+        items.push({ payload: nal, marker: isLastNal })
       } else if (codec === 'H265') {
         // H.265 FU fragmentation (RFC 7798 §4.4.3)
         // NAL header is 2 bytes: [F|type(6)|layerId_hi(1)] [layerId_lo(5)|tid(3)]
@@ -4204,7 +4261,7 @@ export class AdaptiveSession {
           fragment[2] = fuHeader
           nalBody.copy(fragment, 3, offset, end)
 
-          sendPkt(fragment, isLastNal && isLast)
+          items.push({ payload: fragment, marker: isLastNal && isLast })
           offset = end
           isFirst = false
         }
@@ -4231,12 +4288,13 @@ export class AdaptiveSession {
           fragment[1] = fuHeader
           nalBody.copy(fragment, 2, offset, end)
 
-          sendPkt(fragment, isLastNal && isLast)
+          items.push({ payload: fragment, marker: isLastNal && isLast })
           offset = end
           isFirst = false
         }
       }
     }
+    return items
   }
 
   /**
