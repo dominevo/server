@@ -11660,6 +11660,60 @@ export function createCapRouter_notificationGroups(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.presets(methodInput as any)
       }),
+    requestImageUpload: protectedProcedure
+      .input(notificationGroupsCapability.methods.requestImageUpload.input.loose())
+      .output(notificationGroupsCapability.methods.requestImageUpload.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-groups', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.requestImageUpload(methodInput as any)
+      }),
+    importImageUrl: protectedProcedure
+      .input(notificationGroupsCapability.methods.importImageUrl.input.loose())
+      .output(notificationGroupsCapability.methods.importImageUrl.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-groups', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.importImageUrl(methodInput as any)
+      }),
+    setImage: protectedProcedure
+      .input(notificationGroupsCapability.methods.setImage.input.loose())
+      .output(notificationGroupsCapability.methods.setImage.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-groups', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setImage(methodInput as any)
+      }),
+    setImageCrop: protectedProcedure
+      .input(notificationGroupsCapability.methods.setImageCrop.input.loose())
+      .output(notificationGroupsCapability.methods.setImageCrop.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-groups', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setImageCrop(methodInput as any)
+      }),
+    setImageFromPreset: protectedProcedure
+      .input(notificationGroupsCapability.methods.setImageFromPreset.input.loose())
+      .output(notificationGroupsCapability.methods.setImageFromPreset.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-groups', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setImageFromPreset(methodInput as any)
+      }),
+    clearImage: protectedProcedure
+      .input(notificationGroupsCapability.methods.clearImage.input.loose())
+      .output(notificationGroupsCapability.methods.clearImage.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-groups', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.clearImage(methodInput as any)
+      }),
   })
 }
 

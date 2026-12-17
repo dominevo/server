@@ -417,6 +417,21 @@ describe('send', () => {
     expect(withoutImage).toMatchObject({ bi: 'glyph:home' })
   })
 
+  it('a face whose image is an artifact says bi = artifact:<id>, never asset: (planning#1259 S2.3c)', async () => {
+    await world.service.registerPush(registerInput())
+    await world.service.send(DEVICE, message, {
+      id: 'group:grp-1',
+      name: 'Famiglia',
+      glyph: 'home',
+      color: '#8B5CF6',
+      image: { artifactId: 'art_AAAAAAAAAAAAAAAAAAAAAA' },
+    })
+    const [opened] = world.relay.send.mock.calls.map((call) =>
+      openEnvelope(call[0].payload.e, key.privateKey),
+    )
+    expect(opened).toMatchObject({ bi: 'artifact:art_AAAAAAAAAAAAAAAAAAAAAA' })
+  })
+
   it.each([
     'system',
     'home',

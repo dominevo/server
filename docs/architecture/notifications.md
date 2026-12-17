@@ -5102,11 +5102,20 @@ surface; it replaces what `notification-buckets.sendMessage` and `history` were 
 - Each post is recorded (`notification-group-posts`, audit, 30 days) with every member's outcome.
   `history({ groupId?, since?, until?, limit })` reads them newest first (administrator).
 - `presets()` is the look catalogue (`group-presets.ts`: id, name, glyph, colour, family). Data, not
-  code; images are a later slice.
+  code. A preset may name a shipped `asset`, imported as an artifact when a group takes it.
 - The delivery History (`nc.listHistory`, `getHistory`) merges group posts for a reader who asked
   for every user's, as a `group-post` row whose `bucketPost` block holds the group and the members.
 - The bucket path (`notification-buckets`, its limiter, post store and external-post mapper) is
   unchanged beside it until S2.5b removes it.
+
+### A group's look image is an artifact ([D1196](../decisions/adr-1196-a-notifier-groups-look-image-is-two-artifacts-written-commit-first-config-second-delete-last.md))
+
+`requestImageUpload` / `importImageUrl` stage the original under the group's owner record
+(`core-notifier`, `notifier-group-image`, group id; read `signed-in`); `setImage` / `setImageCrop` /
+`setImageFromPreset` cut the derived square and store `image: { artifactId, original: { artifactId,
+crop } }`; `clearImage` and a group delete empty the record. Administrator only until S2.6. The push
+carries `bi = artifact:<id>`; the legacy `{hash, mime}` is still read (`asset:<hash>`) until S2.5b.
+The boot reconcile deletes committed artifacts a group does not reference, after a second read.
 
 ## A notifier GROUP answers inside its caller's bound (planning#1177, D1071)
 

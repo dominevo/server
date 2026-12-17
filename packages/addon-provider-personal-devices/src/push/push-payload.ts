@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto'
 import {
   type AttachmentMediaType,
   type BucketGlyph,
-  type BucketImage,
-  bucketImagePushRef,
+  type FaceImage,
+  faceImagePushRef,
   NOTIFICATION_CATEGORY_SPECS,
   type NotificationCategory,
   type NotificationSchema,
@@ -70,8 +70,8 @@ export interface BucketPushIdentity {
   readonly name: string
   /** Absent: the face has no icon, and the phone draws the sender's initials. */
   readonly glyph?: BucketGlyph
-  /** An image drawn in place of the glyph (planning#1281); the push says `asset:<hash>`. */
-  readonly image?: BucketImage
+  /** An image drawn in place of the glyph: `artifact:<id>` for an artifact, `asset:<hash>` for the legacy one. */
+  readonly image?: FaceImage
   readonly color: string
   readonly subtitle?: string
 }
@@ -80,7 +80,7 @@ export interface BucketPushIdentity {
 export function bucketIconRef(
   face: Pick<BucketPushIdentity, 'glyph' | 'image'>,
 ): string | undefined {
-  if (face.image !== undefined) return bucketImagePushRef(face.image)
+  if (face.image !== undefined) return faceImagePushRef(face.image)
   return face.glyph === undefined ? undefined : `glyph:${face.glyph}`
 }
 
@@ -419,7 +419,14 @@ export function shrinkingSteps(
         ]),
     step(
       'no-push-meta',
-      [...noAtt, 'every action', 'tap url', 'body past 200 chars', 'bucket look', 'sentAt/ttl/kind/asleep'],
+      [
+        ...noAtt,
+        'every action',
+        'tap url',
+        'body past 200 chars',
+        'bucket look',
+        'sentAt/ttl/kind/asleep',
+      ],
       make({
         body: body.slice(0, 200),
         att: [],
@@ -431,7 +438,15 @@ export function shrinkingSteps(
     ),
     step(
       'no-media-list',
-      [...noAtt, 'every action', 'tap url', 'body past 200 chars', 'bucket look', 'push meta', 'media list'],
+      [
+        ...noAtt,
+        'every action',
+        'tap url',
+        'body past 200 chars',
+        'bucket look',
+        'push meta',
+        'media list',
+      ],
       make({
         body: body.slice(0, 200),
         att: [],

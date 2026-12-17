@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1473 shared schemas.**
+**1480 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -442,6 +442,10 @@ Enum: `"admin" \| "user"`
 - `verifyMs`: `number`
 - `takenAt`: `number`
 - `databaseId?`: `DataStoreDatabaseSchema`
+
+### `ArtifactImageRefSchema`
+
+- `artifactId`: `string`
 
 ### `AttachmentMediaTypeSchema`
 
@@ -3153,6 +3157,11 @@ Enum: `"ok" \| "missing" \| "foreign" \| "unavailable"`
 - `label`: `string`
 - `path`: `string`
 
+### `FaceImageSchema`
+
+- `ArtifactImageRefSchema`
+- `BucketImageSchema`
+
 ### `FailureContributionSchema`
 
 - `family`: `string`
@@ -3502,6 +3511,25 @@ Enum: `"replace" \| "add"`
 
 - `results`: `GroupCommandResultSchema[]`
 
+### `GroupImageImportResultSchema`
+
+- `{ ok: true; artifact: { id: string; owner: { addonId: string; kind: string; recordId: string }; mime: "image/png" \| "image/jpeg" \| "image/webp"; sizeBytes: number; sha256: string; width?: number; height?: number; read: { kind: "signed-in" } \| { kind: "users"; userIds: string[] }; state: "staged" \| "committed"; createdBy: string; createdAt: number } }`
+- `{ ok: false; reason: GroupImageRefusalSchema; detail?: string }`
+
+### `GroupImageRefusalSchema`
+
+Enum: `"too-large" \| "empty" \| "not-an-image" \| "unsupported-format" \| "too-many-for-owner" \| "unknown-source" \| "not-yours" \| "bad-crop" \| "result-too-large" \| "url-not-https" \| "url-invalid" \| "url-refused-target" \| "url-too-many-redirects" \| "url-unreachable" \| "url-not-an-image" \| "ticket-refused" \| "user-required" \| "no-image" \| "not-this-groups" \| "unknown-preset" \| "preset-has-no-image"`
+
+### `GroupImageSetResultSchema`
+
+- `{ ok: true; image: { artifactId: string; original: { artifactId: string; crop: {…} } } \| null }`
+- `{ ok: false; reason: GroupImageRefusalSchema; detail?: string }`
+
+### `GroupImageUploadResultSchema`
+
+- `{ ok: true; ticket: string; path: string; expiresAt: number }`
+- `{ ok: false; reason: GroupImageRefusalSchema }`
+
 ### `GroupLookPresetSchema`
 
 - `id`: `string`
@@ -3509,6 +3537,7 @@ Enum: `"replace" \| "add"`
 - `glyph`: `BucketGlyphSchema`
 - `color`: `string`
 - `family`: `"service" \| "dominevo"`
+- `asset?`: `string`
 
 ### `GroupMemberOutcomeSchema`
 
@@ -6905,7 +6934,7 @@ Enum: `"alarm" \| "detections" \| "home" \| "media" \| "system"`
 - `id`: `string`
 - `name`: `string`
 - `glyph?`: `BucketGlyphSchema`
-- `image?`: `BucketImageSchema`
+- `image?`: `FaceImageSchema`
 - `color`: `string`
 
 ### `NotificationFormatSchema`
@@ -6918,6 +6947,10 @@ Enum: `"text" \| "markdown" \| "html"`
 - `since?`: `number`
 - `until?`: `number`
 - `limit?`: `number = 100`
+
+### `NotificationGroupImageTargetSchema`
+
+- `groupId`: `string`
 
 ### `NotificationGroupPostInputSchema`
 

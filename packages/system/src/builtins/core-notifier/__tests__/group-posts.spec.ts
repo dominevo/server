@@ -22,6 +22,18 @@ import { groupPostRecordKinds } from '../group-post-records.js'
 import { GroupPostStore } from '../group-post-store.js'
 import { createNotificationGroupsProvider } from '../group-posts-provider.js'
 import { GroupSendLimiter } from '../group-send-limiter.js'
+import type { GroupImageService } from '../group-image.js'
+
+const NO_IMAGES: GroupImageService = {
+  requestUpload: async () => ({ ok: false, reason: 'no-image' }),
+  importUrl: async () => ({ ok: false, reason: 'no-image' }),
+  setImage: async () => ({ ok: false, reason: 'no-image' }),
+  setCrop: async () => ({ ok: false, reason: 'no-image' }),
+  setFromPreset: async () => ({ ok: false, reason: 'no-image' }),
+  clear: async () => ({ ok: true, image: null }),
+  release: async () => undefined,
+  reconcile: async () => undefined,
+}
 import { MemberLedger } from '../member-ledger.js'
 
 const warn = vi.fn()
@@ -86,6 +98,7 @@ async function setup(options: { burst?: number; senderBurst?: number; groups?: T
     posts,
     limiter: new GroupSendLimiter({ burst: options.burst ?? 5, refillMs: 60_000 }),
     senderLimiter: new GroupSendLimiter({ burst: options.senderBurst ?? 50, refillMs: 60_000 }),
+    images: NO_IMAGES,
     now: () => 5_000,
     newId: () => `post-${++n}`,
     logger,

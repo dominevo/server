@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**248 capabilities · 1824 methods.**
+**248 capabilities · 1830 methods.**
 
 ## Method index
 
@@ -1016,6 +1016,12 @@
 | `notificationGroups.post` | mutation | protected | notification-groups |
 | `notificationGroups.history` | query | protected | notification-groups |
 | `notificationGroups.presets` | query | protected | notification-groups |
+| `notificationGroups.requestImageUpload` | mutation | protected | notification-groups |
+| `notificationGroups.importImageUrl` | mutation | protected | notification-groups |
+| `notificationGroups.setImage` | mutation | protected | notification-groups |
+| `notificationGroups.setImageCrop` | mutation | protected | notification-groups |
+| `notificationGroups.setImageFromPreset` | mutation | protected | notification-groups |
+| `notificationGroups.clearImage` | mutation | protected | notification-groups |
 | `notificationOutput.listTargetKinds` | query | protected | notification-output |
 | `notificationOutput.discoverTargets` | query | admin | notification-output |
 | `notificationOutput.probeTargetConfig` | mutation | admin | notification-output |
@@ -4477,7 +4483,7 @@
 
 ### `notification-groups` → `notificationGroups.*`
 
-- **Source:** `packages/types/src/capabilities/notification-groups.cap.ts:33`
+- **Source:** `packages/types/src/capabilities/notification-groups.cap.ts:41`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationGroupsProvider`
@@ -4487,6 +4493,12 @@
 | post | `notificationGroups.post` | mutation | protected | `NotificationGroupPostInputSchema` | `GroupSendSummarySchema` |
 | history | `notificationGroups.history` | query | protected | `NotificationGroupHistoryInputSchema` | `{ posts: GroupPostSchema[] }` |
 | presets | `notificationGroups.presets` | query | protected | `{}` | `{ presets: GroupLookPresetSchema[] }` |
+| requestImageUpload | `notificationGroups.requestImageUpload` | mutation | protected | `NotificationGroupImageTargetSchema` | `GroupImageUploadResultSchema` |
+| importImageUrl | `notificationGroups.importImageUrl` | mutation | protected | `{ groupId: string; url: string }` | `GroupImageImportResultSchema` |
+| setImage | `notificationGroups.setImage` | mutation | protected | `{ groupId: string; artifactId: string; crop: { x: number; y: number; size: number } }` | `GroupImageSetResultSchema` |
+| setImageCrop | `notificationGroups.setImageCrop` | mutation | protected | `{ groupId: string; crop: { x: number; y: number; size: number } }` | `GroupImageSetResultSchema` |
+| setImageFromPreset | `notificationGroups.setImageFromPreset` | mutation | protected | `{ groupId: string; presetId: string }` | `GroupImageSetResultSchema` |
+| clearImage | `notificationGroups.clearImage` | mutation | protected | `NotificationGroupImageTargetSchema` | `GroupImageSetResultSchema` |
 
 ### `notification-output` → `notificationOutput.*`
 

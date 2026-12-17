@@ -11,6 +11,7 @@ import {
 } from '@dominevo/types'
 import { groupError } from './group-errors.js'
 import { groupPostNotification } from './group-post.js'
+import type { GroupImageService } from './group-image.js'
 import { GROUP_LOOK_PRESETS } from './group-presets.js'
 import type { GroupPostStore } from './group-post-store.js'
 import type { GroupSendLimiter } from './group-send-limiter.js'
@@ -27,6 +28,8 @@ export interface GroupPostsDeps {
   readonly limiter: GroupSendLimiter
   /** One burst per sender, across every group. */
   readonly senderLimiter: GroupSendLimiter
+  /** The look-image editor (S2.3c). */
+  readonly images: GroupImageService
   readonly now: () => number
   readonly newId: () => string
   readonly logger: IScopedLogger
@@ -147,5 +150,14 @@ export function createNotificationGroupsProvider(
     async presets() {
       return { presets: [...GROUP_LOOK_PRESETS] }
     },
+
+    requestImageUpload: ({ groupId, caller }) => deps.images.requestUpload(groupId, caller),
+    importImageUrl: ({ groupId, url, caller }) => deps.images.importUrl(groupId, url, caller),
+    setImage: ({ groupId, artifactId, crop, caller }) =>
+      deps.images.setImage(groupId, artifactId, crop, caller),
+    setImageCrop: ({ groupId, crop, caller }) => deps.images.setCrop(groupId, crop, caller),
+    setImageFromPreset: ({ groupId, presetId, caller }) =>
+      deps.images.setFromPreset(groupId, presetId, caller),
+    clearImage: ({ groupId, caller }) => deps.images.clear(groupId, caller),
   }
 }

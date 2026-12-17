@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A phone can report a whole trail of location fixes in one report, and the device history records each fix at the time it was taken
+- A group's push image is read from the artifact store (artifact: reference); the old asset reference only for legacy images
 
 ## [0.1.26] - 2026-12-17
 

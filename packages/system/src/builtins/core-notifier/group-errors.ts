@@ -9,7 +9,7 @@ export function groupError(code: NotificationGroupErrorCode, retryAfterSec = 0):
       return userError(
         'notification-group.not-allowed',
         undefined,
-        'Only an administrator can post to a group',
+        'Only an administrator can post to or change a group',
       )
     case 'rate-limited':
       return userError(

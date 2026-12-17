@@ -3616,6 +3616,7 @@ export {
 export { type IArtifactsProvider, artifactsCapability } from './artifacts.cap.js'
 export {
   NotificationGroupHistoryInputSchema,
+  NotificationGroupImageTargetSchema,
   NotificationGroupPostInputSchema,
   type INotificationGroupsProvider,
   type NotificationGroupPostInput,

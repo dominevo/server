@@ -591,6 +591,6 @@
   "personal-device.pairing-not-found": "Questo abbinamento orologio non esiste o è terminato",
   "personal-device.not-a-session": "Un orologio si abbina da una sessione autenticata, non da una credenziale di dispositivo",
   "notification-group.not-found": "Gruppo non trovato",
-  "notification-group.not-allowed": "Solo un amministratore può scrivere a un gruppo",
+  "notification-group.not-allowed": "Solo un amministratore può scrivere a un gruppo o modificarlo",
   "notification-group.rate-limited": "Troppi messaggi a questo gruppo: riprova tra {retryAfter} s"
 }

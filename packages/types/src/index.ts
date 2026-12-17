@@ -3373,6 +3373,8 @@ export {
   clampToCaps,
   decideMember,
   escalationNeeded,
+  GroupImageCropSchema,
+  GroupImageSchema,
   GroupLookSchema,
   GroupMemberSchema,
   GroupMemberWhenSchema,
@@ -3390,6 +3392,8 @@ export {
   shapeForMember,
 } from './notification/notifier-group.js'
 export type {
+  GroupImage,
+  GroupImageCrop,
   GroupLook,
   GroupMember,
   GroupMembersRead,

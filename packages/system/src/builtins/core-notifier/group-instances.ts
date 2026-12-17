@@ -116,3 +116,21 @@ export function refuseNestedGroups(
     },
   }
 }
+
+/**
+ * The instances provider that lets go of a group's image artifacts once the group is deleted. The
+ * group goes first; a release that fails is logged by `release` and caught by the boot reconcile.
+ */
+export function releaseImageOnDelete(
+  provider: IIntegrationInstancesProvider,
+  release: (groupId: string) => Promise<void>,
+): IIntegrationInstancesProvider {
+  return {
+    ...provider,
+    deleteInstance: async (input, ...rest) => {
+      const out = await provider.deleteInstance(input, ...rest)
+      await release(input.id)
+      return out
+    },
+  }
+}

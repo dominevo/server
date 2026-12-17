@@ -1,5 +1,7 @@
 import { z } from 'zod'
+import { ArtifactRefusalSchema, ArtifactRowSchema } from '../artifacts/artifact.js'
 import { BucketColorSchema, BucketGlyphSchema, BucketMessageSchema } from './buckets.js'
+import { GroupImageSchema } from './notifier-group.js'
 
 /**
  * External posts to a notification group (planning#1259 S2.3b). A group is what an outside sender
@@ -55,7 +57,7 @@ export const NOTIFICATION_GROUP_ERROR_CODES = [
 ] as const
 export type NotificationGroupErrorCode = (typeof NOTIFICATION_GROUP_ERROR_CODES)[number]
 
-/** One entry of the look catalogue: a name, a glyph and a colour. Images are a later slice. */
+/** One entry of the look catalogue: a name, a glyph and a colour, and optionally a shipped image. */
 export const GroupLookPresetSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -63,5 +65,63 @@ export const GroupLookPresetSchema = z.object({
   color: BucketColorSchema,
   /** `service` for an outside product, `dominevo` for one of ours. */
   family: z.enum(['service', 'dominevo']),
+  /**
+   * The file name of an image shipped with the hub. It is imported into the artifact store when a
+   * group takes the preset's image (`setImageFromPreset`); no URL is ever kept in a group.
+   */
+  asset: z.string().min(1).optional(),
 })
 export type GroupLookPreset = z.infer<typeof GroupLookPresetSchema>
+
+/**
+ * Why a group's look image was not stored or changed (planning#1259 S2.3c). A refusal is an answer
+ * of the call, not an error: the artifact store's own reasons pass through, beside the group's.
+ */
+export const GroupImageRefusalSchema = z.enum([
+  ...ArtifactRefusalSchema.options,
+  /** The artifact store could not name a person to upload for. */
+  'user-required',
+  /** The group has no artifact image (none, or the legacy asset): there is nothing to re-crop. */
+  'no-image',
+  /** The named image is not an upload of THIS group. */
+  'not-this-groups',
+  'unknown-preset',
+  /** The preset names no image, or the image it names is not shipped. */
+  'preset-has-no-image',
+])
+export type GroupImageRefusal = z.infer<typeof GroupImageRefusalSchema>
+
+/** The upload ticket for a group's image: `PUT /addon/artifacts/a/<path>` with the raw image. */
+export const GroupImageUploadResultSchema = z.discriminatedUnion('ok', [
+  z.object({
+    ok: z.literal(true),
+    ticket: z.string(),
+    /** The path under the hub, relative to `/addon/artifacts/a/`. */
+    path: z.string(),
+    expiresAt: z.number(),
+  }),
+  z.object({ ok: z.literal(false), reason: GroupImageRefusalSchema }),
+])
+export type GroupImageUploadResult = z.infer<typeof GroupImageUploadResultSchema>
+
+/** An imported image: the staged original (the row), to be cropped with `setImage`. */
+export const GroupImageImportResultSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), artifact: ArtifactRowSchema }),
+  z.object({
+    ok: z.literal(false),
+    reason: GroupImageRefusalSchema,
+    detail: z.string().optional(),
+  }),
+])
+export type GroupImageImportResult = z.infer<typeof GroupImageImportResultSchema>
+
+/** The group's image after a set, re-crop or preset; `null` after a clear. */
+export const GroupImageSetResultSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true), image: GroupImageSchema.nullable() }),
+  z.object({
+    ok: z.literal(false),
+    reason: GroupImageRefusalSchema,
+    detail: z.string().optional(),
+  }),
+])
+export type GroupImageSetResult = z.infer<typeof GroupImageSetResultSchema>

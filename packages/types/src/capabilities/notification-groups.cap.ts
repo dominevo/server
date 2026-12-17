@@ -1,17 +1,23 @@
 import { z } from 'zod'
 import {
+  GroupImageImportResultSchema,
+  GroupImageSetResultSchema,
+  GroupImageUploadResultSchema,
   GroupMessageSchema,
   GroupLookPresetSchema,
   GroupPostSchema,
   GroupSendSummarySchema,
 } from '../notification/group-posts.js'
+import { ArtifactIdSchema } from '../artifacts/artifact.js'
+import { GroupImageCropSchema } from '../notification/notifier-group.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 
 /**
  * `notification-groups` — what an outside sender does with a notifier group (planning#1259 S2.3b):
  * post to it, read what was posted, and pick a look. The group itself is a `notification-output`
- * target of the core notifier; this cap is its external-post surface. Groups are administrator
+ * target of the core notifier; this cap is its external-post surface and the editor of its look
+ * image (S2.3c: the image is an artifact, never base64 on a method, D613). Groups are administrator
  * owned, so posting and reading history are administrator calls (a token minted for an
  * administrator, or an in-process caller).
  */
@@ -29,6 +35,8 @@ export const NotificationGroupHistoryInputSchema = z.object({
   until: z.number().optional(),
   limit: z.number().int().min(1).max(200).default(100),
 })
+
+export const NotificationGroupImageTargetSchema = z.object({ groupId: z.string().min(1) })
 
 export const notificationGroupsCapability = {
   name: 'notification-groups',
@@ -64,6 +72,79 @@ export const notificationGroupsCapability = {
       role: 'baseline',
       auth: 'protected',
       kind: 'query',
+    }),
+    /**
+     * A one-shot upload ticket (60 s) for the group's image: `PUT /addon/artifacts/a/<path>` with the
+     * raw image, by the caller's own session, stores the staged original and answers its row. Then
+     * `setImage` crops it. Administrator only; refused `not-found` for an unknown group.
+     */
+    requestImageUpload: method(NotificationGroupImageTargetSchema, GroupImageUploadResultSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      caller: 'required',
+    }),
+    /** Fetch the group's image from an https URL (a public address, 5 MB, an image) and stage it as the original. */
+    importImageUrl: method(
+      NotificationGroupImageTargetSchema.extend({ url: z.string().min(1).max(2048) }),
+      GroupImageImportResultSchema,
+      {
+        role: 'baseline',
+        auth: 'protected',
+        kind: 'mutation',
+        caller: 'required',
+        timeoutMs: 30_000,
+      },
+    ),
+    /**
+     * Make a staged or kept original of THIS group the group's image, cut by `crop`: the square the
+     * phones draw is a new artifact, the original is kept for a later re-crop, and the artifacts of
+     * the image it replaces are deleted.
+     */
+    setImage: method(
+      NotificationGroupImageTargetSchema.extend({
+        artifactId: ArtifactIdSchema,
+        crop: GroupImageCropSchema,
+      }),
+      GroupImageSetResultSchema,
+      {
+        role: 'baseline',
+        auth: 'protected',
+        kind: 'mutation',
+        caller: 'required',
+        timeoutMs: 30_000,
+      },
+    ),
+    /** Cut the group's kept original again with a new crop; the original stays. Refused `no-image` when there is none. */
+    setImageCrop: method(
+      NotificationGroupImageTargetSchema.extend({ crop: GroupImageCropSchema }),
+      GroupImageSetResultSchema,
+      {
+        role: 'baseline',
+        auth: 'protected',
+        kind: 'mutation',
+        caller: 'required',
+        timeoutMs: 30_000,
+      },
+    ),
+    /** Take the image a look preset ships (imported into the artifact store, whole). */
+    setImageFromPreset: method(
+      NotificationGroupImageTargetSchema.extend({ presetId: z.string().min(1) }),
+      GroupImageSetResultSchema,
+      {
+        role: 'baseline',
+        auth: 'protected',
+        kind: 'mutation',
+        caller: 'required',
+        timeoutMs: 30_000,
+      },
+    ),
+    /** Remove the group's image (the original too); the group falls back to its glyph. */
+    clearImage: method(NotificationGroupImageTargetSchema, GroupImageSetResultSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      caller: 'required',
     }),
   },
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.IDENTITY },

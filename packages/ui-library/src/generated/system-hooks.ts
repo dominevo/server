@@ -2645,6 +2645,24 @@ export const useNotificationGroupsHistory: typeof trpc.notificationGroups.histor
 /** Generated alias around `trpc.notificationGroups.presets.useQuery`. */
 export const useNotificationGroupsPresets: typeof trpc.notificationGroups.presets.useQuery = /*#__PURE__*/ alias(() => trpc.notificationGroups.presets.useQuery)
 
+/** Generated alias around `trpc.notificationGroups.requestImageUpload.useMutation`. */
+export const useNotificationGroupsRequestImageUpload: typeof trpc.notificationGroups.requestImageUpload.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.requestImageUpload.useMutation)
+
+/** Generated alias around `trpc.notificationGroups.importImageUrl.useMutation`. */
+export const useNotificationGroupsImportImageUrl: typeof trpc.notificationGroups.importImageUrl.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.importImageUrl.useMutation)
+
+/** Generated alias around `trpc.notificationGroups.setImage.useMutation`. */
+export const useNotificationGroupsSetImage: typeof trpc.notificationGroups.setImage.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.setImage.useMutation)
+
+/** Generated alias around `trpc.notificationGroups.setImageCrop.useMutation`. */
+export const useNotificationGroupsSetImageCrop: typeof trpc.notificationGroups.setImageCrop.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.setImageCrop.useMutation)
+
+/** Generated alias around `trpc.notificationGroups.setImageFromPreset.useMutation`. */
+export const useNotificationGroupsSetImageFromPreset: typeof trpc.notificationGroups.setImageFromPreset.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.setImageFromPreset.useMutation)
+
+/** Generated alias around `trpc.notificationGroups.clearImage.useMutation`. */
+export const useNotificationGroupsClearImage: typeof trpc.notificationGroups.clearImage.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.clearImage.useMutation)
+
 /** Generated alias around `trpc.notificationOutput.listTargetKinds.useQuery`. */
 export const useNotificationOutputListTargetKinds: typeof trpc.notificationOutput.listTargetKinds.useQuery = /*#__PURE__*/ alias(() => trpc.notificationOutput.listTargetKinds.useQuery)
 

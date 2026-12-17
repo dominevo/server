@@ -9,6 +9,7 @@
  * member's own capabilities. Delivery, the throttle and the retry ledger live in the builtin.
  */
 import { z } from 'zod'
+import { ArtifactIdSchema } from '../artifacts/artifact.js'
 import { AlarmStateSchema } from '../capabilities/alarm-panel.cap.js'
 import {
   type GroupMemberOutcome,
@@ -26,6 +27,7 @@ import {
   BucketColorSchema,
   BucketGlyphSchema,
   BucketImageSchema,
+  type FaceImage,
 } from './buckets.js'
 import { isScheduleActive } from './schedule.js'
 
@@ -107,11 +109,34 @@ export type GroupMember = z.infer<typeof GroupMemberSchema>
  * The LOOK of a group (planning#1259): an icon from the bucket glyph list and a `#RRGGBB` colour,
  * both optional, stored in the group's config beside `members`. The name is the group's own.
  */
+/** The square a crop cuts from the original: top-left corner and side as fractions (the artifact transform's own). */
+export const GroupImageCropSchema = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  size: z.number().gt(0).max(1),
+})
+export type GroupImageCrop = z.infer<typeof GroupImageCropSchema>
+
+/**
+ * A group's look image on the artifact store (planning#1259 S2.3c): `artifactId` is the derived
+ * square the phones draw, `original` the uploaded body it was cut from and the crop that cut it, so
+ * a re-crop starts from the original and never from a derived copy.
+ */
+export const GroupImageSchema = z.object({
+  artifactId: ArtifactIdSchema,
+  original: z.object({ artifactId: ArtifactIdSchema, crop: GroupImageCropSchema }),
+})
+export type GroupImage = z.infer<typeof GroupImageSchema>
+
 export const GroupLookSchema = z.object({
   glyph: BucketGlyphSchema.optional(),
   color: BucketColorSchema.optional(),
-  /** An image drawn in place of the glyph (planning#1281); the bytes sit in the personal devices' asset store. */
-  image: BucketImageSchema.optional(),
+  /**
+   * An image drawn in place of the glyph. The artifact shape is the one every write produces; the
+   * legacy `{hash, mime}` of the personal devices' asset store is still read (never written) until
+   * planning#1259 S2.5b.
+   */
+  image: z.union([GroupImageSchema, BucketImageSchema]).optional(),
 })
 export type GroupLook = z.infer<typeof GroupLookSchema>
 
@@ -129,13 +154,19 @@ export function groupFaceOf(group: {
 }): NotificationFace | undefined {
   const glyph = BucketGlyphSchema.safeParse(group.config['glyph'])
   const color = BucketColorSchema.safeParse(group.config['color'])
-  const image = BucketImageSchema.safeParse(group.config['image'])
-  if (!glyph.success && !image.success) return undefined
+  const stored = GroupImageSchema.safeParse(group.config['image'])
+  const legacy = BucketImageSchema.safeParse(group.config['image'])
+  const image: FaceImage | undefined = stored.success
+    ? { artifactId: stored.data.artifactId }
+    : legacy.success
+      ? legacy.data
+      : undefined
+  if (!glyph.success && image === undefined) return undefined
   return {
     id: group.id,
     name: group.name,
     ...(glyph.success ? { glyph: glyph.data } : {}),
-    ...(image.success ? { image: image.data } : {}),
+    ...(image === undefined ? {} : { image }),
     color: color.success ? color.data : BUCKET_DEFAULT_COLOR,
   }
 }

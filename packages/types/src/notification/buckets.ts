@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { artifactPushRef, ArtifactIdSchema } from '../artifacts/artifact.js'
 
 /**
  * Notification buckets (planning#1042): a named audience a notification is addressed to, instead
@@ -45,6 +46,22 @@ export type BucketImage = z.infer<typeof BucketImageSchema>
 /** What the push's `bi` key says for an image: the phone fetches it from the bucket-asset route. */
 export function bucketImagePushRef(image: BucketImage): string {
   return `asset:${image.hash}`
+}
+
+/** A face's image kept in the artifact store (planning#1259 S2.3c): the derived square the phone draws. */
+export const ArtifactImageRefSchema = z.object({ artifactId: ArtifactIdSchema })
+export type ArtifactImageRef = z.infer<typeof ArtifactImageRefSchema>
+
+/**
+ * The image a sender face carries: an artifact (the group look, `bi = artifact:<id>`) or the legacy
+ * `{hash, mime}` of the bucket asset store (`bi = asset:<hash>`, until planning#1259 S2.5b).
+ */
+export const FaceImageSchema = z.union([ArtifactImageRefSchema, BucketImageSchema])
+export type FaceImage = z.infer<typeof FaceImageSchema>
+
+/** The `bi` of a face image: `artifact:<id>` for an artifact, `asset:<hash>` only for the legacy shape. */
+export function faceImagePushRef(image: FaceImage): string {
+  return 'artifactId' in image ? artifactPushRef(image.artifactId) : bucketImagePushRef(image)
 }
 
 /** The buckets every hub has: seeded once, never overwritten, never deleted. */
