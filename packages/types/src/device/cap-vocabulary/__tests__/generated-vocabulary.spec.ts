@@ -116,6 +116,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'notification-groups',
   // planning#1282 (D1189): device tiles, the hero projected as small cards.
   'device-tiles',
+  // planning#1320 (D1197): start a library item on a media-player device.
+  'media-cast',
   'weather-station',
   'error',
   'tags',
