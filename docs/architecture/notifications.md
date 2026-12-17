@@ -5087,7 +5087,7 @@ state-word transition.
   `targetMode` when writing arm/disarm actions so a profile-selected mode is
   what the button arms.
 
-## An external sender posts to a group — `notification-groups` ([D1193](../decisions/adr-1193-an-external-sender-posts-to-a-notifier-group-and-the-bucket-it-replaces-goes-away.md))
+## An external sender posts to a group — `notification-groups` ([D1195](../decisions/adr-1195-an-external-sender-posts-to-a-notifier-group-and-the-bucket-it-replaces-goes-away.md))
 
 The core notifier serves the `notification-groups` cap (planning#1259 S2.3b), the group's external
 surface; it replaces what `notification-buckets.sendMessage` and `history` were for buckets.

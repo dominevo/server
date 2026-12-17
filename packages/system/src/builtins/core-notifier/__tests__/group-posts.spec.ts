@@ -7,6 +7,7 @@
  * history case fails.
  */
 import {
+  NotificationGroupPostInputSchema,
   type CapCaller,
   type IScopedLogger,
   type NotificationTargetRef,
@@ -14,7 +15,7 @@ import {
   type Target,
   makeInMemoryRecords,
 } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { GROUP_CAPS } from '../group-descriptor.js'
 import { createGroupNotificationOutputProvider } from '../group-notification-output.js'
 import { groupPostRecordKinds } from '../group-post-records.js'
@@ -23,10 +24,11 @@ import { createNotificationGroupsProvider } from '../group-posts-provider.js'
 import { GroupSendLimiter } from '../group-send-limiter.js'
 import { MemberLedger } from '../member-ledger.js'
 
+const warn = vi.fn()
 const logger: IScopedLogger = {
   debug: () => undefined,
   info: () => undefined,
-  warn: () => undefined,
+  warn,
   error: () => undefined,
   child: () => logger,
   withTags: () => logger,
@@ -124,6 +126,18 @@ describe('notification-groups.post', () => {
       provider.post({ groupId: 'grp-1', message: { body: 'x' }, caller: PERSON }),
     ).rejects.toMatchObject({ message: expect.stringContaining('administrator') })
     expect(sent).toEqual([])
+    expect((await provider.history({ limit: 10, caller: ADMIN })).posts).toEqual([])
+  })
+
+  it('takes an https click link only', () => {
+    const parse = (clickUrl: string) =>
+      NotificationGroupPostInputSchema.safeParse({
+        groupId: 'grp-1',
+        message: { body: 'x', clickUrl },
+      }).success
+    expect(parse('https://example.com/run/1')).toBe(true)
+    expect(parse('http://example.com/run/1')).toBe(false)
+    expect(parse('javascript:alert(1)')).toBe(false)
   })
 
   it('refuses over the per-group limit, typed rate-limited, and sends no more', async () => {
@@ -132,8 +146,13 @@ describe('notification-groups.post', () => {
     await provider.post({ groupId: 'grp-1', message: { body: '2' }, caller: ADMIN })
     await expect(
       provider.post({ groupId: 'grp-1', message: { body: '3' }, caller: ADMIN }),
-    ).rejects.toMatchObject({ message: expect.stringContaining('Too many messages') })
+    ).rejects.toMatchObject({
+      message: expect.stringContaining('Too many messages'),
+      i18nParams: { retryAfter: 60 },
+    })
     expect(sent).toHaveLength(4)
+    // A refused post leaves no row: only the two that went out are in the history.
+    expect((await provider.history({ limit: 10, caller: ADMIN })).posts).toHaveLength(2)
   })
 
   it('refuses over the per-sender limit across groups', async () => {
@@ -178,9 +197,14 @@ describe('notification-groups.history and presets', () => {
 
   it('does not show history to a person who is not an administrator', async () => {
     const { provider } = await setup()
+    warn.mockClear()
     await expect(provider.history({ limit: 10, caller: PERSON })).rejects.toMatchObject({
       message: expect.stringContaining('administrator'),
     })
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('history refused'),
+      expect.objectContaining({ meta: { by: 'ann' } }),
+    )
   })
 
   it('serves the catalogue with glyph, colour and name only', async () => {

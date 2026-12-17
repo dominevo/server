@@ -129,7 +129,12 @@ export function createNotificationGroupsProvider(
       readonly limit: number
       readonly caller?: CapCaller | undefined
     }): Promise<{ readonly posts: GroupPost[] }> {
-      if (input.caller !== undefined && !input.caller.isAdmin) throw groupError('not-allowed')
+      if (input.caller !== undefined && !input.caller.isAdmin) {
+        deps.logger.warn('notification group history refused: the caller is not an administrator', {
+          meta: { by: input.caller.userId },
+        })
+        throw groupError('not-allowed')
+      }
       const posts = await deps.posts.read({
         groupId: input.groupId,
         since: input.since,

@@ -1,5 +1,5 @@
 ---
-id: D1193
+id: D1195
 title: An external sender posts to a notifier group, and the bucket it replaces goes away
 status: proposed
 date: 2026-12-17

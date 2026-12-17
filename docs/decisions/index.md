@@ -1171,8 +1171,8 @@ that rots.
 | D1191 | [A watch talks through a gated talk plane; a second talker is refused, not superseded](adr-1191-a-watch-talks-through-a-gated-talk-plane-a-second-talker-is-refused-not-superseded.md) | ✅ accepted | 2026-12-17 |
 | D1192 | [A watch listens through an HLS audio playlist whose token dies with its session](adr-1192-a-watch-listens-through-an-hls-audio-playlist-whose-token-dies-with-the-session.md) | ✅ accepted | 2026-12-17 |
 | D1193 | [Actions share automations' run mode (default restart) and any numeric step input binds to a number variable](adr-1193-actions-share-automations-run-mode-and-numeric-inputs-bind-to-variables.md) | ✅ accepted | 2026-12-17 |
-| D1193 | [An external sender posts to a notifier group, and the bucket it replaces goes away](adr-1193-an-external-sender-posts-to-a-notifier-group-and-the-bucket-it-replaces-goes-away.md) | 💭 proposed | 2026-12-17 |
 | D1194 | [A location report is a batch, and the history records each fix at its own time](adr-1194-a-location-report-is-a-batch-and-the-history-records-each-fix-at-its-own-time.md) | ✅ accepted | 2026-12-17 |
+| D1195 | [An external sender posts to a notifier group, and the bucket it replaces goes away](adr-1195-an-external-sender-posts-to-a-notifier-group-and-the-bucket-it-replaces-goes-away.md) | 💭 proposed | 2026-12-17 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next
