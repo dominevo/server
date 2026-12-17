@@ -133,3 +133,6 @@ scratchpad/
 server/backend/system/
 server/backend/closure-pins.json
 packages/desktop/viewer-web/
+
+# tsgo incremental build info (scripts/typecheck-tsgo.ts, worktrees only)
+/.cache/

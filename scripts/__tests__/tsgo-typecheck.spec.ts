@@ -24,6 +24,14 @@ describe('toTsgoCommand', () => {
     )
   })
 
+  it('gives every tsc of a script its own incremental build info', () => {
+    expect(
+      toTsgoCommand('tsc --noEmit -p a.json && tsc --noEmit -p b.json', 'TSGO', '/c/proj'),
+    ).toBe(
+      "TSGO --incremental --tsBuildInfoFile '/c/proj.0.tsbuildinfo' --noEmit -p a.json && TSGO --incremental --tsBuildInfoFile '/c/proj.1.tsbuildinfo' --noEmit -p b.json",
+    )
+  })
+
   it('leaves words that merely contain "tsc" alone', () => {
     expect(toTsgoCommand('tscx --noEmit && node tsc-helper.js', 'TSGO')).toBeNull()
     expect(toTsgoCommand('tsc -p a.json && tscx', 'TSGO')).toBe('TSGO -p a.json && tscx')

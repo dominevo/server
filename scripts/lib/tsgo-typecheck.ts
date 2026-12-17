@@ -23,11 +23,28 @@ import type { SectionSplit } from './typecheck-split.ts'
 /** A whole-word `tsc` followed by whitespace or end — never `vue-tsc`, `tscx`, `tsc-helper`. */
 const TSC_WORD = /(?<![\w./-])tsc(?=\s|$)/g
 
-/** Rewrite a `typecheck` script to call `tsgo`; null when it never calls tsc. */
-export function toTsgoCommand(script: string, tsgo: string): string | null {
+/**
+ * Rewrite a `typecheck` script to call `tsgo`; null when it never calls tsc.
+ *
+ * With `buildInfoBase`, every `tsc` of the script becomes an incremental run
+ * keeping its own `<buildInfoBase>.<n>.tsbuildinfo` (n = the nth `tsc` of the
+ * script, so a script that checks two tsconfigs never shares one file). A rerun
+ * with nothing changed then re-reads the cached diagnostics instead of
+ * re-checking (planning#1327).
+ */
+export function toTsgoCommand(
+  script: string,
+  tsgo: string,
+  buildInfoBase: string | null = null,
+): string | null {
   if (!TSC_WORD.test(script)) return null
   TSC_WORD.lastIndex = 0
-  return script.replace(TSC_WORD, tsgo)
+  if (buildInfoBase === null) return script.replace(TSC_WORD, tsgo)
+  let n = 0
+  return script.replace(
+    TSC_WORD,
+    () => `${tsgo} --incremental --tsBuildInfoFile '${buildInfoBase}.${n++}.tsbuildinfo'`,
+  )
 }
 
 export interface TypecheckBaseline {

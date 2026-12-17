@@ -33,6 +33,19 @@ import { splitTypecheckSection } from './lib/typecheck-split.ts'
 
 const ROOT = path.resolve(import.meta.dirname, '..')
 const CHECKERS = process.env.TSGO_CHECKERS ?? '1'
+/**
+ * Where each project keeps its `.tsbuildinfo`: one predictable directory, so CI
+ * caches it by path and a second run with nothing changed is near zero.
+ * `TSGO_CACHE_DIR` overrides it; `TSGO_INCREMENTAL=0` turns it off.
+ */
+const CACHE_DIR = process.env.TSGO_CACHE_DIR ?? defaultCacheDir()
+/** `node_modules/.cache/tsgo`; a worktree's `node_modules` is a link to the main clone's, so it keeps its own beside it. */
+function defaultCacheDir(): string {
+  const modules = path.join(ROOT, 'node_modules')
+  const linked = fs.lstatSync(modules, { throwIfNoEntry: false })?.isSymbolicLink() === true
+  return linked ? path.join(ROOT, '.cache', 'tsgo') : path.join(modules, '.cache', 'tsgo')
+}
+const INCREMENTAL = process.env.TSGO_INCREMENTAL !== '0'
 
 function readJson(file: string): Record<string, unknown> | null {
   try {
@@ -113,6 +126,7 @@ async function main(): Promise<number> {
     )
     return 2
   }
+  if (INCREMENTAL) fs.mkdirSync(CACHE_DIR, { recursive: true })
   const failures: string[] = []
   const started = Date.now()
   const tsgoPrefix = `${tsgoBin} --checkers ${CHECKERS}`
@@ -130,7 +144,10 @@ async function main(): Promise<number> {
     }
   }
   const checkProject = async (project: (typeof projects)[number]): Promise<void> => {
-    const command = toTsgoCommand(project.script, tsgoPrefix)
+    const buildInfoBase = INCREMENTAL
+      ? path.join(CACHE_DIR, project.name.replace(/[^\w.-]+/g, '_'))
+      : null
+    const command = toTsgoCommand(project.script, tsgoPrefix, buildInfoBase)
     if (command === null) return
     const t0 = Date.now()
     const tsgo = await runShell(command, project.dir)
