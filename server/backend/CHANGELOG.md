@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.166] - 2026-12-17
+
 ### Changed
 
 - A public data plane (a token in the path) refuses a client address after 60 credential failures (401/403/404/410) a minute; successful requests are never limited
