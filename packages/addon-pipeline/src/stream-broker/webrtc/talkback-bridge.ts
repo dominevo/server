@@ -17,11 +17,18 @@
  *    a session, so a muted Echo does not hold the camera's talk channel;
  *  - pushes are chained so the camera receives frames in order;
  *  - a failed open or push drops back to idle so the next frame retries;
- *  - `close()` ends the talk session exactly once.
+ *  - `close()` ends the talk session exactly once;
+ *  - the camera's speaker has ONE talker (planning#1282 P3e-1, D1191): the bridge takes the
+ *    broker's per-device talk lease when sound first arrives and gives it back in `close()`. A
+ *    watch already talking on that camera holds the lease, so the bridge OPENS NOTHING: each
+ *    sound frame is dropped and counted, one warn names the holder, and the WebRTC session
+ *    itself stays up (its video and downstream audio are unaffected). The talk-back starts when
+ *    the next sound frame finds the lease free, because the bridge is still `idle`.
  */
 import type { IScopedLogger } from '@dominevo/types'
 import { errMsg } from '@dominevo/types'
 import type { AudioCodec } from './types.js'
+import type { TalkLeasePort } from '../talk/talk-lease.js'
 
 /** The slice of `ctx.api.intercom` the bridge drives. */
 export interface TalkbackIntercomPort {
@@ -71,11 +78,15 @@ export class TalkbackBridge {
   private chain: Promise<void> = Promise.resolve()
   private dropped = 0
   private refusedCodecLogged = false
+  /** The talk lease is held from the first sound frame to `close()`. */
+  private leaseHeld = false
+  private busyLogged = false
 
   constructor(
     private readonly deviceId: number,
     private readonly port: TalkbackIntercomPort,
     private readonly logger: IScopedLogger,
+    private readonly lease?: TalkLeasePort,
   ) {}
 
   /** One inbound RTP payload from the peer. Never throws. */
@@ -92,6 +103,27 @@ export class TalkbackBridge {
         })
       }
       return
+    }
+    if (this.state === 'idle' && !this.leaseHeld) {
+      const verdict = this.lease?.tryAcquire(this.deviceId, 'webrtc') ?? {
+        ok: true as const,
+      }
+      if (!verdict.ok) {
+        this.dropped += 1
+        if (!this.busyLogged) {
+          this.busyLogged = true
+          this.logger.warn('talk-back: refused, another talker holds the camera', {
+            tags: { deviceId: this.deviceId },
+            meta: {
+              holder: verdict.holder,
+              retryAfterS: verdict.retryAfterS,
+            },
+          })
+        }
+        return
+      }
+      this.busyLogged = false
+      this.leaseHeld = this.lease !== undefined
     }
     if (this.state === 'idle') {
       this.state = 'opening'
@@ -115,17 +147,27 @@ export class TalkbackBridge {
     // Let an open already in flight land, so a session the camera granted is
     // the one this ends.
     await this.chain.catch(() => {})
-    if (!this.started) return
+    if (!this.started) {
+      this.releaseLease()
+      return
+    }
     await this.port.endTalkSession(this.deviceId).catch((err: unknown) => {
       this.logger.warn('talk-back: endTalkSession failed', {
         tags: { deviceId: this.deviceId },
         meta: { error: errMsg(err) },
       })
     })
+    this.releaseLease()
     this.logger.info('talk-back: ended', {
       tags: { deviceId: this.deviceId },
       meta: { frames: this.sequence, dropped: this.dropped },
     })
+  }
+
+  private releaseLease(): void {
+    if (!this.leaseHeld) return
+    this.leaseHeld = false
+    this.lease?.release(this.deviceId, 'webrtc')
   }
 
   private async open(): Promise<void> {

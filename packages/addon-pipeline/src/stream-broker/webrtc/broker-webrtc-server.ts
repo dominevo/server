@@ -129,6 +129,7 @@ import {
   type InPlaceTargetShape,
 } from './in-place-tier-switch.js'
 import { TalkbackBridge, type TalkbackIntercomPort } from './talkback-bridge.js'
+import type { TalkLeasePort } from '../talk/talk-lease.js'
 import { reportConsumerEvent } from '../stream-broker/broker-mem-probe.js'
 import { pickAdaptiveTier, type AdaptivePickReason } from './adaptive-tier.js'
 
@@ -144,6 +145,8 @@ export interface BrokerWebrtcServerOptions {
    * session is one-way like any other.
    */
   readonly talkbackIntercom?: TalkbackIntercomPort
+  /** The per-device talk lease shared with the watch talk plane (one talker per speaker). */
+  readonly talkLease?: TalkLeasePort
   readonly getIceServers?: () => Promise<readonly IceServerEntry[]>
   readonly iceServers?: readonly IceServerEntry[]
   readonly icePortRange?: [number, number]
@@ -915,6 +918,7 @@ export class BrokerWebrtcServer {
   private readonly icePortRange: [number, number] | undefined
   private readonly iceAdditionalHostAddresses: readonly string[] | undefined
   private readonly talkbackIntercom: TalkbackIntercomPort | undefined
+  private readonly talkLease: TalkLeasePort | undefined
   private readonly clientNetworkStats: BrokerWebrtcServerOptions['clientNetworkStats']
   private readonly locateRecordedSegment: BrokerWebrtcServerOptions['locateRecordedSegment']
   private readonly readRecordedSegmentBytes: BrokerWebrtcServerOptions['readRecordedSegmentBytes']
@@ -1038,6 +1042,7 @@ export class BrokerWebrtcServer {
     this.icePortRange = options.icePortRange
     this.iceAdditionalHostAddresses = options.iceAdditionalHostAddresses
     this.talkbackIntercom = options.talkbackIntercom
+    this.talkLease = options.talkLease
     this.clientNetworkStats = options.clientNetworkStats
     this.locateRecordedSegment = options.locateRecordedSegment
     this.readRecordedSegmentBytes = options.readRecordedSegmentBytes
@@ -2121,7 +2126,7 @@ export class BrokerWebrtcServer {
     // session is built exactly as for every other viewer, and says so.
     const talkback =
       opts.talkback === true && this.talkbackIntercom !== undefined
-        ? new TalkbackBridge(deviceId, this.talkbackIntercom, sessionLogger)
+        ? new TalkbackBridge(deviceId, this.talkbackIntercom, sessionLogger, this.talkLease)
         : undefined
     if (opts.talkback === true && talkback === undefined) {
       sessionLogger.warn(

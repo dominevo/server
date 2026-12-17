@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Watch talk protocol (planning#1282): the talk plane's session, audio and refusal schemas, and a 'talk' device gate for data planes
+
 ## [0.1.101] - 2026-12-17
 
 ### Changed

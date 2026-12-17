@@ -146,9 +146,11 @@ export type AddonDataPlaneWebSocketOptions =
  * `/<deviceId>.jpg`), and the caller must pass EXACTLY the check a WebRTC live view runs
  * (`webrtcSession.createSession` on that device) — a credential that cannot watch a camera
  * cannot be served its pictures either. A refusal and an unknown device answer the same 404.
- * A gated plane is never `public`: there is no principal to check.
+ * `'talk'` is the same gate with a different question: `intercom.startTalkSession` (the
+ * `create` access on that device), so a credential that may not talk through a camera is never
+ * let near its speaker. A gated plane is never `public`: there is no principal to check.
  */
-export const DATA_PLANE_DEVICE_GATES = ['live-media'] as const
+export const DATA_PLANE_DEVICE_GATES = ['live-media', 'talk'] as const
 export type DataPlaneDeviceGate = (typeof DATA_PLANE_DEVICE_GATES)[number]
 
 export interface AddonDataPlaneServeBase {

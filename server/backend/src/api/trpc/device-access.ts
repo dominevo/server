@@ -93,6 +93,13 @@ export function deviceAccessOf(
 export const LIVE_MEDIA_PROBE = 'webrtcSession.createSession'
 assertProbe(LIVE_MEDIA_PROBE, 'create')
 
+/**
+ * The question a `deviceGate: 'talk'` plane asks (planning#1282 P3e): may this caller open a
+ * talk session through the camera's speaker, `create` on that device.
+ */
+export const TALK_PROBE = 'intercom.startTalkSession'
+assertProbe(TALK_PROBE, 'create')
+
 /** The slice of a verified principal the live-media check reads (a data-plane `Principal`). */
 export interface LiveMediaCaller {
   readonly subjectId: string
@@ -117,11 +124,12 @@ export function liveMediaAccessOf(
   caller: LiveMediaCaller,
   deviceId: number,
   lookup: DeviceScopeLookup | undefined,
+  probe: typeof LIVE_MEDIA_PROBE | typeof TALK_PROBE = LIVE_MEDIA_PROBE,
 ): boolean {
   const asked = (principal: AuthPrincipal): boolean =>
     authorize(principal, {
       kind: 'procedure',
-      path: LIVE_MEDIA_PROBE,
+      path: probe,
       input: { deviceId },
       lookup,
     }).ok

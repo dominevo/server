@@ -164,6 +164,8 @@ import {
   authorizeAddonBearer,
   deviceLimiterFor,
   gateLiveMediaPlane,
+  mediaLimiterFor,
+  TALK_MEDIA_RATE,
   liveMediaRefusalReply,
   DEVICE_CREDENTIAL_RATE,
   LIVE_MEDIA_RATE,
@@ -577,6 +579,8 @@ async function bootstrap() {
   // The live-media planes' bucket (planning#1282): one request per picture, per credential, apart
   // from the device credential's 120/min above.
   const liveMediaLimiter = createRateLimiter(LIVE_MEDIA_RATE)
+  // The talk plane (planning#1282 P3e): ten audio chunks a second per watch, its own bucket.
+  const talkMediaLimiter = createRateLimiter(TALK_MEDIA_RATE)
   // Login sessions (local-auth's table, reached through its hub-internal
   // surface): every session token minted from here on carries a `sid`, and
   // every verify of one asks whether that session is still live.
@@ -1593,7 +1597,10 @@ async function bootstrap() {
             principal: auth.principal,
             rest: dpMatch.rest,
             lookup: makeDeviceScopeLookup(addonRegistry, null),
-            limiter: liveMediaLimiter,
+            limiter: mediaLimiterFor(dpMatch.endpoint.deviceGate, {
+              live: liveMediaLimiter,
+              talk: talkMediaLimiter,
+            }),
             logger: addonGateLogger,
             addonId,
           })

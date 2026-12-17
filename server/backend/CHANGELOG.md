@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The hub gates the watch talk plane on intercom create for the camera, in its own rate bucket
+
 ## [0.1.164] - 2026-12-17
 
 ### Changed

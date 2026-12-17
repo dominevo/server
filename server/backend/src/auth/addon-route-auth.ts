@@ -20,7 +20,7 @@ import { type AuthTarget, authorize } from '@dominevo/server/system'
 import type { CredentialVerifier, Principal, RequestFacts } from './credential-verifier.js'
 import type { RateLimiter } from './auth-rate-limit.js'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
-import { liveMediaAccessOf } from '../api/trpc/device-access.js'
+import { LIVE_MEDIA_PROBE, TALK_PROBE, liveMediaAccessOf } from '../api/trpc/device-access.js'
 
 /**
  * One device credential may make this many requests per window on the routes that serve it: a
@@ -35,6 +35,12 @@ export const DEVICE_CREDENTIAL_RATE = { windowMs: 60_000, max: 120 } as const
  * apart from the 120/min the device credential has on every other route.
  */
 export const LIVE_MEDIA_RATE = { windowMs: 60_000, max: 420 } as const
+
+/**
+ * The talk plane's bucket (`deviceGate: 'talk'`): a watch pushes 100 ms chunks, ten requests a
+ * second with the session calls on top. Its own bucket per credential, apart from the live one.
+ */
+export const TALK_MEDIA_RATE = { windowMs: 60_000, max: 900 } as const
 
 /** What an addon's route or data plane declares: the `addon-route` target without its kind. */
 export type AddonRouteTarget = Omit<Extract<AuthTarget, { kind: 'addon-route' }>, 'kind'>
@@ -155,9 +161,12 @@ export function authorizeLiveMediaRequest(input: {
   readonly limiter: RateLimiter
   readonly logger: AddonRouteAuthLogger
   readonly addonId: string
+  /** Which question is asked: a WebRTC live view (default) or a talk session. */
+  readonly gate?: DataPlaneDeviceGate
 }): LiveMediaVerdict {
   const { principal, lookup, logger } = input
-  const bucket = input.limiter.check(`live-media:${principal.credentialId}`)
+  const gate = input.gate ?? 'live-media'
+  const bucket = input.limiter.check(`${gate}:${principal.credentialId}`)
   if (!bucket.allowed) {
     logger.warn('live media: a credential is over its rate limit', {
       meta: {
@@ -167,15 +176,24 @@ export function authorizeLiveMediaRequest(input: {
         retryAfterSeconds: bucket.retryAfterSeconds,
       },
     })
-    return { ok: false, status: 429, retryAfterSeconds: bucket.retryAfterSeconds }
+    return {
+      ok: false,
+      status: 429,
+      retryAfterSeconds: bucket.retryAfterSeconds,
+    }
   }
   const deviceId = liveMediaDeviceIdOf(input.rest)
   if (deviceId === null) {
-    logger.warn('live media: a request names no camera', { meta: { addonId: input.addonId } })
+    logger.warn('live media: a request names no camera', {
+      meta: { addonId: input.addonId },
+    })
     return { ok: false, status: 404 }
   }
   const known = lookup.getType(deviceId) !== null
-  if (!known || !liveMediaAccessOf(principal, deviceId, lookup)) {
+  if (
+    !known ||
+    !liveMediaAccessOf(principal, deviceId, lookup, gate === 'talk' ? TALK_PROBE : LIVE_MEDIA_PROBE)
+  ) {
     logger.warn('live media: refused', {
       tags: { deviceId },
       meta: {
@@ -204,8 +222,8 @@ export function gateLiveMediaPlane(input: {
   readonly logger: AddonRouteAuthLogger
   readonly addonId: string
 }): LiveMediaVerdict | null {
-  if (input.deviceGate !== 'live-media') return null
-  return authorizeLiveMediaRequest(input)
+  if (input.deviceGate === undefined) return null
+  return authorizeLiveMediaRequest({ ...input, gate: input.deviceGate })
 }
 
 /**
@@ -217,6 +235,14 @@ export function deviceLimiterFor(
   limiter: RateLimiter,
 ): { readonly deviceLimiter?: RateLimiter } {
   return deviceGate === undefined ? { deviceLimiter: limiter } : {}
+}
+
+/** The bucket a gated plane is counted in: the talk plane's own, or the live one. */
+export function mediaLimiterFor(
+  deviceGate: DataPlaneDeviceGate | undefined,
+  limiters: { readonly live: RateLimiter; readonly talk: RateLimiter },
+): RateLimiter {
+  return deviceGate === 'talk' ? limiters.talk : limiters.live
 }
 
 export interface LiveMediaRefusalReply {

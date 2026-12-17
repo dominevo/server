@@ -9,6 +9,7 @@ import {
   cameraStreamsCapability,
   webrtcSessionCapability,
   errMsg,
+  IntercomStatusSchema,
   bareAddonId,
   memoizePinnedFfmpeg,
   addonWidgetsSourceCapability,
@@ -70,6 +71,9 @@ import { TokenRecovery } from './rtsp-token-recovery.js'
 import type { FfmpegHwAccelSetting } from './stream-broker/ffmpeg-invocation'
 import { FFMPEG_HW_ACCEL_SETTINGS } from './stream-broker/ffmpeg-invocation'
 import type { CamProfile } from '@dominevo/types'
+import { TalkLeases } from './talk/talk-lease.js'
+import { serveTalk } from './talk/serve-talk.js'
+import type { TalkSessions } from './talk/talk-sessions.js'
 import { serveWatchLive } from './jpeg-live/serve-watch-live.js'
 import type { WatchLiveSessions } from './jpeg-live/watch-live-sessions.js'
 import { ChildCostRegistry } from '@dominevo/types/node'
@@ -243,6 +247,9 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
    *  (DTLS never connects until a full hub restart). */
   private webrtcServer: BrokerWebrtcServer | null = null
   private watchLive: WatchLiveSessions | null = null
+  /** One talker per camera speaker: the watch talk plane and the WebRTC talk-back share it. */
+  private readonly talkLeases = new TalkLeases()
+  private watchTalk: TalkSessions | null = null
   /** Stops the five-minute `[broker-mem]` attribution heartbeat. */
   private stopBrokerMemReport: (() => void) | null = null
   /** Names this process's event-loop stalls — see onInitialize. */
@@ -704,6 +711,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
           await intercomApi.endTalkSession.mutate({ deviceId })
         },
       },
+      talkLease: this.talkLeases,
       getIceServers: async () => {
         if (!turnApi.turnProvider) return []
         // `getTurnServers` is a `turn-provider` COLLECTION-cap aggregate. When
@@ -1047,6 +1055,30 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       manager: this.brokerManager,
     })
 
+    // The watch talk plane: half-duplex push-to-talk onto a camera's speaker through the
+    // intercom cap. The hub asks `intercom` create for the camera on every request.
+    this.watchTalk = await serveTalk({
+      logger: this.ctx.logger,
+      dataPlane: this.ctx.dataPlane,
+      addonId: bareAddonId(this.ctx.id),
+      leases: this.talkLeases,
+      intercom: {
+        getStatus: async (deviceId) => {
+          const parsed = IntercomStatusSchema.nullable().safeParse(
+            await intercomApi.getStatus.query({ deviceId }),
+          )
+          return parsed.success ? parsed.data : null
+        },
+        startTalkSession: async (deviceId) => {
+          await intercomApi.startTalkSession.mutate({ deviceId })
+        },
+        pushTalkAudio: (frame) => intercomApi.pushTalkAudio.mutate({ ...frame }),
+        endTalkSession: async (deviceId) => {
+          await intercomApi.endTalkSession.mutate({ deviceId })
+        },
+      },
+    })
+
     // `webrtc-session` is a singleton cap. The broker registers its builtin
     // (werift) provider unconditionally; another addon could register a
     // second provider for the same cap, and the operator selects the
@@ -1202,6 +1234,14 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       })
     }
     this.watchLive = null
+    try {
+      await this.watchTalk?.dispose()
+    } catch (err) {
+      this.ctx?.logger?.warn?.('watch talk: ending sessions failed during shutdown', {
+        meta: { error: errMsg(err) },
+      })
+    }
+    this.watchTalk = null
     // Close the WebRTC server FIRST: it iterates live sessions and closes
     // each PeerConnection, which is the only thing that releases the werift
     // ICE UDP sockets. destroyAll() handles brokers + RTSP but NOT these —

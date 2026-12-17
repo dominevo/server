@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A watch can talk through a camera's speaker over a gated HTTP talk plane; one talker per camera, a second one (watch or WebRTC talk-back) is refused as busy
+
 ## [0.1.21] - 2026-12-17
 
 ### Changed
