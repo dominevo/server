@@ -22,7 +22,7 @@
  *   - the NIGHTLY job of `.github/workflows/ci.yml` (the one gated on
  *     `schedule` / `workflow_dispatch`) runs `test:heavy` and `test:cluster` too:
  *     a spec left out of the per-push lane is still run every night, so the
- *     per-push set plus the nightly set is every spec (planning#319, D1197).
+ *     per-push set plus the nightly set is every spec (planning#319, D1199).
  *
  * Usage: npx tsx scripts/check-heavy-specs.ts
  */

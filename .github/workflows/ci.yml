@@ -498,12 +498,15 @@ jobs:
       # ~35 s, so a push runs it only when `scripts/` moved (what verify:push
       # does); the nightly / manual run always does.
       - name: Test repo scripts
-        if: matrix.shard == 'typecheck'
+        if: ${{ !cancelled() && matrix.shard == 'typecheck' }}
         run: |
           if [ -f "$RUNNER_TEMP/scope.env" ]; then
             . "$RUNNER_TEMP/scope.env"
             if [ "$SCRIPTS_CHANGED" != "1" ]; then echo "scripts/ unchanged — skipped"; exit 0; fi
           fi
+          # A push checks out shallow (changed-files deepens only to its base);
+          # some script specs read history, so give them the whole of it.
+          if [ "$(git rev-parse --is-shallow-repository)" = "true" ]; then git fetch --quiet --unshallow origin; fi
           scripts/ci/mem-step.sh test-repo-scripts 8000 -- npm run test:scripts
         env:
           NODE_OPTIONS: "--max-old-space-size=4096"
@@ -514,7 +517,7 @@ jobs:
       # dynamic-batch graph from hanging an NPU-pinned node forever — is
       # defended by those tests and by nothing else.
       - name: Test the inference pool (python)
-        if: matrix.shard == 'typecheck'
+        if: ${{ !cancelled() && matrix.shard == 'typecheck' }}
         run: ./scripts/test-python-pool.sh
 
       # `.nx` is written by the nightly / manual run on main, under its own run
@@ -533,7 +536,7 @@ jobs:
   # What a push does not run, the night does. `*.heavy.spec.*` (timing-bound
   # under machine load, slow, or building for real) and `*.cluster.spec.ts`
   # (real multi-broker TCP/TLS clusters) are excluded from every per-push shard
-  # (docs/architecture/testing.md, D1197) and run HERE, alone on an idle runner,
+  # (docs/architecture/testing.md, D1199) and run HERE, alone on an idle runner,
   # on the nightly schedule and on a manual dispatch. `check-heavy-specs.ts`
   # fails when this job stops running either lane, so a spec moved off the push
   # path cannot end up running nowhere. One job: it is not a shard of the 20-job
