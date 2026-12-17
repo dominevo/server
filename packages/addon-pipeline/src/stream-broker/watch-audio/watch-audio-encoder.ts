@@ -38,6 +38,8 @@ export interface WatchAudioSourcePort {
 }
 
 export interface AudioChildStdin {
+  /** Bytes queued for the child and not yet taken; absent on a fake that has no queue. */
+  readonly writableLength?: number
   write(chunk: Buffer): boolean
   end(): void
   on(event: 'error' | 'drain', listener: () => void): unknown
@@ -54,6 +56,13 @@ export interface AudioChild {
 }
 
 export type AudioChildSpawn = (command: string, args: readonly string[]) => AudioChild
+
+/** Bytes the encoder's stdin may hold; past it a chunk is dropped, never queued (~2 s of 16 kHz f32le). */
+export const WATCH_AUDIO_STDIN_CAP_BYTES = 128 * 1024
+/** At most one drop line per camera this often. */
+const DROP_LOG_EVERY_MS = 10_000
+/** The tail of the child's stderr kept for its exit line. */
+const STDERR_TAIL_BYTES = 2_048
 
 export const WATCH_AUDIO_OUTPUT_RATE = 16_000
 export const WATCH_AUDIO_BITRATE = '32k'
@@ -102,6 +111,7 @@ export interface WatchAudioEncodersDeps {
   readonly windowSegments: number
   readonly lingerMs: number
   readonly pullMs?: number
+  readonly now?: () => number
 }
 
 /** What a listener holds. */
@@ -126,6 +136,10 @@ interface Entry {
   linger: NodeJS.Timeout | null
   stopping: boolean
   ended: string | null
+  /** The end of the current child's stderr. */
+  stderrTail: string
+  droppedChunks: number
+  lastDropLogAt: number
 }
 
 export interface WatchAudioEncoders {
@@ -140,6 +154,7 @@ export function createWatchAudioEncoders(deps: WatchAudioEncodersDeps): WatchAud
   const entries = new Map<number, Entry>()
   const opening = new Map<number, Promise<Entry | null>>()
   const pullMs = deps.pullMs ?? 200
+  const now = deps.now ?? Date.now
 
   const killChild = (entry: Entry, why: string): void => {
     const child = entry.child
@@ -207,6 +222,10 @@ export function createWatchAudioEncoders(deps: WatchAudioEncodersDeps): WatchAud
     entry.child = child
     entry.childFormat = format
     entry.segmenter.discardPartial()
+    entry.stderrTail = ''
+    child.stderr?.on('data', (data: Buffer) => {
+      entry.stderrTail = `${entry.stderrTail}${data.toString('utf8')}`.slice(-STDERR_TAIL_BYTES)
+    })
     child.stdout?.on('data', (data: Buffer) => entry.segmenter.push(data))
     child.stdin?.on('error', () => undefined)
     child.on('error', (err) => {
@@ -217,7 +236,7 @@ export function createWatchAudioEncoders(deps: WatchAudioEncodersDeps): WatchAud
     })
     child.on('exit', (code, signal) => {
       const requested = entry.child !== child
-      const meta = { code, signal, format, requested }
+      const meta = { code, signal, format, requested, stderrTail: entry.stderrTail }
       if (requested || entry.stopping) {
         deps.logger.info('watch audio: encoder exited', {
           tags: { deviceId: entry.deviceId },
@@ -240,6 +259,18 @@ export function createWatchAudioEncoders(deps: WatchAudioEncodersDeps): WatchAud
     return true
   }
 
+  /** A chunk the encoder could not take is dropped and counted; the line is rate-limited (D391). */
+  const dropChunk = (entry: Entry): void => {
+    entry.droppedChunks += 1
+    const at = now()
+    if (at - entry.lastDropLogAt < DROP_LOG_EVERY_MS) return
+    entry.lastDropLogAt = at
+    deps.logger.warn('watch audio: the encoder is not keeping up — audio chunks dropped', {
+      tags: { deviceId: entry.deviceId },
+      meta: { droppedChunks: entry.droppedChunks, capBytes: WATCH_AUDIO_STDIN_CAP_BYTES },
+    })
+  }
+
   const feed = async (entry: Entry): Promise<void> => {
     if (entry.pumping || entry.stopping) return
     entry.pumping = true
@@ -252,7 +283,13 @@ export function createWatchAudioEncoders(deps: WatchAudioEncodersDeps): WatchAud
           void teardown(entry, 'encoder-unavailable')
           return
         }
-        entry.child?.stdin?.write(chunk.data)
+        const stdin = entry.child?.stdin
+        if (stdin === null || stdin === undefined) continue
+        if ((stdin.writableLength ?? 0) > WATCH_AUDIO_STDIN_CAP_BYTES) {
+          dropChunk(entry)
+          continue
+        }
+        stdin.write(chunk.data)
       }
     } catch (err) {
       entry.ended = `audio source failed: ${errMsg(err)}`
@@ -295,6 +332,9 @@ export function createWatchAudioEncoders(deps: WatchAudioEncodersDeps): WatchAud
       linger: null,
       stopping: false,
       ended: null,
+      stderrTail: '',
+      droppedChunks: 0,
+      lastDropLogAt: 0,
     }
     entry.pump = setInterval(() => void feed(entry), pullMs)
     entry.pump.unref?.()

@@ -98,10 +98,11 @@ export interface WatchLiveSessions {
   /** The live session `sid` of `owner` on `deviceId`, touched; `null` when there is none (idle-expired included). */
   get(sid: string, deviceId: number, owner: string): WatchSession | null
   /**
-   * Count a request that carries only the sid (an audio fetch) as the session's keepalive.
-   * `false` when the session is gone or belongs to another camera.
+   * Whether `sid` is a live session of `deviceId`, WITHOUT counting the call as a keepalive: the
+   * public audio plane reads it, and only a gated request (which the hub re-authorises) may
+   * extend a session.
    */
-  touch(sid: string, deviceId: number): boolean
+  alive(sid: string, deviceId: number): boolean
   renegotiate(session: WatchSession, patch: WatchLiveRenegotiation): Promise<WatchSession>
   /** Replace a lease whose producer ended. Throws a refusal when the camera cannot be had. */
   reacquire(session: WatchSession): Promise<void>
@@ -283,14 +284,13 @@ export function createWatchLiveSessions(deps: WatchLiveSessionsDeps): WatchLiveS
       return session
     },
 
-    touch(sid, deviceId) {
+    alive(sid, deviceId) {
       const session = sessions.get(sid)
       if (session === undefined || session.deviceId !== deviceId) return false
       if (session.poll === null && now() - session.lastTouchAt > idleMs) {
         void close(sid, 'idle')
         return false
       }
-      session.lastTouchAt = now()
       return true
     },
 

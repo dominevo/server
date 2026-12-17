@@ -5,16 +5,21 @@
  * the `audioToken` in the path. The hub's live-media gate ran at the SESSION open (the token is
  * only ever minted there); here a token is honoured exactly while its session lives:
  *
- *   - 128+ random bits, bound to the sid, the camera and the transport the session was opened
- *     over (`x-forwarded-proto` as the hub forwarded it);
+ *   - 128+ random bits, bound to the sid and the camera;
  *   - it dies with the session (delete, idle expiry, supersede, shutdown) — `SessionStore.onClosed`;
- *   - every fetch is the session's keepalive, so a player that stops fetching ends the session;
+ *   - an audio fetch NEVER extends the session: it only reads that the session is alive. This
+ *     plane is public, so nothing here re-checks the credential; only the GATED requests (the
+ *     frame long-poll `GET /live/<deviceId>/frame?sid=`, or `PATCH /live/<deviceId>/session?sid=`
+ *     with `{}`), which the hub re-authorises each time, keep a session alive. A watch whose
+ *     access was revoked stops getting them, the session idles out after the keepalive window
+ *     and the token dies with it — that window is the most audio a revoked watch can still
+ *     fetch. A listening client therefore keeps the frame long-poll (or the PATCH) running;
  *   - it is never logged: lines name the sid and the camera only, and the hub's request line is
  *     the only other place a path is written;
  *   - an unknown or dead token is `404` with `X-Live-Refusal: session-gone`, `no-store`.
  */
 import { randomBytes } from 'node:crypto'
-import type { IncomingMessage, ServerResponse } from 'node:http'
+import type { ServerResponse } from 'node:http'
 import {
   type DataPlaneHandler,
   type IScopedLogger,
@@ -34,8 +39,8 @@ export interface WatchAudioPlaneDeps {
   readonly logger: IScopedLogger
   readonly addonId: string
   readonly encoders: WatchAudioEncoders
-  /** Keepalive: `false` when the session is gone. */
-  readonly touchSession: (sid: string, deviceId: number) => boolean
+  /** Read-only: `false` when the session is gone. Never a keepalive. */
+  readonly sessionAlive: (sid: string, deviceId: number) => boolean
   readonly availability: (deviceId: number) => Promise<WatchAudioAvailability>
   readonly now?: () => number
   /** How long a playlist request waits for the first segment. */
@@ -46,11 +51,7 @@ export interface WatchAudioPlaneDeps {
 
 export interface WatchAudioPlane {
   /** The audio of a freshly opened session, or `null` (no audio, remote, encoder refused). */
-  grant(input: {
-    readonly sid: string
-    readonly deviceId: number
-    readonly transport: string
-  }): Promise<WatchLiveAudio | null>
+  grant(input: { readonly sid: string; readonly deviceId: number }): Promise<WatchLiveAudio | null>
   /** The audio a session already holds (a renegotiation keeps it). */
   current(sid: string): WatchLiveAudio | null
   revoke(sid: string): void
@@ -62,17 +63,9 @@ interface Grant {
   readonly token: string
   readonly sid: string
   readonly deviceId: number
-  readonly transport: string
   readonly lease: WatchAudioLease
   windowStart: number
   requests: number
-}
-
-/** The transport the hub saw for a request, as the header it forwarded says. */
-export function transportOf(req: IncomingMessage): string {
-  const raw = req.headers['x-forwarded-proto']
-  const first = (Array.isArray(raw) ? raw[0] : raw)?.split(',')[0]?.trim().toLowerCase()
-  return first === undefined ? '' : first
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
@@ -124,14 +117,8 @@ export function createWatchAudioPlane(deps: WatchAudioPlaneDeps): WatchAudioPlan
       path === null ||
       grant === undefined ||
       grant.deviceId !== path.deviceId ||
-      grant.transport !== transportOf(req) ||
       (req.method !== 'GET' && req.method !== 'HEAD')
     ) {
-      refuse(res, 404, 'session-gone')
-      return
-    }
-    if (!deps.touchSession(grant.sid, grant.deviceId)) {
-      revoke(grant.sid)
       refuse(res, 404, 'session-gone')
       return
     }
@@ -143,6 +130,11 @@ export function createWatchAudioPlane(deps: WatchAudioPlaneDeps): WatchAudioPlan
     grant.requests += 1
     if (grant.requests > maxRequests) {
       refuse(res, 429, 'rate-limited', 5)
+      return
+    }
+    if (!deps.sessionAlive(grant.sid, grant.deviceId)) {
+      revoke(grant.sid)
+      refuse(res, 404, 'session-gone')
       return
     }
     const ended = grant.lease.ended()
@@ -187,7 +179,7 @@ export function createWatchAudioPlane(deps: WatchAudioPlaneDeps): WatchAudioPlan
   }
 
   return {
-    async grant({ sid, deviceId, transport }) {
+    async grant({ sid, deviceId }) {
       const availability = await deps.availability(deviceId)
       if (availability === 'remote') {
         if (!loggedRemote.has(deviceId)) {
@@ -206,7 +198,6 @@ export function createWatchAudioPlane(deps: WatchAudioPlaneDeps): WatchAudioPlan
         token: randomBytes(24).toString('base64url'),
         sid,
         deviceId,
-        transport,
         lease,
         windowStart: now(),
         requests: 0,

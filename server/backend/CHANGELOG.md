@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A public data plane (a token in the path) is limited per client address, 600 requests a minute
+
 ## [0.1.165] - 2026-12-17
 
 ### Changed

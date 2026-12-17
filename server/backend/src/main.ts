@@ -167,6 +167,8 @@ import {
   mediaLimiterFor,
   TALK_MEDIA_RATE,
   liveMediaRefusalReply,
+  PUBLIC_PLANE_RATE,
+  publicPlaneRefusal,
   DEVICE_CREDENTIAL_RATE,
   LIVE_MEDIA_RATE,
 } from './auth/addon-route-auth.js'
@@ -581,6 +583,8 @@ async function bootstrap() {
   const liveMediaLimiter = createRateLimiter(LIVE_MEDIA_RATE)
   // The talk plane (planning#1282 P3e): ten audio chunks a second per watch, its own bucket.
   const talkMediaLimiter = createRateLimiter(TALK_MEDIA_RATE)
+  // A public data plane (a token in the path is its only credential): per real client address.
+  const publicPlaneLimiter = createRateLimiter(PUBLIC_PLANE_RATE)
   // Login sessions (local-auth's table, reached through its hub-internal
   // surface): every session token minted from here on carries a `sid`, and
   // every verify of one asks whether that session is still live.
@@ -1539,6 +1543,20 @@ async function bootstrap() {
         let callerUserId: string | null = null
         let callerIsAdmin = false
         let callerDeviceBinding: number | null = null
+        const publicRefusal = publicPlaneRefusal({
+          access,
+          limiter: publicPlaneLimiter,
+          plane: `${addonId}/${dpMatch.endpoint.prefix}`,
+          client: clientKeyFromRequest(request, authNetwork),
+        })
+        if (publicRefusal !== null) {
+          return reply
+            .status(429)
+            .header('retry-after', String(publicRefusal.retryAfterSeconds))
+            .header('cache-control', 'no-store')
+            .header('x-live-refusal', 'rate-limited')
+            .send({ error: 'Too many requests' })
+        }
         if (access !== 'public') {
           const authHeader = request.headers.authorization
           const cookieToken = request.cookies?.[SESSION_COOKIE]

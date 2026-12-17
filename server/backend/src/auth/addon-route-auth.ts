@@ -8,19 +8,20 @@
  * be asking about ("why did Home Assistant stop actuating?"), and a branch
  * that drops a request silently reads as "never happened" (D103).
  */
+
+import type { DeviceScopeLookup } from '@dominevo/server/system'
+import { type AuthTarget, authorize } from '@dominevo/server/system'
 import type {
   CredentialRefusalReason,
-  DataPlaneDeviceGate,
   CredentialScope,
+  DataPlaneDeviceGate,
   IScopedLogger,
   TokenScope,
 } from '@dominevo/types'
 import { capabilityScopesOf, liveMediaDeviceIdOfPath } from '@dominevo/types'
-import { type AuthTarget, authorize } from '@dominevo/server/system'
-import type { CredentialVerifier, Principal, RequestFacts } from './credential-verifier.js'
+import { LIVE_MEDIA_PROBE, liveMediaAccessOf, TALK_PROBE } from '../api/trpc/device-access.js'
 import type { RateLimiter } from './auth-rate-limit.js'
-import type { DeviceScopeLookup } from '@dominevo/server/system'
-import { LIVE_MEDIA_PROBE, TALK_PROBE, liveMediaAccessOf } from '../api/trpc/device-access.js'
+import type { CredentialVerifier, Principal, RequestFacts } from './credential-verifier.js'
 
 /**
  * One device credential may make this many requests per window on the routes that serve it: a
@@ -41,6 +42,25 @@ export const LIVE_MEDIA_RATE = { windowMs: 60_000, max: 420 } as const
  * second with the session calls on top. Its own bucket per credential, apart from the live one.
  */
 export const TALK_MEDIA_RATE = { windowMs: 60_000, max: 900 } as const
+
+/**
+ * A `public` data plane has no credential to count, so its bucket is the REAL client address and
+ * the plane (a token in a path is a bearer secret anyone may try): 600 a minute is ten requests a
+ * second, past a player listening to a camera behind a shared address.
+ */
+export const PUBLIC_PLANE_RATE = { windowMs: 60_000, max: 600 } as const
+
+/** The refusal of a public data plane's per-client bucket, or `null` when the request may go on. */
+export function publicPlaneRefusal(input: {
+  readonly access: string
+  readonly limiter: RateLimiter
+  readonly plane: string
+  readonly client: string | null
+}): { readonly retryAfterSeconds: number } | null {
+  if (input.access !== 'public' || input.client === null) return null
+  const verdict = input.limiter.check(`public-plane:${input.plane}:${input.client}`)
+  return verdict.allowed ? null : { retryAfterSeconds: verdict.retryAfterSeconds }
+}
 
 /** What an addon's route or data plane declares: the `addon-route` target without its kind. */
 export type AddonRouteTarget = Omit<Extract<AuthTarget, { kind: 'addon-route' }>, 'kind'>

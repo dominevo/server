@@ -82,6 +82,7 @@ interface Rig {
   availability: WatchAudioAvailability
   ffmpeg: string | null
   queue: WatchAudioChunk[]
+  beforeAvailability: (() => Promise<unknown>) | null
 }
 
 let server: Server
@@ -122,6 +123,7 @@ beforeEach(async () => {
     availability: 'available' as WatchAudioAvailability,
     ffmpeg: '/pinned/ffmpeg' as string | null,
     queue: [] as WatchAudioChunk[],
+    beforeAvailability: null as (() => Promise<unknown>) | null,
   }
   const encoders = createWatchAudioEncoders({
     logger: log,
@@ -165,8 +167,11 @@ beforeEach(async () => {
     logger: log,
     addonId: 'stream-broker',
     encoders,
-    touchSession: (sid, deviceId) => sessions.touch(sid, deviceId),
-    availability: async () => state.availability,
+    sessionAlive: (sid, deviceId) => sessions.alive(sid, deviceId),
+    availability: async () => {
+      await state.beforeAvailability?.()
+      return state.availability
+    },
     firstSegmentWaitMs: 300,
     maxRequestsPerWindow: 25,
   })
@@ -206,6 +211,12 @@ beforeEach(async () => {
       state.ffmpeg = v
     },
     queue: state.queue,
+    get beforeAvailability() {
+      return state.beforeAvailability
+    },
+    set beforeAvailability(v) {
+      state.beforeAvailability = v
+    },
   }
 })
 
@@ -309,30 +320,45 @@ describe('watch audio: the plane', () => {
     expect((await fetch(`${rig.base}${audioPath(first)}`)).status).toBe(404)
   })
 
-  it('refuses a token presented over another transport than the session used', async () => {
-    const session = await openSession(7, { 'x-forwarded-proto': 'https' })
+  it('audio fetches alone never keep a session alive: only a gated request does', async () => {
+    const session = await openSession()
     await speakUntilSegment()
-    const plain = await fetch(`${rig.base}${audioPath(session)}`)
-    expect(plain.status).toBe(404)
-    expect(plain.headers.get('x-live-refusal')).toBe('session-gone')
-    const secure = await fetch(`${rig.base}${audioPath(session)}`, {
-      headers: { 'x-forwarded-proto': 'https' },
-    })
-    expect(secure.status).toBe(200)
+    // Audio fetches for longer than idleMs (400 ms): the session still idles out under them.
+    for (let i = 0; i < 6; i += 1) {
+      await fetch(`${rig.base}${audioPath(session)}`)
+      await wait(100)
+    }
+    await wait(100)
+    expect(rig.sessions.size()).toBe(0)
+    const dead = await fetch(`${rig.base}${audioPath(session)}`)
+    expect(dead.status).toBe(404)
+    expect(dead.headers.get('x-live-refusal')).toBe('session-gone')
   })
 
-  it('counts audio fetches as the session keepalive, and ends the session when they stop', async () => {
+  it('a gated request (the frame long-poll) keeps the session, and so the token, alive', async () => {
     const session = await openSession()
     await speakUntilSegment()
     for (let i = 0; i < 8; i += 1) {
+      expect(
+        (await fetch(`${rig.base}/live/7/frame?sid=${session.sid}`, { headers: as() })).status,
+      ).toBe(200)
       expect((await fetch(`${rig.base}${audioPath(session)}`)).status).toBe(200)
       await wait(100)
     }
-    // 800 ms > idleMs 400: only the audio fetches kept it alive.
     expect(rig.sessions.size()).toBe(1)
-    await wait(700)
-    expect(rig.sessions.size()).toBe(0)
-    expect((await fetch(`${rig.base}${audioPath(session)}`)).status).toBe(404)
+  })
+
+  it('a session that ends while the audio is being offered gets no token and no listener', async () => {
+    rig.beforeAvailability = () => rig.sessions.dispose()
+    const res = await fetch(`${rig.base}/live/7/session`, {
+      method: 'POST',
+      headers: as(),
+      body: JSON.stringify({ client: 'watch', intent: 'play' }),
+    })
+    expect(res.status).toBe(410)
+    expect(res.headers.get('x-live-refusal')).toBe('session-gone')
+    await wait(200)
+    expect(rig.unsubscribed).toEqual([7])
   })
 
   it('rate-limits a token, naming the reason', async () => {
@@ -348,6 +374,17 @@ describe('watch audio: the plane', () => {
     }
     expect(last).toBe(429)
     expect(header).toBe('rate-limited')
+  })
+
+  it('answers 429 before it reads the session', async () => {
+    const session = await openSession()
+    await speakUntilSegment()
+    const alive = vi.spyOn(rig.sessions, 'alive')
+    for (let i = 0; i < 25; i += 1) await fetch(`${rig.base}${audioPath(session)}`)
+    alive.mockClear()
+    const res = await fetch(`${rig.base}${audioPath(session)}`)
+    expect(res.status).toBe(429)
+    expect(alive).not.toHaveBeenCalled()
   })
 
   it('never writes a token to a log line', async () => {
@@ -448,5 +485,31 @@ describe('watch audio: the shared encoder', () => {
     )
     const res = await fetch(`${rig.base}${audioPath(session)}`)
     expect(res.status).toBe(503)
+  })
+
+  it('drops chunks, with one rate-limited tagged line, when the encoder cannot take them', async () => {
+    await openSession()
+    const child = await speakUntilSegment()
+    Object.defineProperty(child.stdin, 'writableLength', { value: 10_000_000 })
+    const before = child.written.length
+    for (let i = 0; i < 4; i += 1) {
+      rig.queue.push(PCM)
+      await wait(40)
+    }
+    expect(child.written.length).toBe(before)
+    const lines = rig.log.calls.filter((c) => c.includes('chunks dropped'))
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toContain('"deviceId":7')
+  })
+
+  it('puts the tail of stderr on the exit line of a dead encoder', async () => {
+    await openSession()
+    const child = await speakUntilSegment()
+    child.stderr.write('Invalid argument: bad things\n')
+    await wait(10)
+    child.emit('exit', 1, null)
+    await wait(20)
+    const died = rig.log.calls.find((c) => c.startsWith('warn watch audio: encoder died'))
+    expect(died).toContain('Invalid argument: bad things')
   })
 })

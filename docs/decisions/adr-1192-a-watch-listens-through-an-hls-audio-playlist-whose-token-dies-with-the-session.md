@@ -25,12 +25,20 @@ hub's live-media gate on every request, Bearer credential) cannot carry it.
 - The URL is on a second, `public`-tier plane `live-audio`:
   `/addon/<broker>/live-audio/<deviceId>/<token>/index.m3u8`, segments `seg-<seq>.aac` beside it.
   The hub's gate ran when the session opened (the only place a token is minted); the token is
-  the credential afterwards. It is 192 random bits, bound to the sid, the camera and the
-  transport the session was opened over (`x-forwarded-proto` as the hub forwards it), dies with
+  the credential afterwards. It is 192 random bits, bound to the sid and the camera, dies with
   the session (delete, idle expiry, supersede, shutdown) and is never written to a log line. An
-  unknown or dead token is `404` with `X-Live-Refusal: session-gone`, `no-store`. Every fetch is
-  the session's keepalive. A token's requests are bounded in a window (60 per 10 s, `429
-  rate-limited`): the hub's media limiter is keyed by a credential and a public plane has none.
+  unknown or dead token is `404` with `X-Live-Refusal: session-gone`, `no-store`.
+- **An audio fetch never extends the session.** The plane is public, so nothing on it re-checks
+  the credential; only the GATED requests do (the hub re-authorises every one). A listening
+  client must keep the frame long-poll `GET /addon/<broker>/live/<deviceId>/frame?sid=` running,
+  or send `PATCH .../session?sid=` with `{}` at least every `keepaliveMs`. A watch whose access
+  is revoked stops getting those, the session idles out after the keepalive window (15 s) and the
+  token dies with it: that window is the residual. There is no separate absolute cap on a
+  token: it would cut a long, healthy listen and add nothing the keepalive does not already
+  bound.
+- Per-client limit: the hub counts every request to a `public` data plane per real client address
+  and plane (600 a minute, `429 rate-limited`), since there is no credential to count; the plane
+  also bounds a token to 60 requests per 10 s, answered before the session is read.
 - Format: packed audio, ADTS AAC-LC, 16 kHz mono, 32 kbps, ~1 s segments, each opening with the
   ID3 `com.apple.streaming.transportStreamTimestamp` PRIV tag (90 kHz clock, monotonic across
   segments). Playlist: `VERSION:3`, `TARGETDURATION:1`, `INDEPENDENT-SEGMENTS`, 5-segment
@@ -42,16 +50,15 @@ hub's live-media gate on every request, Bearer credential) cannot carry it.
 - Source: the broker's decoded audio-chunk plane (`subscribeAudioChunks`, f32le) feeds ONE ffmpeg
   AAC encoder per camera, shared by every listening session, started on the first listener and
   stopped after a 10 s linger once the last one leaves. The binary is the node's pinned ffmpeg.
-  A format change (rate, channels) restarts it. Every exit is logged with `tags: { deviceId }`;
-  an encoder that dies ends that camera's audio (`503 source-unavailable`) and nothing else.
+  A format change (rate, channels) restarts it. The encoder's stdin is capped (128 KB): chunks past
+  it are dropped and counted, with one rate-limited line per camera, never queued. Every exit is logged with `tags: { deviceId }`;
+  an encoder that dies (its exit line carries the tail of its stderr) ends that camera's audio (`503 source-unavailable`) and nothing else.
 
 ## Consequences
 
 - The `live-audio` plane is the one public plane of the watch; its only reachable state is a
   token minted by an authorised session, and a leaked URL dies at the session's end (15 s
-  without a fetch at the latest).
-- The transport binding is as strong as the hub's forwarded header: a hub that does not forward
-  it binds every token to the empty transport.
+  without a gated request at the latest).
 - A hub request line may record the path of an audio fetch (the token); the addon never does.
 
 ## Enforcement

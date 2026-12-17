@@ -34,7 +34,7 @@ import {
   WatchLiveSessionRequestSchema,
 } from '@dominevo/types'
 
-import { transportOf, type WatchAudioPlane } from '../watch-audio/watch-audio-plane.js'
+import type { WatchAudioPlane } from '../watch-audio/watch-audio-plane.js'
 import type { JpegFrame } from './jpeg-frame-plane.js'
 import { type JpegLiveRefusalReason, JpegLiveRefusedError } from './jpeg-live-errors.js'
 import type { PollCut, WatchLiveSessions, WatchSession } from './watch-live-sessions.js'
@@ -297,12 +297,7 @@ export function createWatchLiveHandler(deps: WatchLiveHandlerDeps): DataPlaneHan
       const session = await deps.sessions.open({ deviceId, owner, request: parsed.data })
       let audio: WatchLiveAudio | null = null
       try {
-        audio =
-          (await deps.audio?.grant({
-            sid: session.sid,
-            deviceId,
-            transport: transportOf(req),
-          })) ?? null
+        audio = (await deps.audio?.grant({ sid: session.sid, deviceId })) ?? null
       } catch (err) {
         // Audio is an extra: its failure never costs the picture.
         deps.logger.warn('watch live: the audio could not be offered', {
@@ -310,7 +305,19 @@ export function createWatchLiveHandler(deps: WatchLiveHandlerDeps): DataPlaneHan
           meta: { sid: session.sid, error: errMsg(err) },
         })
       }
-      sendJson(res, 200, sessionBody(session, audio))
+      // The session may have ended while the encoder was awaited: a token for a dead session
+      // must not outlive this call.
+      if (audio !== null && !deps.sessions.alive(session.sid, deviceId)) {
+        deps.audio?.revoke(session.sid)
+        refuse(res, deviceId, 'session-gone', { detail: 'ended while audio was offered' })
+        return
+      }
+      try {
+        sendJson(res, 200, sessionBody(session, audio))
+      } catch (err) {
+        deps.audio?.revoke(session.sid)
+        throw err
+      }
       logExit(deviceId, 'session-open', { sid: session.sid, audio: audio !== null })
     } catch (err) {
       refuseFromError(res, deviceId, err)

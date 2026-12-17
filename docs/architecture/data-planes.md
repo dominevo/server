@@ -184,8 +184,12 @@ session response therefore carries `audio: {url}` when (and only when) the camer
 track served from this node; a camera whose frames are relayed from an agent offers none (debug
 line, once per camera). The URL, `/addon/<broker>/live-audio/<deviceId>/<token>/index.m3u8`, is on
 a `public`-tier plane: the token (192 random bits) is the credential, bound to the session's sid,
-camera and transport, dead with the session, never logged; a dead token is `404 session-gone`.
-Every fetch is the session's keepalive; a token is bounded to 60 requests per 10 s.
+camera, dead with the session, never logged; a dead token is `404 session-gone`.
+An audio fetch does NOT keep the session alive (the plane is public; only gated requests are
+re-authorised): the client keeps the gated frame long-poll `GET /live/<deviceId>/frame?sid=` (or
+`PATCH /live/<deviceId>/session?sid=` with `{}`) running while it listens, and a revoked watch
+loses its audio within the keepalive window. A token is bounded to 60 requests per 10 s, and the
+hub counts every `public` data plane per client address (600 a minute).
 
 The playlist is packed audio: ADTS AAC-LC 16 kHz mono 32 kbps, ~1 s segments (`seg-<seq>.aac`,
 each opening with the ID3 transportStreamTimestamp tag), `TARGETDURATION:1`, a 5-segment window,

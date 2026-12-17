@@ -94,7 +94,7 @@ export async function serveWatchLive(
     logger: logger.child('watch-audio'),
     addonId: input.addonId,
     encoders,
-    touchSession: (sid, deviceId) => sessions.touch(sid, deviceId),
+    sessionAlive: (sid, deviceId) => sessions.alive(sid, deviceId),
     availability: (deviceId) => manager.watchAudioAvailability(deviceId),
   })
   audio = plane
@@ -111,7 +111,8 @@ export async function serveWatchLive(
       }),
     })
     // The audio is fetched by a player that cannot send the Bearer header: the token in the
-    // path is the credential, minted only by a session the gated `live` plane opened.
+    // path is the credential, minted only by a session the gated `live` plane opened and alive
+    // only while gated requests keep that session alive.
     await dataPlane.serve({
       prefix: WATCH_LIVE_AUDIO_PLANE_PREFIX,
       access: 'public',
@@ -140,5 +141,5 @@ export async function serveWatchLive(
 }
 
 function spawnAudioChild(command: string, args: readonly string[]): AudioChild {
-  return spawn(command, [...args], { stdio: ['pipe', 'pipe', 'ignore'] })
+  return spawn(command, [...args], { stdio: ['pipe', 'pipe', 'pipe'] })
 }
