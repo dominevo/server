@@ -1,5 +1,5 @@
 ---
-id: D1186
+id: D1188
 title: A live picture for a watch is a gated JPEG long-poll, and every live-media plane runs the WebRTC check per request
 status: accepted
 date: 2026-12-17
@@ -46,3 +46,7 @@ credential's. The old keychain value `jpegLiveLinkSecret` is orphaned and may be
 `server/backend/src/auth/__tests__/live-media-gate.spec.ts` (one case per caller kind, a mid-session
 revoke), the facility and registry refusals of a gated public plane, and the watch handler and relay
 specs under `stream-broker/jpeg-live/__tests__/`.
+
+## A phone's push credential watches what its owner watches
+
+The one token a phone's native extensions use (D1186) carries the `device-extension` scope and a few capability grants, none of them a live-view grant. The live-media gate asks the WebRTC question, so without a rule the notification stills of every phone would stop. The operator chose (2026-12-17) that these credentials get the live-view reach, limited to the cameras the user may already see. The reach is NOT stored on the credential: the verifier attaches the owner as it stands now (`Principal.liveViewOwner`), and `liveMediaAccessOf` asks `webrtcSession.createSession` of that owner exactly as the owner's own session would be asked. Credentials already minted pick it up with no re-pair, and narrowing or disabling the user narrows the credential at the next request.
