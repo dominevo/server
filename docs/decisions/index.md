@@ -4,7 +4,7 @@
 
 # Decisions
 
-1154 architecture decision records. One file per decision, never
+1155 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1169,6 +1169,7 @@ that rots.
 | D1189 | [A device tile is a projection of the hero model, and the hub rebuilds an action's call](adr-1189-device-tile-is-a-hero-projection.md) | ✅ accepted | 2026-12-17 |
 | D1190 | [A watch is paired by a one-shot grant and holds its own credential](adr-1190-a-watch-is-paired-by-a-one-shot-grant-and-holds-its-own-credential.md) | ✅ accepted | 2026-12-17 |
 | D1191 | [A watch talks through a gated talk plane; a second talker is refused, not superseded](adr-1191-a-watch-talks-through-a-gated-talk-plane-a-second-talker-is-refused-not-superseded.md) | ✅ accepted | 2026-12-17 |
+| D1192 | [A watch listens through an HLS audio playlist whose token dies with its session](adr-1192-a-watch-listens-through-an-hls-audio-playlist-whose-token-dies-with-the-session.md) | ✅ accepted | 2026-12-17 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

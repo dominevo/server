@@ -137,6 +137,7 @@ import {
   type IStreamBrokerWithSourceProvider,
   RemoteEncodedSourceBroker,
 } from '../webrtc/remote-encoded-source-broker.js'
+import type { WatchAudioSourcePort } from '../watch-audio/watch-audio-encoder.js'
 import { resolveTierSlot } from '../webrtc/resolve-tier-slot.js'
 import { resolveWebrtcSourceMode } from '../webrtc/webrtc-source-mode.js'
 import { buildAudioCodecCapApi } from './audio-codec-proxy.js'
@@ -1812,6 +1813,47 @@ export class StreamBrokerManager {
     const api = this.api
     if (owner === null || api === null) return this.acquireJpegFrames(request)
     return this.getJpegRelayClient(api).acquire(owner, request)
+  }
+
+  /**
+   * The broker that carries a camera's audio on THIS node, preferring the low slot a watch uses.
+   * `null` when no slot of it has negotiated an audio track here.
+   */
+  private watchAudioBroker(deviceId: number): StreamBroker | null {
+    const slots = this.snapshotProfileSlots(deviceId)
+    for (const profile of ['low', 'mid', 'high'] as const) {
+      const hit = resolveTierSlot(slots, deviceId, profile)
+      if (hit === null) continue
+      const broker = this.brokers.get(makeSourceBrokerId(deviceId, hit.camStreamId))
+      if (broker !== undefined && broker.hasAudioTrack()) return broker
+    }
+    return null
+  }
+
+  /** Whether a watch session of this camera may be offered audio from this node. */
+  async watchAudioAvailability(deviceId: number): Promise<'available' | 'no-audio' | 'remote'> {
+    if ((await this.remoteJpegOwner()) !== null) return 'remote'
+    return this.watchAudioBroker(deviceId) === null ? 'no-audio' : 'available'
+  }
+
+  /** The decoded audio of a camera, as the watch encoder consumes it. */
+  readonly watchAudioSource: WatchAudioSourcePort = {
+    subscribe: async (deviceId) => {
+      const broker = this.watchAudioBroker(deviceId)
+      if (broker === null) return null
+      const { subscriptionId } = broker.subscribeAudioChunks({ tag: 'watch-audio' })
+      return {
+        pull: async (maxCount) => broker.pullAudioChunks(subscriptionId, maxCount),
+        release: async () => {
+          broker.unsubscribeAudioChunks(subscriptionId)
+        },
+      }
+    },
+  }
+
+  /** The node's pinned ffmpeg (D540), never a PATH name. */
+  watchAudioFfmpegPath(): string | null {
+    return this.ffmpegConfig.binaryPath
   }
 
   async releaseWatchFrames(pipelineKey: string): Promise<void> {

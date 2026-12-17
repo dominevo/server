@@ -28,10 +28,10 @@ import type {
 } from '@dominevo/types'
 import {
   type CamProfile,
-  WATCH_LIVE_KEEPALIVE_MS,
   errMsg,
   snapWatchLiveFps,
   snapWatchLiveWidth,
+  WATCH_LIVE_KEEPALIVE_MS,
 } from '@dominevo/types'
 
 import type {
@@ -85,6 +85,8 @@ export interface WatchLiveSessionsDeps {
   readonly maxPerDevice?: number
   readonly maxPerNode?: number
   readonly maxPerOwner?: number
+  /** Told once when a session ends, whatever the reason (the audio token dies with it). */
+  readonly onClosed?: (session: WatchSession) => void
 }
 
 export interface WatchLiveSessions {
@@ -95,6 +97,11 @@ export interface WatchLiveSessions {
   }): Promise<WatchSession>
   /** The live session `sid` of `owner` on `deviceId`, touched; `null` when there is none (idle-expired included). */
   get(sid: string, deviceId: number, owner: string): WatchSession | null
+  /**
+   * Count a request that carries only the sid (an audio fetch) as the session's keepalive.
+   * `false` when the session is gone or belongs to another camera.
+   */
+  touch(sid: string, deviceId: number): boolean
   renegotiate(session: WatchSession, patch: WatchLiveRenegotiation): Promise<WatchSession>
   /** Replace a lease whose producer ended. Throws a refusal when the camera cannot be had. */
   reacquire(session: WatchSession): Promise<void>
@@ -157,6 +164,14 @@ export function createWatchLiveSessions(deps: WatchLiveSessionsDeps): WatchLiveS
     sessions.delete(sid)
     session.poll?.abort('session-closed' satisfies PollCut)
     session.poll = null
+    try {
+      deps.onClosed?.(session)
+    } catch (err) {
+      deps.logger.warn('watch live: a session close hook failed', {
+        tags: { deviceId: session.deviceId },
+        meta: { sid, error: errMsg(err) },
+      })
+    }
     deps.logger.info('watch live: session closed', {
       tags: { deviceId: session.deviceId },
       meta: {
@@ -266,6 +281,17 @@ export function createWatchLiveSessions(deps: WatchLiveSessionsDeps): WatchLiveS
       }
       session.lastTouchAt = now()
       return session
+    },
+
+    touch(sid, deviceId) {
+      const session = sessions.get(sid)
+      if (session === undefined || session.deviceId !== deviceId) return false
+      if (session.poll === null && now() - session.lastTouchAt > idleMs) {
+        void close(sid, 'idle')
+        return false
+      }
+      session.lastTouchAt = now()
+      return true
     },
 
     renegotiate(session, patch) {

@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest'
 
 import * as client from '../client.js'
 import {
+  parseWatchLiveAudioPath,
+  snapWatchLiveFps,
+  snapWatchLiveWidth,
   WATCH_LIVE_FPS_PRESETS,
   WATCH_LIVE_HEADERS,
   WATCH_LIVE_WIDTHS,
   WatchLiveRefusalSchema,
   WatchLiveSessionRequestSchema,
-  snapWatchLiveFps,
-  snapWatchLiveWidth,
+  WatchLiveSessionSchema,
 } from '../watch-live/watch-live-protocol.js'
 
 describe('the watch live-image wire', () => {
@@ -47,5 +49,38 @@ describe('the watch live-image wire', () => {
     expect(typeof client.WatchLiveSessionRequestSchema.parse).toBe('function')
     expect(client.WATCH_LIVE_PLANE_PREFIX).toBe('live')
     expect(client.snapWatchLiveFps(3)).toBe(2)
+  })
+})
+
+describe('watch live audio wire (planning#1282 P3e-2)', () => {
+  const base = {
+    sid: 's',
+    w: 320,
+    fps: 2,
+    slot: 'low',
+    ladder: { widths: [320], fps: [2] },
+    keepaliveMs: 15000,
+    pollMs: 8000,
+  }
+  const token = 'A'.repeat(32)
+
+  it('accepts a session without audio and with audio.url', () => {
+    expect(WatchLiveSessionSchema.safeParse(base).success).toBe(true)
+    const withAudio = WatchLiveSessionSchema.parse({ ...base, audio: { url: '/x/index.m3u8' } })
+    expect(withAudio.audio?.url).toBe('/x/index.m3u8')
+    expect(WatchLiveSessionSchema.safeParse({ ...base, audio: {} }).success).toBe(false)
+  })
+
+  it('parses only playlist and segment paths with a long token', () => {
+    expect(parseWatchLiveAudioPath(`/7/${token}/index.m3u8`)).toEqual({
+      deviceId: 7,
+      token,
+      resource: 'playlist',
+      seq: null,
+    })
+    expect(parseWatchLiveAudioPath(`/7/${token}/seg-12.aac`)?.seq).toBe(12)
+    expect(parseWatchLiveAudioPath(`/7/short/index.m3u8`)).toBeNull()
+    expect(parseWatchLiveAudioPath(`/7/${token}/other`)).toBeNull()
+    expect(parseWatchLiveAudioPath(`/0/${token}/index.m3u8`)).toBeNull()
   })
 })

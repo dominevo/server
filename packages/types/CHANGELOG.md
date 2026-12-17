@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The watch live session response carries an optional audio url (HLS audio-only playlist) when the camera has sound
+
 ## [0.1.102] - 2026-12-17
 
 ### Changed

@@ -177,6 +177,23 @@ plane, skipping any frame the link has not drained.
 
 A phone's push credential (the `device-extension` token of D1186) is asked the live-view question as its OWNER, as the owner stands now (`Principal.liveViewOwner`, set by the verifier): it serves the cameras the user may watch and no others, with no grant stored on the credential.
 
+## Audio for a watch: stream-broker `live-audio` (D1192)
+
+A watch plays a camera's sound with AVPlayer, which cannot send a Bearer header. The `live`
+session response therefore carries `audio: {url}` when (and only when) the camera has an audio
+track served from this node; a camera whose frames are relayed from an agent offers none (debug
+line, once per camera). The URL, `/addon/<broker>/live-audio/<deviceId>/<token>/index.m3u8`, is on
+a `public`-tier plane: the token (192 random bits) is the credential, bound to the session's sid,
+camera and transport, dead with the session, never logged; a dead token is `404 session-gone`.
+Every fetch is the session's keepalive; a token is bounded to 60 requests per 10 s.
+
+The playlist is packed audio: ADTS AAC-LC 16 kHz mono 32 kbps, ~1 s segments (`seg-<seq>.aac`,
+each opening with the ID3 transportStreamTimestamp tag), `TARGETDURATION:1`, a 5-segment window,
+monotonic `MEDIA-SEQUENCE`, no `ENDLIST`; `no-store` on the playlist, `max-age=5` on segments.
+ONE ffmpeg encoder per camera (pinned binary) is fed from the broker's decoded audio-chunk plane,
+shared by all listeners, with a 10 s linger after the last. Its exit ends only that camera's
+audio.
+
 ## A gated talk plane for a watch: stream-broker `talk` (D1191)
 
 Half-duplex push-to-talk from a surface that cannot run WebRTC. The plane is `viewer` access,

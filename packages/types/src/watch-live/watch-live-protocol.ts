@@ -78,6 +78,20 @@ export const WatchLiveLadderSchema = z.object({
 })
 export type WatchLiveLadder = z.infer<typeof WatchLiveLadderSchema>
 
+/** The plane the camera's audio is served on: `/addon/<broker>/live-audio/...` (public tier, the token is the credential). */
+export const WATCH_LIVE_AUDIO_PLANE_PREFIX = 'live-audio'
+/** Target length of one audio segment, ms. The playlist's `TARGETDURATION` is its ceiling in seconds. */
+export const WATCH_LIVE_AUDIO_SEGMENT_MS = 1_000
+/** Segments the sliding playlist window holds. */
+export const WATCH_LIVE_AUDIO_WINDOW_SEGMENTS = 5
+
+/** Present on a session only when the camera has an audio track this node can serve. */
+export const WatchLiveAudioSchema = z.object({
+  /** Root-absolute HLS audio-only playlist; the token inside it is the credential and dies with the session. */
+  url: z.string().min(1),
+})
+export type WatchLiveAudio = z.infer<typeof WatchLiveAudioSchema>
+
 export const WatchLiveSessionSchema = z.object({
   sid: z.string().min(1),
   /** The width the session is served at (the request snapped to the ladder). */
@@ -89,6 +103,8 @@ export const WatchLiveSessionSchema = z.object({
   pollMs: z.number().int().positive(),
   /** Optional canonical first image path; a client may simply `GET /frame` without `after`. */
   poster: z.string().optional(),
+  /** ABSENT when the camera has no audio (or it is not served from this node): never a URL that 404s. */
+  audio: WatchLiveAudioSchema.optional(),
 })
 export type WatchLiveSession = z.infer<typeof WatchLiveSessionSchema>
 
@@ -184,4 +200,28 @@ export function parseWatchLivePath(rest: string): WatchLivePath | null {
   if (tail === '/session') return { deviceId, resource: 'session' }
   if (tail === '/frame') return { deviceId, resource: 'frame' }
   return null
+}
+
+export type WatchLiveAudioResource = 'playlist' | 'segment'
+
+export interface WatchLiveAudioPath {
+  readonly deviceId: number
+  readonly token: string
+  readonly resource: WatchLiveAudioResource
+  /** `segment` only: the media sequence number. */
+  readonly seq: number | null
+}
+
+/** `/<deviceId>/<token>/index.m3u8` or `/<deviceId>/<token>/seg-<seq>.aac`, nothing else. */
+export function parseWatchLiveAudioPath(rest: string): WatchLiveAudioPath | null {
+  const match =
+    /^\/([1-9]\d{0,9})\/([A-Za-z0-9_-]{32,64})\/(?:(index\.m3u8)|seg-(\d{1,12})\.aac)$/.exec(rest)
+  const digits = match?.[1]
+  const token = match?.[2]
+  if (digits === undefined || token === undefined) return null
+  const deviceId = Number.parseInt(digits, 10)
+  if (!Number.isSafeInteger(deviceId)) return null
+  if (match?.[3] !== undefined) return { deviceId, token, resource: 'playlist', seq: null }
+  const seq = Number.parseInt(match?.[4] ?? '', 10)
+  return Number.isSafeInteger(seq) ? { deviceId, token, resource: 'segment', seq } : null
 }

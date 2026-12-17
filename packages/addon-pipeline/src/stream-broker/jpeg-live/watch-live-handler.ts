@@ -19,22 +19,24 @@ import {
   CALLER_DEVICE_BINDING_HEADER,
   CALLER_USER_ID_HEADER,
   type DataPlaneHandler,
+  errMsg,
   type IScopedLogger,
+  parseWatchLivePath,
   WATCH_LIVE_HEADERS,
   WATCH_LIVE_KEEPALIVE_MS,
   WATCH_LIVE_LADDER,
   WATCH_LIVE_POLL_MS,
+  type WatchLiveAudio,
   type WatchLiveRefusal,
   type WatchLiveRefusalReason,
   WatchLiveRenegotiationSchema,
   type WatchLiveSession,
   WatchLiveSessionRequestSchema,
-  errMsg,
-  parseWatchLivePath,
 } from '@dominevo/types'
 
-import { JpegLiveRefusedError, type JpegLiveRefusalReason } from './jpeg-live-errors.js'
+import { transportOf, type WatchAudioPlane } from '../watch-audio/watch-audio-plane.js'
 import type { JpegFrame } from './jpeg-frame-plane.js'
+import { type JpegLiveRefusalReason, JpegLiveRefusedError } from './jpeg-live-errors.js'
 import type { PollCut, WatchLiveSessions, WatchSession } from './watch-live-sessions.js'
 
 /** A peer that has not taken a whole frame this long after it was written is cut. */
@@ -47,6 +49,8 @@ export interface WatchLiveHandlerDeps {
   readonly now?: () => number
   readonly pollMs?: number
   readonly writeDeadlineMs?: number
+  /** The camera's audio, offered on a session only when it has one (planning#1282 P3e-2). */
+  readonly audio?: WatchAudioPlane
 }
 
 /** Seconds a client should wait before it asks again, per reason. */
@@ -189,7 +193,7 @@ export function createWatchLiveHandler(deps: WatchLiveHandlerDeps): DataPlaneHan
     refuse(res, deviceId, 'producer-failed')
   }
 
-  const sessionBody = (session: WatchSession): WatchLiveSession => ({
+  const sessionBody = (session: WatchSession, audio: WatchLiveAudio | null): WatchLiveSession => ({
     sid: session.sid,
     w: session.width,
     fps: session.fps,
@@ -198,6 +202,7 @@ export function createWatchLiveHandler(deps: WatchLiveHandlerDeps): DataPlaneHan
     keepaliveMs: WATCH_LIVE_KEEPALIVE_MS,
     pollMs,
     poster: `/frame?sid=${session.sid}`,
+    ...(audio === null ? {} : { audio }),
   })
 
   const sendJson = (res: ServerResponse, status: number, body: WatchLiveSession): void => {
@@ -290,8 +295,23 @@ export function createWatchLiveHandler(deps: WatchLiveHandlerDeps): DataPlaneHan
     }
     try {
       const session = await deps.sessions.open({ deviceId, owner, request: parsed.data })
-      sendJson(res, 200, sessionBody(session))
-      logExit(deviceId, 'session-open', { sid: session.sid })
+      let audio: WatchLiveAudio | null = null
+      try {
+        audio =
+          (await deps.audio?.grant({
+            sid: session.sid,
+            deviceId,
+            transport: transportOf(req),
+          })) ?? null
+      } catch (err) {
+        // Audio is an extra: its failure never costs the picture.
+        deps.logger.warn('watch live: the audio could not be offered', {
+          tags: { deviceId },
+          meta: { sid: session.sid, error: errMsg(err) },
+        })
+      }
+      sendJson(res, 200, sessionBody(session, audio))
+      logExit(deviceId, 'session-open', { sid: session.sid, audio: audio !== null })
     } catch (err) {
       refuseFromError(res, deviceId, err)
     }
@@ -318,7 +338,7 @@ export function createWatchLiveHandler(deps: WatchLiveHandlerDeps): DataPlaneHan
     }
     try {
       const next = await deps.sessions.renegotiate(session, parsed.data)
-      sendJson(res, 200, sessionBody(next))
+      sendJson(res, 200, sessionBody(next, deps.audio?.current(next.sid) ?? null))
       logExit(session.deviceId, 'session-renegotiate', { sid: session.sid })
     } catch (err) {
       refuseFromError(res, session.deviceId, err)

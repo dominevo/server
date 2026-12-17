@@ -24,6 +24,9 @@ function manager(): WatchLiveManagerPort & { tally: (() => ReadonlyMap<number, n
     tally: null as (() => ReadonlyMap<number, number>) | null,
     acquireWatchFrames: async () => ({ pipelineKey: 'k', plane: new JpegFramePlane() }),
     releaseWatchFrames: async () => undefined,
+    watchAudioAvailability: async () => 'no-audio' as const,
+    watchAudioSource: { subscribe: async () => null },
+    watchAudioFfmpegPath: () => null,
     setWatchViewerCounts(counts: (() => ReadonlyMap<number, number>) | null) {
       m.tally = counts
     },
@@ -56,6 +59,9 @@ describe('serveWatchLive', () => {
       deviceGate: 'live-media',
     })
     expect(m.tally?.().size).toBe(0)
+    // The audio plane is public: its token in the path is the credential.
+    expect(serve.mock.calls[1]?.[0]).toMatchObject({ prefix: 'live-audio', access: 'public' })
+    expect(serve.mock.calls[1]?.[0]).not.toHaveProperty('deviceGate')
     await sessions?.dispose()
   })
 

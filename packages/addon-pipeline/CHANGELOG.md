@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A watch can listen to a camera: the live session offers an HLS audio playlist, one shared AAC encoder per camera, token tied to the session
+
 ## [0.1.22] - 2026-12-17
 
 ### Changed
