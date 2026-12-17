@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Config forms know an image field kind (drawn by a later release); a colour field names its ready colours swatches
+- Notification-group look editor: the colour field is a picker with the server's swatches, the image field uploads, imports by URL, crops with a live preview and clears through the group's own methods, and a preset picker fills colour, glyph and image
 
 ## [0.1.75] - 2026-12-17
 

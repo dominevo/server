@@ -4265,6 +4265,39 @@
       ]
     },
     {
+      "name": "ConfigColorFieldControl",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/config-color-field.tsx",
+      "summary": "The control behind a `type: 'color'` settings field (planning#1259 S2.4): the field's swatches and the browser's picker, over one value that is always uppercase `#RRGGBB`, no alpha.",
+      "props": [
+        {
+          "name": "value",
+          "type": "unknown",
+          "optional": false,
+          "doc": "The stored colour; anything that is not `#RRGGBB` reads as unset."
+        },
+        {
+          "name": "swatches",
+          "type": "readonly string[]",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "onChange",
+          "type": "(color: string) => void",
+          "optional": false,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "ConfigFormBuilder",
       "kind": "component",
       "area": "composites",
@@ -4423,6 +4456,90 @@
           "type": "readonly ConfigField[]",
           "optional": true,
           "doc": "All fields in the section — used to resolve defaults for showWhen conditions"
+        }
+      ]
+    },
+    {
+      "name": "ConfigImageFieldControl",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/config-image-field.tsx",
+      "summary": "The control for a `type: 'image'` field: the owning capability decides which port draws it.",
+      "props": [
+        {
+          "name": "field",
+          "type": "ConfigImageField",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "value",
+          "type": "unknown",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "fill",
+          "type": "ConfigImageFieldViewProps['fill']",
+          "optional": false,
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "ConfigImageFieldView",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/config-image-field.tsx",
+      "summary": "The control behind a `type: 'image'` settings field (planning#1259 S2.4).",
+      "props": [
+        {
+          "name": "field",
+          "type": "ConfigImageField",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "value",
+          "type": "unknown",
+          "optional": false,
+          "doc": "The server-filled image under the field's key."
+        },
+        {
+          "name": "port",
+          "type": "ImageFieldPort | null",
+          "optional": false,
+          "doc": "Null while the record has no id: the control then says \"save first\"."
+        },
+        {
+          "name": "presets",
+          "type": "readonly GroupLookPreset[]",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "fill",
+          "type": "(patch: Readonly<Record<string, unknown>>) => void",
+          "optional": false,
+          "doc": "Put values into the form (the preset's colour and glyph)."
+        },
+        {
+          "name": "onChanged",
+          "type": "() => void",
+          "optional": true,
+          "doc": "A write landed: the host may refresh its copy of the record."
         }
       ]
     },
@@ -10287,6 +10404,13 @@
       "summary": "Walking a hydrated settings schema: leaf fields, their values and their writers. Platform-free (no DOM)."
     },
     {
+      "name": "FieldRecordProvider",
+      "kind": "component",
+      "area": "contexts",
+      "file": "packages/ui-library/src/contexts/field-record.tsx",
+      "summary": "The record a settings form edits, for the fields that write to their record through a capability of their own instead of through the form's Save (the `image` field, planning#1259 S2.4)."
+    },
+    {
       "name": "fieldSpan",
       "kind": "function",
       "area": "lib",
@@ -12607,6 +12731,45 @@
       ]
     },
     {
+      "name": "ImageCropDialog",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/image-crop-dialog.tsx",
+      "summary": "Cut a square out of an image (planning#1259 S2.4): the whole picture with the kept square on it, a zoom slider, and a live preview of what the square becomes at the field's aspect.",
+      "props": [
+        {
+          "name": "src",
+          "type": "string",
+          "optional": false,
+          "doc": "The URL the picture is read from."
+        },
+        {
+          "name": "initialCrop",
+          "type": "GroupImageCrop",
+          "optional": true,
+          "doc": "The crop to start from; absent starts with the biggest centred square."
+        },
+        {
+          "name": "aspect",
+          "type": "number",
+          "optional": false,
+          "doc": "Width over height of the preview frame (the apps draw a square: 1)."
+        },
+        {
+          "name": "onApply",
+          "type": "(crop: GroupImageCrop) => Promise<string | null>",
+          "optional": false,
+          "doc": "Write the crop; resolves to the text of a refusal, or null when it landed."
+        },
+        {
+          "name": "onClose",
+          "type": "() => void",
+          "optional": false,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "ImageHeroCard",
       "kind": "component",
       "area": "composites",
@@ -14283,6 +14446,39 @@
       ]
     },
     {
+      "name": "LookPresetPicker",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/look-preset-picker.tsx",
+      "summary": "The look presets of a record, as one-click chips (planning#1259 S2.4). A chip says what it will fill (a colour dot and a name); what a pick does is the owner's (`onPick`). Nothing is picked for good: it fills the form…",
+      "props": [
+        {
+          "name": "presets",
+          "type": "readonly GroupLookPreset[]",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "busy",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "disabled",
+          "type": "boolean",
+          "optional": true,
+          "doc": ""
+        },
+        {
+          "name": "onPick",
+          "type": "(preset: GroupLookPreset) => void",
+          "optional": false,
+          "doc": ""
+        }
+      ]
+    },
+    {
       "name": "LQI_TONE_STROKE",
       "kind": "constant",
       "area": "composites",
@@ -15322,6 +15518,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/fuzzy-match.ts",
       "summary": "Strips hyphens, underscores and whitespace runs from `s` and lowercases it."
+    },
+    {
+      "name": "normalizeHexColor",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/config-color-field.tsx",
+      "summary": "`3b82f6` or `#3B82F6` as `#3B82F6`; null for anything else."
     },
     {
       "name": "normalizeLanguage",
@@ -24737,6 +24940,13 @@
       "area": "hooks",
       "file": "packages/ui-library/src/hooks/use-event-stream.ts",
       "summary": "useEventStreamLatest — subscribe to a `live.onEvent` category and keep the LATEST payload in React state. Zero polling — pure push."
+    },
+    {
+      "name": "useFieldRecord",
+      "kind": "hook",
+      "area": "contexts",
+      "file": "packages/ui-library/src/contexts/field-record.tsx",
+      "summary": "The record a settings form edits, for the fields that write to their record through a capability of their own instead of through the form's Save (the `image` field, planning#1259 S2.4)."
     },
     {
       "name": "useFormColumns",

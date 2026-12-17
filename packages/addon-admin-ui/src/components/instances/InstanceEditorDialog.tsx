@@ -21,6 +21,7 @@ import {
 import {
   Button,
   ConfigFormBuilder,
+  FieldRecordProvider,
   type FieldActionFn,
   ItemFormDialog,
   pickedValues,
@@ -598,12 +599,17 @@ export function InstanceEditorDialog({
               .map(({ id, widget: { Component } }) => (
                 <Component key={id} schema={hydrated} values={values} onValuesChange={setValues} />
               ))}
-            <ConfigFormBuilder
-              schema={withoutFields(hydrated, widgetOwnedKeys)}
-              values={values}
-              onChange={setValues}
-              onAction={onFieldAction}
-            />
+            <FieldRecordProvider
+              recordId={instanceId}
+              onChanged={() => void queryClient.invalidateQueries({ queryKey: [HOLDER_QUERY_KEY] })}
+            >
+              <ConfigFormBuilder
+                schema={withoutFields(hydrated, widgetOwnedKeys)}
+                values={values}
+                onChange={setValues}
+                onAction={onFieldAction}
+              />
+            </FieldRecordProvider>
             {connectionWidgets
               .filter(({ widget }) => widget.position !== 'before')
               .map(({ id, widget: { Component } }) => (

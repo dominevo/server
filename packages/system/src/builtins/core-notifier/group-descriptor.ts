@@ -4,6 +4,7 @@
  * name, a switch and the `members` rows, and every member keeps its own credentials.
  */
 import {
+  BUCKET_DEFAULT_COLOR,
   BUCKET_GLYPHS,
   NOTIFIER_GROUP_ADDON_ID,
   NOTIFIER_GROUP_KIND,
@@ -15,6 +16,18 @@ import {
 
 /** The look is shown only when a Dominevo-app phone is a member: `hasAppMember` is derived on every read. */
 const APP_MEMBER_ONLY = { field: 'hasAppMember', equals: true } as const
+
+/** The colours offered beside the picker: the ones the presets and the bucket default already use. */
+const LOOK_SWATCHES = [
+  BUCKET_DEFAULT_COLOR,
+  '#17A2B8',
+  '#20C997',
+  '#FD7E14',
+  '#E57000',
+  '#6F42C1',
+  '#343A40',
+  '#FFFFFF',
+] as const
 
 /** The form of a group: one editable list of member rows (the full editor is a custom dialog). */
 export function groupConfigSchema(): TargetKind['configSchema'] {
@@ -38,6 +51,7 @@ export function groupConfigSchema(): TargetKind['configSchema'] {
           {
             type: 'color',
             key: 'color',
+            swatches: [...LOOK_SWATCHES],
             label: 'Colour',
             labelKey: 'server:groupConfig.s_look.color.label',
             description: 'The colour an app shows for this group.',

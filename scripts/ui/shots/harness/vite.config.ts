@@ -13,6 +13,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { SNAPSHOT_FRAMES } from './stubs/snapshot-frames'
+import { ARTIFACT_IMAGE_SVG } from './stubs/artifact-image'
 import { TRAINING_FRAME_SVG } from './stubs/training-frame'
 
 const HERE = import.meta.dirname
@@ -212,6 +213,20 @@ function snapshotFrames(): Plugin {
   }
 }
 
+/** `/addon/artifacts/a/<id>` — a synthetic landscape picture for the group-look fixtures. */
+function artifactImages(): Plugin {
+  return {
+    name: 'ui-shots-artifact-images',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (!(req.url ?? '').startsWith('/addon/artifacts/a/art_')) return next()
+        res.setHeader('content-type', 'image/svg+xml')
+        res.end(ARTIFACT_IMAGE_SVG)
+      })
+    },
+  }
+}
+
 const adminVersion = (
   JSON.parse(
     fs.readFileSync(path.join(PACKAGES, 'addon-admin-ui/package.json'), 'utf8'),
@@ -233,6 +248,7 @@ export default defineConfig({
     addonAssets(),
     trainingFrames(),
     snapshotFrames(),
+    artifactImages(),
   ],
   resolve: {
     alias: [

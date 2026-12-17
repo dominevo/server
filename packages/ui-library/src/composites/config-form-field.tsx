@@ -4,6 +4,7 @@ import type {
   ConfigBooleanField,
   ConfigButtonField,
   ConfigColorField,
+  ConfigImageField,
   ConfigDateTimeField,
   ConfigDeviceActionButtonField,
   ConfigDurationField,
@@ -67,6 +68,8 @@ import {
   useRef,
   useState,
 } from 'react'
+import { ConfigColorFieldControl } from './config-color-field'
+import { ConfigImageFieldControl } from './config-image-field'
 import { useCustomFieldRenderer } from '../contexts/custom-field-renderers'
 import { useDeviceId } from '../contexts/device-context'
 import { useUiText } from '../contexts/ui-text'
@@ -1342,8 +1345,6 @@ function ColorField({
   disabled?: boolean
   translationFn?: TranslationFn
 }) {
-  const strVal = value === undefined || value === null ? '#000000' : String(value)
-
   return (
     <FieldWrapper
       label={field.label}
@@ -1352,38 +1353,43 @@ function ColorField({
       span={fieldSpan(field)}
       translationFn={translationFn}
     >
-      <div className="flex items-center gap-2">
-        <input
-          type="color"
-          className="h-9 w-9 rounded-md border border-border bg-background cursor-pointer p-0.5 disabled:opacity-50"
-          value={strVal}
-          disabled={disabled || field.disabled}
-          onChange={(e) => onChange(e.target.value)}
-        />
-        <input
-          type="text"
-          className={INPUT_CLASS + ' flex-1 font-mono'}
-          value={strVal}
-          placeholder="#000000"
-          disabled={disabled || field.disabled}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      </div>
-      {field.swatches && field.swatches.length > 0 && (
-        <div className="flex gap-1.5 mt-1.5">
-          {field.swatches.map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              className="h-5 w-5 rounded-md border border-border hover:scale-110 transition-transform disabled:opacity-50"
-              style={{ backgroundColor: preset }}
-              disabled={disabled || field.disabled}
-              title={preset}
-              onClick={() => onChange(preset)}
-            />
-          ))}
-        </div>
-      )}
+      <ConfigColorFieldControl
+        value={value}
+        swatches={field.swatches}
+        disabled={disabled || field.disabled}
+        onChange={onChange}
+      />
+    </FieldWrapper>
+  )
+}
+
+function ImageField({
+  field,
+  value,
+  fill,
+  disabled,
+  translationFn,
+}: {
+  field: ConfigImageField
+  value: unknown
+  fill: (patch: Readonly<Record<string, unknown>>) => void
+  disabled?: boolean
+  translationFn?: TranslationFn
+}) {
+  return (
+    <FieldWrapper
+      label={field.label}
+      description={field.description}
+      required={field.required}
+      span={fieldSpan(field)}
+      translationFn={translationFn}
+    >
+      <ConfigImageFieldControl
+        field={field}
+        value={value}
+        disabled={disabled || field.disabled}
+        fill={fill}
+      />
     </FieldWrapper>
   )
 }
@@ -3151,8 +3157,18 @@ export const WEB_FIELD_WIDGETS: WebWidgetMap = {
   tags: (p) => <TagsField field={p.field} {...scalar(p)} />,
   color: (p) => <ColorField field={p.field} {...scalar(p)} />,
   icon: (p) => <IconField field={p.field} {...scalar(p)} />,
-  // The image control is the UI step of planning#1259 S2.4; until it lands the kind draws nothing.
-  image: () => null,
+  image: (p) => (
+    <ImageField
+      field={p.field}
+      value={p.value}
+      disabled={p.disabled}
+      translationFn={p.translationFn}
+      fill={(patch) => {
+        if (p.onChangeMany) p.onChangeMany(patch)
+        else for (const [key, next] of Object.entries(patch)) p.onChange(key, next)
+      }}
+    />
+  ),
   'node-select': (p) => <NodeSelectField field={p.field} {...scalar(p)} />,
   'node-path': (p) => <NodePathField field={p.field} values={p.values} {...scalar(p)} />,
   'node-multiselect': (p) => <NodeMultiSelectField field={p.field} {...scalar(p)} />,

@@ -288,6 +288,18 @@ export {
   type SecretRevealFn,
   SecretRevealProvider,
 } from './config-secret-field'
+export { ConfigColorFieldControl, normalizeHexColor } from './config-color-field'
+export {
+  ConfigImageFieldControl,
+  ConfigImageFieldView,
+  type ConfigImageFieldViewProps,
+  type ImageFieldPort,
+  type ImageRefusal,
+  type ImageResult,
+  type StageResult,
+} from './config-image-field'
+export { ImageCropDialog, type ImageCropDialogProps } from './image-crop-dialog'
+export { LookPresetPicker, type LookPresetPickerProps } from './look-preset-picker'
 export {
   ConfigFormField,
   isFieldVisible,
