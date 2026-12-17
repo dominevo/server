@@ -54,11 +54,35 @@ interface PendingVideoPacket extends VideoRtpItem {
 }
 
 /**
- * Pacing for the cached-keyframe re-send. A keyframe is ~100-125 packets, which
- * the default tuning (32-packet minimum chunk) drains in ~15 ms; 2 packets per
- * 5 ms tick spreads it over the replay's usual ~300 ms window.
+ * Pacing for the cached-keyframe re-send: the whole keyframe drains over about
+ * 100 ms (`ceil(n / 20)` packets per 5 ms tick, ~6 per tick for 121 packets).
+ * The window is fixed, not a tiny chunk, so the drain rate is several times the
+ * live feed's and the live packets queued behind it flush right after.
  */
-const KEYFRAME_RESEND_TUNING: Partial<PacedReplayTuning> = { minChunkSize: 2 }
+const KEYFRAME_RESEND_TUNING: Partial<PacedReplayTuning> = {
+  singleShotMax: 0,
+  tickMs: 5,
+  targetDurationMs: 100,
+  minChunkSize: 1,
+  maxChunkSize: 128,
+}
+
+/** A receiver report logs at info while loss is reported or a re-send happened this recently. */
+const RR_INFO_AFTER_RESEND_MS = 10_000
+
+/** Live packets queued behind a paced re-send: at most this many keyframes' worth... */
+const KEYFRAME_RESEND_QUEUE_FACTOR = 2
+/** ...and none older than this, or the re-send is cut and the queue flushed. */
+const KEYFRAME_RESEND_MAX_QUEUE_AGE_MS = 300
+
+type KeyframeResendEnd =
+  | 'drained'
+  | 'queue-full'
+  | 'queue-stale'
+  | 'source-restarted'
+  | 'source-switched'
+  | 'repacketizer-reset'
+  | 'close'
 
 export interface IceCandidatePayload {
   candidate: string
@@ -1081,6 +1105,14 @@ export class AdaptiveSession {
   private activeRtpReplay: PacedRtpReplay<Buffer> | null = null
   /** The paced AnnexB keyframe re-send in flight (PLI recovery), if any. */
   private activeKeyframeResend: PacedRtpReplay<PendingVideoPacket> | null = null
+  /** Live packets held behind the re-send, in arrival order, with their arrival time. */
+  private keyframeResendQueue: Array<{ packet: PendingVideoPacket; at: number }> = []
+  private keyframeResendPackets = 0
+  /** Why the replay is ending and whether the held live packets still go out. */
+  private keyframeResendEnd: { reason: KeyframeResendEnd; flush: boolean } = {
+    reason: 'drained',
+    flush: true,
+  }
   /** The source packets werift's NACK history may still read (`slab-pool.ts`). */
   private readonly sourceRtpHold = new HeldPacketWindow(SOURCE_RTP_HOLD_PACKETS)
   /**
@@ -1147,8 +1179,7 @@ export class AdaptiveSession {
     if (this.closed) return
     this.activeRtpReplay?.abort()
     this.activeRtpReplay = null
-    this.activeKeyframeResend?.abort()
-    this.activeKeyframeResend = null
+    this.abortKeyframeResend('source-restarted', false)
     this.h264Repacketizer = null
     this.h265Repacketizer = null
     this.sourceVideoSsrc = null
@@ -1188,8 +1219,7 @@ export class AdaptiveSession {
     this.rtpBootstrap = next.rtpBootstrap
     this.activeRtpReplay?.abort()
     this.activeRtpReplay = null
-    this.activeKeyframeResend?.abort()
-    this.activeKeyframeResend = null
+    this.abortKeyframeResend('source-switched', false)
     this.h264Repacketizer = null
     this.h265Repacketizer = null
     this.sourceVideoSsrc = null
@@ -1218,8 +1248,7 @@ export class AdaptiveSession {
   resetRepacketizer(): void {
     this.activeRtpReplay?.abort()
     this.activeRtpReplay = null
-    this.activeKeyframeResend?.abort()
-    this.activeKeyframeResend = null
+    this.abortKeyframeResend('repacketizer-reset', false)
     this.h264Repacketizer = null
     this.h265Repacketizer = null
     this.videoRtpSynced = false
@@ -2510,8 +2539,7 @@ export class AdaptiveSession {
       this.activeRtpReplay.abort()
       this.activeRtpReplay = null
     }
-    this.activeKeyframeResend?.abort()
-    this.activeKeyframeResend = null
+    this.abortKeyframeResend('close', false)
     this.sourceRtpHold.releaseAll()
     // Before the source teardown: the primitive has no lease TTL, so this is
     // the only thing that stops a torn-down viewer leaving an ffmpeg child with
@@ -2983,20 +3011,25 @@ export class AdaptiveSession {
    */
   private logReceiverReport(rr: WeriftReceiverReport): void {
     const fractionLost = rr.fractionLost ?? 0
-    this.logger.info('webrtc receiver report', {
+    const lossPct = Math.round((fractionLost / 256) * 100)
+    const now = Date.now()
+    const nearResend =
+      this.lastKeyframeResendAt !== 0 && now - this.lastKeyframeResendAt <= RR_INFO_AFTER_RESEND_MS
+    // ~60 lines/min/session: info only when there is something to see.
+    const level = lossPct > 0 || nearResend ? 'info' : 'debug'
+    this.logger[level]('webrtc receiver report', {
       tags: { deviceId: this.deviceId },
       meta: {
         sessionId: this.sessionId,
         consumerKind: this.consumerKind,
         fractionLost,
-        lossPct: Math.round((fractionLost / 256) * 100),
+        lossPct,
         cumulativeLost: rr.packetsLost ?? rr.cumulativeLost ?? 0,
         highestSequence: rr.highestSequence ?? 0,
         jitterMs: Math.round((rr.jitter ?? 0) / 90),
         rtpPacketsSent: this.rtpPacketsSent,
         resendsTotal: this.keyframeResendsTotal,
-        sinceLastResendMs:
-          this.lastKeyframeResendAt === 0 ? -1 : Date.now() - this.lastKeyframeResendAt,
+        sinceLastResendMs: this.lastKeyframeResendAt === 0 ? -1 : now - this.lastKeyframeResendAt,
       },
     })
   }
@@ -4162,11 +4195,22 @@ export class AdaptiveSession {
     // packet so werift's offsets are set when it goes out.
     this.maybeRebaseRtp((this.videoSeqNum + 1) & 0xffff, rtpTs)
 
+    this.dispatchVideoNals(nals, rtpTs, codec)
+  }
+
+  /**
+   * Packetize an access unit and put it on the wire — or, while a paced keyframe
+   * re-send is draining, hold it behind the re-send so FU-A fragments of two
+   * access units never interleave.
+   */
+  private dispatchVideoNals(nals: Buffer[], rtpTs: number, codec: VideoCodec): void {
     for (const item of this.packetizeNals(nals, codec)) {
       const packet: PendingVideoPacket = { ...item, rtpTs }
-      // A paced keyframe re-send is still draining: live packets queue BEHIND
-      // it, so FU-A fragments of two access units never interleave on the wire.
-      if (this.activeKeyframeResend?.enqueue(packet)) continue
+      if (this.activeKeyframeResend?.active) {
+        // Held, or flushed with the rest when the bound cuts the re-send.
+        this.holdLiveBehindKeyframeResend(packet)
+        continue
+      }
       this.sendVideoItem(packet, codec)
     }
   }
@@ -4187,32 +4231,81 @@ export class AdaptiveSession {
       rtpTs,
     }))
     if (packets.length === 0) return 0
-    const pair = this.readNominatedPair()
-    const pairTuning = pair
-      ? replayTuningForPairClass(derivePairClass(pair.remoteType, pair.remoteAddr))
-      : undefined
+    this.keyframeResendQueue = []
+    this.keyframeResendPackets = packets.length
+    this.keyframeResendEnd = { reason: 'drained', flush: true }
     const replay = new PacedRtpReplay<PendingVideoPacket>(
       (packet) => this.sendVideoItem(packet, codec),
       (stats) => {
         if (this.activeKeyframeResend === replay) this.activeKeyframeResend = null
-        this.logger.info('PLI keyframe re-send drained', {
-          tags: { deviceId: this.deviceId },
-          meta: {
-            phase: 'session',
-            sessionId: this.sessionId,
-            packets: stats.packets,
-            sent: stats.sent,
-            durationMs: stats.durationMs,
-            enqueuedLive: stats.enqueuedLive,
-            aborted: stats.aborted,
-          },
-        })
+        const { reason, flush } = this.keyframeResendEnd
+        const held = this.keyframeResendQueue
+        this.keyframeResendQueue = []
+        let flushed = 0
+        if (flush && !this.closed) {
+          // Live packets go out in arrival order, right behind the last chunk.
+          for (const entry of held) {
+            if (this.sendVideoItem(entry.packet, codec)) flushed++
+          }
+        }
+        const meta = {
+          phase: 'session',
+          sessionId: this.sessionId,
+          reason,
+          packets: stats.packets,
+          sent: stats.sent,
+          durationMs: stats.durationMs,
+          heldLive: held.length,
+          flushedLive: flushed,
+          droppedLive: held.length - flushed,
+        }
+        if (stats.aborted) {
+          this.logger.info('PLI keyframe re-send aborted', {
+            tags: { deviceId: this.deviceId },
+            meta,
+          })
+        } else {
+          this.logger.info('PLI keyframe re-send drained', {
+            tags: { deviceId: this.deviceId },
+            meta,
+          })
+        }
       },
-      { tuning: { ...KEYFRAME_RESEND_TUNING, ...pairTuning } },
+      { tuning: KEYFRAME_RESEND_TUNING },
     )
     this.activeKeyframeResend = replay
     replay.start(packets)
     return packets.length
+  }
+
+  /**
+   * Hold a live packet behind the keyframe re-send (so fragments of two access
+   * units never interleave). The queue is bounded: past 2 keyframes' worth of
+   * packets, or when the oldest has waited 300 ms, the remaining re-send is cut
+   * and the queue flushed in order — live video never trails the re-send.
+   */
+  private holdLiveBehindKeyframeResend(packet: PendingVideoPacket): void {
+    const now = Date.now()
+    this.keyframeResendQueue.push({ packet, at: now })
+    const oldest = this.keyframeResendQueue[0]
+    if (
+      this.keyframeResendQueue.length >
+      this.keyframeResendPackets * KEYFRAME_RESEND_QUEUE_FACTOR
+    ) {
+      this.abortKeyframeResend('queue-full', true)
+    } else if (oldest && now - oldest.at > KEYFRAME_RESEND_MAX_QUEUE_AGE_MS) {
+      this.abortKeyframeResend('queue-stale', true)
+    }
+  }
+
+  /** End the in-flight keyframe re-send now. `flush` sends the held live packets
+   *  in order; otherwise (close, rebind) they are dropped and counted in the log. */
+  private abortKeyframeResend(reason: KeyframeResendEnd, flush: boolean): void {
+    const replay = this.activeKeyframeResend
+    if (!replay) return
+    this.keyframeResendEnd = { reason, flush }
+    replay.abort()
+    this.activeKeyframeResend = null
   }
 
   /**
