@@ -473,6 +473,25 @@ describe('media hand-over list and push meta (planning#1282 P4)', () => {
     expect(opened).not.toHaveProperty('kind')
   })
 
+  it('carries the numeric id of the device a notification is about, and nothing for one that names no device', async () => {
+    const about = await buildRelayPush({
+      notification: { ...media, deviceId: 12 },
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp',
+      threadId: 'device-7',
+    })
+    expect(openEnvelope(about.payload.e, key.privateKey).deviceId).toBe(12)
+    for (const deviceId of [undefined, 0, -3, 1.5]) {
+      const built = await buildRelayPush({
+        notification: { ...media, deviceId },
+        publicKeyJwk: key.jwk,
+        keyFingerprint: 'fp',
+        threadId: 'device-7',
+      })
+      expect(openEnvelope(built.payload.e, key.privateKey)).not.toHaveProperty('deviceId')
+    }
+  })
+
   it('keeps the media list through every trim, giving up the push meta before it and it last', () => {
     const steps = shrinkingPlaintexts(
       { ...media, body: 'x'.repeat(900) },

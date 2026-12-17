@@ -119,6 +119,8 @@ export interface PushMeta {
   readonly kind?: string
   /** The camera's stream is built on demand and is asleep: a Live tap would wake it. Absent: unknown or not a camera. */
   readonly asleep?: boolean
+  /** The numeric id of the device the notification is about (a camera, a lock, a sensor: the app resolves the kind); absent when it names no device. */
+  readonly deviceId?: number
 }
 
 /** The plaintext the phone's extension opens: the push-kit keys. */
@@ -138,6 +140,7 @@ interface PlainPayload {
   readonly ttl?: number
   readonly kind?: string
   readonly asleep?: boolean
+  readonly deviceId?: number
   readonly tap?: { readonly type: 'NAVIGATE'; readonly value: string }
   readonly act?: readonly (PlainAction | TypedPlainAction)[]
   /** The hub a typed action posts to, sealed with `k`. */
@@ -236,6 +239,11 @@ function mediaEntriesOf(notification: CanonicalNotification): PushMediaEntry[] {
   return entries
 }
 
+/** A device id on the wire is a positive integer; anything else is "names no device". */
+function isDeviceId(value: number | undefined): value is number {
+  return value !== undefined && Number.isInteger(value) && value > 0
+}
+
 /** Canonical priority 1..5 to the iOS interruption level. Critical is never sent (the relay refuses it). */
 function interruptionLevelOf(priority: number): 'passive' | 'active' | 'time-sensitive' {
   if (priority <= 2) return 'passive'
@@ -271,7 +279,7 @@ function offersDelete(
  * attachment, then without every rule button but the first, then without the rule buttons, and
  * only then without the typed Delete, then with a cut body. Media and heavy fields go before any
  * typed action: Delete costs a few bytes and says nothing of the content. The `media` list (kind
- * and size per media) and the push meta (`sentAt`, `ttl`, `kind`, `asleep`) are small and ride
+ * and size per media) and the push meta (`sentAt`, `ttl`, `kind`, `asleep`, `deviceId`) are small and ride
  * through every step above; past the body cut and the bucket look they go in that order, meta
  * first and the media list last, so a watch still knows what it could fetch. The hub never
  * falls back to sending the text in the clear.
@@ -325,7 +333,7 @@ export function shrinkingSteps(
     tap: boolean
     /** The name, icon and colour go before the id does: the id is what files the push under its bucket. */
     bucketLook?: boolean
-    /** `sentAt`, `ttl`, `kind`, `asleep`: given up before the media list is. */
+    /** `sentAt`, `ttl`, `kind`, `asleep`, `deviceId`: given up before the media list is. */
     meta?: boolean
     /** The media kinds and sizes: the last field the budget gives up. */
     mediaList?: boolean
@@ -347,6 +355,7 @@ export function shrinkingSteps(
           ttl: meta.ttl,
           ...(meta.kind === undefined ? {} : { kind: meta.kind }),
           ...(meta.asleep === undefined ? {} : { asleep: meta.asleep }),
+          ...(meta.deviceId === undefined ? {} : { deviceId: meta.deviceId }),
         }),
     ...(parts.mediaList === false || mediaList.length === 0 ? {} : { media: mediaList }),
     ...(tit === undefined ? {} : { tit }),
@@ -425,7 +434,7 @@ export function shrinkingSteps(
         'tap url',
         'body past 200 chars',
         'bucket look',
-        'sentAt/ttl/kind/asleep',
+        'sentAt/ttl/kind/asleep/deviceId',
       ],
       make({
         body: body.slice(0, 200),
@@ -568,6 +577,7 @@ export async function buildRelayPush(input: {
     ttl: pushTtlSecondsOf(notification),
     ...(kind === undefined ? {} : { kind }),
     ...(input.asleep === undefined ? {} : { asleep: input.asleep }),
+    ...(isDeviceId(notification.deviceId) ? { deviceId: notification.deviceId } : {}),
   }
   const collapseId = pushCollapseIdOf(notification)
   const aps: Record<string, unknown> = {
