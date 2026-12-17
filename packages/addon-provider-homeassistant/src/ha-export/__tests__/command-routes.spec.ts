@@ -134,7 +134,7 @@ function recordingDevice(calls: RecordedCall[]): CapCommandDevice {
       setRepeat: rec(calls, 'mediaPlayer.setRepeat'),
       selectSource: rec(calls, 'mediaPlayer.selectSource'),
       sendKey: async () => ({ status: 'sent' as const, sends: 1 }),
-      listKeys: async () => ({ keys: [] }),
+      listKeys: async () => [],
       playMedia: rec(calls, 'mediaPlayer.playMedia'),
       getAcceptedFormats: async () => ({
         containers: [],

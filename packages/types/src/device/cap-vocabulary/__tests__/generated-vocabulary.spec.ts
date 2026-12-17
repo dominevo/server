@@ -48,6 +48,7 @@ function asJson(value: unknown): JsonRecord {
 /** Actions #524 added after the snapshot, by cap, with the method each calls. */
 const ADDED_ACTIONS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   switch: { 'switch.toggle': 'toggle' },
+  'media-player': { 'media.key': 'sendKey' },
   control: {
     'select.next': 'next',
     'select.previous': 'previous',
@@ -285,7 +286,6 @@ const ADDED_EXCUSES: Readonly<Record<string, readonly string[]>> = {
   switch: ['powerCycle'],
   'timed-run': ['setSettings'],
   'pipeline-analytics': ['setTrackFavourite'],
-  'media-player': ['sendKey'],
 }
 
 /** The entry with the listed method excuses taken out. */

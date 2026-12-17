@@ -526,12 +526,25 @@ export const mediaPlayerCapability = {
       {
         kind: 'mutation',
         auth: 'protected',
-        notOperatorFacing:
-          'a key is pressed by a consumer that already holds the role (an exporter, the remote layout); the operator-facing buttons are the remote actions',
+        actions: [
+          {
+            id: 'media.key',
+            label: 'Press key',
+            phrase: 'Press {key} on {device}',
+            icon: 'tv',
+            openArgs: [
+              {
+                key: 'key',
+                label: 'Key',
+                offer: { kind: 'dynamic', from: 'method', method: 'listKeys' },
+              },
+            ],
+          },
+        ],
       },
     ),
     /** The keys `sendKey` accepts for this device now (bound remote keys and native keys). */
-    listKeys: optionalMethod(deviceOnly, z.object({ keys: z.array(RemoteRoleSchema) }), {
+    listKeys: optionalMethod(deviceOnly, z.array(RemoteRoleSchema), {
       auth: 'protected',
     }),
     /** Jump to a position in the current media, in milliseconds. */

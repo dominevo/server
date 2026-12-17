@@ -3717,6 +3717,20 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         effect: { field: 'source', fromArg: 'source' },
       },
       {
+        id: 'media.key',
+        method: 'sendKey',
+        label: { key: 'caps:media-player.actions.media.key.label', en: 'Press key' },
+        phrase: { key: 'caps:media-player.actions.media.key.phrase', en: 'Press {key} on {device}' },
+        icon: 'tv',
+        openArgs: [
+          {
+            key: 'key',
+            label: { key: 'caps:media-player.actions.media.key.openArgs.key.label', en: 'Key' },
+            offer: { kind: 'dynamic', from: 'method', method: 'listKeys' },
+          },
+        ],
+      },
+      {
         id: 'media.seek',
         method: 'seek',
         label: { key: 'caps:media-player.actions.media.seek.label', en: 'Seek' },
@@ -3765,9 +3779,6 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
         ],
       },
     ],
-    notOperatorFacing: {
-      sendKey: 'a key is pressed by a consumer that already holds the role (an exporter, the remote layout); the operator-facing buttons are the remote actions',
-    },
     state: [
       {
         kind: 'enum',
