@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notification groups gain colour and image look fields; the shipped-preset image method is removed
+
 ## [0.1.106] - 2026-12-17
 
 ### Changed
