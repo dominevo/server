@@ -7,21 +7,24 @@
  * recorded delete (a tombstone), or on an explicit operator confirm.** Nothing
  * here infers a deletion from a device being absent from a single read.
  */
-import {
-  clearDeviceSettings,
-  listDeviceSettingsScopes,
-} from '../../kernel/device-settings-store.js'
+
 import {
   type CleanupDeletedDevicesResult,
   type DeviceDataEntry,
   type DeviceRemovedInput,
   type DeviceRemovedResult,
+  type DeviceRepointInput,
+  type DeviceRepointResult,
   type DeviceUseResult,
   errMsg,
   type IScopedLogger,
   type OrphanDeviceData,
   type SettingsStoreClient,
 } from '@dominevo/types'
+import {
+  clearDeviceSettings,
+  listDeviceSettingsScopes,
+} from '../../kernel/device-settings-store.js'
 import type { RemovalCleanup, RemovalStep } from './removal-cleanup.js'
 
 /** The capability name implementers register under. */
@@ -43,6 +46,9 @@ export interface RemovalHookApi {
     }
     readonly describeDeviceUse: {
       query(input: { deviceId: number; addonId: string }): Promise<DeviceUseResult>
+    }
+    readonly repointDeviceReferences: {
+      mutate(input: DeviceRepointInput & { addonId: string }): Promise<DeviceRepointResult>
     }
   }
 }

@@ -29,30 +29,34 @@ import { randomUUID } from 'node:crypto'
 import {
   type AddonInitResult,
   addonRoutesCapability,
+  armRemovalReconcile,
   BaseAddon,
   buildAddonRouteProvider,
   type ConfigSectionWithValues,
   type ConfigUISchema,
   type ConfigUISchemaWithValues,
+  createExportRemovalHook,
   defineAddonMigrations,
   deviceExportCapability,
   deviceExportStatusInstanceOf,
+  deviceRemovalHookCapability,
   ExportInstanceUnknownError,
+  type ExportRemovalHook,
   type IAddonRouteProvider,
   type IDeviceExportProvider,
-  integrationInstancesCapability,
-  isSecretMarker,
   type IOauthIntegrationProvider,
-  oauthIntegrationCapability,
-  type RecordKindHandle,
-  RecordIntegrationInstances,
-  RevConflictError,
+  integrationInstancesCapability,
   isInstanceOn,
+  isSecretMarker,
+  oauthIntegrationCapability,
   pruneExposedNames,
+  RecordIntegrationInstances,
+  type RecordKindHandle,
+  RevConflictError,
 } from '@dominevo/types'
-
-import { createHubAccessGate } from './access/hub-access-source.js'
+import { z } from 'zod'
 import type { AlexaAccessGate } from './access/access-gate.js'
+import { createHubAccessGate } from './access/hub-access-source.js'
 import { type AlexaSettings, DEFAULT_CONFIG } from './alexa-settings.js'
 import { type ExportAlexaActions, exportAlexaActions } from './custom-actions.js'
 import { releaseAlexaEgress } from './egress/alexa-rtc-egress.js'
@@ -61,11 +65,11 @@ import {
   logReaped,
   reapDeadEgressHandles,
 } from './egress/egress-handle-reaper.js'
+import { ALEXA_NAME_RULE } from './endpoints/alexa-name.js'
 import { forgetEgressHandle, heldEgressHandles } from './handlers/rtc-session.js'
 import { buildRoutes } from './http-server.js'
 import { generateIngressToken } from './ingress-token.js'
 import { pickSkill } from './instance-routing.js'
-import { ALEXA_NAME_RULE } from './endpoints/alexa-name.js'
 import { ADDON_MIGRATIONS, type AlexaCataloguePorts } from './migrations/index.js'
 import { type AlexaLinkableInstance, buildAlexaOauthIntegration } from './oauth-integration.js'
 import {
@@ -75,14 +79,15 @@ import {
   type PublicEndpointReader,
 } from './public-endpoint.js'
 import { buildAlexaInstanceSections } from './settings-schema.js'
+import { deleteSkillRows } from './skill-cleanup.js'
 import {
   ALEXA_INSTANCE_ID,
   ALEXA_SKILL_DEFAULT_BODY,
   type AlexaSkillBody,
   alexaSkillExportsKind,
   alexaSkillLinksKind,
-  alexaSkillsKind,
   alexaSkillStateKind,
+  alexaSkillsKind,
   LinkedAccountSchema,
   LwaTokenEntrySchema,
 } from './skill-records.js'
@@ -92,10 +97,8 @@ import {
   type SkillRuntimeHost,
   type UnlinkAlexaResult,
 } from './skill-runtime.js'
-import { deleteSkillRows } from './skill-cleanup.js'
 import { SnapshotStore } from './snapshots/snapshot-store.js'
 import { SUPPORTED_KINDS } from './supported-kinds.js'
-import { z } from 'zod'
 
 export type { AlexaRegion, AlexaSettings, SkillMode } from './alexa-settings.js'
 export { effectiveAlexaSettings } from './alexa-settings.js'
@@ -466,6 +469,7 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
           provider: this.requireInstances().toProvider(),
         },
         { capability: addonRoutesCapability, provider: routeProvider },
+        { capability: deviceRemovalHookCapability, provider: this.removalHook },
         {
           capability: oauthIntegrationCapability,
           provider: oauthIntegrationProvider,
@@ -517,6 +521,53 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
     if (runtime === undefined) return
     this.runtimes.delete(instanceId)
     await runtime.stop()
+  }
+
+  /**
+   * The `device-removal-hook` provider (D865, planning#1204): a deleted device leaves every
+   * running skill's exposure, and a re-point moves it. A disabled skill has no runtime, so its
+   * stored exposure is not reached here.
+   */
+  protected get removalHook(): ExportRemovalHook {
+    this.removalHookImpl ??= createExportRemovalHook({
+      owner: 'export-alexa',
+      instanceNoun: 'Alexa skill',
+      logger: this.ctx.logger,
+      exposures: async () =>
+        [...this.runtimes.entries()].flatMap(([instanceId, runtime]) =>
+          runtime.exposedDevices.map((e) => ({
+            instanceId,
+            instanceName: runtime.skillName,
+            deviceId: e.deviceId,
+          })),
+        ),
+      unexpose: async (instanceId, deviceId) => {
+        await this.runtimes.get(instanceId)?.unexposeDevice(String(deviceId))
+      },
+      move: async (instanceId, from, to) => {
+        const runtime = this.runtimes.get(instanceId)
+        if (runtime === undefined) throw new Error(`skill ${instanceId} is not running`)
+        const merged = runtime.exposedDevices.some((e) => e.deviceId === to)
+        if (!merged) await runtime.exposeDevice(String(to))
+        await runtime.unexposeDevice(String(from))
+        return { merged }
+      },
+    })
+    return this.removalHookImpl
+  }
+
+  private removalHookImpl: ExportRemovalHook | null = null
+
+  /** Catch up on deletions missed while this addon was down (D865) — tombstones only. */
+  override async onHubReachable(): Promise<void> {
+    await super.onHubReachable()
+    this.ctx.addDisposer(
+      armRemovalReconcile({
+        api: this.ctx.api,
+        logger: this.ctx.logger,
+        remove: (input) => this.removalHook.onDeviceRemoved(input),
+      }),
+    )
   }
 
   /** A skill was created, edited, switched or deleted: bring its runtime in line with the record. */

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Echo live view: the stream notes now match the paced keyframe re-send (no behaviour change in this addon).
+- A deleted device now leaves every alexa exposure, and a re-point moves the exposure onto another device
 
 ## [0.1.11] - 2026-12-16
 

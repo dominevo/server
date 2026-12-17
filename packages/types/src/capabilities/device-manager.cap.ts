@@ -17,18 +17,14 @@
  * (DeviceManagerApi → ctx.api.deviceManager.registerDevice), same as today.
  */
 import { z } from 'zod'
-import { CameraSwitchIdSchema } from '../interfaces/camera-switches.js'
 import { DEVICE_CHILDREN_BATCH_MAX } from '../device/children-batch-max.js'
-import { DeviceType } from '../device/device-type.js'
 import { DeviceAliasSchema } from '../device/device-alias.js'
-import {
-  DeviceTemplateRefusalSchema,
-  DeviceTemplateRenderSchema,
-  DeviceTemplateSchema,
-  DeviceTemplateThisDeviceSchema,
-} from '../expression/device-template.js'
+import { DeviceIdentifierKeySchema, DeviceIdentifiersSchema } from '../device/device-identifiers.js'
+import { IdentityCandidatesSchema } from '../device/device-identity-candidates.js'
+import { DeviceType } from '../device/device-type.js'
 
 import { IconKeySchema } from '../device/icon-catalog.js'
+import { IdentityLinkDecisionSchema, IdentityLinksReadSchema } from '../device/identity-links.js'
 import {
   LOCATION_DESCRIPTION_MAX,
   LocationDescriptionAssignmentSchema,
@@ -36,10 +32,7 @@ import {
 } from '../device/location-icon.js'
 import { SiteZoneSchema } from '../device/site-zone.js'
 import { SourceInfoSchema } from '../device/source-info.js'
-import { DeviceIdentifierKeySchema, DeviceIdentifiersSchema } from '../device/device-identifiers.js'
-import { IdentityCandidatesSchema } from '../device/device-identity-candidates.js'
-import { IdentityLinkDecisionSchema, IdentityLinksReadSchema } from '../device/identity-links.js'
-import { TagColorIdSchema, TagsFieldSchema } from '../tags/tag.js'
+import type { ExtensionSlotDescriptor } from '../device-extension/slot-descriptor.js'
 import {
   AreaPatchSchema,
   AreaSchema,
@@ -47,31 +40,38 @@ import {
   RoomPatchSchema,
   RoomSchema,
 } from '../entities/entities.js'
-import { ReadingQuantitySchema } from '../units/quantity.js'
-import { DeviceSearchInputSchema, DeviceSearchResultSchema } from './device-search.js'
+import {
+  DeviceTemplateRefusalSchema,
+  DeviceTemplateRenderSchema,
+  DeviceTemplateSchema,
+  DeviceTemplateThisDeviceSchema,
+} from '../expression/device-template.js'
 import { AdoptionJobSchema } from '../interfaces/adoption-job.js'
+import { CameraSwitchIdSchema } from '../interfaces/camera-switches.js'
+import { TagColorIdSchema, TagsFieldSchema } from '../tags/tag.js'
+import { ReadingQuantitySchema } from '../units/quantity.js'
 import { SettingsSchemaWithValuesSchema } from './addon-settings.cap.js'
 import { type CapabilityDefinition, method } from './capability-definition.js'
-import { DeviceReferenceSchema } from './device-removal-hook.cap.js'
-import type { ExtensionSlotDescriptor } from '../device-extension/slot-descriptor.js'
 import {
   AdoptInputSchema as AdoptionAdoptInputSchema,
   AdoptResultSchema as AdoptionAdoptResultSchema,
   AdoptionFilterSchema,
   ListCandidatesInputSchema as AdoptionListCandidatesInputSchema,
   ListCandidatesOutputSchema as AdoptionListCandidatesOutputSchema,
+  AdoptionRecordSchema,
   ReleaseInputSchema as AdoptionReleaseInputSchema,
   ResyncInputSchema as AdoptionResyncInputSchema,
   ResyncResultSchema as AdoptionResyncResultSchema,
   AdoptionStatusSchema,
   AdoptModeSchema,
-  AdoptionRecordSchema,
 } from './device-adoption.cap.js'
 import {
   DeviceSummarySchema,
   DiscoveryCandidateSchema,
   FieldProbeResultSchema,
 } from './device-provider.cap.js'
+import { DeviceReferenceSchema, DeviceRepointedReferenceSchema } from './device-removal-hook.cap.js'
+import { DeviceSearchInputSchema, DeviceSearchResultSchema } from './device-search.js'
 import {
   DiscoveryObservationSchema,
   DiscoveryProposalSchema,
@@ -577,6 +577,21 @@ export const DeviceUseSchema = z.object({
 })
 
 export type DeviceUse = z.infer<typeof DeviceUseSchema>
+
+export const DeviceRepointReportSchema = z.object({
+  from: z.number().int().positive(),
+  to: z.number().int().positive(),
+  dryRun: z.boolean(),
+  /** One entry per implementer asked, plus device-manager's own stores. */
+  providers: z.array(DeviceUseProviderSchema),
+  references: z.array(DeviceRepointedReferenceSchema),
+  /** Per-device settings scopes of the source device: cleared with it, never copied by a re-point. */
+  settingsLost: z.array(z.string()),
+  /** Exports keyed on the device id: the outside app sees a new identity, its own routines break. */
+  externalIdentityChange: z.array(z.string()),
+})
+
+export type DeviceRepointReport = z.infer<typeof DeviceRepointReportSchema>
 
 export const DeviceRemovePayloadSchema = z.object({
   deviceId: z.number(),
@@ -1690,6 +1705,25 @@ export const deviceManagerCapability = {
     getDeviceUse: method(z.object({ deviceId: z.number().int().positive() }), DeviceUseSchema, {
       auth: 'admin',
     }),
+
+    /**
+     * Move everything that refers to `fromDeviceId` onto `toDeviceId` before
+     * the first is removed: every `device-removal-hook` implementer is asked
+     * through its own `repointDeviceReferences` (concurrently, bounded by a
+     * timeout), and device-manager re-points its own stores (camera links,
+     * extension slots, the parent's primary child). `dryRun` reports only.
+     * A provider that throws or times out is `failed`, one without the method
+     * `not-implemented` — never an empty list standing in for an unknown one.
+     */
+    repointDeviceReferences: method(
+      z.object({
+        fromDeviceId: z.number().int().positive(),
+        toDeviceId: z.number().int().positive(),
+        dryRun: z.boolean(),
+      }),
+      DeviceRepointReportSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
 
     /** Cascade-delete every top-level device whose `integrationId` matches.
      *  Children cascade automatically via the per-parent remove path.

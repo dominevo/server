@@ -4,8 +4,8 @@
  * silence is never an empty list (D315, D393).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { DEVICE_USE_TIMEOUT_MS, getDeviceUse } from '../device-use.js'
 import type { RemovalHookApi } from '../device-removal-hooks.js'
+import { DEVICE_USE_TIMEOUT_MS, getDeviceUse } from '../device-use.js'
 import { fakeHook, registerCamera, setup } from './device-manager-harness.js'
 
 const REFERENCE = {
@@ -97,6 +97,7 @@ describe('getDeviceUse', () => {
         onDeviceRemoved: { mutate: async () => ({ counts: {} }) },
         listDeviceData: { query: async () => [] },
         describeDeviceUse: { query: () => new Promise<never>(() => {}) },
+        repointDeviceReferences: { mutate: () => new Promise<never>(() => {}) },
       },
     }
     const logger = {

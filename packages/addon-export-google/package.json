@@ -54,6 +54,10 @@
           },
           {
             "name": "integration-instances"
+          },
+          {
+            "name": "device-removal-hook",
+            "optional": true
           }
         ],
         "icon": "assets/icon.svg",

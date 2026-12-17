@@ -10,14 +10,17 @@
 import type {
   DeviceDataEntry,
   DeviceReference,
-  DeviceUseResult,
   DeviceRemovedInput,
   DeviceRemovedResult,
+  DeviceRepointedReference,
+  DeviceRepointInput,
+  DeviceRepointResult,
+  DeviceUseResult,
   IDeviceRemovalHookProvider,
   IScopedLogger,
 } from '@dominevo/types'
 import { clearPairingFiles, hasPairingState } from './accessory-publisher.js'
-import type { HapBridgeExportsBody } from './hap-export-records.js'
+import type { ExposedConfigEntry, HapBridgeExportsBody, KeptPairing } from './hap-export-records.js'
 import { accessoryUuidFor, SUPPORTED_MAPPER_KINDS } from './mappers/kind.js'
 
 export interface HapRemovalDeps {
@@ -26,12 +29,56 @@ export interface HapRemovalDeps {
   readonly exposures: () => Promise<ReadonlyMap<string, HapBridgeExportsBody>>
   /** Take the device out of a bridge: detach it (and wipe its pairing) when it runs, drop it from the record when not. */
   readonly forgetDevice: (bridgeId: string, deviceId: number) => Promise<void>
+  /**
+   * Move a bridge's exposure of one device onto another: detach the old one (a running bridge)
+   * and write the record built by {@link moveExposureRecord}. The pairing of the old accessory
+   * is wiped by the hook itself.
+   */
+  readonly moveExposure: (bridgeId: string, from: number, to: number) => Promise<ExposureMove>
 }
+
+export interface ExposureMove {
+  /** The record after the move. */
+  readonly body: HapBridgeExportsBody
+  /** The target was already exposed, so the entry only left. */
+  readonly merged: boolean
+}
+
+/**
+ * The record with `from`'s exposed entry moved onto `to` (its name and settings kept), or `null`
+ * when the bridge neither exposes nor keeps a pairing for `from`.
+ */
+export function moveExposureRecord(
+  body: HapBridgeExportsBody,
+  from: number,
+  to: number,
+): ExposureMove | null {
+  const fromKey = String(from)
+  const toKey = String(to)
+  const entry = body.devices.find((e) => e.deviceId === fromKey)
+  const keptFrom = (body.keptPairings ?? []).some((k) => k.deviceId === fromKey)
+  if (entry === undefined && !keptFrom) return null
+  const merged = body.devices.some((e) => e.deviceId === toKey)
+  const withoutFrom = body.devices.filter((e) => e.deviceId !== fromKey)
+  const devices: readonly ExposedConfigEntry[] =
+    entry === undefined || merged ? withoutFrom : [...withoutFrom, { ...entry, deviceId: toKey }]
+  const keptPairings: readonly KeptPairing[] = (body.keptPairings ?? []).filter(
+    (k) => k.deviceId !== fromKey,
+  )
+  return { body: { ...body, devices, keptPairings }, merged: entry !== undefined && merged }
+}
+
+const PAIRING_LOST =
+  'the HomeKit accessory id is derived from the device id, so the controller must add the accessory again'
 
 /** The addon that owns the HomeKit exposure. */
 const HAP_OWNER = 'export-hap'
 
-export function createHapRemovalHook(deps: HapRemovalDeps): IDeviceRemovalHookProvider {
+/** The provider, with the re-point (optional on the capability) always present. */
+export type HapRemovalHook = IDeviceRemovalHookProvider &
+  Required<Pick<IDeviceRemovalHookProvider, 'repointDeviceReferences'>>
+
+export function createHapRemovalHook(deps: HapRemovalDeps): HapRemovalHook {
   return {
     onDeviceRemoved: async (input: DeviceRemovedInput): Promise<DeviceRemovedResult> => {
       const log = deps.logger.withTags({ deviceId: input.deviceId })
@@ -73,6 +120,60 @@ export function createHapRemovalHook(deps: HapRemovalDeps): IDeviceRemovalHookPr
               refId: `${bridgeId}:${kept.deviceId}:pairing`,
               label: `HomeKit bridge ${body.name}: pairing kept after unexpose`,
               effect: 'deleted-with-device',
+            })
+          }
+        }
+      } catch (err: unknown) {
+        return {
+          read: 'failed',
+          error: err instanceof Error ? err.message : String(err),
+          references: [],
+        }
+      }
+      return { read: 'ok', error: null, references }
+    },
+    repointDeviceReferences: async (input: DeviceRepointInput): Promise<DeviceRepointResult> => {
+      const { fromDeviceId: from, toDeviceId: to, dryRun } = input
+      const log = deps.logger.withTags({ deviceId: from })
+      const references: DeviceRepointedReference[] = []
+      try {
+        for (const [bridgeId, body] of await deps.exposures()) {
+          const move = moveExposureRecord(body, from, to)
+          if (move === null) continue
+          const base = {
+            kind: 'export' as const,
+            owner: HAP_OWNER,
+            refId: `${bridgeId}:${from}`,
+            label: `HomeKit bridge ${body.name}`,
+          }
+          if (dryRun) {
+            references.push({ ...base, outcome: 'would-repoint', detail: PAIRING_LOST })
+            continue
+          }
+          try {
+            const held = SUPPORTED_MAPPER_KINDS.map((kind) =>
+              accessoryUuidFor(kind, from, bridgeId),
+            ).filter(hasPairingState)
+            const done = await deps.moveExposure(bridgeId, from, to)
+            for (const uuid of held) {
+              if (hasPairingState(uuid)) clearPairingFiles(uuid, log, 'device re-pointed')
+            }
+            log.info('HomeKit exposure re-pointed', {
+              meta: { bridgeId, to, merged: done.merged },
+            })
+            references.push({
+              ...base,
+              outcome: done.merged ? 'merged' : 'repointed',
+              detail: PAIRING_LOST,
+            })
+          } catch (err: unknown) {
+            log.warn('HomeKit exposure NOT re-pointed', {
+              meta: { bridgeId, to, error: String(err) },
+            })
+            references.push({
+              ...base,
+              outcome: 'cannot-repoint',
+              detail: err instanceof Error ? err.message : String(err),
             })
           }
         }

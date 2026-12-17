@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The media-player status now carries a content id and an idle reason (both always empty for a Home Assistant player)
 - Home Assistant media-player status carries the new empty key list
+- A deleted device now leaves every Home Assistant export connection, and a re-point moves it onto another device
 
 ## [0.1.9] - 2026-12-15
 

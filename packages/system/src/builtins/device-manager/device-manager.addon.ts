@@ -34,28 +34,24 @@ import type {
 } from '@dominevo/types'
 import {
   BaseAddon,
+  deviceExtensionCapability,
   deviceManagerCapability,
   deviceProviderCapability,
-  deviceExtensionCapability,
   deviceStateCapability,
-  errMsg,
   EventCategory,
+  errMsg,
   ProviderRegistration,
   SECRET_CLEAR,
 } from '@dominevo/types'
 import { purgeRetiredSettingsRows } from '../sqlite-storage/retired-settings-keys.js'
 import { AdoptionAutopilot } from './adoption-autopilot.js'
-import { RecordsAdoptionLedger } from './adoption-ledger.js'
 import { AdoptionJobEngine } from './adoption-job-engine.js'
+import { RecordsAdoptionLedger } from './adoption-ledger.js'
+import * as areaActions from './area-actions.js'
+import { AreaStore } from './area-store.js'
 import { type BindingsStoreMemo, createBindingsStoreMemo } from './bindings-store-memo.js'
-import {
-  createDeviceConfigMemo,
-  type DeviceConfigMemo,
-  type DeviceConfigReader,
-  type DeviceConfigReads,
-  touchingDeviceConfigWrites,
-} from './device-config-memo.js'
 import { installClaimedStatusOverlay } from './claimed-status-overlay.js'
+import { startCommandHolds } from './command-holds-wiring.js'
 import {
   type AggregationDeps,
   type DeviceFormSecretsDeps,
@@ -73,44 +69,40 @@ import {
 import { searchDevices } from './device-search.js'
 import { makeSearchCapSources, registryCapKind } from './device-search-sources.js'
 import { mergeAggregates } from './device-aggregation-merge.js'
-import { type DiscoveryOrchestratorDeps, discoverProviders } from './discovery-orchestrator.js'
-import {
-  readWrapperActivation,
-  setWrapperActive,
-  type WrapperActivationDeps,
-} from './device-source-activation.js'
+import * as aliasActions from './device-alias-actions.js'
 import {
   type BindingsDeps,
-  type RemoteNativeCaps,
   getAllBindings,
   getBindings,
   getBindingsBatch,
   hasFunctionCapOf,
   type ListDeviceIdsByCapsInput,
   listDeviceIdsByCaps,
+  type RemoteNativeCaps,
   readBindingsStoreFresh,
   wireRemoteNativeCapSync,
 } from './device-bindings-store.js'
-import { StaleWrapperActivations } from './stale-wrapper-activations.js'
+import {
+  createDeviceConfigMemo,
+  type DeviceConfigMemo,
+  type DeviceConfigReader,
+  type DeviceConfigReads,
+  touchingDeviceConfigWrites,
+} from './device-config-memo.js'
 import { DeviceEventPropagator } from './device-event-propagator.js'
-import { FeatureDeriver, subscribeFeatureDeriver } from './feature-deriver.js'
 import { createDeviceManagerExtensionProvider } from './device-extension-linked-slot.js'
-import { getLinkedDevices, getLinkedDevicesBatch } from './device-linked-devices.js'
-import * as metaActions from './device-meta-actions.js'
-import * as roomActions from './room-actions.js'
-import * as areaActions from './area-actions.js'
-import { AreaStore } from './area-store.js'
-import { RoomStore } from './room-store.js'
-import { TagNames } from './tag-names.js'
 import { setAttachedIdentifiers, setIdentifiers } from './device-identifiers-action.js'
-import { IdentityLinkReconciler } from './identity-link-reconciler.js'
-import { IdentityLinksStore } from './identity-links-store.js'
 import { DeviceIdentityIndex } from './device-identity-index.js'
-import { runLocationBackfillAtBoot } from './location-alignment.js'
-import { runLinkedDevicesManualBackfillAtBoot } from './linked-devices-manual-backfill.js'
-import * as aliasActions from './device-alias-actions.js'
-import { DeviceTemplateActions } from './device-template-actions.js'
-import { DeviceMetaStore, type DeviceManagerSettings } from './device-meta-store.js'
+import { getLinkedDevices, getLinkedDevicesBatch } from './device-linked-devices.js'
+import {
+  createDeviceManagerCallCensus,
+  DEVICE_MANAGER_CALL_CENSUS_WINDOW_MS,
+  DEVICE_MANAGER_CALL_TOP_N,
+  formatDeviceManagerCallWindow,
+  withDeviceManagerCallCensus,
+} from './device-manager-call-census.js'
+import * as metaActions from './device-meta-actions.js'
+import { type DeviceManagerSettings, DeviceMetaStore } from './device-meta-store.js'
 import type { ContributionShape } from './device-meta-types.js'
 import type { ProviderContext, ProviderHost } from './device-provider-context.js'
 import * as queries from './device-queries.js'
@@ -119,34 +111,45 @@ import {
   type SettingsScopeAccess,
   settingsScopes,
 } from './device-removal-hooks.js'
-import { getDeviceUse } from './device-use.js'
-import { DeviceTombstoneStore } from './device-tombstone-store.js'
-import { DiscoveryProposalService } from './discovery-proposal-service.js'
-import { DiscoveryProposalStore } from './discovery-proposal-store.js'
-import { deviceManagerRecordKinds } from './record-kinds.js'
+import { repointDeviceReferences } from './device-repoint.js'
 import { DeviceRowStore, deviceRowBackendOf } from './device-row-store.js'
+import { searchDevices } from './device-search.js'
+import { makeSearchCapSources } from './device-search-sources.js'
 import {
-  createDeviceManagerCallCensus,
-  DEVICE_MANAGER_CALL_CENSUS_WINDOW_MS,
-  DEVICE_MANAGER_CALL_TOP_N,
-  formatDeviceManagerCallWindow,
-  withDeviceManagerCallCensus,
-} from './device-manager-call-census.js'
+  readWrapperActivation,
+  setWrapperActive,
+  type WrapperActivationDeps,
+} from './device-source-activation.js'
 import { createDeviceStateClaimMethods } from './device-state-claims.js'
 import { DeviceStateMirror } from './device-state-mirror.js'
-import { startCommandHolds } from './command-holds-wiring.js'
-import { integrationGroupKey } from './state-refresh-scheduler.js'
-import { startStateRefresh } from './state-refresh-wiring.js'
-import {
-  startDeviceTransitions,
-  type DeviceTransitionsHandle,
-} from './transitions/transitions-wiring.js'
-import { FieldClaimsIndex } from './field-claims-index.js'
 import * as syncResolvers from './device-sync-resolvers.js'
+import { DeviceTemplateActions } from './device-template-actions.js'
+import { DeviceTombstoneStore } from './device-tombstone-store.js'
+import { getDeviceUse } from './device-use.js'
+import { type DiscoveryOrchestratorDeps, discoverProviders } from './discovery-orchestrator.js'
+import { DiscoveryProposalService } from './discovery-proposal-service.js'
+import { DiscoveryProposalStore } from './discovery-proposal-store.js'
+import { FeatureDeriver, subscribeFeatureDeriver } from './feature-deriver.js'
+import { FieldClaimsIndex } from './field-claims-index.js'
+import { IdentityLinkReconciler } from './identity-link-reconciler.js'
+import { IdentityLinksStore } from './identity-links-store.js'
+import { runLinkedDevicesManualBackfillAtBoot } from './linked-devices-manual-backfill.js'
+import { runLocationBackfillAtBoot } from './location-alignment.js'
 import { createMigrationGuard } from './migrate-guard.js'
+import { deviceManagerRecordKinds } from './record-kinds.js'
 import { createRemovalCleanup, type RemovalCleanup } from './removal-cleanup.js'
 import { createRemovalFence, type RemovalFence } from './removal-fence.js'
+import * as roomActions from './room-actions.js'
+import { RoomStore } from './room-store.js'
 import { createSecretConfigPathRegistry } from './secret-config-paths.js'
+import { StaleWrapperActivations } from './stale-wrapper-activations.js'
+import { integrationGroupKey } from './state-refresh-scheduler.js'
+import { startStateRefresh } from './state-refresh-wiring.js'
+import { TagNames } from './tag-names.js'
+import {
+  type DeviceTransitionsHandle,
+  startDeviceTransitions,
+} from './transitions/transitions-wiring.js'
 import { createWriteLock, type WriteLock } from './write-lock.js'
 
 type IDeviceManagerProvider = InferProvider<typeof deviceManagerCapability>
@@ -1134,6 +1137,12 @@ export class DeviceManagerAddon extends BaseAddon {
       listDeletedSince: ({ sinceMs }) => tombstones.listSince(sinceMs),
       getDeviceUse: ({ deviceId }) =>
         getDeviceUse({ api: this.ctx.api, logger: this.ctx.logger }, deviceId),
+      repointDeviceReferences: (input) =>
+        repointDeviceReferences(
+          pctx,
+          { api: this.ctx.api, logger: this.ctx.logger, settings: deletedDeviceScopes },
+          input,
+        ),
       cleanupDeletedDevicesData: (input) =>
         cleanupDeletedDevicesData(
           {

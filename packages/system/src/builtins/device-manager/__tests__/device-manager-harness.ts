@@ -8,15 +8,17 @@
  * `field-claims-api.spec.ts`: one addon fixture, not a verbatim copy per spec.
  * Style mirrors `device-disabled-events.spec.ts`.
  */
-import { makeFakeTagsApi } from './fake-tags-api.js'
+
 import type {
-  DeviceDataEntry,
-  DeviceRemovedInput,
-  DeviceUseResult,
   AddonContext,
   AddonStoreRead,
   ClaimOutcome,
   ClaimsListing,
+  DeviceDataEntry,
+  DeviceRemovedInput,
+  DeviceRepointInput,
+  DeviceRepointResult,
+  DeviceUseResult,
   FieldClaimMode,
   ICapabilityRegistry,
   IDevice,
@@ -32,6 +34,7 @@ import { vi } from 'vitest'
 import { DeviceRegistry } from '../../../kernel/device-registry.js'
 import { makeRecordsAccessForOwner } from '../../sqlite-storage/__tests__/support/records-world.js'
 import { DeviceManagerAddon } from '../device-manager.addon.js'
+import { makeFakeTagsApi } from './fake-tags-api.js'
 import { type FakeSettingsStore, makeSettingsStoreApi } from './settings-store-api.js'
 
 let fakeIdSeq = 3800
@@ -54,10 +57,18 @@ export interface FakeHook {
   useThrows?: Error
   /** Make `describeDeviceUse` never answer. */
   useHangs?: boolean
+  /** What `repointDeviceReferences` answers; `undefined` = the provider lacks the method. */
+  repoint?: DeviceRepointResult
+  /** Make `repointDeviceReferences` throw this. */
+  repointThrows?: Error
+  /** Make `repointDeviceReferences` never answer. */
+  repointHangs?: boolean
+  /** Every `repointDeviceReferences` call that reached the hook. */
+  readonly repointCalls: DeviceRepointInput[]
 }
 
 export function fakeHook(addonId: string, data: readonly DeviceDataEntry[] = []): FakeHook {
-  return { addonId, failTimes: 0, listFails: false, data: [...data], calls: [] }
+  return { addonId, failTimes: 0, listFails: false, data: [...data], calls: [], repointCalls: [] }
 }
 
 export class FakeDevice {
@@ -416,6 +427,25 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
               )
             }
             return hook.use
+          },
+        },
+        repointDeviceReferences: {
+          mutate: async (input: DeviceRepointInput & { addonId: string }) => {
+            const hook = (opts.hooks ?? []).find((h) => h.addonId === input.addonId)
+            if (hook === undefined) throw new Error(`no hook ${input.addonId}`)
+            hook.repointCalls.push({
+              fromDeviceId: input.fromDeviceId,
+              toDeviceId: input.toDeviceId,
+              dryRun: input.dryRun,
+            })
+            if (hook.repointHangs === true) return new Promise<never>(() => {})
+            if (hook.repointThrows !== undefined) throw hook.repointThrows
+            if (hook.repoint === undefined) {
+              throw new Error(
+                'Capability "device-removal-hook" provider does not implement "repointDeviceReferences"',
+              )
+            }
+            return hook.repoint
           },
         },
         listDeviceData: {

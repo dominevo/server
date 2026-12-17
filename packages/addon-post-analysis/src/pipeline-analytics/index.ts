@@ -3,16 +3,11 @@
 // dist. Deploy order is closure first, addon second. The `/addon-utils` subpath
 // and never the barrel — the barrel drags the whole kernel (~64MB of heap) into
 // a runner. See D417.
-import { LOCK_SETTLE_BOUND_MS, settleLockOperation } from './services/lock-operation-settle.js'
+
 import { startEventLoopStallMonitor } from '@dominevo/server/system/addon-utils'
-import {
-  createDisplayPalettePainter,
-  readDisplayPalette,
-} from '../shared/display-palette-painter.js'
 import type {
   AddonContext,
   AddonDataPlaneHandle,
-  DataPlaneHandler,
   AddonInitResult,
   AddRetrainFrameFromRecordingResult,
   AudioEvent,
@@ -23,6 +18,7 @@ import type {
   ConfigSectionWithValues,
   ConfigUISchema,
   ConfigUISchemaWithValues,
+  DataPlaneHandler,
   DetailStepAnnounce,
   DetectionSource,
   DeviceProxy,
@@ -63,7 +59,6 @@ import type {
   ProviderRegistration,
   RecentTracksPage,
   RecordsAccess,
-  ScopedSettingsScope,
   RetrainAnnotation,
   RetrainAnnotationDraft,
   RetrainArchiveResult,
@@ -82,10 +77,10 @@ import type {
   RetrainMacroClass,
   RetrainOrigin,
   RetrainTrack,
-  RetrainVerdictSubject,
   RetrainTrainingCorpusResolveResult,
   RetrainTrainingCorpusSelection,
   RetrainTransitionResult,
+  RetrainVerdictSubject,
   RetrainCollection as RetrainWireCollection,
   RetrainCollectionCreateResult as RetrainWireCollectionCreateResult,
   RetrainCollectionRenameResult as RetrainWireCollectionRenameResult,
@@ -93,6 +88,7 @@ import type {
   RunStatelessStepInput,
   RunStatelessStepResult,
   SceneMonitorStatus,
+  ScopedSettingsScope,
   ScoredObjectEvent,
   SensorEvent,
   SetTrackPurityInput,
@@ -109,6 +105,8 @@ import type {
 } from '@dominevo/types'
 import {
   addonWidgetsSourceCapability,
+  aiActionsCapability,
+  appSourceCapability,
   armRemovalReconcile,
   audioMetricsCapability,
   BaseAddon,
@@ -116,25 +114,23 @@ import {
   type ClipSearchStrictness,
   DeviceType,
   deviceRemovalHookCapability,
-  nodeRemovalHookCapability,
-  type INodeRemovalHookProvider,
-  integrationInstancesCapability,
   EVENT_KIND_BY_CAP,
   EventCategory,
   errMsg,
   faceGalleryCapability,
   failureContributionCapability,
   type IDeviceRemovalHookProvider,
+  type INodeRemovalHookProvider,
   type IStorageOccupancyProvider,
+  integrationInstancesCapability,
   isEventOwnerType,
   listNotificationTargets,
   MAX_TRACK_PURITIES,
   MAX_TRACK_RELATIONS,
   memoizePinnedFfmpeg,
   nodePin,
-  aiActionsCapability,
+  nodeRemovalHookCapability,
   notificationRulesCapability,
-  appSourceCapability,
   pipelineAnalyticsCapability,
   plateGalleryCapability,
   readMotionTriggeredBy,
@@ -146,7 +142,12 @@ import {
   storageOccupancyCapability,
   zoneAnalyticsCapability,
 } from '@dominevo/types'
+import {
+  createDisplayPalettePainter,
+  readDisplayPalette,
+} from '../shared/display-palette-painter.js'
 import { MotionEpisodeTracker } from './motion-episode-tracker.js'
+import { LOCK_SETTLE_BOUND_MS, settleLockOperation } from './services/lock-operation-settle.js'
 
 /** The `storage-occupancy` request shape, derived from the cap's provider
  *  interface — never an inline object type on a signature. */
@@ -158,25 +159,28 @@ import { NcAlarmPanelDevice } from '../notification-center/alarm/alarm-panel-dev
 import { NcArtifactIndex } from '../notification-center/artifact-index.js'
 import { artifactShelfRefusal } from '../notification-center/artifact-locality.js'
 import { NcArtifactPlane } from '../notification-center/artifact-plane.js'
-import { NcDeliveryIndex } from '../notification-center/delivery-index.js'
-import {
-  DELIVERY_MEDIA_PREFIX,
-  createDeliveryMediaHandler,
-} from '../notification-center/delivery-media-plane.js'
-import {
-  LIVE_EXCHANGE_PREFIX,
-  createLiveExchangeHandler,
-} from '../notification-center/live-exchange-plane.js'
-import { RULE_ACTION_PREFIX, createRuleActionHandler } from '../notification-center/rule-action-plane.js'
 import { NcArtifactReadPlane } from '../notification-center/artifact-read-plane.js'
 import { ARTIFACTS_MEDIA_LOCATION, NcArtifactStore } from '../notification-center/artifact-store.js'
 import { type ArtifactEndpoint, pickArtifactBaseUrl } from '../notification-center/artifact-url.js'
+import { NcDeliveryIndex } from '../notification-center/delivery-index.js'
+import {
+  createDeliveryMediaHandler,
+  DELIVERY_MEDIA_PREFIX,
+} from '../notification-center/delivery-media-plane.js'
 import { notificationLinkEndpoints } from '../notification-center/link-endpoints.js'
+import {
+  createLiveExchangeHandler,
+  LIVE_EXCHANGE_PREFIX,
+} from '../notification-center/live-exchange-plane.js'
 import {
   PRUNE_SETTING_KEYS,
   type PruneWindows,
   resolvePruneWindows,
 } from '../notification-center/prune-windows.js'
+import {
+  createRuleActionHandler,
+  RULE_ACTION_PREFIX,
+} from '../notification-center/rule-action-plane.js'
 import { ncAudioSampleFromFrame } from './audio-classify-outcome.js'
 import { resolveCondition } from './scene/condition-resolver.js'
 import { downscaleSceneCrop, SceneConfirmGate } from './scene/scene-confirm-gate.js'
@@ -346,6 +350,7 @@ import {
 } from '../notification-center/summary/summary-mosaic.js'
 import type { NcSummaryPorts } from '../notification-center/summary/summary-producer.js'
 import { type AlarmPanelConvergence } from './alarm-panel-convergence.js'
+import { buildAlarmPanelInstances } from './alarm-panel-instances.js'
 import { NC_ARTIFACT_READ_PREFIX_REF, planeAccess } from './data-plane-access.js'
 import {
   DEFAULT_STATIONARY_CANDIDATES,
@@ -462,7 +467,6 @@ import {
   type PreviewUpgradeDeriveInput,
 } from './pipeline/preview-upgrade.js'
 import { TrackCloser } from './pipeline/track-close.js'
-import { buildAlarmPanelInstances } from './alarm-panel-instances.js'
 import { trackPlacementOf } from './pipeline/track-placement.js'
 import { trackProvenanceOf } from './pipeline/track-provenance.js'
 import { type IdleResident, TrackResidentState } from './pipeline/track-resident-state.js'
@@ -616,6 +620,8 @@ import type {
   EventMediaKindBreakdown,
   EventPruneCounts,
   EventStoreFootprint,
+  MediaLocationCensus,
+  MediaLocationCensusInput,
   OpsLogEntry,
   OpsLogReason,
   RelocatableMediaCount,
@@ -628,8 +634,6 @@ import type {
   TrackFlagsPatch,
   TrainingExportSummary,
   UnstampedEventMediaCount,
-  MediaLocationCensus,
-  MediaLocationCensusInput,
   Zone,
   ZoneRule,
 } from '@dominevo/types'
@@ -663,6 +667,7 @@ const DEBUG_CROP_FETCH_MAX_WIDTH = 1280
  *  weight in a lane real media is waiting in. */
 const DEBUG_CROP_FETCH_STALE_MS = 2_000
 
+import { createNcNodeRemovalHook } from '../notification-center/node-removal.js'
 import { decodeJpegToRgb } from '../shared/frame/encode-crop.js'
 import { cropWideCentralSquareFromRgb } from '../shared/frame/keyframe-wide-thumbnail.js'
 import { makeSquareThumb } from '../shared/frame/square-thumb.js'
@@ -698,7 +703,6 @@ import {
   DeviceAlertSettingsSchema,
 } from './device-alert-settings.js'
 import { createAnalyticsRemovalHook } from './device-removal-hook.js'
-import { createNcNodeRemovalHook } from '../notification-center/node-removal.js'
 import { DeviceSettingsCacheHub } from './device-settings-cache.js'
 import { DeviceZoneResolver } from './device-zone-resolver.js'
 import { DEFAULT_EMBEDDING_CONFIG } from './embedding/embedding-config.js'
@@ -810,9 +814,10 @@ const DEFAULT_ASSIST_MIN_SCORE = 0.3
 const RETRAIN_EXPORT_MAX = 20_000
 
 import { AnalyticsLtsSeriesSchema } from '@dominevo/types'
-import { buildNotificationsApps } from '../app-source.js'
-import { packageRootOf, readPluginVersion } from '../rn-app/plugin-version.js'
 import { frameworkCatalogUnavailable } from '@dominevo/types/node'
+import { buildNotificationsApps } from '../app-source.js'
+import { applianceCycleFactsFromRuns } from '../notification-center/appliance-cycle-runs.js'
+import { packageRootOf, readPluginVersion } from '../rn-app/plugin-version.js'
 import { BUILTIN_CLIP_MODELS } from '../shared/clip/clip-model-registry.js'
 import { encodeClipQuery, pinClipRebuild, resolveClipSearchPlan } from './clip-space-plan.js'
 import {
@@ -875,6 +880,7 @@ import { buildEventChildCrops } from './pipeline/event-child-crops.js'
 import { type PeakLookup, rankKeyEvents } from './pipeline/key-event-query.js'
 import { selectKeyFrameCaptures } from './pipeline/key-frame-capture.js'
 import { KeyFrameCaptureLog } from './pipeline/key-frame-metrics.js'
+import { persistObjectFrame } from './pipeline/key-frame-persist.js'
 import { createKeyFrameCrop } from './pipeline/keyframe-crop.js'
 import { displayLabel, patchDisplayLabel, refusalLogMeta } from './pipeline/label-tier.js'
 import {
@@ -883,6 +889,11 @@ import {
 } from './pipeline/object-embedding-selection.js'
 import { PackageBackgroundRegistry } from './pipeline/package/package-background.js'
 import { pickupInstantOf } from './pipeline/package/package-collector-mirror.js'
+import type {
+  PackageLlmConfirmOutcome,
+  PackageLlmGenerateRequest,
+} from './pipeline/package/package-llm-confirm.js'
+import { confirmPackageWithLlm } from './pipeline/package/package-llm-confirm.js'
 import { nextPackageLookDropEpisodes } from './pipeline/package/package-look-drop-log.js'
 import { packageLookEvidence } from './pipeline/package/package-look-evidence.js'
 import {
@@ -890,20 +901,19 @@ import {
   type PackageLookRawKept,
   packageLookSightings,
 } from './pipeline/package/package-look-sightings.js'
+import type { PackageReferenceZone } from './pipeline/package/package-reference-area.js'
 import {
   packageReferenceArea,
   packageZoneCropRect,
 } from './pipeline/package/package-reference-area.js'
-import type { PackageReferenceZone } from './pipeline/package/package-reference-area.js'
-import { PackageSceneCoordinator } from './pipeline/package/package-scene-coordinator.js'
 import type { PackageSceneDelivery } from './pipeline/package/package-scene-coordinator.js'
+import { PackageSceneCoordinator } from './pipeline/package/package-scene-coordinator.js'
 import type { PackageSceneNativeQuery } from './pipeline/package/package-scene-fetch.js'
 import { planPackageSceneFrame } from './pipeline/package/package-scene-plan.js'
-import { confirmPackageWithLlm } from './pipeline/package/package-llm-confirm.js'
-import type {
-  PackageLlmConfirmOutcome,
-  PackageLlmGenerateRequest,
-} from './pipeline/package/package-llm-confirm.js'
+import {
+  PACKAGE_NATIVE_HANDLE_MAX_AGE_MS,
+  promoteWithStill,
+} from './pipeline/package/package-still-capture.js'
 import {
   type PackageStillnessBridgeInput,
   sweepPackageStillness,
@@ -915,20 +925,12 @@ import {
   type PackageOptionRule,
 } from './pipeline/package/package-zone-activity.js'
 import {
-  PACKAGE_NATIVE_HANDLE_MAX_AGE_MS,
-  promoteWithStill,
-} from './pipeline/package/package-still-capture.js'
-import {
-  PackageDropDetector,
   type PackageDeliveryFrameRequest,
+  PackageDropDetector,
 } from './pipeline/package-drop-detector.js'
-import { persistObjectFrame } from './pipeline/key-frame-persist.js'
 import { personOverVehicle } from './pipeline/person-over-vehicle.js'
+import { type OccupancyHoldRow, OccupancyHolds } from './pipeline/stationary/occupancy-hold.js'
 import { PhantomCellRegistry } from './pipeline/stationary/phantom-cells.js'
-import {
-  noteShortMotionlessClose,
-  type ShortMotionlessCloseTrack,
-} from './pipeline/stationary/short-motionless-close.js'
 import {
   executePromotionEffects,
   type PromotionEffects,
@@ -938,6 +940,10 @@ import {
   planPromotion,
   planPromotionEffects,
 } from './pipeline/stationary/promotion-plan.js'
+import {
+  noteShortMotionlessClose,
+  type ShortMotionlessCloseTrack,
+} from './pipeline/stationary/short-motionless-close.js'
 import { boxAreaFraction } from './pipeline/stationary/stationary-birth-guard.js'
 import {
   type StationaryEvidenceRow,
@@ -952,7 +958,6 @@ import {
   OVERSIZE_AREA_FRAC,
   trackIsStill,
 } from './pipeline/stationary/stationary-match.js'
-import { OccupancyHolds, type OccupancyHoldRow } from './pipeline/stationary/occupancy-hold.js'
 import { StationaryObjectRegistry } from './pipeline/stationary/stationary-registry.js'
 import {
   disposeStationaryTracks,
@@ -1046,7 +1051,6 @@ import { createNativeFrameTransport } from './runtime/native-frame-transport.js'
 import { NodeLivenessMirror } from './runtime/node-liveness.js'
 import { createParkedFrameClient, type ParkedFrameClient } from './runtime/parked-frame-client.js'
 import { createAnalyticsWidgetsProvider } from './runtime/widget-manifest.js'
-import { applianceCycleFactsFromRuns } from '../notification-center/appliance-cycle-runs.js'
 import type { BindingsChangedData, SensorStateChangedData } from './runtime/wire-subscriptions.js'
 import { wireSubscriptions } from './runtime/wire-subscriptions.js'
 import { type AudioMarkerConfig, AudioMarkerProjector } from './services/audio-marker-projector.js'
@@ -1081,8 +1085,8 @@ import { MotionEventSnapshotCapturer } from './services/motion-event-snapshot.js
 import { projectSensorMarkers } from './services/sensor-marker-projector.js'
 import {
   levelSeriesKey,
-  SensorTransitionGate,
   type SensorLevelSeed,
+  SensorTransitionGate,
 } from './services/sensor-transition-gate.js'
 
 /** How far back a restart looks for a level cap's last persisted boolean. */
@@ -1996,7 +2000,9 @@ export default class PipelineAnalyticsAddon
         logger: this.ctx.logger.child('nc-rule-action'),
       }),
     )
-    this.ncDeviceCredentialPlanes = [live, action].flatMap((plane) => (plane === null ? [] : [plane]))
+    this.ncDeviceCredentialPlanes = [live, action].flatMap((plane) =>
+      plane === null ? [] : [plane],
+    )
   }
 
   private ncDeviceCredentialPlanes: AddonDataPlaneHandle[] = []
@@ -6461,6 +6467,13 @@ export default class PipelineAnalyticsAddon
           throw new Error('the notification centre is not running on this node')
         }
         return center.describeDeviceUse(deviceId)
+      },
+      repointNotificationUse: async (from, to, dryRun) => {
+        const center = this.notificationCenter
+        if (center === null) {
+          throw new Error('the notification centre is not running on this node')
+        }
+        return center.repointDeviceReferences(from, to, dryRun)
       },
     })
     return this.removalHookImpl

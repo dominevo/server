@@ -1,27 +1,27 @@
 import {
   builtinAutomationTemplate,
   COMPOSED_DEVICE_STABLE_ID_PREFIX,
+  type CoreBlock,
+  createRecordsAccess,
   generateAutomationBlock,
+  type IDeviceRemovalHookProvider,
   instantiateAutomationTemplate,
   LINKED_TRIGGER_TEMPLATE_ID,
+  type LinkedTriggerSource,
   linkedTriggerParamsOf,
   linkedTriggerValues,
   readRecipeLiteral,
-  createRecordsAccess,
-  type CoreBlock,
-  type IDeviceRemovalHookProvider,
-  type LinkedTriggerSource,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
+import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
 import {
+  type ComposedDeviceStore,
   createCoreBlocksRemovalHook,
   memoryComposedDevices,
   recordsComposedDevices,
-  type ComposedDeviceStore,
 } from '../device-removal.js'
 import { coreBlocksRecordKinds } from '../record-kinds.js'
-import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
-import { recordingLogger, type RecordingLogger } from './fixtures.js'
+import { type RecordingLogger, recordingLogger } from './fixtures.js'
 
 function block(id: string, name: string, code: string): CoreBlock {
   return {
@@ -334,6 +334,88 @@ describe('core-blocks device-removal-hook', () => {
       })
       const result = await hook.describeDeviceUse?.({ deviceId: 32 })
       expect(result).toEqual({ read: 'failed', error: 'records unreadable', references: [] })
+    })
+  })
+
+  describe('repointDeviceReferences', () => {
+    const repoint = (w: RemovalWorld, dryRun: boolean) =>
+      w.hook.repointDeviceReferences?.({ fromDeviceId: 32, toDeviceId: 40, dryRun })
+
+    function paramsOf(w: RemovalWorld, blockId: string) {
+      const found = w.blocks.find((b) => b.id === blockId)
+      const read = found === undefined ? null : readRecipeLiteral(found.code)
+      const link = read?.status === 'recipe' ? read.recipe.template : undefined
+      return link === undefined ? null : linkedTriggerParamsOf(link.values)
+    }
+
+    it('moves the target and the sources of a generated trigger onto the new device, keeping the rest', async () => {
+      const w = world([
+        trigger('as-target', 32, [motion(8)]),
+        trigger('as-source', 5, [motion(32), motion(9)]),
+        trigger('other', 5, [motion(8)]),
+      ])
+
+      const result = await repoint(w, false)
+
+      expect(paramsOf(w, 'as-target')?.targetDeviceId).toBe(40)
+      expect(
+        paramsOf(w, 'as-source')?.sources.map((s) =>
+          s.kind === 'device-becomes' ? s.deviceId : -1,
+        ),
+      ).toEqual([40, 9])
+      expect(w.saved.has('other')).toBe(false)
+      expect(result?.references.map((r) => [r.refId, r.outcome])).toEqual([
+        ['as-target', 'repointed'],
+        ['as-source', 'repointed'],
+      ])
+      expect(w.removed).toEqual([])
+    })
+
+    it('a detection list swaps the id and never lists the new device twice', async () => {
+      const detect: LinkedTriggerSource = {
+        kind: 'detection',
+        deviceIds: [32, 40],
+        subjects: [{ macro: 'person' }],
+      }
+      const w = world([trigger('det', 5, [detect])])
+
+      await repoint(w, false)
+
+      const source = paramsOf(w, 'det')?.sources[0]
+      expect(source?.kind === 'detection' ? source.deviceIds : null).toEqual([40])
+    })
+
+    it('a dry run writes nothing and says what would move', async () => {
+      const w = world([trigger('t1', 32, [motion(8)])])
+
+      const result = await repoint(w, true)
+
+      expect(w.saved.size).toBe(0)
+      expect(result?.references).toEqual([
+        expect.objectContaining({ refId: 't1', outcome: 'would-repoint' }),
+      ])
+    })
+
+    it('a hand-edited trigger is cannot-repoint and left exactly as it is', async () => {
+      const edited = trigger('t-hand', 32, [motion(8)])
+      const w = world([{ ...edited, code: `${edited.code}\n// hand edit` }])
+
+      const result = await repoint(w, false)
+
+      expect(w.saved.size).toBe(0)
+      expect(result?.references).toEqual([
+        expect.objectContaining({ refId: 't-hand', outcome: 'cannot-repoint' }),
+      ])
+      expect(w.log.lines.some((l) => l.extras?.tags?.deviceId === 32)).toBe(true)
+    })
+
+    it('a second run finds nothing left to move', async () => {
+      const w = world([trigger('t1', 32, [motion(8)])])
+      await repoint(w, false)
+
+      const again = await repoint(w, false)
+
+      expect(again?.references).toEqual([])
     })
   })
 })

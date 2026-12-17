@@ -35,36 +35,42 @@
  */
 import {
   addonRoutesCapability,
+  armRemovalReconcile,
   BaseAddon,
   buildAddonRouteProvider,
   type CameraStatus,
   CameraSwitchIdSchema,
+  type CommandOriginRequestOptions,
   type ConfigUISchemaWithValues,
-  type IntegrationInstanceStatus,
-  integrationInstancesCapability,
-  type RecordIntegrationInstances,
+  createExportRemovalHook,
   deviceExportCapability,
-  EventCategory,
-  type IAddonHttpRoute,
   deviceExportStatusInstanceOf,
+  deviceRemovalHookCapability,
+  EventCategory,
+  type ExportExposure,
   ExportInstanceUnknownError,
+  type ExportRemovalHook,
   type ExposedNameStore,
   exposedNameStoreOf,
-  pruneExposedNames,
-  saveExposedName,
+  type IAddonHttpRoute,
   type IDeviceExportProvider,
-  isReadingQuantity,
+  type IntegrationInstanceStatus,
   type IOauthIntegrationProvider,
+  integrationInstancesCapability,
+  isInstanceOn,
+  isReadingQuantity,
+  isWrapperBinding,
   NC_HISTORY_LIMIT_MAX,
   nodePin,
   oauthIntegrationCapability,
   type ProviderRegistration,
-  isInstanceOn,
-  type CommandOriginRequestOptions,
-  isWrapperBinding,
+  pruneExposedNames,
+  type RecordIntegrationInstances,
+  saveExposedName,
 } from '@dominevo/types'
 import { z } from 'zod'
 import { HA_PROVIDER_ADDON_ID, listHomeAssistantBrokers } from '../ha-broker-source.js'
+import { announceToBrokers } from './announce.js'
 import { applyCameraFunctionWrite } from './camera-function-writes.js'
 import {
   type CameraFunction,
@@ -74,12 +80,12 @@ import {
   resolveCameraFunctionWrite,
 } from './camera-functions.js'
 import {
-  applyCapCommand,
   APPLIED,
+  applyCapCommand,
   type CommandOutcome,
-  commandNotAppliedBody,
   type CommandRefusal,
   type CommandTarget,
+  commandNotAppliedBody,
   type ExportCommand,
   isCapCommand,
   resolveCommand,
@@ -91,19 +97,33 @@ import {
   parseComponentReport,
   supportSignature,
 } from './component-support.js'
-import {
-  ExportTargets,
-  HA_TARGET_KIND,
-  haExportTargetsKind,
-  type HaExportTargetBody,
-} from './target-records.js'
-import { openTargetInstances, type TargetChange } from './target-instances.js'
 import { buildDevicePlan, CAMERA_DERIVED_CAPS, unclassifiedCaps } from './entity-catalog.js'
 import {
+  EXPORTED_ENTITIES_STABLE_ID,
+  ExportedEntities,
+  type ExportedEntitiesState,
+  ExportedEntitiesStateSchema,
+} from './exported-entities.js'
+import { HA_NAME_RULE, haNameValidator, namesByBroker } from './exposed-name.js'
+import {
+  cameraFunctionReadsFailed,
+  type MirrorResolution,
+  ReadMirror,
+  type ReadOutcome,
+} from './held-reads.js'
+import {
+  ITEM_ENTITY_MAP,
+  type ItemEntity,
+  isItemEntityCap,
+  itemEntitiesFor,
+  projectItemSlice,
+} from './item-entities.js'
+import { summariseLinkGaps } from './link-gaps.js'
+import {
   buildMediaUrl,
+  MEDIA_URL_TTL_MS,
   mediaBasesByBroker,
   usedInternalFallback,
-  MEDIA_URL_TTL_MS,
   verifyMediaSignature,
 } from './media-url.js'
 import {
@@ -116,26 +136,10 @@ import {
 import { footageForNode, shouldReadPackageStatus } from './node-reads.js'
 import { HOME_ASSISTANT_OAUTH_INTEGRATION } from './oauth-integration.js'
 import { PushClient } from './push-client.js'
-import { summariseLinkGaps } from './link-gaps.js'
-import { postToHomeAssistant, PUSH_PATH } from './push-failure.js'
+import { PUSH_PATH, postToHomeAssistant } from './push-failure.js'
 import { ReachabilityReconciler } from './reachability-reconcile.js'
 import { shouldSkipAnnounce, structureFingerprint } from './reconcile-fingerprint.js'
-import { announceToBrokers } from './announce.js'
-import { HA_NAME_RULE, haNameValidator, namesByBroker } from './exposed-name.js'
-import {
-  ReadMirror,
-  cameraFunctionReadsFailed,
-  type MirrorResolution,
-  type ReadOutcome,
-} from './held-reads.js'
 import { ResyncGate } from './resync-gate.js'
-import {
-  isItemEntityCap,
-  ITEM_ENTITY_MAP,
-  type ItemEntity,
-  itemEntitiesFor,
-  projectItemSlice,
-} from './item-entities.js'
 import { type HistoryRow, reduceLastTriggers } from './rule-triggers.js'
 import {
   type CameraStatusInput,
@@ -152,6 +156,7 @@ import {
   projectZoneOccupancy,
   type StateValue,
 } from './state-projector.js'
+import { SUPPORTED_DEVICE_KINDS } from './supported-device-kinds.js'
 import {
   type AlertSummary,
   deriveAlertSummary,
@@ -164,14 +169,14 @@ import {
   type SyntheticRule,
   syntheticPlans,
 } from './synthetic-devices.js'
+import { openTargetInstances, type TargetChange } from './target-instances.js'
 import {
-  EXPORTED_ENTITIES_STABLE_ID,
-  ExportedEntities,
-  type ExportedEntitiesState,
-  ExportedEntitiesStateSchema,
-} from './exported-entities.js'
+  ExportTargets,
+  HA_TARGET_KIND,
+  type HaExportTargetBody,
+  haExportTargetsKind,
+} from './target-records.js'
 import { parseCommandTopic, stateTopic, syntheticDeviceKeyFor } from './topics.js'
-import { SUPPORTED_DEVICE_KINDS } from './supported-device-kinds.js'
 import type {
   CatalogDevice,
   CatalogFunctionSwitch,
@@ -580,7 +585,53 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
         capability: oauthIntegrationCapability,
         provider: oauthIntegrationProvider,
       },
+      { capability: deviceRemovalHookCapability, provider: this.removalHook },
     ]
+  }
+
+  /** A deleted device leaves every connection's membership; a re-point moves it (D865, planning#1204). */
+  protected get removalHook(): ExportRemovalHook {
+    this.removalHookImpl ??= createExportRemovalHook({
+      owner: 'homeassistant-export',
+      instanceNoun: 'Home Assistant connection',
+      logger: this.ctx.logger,
+      exposures: async () => {
+        const out: ExportExposure[] = []
+        for (const targetId of this.knownTargetIds()) {
+          for (const deviceId of exposedDeviceIds(this.membership(), [targetId])) {
+            out.push({
+              instanceId: targetId,
+              instanceName: this.targetName(targetId),
+              deviceId: Number(deviceId),
+            })
+          }
+        }
+        return out
+      },
+      unexpose: (instanceId, deviceId) =>
+        this.setTargetMembership(instanceId, String(deviceId), false),
+      move: async (instanceId, from, to) => {
+        const merged = exposedDeviceIds(this.membership(), [instanceId]).includes(String(to))
+        if (!merged) await this.setTargetMembership(instanceId, String(to), true)
+        await this.setTargetMembership(instanceId, String(from), false)
+        return { merged }
+      },
+    })
+    return this.removalHookImpl
+  }
+
+  private removalHookImpl: ExportRemovalHook | null = null
+
+  /** Catch up on deletions missed while this addon was down (D865) — tombstones only. */
+  override async onHubReachable(): Promise<void> {
+    await super.onHubReachable()
+    this.ctx.addDisposer(
+      armRemovalReconcile({
+        api: this.ctx.api,
+        logger: this.ctx.logger,
+        remove: (input) => this.removalHook.onDeviceRemoved(input),
+      }),
+    )
   }
 
   protected async onConfigChanged(): Promise<void> {

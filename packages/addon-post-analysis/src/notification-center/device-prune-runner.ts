@@ -44,13 +44,13 @@
 
 import type {
   DeviceReference,
+  DeviceRepointedReference,
   IScopedLogger,
   LogTags,
   NcAlarmSettings,
   NcAlarmSettingsPatch,
 } from '@dominevo/types'
 import type { NcDeviceDirectory } from './device-directory.js'
-import { describeNcDeviceUse } from './device-use.js'
 import type { NcDeviceMuteStore } from './device-mute-store.js'
 import {
   isEmptyPlan,
@@ -67,6 +67,8 @@ import {
   referencedTargetIds,
 } from './device-prune.js'
 import type { NcPruneLedger, NcPruneRecord } from './device-prune-ledger.js'
+import { type NcRepointPlan, planDeviceRepoint } from './device-repoint.js'
+import { describeNcDeviceUse } from './device-use.js'
 import type { NcTargetCatalogSnapshot } from './dispatcher.js'
 import type { NcRuleStore } from './rule-store.js'
 import type { NcSummaryStore } from './summary/summary-store.js'
@@ -201,6 +203,183 @@ export class NcDeletedSubjectPruner {
       effect: 'dropped' as const,
     }))
     return [...describeNcDeviceUse(this.snapshot(false), deviceId, owner), ...hidden]
+  }
+
+  /**
+   * Move every reference of `from` onto `to` (planning#1204). Each row is
+   * re-read fresh right before its write, like the prune, and a row whose
+   * write failed is `cannot-repoint` with the reason — never silent. Throws,
+   * naming the store, when one has not been read yet (unknown, never unused).
+   */
+  repointDeviceReferences(
+    from: number,
+    to: number,
+    dryRun: boolean,
+    owner: string,
+  ): Promise<readonly DeviceRepointedReference[]> {
+    const d = this.deps
+    const unread = [
+      ['notification rules', d.rules.isLoaded()],
+      ['timelapse rules', d.timelapse.isLoaded()],
+      ['summary rules', d.summary.isLoaded()],
+      ['device mutes', d.mutes.isLoaded()],
+    ]
+      .filter(([, loaded]) => loaded === false)
+      .map(([name]) => String(name))
+    if (unread.length > 0) {
+      return Promise.reject(new Error(`${unread.join(', ')} not loaded on this node`))
+    }
+    const result: DeviceRepointedReference[] = []
+    const run = this.chain.then(async () => {
+      const plan = planDeviceRepoint(this.snapshot(false), from, to)
+      result.push(...(await this.applyRepoint(plan, from, to, dryRun, owner)))
+    })
+    this.chain = run.catch(() => undefined)
+    return run.then(() => result)
+  }
+
+  private async applyRepoint(
+    plan: NcRepointPlan,
+    from: number,
+    to: number,
+    dryRun: boolean,
+    owner: string,
+  ): Promise<readonly DeviceRepointedReference[]> {
+    const { rules, timelapse, summary, mutes, logger } = this.deps
+    const out: DeviceRepointedReference[] = []
+    const names = new Map<string, string>(
+      [...rules.list(), ...timelapse.list(), ...summary.list()].map((r) => [r.id, r.name]),
+    )
+    const report = (
+      kind: DeviceRepointedReference['kind'],
+      refId: string,
+      label: string,
+      outcome: DeviceRepointedReference['outcome'],
+      detail: string,
+    ): void => {
+      out.push({ kind, owner, refId, label, outcome, detail })
+      logger.info('notification centre reference re-pointed', {
+        tags: { deviceId: from },
+        meta: { refId, kind, outcome, to, detail },
+      })
+    }
+    const done = (merged: boolean): DeviceRepointedReference['outcome'] =>
+      dryRun ? 'would-repoint' : merged ? 'merged' : 'repointed'
+    const attempt = async (
+      kind: DeviceRepointedReference['kind'],
+      refId: string,
+      label: string,
+      merged: boolean,
+      write: () => Promise<boolean>,
+    ): Promise<void> => {
+      if (dryRun) return report(kind, refId, label, done(merged), 'would move onto the target')
+      try {
+        if (await write()) report(kind, refId, label, done(merged), 'moved onto the target')
+      } catch (err) {
+        report(kind, refId, label, 'cannot-repoint', `write failed: ${String(err)}`)
+      }
+    }
+    const mergedOf = (notes: readonly { readonly outcome: string }[]): boolean =>
+      notes.some((n) => n.outcome === 'merged')
+    for (const edit of plan.rules) {
+      await attempt(
+        'notification-rule',
+        edit.ruleId,
+        names.get(edit.ruleId) ?? edit.ruleId,
+        mergedOf(edit.notes),
+        async () => {
+          const fresh = await rules.reread(edit.ruleId)
+          if (fresh.kind !== 'row') throw new Error(`rule is ${fresh.kind}`)
+          const again = planDeviceRepoint({ ...NO_SNAPSHOT, rules: [fresh.row] }, from, to).rules[0]
+          if (again === undefined) return false
+          await rules.update(again.ruleId, again.patch)
+          return true
+        },
+      )
+    }
+    for (const edit of plan.timelapse) {
+      await attempt(
+        'notification-rule',
+        edit.ruleId,
+        names.get(edit.ruleId) ?? edit.ruleId,
+        mergedOf(edit.notes),
+        async () => {
+          const fresh = await timelapse.reread(edit.ruleId)
+          if (fresh.kind !== 'row') throw new Error(`rule is ${fresh.kind}`)
+          const again = planDeviceRepoint({ ...NO_SNAPSHOT, timelapse: [fresh.row] }, from, to)
+            .timelapse[0]
+          if (again === undefined) return false
+          await timelapse.update(again.ruleId, again.patch)
+          return true
+        },
+      )
+    }
+    for (const edit of plan.summary) {
+      await attempt(
+        'notification-rule',
+        edit.ruleId,
+        names.get(edit.ruleId) ?? edit.ruleId,
+        mergedOf(edit.notes),
+        async () => {
+          const fresh = await summary.reread(edit.ruleId)
+          if (fresh.kind !== 'row') throw new Error(`rule is ${fresh.kind}`)
+          const again = planDeviceRepoint({ ...NO_SNAPSHOT, summary: [fresh.row] }, from, to)
+            .summary[0]
+          if (again === undefined) return false
+          await summary.update(again.ruleId, again.patch)
+          return true
+        },
+      )
+    }
+    if (plan.alarm !== null) {
+      const alarm = plan.alarm
+      await attempt(
+        'notification-rule',
+        'alarm-panel',
+        'Alarm panel lists',
+        alarm.merged,
+        async () => {
+          const panel = this.deps.alarm()
+          if (panel === null) throw new Error('the alarm panel is not served on this node')
+          const settings = panel.settings()
+          const again = planDeviceRepoint(
+            {
+              ...NO_SNAPSHOT,
+              alarm: {
+                nonBlocking: settings.nonBlocking,
+                blocking: settings.blocking,
+                secureOnArmOff: settings.secureOnArmOff,
+                announceTargets: settings.announceTargets,
+                excluded: panel.excludedDevices(),
+              },
+            },
+            from,
+            to,
+          ).alarm
+          if (again === null) return false
+          await panel.applySettings({
+            ...(again.nonBlocking !== undefined ? { nonBlocking: again.nonBlocking } : {}),
+            ...(again.blocking !== undefined ? { blocking: again.blocking } : {}),
+            ...(again.secureOnArmOff !== undefined ? { secureOnArmOff: again.secureOnArmOff } : {}),
+          })
+          return true
+        },
+      )
+    }
+    if (plan.moveMute) {
+      await attempt(
+        'notification-mute',
+        String(from),
+        'Notifications muted for this device',
+        plan.muteMerged,
+        async () => {
+          await mutes.setMuted(to, true)
+          await mutes.setMuted(from, false)
+          return true
+        },
+      )
+    }
+    return out
   }
 
   /** `nc.listPrunes` — every recorded prune, newest first. */

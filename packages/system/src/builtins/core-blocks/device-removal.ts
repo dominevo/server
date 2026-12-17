@@ -17,30 +17,32 @@
  */
 import {
   ALL_CAPABILITY_DEFINITIONS,
+  type AutomationRecipe,
   builtinAutomationTemplate,
-  capUnitResolver,
   COMPOSED_DEVICE_STABLE_ID_PREFIX,
+  COMPOSER_ADDON_ID,
+  CORE_BLOCKS_ADDON_ID,
+  type CoreBlock,
+  capUnitResolver,
+  type DeviceDataEntry,
+  type DeviceReference,
+  type DeviceRemovedInput,
+  type DeviceRemovedResult,
+  type DeviceRepointedReference,
+  type DeviceRepointResult,
+  type DeviceUseResult,
   generateAutomationBlock,
+  type IDeviceRemovalHookProvider,
+  type IScopedLogger,
   LINKED_TRIGGER_TARGET_INPUT,
   LINKED_TRIGGER_TEMPLATE_ID,
+  type LinkedTriggerSource,
   linkedTriggerParamsOf,
   linkedTriggerValues,
   prepareRecipeUnits,
+  type RecordKindHandle,
   readRecipeLiteral,
   reexpandAutomationInstance,
-  type AutomationRecipe,
-  type CoreBlock,
-  COMPOSER_ADDON_ID,
-  CORE_BLOCKS_ADDON_ID,
-  type RecordKindHandle,
-  type DeviceDataEntry,
-  type DeviceReference,
-  type DeviceUseResult,
-  type DeviceRemovedInput,
-  type DeviceRemovedResult,
-  type IDeviceRemovalHookProvider,
-  type IScopedLogger,
-  type LinkedTriggerSource,
   type UnitResolver,
 } from '@dominevo/types'
 import { isGeneratedCode } from './automation-template-instances.js'
@@ -154,6 +156,45 @@ function withoutDevice(source: LinkedTriggerSource, deviceId: number): LinkedTri
   return ids.length === 0 ? null : { ...source, deviceIds: ids }
 }
 
+/** The source with `from` replaced by `to`; a detection list keeps one entry per device. */
+function withDeviceReplaced(
+  source: LinkedTriggerSource,
+  from: number,
+  to: number,
+): LinkedTriggerSource {
+  if (source.kind !== 'detection')
+    return source.deviceId === from ? { ...source, deviceId: to } : source
+  return {
+    ...source,
+    deviceIds: [...new Set(source.deviceIds.map((id) => (id === from ? to : id)))],
+  }
+}
+
+/** What re-pointing `from` onto `to` does to one linked trigger. */
+export type TriggerRepointFate =
+  | { readonly kind: 'untouched' }
+  | { readonly kind: 'hand-edited' }
+  | { readonly kind: 'unreadable' }
+  | {
+      readonly kind: 'rewrite'
+      readonly target: number
+      readonly sources: readonly LinkedTriggerSource[]
+    }
+
+export function triggerRepointFate(ref: LinkedRefs, from: number, to: number): TriggerRepointFate {
+  const targetMoves = ref.targetId === from
+  const referencesSource =
+    ref.sources !== null && ref.sources.some((s) => sourceDeviceIds(s).includes(from))
+  if (!targetMoves && !referencesSource && ref.sources !== null) return { kind: 'untouched' }
+  if (ref.sources === null) return { kind: 'unreadable' }
+  if (!isGeneratedCode(ref.block.code, ref.recipe)) return { kind: 'hand-edited' }
+  return {
+    kind: 'rewrite',
+    target: targetMoves ? to : Number(ref.targetId),
+    sources: ref.sources.map((s) => withDeviceReplaced(s, from, to)),
+  }
+}
+
 function linkedTriggers(blocks: readonly CoreBlock[]): readonly LinkedRefs[] {
   return blocks.flatMap((block) => {
     const read = readRecipeLiteral(block.code)
@@ -211,6 +252,7 @@ export function createCoreBlocksRemovalHook(
   const rewrite = async (
     ref: LinkedRefs,
     sources: readonly LinkedTriggerSource[],
+    target?: number,
   ): Promise<void> => {
     const link = ref.recipe.template
     const params = link === undefined ? null : linkedTriggerParamsOf(link.values)
@@ -218,7 +260,11 @@ export function createCoreBlocksRemovalHook(
     if (link === undefined || params === null || payload === null) {
       throw new Error('the linked trigger cannot be read back')
     }
-    const values = linkedTriggerValues({ ...params, sources: [...sources] })
+    const values = linkedTriggerValues({
+      ...params,
+      sources: [...sources],
+      ...(target === undefined ? {} : { targetDeviceId: target }),
+    })
     const next = reexpandAutomationInstance(payload, {
       ...ref.recipe,
       template: { ...link, values },
@@ -370,6 +416,66 @@ export function createCoreBlocksRemovalHook(
                   ? 'rewritten'
                   : 'dropped',
           })
+        }
+      } catch (error: unknown) {
+        return { read: 'failed', error: errorText(error), references: [] }
+      }
+      return { read: 'ok', error: null, references }
+    },
+    repointDeviceReferences: async ({
+      fromDeviceId,
+      toDeviceId,
+      dryRun,
+    }): Promise<DeviceRepointResult> => {
+      const references: DeviceRepointedReference[] = []
+      try {
+        for (const ref of linkedTriggers(deps.blocks())) {
+          const fate = triggerRepointFate(ref, fromDeviceId, toDeviceId)
+          if (fate.kind === 'untouched') continue
+          const base = {
+            kind: 'automation' as const,
+            owner: CORE_BLOCKS_ADDON_ID,
+            refId: ref.block.id,
+            label: ref.block.name,
+          }
+          if (fate.kind === 'hand-edited' || fate.kind === 'unreadable') {
+            const detail =
+              fate.kind === 'hand-edited'
+                ? 'the code was edited by hand: re-point it yourself'
+                : 'the trigger parameters cannot be read: it may name this device'
+            deps.logger.warn('core-blocks: a trigger was not re-pointed', {
+              tags: { deviceId: fromDeviceId },
+              meta: { blockId: ref.block.id, to: toDeviceId, reason: fate.kind },
+            })
+            references.push({ ...base, outcome: 'cannot-repoint', detail })
+            continue
+          }
+          if (dryRun) {
+            references.push({
+              ...base,
+              outcome: 'would-repoint',
+              detail: `device ${fromDeviceId} becomes ${toDeviceId}`,
+            })
+            continue
+          }
+          try {
+            await rewrite(ref, fate.sources, fate.target)
+            deps.logger.info('core-blocks: a trigger was re-pointed', {
+              tags: { deviceId: fromDeviceId },
+              meta: { blockId: ref.block.id, to: toDeviceId },
+            })
+            references.push({
+              ...base,
+              outcome: 'repointed',
+              detail: `device ${fromDeviceId} became ${toDeviceId}`,
+            })
+          } catch (error: unknown) {
+            deps.logger.warn('core-blocks: a trigger could not be re-pointed', {
+              tags: { deviceId: fromDeviceId },
+              meta: { blockId: ref.block.id, to: toDeviceId, error: errorText(error) },
+            })
+            references.push({ ...base, outcome: 'cannot-repoint', detail: errorText(error) })
+          }
         }
       } catch (error: unknown) {
         return { read: 'failed', error: errorText(error), references: [] }

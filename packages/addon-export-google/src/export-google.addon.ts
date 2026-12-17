@@ -43,33 +43,39 @@
 import { randomUUID } from 'node:crypto'
 import {
   addonRoutesCapability,
+  armRemovalReconcile,
   BaseAddon,
   buildAddonRouteProvider,
   type ConfigSectionWithValues,
   type ConfigUISchema,
   type ConfigUISchemaWithValues,
+  createExportRemovalHook,
   defineAddonMigrations,
   deviceExportCapability,
   deviceExportStatusInstanceOf,
-  errMsg,
+  deviceRemovalHookCapability,
+  type ExportExposure,
   ExportInstanceUnknownError,
+  type ExportRemovalHook,
+  errMsg,
   exposedNameStoreOf,
   freeTextNameValidator,
-  readExposedName,
-  pruneExposedNames,
-  saveExposedName,
   type IAddonRouteProvider,
   type IDeviceExportProvider,
   type IOauthIntegrationProvider,
   integrationInstancesCapability,
+  isInstanceOn,
   oauthIntegrationCapability,
   type ProviderRegistration,
+  pruneExposedNames,
   RecordIntegrationInstances,
   RevConflictError,
-  isInstanceOn,
+  readExposedName,
+  saveExposedName,
 } from '@dominevo/types'
 
 import { ActionSceneExports } from './action-scenes.js'
+import { isEnabledAdmin } from './admin-users.js'
 import { createApiDeviceGateway, type DeviceGateway } from './device-gateway.js'
 import {
   GOOGLE_INSTANCE_ID,
@@ -79,17 +85,16 @@ import {
   googleLinksKind,
 } from './export-records.js'
 import type { FulfillmentDeps } from './fulfillment-router.js'
+import { SUPPORTED_DEVICE_KINDS } from './google-home/device-model.js'
+import { traitsForCaps } from './google-home/trait-catalog.js'
 import {
   GoogleInstance,
   GoogleInstanceRegistry,
   type GoogleInstanceStores,
 } from './google-instance.js'
-import { SUPPORTED_DEVICE_KINDS } from './google-home/device-model.js'
-import { traitsForCaps } from './google-home/trait-catalog.js'
 import { buildRoutes, type FulfillmentLookup } from './http-server.js'
 import { ADDON_MIGRATIONS } from './migrations/index.js'
 import { buildGoogleOauthIntegration } from './oauth-integration.js'
-import { isEnabledAdmin } from './admin-users.js'
 import { buildConsoleSetupFromRole } from './public-endpoint.js'
 import { DEFAULT_SETTINGS, type ExportSetup, type GoogleExportSettings } from './types.js'
 
@@ -279,6 +284,7 @@ export class ExportGoogleAddon extends BaseAddon<GoogleExportSettings> {
     return [
       { capability: deviceExportCapability, provider: deviceExportProvider },
       { capability: addonRoutesCapability, provider: routeProvider },
+      { capability: deviceRemovalHookCapability, provider: this.removalHook },
       { capability: oauthIntegrationCapability, provider: oauthIntegrationProvider },
       { capability: integrationInstancesCapability, provider: this.instances.toProvider() },
     ]
@@ -287,6 +293,51 @@ export class ExportGoogleAddon extends BaseAddon<GoogleExportSettings> {
   protected override async onShutdown(): Promise<void> {
     this.gateway = null
     this.registry = null
+  }
+
+  // ── Device removal (D865, planning#1204) ────────────────────────
+
+  /** A deleted device leaves every home's exposure; a re-point moves it. */
+  protected get removalHook(): ExportRemovalHook {
+    this.removalHookImpl ??= createExportRemovalHook({
+      owner: ADDON_ID,
+      instanceNoun: 'Google home',
+      logger: this.ctx.logger,
+      exposures: async () => {
+        const out: ExportExposure[] = []
+        for (const row of await this.requireRegistry().list()) {
+          const instance = await this.requireInstance(row.id)
+          for (const entry of instance.devices) {
+            out.push({ instanceId: row.id, instanceName: instance.name, deviceId: entry.deviceId })
+          }
+        }
+        return out
+      },
+      unexpose: async (instanceId, deviceId) =>
+        this.unexposeDevice(await this.requireInstance(instanceId), String(deviceId)),
+      move: async (instanceId, from, to) => {
+        const instance = await this.requireInstance(instanceId)
+        const merged = instance.devices.some((e) => e.deviceId === to)
+        if (!merged) await this.exposeDevice(instance, String(to))
+        await this.unexposeDevice(instance, String(from))
+        return { merged }
+      },
+    })
+    return this.removalHookImpl
+  }
+
+  private removalHookImpl: ExportRemovalHook | null = null
+
+  /** Catch up on deletions missed while this addon was down (D865) — tombstones only. */
+  override async onHubReachable(): Promise<void> {
+    await super.onHubReachable()
+    this.ctx.addDisposer(
+      armRemovalReconcile({
+        api: this.ctx.api,
+        logger: this.ctx.logger,
+        remove: (input) => this.removalHook.onDeviceRemoved(input),
+      }),
+    )
   }
 
   // ── Instances ───────────────────────────────────────────────────

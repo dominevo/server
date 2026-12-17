@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notification rule's action counts a run that a newer start interrupted as done, not failed.
 - A scheduled summary is titled with the rule's name when the name carries placeholders ("Sostituire {{item}}" sends "Sostituire Acqua").
 - The delivery History lists external posts to a notifier group beside bucket posts
+- The notification centre can move its rules, summaries, alarm lists and mutes from one device to another
 
 ## [0.1.70] - 2026-12-17
 

@@ -49,13 +49,13 @@ this column exists to stop.
 | `device-history` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `device-history` `device-removal-hook` `device-runs` `device-transitions` `node-removal-hook` `retention-source` |
 | `device-manager` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `device-extension` `device-manager` `device-state` |
 | `embedding-encoder` | `@dominevo/addon-post-analysis` | analytics | own runner | `any-node` | — | — | `embedding-encoder` |
-| `export-alexa` | `@dominevo/addon-export-alexa` | exports | own runner | `hub-only` | — | — | `addon-routes` `device-export` `integration-instances` `oauth-integration` |
-| `export-google` | `@dominevo/addon-export-google` | exports | own runner | `hub-only` | `integrations` | — | `addon-routes` `device-export` `integration-instances` `oauth-integration` |
+| `export-alexa` | `@dominevo/addon-export-alexa` | exports | own runner | `hub-only` | — | — | `addon-routes` `device-export` `device-removal-hook` `integration-instances` `oauth-integration` |
+| `export-google` | `@dominevo/addon-export-google` | exports | own runner | `hub-only` | `integrations` | — | `addon-routes` `device-export` `device-removal-hook` `integration-instances` `oauth-integration` |
 | `export-hap` | `@dominevo/addon-export-hap` | exports | own runner | `hub-only` | — | — | `device-export` `device-removal-hook` `integration-instances` `videoclips` |
 | `export-onvif` | `@dominevo/addon-export-onvif` | exports | own runner | `hub-only` | — | multiple | `device-export` `device-removal-hook` `integration-instances` |
 | `filesystem-storage` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `filesystem-browse` `storage-provider` |
 | `google-services` | `@dominevo/addon-google-services` | messaging | own runner | `hub-only` | — | — | `addon-routes` `broker` `calendar-source` `integration-instances` `smtp-provider` |
-| `homeassistant-export` | `@dominevo/addon-provider-homeassistant` | exports | own runner | `hub-only` | `integrations` | — | `addon-routes` `device-export` `integration-instances` `oauth-integration` |
+| `homeassistant-export` | `@dominevo/addon-provider-homeassistant` | exports | own runner | `hub-only` | `integrations` | — | `addon-routes` `device-export` `device-removal-hook` `integration-instances` `oauth-integration` |
 | `hub-forwarder` | `@dominevo/server-framework` | system | own runner | `agent-only` | — | — | `log-destination` |
 | `import-alexa` | `@dominevo/addon-import-alexa` | providers | own runner | `any-node` | — | multiple | `addon-routes` `broker` `device-adoption` `device-provider` `integration-instances` `notification-output` |
 | `keychain` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `audit-source` `keychain` `keychain-admin` |

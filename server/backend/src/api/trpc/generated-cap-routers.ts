@@ -5019,6 +5019,16 @@ export function createCapRouter_deviceManager(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getDeviceUse(methodInput as any)
       }),
+    repointDeviceReferences: adminProcedure
+      .input(deviceManagerCapability.methods.repointDeviceReferences.input.loose())
+      .output(deviceManagerCapability.methods.repointDeviceReferences.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.repointDeviceReferences(methodInput as any)
+      }),
     removeByIntegration: adminProcedure
       .input(deviceManagerCapability.methods.removeByIntegration.input.loose())
       .output(deviceManagerCapability.methods.removeByIntegration.output)
@@ -5744,6 +5754,24 @@ export function createCapRouter_deviceRemovalHook(
             'cap.method-not-implemented',
             { cap: 'device-removal-hook', method: 'describeDeviceUse' },
             'Capability "device-removal-hook" provider does not implement "describeDeviceUse"',
+          )
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return fn.call(p, methodInput as any)
+      }),
+    repointDeviceReferences: adminProcedure
+      .input(deviceRemovalHookCapability.methods.repointDeviceReferences.input.loose())
+      .output(deviceRemovalHookCapability.methods.repointDeviceReferences.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, addonId, ...methodInput } = input as { nodeId?: string; addonId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-removal-hook', nodeId, () => getProvider(ctx, addonId), createRemoteProxy)
+        const fn = p.repointDeviceReferences
+        if (typeof fn !== 'function') {
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'device-removal-hook', method: 'repointDeviceReferences' },
+            'Capability "device-removal-hook" provider does not implement "repointDeviceReferences"',
           )
         }
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument

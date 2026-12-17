@@ -1,24 +1,24 @@
 import type {
-  RetrainVerdict,
   AlarmArmMode,
   AlarmState,
   AudioEvent,
   CameraOccupancySnapshot,
+  DeviceReference,
+  DeviceRepointedReference,
   INotificationRulesProvider,
   IScopedLogger,
   MediaFileBytes,
   NcAlarmConfig,
+  NcAlarmProfilesView,
   NcAlarmSensors,
   NcAlarmSensorsInput,
   NcAlarmSettingsPatch,
-  NcAlarmProfilesView,
   NcAlarmSkipReason,
   NcClipRetentionAsk,
-  NcHistoryEntry,
   NcConditions,
-  NcOccupancyCondition,
-  DeviceReference,
   NcDeviceReadingCondition,
+  NcHistoryEntry,
+  NcOccupancyCondition,
   NcRule,
   NcRuleInput,
   NcRuleTarget,
@@ -27,10 +27,11 @@ import type {
   NcTestResult,
   NotificationAction,
   ObjectEvent,
+  RetrainVerdict,
   SensorEvent,
   SystemEvent,
-  TimeSite,
   TimelapseRule,
+  TimeSite,
   Track,
 } from '@dominevo/types'
 import { DETECTION_MACRO_CLASSES, ruleGroupingApplies } from '@dominevo/types'
@@ -38,6 +39,14 @@ import { judgeBucketTarget } from './bucket-gate.js'
 
 /** The addon that hosts the centre and its `device-removal-hook`. */
 const NC_OWNER_ADDON_ID = 'pipeline-analytics'
+
+import type { DurableKindDeps } from '../durable/durable-wiring.js'
+import { toRetrainVerdict } from '../pipeline-analytics/retrain/retrain-pipeline-boxes.js'
+import {
+  type AliasResolveFailure,
+  resolveMediaOwnerId,
+  sampledOnce,
+} from '../pipeline-analytics/track-alias-resolution.js'
 import {
   actionTtlMs,
   type NcActionGrant,
@@ -46,23 +55,22 @@ import {
   type NcAlarmArmAnywayGrant,
   type NcAlarmBypassInputGrant,
   type NcAlarmGrant,
+  type NcDetectionVerdictGrant,
   type NcRunActionGrant,
   type NcServerUpdateGrant,
-  type NcDetectionVerdictGrant,
   type NcSnoozeGrant,
 } from './action-token.js'
-import { toRetrainVerdict } from '../pipeline-analytics/retrain/retrain-pipeline-boxes.js'
+import { NcAddonEventKinds } from './addon-event-kinds-mirror.js'
 import { type NcAddonUpdateReport } from './addon-update-apply.js'
 import { type NcAlarmOpenDevice } from './alarm/alarm-arm-guard.js'
 import { type NcPanelGateWords, panelAwareLookup } from './alarm/alarm-gate-words.js'
+import { type NcAlarmLive } from './alarm/alarm-live.js'
+import { NcAlarmLiveReadLog } from './alarm/alarm-live-read-log.js'
 import {
   type NcAlarmModeCoverage,
   type NcArmAnnouncementText,
   type NcDeviceNameLookup,
 } from './alarm/alarm-mode-coverage.js'
-import { NcAlarmSensorsReadLog } from './alarm/alarm-sensors.js'
-import { type NcAlarmLive } from './alarm/alarm-live.js'
-import { NcAlarmLiveReadLog } from './alarm/alarm-live-read-log.js'
 import {
   type NcAlarmArmGuardHook,
   type NcAlarmOpenings,
@@ -75,28 +83,89 @@ import {
   type NcAlarmPushVerdict,
   type NcAlarmRowsHeard,
 } from './alarm/alarm-push-policy.js'
+import { NcAlarmSensorsReadLog } from './alarm/alarm-sensors.js'
 import type { NcAlarmTransition } from './alarm/alarm-transitions.js'
+import type { AlarmArmHost } from './alarm-arm.js'
+import {
+  actuateWithAttribution as runActuateWithAttribution,
+  alarmConfig as runAlarmConfig,
+  alarmSensors as runAlarmSensors,
+  alarmSkipReason as runAlarmSkipReason,
+  announceArmCheckFailed as runAnnounceArmCheckFailed,
+  announceArmRefused as runAnnounceArmRefused,
+  coverageFor as runCoverageFor,
+  mutateAlarmProfile as runMutateAlarmProfile,
+  observeAlarmOpenings as runObserveAlarmOpenings,
+  pressLocalPanel as runPressLocalPanel,
+  pruneAlarmInputBypasses as runPruneAlarmInputBypasses,
+  secureDevicesOnArm as runSecureDevicesOnArm,
+  setAlarmConfig as runSetAlarmConfig,
+} from './alarm-arm.js'
+import type { AlarmRuntimeHost, NcAlarmAnnouncement } from './alarm-runtime.js'
+import {
+  alarmActions as runAlarmActions,
+  alarmAnnouncementText as runAlarmAnnouncementText,
+  alarmLive as runAlarmLive,
+  alarmOpenings as runAlarmOpenings,
+  enqueueAlarmAnnouncement as runEnqueueAlarmAnnouncement,
+  enqueuePickerTargets as runEnqueuePickerTargets,
+  scheduleAlarmTransition as runScheduleAlarmTransition,
+  settleCombinedAlarm as runSettleCombinedAlarm,
+} from './alarm-runtime.js'
+import { NcAlertEpisodeLedger } from './alert-episode-ledger.js'
 import { NcAlertStore } from './alerts/alert-store.js'
 import { consumableThresholdCensus } from './alerts/consumable-subject.js'
 import { type NcDeviceAlertSettings, NcDeviceAlerts } from './alerts/device-alerts.js'
 import { type AudioSample, AudioWatcher } from './audio-rule-matcher.js'
-import { type NcAlarmActionDeps } from './nc-actions.js'
+import type { BootLifecycleHost } from './boot-lifecycle.js'
+import {
+  closeGroupedWindowsOnStop as runCloseGroupedWindowsOnStop,
+  runBootBackfill as runRunBootBackfill,
+  start as runStart,
+  stop as runStop,
+} from './boot-lifecycle.js'
+import type { BuildEntriesHost, NcUserGrant } from './build-entries.js'
+import {
+  buildEntries as runBuildEntries,
+  reportMutedDrop as runReportMutedDrop,
+  reportNoMatch as runReportNoMatch,
+  reportRuleNonMatch as runReportRuleNonMatch,
+  resolveUserTargets as runResolveUserTargets,
+} from './build-entries.js'
+import { NcCalendarEventsProducer } from './calendar-events/calendar-events-producer.js'
+import { NcCalendarEventsStore } from './calendar-events/calendar-events-store.js'
+import { categoryOf } from './category-of.js'
 import { clipRetentionSecFor, deriveClipRetentionAsks } from './clip-retention-ask.js'
+import type {
+  CloseGroupedPassHost,
+  NcGroupedCloseResult,
+  NcGroupedSnoozeCover,
+} from './close-grouped-pass.js'
+import {
+  closeGroupedPass as runCloseGroupedPass,
+  closeGroupedWindow as runCloseGroupedWindow,
+  judgeDropped as runJudgeDropped,
+  memberFates as runMemberFates,
+  sealGroupedWindow as runSealGroupedWindow,
+  snoozedAtClose as runSnoozedAtClose,
+} from './close-grouped-pass.js'
 import { downscaleJpeg, NcConfirmGate } from './confirm-gate.js'
+import { NcDetectionVerdictLedger } from './detection-verdict-ledger.js'
+import { mintDeviceCommandButtons as runMintDeviceCommandButtons } from './device-command-buttons.js'
+import { NcDeviceCompatWarnSampler } from './device-compat-guard.js'
+import { listNcDeviceData } from './device-data-removal.js'
 import {
   deviceDisplayName,
   isAccessoryIdentity,
   NcDeviceDirectory,
   type NcDeviceIdentity,
 } from './device-directory.js'
-import { listNcDeviceData } from './device-data-removal.js'
 import { NcDeviceMuteStore } from './device-mute-store.js'
-import type { DurableKindDeps } from '../durable/durable-wiring.js'
-import { NcDetectionVerdictLedger } from './detection-verdict-ledger.js'
 import { NcPruneLedger, type NcPruneRecord } from './device-prune-ledger.js'
 import { NcDeletedSubjectPruner } from './device-prune-runner.js'
 import { NcDeviceReadingCache } from './device-reading-cache.js'
-import { readDwellGate, stateGateVerdict } from './sensor-dwell-gate.js'
+import { NcDeviceReportProducer } from './device-report/device-report-producer.js'
+import { NcDeviceReportStore } from './device-report/device-report-store.js'
 import { NcDeviceStateCache } from './device-state-cache.js'
 import {
   type BucketGateVerdict,
@@ -105,6 +174,29 @@ import {
   type NcMintButtonsInput,
   type NcSnoozeGateInput,
 } from './dispatcher.js'
+import type { DrainSnoozeHost } from './drain-snooze.js'
+import {
+  cancelSnooze as runCancelSnooze,
+  createSnooze as runCreateSnooze,
+  deliverDueDigests as runDeliverDueDigests,
+  drainTick as runDrainTick,
+  hydrateNotifiedTracks as runHydrateNotifiedTracks,
+  readBootRecentRows as runReadBootRecentRows,
+  reconcile as runReconcile,
+  recordSnoozeSuppression as runRecordSnoozeSuppression,
+  releaseCooldown as runReleaseCooldown,
+  seedCooldowns as runSeedCooldowns,
+  snoozeDecision as runSnoozeDecision,
+  snoozeGate as runSnoozeGate,
+} from './drain-snooze.js'
+import type { DryRunHost } from './dry-run.js'
+import {
+  dryRun as runDryRun,
+  occupancyDryRun as runOccupancyDryRun,
+  validateTargetRefs as runValidateTargetRefs,
+} from './dry-run.js'
+import type { EvaluateAndEnqueueHost, NcBuildEntriesExtras } from './evaluate-and-enqueue.js'
+import { evaluateAndEnqueue as runEvaluateAndEnqueue } from './evaluate-and-enqueue.js'
 import {
   incomingFromAddonUpdates,
   type NcEventConsumer,
@@ -114,20 +206,37 @@ import {
   type NcIntakeReport,
   type NcRuleOutcome,
 } from './event-intake.js'
+import type { GrantedActionsHost } from './granted-actions.js'
+import {
+  announceAddonUpdate as runAnnounceAddonUpdate,
+  announceServerUpdate as runAnnounceServerUpdate,
+  applyGrantedAddonUpdate as runApplyGrantedAddonUpdate,
+  applyGrantedAlarm as runApplyGrantedAlarm,
+  applyGrantedAlertInvoke as runApplyGrantedAlertInvoke,
+  applyGrantedArmAnyway as runApplyGrantedArmAnyway,
+  applyGrantedBypassInput as runApplyGrantedBypassInput,
+  applyGrantedDetectionVerdict as runApplyGrantedDetectionVerdict,
+  applyGrantedDeviceCommand as runApplyGrantedDeviceCommand,
+  applyGrantedDeviceFaultAck as runApplyGrantedDeviceFaultAck,
+  applyGrantedServerUpdate as runApplyGrantedServerUpdate,
+  applyGrantedSnooze as runApplyGrantedSnooze,
+  runGrantedAction as runRunGrantedAction,
+  runGrantedRunAction as runRunGrantedRunAction,
+} from './granted-actions.js'
+import { NcDeliveryGroupWindow } from './group-window.js'
+import { type NcGroupedFate } from './grouped/grouped-close-pass.js'
+import { NcGroupedDelivery, type NcGroupedTrackLedger } from './grouped/grouped-delivery.js'
 import type {
   NcRecognitionOutlook,
   NcRecognitionOutlookQuery,
   NcTrackLabelChanged,
   NcTracksFused,
 } from './grouped/grouped-inputs.js'
-import { NcGroupedDelivery, type NcGroupedTrackLedger } from './grouped/grouped-delivery.js'
-import { type NcGroupedFate } from './grouped/grouped-close-pass.js'
 import {
   type NcGroupedCloseReason,
   type NcGroupedMember,
   type NcGroupedWindow,
 } from './grouped/grouped-window-buffer.js'
-import { NcJudgedTracks, NcNotifiedTracks } from './grouped/notified-tracks.js'
 import {
   type NcGroupMemberFate,
   type NcGroupMemberRecord,
@@ -135,6 +244,31 @@ import {
   type NcGroupRecord,
   NcGroupStore,
 } from './grouped/nc-group-store.js'
+import { NcJudgedTracks, NcNotifiedTracks } from './grouped/notified-tracks.js'
+import { isLinkedStillId, NcLinkedStillShelf, type NcLinkedStills } from './linked-stills.js'
+import type { LiveIntakeHost, NcLinkedStillsRequest, NcSensorEventInput } from './live-intake.js'
+import {
+  announceLiftAfterEvaluation as runAnnounceLiftAfterEvaluation,
+  audioStillOwner as runAudioStillOwner,
+  beginLinkedStills as runBeginLinkedStills,
+  consumeNodeLiveness as runConsumeNodeLiveness,
+  observeOpeningEvent as runObserveOpeningEvent,
+  onAudioEventPersisted as runOnAudioEventPersisted,
+  onObjectEventPersisted as runOnObjectEventPersisted,
+  onPackageEventPersisted as runOnPackageEventPersisted,
+  onSensorEvent as runOnSensorEvent,
+  onSensorEventPersisted as runOnSensorEventPersisted,
+  onTrackClosed as runOnTrackClosed,
+  onUnownedSensorEvent as runOnUnownedSensorEvent,
+  readNodeDisplayName as runReadNodeDisplayName,
+  recognitionOutlookFor as runRecognitionOutlookFor,
+  reportLinkedCameraMuted as runReportLinkedCameraMuted,
+} from './live-intake.js'
+import type { LiveRuleStatusHost, NcTimelapseArtifactLookup } from './live-rule-status.js'
+import {
+  ruleStatusFor as runRuleStatusFor,
+  timelapseStatusFor as runTimelapseStatusFor,
+} from './live-rule-status.js'
 import {
   DEVICE_LIVENESS_HOLDOFF_MS,
   DeviceLivenessHoldoff,
@@ -143,12 +277,30 @@ import {
   NODE_LIVENESS_HOLDOFF_MS,
   STREAM_LIVENESS_HOLDOFF_MS,
 } from './liveness-holdoff.js'
-import { isLinkedStillId, type NcLinkedStills, NcLinkedStillShelf } from './linked-stills.js'
 import { NcLivenessLedger } from './liveness-ledger.js'
-import { NcAlertEpisodeLedger } from './alert-episode-ledger.js'
+import type { MintButtonsHost } from './mint-buttons.js'
+import {
+  mintButtons as runMintButtons,
+  snoozeButtonLabel as runSnoozeButtonLabel,
+} from './mint-buttons.js'
+import { type NcAlarmActionDeps } from './nc-actions.js'
 import { OccupancyStore } from './occupancy-store.js'
-import { NcSensorDwellWatch } from './sensor-dwell-watch.js'
-import { SensorDwellStore } from './sensor-dwell-store.js'
+import type { NcAudioWatchEntry, OccupancyWatchHost } from './occupancy-watch.js'
+import {
+  activeOccupancyKeys as runActiveOccupancyKeys,
+  observeAudio as runObserveAudio,
+  observeOccupancy as runObserveOccupancy,
+  occupancyStillOwner as runOccupancyStillOwner,
+  onOccupancyEdge as runOnOccupancyEdge,
+  persistOccupancyEdge as runPersistOccupancyEdge,
+  persistOccupancyRow as runPersistOccupancyRow,
+  persistSeededOccupancy as runPersistSeededOccupancy,
+  refreshOccupancyWatch as runRefreshOccupancyWatch,
+  reportAudioWatch as runReportAudioWatch,
+  reportOccupancyWatch as runReportOccupancyWatch,
+  requestOccupancyLook as runRequestOccupancyLook,
+  ruleWantsOccupancyStill as runRuleWantsOccupancyStill,
+} from './occupancy-watch.js'
 import {
   type OccupancyArmedFlip,
   type OccupancyEdge,
@@ -158,15 +310,41 @@ import {
   OccupancyWatcher,
 } from './occupancy-watcher.js'
 import {
+  isRuleBackedRowGone,
   type NcDeliverResult,
   NcOutbox,
-  isRuleBackedRowGone,
   type NcOutboxEnqueueInput,
   type NcOutboxEntry,
 } from './outbox.js'
-import { NcActionCatalog, NcRuleActionRunner, type NcActionsPort } from './rule-actions.js'
-import type { ActionStepsOf } from './snooze-exempt.js'
-import { ScheduleSiteCache } from './schedule-site.js'
+import {
+  listOwnHistory,
+  type OwnHistoryPage,
+  type OwnHistoryQuery,
+  toStoreQuery,
+} from './own-history.js'
+import {
+  NcPlannedUpdateReturn,
+  plannedUpdateNodeSubject,
+  unreturnedUpdateIncoming,
+} from './planned-update-return.js'
+import { NcPlannedUpdateWindow } from './planned-update-window.js'
+import { applyPushAction as runApplyPushAction } from './push-actions.js'
+import { NcUpdateLandings } from './restart-supersede.js'
+import type { RuleActionDispatchHost } from './rule-action-dispatch.js'
+import {
+  alarmPushVerdict as runAlarmPushVerdict,
+  alarmRowsHeard as runAlarmRowsHeard,
+  alarmWindowScope as runAlarmWindowScope,
+  autoTriggerAlarmPanel as runAutoTriggerAlarmPanel,
+  deviceIdForRuleActions as runDeviceIdForRuleActions,
+  evaluateGrouped as runEvaluateGrouped,
+  groupedAlarmPhaseOf as runGroupedAlarmPhaseOf,
+  groupedLedger as runGroupedLedger,
+  intrusionLocationsOf as runIntrusionLocationsOf,
+  noteGroupedAlarmPhase as runNoteGroupedAlarmPhase,
+  runRuleActions as runRunRuleActions,
+} from './rule-action-dispatch.js'
+import { NcActionCatalog, type NcActionsPort, NcRuleActionRunner } from './rule-actions.js'
 import { NcRuleAiAnalyst } from './rule-ai-analyst.js'
 import { NcRuleAiStore } from './rule-ai-store.js'
 import {
@@ -183,29 +361,47 @@ import {
   type NcSystemEventExcludingFilter,
   type NcTrackClosedInfo,
 } from './rule-engine.js'
-import { NcDeviceCompatWarnSampler } from './device-compat-guard.js'
+import { NcRuleHealthMonitor } from './rule-health.js'
 import { type NcDwellGateStatus, type NcRuleStatus } from './rule-status.js'
 import { NcRuleStore } from './rule-store.js'
+import type { NcSnoozeCaller, RulesProviderHost } from './rules-provider.js'
+import { outboxEntryToHistory, buildProvider as runBuildProvider } from './rules-provider.js'
 import { type NcSceneObservation, NcSceneStateCache } from './scene-state-cache.js'
-import {
-  NcPlannedUpdateReturn,
-  plannedUpdateNodeSubject,
-  unreturnedUpdateIncoming,
-} from './planned-update-return.js'
-import { NcPlannedUpdateWindow } from './planned-update-window.js'
-import { NcUpdateLandings } from './restart-supersede.js'
+import { ScheduleSiteCache } from './schedule-site.js'
+import { readDwellGate, stateGateVerdict } from './sensor-dwell-gate.js'
+import { SensorDwellStore } from './sensor-dwell-store.js'
+import { NcSensorDwellWatch } from './sensor-dwell-watch.js'
+import type { ActionStepsOf } from './snooze-exempt.js'
 import { NcSnoozeStore } from './snooze-store.js'
 import { type NcSnoozeVerdict, type NcSnoozeVerdictSuppressed } from './snooze-verdict.js'
+import { withSummaryBody } from './state-summary/state-summary-delivery.js'
+import {
+  type NcStateSummaryEnqueued,
+  type NcStateSummaryOrigin,
+  NcStateSummaryService,
+} from './state-summary/state-summary-service.js'
+import type { NcStateSummaryTest } from './state-summary/state-summary-test.js'
 import { isStillShelfId, NcStillShelf } from './still-shelf.js'
 import { NcSummaryAiAnalyst } from './summary/summary-ai.js'
 import { NcSummaryCollector } from './summary/summary-collector.js'
 import { NcSummaryProducer, type SummaryRunResult } from './summary/summary-producer.js'
 import { NcSummaryStore } from './summary/summary-store.js'
-import { NcCalendarEventsStore } from './calendar-events/calendar-events-store.js'
-import { NcCalendarEventsProducer } from './calendar-events/calendar-events-producer.js'
-import { NcDeviceReportProducer } from './device-report/device-report-producer.js'
-import { NcDeviceReportStore } from './device-report/device-report-store.js'
+import type { NcTestInjectionDeps, SyntheticEventHost } from './synthetic-event.js'
+import {
+  captureLiveStill as runCaptureLiveStill,
+  injectTestEvent as runInjectTestEvent,
+  pruneSyntheticMedia as runPruneSyntheticMedia,
+} from './synthetic-event.js'
+import type { SystemEventsHost } from './system-events.js'
+import {
+  admitAlertEpisode as runAdmitAlertEpisode,
+  announceRuleHealth as runAnnounceRuleHealth,
+  onSystemEvent as runOnSystemEvent,
+  reconcileAlertEpisodes as runReconcileAlertEpisodes,
+  reloadRules as runReloadRules,
+} from './system-events.js'
 import { isSyntheticId, type NcTestEventInput, type NcTestEventResult } from './test-event.js'
+import { type NcTestMediaDeps, produceTestMedia as runProduceTestMedia } from './test-media.js'
 import { NcTextCatalog } from './text-catalog.js'
 import { NcTextCatalogEditor } from './text-catalog-editor.js'
 import { NcTextCatalogStore } from './text-catalog-store.js'
@@ -217,241 +413,44 @@ import {
 } from './timelapse/timelapse-scheduler.js'
 import { TimelapseStore } from './timelapse/timelapse-store.js'
 import { type ClosedWindow } from './timelapse/window-bounds.js'
-import { NcDeliveryGroupWindow } from './group-window.js'
 import { AddonUpdateCoalescer } from './update-complete-coalescer.js'
-import {
-  type NcStateSummaryEnqueued,
-  type NcStateSummaryOrigin,
-  NcStateSummaryService,
-} from './state-summary/state-summary-service.js'
-import { withSummaryBody } from './state-summary/state-summary-delivery.js'
-import type { NcStateSummaryTest } from './state-summary/state-summary-test.js'
 import { NcZoneOwnershipCache } from './zone-owner-cache.js'
 import type { NcZoneOwnerLookup } from './zone-ownership.js'
-import { NcRuleHealthMonitor } from './rule-health.js'
-import {
-  type AliasResolveFailure,
-  resolveMediaOwnerId,
-  sampledOnce,
-} from '../pipeline-analytics/track-alias-resolution.js'
-import { evaluateAndEnqueue as runEvaluateAndEnqueue } from './evaluate-and-enqueue.js'
-import type { EvaluateAndEnqueueHost, NcBuildEntriesExtras } from './evaluate-and-enqueue.js'
-import {
-  closeGroupedPass as runCloseGroupedPass,
-  snoozedAtClose as runSnoozedAtClose,
-  judgeDropped as runJudgeDropped,
-  sealGroupedWindow as runSealGroupedWindow,
-  closeGroupedWindow as runCloseGroupedWindow,
-  memberFates as runMemberFates,
-} from './close-grouped-pass.js'
-import type {
-  CloseGroupedPassHost,
-  NcGroupedSnoozeCover,
-  NcGroupedCloseResult,
-} from './close-grouped-pass.js'
-import {
-  mintButtons as runMintButtons,
-  snoozeButtonLabel as runSnoozeButtonLabel,
-} from './mint-buttons.js'
-import type { MintButtonsHost } from './mint-buttons.js'
-import {
-  applyGrantedSnooze as runApplyGrantedSnooze,
-  applyGrantedAlarm as runApplyGrantedAlarm,
-  applyGrantedArmAnyway as runApplyGrantedArmAnyway,
-  applyGrantedBypassInput as runApplyGrantedBypassInput,
-  runGrantedAction as runRunGrantedAction,
-  applyGrantedAddonUpdate as runApplyGrantedAddonUpdate,
-  applyGrantedServerUpdate as runApplyGrantedServerUpdate,
-  applyGrantedAlertInvoke as runApplyGrantedAlertInvoke,
-  applyGrantedDeviceFaultAck as runApplyGrantedDeviceFaultAck,
-  applyGrantedDeviceCommand as runApplyGrantedDeviceCommand,
-  applyGrantedDetectionVerdict as runApplyGrantedDetectionVerdict,
-  announceServerUpdate as runAnnounceServerUpdate,
-  announceAddonUpdate as runAnnounceAddonUpdate,
-  runGrantedRunAction as runRunGrantedRunAction,
-} from './granted-actions.js'
-import type { GrantedActionsHost } from './granted-actions.js'
-import { buildProvider as runBuildProvider, outboxEntryToHistory } from './rules-provider.js'
-import {
-  listOwnHistory,
-  type OwnHistoryPage,
-  type OwnHistoryQuery,
-  toStoreQuery,
-} from './own-history.js'
-import type { RulesProviderHost, NcSnoozeCaller } from './rules-provider.js'
-import { mintDeviceCommandButtons as runMintDeviceCommandButtons } from './device-command-buttons.js'
-import { applyPushAction as runApplyPushAction } from './push-actions.js'
-import { type NcTestMediaDeps, produceTestMedia as runProduceTestMedia } from './test-media.js'
-import {
-  buildEntries as runBuildEntries,
-  resolveUserTargets as runResolveUserTargets,
-  reportMutedDrop as runReportMutedDrop,
-  reportNoMatch as runReportNoMatch,
-  reportRuleNonMatch as runReportRuleNonMatch,
-} from './build-entries.js'
-import type { BuildEntriesHost, NcUserGrant } from './build-entries.js'
-import {
-  onSystemEvent as runOnSystemEvent,
-  admitAlertEpisode as runAdmitAlertEpisode,
-  reconcileAlertEpisodes as runReconcileAlertEpisodes,
-  reloadRules as runReloadRules,
-  announceRuleHealth as runAnnounceRuleHealth,
-} from './system-events.js'
-import type { SystemEventsHost } from './system-events.js'
-import { NcAddonEventKinds } from './addon-event-kinds-mirror.js'
-import {
-  start as runStart,
-  runBootBackfill as runRunBootBackfill,
-  stop as runStop,
-  closeGroupedWindowsOnStop as runCloseGroupedWindowsOnStop,
-} from './boot-lifecycle.js'
-import type { BootLifecycleHost } from './boot-lifecycle.js'
-import {
-  alarmActions as runAlarmActions,
-  alarmOpenings as runAlarmOpenings,
-  alarmLive as runAlarmLive,
-  enqueueAlarmAnnouncement as runEnqueueAlarmAnnouncement,
-  alarmAnnouncementText as runAlarmAnnouncementText,
-  settleCombinedAlarm as runSettleCombinedAlarm,
-  enqueuePickerTargets as runEnqueuePickerTargets,
-  scheduleAlarmTransition as runScheduleAlarmTransition,
-} from './alarm-runtime.js'
-import type { AlarmRuntimeHost, NcAlarmAnnouncement } from './alarm-runtime.js'
-import {
-  observeOccupancy as runObserveOccupancy,
-  refreshOccupancyWatch as runRefreshOccupancyWatch,
-  observeAudio as runObserveAudio,
-  reportAudioWatch as runReportAudioWatch,
-  requestOccupancyLook as runRequestOccupancyLook,
-  reportOccupancyWatch as runReportOccupancyWatch,
-  onOccupancyEdge as runOnOccupancyEdge,
-  persistSeededOccupancy as runPersistSeededOccupancy,
-  persistOccupancyEdge as runPersistOccupancyEdge,
-  persistOccupancyRow as runPersistOccupancyRow,
-  occupancyStillOwner as runOccupancyStillOwner,
-  ruleWantsOccupancyStill as runRuleWantsOccupancyStill,
-  activeOccupancyKeys as runActiveOccupancyKeys,
-} from './occupancy-watch.js'
-import type { OccupancyWatchHost, NcAudioWatchEntry } from './occupancy-watch.js'
-import {
-  onObjectEventPersisted as runOnObjectEventPersisted,
-  onTrackClosed as runOnTrackClosed,
-  onSensorEventPersisted as runOnSensorEventPersisted,
-  onSensorEvent as runOnSensorEvent,
-  onAudioEventPersisted as runOnAudioEventPersisted,
-  onPackageEventPersisted as runOnPackageEventPersisted,
-  observeOpeningEvent as runObserveOpeningEvent,
-  beginLinkedStills as runBeginLinkedStills,
-  reportLinkedCameraMuted as runReportLinkedCameraMuted,
-  audioStillOwner as runAudioStillOwner,
-  onUnownedSensorEvent as runOnUnownedSensorEvent,
-  recognitionOutlookFor as runRecognitionOutlookFor,
-  consumeNodeLiveness as runConsumeNodeLiveness,
-  readNodeDisplayName as runReadNodeDisplayName,
-  announceLiftAfterEvaluation as runAnnounceLiftAfterEvaluation,
-} from './live-intake.js'
-import { categoryOf } from './category-of.js'
-import type { LiveIntakeHost, NcLinkedStillsRequest, NcSensorEventInput } from './live-intake.js'
-import {
-  reconcile as runReconcile,
-  drainTick as runDrainTick,
-  deliverDueDigests as runDeliverDueDigests,
-  createSnooze as runCreateSnooze,
-  snoozeDecision as runSnoozeDecision,
-  snoozeGate as runSnoozeGate,
-  recordSnoozeSuppression as runRecordSnoozeSuppression,
-  cancelSnooze as runCancelSnooze,
-  releaseCooldown as runReleaseCooldown,
-  seedCooldowns as runSeedCooldowns,
-  hydrateNotifiedTracks as runHydrateNotifiedTracks,
-  readBootRecentRows as runReadBootRecentRows,
-} from './drain-snooze.js'
-import type { DrainSnoozeHost } from './drain-snooze.js'
-import {
-  dryRun as runDryRun,
-  occupancyDryRun as runOccupancyDryRun,
-  validateTargetRefs as runValidateTargetRefs,
-} from './dry-run.js'
-import type { DryRunHost } from './dry-run.js'
-import {
-  injectTestEvent as runInjectTestEvent,
-  captureLiveStill as runCaptureLiveStill,
-  pruneSyntheticMedia as runPruneSyntheticMedia,
-} from './synthetic-event.js'
-import type { SyntheticEventHost, NcTestInjectionDeps } from './synthetic-event.js'
-import {
-  runRuleActions as runRunRuleActions,
-  autoTriggerAlarmPanel as runAutoTriggerAlarmPanel,
-  alarmRowsHeard as runAlarmRowsHeard,
-  alarmPushVerdict as runAlarmPushVerdict,
-  alarmWindowScope as runAlarmWindowScope,
-  intrusionLocationsOf as runIntrusionLocationsOf,
-  noteGroupedAlarmPhase as runNoteGroupedAlarmPhase,
-  groupedAlarmPhaseOf as runGroupedAlarmPhaseOf,
-  deviceIdForRuleActions as runDeviceIdForRuleActions,
-  evaluateGrouped as runEvaluateGrouped,
-  groupedLedger as runGroupedLedger,
-} from './rule-action-dispatch.js'
-import type { RuleActionDispatchHost } from './rule-action-dispatch.js'
-import {
-  secureDevicesOnArm as runSecureDevicesOnArm,
-  announceArmRefused as runAnnounceArmRefused,
-  announceArmCheckFailed as runAnnounceArmCheckFailed,
-  setAlarmConfig as runSetAlarmConfig,
-  mutateAlarmProfile as runMutateAlarmProfile,
-  alarmSensors as runAlarmSensors,
-  alarmConfig as runAlarmConfig,
-  coverageFor as runCoverageFor,
-  alarmSkipReason as runAlarmSkipReason,
-  actuateWithAttribution as runActuateWithAttribution,
-  pressLocalPanel as runPressLocalPanel,
-  observeAlarmOpenings as runObserveAlarmOpenings,
-  pruneAlarmInputBypasses as runPruneAlarmInputBypasses,
-} from './alarm-arm.js'
-import type { AlarmArmHost } from './alarm-arm.js'
-import {
-  ruleStatusFor as runRuleStatusFor,
-  timelapseStatusFor as runTimelapseStatusFor,
-} from './live-rule-status.js'
-import type { LiveRuleStatusHost, NcTimelapseArtifactLookup } from './live-rule-status.js'
-export type { NcTimelapseArtifactLookup } from './live-rule-status.js'
-
-export type { NcTestInjectionDeps } from './synthetic-event.js'
-
-export { RECONCILE_SCAN_LIMIT, RECONCILE_OVERLAP_MS } from './drain-snooze.js'
-
-export type { NcLinkedStillsRequest, NcSensorEventInput } from './live-intake.js'
 
 export type { NcUserGrant } from './build-entries.js'
-
+export { RECONCILE_OVERLAP_MS, RECONCILE_SCAN_LIMIT } from './drain-snooze.js'
+export type { NcLinkedStillsRequest, NcSensorEventInput } from './live-intake.js'
+export type { NcTimelapseArtifactLookup } from './live-rule-status.js'
 export type { NcSnoozeCaller } from './rules-provider.js'
-import type { NcAlarmPanelPort, NotificationCenterDeps } from './center-deps.js'
-import {
-  registerDepartureFallback as runRegisterDepartureFallback,
-  departureFallbackMedia as runDepartureFallbackMedia,
-  departureStillOwner as runDepartureStillOwner,
-  reportNoDepartureStill as runReportNoDepartureStill,
-} from './departure-fallback.js'
-import type { DepartureFallbackHost } from './departure-fallback.js'
-import {
-  consumeEventAndReport as runConsumeEventAndReport,
-  onChain as runOnChain,
-  scheduleEvaluation as runScheduleEvaluation,
-  deliverUnlessSuperseded as runDeliverUnlessSuperseded,
-} from './evaluation-cycle.js'
-import type { EvaluationCycleHost } from './evaluation-cycle.js'
+export type { NcTestInjectionDeps } from './synthetic-event.js'
+
+import type { BootHydrationHost } from './boot-hydration.js'
 import {
   enqueueStateSummary as runEnqueueStateSummary,
-  reloadTexts as runReloadTexts,
   hydrateLiveness as runHydrateLiveness,
-  reportLivenessDrop as runReportLivenessDrop,
-  onDeviceDeleted as runOnDeviceDeleted,
-  removeDeviceData as runRemoveDeviceData,
   onAlarmPublish as runOnAlarmPublish,
-  reportSystemFilterExclusion as runReportSystemFilterExclusion,
+  onDeviceDeleted as runOnDeviceDeleted,
+  reloadTexts as runReloadTexts,
+  removeDeviceData as runRemoveDeviceData,
+  reportLivenessDrop as runReportLivenessDrop,
   reportSceneSuppression as runReportSceneSuppression,
+  reportSystemFilterExclusion as runReportSystemFilterExclusion,
 } from './boot-hydration.js'
-import type { BootHydrationHost } from './boot-hydration.js'
+import type { NcAlarmPanelPort, NotificationCenterDeps } from './center-deps.js'
+import type { DepartureFallbackHost } from './departure-fallback.js'
+import {
+  departureFallbackMedia as runDepartureFallbackMedia,
+  departureStillOwner as runDepartureStillOwner,
+  registerDepartureFallback as runRegisterDepartureFallback,
+  reportNoDepartureStill as runReportNoDepartureStill,
+} from './departure-fallback.js'
+import type { EvaluationCycleHost } from './evaluation-cycle.js'
+import {
+  consumeEventAndReport as runConsumeEventAndReport,
+  deliverUnlessSuperseded as runDeliverUnlessSuperseded,
+  onChain as runOnChain,
+  scheduleEvaluation as runScheduleEvaluation,
+} from './evaluation-cycle.js'
 
 export type {
   NcAlarmPanelPort,
@@ -3989,6 +3988,15 @@ export class NotificationCenter implements NcEventConsumer {
   /** What the centre's rules and mutes would do for a device (planning#1078). */
   describeDeviceUse(deviceId: number): readonly DeviceReference[] {
     return this.pruner.describeDeviceUse(deviceId, NC_OWNER_ADDON_ID)
+  }
+
+  /** Move the centre's references of one device onto another (planning#1204). */
+  repointDeviceReferences(
+    from: number,
+    to: number,
+    dryRun: boolean,
+  ): Promise<readonly DeviceRepointedReference[]> {
+    return this.pruner.repointDeviceReferences(from, to, dryRun, NC_OWNER_ADDON_ID)
   }
 
   /** The `node-removal-hook` half (#265): close the open system states of a forgotten node. */

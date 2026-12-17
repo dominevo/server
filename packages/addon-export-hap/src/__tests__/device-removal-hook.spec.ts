@@ -4,7 +4,7 @@
  * running or not.
  */
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { createHapRemovalHook } from '../device-removal-hook.js'
+import { createHapRemovalHook, moveExposureRecord } from '../device-removal-hook.js'
 import type { HapBridgeExportsBody } from '../hap-export-records.js'
 import {
   bridgeOf,
@@ -48,6 +48,7 @@ describe('export-hap device-removal-hook', () => {
       forgetDevice: async (bridgeId, deviceId) => {
         forgotten.push(`${bridgeId}:${deviceId}`)
       },
+      moveExposure: async () => ({ body: EMPTY, merged: false }),
     })
 
     const result = await hook.onDeviceRemoved(removal(700))
@@ -67,6 +68,7 @@ describe('export-hap device-removal-hook', () => {
       logger,
       exposures: async () => new Map([['hap-home', EMPTY]]),
       forgetDevice: async () => {},
+      moveExposure: async () => ({ body: EMPTY, merged: false }),
     })
     const result = await hook.onDeviceRemoved(removal(702))
     expect(result.counts).toEqual({ 'pairing-stores': 0, 'paired-controllers': 0 })
@@ -94,6 +96,7 @@ describe('export-hap device-removal-hook', () => {
           ],
         ]),
       forgetDevice: async () => {},
+      moveExposure: async () => ({ body: EMPTY, merged: false }),
     })
     const use = await hook.describeDeviceUse?.({ deviceId: 700 })
     expect(use?.read).toBe('ok')
@@ -110,11 +113,85 @@ describe('export-hap device-removal-hook', () => {
         throw new Error('records unreadable')
       },
       forgetDevice: async () => {},
+      moveExposure: async () => ({ body: EMPTY, merged: false }),
     })
     expect(await hook.describeDeviceUse?.({ deviceId: 700 })).toEqual({
       read: 'failed',
       error: 'records unreadable',
       references: [],
+    })
+  })
+
+  describe('repointDeviceReferences', () => {
+    const exposing = (ids: readonly string[]): HapBridgeExportsBody => ({
+      ...EMPTY,
+      devices: ids.map((deviceId) => ({
+        deviceId,
+        displayName: `Cam ${deviceId}`,
+        mapperKind: 'camera' as const,
+      })),
+    })
+
+    it('moveExposureRecord renames the entry, merges onto an exposed target, ignores strangers', () => {
+      expect(
+        moveExposureRecord(exposing(['700']), 700, 800)?.body.devices.map((d) => d.deviceId),
+      ).toEqual(['800'])
+      const merged = moveExposureRecord(exposing(['700', '800']), 700, 800)
+      expect(merged?.merged).toBe(true)
+      expect(merged?.body.devices.map((d) => d.deviceId)).toEqual(['800'])
+      expect(moveExposureRecord(exposing(['701']), 700, 800)).toBeNull()
+    })
+
+    it('a dry run moves nothing; a real run moves the exposure and wipes the old pairing', async () => {
+      const home = bridgeOf('hap-repoint')
+      const uuid = home.accessoryUuidOf('camera', 710)
+      seedPairing(uuid)
+      const moved: string[] = []
+      const hook = createHapRemovalHook({
+        logger,
+        exposures: async () => new Map([['hap-repoint', exposing(['710'])]]),
+        forgetDevice: async () => {},
+        moveExposure: async (bridgeId, from, to) => {
+          moved.push(`${bridgeId}:${from}->${to}`)
+          return { body: EMPTY, merged: false }
+        },
+      })
+      const dry = await hook.repointDeviceReferences({
+        fromDeviceId: 710,
+        toDeviceId: 810,
+        dryRun: true,
+      })
+      expect(dry.references.map((r) => r.outcome)).toEqual(['would-repoint'])
+      expect(moved).toEqual([])
+      expect(stored(uuid)).toEqual([true, true, true])
+
+      const real = await hook.repointDeviceReferences({
+        fromDeviceId: 710,
+        toDeviceId: 810,
+        dryRun: false,
+      })
+      expect(real.references.map((r) => r.outcome)).toEqual(['repointed'])
+      expect(moved).toEqual(['hap-repoint:710->810'])
+      expect(stored(uuid)).toEqual([false, false, false])
+    })
+
+    it('a bridge that cannot move the exposure is cannot-repoint, with the reason', async () => {
+      const hook = createHapRemovalHook({
+        logger,
+        exposures: async () => new Map([['hap-repoint', exposing(['711'])]]),
+        forgetDevice: async () => {},
+        moveExposure: async () => {
+          throw new Error('record locked')
+        },
+      })
+      const out = await hook.repointDeviceReferences({
+        fromDeviceId: 711,
+        toDeviceId: 811,
+        dryRun: false,
+      })
+      expect(out.references.map((r) => [r.outcome, r.detail])).toEqual([
+        ['cannot-repoint', 'record locked'],
+      ])
     })
   })
 })

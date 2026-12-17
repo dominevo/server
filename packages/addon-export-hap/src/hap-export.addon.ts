@@ -43,6 +43,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import * as path from 'node:path'
 import {
   type AddonInitResult,
+  armRemovalReconcile,
   BaseAddon,
   type ConfigOption,
   type ConfigSectionWithValues,
@@ -51,14 +52,13 @@ import {
   type DeviceProxy,
   deviceExportCapability,
   deviceExportStatusInstanceOf,
+  deviceRemovalHookCapability,
   EventCategory,
   ExportInstanceUnknownError,
   ExportSetupSchema,
   type ExposedNameStore,
   exposedNameStoreOf,
   type IDeviceExportProvider,
-  armRemovalReconcile,
-  deviceRemovalHookCapability,
   type IDeviceRemovalHookProvider,
   type IScopedLogger,
   integrationInstancesCapability,
@@ -70,9 +70,6 @@ import {
   videoclipsCapability,
 } from '@dominevo/types'
 import { type ExportTargetEntry, resolveExportFingerprint } from '@dominevo/types/node'
-import { createHapRemovalHook } from './device-removal-hook.js'
-import { describeHapControllers } from './hksv/controller-census.js'
-import { refreshWipesPairing, withKeptPairing } from './kept-pairings.js'
 import { uuid as HapUuid } from '@homebridge/hap-nodejs'
 import { z } from 'zod'
 import {
@@ -88,15 +85,20 @@ import { BridgeInstance } from './bridge-instance.js'
 import { isBridgeable, shouldBridge } from './bridge-policy.js'
 import type { TelevisionSettings } from './mappers/builders/television/television-inputs.js'
 import { type ExportHapActions, exportHapActions } from './custom-actions.js'
+import {
+  createHapRemovalHook,
+  type ExposureMove,
+  moveExposureRecord,
+} from './device-removal-hook.js'
 import { carryForward } from './exposed-entry.js'
 import { HAP_NAME_RULE, hapNameValidator } from './exposed-name.js'
 import {
   type ExportDeviceSettings,
   type ExposedConfigEntry,
-  type KeptPairing,
   HAP_EXPOSURE_NAME,
   type HapBridgeExportsBody,
   hapBridgeExportsKind,
+  type KeptPairing,
 } from './hap-export-records.js'
 import { resolveDefaultBridge } from './hap-identity.js'
 import {
@@ -114,16 +116,8 @@ import { createClipLocationPorts, HksvClipLocation } from './hksv/clip-location.
 import { CLIP_REMUX_TIMEOUT_MS, createClipRemuxer } from './hksv/clip-remux.js'
 import { HksvClipStore } from './hksv/clip-store.js'
 import { CLIP_THUMBNAIL_TIMEOUT_MS, createClipThumbnailMinter } from './hksv/clip-thumbnail.js'
+import { describeHapControllers } from './hksv/controller-census.js'
 import { recordabilityTokenFor } from './hksv/recordability-token.js'
-import {
-  type AccessoryShape,
-  SHAPE_REMOVAL_CONFIRM_MS,
-  accessoryShapeKey,
-  type BuiltAccessoryShape,
-  describeShapeChange,
-  shapeCapsFor,
-  shapeRemovals,
-} from './reconcile/accessory-shape.js'
 import { describeHomekitRecording, readHomekitRecordingActive } from './hksv/recording-active.js'
 import {
   createHksvClipPlanes,
@@ -133,22 +127,32 @@ import {
 } from './hksv/videoclips-plane.js'
 import type { HksvCameraFacts } from './hksv/videoclips-source.js'
 import { createHksvVideoclipsProvider } from './hksv/videoclips-source.js'
+import { refreshWipesPairing, withKeptPairing } from './kept-pairings.js'
 import { rowsForCaps } from './mappers/builders/generic/cap-service-table.js'
-import { exportableCapsOf } from './mappers/generic-accessory.js'
-import { accessoryUuidFor } from './mappers/kind.js'
 import {
   createHapDecodeMemos,
   type HapDecodeMemos,
 } from './mappers/builders/stream-hwaccel-memo.js'
+import { exportableCapsOf } from './mappers/generic-accessory.js'
 import {
   type DeviceMapper,
   getMapperFactory,
-  type Mapper,
   HAP_EXPORTABLE_DEVICE_TYPES,
+  type Mapper,
   type MapperKind,
   pickMapperKind,
   SUPPORTED_MAPPER_KINDS,
 } from './mappers/index.js'
+import { accessoryUuidFor } from './mappers/kind.js'
+import {
+  type AccessoryShape,
+  accessoryShapeKey,
+  type BuiltAccessoryShape,
+  describeShapeChange,
+  SHAPE_REMOVAL_CONFIRM_MS,
+  shapeCapsFor,
+  shapeRemovals,
+} from './reconcile/accessory-shape.js'
 import { syncStateFromJson, syncStateToJson } from './reconcile/sync-state.js'
 
 /**
@@ -686,12 +690,14 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         logger: this.ctx.logger,
         exposures: () => this.persistedExposures(),
         forgetDevice: (bridgeId, deviceId) => this.forgetRemovedDevice(bridgeId, deviceId),
+        moveExposure: (bridgeId, from, to) => this.moveExposedDevice(bridgeId, from, to),
       })
       // One lifecycle at a time: a bridge that starts meanwhile would load the old record and a
       // later write would put the removed device back (a lost update).
       this.removalHookImpl = {
         ...hook,
         onDeviceRemoved: (input) => this.enqueue(() => hook.onDeviceRemoved(input)),
+        repointDeviceReferences: (input) => this.enqueue(() => hook.repointDeviceReferences(input)),
       }
     }
     return this.removalHookImpl
@@ -740,6 +746,32 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       id: bridgeId,
       data: { ...row.data, devices, keptPairings: kept },
     })
+  }
+
+  /**
+   * A device's exposure moves onto another (planning#1204): the old accessory is detached (a
+   * running bridge) with its pairing wiped, and the record names the target. The target's
+   * accessory attaches when the bridge next loads its record.
+   */
+  protected async moveExposedDevice(
+    bridgeId: string,
+    from: number,
+    to: number,
+  ): Promise<ExposureMove> {
+    const inst = this.bridges.get(bridgeId)
+    const body = inst?.exposure ?? (await this.exposureHandle().get(bridgeId))?.data
+    const move = body === undefined ? null : moveExposureRecord(body, from, to)
+    if (move === null) throw new Error(`bridge ${bridgeId} no longer exposes device ${from}`)
+    if (inst !== undefined) {
+      await this.unexposeDevice(inst, String(from), {
+        caller: 'device re-pointed',
+        clearPairing: true,
+      })
+      await this.setExposedDevices(inst, move.body.devices, move.body.keptPairings ?? [])
+    } else {
+      await this.exposureHandle().put({ id: bridgeId, data: move.body })
+    }
+    return move
   }
 
   private removalHookImpl: IDeviceRemovalHookProvider | null = null

@@ -43,6 +43,7 @@ function hook(overrides: Partial<Parameters<typeof createAnalyticsRemovalHook>[0
     removeNotificationRows: async () => ({ 'nc-liveness': 1, 'nc-device-alerts': 2 }),
     listNotificationData: async () => [{ store: 'occupancy', deviceId: 4483, count: 3 }],
     describeNotificationUse: async () => [],
+    repointNotificationUse: async () => [],
     ...overrides,
   })
   return { provider, deleteDeviceEvents, wipeAllAnalytics, evictSensorEvents, log }
@@ -147,6 +148,50 @@ describe('pipeline-analytics device-removal-hook', () => {
         error: 'notification rules are not loaded on this node',
         references: [],
       })
+    })
+  })
+
+  describe('repointDeviceReferences', () => {
+    const MOVED = {
+      kind: 'notification-rule',
+      owner: 'notification-center',
+      refId: 'r1',
+      label: 'rule r1',
+      outcome: 'repointed',
+      detail: 'moved onto the target',
+    } as const
+
+    it('reports what the centre re-pointed', async () => {
+      const calls: unknown[][] = []
+      const h = hook({
+        repointNotificationUse: async (...args) => {
+          calls.push(args)
+          return [MOVED]
+        },
+      })
+      expect(
+        await h.provider.repointDeviceReferences?.({
+          fromDeviceId: 4483,
+          toDeviceId: 12,
+          dryRun: true,
+        }),
+      ).toEqual({ read: 'ok', error: null, references: [MOVED] })
+      expect(calls).toEqual([[4483, 12, true]])
+    })
+
+    it('a centre that cannot answer is failed, never an empty ok', async () => {
+      const h = hook({
+        repointNotificationUse: async () => {
+          throw new Error('notification rules not loaded on this node')
+        },
+      })
+      const out = await h.provider.repointDeviceReferences?.({
+        fromDeviceId: 4483,
+        toDeviceId: 12,
+        dryRun: false,
+      })
+      expect(out?.read).toBe('failed')
+      expect(out?.references).toEqual([])
     })
   })
 })

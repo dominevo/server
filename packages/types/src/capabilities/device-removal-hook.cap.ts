@@ -45,13 +45,13 @@
  */
 
 import { z } from 'zod'
+import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import {
-  method,
-  optionalMethod,
   type CapabilityDefinition,
   type InferProvider,
+  method,
+  optionalMethod,
 } from './capability-definition.js'
-import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 
 /** What a hook is told about the deletion. */
 export const DeviceRemovedInputSchema = z.object({
@@ -128,6 +128,41 @@ export const DeviceUseResultSchema = z.object({
 
 export type DeviceUseResult = z.infer<typeof DeviceUseResultSchema>
 
+/** What a re-point did, or would do, to one reference. */
+export const DEVICE_REPOINT_OUTCOMES = [
+  'would-repoint',
+  'repointed',
+  'merged',
+  'cannot-repoint',
+] as const
+
+export const DeviceRepointInputSchema = z.object({
+  fromDeviceId: z.number().int().positive(),
+  toDeviceId: z.number().int().positive(),
+  /** Reads only: say what would happen, change nothing. */
+  dryRun: z.boolean(),
+})
+
+export type DeviceRepointInput = z.infer<typeof DeviceRepointInputSchema>
+
+/** A reference as `describeDeviceUse` names it, plus what the re-point did to it. */
+export const DeviceRepointedReferenceSchema = DeviceReferenceSchema.omit({ effect: true }).extend({
+  outcome: z.enum(DEVICE_REPOINT_OUTCOMES),
+  /** Why, in words an operator can read — always set for `cannot-repoint`. */
+  detail: z.string(),
+})
+
+export type DeviceRepointedReference = z.infer<typeof DeviceRepointedReferenceSchema>
+
+/** `read: 'failed'` is never an empty list: the references are unknown. */
+export const DeviceRepointResultSchema = z.object({
+  read: z.enum(['ok', 'failed']),
+  error: z.string().nullable(),
+  references: z.array(DeviceRepointedReferenceSchema),
+})
+
+export type DeviceRepointResult = z.infer<typeof DeviceRepointResultSchema>
+
 export const deviceRemovalHookCapability = {
   name: 'device-removal-hook',
   scope: 'system',
@@ -149,6 +184,19 @@ export const deviceRemovalHookCapability = {
      * does not answer is reported `not-implemented` by the caller.
      */
     describeDeviceUse: optionalMethod(DeviceUseInputSchema, DeviceUseResultSchema, {
+      auth: 'admin',
+    }),
+    /**
+     * Move what this addon holds that refers to `fromDeviceId` onto
+     * `toDeviceId`, through its OWN api — never by another addon writing into
+     * its stores. Idempotent: a second run finds nothing left to move. A
+     * reference that cannot be moved safely (hand-edited code, an identity the
+     * outside world keys on) is `cannot-repoint`, never silently dropped.
+     * `dryRun` only reports. Optional — an addon that does not answer is
+     * reported `not-implemented` by the caller.
+     */
+    repointDeviceReferences: optionalMethod(DeviceRepointInputSchema, DeviceRepointResultSchema, {
+      kind: 'mutation',
       auth: 'admin',
     }),
   },

@@ -207,6 +207,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Log lines mask a watch pairing grant (dwp_...) and watch pairing error messages are translated.
 - Actions honour a run mode (restart, queued, parallel, single; default restart) and refuse a save that binds a step number to an undeclared variable
 - Device history can backfill a capability's trail at the times it was observed
+- The device manager can re-point every reference of a device (links, generated triggers, notification and export entries) onto another device
 
 ### Removed
 

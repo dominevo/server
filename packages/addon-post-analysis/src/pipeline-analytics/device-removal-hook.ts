@@ -12,9 +12,12 @@
  */
 import type {
   DeviceDataEntry,
-  DeviceRemovedInput,
   DeviceReference,
+  DeviceRemovedInput,
   DeviceRemovedResult,
+  DeviceRepointedReference,
+  DeviceRepointInput,
+  DeviceRepointResult,
   DeviceUseResult,
   EventPruneCounts,
   IDeviceRemovalHookProvider,
@@ -48,6 +51,12 @@ export interface AnalyticsRemovalDeps {
    * what its own prune would do. Throws when the centre cannot answer.
    */
   readonly describeNotificationUse: (deviceId: number) => Promise<readonly DeviceReference[]>
+  /** Move the centre's rules and mutes from one device onto another. Throws when it cannot answer. */
+  readonly repointNotificationUse: (
+    from: number,
+    to: number,
+    dryRun: boolean,
+  ) => Promise<readonly DeviceRepointedReference[]>
 }
 
 export function createAnalyticsRemovalHook(deps: AnalyticsRemovalDeps): IDeviceRemovalHookProvider {
@@ -84,6 +93,27 @@ export function createAnalyticsRemovalHook(deps: AnalyticsRemovalDeps): IDeviceR
           read: 'ok',
           error: null,
           references: [...(await deps.describeNotificationUse(deviceId))],
+        }
+      } catch (err: unknown) {
+        return {
+          read: 'failed',
+          error: err instanceof Error ? err.message : String(err),
+          references: [],
+        }
+      }
+    },
+    repointDeviceReferences: async (input: DeviceRepointInput): Promise<DeviceRepointResult> => {
+      try {
+        return {
+          read: 'ok',
+          error: null,
+          references: [
+            ...(await deps.repointNotificationUse(
+              input.fromDeviceId,
+              input.toDeviceId,
+              input.dryRun,
+            )),
+          ],
         }
       } catch (err: unknown) {
         return {

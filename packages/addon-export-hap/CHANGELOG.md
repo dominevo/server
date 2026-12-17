@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A media player is now exported to HomeKit as a Television, with a remote, inputs, volume and power as far as the player offers them
+- HomeKit exposure can be re-pointed onto another device (the pairing of the old accessory is cleared)
 
 ## [0.1.9] - 2026-12-14
 
