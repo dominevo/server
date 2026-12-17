@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Generated hooks include the device-history recordCapSamples method.
+- Generated hooks for the notification-groups capability
 
 ## [0.1.73] - 2026-12-17
 

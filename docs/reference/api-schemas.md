@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1467 shared schemas.**
+**1473 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -3502,12 +3502,45 @@ Enum: `"replace" \| "add"`
 
 - `results`: `GroupCommandResultSchema[]`
 
+### `GroupLookPresetSchema`
+
+- `id`: `string`
+- `name`: `string`
+- `glyph`: `BucketGlyphSchema`
+- `color`: `string`
+- `family`: `"service" \| "dominevo"`
+
 ### `GroupMemberOutcomeSchema`
 
 - `{ targetId: string; status: "sent" }`
 - `{ targetId: string; status: "skipped"; reason: GroupSkipReasonSchema }`
 - `{ targetId: string; status: "failed"; error: string }`
 - `{ targetId: string; status: "pending" }`
+
+### `GroupPostMemberOutcomeSchema`
+
+- `targetId`: `string`
+- `status`: `"sent" \| "failed" \| "skipped" \| "pending"`
+- `detail?`: `string`
+
+### `GroupPostSchema`
+
+- `id`: `string`
+- `groupId`: `string`
+- `groupName`: `string`
+- `senderUserId`: `string`
+- `title?`: `string`
+- `body`: `string`
+- `priority`: `number`
+- `createdAt`: `number`
+- `members`: `GroupPostMemberOutcomeSchema[]`
+
+### `GroupSendSummarySchema`
+
+- `sent`: `number`
+- `failed`: `number`
+- `skipped`: `number`
+- `pending`: `number`
 
 ### `GroupSkipReasonSchema`
 
@@ -6878,6 +6911,18 @@ Enum: `"alarm" \| "detections" \| "home" \| "media" \| "system"`
 ### `NotificationFormatSchema`
 
 Enum: `"text" \| "markdown" \| "html"`
+
+### `NotificationGroupHistoryInputSchema`
+
+- `groupId?`: `string`
+- `since?`: `number`
+- `until?`: `number`
+- `limit?`: `number = 100`
+
+### `NotificationGroupPostInputSchema`
+
+- `groupId`: `string`
+- `message`: `BucketMessageSchema`
 
 ### `NotificationSchema`
 

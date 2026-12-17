@@ -510,6 +510,7 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
           limit: filter.limit,
         },
         'getHistory',
+        host.deps.listGroupPosts,
       )
       return { entries: [...merged.entries] }
     },

@@ -86,7 +86,11 @@ import {
   servedTemplateVars,
 } from '@dominevo/types'
 import { HISTORY_QUERY_MAX_COMBINATIONS } from './outbox.js'
-import { withBucketPosts, type BucketPostReader } from './bucket-post-history.js'
+import {
+  withBucketPosts,
+  type BucketPostReader,
+  type GroupPostReader,
+} from './bucket-post-history.js'
 import type { OwnHistoryPage, OwnHistoryQuery } from './own-history.js'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
@@ -1043,6 +1047,8 @@ export interface NcActionDeps {
    * delivery History. Absent or failing: the History is served without them, and says so in the log.
    */
   readonly listBucketPosts?: BucketPostReader
+  /** The external posts to notifier groups, merged into the History for a reader who asked for every user's. */
+  readonly listGroupPosts?: GroupPostReader
   /** The delivery history narrowed to `ownTargetIds` (`NotificationCenter.listOwnHistory`); absent = nothing is served (fail-closed). */
   readonly listOwnHistory?: (
     ownTargetIds: () => Promise<readonly string[]>,
@@ -1712,6 +1718,7 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
           limit: input.limit,
         },
         'nc.listHistory',
+        deps.listGroupPosts,
       )
       return {
         entries: [...merged.entries],

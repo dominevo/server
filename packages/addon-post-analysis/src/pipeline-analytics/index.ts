@@ -3852,6 +3852,14 @@ export default class PipelineAnalyticsAddon
             limit: Math.min(limit, 200),
           })
         ).posts,
+      listGroupPosts: ({ since, until, limit }) =>
+        api.notificationGroups.history
+          .query({
+            ...(since !== undefined ? { since } : {}),
+            ...(until !== undefined ? { until } : {}),
+            limit: Math.min(limit, 200),
+          })
+          .then((read) => read.posts),
       listCallerUsableTargetIds: async (userId) => {
         try {
           return (await api.notificationBuckets.usableBy.query({ userId })).targetIds

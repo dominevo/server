@@ -1,0 +1,21 @@
+import { type NotificationGroupErrorCode, userError } from '@dominevo/types'
+
+/** Typed refusals of the groups cap; the code reaches the caller as `notification-group.<code>`. */
+export function groupError(code: NotificationGroupErrorCode, retryAfterSec = 0): Error {
+  switch (code) {
+    case 'not-found':
+      return userError('notification-group.not-found', undefined, 'Group not found')
+    case 'not-allowed':
+      return userError(
+        'notification-group.not-allowed',
+        undefined,
+        'Only an administrator can post to a group',
+      )
+    case 'rate-limited':
+      return userError(
+        'notification-group.rate-limited',
+        { retryAfter: retryAfterSec },
+        `Too many messages to this group: try again in ${retryAfterSec} s`,
+      )
+  }
+}

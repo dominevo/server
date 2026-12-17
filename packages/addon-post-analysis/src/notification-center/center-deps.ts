@@ -9,7 +9,7 @@ import type {
   SiteModesReading,
   SiteReading,
 } from '@dominevo/types'
-import type { BucketPostReader } from './bucket-post-history.js'
+import type { BucketPostReader, GroupPostReader } from './bucket-post-history.js'
 import type { NcArtifactPublishMeta } from './artifact-index.js'
 import type { NcArtifactPublication } from './artifact-plane.js'
 import type { NcAddonUpdateOutcome } from './addon-update-apply.js'
@@ -151,6 +151,8 @@ export interface NotificationCenterDeps {
    * `getHistory`, the same merge `nc.listHistory` does. Absent or failing: served without them, logged.
    */
   readonly listBucketPosts?: BucketPostReader
+  /** The external posts to notifier groups (`notificationGroups.history`), merged the same way for an administrator. */
+  readonly listGroupPosts?: GroupPostReader
   /**
    * The ids of the notification targets shared with a user (planning#946). Read fresh per fire:
    * a revoked share must stop the fan-out at once. Absent on an older wiring: only owned targets.

@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1821 method paths across 247 capabilities.
+ * Coverage: 1824 method paths across 248 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1024,6 +1024,9 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'notificationBuckets.setMyState': { capName: "notification-buckets", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'notificationBuckets.update': { capName: "notification-buckets", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'notificationBuckets.usableBy': { capName: "notification-buckets", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'notificationGroups.history': { capName: "notification-groups", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'notificationGroups.post': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'notificationGroups.presets': { capName: "notification-groups", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'notificationOutput.discoverTargets': { capName: "notification-output", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationOutput.listTargetKinds': { capName: "notification-output", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationOutput.probeTargetConfig': { capName: "notification-output", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -2005,6 +2008,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "node-streams",
   "nodes",
   "notification-buckets",
+  "notification-groups",
   "notification-output",
   "notification-rules",
   "notifier",
@@ -2306,6 +2310,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "node-streams",
   "nodes",
   "notification-buckets",
+  "notification-groups",
   "notification-output",
   "notification-rules",
   "oauth-integration",

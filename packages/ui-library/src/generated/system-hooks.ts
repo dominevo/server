@@ -2636,6 +2636,15 @@ export const useNotificationBucketsHistory: typeof trpc.notificationBuckets.hist
 /** Generated alias around `trpc.notificationBuckets.usableBy.useQuery`. */
 export const useNotificationBucketsUsableBy: typeof trpc.notificationBuckets.usableBy.useQuery = /*#__PURE__*/ alias(() => trpc.notificationBuckets.usableBy.useQuery)
 
+/** Generated alias around `trpc.notificationGroups.post.useMutation`. */
+export const useNotificationGroupsPost: typeof trpc.notificationGroups.post.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.post.useMutation)
+
+/** Generated alias around `trpc.notificationGroups.history.useQuery`. */
+export const useNotificationGroupsHistory: typeof trpc.notificationGroups.history.useQuery = /*#__PURE__*/ alias(() => trpc.notificationGroups.history.useQuery)
+
+/** Generated alias around `trpc.notificationGroups.presets.useQuery`. */
+export const useNotificationGroupsPresets: typeof trpc.notificationGroups.presets.useQuery = /*#__PURE__*/ alias(() => trpc.notificationGroups.presets.useQuery)
+
 /** Generated alias around `trpc.notificationOutput.listTargetKinds.useQuery`. */
 export const useNotificationOutputListTargetKinds: typeof trpc.notificationOutput.listTargetKinds.useQuery = /*#__PURE__*/ alias(() => trpc.notificationOutput.listTargetKinds.useQuery)
 

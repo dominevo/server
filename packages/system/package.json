@@ -460,6 +460,9 @@
           },
           {
             "name": "integration-instances"
+          },
+          {
+            "name": "notification-groups"
           }
         ]
       },

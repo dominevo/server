@@ -589,5 +589,10 @@
   "personal-device.not-a-phone": "A watch is paired through one of your own phones",
   "personal-device.too-many-pairings": "Too many pending watch pairings: cancel one or wait for it to expire",
   "personal-device.pairing-not-found": "That watch pairing does not exist or has ended",
-  "personal-device.not-a-session": "A watch is paired from a signed-in session, not from a device credential"
+  "personal-device.not-a-session": "A watch is paired from a signed-in session, not from a device credential",
+  "notification-group": {
+    "not-found": "Group not found",
+    "not-allowed": "Only an administrator can post to a group",
+    "rate-limited": "Too many messages to this group: try again in {retryAfter} s"
+  }
 }

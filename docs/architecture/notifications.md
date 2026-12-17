@@ -5087,6 +5087,27 @@ state-word transition.
   `targetMode` when writing arm/disarm actions so a profile-selected mode is
   what the button arms.
 
+## An external sender posts to a group — `notification-groups` ([D1193](../decisions/adr-1193-an-external-sender-posts-to-a-notifier-group-and-the-bucket-it-replaces-goes-away.md))
+
+The core notifier serves the `notification-groups` cap (planning#1259 S2.3b), the group's external
+surface; it replaces what `notification-buckets.sendMessage` and `history` were for buckets.
+
+- `post({ groupId, message })`: the gate runs first (an administrator caller, an existing ENABLED
+  group; otherwise the typed refusals `notification-group.not-allowed` / `.not-found`), then the
+  per-sender and per-group limiters (`GroupSendLimiter`, burst 20 then 1 / 3 s per sender; burst 5
+  then 1 / 6 s per group; `.rate-limited` carries `retryAfter`), then ONE delivery through the
+  group's own fan-out (members keep their policy, mute and throttle). The answer counts members
+  `sent | failed | skipped | pending`. The message is a detections-class notification with its own
+  delivery id (`groupPostNotification`); `clickUrl` is https only.
+- Each post is recorded (`notification-group-posts`, audit, 30 days) with every member's outcome.
+  `history({ groupId?, since?, until?, limit })` reads them newest first (administrator).
+- `presets()` is the look catalogue (`group-presets.ts`: id, name, glyph, colour, family). Data, not
+  code; images are a later slice.
+- The delivery History (`nc.listHistory`, `getHistory`) merges group posts for a reader who asked
+  for every user's, as a `group-post` row whose `bucketPost` block holds the group and the members.
+- The bucket path (`notification-buckets`, its limiter, post store and external-post mapper) is
+  unchanged beside it until S2.5b removes it.
+
 ## A notifier GROUP answers inside its caller's bound (planning#1177, D1071)
 
 A group target (`core-notifier`, `NOTIFIER_GROUP_KIND`) fans one `notificationOutput.send` out to

@@ -589,5 +589,10 @@
   "personal-device.not-a-phone": "Un orologio si abbina tramite uno dei tuoi telefoni",
   "personal-device.too-many-pairings": "Troppi abbinamenti orologio in sospeso: annullane uno o attendi che scada",
   "personal-device.pairing-not-found": "Questo abbinamento orologio non esiste o è terminato",
-  "personal-device.not-a-session": "Un orologio si abbina da una sessione autenticata, non da una credenziale di dispositivo"
+  "personal-device.not-a-session": "Un orologio si abbina da una sessione autenticata, non da una credenziale di dispositivo",
+  "notification-group": {
+    "not-found": "Gruppo non trovato",
+    "not-allowed": "Solo un amministratore può scrivere a un gruppo",
+    "rate-limited": "Troppi messaggi a questo gruppo: riprova tra {retryAfter} s"
+  }
 }

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A personal-device report carries locations, a batch of 1 to 500 fixes, instead of one location; device-history gains recordCapSamples
 - An action now has a run mode like an automation (default: a new run interrupts the one in flight) and any numeric step input can be bound to a number variable of the action; waits take a unit
+- Added the notification-groups capability: post to a notifier group, read its post history, and a catalogue of look presets
 
 ## [0.1.104] - 2026-12-17
 

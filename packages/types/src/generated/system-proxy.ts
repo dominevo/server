@@ -59,6 +59,7 @@ import type { networkAccessCapability } from '../capabilities/network-access.cap
 import type { networkQualityCapability } from '../capabilities/network-quality.cap.js'
 import type { nodesCapability } from '../capabilities/nodes.cap.js'
 import type { notificationBucketsCapability } from '../capabilities/notification-buckets.cap.js'
+import type { notificationGroupsCapability } from '../capabilities/notification-groups.cap.js'
 import type { notificationOutputCapability } from '../capabilities/notification-output.cap.js'
 import type { notificationRulesCapability } from '../capabilities/notification-rules.cap.js'
 import type { osdManagerCapability } from '../capabilities/osd-manager.cap.js'
@@ -155,6 +156,7 @@ export interface SystemProxy {
   readonly networkQuality: Pick<InferProvider<typeof networkQualityCapability>, 'getAllStats'>
   readonly nodes: Pick<InferProvider<typeof nodesCapability>, 'topology' | 'directory' | 'deployAddon' | 'undeployAddon' | 'restartAddon' | 'restartProcess' | 'restartNode' | 'shutdownNode' | 'renameNode' | 'clusterAddonStatus' | 'getCapUsageGraph' | 'getNodeAddons' | 'listAddonEventKinds' | 'setProcessLogLevel' | 'executeQuery'>
   readonly notificationBuckets: Pick<InferProvider<typeof notificationBucketsCapability>, 'list' | 'create' | 'update' | 'delete' | 'requestImageUpload' | 'clearImage' | 'setMyState' | 'sendMessage' | 'history' | 'usableBy'>
+  readonly notificationGroups: Pick<InferProvider<typeof notificationGroupsCapability>, 'post' | 'history' | 'presets'>
   readonly notificationOutput: Pick<InferProvider<typeof notificationOutputCapability>, 'listTargetKinds' | 'discoverTargets' | 'probeTargetConfig' | 'send' | 'testTarget'>
   readonly notificationRules: Pick<InferProvider<typeof notificationRulesCapability>, 'listRules' | 'getRule' | 'createRule' | 'updateRule' | 'deleteRule' | 'setRuleEnabled' | 'listRuleTags' | 'setRuleTags' | 'getClipRetentionAsks' | 'listDeviceMutes' | 'testRule' | 'previewStateSummary' | 'getConditionCatalog' | 'getTemplateCatalog' | 'previewTemplate' | 'getHistory' | 'getRuleLastRuns' | 'resolveArtifactUrl' | 'mintDeviceCommandButtons' | 'produceTestMedia' | 'applyPushAction' | 'listSnoozes' | 'createSnooze' | 'cancelSnooze' | 'getAlarmConfig' | 'setAlarmConfig' | 'createAlarmProfile' | 'renameAlarmProfile' | 'deleteAlarmProfile' | 'activateAlarmProfile' | 'getAlarmSensors'>
   readonly osdManager: Pick<InferProvider<typeof osdManagerCapability>, 'getConditionSupport' | 'copyDeviceConfiguration' | 'listTemplates' | 'upsertTemplate' | 'deleteTemplate'>
@@ -915,6 +917,12 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     usableBy: (input?: unknown) => dispatch('notificationBuckets', 'usableBy', 'query', input),
   }
 
+  const notificationGroupsInterface = {
+    post: (input?: unknown) => dispatch('notificationGroups', 'post', 'mutation', input),
+    history: (input?: unknown) => dispatch('notificationGroups', 'history', 'query', input),
+    presets: (input?: unknown) => dispatch('notificationGroups', 'presets', 'query', input),
+  }
+
   const notificationOutputInterface = {
     listTargetKinds: (input?: unknown) => dispatch('notificationOutput', 'listTargetKinds', 'query', input),
     discoverTargets: (input?: unknown) => dispatch('notificationOutput', 'discoverTargets', 'query', input),
@@ -1466,6 +1474,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     networkQuality: networkQualityInterface,
     nodes: nodesInterface,
     notificationBuckets: notificationBucketsInterface,
+    notificationGroups: notificationGroupsInterface,
     notificationOutput: notificationOutputInterface,
     notificationRules: notificationRulesInterface,
     osdManager: osdManagerInterface,

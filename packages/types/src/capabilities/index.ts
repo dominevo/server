@@ -3615,6 +3615,13 @@ export {
 } from './lock-credentials.cap.js'
 export { type IArtifactsProvider, artifactsCapability } from './artifacts.cap.js'
 export {
+  NotificationGroupHistoryInputSchema,
+  NotificationGroupPostInputSchema,
+  type INotificationGroupsProvider,
+  type NotificationGroupPostInput,
+  notificationGroupsCapability,
+} from './notification-groups.cap.js'
+export {
   type GuestAccessRefusal,
   type GuestAccessResult,
   type GuestAccessState,
@@ -4515,6 +4522,7 @@ export {
   notificationBucketsCapability,
 } from './notification-buckets.cap.js'
 export * from '../notification/buckets.js'
+export * from '../notification/group-posts.js'
 export * from '../notification/mute.js'
 export * from '../notification/category.js'
 export * from '../notification/audience.js'
@@ -4837,6 +4845,7 @@ import type { lockControlCapability } from './lock-control.cap.js'
 import type { lockCredentialsCapability } from './lock-credentials.cap.js'
 import type { lockGuestAccessCapability } from './lock-guest-access.cap.js'
 import type { artifactsCapability } from './artifacts.cap.js'
+import type { notificationGroupsCapability } from './notification-groups.cap.js'
 import type { powerSourceCapability } from './power-source.cap.js'
 import type { logChannelsCapability } from './log-channels.cap.js'
 import type { logDestinationCapability } from './log-destination.cap.js'
@@ -5075,6 +5084,7 @@ type AnyCapability =
   | typeof lockCredentialsCapability
   | typeof lockGuestAccessCapability
   | typeof artifactsCapability
+  | typeof notificationGroupsCapability
   | typeof powerSourceCapability
   | typeof vacuumControlCapability
   | typeof petFeederCapability

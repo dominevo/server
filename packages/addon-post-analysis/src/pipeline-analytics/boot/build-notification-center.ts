@@ -153,6 +153,14 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
             limit: Math.min(limit, 200),
           })
           .then((read) => read.posts),
+      listGroupPosts: ({ since, until, limit }) =>
+        api.notificationGroups.history
+          .query({
+            ...(since !== undefined ? { since } : {}),
+            ...(until !== undefined ? { until } : {}),
+            limit: Math.min(limit, 200),
+          })
+          .then((read) => read.posts),
       getSharedTargetIds: (userId: string) =>
         api.sharing.resourcesSharedWith.query({ userId, kind: 'notification-target' }),
       usersWhoSeeDevice: async (deviceId: number, userIds: readonly string[]) =>

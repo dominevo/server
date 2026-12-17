@@ -18,11 +18,22 @@ import {
   listNotificationTargets,
   NOTIFIER_GROUP_ADDON_ID,
   NotificationTargetStore,
+  notificationGroupsCapability,
   notificationOutputCapability,
 } from '@dominevo/types'
 import { groupRecordKinds, groupTargetKind } from './group-descriptor.js'
 import { groupInstancesSpec, refuseNestedGroups } from './group-instances.js'
 import { createGroupNotificationOutputProvider } from './group-notification-output.js'
+import { createNotificationGroupsProvider } from './group-posts-provider.js'
+import { groupPostRecordKinds } from './group-post-records.js'
+import { GroupPostStore } from './group-post-store.js'
+import {
+  GROUP_SEND_BURST,
+  GROUP_SEND_REFILL_MS,
+  GroupSendLimiter,
+  SENDER_SEND_BURST,
+  SENDER_SEND_REFILL_MS,
+} from './group-send-limiter.js'
 import { MemberLedger } from './member-ledger.js'
 import { readMemberKinds } from './member-kinds.js'
 
@@ -39,6 +50,7 @@ export class CoreNotifierAddon extends BaseAddon {
     if (records === undefined) throw new Error('core-notifier needs ctx.records on the hub')
     if (api === undefined) throw new Error('core-notifier needs ctx.api to reach its members')
     await records.declare(groupRecordKinds)
+    await records.declare(groupPostRecordKinds)
     const logger = this.ctx.logger.child('notification-output')
     const store = NotificationTargetStore.of(
       records,
@@ -81,6 +93,19 @@ export class CoreNotifierAddon extends BaseAddon {
       now: () => Date.now(),
       logger,
     })
+    const groups = createNotificationGroupsProvider({
+      groups: store,
+      deliver: group.deliver,
+      posts: GroupPostStore.of(records, logger),
+      limiter: new GroupSendLimiter({ burst: GROUP_SEND_BURST, refillMs: GROUP_SEND_REFILL_MS }),
+      senderLimiter: new GroupSendLimiter({
+        burst: SENDER_SEND_BURST,
+        refillMs: SENDER_SEND_REFILL_MS,
+      }),
+      now: () => Date.now(),
+      newId: () => randomUUID(),
+      logger,
+    })
     const instances = refuseNestedGroups(
       buildNotificationTargetInstances(
         records,
@@ -99,6 +124,7 @@ export class CoreNotifierAddon extends BaseAddon {
       providers: [
         { capability: notificationOutputCapability, provider: group.provider },
         { capability: integrationInstancesCapability, provider: instances },
+        { capability: notificationGroupsCapability, provider: groups },
       ],
     }
   }
