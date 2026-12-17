@@ -143,7 +143,7 @@ runtime ordering. In particular:
   checks the seeded-from-nothing line.
 - `packages/types/src/composition/__tests__/evaluate-field.spec.ts` checks
   that an answered `null` starts `count` and an unavailable read does not.
-- `packages/system/src/builtins/composer/__tests__/doorbell-composition.e2e.spec.ts`
+- `packages/system/src/builtins/composer/__tests__/doorbell-composition.e2e.heavy.spec.ts`
   starts camera 101 with NO doorbell slice (the production state) and checks
   `{ null, 0 }` after apply, `{ edge, 1 }` and one state change after a
   press, and the lifetime count across a restart.

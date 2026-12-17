@@ -64,5 +64,5 @@ the guard refuses every other matcher name, `scopesGrantAdmin` and
 `scripts/check-auth-single-verifier.ts` refuses the old matcher names and
 `scopesGrantAdmin` / `isAdminScopeSet` outside `authorize.ts`, in the backend
 and every workspace package. `authorize.spec.ts` is the table of every target by admin,
-viewer, token, share and node principal, and `mesh-access.integration.spec.ts`
+viewer, token, share and node principal, and `mesh-access.integration.heavy.spec.ts`
 proves the gate over real brokers.

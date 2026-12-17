@@ -118,7 +118,7 @@ upload made before this change is copied aside by the revert itself.
 
 ## Enforcement
 
-`packages/system/src/tls/__tests__/local-ca-constraints.spec.ts`: the generated CA's
+`packages/system/src/tls/__tests__/local-ca-constraints.heavy.spec.ts`: the generated CA's
 extension is critical with the exact ranges; OpenSSL accepts a permitted leaf and
 rejects one outside; a leaf re-issue keeps the CA; an unconstrained CA is replaced
 once with the old kept until retired; an upload without a CA is refused for a private

@@ -82,7 +82,7 @@ into a warning in the admin UI.
 
 ## Enforcement
 
-`packages/system/src/tls/__tests__/cert-manager.spec.ts` — one test per defect
+`packages/system/src/tls/__tests__/cert-manager.heavy.spec.ts` — one test per defect
 (EKU present and narrow, CA→leaf with a verified issuance, ≤397 days, link-local
 SANs dropped), plus the two that pin the rule itself: drift reissues, and a
 certificate that is a *superset* of the current identity does **not**. The

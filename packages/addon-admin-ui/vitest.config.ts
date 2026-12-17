@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import { vitestWorkers } from '../../vitest.workers'
 
@@ -68,6 +68,16 @@ export default defineConfig({
   },
   test: {
     ...vitestWorkers(),
+    // Threads, not forks: same suite green, 607 s -> 404 s at 3 workers
+    // (planning#1327, 2026-12-17) — a thread starts without a process spawn. Not
+    // `isolate: false`: jsdom specs leak document/module state across files (453 of
+    // 833 files fail).
+    pool: 'threads',
+    exclude: [
+      ...configDefaults.exclude,
+      // Specs over ~2 s of their own run: the heavy lane (`npm run test:heavy`, nightly).
+      ...(process.env.DOMINEVO_HEAVY_SPECS === '1' ? [] : ['**/*.heavy.spec.*']),
+    ],
     environment: 'jsdom',
     globals: true,
     setupFiles: [

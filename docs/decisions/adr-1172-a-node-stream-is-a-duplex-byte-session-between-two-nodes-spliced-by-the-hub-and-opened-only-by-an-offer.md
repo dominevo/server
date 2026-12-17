@@ -135,7 +135,7 @@ stream. The sign-in still travels only inside the mesh call (D1156).
 
 ## Enforcement
 
-`node-stream-broker.spec.ts` covers the ticket lifecycle and the bounds.
+`node-stream-broker.heavy.spec.ts` covers the ticket lifecycle and the bounds.
 `node-stream-upgrade.spec.ts` covers the hub route, including the `Origin`
 refusal. `node-stream-proof.spec.ts` and `forked-child-signer.spec.ts` cover the
 recorded-leaf checks, the delivery binding and the opener rate limit.

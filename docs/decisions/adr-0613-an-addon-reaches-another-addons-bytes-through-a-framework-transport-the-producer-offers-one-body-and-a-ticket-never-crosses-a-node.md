@@ -217,7 +217,7 @@ Every gate below was reverted in turn by a script that patches the line, runs
 the spec, restores the file and verifies its hash. **16 disarms, 15 red, 1
 honestly green, 16 byte-identical restores.**
 
-`packages/system/src/kernel/__tests__/moleculer/addon-peer-bytes-facility.spec.ts`
+`packages/system/src/kernel/__tests__/moleculer/addon-peer-bytes-facility.heavy.spec.ts`
 (11 tests, REAL loopback sockets, no fake opener anywhere):
 
 | disarmed | failing |

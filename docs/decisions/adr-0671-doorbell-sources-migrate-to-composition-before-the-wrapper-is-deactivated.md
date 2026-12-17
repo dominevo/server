@@ -127,7 +127,7 @@ none, and a test opts in to the wrapper's history by name.
 checks canonical stable refs, idempotent recovery, conflict refusal, lifecycle
 coalescing and Composer-binding-before-deactivate, including Composer as the
 underlying native owner. The end-to-end acceptance
-`packages/system/src/builtins/composer/__tests__/doorbell-composition.e2e.spec.ts`
+`packages/system/src/builtins/composer/__tests__/doorbell-composition.e2e.heavy.spec.ts`
 uses the real composition components and exact camera/source identities; it
 checks seed preservation, wrapper cutover, event-before-write, debounce,
 write retry, source loss and restart without replaying an event.

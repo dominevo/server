@@ -126,13 +126,13 @@ Rejected:
 
 ## Enforcement
 
-- `agent-event-scope.spec.ts` (real brokers): the hub gets every event, a peer
+- `agent-event-scope.heavy.spec.ts` (real brokers): the hub gets every event, a peer
   none; calls untouched. Disarmed (gate passes everything): the peer receives
   50/50.
 - `agent-hub-only-peers.spec.ts`: no clear listener and no switch back; the
   hub's certificate accepted, another agent's refused; dialling a peer refused;
   gossip filter; HELLO port.
-- `agent-mesh-authenticator.spec.ts`, `agent-mesh-access.integration.spec.ts`:
+- `agent-mesh-authenticator.spec.ts`, `agent-mesh-access.integration.heavy.spec.ts`:
   hold → deliver in order / refuse on failure / bound / overflow. Disarmed (never
   hold): 7 fail.
 - `agent-mesh-isolation.cluster.spec.ts` (`test:cluster`, server/backend): a real

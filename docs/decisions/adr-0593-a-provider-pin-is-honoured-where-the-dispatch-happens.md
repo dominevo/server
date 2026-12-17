@@ -103,7 +103,7 @@ rejection and never a hang.
 
 ## Enforcement
 
-`packages/system/src/kernel/__tests__/moleculer/trpc-links-provider-pin.spec.ts`
+`packages/system/src/kernel/__tests__/moleculer/trpc-links-provider-pin.heavy.spec.ts`
 — six cases over a real `ServiceBroker` with three services registering the
 same action: the named provider answers though it is not first; an unmatched
 pin is refused and the candidates are named; a single candidate is left alone;

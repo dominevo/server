@@ -72,4 +72,4 @@ Tests, each with a revert check:
 - `alarm-transitions.spec.ts` (attribution);
 - `alarm-incident-group.spec.ts`;
 - `grouped-mosaic.spec.ts` § D705 (tile generation, shelf frame, sentence);
-- `alarm-notifications.spec.ts` § D705 (row group and follower supersede).
+- `alarm-notifications.heavy.spec.ts` § D705 (row group and follower supersede).

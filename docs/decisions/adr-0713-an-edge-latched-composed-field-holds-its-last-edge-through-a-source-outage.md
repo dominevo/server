@@ -77,7 +77,7 @@ as after an `unavailable` outcome.
 - `composition-runtime.spec.ts` — "a source outage keeps the restored
   lastPressedAt: stale, never null, and no change on recovery" and "a GONE
   source is not held".
-- `doorbell-composition.e2e.spec.ts` — "a source provider redeploy changes
+- `doorbell-composition.e2e.heavy.spec.ts` — "a source provider redeploy changes
   nothing on 101": the 101 sequence (press, unregister, re-register with the
   same state) leaves the slice untouched with zero state changes and one event,
   and the next press counts. Both fail with `holdLatchedValue` disabled.

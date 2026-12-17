@@ -166,5 +166,5 @@ addon-owned id clears its rows and the owner reruns at its next boot (the engine
 cannot call a possibly absent process); `dryRun` is hub-only; events and history
 files accept plan edits only while open at declare time. `check-migrations-well-formed`
 now also checks body kind against body, ownership, the manifest owner and that an
-addon with a catalogue calls `runMigrations(`. Specs: `migration-m3.spec.ts` (real
+addon with a catalogue calls `runMigrations(`. Specs: `migration-m3.heavy.spec.ts` (real
 SQLite; removing the transaction in the addon plan path turns the rollback spec red).

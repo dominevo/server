@@ -126,7 +126,7 @@ No code under `packages/*/src` or `server/*/src` may start a child in a new grou
 
 ## Enforcement
 
-- `packages/system/src/kernel/__tests__/moleculer/process-service-group-reap.spec.ts`:
+- `packages/system/src/kernel/__tests__/moleculer/process-service-group-reap.heavy.spec.ts`:
   the spawn option, the negative-pgid SIGTERM→SIGKILL on a SIGABRT exit, the crash
   respawn and the operator restart both waiting for the reap, and a real process
   tree (a SIGKILLed fixture's two grandchildren, one ignoring SIGTERM, gone within

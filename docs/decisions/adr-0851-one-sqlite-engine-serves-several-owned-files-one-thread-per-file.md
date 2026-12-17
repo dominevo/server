@@ -62,7 +62,7 @@ Engine specs, each with a disarm that turns it red
 (`packages/system/src/builtins/sqlite-storage/__tests__/`):
 `placement-router.spec.ts` (a table lands only in its file, checked by reopening
 the files), `placement-refusal.spec.ts` (the misplaced-table refusal naming the
-split), `cross-database-transact.spec.ts`, `file-host-worker.spec.ts` (a typed
+split), `cross-database-transact.spec.ts`, `file-host-worker.heavy.spec.ts` (a typed
 error keeps its class, the in-flight bound, a dead worker calls the injected
 exit), `owned-file-lifecycle.spec.ts` (one checkpointer, canary and thread per
 file; `auto_vacuum` = 2 on a created file), `composite-pk-plan.spec.ts`,

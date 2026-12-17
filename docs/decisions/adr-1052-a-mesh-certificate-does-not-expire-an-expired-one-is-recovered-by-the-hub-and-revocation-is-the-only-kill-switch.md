@@ -67,7 +67,7 @@ operator.
 
 ## Enforcement
 
-`packages/system/src/kernel/moleculer/mesh-mtls/__tests__/expired-leaf-admission.spec.ts`: an
+`packages/system/src/kernel/moleculer/mesh-mtls/__tests__/expired-leaf-admission.heavy.spec.ts`: an
 expired leaf that chains is admitted and announced, a revoked, a foreign-CA and a not-yet-valid leaf
 are refused, an enrolled agent refuses an expired one, the issued `notAfter` is 9999-12-31, and each
 refusal reaches the reporter with its reason. `server/backend/src/core/agent/__tests__/expired-leaf-renewer.spec.ts`

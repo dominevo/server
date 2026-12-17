@@ -64,7 +64,7 @@ mapping them to an alert id in the alert centre.
 
 ## Enforcement
 
-`alerts.addon.spec.ts` (export lifecycle, the model download link, the sweep and
+`alerts.addon.heavy.spec.ts` (export lifecycle, the model download link, the sweep and
 its timer), `export-reconcile.spec.ts` (re-assert and abandon),
 `adoption-job-no-registry.spec.ts` (adoption calls no ledger and offers no
 `job-source`).

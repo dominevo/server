@@ -235,7 +235,7 @@ parameter, the same shape `collectDefaultEventMedia` already used.
 - `npx vitest run packages/types/src/media` — 16/16.
 - `npx vitest run packages/addon-post-analysis/src/pipeline-analytics` —
   3735/3735 (one flaky, timer-dependent failure in
-  `closed-row-best-media.spec.ts` reproduced only inside the full-suite run,
+  `closed-row-best-media.heavy.spec.ts` reproduced only inside the full-suite run,
   not in isolation, and not touching media ownership; pre-existing per its
   own docblock, which already names this exact flake shape).
 - `npm run codegen:check` — no drift (no `*.cap.ts` touched).

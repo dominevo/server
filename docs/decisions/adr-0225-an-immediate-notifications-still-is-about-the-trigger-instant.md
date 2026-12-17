@@ -100,7 +100,7 @@ question.
   writer already stamps a real instant (`stillShelfMedia(data, atMs)` uses the
   moment the trigger asked for, `deriveSyntheticMedia(…, now)` the injection
   instant), which is what makes the gate safe for audio, occupancy and injected
-  rows. `dispatcher.spec.ts`'s fixture used `timestamp: 1` and had to be made
+  rows. `dispatcher.heavy.spec.ts`'s fixture used `timestamp: 1` and had to be made
   honest — a field nothing read had drifted.
 - The bounded wait now runs for EVERY rule, not only footage-free ones. It is
   concurrent with the render, so it adds no latency to a rule that wanted

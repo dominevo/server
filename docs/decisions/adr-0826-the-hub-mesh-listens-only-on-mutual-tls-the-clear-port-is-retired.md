@@ -48,5 +48,5 @@ must not expect clear Moleculer TCP to the hub after this cutover.
 ## Enforcement
 
 - Hub `TlsTcpTransporter` is constructed with `hubTlsOnly: true` in `broker-factory`.
-- Tests: `mesh-tls-only-transport.spec.ts`, system-config join-token address tests.
+- Tests: `mesh-tls-only-transport.heavy.spec.ts`, system-config join-token address tests.
 - Review only for stored `cluster.meshClearPort` rows — ignored on write, not migrated.

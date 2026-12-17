@@ -97,7 +97,7 @@ under `src/tls/` names `execFile`/`spawn`/`fork` or imports
 `node:child_process`. It runs as a test of the package it reads (D548), not as
 a `scripts/` guard.
 
-Behaviourally, `cert-manager.spec.ts` issues a full pair with `PATH` pointing
+Behaviourally, `cert-manager.heavy.spec.ts` issues a full pair with `PATH` pointing
 at an empty directory and asserts the pair is valid AND that no extension
 appears twice; and it certifies an injected identity that is not this
 machine's. Both are red against the openssl generator (`spawn openssl ENOENT`

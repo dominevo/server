@@ -155,7 +155,7 @@ The hub's boot still names any retired variable or `auth.*` key it finds
   - a key is generated only on `missing`;
   - a locked keychain leaves sessions unavailable, and the load is retried;
   - nothing is written into `config.yaml`.
-- `admin-password-seed.spec.ts`: `admin` / `changeme` is seeded and never
+- `admin-password-seed.heavy.spec.ts`: `admin` / `changeme` is seeded and never
   overwritten, and `DOMINEVO_ADMIN_*` is ignored.
 - `boot-config-retired-secrets.spec.ts`, `system-settings-auth-guard.spec.ts`,
   `config.service.spec.ts`: env and `config.yaml` credentials are not

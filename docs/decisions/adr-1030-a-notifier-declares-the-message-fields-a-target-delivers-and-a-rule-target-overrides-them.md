@@ -70,5 +70,5 @@ a speaker never says nothing.
 Specs: `notification-fields.spec.ts` (types), `dispatcher-deliverable-fields`,
 `target-overrides-enqueue`, `rule-store-target-overrides` (post-analysis),
 `rule-form-target-settings`, `NotificationRuleTargetSettings` and the
-`#483` block of `NotificationRules.spec.tsx` (admin-ui). Each fails with its
+`#483` block of `NotificationRules.heavy.spec.tsx` (admin-ui). Each fails with its
 gate removed. `scripts/check-nc-mirrors-in-sync.ts` names the viewer's gap.

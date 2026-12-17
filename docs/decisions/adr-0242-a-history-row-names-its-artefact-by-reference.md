@@ -70,7 +70,7 @@ as a broken link.
 
 `packages/addon-post-analysis/src/notification-center/__tests__/outbox.spec.ts`
 (`artifact ids (history → artefact reference)`),
-`packages/addon-post-analysis/src/notification-center/__tests__/dispatcher.spec.ts`
+`packages/addon-post-analysis/src/notification-center/__tests__/dispatcher.heavy.spec.ts`
 (`NcDispatcher artifact urls`), and
 `packages/addon-post-analysis/src/notification-center/__tests__/artifact-plane.spec.ts`
 (`NcArtifactPlane.mintUrl`) each pin one half of the chain — disarming any one

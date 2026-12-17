@@ -112,6 +112,6 @@ in the owner (`_deviceAliasBackfillVersion`), like the linked-devices backfill.
 `scripts/check-device-template-grammar.ts` (wired into `checks.yml`): nunjucks
 is imported only by `device-template/nunjucks-internals.ts`, and the worker
 graph never value-imports the types barrel. Specs prove each escape payload
-refused or inert (`template-grammar.spec.ts`, `template-renderer.spec.ts`), the
+refused or inert (`template-grammar.spec.ts`, `template-renderer.heavy.spec.ts`), the
 worker refusing alone when the host check is bypassed, and a budget overrun
 terminated.

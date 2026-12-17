@@ -164,7 +164,7 @@ Operator-approved, 2026-10-01.
   look's completion is logged with `found`.
 - `pipeline-orchestrator-request-occupancy-look.router.spec.ts`: admin-only,
   and a malformed ask never reaches the provider.
-- `occupancy-media.spec.ts`:
+- `occupancy-media.heavy.spec.ts`:
   - the departed member is named, and preferred over one that stayed;
   - a parked departure names nobody, and becomes a ring still at
     `observedAt − 1 s`;
@@ -181,7 +181,7 @@ Operator-approved, 2026-10-01.
   and still gives up at its own bound.
 - `occupancy-departure-deps.spec.ts`: the addon's real wiring of both deps
   (the ring cut's arguments, the decode, the recorded fallback's deadline).
-- `occupancy-media.spec.ts` (fix round 1): a departed track with no media
+- `occupancy-media.heavy.spec.ts` (fix round 1): a departed track with no media
   gets the ring still, one with media never cuts the ring; a failing ask
   warns once per camera until one succeeds.
 - `recorded-footage-one-shot.spec.ts`:

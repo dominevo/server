@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The notification centre can move its rules, summaries, alarm lists and mutes from one device to another
+### Changed
+
+- The package's slow specs moved to the heavy test lane and its suite shares modules between spec files; no change for operators.
 
 ## [0.1.71] - 2026-12-17
 

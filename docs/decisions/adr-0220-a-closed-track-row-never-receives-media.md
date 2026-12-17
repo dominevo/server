@@ -82,7 +82,7 @@ the log line and gates nothing.
 
 ## Enforcement
 
-`__tests__/closed-row-best-media.spec.ts` boots the real addon, closes a row
+`__tests__/closed-row-best-media.heavy.spec.ts` boots the real addon, closes a row
 under a live tracker and asserts the persisted media rows do not move — the
 wiring, not the decision (removing the gate turns it red). The decision and its
 sampling have their own unit spec, and `store/__tests__/track-store-closed-rows.spec.ts`
@@ -98,7 +98,7 @@ frame-level closed-id filter (review R1): right after `processor.process()`
 the frame path removes every id the store already closed from the frame's
 result, so on an ordinary drop frame a closed id never reaches
 `buildSnapshotTargets` at all, and disabling the gate there stays green. The
-booted test that pins the FIRST layer is `closed-row-best-media.spec.ts`'s
+booted test that pins the FIRST layer is `closed-row-best-media.heavy.spec.ts`'s
 "stays green with D220's OWN media gate disabled" case (the gate spied to
 never refuse; removing the upstream filter turns it red). The D220 call site
 still guards one window the filter cannot: a TTL close landing between the

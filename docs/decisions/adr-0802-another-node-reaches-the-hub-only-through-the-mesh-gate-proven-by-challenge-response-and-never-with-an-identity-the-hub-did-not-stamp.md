@@ -86,7 +86,7 @@ Moleculer reports and bound to a proof by `MeshAuthenticator`:
 
 ## Enforcement
 
-- `mesh-access.integration.spec.ts` (real brokers): `keychain-admin.reveal`
+- `mesh-access.integration.heavy.spec.ts` (real brokers): `keychain-admin.reveal`
   with a forged `caller` is unreachable — directly and through `$hub-cap-fwd`,
   from an unregistered node and from an authenticated one; an unregistered node
   is refused in `enforced`; a captured join cannot be replayed; `$process` is
@@ -101,7 +101,7 @@ Moleculer reports and bound to a proof by `MeshAuthenticator`:
 - `hub-cap-forward.spec.ts`: the forward service drops `args.caller` alone.
 - `core-cap-bridge.spec.ts`: `repl` not bridged; `node:<id>` vs `mesh`;
   `logs` refused to another node.
-- `agent-mesh-authenticator.spec.ts` / `agent-mesh-access.integration.spec.ts`:
+- `agent-mesh-authenticator.spec.ts` / `agent-mesh-access.integration.heavy.spec.ts`:
   an unauthenticated peer is refused on the agent; the hub is served only after
   mutual join; a forged `caller` is stripped; `$process.list` stays reachable
   from the authenticated hub.

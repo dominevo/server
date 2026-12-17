@@ -57,5 +57,5 @@ filter at all — they would have been a family with nothing to configure.
 
 `rule-health.spec.ts` (each reason once, an unanswered read raises and clears
 nothing, repair once), `rule-health-center.spec.ts` (through the real centre's
-reload tick), `alerts.addon.spec.ts` (the in-app card and its close), and
+reload tick), `alerts.addon.heavy.spec.ts` (the in-app card and its close), and
 `system-event-intake.spec.ts` (the kinds and the sentence per reason).

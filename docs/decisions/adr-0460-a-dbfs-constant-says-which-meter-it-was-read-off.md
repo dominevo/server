@@ -254,7 +254,7 @@ and watching the implementation fail it; each changed the implementation.
 **Three reds were RE-ANCHORED rather than fixed**, and the reason is the same
 each time: the assertion had pinned a number read off the broken meter.
 `toBeLessThanOrEqual(-55)` in `audio-condition.spec.ts` and the literal `-55`
-in `NotificationRuleConditions.spec.tsx` / `NotificationRules.spec.tsx` were
+in `NotificationRuleConditions.spec.tsx` / `NotificationRules.heavy.spec.tsx` were
 green on the defect and went red on the fix. The property those tests exist for
 — "the editor seeds whatever the shared constant offers", "the offered floor
 sits at the quiet end of the band where crying lives" — survives the scale

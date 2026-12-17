@@ -102,7 +102,7 @@ memory fix.
 
 `runner-native-allocator.spec.ts` pins the resolution rules, including that
 `MALLOC_ARENA_MAX` and `VIPS_CONCURRENCY` are present or absent together.
-`addon-runner.spec.ts` pins that the spawn path applies them.
+`addon-runner.heavy.spec.ts` pins that the spawn path applies them.
 `manifest-heap-ceilings.spec.ts` pins each media-path ceiling to the measurement
 it came from and fails on any `maxOldSpaceMb: 0`. The live check is the spawn log
 line, which now carries `arenas=` and `vips=` next to the heap flags.

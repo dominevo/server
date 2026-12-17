@@ -113,7 +113,7 @@ that cut a region, because `frame: 'cropped'` would resolve nothing and
 
 ## Enforcement
 
-`audio-rule-media.spec.ts` drives the real `NotificationCenter` end to end for
+`audio-rule-media.heavy.spec.ts` drives the real `NotificationCenter` end to end for
 both D157 modes and the legacy trigger, and pins each decision above: that the
 frame is resolved through the ordinary owner lookup (removing the `trackId`
 spread turns three tests red), that a refusing camera costs the picture and not

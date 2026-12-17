@@ -87,7 +87,7 @@ rethrows. `segment-writer-spawn-error.spec.ts` and
 `export-engine-spawn-error.spec.ts` drive a real `EventEmitter` child (the only
 fake with Node's "unhandled `'error'` throws" semantics) and assert the emit
 does not throw AND that a retry is scheduled / the export fails.
-`process-service-breaker-event.spec.ts` crashes a runner five times through the
+`process-service-breaker-event.heavy.spec.ts` crashes a runner five times through the
 real `CrashSupervisor` and asserts exactly one `addon.runner-failed`.
 `scripts/check-nc-system-filter-scope.ts` covers the new kind's filter scope
 automatically (it iterates every kind x filter pair).

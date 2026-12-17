@@ -21,12 +21,12 @@ applies-to:
   - packages/addon-post-analysis/src/notification-center/grouping-guard.ts
   - packages/addon-post-analysis/src/notification-center/clip-retention-ask.ts
   - packages/addon-post-analysis/src/notification-center/occupancy-dry-run.ts
-  - packages/addon-post-analysis/src/notification-center/__tests__/occupancy-media.spec.ts
+  - packages/addon-post-analysis/src/notification-center/__tests__/occupancy-media.heavy.spec.ts
   - packages/addon-post-analysis/src/notification-center/rule-ai.ts
   - packages/addon-post-analysis/src/notification-center/__tests__/rule-engine-scene-gate.spec.ts
   - packages/addon-post-analysis/src/notification-center/rule-test-plan.ts
   - packages/addon-post-analysis/src/notification-center/__tests__/scene-state-cache.spec.ts
-  - packages/addon-post-analysis/src/notification-center/__tests__/snooze-does-not-suppress-actions.spec.ts
+  - packages/addon-post-analysis/src/notification-center/__tests__/snooze-does-not-suppress-actions.heavy.spec.ts
   - packages/addon-post-analysis/src/notification-center/snooze-exempt.ts
   - packages/addon-post-analysis/src/notification-center/still-shelf.ts
   - packages/addon-post-analysis/src/notification-center/summary/summary-rule.ts
@@ -424,7 +424,7 @@ marker track` warn: that line is gated on the `device-event` SUBJECT KIND, and
 occupancy carries its own kind (`occupancy-event`) all the way to
 `buildEntries`, which lands it as a `device-event` outbox row. Widening that gate
 to the delivery would make every empty-zone edge report a defect;
-`occupancy-media.spec.ts` pins both directions.
+`occupancy-media.heavy.spec.ts` pins both directions.
 
 #### …and an emptied scope falls back to a PHOTOGRAPH ([D178](../decisions/adr-0178-an-absent-subject-is-photographed-once-by-one-shelf.md), 2026-08-18)
 
@@ -2306,7 +2306,7 @@ and never widens what a window may silence.
 **A snooze suppresses the notification and nothing else.** `runRuleActions`
 fires at match time, in the centre; the gate is in `NcDispatcher.deliver`. A
 window does not stop a gate opening or an alarm arming, exactly as a cooldown
-does not (`snooze-does-not-suppress-actions.spec.ts` pins it on the real
+does not (`snooze-does-not-suppress-actions.heavy.spec.ts` pins it on the real
 centre). Moving the gate up to `evaluateAndEnqueue` would look like an
 optimisation and would quietly disarm the installation for the length of the
 window.

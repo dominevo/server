@@ -170,7 +170,7 @@ queued behind something that holds the recorder for minutes (a timelapse).
   - Each test is red with its guard removed.
   - `recorded-clip.spec.ts` asserts cancel-then-delete, and is red without
     the cancel.
-- `dispatcher.spec.ts` checks that an ungrouped notification has no `tag`. It
+- `dispatcher.heavy.spec.ts` checks that an ungrouped notification has no `tag`. It
   was red before the change.
 - `track-grouping.spec.ts` checks that group revisions share one tag.
 

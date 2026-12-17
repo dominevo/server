@@ -198,7 +198,7 @@ produce `OVER RSS BUDGET` with that budget, below it must stay silent. Disarming
 comparison in `heap-watch` (`rssMb > budgetMb` → `'within'`) the nine firing assertions
 turn red and those on the manifests stay green — i.e. they measure
 the alarm, not the JSON. The **maximum among co-located** stays proven by the fixture case
-in `addon-runner.spec.ts` (512 vs 3,103 → 3,103, red if `Math.max`
+in `addon-runner.heavy.spec.ts` (512 vs 3,103 → 3,103, red if `Math.max`
 becomes `Math.min`): **no group that ships today has two members that
 declare different numbers**, so the real manifests cannot tell max
 from min. What the real manifests prove is the complementary half — the

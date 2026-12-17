@@ -63,7 +63,7 @@ first-login detour remains the place the operator is made to change it.
 
 ## Enforcement
 
-`packages/system/src/auth/__tests__/admin-password-seed.spec.ts` boots a real
+`packages/system/src/auth/__tests__/admin-password-seed.heavy.spec.ts` boots a real
 `UserManager` + `AuthManager` (bcrypt) twice over one users table, changes the
 password between boots the way the UI does, and requires it to survive; it fails
 against the previous `ensureAdminExists`. It also covers the one-shot trigger

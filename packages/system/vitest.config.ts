@@ -21,6 +21,13 @@ export default mergeConfig(
     },
     test: {
       ...vitestWorkers(),
+      // Forks, not threads: the fast set (the 45 specs over ~2 s of their own run now live
+      // in `*.heavy.spec.ts`, `npm run test:heavy`) still segfaults the process under
+      // threads (exit 139, planning#1327), so the worker must be a separate process.
+      // `isolate: false` runs the suite in ~88 s instead of ~257 s but leaks process-wide
+      // singletons between files (a different 3-6 files fail each run: mesh identity, hwaccel
+      // cache, child-process registries) — it needs those specs cleaned first.
+      pool: 'forks',
       exclude: [
         ...configDefaults.exclude,
         '**/*.cluster.spec.ts',

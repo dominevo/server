@@ -44,6 +44,6 @@ TCP handshake once the agent has dialed the address it heard.
 
 ## Enforcement
 
-`broker-factory.spec.ts`: the hub announces with an empty namespace and no
+`broker-factory.heavy.spec.ts`: the hub announces with an empty namespace and no
 limit; an agent in discovery mode is limited to 3 packets; an agent with an
 address has UDP off.

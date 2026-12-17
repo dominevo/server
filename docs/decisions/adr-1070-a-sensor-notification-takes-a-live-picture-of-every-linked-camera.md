@@ -48,5 +48,5 @@ trusted to mean a forced capture wakes nothing.
 
 ## Enforcement
 
-`linked-stills.spec.ts`: a cached frame is never attached when the live capture
+`linked-stills.heavy.spec.ts`: a cached frame is never attached when the live capture
 succeeds; failure paths name `liveFailure`.

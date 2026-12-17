@@ -43,7 +43,7 @@ their rule for every caller without a named principal.
 
 ## Enforcement
 
-Specs: `linked-stills.spec.ts` (force only for a sleeping camera whose set allows it, the
-gap, the bound, no force for a waking camera), `sensor-linked-evaluation.spec.ts` (the flag
+Specs: `linked-stills.heavy.spec.ts` (force only for a sleeping camera whose set allows it, the
+gap, the bound, no force for a waking camera), `sensor-linked-evaluation.heavy.spec.ts` (the flag
 follows the rules), `dispatcher-still-rescue.spec.ts` and `grouped-mosaic.spec.ts` (the
 wait). No guard.

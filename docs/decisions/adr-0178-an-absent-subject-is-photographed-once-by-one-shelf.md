@@ -84,14 +84,14 @@ of subject kinds.
   `the camera did not answer the <trigger> still — this notification ships
   text-only` (warn, `tags: { deviceId }`).
 - A node with no snapshot cap wired keeps the old behaviour exactly — text-only,
-  and `occupancy-media.spec.ts` still pins that state.
+  and `occupancy-media.heavy.spec.ts` still pins that state.
 - The shelf now has two callers, so its ceilings (`MAX_CAPTURES`, the reuse
   window) are shared. They were sized for "every camera on the hub triggers once
   inside one TTL", which the addition does not change.
 
 ## Enforcement
 
-`occupancy-media.spec.ts` and `audio-rule-media.spec.ts`, both against the LIVE
+`occupancy-media.heavy.spec.ts` and `audio-rule-media.heavy.spec.ts`, both against the LIVE
 centre: the discriminating assertions are that the subject names an `nc-still:`
 owner and that the frame never came out of `getMediaForOwner`. Three negative
 controls pin the gate — an edge that owns a member track, an edge no enabled rule

@@ -87,7 +87,7 @@ When the engine is isolated, ConfigManager does not get an `ISettingsStore`.
 - `packages/system/src/builtins/sqlite-storage/__tests__/settings-door-view.spec.ts`
   — an awaiting door looks like a timer; runtime state round-trips without
   `ISettingsStore`.
-- `packages/system/src/kernel/__tests__/moleculer/addon-runner.spec.ts` —
+- `packages/system/src/kernel/__tests__/moleculer/addon-runner.heavy.spec.ts` —
   sqlite-settings with isolate is in the runner plan.
 
 ## Amendment, 2026-09-29 — the `{}` fallback was the defect ([D675](adr-0675-a-settings-read-that-cannot-ask-the-store-refuses-and-the-store-never-answers-for-env-owned-auth.md))

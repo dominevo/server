@@ -59,4 +59,4 @@ hosting an unsupported addon counts as running in the boot check.
 `hub-spawn-plan.spec.ts` (real registry, real package files: every addon is in the
 spawned roster, one alert with both versions, the resolve edge, the boot check),
 `stale-addon-gate.spec.ts` (the agent path), `unsupported-addon-tracker.spec.ts`
-and `alerts.addon.spec.ts`.
+and `alerts.addon.heavy.spec.ts`.

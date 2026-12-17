@@ -120,4 +120,4 @@ one thing, or a way to break the rule it was editing.
   scene enums and to every boolean reader's words.
 - Admin: `notification-condition-layout.spec.ts`, `rule-condition-scopes.spec.ts`,
   `zone-scope-items.spec.ts`, `rule-devices-show-all.spec.tsx` and the D690
-  blocks of `NotificationRules.spec.tsx` / `NotificationRuleConditions.spec.tsx`.
+  blocks of `NotificationRules.heavy.spec.tsx` / `NotificationRuleConditions.spec.tsx`.

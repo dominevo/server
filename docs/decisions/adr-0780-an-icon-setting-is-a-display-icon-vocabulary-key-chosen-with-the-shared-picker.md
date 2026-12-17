@@ -56,7 +56,7 @@ carried whole to an admin so an untouched save writes the stored value back.
 
 `config-form-icon-field.test.tsx` (picker rendered, key written, clear →
 default, out-of-vocabulary → default glyph, inside an editable-array row),
-`primary-login-methods.spec.tsx` (the button draws the key, falls back to
+`primary-login-methods.heavy.spec.tsx` (the button draws the key, falls back to
 shield-check), the D780 cases in `auth-oidc.addon.spec.ts` and
 `auth-magic-link.addon.spec.ts`, `config-form-array-secret.test.tsx` and
 `oidc-client-secret-redaction.spec.ts` (the secret is masked, round-trips as

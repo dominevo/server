@@ -245,7 +245,7 @@ files.**
     the `journal_mode` switch);
   - an `integrity_check` failure is refused as `integrity`, and a count or
     table mismatch as `row-count` (each red with its gate removed).
-- `…/__tests__/sqlite-snapshot-under-concurrent-writes.spec.ts` runs the REAL
+- `…/__tests__/sqlite-snapshot-under-concurrent-writes.heavy.spec.ts` runs the REAL
   snapshot worker and the REAL checkpoint worker while a writer commits
   transfers the whole time: once on another connection in the owning
   process, once from a child process (`support/transfer-writer.mjs`). Every

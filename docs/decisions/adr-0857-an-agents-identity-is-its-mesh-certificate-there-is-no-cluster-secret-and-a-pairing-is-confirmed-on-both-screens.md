@@ -246,7 +246,7 @@ only); replaces the two gates with the stateless certificate gates.
 | step 2 | step 1, no secret | yes | yes |
 | step 2 | OLD agent | yes | **no** — why step 1 reaches every node first |
 
-Both halves are specs (`rollout-matrix.integration.spec.ts` in step 1; the step-2 spec of the same name
+Both halves are specs (`rollout-matrix.integration.heavy.spec.ts` in step 1; the step-2 spec of the same name
 emulates the step-1 agent's observable moves against the real removal hub). Operator order: (1) publish
 and apply step 1, hub then each agent through the hub; (2) check every node runs step 1 and holds its
 capabilities (`nodes.topology`); (3) publish and apply step 2 the same way; (4) ONLY THEN the manual
@@ -272,9 +272,9 @@ step 1 unlocks its page from its own machine until step 2 (the step-1 hub still 
 
 ## Enforcement
 
-Specs: `mesh-mtls/__tests__/peer-identity.spec.ts` (real TLS: valid, unknown
-CA, wrong CN, revoked), `mesh-access.integration.spec.ts` and
-`agent-mesh-access.integration.spec.ts` (gates over real brokers, old-agent
+Specs: `mesh-mtls/__tests__/peer-identity.heavy.spec.ts` (real TLS: valid, unknown
+CA, wrong CN, revoked), `mesh-access.integration.heavy.spec.ts` and
+`agent-mesh-access.integration.heavy.spec.ts` (gates over real brokers, old-agent
 messages ignored), `pairing.spec.ts` (happy path, either order, substituting
 man in the middle, local-confirmation gate, proof binding, expiry, refusal while
 pending/paired, three wrong codes), `agent-pairing-routes.spec.ts` (real HTTP),

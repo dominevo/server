@@ -85,4 +85,4 @@ discards it already.
 
 `battery-stream-health.spec.ts` (sleep emits nothing; demanded wake timeout, awake
 connection error, unreachable; main+sub is ONE event; mains unchanged),
-`stream-health-policy.spec.ts`, `stream-health-gate.spec.ts`, `alerts.addon.spec.ts`.
+`stream-health-policy.spec.ts`, `stream-health-gate.spec.ts`, `alerts.addon.heavy.spec.ts`.

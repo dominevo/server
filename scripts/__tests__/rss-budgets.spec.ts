@@ -25,7 +25,7 @@
  * and asking it per-package is how a group ends up half-declared.
  *
  * The co-located MAX rule itself is NOT re-implemented here. It is proved in
- * `packages/system/src/kernel/__tests__/moleculer/addon-runner.spec.ts`, which
+ * `packages/system/src/kernel/__tests__/moleculer/addon-runner.heavy.spec.ts`, which
  * drives `$process.spawnRunner` and reads the env var the child actually gets —
  * with fixtures for the MAX (no shipped group has two members declaring
  * different numbers, so the real manifests cannot distinguish max from min) and

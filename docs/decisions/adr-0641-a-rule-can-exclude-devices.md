@@ -114,7 +114,7 @@ with no "Group by".
 - `rule-scope-model.spec.ts` (derive, switch, save projection, legacy both),
   pinned byte-identical with the viewer's copy by
   `scripts/check-device-selection-in-sync.ts`; `notification-rule-scope.spec.tsx`
-  and `NotificationRules.spec.tsx` for the admin field and its wiring.
+  and `NotificationRules.heavy.spec.tsx` for the admin field and its wiring.
 - `scripts/check-nc-mirrors-in-sync.ts` and
   `scripts/check-viewer-condition-mirror.ts` fail until the viewer mirrors it,
   and again once it does, until the allowances are deleted.
