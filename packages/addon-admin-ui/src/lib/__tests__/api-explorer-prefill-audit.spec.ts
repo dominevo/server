@@ -67,6 +67,8 @@ const REFINED: ReadonlySet<string> = new Set([
   'lock-guest-access.createGuestAccess',
   // The crop side is an exclusive minimum (above 0); the seed 0 does not pass it.
   'artifacts.derive',
+  // The artifact id is a pattern; an empty string does not pass it.
+  'notification-groups.setImage',
 ])
 
 interface AuditResult {
