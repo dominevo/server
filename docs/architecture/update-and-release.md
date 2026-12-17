@@ -1504,7 +1504,7 @@ static job keeps an 8 GB heap (`NODE_OPTIONS=--max-old-space-size=8192`).
 `NPM_TOKEN` secret is wired into that job alone, and `scripts/publish.sh` (still
 reachable as `npm run publish`) is a local escape hatch, not the route.
 
-- **Affected detection** compares against the last `publish-*` tag.
+- **Affected detection** compares each package against ITS OWN last publish: the newest `chore: publish packages` bump commit that touched its `package.json` (`scripts/ci/publish-base.mjs`; never published = every file). A forced run pushes a `publish-*` tag too, but moves no other package's base, so it cannot hide their unpublished changes (planning#1328). Selection, the changelog gate and `npm run publish:preflight` (which lists the unpublished packages) share that one implementation and one exclusion rule (changelog, README, specs select nothing).
 - **A changed package says so in its CHANGELOG.** `scripts/check-changelog-unreleased.ts`
   runs before the bump, with the same base tag, and fails the run when a package
   whose own files changed (not its specs, README or CHANGELOG) has nothing under

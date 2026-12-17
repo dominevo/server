@@ -53,7 +53,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-catalog-per-device-isolation.ts` | NO PER-DEVICE FAILURE MAY ABORT A FLEET-WIDE CATALOG BUILD. |
 | `scripts/check-catalogs.ts` | The hub-side translation catalogs are whole (D863, D1111). |
 | `scripts/check-cgroup-path-single-owner.ts` | A cgroup path is RESOLVED, never written down. |
-| `scripts/check-changelog-unreleased.ts` | A published package whose own files changed since the last `publish-*` tag must have at least one entry under `## [Unreleased]` in its CHANGELOG.md. |
+| `scripts/check-changelog-unreleased.ts` | A published package whose own files changed since THAT PACKAGE was last published must have at least one entry under `## [Unreleased]` in its CHANGELOG.md. |
 | `scripts/check-ci-baselines.ts` | Pinned-debt guard — lets CI enforce a check the repository does not yet pass. |
 | `scripts/check-claimed-get-status.ts` | GUARD: every entry that resolves a cap call by name asks the claim authority first (D663, ruling S3). |
 | `scripts/check-clip-crop-single-owner.ts` | Crop-derivation guard — the rectangle fed to an enrichment step is derived in exactly ONE place, and only the runner cuts it. |

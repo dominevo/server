@@ -36,8 +36,8 @@ git log --oneline origin/main..HEAD    # MUST be empty before triggering
 ```
 
 **Check the changelogs exactly as CI will — REQUIRED before every dispatch.**
-The job's first gate refuses any package changed since the newest `publish-*`
-tag ON ORIGIN without an `[Unreleased]` line; three runs went red on it after
+The job's first gate refuses any package changed since ITS OWN last publish (the bump commit, `scripts/ci/publish-base.mjs`; a forced run's tag does not move it)
+ON ORIGIN without an `[Unreleased]` line; three runs went red on it after
 dispatch (planning#1143). `npm run publish:preflight` runs that very script
 (`scripts/check-changelog-unreleased.ts`, not a copy) in a throwaway checkout of
 `origin/main`, the tree the workflow builds, with origin's tags fetched first.
@@ -81,14 +81,14 @@ it is operator-only (D704).
 | input | default | meaning |
 | --- | --- | --- |
 | `bump` | `patch` | `patch` / `minor` / `major` |
-| `scope` | `affected` | `affected` (changed since the last `publish-*` tag), `all`, or `forced` (ONLY `force_packages`: no detection, no bundle or server-closure cascade; refused when empty. The viewer release uses it for the orchestrator) |
+| `scope` | `affected` | `affected` (changed since each package's own last publish bump commit), `all`, or `forced` (ONLY `force_packages`: no detection, no bundle or server-closure cascade; refused when empty. The viewer release uses it for the orchestrator) |
 | `include_dependents` | `false` | OFF = only packages whose OWN files changed. ON = the full nx-affected cascade — only for a deliberate change that must propagate to every dependent |
 | `force_packages` | `""` | comma-separated extras, always published (not demoted to a bundle candidate) |
 | `exact_version` | `""` | pin every selected package to one version (restart a line) |
 | `dry_run` | `false` | build, print the final set and each output decision, do not bump or publish |
 
 **Changelog gate.** Before the bump the job runs
-`scripts/check-changelog-unreleased.ts` against the last `publish-*` tag: a
+`scripts/check-changelog-unreleased.ts` against each package's own last publish bump commit: a
 package whose own files changed (specs, README and CHANGELOG themselves do not
 count) needs at least one line under `## [Unreleased]`, or the run fails with the
 package list and the `npm run changelog:add -- <package> "<line>"` command to
