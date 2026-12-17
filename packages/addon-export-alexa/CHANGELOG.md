@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-12-17
+
 ### Changed
 
 - Echo live view: the stream notes now match the paced keyframe re-send (no behaviour change in this addon).

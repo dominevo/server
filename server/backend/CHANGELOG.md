@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.169] - 2026-12-17
+
 ### Changed
 
 - The device-history API gains recordCapSamples (a device records a trail of past readings at their own times); a personal-device report carries a batch of locations.
