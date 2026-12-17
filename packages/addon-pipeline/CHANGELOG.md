@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.24] - 2026-12-17
+
 ### Changed
 
 - Talk from a watch: a session now lasts up to 10 minutes, and a camera's stuck talking flag is waited out for 10 min 30 s before it is ignored.
