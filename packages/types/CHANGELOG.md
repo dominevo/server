@@ -10,6 +10,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The notification-groups capability gains the group look-image methods (upload ticket, https import, crop, preset, clear)
+- The media-player capability can carry a cast load (start position, subtitles, audio track, title and image) and report the formats a player accepts
+- The media-player capability can carry a cast load (start position, subtitles, audio track, title and image) and report the formats a player accepts; the subtitle track type is exported
+- media-player: the accepted-formats schema and type are exported
+- A new media-cast capability: start a library item on a media-player device and follow it
+- Media-player status gains idleReason (why an idle receiver went idle); media-cast refuses audio-track and receiver-unavailable
 
 ## [0.1.105] - 2026-12-17
 
@@ -18,11 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A personal-device report carries locations, a batch of 1 to 500 fixes, instead of one location; device-history gains recordCapSamples
 - An action now has a run mode like an automation (default: a new run interrupts the one in flight) and any numeric step input can be bound to a number variable of the action; waits take a unit
 - Added the notification-groups capability: post to a notifier group, read its post history, and a catalogue of look presets
-- The media-player capability can carry a cast load (start position, subtitles, audio track, title and image) and report the formats a player accepts
-- The media-player capability can carry a cast load (start position, subtitles, audio track, title and image) and report the formats a player accepts; the subtitle track type is exported
-- media-player: the accepted-formats schema and type are exported
-- A new media-cast capability: start a library item on a media-player device and follow it
-- Media-player status gains idleReason (why an idle receiver went idle); media-cast refuses audio-track and receiver-unavailable
 
 ## [0.1.104] - 2026-12-17
 
