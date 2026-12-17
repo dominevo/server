@@ -1,0 +1,248 @@
+import {
+  type Composition,
+  type CompositionSourceRef,
+  type CoreBlock,
+  createRecordsAccess,
+  type DeviceRepointResult,
+} from '@dominevo/types'
+import { describe, expect, it } from 'vitest'
+import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
+import { ActionsStore } from '../actions-store.js'
+import { createCoreBlocksRemovalHook, memoryComposedDevices } from '../device-removal.js'
+import { coreBlocksRecordKinds } from '../record-kinds.js'
+import { compositionRepointFate, repointStepDeviceIds } from '../repoint-references.js'
+import { block, HOST_REF, logger, METER_REF } from './cap-links-fixtures.js'
+
+const FROM = 32
+const TO = 40
+const TO_REF: CompositionSourceRef = { addonId: 'provider-homeassistant', stableId: 'ha:dryer-2' }
+const REFS = new Map<number, CompositionSourceRef>([
+  [FROM, HOST_REF],
+  [TO, TO_REF],
+])
+
+/** A composition that links the meter's power-meter to the host, as a Customize link does. */
+function linked(host: CompositionSourceRef, source: CompositionSourceRef): Composition {
+  return {
+    target: { kind: 'existing', device: host },
+    features: [{ kind: 'capLink', cap: 'power-meter', linkId: 'meter-device', source }],
+  }
+}
+
+describe('compositionRepointFate', () => {
+  it('moves a source ref onto the new identity and leaves the rest', () => {
+    const fate = compositionRepointFate(linked(TO_REF, METER_REF), METER_REF, HOST_REF)
+    expect(fate.kind).toBe('rewrite')
+    if (fate.kind !== 'rewrite') return
+    expect(fate.composition).toEqual(linked(TO_REF, HOST_REF))
+  })
+
+  it('leaves a composition that does not name the device untouched', () => {
+    expect(compositionRepointFate(linked(TO_REF, METER_REF), HOST_REF, TO_REF)).toEqual({
+      kind: 'untouched',
+    })
+  })
+
+  it('refuses a composition that carries hand-written code', () => {
+    const withCode: Composition = {
+      target: { kind: 'existing', device: HOST_REF },
+      features: [
+        {
+          kind: 'fields',
+          cap: 'power-meter',
+          fields: { power: { kind: 'code', code: 'return 1' } },
+        },
+      ],
+    }
+    expect(compositionRepointFate(withCode, HOST_REF, TO_REF).kind).toBe('hand-written')
+  })
+})
+
+describe('repointStepDeviceIds', () => {
+  it('rewrites a devices target, an else branch and a notification button, deduplicating', () => {
+    const steps = [
+      { kind: 'command', target: { kind: 'devices', ids: [FROM, TO] }, actionId: 'a.b' },
+      {
+        kind: 'if',
+        else: [{ kind: 'command', target: { kind: 'devices', ids: [FROM] }, actionId: 'a.b' }],
+      },
+      { kind: 'notify', buttons: [{ label: 'x', deviceId: FROM, actionId: 'a.b' }] },
+      { kind: 'command', target: { kind: 'devices', ids: [7] }, actionId: 'a.b' },
+    ]
+    const out = repointStepDeviceIds(steps, FROM, TO)
+    expect(out.changed).toBe(true)
+    expect(JSON.stringify(out.value)).toBe(
+      JSON.stringify([
+        { kind: 'command', target: { kind: 'devices', ids: [TO] }, actionId: 'a.b' },
+        {
+          kind: 'if',
+          else: [{ kind: 'command', target: { kind: 'devices', ids: [TO] }, actionId: 'a.b' }],
+        },
+        { kind: 'notify', buttons: [{ label: 'x', deviceId: TO, actionId: 'a.b' }] },
+        { kind: 'command', target: { kind: 'devices', ids: [7] }, actionId: 'a.b' },
+      ]),
+    )
+  })
+})
+
+async function storeWorld() {
+  const w = makeRecordsWorld()
+  await w.provider.init()
+  const records = createRecordsAccess({
+    owner: 'core-blocks',
+    transport: w.transportFor('core-blocks'),
+    secrets: null,
+  })
+  await records.declare(coreBlocksRecordKinds)
+  let clock = 1_000
+  let ids = 0
+  return new ActionsStore({
+    actions: records.kind(coreBlocksRecordKinds.actions),
+    links: records.kind(coreBlocksRecordKinds['action-links']),
+    now: () => (clock += 1),
+    newId: () => `a${(ids += 1)}`,
+  })
+}
+
+describe('ActionsStore re-pointing', () => {
+  it('rewrites the step targets on a real run and writes nothing on a dry run', async () => {
+    const store = await storeWorld()
+    const made = await store.create({
+      name: 'press',
+      steps: [
+        { kind: 'command', target: { kind: 'devices', ids: [FROM] }, actionId: 'button.press' },
+      ],
+    })
+    const dry = await store.repointStepDevices(FROM, TO, true)
+    expect(dry.map((r) => r.outcome)).toEqual(['would-repoint'])
+    expect(JSON.stringify((await store.get(made.id))?.steps)).toContain(`[${FROM}]`)
+
+    const real = await store.repointStepDevices(FROM, TO, false)
+    expect(real.map((r) => [r.actionId, r.outcome])).toEqual([[made.id, 'repointed']])
+    expect(JSON.stringify((await store.get(made.id))?.steps)).toContain(`[${TO}]`)
+    expect(await store.repointStepDevices(FROM, TO, false)).toEqual([])
+  })
+
+  it('moves the camera links onto the target, merged with the ones it has', async () => {
+    const store = await storeWorld()
+    await store.setLinks(FROM, ['internal:x', 'internal:shared'], 0)
+    await store.setLinks(TO, ['internal:shared', 'internal:own'], 0)
+    expect(await store.repointLinks(FROM, TO, true)).toEqual({ outcome: 'would-repoint', moved: 1 })
+    expect(await store.linksOf(TO)).toEqual(['internal:shared', 'internal:own'])
+
+    expect(await store.repointLinks(FROM, TO, false)).toEqual({ outcome: 'repointed', moved: 1 })
+    expect(await store.linksOf(TO)).toEqual(['internal:shared', 'internal:own', 'internal:x'])
+    expect(await store.repointLinks(99, TO, false)).toBeNull()
+  })
+})
+
+function hookWorld(blocks: CoreBlock[], opts: { refuse?: string } = {}) {
+  const writes: Array<{ blockId: string; composition: Composition }> = []
+  const calls: string[] = []
+  const hook = createCoreBlocksRemovalHook({
+    blocks: () => blocks,
+    composed: memoryComposedDevices(new Map()),
+    removeBlock: async () => {},
+    retireClaims: async () => {},
+    saveCode: async () => {},
+    refOfDevice: async (id) => REFS.get(id) ?? null,
+    rewriteComposition: async (b, composition) => {
+      if (opts.refuse !== undefined) throw new Error(opts.refuse)
+      writes.push({ blockId: b.id, composition })
+    },
+    actions: {
+      repointStepDevices: async (_f, _t, dryRun) => {
+        calls.push(`steps:${dryRun}`)
+        return [
+          { actionId: 'internal:a1', name: 'press', outcome: 'repointed', detail: 'steps' },
+          { actionId: 'internal:a2', name: 'odd', outcome: 'unreadable', detail: 'bad steps' },
+        ]
+      },
+      repointLinks: async (_f, _t, dryRun) => {
+        calls.push(`links:${dryRun}`)
+        return { outcome: 'repointed', moved: 2 }
+      },
+    },
+    logger: logger(),
+  })
+  const run = async (dryRun: boolean): Promise<DeviceRepointResult | undefined> =>
+    hook.repointDeviceReferences?.({ fromDeviceId: FROM, toDeviceId: TO, dryRun })
+  return { run, writes, calls }
+}
+
+describe('core-blocks re-points compositions and actions', () => {
+  it('rewrites a composition naming the device and reports the actions', async () => {
+    const w = hookWorld([
+      block('c1', linked(HOST_REF, METER_REF)),
+      block('c2', linked(TO_REF, METER_REF)),
+    ])
+    const result = await w.run(false)
+    expect(w.writes).toEqual([{ blockId: 'c1', composition: linked(TO_REF, METER_REF) }])
+    expect(result?.references.map((r) => [r.kind, r.refId, r.outcome])).toEqual([
+      ['composition', 'c1', 'repointed'],
+      ['action', 'internal:a1', 'repointed'],
+      ['action', 'internal:a2', 'cannot-repoint'],
+      ['action', `links:${FROM}`, 'repointed'],
+    ])
+  })
+
+  it('a dry run writes no composition and asks the actions for a dry run', async () => {
+    const w = hookWorld([block('c1', linked(HOST_REF, METER_REF))])
+    const result = await w.run(true)
+    expect(w.writes).toEqual([])
+    expect(w.calls).toEqual(['steps:true', 'links:true'])
+    expect(result?.references[0]?.outcome).toBe('would-repoint')
+  })
+
+  it('a composition the composition API refuses is cannot-repoint with its reason', async () => {
+    const w = hookWorld([block('c1', linked(HOST_REF, METER_REF))], {
+      refuse: 'target already composed',
+    })
+    const result = await w.run(false)
+    expect(result?.references[0]).toMatchObject({
+      refId: 'c1',
+      outcome: 'cannot-repoint',
+      detail: 'target already composed',
+    })
+  })
+
+  it('a hand-written composition is cannot-repoint and is not written', async () => {
+    const hand: Composition = {
+      target: { kind: 'existing', device: HOST_REF },
+      features: [
+        {
+          kind: 'fields',
+          cap: 'power-meter',
+          fields: { power: { kind: 'code', code: 'return 1' } },
+        },
+      ],
+    }
+    const w = hookWorld([block('c1', hand)])
+    const result = await w.run(false)
+    expect(w.writes).toEqual([])
+    expect(result?.references[0]).toMatchObject({ refId: 'c1', outcome: 'cannot-repoint' })
+  })
+
+  it('a device with no identity row answers failed, never an empty ok', async () => {
+    const hook = createCoreBlocksRemovalHook({
+      blocks: () => [],
+      composed: memoryComposedDevices(new Map()),
+      removeBlock: async () => {},
+      retireClaims: async () => {},
+      saveCode: async () => {},
+      refOfDevice: async () => null,
+      rewriteComposition: async () => {},
+      actions: {
+        repointStepDevices: async () => [],
+        repointLinks: async () => null,
+      },
+      logger: logger(),
+    })
+    const result = await hook.repointDeviceReferences?.({
+      fromDeviceId: FROM,
+      toDeviceId: TO,
+      dryRun: true,
+    })
+    expect(result?.read).toBe('failed')
+  })
+})

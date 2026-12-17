@@ -12,94 +12,109 @@
 import { randomUUID } from 'node:crypto'
 import * as path from 'node:path'
 import {
-  armRemovalReconcile,
-  deviceRemovalHookCapability,
-  type IDeviceRemovalHookProvider,
   type AddonApi,
   ALL_CAPABILITY_DEFINITIONS,
+  actionSourceCapability,
+  actionsCapability,
+  aiActionsCapability,
+  armRemovalReconcile,
   BaseAddon,
   buildCapabilityLookup,
-  topLevelFieldsOf,
-  type ConfigUISchema,
   COMPOSER_ADDON_ID,
   CORE_BLOCKS_ADDON_ID,
   type CompositionSourceRef,
+  type ConfigUISchema,
   type CoreBlock,
   type CoreBlockCompileInput,
   type CoreBlockInput,
+  climateWindowCapability,
   coreBlockComposition,
-  legacyCustomizeKindsOf,
   coreBlocksCapability,
-  resolveCoreBlockEntry,
-  integrationInstancesCapability,
-  seedInstanceOnce,
-  powerSourceCapability,
   daylightPhaseCapability,
-  siteModesCapability,
-  aiActionsCapability,
-  PHASE_RECHECK_MS,
-  timedRunCapability,
-  actionsCapability,
-  schedulersCapability,
+  deviceRemovalHookCapability,
+  EventCategory,
+  fanPresetsCapability,
+  heroLayoutCapability,
+  historyRetentionFromSettings,
   hydrateSchema,
   type IClusterBroker,
   type ICoreBlocksProvider,
+  type IDeviceRemovalHookProvider,
   type IScopedLogger,
-  normalizeCoreBlockWrite,
-  type ProviderRegistration,
-  type RecordsAccess,
-  heroLayoutCapability,
-  remoteCapability,
-  fanPresetsCapability,
-  climateWindowCapability,
-  actionSourceCapability,
+  integrationInstancesCapability,
   irLibraryCapability,
+  legacyCustomizeKindsOf,
+  normalizeCoreBlockWrite,
+  PHASE_RECHECK_MS,
+  type ProviderRegistration,
+  powerSourceCapability,
+  type RecordsAccess,
+  remoteCapability,
   remoteLayoutComponentsCapability,
+  resolveCoreBlockEntry,
+  SUPPORTED_LOCALES,
+  schedulersCapability,
+  seedInstanceOnce,
+  siteModesCapability,
   tagsCapability,
   templateCapability,
-  EventCategory,
-  historyRetentionFromSettings,
-  SUPPORTED_LOCALES,
+  timedRunCapability,
+  topLevelFieldsOf,
 } from '@dominevo/types'
+import { frameworkCatalogDropped, frameworkCatalogLookup } from '@dominevo/types/node'
 import { isRecord, parseConfirmedStateChanged } from '../shared/device-state-changed.js'
+import { KeyedSerialiser } from '../shared/serialise-per-key.js'
+import { type ActionsRuntime, buildActionsRuntime } from './actions-wiring.js'
+import { buildAutomationAiActions } from './ai-actions-wiring.js'
 import { requestAutomationRun } from './automation-run-now.js'
-import { armTimedRuns, buildTimedRunService } from './timed-run/timed-run-wiring.js'
-import { DaylightPhaseService } from './daylight/daylight-phase-service.js'
-import { SiteModesService } from './site-modes/site-modes-service.js'
-import type { TimedRunService } from './timed-run/timed-run-service.js'
+import {
+  automationTemplateInstancesOver,
+  listTemplateInstances,
+} from './automation-template-instances.js'
+import { BlockSettingsStore } from './block-settings-store.js'
+import { staleBlockRefusal } from './block-stamp.js'
 import {
   type BlockProcessHost,
   type BlockRunnerSnapshot,
   BlockSupervisor,
 } from './block-supervisor.js'
-import { staleBlockRefusal } from './block-stamp.js'
-import { KeyedSerialiser } from '../shared/serialise-per-key.js'
-import { type ActionsRuntime, buildActionsRuntime } from './actions-wiring.js'
-import {
-  armSchedulerEngine,
-  buildSchedulersRuntime,
-  hostOver,
-  type SchedulersRuntime,
-} from './scheduler/scheduler-wiring.js'
-import { actionOwner, automationOwner, schedulerOwner } from './runs-ledger.js'
-import { IrLibraryService } from './ir-library/ir-library-service.js'
-import { RemoteComponentsService } from './remote-components-service.js'
+import { type BlockTypeLib, loadBlockTypeDefs } from './block-type-defs.js'
+import { blocksInstanceRecordKinds, buildBlocksInstances } from './blocks-instances.js'
+import { armBlocksIntegration, reconcileBlocksIntegration } from './blocks-integration.js'
 import { CapLinksService } from './cap-links.js'
+import type { ClimateWindowService } from './climate-window-service.js'
+import { buildClimateWindowService } from './climate-window-wiring.js'
+import { type BlockTranspiler, compileBlock } from './compile-block.js'
+import {
+  buildCompositionApi,
+  type CompositionApi,
+  linkContributionDeleteRefusal,
+  linkReconcilerCaller,
+} from './composition-api.js'
+import { describeCompositionSources } from './composition-sources.js'
+import { CoreBlockStore } from './core-block-store.js'
+import { DaylightPhaseService } from './daylight/daylight-phase-service.js'
 import { createCoreBlocksRemovalHook, recordsComposedDevices } from './device-removal.js'
-import { frameworkCatalogDropped, frameworkCatalogLookup } from '@dominevo/types/node'
+import { extractSettingsSchema } from './extract-settings-schema.js'
+import { fanLinkForwardRedirect, type LinkedControlReading } from './fan-link-forward.js'
+import { buildFanPresetsRuntime, type FanPresetsRuntime } from './fan-presets-wiring.js'
 import { reportDroppedTranslations } from './hero-catalog-report.js'
 import { HeroLayoutService } from './hero-layout-service.js'
+import { IrLibraryService } from './ir-library/ir-library-service.js'
+import { LinkContributionReconciler } from './link-contributions.js'
 import { composeRedirects, LockDoorGate } from './lock-door-gate.js'
 import { type DeviceNames, doorSensorOf, seedLockDoors } from './lock-door-sensor.js'
 import { powerSourceDevicesOver, switchOptionsOf } from './power-source-devices.js'
 import {
-  PowerSourceService,
   type PowerSourceDevices,
+  PowerSourceService,
   timeoutScheduler,
 } from './power-source-service.js'
 import { fanLinkForwardRedirect, type LinkedControlReading } from './fan-link-forward.js'
 import { mediaKeysRedirect, type OwnKeyAction } from './media-keys-redirect.js'
+import { coreBlocksRecordKinds } from './record-kinds.js'
 import { remoteCallRedirect } from './remote-call-redirect.js'
+import { RemoteComponentsService } from './remote-components-service.js'
 import {
   buildRemoteRuntime,
   REMOTE_SLICE_INPUT_CAPS,
@@ -107,33 +122,19 @@ import {
   type RemoteRuntime,
   seedRemoteSlices,
 } from './remote-wiring.js'
+import { actionOwner, automationOwner, schedulerOwner } from './runs-ledger.js'
 import {
-  automationTemplateInstancesOver,
-  listTemplateInstances,
-} from './automation-template-instances.js'
-import { buildClimateWindowService } from './climate-window-wiring.js'
-import type { ClimateWindowService } from './climate-window-service.js'
-import { buildFanPresetsRuntime, type FanPresetsRuntime } from './fan-presets-wiring.js'
-import { BlockSettingsStore } from './block-settings-store.js'
-import { type BlockTypeLib, loadBlockTypeDefs } from './block-type-defs.js'
-import { armBlocksIntegration, reconcileBlocksIntegration } from './blocks-integration.js'
-import { blocksInstanceRecordKinds, buildBlocksInstances } from './blocks-instances.js'
-import { type BlockTranspiler, compileBlock } from './compile-block.js'
-import {
-  buildCompositionApi,
-  type CompositionApi,
-  linkReconcilerCaller,
-  linkContributionDeleteRefusal,
-} from './composition-api.js'
-import { LinkContributionReconciler } from './link-contributions.js'
+  armSchedulerEngine,
+  buildSchedulersRuntime,
+  hostOver,
+  type SchedulersRuntime,
+} from './scheduler/scheduler-wiring.js'
+import { SiteModesService } from './site-modes/site-modes-service.js'
 import { readComposedDeviceNames, writeComposedDeviceName } from './sync-composed-device-name.js'
-import { describeCompositionSources } from './composition-sources.js'
-import { CoreBlockStore } from './core-block-store.js'
-import { coreBlocksRecordKinds } from './record-kinds.js'
-import { buildTagsService } from './tags-wiring.js'
-import { buildAutomationAiActions } from './ai-actions-wiring.js'
 import type { TagsService } from './tags-service.js'
-import { extractSettingsSchema } from './extract-settings-schema.js'
+import { buildTagsService } from './tags-wiring.js'
+import type { TimedRunService } from './timed-run/timed-run-service.js'
+import { armTimedRuns, buildTimedRunService } from './timed-run/timed-run-wiring.js'
 
 /**
  * How often the supervisor re-reads the world.
@@ -1506,6 +1507,11 @@ export class CoreBlocksAddon extends BaseAddon {
         })
       }
     }
+    const requireRemovalApi = (): AddonApi => {
+      const api = this.ctx.api
+      if (!api) throw new Error('core-blocks: no ctx.api on this node — the device cannot be read')
+      return api
+    }
     const store = this.requireStore()
     const baseHook = createCoreBlocksRemovalHook({
       blocks: () => store.list(),
@@ -1513,6 +1519,19 @@ export class CoreBlocksAddon extends BaseAddon {
       removeBlock: (blockId, existing) => this.removeBlock(blockId, existing),
       retireClaims: (blockId) => this.retireClaimsOf(blockId),
       saveCode: (blockId, code) => this.saveGeneratedCode(blockId, code),
+      refOfDevice: async (deviceId) => {
+        const found = await requireRemovalApi().deviceManager.getDevice.query({ deviceId })
+        return found === null ? null : { addonId: found.addonId, stableId: found.stableId }
+      },
+      rewriteComposition: async (block, composition) => {
+        await this.sharedCompositionApi().updateComposition({
+          blockId: block.id,
+          expectedUpdatedAt: block.updatedAt,
+          block: { composition },
+          caller: { userId: 'device-repoint', isAdmin: true },
+        })
+      },
+      actions: this.requireActions().store,
       logger: log,
     })
     const hook = this.withClimateWindowRemoval(baseHook)

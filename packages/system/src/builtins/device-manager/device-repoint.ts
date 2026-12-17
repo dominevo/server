@@ -56,6 +56,7 @@ export const REPOINT_REQUIRED: readonly string[] = [
   'export-alexa',
   'export-google',
   'homeassistant-export',
+  'export-onvif',
 ]
 
 export interface DeviceRepointDeps {
@@ -303,7 +304,7 @@ async function ownStores(
 }
 
 /** The addons holding per-device settings of `from`, which are cleared with it. */
-async function lostSettings(
+export async function lostSettings(
   access: SettingsScopeAccess | undefined,
   from: number,
 ): Promise<readonly string[]> {

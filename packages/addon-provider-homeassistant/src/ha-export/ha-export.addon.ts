@@ -595,6 +595,7 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
       owner: 'homeassistant-export',
       instanceNoun: 'Home Assistant connection',
       logger: this.ctx.logger,
+      names: exposedNameStoreOf(this.ctx.settings, 'homeassistant-export'),
       exposures: async () => {
         const out: ExportExposure[] = []
         for (const targetId of this.knownTargetIds()) {

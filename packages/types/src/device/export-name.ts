@@ -107,6 +107,24 @@ export async function saveExposedName(input: SaveExposedNameInput): Promise<Save
   return { changed: true, name: check.name }
 }
 
+/**
+ * Carry one instance's saved name from `from` to `to` (a re-point, planning#1204). The target's
+ * own name wins; `true` when a name was written. Throws when the store cannot be read or written.
+ */
+export async function carryExposedName(
+  store: ExposedNameStore,
+  instanceId: string,
+  from: number,
+  to: number,
+): Promise<boolean> {
+  const name = readExposedNames(await store.read(from))[instanceId]
+  if (name === undefined) return false
+  const target = await store.read(to)
+  if (readExposedNames(target)[instanceId] !== undefined) return false
+  await store.write(to, exposedNamePatch(target, instanceId, name))
+  return true
+}
+
 /** The part of `ctx.settings` an exporter's names live in (D865). */
 export interface DeviceStoreAccess {
   readDeviceStore(deviceId: number): Promise<Record<string, unknown>>

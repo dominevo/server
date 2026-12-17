@@ -22,8 +22,11 @@ import {
   COMPOSED_DEVICE_STABLE_ID_PREFIX,
   COMPOSER_ADDON_ID,
   CORE_BLOCKS_ADDON_ID,
+  type Composition,
+  type CompositionSourceRef,
   type CoreBlock,
   capUnitResolver,
+  coreBlockComposition,
   type DeviceDataEntry,
   type DeviceReference,
   type DeviceRemovedInput,
@@ -45,8 +48,10 @@ import {
   reexpandAutomationInstance,
   type UnitResolver,
 } from '@dominevo/types'
+import type { ActionsStore } from './actions-store.js'
 import { isGeneratedCode } from './automation-template-instances.js'
 import type { ComposedDeviceRowBody } from './record-kinds.js'
+import { compositionRepointFate } from './repoint-references.js'
 
 /** One composer device as a slim listing answers it. */
 export interface ComposedDeviceRow {
@@ -134,6 +139,12 @@ export interface CoreBlocksRemovalDeps {
   readonly retireClaims: (blockId: string) => Promise<void>
   /** The ordinary block update: compile gate, store, converge. */
   readonly saveCode: (blockId: string, code: string) => Promise<void>
+  /** A device's stable identity (compositions name devices by it); null when its row is gone. Throws when unreadable. */
+  readonly refOfDevice: (deviceId: number) => Promise<CompositionSourceRef | null>
+  /** One composition write, judged by the composition API (stamp checked, claims checked). */
+  readonly rewriteComposition: (block: CoreBlock, composition: Composition) => Promise<void>
+  /** The internal actions and the camera links. */
+  readonly actions: Pick<ActionsStore, 'repointStepDevices' | 'repointLinks'>
   readonly logger: IScopedLogger
   readonly units?: UnitResolver
 }
@@ -242,6 +253,116 @@ export function triggerFate(ref: LinkedRefs, deviceId: number): TriggerFate {
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
+}
+
+/** The compositions (and the Customize links stored inside them) naming `from`. */
+async function repointCompositions(
+  deps: CoreBlocksRemovalDeps,
+  from: number,
+  to: number,
+  dryRun: boolean,
+): Promise<readonly DeviceRepointedReference[]> {
+  const fromRef = await deps.refOfDevice(from)
+  if (fromRef === null)
+    throw new Error(`device ${from} has no identity row to match compositions by`)
+  const toRef = await deps.refOfDevice(to)
+  if (toRef === null)
+    throw new Error(`device ${to} has no identity row to re-point compositions to`)
+  const ownedId = await deps.composed.blockOf(from)
+  const out: DeviceRepointedReference[] = []
+  for (const block of deps.blocks()) {
+    const composition = coreBlockComposition(block)
+    if (composition === null || block.id === ownedId) continue
+    const fate = compositionRepointFate(composition, fromRef, toRef)
+    if (fate.kind === 'untouched') continue
+    const base = {
+      kind: 'composition' as const,
+      owner: CORE_BLOCKS_ADDON_ID,
+      refId: block.id,
+      label: block.name,
+    }
+    if (fate.kind === 'hand-written' || fate.kind === 'unreadable') {
+      const detail =
+        fate.kind === 'hand-written'
+          ? 'the composition carries hand-written code: re-point it yourself'
+          : fate.reason
+      deps.logger.warn('core-blocks: a composition was not re-pointed', {
+        tags: { deviceId: from },
+        meta: { blockId: block.id, to, reason: fate.kind },
+      })
+      out.push({ ...base, outcome: 'cannot-repoint', detail })
+      continue
+    }
+    if (dryRun) {
+      out.push({ ...base, outcome: 'would-repoint', detail: `device ${from} becomes ${to}` })
+      continue
+    }
+    try {
+      await deps.rewriteComposition(block, fate.composition)
+      deps.logger.info('core-blocks: a composition was re-pointed', {
+        tags: { deviceId: from },
+        meta: { blockId: block.id, to },
+      })
+      out.push({ ...base, outcome: 'repointed', detail: `device ${from} became ${to}` })
+    } catch (error: unknown) {
+      deps.logger.warn('core-blocks: a composition could not be re-pointed', {
+        tags: { deviceId: from },
+        meta: { blockId: block.id, to, error: errorText(error) },
+      })
+      out.push({ ...base, outcome: 'cannot-repoint', detail: errorText(error) })
+    }
+  }
+  return out
+}
+
+/** The internal actions whose steps name `from`, and the camera's own action links. */
+async function repointActions(
+  deps: CoreBlocksRemovalDeps,
+  from: number,
+  to: number,
+  dryRun: boolean,
+): Promise<readonly DeviceRepointedReference[]> {
+  const out: DeviceRepointedReference[] = []
+  const owner = CORE_BLOCKS_ADDON_ID
+  for (const action of await deps.actions.repointStepDevices(from, to, dryRun)) {
+    if (action.outcome === 'unreadable') {
+      deps.logger.warn('core-blocks: an action was not re-pointed', {
+        tags: { deviceId: from },
+        meta: { actionId: action.actionId, to, reason: action.detail },
+      })
+    }
+    out.push({
+      kind: 'action',
+      owner,
+      refId: action.actionId,
+      label: action.name,
+      outcome: action.outcome === 'unreadable' ? 'cannot-repoint' : action.outcome,
+      detail: action.detail,
+    })
+  }
+  const base = {
+    kind: 'action' as const,
+    owner,
+    refId: `links:${from}`,
+    label: 'the actions linked to the device',
+  }
+  try {
+    const links = await deps.actions.repointLinks(from, to, dryRun)
+    if (links !== null) {
+      out.push({
+        ...base,
+        outcome: links.outcome,
+        detail: `${links.moved} linked action(s) moved to device ${to}`,
+      })
+    }
+  } catch (error: unknown) {
+    deps.logger.warn('core-blocks: the action links could not be moved', {
+      tags: { deviceId: from },
+      meta: { to, error: errorText(error) },
+    })
+    out.push({ ...base, outcome: 'cannot-repoint', detail: errorText(error) })
+  }
+  return out
 }
 
 export function createCoreBlocksRemovalHook(
@@ -477,6 +598,8 @@ export function createCoreBlocksRemovalHook(
             references.push({ ...base, outcome: 'cannot-repoint', detail: errorText(error) })
           }
         }
+        references.push(...(await repointCompositions(deps, fromDeviceId, toDeviceId, dryRun)))
+        references.push(...(await repointActions(deps, fromDeviceId, toDeviceId, dryRun)))
       } catch (error: unknown) {
         return { read: 'failed', error: errorText(error), references: [] }
       }

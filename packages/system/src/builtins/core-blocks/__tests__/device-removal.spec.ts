@@ -109,6 +109,9 @@ function world(
       const current = blocks[at]
       if (current !== undefined) blocks[at] = { ...current, code }
     },
+    refOfDevice: async (id) => ({ addonId: 'x', stableId: `d${id}` }),
+    rewriteComposition: async () => {},
+    actions: { repointStepDevices: async () => [], repointLinks: async () => null },
     logger: log.logger,
   })
   return {
@@ -330,6 +333,9 @@ describe('core-blocks device-removal-hook', () => {
         removeBlock: async () => {},
         retireClaims: async () => {},
         saveCode: async () => {},
+        refOfDevice: async () => null,
+        rewriteComposition: async () => {},
+        actions: { repointStepDevices: async () => [], repointLinks: async () => null },
         logger: w.log.logger,
       })
       const result = await hook.describeDeviceUse?.({ deviceId: 32 })

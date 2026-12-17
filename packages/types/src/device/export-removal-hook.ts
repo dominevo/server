@@ -8,6 +8,7 @@
  * is a NEW endpoint there: every re-point carries that in its `detail`.
  */
 
+import { carryExposedName, type ExposedNameStore } from './export-name.js'
 import type {
   DeviceDataEntry,
   DeviceReference,
@@ -42,6 +43,8 @@ export interface ExportRemovalDeps {
    * Expose `to` in the instance and take `from` out. `merged` when `to` was already exposed,
    * so `from` only left.
    */
+  /** The per-device store the instances' exposed names live in; a moved exposure keeps its name. */
+  readonly names?: ExposedNameStore
   readonly move: (
     instanceId: string,
     from: number,
@@ -57,6 +60,21 @@ const IDENTITY_CHANGES =
 
 export function createExportRemovalHook(deps: ExportRemovalDeps): ExportRemovalHook {
   const labelOf = (e: ExportExposure): string => `${deps.instanceNoun} ${e.instanceName}`
+  /** Carry the instance's exposed name; a sentence for the detail when it could not be. */
+  const carryName = async (instanceId: string, from: number, to: number): Promise<string | null> => {
+    if (deps.names === undefined) return null
+    try {
+      return (await carryExposedName(deps.names, instanceId, from, to))
+        ? 'the exposed name moved with it'
+        : null
+    } catch (err: unknown) {
+      deps.logger.warn('export: exposed name NOT carried to the target', {
+        tags: { deviceId: from },
+        meta: { instanceId, to, error: String(err) },
+      })
+      return `the exposed name could not be carried: ${err instanceof Error ? err.message : String(err)}`
+    }
+  }
   const failure = (err: unknown): { read: 'failed'; error: string; references: [] } => ({
     read: 'failed',
     error: err instanceof Error ? err.message : String(err),
@@ -116,6 +134,7 @@ export function createExportRemovalHook(deps: ExportRemovalDeps): ExportRemovalH
         }
         try {
           const done = await deps.move(e.instanceId, from, to)
+          const carried = await carryName(e.instanceId, from, to)
           deps.logger.info('export: exposure re-pointed', {
             tags: { deviceId: from },
             meta: { instanceId: e.instanceId, to, merged: done.merged },
@@ -123,7 +142,7 @@ export function createExportRemovalHook(deps: ExportRemovalDeps): ExportRemovalH
           references.push({
             ...base,
             outcome: done.merged ? 'merged' : 'repointed',
-            detail: IDENTITY_CHANGES,
+            detail: carried === null ? IDENTITY_CHANGES : `${IDENTITY_CHANGES}; ${carried}`,
           })
         } catch (err: unknown) {
           deps.logger.warn('export: exposure NOT re-pointed', {

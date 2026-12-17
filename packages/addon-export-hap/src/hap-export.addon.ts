@@ -44,6 +44,7 @@ import * as path from 'node:path'
 import {
   type AddonInitResult,
   armRemovalReconcile,
+  carryExposedName,
   BaseAddon,
   type ConfigOption,
   type ConfigSectionWithValues,
@@ -770,6 +771,15 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       await this.setExposedDevices(inst, move.body.devices, move.body.keptPairings ?? [])
     } else {
       await this.exposureHandle().put({ id: bridgeId, data: move.body })
+    }
+    // The bridge's exposed name follows the device; a failure is said, never blocks the move.
+    try {
+      await carryExposedName(this.nameStore(), bridgeId, from, to)
+    } catch (err: unknown) {
+      this.ctx.logger.warn('export-hap: exposed name NOT carried to the re-point target', {
+        tags: { deviceId: from },
+        meta: { bridgeId, to, error: String(err) },
+      })
     }
     return move
   }

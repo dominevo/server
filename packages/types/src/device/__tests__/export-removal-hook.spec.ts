@@ -107,4 +107,48 @@ describe('createExportRemovalHook', () => {
     expect(h.held().map((e) => `${e.instanceId}:${e.deviceId}`)).toEqual(['b:5', 'a:9'])
     expect(h.lines.some((l) => l.level === 'warn' && l.extras?.tags?.['deviceId'] === 5)).toBe(true)
   })
+
+  it('a moved exposure keeps its exposed name; the target\'s own name wins; a store failure is said in the detail', async () => {
+    const store = new Map<number, Record<string, unknown>>([
+      [5, { exposedNames: { a: 'Front door', b: 'Gate' } }],
+      [9, { exposedNames: { b: 'Already named' } }],
+    ])
+    const names = {
+      read: async (id: number) => store.get(id) ?? {},
+      write: async (id: number, patch: Record<string, unknown>) => {
+        store.set(id, { ...(store.get(id) ?? {}), ...patch })
+      },
+    }
+    const lines: Line[] = []
+    const hook = createExportRemovalHook({
+      owner: 'export-test',
+      instanceNoun: 'Test skill',
+      logger: makeLogger(lines),
+      names,
+      exposures: async () => [SKILL_A, { ...SKILL_B, instanceId: 'b' }],
+      unexpose: async () => {},
+      move: async () => ({ merged: false }),
+    })
+    const out = await hook.repointDeviceReferences({ fromDeviceId: 5, toDeviceId: 9, dryRun: false })
+    expect(store.get(9)).toEqual({ exposedNames: { b: 'Already named', a: 'Front door' } })
+    expect(out.references.map((r) => r.detail.includes('exposed name moved'))).toEqual([true, false])
+
+    const broken = createExportRemovalHook({
+      owner: 'x',
+      instanceNoun: 'x',
+      logger: makeLogger(lines),
+      names: {
+        read: async () => {
+          throw new Error('store down')
+        },
+        write: async () => {},
+      },
+      exposures: async () => [SKILL_A],
+      unexpose: async () => {},
+      move: async () => ({ merged: false }),
+    })
+    const failed = await broken.repointDeviceReferences({ fromDeviceId: 5, toDeviceId: 9, dryRun: false })
+    expect(failed.references[0]?.outcome).toBe('repointed')
+    expect(failed.references[0]?.detail).toContain('could not be carried: store down')
+  })
 })

@@ -73,4 +73,27 @@ describe('onvif device-removal-hook', () => {
       references: [],
     })
   })
+
+  it('re-points an endpoint onto another device keeping its identity; a held target is merged', async () => {
+    const { book, hook, stopped } = await world()
+    const before = book.get('a', 11)
+    const dry = await hook.repointDeviceReferences({ fromDeviceId: 11, toDeviceId: 21, dryRun: true })
+    expect(dry.references.map((r) => r.outcome)).toEqual(['would-repoint', 'would-repoint'])
+    expect(book.get('a', 11)).toBeDefined()
+
+    await book.allocate({ instanceId: 'b', deviceId: 21, name: 'Porch' })
+    const real = await hook.repointDeviceReferences({ fromDeviceId: 11, toDeviceId: 21, dryRun: false })
+    expect(real.references.map((r) => [r.refId, r.outcome]).sort()).toEqual([
+      ['a:11', 'repointed'],
+      ['b:11', 'merged'],
+    ])
+    expect(stopped.sort()).toEqual(['a:11', 'b:11'])
+    const moved = book.get('a', 21)
+    expect(moved?.port).toBe(before?.port)
+    expect(moved?.uuid).toBe(before?.uuid)
+    expect(moved?.mac).toBe(before?.mac)
+    expect(book.get('a', 11)).toBeUndefined()
+    expect(book.get('b', 11)).toBeUndefined()
+    expect(book.get('b', 21)?.name).toBe('Porch')
+  })
 })

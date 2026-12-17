@@ -198,6 +198,29 @@ export class EndpointBook {
     })
   }
 
+  /**
+   * Re-key every endpoint of `from` onto `to` (planning#1204), keeping the port, MAC, uuid and
+   * serial, so an NVR that knows the endpoint finds it again. An instance that already holds an
+   * endpoint for `to` keeps THAT one, and `from`'s is released (`merged`).
+   */
+  moveDevice(
+    from: number,
+    to: number,
+  ): Promise<readonly { readonly instanceId: string; readonly merged: boolean }[]> {
+    return this.serialized(async () => {
+      const moved: { instanceId: string; merged: boolean }[] = []
+      for (const row of [...this.rows.values()].filter((r) => r.deviceId === from)) {
+        const merged = this.rows.has(endpointKey(row.instanceId, to))
+        if (!merged) await this.write({ ...row, deviceId: to })
+        const oldKey = endpointKey(row.instanceId, from)
+        await this.store.delete(oldKey)
+        this.rows.delete(oldKey)
+        moved.push({ instanceId: row.instanceId, merged })
+      }
+      return moved
+    })
+  }
+
   /** Every endpoint of one instance (the instance was deleted). */
   dropInstance(instanceId: string): Promise<number> {
     return this.serialized(async () => {

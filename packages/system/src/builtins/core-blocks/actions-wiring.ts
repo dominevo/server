@@ -16,26 +16,28 @@ import {
   type AddonApi,
   type BoundCapsReader,
   type CapCall,
+  commandOrigin,
   type DeviceDirectory,
   EventCategory,
-  sendToExportedTarget,
   type IEventBus,
   type IScopedLogger,
-  commandOrigin,
   kebabToCamel,
   type RecordsAccess,
+  sendToExportedTarget,
 } from '@dominevo/types'
-import { ActionsService, type ActionSources } from './actions-service.js'
+import { type ActionSources, ActionsService } from './actions-service.js'
 import { ActionsStore } from './actions-store.js'
-import { tcpConnect } from './tcp-connect.js'
 import { templateDoorOver } from './device-template-door.js'
-import { conditionDoorOver } from './step-condition-door.js'
 import { coreBlocksRecordKinds } from './record-kinds.js'
 import { buildRunsApi, type RunsApi } from './runs-api.js'
 import { RunsLedger } from './runs-ledger.js'
+import { conditionDoorOver } from './step-condition-door.js'
+import { tcpConnect } from './tcp-connect.js'
 
 export interface ActionsRuntime {
   readonly service: ActionsService
+  /** The internal actions and the camera links: the device-removal hook re-points them. */
+  readonly store: ActionsStore
   /** Drop the registry subscriptions that keep the target cache fresh. */
   dispose(): void
   readonly ledger: RunsLedger
@@ -217,6 +219,7 @@ export function buildActionsRuntime(deps: ActionsRuntimeDeps): ActionsRuntime {
   )
   return {
     service,
+    store,
     ledger,
     runsApi: buildRunsApi(ledger, deps.logger.child('runs')),
     dispose: () => {

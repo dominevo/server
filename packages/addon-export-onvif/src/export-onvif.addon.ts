@@ -142,6 +142,7 @@ export class ExportOnvifAddon extends BaseAddon<Readonly<Record<string, never>>>
     const removalHook = createOnvifRemovalHook({
       logger,
       book,
+      names: exposedNameStoreOf(this.ctx.settings, ONVIF_ADDON_ID),
       stop: (instanceId, deviceId) => runtime.stop(instanceId, deviceId),
     })
 

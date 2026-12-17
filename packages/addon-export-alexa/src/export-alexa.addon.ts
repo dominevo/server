@@ -40,8 +40,10 @@ import {
   deviceExportCapability,
   deviceExportStatusInstanceOf,
   deviceRemovalHookCapability,
+  type ExportExposure,
   ExportInstanceUnknownError,
   type ExportRemovalHook,
+  exposedNameStoreOf,
   type IAddonRouteProvider,
   type IDeviceExportProvider,
   type IOauthIntegrationProvider,
@@ -90,6 +92,7 @@ import {
   alexaSkillsKind,
   LinkedAccountSchema,
   LwaTokenEntrySchema,
+  type SkillExportsBody,
 } from './skill-records.js'
 import {
   type LegacyLedgerPort,
@@ -98,6 +101,7 @@ import {
   type UnlinkAlexaResult,
 } from './skill-runtime.js'
 import { SnapshotStore } from './snapshots/snapshot-store.js'
+import { movedStoredDevice, withoutStoredDevice } from './stored-exposure.js'
 import { SUPPORTED_KINDS } from './supported-kinds.js'
 
 export type { AlexaRegion, AlexaSettings, SkillMode } from './alexa-settings.js'
@@ -533,23 +537,45 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
       owner: 'export-alexa',
       instanceNoun: 'Alexa skill',
       logger: this.ctx.logger,
-      exposures: async () =>
-        [...this.runtimes.entries()].flatMap(([instanceId, runtime]) =>
-          runtime.exposedDevices.map((e) => ({
-            instanceId,
-            instanceName: runtime.skillName,
-            deviceId: e.deviceId,
-          })),
-        ),
+      names: exposedNameStoreOf(this.ctx.settings, 'export-alexa'),
+      exposures: async () => {
+        const out: ExportExposure[] = []
+        for (const row of await this.requireInstances().listResolved()) {
+          const running = this.runtimes.get(row.id)
+          // A disabled skill has no runtime: its STORED exposure is read, never taken for empty.
+          const devices =
+            running?.exposedDevices ??
+            (await this.requireHandles().exports.get(row.id))?.data.devices ??
+            []
+          for (const e of devices) {
+            out.push({ instanceId: row.id, instanceName: row.body.name, deviceId: e.deviceId })
+          }
+        }
+        return out
+      },
       unexpose: async (instanceId, deviceId) => {
-        await this.runtimes.get(instanceId)?.unexposeDevice(String(deviceId))
+        const running = this.runtimes.get(instanceId)
+        if (running !== undefined) return running.unexposeDevice(String(deviceId))
+        await this.rewriteStoredExposure(instanceId, (devices) =>
+          withoutStoredDevice(devices, deviceId),
+        )
       },
       move: async (instanceId, from, to) => {
-        const runtime = this.runtimes.get(instanceId)
-        if (runtime === undefined) throw new Error(`skill ${instanceId} is not running`)
-        const merged = runtime.exposedDevices.some((e) => e.deviceId === to)
-        if (!merged) await runtime.exposeDevice(String(to))
-        await runtime.unexposeDevice(String(from))
+        const running = this.runtimes.get(instanceId)
+        const held =
+          running?.exposedDevices ??
+          (await this.requireHandles().exports.get(instanceId))?.data.devices ??
+          []
+        const merged = held.some((e) => e.deviceId === to)
+        if (running !== undefined) {
+          if (!merged) await running.exposeDevice(String(to))
+          await running.unexposeDevice(String(from))
+          return { merged }
+        }
+        await this.rewriteStoredExposure(
+          instanceId,
+          (devices) => movedStoredDevice(devices, from, to).devices,
+        )
         return { merged }
       },
     })
@@ -557,6 +583,17 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
   }
 
   private removalHookImpl: ExportRemovalHook | null = null
+
+  /** A skill that is not running: change its stored exposure in place (its next start reconciles Alexa). */
+  private async rewriteStoredExposure(
+    instanceId: string,
+    change: (devices: SkillExportsBody['devices']) => SkillExportsBody['devices'],
+  ): Promise<void> {
+    const handle = this.requireHandles().exports
+    const row = await handle.get(instanceId)
+    if (row === null) throw new Error(`skill ${instanceId} has no stored exposure`)
+    await handle.put({ id: instanceId, data: { ...row.data, devices: change(row.data.devices) } })
+  }
 
   /** Catch up on deletions missed while this addon was down (D865) — tombstones only. */
   override async onHubReachable(): Promise<void> {

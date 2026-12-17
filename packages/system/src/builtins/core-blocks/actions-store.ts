@@ -27,12 +27,28 @@ import {
 } from '@dominevo/types'
 import { KeyedSerialiser } from '../shared/serialise-per-key.js'
 import { type ActionLinksRowBody, type ActionRowBody, ActionRowBodySchema } from './record-kinds.js'
+import { repointStepDeviceIds } from './repoint-references.js'
 
 /** What a camera's links row says, with its absent fields read as empty. */
 export interface LinksState {
   readonly actionIds: readonly string[]
   readonly notificationHiddenActionIds: readonly string[]
   readonly updatedAt: number
+}
+
+/** One internal action whose steps name the device being re-pointed. */
+export interface ActionStepsRepoint {
+  readonly actionId: string
+  readonly name: string
+  /** `repointed` once written (never on a dry run); `unreadable` when the rewritten body would not parse. */
+  readonly outcome: 'would-repoint' | 'repointed' | 'unreadable'
+  readonly detail: string
+}
+
+/** The camera's action links moved onto another camera. */
+export interface LinksRepoint {
+  readonly outcome: 'would-repoint' | 'repointed'
+  readonly moved: number
 }
 
 export interface ActionsStoreOptions {
@@ -201,6 +217,68 @@ export class ActionsStore {
   async delete(actionId: string): Promise<boolean> {
     if (!isInternalActionId(actionId)) return false
     return this.actions.delete(uuidOf(actionId))
+  }
+
+  /**
+   * Re-point the device ids the steps of every internal action name, `from` to `to` (planning#1204).
+   * A step's `devices` target and a notification button are rewritten; a body that would no longer
+   * parse is left as it is and reported `unreadable`. A dry run writes nothing.
+   */
+  async repointStepDevices(
+    from: number,
+    to: number,
+    dryRun: boolean,
+  ): Promise<readonly ActionStepsRepoint[]> {
+    const out: ActionStepsRepoint[] = []
+    let cursor: string | undefined
+    do {
+      const page = await this.actions.query({ ...(cursor === undefined ? {} : { cursor }) })
+      for (const row of page.records) {
+        const steps = repointStepDeviceIds(canonicalStoredStepTargets(row.data.steps), from, to)
+        if (!steps.changed) continue
+        const actionId = internalActionId(row.id)
+        const parsed = ActionRowBodySchema.safeParse({
+          ...row.data,
+          steps: steps.value,
+          updatedAt: this.now(),
+        })
+        if (!parsed.success) {
+          out.push({
+            actionId,
+            name: row.data.name,
+            outcome: 'unreadable',
+            detail: parsed.error.issues[0]?.message ?? 'the rewritten steps do not parse',
+          })
+          continue
+        }
+        if (!dryRun) await this.actions.put({ id: row.id, data: parsed.data })
+        out.push({
+          actionId,
+          name: row.data.name,
+          outcome: dryRun ? 'would-repoint' : 'repointed',
+          detail: `device ${from} became ${to} in its steps`,
+        })
+      }
+      cursor = page.nextCursor ?? undefined
+    } while (cursor !== undefined)
+    return out
+  }
+
+  /**
+   * Move the actions camera `from` links onto camera `to`, merged with the ones it already links.
+   * Null when `from` links nothing. The save carries `to`'s stamp, so a concurrent edit refuses it.
+   */
+  async repointLinks(from: number, to: number, dryRun: boolean): Promise<LinksRepoint | null> {
+    const source = await this.linksStateOf(from)
+    if (source.actionIds.length === 0) return null
+    const target = await this.linksStateOf(to)
+    const moved = source.actionIds.filter((id) => !target.actionIds.includes(id)).length
+    if (dryRun) return { outcome: 'would-repoint', moved }
+    await this.setLinks(to, [...target.actionIds, ...source.actionIds], target.updatedAt, [
+      ...target.notificationHiddenActionIds,
+      ...source.notificationHiddenActionIds,
+    ])
+    return { outcome: 'repointed', moved }
   }
 
   /** The action ids a camera links (possibly dangling: the caller joins them with the live list). */

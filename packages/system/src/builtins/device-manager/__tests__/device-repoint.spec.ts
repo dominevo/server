@@ -12,7 +12,7 @@ import {
   LINKED_TRACKED_IDS_CONFIG_KEY,
   LINKED_UPDATED_AT_CONFIG_KEY,
 } from '../device-linked-devices.js'
-import { DEVICE_REPOINT_TIMEOUT_MS } from '../device-repoint.js'
+import { DEVICE_REPOINT_TIMEOUT_MS, lostSettings } from '../device-repoint.js'
 import { asDevice, FakeDevice, fakeHook, registerCamera, setup } from './device-manager-harness.js'
 
 const OWNED: DeviceRepointResult = {
@@ -268,5 +268,27 @@ describe('repointDeviceReferences', () => {
     await expect(
       h.provider.repointDeviceReferences({ fromDeviceId: id, toDeviceId: id, dryRun: true }),
     ).rejects.toThrow(/itself/)
+  })
+})
+
+describe('settingsLost', () => {
+  it('names each addon holding a per-device scope of the source, once, and no other device', async () => {
+    const access = {
+      list: async () => [
+        { deviceId: 5, addonId: 'export-hap' },
+        { deviceId: 5, addonId: 'export-hap' },
+        { deviceId: 5, addonId: 'lock-guest-access' },
+        { deviceId: 6, addonId: 'unrelated' },
+      ],
+      clear: async () => 0,
+    }
+    expect(await lostSettings(access, 5)).toEqual(['export-hap', 'lock-guest-access'])
+    expect(await lostSettings(access, 7)).toEqual([])
+  })
+
+  it('an unreachable store is unknown, never an empty list', async () => {
+    expect(await lostSettings(undefined, 5)).toEqual([
+      'unknown: the settings store is not reachable',
+    ])
   })
 })

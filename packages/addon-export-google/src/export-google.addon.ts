@@ -303,6 +303,7 @@ export class ExportGoogleAddon extends BaseAddon<GoogleExportSettings> {
       owner: ADDON_ID,
       instanceNoun: 'Google home',
       logger: this.ctx.logger,
+      names: exposedNameStoreOf(this.ctx.settings, 'export-google'),
       exposures: async () => {
         const out: ExportExposure[] = []
         for (const row of await this.requireRegistry().list()) {
