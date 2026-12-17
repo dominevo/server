@@ -106,7 +106,7 @@ export function isProviderOptionalMethodName(capName: string, method: string): b
  * Per capability, the methods declared `caller: 'required'` — the ones whose provider reads
  * the authenticated caller the hub tRPC router injects.
  *
- * Coverage: 20 caps, 131 methods.
+ * Coverage: 20 caps, 130 methods.
  */
 export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -124,7 +124,7 @@ export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>
   "net-files": ["cancelTransfer", "dismissTransfer", "list", "listBrowsable", "listProtocols", "listTransfers", "mkdir", "offerFile", "remove", "rename", "resolveConflict", "retryFailed", "startTransfer"],
   "net-hosts": ["addShare", "checkHostKey", "closeShell", "createHost", "forgetHostKey", "getHost", "listHosts", "listIdentities", "listKnownHosts", "listMyShells", "listReachNodes", "removeHost", "removeIdentity", "removeShare", "saveIdentity", "testConnection", "trustHostKey", "updateHost", "updateShare"],
   "notification-buckets": ["clearImage", "create", "delete", "list", "requestImageUpload", "sendMessage", "setMyState", "update"],
-  "notification-groups": ["clearImage", "importImageUrl", "post", "requestImageUpload", "setImage", "setImageCrop", "setImageFromPreset"],
+  "notification-groups": ["clearImage", "importImageUrl", "post", "requestImageUpload", "setImage", "setImageCrop"],
   "notification-rules": ["cancelSnooze", "createRule", "createSnooze", "listSnoozes", "updateRule"],
   "personal-device-app": ["adopt", "answerCall", "cancelWatchPairing", "createWatchPairing", "declineCall", "listMine", "listMyGroups", "register", "registerPush", "report", "sendSelfTestCall", "sendSelfTestPush", "setGroupMute", "unregister", "unregisterPush", "updatePush"],
   "sharing": ["grant", "listGrants", "listSharedWithMe", "revoke"],

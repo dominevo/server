@@ -488,7 +488,7 @@ export const CAP_METHOD_TIMEOUTS_MS: Readonly<
   "lock-credentials": { "refreshUsers": 120000 },
   "lock-guest-access": { "revokeGuestAccess": 120000 },
   "model-convert": { "convert": 600000 },
-  "notification-groups": { "importImageUrl": 30000, "setImage": 30000, "setImageCrop": 30000, "setImageFromPreset": 30000 },
+  "notification-groups": { "importImageUrl": 30000, "setImage": 30000, "setImageCrop": 30000 },
   "pipeline-analytics": { "addRetrainFrameFromRecording": 60000, "offerRetrainArchive": 120000, "proposeRetrainAnnotationsWithLlm": 180000, "resolveRetrainTrainingCorpus": 60000, "writeRetrainArchive": 3600000 },
   "server-management": { "applyServerUpdate": 960000 },
   "terminal-session": { "pullOutput": 15000 },

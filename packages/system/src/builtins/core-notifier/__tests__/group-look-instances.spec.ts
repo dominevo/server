@@ -1,0 +1,169 @@
+/**
+ * The look of a group on the instance door (planning#1259 S2.4).
+ *
+ * Disarm: drop the strip of `image` and the form write replaces the image the cap methods own; drop
+ * the derive and a group with a phone member reads without `hasAppMember`; drop the uppercase and a
+ * lower-case colour is stored as sent.
+ */
+import {
+  buildNotificationTargetInstances,
+  DOMINEVO_APP_TARGET_KIND,
+  type IScopedLogger,
+  NotificationTargetStore,
+  type TargetOwnership,
+} from '@dominevo/types'
+import { describe, expect, it } from 'vitest'
+import { makeRecordsAccessForOwner } from '../../sqlite-storage/__tests__/support/records-world.js'
+import { groupConfigSchema, groupRecordKinds, groupTargetKind } from '../group-descriptor.js'
+import { groupInstancesSpec, validateGroupLook } from '../group-instances.js'
+import { withGroupLook } from '../group-look-instances.js'
+
+const quiet: IScopedLogger = {
+  debug: () => undefined,
+  info: () => undefined,
+  warn: () => undefined,
+  error: () => undefined,
+  child: () => quiet,
+  withTags: () => quiet,
+}
+const NO_ADMIN: TargetOwnership = {
+  logger: quiet,
+  breakGlassAdmin: async () => null,
+}
+
+const IMAGE = {
+  artifactId: 'art_' + 'a'.repeat(22),
+  original: {
+    artifactId: 'art_' + 'b'.repeat(22),
+    crop: { x: 0, y: 0, size: 1 },
+  },
+}
+
+async function world(kinds: Readonly<Record<string, string>>, unreadable = false) {
+  const records = await makeRecordsAccessForOwner('core-notifier')
+  await records.declare(groupRecordKinds)
+  const store = NotificationTargetStore.of(records, 'core-notifier', groupRecordKinds, [
+    groupTargetKind(),
+  ])
+  const provider = withGroupLook(
+    buildNotificationTargetInstances(
+      records,
+      groupInstancesSpec({ mintId: () => 'g-1' }),
+      NO_ADMIN,
+    ),
+    {
+      readMemberKinds: async () => {
+        if (unreadable) throw new Error('read failed')
+        return new Map(Object.entries(kinds))
+      },
+      logger: quiet,
+    },
+  )
+  return { provider, store }
+}
+
+describe('hasAppMember', () => {
+  it('is true with a phone member and false with only external members, on get and list', async () => {
+    const withApp = await world({
+      'dominevo-app-1': DOMINEVO_APP_TARGET_KIND,
+      ntfy: 'ntfy',
+    })
+    await withApp.provider.createInstance({
+      name: 'G',
+      kind: 'group',
+      values: { members: [{ targetId: 'dominevo-app-1' }] },
+    })
+    expect((await withApp.provider.getInstance({ id: 'g-1' }))?.formValues['hasAppMember']).toBe(
+      true,
+    )
+    const listed = await withApp.provider.listInstances({})
+    expect(listed[0]?.formValues['hasAppMember']).toBe(true)
+
+    const external = await world({ ntfy: 'ntfy' })
+    await external.provider.createInstance({
+      name: 'G',
+      kind: 'group',
+      values: { members: [{ targetId: 'ntfy' }] },
+    })
+    expect((await external.provider.getInstance({ id: 'g-1' }))?.formValues['hasAppMember']).toBe(
+      false,
+    )
+  })
+
+  it('is absent, not false, when the kinds could not be read', async () => {
+    const w = await world({}, true)
+    await w.provider.createInstance({ name: 'G', kind: 'group' })
+    const read = await w.provider.getInstance({ id: 'g-1' })
+    expect(read !== null && 'hasAppMember' in read.formValues).toBe(false)
+  })
+
+  it('is never stored: a form that sends it writes nothing', async () => {
+    const w = await world({})
+    await w.provider.createInstance({
+      name: 'G',
+      kind: 'group',
+      values: { hasAppMember: true },
+    })
+    expect((await w.store.getById('g-1'))?.config['hasAppMember']).toBeUndefined()
+  })
+})
+
+describe('the generic save and the look image', () => {
+  it('ignores image on create and update, keeping the one the cap methods wrote', async () => {
+    const w = await world({})
+    await w.provider.createInstance({
+      name: 'G',
+      kind: 'group',
+      values: { image: IMAGE },
+    })
+    expect((await w.store.getById('g-1'))?.config['image']).toBeUndefined()
+    const stored = await w.store.getById('g-1')
+    if (stored === null) throw new Error('no group')
+    await w.store.upsert({
+      ...stored,
+      config: { ...stored.config, image: IMAGE },
+    })
+    await w.provider.updateInstance({
+      id: 'g-1',
+      values: { image: null, glyph: 'camera' },
+    })
+    const after = await w.store.getById('g-1')
+    expect(after?.config['image']).toEqual(IMAGE)
+    expect(after?.config['glyph']).toBe('camera')
+  })
+
+  it('stores the colour upper-case', async () => {
+    const w = await world({})
+    await w.provider.createInstance({
+      name: 'G',
+      kind: 'group',
+      values: { color: '#aabbcc' },
+    })
+    expect((await w.store.getById('g-1'))?.config['color']).toBe('#AABBCC')
+  })
+})
+
+describe('the look fields of the group form', () => {
+  it('declares color, image and glyph, shown only with an app member', () => {
+    const look = groupConfigSchema().sections.find((section) => section.id === 'look')
+    const byKey = new Map(look?.fields.map((field) => [field.key, field]))
+    expect(byKey.get('color')).toMatchObject({ type: 'color' })
+    expect(byKey.get('image')).toMatchObject({
+      type: 'image',
+      cap: 'notification-groups',
+    })
+    for (const key of ['glyph', 'color', 'image']) {
+      expect(Reflect.get(byKey.get(key) ?? {}, 'showWhen')).toEqual({
+        field: 'hasAppMember',
+        equals: true,
+      })
+    }
+  })
+
+  it('refuses a colour that is not #RRGGBB, with the one shared pattern', () => {
+    expect(() => validateGroupLook({ color: '#12345' })).toThrow()
+    expect(() => validateGroupLook({ color: 'red' })).toThrow()
+    expect(() => validateGroupLook({ color: '#12345G' })).toThrow()
+    expect(() => validateGroupLook({ color: '#aabbcc' })).not.toThrow()
+  })
+})

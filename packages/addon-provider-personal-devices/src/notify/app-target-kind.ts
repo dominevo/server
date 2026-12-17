@@ -1,8 +1,8 @@
-import { BUCKET_TARGET_KIND, type TargetKind } from '@dominevo/types'
+import { BUCKET_TARGET_KIND, DOMINEVO_APP_TARGET_KIND, type TargetKind } from '@dominevo/types'
 import { APP_KIND_ICON_MEDIA_TYPE, appKindIconUrl } from './app-kind-icon.js'
 
 /** The one notification target kind this addon contributes: the Dominevo app on a registered phone. */
-export const DOMINEVO_APP_KIND = 'dominevo-app'
+export const DOMINEVO_APP_KIND = DOMINEVO_APP_TARGET_KIND
 
 const ID_PREFIX = `${DOMINEVO_APP_KIND}-`
 

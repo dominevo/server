@@ -11845,15 +11845,6 @@ export function createCapRouter_notificationGroups(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.setImageCrop(methodInput as any)
       }),
-    setImageFromPreset: protectedProcedure
-      .input(notificationGroupsCapability.methods.setImageFromPreset.input.loose())
-      .output(notificationGroupsCapability.methods.setImageFromPreset.output)
-      .mutation(async ({ input, ctx }) => {
-        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
-        const p = resolveProvider('notification-groups', nodeId, () => getProvider(ctx), createRemoteProxy)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
-        return p.setImageFromPreset(methodInput as any)
-      }),
     clearImage: protectedProcedure
       .input(notificationGroupsCapability.methods.clearImage.input.loose())
       .output(notificationGroupsCapability.methods.clearImage.output)

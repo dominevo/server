@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A push about a device now carries its numeric id (deviceId), so the app can open that camera or device directly
 
+### Changed
+
+- The Dominevo app target kind id now comes from the shared types
+
 ## [0.1.27] - 2026-12-17
 
 ### Changed

@@ -13,6 +13,9 @@ import {
   type TargetKindCaps,
 } from '@dominevo/types'
 
+/** The look is shown only when a Dominevo-app phone is a member: `hasAppMember` is derived on every read. */
+const APP_MEMBER_ONLY = { field: 'hasAppMember', equals: true } as const
+
 /** The form of a group: one editable list of member rows (the full editor is a custom dialog). */
 export function groupConfigSchema(): TargetKind['configSchema'] {
   return {
@@ -30,14 +33,27 @@ export function groupConfigSchema(): TargetKind['configSchema'] {
             description: 'The icon an app shows for this group.',
             descriptionKey: 'server:groupConfig.s_look.glyph.description',
             options: BUCKET_GLYPHS.map((glyph) => ({ value: glyph, label: glyph })),
+            showWhen: APP_MEMBER_ONLY,
           },
           {
-            type: 'text',
+            type: 'color',
             key: 'color',
             label: 'Colour',
             labelKey: 'server:groupConfig.s_look.color.label',
-            description: 'The colour an app shows for this group, as #RRGGBB.',
+            description: 'The colour an app shows for this group.',
             descriptionKey: 'server:groupConfig.s_look.color.description',
+            showWhen: APP_MEMBER_ONLY,
+          },
+          {
+            type: 'image',
+            key: 'image',
+            cap: 'notification-groups',
+            presets: true,
+            label: 'Image',
+            labelKey: 'server:groupConfig.s_look.image.label',
+            description: 'An image an app shows in place of the icon.',
+            descriptionKey: 'server:groupConfig.s_look.image.description',
+            showWhen: APP_MEMBER_ONLY,
           },
         ],
       },

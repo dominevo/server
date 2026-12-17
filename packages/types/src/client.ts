@@ -272,6 +272,7 @@ export {
 // Notification buckets (planning#1042): the target id a rule stores for a bucket.
 export {
   BUCKET_TARGET_KIND,
+  HEX_COLOR_PATTERN,
   SYSTEM_BUCKET_IDS,
   bucketIdOfTarget,
   bucketTargetId,

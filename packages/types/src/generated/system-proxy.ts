@@ -158,7 +158,7 @@ export interface SystemProxy {
   readonly networkQuality: Pick<InferProvider<typeof networkQualityCapability>, 'getAllStats'>
   readonly nodes: Pick<InferProvider<typeof nodesCapability>, 'topology' | 'directory' | 'deployAddon' | 'undeployAddon' | 'restartAddon' | 'restartProcess' | 'restartNode' | 'shutdownNode' | 'renameNode' | 'clusterAddonStatus' | 'getCapUsageGraph' | 'getNodeAddons' | 'listAddonEventKinds' | 'setProcessLogLevel' | 'executeQuery'>
   readonly notificationBuckets: Pick<InferProvider<typeof notificationBucketsCapability>, 'list' | 'create' | 'update' | 'delete' | 'requestImageUpload' | 'clearImage' | 'setMyState' | 'sendMessage' | 'history' | 'usableBy'>
-  readonly notificationGroups: Pick<InferProvider<typeof notificationGroupsCapability>, 'post' | 'history' | 'presets' | 'requestImageUpload' | 'importImageUrl' | 'setImage' | 'setImageCrop' | 'setImageFromPreset' | 'clearImage'>
+  readonly notificationGroups: Pick<InferProvider<typeof notificationGroupsCapability>, 'post' | 'history' | 'presets' | 'requestImageUpload' | 'importImageUrl' | 'setImage' | 'setImageCrop' | 'clearImage'>
   readonly notificationOutput: Pick<InferProvider<typeof notificationOutputCapability>, 'listTargetKinds' | 'discoverTargets' | 'probeTargetConfig' | 'send' | 'testTarget'>
   readonly notificationRules: Pick<InferProvider<typeof notificationRulesCapability>, 'listRules' | 'getRule' | 'createRule' | 'updateRule' | 'deleteRule' | 'setRuleEnabled' | 'listRuleTags' | 'setRuleTags' | 'getClipRetentionAsks' | 'listDeviceMutes' | 'testRule' | 'previewStateSummary' | 'getConditionCatalog' | 'getTemplateCatalog' | 'previewTemplate' | 'getHistory' | 'getRuleLastRuns' | 'resolveArtifactUrl' | 'mintDeviceCommandButtons' | 'produceTestMedia' | 'applyPushAction' | 'listSnoozes' | 'createSnooze' | 'cancelSnooze' | 'getAlarmConfig' | 'setAlarmConfig' | 'createAlarmProfile' | 'renameAlarmProfile' | 'deleteAlarmProfile' | 'activateAlarmProfile' | 'getAlarmSensors'>
   readonly osdManager: Pick<InferProvider<typeof osdManagerCapability>, 'getConditionSupport' | 'copyDeviceConfiguration' | 'listTemplates' | 'upsertTemplate' | 'deleteTemplate'>
@@ -936,7 +936,6 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     importImageUrl: (input?: unknown) => dispatch('notificationGroups', 'importImageUrl', 'mutation', input),
     setImage: (input?: unknown) => dispatch('notificationGroups', 'setImage', 'mutation', input),
     setImageCrop: (input?: unknown) => dispatch('notificationGroups', 'setImageCrop', 'mutation', input),
-    setImageFromPreset: (input?: unknown) => dispatch('notificationGroups', 'setImageFromPreset', 'mutation', input),
     clearImage: (input?: unknown) => dispatch('notificationGroups', 'clearImage', 'mutation', input),
   }
 

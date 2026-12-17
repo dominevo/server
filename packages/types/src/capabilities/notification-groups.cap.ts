@@ -127,21 +127,6 @@ export const notificationGroupsCapability = {
         timeoutMs: 30_000,
       },
     ),
-    /**
-     * Take the image a look preset ships (imported into the artifact store, whole). Dead until a
-     * preset names an image and the file ships: none does yet, so it answers `preset-has-no-image`.
-     */
-    setImageFromPreset: method(
-      NotificationGroupImageTargetSchema.extend({ presetId: z.string().min(1) }),
-      GroupImageSetResultSchema,
-      {
-        role: 'baseline',
-        auth: 'protected',
-        kind: 'mutation',
-        caller: 'required',
-        timeoutMs: 30_000,
-      },
-    ),
     /** Remove the group's image (the original too); the group falls back to its glyph. */
     clearImage: method(NotificationGroupImageTargetSchema, GroupImageSetResultSchema, {
       role: 'baseline',

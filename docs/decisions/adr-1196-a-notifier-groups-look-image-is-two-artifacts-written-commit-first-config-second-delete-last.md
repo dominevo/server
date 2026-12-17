@@ -23,7 +23,7 @@ The image of a group is two artifacts of one owner record (`core-notifier` / `no
 group id): the ORIGINAL the person uploaded or imported and the DERIVED square the phones draw. The
 config keeps only `{ artifactId, original: { artifactId, crop } }`; never a URL, never bytes (D613:
 the `notification-groups` cap carries tickets and ids, `requestImageUpload` / `importImageUrl` /
-`setImage` / `setImageCrop` / `setImageFromPreset` / `clearImage`). A re-crop always cuts from the
+`setImage` / `setImageCrop` / `clearImage`). A re-crop always cuts from the
 original. Every write runs in one order: derive, commit the new ids beside the old, write the group's
 config, then delete the replaced ones, so a failure leaves an unreferenced committed artifact (swept
 by the boot reconcile, which repeats its read of the group before deleting, D49) and never a config
@@ -39,8 +39,8 @@ deleted while the release failed keeps its artifacts, and nothing can find them:
 one exact owner record, never by owner kind, and the reconcile walks the groups that still exist (a
 store API for this was left out on purpose). Every mutation of one group runs one at a time and the
 reconcile deletes only rows both of its looks saw unreferenced, judged against a fresh list, because
-`setOwned` deletes every row it does not list. `setImageFromPreset` is a dead path until a preset
-names an image and the file ships: no preset does today. Cutting from the group's own derived square
+`setOwned` deletes every row it does not list. A preset's image is not shipped: the preset carries an
+https `imageUrl` and the picker imports it once through `importImageUrl` (S2.4). Cutting from the group's own derived square
 is refused `derived-not-original`.
 
 ## Enforcement

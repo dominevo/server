@@ -1,26 +1,106 @@
 import type { GroupLookPreset } from '@dominevo/types'
 
 /**
- * The look catalogue (planning#1259 S2.3b): a name, a glyph and a colour. Data, not per-service
- * code. Artwork (images) is a later slice and rides the artifact store, never a hotlink.
+ * The look catalogue (planning#1259 S2.3b): a name, a glyph and a colour, and for some an `imageUrl` the
+ * operator's browser asks the hub to import once (`importImageUrl`) when the preset is picked. Data, not
+ * per-service code; no image is shipped and the hub never fetches one on its own.
  */
 export const GROUP_LOOK_PRESETS: readonly GroupLookPreset[] = [
   {
     id: 'home-assistant',
-    name: 'Home Assistant',
+    name: 'Homeassistant',
     glyph: 'home',
-    color: '#18BCF2',
+    color: '#17A2B8',
     family: 'service',
+    imageUrl:
+      'https://www.drupal.org/files/project-images/home-assistant-social-media-logo-round.png',
   },
-  { id: 'scrypted', name: 'Scrypted', glyph: 'camera', color: '#6D28D9', family: 'service' },
-  { id: 'unraid', name: 'Unraid', glyph: 'gear', color: '#F15A2C', family: 'service' },
-  { id: 'servarr', name: 'Servarr', glyph: 'package', color: '#35C5F4', family: 'service' },
-  { id: 'uptime-kuma', name: 'Uptime Kuma', glyph: 'shield', color: '#5CDD8B', family: 'service' },
-  { id: 'github', name: 'GitHub', glyph: 'gear', color: '#24292F', family: 'service' },
-  { id: 'grafana', name: 'Grafana', glyph: 'flame', color: '#F46800', family: 'service' },
-  { id: 'expo', name: 'Expo', glyph: 'star', color: '#000020', family: 'service' },
-  { id: 'authentik', name: 'Authentik', glyph: 'shield', color: '#FD4B2D', family: 'service' },
-  { id: 'railway', name: 'Railway', glyph: 'gear', color: '#7C3AED', family: 'service' },
+  {
+    id: 'scrypted',
+    name: 'Scrypted',
+    glyph: 'camera',
+    color: '#6F42C1',
+    family: 'service',
+    imageUrl:
+      'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQIFuncmk2AVu2LX3sQkmvbvoh1OjTVQt8CEsSA8pvGYw&s',
+  },
+  {
+    id: 'unraid',
+    name: 'Unraid',
+    glyph: 'gear',
+    color: '#EFEFEF',
+    family: 'service',
+    imageUrl: 'https://avatars.githubusercontent.com/u/42099010?s=200&v=4',
+  },
+  {
+    id: 'unraid-alt',
+    name: 'Unraid Alt',
+    glyph: 'gear',
+    color: '#FD7E14',
+    family: 'service',
+    imageUrl:
+      'https://notifier-api.zentik.app/api/v1/attachments/5c90332a-9d4a-438a-8816-144bc5812a76/download/public',
+  },
+  {
+    id: 'servarr',
+    name: 'Servarr',
+    glyph: 'package',
+    color: '#343A40',
+    family: 'service',
+    imageUrl: 'https://avatars.githubusercontent.com/u/57051827?s=280&v=4',
+  },
+  {
+    id: 'uptime-kuma',
+    name: 'Uptime kuma',
+    glyph: 'shield',
+    color: '#20C997',
+    family: 'service',
+    imageUrl:
+      'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQnIg3QZRQjQHTfdvS8hznyk9AelqjmI5_T1A&s',
+  },
+  {
+    id: 'github',
+    name: 'GitHub',
+    glyph: 'gear',
+    color: '#FFFFFF',
+    family: 'service',
+    imageUrl: 'https://cdn-icons-png.flaticon.com/256/25/25231.png',
+  },
+  {
+    id: 'grafana',
+    name: 'Grafana',
+    glyph: 'flame',
+    color: '#FFFFFF',
+    family: 'service',
+    imageUrl:
+      'https://notifier-api.zentik.app/api/v1/attachments/4472f508-e951-406e-92a9-5f8a8e9b4876/download/public',
+  },
+  {
+    id: 'expo',
+    name: 'Expo',
+    glyph: 'star',
+    color: '#FFFFFF',
+    family: 'service',
+    imageUrl:
+      'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSeTtxOBT1pm6PRzlyJXTOKbMNjHttPuyAiZyq322RJbg&s=10',
+  },
+  {
+    id: 'authentik',
+    name: 'Authentik',
+    glyph: 'shield',
+    color: '#FD7E14',
+    family: 'service',
+    imageUrl:
+      'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS7hVC3Er1meNSBtXnI4PRzaAJ8A0nQUxiAgQ&s',
+  },
+  {
+    id: 'railway',
+    name: 'Railway',
+    glyph: 'gear',
+    color: '#F8F8F8',
+    family: 'service',
+    imageUrl: 'https://railway.app/brand/logo-dark.svg',
+  },
   { id: 'proxmox', name: 'Proxmox', glyph: 'gear', color: '#E57000', family: 'service' },
   { id: 'docker', name: 'Docker', glyph: 'package', color: '#2496ED', family: 'service' },
   { id: 'portainer', name: 'Portainer', glyph: 'package', color: '#13BEF9', family: 'service' },

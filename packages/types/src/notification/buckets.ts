@@ -81,7 +81,10 @@ export const SYSTEM_BUCKET_NAMES = ['Admin', 'Alarm', 'Regular', 'Media', 'Home'
 
 /** The default colour of a bucket made without one, as `#RRGGBB`. */
 export const BUCKET_DEFAULT_COLOR = '#3B82F6'
-export const BucketColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/)
+/** The one colour form a look carries: `#RRGGBB`, no alpha. */
+export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
+export const HexColorSchema = z.string().regex(HEX_COLOR_PATTERN)
+export const BucketColorSchema = HexColorSchema
 
 /** What a grantee may do: `receive` gets the messages; `manage` also posts and edits the bucket. */
 export const BUCKET_GRANT_LEVELS = ['receive', 'manage'] as const

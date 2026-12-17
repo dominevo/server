@@ -156,8 +156,6 @@ export function createNotificationGroupsProvider(
     setImage: ({ groupId, artifactId, crop, caller }) =>
       deps.images.setImage(groupId, artifactId, crop, caller),
     setImageCrop: ({ groupId, crop, caller }) => deps.images.setCrop(groupId, crop, caller),
-    setImageFromPreset: ({ groupId, presetId, caller }) =>
-      deps.images.setFromPreset(groupId, presetId, caller),
     clearImage: ({ groupId, caller }) => deps.images.clear(groupId, caller),
   }
 }

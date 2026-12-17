@@ -34,6 +34,9 @@ import { isScheduleActive } from './schedule.js'
 /** The target kind a group is. */
 export const NOTIFIER_GROUP_KIND = 'group'
 
+/** The target kind of the Dominevo app on a registered phone (the personal-devices addon's one kind). */
+export const DOMINEVO_APP_TARGET_KIND = 'dominevo-app'
+
 /** The core builtin that owns groups. */
 export const NOTIFIER_GROUP_ADDON_ID = 'core-notifier'
 

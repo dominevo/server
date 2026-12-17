@@ -1369,9 +1369,9 @@ function ColorField({
           onChange={(e) => onChange(e.target.value)}
         />
       </div>
-      {field.presets && field.presets.length > 0 && (
+      {field.swatches && field.swatches.length > 0 && (
         <div className="flex gap-1.5 mt-1.5">
-          {field.presets.map((preset) => (
+          {field.swatches.map((preset) => (
             <button
               key={preset}
               type="button"
@@ -3151,6 +3151,8 @@ export const WEB_FIELD_WIDGETS: WebWidgetMap = {
   tags: (p) => <TagsField field={p.field} {...scalar(p)} />,
   color: (p) => <ColorField field={p.field} {...scalar(p)} />,
   icon: (p) => <IconField field={p.field} {...scalar(p)} />,
+  // The image control is the UI step of planning#1259 S2.4; until it lands the kind draws nothing.
+  image: () => null,
   'node-select': (p) => <NodeSelectField field={p.field} {...scalar(p)} />,
   'node-path': (p) => <NodePathField field={p.field} values={p.values} {...scalar(p)} />,
   'node-multiselect': (p) => <NodeMultiSelectField field={p.field} {...scalar(p)} />,

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { ArtifactRefusalSchema, ArtifactRowSchema } from '../artifacts/artifact.js'
-import { BucketColorSchema, BucketGlyphSchema, BucketMessageSchema } from './buckets.js'
+import { BucketGlyphSchema, BucketMessageSchema } from './buckets.js'
 import { GroupImageSchema } from './notifier-group.js'
 
 /**
@@ -57,19 +57,22 @@ export const NOTIFICATION_GROUP_ERROR_CODES = [
 ] as const
 export type NotificationGroupErrorCode = (typeof NOTIFICATION_GROUP_ERROR_CODES)[number]
 
-/** One entry of the look catalogue: a name, a glyph and a colour, and optionally a shipped image. */
+/** An uppercase `#RRGGBB`: the one spelling a preset's colour has. */
+const PresetColorSchema = z.string().regex(/^#[0-9A-F]{6}$/)
+
+/**
+ * One entry of the look catalogue: a name and a colour, and optionally a glyph and an `imageUrl`.
+ * A picked preset fills the colour and glyph; its image is fetched ONCE through `importImageUrl`
+ * into the artifact store, so the catalogue carries a link and never image bytes.
+ */
 export const GroupLookPresetSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  glyph: BucketGlyphSchema,
-  color: BucketColorSchema,
+  glyph: BucketGlyphSchema.optional(),
+  color: PresetColorSchema,
   /** `service` for an outside product, `dominevo` for one of ours. */
   family: z.enum(['service', 'dominevo']),
-  /**
-   * The file name of an image shipped with the hub. It is imported into the artifact store when a
-   * group takes the preset's image (`setImageFromPreset`); no URL is ever kept in a group.
-   */
-  asset: z.string().min(1).optional(),
+  imageUrl: z.string().url().startsWith('https://').optional(),
 })
 export type GroupLookPreset = z.infer<typeof GroupLookPresetSchema>
 
@@ -87,9 +90,6 @@ export const GroupImageRefusalSchema = z.enum([
   'not-this-groups',
   /** The artifact named is the group's own derived square, not an original to cut from. */
   'derived-not-original',
-  'unknown-preset',
-  /** The preset names no image, or the image it names is not shipped. */
-  'preset-has-no-image',
 ])
 export type GroupImageRefusal = z.infer<typeof GroupImageRefusalSchema>
 

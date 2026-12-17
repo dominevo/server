@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notification group form: the look section (icon, colour, image) is shown only when a Dominevo app is a member, the colour is a #RRGGBB field, the image is edited through the group image methods, and look presets carry an image link imported once when picked
+
 ## [0.1.170] - 2026-12-17
 
 ### Changed

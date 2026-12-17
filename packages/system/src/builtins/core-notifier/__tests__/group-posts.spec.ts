@@ -29,7 +29,6 @@ const NO_IMAGES: GroupImageService = {
   importUrl: async () => ({ ok: false, reason: 'no-image' }),
   setImage: async () => ({ ok: false, reason: 'no-image' }),
   setCrop: async () => ({ ok: false, reason: 'no-image' }),
-  setFromPreset: async () => ({ ok: false, reason: 'no-image' }),
   clear: async () => ({ ok: true, image: null }),
   release: async () => undefined,
   reconcile: async () => undefined,
@@ -220,12 +219,16 @@ describe('notification-groups.history and presets', () => {
     )
   })
 
-  it('serves the catalogue with glyph, colour and name only', async () => {
+  it('serves the catalogue as links, never bytes', async () => {
     const { provider } = await setup()
     const { presets } = await provider.presets({})
     expect(presets.length).toBeGreaterThan(10)
     for (const preset of presets) {
-      expect(Object.keys(preset).sort()).toEqual(['color', 'family', 'glyph', 'id', 'name'])
+      expect(
+        Object.keys(preset).every((k) =>
+          ['color', 'family', 'glyph', 'id', 'name', 'imageUrl'].includes(k),
+        ),
+      ).toBe(true)
     }
     expect(new Set(presets.map((p) => p.id)).size).toBe(presets.length)
   })

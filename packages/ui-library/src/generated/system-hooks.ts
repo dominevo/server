@@ -2687,9 +2687,6 @@ export const useNotificationGroupsSetImage: typeof trpc.notificationGroups.setIm
 /** Generated alias around `trpc.notificationGroups.setImageCrop.useMutation`. */
 export const useNotificationGroupsSetImageCrop: typeof trpc.notificationGroups.setImageCrop.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.setImageCrop.useMutation)
 
-/** Generated alias around `trpc.notificationGroups.setImageFromPreset.useMutation`. */
-export const useNotificationGroupsSetImageFromPreset: typeof trpc.notificationGroups.setImageFromPreset.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.setImageFromPreset.useMutation)
-
 /** Generated alias around `trpc.notificationGroups.clearImage.useMutation`. */
 export const useNotificationGroupsClearImage: typeof trpc.notificationGroups.clearImage.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.clearImage.useMutation)
 

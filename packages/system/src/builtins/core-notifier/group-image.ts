@@ -31,11 +31,9 @@ import {
   type GroupImageSetResult,
   type GroupImageUploadResult,
   GroupImageSchema,
-  type GroupLookPreset,
   type IScopedLogger,
   NOTIFIER_GROUP_ADDON_ID,
   NOTIFIER_GROUP_KIND,
-  type PeerBytesTicket,
   type Target,
   artifactsCapability,
   errMsg,
@@ -46,21 +44,11 @@ import { groupError } from './group-errors.js'
 /** The owner record kind of a group's image artifacts. */
 export const GROUP_IMAGE_OWNER_KIND = 'notifier-group-image'
 
-/** The whole image: the crop of an image taken as it is (a preset's). */
-export const WHOLE_IMAGE_CROP: GroupImageCrop = { x: 0, y: 0, size: 1 }
-
 /** Every group's image is readable by any signed-in principal, a phone's credential included. */
 const IMAGE_READ: ArtifactReadPolicy = { kind: 'signed-in' }
 
 type ArtifactMethods = typeof artifactsCapability.methods
-type PortMethod =
-  | 'openUpload'
-  | 'importUrl'
-  | 'importTicket'
-  | 'derive'
-  | 'describe'
-  | 'setOwned'
-  | 'listOwned'
+type PortMethod = 'openUpload' | 'importUrl' | 'derive' | 'describe' | 'setOwned' | 'listOwned'
 
 /** The artifact calls the image service makes, typed from the cap itself. */
 export type GroupImageArtifactPorts = {
@@ -75,9 +63,6 @@ export interface GroupImageDeps {
     readonly upsert: (target: Target) => Promise<void>
   }
   readonly artifacts: GroupImageArtifactPorts
-  readonly presets: readonly GroupLookPreset[]
-  /** Offer a preset's shipped image over `ctx.peerBytes` (D613); null when it is not shipped. */
-  readonly offerShippedAsset: (asset: string) => Promise<PeerBytesTicket | null>
   readonly logger: IScopedLogger
 }
 
@@ -91,7 +76,6 @@ export interface GroupImageService {
     caller: CapCaller,
   ): Promise<GroupImageSetResult>
   setCrop(groupId: string, crop: GroupImageCrop, caller: CapCaller): Promise<GroupImageSetResult>
-  setFromPreset(groupId: string, presetId: string, caller: CapCaller): Promise<GroupImageSetResult>
   clear(groupId: string, caller: CapCaller): Promise<GroupImageSetResult>
   /** Delete every artifact of a group that is gone. */
   release(groupId: string): Promise<void>
@@ -202,34 +186,6 @@ export function createGroupImageService(deps: GroupImageDeps): GroupImageService
     return { ok: true, image }
   }
 
-  /**
-   * A preset's shipped image. DEAD PATH until a preset names an `asset` and the file ships: no
-   * preset does today, so every call answers `preset-has-no-image` (D1196).
-   */
-  async function fromPreset(
-    groupId: string,
-    presetId: string,
-    caller: CapCaller,
-  ): Promise<GroupImageSetResult> {
-    const group = await gate(groupId, caller, 'preset')
-    const preset = deps.presets.find((entry) => entry.id === presetId)
-    if (preset === undefined) return refused('unknown-preset')
-    if (preset.asset === undefined) return refused('preset-has-no-image')
-    const ticket = await deps.offerShippedAsset(preset.asset)
-    if (ticket === null) {
-      logger.warn('group preset image is not shipped', { meta: { groupId, presetId } })
-      return refused('preset-has-no-image')
-    }
-    const imported = await artifacts.importTicket({
-      owner: groupImageOwner(groupId),
-      read: IMAGE_READ,
-      createdBy: caller.userId,
-      ticket,
-    })
-    if (!imported.ok) return refused(imported.reason, imported.detail)
-    return applyCrop(group, imported.artifact.id, WHOLE_IMAGE_CROP)
-  }
-
   return {
     async requestUpload(groupId, caller) {
       await gate(groupId, caller, 'upload')
@@ -266,9 +222,6 @@ export function createGroupImageService(deps: GroupImageDeps): GroupImageService
         if (current === null) return refused('no-image')
         return applyCrop(group, current.original.artifactId, crop)
       }),
-
-    setFromPreset: (groupId, presetId, caller) =>
-      exclusive(groupId, () => fromPreset(groupId, presetId, caller)),
 
     clear: (groupId, caller) =>
       exclusive(groupId, async () => {

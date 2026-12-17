@@ -80,6 +80,8 @@ const KIND_TABLE = {
   'time-window': VALUE,
   color: VALUE,
   icon: VALUE,
+  // Written only through its cap's image methods, never by the form save.
+  image: DISPLAY,
   password: VALUE,
   textarea: VALUE,
   slider: VALUE,

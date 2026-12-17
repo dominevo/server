@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1841 method paths across 249 capabilities.
+ * Coverage: 1840 method paths across 249 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1043,7 +1043,6 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'notificationGroups.requestImageUpload': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'notificationGroups.setImage': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'notificationGroups.setImageCrop': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
-  'notificationGroups.setImageFromPreset': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'notificationOutput.discoverTargets': { capName: "notification-output", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationOutput.listTargetKinds': { capName: "notification-output", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationOutput.probeTargetConfig': { capName: "notification-output", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,

@@ -195,6 +195,7 @@ export type ConfigField =
   | ConfigDurationField
   | ConfigTimeWindowField
   | ConfigColorField
+  | ConfigImageField
   | ConfigIconField
   | ConfigPasswordField
   | ConfigTextAreaField
@@ -665,7 +666,25 @@ export interface ConfigTimeWindowField extends ConfigFieldBase {
 
 export interface ConfigColorField extends ConfigFieldBase {
   type: 'color'
-  presets?: string[]
+  /** Ready colours offered beside the picker; each is `#RRGGBB`. The stored value is `#RRGGBB`, uppercase, no alpha. */
+  swatches?: string[]
+}
+
+/**
+ * An image the record's own capability owns (planning#1259 S2.4). The form value NEVER writes it:
+ * the renderer reads the current image from the instance value under `key` (server-filled,
+ * read-only) and writes only through the methods of `cap` (for `notification-groups`:
+ * requestImageUpload, importImageUrl, setImage, setImageCrop, clearImage, each keyed by the record id).
+ * A record not saved yet has no id, so the control is disabled with a "save first" hint.
+ */
+export interface ConfigImageField extends ConfigFieldBase {
+  type: 'image'
+  /** The capability whose image methods the control calls. */
+  cap: string
+  /** Width over height of the crop; default 1 (the square the apps draw). */
+  aspect?: number
+  /** Offer the cap's look presets (`listPresets`) as one-click fills. */
+  presets?: boolean
 }
 
 /**
@@ -1466,6 +1485,7 @@ export type ConfigFieldWithValue =
   | (ConfigDurationField & { readonly value: unknown })
   | (ConfigTimeWindowField & { readonly value: unknown })
   | (ConfigColorField & { readonly value: unknown })
+  | (ConfigImageField & { readonly value: unknown })
   | (ConfigIconField & { readonly value: unknown })
   | (ConfigPasswordField & { readonly value: unknown })
   | (ConfigTextAreaField & { readonly value: unknown })

@@ -8,13 +8,7 @@
  * fails; skip `release` on delete -> the delete case fails; keep a URL in the config -> the preset
  * case fails.
  */
-import type {
-  ArtifactRow,
-  CapCaller,
-  IScopedLogger,
-  PeerBytesTicket,
-  Target,
-} from '@dominevo/types'
+import type { ArtifactRow, CapCaller, IScopedLogger, Target } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import {
   type GroupImageArtifactPorts,
@@ -34,12 +28,6 @@ const logger: IScopedLogger = {
 const ADMIN: CapCaller = { userId: 'root', isAdmin: true }
 const PERSON: CapCaller = { userId: 'ann', isAdmin: false }
 const OWNER = groupImageOwner('grp-1')
-const TICKET: PeerBytesTicket = {
-  url: 'http://127.0.0.1:1/x',
-  hostNodeId: 'hub',
-  expiresAtMs: 1,
-  declaredBytes: 10,
-}
 
 function row(id: string, state: ArtifactRow['state'] = 'staged'): ArtifactRow {
   return {
@@ -75,6 +63,10 @@ function world(
   const store = new Map<string, ArtifactRow>()
   let n = 0
   const calls: string[] = []
+  const importUrl = vi.fn<GroupImageArtifactPorts['importUrl']>(async () => ({
+    ok: true as const,
+    artifact: row(id('imp')),
+  }))
   const artifacts: GroupImageArtifactPorts = {
     openUpload: vi.fn(async () => ({
       ok: true as const,
@@ -82,12 +74,7 @@ function world(
       path: 'upload/tk',
       expiresAt: 9,
     })),
-    importUrl: vi.fn(async () => ({ ok: true as const, artifact: row(id('imp')) })),
-    importTicket: vi.fn(async () => {
-      const r = row(id('shp'))
-      store.set(r.id, r)
-      return { ok: true as const, artifact: r }
-    }),
+    importUrl,
     describe: async ({ id: key }) => store.get(key) ?? null,
     derive: vi.fn(async ({ sourceId }) => {
       calls.push(`derive:${sourceId}`)
@@ -126,14 +113,9 @@ function world(
       upsert,
     },
     artifacts,
-    presets: [
-      { id: 'with', name: 'W', glyph: 'gear', color: '#112233', family: 'service', asset: 'w.png' },
-      { id: 'without', name: 'N', glyph: 'gear', color: '#112233', family: 'service' },
-    ],
-    offerShippedAsset: async () => TICKET,
     logger,
   })
-  return { service, group, store, artifacts, calls, upsert }
+  return { service, group, store, artifacts, importUrl, calls, upsert }
 }
 
 const CROP = { x: 0.1, y: 0.1, size: 0.5 }
@@ -211,21 +193,14 @@ describe('group image service', () => {
     })
   })
 
-  it('a preset leaves a committed artifact and no URL or asset name in the config', async () => {
+  it('a URL import that fails is a typed refusal, and writes nothing to the config', async () => {
     const w = world()
-    const out = await w.service.setFromPreset('grp-1', 'with', ADMIN)
-    expect(out.ok).toBe(true)
-    expect([...w.store.values()].every((r) => r.state === 'committed')).toBe(true)
-    expect(w.store.size).toBe(2)
-    expect(JSON.stringify(w.group.current.config)).not.toMatch(/w\.png|http/)
-    expect(await w.service.setFromPreset('grp-1', 'without', ADMIN)).toEqual({
+    w.importUrl.mockResolvedValueOnce({ ok: false, reason: 'url-unreachable' })
+    expect(await w.service.importUrl('grp-1', 'https://example.com/logo.png', ADMIN)).toEqual({
       ok: false,
-      reason: 'preset-has-no-image',
+      reason: 'url-unreachable',
     })
-    expect(await w.service.setFromPreset('grp-1', 'zzz', ADMIN)).toEqual({
-      ok: false,
-      reason: 'unknown-preset',
-    })
+    expect(w.upsert).not.toHaveBeenCalled()
   })
 
   it('clear removes the config image and empties the owner record', async () => {

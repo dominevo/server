@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**249 capabilities · 1841 methods.**
+**249 capabilities · 1840 methods.**
 
 ## Method index
 
@@ -1031,7 +1031,6 @@
 | `notificationGroups.importImageUrl` | mutation | protected | notification-groups |
 | `notificationGroups.setImage` | mutation | protected | notification-groups |
 | `notificationGroups.setImageCrop` | mutation | protected | notification-groups |
-| `notificationGroups.setImageFromPreset` | mutation | protected | notification-groups |
 | `notificationGroups.clearImage` | mutation | protected | notification-groups |
 | `notificationOutput.listTargetKinds` | query | protected | notification-output |
 | `notificationOutput.discoverTargets` | query | admin | notification-output |
@@ -4529,7 +4528,6 @@
 | importImageUrl | `notificationGroups.importImageUrl` | mutation | protected | `{ groupId: string; url: string }` | `GroupImageImportResultSchema` |
 | setImage | `notificationGroups.setImage` | mutation | protected | `{ groupId: string; artifactId: string; crop: { x: number; y: number; size: number } }` | `GroupImageSetResultSchema` |
 | setImageCrop | `notificationGroups.setImageCrop` | mutation | protected | `{ groupId: string; crop: { x: number; y: number; size: number } }` | `GroupImageSetResultSchema` |
-| setImageFromPreset | `notificationGroups.setImageFromPreset` | mutation | protected | `{ groupId: string; presetId: string }` | `GroupImageSetResultSchema` |
 | clearImage | `notificationGroups.clearImage` | mutation | protected | `NotificationGroupImageTargetSchema` | `GroupImageSetResultSchema` |
 
 ### `notification-output` → `notificationOutput.*`
