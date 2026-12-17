@@ -126,12 +126,16 @@ export async function acquireAlexaEgress(
     // follow have no reference, so the picture stalls until the next IDR a
     // second later.
     //
-    // That would be recoverable on a consumer that asks — a NACK retransmits,
-    // a PLI re-sends the IDR. The Echo asks for nothing: measured across 1483
-    // packets it sent no receiver report and no REMB, while a browser session
-    // on the same hub reported both. So every keyframe is all-or-nothing, and
-    // at 1 % packet loss a 125-packet frame arrives intact 28 % of the time.
-    // The operator's word for the result was "va a singhiozzo".
+    // The Echo's feedback is thin, not absent. On 2026-09-13 a 1483-packet
+    // window showed no receiver report and no REMB; sessions measured on
+    // 2026-12-17 show the Echo DOES send receiver reports and PLIs (the
+    // `webrtc receiver report` and `PLI received` lines carry them), but
+    // never a NACK that helps: a lost slice still costs the whole keyframe,
+    // and at 1 % packet loss a 125-packet frame arrives intact 28 % of the
+    // time. A PLI makes the session re-send the cached keyframe, which is
+    // paced (planning#1322) because an unpaced ~125-packet burst answered the
+    // reported loss with more loss. The operator's word for the unrecovered
+    // case was "va a singhiozzo".
     //
     // A 1-second VBV forces the keyframe to fit inside the second it belongs
     // to, which is the one lever that attacks the packet COUNT directly.

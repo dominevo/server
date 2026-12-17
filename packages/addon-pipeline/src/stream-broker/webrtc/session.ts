@@ -48,6 +48,18 @@ export interface VideoRtpItem {
   readonly marker: boolean
 }
 
+/** A packetized video payload waiting for the wire, with the timestamp of its access unit. */
+interface PendingVideoPacket extends VideoRtpItem {
+  readonly rtpTs: number
+}
+
+/**
+ * Pacing for the cached-keyframe re-send. A keyframe is ~100-125 packets, which
+ * the default tuning (32-packet minimum chunk) drains in ~15 ms; 2 packets per
+ * 5 ms tick spreads it over the replay's usual ~300 ms window.
+ */
+const KEYFRAME_RESEND_TUNING: Partial<PacedReplayTuning> = { minChunkSize: 2 }
+
 export interface IceCandidatePayload {
   candidate: string
   sdpMid: string | null
@@ -1067,6 +1079,8 @@ export class AdaptiveSession {
    *  recovery). While active, live source-RTP packets are enqueued behind
    *  the replay tail to preserve packet order. Aborted on close/rebind. */
   private activeRtpReplay: PacedRtpReplay<Buffer> | null = null
+  /** The paced AnnexB keyframe re-send in flight (PLI recovery), if any. */
+  private activeKeyframeResend: PacedRtpReplay<PendingVideoPacket> | null = null
   /** The source packets werift's NACK history may still read (`slab-pool.ts`). */
   private readonly sourceRtpHold = new HeldPacketWindow(SOURCE_RTP_HOLD_PACKETS)
   /**
@@ -1133,6 +1147,8 @@ export class AdaptiveSession {
     if (this.closed) return
     this.activeRtpReplay?.abort()
     this.activeRtpReplay = null
+    this.activeKeyframeResend?.abort()
+    this.activeKeyframeResend = null
     this.h264Repacketizer = null
     this.h265Repacketizer = null
     this.sourceVideoSsrc = null
@@ -1172,6 +1188,8 @@ export class AdaptiveSession {
     this.rtpBootstrap = next.rtpBootstrap
     this.activeRtpReplay?.abort()
     this.activeRtpReplay = null
+    this.activeKeyframeResend?.abort()
+    this.activeKeyframeResend = null
     this.h264Repacketizer = null
     this.h265Repacketizer = null
     this.sourceVideoSsrc = null
@@ -1200,6 +1218,8 @@ export class AdaptiveSession {
   resetRepacketizer(): void {
     this.activeRtpReplay?.abort()
     this.activeRtpReplay = null
+    this.activeKeyframeResend?.abort()
+    this.activeKeyframeResend = null
     this.h264Repacketizer = null
     this.h265Repacketizer = null
     this.videoRtpSynced = false
@@ -2490,6 +2510,8 @@ export class AdaptiveSession {
       this.activeRtpReplay.abort()
       this.activeRtpReplay = null
     }
+    this.activeKeyframeResend?.abort()
+    this.activeKeyframeResend = null
     this.sourceRtpHold.releaseAll()
     // Before the source teardown: the primitive has no lease TTL, so this is
     // the only thing that stops a torn-down viewer leaving an ffmpeg child with
@@ -3007,8 +3029,8 @@ export class AdaptiveSession {
     // is asking for — starting a second one would interleave two replays
     // out of order. Let the in-flight one finish; if it was lossy the
     // browser re-PLIs after the cooldown and we replay again below.
-    if (this.activeRtpReplay?.active) {
-      this.logger.debug('PLI received — paced pre-buffer replay already in flight', {
+    if (this.activeRtpReplay?.active || this.activeKeyframeResend?.active) {
+      this.logger.debug('PLI received — paced replay already in flight', {
         meta: { phase: 'session', sessionId: this.sessionId },
       })
       return
@@ -3059,7 +3081,6 @@ export class AdaptiveSession {
       return
     }
 
-    const resendPackets = this.packetizeNals(this.lastKeyframeNals, this.negotiatedCodec).length
     this.logger.info('PLI received — re-sending cached keyframe', {
       tags: { deviceId: this.deviceId },
       meta: {
@@ -3067,8 +3088,8 @@ export class AdaptiveSession {
         sessionId: this.sessionId,
         nals: this.lastKeyframeNals.length,
         totalBytes: this.lastKeyframeNals.reduce((s, n) => s + n.length, 0),
-        packets: resendPackets,
-        mode: 'burst',
+        packets: this.packetizeNals(this.lastKeyframeNals, this.negotiatedCodec).length,
+        mode: 'paced',
         sinceLastResendMs: this.lastKeyframeResendAt === 0 ? -1 : now - this.lastKeyframeResendAt,
         resendsTotal: this.keyframeResendsTotal + 1,
       },
@@ -3079,7 +3100,11 @@ export class AdaptiveSession {
     // keyframe's old ts): a resend carrying a past timestamp arrives
     // out-of-order and the receiver discards it, which would perpetuate
     // the PLI storm we're trying to break.
-    this.writeVideoNals(this.lastKeyframeNals, this.sendRtpTimestamp(), this.negotiatedCodec)
+    this.startPacedKeyframeResend(
+      this.lastKeyframeNals,
+      this.sendRtpTimestamp(),
+      this.negotiatedCodec,
+    )
   }
 
   // -----------------------------------------------------------------------
@@ -4125,7 +4150,6 @@ export class AdaptiveSession {
       }
       return
     }
-    const werift = _werift
     // Record the last video RTP timestamp for the av-sync diagnostic
     // (90 kHz). Diagnostic-only — does not influence packetization.
     this.lastVideoRtpTs = rtpTs >>> 0
@@ -4133,92 +4157,152 @@ export class AdaptiveSession {
       this.firstVideoRtpTs = this.lastVideoRtpTs
       this.firstVideoSendWallMs = Date.now()
     }
+    // Rebase onto the live stream on the switch into recorded (the first recorded
+    // packet will carry seq=videoSeqNum+1 / ts=rtpTs). Must run before the first
+    // packet so werift's offsets are set when it goes out.
+    this.maybeRebaseRtp((this.videoSeqNum + 1) & 0xffff, rtpTs)
+
+    for (const item of this.packetizeNals(nals, codec)) {
+      const packet: PendingVideoPacket = { ...item, rtpTs }
+      // A paced keyframe re-send is still draining: live packets queue BEHIND
+      // it, so FU-A fragments of two access units never interleave on the wire.
+      if (this.activeKeyframeResend?.enqueue(packet)) continue
+      this.sendVideoItem(packet, codec)
+    }
+  }
+
+  /**
+   * Re-send the cached keyframe through the SAME `PacedRtpReplay` the source-RTP
+   * recovery uses, instead of writing ~100 packets in one synchronous burst (a
+   * burst is what an Echo that already reports loss answers with more loss and
+   * another PLI). The first chunk goes out at once; the rest drain on the
+   * replay's timer. Returns the packet count, 0 when nothing was started.
+   */
+  private startPacedKeyframeResend(nals: Buffer[], rtpTs: number, codec: VideoCodec): number {
+    this.sourceMediaSeen = true
+    this.lastVideoRtpTs = rtpTs >>> 0
+    this.maybeRebaseRtp((this.videoSeqNum + 1) & 0xffff, rtpTs)
+    const packets: PendingVideoPacket[] = this.packetizeNals(nals, codec).map((item) => ({
+      ...item,
+      rtpTs,
+    }))
+    if (packets.length === 0) return 0
+    const pair = this.readNominatedPair()
+    const pairTuning = pair
+      ? replayTuningForPairClass(derivePairClass(pair.remoteType, pair.remoteAddr))
+      : undefined
+    const replay = new PacedRtpReplay<PendingVideoPacket>(
+      (packet) => this.sendVideoItem(packet, codec),
+      (stats) => {
+        if (this.activeKeyframeResend === replay) this.activeKeyframeResend = null
+        this.logger.info('PLI keyframe re-send drained', {
+          tags: { deviceId: this.deviceId },
+          meta: {
+            phase: 'session',
+            sessionId: this.sessionId,
+            packets: stats.packets,
+            sent: stats.sent,
+            durationMs: stats.durationMs,
+            enqueuedLive: stats.enqueuedLive,
+            aborted: stats.aborted,
+          },
+        })
+      },
+      { tuning: { ...KEYFRAME_RESEND_TUNING, ...pairTuning } },
+    )
+    this.activeKeyframeResend = replay
+    replay.start(packets)
+    return packets.length
+  }
+
+  /**
+   * Put ONE video RTP packet on the sender: header from the negotiated payload
+   * type, sequence number taken at send time (so a paced packet and a live one
+   * can never share or skip a number), SSRC synced with werift on the first
+   * packet. Returns true when the packet reached `sendRtp`.
+   */
+  private sendVideoItem(item: PendingVideoPacket, codec: VideoCodec): boolean {
+    if (!this.videoSender || !_werift) return false
+    const werift = _werift
+    const { payload, marker, rtpTs } = item
     // Use the payload type from the negotiated codec on the sender,
     // not a hardcoded value. After SDP negotiation, werift assigns the
     // correct PT to the sender's codec. Using a different PT causes
     // the browser to ignore the packets.
     const senderCodec = this.videoSender.codec
     const pt = senderCodec?.payloadType ?? (codec === 'H264' ? 96 : 97)
+    try {
+      const header = new werift.RtpHeader()
+      header.payloadType = pt
+      header.timestamp = rtpTs
+      header.marker = marker
+      header.sequenceNumber = this.videoSeqNum = (this.videoSeqNum + 1) & 0xffff
+      const pkt = new werift.RtpPacket(header, payload)
 
-    const sendPkt = (payload: Buffer, marker: boolean) => {
-      try {
-        const header = new werift.RtpHeader()
-        header.payloadType = pt
-        header.timestamp = rtpTs
-        header.marker = marker
-        header.sequenceNumber = this.videoSeqNum = (this.videoSeqNum + 1) & 0xffff
-        const pkt = new werift.RtpPacket(header, payload)
-
-        // FIX: Sync SSRC/seq on first packet via werift's replaceRTP.
-        // Without this, werift's internal SSRC and the RTP header SSRC
-        // diverge, and the browser ignores the packets.
-        if (!this.videoRtpSynced) {
-          this.videoRtpSynced = true
-          try {
-            this.videoSender!.replaceRTP(header, true)
-          } catch (e) {
-            this.logger.warn('replaceRTP failed (non-fatal)', {
-              meta: { phase: 'session', sessionId: this.sessionId, error: errMsg(e) },
-            })
-          }
-        }
-
-        // Debug: check sender state for first few packets
-        if (this.debug && this.rtpPacketsSent < 3) {
-          const dtls = this.videoSender?.dtlsTransport
-          const debugCodec = this.videoSender?.codec
-          const ssrc = this.videoSender?.ssrc
-          this.logger.info('sendRtp debug', {
-            meta: {
-              phase: 'session',
-              sessionId: this.sessionId,
-              packetIndex: this.rtpPacketsSent,
-              dtls: dtls?.state ?? 'none',
-              codec: debugCodec?.mimeType ?? 'NULL',
-              payloadType: debugCodec?.payloadType ?? '?',
-              ssrc: String(ssrc),
-              payloadSize: payload.length,
-            },
-          })
-        }
-        this.videoSender!.sendRtp(pkt)
-        // werift's sender adds its timestamp offset to the header IN PLACE,
-        // synchronously, before its first await: this is the wire value.
-        this.lastWireVideoRtpTs = header.timestamp >>> 0
-        this.videoSendHistory.record(payload.length, Date.now())
-
-        this.rtpPacketsSent++
-        this.logFirstVideoRtp('writeVideoNals', codec)
-        if (this.debug && (this.rtpPacketsSent === 1 || this.rtpPacketsSent % 500 === 0)) {
-          this.logger.info('RTP packets sent', {
-            meta: {
-              phase: 'session',
-              sessionId: this.sessionId,
-              count: this.rtpPacketsSent,
-              payload: payload.length,
-            },
-          })
-        }
-      } catch (err) {
-        if (this.rtpPacketsSent <= 10) {
-          this.logger.error('sendRtp error', {
-            meta: {
-              phase: 'session',
-              sessionId: this.sessionId,
-              packetIndex: this.rtpPacketsSent,
-              error: errMsg(err),
-            },
+      // FIX: Sync SSRC/seq on first packet via werift's replaceRTP.
+      // Without this, werift's internal SSRC and the RTP header SSRC
+      // diverge, and the browser ignores the packets.
+      if (!this.videoRtpSynced) {
+        this.videoRtpSynced = true
+        try {
+          this.videoSender!.replaceRTP(header, true)
+        } catch (e) {
+          this.logger.warn('replaceRTP failed (non-fatal)', {
+            meta: { phase: 'session', sessionId: this.sessionId, error: errMsg(e) },
           })
         }
       }
+
+      // Debug: check sender state for first few packets
+      if (this.debug && this.rtpPacketsSent < 3) {
+        const dtls = this.videoSender?.dtlsTransport
+        const debugCodec = this.videoSender?.codec
+        const ssrc = this.videoSender?.ssrc
+        this.logger.info('sendRtp debug', {
+          meta: {
+            phase: 'session',
+            sessionId: this.sessionId,
+            packetIndex: this.rtpPacketsSent,
+            dtls: dtls?.state ?? 'none',
+            codec: debugCodec?.mimeType ?? 'NULL',
+            payloadType: debugCodec?.payloadType ?? '?',
+            ssrc: String(ssrc),
+            payloadSize: payload.length,
+          },
+        })
+      }
+      this.videoSender!.sendRtp(pkt)
+      // werift's sender adds its timestamp offset to the header IN PLACE,
+      // synchronously, before its first await: this is the wire value.
+      this.lastWireVideoRtpTs = header.timestamp >>> 0
+      this.videoSendHistory.record(payload.length, Date.now())
+
+      this.rtpPacketsSent++
+      this.logFirstVideoRtp('writeVideoNals', codec)
+      if (this.debug && (this.rtpPacketsSent === 1 || this.rtpPacketsSent % 500 === 0)) {
+        this.logger.info('RTP packets sent', {
+          meta: {
+            phase: 'session',
+            sessionId: this.sessionId,
+            count: this.rtpPacketsSent,
+            payload: payload.length,
+          },
+        })
+      }
+    } catch (err) {
+      if (this.rtpPacketsSent <= 10) {
+        this.logger.error('sendRtp error', {
+          meta: {
+            phase: 'session',
+            sessionId: this.sessionId,
+            packetIndex: this.rtpPacketsSent,
+            error: errMsg(err),
+          },
+        })
+      }
+      return false
     }
-
-    // Rebase onto the live stream on the switch into recorded (the first recorded
-    // packet will carry seq=videoSeqNum+1 / ts=rtpTs). Must run before the first
-    // sendPkt so werift's offsets are set when that packet goes out.
-    this.maybeRebaseRtp((this.videoSeqNum + 1) & 0xffff, rtpTs)
-
-    for (const item of this.packetizeNals(nals, codec)) sendPkt(item.payload, item.marker)
+    return true
   }
 
   /**
