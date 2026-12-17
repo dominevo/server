@@ -4,7 +4,7 @@
 
 # Decisions
 
-1161 architecture decision records. One file per decision, never
+1162 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1175,6 +1175,7 @@ that rots.
 | D1195 | [An external sender posts to a notifier group, and the bucket it replaces goes away](adr-1195-an-external-sender-posts-to-a-notifier-group-and-the-bucket-it-replaces-goes-away.md) | 💭 proposed | 2026-12-17 |
 | D1196 | [A notifier group's look image is two artifacts, written commit first, config second, delete last](adr-1196-a-notifier-groups-look-image-is-two-artifacts-written-commit-first-config-second-delete-last.md) | 💭 proposed | 2026-12-17 |
 | D1197 | [The hub casts; a cast target is a media-player device](adr-1197-the-hub-casts-a-cast-target-is-a-media-player-device.md) | ✅ accepted | 2026-12-17 |
+| D1198 | [Media-player keys are the remote role vocabulary, and a media player is a HomeKit Television](adr-1198-media-player-keys-are-the-remote-role-vocabulary-and-a-media-player-is-a-homekit-television.md) | ✅ accepted | 2026-12-17 |
 | D1199 | [A spec moved off the push path runs every night, and the CI install caches are keyed on what an install depends on](adr-1199-a-spec-moved-off-the-push-path-runs-every-night-and-the-ci-caches-are-keyed-on-what-an-install-depends-on.md) | 💭 proposed | 2026-12-17 |
 
 Conventions, and why the numbering looks the way it does:
