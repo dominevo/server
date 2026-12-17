@@ -76,7 +76,7 @@ describe('talk plane: session', () => {
       codec: 'g711ulaw',
       sampleRate: 8000,
       channels: 1,
-      maxMs: 60_000,
+      maxMs: 600_000,
       idleMs: 5_000,
       chunkMaxBytes: 4_000,
     })
@@ -97,7 +97,7 @@ describe('talk plane: session', () => {
     expect(res.headers.get('cache-control')).toBe('no-store')
     const retry = Number(res.headers.get('retry-after'))
     expect(retry).toBeGreaterThan(55)
-    expect(retry).toBeLessThanOrEqual(60)
+    expect(retry).toBeLessThanOrEqual(600)
     expect(await res.json()).toEqual({ reason: 'busy', retryAfterS: retry })
   })
 

@@ -207,13 +207,13 @@ Half-duplex push-to-talk from a surface that cannot run WebRTC. The plane is `vi
 the device credential's 120 does not apply). A refusal and an unknown camera are one 404.
 
 Wire (`@dominevo/types`, `watch-talk-protocol`): `POST /<deviceId>/session[?sid=]` answers `201
-{sid, codec: 'g711ulaw', sampleRate: 8000, channels: 1, maxMs: 60000, idleMs: 5000,
+{sid, codec: 'g711ulaw', sampleRate: 8000, channels: 1, maxMs: 600000, idleMs: 5000,
 chunkMaxBytes: 4000}` (an existing sid of the same caller answers the same session);
 `POST /<deviceId>/audio?sid=&seq=` takes a raw `application/octet-stream` µ-law body of at most
 `chunkMaxBytes` and answers `204`; `DELETE /<deviceId>/session?sid=` answers `204`, idempotent.
 `seq` is the client's chunk counter: a chunk ahead of the next expected one waits at most 150 ms
 for the gap, then everything held is pushed in order; a seq not above the highest pushed is dropped
-(still `204`, logged at debug). The server ends a session at 60 s and after 5 s without audio,
+(still `204`, logged at debug). The server ends a session at 10 min and after 5 s without audio,
 and audio afterwards is `410 session-gone`. Every refusal is JSON `{reason, retryAfterS?}` plus
 `X-Live-Refusal` and `Cache-Control: no-store`; the vocabulary is the watch-live one plus `busy`
 (409, `Retry-After` = seconds to the holder's hard stop) and `talk-unsupported` (404, no `intercom` binding; an unreadable status is `source-unavailable` 503

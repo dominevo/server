@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A watch's talk session now lasts up to 10 minutes (was 60 seconds); the 5-second idle stop is unchanged.
+
 ## [0.1.103] - 2026-12-17
 
 ### Changed

@@ -49,7 +49,7 @@ describe('talk lease: one talker per camera, refused not superseded', () => {
     }
     const err = await open('u2|').catch((e: unknown) => e)
     expect(err).toBeInstanceOf(TalkOpenRefusedError)
-    expect(err).toMatchObject({ reason: 'busy', retryAfterS: 50 })
+    expect(err).toMatchObject({ reason: 'busy', retryAfterS: 590 })
     expect(intercom.starts).toEqual([DEVICE])
   })
 
@@ -98,9 +98,9 @@ describe('talk lease: one talker per camera, refused not superseded', () => {
 })
 
 describe('talk lifetime', () => {
-  it('ends at 60 s even while audio keeps coming, ending the camera session once', async () => {
+  it('ends at 10 min even while audio keeps coming, ending the camera session once', async () => {
     const s = await open()
-    for (let seq = 0; seq < 70; seq += 1) {
+    for (let seq = 0; seq < 670; seq += 1) {
       sessions.audio(s, seq, chunk(1))
       await vi.advanceTimersByTimeAsync(900)
     }
@@ -343,10 +343,10 @@ describe('the intercom binding and the camera status', () => {
 })
 
 describe('a latched talking flag', () => {
-  it('refuses at first, then allows the talk once the flag stayed up past 90 s', async () => {
+  it('refuses at first, then allows the talk once the flag stayed up past the hard stop plus 30 s', async () => {
     intercom.status = { talking: true, ability: null }
     await expect(open()).rejects.toMatchObject({ reason: 'busy' })
-    await vi.advanceTimersByTimeAsync(60_000)
+    await vi.advanceTimersByTimeAsync(600_000)
     await expect(open()).rejects.toMatchObject({ reason: 'busy' })
     await vi.advanceTimersByTimeAsync(31_000)
     await expect(open()).resolves.toBeDefined()
@@ -355,7 +355,7 @@ describe('a latched talking flag', () => {
   it('restarts the clock when the flag dropped in between', async () => {
     intercom.status = { talking: true, ability: null }
     await expect(open()).rejects.toMatchObject({ reason: 'busy' })
-    await vi.advanceTimersByTimeAsync(60_000)
+    await vi.advanceTimersByTimeAsync(600_000)
     intercom.status = { talking: false, ability: null }
     const s = await open()
     await sessions.close(s, 'deleted')

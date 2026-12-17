@@ -38,7 +38,7 @@ and the WebRTC `TalkbackBridge` both take it before they open the camera's talk 
 camera whose intercom status already reports `talking` counts as held. A second talker is REFUSED,
 never superseded: `409 busy` with `Retry-After` set to the seconds until the holder's hard stop (a
 WebRTC holder has no known end and says 10). The same sid asking again is the same session.
-A session ends at 60 s from its start and after 5 s without audio, and every end calls
+A session ends at 10 min from its start and after 5 s without audio, and every end calls
 `endTalkSession` exactly once. This amends D771's "the provider decides" for the paths that go
 through the broker; a talker that reaches an intercom provider without the broker (HomeKit's
 return audio, a direct cap call) is still the provider's to arbitrate.
@@ -58,7 +58,7 @@ return audio, a direct cap call) is still the provider's to arbitrate.
 
 ## Enforcement
 
-Specs: `talk-sessions.spec.ts` (lease, 60 s and 5 s stops, chunk ordering, codec branch),
+Specs: `talk-sessions.spec.ts` (lease, hard and 5 s stops, chunk ordering, codec branch),
 `talk-handler.spec.ts` (the wire), `talkback-bridge.spec.ts` (the reverse refusal) and
 `talk-gate.spec.ts` (the gate and its bucket). Nothing stops a new intercom client from skipping
 the lease: review only.
@@ -67,7 +67,7 @@ the lease: review only.
 
 - **A hung camera never holds the lease.** Every provider await of the plane (`hasIntercom`, `getStatus`, `startTalkSession`, `pushTalkAudio`, `endTalkSession`) is bounded at 5 s, and the lease is released in a `finally` when the session ends. A failed or timed-out open releases the lease and ends the camera session it may have started; shutdown during an open ends it too.
 - **"No intercom" is a binding fact.** `talk-unsupported` (404) means the camera has no `intercom` binding. A failing or slow `getStatus` is `source-unavailable` (503, Retry-After 5); an unparseable status is logged and read as "talking unknown".
-- **A latched `talking` flag does not block forever.** `talking: true` refuses `busy` only until it has stayed up for 90 s (longer than the 60 s hard stop); after that the plane logs a warning and lets the talk through. A `talking` report within 5 s of our own session ending is ours and is ignored.
+- **A latched `talking` flag does not block forever.** `talking: true` refuses `busy` only until it has stayed up for the hard stop plus 30 s (10 min 30 s); after that the plane logs a warning and lets the talk through. A `talking` report within 5 s of our own session ending is ours and is ignored.
 - **A WebRTC client gets no signal while a watch holds the camera.** The bridge drops its sound frames, counts them, and logs one warning; the peer's call carries on and its talk-back starts on the first sound frame after the watch lets go.
 - **A lost 201.** The same owner asking again, with or without its sid, gets its open session back; another owner is refused `busy`.
 - **Chunks.** The first chunk of a session goes straight out whatever its seq (a later, lower seq is stale). A duplicate or stale chunk does not reset the idle timer.

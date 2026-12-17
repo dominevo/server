@@ -31,7 +31,7 @@ import { WATCH_LIVE_REFUSAL_REASONS, liveMediaDeviceIdOfPath } from './watch-liv
 export const WATCH_TALK_PLANE_PREFIX = 'talk'
 
 /** A talk session is ended by the server this long after it began. */
-export const WATCH_TALK_MAX_MS = 60_000
+export const WATCH_TALK_MAX_MS = 600_000
 /** ... and this long after its last audio chunk (or its start, if none came). */
 export const WATCH_TALK_IDLE_MS = 5_000
 /** The largest audio body one POST may carry (100 ms of 8 kHz µ-law is 800 B). */

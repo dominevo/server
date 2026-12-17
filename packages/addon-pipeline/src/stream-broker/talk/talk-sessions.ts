@@ -88,7 +88,7 @@ export interface TalkSessionsDeps {
   readonly reorderHoldMs?: number
   /** The bound on every provider await (default 5 s). */
   readonly providerTimeoutMs?: number
-  /** How long a camera may report `talking` before the report is called latched (default 90 s). */
+  /** How long a camera may report `talking` before the report is called latched (default: the hard stop plus 30 s). */
   readonly latchedTalkingMs?: number
 }
 
@@ -96,7 +96,7 @@ export interface TalkSessionsDeps {
 const TALKING_SETTLE_MS = 5_000
 const DEFAULT_PROVIDER_TIMEOUT_MS = 5_000
 /** Longer than the 60 s hard stop: a flag still up after that is not a talk of ours. */
-const DEFAULT_LATCHED_TALKING_MS = 90_000
+const DEFAULT_LATCHED_TALKING_MS = WATCH_TALK_MAX_MS + 30_000
 
 interface Live extends TalkSession {
   readonly hardTimer: NodeJS.Timeout
