@@ -136,6 +136,7 @@ import type { deviceManagerCapability } from '../capabilities/device-manager.cap
 import type { deviceStateCapability } from '../capabilities/device-state.cap.js'
 import type { faceGalleryCapability } from '../capabilities/face-gallery.cap.js'
 import type { lockGuestAccessCapability } from '../capabilities/lock-guest-access.cap.js'
+import type { mediaCastCapability } from '../capabilities/media-cast.cap.js'
 import type { networkQualityCapability } from '../capabilities/network-quality.cap.js'
 import type { notificationRulesCapability } from '../capabilities/notification-rules.cap.js'
 import type { osdManagerCapability } from '../capabilities/osd-manager.cap.js'
@@ -391,6 +392,7 @@ export interface DeviceProxy {
   readonly deviceState: Pick<InferDeviceProxyCap<typeof deviceStateCapability>, 'getSnapshot' | 'getCapSlice' | 'setCapSlice' | 'claimFields' | 'patchOwnedFields' | 'releaseClaim' | 'getNativeCapSlice'>
   readonly faceGallery: Pick<InferDeviceProxyCap<typeof faceGalleryCapability>, 'listRecentFaces' | 'getFaceByTrack'>
   readonly lockGuestAccess: Pick<InferDeviceProxyCap<typeof lockGuestAccessCapability>, 'createGuestAccess' | 'listGuestAccess'>
+  readonly mediaCast: Pick<InferDeviceProxyCap<typeof mediaCastCapability>, 'start'>
   readonly networkQuality: Pick<InferDeviceProxyCap<typeof networkQualityCapability>, 'getDeviceStats' | 'reportClientStats'>
   readonly notificationRules: Pick<InferDeviceProxyCap<typeof notificationRulesCapability>, 'setDeviceMuted'>
   readonly osdManager: Pick<InferDeviceProxyCap<typeof osdManagerCapability>, 'getDeviceOsd' | 'setSlotBinding' | 'clearSlotBinding' | 'setSlotCameraEnabled' | 'previewSlot' | 'previewTemplate' | 'renderDevice' | 'setVirtualLayer' | 'removeVirtualLayer' | 'getVirtualOsd'>
@@ -1446,6 +1448,10 @@ export function createDeviceProxy(
     listGuestAccess: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('lockGuestAccess', 'listGuestAccess', 'query', input, undefined, options),
   }
 
+  const mediaCastInterface = {
+    start: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('mediaCast', 'start', 'mutation', input, undefined, options),
+  }
+
   const networkQualityInterface = {
     getDeviceStats: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('networkQuality', 'getDeviceStats', 'query', input, undefined, options),
     reportClientStats: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('networkQuality', 'reportClientStats', 'mutation', input, undefined, options),
@@ -1775,6 +1781,7 @@ export function createDeviceProxy(
     deviceState: deviceStateInterface,
     faceGallery: faceGalleryInterface,
     lockGuestAccess: lockGuestAccessInterface,
+    mediaCast: mediaCastInterface,
     networkQuality: networkQualityInterface,
     notificationRules: notificationRulesInterface,
     osdManager: osdManagerInterface,

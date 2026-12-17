@@ -146,6 +146,7 @@ import { logChannelsCapability } from '@dominevo/types'
 import { logDestinationCapability } from '@dominevo/types'
 import { loginMethodCapability } from '@dominevo/types'
 import { lowPowerSleepCapability } from '@dominevo/types'
+import { mediaCastCapability } from '@dominevo/types'
 import { mediaLibraryCapability } from '@dominevo/types'
 import { mediaPlayerCapability } from '@dominevo/types'
 import { meshNetworkCapability } from '@dominevo/types'
@@ -9225,6 +9226,72 @@ export function createCapRouter_lowPowerSleep(
         const p = resolveProvider('low-power-sleep', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.wakeUp(methodInput as any)
+      }),
+  })
+}
+
+// ── media-cast (singleton) ──────────────────────────────────────────
+
+type MediaCastProvider = InferProvider<typeof mediaCastCapability>
+
+export function createCapRouter_mediaCast(
+  getProvider: (ctx: TrpcContext) => MediaCastProvider | null,
+  createRemoteProxy?: (capName: string, nodeId: string) => MediaCastProvider | null,
+) {
+  return trpcRouter({
+    listTargets: protectedProcedure
+      .input(mediaCastCapability.methods.listTargets.input.loose())
+      .output(mediaCastCapability.methods.listTargets.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-cast', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listTargets(methodInput as any)
+      }),
+    start: protectedProcedure
+      .input(mediaCastCapability.methods.start.input.loose())
+      .output(mediaCastCapability.methods.start.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-cast', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.start(methodInput as any)
+      }),
+    get: protectedProcedure
+      .input(mediaCastCapability.methods.get.input.loose())
+      .output(mediaCastCapability.methods.get.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-cast', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.get(methodInput as any)
+      }),
+    list: protectedProcedure
+      .input(mediaCastCapability.methods.list.input.loose())
+      .output(mediaCastCapability.methods.list.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-cast', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.list(methodInput as any)
+      }),
+    control: protectedProcedure
+      .input(mediaCastCapability.methods.control.input.loose())
+      .output(mediaCastCapability.methods.control.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-cast', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.control(methodInput as any)
+      }),
+    stop: protectedProcedure
+      .input(mediaCastCapability.methods.stop.input.loose())
+      .output(mediaCastCapability.methods.stop.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-cast', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.stop(methodInput as any)
       }),
   })
 }
@@ -20298,6 +20365,7 @@ export interface GeneratedCapabilityRouterMap {
   readonly logDestination: ReturnType<typeof createCapRouter_logDestination>
   readonly loginMethod: ReturnType<typeof createCapRouter_loginMethod>
   readonly lowPowerSleep: ReturnType<typeof createCapRouter_lowPowerSleep>
+  readonly mediaCast: ReturnType<typeof createCapRouter_mediaCast>
   readonly mediaLibrary: ReturnType<typeof createCapRouter_mediaLibrary>
   readonly mediaPlayer: ReturnType<typeof createCapRouter_mediaPlayer>
   readonly meshNetwork: ReturnType<typeof createCapRouter_meshNetwork>

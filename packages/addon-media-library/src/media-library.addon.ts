@@ -15,11 +15,19 @@ import {
   BaseAddon,
   appSourceCapability,
   mediaLibraryCapability,
+  mediaCastCapability,
   type AddonInitResult,
   auditSourceCapability,
   type IAuditSourceProvider,
 } from '@dominevo/types'
 import { buildAddressRoles } from './address-roles.js'
+import {
+  createCastProgressSink,
+  createCastReceivers,
+  createCastSource,
+  createMediaCastProvider,
+} from './cast/cast-provider.js'
+import { type CastSessions, createCastSessions } from './cast/cast-sessions.js'
 import { buildApp } from './app-source.js'
 import { readPluginVersion } from './rn-app/plugin-version.js'
 import { httpArrFetch } from './arr-client.js'
@@ -108,6 +116,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   private trickplayService: TrickplayService | null = null
   private markerService: MarkerService | null = null
   private followService: FollowService | null = null
+  private castSessions: CastSessions | null = null
   private readyNotifier: ReadyNotifier | null = null
   /** The quiet window of the "ready to watch" grouping, held in memory: read each time a batch is armed. */
   private readyWindowMin = 10
@@ -557,6 +566,16 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
     const auditSource: IAuditSourceProvider = {
       listAudit: (query) => listMediaAudit(auditKind, query),
     }
+    const linkSigner = { secret: linkSecret, now: () => Date.now() }
+    const castSessions = createCastSessions({
+      source: createCastSource(store, linkSigner),
+      receivers: createCastReceivers(ctx.api),
+      hubAddresses: async () => ctx.api.localNetwork.getAddresses.query(),
+      progress: createCastProgressSink(store),
+      logger,
+      now: () => Date.now(),
+    })
+    this.castSessions = castSessions
     logger.info('media-library initialized')
     return {
       providers: [
@@ -578,6 +597,7 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
             () => gate.notePlayback(),
           ),
         },
+        { capability: mediaCastCapability, provider: createMediaCastProvider(castSessions) },
         { capability: auditSourceCapability, provider: auditSource },
         { capability: appSourceCapability, provider: apps },
         { capability: addressRoleSourceCapability, provider: addressRoles },
@@ -611,6 +631,8 @@ export class MediaLibraryAddon extends BaseAddon<Record<string, never>> {
   }
 
   protected override async onShutdown(): Promise<void> {
+    this.castSessions?.dispose()
+    this.castSessions = null
     this.scans?.stop()
     this.scans = null
     this.trickplayService?.dispose()

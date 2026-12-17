@@ -102,7 +102,8 @@ function isTunnel(endpoint: ConnectionEndpoint): boolean {
   return endpoint.kind === 'public' && endpoint.interfaceKind === 'public'
 }
 
-function isPlausibleLan(endpoint: ConnectionEndpoint): boolean {
+/** A LAN-kind address the address book itself judges plausible (not a stray container or VPN bridge). */
+export function isPlausibleLan(endpoint: ConnectionEndpoint): boolean {
   return (endpoint.kind === 'lan-ipv4' || endpoint.kind === 'lan-ipv6') && endpoint.plausible
 }
 

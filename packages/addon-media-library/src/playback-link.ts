@@ -14,6 +14,7 @@
  * Pure: the addon owns the secret and the clock.
  */
 import { signExpiringUrl, verifyExpiringUrl } from '@dominevo/types/node'
+import { HUB_PLANE_BASE, type LibraryStore } from './library-store.js'
 
 export const LINK_PLANE_PREFIX = 'link'
 
@@ -144,5 +145,50 @@ export function parseVerifiedPlaybackLink(
     innerUrl: `/${encodeURIComponent(itemId)}/${encodeURIComponent(target.sidecarId)}${
       offset === null ? '' : `?offsetMs=${encodeURIComponent(offset)}`
     }`,
+  }
+}
+
+/** How the hub mints a playback link: the signing secret (or `null`, deferred) and the clock. */
+export interface PlaybackLinkSigner {
+  readonly secret: () => Promise<string | null>
+  readonly now: () => number
+}
+
+export interface PlaybackLinkMintDeps {
+  readonly store: Pick<LibraryStore, 'playbackLinkSource'>
+  readonly signer: PlaybackLinkSigner
+}
+
+export interface MintedPlaybackLinks {
+  readonly links: BuiltPlaybackLinks
+  /** What the probe read, `null` when it could not. */
+  readonly durationMs: number | null
+}
+
+/**
+ * The one way a link is minted for a USER: `getPlaybackLinks` (the caller) and a cast session (the
+ * user who started it) both come here. `null` when the item is unknown, blocked for that user or has
+ * no file; throws while the signing secret is not ready.
+ */
+export async function mintPlaybackLinksFor(
+  deps: PlaybackLinkMintDeps,
+  userId: string,
+  itemId: string,
+): Promise<MintedPlaybackLinks | null> {
+  const source = await deps.store.playbackLinkSource(userId, itemId)
+  if (source === null) return null
+  const secret = await deps.signer.secret()
+  if (secret === null)
+    throw new Error('playback links are unavailable: the signing secret is not ready')
+  return {
+    durationMs: source.durationMs,
+    links: buildPlaybackLinks({
+      planeBase: HUB_PLANE_BASE,
+      itemId,
+      sidecarIds: source.sidecarIds,
+      durationMs: source.durationMs,
+      secret,
+      nowMs: deps.signer.now(),
+    }),
   }
 }

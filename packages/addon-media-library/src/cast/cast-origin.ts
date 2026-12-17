@@ -1,4 +1,4 @@
-import type { HubAddressBook } from '@dominevo/types'
+import { type HubAddressBook, isPlausibleLan } from '@dominevo/types'
 
 export type CastOriginResult =
   | { readonly ok: true; readonly origin: string }
@@ -39,7 +39,8 @@ function isPrivateHost(host: string): boolean {
  * The origin a Cast receiver fetches library media from: an `http://` listener of the hub on a
  * LAN address, preferring the `internal` role's host. HTTPS is never chosen — the receiver
  * rejects the hub's private certificate. A host the address book lists as a row is judged by that
- * row's `kind` (a custom or public row is not LAN); a host no row names falls back to the
+ * row, by the address book's own rule (`isPlausibleLan`: a LAN kind the book calls plausible; a custom,
+ * public or implausible row is not LAN); a host no row names falls back to the
  * address shape (RFC1918, link-local, IPv6 ULA, `.local`). The result has no trailing slash.
  */
 export function resolveCastOrigin(book: HubAddressBook): CastOriginResult {
@@ -49,7 +50,7 @@ export function resolveCastOrigin(book: HubAddressBook): CastOriginResult {
     const url = parse(row.baseUrl)
     if (url === null) continue
     const host = bareHost(url.hostname)
-    if (row.kind === 'lan-ipv4' || row.kind === 'lan-ipv6') lanRowHosts.add(host)
+    if (isPlausibleLan(row)) lanRowHosts.add(host)
     else otherRowHosts.add(host)
   }
   const isLan = (host: string): boolean =>

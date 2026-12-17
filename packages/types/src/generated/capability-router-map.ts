@@ -136,6 +136,7 @@ export { logChannelsCapability } from '../capabilities/log-channels.cap.js'
 export { logDestinationCapability } from '../capabilities/log-destination.cap.js'
 export { loginMethodCapability } from '../capabilities/login-method.cap.js'
 export { lowPowerSleepCapability } from '../capabilities/low-power-sleep.cap.js'
+export { mediaCastCapability } from '../capabilities/media-cast.cap.js'
 export { mediaLibraryCapability } from '../capabilities/media-library.cap.js'
 export { mediaPlayerCapability } from '../capabilities/media-player.cap.js'
 export { meshNetworkCapability } from '../capabilities/mesh-network.cap.js'
@@ -388,6 +389,7 @@ export const CAPABILITY_NAMES = {
   logDestination: 'log-destination' as const,
   loginMethod: 'login-method' as const,
   lowPowerSleep: 'low-power-sleep' as const,
+  mediaCast: 'media-cast' as const,
   mediaLibrary: 'media-library' as const,
   mediaPlayer: 'media-player' as const,
   meshNetwork: 'mesh-network' as const,
@@ -643,6 +645,7 @@ export const CAPABILITY_ROUTER_KEYS: ReadonlyArray<{ readonly key: string; reado
   { key: 'logDestination', name: 'log-destination' },
   { key: 'loginMethod', name: 'login-method' },
   { key: 'lowPowerSleep', name: 'low-power-sleep' },
+  { key: 'mediaCast', name: 'media-cast' },
   { key: 'mediaLibrary', name: 'media-library' },
   { key: 'mediaPlayer', name: 'media-player' },
   { key: 'meshNetwork', name: 'mesh-network' },
@@ -903,6 +906,7 @@ export interface CapabilityRouterMap<TRouter = unknown> {
   readonly logDestination: TRouter
   readonly loginMethod: TRouter
   readonly lowPowerSleep: TRouter
+  readonly mediaCast: TRouter
   readonly mediaLibrary: TRouter
   readonly mediaPlayer: TRouter
   readonly meshNetwork: TRouter
@@ -1128,6 +1132,7 @@ export const SINGLETON_CAPABILITY_NAMES = [
   'lock-credentials',
   'lock-guest-access',
   'low-power-sleep',
+  'media-cast',
   'media-library',
   'media-player',
   'meter',
@@ -1419,6 +1424,7 @@ export const CAPABILITY_MODE: Readonly<Record<string, 'singleton' | 'collection'
   'log-destination': 'collection',
   'login-method': 'collection',
   'low-power-sleep': 'singleton',
+  'media-cast': 'singleton',
   'media-library': 'singleton',
   'media-player': 'singleton',
   'mesh-network': 'collection',
@@ -1672,6 +1678,7 @@ import { logChannelsCapability as _logChannelsCapability } from '../capabilities
 import { logDestinationCapability as _logDestinationCapability } from '../capabilities/log-destination.cap.js'
 import { loginMethodCapability as _loginMethodCapability } from '../capabilities/login-method.cap.js'
 import { lowPowerSleepCapability as _lowPowerSleepCapability } from '../capabilities/low-power-sleep.cap.js'
+import { mediaCastCapability as _mediaCastCapability } from '../capabilities/media-cast.cap.js'
 import { mediaLibraryCapability as _mediaLibraryCapability } from '../capabilities/media-library.cap.js'
 import { mediaPlayerCapability as _mediaPlayerCapability } from '../capabilities/media-player.cap.js'
 import { meshNetworkCapability as _meshNetworkCapability } from '../capabilities/mesh-network.cap.js'
@@ -1931,6 +1938,7 @@ export const ALL_CAPABILITY_DEFINITIONS: readonly CapabilityDefinition[] = [
   _logDestinationCapability as CapabilityDefinition,
   _loginMethodCapability as CapabilityDefinition,
   _lowPowerSleepCapability as CapabilityDefinition,
+  _mediaCastCapability as CapabilityDefinition,
   _mediaLibraryCapability as CapabilityDefinition,
   _mediaPlayerCapability as CapabilityDefinition,
   _meshNetworkCapability as CapabilityDefinition,

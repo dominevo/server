@@ -87,6 +87,15 @@ describe('resolveCastOrigin', () => {
     expect(result).toEqual({ ok: false, reason: 'no-lan-origin' })
   })
 
+  it('does not choose an implausible lan-ipv4 row, whatever its address looks like', () => {
+    const implausible: HubAddressRow = {
+      ...row('http://172.17.0.2:4000', 'lan-ipv4'),
+      plausible: false,
+    }
+    const result = resolveCastOrigin(book(null, ['http://172.17.0.2:4000'], [implausible]))
+    expect(result).toEqual({ ok: false, reason: 'no-lan-origin' })
+  })
+
   it('recognises private IPv4, IPv6 and .local hosts when no row names them', () => {
     for (const origin of [
       'http://172.16.3.4:4000',

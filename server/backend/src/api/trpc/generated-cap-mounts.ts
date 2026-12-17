@@ -154,6 +154,7 @@ import {
   logChannelsCapability,
   loginMethodCapability,
   lowPowerSleepCapability,
+  mediaCastCapability,
   mediaLibraryCapability,
   mediaPlayerCapability,
   meshNetworkCapability,
@@ -404,6 +405,7 @@ import {
   createCapRouter_logChannels,
   createCapRouter_loginMethod,
   createCapRouter_lowPowerSleep,
+  createCapRouter_mediaCast,
   createCapRouter_mediaLibrary,
   createCapRouter_mediaPlayer,
   createCapRouter_meshNetwork,
@@ -1665,6 +1667,10 @@ export function mountAllCaps(services: MountAllCapsServices) {
         requireDeviceScoped(reg, 'low-power-sleep') as InferProvider<
           typeof lowPowerSleepCapability
         > | null,
+      remoteCapProxy,
+    ),
+    mediaCast: createCapRouter_mediaCast(
+      (_ctx) => reg?.getSingleton<InferProvider<typeof mediaCastCapability>>('media-cast') ?? null,
       remoteCapProxy,
     ),
     mediaLibrary: createCapRouter_mediaLibrary(

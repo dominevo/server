@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 717 methods carry a device reference, of which
- * 247 are on SYSTEM-scope caps.
+ * Coverage: 718 methods carry a device reference, of which
+ * 248 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -341,6 +341,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'logDestination.read': [{ name: "deviceId", form: "single", optional: true }] as const,
   'lowPowerSleep.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'lowPowerSleep.wakeUp': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'mediaCast.start': [{ name: "deviceId", form: "single", optional: false }] as const,
   'mediaPlayer.channelDown': [{ name: "deviceId", form: "single", optional: false }] as const,
   'mediaPlayer.channelUp': [{ name: "deviceId", form: "single", optional: false }] as const,
   'mediaPlayer.getAcceptedFormats': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -871,6 +872,7 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "lockGuestAccess.createGuestAccess",
   "lockGuestAccess.listGuestAccess",
   "logDestination.read",
+  "mediaCast.start",
   "networkQuality.getDeviceStats",
   "networkQuality.reportClientStats",
   "notificationRules.getAlarmSensors",

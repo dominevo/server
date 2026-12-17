@@ -972,6 +972,7 @@ export {
   AGENT_MDNS_TXT_KEYS,
   hubAddressHostname,
   isDefaultAppConnectionEndpoint,
+  isPlausibleLan,
   isSingleHubAddressRole,
   PUBLIC_ENDPOINT_HTTP_REASON,
   resolveAppConnections,
@@ -2973,6 +2974,28 @@ export {
   calendarEventOnLocalDay,
   calendarSourceCapability,
 } from './calendar-source.cap.js'
+export {
+  CAST_END_REASONS,
+  CAST_REFUSALS,
+  CastEndReasonSchema,
+  CastRefusalSchema,
+  CastSessionSchema,
+  CastSessionStateSchema,
+  CastStartRefusalSchema,
+  CastStartResultSchema,
+  CastTargetSchema,
+  mediaCastCapability,
+} from './media-cast.cap.js'
+export type {
+  CastEndReason,
+  CastRefusal,
+  CastSession,
+  CastSessionState,
+  CastStartRefusal,
+  CastStartResult,
+  CastTarget,
+  IMediaCastProvider,
+} from './media-cast.cap.js'
 export type {
   ExternalSubtitle,
   IMediaLibraryProvider,
@@ -4765,6 +4788,7 @@ import type { retentionSourceCapability } from './retention-source.cap.js'
 import type { addressRoleSourceCapability } from './address-role-source.cap.js'
 import type { calendarsCapability } from './calendars.cap.js'
 import type { mediaLibraryCapability } from './media-library.cap.js'
+import type { mediaCastCapability } from './media-cast.cap.js'
 import type { cameraCredentialsCapability } from './camera-credentials.cap.js'
 import type { cameraGridLayoutCapability } from './camera-grid-layout.cap.js'
 import type { cameraPipelineConfigCapability } from './camera-pipeline-config.cap.js'
@@ -5032,6 +5056,7 @@ type AnyCapability =
   | typeof addressRoleSourceCapability
   | typeof calendarsCapability
   | typeof mediaLibraryCapability
+  | typeof mediaCastCapability
   | typeof motionDetectionCapability
   | typeof pipelineExecutorCapability
   | typeof detectionPipelineCapability

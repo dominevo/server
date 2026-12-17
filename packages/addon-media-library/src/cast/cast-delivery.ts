@@ -1,12 +1,7 @@
-import type { LibraryStream, MediaPlayerAcceptedFormats } from '@dominevo/types'
+import type { CastRefusal, LibraryStream, MediaPlayerAcceptedFormats } from '@dominevo/types'
 import type { ProbeResult } from '../probe.js'
 
-export type CastRefusal =
-  | 'unknown-probe'
-  | 'container'
-  | 'video-codec'
-  | 'audio-codec'
-  | 'resolution'
+export type { CastRefusal }
 
 export type CastDelivery =
   | {

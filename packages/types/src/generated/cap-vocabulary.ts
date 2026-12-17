@@ -7977,6 +7977,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     scope: 'system',
     notOperatorFacing: 'identity and access administration — users, sign-in and secrets',
   },
+  'media-cast': {
+    scope: 'system',
+    notOperatorFacing: 'casting is a viewer app surface, not a device action',
+  },
   'media-library': {
     scope: 'system',
     notOperatorFacing: 'the media library is a viewer app surface, not a device action',

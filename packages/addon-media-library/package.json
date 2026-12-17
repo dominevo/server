@@ -59,6 +59,9 @@
             "name": "media-library"
           },
           {
+            "name": "media-cast"
+          },
+          {
             "name": "app-source"
           },
           {

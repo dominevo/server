@@ -527,7 +527,18 @@ export const mediaPlayerCapability = {
         subtitles: z.array(MediaPlayerSubtitleTrackSchema).max(16).optional(),
         /** Index into `subtitles` shown at start; null for none. */
         activeSubtitleIndex: z.number().int().nonnegative().nullable().optional(),
-        audioTrackIndex: z.number().int().nonnegative().optional(),
+        /**
+         * The ordinal among the file's audio streams (0 = the first audio stream), NOT the
+         * container's stream index.
+         */
+        audioTrackIndex: z
+          .number()
+          .int()
+          .nonnegative()
+          .optional()
+          .describe(
+            "Ordinal among the file's audio streams (0 = the first audio stream), not the container stream index",
+          ),
       }),
       z.void(),
       {
