@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1837 method paths across 249 capabilities.
+ * Coverage: 1839 method paths across 249 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -849,6 +849,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaPlayer.channelUp': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'mediaPlayer.getAcceptedFormats': { capName: "media-player", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'mediaPlayer.getStatus': { capName: "media-player", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
+  'mediaPlayer.listKeys': { capName: "media-player", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'mediaPlayer.next': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'mediaPlayer.pause': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'mediaPlayer.play': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
@@ -856,6 +857,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaPlayer.previous': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'mediaPlayer.seek': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'mediaPlayer.selectSource': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
+  'mediaPlayer.sendKey': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'mediaPlayer.setMute': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'mediaPlayer.setRepeat': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'mediaPlayer.setShuffle': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,

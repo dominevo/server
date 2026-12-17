@@ -424,7 +424,7 @@ export const CAP_STATE_FIELD_PRESENCE: Readonly<
   "lock-control": { "codeRequired": "optional", "lastChangedAt": "required", "lastOperation": "optional", "state": "required" },
   "lock-credentials": { "maxUsers": "required", "refreshedAt": "required", "supported": "required", "users": "required" },
   "low-power-sleep": { "lastContactAt": "optional", "lastUpdated": "required", "sleeping": "required" },
-  "media-player": { "assumedFields": "optional", "availableSources": "required", "contentId": "optional", "currentMedia": "required", "declaredSources": "optional", "duration": "required", "idleReason": "optional", "isMuted": "required", "lastChangedAt": "required", "muteReadback": "optional", "position": "required", "positionUpdatedAt": "optional", "repeat": "required", "shuffle": "required", "source": "required", "state": "required", "stateSource": "optional", "volumeLevel": "required" },
+  "media-player": { "assumedFields": "optional", "availableSources": "required", "contentId": "optional", "currentMedia": "required", "declaredSources": "optional", "duration": "required", "idleReason": "optional", "isMuted": "required", "keys": "optional", "lastChangedAt": "required", "muteReadback": "optional", "position": "required", "positionUpdatedAt": "optional", "repeat": "required", "shuffle": "required", "source": "required", "state": "required", "stateSource": "optional", "volumeLevel": "required" },
   "meter": { "lastFetchedAt": "required", "value": "required" },
   "motion": { "autoClearAfterMs": "required", "detected": "required", "lastDetectedAt": "required" },
   "motion-trigger": { "enabled": "required", "lastChangedAt": "required", "lastFetchedAt": "required" },

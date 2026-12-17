@@ -6,7 +6,7 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 718 methods carry a device reference, of which
+ * Coverage: 720 methods carry a device reference, of which
  * 248 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
@@ -346,6 +346,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'mediaPlayer.channelUp': [{ name: "deviceId", form: "single", optional: false }] as const,
   'mediaPlayer.getAcceptedFormats': [{ name: "deviceId", form: "single", optional: false }] as const,
   'mediaPlayer.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'mediaPlayer.listKeys': [{ name: "deviceId", form: "single", optional: false }] as const,
   'mediaPlayer.next': [{ name: "deviceId", form: "single", optional: false }] as const,
   'mediaPlayer.pause': [{ name: "deviceId", form: "single", optional: false }] as const,
   'mediaPlayer.play': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -353,6 +354,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'mediaPlayer.previous': [{ name: "deviceId", form: "single", optional: false }] as const,
   'mediaPlayer.seek': [{ name: "deviceId", form: "single", optional: false }] as const,
   'mediaPlayer.selectSource': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'mediaPlayer.sendKey': [{ name: "deviceId", form: "single", optional: false }] as const,
   'mediaPlayer.setMute': [{ name: "deviceId", form: "single", optional: false }] as const,
   'mediaPlayer.setRepeat': [{ name: "deviceId", form: "single", optional: false }] as const,
   'mediaPlayer.setShuffle': [{ name: "deviceId", form: "single", optional: false }] as const,

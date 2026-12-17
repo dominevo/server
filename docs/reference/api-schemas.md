@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1480 shared schemas.**
+**1490 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -1360,6 +1360,48 @@ Enum: `"pull-rtsp" \| "pull-rtmp" \| "pull-http" \| "pull-flv" \| "pull-rfc4571"
 
 - `detected`: `boolean`
 - `lastChangedAt`: `number`
+
+### `CastEndReasonSchema`
+
+Enum: `"stopped" \| "finished" \| "taken-over" \| "receiver-gone" \| "link-expired" \| "load-failed"`
+
+### `CastRefusalSchema`
+
+Enum: `"unknown-probe" \| "container" \| "video-codec" \| "audio-codec" \| "resolution" \| "audio-track"`
+
+### `CastSessionSchema`
+
+- `sessionId`: `string`
+- `itemId`: `string`
+- `deviceId`: `number`
+- `userId`: `string`
+- `state`: `CastSessionStateSchema`
+- `positionMs`: `number \| null`
+- `durationMs`: `number \| null`
+- `startedAt`: `number`
+- `endedReason`: `CastEndReasonSchema \| null`
+
+### `CastSessionStateSchema`
+
+Enum: `"loading" \| "playing" \| "paused" \| "buffering" \| "ended"`
+
+### `CastStartRefusalSchema`
+
+- `CastRefusalSchema`
+- `"no-lan-origin" \| "busy" \| "not-found" \| "receiver-unavailable"`
+
+### `CastStartResultSchema`
+
+- `{ ok: true; session: CastSessionSchema }`
+- `{ ok: false; reason: CastStartRefusalSchema }`
+
+### `CastTargetSchema`
+
+- `deviceId`: `number`
+- `name`: `string`
+- `state`: `MediaPlayerStateSchema \| "unknown"`
+- `busy`: `boolean`
+- `sessionId`: `string \| null`
 
 ### `ClaimOutcomeSchema`
 
@@ -5125,9 +5167,23 @@ Enum: `"series" \| "movie" \| "episode" \| "album" \| "video"`
 - `name`: `string`
 - `photoPath`: `string \| null`
 
+### `MediaPlayerAcceptedFormatsSchema`
+
+- `containers`: `string[]`
+- `videoCodecs`: `string[]`
+- `audioCodecs`: `string[]`
+- `subtitleFormats`: `"webvtt"[]`
+- `maxHeight`: `number \| null`
+- `hdr`: `boolean`
+
 ### `MediaPlayerAssumedFieldSchema`
 
 Enum: `"state" \| "volumeLevel" \| "isMuted" \| "source"`
+
+### `MediaPlayerKeyResultSchema`
+
+- `{ status: "sent"; sends: number }`
+- `{ status: "refused"; reason: "unsupported-key" \| "action-failed"; detail?: string }`
 
 ### `MediaPlayerRepeatSchema`
 
@@ -5152,13 +5208,23 @@ Enum: `"reported" \| "assumed"`
 - `source`: `string`
 - `availableSources`: `string[]`
 - `declaredSources?`: `({ name: string; kind: "digits" \| "sequence" \| "ir"; number?: string })[]`
+- `keys?`: `string[] = []`
 - `currentMedia`: `{ type: string; title: string; artist?: string; album?: string; imageUrl?: string } \| null`
 - `position`: `number \| null`
 - `duration`: `number \| null`
 - `shuffle`: `boolean \| null`
 - `repeat`: `MediaPlayerRepeatSchema \| null`
 - `positionUpdatedAt?`: `number \| null = null`
+- `contentId?`: `string \| null = null`
+- `idleReason?`: `"finished" \| "stopped" \| "error" \| "interrupted" \| null = null`
 - `lastChangedAt`: `number`
+
+### `MediaPlayerSubtitleTrackSchema`
+
+- `url`: `string`
+- `language`: `string \| null`
+- `label`: `string`
+- `format`: `"webvtt"`
 
 ### `MediaProgressSchema`
 

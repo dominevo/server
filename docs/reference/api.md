@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**248 capabilities · 1830 methods.**
+**249 capabilities · 1839 methods.**
 
 ## Method index
 
@@ -793,6 +793,12 @@
 | `loginMethod.getLoginMethods` | query | admin | login-method |
 | `lowPowerSleep.getStatus` | query | protected | low-power-sleep (auto) |
 | `lowPowerSleep.wakeUp` | mutation | protected | low-power-sleep |
+| `mediaCast.listTargets` | query | protected | media-cast |
+| `mediaCast.start` | mutation | protected | media-cast |
+| `mediaCast.get` | query | protected | media-cast |
+| `mediaCast.list` | query | protected | media-cast |
+| `mediaCast.control` | mutation | protected | media-cast |
+| `mediaCast.stop` | mutation | protected | media-cast |
 | `mediaLibrary.listSeries` | query | protected | media-library |
 | `mediaLibrary.listMovies` | query | protected | media-library |
 | `mediaLibrary.listVideos` | query | protected | media-library |
@@ -845,8 +851,11 @@
 | `mediaPlayer.setShuffle` | mutation | protected | media-player |
 | `mediaPlayer.setRepeat` | mutation | protected | media-player |
 | `mediaPlayer.selectSource` | mutation | protected | media-player |
+| `mediaPlayer.sendKey` | mutation | protected | media-player |
+| `mediaPlayer.listKeys` | query | protected | media-player |
 | `mediaPlayer.seek` | mutation | protected | media-player |
 | `mediaPlayer.playMedia` | mutation | protected | media-player |
+| `mediaPlayer.getAcceptedFormats` | query | protected | media-player |
 | `meshNetwork.getStatus` | query | protected | mesh-network |
 | `meshNetwork.join` | mutation | protected | mesh-network |
 | `meshNetwork.startLogin` | mutation | protected | mesh-network |
@@ -3987,6 +3996,22 @@
 | getStatus _(auto)_ | `lowPowerSleep.getStatus` | query | protected | `{ deviceId: number }` | `LowPowerSleepStatusSchema` |
 | wakeUp | `lowPowerSleep.wakeUp` | mutation | protected | `{ deviceId: number; timeoutMs?: number = 8000 }` | `{ awoke: boolean; durationMs: number }` |
 
+### `media-cast` → `mediaCast.*`
+
+- **Source:** `packages/types/src/capabilities/media-cast.cap.ts:87`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IMediaCastProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| listTargets | `mediaCast.listTargets` | query | protected | `{}` | `CastTargetSchema[]` |
+| start | `mediaCast.start` | mutation | protected | `{ itemId: string; deviceId: number; positionMs: number; audioTrackIndex?: number; subtitleId?: string; takeOver?: boolean }` | `CastStartResultSchema` |
+| get | `mediaCast.get` | query | protected | `{ sessionId: string }` | `CastSessionSchema \| null` |
+| list | `mediaCast.list` | query | protected | `{}` | `CastSessionSchema[]` |
+| control | `mediaCast.control` | mutation | protected | `{ sessionId: string; action: "play" \| "pause" \| "seek"; positionMs?: number }` | `{ ok: boolean }` |
+| stop | `mediaCast.stop` | mutation | protected | `{ sessionId: string }` | `{ ok: true; positionMs: number \| null } \| { ok: false; reason: "not-found" }` |
+
 ### `media-library` → `mediaLibrary.*`
 
 - **Source:** `packages/types/src/capabilities/media-library.cap.ts:556`
@@ -4034,7 +4059,7 @@
 
 ### `media-player` → `mediaPlayer.*`
 
-- **Source:** `packages/types/src/capabilities/media-player.cap.ts:148`
+- **Source:** `packages/types/src/capabilities/media-player.cap.ts:201`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `media-player`
 - **Archetypes:** status(push) · runtimeState
 - **Provider interface:** `IMediaPlayerProvider`
@@ -4059,8 +4084,11 @@
 | setShuffle | `mediaPlayer.setShuffle` | mutation | protected | `{ deviceId: number; shuffle: boolean }` | `void` |
 | setRepeat | `mediaPlayer.setRepeat` | mutation | protected | `{ deviceId: number; repeat: MediaPlayerRepeatSchema }` | `void` |
 | selectSource | `mediaPlayer.selectSource` | mutation | protected | `{ deviceId: number; source: string }` | `void` |
+| sendKey | `mediaPlayer.sendKey` | mutation | protected | `{ deviceId: number; key: string; repeat?: number = 1 }` | `MediaPlayerKeyResultSchema` |
+| listKeys | `mediaPlayer.listKeys` | query | protected | `{ deviceId: number }` | `string[]` |
 | seek | `mediaPlayer.seek` | mutation | protected | `{ deviceId: number; position: number }` | `void` |
-| playMedia | `mediaPlayer.playMedia` | mutation | protected | `{ deviceId: number; mediaId: string; mediaType: string }` | `void` |
+| playMedia | `mediaPlayer.playMedia` | mutation | protected | `{ deviceId: number; mediaId: string; mediaType: string; startPositionMs?: number; contentType?: string; title?: string; imageUrl?: string; subtitles?: MediaPlayerSubtitleTrackSchema[]; activeSubtitleIndex?: number \| null; audioTrackIndex?: number }` | `void` |
+| getAcceptedFormats | `mediaPlayer.getAcceptedFormats` | query | protected | `{ deviceId: number }` | `MediaPlayerAcceptedFormatsSchema` |
 
 ### `mesh-network` → `meshNetwork.*`
 

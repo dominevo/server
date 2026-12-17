@@ -84,7 +84,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `lock-control` | 4 | ✓ | ✓ | 1 series | — | — |
 | `lock-credentials` | 8 | ✓ | ✓ | none | — | — |
 | `low-power-sleep` | 2 | ✓ | ✓ | 1 series | — | — |
-| `media-player` | 20 | ✓ | ✓ | 3 series | — | — |
+| `media-player` | 22 | ✓ | ✓ | 3 series | — | — |
 | `meter` | 1 | ✓ | ✓ | 1 series | — | — |
 | `motion` | 2 | ✓ | ✓ | 1 series | — | `camera-grid` |
 | `motion-detection` | 6 | — | — | — | — | `motion-wasm` |

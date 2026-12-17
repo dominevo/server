@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1821 of 1837 methods.
+ * Coverage: 1823 of 1839 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -820,6 +820,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaPlayer.channelUp": "Switch to the next channel, or move up by the given number of steps.",
   "mediaPlayer.getAcceptedFormats": "The formats the player decodes, so a sender picks a stream it can play.",
   "mediaPlayer.getStatus": "The device's current status as reported by this capability; null when unknown.",
+  "mediaPlayer.listKeys": "The keys sendKey accepts for this device now (bound remote keys and native keys).",
   "mediaPlayer.next": "Skip to the next track.",
   "mediaPlayer.pause": "Pause playback.",
   "mediaPlayer.play": "Start or resume playback.",
@@ -827,6 +828,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "mediaPlayer.previous": "Go back to the previous track.",
   "mediaPlayer.seek": "Jump to a position in the current media, in milliseconds.",
   "mediaPlayer.selectSource": "Switch the player to the named input source.",
+  "mediaPlayer.sendKey": "Press a key by its remote role (arrows, ok, back, a digit, a colour, a custom:<key> button). An unsupported key is refused, never a throw.",
   "mediaPlayer.setMute": "Mute or unmute the player.",
   "mediaPlayer.setRepeat": "Set the repeat mode (off, one or all).",
   "mediaPlayer.setShuffle": "Turn shuffle on or off.",
