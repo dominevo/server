@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Generated routers carry the new device re-point methods
+- A device fold also re-points compositions (Customize links included), action steps and camera action links
 
 - A notifier group's look image is stored in the artifact store (upload, https import, crop, preset, clear on the notification-groups cap); the old image format is still read
 
@@ -23,8 +25,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The device-history API gains recordCapSamples (a device records a trail of past readings at their own times); a personal-device report carries a batch of locations.
 - Added notification-groups: an administrator posts to a notifier group from outside, with the same send limits as buckets, a 30-day post history and a look presets catalogue
-- Generated routers carry the new device re-point methods
-- A device fold also re-points compositions (Customize links included), action steps and camera action links
 
 ## [0.1.168] - 2026-12-17
 
