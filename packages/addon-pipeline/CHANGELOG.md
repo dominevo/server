@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.21] - 2026-12-17
+
 ### Changed
 
 - A watch of a camera held by another node relays small JPEG frames from that node over a node stream instead of pulling the video to the hub
