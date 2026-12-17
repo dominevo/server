@@ -84,4 +84,15 @@ describe('publish-base (planning#1328)', () => {
     commit('chore: tooling')
     expect((changedSincePublish({ root: repo }) as Result).files).toEqual(['tools/build.ts'])
   })
+
+  it('a package whose only changes are changelog, readme or specs is not selected', () => {
+    write('packages/a/CHANGELOG.md', '# x')
+    write('packages/a/README.md', 'x')
+    write('packages/a/src/__tests__/x.spec.ts', 'x')
+    commit('docs: a notes only')
+    expect(pending()).toEqual([])
+    write('packages/a/src/x.ts', '3')
+    commit('feat: a')
+    expect(pending()).toEqual(['packages/a'])
+  })
 })
