@@ -7,9 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-- A device removal hook can now move what it holds from one device onto another (re-point), with a shared hook for exporters
+## [0.1.106] - 2026-12-17
 
+### Changed
+
+- A device removal hook can now move what it holds from one device onto another (re-point), with a shared hook for exporters
 - The notification-groups capability gains the group look-image methods (upload ticket, https import, crop, preset, clear)
 - The media-player capability can carry a cast load (start position, subtitles, audio track, title and image) and report the formats a player accepts
 - The media-player capability can carry a cast load (start position, subtitles, audio track, title and image) and report the formats a player accepts; the subtitle track type is exported

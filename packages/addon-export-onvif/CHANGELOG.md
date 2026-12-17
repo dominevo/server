@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-17
+
 ### Changed
 
 - A device fold keeps its ONVIF endpoint: the endpoint moves to the surviving device with its port, MAC and serial, and its exposed name

@@ -7,14 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.170] - 2026-12-17
+
 ### Changed
+
 - Generated routers carry the new device re-point methods
 - A device fold also re-points compositions (Customize links included), action steps and camera action links
-
 - A notifier group's look image is stored in the artifact store (upload, https import, crop, preset, clear on the notification-groups cap); the old image format is still read
-
-### Changed
-
 - Device pickers that require a capability (light sensor in Day and night, battery, temperature...) list devices again
 - Media players take navigation and transport keys by remote role (sendKey, listKeys); the remote gains the four colour keys
 - A media player's keys are answered at dispatch: listKeys merges the remote's bound buttons with the driver's own keys, sendKey presses the remote's first

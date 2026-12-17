@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.133] - 2026-12-17
+
 ### Fixed
 
 - The API explorer lists the media cast methods under the device capabilities instead of Other.
