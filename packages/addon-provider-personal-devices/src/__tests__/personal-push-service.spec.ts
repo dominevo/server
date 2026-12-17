@@ -11,6 +11,7 @@ import {
 } from '@dominevo/types'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  CAMERA_ASLEEP_READ_MS,
   MAX_REVOKE_ATTEMPTS,
   PersonalPushService,
   type PersonalPushPorts,
@@ -1765,5 +1766,26 @@ describe('asleep on a camera push (planning#1282 P4)', () => {
       expect.stringContaining('sleep state is unknown'),
       expect.objectContaining({ tags: { deviceId: 12 } }),
     )
+  })
+
+  it('stops waiting after the bound, sends without asleep and logs the timeout against the camera', async () => {
+    vi.useFakeTimers()
+    try {
+      const world = await setup(undefined, { cameraAsleep: () => new Promise<boolean>(() => {}) })
+      await world.service.registerPush(registerInput())
+      const sending = world.service.send(DEVICE, message)
+      await vi.advanceTimersByTimeAsync(CAMERA_ASLEEP_READ_MS)
+      expect(await sending).toEqual({ status: 'sent', trimmed: false })
+      expect(await sealed(world)).not.toHaveProperty('asleep')
+      expect(world.logger.info).toHaveBeenCalledWith(
+        expect.stringContaining('sleep state is unknown'),
+        expect.objectContaining({
+          tags: { deviceId: 12 },
+          meta: expect.objectContaining({ reason: 'timeout' }),
+        }),
+      )
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

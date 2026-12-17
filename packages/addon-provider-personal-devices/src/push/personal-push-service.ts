@@ -483,13 +483,24 @@ export class PersonalPushService {
     const cameraId = notification.deviceId
     if (read === undefined || cameraId === undefined) return undefined
     let timer: ReturnType<typeof setTimeout> | undefined
+    let timedOut = false
     try {
-      return await Promise.race([
+      const answer = await Promise.race([
         read.call(this.ports, cameraId),
         new Promise<undefined>((resolve) => {
-          timer = setTimeout(() => resolve(undefined), CAMERA_ASLEEP_READ_MS)
+          timer = setTimeout(() => {
+            timedOut = true
+            resolve(undefined)
+          }, CAMERA_ASLEEP_READ_MS)
         }),
       ])
+      if (timedOut) {
+        this.ports.logger.info('personal device push: the camera sleep state is unknown', {
+          tags: { deviceId: cameraId },
+          meta: { phoneDeviceId, reason: 'timeout', waitedMs: CAMERA_ASLEEP_READ_MS },
+        })
+      }
+      return answer
     } catch (err: unknown) {
       this.ports.logger.info('personal device push: the camera sleep state is unknown', {
         tags: { deviceId: cameraId },

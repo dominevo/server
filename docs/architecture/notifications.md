@@ -1698,9 +1698,13 @@ send to it answers `success: false` with `push-lost: <reason>`.
   text, the tap URL, the bucket look, then `sentAt`/`ttl`/`kind`/`asleep`, and the `media` list
   **last** (`shrinkingSteps`); the full payload is still parked behind `more`.
   `GET media/<deliveryId>/<kind>[/<n>]` takes `?w=<px>` on a `still` or `gif`: a copy no wider than
-  `w` (clamped to 64..1280, aspect kept, never upscaled, a GIF stays animated), `400
-  invalid-width` for anything but a positive integer, ignored on a clip or audio; derived bytes are
-  cached per (artifact, width). `HEAD` answers the same headers with `content-length` and no body
+  `w`, snapped UP to the ladder 64, 96, 128, 160, 192, 256, 320, 480, 640, 960, 1280 (so a 200 ask
+  is the 256 copy; aspect kept, EXIF orientation applied first, never upscaled, a GIF stays
+  animated), `400 invalid-width` for anything but a positive integer, ignored on a clip or audio.
+  The derived copy is cached per (artifact, ladder width), the "already narrow enough" outcome
+  included; identical concurrent asks share one resize and at most two resizes run at once (the
+  rest wait). A resize that fails serves the original and logs it. The response carries no width
+  header: read the picture's own size. `HEAD` answers the same headers with `content-length` and no body
   (an unresized one is the shelf's file size, read without opening the file).
 - Delete and edit are not offered for a phone (`allows: {edit: false, delete: false}` on the
   instance) and the provider refuses them anyway.

@@ -17,7 +17,12 @@ import {
 } from '@dominevo/types'
 import { NcDeliveryIndex } from './delivery-index.js'
 import type { NcArtifactStore } from './artifact-store.js'
-import { DerivedMediaCache, isResizableKind, parseWidth, resizeToWidth } from './delivery-media-resize.js'
+import {
+  isResizableKind,
+  MediaResizer,
+  parseWidth,
+  type ResizeFn,
+} from './delivery-media-resize.js'
 
 export const DELIVERY_MEDIA_PREFIX = 'media'
 
@@ -25,6 +30,8 @@ export interface DeliveryMediaPlaneDeps {
   readonly index: NcDeliveryIndex
   readonly store: Pick<NcArtifactStore, 'read' | 'stat'>
   readonly logger: IScopedLogger
+  /** The resize itself; the default is sharp. A seam for a spec that counts resizes. */
+  readonly resize?: ResizeFn
 }
 
 export function headerOf(req: IncomingMessage, name: string): string | null {
@@ -76,7 +83,7 @@ export function segmentsOf(url: string | undefined): readonly string[] {
 }
 
 export function createDeliveryMediaHandler(deps: DeliveryMediaPlaneDeps): DataPlaneHandler {
-  const derived = new DerivedMediaCache()
+  const resizer = new MediaResizer(deps.resize)
   return async (req, res) => {
     try {
       const head = req.method === 'HEAD'
@@ -125,13 +132,12 @@ export function createDeliveryMediaHandler(deps: DeliveryMediaPlaneDeps): DataPl
       if (bytes === null) return refuse('expired', 404)
       let body: { readonly bytes: Buffer; readonly mime: string } = bytes
       if (width.kind === 'width' && resizing) {
-        const cached = derived.get(item.artifactId, width.px)
-        if (cached !== undefined) {
-          body = cached
-        } else {
-          const outcome = await resizeToWidth(bytes.bytes, bytes.mime, width.px)
+        const known = resizer.cached(item.artifactId, width.px)
+        if (known?.kind === 'resized') {
+          body = known.media
+        } else if (known === undefined) {
+          const outcome = await resizer.derive(item.artifactId, bytes.bytes, bytes.mime, width.px)
           if (outcome.kind === 'resized') {
-            derived.set(item.artifactId, width.px, outcome.media)
             body = outcome.media
           } else if (outcome.kind === 'failed') {
             // The original is served rather than nothing, and the miss is on the record.
