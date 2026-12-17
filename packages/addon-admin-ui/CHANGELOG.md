@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API explorer files the device-tiles methods under Devices
+
 ## [0.1.124] - 2026-12-16
 
 ### Changed

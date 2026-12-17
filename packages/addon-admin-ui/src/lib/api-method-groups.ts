@@ -52,6 +52,7 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'deviceOps',
     'deviceProvider',
     'deviceRemovalHook',
+    'deviceTiles',
     'deviceRuns',
     'deviceState',
     'deviceStateRefresh',
