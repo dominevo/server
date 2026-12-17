@@ -13,7 +13,13 @@ import type { z } from 'zod'
 import { PUSH_DELIVERY_PREFIX, PUSH_DELIVERY_SEGMENT } from './delivery-route.js'
 import type { PushDeliveryStore } from './delivery-store.js'
 import { encryptWithPublicKey } from './envelope-encryptor.js'
-import { PUSH_EXPIRY_PLAIN_KEY, pushCollapseIdOf, pushExpirationOf } from './push-ttl.js'
+import {
+  PUSH_EXPIRY_PLAIN_KEY,
+  pushCollapseIdOf,
+  pushExpirationOf,
+  pushKindOf,
+  pushTtlSecondsOf,
+} from './push-ttl.js'
 import type { RelayPayload } from './relay-client.js'
 
 /** The canonical notification, after the cap's validation. */
@@ -93,6 +99,28 @@ export function categoryPushIdentity(
   }
 }
 
+/**
+ * One media the notification offers, in the order of its `att` entries: `t` is the entry's prefix
+ * (`IMAGE`, `GIF`, `VIDEO`, `AUDIO`), `bytes` its size when the hub knew it, `null` when not (never
+ * 0). A watch greys out a clip too big to fetch from this, without fetching it.
+ */
+export interface PushMediaEntry {
+  readonly t: string
+  readonly bytes: number | null
+}
+
+/** What a phone wants to know about a push before it opens it (planning#1282 P4). */
+export interface PushMeta {
+  /** Epoch ms the hub sent the push. */
+  readonly sentAt: number
+  /** Seconds the push stays relevant (`PUSH_TTL_SECONDS` of its kind). */
+  readonly ttl: number
+  /** The event kind or category; absent when the notification names neither. */
+  readonly kind?: string
+  /** The camera's stream is built on demand and is asleep: a Live tap would wake it. Absent: unknown or not a camera. */
+  readonly asleep?: boolean
+}
+
 /** The plaintext the phone's extension opens: the push-kit keys. */
 interface PlainPayload {
   readonly bid?: string
@@ -104,6 +132,12 @@ interface PlainPayload {
   readonly tit?: string
   readonly bdy: string
   readonly att?: readonly string[]
+  /** The media kinds with their sizes; the last thing the budget gives up (see `shrinkingSteps`). */
+  readonly media?: readonly PushMediaEntry[]
+  readonly sentAt?: number
+  readonly ttl?: number
+  readonly kind?: string
+  readonly asleep?: boolean
   readonly tap?: { readonly type: 'NAVIGATE'; readonly value: string }
   readonly act?: readonly (PlainAction | TypedPlainAction)[]
   /** The hub a typed action posts to, sealed with `k`. */
@@ -191,6 +225,17 @@ function attachmentsOf(notification: CanonicalNotification): string[] {
   return items
 }
 
+/** The media hand-over list: one entry per downloadable media, size or null. */
+function mediaEntriesOf(notification: CanonicalNotification): PushMediaEntry[] {
+  const entries: PushMediaEntry[] = []
+  for (const attachment of notification.attachments ?? []) {
+    if (attachment.url === undefined) continue
+    if (attachment.mediaType === 'live' || attachment.mediaType === 'live-grant') continue
+    entries.push({ t: attPrefix(attachment.mediaType), bytes: attachment.sizeBytes ?? null })
+  }
+  return entries
+}
+
 /** Canonical priority 1..5 to the iOS interruption level. Critical is never sent (the relay refuses it). */
 function interruptionLevelOf(priority: number): 'passive' | 'active' | 'time-sensitive' {
   if (priority <= 2) return 'passive'
@@ -225,7 +270,10 @@ function offersDelete(
  * the tail (the first still survives longest) down to the live entries only, then without any
  * attachment, then without every rule button but the first, then without the rule buttons, and
  * only then without the typed Delete, then with a cut body. Media and heavy fields go before any
- * typed action: Delete costs a few bytes and says nothing of the content. The hub never
+ * typed action: Delete costs a few bytes and says nothing of the content. The `media` list (kind
+ * and size per media) and the push meta (`sentAt`, `ttl`, `kind`, `asleep`) are small and ride
+ * through every step above; past the body cut and the bucket look they go in that order, meta
+ * first and the media list last, so a watch still knows what it could fetch. The hub never
  * falls back to sending the text in the clear.
  */
 export function shrinkingPlaintexts(
@@ -234,8 +282,11 @@ export function shrinkingPlaintexts(
   expiration?: number,
   more?: string,
   typed?: TypedActionAccess,
+  meta?: PushMeta,
 ): PlainPayload[] {
-  return shrinkingSteps(notification, bucket, expiration, more, typed).map((step) => step.plain)
+  return shrinkingSteps(notification, bucket, expiration, more, typed, meta).map(
+    (step) => step.plain,
+  )
 }
 
 /** One shrink step: its name, what it drops against the full push, and the plaintext. */
@@ -251,9 +302,11 @@ export function shrinkingSteps(
   expiration?: number,
   more?: string,
   typed?: TypedActionAccess,
+  meta?: PushMeta,
 ): ShrinkStep[] {
   const tit = notification.title
   const att = attachmentsOf(notification)
+  const mediaList = mediaEntriesOf(notification)
   const rulesAct = actionsOf(notification, typed)
   // Every push that carries typed actions also carries Delete, after the rule's own buttons.
   // It is the LAST action the budget gives up, after every media entry.
@@ -272,6 +325,10 @@ export function shrinkingSteps(
     tap: boolean
     /** The name, icon and colour go before the id does: the id is what files the push under its bucket. */
     bucketLook?: boolean
+    /** `sentAt`, `ttl`, `kind`, `asleep`: given up before the media list is. */
+    meta?: boolean
+    /** The media kinds and sizes: the last field the budget gives up. */
+    mediaList?: boolean
   }): PlainPayload => ({
     ...(bucket === undefined ? {} : { bid: bucket.id }),
     ...(bucket === undefined || parts.bucketLook === false
@@ -283,6 +340,15 @@ export function shrinkingSteps(
           ...(bucket.subtitle === undefined ? {} : { sub: bucket.subtitle }),
         }),
     ...(expiration === undefined ? {} : { [PUSH_EXPIRY_PLAIN_KEY]: expiration }),
+    ...(meta === undefined || parts.meta === false
+      ? {}
+      : {
+          sentAt: meta.sentAt,
+          ttl: meta.ttl,
+          ...(meta.kind === undefined ? {} : { kind: meta.kind }),
+          ...(meta.asleep === undefined ? {} : { asleep: meta.asleep }),
+        }),
+    ...(parts.mediaList === false || mediaList.length === 0 ? {} : { media: mediaList }),
     ...(tit === undefined ? {} : { tit }),
     bdy: parts.body,
     ...(parts.att.length === 0 ? {} : { att: parts.att }),
@@ -351,6 +417,31 @@ export function shrinkingSteps(
             make({ body: body.slice(0, 200), att: [], act: [], tap: false, bucketLook: false }),
           ),
         ]),
+    step(
+      'no-push-meta',
+      [...noAtt, 'every action', 'tap url', 'body past 200 chars', 'bucket look', 'sentAt/ttl/kind/asleep'],
+      make({
+        body: body.slice(0, 200),
+        att: [],
+        act: [],
+        tap: false,
+        bucketLook: false,
+        meta: false,
+      }),
+    ),
+    step(
+      'no-media-list',
+      [...noAtt, 'every action', 'tap url', 'body past 200 chars', 'bucket look', 'push meta', 'media list'],
+      make({
+        body: body.slice(0, 200),
+        att: [],
+        act: [],
+        tap: false,
+        bucketLook: false,
+        meta: false,
+        mediaList: false,
+      }),
+    ),
   )
   // Every trimmed step points at the full content; the first (full) one never does.
   return more === undefined
@@ -450,9 +541,19 @@ export async function buildRelayPush(input: {
   readonly more?: MoreTarget
   /** Typed actions answered by the hub; absent: every action is a URL button, as before. */
   readonly typed?: TypedActionAccess
+  /** The camera's on-demand stream is asleep (a Live tap wakes it); absent: unknown or not a camera. */
+  readonly asleep?: boolean
 }): Promise<BuiltRelayPush> {
   const { notification } = input
-  const expiration = pushExpirationOf(notification, input.nowMs ?? Date.now())
+  const nowMs = input.nowMs ?? Date.now()
+  const expiration = pushExpirationOf(notification, nowMs)
+  const kind = pushKindOf(notification)
+  const meta: PushMeta = {
+    sentAt: nowMs,
+    ttl: pushTtlSecondsOf(notification),
+    ...(kind === undefined ? {} : { kind }),
+    ...(input.asleep === undefined ? {} : { asleep: input.asleep }),
+  }
   const collapseId = pushCollapseIdOf(notification)
   const aps: Record<string, unknown> = {
     alert: { title: NEUTRAL_ALERT_TITLE },
@@ -463,7 +564,7 @@ export async function buildRelayPush(input: {
   if (notification.sound !== undefined) aps.sound = notification.sound
   const n = input.notificationId ?? randomUUID()
   const path = input.more === undefined ? undefined : deliveryPathOf(n)
-  const steps = shrinkingSteps(notification, input.bucket, expiration, path, input.typed)
+  const steps = shrinkingSteps(notification, input.bucket, expiration, path, input.typed, meta)
   let fullSealed: string | undefined
   for (const [index, shrink] of steps.entries()) {
     const e = await encryptWithPublicKey(JSON.stringify(shrink.plain), input.publicKeyJwk)

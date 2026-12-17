@@ -5,7 +5,9 @@ import {
   PUSH_TTL_SECONDS,
   pushCollapseIdOf,
   pushExpirationOf,
+  pushKindOf,
   pushTtlKindOf,
+  pushTtlSecondsOf,
 } from '../push/push-ttl.js'
 import { z } from 'zod'
 import {
@@ -216,5 +218,17 @@ describe('RelayClient and a relay without R0', () => {
       kind: 'invalid-payload',
       problems: ['e must be a non-empty string'],
     })
+  })
+})
+
+describe('what a phone is told about the push (planning#1282 P4)', () => {
+  it('names the event kind first, then the category, else nothing; ttl is the table value of its kind', () => {
+    const doorbell = note({ metadata: { eventKind: 'device-event' }, category: 'detections' })
+    expect(pushKindOf(doorbell)).toBe('device-event')
+    expect(pushTtlSecondsOf(doorbell)).toBe(120)
+    expect(pushKindOf(note({ category: 'alarm' }))).toBe('alarm')
+    expect(pushTtlSecondsOf(note({ category: 'alarm' }))).toBe(1800)
+    expect(pushKindOf(note({}))).toBeUndefined()
+    expect(pushTtlSecondsOf(note({}))).toBe(900)
   })
 })

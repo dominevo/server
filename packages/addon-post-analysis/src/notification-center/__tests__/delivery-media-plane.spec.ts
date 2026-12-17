@@ -54,6 +54,8 @@ async function get(
     store: {
       read: async (id) =>
         id === 'gone' ? null : { bytes: Buffer.from(`bytes-of-${id}`), mime: 'image/jpeg' },
+      stat: async (id) =>
+        id === 'gone' ? null : { bytes: `bytes-of-${id}`.length, mime: 'image/jpeg' },
     },
   })
   server = createServer((req, res) => void handler(req, res))

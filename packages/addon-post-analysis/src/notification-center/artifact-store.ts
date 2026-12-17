@@ -273,6 +273,18 @@ export class NcArtifactStore {
   }
 
   /**
+   * The size and mime of an artifact without reading its bytes, or null when it is gone. A size
+   * is a fact about the file on the shelf at this moment: unknown is null, never 0.
+   */
+  async stat(id: string): Promise<{ bytes: number; mime: string } | null> {
+    if (!/^[0-9]+-[0-9a-f-]{36}$/i.test(id)) return null
+    const entries = [...(await this.listScratch()), ...(await this.listKept())]
+    const found = entries.find((e) => e.id === id)
+    if (!found) return null
+    return { bytes: found.sizeBytes, mime: this.mimeById.get(id) ?? mimeFromExtension(found.file) }
+  }
+
+  /**
    * Unlink ONE artifact's file, from whichever shelf holds it.
    *
    * `false` when the file was not found or could not be removed — the caller

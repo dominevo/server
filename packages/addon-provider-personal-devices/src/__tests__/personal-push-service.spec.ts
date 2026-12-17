@@ -72,7 +72,7 @@ function registerInput(
 
 async function setup(
   buckets?: PersonalPushPorts['buckets'],
-  extra: Partial<Pick<PersonalPushPorts, 'more' | 'actions' | 'credentials'>> = {},
+  extra: Partial<Pick<PersonalPushPorts, 'more' | 'actions' | 'credentials' | 'cameraAsleep'>> = {},
 ) {
   const memory = makeInMemoryRecords('provider-personal-devices', { now: () => T0 })
   await memory.records.declare(personalDevicePushRecordKinds)
@@ -268,6 +268,8 @@ describe('updatePush', () => {
     expect(openEnvelope(sent?.payload.e ?? '', next.privateKey)).toEqual({
       bdy: 'hi',
       exp: sent?.expiration,
+      sentAt: T0,
+      ttl: 900,
     })
     expect(() => openEnvelope(sent?.payload.e ?? '', key.privateKey)).toThrow()
     // f follows the key that seals, never the previous one.
@@ -367,6 +369,8 @@ describe('send', () => {
     expect(request).toMatchObject({ baseUrl: RELAY, credential: CREDENTIAL, priority: 10 })
     expect(openEnvelope(request?.payload.e ?? '', key.privateKey)).toEqual({
       exp: request?.expiration,
+      sentAt: T0,
+      ttl: 900,
       tit: 'Gate',
       bdy: 'Motion',
     })
@@ -654,7 +658,9 @@ describe('the removal hook', () => {
   it('revokes the relay device when the device is removed, then drops the row', async () => {
     const world = await setup()
     await world.service.registerPush(registerInput())
-    const hook = buildPersonalDeviceRemovalHook(world.logger, world.service, { cancelForPhone: () => 0 })
+    const hook = buildPersonalDeviceRemovalHook(world.logger, world.service, {
+      cancelForPhone: () => 0,
+    })
     const removed = {
       deviceId: DEVICE,
       deletedAt: T0,
@@ -674,7 +680,9 @@ describe('the removal hook', () => {
     const world = await setup()
     await world.service.registerPush(registerInput())
     world.relay.revoke.mockRejectedValueOnce(new Error('ECONNRESET'))
-    const hook = buildPersonalDeviceRemovalHook(world.logger, world.service, { cancelForPhone: () => 0 })
+    const hook = buildPersonalDeviceRemovalHook(world.logger, world.service, {
+      cancelForPhone: () => 0,
+    })
     const removed = {
       deviceId: DEVICE,
       deletedAt: T0,
@@ -1699,6 +1707,63 @@ describe('registerPush mediaBase (planning#1285)', () => {
     expect(world.logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('unreadable'),
       expect.objectContaining({ tags: { deviceId: DEVICE } }),
+    )
+  })
+})
+
+describe('asleep on a camera push (planning#1282 P4)', () => {
+  const message = { body: 'Motion', format: 'text' as const, priority: 3, deviceId: 12 }
+
+  async function sealed(world: World): Promise<Record<string, unknown>> {
+    const request = world.relay.send.mock.calls[0]?.[0]
+    return openEnvelope(request?.payload.e ?? '', key.privateKey)
+  }
+
+  it('carries asleep when the camera port answers, true and false alike', async () => {
+    for (const asleep of [true, false]) {
+      const world = await setup(undefined, { cameraAsleep: async () => asleep })
+      await world.service.registerPush(registerInput())
+      await world.service.send(DEVICE, message)
+      expect(await sealed(world)).toMatchObject({ asleep })
+    }
+  })
+
+  it('asks about the camera the notification is about, not the phone', async () => {
+    const asked: number[] = []
+    const world = await setup(undefined, {
+      cameraAsleep: async (id) => {
+        asked.push(id)
+        return true
+      },
+    })
+    await world.service.registerPush(registerInput())
+    await world.service.send(DEVICE, message)
+    expect(asked).toEqual([12])
+  })
+
+  it('sends no asleep for a notification with no camera, or when the port does not know', async () => {
+    const world = await setup(undefined, { cameraAsleep: async () => undefined })
+    await world.service.registerPush(registerInput())
+    await world.service.send(DEVICE, message)
+    expect(await sealed(world)).not.toHaveProperty('asleep')
+    const other = await setup(undefined, { cameraAsleep: async () => true })
+    await other.service.registerPush(registerInput())
+    await other.service.send(DEVICE, { body: 'System', format: 'text', priority: 3 })
+    expect(await sealed(other)).not.toHaveProperty('asleep')
+  })
+
+  it('goes without asleep, and says so against the camera, when the read fails', async () => {
+    const world = await setup(undefined, {
+      cameraAsleep: async () => {
+        throw new Error('aggregate unavailable')
+      },
+    })
+    await world.service.registerPush(registerInput())
+    expect(await world.service.send(DEVICE, message)).toEqual({ status: 'sent', trimmed: false })
+    expect(await sealed(world)).not.toHaveProperty('asleep')
+    expect(world.logger.info).toHaveBeenCalledWith(
+      expect.stringContaining('sleep state is unknown'),
+      expect.objectContaining({ tags: { deviceId: 12 } }),
     )
   })
 })

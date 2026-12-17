@@ -1685,6 +1685,23 @@ send to it answers `success: false` with `push-lost: <reason>`.
   own device credential (`deviceExtension` routes of post-analysis and personal-devices); the
   delivery index (24 h, in memory, a hub restart empties it) says whose each delivery is, and a
   miss is a typed refusal (`unknown`, `expired`, `not-owner`) logged with the device.
+- **What a watch needs before it opens anything** (planning#1282). The sealed payload also carries
+  `media: [{t, bytes}]` (one entry per downloadable media, in `att` order; `t` is the `att` prefix
+  `IMAGE`/`GIF`/`VIDEO`/`AUDIO`, `bytes` the size known at delivery time or `null`, never 0, so a
+  clip too big to fetch is greyed out without fetching it), `sentAt` (epoch ms the hub sent it),
+  `ttl` (seconds it stays relevant: the push TTL table of its kind), `kind` (the rule's event kind,
+  else the notification category, else absent) and `asleep` (the camera's `battery.sleeping`, read
+  with a 1.5 s bound; absent when unknown, for a notification with no camera, and for a camera
+  without a battery cap). The size comes from the bytes the notification centre held when it named
+  the media by delivery id (`Attachment.sizeBytes`); a link it never held stays `null`. Under the
+  4 KB budget the shrink gives up, in order: media (tail first), every attachment, buttons, body
+  text, the tap URL, the bucket look, then `sentAt`/`ttl`/`kind`/`asleep`, and the `media` list
+  **last** (`shrinkingSteps`); the full payload is still parked behind `more`.
+  `GET media/<deliveryId>/<kind>[/<n>]` takes `?w=<px>` on a `still` or `gif`: a copy no wider than
+  `w` (clamped to 64..1280, aspect kept, never upscaled, a GIF stays animated), `400
+  invalid-width` for anything but a positive integer, ignored on a clip or audio; derived bytes are
+  cached per (artifact, width). `HEAD` answers the same headers with `content-length` and no body
+  (an unresized one is the shelf's file size, read without opening the file).
 - Delete and edit are not offered for a phone (`allows: {edit: false, delete: false}` on the
   instance) and the provider refuses them anyway.
 - A phone that is also a Home Assistant or Zentik target gets one notification per target; a rule

@@ -6,6 +6,7 @@ import {
   addonRoutesCapability,
   armRemovalReconcile,
   BaseDeviceProvider,
+  BatteryStatusSchema,
   BUCKET_TARGET_KIND,
   BucketImageSchema,
   buildAddonRouteProvider,
@@ -423,7 +424,9 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
   private async servePushDeliveries(): Promise<void> {
     const plane = this.ctx.dataPlane
     if (plane === undefined) {
-      this.ctx.logger.warn('personal devices: no data plane, trimmed pushes cannot offer their full content')
+      this.ctx.logger.warn(
+        'personal devices: no data plane, trimmed pushes cannot offer their full content',
+      )
       return
     }
     await plane.serve({
@@ -445,7 +448,9 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
   ): Promise<void> {
     const plane = this.ctx.dataPlane
     if (plane === undefined) {
-      this.ctx.logger.warn('personal devices: no data plane, a paired watch cannot refresh or report')
+      this.ctx.logger.warn(
+        'personal devices: no data plane, a paired watch cannot refresh or report',
+      )
       return
     }
     const deps = {
@@ -687,6 +692,15 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         store: this.deliveryStore,
         baseUrl: async () =>
           (await this.ctx.api.localNetwork.getAddresses.query()).roles.publicEndpoint.resolved,
+      },
+      // `asleep`: a battery camera whose session is closed (its stream is built when asked).
+      cameraAsleep: async (deviceId) => {
+        const aggregate = await this.ctx.api.deviceManager.getDeviceStatusAggregateBatch.query({
+          deviceIds: [deviceId],
+          caps: ['battery'],
+        })
+        const battery = BatteryStatusSchema.safeParse(aggregate[String(deviceId)]?.battery)
+        return battery.success ? battery.data.sleeping : undefined
       },
       // The media of a test push is the notification centre's to make: links only (D613).
       testMedia: (input) => this.ctx.api.notificationRules.produceTestMedia.mutate(input),

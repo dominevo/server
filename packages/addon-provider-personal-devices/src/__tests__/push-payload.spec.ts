@@ -86,6 +86,8 @@ describe('buildRelayPush', () => {
     expect(JSON.stringify(built.payload)).not.toContain('Movimento')
     expect(openEnvelope(built.payload.e, key.privateKey)).toEqual({
       exp: built.expiration,
+      sentAt: expect.any(Number),
+      ttl: 900,
       tit: 'Cancello',
       bdy: 'Movimento 🚪',
     })
@@ -178,7 +180,8 @@ describe('buildRelayPush', () => {
   })
 
   it('drops media one at a time from the tail: with room for two, still and gif stay, video goes, actions stay', async () => {
-    const pad = 'p'.repeat(750)
+    // The media list (kind + size per media) rides in every step, so each url gets a little less room.
+    const pad = 'p'.repeat(680)
     const built = await buildRelayPush({
       notification: notification({
         attachments: [
@@ -416,8 +419,102 @@ describe('bucket identity in the sealed payload (planning#1042)', () => {
     const last = steps[steps.length - 1]
     expect(last).toMatchObject({ bid: 'b-1' })
     for (const k of ['bn', 'bi', 'bc']) expect(last).not.toHaveProperty(k)
-    for (const earlier of steps.slice(0, -1)) {
+    // The bucket look goes at its own step, before the push meta and the media list.
+    expect(steps.slice(-3, -2)[0]).not.toHaveProperty('bn')
+    for (const earlier of steps.slice(0, -3)) {
       expect(earlier).toMatchObject({ bid: 'b-1', bn: 'Family', bi: 'glyph:home', bc: '#112233' })
     }
+  })
+})
+
+describe('media hand-over list and push meta (planning#1282 P4)', () => {
+  const key = phoneKey()
+  const media = notification({
+    category: 'detections',
+    deviceId: 12,
+    attachments: [
+      { mediaType: 'image', url: 'media/d1/still', sizeBytes: 4096 },
+      { mediaType: 'video', url: 'media/d1/clip' },
+      { mediaType: 'live-grant', url: 'live/12/d1' },
+    ],
+  })
+
+  it('lists each media with its size, null when unknown (never 0), and no live entry', async () => {
+    const built = await buildRelayPush({
+      notification: media,
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp',
+      threadId: 'device-7',
+      nowMs: 1_800_000_000_000,
+      asleep: true,
+    })
+    const opened = openEnvelope(built.payload.e, key.privateKey)
+    expect(opened.media).toEqual([
+      { t: 'IMAGE', bytes: 4096 },
+      { t: 'VIDEO', bytes: null },
+    ])
+    expect(opened).toMatchObject({
+      sentAt: 1_800_000_000_000,
+      ttl: 900,
+      kind: 'detections',
+      asleep: true,
+    })
+  })
+
+  it('leaves asleep and kind out when unknown, never false or empty', async () => {
+    const built = await buildRelayPush({
+      notification: notification({ attachments: [{ mediaType: 'gif', url: 'media/d/gif' }] }),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp',
+      threadId: 'device-7',
+    })
+    const opened = openEnvelope(built.payload.e, key.privateKey)
+    expect(opened).not.toHaveProperty('asleep')
+    expect(opened).not.toHaveProperty('kind')
+  })
+
+  it('keeps the media list through every trim, giving up the push meta before it and it last', () => {
+    const steps = shrinkingPlaintexts(
+      { ...media, body: 'x'.repeat(900) },
+      undefined,
+      1_800_000_900,
+      undefined,
+      undefined,
+      { sentAt: 1, ttl: 900, kind: 'detection', asleep: false },
+    )
+    const names = steps.map((plain) => ({
+      media: 'media' in plain,
+      meta: 'sentAt' in plain,
+      att: 'att' in plain,
+    }))
+    // Every step but the last keeps the media list; the last two have given up the meta, the very last the list.
+    expect(names.slice(0, -1).every((step) => step.media)).toBe(true)
+    expect(names.at(-1)?.media).toBe(false)
+    expect(names.at(-2)).toEqual({ media: true, meta: false, att: false })
+    // The attachments went long before the list did.
+    expect(names.some((step) => !step.att && step.media && step.meta)).toBe(true)
+  })
+
+  it('a push too big for its attachments still carries the media list', async () => {
+    const pad = 'p'.repeat(900)
+    const built = await buildRelayPush({
+      notification: notification({
+        body: 'b'.repeat(2000),
+        attachments: [
+          { mediaType: 'image', url: `https://hub.test/${pad}.jpg`, sizeBytes: 10 },
+          { mediaType: 'video', url: `https://hub.test/${pad}.mp4`, sizeBytes: 20 },
+        ],
+      }),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp',
+      threadId: 'device-7',
+    })
+    expect(built.trimmed).toBe(true)
+    const opened = openEnvelope(built.payload.e, key.privateKey)
+    expect(opened).not.toHaveProperty('att')
+    expect(opened.media).toEqual([
+      { t: 'IMAGE', bytes: 10 },
+      { t: 'VIDEO', bytes: 20 },
+    ])
   })
 })

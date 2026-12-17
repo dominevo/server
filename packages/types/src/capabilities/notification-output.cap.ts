@@ -83,6 +83,12 @@ export const AttachmentSchema = z
     bytes: z.instanceof(Uint8Array).optional(),
     mime: z.string().optional(),
     name: z.string().optional(),
+    /**
+     * The size in bytes of the media `url` names, when the sender knew it at delivery time (an app
+     * delivery's media on the artifact shelf). Absent means UNKNOWN, never zero: a phone greys out
+     * a clip too big to fetch from it without fetching it (planning#1282 P4).
+     */
+    sizeBytes: z.number().int().nonnegative().optional(),
   })
   .refine((a) => a.url !== undefined || a.bytes !== undefined, {
     message: 'Attachment requires either `url` or `bytes`',

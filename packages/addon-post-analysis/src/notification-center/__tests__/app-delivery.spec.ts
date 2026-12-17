@@ -33,7 +33,7 @@ describe('nameMediaByDelivery', () => {
       },
     })
     expect(out.attachments).toEqual([
-      { mediaType: 'image', url: 'media/d1/still' },
+      { mediaType: 'image', url: 'media/d1/still', sizeBytes: 3 },
       { mediaType: 'gif', url: 'media/d1/gif' },
       { mediaType: 'live-grant', url: 'live/12/d1' },
     ])
@@ -45,5 +45,25 @@ describe('nameMediaByDelivery', () => {
       { kind: 'gif', artifactId: 'a2' },
     ])
     expect(index.lookup('d1', 'bob')).toMatchObject({ ok: false, reason: 'not-owner' })
+  })
+
+  it('carries each media size when the bytes were in hand, and leaves it absent (never 0) when not (planning#1282)', () => {
+    const out = nameMediaByDelivery({
+      deliveryId: 'd2',
+      ownerUserId: 'ann',
+      cameraDeviceId: 12,
+      index: new NcDeliveryIndex(),
+      onLeftOut: vi.fn(),
+      notification: {
+        attachments: [
+          { mediaType: 'image' as const, url: signed('a1'), bytes: new Uint8Array(1234) },
+          { mediaType: 'video' as const, url: signed('a2') },
+        ],
+      },
+    })
+    expect(out.attachments).toEqual([
+      { mediaType: 'image', url: 'media/d2/still', sizeBytes: 1234 },
+      { mediaType: 'video', url: 'media/d2/clip' },
+    ])
   })
 })

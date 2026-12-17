@@ -17,7 +17,10 @@ import {
 /** The code of a rule button: the grant id, the last path segment of its link (query dropped). */
 export function actionCodeOfUrl(url: string): string | null {
   const path = url.split('?')[0] ?? ''
-  const last = path.split('/').filter((segment) => segment.length > 0).pop()
+  const last = path
+    .split('/')
+    .filter((segment) => segment.length > 0)
+    .pop()
   if (last === undefined) return null
   try {
     return decodeURIComponent(last)
@@ -29,6 +32,14 @@ export function actionCodeOfUrl(url: string): string | null {
 interface NamedAttachment {
   readonly mediaType: 'image' | 'gif' | 'video' | 'audio' | 'live-grant'
   readonly url?: string
+  readonly bytes?: Uint8Array
+}
+
+/** What a media attachment carries to the app: its path, and its size when the bytes were in hand. */
+interface NamedMedia {
+  readonly mediaType: NamedAttachment['mediaType']
+  readonly url?: string
+  readonly sizeBytes?: number
 }
 
 export function nameMediaByDelivery<
@@ -48,6 +59,7 @@ export function nameMediaByDelivery<
   readonly onLeftOut: (kind: DeliveryMediaKind) => void
 }): N {
   const kept: NamedAttachment[] = []
+  const sizes: (number | undefined)[] = []
   const kinds: DeliveryMediaKind[] = []
   const media: DeliveryMediaItem[] = []
   for (const attachment of input.notification.attachments ?? []) {
@@ -63,15 +75,22 @@ export function nameMediaByDelivery<
     }
     kinds.push(kind)
     media.push({ kind, artifactId })
+    // The size is known only while the bytes are in hand; a link the centre never held stays unknown.
+    sizes.push(attachment.bytes?.byteLength)
     kept.push(attachment)
   }
   const paths = deliveryMediaPaths(input.deliveryId, kinds)
   let next = 0
-  const attachments = kept.map((attachment): NamedAttachment => {
+  const attachments = kept.map((attachment): NamedAttachment | NamedMedia => {
     if (deliveryKindOf(attachment.mediaType) === null) return attachment
     const url = paths[next]
+    const sizeBytes = sizes[next]
     next += 1
-    return { mediaType: attachment.mediaType, ...(url === undefined ? {} : { url }) }
+    return {
+      mediaType: attachment.mediaType,
+      ...(url === undefined ? {} : { url }),
+      ...(sizeBytes === undefined ? {} : { sizeBytes }),
+    }
   })
   input.index.register({
     deliveryId: input.deliveryId,

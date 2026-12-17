@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A notification attachment may carry its size in bytes (sizeBytes), absent when unknown.
+
 ## [0.1.100] - 2026-12-17
 
 ### Changed

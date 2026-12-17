@@ -413,6 +413,8 @@ export interface NcNotificationAttachment {
   readonly url?: string
   readonly mime?: string
   readonly name?: string
+  /** The media's size, set on an app delivery's attachment when it was known; absent is unknown. */
+  readonly sizeBytes?: number
 }
 
 /**

@@ -54,6 +54,24 @@ export function pushTtlKindOf(notification: CanonicalNotification): PushTtlKind 
   }
 }
 
+/** Seconds this push stays relevant: the table's value for its kind (`ttl` on the wire). */
+export function pushTtlSecondsOf(notification: CanonicalNotification): number {
+  return PUSH_TTL_SECONDS[pushTtlKindOf(notification)]
+}
+
+/**
+ * What the push is, for a phone that words or icons it before opening it (`kind` on the wire): the
+ * event kind the rule carried (`detection`, `device-event`, `audio`...) when it set one, else the
+ * notification's category, else nothing. Never a guess.
+ */
+export function pushKindOf(notification: CanonicalNotification): string | undefined {
+  const parsed = NotificationEventKindSchema.safeParse(
+    notification.metadata?.[NOTIFICATION_META_EVENT_KIND],
+  )
+  if (parsed.success) return parsed.data
+  return notification.category
+}
+
 /** UTC epoch seconds after which this push is worth nothing. */
 export function pushExpirationOf(notification: CanonicalNotification, nowMs: number): number {
   return Math.floor(nowMs / 1000) + PUSH_TTL_SECONDS[pushTtlKindOf(notification)]

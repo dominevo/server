@@ -94,7 +94,15 @@ export interface PersonalPushPorts {
   readonly buckets?: PersonalPushBuckets
   /** The device credential of the native extensions. Absent: registration answers without one. */
   readonly credentials?: PersonalPushCredentials
+  /**
+   * Is this camera asleep (its on-demand stream is built only when someone asks, so a Live tap would
+   * wake it)? `undefined` is unknown or not a camera; never a guess. Absent: `asleep` is never sent.
+   */
+  cameraAsleep?(deviceId: number): Promise<boolean | undefined>
 }
+
+/** A push never waits longer than this for the camera's sleep state: late is the same as unknown. */
+export const CAMERA_ASLEEP_READ_MS = 1500
 
 /**
  * The device credential of the phone's native extensions (planning#1285), issued and ended by
@@ -463,6 +471,36 @@ export class PersonalPushService {
     return origin
   }
 
+  /**
+   * The camera's sleep state for a push about it. A failed or late read says nothing (the push goes
+   * without `asleep`), and the miss is logged against the camera: a push never waits on it (D49).
+   */
+  private async asleepOf(
+    phoneDeviceId: number,
+    notification: CanonicalNotification,
+  ): Promise<boolean | undefined> {
+    const read = this.ports.cameraAsleep
+    const cameraId = notification.deviceId
+    if (read === undefined || cameraId === undefined) return undefined
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      return await Promise.race([
+        read.call(this.ports, cameraId),
+        new Promise<undefined>((resolve) => {
+          timer = setTimeout(() => resolve(undefined), CAMERA_ASLEEP_READ_MS)
+        }),
+      ])
+    } catch (err: unknown) {
+      this.ports.logger.info('personal device push: the camera sleep state is unknown', {
+        tags: { deviceId: cameraId },
+        meta: { phoneDeviceId, error: errorText(err) },
+      })
+      return undefined
+    } finally {
+      if (timer !== undefined) clearTimeout(timer)
+    }
+  }
+
   async send(
     deviceId: number,
     notification: CanonicalNotification,
@@ -489,6 +527,7 @@ export class PersonalPushService {
     const moreBase = this.ports.more === undefined ? null : await this.moreBase(deviceId)
     const owner = await this.ports.ownerOf(deviceId)
     const typed = await this.typedAccess(deviceId, notification, moreBase)
+    const asleep = await this.asleepOf(deviceId, notification)
     let built: Awaited<ReturnType<typeof buildRelayPush>>
     try {
       built = await buildRelayPush({
@@ -504,6 +543,7 @@ export class PersonalPushService {
             ? {}
             : { more: { store: this.ports.more.store, deviceId, ownerUserId: owner } }),
         ...(typed === null ? {} : { typed: typed.access }),
+        ...(asleep === undefined ? {} : { asleep }),
         ...(notification.deliveryId === undefined
           ? {}
           : { notificationId: notification.deliveryId }),
