@@ -180,6 +180,55 @@ describe('jpeg relay offerer (the node that holds the source)', () => {
   })
 })
 
+describe('jpeg relay offerer — link failures and the lapse timer', () => {
+  const offerRig = (plane: JpegFramePlane) => {
+    const fake = fakeSession()
+    const log = logger()
+    let handler: ((s: NodeStreamSession) => unknown) | null = null
+    const offerer = createJpegRelayOfferer({
+      logger: log,
+      nodeStreams: {
+        offer: (options) => {
+          handler = options.handler
+          return { kind: 'offer', offer: OFFER }
+        },
+        open: async () => ({ kind: 'refused', code: 'offer-unknown', detail: 'unused' }),
+      },
+      acquire: async () => ({ pipelineKey: 'k', plane }),
+      release: async () => undefined,
+    })
+    return { offerer, fake, log, open: () => handler?.(fake.session) }
+  }
+
+  it('ends the relay and logs with the device when the link errors', async () => {
+    const r = offerRig(new JpegFramePlane())
+    await r.offerer.offer(REQUEST)
+    const pumping = r.open()
+    r.fake.stream.emit('error', new Error('link reset'))
+    await pumping
+    expect(r.fake.ends).toContain('error')
+    expect(r.log.warn).toHaveBeenCalledWith(
+      'jpeg relay: the link failed',
+      expect.objectContaining({ tags: { deviceId: 7 } }),
+    )
+  })
+
+  it('clears the lapse timer once the hub opens the offer', async () => {
+    vi.useFakeTimers()
+    try {
+      const plane = new JpegFramePlane()
+      plane.end('done')
+      const r = offerRig(plane)
+      await r.offerer.offer(REQUEST)
+      expect(vi.getTimerCount()).toBe(1)
+      await r.open()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('jpeg relay client (the hub)', () => {
   const rig = () => {
     const sessions: FakeSession[] = []
@@ -259,6 +308,13 @@ describe('jpeg relay client (the hub)', () => {
     await r.client.release(dead.pipelineKey)
     expect(r.sessions[1]?.ends).toEqual([])
     expect(await r.client.release('egress:jpeg:7:mid:320:2')).toBe(false)
+  })
+
+  it('ends the relay and logs with the device when the link errors', async () => {
+    const r = rig()
+    await r.client.acquire('agent-1', REQUEST)
+    r.sessions[0]?.stream.emit('error', new Error('link reset'))
+    expect(r.sessions[0]?.ends).toEqual(['error'])
   })
 
   it('drops a corrupt record by ending the relay', async () => {

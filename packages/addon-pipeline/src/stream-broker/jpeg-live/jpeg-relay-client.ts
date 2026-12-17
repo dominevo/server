@@ -111,6 +111,13 @@ export function createJpegRelayClient(deps: JpegRelayClientDeps): JpegRelayClien
     }
     const decoder = new JpegRelayFrameDecoder()
     let frames = 0
+    opened.session.stream.on('error', (err: Error) => {
+      deps.logger.warn('jpeg relay: the link failed', {
+        tags: { deviceId },
+        meta: { nodeId, error: err.message },
+      })
+      opened.session.end('error')
+    })
     opened.session.stream.on('data', (chunk: Buffer) => {
       try {
         for (const frame of decoder.push(chunk)) {

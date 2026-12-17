@@ -69,6 +69,14 @@ export function createJpegRelayOfferer(deps: JpegRelayOffererDeps): JpegRelayOff
   ): Promise<void> => {
     const gone = new AbortController()
     void session.ended.then(() => gone.abort())
+    // A link that errors mid-write must end the relay here, not crash the process.
+    session.stream.on('error', (err: Error) => {
+      deps.logger.warn('jpeg relay: the link failed', {
+        tags: { deviceId },
+        meta: { error: err.message },
+      })
+      session.end('error')
+    })
     let after = 0
     let sent = 0
     let skipped = 0
@@ -133,12 +141,14 @@ export function createJpegRelayOfferer(deps: JpegRelayOffererDeps): JpegRelayOff
         return { status: 'refused', reason: 'producer-failed', detail: errMsg(err) }
       }
       let opened = false
+      let lapse: ReturnType<typeof setTimeout> | undefined
       const result = deps.nodeStreams.offer({
         purpose: JPEG_RELAY_PURPOSE,
         label: 'jpeg-relay',
         ttlMs: JPEG_RELAY_OFFER_TTL_MS,
         handler: (session) => {
           opened = true
+          clearTimeout(lapse)
           return pump(deviceId, lease, session)
         },
       })
@@ -150,7 +160,7 @@ export function createJpegRelayOfferer(deps: JpegRelayOffererDeps): JpegRelayOff
         })
         return { status: 'refused', reason: refusalReasonOf(result.code), detail: result.detail }
       }
-      const lapse = setTimeout(() => {
+      lapse = setTimeout(() => {
         if (opened) return
         deps.logger.info('jpeg relay: the offer was never opened', {
           tags: { deviceId },

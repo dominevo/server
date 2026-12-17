@@ -15,7 +15,10 @@
  *     poll on one sid supersedes the parked one;
  *   - a sleeping battery camera is woken only by `intent: 'play'` (the admission lives in the
  *     broker; here `liveIntent` is the intent, and nothing else can set it);
- *   - capacity is bounded per camera and per node and refuses by name.
+ *   - capacity is bounded per camera, per owner and per node and refuses by name; a slot is
+ *     RESERVED before the producer is awaited, so parallel opens cannot overshoot a bound;
+ *   - the calls that replace a session's lease (renegotiate, reacquire) run one at a time per
+ *     session, and a lease acquired for a session that closed meanwhile is released at once.
  */
 import { randomBytes } from 'node:crypto'
 import type {
@@ -39,6 +42,7 @@ import { JpegLiveRefusedError } from './jpeg-live-errors.js'
 import {
   WATCH_LIVE_MAX_SESSIONS_PER_DEVICE,
   WATCH_LIVE_MAX_SESSIONS_PER_NODE,
+  WATCH_LIVE_MAX_SESSIONS_PER_OWNER,
 } from './jpeg-live-limits.js'
 
 /** Why a poll was cut from outside: the handler answers each differently. */
@@ -65,6 +69,8 @@ export interface WatchSession {
   lastTouchAt: number
   /** The parked poll, if any. */
   poll: AbortController | null
+  /** The tail of the calls that replace this session's lease: they never overlap. */
+  busy: Promise<void>
 }
 
 export interface WatchLiveSessionsDeps {
@@ -78,6 +84,7 @@ export interface WatchLiveSessionsDeps {
   readonly sweepMs?: number
   readonly maxPerDevice?: number
   readonly maxPerNode?: number
+  readonly maxPerOwner?: number
 }
 
 export interface WatchLiveSessions {
@@ -111,7 +118,19 @@ export function createWatchLiveSessions(deps: WatchLiveSessionsDeps): WatchLiveS
   const sweepMs = deps.sweepMs ?? 5_000
   const maxPerDevice = deps.maxPerDevice ?? WATCH_LIVE_MAX_SESSIONS_PER_DEVICE
   const maxPerNode = deps.maxPerNode ?? WATCH_LIVE_MAX_SESSIONS_PER_NODE
+  const maxPerOwner = deps.maxPerOwner ?? WATCH_LIVE_MAX_SESSIONS_PER_OWNER
   const sessions = new Map<string, WatchSession>()
+  /** Slots an open has taken and is still awaiting the producer for. */
+  const reserved = new Set<{ readonly deviceId: number; readonly owner: string }>()
+
+  const serial = <T>(session: WatchSession, fn: () => Promise<T>): Promise<T> => {
+    const run = session.busy.then(fn)
+    session.busy = run.then(
+      () => undefined,
+      () => undefined,
+    )
+    return run
+  }
 
   const frameRequest = (
     deviceId: number,
@@ -174,22 +193,35 @@ export function createWatchLiveSessions(deps: WatchLiveSessionsDeps): WatchLiveS
     async open({ deviceId, owner, request }) {
       const width = snapWatchLiveWidth(request.w)
       const fps = snapWatchLiveFps(request.fps)
-      const sameClient = [...sessions.values()].filter(
+      const live = [...sessions.values()]
+      const sameClient = live.filter(
         (s) => s.deviceId === deviceId && s.owner === owner && s.client === request.client,
       )
-      const onDevice = [...sessions.values()].filter((s) => s.deviceId === deviceId).length
+      const held = [...reserved]
+      const onDevice = live.filter((s) => s.deviceId === deviceId).length
+      const onOwner = live.filter((s) => s.owner === owner).length
+      const reservedOnDevice = held.filter((r) => r.deviceId === deviceId).length
+      const reservedOnOwner = held.filter((r) => r.owner === owner).length
       // The sessions this one supersedes do not count against the bounds: they are about to go.
-      if (onDevice - sameClient.length >= maxPerDevice) {
+      if (onDevice + reservedOnDevice - sameClient.length >= maxPerDevice) {
         throw refuseCapacity(deviceId, `${String(maxPerDevice)} sessions on this camera`)
       }
-      if (sessions.size - sameClient.length >= maxPerNode) {
+      if (onOwner + reservedOnOwner - sameClient.length >= maxPerOwner) {
+        throw refuseCapacity(deviceId, `${String(maxPerOwner)} sessions for this caller`)
+      }
+      if (live.length + held.length - sameClient.length >= maxPerNode) {
         throw refuseCapacity(deviceId, `${String(maxPerNode)} sessions on this node`)
       }
-      // Acquire BEFORE closing the older session of the same client, so a reconnect that lands
-      // on the same key joins the running child instead of restarting it.
-      const lease = await deps.acquire(
-        frameRequest(deviceId, request.slot, width, fps, request.intent),
-      )
+      const slot = { deviceId, owner }
+      reserved.add(slot)
+      let lease: JpegFrameHandle
+      try {
+        // Acquire BEFORE closing the older session of the same client, so a reconnect that lands
+        // on the same key joins the running child instead of restarting it.
+        lease = await deps.acquire(frameRequest(deviceId, request.slot, width, fps, request.intent))
+      } finally {
+        reserved.delete(slot)
+      }
       const session: WatchSession = {
         sid: newSid(),
         deviceId,
@@ -203,6 +235,7 @@ export function createWatchLiveSessions(deps: WatchLiveSessionsDeps): WatchLiveS
         openedAt: now(),
         lastTouchAt: now(),
         poll: null,
+        busy: Promise.resolve(),
       }
       sessions.set(session.sid, session)
       deps.logger.info('watch live: session opened', {
@@ -235,38 +268,53 @@ export function createWatchLiveSessions(deps: WatchLiveSessionsDeps): WatchLiveS
       return session
     },
 
-    async renegotiate(session, patch) {
-      const width = patch.w === undefined ? session.width : snapWatchLiveWidth(patch.w)
-      const fps = patch.fps === undefined ? session.fps : snapWatchLiveFps(patch.fps)
-      const slot = patch.slot ?? session.slot
-      if (width === session.width && fps === session.fps && slot === session.slot) return session
-      const next = await deps.acquire(
-        frameRequest(session.deviceId, slot, width, fps, session.intent),
-      )
-      const previous = session.lease
-      session.width = width
-      session.fps = fps
-      session.slot = slot
-      session.lease = next
-      deps.logger.info('watch live: session renegotiated', {
-        tags: { deviceId: session.deviceId },
-        meta: { sid: session.sid, width, fps, slot, pipelineKey: next.pipelineKey },
+    renegotiate(session, patch) {
+      return serial(session, async () => {
+        const width = patch.w === undefined ? session.width : snapWatchLiveWidth(patch.w)
+        const fps = patch.fps === undefined ? session.fps : snapWatchLiveFps(patch.fps)
+        const slot = patch.slot ?? session.slot
+        if (width === session.width && fps === session.fps && slot === session.slot) return session
+        const next = await deps.acquire(
+          frameRequest(session.deviceId, slot, width, fps, session.intent),
+        )
+        if (sessions.get(session.sid) !== session) {
+          // Closed while the producer was awaited: its lease was released with it.
+          await releaseLease(session.deviceId, next)
+          return session
+        }
+        const previous = session.lease
+        session.width = width
+        session.fps = fps
+        session.slot = slot
+        session.lease = next
+        deps.logger.info('watch live: session renegotiated', {
+          tags: { deviceId: session.deviceId },
+          meta: { sid: session.sid, width, fps, slot, pipelineKey: next.pipelineKey },
+        })
+        await releaseLease(session.deviceId, previous)
+        return session
       })
-      await releaseLease(session.deviceId, previous)
-      return session
     },
 
-    async reacquire(session) {
-      const dead = session.lease
-      const next = await deps.acquire(
-        frameRequest(session.deviceId, session.slot, session.width, session.fps, session.intent),
-      )
-      session.lease = next
-      deps.logger.info('watch live: producer replaced', {
-        tags: { deviceId: session.deviceId },
-        meta: { sid: session.sid, pipelineKey: next.pipelineKey, ended: dead.plane.ended },
+    reacquire(session) {
+      return serial(session, async () => {
+        const dead = session.lease
+        // A call ahead of this one already replaced the producer: nothing left to do.
+        if (dead.plane.ended === null) return
+        const next = await deps.acquire(
+          frameRequest(session.deviceId, session.slot, session.width, session.fps, session.intent),
+        )
+        if (sessions.get(session.sid) !== session) {
+          await releaseLease(session.deviceId, next)
+          return
+        }
+        session.lease = next
+        deps.logger.info('watch live: producer replaced', {
+          tags: { deviceId: session.deviceId },
+          meta: { sid: session.sid, pipelineKey: next.pipelineKey, ended: dead.plane.ended },
+        })
+        await releaseLease(session.deviceId, dead)
       })
-      await releaseLease(session.deviceId, dead)
     },
 
     beginPoll(session) {

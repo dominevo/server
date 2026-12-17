@@ -15,3 +15,9 @@ export const WATCH_LIVE_MAX_SESSIONS_PER_DEVICE = 16
 
 /** Watch sessions this node may carry across every camera. */
 export const WATCH_LIVE_MAX_SESSIONS_PER_NODE = 64
+
+/**
+ * Watch sessions one authenticated caller may hold across every camera. A client string is the
+ * caller's own to pick, so without this a single viewer could fill the node cap with distinct ones.
+ */
+export const WATCH_LIVE_MAX_SESSIONS_PER_OWNER = 8
