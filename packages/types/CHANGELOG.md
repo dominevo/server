@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.99] - 2026-12-17
+
 ### Changed
 
 - Device tiles: a device or a camera's linked action is one small card (glyph, state, one primary action, two controls) the notification, watch and widgets draw; the device-tiles capability lists them and runs an action as the caller
