@@ -140,7 +140,7 @@ stream. The sign-in still travels only inside the mesh call (D1156).
 refusal. `node-stream-proof.spec.ts` and `forked-child-signer.spec.ts` cover the
 recorded-leaf checks, the delivery binding and the opener rate limit.
 `addon-node-streams-facility.spec.ts`, `node-stream-agent-to-agent.spec.ts` and
-`node-stream-forked-addon.spec.ts` cover the offer, the splice and a forked
+`node-stream-forked-addon.heavy.spec.ts` (heavy lane: nightly, planning#1324) cover the offer, the splice and a forked
 addon's dial.
 
 `scripts/check-node-stream-route-single-owner.ts` keeps the route literal
