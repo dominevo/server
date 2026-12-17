@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Generated hooks include the device-history recordCapSamples method.
+
 ## [0.1.73] - 2026-12-17
 
 ### Changed

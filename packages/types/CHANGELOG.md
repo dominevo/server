@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A personal-device report carries locations, a batch of 1 to 500 fixes, instead of one location; device-history gains recordCapSamples
 - An action now has a run mode like an automation (default: a new run interrupts the one in flight) and any numeric step input can be bound to a number variable of the action; waits take a unit
 
 ## [0.1.104] - 2026-12-17
@@ -16,7 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A watch's talk session now lasts up to 10 minutes (was 60 seconds); the 5-second idle stop is unchanged.
-- A personal-device report carries locations, a batch of 1 to 500 fixes, instead of one location; device-history gains recordCapSamples
 
 ## [0.1.103] - 2026-12-17
 
