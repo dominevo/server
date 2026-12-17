@@ -29,6 +29,7 @@ const COLD_START: MediaPlayerStatus = {
   shuffle: null,
   repeat: null,
   positionUpdatedAt: null,
+  contentId: null,
   lastChangedAt: 0,
 }
 
@@ -175,6 +176,7 @@ export function mediaPlayerStatusFromHa(
       shuffle: readBooleanAttr(attrs, 'shuffle'),
       repeat: readRepeat(attrs['repeat']),
       positionUpdatedAt: null,
+      contentId: null,
       lastChangedAt: Date.parse(state.last_changed) || now,
     },
   }

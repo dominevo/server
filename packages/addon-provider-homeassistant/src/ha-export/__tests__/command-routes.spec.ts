@@ -134,6 +134,14 @@ function recordingDevice(calls: RecordedCall[]): CapCommandDevice {
       setRepeat: rec(calls, 'mediaPlayer.setRepeat'),
       selectSource: rec(calls, 'mediaPlayer.selectSource'),
       playMedia: rec(calls, 'mediaPlayer.playMedia'),
+      getAcceptedFormats: async () => ({
+        containers: [],
+        videoCodecs: [],
+        audioCodecs: [],
+        subtitleFormats: [],
+        maxHeight: null,
+        hdr: false,
+      }),
       getStatus: async () => null,
     },
     color: {

@@ -876,6 +876,7 @@ export function createDeviceProxy(
     selectSource: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('media-player', 'mediaPlayer', 'selectSource', 'mutation', input, undefined, options),
     seek: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('media-player', 'mediaPlayer', 'seek', 'mutation', input, undefined, options),
     playMedia: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('media-player', 'mediaPlayer', 'playMedia', 'mutation', input, undefined, options),
+    getAcceptedFormats: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('media-player', 'mediaPlayer', 'getAcceptedFormats', 'query', input, undefined, options),
     getStatus: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('media-player', 'mediaPlayer', 'getStatus', 'query', input, undefined, options),
   }
 

@@ -270,6 +270,8 @@ export enum DeviceFeature {
   MediaPlayerSelectSource = 'media-player-select-source',
   /** Media player exposes a play-arbitrary-media surface (URL / id). */
   MediaPlayerPlayMedia = 'media-player-play-media',
+  /** Media player reports the formats it decodes. */
+  MediaPlayerAcceptedFormats = 'media-player-accepted-formats',
   /** Media player exposes next-track. */
   MediaPlayerNext = 'media-player-next',
   /** Media player exposes previous-track. */

@@ -2276,6 +2276,9 @@ export const useMediaPlayerSeek: typeof trpc.mediaPlayer.seek.useMutation = /*#_
 /** Generated alias around `trpc.mediaPlayer.playMedia.useMutation`. */
 export const useMediaPlayerPlayMedia: typeof trpc.mediaPlayer.playMedia.useMutation = /*#__PURE__*/ alias(() => trpc.mediaPlayer.playMedia.useMutation)
 
+/** Generated alias around `trpc.mediaPlayer.getAcceptedFormats.useQuery`. */
+export const useMediaPlayerGetAcceptedFormats: typeof trpc.mediaPlayer.getAcceptedFormats.useQuery = /*#__PURE__*/ alias(() => trpc.mediaPlayer.getAcceptedFormats.useQuery)
+
 /** Generated alias around `trpc.mediaPlayer.getStatus.useQuery`. */
 export const useMediaPlayerGetStatus: typeof trpc.mediaPlayer.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.mediaPlayer.getStatus.useQuery)
 

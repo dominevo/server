@@ -105,6 +105,7 @@ export const MEDIA_SLICE: Record<string, unknown> = {
   shuffle: null,
   repeat: null,
   positionUpdatedAt: null,
+  contentId: null,
   lastChangedAt: 0,
 }
 

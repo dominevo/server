@@ -534,6 +534,7 @@ export class RemoteService implements IRemoteProvider {
       shuffle: null,
       repeat: null,
       positionUpdatedAt: null,
+      contentId: null,
       lastChangedAt: input.changedAt,
     }
   }

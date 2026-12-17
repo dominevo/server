@@ -9880,6 +9880,24 @@ export function createCapRouter_mediaPlayer(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return fn.call(p, methodInput as any)
       }),
+    getAcceptedFormats: protectedProcedure
+      .input(mediaPlayerCapability.methods.getAcceptedFormats.input.loose())
+      .output(mediaPlayerCapability.methods.getAcceptedFormats.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('media-player', nodeId, () => getProvider(ctx), createRemoteProxy)
+        const fn = p.getAcceptedFormats
+        if (typeof fn !== 'function') {
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'media-player', method: 'getAcceptedFormats' },
+            'Capability "media-player" provider does not implement "getAcceptedFormats"',
+          )
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return fn.call(p, methodInput as any)
+      }),
   })
 }
 

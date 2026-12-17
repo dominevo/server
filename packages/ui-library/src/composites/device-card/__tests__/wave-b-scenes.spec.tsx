@@ -500,6 +500,7 @@ const MEDIA_BASE = {
   shuffle: null,
   repeat: null,
   positionUpdatedAt: 1_000,
+  contentId: null,
   lastChangedAt: 0,
 } as const satisfies MediaPlayerStatus
 

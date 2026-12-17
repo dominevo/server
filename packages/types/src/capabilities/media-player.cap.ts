@@ -64,6 +64,27 @@ export type MediaPlayerStateSource = z.infer<typeof MediaPlayerStateSourceSchema
 export const MediaPlayerAssumedFieldSchema = z.enum(['state', 'volumeLevel', 'isMuted', 'source'])
 export type MediaPlayerAssumedField = z.infer<typeof MediaPlayerAssumedFieldSchema>
 
+/** A subtitle track a cast load carries. The player fetches `url`. */
+export const MediaPlayerSubtitleTrackSchema = z.object({
+  url: z.string().min(1),
+  language: z.string().nullable(),
+  label: z.string(),
+  format: z.enum(['webvtt']),
+})
+export type MediaPlayerSubtitleTrack = z.infer<typeof MediaPlayerSubtitleTrackSchema>
+
+/** What a player can decode, in the probe's names (`mp4`, `mkv`, `h264`, `hevc`, `aac`, `ac3`, `eac3`, `opus`). */
+export const MediaPlayerAcceptedFormatsSchema = z.object({
+  containers: z.array(z.string()),
+  videoCodecs: z.array(z.string()),
+  audioCodecs: z.array(z.string()),
+  subtitleFormats: z.array(z.enum(['webvtt'])),
+  /** Tallest picture the player shows. Null when unknown. */
+  maxHeight: z.number().int().positive().nullable(),
+  hdr: z.boolean(),
+})
+export type MediaPlayerAcceptedFormats = z.infer<typeof MediaPlayerAcceptedFormatsSchema>
+
 export const MediaPlayerStatusSchema = z.object({
   /** Playback lifecycle state. */
   state: MediaPlayerStateSchema,
@@ -128,6 +149,8 @@ export const MediaPlayerStatusSchema = z.object({
   /** Ms epoch when `position` was read from the device. Null when the driver
    *  does not say; a UI that advances the position while playing counts from it. */
   positionUpdatedAt: z.number().nullable().default(null),
+  /** The id the receiver says it is playing (the `mediaId` of the load). Null when it does not say. */
+  contentId: z.string().nullable().default(null),
   /** Ms epoch when the slice was last updated. */
   lastChangedAt: z.number(),
 })
@@ -459,7 +482,7 @@ export const mediaPlayerCapability = {
         ],
       },
     ),
-    /** Jump to a position in the current media, in seconds. */
+    /** Jump to a position in the current media, in milliseconds. */
     seek: optionalMethod(
       z.object({
         deviceId: z.number().int().nonnegative(),
@@ -495,6 +518,16 @@ export const mediaPlayerCapability = {
         /** Media kind (`music`, `tvshow`, `movie`, `app`, …) — provider
          *  passes it through to the upstream service. */
         mediaType: z.string().min(1),
+        /** Where playback starts, in ms. */
+        startPositionMs: z.number().int().nonnegative().optional(),
+        /** MIME type of the stream the URL serves. */
+        contentType: z.string().min(1).optional(),
+        title: z.string().optional(),
+        imageUrl: z.string().optional(),
+        subtitles: z.array(MediaPlayerSubtitleTrackSchema).max(16).optional(),
+        /** Index into `subtitles` shown at start; null for none. */
+        activeSubtitleIndex: z.number().int().nonnegative().nullable().optional(),
+        audioTrackIndex: z.number().int().nonnegative().optional(),
       }),
       z.void(),
       {
@@ -521,6 +554,12 @@ export const mediaPlayerCapability = {
           },
         ],
       },
+    ),
+    /** The formats the player decodes, so a sender picks a stream it can play. */
+    getAcceptedFormats: optionalMethod(
+      z.object({ deviceId: z.number().int().nonnegative() }),
+      MediaPlayerAcceptedFormatsSchema,
+      { kind: 'query', auth: 'protected' },
     ),
   },
   status: {

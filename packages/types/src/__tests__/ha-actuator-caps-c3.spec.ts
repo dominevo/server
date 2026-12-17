@@ -274,6 +274,7 @@ describe('HA actuator caps — Phase C3', () => {
         assumedFields: [],
         // A slice written before the field existed has no position read time.
         positionUpdatedAt: null,
+        contentId: null,
       })
     })
 
@@ -297,6 +298,7 @@ describe('HA actuator caps — Phase C3', () => {
         assumedFields: [],
         // A slice written before the field existed has no position read time.
         positionUpdatedAt: null,
+        contentId: null,
       })
       expect(MediaPlayerStatusSchema.parse({ ...sample, stateSource: 'assumed' }).stateSource).toBe(
         'assumed',

@@ -99,6 +99,7 @@ export const DEVICE_FEATURE_REQUIREMENTS = {
   [DeviceFeature.MediaPlayerRepeat]: bound('media-player', ['setRepeat']),
   [DeviceFeature.MediaPlayerSelectSource]: bound('media-player', ['selectSource']),
   [DeviceFeature.MediaPlayerPlayMedia]: bound('media-player', ['playMedia']),
+  [DeviceFeature.MediaPlayerAcceptedFormats]: bound('media-player', ['getAcceptedFormats']),
   [DeviceFeature.MediaPlayerNext]: bound('media-player', ['next']),
   [DeviceFeature.MediaPlayerPrevious]: bound('media-player', ['previous']),
   [DeviceFeature.MediaPlayerStop]: bound('media-player', ['stop']),
