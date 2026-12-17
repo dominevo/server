@@ -20,6 +20,7 @@ import type {
 } from '../../camera-controls/linked-set.js'
 import {
   createDeviceTilesProvider,
+  revisionOf,
   tileShownByDefault,
   type HeroTilesPort,
 } from '../device-tiles-provider.js'
@@ -381,6 +382,16 @@ describe('getCameraTiles', () => {
       state.actionName = 'Porch lights'
       state.stamp = 6
       expect((await read(provider, { ifChangedSince: first.revision })).unchanged).toBe(false)
+    })
+
+    it('a field that changes nothing else, such as the icon override, changes it', async () => {
+      const { provider } = world()
+      const first = await read(provider)
+      if (first.unchanged) throw new Error('expected tiles')
+      const [tile, ...rest] = first.tiles
+      if (tile === undefined) throw new Error('expected a tile')
+      const recolored = [{ ...tile, iconOverridden: !tile.iconOverridden }, ...rest]
+      expect(revisionOf('en', recolored)).not.toBe(revisionOf('en', first.tiles))
     })
 
     it('getTiles carries the same kind of token, and a lost view is a change', async () => {

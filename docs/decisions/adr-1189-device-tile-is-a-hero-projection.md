@@ -38,8 +38,8 @@ A camera's linked action is a tile of its own (`ref.kind === 'action'`), run thr
 
 Every text on the wire is `{ key, params, text }` rendered in the caller's `locale`
 (default `en`: the server holds no user language). `at` is the last state change (a linked action's is its link record's stamp). A read
-carries a `revision` token, a hash of the ordered refs, the locale and each tile's `at`, name,
-primary and notification flags; `ifChangedSince` is that token, so an unlink, a lost view or a
+carries a `revision` token, a hash of the ordered refs, the locale and every field of each
+tile; `ifChangedSince` is that token, so an unlink, a lost view or a
 locale switch is a change. A device the caller may not actuate is read with `canActuate: false`.
 
 ## Consequences

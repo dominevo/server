@@ -97,24 +97,12 @@ const refKey = (ref: TileRef): string =>
 /**
  * The change token of an answer: a hash over what the answer SAYS, so any change a client
  * would draw differently changes it, and an unchanged one never does. The ordered refs (a tile
- * unlinked, hidden or lost to the caller leaves the list), the locale, and per tile its last
- * state change, name, primary, and notification flags. A tile that is absent is its own mark.
+ * unlinked, hidden or lost to the caller leaves the list), the locale, and every field of each
+ * tile (state, name, icon, value, controls, notification flags). A tile that is absent is its
+ * own mark.
  */
 export function revisionOf(locale: Locale, tiles: readonly (DeviceTile | null)[]): string {
-  const rows = tiles.map((t) =>
-    t === null
-      ? null
-      : [
-          refKey(t.ref),
-          t.at,
-          t.name,
-          t.state,
-          t.primary?.id ?? null,
-          t.primaryGated,
-          t.notification?.shown ?? null,
-          t.notification?.byDefault ?? null,
-        ],
-  )
+  const rows = tiles.map((t) => (t === null ? null : [refKey(t.ref), t]))
   return createHash('sha1')
     .update(JSON.stringify([locale, rows]))
     .digest('base64url')

@@ -45,9 +45,9 @@ const DeviceIdSchema = z.number().int().nonnegative()
 /**
  * A read that may answer "nothing changed": a client sends the `revision` it was last given as
  * `ifChangedSince` and is told `{ unchanged: true }` while it would be given the same answer.
- * The revision is a token over what the answer says: the ordered refs, the locale, each tile's
- * `at`, name, primary and notification flags. A tile unlinked, hidden, lost to the caller, or
- * read in another locale therefore changes it.
+ * The revision is a token over what the answer says: the ordered refs, the locale and every
+ * field of each tile. A tile unlinked, hidden, lost to the caller, given another icon, or read
+ * in another locale therefore changes it.
  */
 export const TilesChangedSinceSchema = z.string().min(1).max(128).optional()
 
