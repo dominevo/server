@@ -1,5 +1,5 @@
 {
-  "version": "0.1.142",
+  "version": "0.1.143",
   "bridgeContract": 1,
   "files": [
     {
@@ -78,9 +78,9 @@
       "sha256": "4d20734f592e8181dd5172e670dca7f0889f701f6427b03eb33cba4607e89bd9"
     },
     {
-      "path": "_expo/static/js/web/__common-4d326fec215e0cd2bf4a0e0c388dc5c4.js",
-      "size": 16698464,
-      "sha256": "9b940d00b6ac4859d8d97e30cd0f305e1044e90aaea1c420ceb6e0e979e915c5"
+      "path": "_expo/static/js/web/__common-4e6340b12724e015d2da8f090cf43c5a.js",
+      "size": 16698661,
+      "sha256": "2d652504c29c3706f0dff0e5eed7b07e7d3a008de905e3b9ac3b5837e93409e8"
     },
     {
       "path": "_expo/static/js/web/__expo-metro-runtime-ed4c1cfa6193d76fc294130e42bd1916.js",
@@ -198,9 +198,9 @@
       "sha256": "70aa8eac0232b6eb0357892398ea21a7d10ac30ca88b0db0963e98d651e0656c"
     },
     {
-      "path": "_expo/static/js/web/general-settings-b8eef9ca4074bba4e624a53ea22268dc.js",
-      "size": 176757,
-      "sha256": "4eec805366af864bb30048df06c06953c3489c6020b28339c4c5e1733e603823"
+      "path": "_expo/static/js/web/general-settings-533cc415f211a90e23978f07f314af33.js",
+      "size": 176741,
+      "sha256": "dd0c013f37d63e35a1c8f9156ef56a1693a7de6dd147067a9246f918258f27bb"
     },
     {
       "path": "_expo/static/js/web/grids-0879b2021cad5eeb71767c712880adbb.js",
@@ -243,9 +243,9 @@
       "sha256": "ee2b99fe06f90807d0dd7d5df193bdc96425b82293cca5f97102f8876639e255"
     },
     {
-      "path": "_expo/static/js/web/index-b753b6797c1922350540ef805249fa1e.js",
+      "path": "_expo/static/js/web/index-dc616ded21ef260e21ef1799c8254641.js",
       "size": 1262574,
-      "sha256": "ad2b7280978257039d74c8ed9b3e91aab91a8b19da17d45cd62ffa1e39c6a0ca"
+      "sha256": "f04f822d2c404492b7c324a94adc3624d3237e722e3d0356c6816a32dc4ce2bf"
     },
     {
       "path": "_expo/static/js/web/kit-showroom-40a2e14211b4774961ff8286e7fd50e9.js",
@@ -665,7 +665,7 @@
     {
       "path": "index.html",
       "size": 4426,
-      "sha256": "1b3a28d01237dd6e301fc1051f0d87233b9e6127cc19cae1f803ea009b7a90ae"
+      "sha256": "e2975df28a40843970554ed6e13d46f9d9cd076141dbe1c98dd64dd7fd970c8e"
     },
     {
       "path": "index.template.html",
