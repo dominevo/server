@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue lists the notification-groups look-image methods
+- The API catalogue lists mediaPlayer.sendKey and mediaPlayer.listKeys.
 
 ## [0.1.51] - 2026-12-17
 

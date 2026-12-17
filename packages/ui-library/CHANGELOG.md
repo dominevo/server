@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Generated hooks for the notification-groups look-image methods
+- The generated capability hooks include the media player key methods (sendKey, listKeys).
 
 ## [0.1.74] - 2026-12-17
 
