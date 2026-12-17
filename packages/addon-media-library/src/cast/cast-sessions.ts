@@ -7,7 +7,9 @@ import {
   DeviceFeature,
   type HubAddressBook,
   type IScopedLogger,
+  MEDIA_PLAYER_NOT_CONNECTED_MESSAGE,
   type MediaPlayerAcceptedFormats,
+  type MediaPlayerIdleReason,
   type MediaPlayerState,
   type MediaPlayerSubtitleTrack,
   type mediaCastCapability,
@@ -48,6 +50,8 @@ export interface CastReceiverStatus {
   readonly duration: number | null
   /** The URL the receiver says it is playing; `null` when it does not say. */
   readonly contentId: string | null
+  /** Why an idle receiver went idle, as it says; `null` while it is not idle or does not say. */
+  readonly idleReason: MediaPlayerIdleReason | null
 }
 
 export interface CastPlayer {
@@ -282,11 +286,16 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
     if (status.state === 'idle' && entry.wasPlaying) {
       const position = entry.session.positionMs
       const duration = entry.session.durationMs
+      // The receiver says so (it ended the item with our link already seen), or the position got close.
       const finished =
-        position !== null &&
-        duration !== null &&
-        duration > 0 &&
-        position >= duration * FINISHED_FRACTION
+        status.idleReason === 'finished' ||
+        (position !== null &&
+          duration !== null &&
+          duration > 0 &&
+          position >= duration * FINISHED_FRACTION)
+      // A receiver that ended the item speaks once, at the end: the last position it gave is stale.
+      if (status.idleReason === 'finished' && duration !== null)
+        entry.session = { ...entry.session, positionMs: duration }
       await end(entry, finished ? 'finished' : 'stopped', { write: true })
       return
     }
@@ -389,18 +398,25 @@ export function createCastSessions(deps: CastSessionsDeps): CastSessions {
                 format: 'webvtt',
               },
             ]
-      await receivers.playMedia({
-        deviceId,
-        mediaId: link,
-        mediaType: 'video',
-        startPositionMs: input.positionMs,
-        contentType: delivery.contentType,
-        title: item.title,
-        subtitles,
-        activeSubtitleIndex: subtitles.length === 0 ? null : 0,
-        ...(delivery.audioTrackIndex === null ? {} : { audioTrackIndex: delivery.audioTrackIndex }),
-      })
-      if (previous !== undefined) await end(previous, 'taken-over', { write: false })
+      try {
+        await receivers.playMedia({
+          deviceId,
+          mediaId: link,
+          mediaType: 'video',
+          startPositionMs: input.positionMs,
+          contentType: delivery.contentType,
+          title: item.title,
+          subtitles,
+          activeSubtitleIndex: subtitles.length === 0 ? null : 0,
+          // Only a track somebody asked for (and the delivery check found to be the played one).
+          ...(input.audioTrackIndex === undefined ? {} : { audioTrackIndex: input.audioTrackIndex }),
+        })
+      } catch (error) {
+        if (!errorText(error).includes(MEDIA_PLAYER_NOT_CONNECTED_MESSAGE)) throw error
+        return refuse(caller, input, 'receiver-unavailable')
+      }
+      // The victim's position is known (the last own-link status): the take-over keeps it.
+      if (previous !== undefined) await end(previous, 'taken-over', { write: true })
 
       const startedAt = deps.now()
       const sessionId = newId()

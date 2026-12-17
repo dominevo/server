@@ -4,7 +4,7 @@ import { decideCastDelivery } from '../cast/cast-delivery.js'
 import type { ProbeResult } from '../probe.js'
 
 const PLAIN: MediaPlayerAcceptedFormats = {
-  containers: ['mp4', 'webm'],
+  containers: ['mp4'],
   videoCodecs: ['h264'],
   audioCodecs: ['aac', 'mp3', 'opus'],
   subtitleFormats: ['webvtt'],
@@ -68,10 +68,11 @@ describe('decideCastDelivery', () => {
     })
   })
 
-  it('webm maps to video/webm', () => {
-    expect(decideCastDelivery(probe('webm', 'h264', 720, 'opus'), PLAIN)).toMatchObject({
-      kind: 'direct',
-      contentType: 'video/webm',
+  it('webm is refused on the container until a remux exists', () => {
+    const lists: MediaPlayerAcceptedFormats = { ...PLAIN, containers: ['mp4', 'webm'] }
+    expect(decideCastDelivery(probe('webm', 'h264', 720, 'opus'), lists)).toEqual({
+      kind: 'refused',
+      reason: 'container',
     })
   })
 
@@ -83,8 +84,8 @@ describe('decideCastDelivery', () => {
   })
 
   it('a container the receiver does not list is refused even when it has a content type', () => {
-    const mp4Only: MediaPlayerAcceptedFormats = { ...PLAIN, containers: ['mp4'] }
-    expect(decideCastDelivery(probe('webm', 'h264', 720, 'opus'), mp4Only)).toEqual({
+    const none: MediaPlayerAcceptedFormats = { ...PLAIN, containers: [] }
+    expect(decideCastDelivery(probe('mp4', 'h264', 720, 'aac'), none)).toEqual({
       kind: 'refused',
       reason: 'container',
     })
@@ -130,18 +131,58 @@ describe('decideCastDelivery', () => {
     })
   })
 
-  it('choosing the aac track (index among audio streams) plays direct', () => {
-    expect(decideCastDelivery(probe('mp4', 'h264', 1080, 'eac3', 'aac'), PLAIN, 1)).toEqual({
-      kind: 'direct',
-      contentType: 'video/mp4',
-      audioTrackIndex: 1,
+  it('asking for the aac track behind an ac3 default is refused: the receiver plays the default', () => {
+    expect(decideCastDelivery(probe('mp4', 'h264', 1080, 'ac3', 'aac'), GOOGLE_TV, 1)).toEqual({
+      kind: 'refused',
+      reason: 'audio-track',
+    })
+    expect(decideCastDelivery(probe('mp4', 'h264', 1080, 'ac3', 'aac'), PLAIN, 1)).toEqual({
+      kind: 'refused',
+      reason: 'audio-track',
     })
   })
 
-  it('an audioTrackIndex past the last audio stream is refused on the audio codec', () => {
+  it('asking for the default track itself plays direct', () => {
+    expect(decideCastDelivery(probe('mp4', 'h264', 1080, 'aac', 'ac3'), PLAIN, 0)).toEqual({
+      kind: 'direct',
+      contentType: 'video/mp4',
+      audioTrackIndex: 0,
+    })
+  })
+
+  it('with no index, a default aac plays direct', () => {
+    expect(decideCastDelivery(probe('mp4', 'h264', 1080, 'aac', 'ac3'), PLAIN)).toEqual({
+      kind: 'direct',
+      contentType: 'video/mp4',
+      audioTrackIndex: 0,
+    })
+  })
+
+  it('an audioTrackIndex past the last audio stream is refused as an audio-track', () => {
     expect(decideCastDelivery(probe('mp4', 'h264', 1080, 'aac'), PLAIN, 3)).toEqual({
       kind: 'refused',
-      reason: 'audio-codec',
+      reason: 'audio-track',
+    })
+  })
+
+  it('an HDR stream on a receiver that takes the codec but not HDR is refused as video-codec', () => {
+    const hdr: ProbeResult = {
+      container: 'mp4',
+      durationMs: 1,
+      chapters: [],
+      streams: [
+        stream(0, 'video', 'hevc', { height: 2160, hdr: 'hdr10' }),
+        stream(1, 'audio', 'aac', { isDefault: true }),
+      ],
+    }
+    const hevcNoHdr: MediaPlayerAcceptedFormats = { ...GOOGLE_TV, hdr: false }
+    expect(decideCastDelivery(hdr, hevcNoHdr)).toEqual({ kind: 'refused', reason: 'video-codec' })
+    expect(decideCastDelivery(hdr, GOOGLE_TV)).toMatchObject({ kind: 'direct' })
+  })
+
+  it('an unknown hdr (null) is not refused on a receiver without HDR', () => {
+    expect(decideCastDelivery(probe('mp4', 'hevc', 1080, 'aac'), { ...GOOGLE_TV, hdr: false })).toMatchObject({
+      kind: 'direct',
     })
   })
 

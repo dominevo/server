@@ -1,10 +1,11 @@
-import type {
-  CastSession,
-  HubAddressBook,
-  IScopedLogger,
-  LogExtras,
-  LibraryStream,
-  MediaPlayerAcceptedFormats,
+import {
+  MEDIA_PLAYER_NOT_CONNECTED_MESSAGE,
+  type CastSession,
+  type HubAddressBook,
+  type IScopedLogger,
+  type LogExtras,
+  type LibraryStream,
+  type MediaPlayerAcceptedFormats,
 } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -59,7 +60,7 @@ const PLAYABLE: ProbeResult = {
 }
 
 const ACCEPTED: MediaPlayerAcceptedFormats = {
-  containers: ['mp4', 'webm'],
+  containers: ['mp4'],
   videoCodecs: ['h264'],
   audioCodecs: ['aac'],
   subtitleFormats: ['webvtt'],
@@ -101,6 +102,7 @@ class Rig {
   sourceFor: (userId: string, itemId: string) => CastSourceItem | null = () => null
   origins: readonly string[] | undefined = [ORIGIN]
   probe: ProbeResult | null = PLAYABLE
+  playMediaError: Error | null = null
   readonly manager: CastSessions
 
   constructor() {
@@ -130,6 +132,7 @@ class Rig {
         return this.status
       },
       playMedia: async (input) => {
+        if (this.playMediaError !== null) throw this.playMediaError
         this.played.push(input)
       },
       play: async () => {
@@ -168,7 +171,7 @@ class Rig {
 }
 
 function playing(position: number, contentId: string | null = ABSOLUTE_VIDEO): CastReceiverStatus {
-  return { state: 'playing', position, duration: 7_200_000, contentId }
+  return { state: 'playing', position, duration: 7_200_000, contentId, idleReason: null }
 }
 
 function rig(): Rig {
@@ -299,7 +302,7 @@ describe('cast sessions', () => {
     const session = await started(r)
     r.status = playing(100_000)
     await vi.advanceTimersByTimeAsync(2_000)
-    r.status = { state: 'off', position: null, duration: null, contentId: null }
+    r.status = { state: 'off', position: null, duration: null, contentId: null, idleReason: null }
     await vi.advanceTimersByTimeAsync(58_000)
     expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBeNull()
     await vi.advanceTimersByTimeAsync(4_000)
@@ -320,7 +323,7 @@ describe('cast sessions', () => {
     const session = await started(r)
     r.status = playing(100_000)
     await vi.advanceTimersByTimeAsync(4_000)
-    r.status = { state: 'on', position: 3_000, duration: 60_000, contentId: null }
+    r.status = { state: 'on', position: 3_000, duration: 60_000, contentId: null, idleReason: null }
     await vi.advanceTimersByTimeAsync(20_000)
     expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBe(
       'taken-over',
@@ -329,7 +332,7 @@ describe('cast sessions', () => {
   })
 
   it('a receiver running another app (state on, no contentId) is busy without takeOver', async () => {
-    r.status = { state: 'on', position: 3_000, duration: 60_000, contentId: null }
+    r.status = { state: 'on', position: 3_000, duration: 60_000, contentId: null, idleReason: null }
     expect(await r.manager.start(ANN, { itemId: ITEM, deviceId: DEVICE, positionMs: 0 })).toEqual({
       ok: false,
       reason: 'busy',
@@ -378,7 +381,7 @@ describe('cast sessions', () => {
     const session = await started(r)
     r.status = playing(7_000_000)
     await vi.advanceTimersByTimeAsync(2_000)
-    r.status = { state: 'idle', position: null, duration: null, contentId: ABSOLUTE_VIDEO }
+    r.status = { state: 'idle', position: null, duration: null, contentId: ABSOLUTE_VIDEO, idleReason: null }
     await vi.advanceTimersByTimeAsync(2_000)
     expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBe(
       'finished',
@@ -386,11 +389,114 @@ describe('cast sessions', () => {
     expect(r.writes.at(-1)).toMatchObject({ userId: 'ann', positionMs: 7_000_000 })
   })
 
+  it('a receiver that reports FINISHED ends it finished at the full duration, whatever position it last reported', async () => {
+    const session = await started(r)
+    r.status = playing(1_000)
+    await vi.advanceTimersByTimeAsync(2_000)
+    r.status = {
+      state: 'idle',
+      position: null,
+      duration: null,
+      contentId: ABSOLUTE_VIDEO,
+      idleReason: 'finished',
+    }
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBe(
+      'finished',
+    )
+    expect(r.writes.at(-1)).toMatchObject({ userId: 'ann', positionMs: 7_200_000 })
+  })
+
+  it('an idle that is not FINISHED, early in the film, still ends it stopped', async () => {
+    const session = await started(r)
+    r.status = playing(1_000)
+    await vi.advanceTimersByTimeAsync(2_000)
+    r.status = {
+      state: 'idle',
+      position: null,
+      duration: null,
+      contentId: ABSOLUTE_VIDEO,
+      idleReason: 'stopped',
+    }
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBe(
+      'stopped',
+    )
+    expect(r.writes.at(-1)).toMatchObject({ positionMs: 1_000 })
+  })
+
+  it('FINISHED from a status that predates our own link is not ours and ends nothing', async () => {
+    const session = await started(r)
+    r.status = {
+      state: 'idle',
+      position: null,
+      duration: null,
+      contentId: 'https://example.test/previous.mp4',
+      idleReason: 'finished',
+    }
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBeNull()
+  })
+
+  it('start without an audioTrackIndex passes none to the receiver', async () => {
+    await started(r)
+    expect(r.played[0]).not.toHaveProperty('audioTrackIndex')
+  })
+
+  it('an audioTrackIndex that is not the played stream is refused audio-track, nothing sent', async () => {
+    r.probe = {
+      ...PLAYABLE,
+      streams: [
+        stream('video', 'h264'),
+        stream('audio', 'ac3', { isDefault: true }),
+        stream('audio', 'aac'),
+      ],
+    }
+    expect(
+      await r.manager.start(ANN, { itemId: ITEM, deviceId: DEVICE, positionMs: 0, audioTrackIndex: 1 }),
+    ).toEqual({ ok: false, reason: 'audio-track' })
+    expect(r.played).toHaveLength(0)
+  })
+
+  it('a receiver that is not connected is receiver-unavailable and leaves no session', async () => {
+    r.playMediaError = new Error(`${MEDIA_PLAYER_NOT_CONNECTED_MESSAGE} (playMedia)`)
+    expect(await r.manager.start(ANN, { itemId: ITEM, deviceId: DEVICE, positionMs: 0 })).toEqual({
+      ok: false,
+      reason: 'receiver-unavailable',
+    })
+    expect(await r.manager.list(ANN)).toEqual([])
+    expect(
+      r.logs.some((l) => l.message === 'media-cast start refused' && l.level === 'info'),
+    ).toBe(true)
+  })
+
+  it('any other playMedia failure is rethrown and leaves no session', async () => {
+    r.playMediaError = new Error('receiver exploded')
+    await expect(
+      r.manager.start(ANN, { itemId: ITEM, deviceId: DEVICE, positionMs: 0 }),
+    ).rejects.toThrow('receiver exploded')
+    expect(await r.manager.list(ANN)).toEqual([])
+  })
+
+  it('a take-over writes the victim progress once, for the victim, and a foreign one writes nothing', async () => {
+    const first = await started(r)
+    r.status = playing(100_000)
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(r.writes).toHaveLength(0)
+    await started(r, BOB, true)
+    expect(r.writes).toEqual([
+      { userId: 'ann', itemId: ITEM, positionMs: 100_000, durationMs: 7_200_000, updatedAt: expect.any(Number) },
+    ])
+    expect((await r.manager.get(ANN, { sessionId: first.sessionId }))?.endedReason).toBe(
+      'taken-over',
+    )
+  })
+
   it('idle after playing before 90 % ends it stopped (the receiver was stopped by hand)', async () => {
     const session = await started(r)
     r.status = playing(100_000)
     await vi.advanceTimersByTimeAsync(2_000)
-    r.status = { state: 'idle', position: null, duration: null, contentId: ABSOLUTE_VIDEO }
+    r.status = { state: 'idle', position: null, duration: null, contentId: ABSOLUTE_VIDEO, idleReason: null }
     await vi.advanceTimersByTimeAsync(2_000)
     expect((await r.manager.get(ANN, { sessionId: session.sessionId }))?.endedReason).toBe(
       'stopped',

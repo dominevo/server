@@ -16,6 +16,7 @@ const ReceiverStatusSchema = MediaPlayerStatusSchema.pick({
   position: true,
   duration: true,
   contentId: true,
+  idleReason: true,
 })
 
 /** The receivers through `ctx.api`: the device list, the cap's own slice and its methods. */

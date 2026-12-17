@@ -13,7 +13,6 @@ export type CastDelivery =
 
 const CONTENT_TYPES: ReadonlyMap<string, string> = new Map([
   ['mp4', 'video/mp4'],
-  ['webm', 'video/webm'],
 ])
 
 function refused(reason: CastRefusal): CastDelivery {
@@ -25,30 +24,26 @@ function accepts(list: readonly string[], value: string): boolean {
   return list.some((item) => item.toLowerCase() === wanted)
 }
 
-/** The audio stream a receiver would play: its position among the audio streams, and the stream. */
-function chosenAudio(
+/** The audio stream a receiver plays, with its position among the audio streams: the default-flagged one, else the first. */
+function playedAudio(
   audio: readonly LibraryStream[],
-  audioTrackIndex: number | undefined,
 ): { readonly position: number; readonly stream: LibraryStream } | null {
-  if (audio.length === 0) return null
-  const position =
-    audioTrackIndex ??
-    Math.max(
-      0,
-      audio.findIndex((s) => s.isDefault),
-    )
+  const position = Math.max(
+    0,
+    audio.findIndex((s) => s.isDefault),
+  )
   const stream = audio[position]
   return stream === undefined ? null : { position, stream }
 }
 
 /**
- * Whether a receiver can play a probed file as it is. `audioTrackIndex` is the position among the
- * file's AUDIO streams (0 = the first audio stream), the same ordinal the `playMedia` input
- * carries — not the stream's absolute index in the container. Without it the default-flagged audio
- * stream is chosen, else the first. An index past the last audio stream is refused as
- * `audio-codec`: the stream cannot be checked, so it is not promised.
- * Order: probe, container, video codec, height, audio codec. An audio-only file skips the video
- * checks; an unknown height never refuses.
+ * Whether a receiver can play a probed file as it is. Track selection does not exist yet: the
+ * receiver plays the default-flagged audio stream, else the first, and that is the stream checked.
+ * `audioTrackIndex` (the position among the file's AUDIO streams, 0 = the first) is accepted only
+ * when it names that stream; any other is refused `audio-track`.
+ * Order: probe, container, video codec (an HDR stream needs an HDR receiver; an unknown HDR is not
+ * refused), height, audio track, audio codec. An audio-only file skips the video checks; an
+ * unknown height never refuses.
  */
 export function decideCastDelivery(
   probe: ProbeResult | null,
@@ -67,14 +62,17 @@ export function decideCastDelivery(
   const video = probe.streams.find((s) => s.kind === 'video')
   if (video !== undefined) {
     if (!accepts(accepted.videoCodecs, video.codec)) return refused('video-codec')
+    if (video.hdr !== null && !accepted.hdr) return refused('video-codec')
     if (accepted.maxHeight !== null && video.height !== null && video.height > accepted.maxHeight) {
       return refused('resolution')
     }
   }
   const audio = probe.streams.filter((s) => s.kind === 'audio')
   if (audio.length === 0) return { kind: 'direct', contentType, audioTrackIndex: null }
-  const chosen = chosenAudio(audio, audioTrackIndex)
-  if (chosen === null || !accepts(accepted.audioCodecs, chosen.stream.codec))
-    return refused('audio-codec')
+  const chosen = playedAudio(audio)
+  if (chosen === null) return refused('audio-codec')
+  if (audioTrackIndex !== undefined && audioTrackIndex !== chosen.position)
+    return refused('audio-track')
+  if (!accepts(accepted.audioCodecs, chosen.stream.codec)) return refused('audio-codec')
   return { kind: 'direct', contentType, audioTrackIndex: chosen.position }
 }
