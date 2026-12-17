@@ -1002,7 +1002,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationGroups.requestImageUpload": "A one-shot upload ticket (60 s) for the group's image: PUT /addon/artifacts/a/<path> with the raw image, by the caller's own session, stores the staged original and answers its row. Then setImage crops it. Administrator only; refused not-found for an unknown group.",
   "notificationGroups.setImage": "Make a staged or kept original of THIS group the group's image, cut by crop: the square the phones draw is a new artifact, the original is kept for a later re-crop, and the artifacts of the image it replaces are deleted.",
   "notificationGroups.setImageCrop": "Cut the group's kept original again with a new crop; the original stays. Refused no-image when there is none.",
-  "notificationGroups.setImageFromPreset": "Take the image a look preset ships (imported into the artifact store, whole).",
+  "notificationGroups.setImageFromPreset": "Take the image a look preset ships (imported into the artifact store, whole). Dead until a preset names an image and the file ships: none does yet, so it answers preset-has-no-image.",
   "notificationOutput.discoverTargets": "Discover the targets (chats, devices, channels) available for a kind with the given config.",
   "notificationOutput.listTargetKinds": "List the kinds of notification target this provider can deliver to.",
   "notificationOutput.probeTargetConfig": "Check that a target configuration works before saving it.",

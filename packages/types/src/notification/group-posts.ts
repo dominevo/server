@@ -85,6 +85,8 @@ export const GroupImageRefusalSchema = z.enum([
   'no-image',
   /** The named image is not an upload of THIS group. */
   'not-this-groups',
+  /** The artifact named is the group's own derived square, not an original to cut from. */
+  'derived-not-original',
   'unknown-preset',
   /** The preset names no image, or the image it names is not shipped. */
   'preset-has-no-image',

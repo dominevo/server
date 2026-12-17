@@ -592,5 +592,6 @@
   "personal-device.not-a-session": "A watch is paired from a signed-in session, not from a device credential",
   "notification-group.not-found": "Group not found",
   "notification-group.not-allowed": "Only an administrator can post to or change a group",
-  "notification-group.rate-limited": "Too many messages to this group: try again in {retryAfter} s"
+  "notification-group.rate-limited": "Too many messages to this group: try again in {retryAfter} s",
+  "notification-group.image.derived-not-original": "This is the group's current square; pick the original image to crop again"
 }

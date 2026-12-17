@@ -1,5 +1,5 @@
 /**
- * A notifier group's look IMAGE on the artifact store (planning#1259 S2.3c, D1187).
+ * A notifier group's look IMAGE on the artifact store (planning#1259 S2.3c; the artifact store is D1187, this design is D1196).
  *
  * The image is two artifacts of one owner record (`core-notifier` / `notifier-group-image` / the
  * group id): the ORIGINAL the person uploaded or imported, and the DERIVED square the phones draw.
@@ -10,9 +10,18 @@
  * config, and only then delete the replaced ones. A failure in between leaves a committed artifact
  * nobody references, which the boot reconcile removes; it never leaves a config pointing at a
  * deleted body.
+ *
+ * Every mutation of one group (a crop, a clear, a release, a reconcile) runs one at a time, because
+ * `artifacts.setOwned` deletes every row of the owner record it does not list: two of them
+ * interleaving would delete each other's fresh rows.
+ *
+ * KNOWN LEAK: the artifact store lists by one exact owner record, never by owner kind, so the
+ * reconcile walks the groups that still exist. A group deleted while `release` failed keeps its
+ * artifacts, and nothing can find them (D1196).
  */
 import {
   type ArtifactOwner,
+  type ArtifactRow,
   type ArtifactReadPolicy,
   type CapCaller,
   type GroupImage,
@@ -114,6 +123,18 @@ function refused(
 export function createGroupImageService(deps: GroupImageDeps): GroupImageService {
   const { artifacts, logger } = deps
 
+  const tails = new Map<string, Promise<unknown>>()
+  /** Run `work` after every earlier mutation of the same group has finished, whatever its outcome. */
+  function exclusive<T>(groupId: string, work: () => Promise<T>): Promise<T> {
+    const run = (tails.get(groupId) ?? Promise.resolve()).then(work, work)
+    const tail = run.catch(() => undefined)
+    tails.set(groupId, tail)
+    void tail.then(() => {
+      if (tails.get(groupId) === tail) tails.delete(groupId)
+    })
+    return run
+  }
+
   /** The gate every call passes: an administrator, an existing group. Groups are administrator-owned until S2.6. */
   async function gate(groupId: string, caller: CapCaller, action: string): Promise<Target> {
     if (!caller.isAdmin) {
@@ -163,6 +184,7 @@ export function createGroupImageService(deps: GroupImageDeps): GroupImageService
     })
     if (!derived.ok) return refused(derived.reason, derived.detail)
     const previous = groupImageOf(group)
+    if (previous?.artifactId === originalId) return refused('derived-not-original')
     const image: GroupImage = {
       artifactId: derived.artifact.id,
       original: { artifactId: originalId, crop },
@@ -178,6 +200,34 @@ export function createGroupImageService(deps: GroupImageDeps): GroupImageService
     await writeImage(group, image)
     await artifacts.setOwned({ owner, ids: [...idsOf(image)] })
     return { ok: true, image }
+  }
+
+  /**
+   * A preset's shipped image. DEAD PATH until a preset names an `asset` and the file ships: no
+   * preset does today, so every call answers `preset-has-no-image` (D1196).
+   */
+  async function fromPreset(
+    groupId: string,
+    presetId: string,
+    caller: CapCaller,
+  ): Promise<GroupImageSetResult> {
+    const group = await gate(groupId, caller, 'preset')
+    const preset = deps.presets.find((entry) => entry.id === presetId)
+    if (preset === undefined) return refused('unknown-preset')
+    if (preset.asset === undefined) return refused('preset-has-no-image')
+    const ticket = await deps.offerShippedAsset(preset.asset)
+    if (ticket === null) {
+      logger.warn('group preset image is not shipped', { meta: { groupId, presetId } })
+      return refused('preset-has-no-image')
+    }
+    const imported = await artifacts.importTicket({
+      owner: groupImageOwner(groupId),
+      read: IMAGE_READ,
+      createdBy: caller.userId,
+      ticket,
+    })
+    if (!imported.ok) return refused(imported.reason, imported.detail)
+    return applyCrop(group, imported.artifact.id, WHOLE_IMAGE_CROP)
   }
 
   return {
@@ -203,60 +253,47 @@ export function createGroupImageService(deps: GroupImageDeps): GroupImageService
       return out
     },
 
-    async setImage(groupId, artifactId, crop, caller) {
-      const group = await gate(groupId, caller, 'set')
-      return applyCrop(group, artifactId, crop)
-    },
+    setImage: (groupId, artifactId, crop, caller) =>
+      exclusive(groupId, async () => {
+        const group = await gate(groupId, caller, 'set')
+        return applyCrop(group, artifactId, crop)
+      }),
 
-    async setCrop(groupId, crop, caller) {
-      const group = await gate(groupId, caller, 'crop')
-      const current = groupImageOf(group)
-      if (current === null) return refused('no-image')
-      return applyCrop(group, current.original.artifactId, crop)
-    },
+    setCrop: (groupId, crop, caller) =>
+      exclusive(groupId, async () => {
+        const group = await gate(groupId, caller, 'crop')
+        const current = groupImageOf(group)
+        if (current === null) return refused('no-image')
+        return applyCrop(group, current.original.artifactId, crop)
+      }),
 
-    async setFromPreset(groupId, presetId, caller) {
-      const group = await gate(groupId, caller, 'preset')
-      const preset = deps.presets.find((entry) => entry.id === presetId)
-      if (preset === undefined) return refused('unknown-preset')
-      if (preset.asset === undefined) return refused('preset-has-no-image')
-      const ticket = await deps.offerShippedAsset(preset.asset)
-      if (ticket === null) {
-        logger.warn('group preset image is not shipped', { meta: { groupId, presetId } })
-        return refused('preset-has-no-image')
-      }
-      const imported = await artifacts.importTicket({
-        owner: groupImageOwner(groupId),
-        read: IMAGE_READ,
-        createdBy: caller.userId,
-        ticket,
-      })
-      if (!imported.ok) return refused(imported.reason, imported.detail)
-      return applyCrop(group, imported.artifact.id, WHOLE_IMAGE_CROP)
-    },
+    setFromPreset: (groupId, presetId, caller) =>
+      exclusive(groupId, () => fromPreset(groupId, presetId, caller)),
 
-    async clear(groupId, caller) {
-      const group = await gate(groupId, caller, 'clear')
-      await writeImage(group, null)
-      await artifacts.setOwned({ owner: groupImageOwner(groupId), ids: [] })
-      return { ok: true, image: null }
-    },
-
-    async release(groupId) {
-      try {
+    clear: (groupId, caller) =>
+      exclusive(groupId, async () => {
+        const group = await gate(groupId, caller, 'clear')
+        await writeImage(group, null)
         await artifacts.setOwned({ owner: groupImageOwner(groupId), ids: [] })
-      } catch (err: unknown) {
-        // The group is already gone; the artifacts are swept by nothing else, so it is said (D391).
-        logger.warn('group image artifacts were not released after the group was deleted', {
-          meta: { groupId, error: errMsg(err) },
-        })
-      }
-    },
+        return { ok: true, image: null }
+      }),
+
+    release: (groupId) =>
+      exclusive(groupId, async () => {
+        try {
+          await artifacts.setOwned({ owner: groupImageOwner(groupId), ids: [] })
+        } catch (err: unknown) {
+          // The group is already gone and nothing can enumerate its artifacts later: say so (D391).
+          logger.warn('group image artifacts were not released after the group was deleted', {
+            meta: { groupId, error: errMsg(err) },
+          })
+        }
+      }),
 
     async reconcile(groupIds) {
       for (const groupId of groupIds) {
         try {
-          await reconcileOne(groupId)
+          await exclusive(groupId, () => reconcileOne(groupId))
         } catch (err: unknown) {
           logger.warn('group image reconcile failed; left as it is', {
             meta: { groupId, error: errMsg(err) },
@@ -273,24 +310,24 @@ export function createGroupImageService(deps: GroupImageDeps): GroupImageService
    */
   async function reconcileOne(groupId: string): Promise<void> {
     const owner = groupImageOwner(groupId)
-    const owned = await artifacts.listOwned({ owner })
-    const unreferenced = (group: Target | null): string[] => {
+    const unreferenced = (group: Target | null, rows: readonly ArtifactRow[]): string[] => {
       const held = new Set(group === null ? [] : idsOf(groupImageOf(group)))
-      return owned
+      return rows
         .filter((row) => row.state === 'committed' && !held.has(row.id))
         .map((row) => row.id)
     }
     const first = await deps.groups.getById(groupId)
-    if (unreferenced(first).length === 0) return
+    const seen = new Set(unreferenced(first, await artifacts.listOwned({ owner })))
+    if (seen.size === 0) return
     const second = await deps.groups.getById(groupId)
-    const doomed = new Set(unreferenced(second))
+    // `setOwned` deletes every row it does not list, so the list is read FRESH, right before it:
+    // a staged upload stays, and so does anything committed since the first look (it was never judged);
+    // only a row both looks saw unreferenced goes.
+    const fresh = await artifacts.listOwned({ owner })
+    const doomed = new Set(unreferenced(second, fresh).filter((rowId) => seen.has(rowId)))
     if (doomed.size === 0) return
-    const keepIds = owned
-      .filter((row) => !doomed.has(row.id) && row.state === 'committed')
-      .map((row) => row.id)
-    const out = await artifacts.setOwned({ owner, ids: keepIds })
-    logger.info('group image orphans removed', {
-      meta: { groupId, deleted: out.deleted },
-    })
+    const keep = fresh.filter((row) => !doomed.has(row.id)).map((row) => row.id)
+    const out = await artifacts.setOwned({ owner, ids: keep })
+    logger.info('group image orphans removed', { meta: { groupId, deleted: out.deleted } })
   }
 }

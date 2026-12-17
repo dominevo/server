@@ -3518,7 +3518,7 @@ Enum: `"replace" \| "add"`
 
 ### `GroupImageRefusalSchema`
 
-Enum: `"too-large" \| "empty" \| "not-an-image" \| "unsupported-format" \| "too-many-for-owner" \| "unknown-source" \| "not-yours" \| "bad-crop" \| "result-too-large" \| "url-not-https" \| "url-invalid" \| "url-refused-target" \| "url-too-many-redirects" \| "url-unreachable" \| "url-not-an-image" \| "ticket-refused" \| "user-required" \| "no-image" \| "not-this-groups" \| "unknown-preset" \| "preset-has-no-image"`
+Enum: `"too-large" \| "empty" \| "not-an-image" \| "unsupported-format" \| "too-many-for-owner" \| "unknown-source" \| "not-yours" \| "bad-crop" \| "result-too-large" \| "url-not-https" \| "url-invalid" \| "url-refused-target" \| "url-too-many-redirects" \| "url-unreachable" \| "url-not-an-image" \| "ticket-refused" \| "user-required" \| "no-image" \| "not-this-groups" \| "derived-not-original" \| "unknown-preset" \| "preset-has-no-image"`
 
 ### `GroupImageSetResultSchema`
 

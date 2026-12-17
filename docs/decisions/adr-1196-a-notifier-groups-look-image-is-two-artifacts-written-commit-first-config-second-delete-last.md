@@ -35,8 +35,13 @@ shipped image; it is imported through `ctx.peerBytes` and `artifacts.importTicke
 ## Consequences
 
 The phone and viewer extension must fetch `artifact:<id>` through the signed-in artifact route. A group
-deleted while the release failed keeps its artifacts until an operator clears them: the reconcile walks
-the groups that exist, since the store lists by exact owner record only. No preset ships an image yet.
+deleted while the release failed keeps its artifacts, and nothing can find them: the store lists by
+one exact owner record, never by owner kind, and the reconcile walks the groups that still exist (a
+store API for this was left out on purpose). Every mutation of one group runs one at a time and the
+reconcile deletes only rows both of its looks saw unreferenced, judged against a fresh list, because
+`setOwned` deletes every row it does not list. `setImageFromPreset` is a dead path until a preset
+names an image and the file ships: no preset does today. Cutting from the group's own derived square
+is refused `derived-not-original`.
 
 ## Enforcement
 

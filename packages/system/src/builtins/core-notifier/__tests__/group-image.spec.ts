@@ -56,7 +56,11 @@ function row(id: string, state: ArtifactRow['state'] = 'staged'): ArtifactRow {
 }
 const id = (n: string): string => `art_${n.padEnd(22, 'A')}`
 
-function world(initial: Record<string, unknown> = {}, firstReadConfig?: Record<string, unknown>) {
+function world(
+  initial: Record<string, unknown> = {},
+  firstReadConfig?: Record<string, unknown>,
+  onRead?: (n: number, store: Map<string, ArtifactRow>) => void,
+) {
   const group: { current: Target } = {
     current: {
       id: 'grp-1',
@@ -114,6 +118,7 @@ function world(initial: Record<string, unknown> = {}, firstReadConfig?: Record<s
       getById: async (key) => {
         if (key !== 'grp-1') return null
         reads += 1
+        onRead?.(reads, store)
         return reads === 1 && firstReadConfig !== undefined
           ? { ...group.current, config: firstReadConfig }
           : group.current
@@ -245,6 +250,25 @@ describe('group image service', () => {
   })
 })
 
+describe('one group, one mutation at a time', () => {
+  it('a second crop starts only after the first finished, so setOwned never interleaves', async () => {
+    const w = world()
+    const original = row(id('orig'))
+    w.store.set(original.id, original)
+    const first = w.service.setImage('grp-1', original.id, CROP, ADMIN)
+    const second = w.service.setImage('grp-1', original.id, { x: 0, y: 0, size: 1 }, ADMIN)
+    await Promise.all([first, second])
+    // derive, commit, config, delete for the first, then the same four for the second
+    expect(w.calls.filter((c) => c === 'config')).toHaveLength(2)
+    expect(w.calls.slice(0, 4).map((c) => c.split(':')[0])).toEqual([
+      'derive',
+      'owned',
+      'config',
+      'owned',
+    ])
+  })
+})
+
 describe('boot reconcile', () => {
   const image = (d: string, o: string) => ({
     artifactId: d,
@@ -269,6 +293,45 @@ describe('boot reconcile', () => {
     await w.service.reconcile(['grp-1'])
     expect(w.store.size).toBe(2)
     expect(w.artifacts.setOwned).not.toHaveBeenCalled()
+  })
+
+  it('keeps a staged upload when a stray committed row is removed', async () => {
+    const d = id('d'),
+      o = id('o'),
+      stray = id('s'),
+      upload = id('u')
+    const w = world({ image: image(d, o) })
+    for (const key of [d, o, stray]) w.store.set(key, row(key, 'committed'))
+    w.store.set(upload, row(upload, 'staged'))
+    await w.service.reconcile(['grp-1'])
+    expect([...w.store.keys()].sort()).toEqual([d, o, upload].sort())
+  })
+
+  it('keeps a row committed between the first look and the delete', async () => {
+    const d = id('d'),
+      o = id('o'),
+      stray = id('s'),
+      late = id('l')
+    // The second read of the group is the last step before the delete: a crop lands right there.
+    const w = world({ image: image(d, o) }, undefined, (n, store) => {
+      if (n === 2) store.set(late, row(late, 'committed'))
+    })
+    for (const key of [d, o, stray]) w.store.set(key, row(key, 'committed'))
+    await w.service.reconcile(['grp-1'])
+    expect(w.store.has(late)).toBe(true)
+    expect(w.store.has(stray)).toBe(false)
+  })
+
+  it('refuses the current derived square as the original to cut from', async () => {
+    const w = world()
+    const original = row(id('orig'))
+    w.store.set(original.id, original)
+    await w.service.setImage('grp-1', original.id, CROP, ADMIN)
+    const current = w.group.current.config['image'] as { artifactId: string }
+    expect(await w.service.setImage('grp-1', current.artifactId, CROP, ADMIN)).toEqual({
+      ok: false,
+      reason: 'derived-not-original',
+    })
   })
 
   it('leaves a staged upload alone', async () => {
