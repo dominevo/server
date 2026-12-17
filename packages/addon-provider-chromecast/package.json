@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-chromecast",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Cast-receiver device-provider addon for Dominevo — finds receivers over mDNS and adopts each as a media player",
   "keywords": [
     "dominevo",
@@ -60,7 +60,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.69"
+      "server": ">=0.1.170"
     }
   },
   "files": [
