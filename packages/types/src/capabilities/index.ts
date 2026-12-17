@@ -3678,6 +3678,8 @@ export {
 export {
   type IMediaPlayerProvider,
   type MediaInfo,
+  type MediaPlayerAcceptedFormats,
+  MediaPlayerAcceptedFormatsSchema,
   type MediaPlayerRepeat,
   MediaPlayerRepeatSchema,
   type MediaPlayerState,

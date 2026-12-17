@@ -84,7 +84,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `lock-control` | 4 | ✓ | ✓ | 1 series | — | — |
 | `lock-credentials` | 8 | ✓ | ✓ | none | — | — |
 | `low-power-sleep` | 2 | ✓ | ✓ | 1 series | — | — |
-| `media-player` | 19 | ✓ | ✓ | 3 series | — | — |
+| `media-player` | 20 | ✓ | ✓ | 3 series | — | — |
 | `meter` | 1 | ✓ | ✓ | 1 series | — | — |
 | `motion` | 2 | ✓ | ✓ | 1 series | — | `camera-grid` |
 | `motion-detection` | 6 | — | — | — | — | `motion-wasm` |
@@ -187,7 +187,7 @@ Singleton or collection providers, addressed without a device.
 | `device-export` | 14 | ✓ | — | — | — | `export-alexa` `export-google` `export-hap` `export-onvif` `homeassistant-export` |
 | `device-history` | 15 | — | — | — | — | `device-history` |
 | `device-manager` | 125 | — | — | — | — | `device-manager` |
-| `device-provider` | 16 | — | — | — | — | `import-alexa` `matter-broker` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-personal-devices` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` |
+| `device-provider` | 16 | — | — | — | — | `import-alexa` `matter-broker` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-chromecast` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-personal-devices` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` |
 | `device-removal-hook` | 3 | — | — | — | ✓ | `export-hap` `export-onvif` `stream-broker` `recorder` `pipeline-analytics` `provider-personal-devices` `provider-reolink` `provider-zigbee-z2m` `device-history` `climate-window-watch` `lock-guest-access` `core-blocks` |
 | `device-state` | 9 | — | — | — | — | `device-manager` |
 | `device-tiles` | 4 | — | — | — | — | — |
@@ -199,7 +199,7 @@ Singleton or collection providers, addressed without a device.
 | `fan-presets` | 4 | — | — | — | — | `core-blocks` |
 | `filesystem-browse` | 3 | — | — | — | ✓ | `filesystem-storage` |
 | `hero-layout` | 5 | — | — | — | — | `core-blocks` |
-| `integration-instances` | 10 | — | — | — | — | `ai` `auth-oidc` `cloudflare-tunnel` `cloudflare-turn` `export-alexa` `export-google` `export-hap` `export-onvif` `google-services` `import-alexa` `matter-broker` `mqtt-broker` `notifiers` `pipeline-analytics` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homeassistant` `homeassistant-export` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-personal-devices` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `smtp-nodemailer` `static-turn` `tailscale-client` `terminal` `training-modal` `waste-collections` `loki-logging` `storage-orchestrator` `calendars` `core-notifier` `core-blocks` |
+| `integration-instances` | 10 | — | — | — | — | `ai` `auth-oidc` `cloudflare-tunnel` `cloudflare-turn` `export-alexa` `export-google` `export-hap` `export-onvif` `google-services` `import-alexa` `matter-broker` `mqtt-broker` `notifiers` `pipeline-analytics` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-chromecast` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homeassistant` `homeassistant-export` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-personal-devices` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `smtp-nodemailer` `static-turn` `tailscale-client` `terminal` `training-modal` `waste-collections` `loki-logging` `storage-orchestrator` `calendars` `core-notifier` `core-blocks` |
 | `integrations` | 8 | — | — | — | — | — |
 | `ir-library` | 5 | — | — | — | — | `core-blocks` |
 | `job-source` | 3 | — | — | — | ✓ | — |
