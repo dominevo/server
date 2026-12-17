@@ -593,5 +593,7 @@
   "notification-group.not-found": "Gruppo non trovato",
   "notification-group.not-allowed": "Solo un amministratore può scrivere a un gruppo o modificarlo",
   "notification-group.rate-limited": "Troppi messaggi a questo gruppo: riprova tra {retryAfter} s",
+  "manifest.artifacts.name": "Artefatti",
+  "manifest.artifacts.description": "L'archivio protetto degli artefatti: immagini immutabili di proprietà di un record di un addon, lette da un'unica route con accesso effettuato (anche con la credenziale di un telefono), caricate con ticket monouso, importate da un URL https e ritagliate in un nuovo artefatto quadrato. Solo hub, in un processo dedicato.",
   "notification-group.image.derived-not-original": "Questo è il quadrato attuale del gruppo: scegli l'immagine originale da ritagliare di nuovo"
 }
