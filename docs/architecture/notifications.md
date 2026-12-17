@@ -2893,6 +2893,23 @@ The served catalog HOLDS BACK the summary vocabulary whole
 offer it on every instant rule — and the admin restores it
 (`restoreHeldBackVars`).
 
+**`{{item}}` and the title of a summary (planning#1256).** `{{item}}` on a summary is
+the localized names of the items it covers, comma-joined, de-duplicated, in the
+order the summary lists them (per section on a split row). The TITLE of a summary
+is the rule's authored title; with none, the rule's NAME when it carries
+placeholders ("Sostituire {{item}}" sends "Sostituire Acqua"), through the same
+`titleTemplateOf` the history uses; a plain name keeps the catalog's
+"Consumabili: 1". An instant send and a grouped burst are unchanged.
+
+**A restart never re-raises an open episode (D49).** A device alert observed
+before the durable ledger answered (`NcAlertRowPort.answered() === false`) is
+held (`coldObservations`) and repeated by the first tick that finds the ledger
+read, judged against the row it holds. Without it the cold mirror raised the
+episode again under a fresh `since`, hence a fresh outbox dedup id: the same low
+tank reached the phone twice. A rule that does not hear the recovery edge
+(`onDeactivation: false`) never sends it on the live path
+(`consumable-recovery-gate.spec.ts`).
+
 **Preview.** `notificationRules.previewStateSummary` (admin) answers the summary
 a saved rule or a draft would send now, sending nothing — with `split` and the
 `rows` it would send (one per section on a split rule; optional, so an older

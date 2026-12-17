@@ -4752,13 +4752,30 @@ export function renderRowTitle(
   const intrusion = entry.payload.alarmIntrusion
   const count = systemEvent?.textCount
   const rendered = renderRowText(texts, {
-    template: intrusion !== undefined ? undefined : entry.payload.template?.title,
+    template: intrusion !== undefined ? undefined : titleTemplateOf(entry),
     key: titleKeyFor(entry),
     vars: intrusion !== undefined ? { ...vars, locations: intrusion.locations.join(', ') } : vars,
     ...(count !== undefined ? { count } : {}),
     frozen: systemEvent?.title ?? entry.payload.ruleName,
   })
   return finishCatalogTitle(entry, rendered, vars)
+}
+
+/**
+ * The TEMPLATE a row's title is rendered from: the rule's authored title, else —
+ * on a scheduled STATE SUMMARY only (planning#1256) — the rule's name when it
+ * carries placeholders ("Sostituire {{item}}"), so the operator's one wording
+ * titles the summary as it does the instant send. A plain name keeps the
+ * catalog's "Consumabili: 1"; an instant send never reads the name as a template,
+ * and a grouped burst (no `{{item}}`) keeps its catalog title.
+ */
+function titleTemplateOf(entry: NcOutboxEntry): string | undefined {
+  const authored = entry.payload.template?.title
+  if (authored !== undefined && authored.trim().length > 0) return authored
+  const systemEvent = entry.payload.subject.systemEvent
+  if (systemEvent === undefined || !isStateSummaryData(systemEvent.data)) return authored
+  if (systemEvent.data['groupWindow'] === true) return authored
+  return templatePlaceholders(entry.payload.ruleName).length > 0 ? entry.payload.ruleName : authored
 }
 
 /** Online/offline titles are "<device> <state>". A blank name is not a title. */
@@ -4781,7 +4798,7 @@ function finishCatalogTitle(
   vars: Readonly<Record<string, string>>,
 ): string {
   const intrusion = entry.payload.alarmIntrusion !== undefined
-  const authoredTitle = entry.payload.template?.title
+  const authoredTitle = titleTemplateOf(entry)
   const authored = !intrusion && authoredTitle !== undefined && authoredTitle.trim().length > 0
   if (authored) return rendered
   const sensorName = entry.payload.subject.sensor?.name.trim() ?? ''

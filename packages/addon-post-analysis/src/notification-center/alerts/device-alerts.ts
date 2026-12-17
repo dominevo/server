@@ -264,6 +264,14 @@ export class NcDeviceAlerts {
    * number of open episodes.
    */
   private readonly offeredAt = new Map<string, NcAlertOffer>()
+  /**
+   * Observations heard before the durable ledger answered (D49): key → the
+   * observation to repeat once it has. RAM only; bounded by the open subjects.
+   * A cold mirror holds no row, and a first observation of the BAD state
+   * raises — which, at every restart, re-sent an episode the ledger already
+   * held open, under a fresh dedup id.
+   */
+  private readonly coldObservations = new Map<string, () => void>()
 
   constructor(private readonly deps: NcDeviceAlertsDeps) {
     this.now = deps.now ?? Date.now
@@ -280,6 +288,7 @@ export class NcDeviceAlerts {
    */
   observeBattery(deviceId: number, reading: NcBatteryReading): void {
     const subject = `battery:${deviceId}`
+    if (this.deferWhileCold(subject, deviceId, () => this.observeBattery(deviceId, reading))) return
     const previous = this.deps.rows.get(subject)
     const settings = this.deps.settings()
     const band = deriveBatteryBand({
@@ -325,6 +334,13 @@ export class NcDeviceAlerts {
 
   observeConsumable(deviceId: number, item: NcConsumableItemReading): void {
     this.lastConsumable.set(itemKeyOf(deviceId, item.key), { deviceId, item })
+    if (
+      this.deferWhileCold(`consumable-item:${itemKeyOf(deviceId, item.key)}`, deviceId, () =>
+        this.observeConsumable(deviceId, item),
+      )
+    ) {
+      return
+    }
     const thresholds = this.deps.consumableThresholds()
     if (thresholds === null) {
       // Kept, not dropped: the first tick that can read the rules judges it.
@@ -348,6 +364,13 @@ export class NcDeviceAlerts {
     const subject = legacyConsumableSubject(deviceId, sliceItem.key)
     const attention: NcProviderConsumableAttention = band === 'full' ? 'full' : 'low'
     this.lastProvider.set(subject, { deviceId, item: sliceItem, attention })
+    if (
+      this.deferWhileCold(subject, deviceId, () =>
+        this.observeProviderConsumable(deviceId, sliceItem),
+      )
+    ) {
+      return
+    }
     if (!this.supplyChangeHeld(subject, deviceId, band)) return
     this.apply(
       subject,
@@ -474,6 +497,7 @@ export class NcDeviceAlerts {
    * the ledger holds.
    */
   tick(): void {
+    this.replayColdObservations()
     const settings = this.deps.settings()
     const thresholds = this.deps.consumableThresholds()
     if (thresholds !== null) this.reconcileThresholds(thresholds, settings)
@@ -491,6 +515,31 @@ export class NcDeviceAlerts {
       // moved when the condition did.
       this.apply(row.subject, true, settings, build)
     }
+  }
+
+  /**
+   * D49: an observation never decides on a ledger that has not answered. Held
+   * here (the newest per key) and repeated by the first tick that finds the
+   * ledger read — judged then against the row it holds, so a restart neither
+   * re-raises an open episode nor loses a new one. Said, never silent.
+   */
+  private deferWhileCold(key: string, deviceId: number, replay: () => void): boolean {
+    if (this.deps.rows.answered?.() !== false) return false
+    if (!this.coldObservations.has(key)) {
+      this.logger()?.debug('device alert observation kept — the durable ledger has not answered', {
+        tags: { deviceId },
+        meta: { key },
+      })
+    }
+    this.coldObservations.set(key, replay)
+    return true
+  }
+
+  private replayColdObservations(): void {
+    if (this.coldObservations.size === 0 || this.deps.rows.answered?.() === false) return
+    const replays = [...this.coldObservations.values()]
+    this.coldObservations.clear()
+    for (const replay of replays) replay()
   }
 
   /**
