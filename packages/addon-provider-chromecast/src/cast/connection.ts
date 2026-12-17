@@ -1,0 +1,437 @@
+import tls from 'node:tls'
+import type { IScopedLogger } from '@dominevo/types'
+import { CastFrameDecoder, encodeCastFrame } from './framing.js'
+import {
+  CastInboundSchema,
+  CastPlayerStateSchema,
+  DEFAULT_MEDIA_RECEIVER_APP_ID,
+  NS_CONNECTION,
+  NS_HEARTBEAT,
+  NS_MEDIA,
+  NS_RECEIVER,
+  PLATFORM_RECEIVER_ID,
+  SENDER_ID,
+  type CastAppSession,
+  type CastInbound,
+  type CastLoadRequest,
+  type CastReceiverSnapshot,
+  type MediaStatusEntry,
+} from './messages.js'
+
+export const HEARTBEAT_INTERVAL_MS = 5_000
+export const HEARTBEAT_TIMEOUT_MS = 15_000
+export const REQUEST_TIMEOUT_MS = 15_000
+const CONNECT_TIMEOUT_MS = 10_000
+
+/** A byte pipe to one receiver. The connection owns the protocol; the transport owns the socket. */
+export interface CastTransport {
+  write(buf: Buffer): void
+  onData(cb: (buf: Buffer) => void): void
+  onClose(cb: () => void): void
+  close(): void
+}
+
+/**
+ * Open a TLS socket to a receiver. The certificate is NOT verified against a CA:
+ * a receiver presents a certificate signed by the device itself, so there is no
+ * chain a trust store could vouch for. This is a documented trust boundary scoped
+ * to this socket — nothing else in the process relaxes verification — and the
+ * peer is only ever addressed by the LAN address the operator adopted.
+ */
+export function openTlsTransport(host: string, port: number): Promise<CastTransport> {
+  return new Promise((resolve, reject) => {
+    const socket = tls.connect({ host, port, rejectUnauthorized: false })
+    const timer = setTimeout(() => {
+      socket.destroy()
+      reject(new Error(`connect to ${host}:${port} timed out`))
+    }, CONNECT_TIMEOUT_MS)
+    let dataCb: ((buf: Buffer) => void) | null = null
+    let closeCb: (() => void) | null = null
+    socket.on('data', (buf) => dataCb?.(buf))
+    socket.once('error', (err) => {
+      clearTimeout(timer)
+      reject(err)
+    })
+    socket.once('close', () => {
+      clearTimeout(timer)
+      closeCb?.()
+    })
+    socket.once('secureConnect', () => {
+      clearTimeout(timer)
+      // After the handshake an error is a close; the `close` event follows.
+      socket.on('error', () => undefined)
+      resolve({
+        write: (buf) => {
+          socket.write(buf)
+        },
+        onData: (cb) => {
+          dataCb = cb
+        },
+        onClose: (cb) => {
+          closeCb = cb
+        },
+        close: () => {
+          socket.destroy()
+        },
+      })
+    })
+  })
+}
+
+interface PendingRequest {
+  readonly type: string
+  readonly accepts: (msg: CastInbound) => boolean
+  readonly resolve: (msg: CastInbound) => void
+  readonly reject: (err: Error) => void
+  readonly timer: ReturnType<typeof setTimeout>
+}
+
+interface ReceiverState {
+  appId: string | null
+  sessionId: string | null
+  volume: number | null
+  muted: boolean | null
+}
+
+interface MediaState {
+  readonly mediaSessionId: number
+  readonly entry: MediaStatusEntry
+}
+
+/** One sender connection to one receiver: heartbeat, launch, load and control. */
+export class CastConnection {
+  private readonly decoder = new CastFrameDecoder()
+  private readonly pending = new Map<number, PendingRequest>()
+  private readonly statusListeners: Array<(s: CastReceiverSnapshot) => void> = []
+  private readonly goneListeners: Array<() => void> = []
+  private nextRequestId = 1
+  private heartbeat: ReturnType<typeof setInterval> | null = null
+  private lastHeardAt = 0
+  private finished = false
+  private session: CastAppSession | null = null
+  private receiver: ReceiverState = { appId: null, sessionId: null, volume: null, muted: null }
+  private media: MediaState | null = null
+
+  constructor(
+    private readonly transport: CastTransport,
+    private readonly logger: IScopedLogger,
+    private readonly deviceId: number,
+  ) {
+    transport.onData((buf) => this.onBytes(buf))
+    transport.onClose(() => this.finish('socket closed'))
+  }
+
+  /** Open the virtual connection to the platform receiver and start the heartbeat. */
+  connect(): void {
+    this.lastHeardAt = Date.now()
+    this.send(NS_CONNECTION, PLATFORM_RECEIVER_ID, { type: 'CONNECT' })
+    this.heartbeat = setInterval(() => this.beat(), HEARTBEAT_INTERVAL_MS)
+  }
+
+  onStatus(cb: (s: CastReceiverSnapshot) => void): void {
+    this.statusListeners.push(cb)
+  }
+
+  /** Fires once when the receiver stops answering or the socket closes; not on `close()`. */
+  onGone(cb: () => void): void {
+    this.goneListeners.push(cb)
+  }
+
+  /** Launch the stock media receiver and resolve once a status lists it. */
+  async launchDefaultReceiver(): Promise<CastAppSession> {
+    const reply = await this.request(
+      NS_RECEIVER,
+      PLATFORM_RECEIVER_ID,
+      { type: 'LAUNCH', appId: DEFAULT_MEDIA_RECEIVER_APP_ID },
+      (msg) =>
+        msg.type === 'RECEIVER_STATUS' &&
+        (msg.status.applications ?? []).some((a) => a.appId === DEFAULT_MEDIA_RECEIVER_APP_ID),
+    )
+    if (reply.type !== 'RECEIVER_STATUS') throw new Error('unexpected launch reply')
+    const app = (reply.status.applications ?? []).find(
+      (a) => a.appId === DEFAULT_MEDIA_RECEIVER_APP_ID,
+    )
+    if (!app) throw new Error('launch reply carried no app')
+    this.session = { appId: app.appId, sessionId: app.sessionId, transportId: app.transportId }
+    this.send(NS_CONNECTION, app.transportId, { type: 'CONNECT' })
+    return this.session
+  }
+
+  async load(req: CastLoadRequest): Promise<void> {
+    const session = this.requireSession()
+    const tracks = req.subtitles.map((s, i) => ({
+      trackId: i + 1,
+      type: 'TEXT',
+      subtype: 'SUBTITLES',
+      trackContentId: s.url,
+      trackContentType: 'text/vtt',
+      name: s.label,
+      ...(s.language !== null ? { language: s.language } : {}),
+    }))
+    const active = req.activeSubtitleIndex
+    await this.request(NS_MEDIA, session.transportId, {
+      type: 'LOAD',
+      sessionId: session.sessionId,
+      autoplay: true,
+      currentTime: req.startPositionMs / 1000,
+      activeTrackIds: active !== null && active < tracks.length ? [active + 1] : [],
+      media: {
+        contentId: req.url,
+        contentType: req.contentType,
+        streamType: 'BUFFERED',
+        ...(req.title !== undefined || req.imageUrl !== undefined
+          ? {
+              metadata: {
+                metadataType: 0,
+                ...(req.title !== undefined ? { title: req.title } : {}),
+                ...(req.imageUrl !== undefined ? { images: [{ url: req.imageUrl }] } : {}),
+              },
+            }
+          : {}),
+        tracks,
+      },
+    })
+  }
+
+  async play(): Promise<void> {
+    await this.mediaCommand({ type: 'PLAY' })
+  }
+
+  async pause(): Promise<void> {
+    await this.mediaCommand({ type: 'PAUSE' })
+  }
+
+  async seek(positionMs: number): Promise<void> {
+    await this.mediaCommand({ type: 'SEEK', currentTime: positionMs / 1000 })
+  }
+
+  async stop(): Promise<void> {
+    await this.mediaCommand({ type: 'STOP' })
+  }
+
+  async setActiveTracks(trackIds: readonly number[]): Promise<void> {
+    await this.mediaCommand({ type: 'EDIT_TRACKS_INFO', activeTrackIds: [...trackIds] })
+  }
+
+  /** Close the socket. Does not emit `gone`: the caller asked for it. */
+  close(): void {
+    this.finish(null)
+  }
+
+  private requireSession(): CastAppSession {
+    if (!this.session) throw new Error('no receiver app is running')
+    return this.session
+  }
+
+  private mediaCommand(
+    body: { readonly type: string } & Record<string, unknown>,
+  ): Promise<unknown> {
+    const session = this.requireSession()
+    if (!this.media) throw new Error('no media session to control')
+    return this.request(NS_MEDIA, session.transportId, {
+      ...body,
+      mediaSessionId: this.media.mediaSessionId,
+    })
+  }
+
+  private send(namespace: string, destinationId: string, body: object): void {
+    if (this.finished) return
+    this.transport.write(
+      encodeCastFrame({
+        sourceId: SENDER_ID,
+        destinationId,
+        namespace,
+        payload: JSON.stringify(body),
+      }),
+    )
+  }
+
+  private request(
+    namespace: string,
+    destinationId: string,
+    body: { readonly type: string } & Record<string, unknown>,
+    accepts: (msg: CastInbound) => boolean = () => true,
+  ): Promise<CastInbound> {
+    if (this.finished) return Promise.reject(new Error('connection closed'))
+    const requestId = this.nextRequestId++
+    return new Promise<CastInbound>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(requestId)
+        reject(new Error(`${body.type} timed out`))
+      }, REQUEST_TIMEOUT_MS)
+      this.pending.set(requestId, { type: body.type, accepts, resolve, reject, timer })
+      this.send(namespace, destinationId, { ...body, requestId })
+    })
+  }
+
+  private onBytes(buf: Buffer): void {
+    try {
+      for (const frame of this.decoder.push(buf)) {
+        this.lastHeardAt = Date.now()
+        if (frame.payloadType === 'binary') {
+          this.logger.debug('cast binary frame skipped', {
+            tags: { deviceId: this.deviceId },
+            meta: { namespace: frame.namespace },
+          })
+          continue
+        }
+        this.onPayload(frame.namespace, frame.payload)
+      }
+    } catch (err) {
+      this.logger.warn('cast stream corrupt, closing', {
+        tags: { deviceId: this.deviceId },
+        meta: { err: err instanceof Error ? err.message : String(err) },
+      })
+      this.finish('corrupt stream')
+    }
+  }
+
+  private onPayload(namespace: string, payload: string): void {
+    let raw: unknown
+    try {
+      raw = JSON.parse(payload)
+    } catch {
+      this.logger.warn('cast payload is not JSON', {
+        tags: { deviceId: this.deviceId },
+        meta: { namespace },
+      })
+      return
+    }
+    const parsed = CastInboundSchema.safeParse(raw)
+    if (!parsed.success) {
+      this.logger.debug('cast payload ignored', {
+        tags: { deviceId: this.deviceId },
+        meta: { namespace },
+      })
+      return
+    }
+    const msg = parsed.data
+    switch (msg.type) {
+      case 'PING':
+        this.send(NS_HEARTBEAT, PLATFORM_RECEIVER_ID, { type: 'PONG' })
+        return
+      case 'PONG':
+        return
+      case 'CLOSE':
+        this.finish('receiver closed the connection')
+        return
+      case 'RECEIVER_STATUS':
+        this.applyReceiverStatus(msg)
+        this.settle(msg.requestId, msg)
+        this.emitSnapshot()
+        return
+      case 'MEDIA_STATUS':
+        this.media = msg.status[0]
+          ? { mediaSessionId: msg.status[0].mediaSessionId, entry: msg.status[0] }
+          : null
+        this.settle(msg.requestId, msg)
+        this.emitSnapshot()
+        return
+      default:
+        this.failRequest(msg.requestId, msg.type, msg.reason)
+    }
+  }
+
+  private applyReceiverStatus(msg: Extract<CastInbound, { type: 'RECEIVER_STATUS' }>): void {
+    const apps = msg.status.applications
+    if (apps !== undefined) {
+      const first = apps[0]
+      this.receiver = {
+        ...this.receiver,
+        appId: first?.appId ?? null,
+        sessionId: first?.sessionId ?? null,
+      }
+      if (!apps.some((a) => a.sessionId === this.session?.sessionId)) {
+        this.session = null
+        this.media = null
+      }
+    }
+    const vol = msg.status.volume
+    if (vol) {
+      this.receiver = {
+        ...this.receiver,
+        volume: vol.level ?? this.receiver.volume,
+        muted: vol.muted ?? this.receiver.muted,
+      }
+    }
+  }
+
+  private settle(requestId: number | undefined, msg: CastInbound): void {
+    if (requestId === undefined || requestId === 0) return
+    const p = this.pending.get(requestId)
+    if (!p || !p.accepts(msg)) return
+    clearTimeout(p.timer)
+    this.pending.delete(requestId)
+    p.resolve(msg)
+  }
+
+  private failRequest(
+    requestId: number | undefined,
+    type: string,
+    reason: string | undefined,
+  ): void {
+    const p = requestId === undefined ? undefined : this.pending.get(requestId)
+    if (requestId === undefined || !p) {
+      this.logger.warn('cast error without a request', {
+        tags: { deviceId: this.deviceId },
+        meta: { type, reason },
+      })
+      return
+    }
+    clearTimeout(p.timer)
+    this.pending.delete(requestId)
+    p.reject(new Error(`${p.type} refused: ${type}${reason ? ` (${reason})` : ''}`))
+  }
+
+  private snapshot(): CastReceiverSnapshot {
+    const entry = this.media?.entry
+    const state = CastPlayerStateSchema.safeParse(entry?.playerState)
+    return {
+      appId: this.receiver.appId,
+      sessionId: this.receiver.sessionId,
+      playerState: state.success ? state.data : null,
+      idleReason: entry?.idleReason ?? null,
+      currentTimeMs: entry?.currentTime !== undefined ? Math.round(entry.currentTime * 1000) : null,
+      durationMs:
+        entry?.media?.duration !== undefined ? Math.round(entry.media.duration * 1000) : null,
+      contentId: entry?.media?.contentId ?? null,
+      volume: this.receiver.volume,
+      muted: this.receiver.muted,
+    }
+  }
+
+  private emitSnapshot(): void {
+    const snap = this.snapshot()
+    for (const cb of this.statusListeners) cb(snap)
+  }
+
+  private beat(): void {
+    if (Date.now() - this.lastHeardAt >= HEARTBEAT_TIMEOUT_MS) {
+      this.logger.warn('cast receiver stopped answering', { tags: { deviceId: this.deviceId } })
+      this.finish('heartbeat timeout')
+      return
+    }
+    this.send(NS_HEARTBEAT, PLATFORM_RECEIVER_ID, { type: 'PING' })
+  }
+
+  /** Tear down once. A reason means the receiver went away (emit `gone`); null means the caller closed. */
+  private finish(reason: string | null): void {
+    if (this.finished) return
+    this.finished = true
+    if (this.heartbeat) clearInterval(this.heartbeat)
+    this.heartbeat = null
+    for (const p of this.pending.values()) {
+      clearTimeout(p.timer)
+      p.reject(new Error(reason ?? 'connection closed'))
+    }
+    this.pending.clear()
+    this.transport.close()
+    if (reason !== null) {
+      this.logger.info('cast connection gone', {
+        tags: { deviceId: this.deviceId },
+        meta: { reason },
+      })
+      for (const cb of this.goneListeners) cb()
+    }
+  }
+}

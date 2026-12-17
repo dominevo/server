@@ -10,3 +10,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - New addon: finds cast receivers on the network and adopts each as a media player
+- Cast receivers: the sender-side protocol client (connection, heartbeat, launch, load with subtitles, playback control)
