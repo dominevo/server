@@ -80,9 +80,13 @@ const RELATIVE_URL_IN_TEXT = /(^|[\s"'(=])(\/[^\s"'<>`?]*\?[^\s"'<>`]+)/g
 const CREDENTIAL_FLAG =
   /(--(?:token|auth-?key|password|passwd|pass|secret|api-?key|access-?token|refresh-?token)(?:=|\s+))(\S+)/gi
 
+/** A watch pairing grant (`dwp_` + base64url): the one-shot credential a watch redeems (planning#1282). */
+const PAIRING_GRANT = /\bdwp_[A-Za-z0-9_-]{16,}/g
+
 /** Redact one free-form string. */
 export function redactLogText(text: string): string {
   let out = scrubKnownSecrets(text)
+  if (out.includes('dwp_')) out = out.replace(PAIRING_GRANT, REDACTED)
   if (out.includes('://')) out = out.replace(URL_IN_TEXT, (url) => maskUrlCredentials(url))
   if (out.includes('/') && out.includes('?') && out.includes('=')) {
     out = out.replace(

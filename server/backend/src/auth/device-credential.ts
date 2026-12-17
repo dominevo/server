@@ -12,6 +12,7 @@ import type {
   CredentialScope,
   DeviceTokenMintInput,
   DeviceTokenMintResult,
+  DeviceTokenSurface,
   DeviceTokenRevokeInput,
   DeviceTokenRevokeResult,
   IScopedLogger,
@@ -42,6 +43,22 @@ export const DEVICE_EXTENSION_GRANTS: readonly TokenScope[] = [
   { type: 'capability', target: 'snapshot', access: ['view'] },
   { type: 'capability', target: 'pipeline-analytics', access: ['view'] },
 ]
+
+/**
+ * A paired watch's own grants (planning#1282): its tiles, a live session through the owner's
+ * reach (`Principal.liveViewOwner`, the same mechanism as a phone's), and the intercom for the
+ * later audio. The camera controls of a notification are the phone's, never the watch's.
+ */
+export const WATCH_EXTENSION_GRANTS: readonly TokenScope[] = [
+  { type: 'capability', target: 'device-tiles', access: ['view', 'create'] },
+  { type: 'capability', target: 'webrtc-session', access: ['create'] },
+  { type: 'capability', target: 'intercom', access: ['create'] },
+]
+
+/** The label of the row a credential of this surface writes. */
+function labelOf(surface: DeviceTokenSurface, deviceId: number): string {
+  return surface === 'watch' ? `watch device ${deviceId}` : `push device ${deviceId}`
+}
 
 /** What the mint reads of the owner: `null` when the user is gone or disabled. */
 export interface DeviceOwnerFacts {
@@ -87,10 +104,12 @@ function requirePersonalDevices(
 }
 
 /** The scopes of one credential for this owner: the extension scope plus the grants the owner holds. */
-export function deviceCredentialScopes(owner: DeviceOwnerFacts): readonly CredentialScope[] {
-  const grants = owner.isAdmin
-    ? [...DEVICE_EXTENSION_GRANTS]
-    : intersectScopes(DEVICE_EXTENSION_GRANTS, owner.scopes)
+export function deviceCredentialScopes(
+  owner: DeviceOwnerFacts,
+  surface: DeviceTokenSurface = 'phone',
+): readonly CredentialScope[] {
+  const wanted = surface === 'watch' ? WATCH_EXTENSION_GRANTS : DEVICE_EXTENSION_GRANTS
+  const grants = owner.isAdmin ? [...wanted] : intersectScopes(wanted, owner.scopes)
   return [DEVICE_EXTENSION_SCOPE, ...grants]
 }
 
@@ -102,6 +121,7 @@ export function createDeviceCredentialProvider(
     async mintDeviceToken(input) {
       requirePersonalDevices(input, 'mintDeviceToken', deps.logger)
       const tags = { deviceId: input.deviceId }
+      const surface = input.surface ?? 'phone'
       const owner = await deps.owner(input.ownerUserId)
       if (owner === null) {
         deps.logger?.info('device credential refused: the owner is not an enabled user', { tags })
@@ -129,8 +149,8 @@ export function createDeviceCredentialProvider(
         const minted = await deps.tokens.mint({
           subjectId: input.ownerUserId,
           createdBy: DEVICE_TOKEN_CREATOR,
-          label: `push device ${input.deviceId}`,
-          scopes: deviceCredentialScopes(owner),
+          label: labelOf(surface, input.deviceId),
+          scopes: deviceCredentialScopes(owner, surface),
           expiresAt,
           deviceBinding: input.deviceId,
         })

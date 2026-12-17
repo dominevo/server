@@ -111,6 +111,7 @@ export class PersonalDevice
       model: this.config.get('model'),
       appVersion: this.config.get('appVersion'),
       lastReportAt: this.config.get('lastReportAt'),
+      pairedWith: this.config.get('pairedWith'),
     }
   }
 
@@ -122,6 +123,11 @@ export class PersonalDevice
       osVersion: input.osVersion,
       appVersion: input.appVersion,
     })
+  }
+
+  async pairWith(phoneId: number, installationId: string): Promise<void> {
+    await this.config.setAll({ installationId, pairedWith: phoneId, lastReportAt: null })
+    void this.updateSourceInfo({ id: installationId })
   }
 
   async rebind(installationId: string): Promise<void> {

@@ -14,6 +14,7 @@
  */
 import { DEVICE_EXTENSION_SCOPE, makeInMemoryRecords, type UserScope } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
+import { authorizeAddonBearer } from '../addon-route-auth.js'
 import { CredentialTokenService } from '../../core/auth/credential-token.service.js'
 import { coreAuthRecordKinds } from '../../core/auth/record-kinds.js'
 import {
@@ -121,6 +122,73 @@ describe('mintDeviceToken', () => {
       s !== '*' && s.type === 'capability' ? [s.target] : [],
     )
     expect(targets).toEqual(['device-tiles'])
+  })
+
+  it("a watch credential carries the watch's own grants, bound to the watch, with the owner's live reach (planning#1282)", async () => {
+    const { tokens, provider, verifier } = await setup({ alice: ADMIN })
+    const out = await provider.mintDeviceToken({
+      ...STAMP,
+      deviceId: 77,
+      ownerUserId: 'alice',
+      surface: 'watch',
+    })
+    if (out.status !== 'ok') throw new Error('expected a token')
+    const [row] = await tokens.list('alice')
+    expect(row).toMatchObject({ label: 'watch device 77', deviceBinding: 77 })
+    const grants = (row?.scopes ?? []).flatMap((s) =>
+      s !== '*' && s.type === 'capability' ? [`${s.target}:${s.access.join('+')}`] : [],
+    )
+    expect(grants.sort()).toEqual([
+      'device-tiles:view+create',
+      'intercom:create',
+      'webrtc-session:create',
+    ])
+    expect(row?.scopes).toContainEqual(DEVICE_EXTENSION_SCOPE)
+    const principal = await verifier.verify(out.token, {})
+    expect(principal).toMatchObject({ deviceBinding: 77, liveViewOwner: { isAdmin: true } })
+  })
+
+  it('the minted watch token opens the planes that declare deviceExtension and no other (media routes)', async () => {
+    const { provider, verifier } = await setup({ alice: ADMIN })
+    const out = await provider.mintDeviceToken({
+      ...STAMP,
+      deviceId: 77,
+      ownerUserId: 'alice',
+      surface: 'watch',
+    })
+    if (out.status !== 'ok') throw new Error('expected a token')
+    const target = {
+      addonId: 'addon-post-analysis',
+      method: 'GET',
+      access: 'viewer' as const,
+      share: [],
+    }
+    const logger = { warn: () => {} }
+    const declared = await authorizeAddonBearer({
+      bearer: out.token,
+      verifier,
+      target: { ...target, deviceExtension: true },
+      logger,
+    })
+    expect(declared.ok && declared.principal.deviceBinding).toBe(77)
+    expect(
+      await authorizeAddonBearer({ bearer: out.token, verifier, target, logger }),
+    ).toMatchObject({ ok: false, status: 401, reason: 'scope' })
+  })
+
+  it("a person's watch credential is cut to what the person holds", async () => {
+    const { tokens, provider } = await setup({ bob: PERSON_WITH_CONTROLS })
+    await provider.mintDeviceToken({
+      ...STAMP,
+      deviceId: 77,
+      ownerUserId: 'bob',
+      surface: 'watch',
+    })
+    const [row] = await tokens.list('bob')
+    const targets = (row?.scopes ?? []).flatMap((s) =>
+      s !== '*' && s.type === 'capability' ? [s.target] : [],
+    )
+    expect(targets).toEqual([])
   })
 
   it('refuses any other caller, and an owner that is not an enabled user', async () => {

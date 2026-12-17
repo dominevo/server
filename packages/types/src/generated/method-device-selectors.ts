@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 714 methods carry a device reference, of which
- * 245 are on SYSTEM-scope caps.
+ * Coverage: 715 methods carry a device reference, of which
+ * 246 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -412,6 +412,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'osdManager.setVirtualLayer': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.adopt': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.answerCall': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'personalDeviceApp.createWatchPairing': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.declineCall': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.listMyGroups': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.registerPush': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -885,6 +886,7 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "osdManager.setVirtualLayer",
   "personalDeviceApp.adopt",
   "personalDeviceApp.answerCall",
+  "personalDeviceApp.createWatchPairing",
   "personalDeviceApp.declineCall",
   "personalDeviceApp.listMyGroups",
   "personalDeviceApp.registerPush",

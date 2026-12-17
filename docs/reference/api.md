@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**247 capabilities · 1818 methods.**
+**247 capabilities · 1820 methods.**
 
 ## Method index
 
@@ -1089,6 +1089,8 @@
 | `personalDeviceApp.sendSelfTestCall` | mutation | protected | personal-device-app |
 | `personalDeviceApp.listMyGroups` | query | protected | personal-device-app |
 | `personalDeviceApp.setGroupMute` | mutation | protected | personal-device-app |
+| `personalDeviceApp.createWatchPairing` | mutation | protected | personal-device-app |
+| `personalDeviceApp.cancelWatchPairing` | mutation | protected | personal-device-app |
 | `personalDeviceApp.unregister` | mutation | protected | personal-device-app |
 | `petFeeder.getStatus` | query | protected | pet-feeder (auto) |
 | `petFeeder.feed` | mutation | protected | pet-feeder |
@@ -3754,7 +3756,7 @@
 
 ### `live-view-link` → `liveViewLink.*`
 
-- **Source:** `packages/types/src/capabilities/live-view-link.cap.ts:95`
+- **Source:** `packages/types/src/capabilities/live-view-link.cap.ts:101`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** internal
 - **Provider interface:** `ILiveViewLinkProvider`
@@ -4616,7 +4618,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:522`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:593`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`
@@ -4638,6 +4640,8 @@
 | sendSelfTestCall | `personalDeviceApp.sendSelfTestCall` | mutation | protected | `PersonalDeviceSendSelfTestCallInputSchema` | `PersonalDeviceSendSelfTestCallResultSchema` |
 | listMyGroups | `personalDeviceApp.listMyGroups` | query | protected | `PersonalDeviceRefSchema` | `PersonalDeviceMuteScopeSchema[]` |
 | setGroupMute | `personalDeviceApp.setGroupMute` | mutation | protected | `PersonalDeviceSetGroupMuteInputSchema` | `{ muted: boolean; mutedUntil: number \| null }` |
+| createWatchPairing | `personalDeviceApp.createWatchPairing` | mutation | protected | `PersonalDeviceCreateWatchPairingInputSchema` | `PersonalDeviceWatchPairingSchema` |
+| cancelWatchPairing | `personalDeviceApp.cancelWatchPairing` | mutation | protected | `PersonalDeviceCancelWatchPairingInputSchema` | `{ cancelled: boolean }` |
 | unregister | `personalDeviceApp.unregister` | mutation | protected | `PersonalDeviceRefSchema` | `{ removed: boolean }` |
 
 ### `pet-feeder` → `petFeeder.*`

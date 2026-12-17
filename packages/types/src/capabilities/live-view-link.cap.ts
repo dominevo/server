@@ -32,11 +32,17 @@ export type LiveViewMintRefusal = z.infer<typeof LiveViewMintRefusalSchema>
 /** The addon that may mint and revoke device credentials: the owner of the personal devices. */
 export const DEVICE_CREDENTIAL_ADDON_ID = 'provider-personal-devices'
 
+/** Which of the owner's devices the credential serves: a phone's extensions or a paired watch. */
+export const DeviceTokenSurfaceSchema = z.enum(['phone', 'watch'])
+export type DeviceTokenSurface = z.infer<typeof DeviceTokenSurfaceSchema>
+
 export const DeviceTokenMintInputSchema = z.object({
   /** The personal device the credential is bound to. */
   deviceId: z.number().int().nonnegative(),
   /** The device's owner: the credential acts for this user. */
   ownerUserId: z.string().min(1),
+  /** Absent = `phone`. A `watch` credential carries the watch's own grants. */
+  surface: DeviceTokenSurfaceSchema.optional(),
   /**
    * Mint even when the live credential still has more than half its life: a reinstall, or a
    * registration that cannot say the phone still holds it.

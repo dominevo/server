@@ -16,6 +16,8 @@ export interface PersonalDeviceSnapshot {
   /** The app version of the last registration; empty when it never reported one. */
   readonly appVersion: string
   readonly lastReportAt: number | null
+  /** A watch: the phone it is paired with. */
+  readonly pairedWith: number | null
 }
 
 /** Why a reported fix was not applied: older than the stored one, or dated ahead of the hub clock. */
@@ -39,6 +41,8 @@ export interface PersonalDeviceHandle {
   refreshInfo(input: PersonalDeviceRegisterInput): Promise<void>
   /** Point the record at the installation the app runs as now. */
   rebind(installationId: string): Promise<void>
+  /** A watch paired again: its installation and the phone it is paired with now (it never reported as them). */
+  pairWith(phoneId: number, installationId: string): Promise<void>
   /** Write the report's slices; `now` is the hub clock. */
   applyReport(report: PersonalDeviceReportInput, now: number): Promise<PersonalReportOutcome>
 }
@@ -58,7 +62,11 @@ export interface PersonalDevicePorts {
   handles(): readonly PersonalDeviceHandle[]
   handle(deviceId: number): PersonalDeviceHandle | null
   /** Create the device for a registration (not yet owned). */
-  createDevice(input: PersonalDeviceRegisterInput, userId: string): Promise<PersonalDeviceHandle>
+  createDevice(
+    input: PersonalDeviceRegisterInput,
+    userId: string,
+    pairedWith?: number,
+  ): Promise<PersonalDeviceHandle>
   /** The owner device-manager holds for a device; null = unowned or unknown. */
   ownerOf(deviceId: number): Promise<string | null>
   /** The owner as device-manager answers it, keeping a missing row apart from an unowned one. */

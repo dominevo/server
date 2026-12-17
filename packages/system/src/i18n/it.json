@@ -584,5 +584,10 @@
   "groupConfig.s_look.glyph.label": "Icona",
   "groupConfig.s_look.glyph.description": "L'icona che un'app mostra per questo gruppo.",
   "groupConfig.s_look.color.label": "Colore",
-  "groupConfig.s_look.color.description": "Il colore che un'app mostra per questo gruppo, come #RRGGBB."
+  "groupConfig.s_look.color.description": "Il colore che un'app mostra per questo gruppo, come #RRGGBB.",
+  "personal-device.scope-not-found": "Questo gruppo o categoria non può essere silenziato da questo telefono",
+  "personal-device.not-a-phone": "Un orologio si abbina tramite uno dei tuoi telefoni",
+  "personal-device.too-many-pairings": "Troppi abbinamenti orologio in sospeso: annullane uno o attendi che scada",
+  "personal-device.pairing-not-found": "Questo abbinamento orologio non esiste o è terminato",
+  "personal-device.not-a-session": "Un orologio si abbina da una sessione autenticata, non da una credenziale di dispositivo"
 }

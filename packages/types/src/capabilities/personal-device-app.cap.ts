@@ -504,6 +504,73 @@ export const PersonalDeviceMuteResultSchema = z.object({
 
 export type PersonalDeviceSetGroupMuteInput = z.infer<typeof PersonalDeviceSetGroupMuteInputSchema>
 
+/** The prefix of a watch pairing grant: the log redactor masks it by name. */
+export const WATCH_PAIRING_GRANT_PREFIX = 'dwp_'
+/** How long a pairing grant can be redeemed. */
+export const WATCH_PAIRING_TTL_MS = 5 * 60_000
+/** The grants one user may hold at once. */
+export const WATCH_PAIRING_MAX_LIVE = 3
+
+/** The phone asks for a grant its watch redeems once (planning#1282). Session only, never a device token. */
+export const PersonalDeviceCreateWatchPairingInputSchema = z.object({
+  /** The caller's own phone the watch is paired with. */
+  deviceId: z.number().int().positive(),
+  installationId: InstallationIdSchema,
+})
+export type PersonalDeviceCreateWatchPairingInput = z.infer<
+  typeof PersonalDeviceCreateWatchPairingInputSchema
+>
+
+export const PersonalDeviceWatchPairingSchema = z.object({
+  pairingId: z.string().min(1),
+  /** `dwp_` + 32 random bytes, base64url. Shown here once; the hub keeps only its hash. */
+  grant: z.string().min(1),
+  /** Epoch ms. */
+  expiresAt: z.number().int(),
+})
+export type PersonalDeviceWatchPairing = z.infer<typeof PersonalDeviceWatchPairingSchema>
+
+export const PersonalDeviceCancelWatchPairingInputSchema = z.object({
+  pairingId: z.string().min(1),
+})
+export type PersonalDeviceCancelWatchPairingInput = z.infer<
+  typeof PersonalDeviceCancelWatchPairingInputSchema
+>
+
+/** The body of `POST /addon/provider-personal-devices/watch/pair`: the grant is in the body only. */
+export const WatchPairRedeemBodySchema = z.object({
+  grant: z.string().min(1).max(256),
+  installationId: InstallationIdSchema,
+  name: z.string().min(1).max(120),
+  model: z.string().max(120),
+  osName: z.string().max(60),
+  osVersion: z.string().max(60),
+  appVersion: z.string().max(60),
+  /** An existing watch of the same owner this pairing takes over; its tokens are revoked. */
+  replaceDeviceId: z.number().int().positive().optional(),
+})
+export type WatchPairRedeemBody = z.infer<typeof WatchPairRedeemBodySchema>
+
+/** The credential block of a watch: the token, when it ends and when to ask for the next. */
+export const WatchCredentialSchema = z.object({
+  token: z.string(),
+  /** Epoch ms. */
+  expiresAt: z.number().int(),
+  /** Epoch ms: refresh from here on. */
+  refreshAfter: z.number().int(),
+})
+export type WatchCredential = z.infer<typeof WatchCredentialSchema>
+
+/** What a watch learns when it pairs (`201`). */
+export const WatchPairResultSchema = z.object({
+  deviceId: z.number().int().positive(),
+  credential: WatchCredentialSchema,
+  hubId: z.string(),
+  hubName: z.string(),
+  mediaBase: z.object({ public: z.string().nullable(), local: z.string().nullable() }),
+})
+export type WatchPairResult = z.infer<typeof WatchPairResultSchema>
+
 /** Typed refusals; the call fails with the matching `personal-device.<code>` error. */
 export const PERSONAL_DEVICE_ERROR_CODES = [
   'not-found',
@@ -516,6 +583,10 @@ export const PERSONAL_DEVICE_ERROR_CODES = [
   'rate-limited',
   'bucket-not-found',
   'scope-not-found',
+  'not-a-phone',
+  'too-many-pairings',
+  'pairing-not-found',
+  'not-a-session',
 ] as const
 export type PersonalDeviceErrorCode = (typeof PERSONAL_DEVICE_ERROR_CODES)[number]
 
@@ -675,6 +746,34 @@ export const personalDeviceAppCapability = {
       access: 'create',
       caller: 'required',
     }),
+    /**
+     * Mint a one-shot grant a watch redeems at `POST /addon/provider-personal-devices/watch/pair`.
+     * The caller's own phone, a signed-in session only (a device credential is refused
+     * `personal-device.not-a-session`), at most three live grants per user, five minutes each.
+     */
+    createWatchPairing: method(
+      PersonalDeviceCreateWatchPairingInputSchema,
+      PersonalDeviceWatchPairingSchema,
+      {
+        role: 'baseline',
+        auth: 'protected',
+        kind: 'mutation',
+        access: 'create',
+        caller: 'required',
+      },
+    ),
+    /** Withdraw a pending grant. The user who made it. */
+    cancelWatchPairing: method(
+      PersonalDeviceCancelWatchPairingInputSchema,
+      z.object({ cancelled: z.boolean() }),
+      {
+        role: 'baseline',
+        auth: 'protected',
+        kind: 'mutation',
+        access: 'delete',
+        caller: 'required',
+      },
+    ),
     /** Remove the device. Its owner or an admin. */
     unregister: method(PersonalDeviceRefSchema, z.object({ removed: z.boolean() }), {
       role: 'baseline',

@@ -2861,6 +2861,12 @@ export const usePersonalDeviceAppListMyGroups: typeof trpc.personalDeviceApp.lis
 /** Generated alias around `trpc.personalDeviceApp.setGroupMute.useMutation`. */
 export const usePersonalDeviceAppSetGroupMute: typeof trpc.personalDeviceApp.setGroupMute.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.setGroupMute.useMutation)
 
+/** Generated alias around `trpc.personalDeviceApp.createWatchPairing.useMutation`. */
+export const usePersonalDeviceAppCreateWatchPairing: typeof trpc.personalDeviceApp.createWatchPairing.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.createWatchPairing.useMutation)
+
+/** Generated alias around `trpc.personalDeviceApp.cancelWatchPairing.useMutation`. */
+export const usePersonalDeviceAppCancelWatchPairing: typeof trpc.personalDeviceApp.cancelWatchPairing.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.cancelWatchPairing.useMutation)
+
 /** Generated alias around `trpc.personalDeviceApp.unregister.useMutation`. */
 export const usePersonalDeviceAppUnregister: typeof trpc.personalDeviceApp.unregister.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.unregister.useMutation)
 

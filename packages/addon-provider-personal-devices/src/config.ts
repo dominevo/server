@@ -26,6 +26,8 @@ export const personalDeviceSchema = z.object({
   osVersion: z.string().default(''),
   appVersion: z.string().default(''),
   readings: z.array(PersonalReadingKindSchema).default([]),
+  /** A watch: the phone it was paired through (planning#1282); null for every other kind. */
+  pairedWith: z.number().int().nullable().default(null),
   /** Ms epoch the hub accepted the last report; null = it never reported. */
   lastReportAt: z.number().nullable().default(null),
 })

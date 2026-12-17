@@ -12,6 +12,7 @@ const quiet = {
   withTags: vi.fn(),
 }
 
+const noPairings = { cancelForPhone: () => 0 }
 const noPush = { revokeForRemoval: async () => 0 }
 
 const REMOVED = { deviceId: 31, deletedAt: 1, providerAddonId: 'provider-personal-devices' }
@@ -22,6 +23,7 @@ function handle(deviceId: number): PersonalDeviceHandle {
     snapshot: vi.fn(),
     refreshInfo: vi.fn(),
     rebind: vi.fn(),
+    pairWith: vi.fn(),
     applyReport: vi.fn(),
   }
 }
@@ -29,7 +31,7 @@ function handle(deviceId: number): PersonalDeviceHandle {
 describe('personal device removal hook', () => {
   it('drops the live handle of a removed device, and is idempotent', async () => {
     personalDeviceRegistry.addDevice(handle(31))
-    const hook = buildPersonalDeviceRemovalHook(quiet, noPush)
+    const hook = buildPersonalDeviceRemovalHook(quiet, noPush, noPairings)
     const first = await hook.onDeviceRemoved(REMOVED)
     expect(first.counts['live-handles']).toBe(1)
     expect(personalDeviceRegistry.device(31)).toBeNull()
@@ -37,7 +39,21 @@ describe('personal device removal hook', () => {
     expect(again.counts['live-handles']).toBe(0)
   })
 
+  it('a removed phone takes its unredeemed watch grants with it, and a watch removal revokes its credential', async () => {
+    const cancelled: number[] = []
+    const revoked: number[] = []
+    const hook = buildPersonalDeviceRemovalHook(
+      quiet,
+      { revokeForRemoval: async (id) => (revoked.push(id), 0) },
+      { cancelForPhone: (id) => (cancelled.push(id), 2) },
+    )
+    const out = await hook.onDeviceRemoved(REMOVED)
+    expect(cancelled).toEqual([31])
+    expect(revoked).toEqual([31])
+    expect(out.counts['watch-pairings']).toBe(2)
+  })
+
   it('has no data to list for the cleanup', async () => {
-    expect(await buildPersonalDeviceRemovalHook(quiet, noPush).listDeviceData()).toEqual([])
+    expect(await buildPersonalDeviceRemovalHook(quiet, noPush, noPairings).listDeviceData()).toEqual([])
   })
 })

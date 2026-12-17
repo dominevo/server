@@ -15,6 +15,13 @@ describe('central log redactor — no secret in logs', () => {
     expect(line).toMatch(/‹secret:[0-9a-f]{8}›/)
   })
 
+  it('masks a watch pairing grant wherever it appears in free text and meta (planning#1282)', () => {
+    const grant = `dwp_${'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8S9t0U1v'}`
+    expect(redactLogText(`pair body grant=${grant} refused`)).not.toContain(grant)
+    const meta = redactLogMeta({ detail: `redeem ${grant}` })
+    expect(JSON.stringify(meta)).not.toContain(grant)
+  })
+
   it('masks URL credentials inside free text', () => {
     const line = redactLogText('dial rtsp://admin:hunter2@10.0.0.5/stream failed')
     expect(line).not.toContain('hunter2')

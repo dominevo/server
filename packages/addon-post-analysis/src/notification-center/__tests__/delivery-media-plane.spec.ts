@@ -98,6 +98,17 @@ function seeded(): NcDeliveryIndex {
 }
 
 describe('delivery media route', () => {
+  it("serves a watch's own credential the owner's media, and a stranger's watch is told unknown (planning#1282)", async () => {
+    clock.now = T0
+    const index = seeded()
+    // The watch is its own device (60), never the phone the push went to: the owner is what counts.
+    expect(await get(index, '/d1/still', as('ann', 60))).toMatchObject({
+      status: 200,
+      body: 'bytes-of-a-still',
+    })
+    expect(await get(index, '/d1/still', as('bob', 60))).toMatchObject({ status: 404 })
+  })
+
   it('serves the owner their own media, one and several of a kind', async () => {
     clock.now = T0
     const index = seeded()

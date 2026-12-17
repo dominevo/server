@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- System hooks include the watch pairing methods of the personal device app.
+
 ## [0.1.72] - 2026-12-17
 
 ### Changed

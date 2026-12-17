@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue lists personalDeviceApp createWatchPairing and cancelWatchPairing.
+
 ## [0.1.48] - 2026-12-17
 
 ### Added

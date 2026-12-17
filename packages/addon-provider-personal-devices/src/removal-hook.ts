@@ -11,6 +11,11 @@ export interface PushRevoker {
   revokeForRemoval(deviceId: number): Promise<number>
 }
 
+/** What the hook needs of the watch pairing grants: a removed phone's pending ones end. */
+export interface PairingCanceller {
+  cancelForPhone(phoneId: number): number
+}
+
 /**
  * `device-removal-hook` of the personal devices (D865). A device keeps no data of its own beyond
  * its settings (cleared centrally) and its live handle, plus its push registration: the hook
@@ -22,10 +27,15 @@ export interface PushRevoker {
 export function buildPersonalDeviceRemovalHook(
   logger: IScopedLogger,
   push: PushRevoker,
+  pairings: PairingCanceller,
 ): IDeviceRemovalHookProvider {
   return {
     onDeviceRemoved: async (input): Promise<DeviceRemovedResult> => {
       const handles = personalDeviceRegistry.removeDevice(input.deviceId) ? 1 : 0
+      // A phone that goes takes its unredeemed grants with it; a watch it already paired keeps
+      // its own credential (planning#1282), and a watch that goes has its credential revoked
+      // by `revokeForRemoval` below, the same door every personal device's credential leaves by.
+      const grants = pairings.cancelForPhone(input.deviceId)
       let registrations: number
       try {
         registrations = await push.revokeForRemoval(input.deviceId)
@@ -36,7 +46,7 @@ export function buildPersonalDeviceRemovalHook(
         })
         throw err
       }
-      return { counts: { 'live-handles': handles, 'push-registrations': registrations } }
+      return { counts: { 'live-handles': handles, 'push-registrations': registrations, 'watch-pairings': grants } }
     },
     // The only other data is the push registration; the hook revokes and deletes it, nothing for the admin cleanup.
     listDeviceData: async () => [],

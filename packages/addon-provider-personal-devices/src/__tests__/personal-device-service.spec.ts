@@ -88,8 +88,10 @@ function harness(): Harness {
           model: input.model,
           appVersion: input.appVersion,
           lastReportAt: device.lastReportAt,
+          pairedWith: null,
         }),
         refreshInfo: async () => {},
+        pairWith: async () => {},
         rebind: async (installationId) => {
           if (device.failRebind) throw new Error('rebind failed')
           device.installationId = installationId

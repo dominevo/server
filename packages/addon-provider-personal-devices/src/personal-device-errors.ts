@@ -60,5 +60,29 @@ export function personalDeviceError(
         params,
         'That group or category is not one this phone can mute',
       )
+     case 'not-a-phone':
+      return userError(
+        'personal-device.not-a-phone',
+        params,
+        'A watch is paired through one of your own phones',
+      )
+    case 'too-many-pairings':
+      return userError(
+        'personal-device.too-many-pairings',
+        params,
+        'Too many pending watch pairings: cancel one or wait for it to expire',
+      )
+    case 'pairing-not-found':
+      return userError(
+        'personal-device.pairing-not-found',
+        params,
+        'That watch pairing does not exist or has ended',
+      )
+    case 'not-a-session':
+      return userError(
+        'personal-device.not-a-session',
+        params,
+        'A watch is paired from a signed-in session, not from a device credential',
+      )
   }
 }

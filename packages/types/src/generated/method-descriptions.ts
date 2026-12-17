@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1802 of 1818 methods.
+ * Coverage: 1804 of 1820 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1057,6 +1057,8 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "permissions.setRoleOverrides": "Replace the viewer role's overrides; a feature absent from the map is at its default.",
   "personalDeviceApp.adopt": "Take over one of the caller's own devices from a new installation (after a reinstall).",
   "personalDeviceApp.answerCall": "This phone answered a ring: every other phone ringing for it stops (\"answered elsewhere\").",
+  "personalDeviceApp.cancelWatchPairing": "Withdraw a pending grant. The user who made it.",
+  "personalDeviceApp.createWatchPairing": "Mint a one-shot grant a watch redeems at POST /addon/provider-personal-devices/watch/pair. The caller's own phone, a signed-in session only (a device credential is refused personal-device.not-a-session), at most three live grants per user, five minutes each.",
   "personalDeviceApp.declineCall": "This phone declined a ring; the ring ends when every phone declined.",
   "personalDeviceApp.getPushRelayInfo": "The relay address and the hub's anonymous id, which the phone needs to register at the relay.",
   "personalDeviceApp.listMine": "The caller's own registered devices.",

@@ -654,7 +654,7 @@ describe('the removal hook', () => {
   it('revokes the relay device when the device is removed, then drops the row', async () => {
     const world = await setup()
     await world.service.registerPush(registerInput())
-    const hook = buildPersonalDeviceRemovalHook(world.logger, world.service)
+    const hook = buildPersonalDeviceRemovalHook(world.logger, world.service, { cancelForPhone: () => 0 })
     const removed = {
       deviceId: DEVICE,
       deletedAt: T0,
@@ -674,7 +674,7 @@ describe('the removal hook', () => {
     const world = await setup()
     await world.service.registerPush(registerInput())
     world.relay.revoke.mockRejectedValueOnce(new Error('ECONNRESET'))
-    const hook = buildPersonalDeviceRemovalHook(world.logger, world.service)
+    const hook = buildPersonalDeviceRemovalHook(world.logger, world.service, { cancelForPhone: () => 0 })
     const removed = {
       deviceId: DEVICE,
       deletedAt: T0,

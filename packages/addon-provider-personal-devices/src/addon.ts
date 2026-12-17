@@ -75,6 +75,14 @@ import { DOMINEVO_APP_KIND } from './notify/app-target-kind.js'
 import type { PersonalDeviceHandle, PersonalDevicePorts } from './personal-device-ports.js'
 import { personalDeviceRegistry } from './personal-device-registry.js'
 import { PersonalDeviceService } from './personal-device-service.js'
+import { WatchPairingService } from './watch/watch-pairing-service.js'
+import { WatchPairingStore } from './watch/watch-pairing-store.js'
+import {
+  WATCH_CREDENTIAL_PREFIX,
+  WATCH_REPORT_PREFIX,
+  createWatchPlaneHandler,
+  pairRoutes,
+} from './watch/watch-routes.js'
 import { PUSH_DELIVERY_PREFIX, createPushDeliveryHandler } from './push/delivery-route.js'
 import { pushActionRoutes } from './push/push-action-route.js'
 import { newPushActionKey } from './push/push-action-token.js'
@@ -100,6 +108,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
   }
 
   private service: PersonalDeviceService | null = null
+  /** The pending watch pairing grants: in memory, a restart drops them (planning#1282). */
+  private readonly pairings = new WatchPairingStore()
   private push: PersonalPushService | null = null
   /** The sealed full payload of each trimmed push, by delivery id (24 h, in memory). */
   private readonly deliveryStore = new PushDeliveryStore(() => Date.now())
@@ -132,6 +142,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     this.service = service
     const pushStore = PushRegistrationStore.of(records)
     const hubId = PushHubId.of(records)
+    const watch = this.buildWatchPairing(this.pairings, hubId)
     const relay = new RelayClient((url, init) => fetch(url, init), {
       onCollapseUnsupported: (baseUrl) =>
         this.ctx.logger.info(
@@ -182,7 +193,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       this.ctx.api.deviceManager.getDevice.query({ deviceId })
     // The press reads the lists from memory (D49); until this lands a press is dropped and logged.
     void callLists.load()
-    const removalHook = buildPersonalDeviceRemovalHook(this.ctx.logger, push)
+    const removalHook = buildPersonalDeviceRemovalHook(this.ctx.logger, push, this.pairings)
     const selfTestCall = new SelfTestCallService({
       logger: this.ctx.logger,
       checkOwner: (deviceId, caller, installationId) =>
@@ -218,6 +229,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       adopt: (input) => service.adopt(input),
       report: (input) => service.report(input),
       unregister: (input) => service.unregister(input),
+      createWatchPairing: (input) => watch.create(input),
+      cancelWatchPairing: async (input) => watch.cancel(input),
       getPushRelayInfo: () => push.relayInfo(),
       registerPush: (input) => push.registerPush(input),
       updatePush: (input) => push.updatePush(input),
@@ -286,6 +299,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     this.images = images
     await this.serveBucketAssets(images)
     await this.servePushDeliveries()
+    await this.serveWatchPlanes(service, watch)
     // A group deleted in core-notifier leaves its image behind: the next change of the instances
     // sweeps it (an event may be dropped; the sweep also runs at start and after every image change).
     const sweepOnChange = (): void => void images.sweep()
@@ -338,6 +352,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
     const iconRoutes = buildAddonRouteProvider(PERSONAL_DEVICES_ROUTE_ID, [
       ...appKindIconRoutes([DOMINEVO_APP_KIND, BUCKET_TARGET_KIND]),
+      ...pairRoutes({ logger: this.ctx.logger, service: watch }),
       ...pushActionRoutes({
         logger: this.ctx.logger,
         now: () => Date.now(),
@@ -419,6 +434,76 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
   }
 
+  /**
+   * The two watch-only planes (`watch/credential`, `watch/report`): the hub verifies the watch's
+   * own credential at the gate and writes the caller headers; the handler accepts only a
+   * credential bound to a watch its owner still owns. `watch/pair` is a public ROUTE, not a plane.
+   */
+  private async serveWatchPlanes(
+    service: PersonalDeviceService,
+    pairing: WatchPairingService,
+  ): Promise<void> {
+    const plane = this.ctx.dataPlane
+    if (plane === undefined) {
+      this.ctx.logger.warn('personal devices: no data plane, a paired watch cannot refresh or report')
+      return
+    }
+    const deps = {
+      logger: this.ctx.logger,
+      service: pairing,
+      handle: (deviceId: number) => personalDeviceRegistry.device(deviceId),
+      ownerOf: async (deviceId: number) =>
+        (await this.ctx.api.deviceManager.getDevice.query({ deviceId }))?.ownerUserId ?? null,
+      report: (input: Parameters<PersonalDeviceService['report']>[0]) => service.report(input),
+    }
+    await plane.serve({
+      prefix: WATCH_CREDENTIAL_PREFIX,
+      access: 'viewer',
+      deviceExtension: true,
+      handler: createWatchPlaneHandler('credential', deps),
+    })
+    await plane.serve({
+      prefix: WATCH_REPORT_PREFIX,
+      access: 'viewer',
+      deviceExtension: true,
+      handler: createWatchPlaneHandler('report', deps),
+    })
+  }
+
+  private buildWatchPairing(store: WatchPairingStore, hubId: PushHubId): WatchPairingService {
+    const ports = this.buildPorts()
+    return new WatchPairingService({
+      logger: this.ctx.logger,
+      store,
+      now: () => Date.now(),
+      handles: ports.handles,
+      handle: ports.handle,
+      ownerOf: ports.ownerOf,
+      createDevice: (input, userId, pairedWith) => ports.createDevice(input, userId, pairedWith),
+      setOwner: ports.setOwner,
+      removeDevice: ports.removeDevice,
+      mint: (input) =>
+        this.ctx.api.liveViewLink.mintDeviceToken.mutate({ ...input, surface: 'watch' }),
+      revoke: async (deviceId) =>
+        (await this.ctx.api.liveViewLink.revokeDeviceTokens.mutate({ deviceId })).revoked,
+      hub: async () => {
+        const [id, info, addresses] = await Promise.all([
+          hubId.get(),
+          this.ctx.api.system.info.query(),
+          this.ctx.api.localNetwork.getAddresses.query(),
+        ])
+        return {
+          hubId: id,
+          hubName: info.serverName.name,
+          mediaBase: {
+            public: addresses.roles.publicEndpoint.resolved,
+            local: addresses.roles.internal.resolved,
+          },
+        }
+      },
+    })
+  }
+
   /** The image of each notifier group, which core-notifier owns: read and written through its instances. */
   private groupImages(): BucketGroupImages {
     return {
@@ -463,7 +548,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     void this.images?.sweep()
     const push = this.push
     if (push === null) throw new Error('provider-personal-devices: the push service is not built')
-    const hook = buildPersonalDeviceRemovalHook(this.ctx.logger, push)
+    const hook = buildPersonalDeviceRemovalHook(this.ctx.logger, push, this.pairings)
     this.ctx.addDisposer(
       armRemovalReconcile({
         api: this.ctx.api,
@@ -620,7 +705,11 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       logger: this.ctx.logger,
       handles: () => personalDeviceRegistry.all(),
       handle: (deviceId): PersonalDeviceHandle | null => personalDeviceRegistry.device(deviceId),
-      createDevice: async (input: PersonalDeviceRegisterInput, userId: string) => {
+      createDevice: async (
+        input: PersonalDeviceRegisterInput,
+        userId: string,
+        pairedWith?: number,
+      ) => {
         const created = await devices().create(
           `personal-${randomUUID()}`,
           PersonalDevice,
@@ -632,6 +721,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
             osName: input.osName,
             osVersion: input.osVersion,
             appVersion: input.appVersion,
+            ...(pairedWith === undefined ? {} : { pairedWith }),
           },
           null,
           { type: DeviceType.PersonalDevice, name: input.name },

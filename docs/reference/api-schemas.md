@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1462 shared schemas.**
+**1467 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -2355,6 +2355,7 @@ Enum: `"open" \| "closed"`
 
 - `deviceId`: `number`
 - `ownerUserId`: `string`
+- `surface?`: `DeviceTokenSurfaceSchema`
 - `force?`: `boolean`
 
 ### `DeviceTokenMintResultSchema`
@@ -2370,6 +2371,10 @@ Enum: `"open" \| "closed"`
 ### `DeviceTokenRevokeResultSchema`
 
 - `revoked`: `number`
+
+### `DeviceTokenSurfaceSchema`
+
+Enum: `"phone" \| "watch"`
 
 ### `DeviceTombstoneSchema`
 
@@ -4106,22 +4111,22 @@ Enum: `"queued" \| "running" \| "done" \| "failed" \| "cancelled"`
 - `progress?`: `JobProgressSchema \| null`
 - `failure?`: `JobFailureSchema \| null`
 
-### `JpegLiveGrantRequestSchema`
+### `JpegRelayOfferInputSchema`
 
 - `deviceId`: `number`
-- `slot?`: `CamProfileSchema = "low"`
-- `width?`: `number = 320`
-- `fps?`: `number = 2`
-- `liveIntent?`: `boolean`
-
-### `JpegLiveGrantSchema`
-
-- `url`: `string`
-- `expiresAt`: `number`
 - `slot`: `CamProfileSchema`
 - `width`: `number`
 - `fps`: `number`
 - `liveIntent`: `boolean`
+
+### `JpegRelayOfferReplySchema`
+
+- `{ status: "offer"; offer: { offerId: string; nodeId: string; addonId: string; purpose: string; expiresAtMs: number } }`
+- `{ status: "refused"; reason: JpegRelayRefusalReasonSchema; detail: string }`
+
+### `JpegRelayRefusalReasonSchema`
+
+Enum: `"battery-asleep" \| "battery-unavailable" \| "no-source" \| "source-unavailable" \| "producer-failed" \| "capacity"`
 
 ### `KeychainAdminSecretSchema`
 
@@ -7237,6 +7242,15 @@ Enum: `"foreground" \| "background"`
 
 - `known`: `boolean`
 
+### `PersonalDeviceCancelWatchPairingInputSchema`
+
+- `pairingId`: `string`
+
+### `PersonalDeviceCreateWatchPairingInputSchema`
+
+- `deviceId`: `number`
+- `installationId`: `string`
+
 ### `PersonalDeviceExtensionCredentialSchema`
 
 - `token`: `string`
@@ -7434,6 +7448,12 @@ Enum: `"no-access" \| "camera-not-found" \| "not-a-camera" \| "no-snapshot" \| "
 - `publicKeyJwk?`: `string`
 - `keyFingerprint?`: `string`
 - `sendCredential?`: `string`
+
+### `PersonalDeviceWatchPairingSchema`
+
+- `pairingId`: `string`
+- `grant`: `string`
+- `expiresAt`: `number`
 
 ### `PetFeederStatusSchema`
 
