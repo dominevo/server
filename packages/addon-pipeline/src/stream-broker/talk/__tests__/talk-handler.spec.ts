@@ -102,11 +102,19 @@ describe('talk plane: session', () => {
   })
 
   it('refuses a camera without an intercom 404 talk-unsupported', async () => {
-    intercom.status = 'throw'
+    intercom.bound = false
     const res = await open()
     expect(res.status).toBe(404)
     expect(res.headers.get('x-live-refusal')).toBe('talk-unsupported')
     expect(await res.json()).toEqual({ reason: 'talk-unsupported' })
+  })
+
+  it('answers 503 source-unavailable with a retry when the status cannot be read', async () => {
+    intercom.status = 'throw'
+    const res = await open()
+    expect(res.status).toBe(503)
+    expect(res.headers.get('x-live-refusal')).toBe('source-unavailable')
+    expect(res.headers.get('retry-after')).toBe('5')
   })
 
   it('refuses a request that did not come through the hub', async () => {

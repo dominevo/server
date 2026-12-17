@@ -194,8 +194,8 @@ for the gap, then everything held is pushed in order; a seq not above the highes
 (still `204`, logged at debug). The server ends a session at 60 s and after 5 s without audio,
 and audio afterwards is `410 session-gone`. Every refusal is JSON `{reason, retryAfterS?}` plus
 `X-Live-Refusal` and `Cache-Control: no-store`; the vocabulary is the watch-live one plus `busy`
-(409, `Retry-After` = seconds to the holder's hard stop) and `talk-unsupported` (404, no
-intercom).
+(409, `Retry-After` = seconds to the holder's hard stop) and `talk-unsupported` (404, no `intercom` binding; an unreadable status is `source-unavailable` 503
+with a retry).
 
 One talker per camera: a per-device talk lease in the broker is taken by a watch session and by the
 WebRTC `TalkbackBridge`, and a camera whose intercom status says `talking` counts as held. The

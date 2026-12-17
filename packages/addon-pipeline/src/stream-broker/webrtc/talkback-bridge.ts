@@ -149,6 +149,12 @@ export class TalkbackBridge {
     await this.chain.catch(() => {})
     if (!this.started) {
       this.releaseLease()
+      if (this.dropped > 0) {
+        this.logger.info('talk-back: closed without a camera talk session', {
+          tags: { deviceId: this.deviceId },
+          meta: { frames: this.sequence, dropped: this.dropped },
+        })
+      }
       return
     }
     await this.port.endTalkSession(this.deviceId).catch((err: unknown) => {
@@ -181,6 +187,8 @@ export class TalkbackBridge {
       })
     } catch (err) {
       if (this.state === 'opening') this.state = 'idle'
+      // Nothing is open at the camera: do not keep the speaker reserved for a talk that never began.
+      this.releaseLease()
       this.logger.warn('talk-back: startTalkSession failed — will retry on the next frame', {
         tags: { deviceId: this.deviceId },
         meta: { error: errMsg(err) },

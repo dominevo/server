@@ -1063,11 +1063,24 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       addonId: bareAddonId(this.ctx.id),
       leases: this.talkLeases,
       intercom: {
+        hasIntercom: async (deviceId) => {
+          const bindings = await this.ctx.api.deviceManager.getBindings.query({ deviceId })
+          return bindings.entries.some((entry) => entry.capName === 'intercom')
+        },
         getStatus: async (deviceId) => {
-          const parsed = IntercomStatusSchema.nullable().safeParse(
-            await intercomApi.getStatus.query({ deviceId }),
-          )
-          return parsed.success ? parsed.data : null
+          const raw = await intercomApi.getStatus.query({ deviceId })
+          const parsed = IntercomStatusSchema.nullable().safeParse(raw)
+          if (!parsed.success) {
+            this.ctx.logger.warn(
+              'watch talk: the intercom status did not parse — talking unknown',
+              {
+                tags: { deviceId },
+                meta: { issues: parsed.error.issues.length },
+              },
+            )
+            return null
+          }
+          return parsed.data
         },
         startTalkSession: async (deviceId) => {
           await intercomApi.startTalkSession.mutate({ deviceId })

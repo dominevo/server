@@ -24,6 +24,7 @@ export interface FakeIntercom extends TalkIntercomPort {
   readonly ends: number[]
   status: TalkIntercomStatus | null | 'throw'
   failStart: boolean
+  bound: boolean | 'throw'
 }
 
 export function fakeIntercom(
@@ -38,6 +39,11 @@ export function fakeIntercom(
     ends: [],
     status,
     failStart: false,
+    bound: true,
+    hasIntercom: async () => {
+      if (fake.bound === 'throw') throw new Error('bindings unreadable')
+      return fake.bound
+    },
     getStatus: async () => {
       if (fake.status === 'throw') throw new Error('no intercom provider')
       return fake.status

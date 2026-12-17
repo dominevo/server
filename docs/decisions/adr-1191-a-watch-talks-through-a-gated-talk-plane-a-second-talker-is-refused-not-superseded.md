@@ -62,3 +62,12 @@ Specs: `talk-sessions.spec.ts` (lease, 60 s and 5 s stops, chunk ordering, codec
 `talk-handler.spec.ts` (the wire), `talkback-bridge.spec.ts` (the reverse refusal) and
 `talk-gate.spec.ts` (the gate and its bucket). Nothing stops a new intercom client from skipping
 the lease: review only.
+
+## Amendments
+
+- **A hung camera never holds the lease.** Every provider await of the plane (`hasIntercom`, `getStatus`, `startTalkSession`, `pushTalkAudio`, `endTalkSession`) is bounded at 5 s, and the lease is released in a `finally` when the session ends. A failed or timed-out open releases the lease and ends the camera session it may have started; shutdown during an open ends it too.
+- **"No intercom" is a binding fact.** `talk-unsupported` (404) means the camera has no `intercom` binding. A failing or slow `getStatus` is `source-unavailable` (503, Retry-After 5); an unparseable status is logged and read as "talking unknown".
+- **A latched `talking` flag does not block forever.** `talking: true` refuses `busy` only until it has stayed up for 90 s (longer than the 60 s hard stop); after that the plane logs a warning and lets the talk through. A `talking` report within 5 s of our own session ending is ours and is ignored.
+- **A WebRTC client gets no signal while a watch holds the camera.** The bridge drops its sound frames, counts them, and logs one warning; the peer's call carries on and its talk-back starts on the first sound frame after the watch lets go.
+- **A lost 201.** The same owner asking again, with or without its sid, gets its open session back; another owner is refused `busy`.
+- **Chunks.** The first chunk of a session goes straight out whatever its seq (a later, lower seq is stale). A duplicate or stale chunk does not reset the idle timer.

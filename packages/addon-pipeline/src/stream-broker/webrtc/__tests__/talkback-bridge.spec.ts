@@ -217,4 +217,28 @@ describe('TalkbackBridge and the per-device talk lease (planning#1282 P3e-1)', (
     await flush()
     expect(calls).toEqual(['start'])
   })
+
+  it('gives the lease back when the camera refuses to open, so a watch can talk', async () => {
+    const leases = new TalkLeases()
+    const { p } = port({ failStart: 1 })
+    const b = new TalkbackBridge(101, p, createNullLogger(), leases)
+    b.onAudio(speech(1), 'Opus')
+    await flush()
+    expect(leases.holderOf(101)).toBeNull()
+  })
+
+  it('logs the dropped count on close even when it never opened a session', async () => {
+    const leases = new TalkLeases()
+    leases.tryAcquire(101, 'watch')
+    const { p } = port()
+    const info = vi.fn()
+    const log = { ...createNullLogger(), info }
+    const b = new TalkbackBridge(101, p, log, leases)
+    for (let i = 0; i < 3; i++) b.onAudio(speech(i), 'Opus')
+    await b.close()
+    expect(info).toHaveBeenCalledWith(
+      expect.stringContaining('without a camera talk session'),
+      expect.objectContaining({ meta: expect.objectContaining({ dropped: 3 }) }),
+    )
+  })
 })
