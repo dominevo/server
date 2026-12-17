@@ -154,14 +154,20 @@ export class PersonalDeviceService {
       return { accepted: false, reason: 'too-soon' }
     }
     const outcome = await handle.applyReport(input, now)
-    if (outcome.locationIgnored !== null) {
-      const ignored = outcome.locationIgnored
-      this.ports.logger.warn(
-        ignored.reason === 'stale'
-          ? 'personal device location ignored: older than the stored fix'
-          : 'personal device location ignored: dated ahead of the hub clock',
-        { tags: { deviceId: handle.deviceId }, meta: { ...ignored } },
-      )
+    if (outcome.locationsSorted) {
+      this.ports.logger.debug('personal device report: fixes were out of order, sorted by fixAt', {
+        tags: { deviceId: handle.deviceId },
+      })
+    }
+    if (outcome.locationsIgnored !== null) {
+      this.ports.logger.warn('personal device location fixes ignored', {
+        tags: { deviceId: handle.deviceId },
+        meta: {
+          stale: outcome.locationsIgnored.stale,
+          future: outcome.locationsIgnored.future,
+          applied: outcome.locationsApplied,
+        },
+      })
     }
     return { accepted: true }
   }
@@ -200,7 +206,11 @@ export class PersonalDeviceService {
       await handle.refreshInfo(input)
       this.ports.logger.info('personal device registration: info refreshed', {
         tags: { deviceId: handle.deviceId },
-        meta: { outcome: 'matched', appVersionFrom, appVersionTo: input.appVersion },
+        meta: {
+          outcome: 'matched',
+          appVersionFrom,
+          appVersionTo: input.appVersion,
+        },
       })
       return { deviceId: handle.deviceId }
     }
@@ -218,7 +228,9 @@ export class PersonalDeviceService {
         // The sweep at the next hub start removes it; the caller still gets the original failure.
         this.ports.logger.error('personal device left without an owner: its removal failed too', {
           tags: { deviceId: handle.deviceId },
-          meta: { error: removeErr instanceof Error ? removeErr.message : String(removeErr) },
+          meta: {
+            error: removeErr instanceof Error ? removeErr.message : String(removeErr),
+          },
         })
       }
       throw err
@@ -229,7 +241,11 @@ export class PersonalDeviceService {
     })
     this.ports.logger.info('personal device registration: device created', {
       tags: { deviceId: handle.deviceId },
-      meta: { outcome: 'created', appVersionFrom: null, appVersionTo: input.appVersion },
+      meta: {
+        outcome: 'created',
+        appVersionFrom: null,
+        appVersionTo: input.appVersion,
+      },
     })
     return { deviceId: handle.deviceId }
   }

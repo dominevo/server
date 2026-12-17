@@ -206,6 +206,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hero layout serves tiles and resolves a tile action to the model's own call; a share link with camera controls and a phone credential reach the device-tiles read and run
 - Log lines mask a watch pairing grant (dwp_...) and watch pairing error messages are translated.
 - Actions honour a run mode (restart, queued, parallel, single; default restart) and refuse a save that binds a step number to an undeclared variable
+- Device history can backfill a capability's trail at the times it was observed
 
 ### Removed
 

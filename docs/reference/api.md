@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**247 capabilities · 1820 methods.**
+**247 capabilities · 1821 methods.**
 
 ## Method index
 
@@ -337,6 +337,7 @@
 | `deviceHistory.queryMany` | query | admin | device-history |
 | `deviceHistory.declareSeries` | mutation | admin | device-history |
 | `deviceHistory.record` | mutation | admin | device-history |
+| `deviceHistory.recordCapSamples` | mutation | admin | device-history |
 | `deviceHistory.recordBuckets` | mutation | admin | device-history |
 | `deviceHistory.getDeviceEnabled` | query | protected | device-history |
 | `deviceHistory.setDeviceEnabled` | mutation | admin | device-history |
@@ -2842,7 +2843,7 @@
 
 ### `device-history` → `deviceHistory.*`
 
-- **Source:** `packages/types/src/capabilities/device-history.cap.ts:328`
+- **Source:** `packages/types/src/capabilities/device-history.cap.ts:333`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceHistoryProvider`
@@ -2856,6 +2857,7 @@
 | queryMany | `deviceHistory.queryMany` | query | admin | `{ items: ({ deviceId: number; key: string; scope?: string } \| { forNodeId: string; key: string; scope?: string })[]; from: number; to: number; resolution?: DeviceHistoryResolutionSchema \| "auto" = "auto"; maxPoints?: number = 1000 }` | `{ results: ({ ok: true; result: { resolution: DeviceHistoryResolutionSchema; series: ({ scope: string; before: {…} \| null; points: {…}[]; derivedFrom: string \| null })[]; truncated: boolean } } \| { ok: false; error: string })[] }` |
 | declareSeries | `deviceHistory.declareSeries` | mutation | admin | `{ name: string; subjectKind: "device" \| "node"; kind: DeviceHistoryProducerKindSchema; unit?: string; displayName: string; ingest: "points" \| "buckets" }` | `{ key: string }` |
 | record | `deviceHistory.record` | mutation | admin | `{ points: ({ key: string; subject: DeviceHistorySubjectSchema; scope?: string = ""; ts: number; value: number })[] }` | `{ accepted: number; refused: ({ key: string; reason: DeviceHistoryRefusalReasonSchema; count: number })[] }` |
+| recordCapSamples | `deviceHistory.recordCapSamples` | mutation | admin | `{ deviceId: number; capName: string; samples: ({ at: number; slice: Record<string, unknown> })[] }` | `{ accepted: number; refused: ({ key: string; reason: DeviceHistoryRefusalReasonSchema; count: number })[] }` |
 | recordBuckets | `deviceHistory.recordBuckets` | mutation | admin | `{ buckets: ({ key: string; subject: DeviceHistorySubjectSchema; scope?: string = ""; bucketStart: number; samples: number; sum: number; min: number; max: number; last: number \| null; lastTs: number \| null })[] }` | `{ accepted: number; refused: ({ key: string; reason: DeviceHistoryRefusalReasonSchema; count: number })[] }` |
 | getDeviceEnabled | `deviceHistory.getDeviceEnabled` | query | protected | `{ deviceId: number }` | `{ enabled: boolean }` |
 | setDeviceEnabled | `deviceHistory.setDeviceEnabled` | mutation | admin | `{ deviceId: number; enabled: boolean }` | `{ enabled: boolean }` |
@@ -4618,7 +4620,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:593`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:610`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`

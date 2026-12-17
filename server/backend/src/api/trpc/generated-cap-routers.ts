@@ -4163,6 +4163,16 @@ export function createCapRouter_deviceHistory(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.record(methodInput as any)
       }),
+    recordCapSamples: adminProcedure
+      .input(deviceHistoryCapability.methods.recordCapSamples.input.loose())
+      .output(deviceHistoryCapability.methods.recordCapSamples.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-history', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.recordCapSamples(methodInput as any)
+      }),
     recordBuckets: adminProcedure
       .input(deviceHistoryCapability.methods.recordBuckets.input.loose())
       .output(deviceHistoryCapability.methods.recordBuckets.output)

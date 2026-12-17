@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 715 methods carry a device reference, of which
- * 246 are on SYSTEM-scope caps.
+ * Coverage: 716 methods carry a device reference, of which
+ * 247 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -138,6 +138,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'deviceHistory.getDeviceEnabled': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceHistory.listSeries': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceHistory.query': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'deviceHistory.recordCapSamples': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceHistory.setDeviceEnabled': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.adoptionRelease': [{ name: "camDeviceId", form: "single", optional: false }] as const,
   'deviceManager.adoptionResync': [{ name: "camDeviceId", form: "single", optional: false }] as const,
@@ -780,6 +781,7 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "deviceHistory.getDeviceEnabled",
   "deviceHistory.listSeries",
   "deviceHistory.query",
+  "deviceHistory.recordCapSamples",
   "deviceHistory.setDeviceEnabled",
   "deviceManager.adoptionRelease",
   "deviceManager.adoptionResync",

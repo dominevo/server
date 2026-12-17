@@ -1,0 +1,38 @@
+---
+id: D1194
+title: A location report is a batch, and the history records each fix at its own time
+status: accepted
+date: 2026-12-17
+supersedes:
+applies-to:
+  - packages/types/src/capabilities/personal-device-app.cap.ts
+  - packages/addon-provider-personal-devices/src/devices/personal-device.ts
+  - packages/system/src/builtins/device-history/capture/capture-engine.ts
+---
+
+## Context
+
+A phone reported one fix per call. After an offline gap it could send only the last one, so the
+trail between was lost, and a fix sent late was stamped by the history at delivery time, drawing
+a straight jump. Writing the history store from the addon was not an option: the capture engine
+owns the change-only state (`recorded`), and a second writer would break it.
+
+## Decision
+
+`PersonalDeviceReportInput.locations` is an array of 1..500 fixes, oldest first; the last is the
+current position (no `location`, no second path). The hub sorts an unsorted array (one debug
+line) rather than refuse it. Each fix is judged alone (stale, future: ignored, ONE summary line
+per report). The accepted trail goes to `device-history.recordCapSamples` first, each fix at its
+own `fixAt`, through the live capture rules; then the live state moves once, to the newest fix.
+A backfilled sample older than the newest point of its series is refused (`out-of-order`).
+
+## Consequences
+
+The 10 s report spacing still bounds calls, not fixes. A trail finer than the capture floor is
+thinned like live data. The call order matters: the live event is stamped now, so recording the
+trail after it would refuse the whole trail. A history failure costs only the trail.
+
+## Enforcement
+
+Specs: `personal-device.spec.ts` (order, own-time samples, stale/future, sort),
+`capture-engine.spec.ts` (backfill, refusals), `personal-device-report.spec.ts` (501 refused).

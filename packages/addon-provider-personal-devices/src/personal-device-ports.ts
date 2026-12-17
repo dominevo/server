@@ -20,15 +20,20 @@ export interface PersonalDeviceSnapshot {
   readonly pairedWith: number | null
 }
 
-/** Why a reported fix was not applied: older than the stored one, or dated ahead of the hub clock. */
-export type LocationIgnored =
-  | { readonly reason: 'stale'; readonly storedFixAt: number; readonly reportedFixAt: number }
-  | { readonly reason: 'future'; readonly hubNow: number; readonly reportedFixAt: number }
+/** How many fixes of a batch were left out, and why: older than the stored one, or ahead of the hub clock. */
+export interface LocationsIgnored {
+  readonly stale: number
+  readonly future: number
+}
 
 /** What applying one report did on the device. */
 export interface PersonalReportOutcome {
-  /** Set when the reported location fix was older than the stored one and was not applied. */
-  readonly locationIgnored: LocationIgnored | null
+  /** Set when a fix of the report was not applied. */
+  readonly locationsIgnored: LocationsIgnored | null
+  /** Fixes applied (and handed to the device history at their own time). */
+  readonly locationsApplied: number
+  /** The phone's fixes were not in ascending order; the hub sorted them. */
+  readonly locationsSorted: boolean
   /** Readings that appeared for the first time; their accessory children were created. */
   readonly newReadings: readonly PersonalReadingKind[]
 }

@@ -226,6 +226,13 @@ export class DeviceHistoryAddon extends BaseAddon<DeviceHistoryConfig> {
       declareSeries: async (input) =>
         this.requireRuntime().ingest.declareSeries(callerOf(input), input),
       record: async (input) => this.requireRuntime().ingest.record(callerOf(input), input.points),
+      recordCapSamples: async (input) =>
+        this.requireRuntime().capture.backfill(
+          input.deviceId,
+          input.capName,
+          input.samples,
+          Date.now(),
+        ),
       recordBuckets: async (input) =>
         this.requireRuntime().ingest.recordBuckets(callerOf(input), input.buckets),
       getDeviceEnabled: async (input) => ({

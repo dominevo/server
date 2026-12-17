@@ -10,6 +10,7 @@ export {
   applyLocationReport,
   batteryStatusOf,
   networkLinkStatusOf,
+  planLocationBatch,
 } from './personal-device-state.js'
 export { encryptWithPublicKey, EnvelopeKeyError, sealEnvelope } from './push/envelope-encryptor.js'
 export type { SealedEnvelope } from './push/envelope-encryptor.js'

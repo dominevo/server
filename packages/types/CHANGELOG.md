@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A watch's talk session now lasts up to 10 minutes (was 60 seconds); the 5-second idle stop is unchanged.
+- A personal-device report carries locations, a batch of 1 to 500 fixes, instead of one location; device-history gains recordCapSamples
 
 ## [0.1.103] - 2026-12-17
 

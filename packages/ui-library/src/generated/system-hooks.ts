@@ -878,6 +878,9 @@ export const useDeviceHistoryDeclareSeries: typeof trpc.deviceHistory.declareSer
 /** Generated alias around `trpc.deviceHistory.record.useMutation`. */
 export const useDeviceHistoryRecord: typeof trpc.deviceHistory.record.useMutation = /*#__PURE__*/ alias(() => trpc.deviceHistory.record.useMutation)
 
+/** Generated alias around `trpc.deviceHistory.recordCapSamples.useMutation`. */
+export const useDeviceHistoryRecordCapSamples: typeof trpc.deviceHistory.recordCapSamples.useMutation = /*#__PURE__*/ alias(() => trpc.deviceHistory.recordCapSamples.useMutation)
+
 /** Generated alias around `trpc.deviceHistory.recordBuckets.useMutation`. */
 export const useDeviceHistoryRecordBuckets: typeof trpc.deviceHistory.recordBuckets.useMutation = /*#__PURE__*/ alias(() => trpc.deviceHistory.recordBuckets.useMutation)
 

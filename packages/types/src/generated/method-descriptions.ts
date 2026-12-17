@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1804 of 1820 methods.
+ * Coverage: 1805 of 1821 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -336,6 +336,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceHistory.queryNode": "Query the history stored on one node over a time window.",
   "deviceHistory.record": "Producer: points. Low rate: at most one per 10 s per series, sustained.",
   "deviceHistory.recordBuckets": "Producer: CLOSED five-minute buckets. Idempotent upsert keyed (series, bucketStart).",
+  "deviceHistory.recordCapSamples": "Backfill a CAPABILITY field's trail at the times it was observed (planning#1317): a device that was out of reach delivers fixes it took earlier, and the history must hold them at THEIR time, not at the delivery. Each sample is a cap slice and goes through the same capture rules as a live change (deadband, floor, change-only); the refusal key is the series key. Only the owner of the device's cap calls it (the addon that hosts the device). A sample dated ahead of the hub clock or older than the raw retention is out-of-range; one older than the newest point already recorded for its series is out-of-order (a series never goes back).",
   "deviceHistory.setDeviceEnabled": "Turn history recording on or off for one device.",
   "deviceManager.addLocation": "Add a label to the curated location registry. No-op when the label (case-insensitive, trimmed) is already present. Empty / whitespace-only inputs throw.",
   "deviceManager.adoptDevice": "Adopt a discovered device via the device-provider capability.",

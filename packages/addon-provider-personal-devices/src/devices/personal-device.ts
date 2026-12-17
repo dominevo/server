@@ -26,7 +26,7 @@ import type {
 } from '../personal-device-ports.js'
 import { personalDeviceRegistry } from '../personal-device-registry.js'
 import {
-  applyLocationReport,
+  planLocationBatch,
   batteryStatusOf,
   networkLinkStatusOf,
   newReadings,
@@ -139,29 +139,7 @@ export class PersonalDevice
     report: PersonalDeviceReportInput,
     now: number,
   ): Promise<PersonalReportOutcome> {
-    let locationIgnored: PersonalReportOutcome['locationIgnored'] = null
-    if (report.location !== undefined) {
-      const outcome = applyLocationReport(
-        report.location,
-        this.runtimeState.getCapState<LocationStatus>(LOCATION_CAP),
-        now,
-      )
-      if (outcome.kind === 'stale') {
-        locationIgnored = {
-          reason: 'stale',
-          storedFixAt: outcome.storedFixAt,
-          reportedFixAt: outcome.reportedFixAt,
-        }
-      } else if (outcome.kind === 'future') {
-        locationIgnored = {
-          reason: 'future',
-          hubNow: outcome.hubNow,
-          reportedFixAt: outcome.reportedFixAt,
-        }
-      } else {
-        this.runtimeState.setCapState(LOCATION_CAP, { ...outcome.status, lastFetchedAt: now })
-      }
-    }
+    const trail = await this.applyLocations(report.locations, now)
     if (report.battery !== undefined) {
       this.runtimeState.setCapState(BATTERY_CAP, batteryStatusOf(report.battery, now))
     }
@@ -179,7 +157,57 @@ export class PersonalDevice
     // The accessory list follows the stored readings: re-run the reconcile once, on the first sight.
     if (fresh.length > 0) await this.reprobe()
     this.pushReadings(report, carried, now)
-    return { locationIgnored, newReadings: fresh }
+    return { ...trail, newReadings: fresh }
+  }
+
+  /**
+   * The trail goes to the device history FIRST, each fix at its own `fixAt`; then the live state
+   * moves once, to the newest fix. In the other order the live change (stamped at report time)
+   * would be the newest point of the series and the older fixes would be refused as out of order.
+   * A history that cannot take the trail does not stop the live position.
+   */
+  private async applyLocations(
+    locations: PersonalDeviceReportInput['locations'],
+    now: number,
+  ): Promise<Omit<PersonalReportOutcome, 'newReadings'>> {
+    if (locations === undefined) {
+      return { locationsIgnored: null, locationsApplied: 0, locationsSorted: false }
+    }
+    const plan = planLocationBatch(
+      locations,
+      this.runtimeState.getCapState<LocationStatus>(LOCATION_CAP),
+      now,
+    )
+    const newest = plan.applied[plan.applied.length - 1]
+    if (newest !== undefined) {
+      await this.recordTrail(plan.applied, now)
+      this.runtimeState.setCapState(LOCATION_CAP, { ...newest, lastFetchedAt: now })
+    }
+    return {
+      locationsIgnored:
+        plan.stale + plan.future > 0 ? { stale: plan.stale, future: plan.future } : null,
+      locationsApplied: plan.applied.length,
+      locationsSorted: plan.sorted,
+    }
+  }
+
+  private async recordTrail(fixes: readonly LocationStatus[], now: number): Promise<void> {
+    const samples = fixes.flatMap((fix) =>
+      fix.fixAt === null ? [] : [{ at: fix.fixAt, slice: { ...fix, lastFetchedAt: now } }],
+    )
+    if (samples.length === 0) return
+    try {
+      await this.ctx.api.deviceHistory.recordCapSamples.mutate({
+        deviceId: this.id,
+        capName: LOCATION_CAP,
+        samples,
+      })
+    } catch (err: unknown) {
+      this.ctx.logger.warn('personal device location trail not recorded in the history', {
+        tags: { deviceId: this.id },
+        meta: { fixes: samples.length, error: err instanceof Error ? err.message : String(err) },
+      })
+    }
   }
 
   private pushReadings(

@@ -109,12 +109,26 @@ export const PersonalDeviceReadingsSchema = z.object({
 })
 export type PersonalDeviceReadings = z.infer<typeof PersonalDeviceReadingsSchema>
 
+/** Most fixes one report may carry. */
+export const PERSONAL_DEVICE_MAX_LOCATIONS_PER_REPORT = 500
+
 export const PersonalDeviceReportInputSchema = z.object({
   deviceId: z.number().int().positive(),
   installationId: InstallationIdSchema,
   /** Ms epoch the report was taken on the phone. */
   at: z.number(),
-  location: PersonalDeviceLocationReportSchema.optional(),
+  /**
+   * The fixes taken since the last report, oldest first (1..500): a phone that was offline sends
+   * its whole trail here. The LAST one is the current position. An array that is not in ascending
+   * `fixAt` order is SORTED by the hub (a stable sort, one debug line), never refused: the phone's
+   * queue is not worth losing over its order. Each fix is judged on its own (older than the stored
+   * one, or ahead of the hub clock: ignored) and lands in the device history at its own `fixAt`.
+   */
+  locations: z
+    .array(PersonalDeviceLocationReportSchema)
+    .min(1)
+    .max(PERSONAL_DEVICE_MAX_LOCATIONS_PER_REPORT)
+    .optional(),
   battery: PersonalDeviceBatteryReportSchema.optional(),
   network: PersonalDeviceNetworkReportSchema.optional(),
   appState: PersonalDeviceAppStateSchema.optional(),
@@ -567,7 +581,10 @@ export const WatchPairResultSchema = z.object({
   credential: WatchCredentialSchema,
   hubId: z.string(),
   hubName: z.string(),
-  mediaBase: z.object({ public: z.string().nullable(), local: z.string().nullable() }),
+  mediaBase: z.object({
+    public: z.string().nullable(),
+    local: z.string().nullable(),
+  }),
 })
 export type WatchPairResult = z.infer<typeof WatchPairResultSchema>
 

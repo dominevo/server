@@ -20,7 +20,19 @@ const quiet = {
   withTags: vi.fn(),
 }
 
+type RecordCall = {
+  deviceId: number
+  capName: string
+  samples: { at: number; slice: Record<string, unknown> }[]
+}
+const recordCapSamples = vi.fn(async (_call: RecordCall) => ({
+  accepted: 0,
+  refused: [],
+}))
+
 async function phone() {
+  recordCapSamples.mockReset()
+  recordCapSamples.mockResolvedValue({ accepted: 0, refused: [] })
   let runtime: IDeviceRuntimeState | null = null
   const stored: Record<string, unknown> = {
     installationId: 'inst-1',
@@ -42,7 +54,11 @@ async function phone() {
     },
     persistedConfig: stored,
     initialRuntimeState: {},
-    eventBus: { emit: vi.fn(), subscribe: vi.fn(() => () => {}), getRecent: vi.fn(() => []) },
+    eventBus: {
+      emit: vi.fn(),
+      subscribe: vi.fn(() => () => {}),
+      getRecent: vi.fn(() => []),
+    },
     persistConfig: vi.fn(async () => {}),
     bindRuntimeState: (rs: IDeviceRuntimeState) => {
       runtime = rs
@@ -61,6 +77,7 @@ async function phone() {
         registerDevice: { mutate: vi.fn(async () => ({})) },
         setMetadata: { mutate: vi.fn(async () => {}) },
       },
+      deviceHistory: { recordCapSamples: { mutate: recordCapSamples } },
     },
     logger: quiet,
   } as unknown as DeviceContext
@@ -89,7 +106,7 @@ describe('PersonalDevice', () => {
       {
         ...BASE,
         at: 10,
-        location: { latitude: 45, longitude: 9, fixAt: 100 },
+        locations: [{ latitude: 45, longitude: 9, fixAt: 100 }],
         battery: { level: 55, charging: true },
         network: { type: 'wifi', ssid: 'home' },
       },
@@ -112,15 +129,128 @@ describe('PersonalDevice', () => {
   it('keeps the stored fix when an older one arrives, and says so', async () => {
     const { device } = await phone()
     await device.applyReport(
-      { ...BASE, at: 10, location: { latitude: 45, longitude: 9, fixAt: 200 } },
+      {
+        ...BASE,
+        at: 10,
+        locations: [{ latitude: 45, longitude: 9, fixAt: 200 }],
+      },
       1_000,
     )
     const out = await device.applyReport(
-      { ...BASE, at: 11, location: { latitude: 1, longitude: 1, fixAt: 100 } },
+      {
+        ...BASE,
+        at: 11,
+        locations: [{ latitude: 1, longitude: 1, fixAt: 100 }],
+      },
       2_000,
     )
-    expect(out.locationIgnored).toEqual({ reason: 'stale', storedFixAt: 200, reportedFixAt: 100 })
+    expect(out.locationsIgnored).toEqual({ stale: 1, future: 0 })
     expect(device.runtimeState.getCapState<LocationStatus>('location')?.latitude).toBe(45)
+  })
+
+  it('applies a batch in order: the state is the newest fix, the history holds every fix at its own time', async () => {
+    const { device } = await phone()
+    const stateWhenRecorded: (number | null | undefined)[] = []
+    recordCapSamples.mockImplementation(async () => {
+      stateWhenRecorded.push(device.runtimeState.getCapState<LocationStatus>('location')?.fixAt)
+      return { accepted: 3, refused: [] }
+    })
+    const out = await device.applyReport(
+      {
+        ...BASE,
+        at: 10,
+        locations: [
+          { latitude: 45.0, longitude: 9, fixAt: 100 },
+          { latitude: 45.1, longitude: 9, fixAt: 200 },
+          { latitude: 45.2, longitude: 9, fixAt: 300 },
+        ],
+      },
+      1_000,
+    )
+    expect(device.runtimeState.getCapState<LocationStatus>('location')).toMatchObject({
+      latitude: 45.2,
+      fixAt: 300,
+    })
+    expect(out.locationsApplied).toBe(3)
+    expect(recordCapSamples).toHaveBeenCalledTimes(1)
+    const call = recordCapSamples.mock.calls[0]?.[0]
+    expect(call?.deviceId).toBe(42)
+    expect(call?.capName).toBe('location')
+    expect(call?.samples.map((s) => [s.at, s.slice['latitude']])).toEqual([
+      [100, 45.0],
+      [200, 45.1],
+      [300, 45.2],
+    ])
+    // The trail is handed over BEFORE the live state moves: the live event at report time would
+    // otherwise be the newest point and the trail would be refused as out of order.
+    expect(stateWhenRecorded).toEqual([null])
+  })
+
+  it('sorts a batch that is not in ascending order, and says so', async () => {
+    const { device } = await phone()
+    const out = await device.applyReport(
+      {
+        ...BASE,
+        at: 10,
+        locations: [
+          { latitude: 3, longitude: 9, fixAt: 300 },
+          { latitude: 1, longitude: 9, fixAt: 100 },
+          { latitude: 2, longitude: 9, fixAt: 200 },
+        ],
+      },
+      1_000,
+    )
+    expect(out.locationsSorted).toBe(true)
+    expect(device.runtimeState.getCapState<LocationStatus>('location')?.fixAt).toBe(300)
+    expect(recordCapSamples.mock.calls[0]?.[0].samples.map((s) => s.at)).toEqual([100, 200, 300])
+  })
+
+  it('ignores the stale and the future fixes inside a batch and applies the rest', async () => {
+    const { device } = await phone()
+    await device.applyReport(
+      {
+        ...BASE,
+        at: 10,
+        locations: [{ latitude: 45, longitude: 9, fixAt: 200 }],
+      },
+      1_000,
+    )
+    recordCapSamples.mockClear()
+    const out = await device.applyReport(
+      {
+        ...BASE,
+        at: 11,
+        locations: [
+          { latitude: 1, longitude: 9, fixAt: 100 },
+          { latitude: 2, longitude: 9, fixAt: 150 },
+          { latitude: 3, longitude: 9, fixAt: 400 },
+          { latitude: 4, longitude: 9, fixAt: 2_000 + 10 * 60_000 },
+        ],
+      },
+      2_000,
+    )
+    expect(out.locationsIgnored).toEqual({ stale: 2, future: 1 })
+    expect(out.locationsApplied).toBe(1)
+    expect(device.runtimeState.getCapState<LocationStatus>('location')?.fixAt).toBe(400)
+    expect(recordCapSamples.mock.calls[0]?.[0].samples.map((s) => s.at)).toEqual([400])
+  })
+
+  it('keeps the live state when the history refuses the trail, and warns with the device tag', async () => {
+    const { device } = await phone()
+    recordCapSamples.mockRejectedValue(new Error('history down'))
+    await device.applyReport(
+      {
+        ...BASE,
+        at: 10,
+        locations: [{ latitude: 45, longitude: 9, fixAt: 100 }],
+      },
+      1_000,
+    )
+    expect(device.runtimeState.getCapState<LocationStatus>('location')?.fixAt).toBe(100)
+    expect(quiet.warn).toHaveBeenCalledWith(
+      expect.stringContaining('history'),
+      expect.objectContaining({ tags: { deviceId: 42 } }),
+    )
   })
 
   it('creates the reading child once: reprobe on the first report that carries it only', async () => {

@@ -14,8 +14,16 @@ import type { PersonalReadingKind } from './config.js'
 /** What a location report did to the stored fix. */
 export type LocationOutcome =
   | { readonly kind: 'applied'; readonly status: LocationStatus }
-  | { readonly kind: 'stale'; readonly storedFixAt: number; readonly reportedFixAt: number }
-  | { readonly kind: 'future'; readonly reportedFixAt: number; readonly hubNow: number }
+  | {
+      readonly kind: 'stale'
+      readonly storedFixAt: number
+      readonly reportedFixAt: number
+    }
+  | {
+      readonly kind: 'future'
+      readonly reportedFixAt: number
+      readonly hubNow: number
+    }
 
 /** A fix this far ahead of the hub clock comes from a wrong phone clock and is not trusted. */
 export const PERSONAL_DEVICE_MAX_FIX_FUTURE_MS = 5 * 60 * 1000
@@ -51,6 +59,44 @@ export function applyLocationReport(
       now,
     }),
   }
+}
+
+/** A batch of fixes judged against the stored one, oldest first. */
+export interface LocationBatchPlan {
+  /** The fixes to apply, ascending by `fixAt`; the last is the current position. */
+  readonly applied: readonly LocationStatus[]
+  readonly stale: number
+  readonly future: number
+  /** The phone's array was not in ascending `fixAt` order and was sorted here. */
+  readonly sorted: boolean
+}
+
+/**
+ * Judge a batch: sort it by `fixAt` (stable, so equal times keep the phone's order), then fold the
+ * fixes one by one with {@link applyLocationReport}, each against the newest one kept so far.
+ * A fix older than the stored one, or dated ahead of the hub clock, is counted and left out.
+ */
+export function planLocationBatch(
+  locations: readonly PersonalDeviceLocationReport[],
+  previous: LocationStatus | undefined,
+  now: number,
+): LocationBatchPlan {
+  const ordered = [...locations].sort((a, b) => a.fixAt - b.fixAt)
+  const sorted = ordered.some((fix, i) => fix !== locations[i])
+  const applied: LocationStatus[] = []
+  let stale = 0
+  let future = 0
+  let newest = previous
+  for (const report of ordered) {
+    const outcome = applyLocationReport(report, newest, now)
+    if (outcome.kind === 'stale') stale += 1
+    else if (outcome.kind === 'future') future += 1
+    else {
+      applied.push(outcome.status)
+      newest = outcome.status
+    }
+  }
+  return { applied, stale, future, sorted }
 }
 
 /** Battery slice from a report. A phone on its charger is `dc`; off it is `none` (D393: reported). */

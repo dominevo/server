@@ -70,7 +70,12 @@ function harness(mint: () => DeviceTokenMintResult = () => ({ status: 'ok', toke
         device.pairedWith = phoneId
         device.installationId = installationId
       },
-      applyReport: async () => ({ locationIgnored: null, newReadings: [] }),
+      applyReport: async () => ({
+        locationsIgnored: null,
+        locationsApplied: 0,
+        locationsSorted: false,
+        newReadings: [],
+      }),
     }
     devices.set(deviceId, device)
     owners.set(deviceId, userId)

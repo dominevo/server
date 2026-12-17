@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A phone can report a whole trail of location fixes in one report, and the device history records each fix at the time it was taken
+
 ## [0.1.26] - 2026-12-17
 
 ### Changed

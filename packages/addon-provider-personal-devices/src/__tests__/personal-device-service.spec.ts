@@ -102,9 +102,9 @@ function harness(): Harness {
           device.applied.push(report)
           device.lastReportAt = now
           return {
-            locationIgnored: device.ignoreLocation
-              ? { reason: 'stale', storedFixAt: 20, reportedFixAt: 10 }
-              : null,
+            locationsIgnored: device.ignoreLocation ? { stale: 2, future: 1 } : null,
+            locationsApplied: 4,
+            locationsSorted: false,
             newReadings: [],
           }
         },
@@ -409,6 +409,23 @@ describe('report', () => {
     expect(accepted.accepted).toBe(true)
   })
 
+  it('applies the spacing to a batch too: a trail is one report, not a way around the rule', async () => {
+    const h = harness()
+    const { deviceId } = await h.service.register({ ...registration('inst-a'), caller: alice })
+    const trail = [
+      { latitude: 1, longitude: 1, fixAt: T0 - 2 },
+      { latitude: 2, longitude: 2, fixAt: T0 - 1 },
+    ]
+    await h.service.report({ ...report(deviceId, 'inst-a', { locations: trail }), caller: alice })
+    h.clock.now += PERSONAL_DEVICE_MIN_REPORT_SPACING_MS - 1
+    const dropped = await h.service.report({
+      ...report(deviceId, 'inst-a', { locations: trail }),
+      caller: alice,
+    })
+    expect(dropped).toEqual({ accepted: false, reason: 'too-soon' })
+    expect(h.devices.get(deviceId)?.applied).toHaveLength(1)
+  })
+
   it('lets only one of two concurrent reports of a device through', async () => {
     const h = harness()
     const { deviceId } = await h.service.register({ ...registration('inst-a'), caller: alice })
@@ -420,17 +437,22 @@ describe('report', () => {
     expect(h.devices.get(deviceId)?.applied).toHaveLength(1)
   })
 
-  it('logs a location fix the device ignored as older than the stored one', async () => {
+  it('logs ONE line per report for the fixes the device ignored, with the counts', async () => {
     const h = harness()
     const { deviceId } = await h.service.register({ ...registration('inst-a'), caller: alice })
     const device = h.devices.get(deviceId)
     if (device === undefined) throw new Error('device not created')
     device.ignoreLocation = true
     await h.service.report({ ...report(deviceId, 'inst-a'), caller: alice })
-    expect(h.log.warn).toHaveBeenCalledWith(
-      expect.stringContaining('older'),
-      expect.objectContaining({ tags: { deviceId } }),
-    )
+    const lines = h.log.warn.mock.calls.filter(([message]) => String(message).includes('ignored'))
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toEqual([
+      expect.any(String),
+      expect.objectContaining({
+        tags: { deviceId },
+        meta: expect.objectContaining({ stale: 2, future: 1, applied: 4 }),
+      }),
+    ])
   })
 })
 

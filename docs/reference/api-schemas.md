@@ -2123,7 +2123,7 @@ Enum: `"invalid-range" \| "range-too-large" \| "series-not-found" \| "not-a-poin
 
 ### `DeviceHistoryRefusalReasonSchema`
 
-Enum: `"undeclared" \| "not-owner" \| "opted-out" \| "not-a-real-device" \| "rate" \| "ingest-mismatch" \| "out-of-range"`
+Enum: `"undeclared" \| "not-owner" \| "opted-out" \| "not-a-real-device" \| "rate" \| "ingest-mismatch" \| "out-of-range" \| "out-of-order"`
 
 ### `DeviceHistoryResolutionSchema`
 
@@ -7348,7 +7348,7 @@ Enum: `"group" \| "category"`
 - `deviceId`: `number`
 - `installationId`: `string`
 - `at`: `number`
-- `location?`: `PersonalDeviceLocationReportSchema`
+- `locations?`: `PersonalDeviceLocationReportSchema[]`
 - `battery?`: `PersonalDeviceBatteryReportSchema`
 - `network?`: `PersonalDeviceNetworkReportSchema`
 - `appState?`: `PersonalDeviceAppStateSchema`

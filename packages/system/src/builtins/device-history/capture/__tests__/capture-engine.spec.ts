@@ -227,3 +227,50 @@ describe('per-device opt-out', () => {
     expect(await rawOf(h, BATTERY, 1)).toHaveLength(1)
   })
 })
+
+describe('backfill: a trail recorded at the times it was observed (planning#1317)', () => {
+  const LAT = 'cap:location.latitude'
+  const fix = (latitude: number) => ({ latitude, longitude: 9, speed: null })
+
+  it('stamps each sample at its own time, not at the delivery', async () => {
+    h = await makeHarness({ devices: { 1: DeviceType.Sensor } })
+    const now = h.now()
+    const result = h.runtime.capture.backfill(
+      1,
+      'location',
+      [
+        { at: now - 600_000, slice: fix(45.0) },
+        { at: now - 300_000, slice: fix(45.01) },
+        { at: now - 100_000, slice: fix(45.02) },
+      ],
+      now,
+    )
+    await h.settle()
+    expect(result.refused).toEqual([])
+    expect((await rawOf(h, LAT, 1)).map((p) => [p.ts, p.value])).toEqual([
+      [now - 600_000, 45.0],
+      [now - 300_000, 45.01],
+      [now - 100_000, 45.02],
+    ])
+  })
+
+  it('refuses a sample dated ahead of the clock and one older than what is recorded', async () => {
+    h = await makeHarness({ devices: { 1: DeviceType.Sensor } })
+    const now = h.now()
+    h.runtime.capture.backfill(1, 'location', [{ at: now - 100_000, slice: fix(45.0) }], now)
+    const result = h.runtime.capture.backfill(
+      1,
+      'location',
+      [
+        { at: now - 200_000, slice: fix(46) },
+        { at: now + 60_000, slice: fix(47) },
+      ],
+      now,
+    )
+    await h.settle()
+    const reasons = result.refused.map((r) => r.reason)
+    expect(reasons).toContain('out-of-order')
+    expect(reasons).toContain('out-of-range')
+    expect((await rawOf(h, LAT, 1)).map((p) => p.value)).toEqual([45.0])
+  })
+})

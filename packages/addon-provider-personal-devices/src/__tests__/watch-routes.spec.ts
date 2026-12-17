@@ -215,7 +215,7 @@ describe('the watch-only planes', () => {
     const { deps, reported } = planeDeps({ 60: 'watch' }, { 60: 'alice' })
     const bad = response()
     await createWatchPlaneHandler('report', deps)(
-      request(AS_WATCH, { installationId: 'w', at: 5, location: { latitude: 1, longitude: 1, fixAt: 1 } }),
+      request(AS_WATCH, { installationId: 'w', at: 5, locations: [{ latitude: 1, longitude: 1, fixAt: 1 }] }),
       bad.res,
     )
     expect(bad.out.status).toBe(200)

@@ -386,7 +386,7 @@ export interface DeviceProxy {
   readonly coreBlocks: Pick<InferDeviceProxyCap<typeof coreBlocksCapability>, 'getCapLinks' | 'proposeRunningThreshold'>
   readonly deviceAdoption: Pick<InferDeviceProxyCap<typeof deviceAdoptionCapability>, 'getStatus'>
   readonly deviceExport: Pick<InferDeviceProxyCap<typeof deviceExportCapability>, 'getDeviceSettingsContribution' | 'getDeviceLiveContribution' | 'applyDeviceSettingsPatch'>
-  readonly deviceHistory: Pick<InferDeviceProxyCap<typeof deviceHistoryCapability>, 'listSeries' | 'query' | 'getDeviceEnabled' | 'setDeviceEnabled' | 'deleteSeriesRange'>
+  readonly deviceHistory: Pick<InferDeviceProxyCap<typeof deviceHistoryCapability>, 'listSeries' | 'query' | 'recordCapSamples' | 'getDeviceEnabled' | 'setDeviceEnabled' | 'deleteSeriesRange'>
   readonly deviceManager: Pick<InferDeviceProxyCap<typeof deviceManagerCapability>, 'loadConfig' | 'loadRuntimeState' | 'loadMeta' | 'setName' | 'setAlias' | 'setLocation' | 'setTags' | 'setType' | 'setIntegrationId' | 'setLinkDeviceId' | 'setOwner' | 'setPrimaryChildEntityId' | 'setChildLayout' | 'setPrimaryChildPreference' | 'setDisplay' | 'getWireableFields' | 'setRole' | 'applyInitialMeta' | 'setMetadata' | 'setIdentifiers' | 'setAttachedIdentifiers' | 'listIdentityLinks' | 'setDeviceArea' | 'setDisabled' | 'getDevice' | 'getLinkedDevices' | 'getStreamSources' | 'getConfigSchema' | 'getSettingsSchema' | 'updateConfig' | 'enable' | 'disable' | 'remove' | 'getDeviceUse' | 'getStreamProfileMap' | 'setStreamProfileMap' | 'probeStreams' | 'getBindings' | 'setWrapperActive' | 'getWrapperActivation' | 'getDeviceSettingsAggregate' | 'getDeviceLiveInfoAggregate' | 'getDeviceAggregate' | 'runDeviceAction' | 'updateDeviceField' | 'updateDeviceFieldsBatch' | 'testField' | 'getDeviceStatusAggregate'>
   readonly deviceState: Pick<InferDeviceProxyCap<typeof deviceStateCapability>, 'getSnapshot' | 'getCapSlice' | 'setCapSlice' | 'claimFields' | 'patchOwnedFields' | 'releaseClaim' | 'getNativeCapSlice'>
   readonly faceGallery: Pick<InferDeviceProxyCap<typeof faceGalleryCapability>, 'listRecentFaces' | 'getFaceByTrack'>
@@ -1368,6 +1368,7 @@ export function createDeviceProxy(
   const deviceHistoryInterface = {
     listSeries: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('deviceHistory', 'listSeries', 'query', input, undefined, options),
     query: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('deviceHistory', 'query', 'query', input, undefined, options),
+    recordCapSamples: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('deviceHistory', 'recordCapSamples', 'mutation', input, undefined, options),
     getDeviceEnabled: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('deviceHistory', 'getDeviceEnabled', 'query', input, undefined, options),
     setDeviceEnabled: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('deviceHistory', 'setDeviceEnabled', 'mutation', input, undefined, options),
     deleteSeriesRange: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('deviceHistory', 'deleteSeriesRange', 'mutation', input, undefined, options),

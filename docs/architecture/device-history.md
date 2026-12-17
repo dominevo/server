@@ -137,6 +137,18 @@ retention, or a bucket not aligned to 5 minutes).
 BEFORE the call returns, so a store failure reaches the producer, which
 re-queues (`BucketAccumulator` in `@dominevo/types/history`, D58).
 
+### Backfill: a cap field's trail at the times it was observed (D1194)
+
+A device that was out of reach delivers fixes it took earlier; stamped at delivery they would
+draw one jump. `recordCapSamples({ deviceId, capName, samples: [{ at, slice }] })` (admin tier,
+an addon's `ctx.api` call bypasses it) hands the capture engine cap slices with their own time.
+Each goes through the same rules as a live change (deadband, capture floor, change-only), applied
+oldest first, so a trail sampled finer than the floor is thinned. Refusals are counted per series:
+`out-of-range` (dated ahead of the hub clock) and `out-of-order` (older than the newest point the
+series already holds: a series never goes back, which is why the producer calls this BEFORE it
+moves the live state, whose event is stamped now). The result's `accepted` counts samples
+examined, not points stored.
+
 ## Per-series knobs: `rawRetentionDays` and `rollup`
 
 A `history` field may carry two optional knobs, on the FIELD (a series is one field;

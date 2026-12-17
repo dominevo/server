@@ -21,6 +21,7 @@
 import {
   type CapabilityHistoryField,
   type CapabilityHistoryItems,
+  type DeviceHistoryRefusalReason,
   type DeviceHistorySubject,
   type DeviceType,
   type IScopedLogger,
@@ -142,6 +143,37 @@ export type SnapshotMap = Readonly<
   Record<string, Readonly<Record<string, Readonly<Record<string, unknown>>>>>
 >
 
+export interface BackfillSample {
+  readonly at: number
+  readonly slice: Readonly<Record<string, unknown>>
+}
+
+export interface BackfillResult {
+  readonly accepted: number
+  readonly refused: readonly {
+    key: string
+    reason: DeviceHistoryRefusalReason
+    count: number
+  }[]
+}
+
+class RefusalTally {
+  private readonly counts = new Map<
+    string,
+    { key: string; reason: DeviceHistoryRefusalReason; count: number }
+  >()
+
+  add(key: string, reason: DeviceHistoryRefusalReason, count: number): void {
+    const entry = this.counts.get(`${key}|${reason}`)
+    if (entry === undefined) this.counts.set(`${key}|${reason}`, { key, reason, count })
+    else entry.count += count
+  }
+
+  list(): BackfillResult['refused'] {
+    return [...this.counts.values()]
+  }
+}
+
 export interface CaptureEngineDeps {
   readonly catalog: HistoryCatalog
   readonly itemCatalog: HistoryItemCatalog
@@ -159,6 +191,8 @@ export class CaptureEngine {
   private readonly recorded = new Map<string, RecordedState>()
   private readonly pending = new Map<string, PendingPoint>()
   private readonly parked = new Map<number, Map<string, ParkedSlice>>()
+  /** Set only while {@link backfill} runs (synchronously): the refusals it collects, by series. */
+  private backfilling: RefusalTally | null = null
 
   constructor(private readonly deps: CaptureEngineDeps) {}
 
@@ -203,6 +237,44 @@ export class CaptureEngine {
       return
     }
     this.captureSlice(deviceId, type, capName, slice, at, false)
+  }
+
+  /**
+   * A trail observed earlier (planning#1317): each sample goes through the live capture rules,
+   * stamped at its own `at`. A sample is never recorded before the newest point its series
+   * already holds (`out-of-order`: a series never goes back, and the live path stamps with the
+   * clock), nor ahead of `now` (`out-of-range`). Samples are applied oldest first.
+   */
+  backfill(
+    deviceId: number,
+    capName: string,
+    samples: readonly BackfillSample[],
+    now: number,
+  ): BackfillResult {
+    const refusals = new RefusalTally()
+    const type = this.deps.directory.typeOf(deviceId)
+    const optedOut = this.deps.optedOut().has(deviceId)
+    if (optedOut || type === undefined || !isRealDeviceType(type)) {
+      const reason = optedOut ? 'opted-out' : 'not-a-real-device'
+      this.deps.counters.skip(reason, samples.length)
+      refusals.add(`cap:${capName}`, reason, samples.length)
+      return { accepted: 0, refused: refusals.list() }
+    }
+    this.backfilling = refusals
+    let accepted = 0
+    try {
+      for (const sample of [...samples].sort((x, y) => x.at - y.at)) {
+        if (sample.at > now) {
+          refusals.add(`cap:${capName}`, 'out-of-range', 1)
+          continue
+        }
+        accepted += 1
+        this.captureSlice(deviceId, type, capName, sample.slice, sample.at, false)
+      }
+    } finally {
+      this.backfilling = null
+    }
+    return { accepted, refused: refusals.list() }
   }
 
   /** Every catalogued field and keyed item of one cap slice, for a real device. */
@@ -305,6 +377,11 @@ export class CaptureEngine {
   ): void {
     const subject: DeviceHistorySubject = { kind: 'device', deviceId }
     const identity = identityOf(key, `d:${deviceId}`, scope)
+    const newest = this.recorded.get(identity)
+    if (this.backfilling !== null && newest !== undefined && at < newest.ts) {
+      this.backfilling.add(key, 'out-of-order', 1)
+      return
+    }
     const decision = decideCapture(spec, this.recorded.get(identity) ?? null, value, at, {
       ignoreFloor: reconciling,
     })

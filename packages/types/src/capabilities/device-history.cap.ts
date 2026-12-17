@@ -58,6 +58,8 @@ export const DeviceHistoryRefusalReasonSchema = z.enum([
   'ingest-mismatch',
   /** A timestamp in the future, older than the raw retention, or a bucket not aligned to 5 minutes. */
   'out-of-range',
+  /** A backfilled sample older than the newest point already recorded for that series. */
+  'out-of-order',
 ])
 export type DeviceHistoryRefusalReason = z.infer<typeof DeviceHistoryRefusalReasonSchema>
 
@@ -273,7 +275,10 @@ const RangeDeleteResultSchema = z.discriminatedUnion('ok', [
     rows: TierRowsSchema,
     rewritten: RollupRowsSchema.nullable(),
   }),
-  z.object({ ok: z.literal(false), reason: DeviceHistoryRangeDeleteRefusalSchema }),
+  z.object({
+    ok: z.literal(false),
+    reason: DeviceHistoryRangeDeleteRefusalSchema,
+  }),
 ])
 export type DeviceHistoryRangeDeleteResult = z.infer<typeof RangeDeleteResultSchema>
 
@@ -413,6 +418,33 @@ export const deviceHistoryCapability = {
             }),
           )
           .max(5000),
+      }),
+      IngestResultSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+
+    /**
+     * Backfill a CAPABILITY field's trail at the times it was observed (planning#1317): a device
+     * that was out of reach delivers fixes it took earlier, and the history must hold them at
+     * THEIR time, not at the delivery. Each sample is a cap slice and goes through the same capture
+     * rules as a live change (deadband, floor, change-only); the refusal key is the series key.
+     * Only the owner of the device's cap calls it (the addon that hosts the device). A sample dated
+     * ahead of the hub clock is `out-of-range`; one older than the
+     * newest point already recorded for its series is `out-of-order` (a series never goes back).
+     */
+    recordCapSamples: method(
+      z.object({
+        deviceId: z.number().int().positive(),
+        capName: z.string().min(1),
+        samples: z
+          .array(
+            z.object({
+              at: z.number(),
+              slice: z.record(z.string(), z.unknown()),
+            }),
+          )
+          .min(1)
+          .max(500),
       }),
       IngestResultSchema,
       { kind: 'mutation', auth: 'admin' },
