@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-17
+
 ### Changed
 
 - The media-player status now carries a content id and an idle reason (both always empty for an Echo)
