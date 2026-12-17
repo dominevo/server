@@ -627,7 +627,7 @@ built-in `core:*` entries, an addon adds `<addonId>:<name>` as pure data, and
 the reader dedupes by id with built-ins first. `insertComponent` / `moveGroup`
 / `removeGroup` / `ungroup` (`@dominevo/types`) are the one set of edits.
 
-### Media-player keys and the HomeKit Television (D1196)
+### Media-player keys and the HomeKit Television (D1198)
 
 `media-player.sendKey` takes a key that is a remote role from `REMOTE_KNOWN_ROLES`
 (the colour roles included, and `custom:<key>`). There is no second key list. It

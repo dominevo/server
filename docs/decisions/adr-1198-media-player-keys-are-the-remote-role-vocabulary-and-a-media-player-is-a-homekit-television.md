@@ -1,5 +1,5 @@
 ---
-id: D1196
+id: D1198
 title: Media-player keys are the remote role vocabulary, and a media player is a HomeKit Television
 status: accepted
 date: 2026-12-17
