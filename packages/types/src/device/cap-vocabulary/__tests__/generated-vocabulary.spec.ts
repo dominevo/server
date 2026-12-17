@@ -112,6 +112,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'node-streams',
   // planning#1042 (D1174): notification buckets, a shared push target.
   'notification-buckets',
+  // planning#1282 (D1189): device tiles, the hero projected as small cards.
+  'device-tiles',
   'weather-station',
   'error',
   'tags',
