@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1803 of 1818 methods.
+ * Coverage: 1802 of 1818 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -187,7 +187,6 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "cameraPipelineConfig.getDeviceSettingsContribution": "The settings form this capability contributes to a device's Config tab, with current values; null when none.",
   "cameraStreams.getBrokerStreams": "List the camera's profile slots and the streams assigned to them.",
   "cameraStreams.getCameraStreams": "List the streams a camera publishes.",
-  "cameraStreams.getJpegLiveGrant": "Mint a signed, expiring link to a camera's JPEG live picture (device, slot, width, fps). The link is served by the stream-broker addon's jpeg data plane; the picture is produced by ONE shared, refcounted ffmpeg child per (device, slot, width, fps) and released when the last poller goes idle.",
   "cameraStreams.getProfileRtspEntries": "Per-device PROFILE RTSP restream entries — one per ASSIGNED profile slot (high/mid/low). Each entry's url is a profile-keyed broker restream that aliases the profile's assigned source broker, so HAP / Alexa / recording / WebRTC all converge on the broker's single on-demand pull for that profile. This is the supported exporter-facing surface; the raw getRtspEntries is live-view only. Returns [] for a device with no assigned profiles (cold-start before first publish).",
   "cameraStreams.getRtspEntries": "Per-device RAW RTSP restream entries — one per published camStream that has RTSP restream enabled (native:main, rtsp:sub, …).",
   "cameraStreams.pickStream": "\"Best source stream for these decode constraints\". Returns the camStreamId the caller should dial (or null when no stream matches). See PickStreamRequirementsSchema for the filter shape and PickStreamPreferencesSchema for the ranking inputs.",
@@ -1589,7 +1588,6 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "streamBroker.getDeviceAudioMute": "── Per-device audio-plane policy (D83) ───────────────────────────",
   "streamBroker.getDeviceLiveContribution": "The live controls and readouts this capability contributes to a device's detail page; null when none.",
   "streamBroker.getDeviceSettingsContribution": "The settings form this capability contributes to a device's Config tab, with current values; null when none.",
-  "streamBroker.getLiveViewerCounts": "People watching each camera LIVE right now, for every camera at once — cheap enough to poll (a walk of the live session maps, no I/O).",
   "streamBroker.getPreBufferInfo": "Report the configured pre-buffer length and what the broker currently holds.",
   "streamBroker.getRtspEntry": "LEGACY / observability. Resolves one broker's restream entry. Prefer {@link getStreamWithCodec} for programmatic CONSUMPTION so the read is demand-counted and rides the single source dial.",
   "streamBroker.getRtspPort": "The port the broker's RTSP re-stream server listens on.",
@@ -1601,6 +1599,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "streamBroker.listAllProfileSlots": "List every camera profile slot and the stream assigned to it.",
   "streamBroker.listClients": "List the clients currently attached to one stream broker, per channel.",
   "streamBroker.listRecentWebrtcConnectFailures": "The WebRTC sessions that ended without connecting in the last minutes, newest first, each with its cause and client position. Bounded (the hub keeps the last few minutes and a fixed count), so an empty list means \"none recently\", not \"never\". While the provider's WebRTC server is not running the call throws instead of answering an empty list, so an unread state never looks like an all-clear. role: 'baseline' is deliberate: the same exposure class as getLiveViewerCounts (a camera id and a closed cause, no address, no client identity). It covers the sessions THIS provider serves. The answer to \"why does live view not play from outside my LAN\".",
+  "streamBroker.offerJpegRelay": "The node that holds a camera's source cuts its JPEG picture and OFFERS it to the hub as a node stream (D1172), so a watch of an agent-owned camera pulls small frames, never the video. The node acquires the picture first — a refusal (a sleeping battery camera, no source, the ffmpeg budget) is the reply, named — and the offer is opened by the hub's own broker through ctx.nodeStreams.open. Frames are length-prefixed JPEGs, the latest only; a frame the link has not drained is dropped, never queued.",
   "streamBroker.previewDerivedEncode": "The effective encode a derived-stream profile WOULD run with, computed by the same function the broker uses when it starts the encode, against the source params the broker has already probed for deviceId. Lets an editor show the final geometry, fps, bitrate and ffmpeg argv live while the operator edits. source defaults to the high profile slot. { kind: 'no-source' } when nothing has been probed yet — never a guess.",
   "streamBroker.probeStream": "Force a one-shot probe of a single source stream: transiently dial the broker (a warmup consumer), capture a fresh BrokerStats snapshot for the per-stream \"Probed\" settings field, then release. Wakes a suspended (incl. battery) stream for a few seconds. summary is the rendered probed-values string; probed is false if the stream never reached streaming within the timeout.",
   "streamBroker.produceEventMedia": "THE production point for event media — one window, every container.",
