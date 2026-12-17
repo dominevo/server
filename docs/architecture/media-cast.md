@@ -41,8 +41,17 @@ feature. `listTargets` returns exactly those devices.
    Taken-over and load-failed sessions write nothing. Each write logs
    `media-cast progress written`.
 
-`audioTrackIndex` is the ordinal among the file's audio streams (0 is the
-first audio stream), not the container's stream index.
+Track selection does not exist yet: the receiver plays the file's default-flagged
+audio stream, else the first, and the delivery check judges that stream.
+`audioTrackIndex` is the ordinal among the file's audio streams (0 is the first
+audio stream), not the container's stream index, and is accepted only when it
+names that played stream; any other is refused `audio-track`. A start that asks
+for no track passes none to the receiver.
+
+When `start` takes over a receiver held by another session of this hub
+(`takeOver`), the old session ends `taken-over` with a final progress write for
+its own user, at the last position the receiver reported for the old link. A
+take-over by foreign playback writes nothing.
 
 ## Origin rule
 
@@ -62,8 +71,15 @@ receiver).
 `CastRefusal` values returned by `start`:
 
 - `unknown-probe` — the file has not been probed.
-- `container` — only mp4 and webm play directly.
+- `container` — only mp4 plays directly. webm is refused too (the probe reads
+  "matroska,webm" as mkv, so it never reaches the check) until slice 1b remuxes it.
 - `video-codec`, `audio-codec`, `resolution` — the receiver cannot play the stream.
+  An HDR video stream on a receiver that does not take HDR is `video-codec`; an
+  unknown HDR is not refused.
+- `audio-track` — `audioTrackIndex` names an audio stream other than the one the
+  receiver plays.
+- `receiver-unavailable` — the receiver is not connected; nothing was sent and no
+  session was created. Any other `playMedia` failure is logged and rethrown.
 - `busy` — the receiver holds another session or another app, unless `takeOver` is true.
 - `not-found` — unknown item, or the device is not a cast target.
 - `no-lan-origin` — see the origin rule.
@@ -75,7 +91,7 @@ Transcoding and remuxing for the refused formats are later slices (see Next slic
 | Reason | When |
 | --- | --- |
 | `stopped` | the viewer stopped the cast |
-| `finished` | the receiver went idle after playing at 90 % or more |
+| `finished` | the receiver went idle with `idleReason` finished after showing the session's own link, or went idle after playing at 90 % or more. The final write uses the duration as the position when the receiver said finished |
 | `taken-over` | another link or another app took the receiver |
 | `receiver-gone` | the receiver was off or unreadable for 60 s |
 | `link-expired` | the signed link expired |
@@ -92,6 +108,20 @@ silently and writes no progress, so no ghost writes are left behind.
 - Reconnect backoff starts at 2 s and doubles up to 60 s. A receiver unreachable
   for 60 s is marked off.
 - The address is re-resolved from discovery hits when the receiver moves.
+- A stock receiver speaks only on a state change or when asked, so while a media
+  session plays the connection sends a media GET_STATUS to the app every 5 s;
+  the slice's position advances from those answers. `positionUpdatedAt` is the
+  time the receiver reported the position (null with no position, unchanged by a
+  volume-only status). A later status that leaves out `media` keeps the known
+  content id and duration of the same media session.
+- The receiver's `idleReason` maps to the slice's `idleReason` (`finished`,
+  `stopped`, `error`, `interrupted`); it is set only while the player is idle.
+- A reconnect to a receiver whose stock media app is running CONNECTs to the app
+  and asks for its media status, so the session, the content id and play, pause,
+  seek and stop work again. Until that status arrives the previous slice stands
+  (volume follows), or `on` when there is none: a reconnect never reads idle and
+  never ends a cast session. `connectNow` is a no-op while a link is open or
+  connecting.
 - Enable and disable follow the `DeviceEnabled` and `DeviceDisabled` events live.
 
 ## Next slices
