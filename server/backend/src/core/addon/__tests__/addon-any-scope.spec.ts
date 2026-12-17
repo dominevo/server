@@ -52,7 +52,7 @@ function build(): AddonPackageService {
     stubOf(LoggingService, { createLogger: () => logger() }),
     stubOf(EventBusService, { emit: noop }),
     stubOf(ConfigService, { emit: noop }),
-    stubOf(AddonRegistryService, { emit: noop }),
+    stubOf(AddonRegistryService, { emit: noop, listAddons: () => [] }),
     stubOf(NotificationServiceWrapper, { emit: noop }),
     stubOf(ToastServiceWrapper, { emit: noop }),
     undefined,

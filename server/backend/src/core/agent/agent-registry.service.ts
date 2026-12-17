@@ -1,10 +1,10 @@
-import { randomUUID } from 'node:crypto'
-import * as os from 'node:os'
+import { randomUUID } from "node:crypto";
+import * as os from "node:os";
 import {
   callWithServiceDiscovery,
   getProcessAgentHttpsNames,
   localSupportedPythonRuntimes,
-} from '@dominevo/server/system'
+} from "@dominevo/server/system";
 import type {
   AgentCapability,
   AgentListItem,
@@ -13,12 +13,16 @@ import type {
   IScopedLogger,
   NodeDirectory,
   NodeLiveness,
-} from '@dominevo/types'
-import { type AddonPlacement, EventCategory, resolveAddonPlacement } from '@dominevo/types'
-import type { AddonRegistryService } from '../addon/addon-registry.service'
-import { CapabilityService } from '../capability/capability.service'
-import { EventBusService } from '../events/event-bus.service'
-import { MoleculerService } from '../moleculer/moleculer.service'
+} from "@dominevo/types";
+import {
+  type AddonPlacement,
+  EventCategory,
+  resolveAddonPlacement,
+} from "@dominevo/types";
+import type { AddonRegistryService } from "../addon/addon-registry.service";
+import { CapabilityService } from "../capability/capability.service";
+import { EventBusService } from "../events/event-bus.service";
+import { MoleculerService } from "../moleculer/moleculer.service";
 import {
   BackfillAttemptTracker,
   type BackfillFailureRecord,
@@ -30,32 +34,40 @@ import {
   MAX_BACKFILL_ATTEMPTS,
   type NodePackageEntry,
   triggerMayDeliver,
-} from './agent-addon-backfill'
+} from "./agent-addon-backfill";
 import {
   AGENT_TRACKED_PACKAGES,
   computeDesiredSet,
   diffNodeAgainstDesired,
   type ConvergencePlan,
   type HubPackageFact,
-} from './agent-desired-set'
-import { AgentDeliveryLedger } from './agent-delivery-ledger'
-import { splitByNodeRequirements, type RequiresOf } from './delivery-requirements'
-import { agentOfflineData, nodeDisplayName } from './agent-liveness-event'
-import { ClusterNodeHistoryMirror } from './cluster-node-history-mirror'
+} from "./agent-desired-set";
+import { AgentDeliveryLedger } from "./agent-delivery-ledger";
+import {
+  splitByNodeRequirements,
+  type RequiresOf,
+} from "./delivery-requirements";
+import { agentOfflineData, nodeDisplayName } from "./agent-liveness-event";
+import { ClusterNodeHistoryMirror } from "./cluster-node-history-mirror";
+import {
+  CLOSURE_CARRIER_PACKAGE,
+  foldedLeftoverReason,
+  foldedPackagesOfRoster,
+} from "../../folded-package";
 import type {
   ClusterNodeDescriptor,
   ClusterNodeHistoryStore,
   ForgetHistoryOutcome,
   PersistedClusterNode,
-} from './cluster-node-history-store'
-import { toNodeDirectory } from './node-directory'
+} from "./cluster-node-history-store";
+import { toNodeDirectory } from "./node-directory";
 
 /** What forgetting a node did to its mesh certificates. */
 export type NodeCertificateRevocation =
-  | { readonly outcome: 'not-attempted' }
-  | { readonly outcome: 'revoked'; readonly serials: string[] }
-  | { readonly outcome: 'registry-unavailable' }
-  | { readonly outcome: 'failed'; readonly error: string }
+  | { readonly outcome: "not-attempted" }
+  | { readonly outcome: "revoked"; readonly serials: string[] }
+  | { readonly outcome: "registry-unavailable" }
+  | { readonly outcome: "failed"; readonly error: string };
 
 /**
  * Revokes every certificate issued to `nodeId` and cuts its sockets. Resolves to the serials put
@@ -64,21 +76,21 @@ export type NodeCertificateRevocation =
 export type NodeCertificateRevoker = (
   nodeId: string,
   reason: string,
-) => Promise<readonly string[] | null>
+) => Promise<readonly string[] | null>;
 
 /** The reason recorded on a certificate revoked because its node was forgotten. */
-export const FORGOTTEN_NODE_REVOCATION_REASON = 'forgotten'
+export const FORGOTTEN_NODE_REVOCATION_REASON = "forgotten";
 
 function describeRevocation(revocation: NodeCertificateRevocation): string {
   switch (revocation.outcome) {
-    case 'not-attempted':
-      return ''
-    case 'revoked':
-      return ` ${revocation.serials.length} certificate(s) revoked - the node must be paired again.`
-    case 'registry-unavailable':
-      return ' Its certificates were NOT revoked (the certificate registry is not loaded) - it can still reconnect.'
-    case 'failed':
-      return ` Its certificates were NOT revoked (${revocation.error}) - it can still reconnect.`
+    case "not-attempted":
+      return "";
+    case "revoked":
+      return ` ${revocation.serials.length} certificate(s) revoked - the node must be paired again.`;
+    case "registry-unavailable":
+      return " Its certificates were NOT revoked (the certificate registry is not loaded) - it can still reconnect.";
+    case "failed":
+      return ` Its certificates were NOT revoked (${revocation.error}) - it can still reconnect.`;
   }
 }
 
@@ -94,10 +106,10 @@ function describeRevocation(revocation: NodeCertificateRevocation): string {
 export class ForgetRefusedError extends Error {
   constructor(
     readonly nodeId: string,
-    readonly reason: 'hub',
+    readonly reason: "hub",
   ) {
-    super(`The ${reason} cannot be forgotten`)
-    this.name = 'ForgetRefusedError'
+    super(`The ${reason} cannot be forgotten`);
+    this.name = "ForgetRefusedError";
   }
 }
 
@@ -107,34 +119,36 @@ export interface ForgetClusterNodeResult {
    * valid walks back in on its next boot, so this is reported separately: `registry-unavailable`
    * and `failed` mean the certificates were NOT revoked (never "0 revoked", D393).
    */
-  readonly certificates: NodeCertificateRevocation
+  readonly certificates: NodeCertificateRevocation;
   /** True when at least one source of the node's topology row was purged. */
-  readonly forgotten: boolean
+  readonly forgotten: boolean;
   /** The durable history row existed and is gone. */
-  readonly historyRemoved: boolean
+  readonly historyRemoved: boolean;
   /** The Moleculer node-catalog entry existed and is gone. */
-  readonly registryRemoved: boolean
+  readonly registryRemoved: boolean;
   /** The node is STILL in Moleculer's catalog after the attempt. */
-  readonly stillListed: boolean
+  readonly stillListed: boolean;
   /** One operator-grade sentence naming what happened. */
-  readonly message: string
+  readonly message: string;
 }
 
 /** The slice of Moleculer's registry this service touches — one boundary type. */
 interface NodeCatalogRegistryLike {
-  readonly getNodeList?: (opts: { readonly onlyAvailable: boolean }) => readonly {
-    readonly id: string
-    readonly available?: boolean
-    readonly hostname?: string | null
-  }[]
+  readonly getNodeList?: (opts: {
+    readonly onlyAvailable: boolean;
+  }) => readonly {
+    readonly id: string;
+    readonly available?: boolean;
+    readonly hostname?: string | null;
+  }[];
   readonly nodes?: {
-    readonly delete?: (id: string) => boolean
+    readonly delete?: (id: string) => boolean;
     /**
      * Moleculer's `NodeCatalog.disconnected`: marks an AVAILABLE node unavailable, unregisters its
      * services and rejects the requests still waiting on it. A no-op for a node already offline.
      */
-    readonly disconnected?: (id: string, isUnexpected: boolean) => void
-  }
+    readonly disconnected?: (id: string, isUnexpected: boolean) => void;
+  };
 }
 
 /** Turn a forget outcome into the sentence the operator reads. */
@@ -144,21 +158,25 @@ function describeForgetOutcome(
   registryRemoved: boolean,
   stillListed: boolean,
 ): string {
-  const parts: string[] = []
-  if (history === 'removed') parts.push('history row removed')
-  else if (history === 'not-found') parts.push('no history row to remove')
-  else if (history === 'store-unavailable')
-    parts.push('history store unavailable — row fate unknown')
-  else parts.push('history removal failed')
-  parts.push(registryRemoved ? 'cluster registry entry removed' : 'no cluster registry entry')
+  const parts: string[] = [];
+  if (history === "removed") parts.push("history row removed");
+  else if (history === "not-found") parts.push("no history row to remove");
+  else if (history === "store-unavailable")
+    parts.push("history store unavailable — row fate unknown");
+  else parts.push("history removal failed");
+  parts.push(
+    registryRemoved
+      ? "cluster registry entry removed"
+      : "no cluster registry entry",
+  );
   if (stillListed) {
-    return `${nodeId}: ${parts.join('; ')} — but the node is STILL in the cluster registry and will keep appearing.`
+    return `${nodeId}: ${parts.join("; ")} — but the node is STILL in the cluster registry and will keep appearing.`;
   }
-  return `${nodeId}: ${parts.join('; ')}.`
+  return `${nodeId}: ${parts.join("; ")}.`;
 }
 
 /** Per-call timeout for `$agent.*` RPC during reconciliation. */
-const AGENT_RECONCILE_RPC_TIMEOUT_MS = 8_000
+const AGENT_RECONCILE_RPC_TIMEOUT_MS = 8_000;
 
 /**
  * Timeout for a back-fill `$agent.deploy` / `$agent.reload`. Generous on
@@ -168,7 +186,7 @@ const AGENT_RECONCILE_RPC_TIMEOUT_MS = 8_000
  * and a timeout here aborts the call even though the deploy already landed.
  * Matches the `addons.updatePackage` agent path.
  */
-export const AGENT_BACKFILL_RPC_TIMEOUT_MS = 300_000
+export const AGENT_BACKFILL_RPC_TIMEOUT_MS = 300_000;
 
 /**
  * Package name of the system/infrastructure builtins. Addons shipped in
@@ -197,10 +215,10 @@ export const AGENT_BACKFILL_RPC_TIMEOUT_MS = 300_000
  * registry service — the reconcile only needs the agent-only addon names to
  * skip them, so a small local set keeps the two concerns decoupled.
  */
-const AGENT_BOOTSTRAP_PACKAGES: ReadonlySet<string> = new Set([
-  '@dominevo/server',
-  '@dominevo/addon-agent-ui',
-])
+export const AGENT_BOOTSTRAP_PACKAGES: ReadonlySet<string> = new Set([
+  "@dominevo/server",
+  "@dominevo/addon-agent-ui",
+]);
 
 /**
  * What the CONVERGENCE never manages (D982): only the framework carrier. The
@@ -208,43 +226,53 @@ const AGENT_BOOTSTRAP_PACKAGES: ReadonlySet<string> = new Set([
  * and keeps it at the hub's version — though the stale sweep above still never
  * undeploys it as "not installed on the hub".
  */
-const CONVERGENCE_BOOTSTRAP: ReadonlySet<string> = new Set(['@dominevo/server'])
+const CONVERGENCE_BOOTSTRAP: ReadonlySet<string> = new Set([
+  "@dominevo/server",
+]);
 
 /** The fixed schedule of the convergence round over every online node (D982). */
-export const ADDON_CONVERGENCE_INTERVAL_MS = 10 * 60_000
+export const ADDON_CONVERGENCE_INTERVAL_MS = 10 * 60_000;
 
 /** Settings key: `true` (the default) logs the convergence plan and applies nothing. */
-export const ADDON_CONVERGENCE_DRY_RUN_KEY = 'addons.convergence.dryRun'
+export const ADDON_CONVERGENCE_DRY_RUN_KEY = "addons.convergence.dryRun";
 
 /** How long a resolved registry version of a tracked package is reused. */
-const TRACKED_VERSION_TTL_MS = 5 * 60_000
+const TRACKED_VERSION_TTL_MS = 5 * 60_000;
 
 /** Resolves the registry version the hub follows for an agent-only tracked package. */
-export type TrackedVersionResolver = (packageName: string) => Promise<string | null>
+export type TrackedVersionResolver = (
+  packageName: string,
+) => Promise<string | null>;
 
 /** Shape of one addon entry in the `$agent.status` response. */
 interface AgentStatusAddon {
-  readonly id: string
-  readonly status?: string
-  readonly version?: string
-  readonly packageName?: string
+  readonly id: string;
+  readonly status?: string;
+  readonly version?: string;
+  readonly packageName?: string;
 }
 
 /** Derive the package roster (name → version) from a node's addon list. */
-function rosterFromAddons(addons: readonly AgentStatusAddon[]): readonly NodePackageEntry[] {
-  const byName = new Map<string, NodePackageEntry>()
+function rosterFromAddons(
+  addons: readonly AgentStatusAddon[],
+): readonly NodePackageEntry[] {
+  const byName = new Map<string, NodePackageEntry>();
   for (const addon of addons) {
-    if (addon.packageName === undefined || addon.packageName.length === 0) continue
-    const existing = byName.get(addon.packageName)
+    if (addon.packageName === undefined || addon.packageName.length === 0)
+      continue;
+    const existing = byName.get(addon.packageName);
     // Prefer an entry that carries a version — sibling addons of one package
     // report the same package version, but a degraded one may omit it.
-    if (existing !== undefined && existing.version !== null) continue
+    if (existing !== undefined && existing.version !== null) continue;
     byName.set(addon.packageName, {
       name: addon.packageName,
-      version: addon.version !== undefined && addon.version.length > 0 ? addon.version : null,
-    })
+      version:
+        addon.version !== undefined && addon.version.length > 0
+          ? addon.version
+          : null,
+    });
   }
-  return [...byName.values()]
+  return [...byName.values()];
 }
 
 /**
@@ -258,23 +286,26 @@ interface ReconcileBrokerLike {
     action: string,
     params?: Record<string, unknown>,
     options?: { nodeID?: string; timeout?: number },
-  ): Promise<unknown>
-  waitForServices(services: string[], timeout?: number): Promise<unknown>
+  ): Promise<unknown>;
+  waitForServices(services: string[], timeout?: number): Promise<unknown>;
   localBus: {
-    on(event: string, handler: (payload: { node: { id: string } }) => void): void
-  }
+    on(
+      event: string,
+      handler: (payload: { node: { id: string } }) => void,
+    ): void;
+  };
   /**
    * The node catalog hangs off the same broker, so it comes through the same
    * documented cast. It was briefly given a second one of its own; two casts
    * of one object are two chances to describe it differently.
    */
-  readonly registry?: NodeCatalogRegistryLike
+  readonly registry?: NodeCatalogRegistryLike;
 }
 
 /** Registry-node subset the liveness mapper consumes (moleculer `Node`). */
 interface RegistryNodeSnapshot {
-  readonly id: string
-  readonly available: boolean
+  readonly id: string;
+  readonly available: boolean;
 }
 
 /**
@@ -282,19 +313,21 @@ interface RegistryNodeSnapshot {
  * Child runner ids (`hub/foo`, `agent/bar`) are processes, not cluster
  * nodes — excluded, same rule as `listNodes()` / `classifyNode`.
  */
-export function toNodeLiveness(nodes: readonly RegistryNodeSnapshot[]): readonly NodeLiveness[] {
+export function toNodeLiveness(
+  nodes: readonly RegistryNodeSnapshot[],
+): readonly NodeLiveness[] {
   return (
     nodes
       // A Moleculer registry can transiently hold a malformed entry with no id
       // (seen live 2026-07-16 after agent churn): guard it or every consumer of
       // this projection 500s on `undefined.includes`.
-      .filter((node) => typeof node.id === 'string' && !node.id.includes('/'))
+      .filter((node) => typeof node.id === "string" && !node.id.includes("/"))
       .map((node) => ({
         id: node.id,
-        isHub: node.id === 'hub',
+        isHub: node.id === "hub",
         isOnline: node.available,
       }))
-  )
+  );
 }
 
 /**
@@ -308,8 +341,8 @@ export function toDescriptor(entry: AgentListItem): ClusterNodeDescriptor {
     id: entry.info.id,
     name: entry.info.name,
     hostname: entry.info.hostname ?? entry.info.id,
-    platform: entry.info.platform ?? 'unknown',
-    arch: entry.info.arch ?? 'unknown',
+    platform: entry.info.platform ?? "unknown",
+    arch: entry.info.arch ?? "unknown",
     cpuModel: entry.info.cpuModel ?? null,
     cpuCores: entry.info.cpuCores ?? 0,
     memoryMB: entry.info.memoryMB ?? 0,
@@ -317,7 +350,7 @@ export function toDescriptor(entry: AgentListItem): ClusterNodeDescriptor {
     isHub: entry.isHub,
     localIps: [...(entry.localIps ?? [])],
     addonIds: [...(entry.agentAddons ?? [])],
-  }
+  };
 }
 
 /**
@@ -328,21 +361,21 @@ export function toDescriptor(entry: AgentListItem): ClusterNodeDescriptor {
 function toSubProcess(p: Record<string, unknown>): Record<string, unknown> {
   return {
     pid: (p.pid as number) ?? 0,
-    name: (p.name as string) ?? '',
-    command: 'moleculer-service',
-    state: (p.state as 'running' | 'stopped' | 'crashed') ?? 'running',
+    name: (p.name as string) ?? "",
+    command: "moleculer-service",
+    state: (p.state as "running" | "stopped" | "crashed") ?? "running",
     cpuPercent: (p.cpuPercent as number) ?? 0,
     memoryRss: (p.memoryRss as number) ?? 0,
     uptimeSeconds: (p.uptimeSeconds as number) ?? 0,
     addonIds: (p.addonIds as readonly string[] | undefined) ?? [],
     groupId: (p.groupId as string | undefined) ?? null,
-  }
+  };
 }
 
 export class AgentRegistryService {
   // Role assignments: key = `${cameraId}:${role}`
-  private readonly assignments: Map<string, CameraRoleAssignment> = new Map()
-  private readonly bootTimestamp = Date.now()
+  private readonly assignments: Map<string, CameraRoleAssignment> = new Map();
+  private readonly bootTimestamp = Date.now();
 
   /**
    * Hub addon registry — the source of truth for which addons are
@@ -351,7 +384,7 @@ export class AgentRegistryService {
    * `AddonRegistryService` is built AFTER this service in the boot
    * order (see `manual-boot.ts`).
    */
-  private addonRegistry: AddonRegistryService | null = null
+  private addonRegistry: AddonRegistryService | null = null;
 
   /**
    * Durable, routing-blind offline-node history (A1). Separate from
@@ -359,13 +392,13 @@ export class AgentRegistryService {
    * post-construction from manual-boot so the 3-arg constructor (and its unit
    * fakes) stay untouched; a null store means "history disabled" (best-effort).
    */
-  private historyStore: ClusterNodeHistoryStore | null = null
+  private historyStore: ClusterNodeHistoryStore | null = null;
 
   /**
    * The history as last read successfully — fed by every topology pass
    * (`getClusterNodeHistory`), served to `nodes.directory` (D637).
    */
-  private historyMirror: ClusterNodeHistoryMirror | null = null
+  private historyMirror: ClusterNodeHistoryMirror | null = null;
 
   /**
    * Scoped logger, wired post-construction from `manual-boot` for the same
@@ -373,7 +406,7 @@ export class AgentRegistryService {
    * 3-arg constructor and its unit fakes stay untouched). `null` in fakes —
    * every use is optional-chained, so a fake never has to grow a logger.
    */
-  private logger: IScopedLogger | null = null
+  private logger: IScopedLogger | null = null;
 
   /**
    * Side-effecting half of the addon back-fill (pack → `$agent.deploy` →
@@ -382,13 +415,13 @@ export class AgentRegistryService {
    * "back-fill disabled" — the reconcile then behaves exactly as it did before
    * (undeploy-only), which is what unit fakes and the agent role rely on.
    */
-  private addonBackfill: BackfillSeam | null = null
+  private addonBackfill: BackfillSeam | null = null;
 
   /**
    * Bounded per-`(node, package)` delivery breaker — see
    * `agent-addon-backfill.ts`. Process-scoped, holds no intent.
    */
-  private readonly backfillTracker = new BackfillAttemptTracker()
+  private readonly backfillTracker = new BackfillAttemptTracker();
 
   /**
    * "Is the hub writing addons to this node right now?" — the gate that stops
@@ -396,7 +429,7 @@ export class AgentRegistryService {
    * delivery path (`deliverAddonToAgent`) can mark its own window; see
    * `agent-delivery-ledger.ts` for why a delivery makes the roster lie.
    */
-  readonly deliveryLedger = new AgentDeliveryLedger()
+  readonly deliveryLedger = new AgentDeliveryLedger();
 
   /**
    * Nodes with a reconcile in flight. The pass is triggered from two places
@@ -404,27 +437,30 @@ export class AgentRegistryService {
    * both within one tick; without this guard two passes would compute the same
    * diff and each deliver it.
    */
-  private readonly reconcilingNodes = new Set<string>()
+  private readonly reconcilingNodes = new Set<string>();
 
   /** Resolves the version of an agent-tracked package (agent-ui); `null` = not wired. */
-  private trackedVersionResolver: TrackedVersionResolver | null = null
-  private readonly trackedVersionCache = new Map<string, { version: string; at: number }>()
+  private trackedVersionResolver: TrackedVersionResolver | null = null;
+  private readonly trackedVersionCache = new Map<
+    string,
+    { version: string; at: number }
+  >();
 
   /** Reads the dry-run switch per round, so flipping the setting needs no restart. */
-  private convergenceDryRun: () => boolean = () => true
+  private convergenceDryRun: () => boolean = () => true;
   /** How a delivery's `dominevo.requires` is read (D989); unwired, every delivery passes. */
-  private deliveryRequiresOf: RequiresOf | null = null
+  private deliveryRequiresOf: RequiresOf | null = null;
   /** The server version each node last reported on `$agent.status`; `null` = reported none. */
-  private readonly nodeServerVersions = new Map<string, string | null>()
+  private readonly nodeServerVersions = new Map<string, string | null>();
 
   /** The `@dominevo/server` version `nodeId` last reported on reconcile; `null` when none. */
   nodeServerVersion(nodeId: string): string | null {
-    return this.nodeServerVersions.get(nodeId) ?? null
+    return this.nodeServerVersions.get(nodeId) ?? null;
   }
 
-  private convergenceTimer: ReturnType<typeof setInterval> | null = null
-  private convergenceRunning = false
-  private convergenceRerun: BackfillTrigger | null = null
+  private convergenceTimer: ReturnType<typeof setInterval> | null = null;
+  private convergenceRunning = false;
+  private convergenceRerun: BackfillTrigger | null = null;
 
   constructor(
     private readonly eventBus: EventBusService,
@@ -434,7 +470,7 @@ export class AgentRegistryService {
 
   /** Wire the hub addon registry once it has been constructed. */
   setAddonRegistry(addonRegistry: AddonRegistryService): void {
-    this.addonRegistry = addonRegistry
+    this.addonRegistry = addonRegistry;
   }
 
   /**
@@ -442,83 +478,89 @@ export class AgentRegistryService {
    * dispatch and the hub-owned node-scoped data (#265). It never runs for a
    * refused or a no-op forget.
    */
-  setNodeRemovalCleanup(cleanup: (nodeId: string, removedAt: number) => Promise<void>): void {
-    this.nodeRemovalCleanup = cleanup
+  setNodeRemovalCleanup(
+    cleanup: (nodeId: string, removedAt: number) => Promise<void>,
+  ): void {
+    this.nodeRemovalCleanup = cleanup;
   }
 
-  private nodeRemovalCleanup: ((nodeId: string, removedAt: number) => Promise<void>) | null = null
+  private nodeRemovalCleanup:
+    ((nodeId: string, removedAt: number) => Promise<void>) | null = null;
 
   /**
    * Wire the revocation of a forgotten node's mesh certificates (D857). Injected so this service
    * never imports the pairing router; unwired reads as `registry-unavailable`.
    */
   setNodeCertificateRevoker(revoker: NodeCertificateRevoker): void {
-    this.nodeCertificateRevoker = revoker
+    this.nodeCertificateRevoker = revoker;
   }
 
-  private nodeCertificateRevoker: NodeCertificateRevoker | null = null
+  private nodeCertificateRevoker: NodeCertificateRevoker | null = null;
 
   private async revokeForgottenNodeCertificates(
     nodeId: string,
   ): Promise<NodeCertificateRevocation> {
-    let revocation: NodeCertificateRevocation
+    let revocation: NodeCertificateRevocation;
     try {
       const serials =
-        (await this.nodeCertificateRevoker?.(nodeId, FORGOTTEN_NODE_REVOCATION_REASON)) ?? null
+        (await this.nodeCertificateRevoker?.(
+          nodeId,
+          FORGOTTEN_NODE_REVOCATION_REASON,
+        )) ?? null;
       revocation =
         serials === null
-          ? { outcome: 'registry-unavailable' }
-          : { outcome: 'revoked', serials: [...serials] }
+          ? { outcome: "registry-unavailable" }
+          : { outcome: "revoked", serials: [...serials] };
     } catch (err: unknown) {
       revocation = {
-        outcome: 'failed',
+        outcome: "failed",
         error: err instanceof Error ? err.message : String(err),
-      }
+      };
     }
-    if (revocation.outcome === 'revoked') {
-      this.logger?.info('node forgotten: certificates revoked', {
+    if (revocation.outcome === "revoked") {
+      this.logger?.info("node forgotten: certificates revoked", {
         tags: { nodeId },
         meta: { serials: revocation.serials },
-      })
+      });
     } else {
-      this.logger?.warn('node forgotten: certificates were NOT revoked', {
+      this.logger?.warn("node forgotten: certificates were NOT revoked", {
         tags: { nodeId },
         meta: { outcome: revocation.outcome },
-      })
+      });
     }
-    return revocation
+    return revocation;
   }
 
   /** Wire the durable offline-node history store (A1). */
   setClusterNodeHistoryStore(store: ClusterNodeHistoryStore): void {
-    this.historyStore = store
-    this.historyMirror = new ClusterNodeHistoryMirror(() => store.tryGetAll())
+    this.historyStore = store;
+    this.historyMirror = new ClusterNodeHistoryMirror(() => store.tryGetAll());
   }
 
   /** Wire the scoped logger (boot order — see the field). */
   setLogger(logger: IScopedLogger): void {
-    this.logger = logger
+    this.logger = logger;
   }
 
   /** Wire (or clear) the addon back-fill delivery seam. */
   setAddonBackfill(seam: BackfillSeam | null): void {
-    this.addonBackfill = seam
+    this.addonBackfill = seam;
   }
 
   /** Wire how the hub resolves the version of an agent-only tracked package. */
   setTrackedVersionResolver(resolver: TrackedVersionResolver | null): void {
-    this.trackedVersionResolver = resolver
-    this.trackedVersionCache.clear()
+    this.trackedVersionResolver = resolver;
+    this.trackedVersionCache.clear();
   }
 
   /** Wire how the requirements of a version to deliver are read (D989). */
   setDeliveryRequirements(requiresOf: RequiresOf | null): void {
-    this.deliveryRequiresOf = requiresOf
+    this.deliveryRequiresOf = requiresOf;
   }
 
   /** Wire the dry-run switch; unwired it is ON (D982: the first live run only logs). */
   setConvergenceDryRun(read: () => boolean): void {
-    this.convergenceDryRun = read
+    this.convergenceDryRun = read;
   }
 
   /**
@@ -526,7 +568,7 @@ export class AgentRegistryService {
    * that is missing capabilities never merely *looks* healthy.
    */
   getBackfillFailures(nodeId: string): readonly BackfillFailureRecord[] {
-    return this.backfillTracker.failuresFor(nodeId)
+    return this.backfillTracker.failuresFor(nodeId);
   }
 
   /**
@@ -539,11 +581,11 @@ export class AgentRegistryService {
    * because delivery — and therefore the record — is per package.
    */
   async noteAddonUndeployed(nodeId: string, addonId: string): Promise<void> {
-    const packageName = this.resolvePackageForAddon(addonId)
-    if (packageName === null) return
-    if (CONVERGENCE_BOOTSTRAP.has(packageName)) return
-    await this.historyStore?.prunePackages(nodeId, [packageName])
-    await this.historyStore?.addTombstones(nodeId, [packageName])
+    const packageName = this.resolvePackageForAddon(addonId);
+    if (packageName === null) return;
+    if (CONVERGENCE_BOOTSTRAP.has(packageName)) return;
+    await this.historyStore?.prunePackages(nodeId, [packageName]);
+    await this.historyStore?.addTombstones(nodeId, [packageName]);
   }
 
   /**
@@ -551,8 +593,11 @@ export class AgentRegistryService {
    * a `nodeId`, `dominevo deploy -n`): that lifts its tombstone, so the desired
    * set wants it there again.
    */
-  async noteExplicitDelivery(nodeId: string, packageName: string): Promise<void> {
-    await this.historyStore?.clearTombstones(nodeId, [packageName])
+  async noteExplicitDelivery(
+    nodeId: string,
+    packageName: string,
+  ): Promise<void> {
+    await this.historyStore?.clearTombstones(nodeId, [packageName]);
   }
 
   /**
@@ -568,39 +613,43 @@ export class AgentRegistryService {
     packageName: string,
     addonIds: readonly string[],
   ): Promise<void> {
-    if (CONVERGENCE_BOOTSTRAP.has(packageName)) return
-    await this.historyStore?.prunePackages(nodeId, [packageName])
-    await this.historyStore?.addTombstones(nodeId, [packageName])
+    if (CONVERGENCE_BOOTSTRAP.has(packageName)) return;
+    await this.historyStore?.prunePackages(nodeId, [packageName]);
+    await this.historyStore?.addTombstones(nodeId, [packageName]);
     for (const addonId of addonIds) {
       this.eventBus.emit({
         id: randomUUID(),
         timestamp: new Date(),
-        source: { type: 'core', id: 'agent-registry' },
+        source: { type: "core", id: "agent-registry" },
         category: EventCategory.AddonUninstalled,
         data: {
           addonId,
           agentId: nodeId,
           packageName,
-          reason: 'operator uninstall',
+          reason: "operator uninstall",
         },
-      })
+      });
     }
   }
 
   /** The packages a node last declared (its intended set). `[]` with no store. */
-  async getRecordedPackages(nodeId: string): Promise<readonly NodePackageEntry[]> {
-    return this.historyStore ? this.historyStore.getPackages(nodeId) : []
+  async getRecordedPackages(
+    nodeId: string,
+  ): Promise<readonly NodePackageEntry[]> {
+    return this.historyStore ? this.historyStore.getPackages(nodeId) : [];
   }
 
   /** Map an addon declaration id to the package that ships it, via the hub registry. */
   private resolvePackageForAddon(addonId: string): string | null {
-    if (!this.addonRegistry) return null
+    if (!this.addonRegistry) return null;
     for (const row of this.addonRegistry.listAddons()) {
-      if (row.manifest.id !== addonId) continue
-      const packageName = row.manifest.packageName
-      return typeof packageName === 'string' && packageName.length > 0 ? packageName : null
+      if (row.manifest.id !== addonId) continue;
+      const packageName = row.manifest.packageName;
+      return typeof packageName === "string" && packageName.length > 0
+        ? packageName
+        : null;
     }
-    return null
+    return null;
   }
 
   /**
@@ -611,7 +660,9 @@ export class AgentRegistryService {
   async getClusterNodeHistory(): Promise<readonly PersistedClusterNode[]> {
     // A fresh read each pass (topology semantics unchanged), and it feeds the
     // mirror `listNodeDirectory` serves.
-    return this.historyMirror ? ((await this.historyMirror.refresh()) ?? []) : []
+    return this.historyMirror
+      ? ((await this.historyMirror.refresh()) ?? [])
+      : [];
   }
 
   /**
@@ -644,47 +695,55 @@ export class AgentRegistryService {
    * node that came straight back (revocation failed) is reported as listed, never as forgotten.
    */
   async forgetClusterNode(nodeId: string): Promise<ForgetClusterNodeResult> {
-    if (nodeId === 'hub') throw new ForgetRefusedError(nodeId, 'hub')
-    const wasOnline = this.isNodeOnline(nodeId)
+    if (nodeId === "hub") throw new ForgetRefusedError(nodeId, "hub");
+    const wasOnline = this.isNodeOnline(nodeId);
     // First: a forgotten node whose leaf stays valid walks back in on its next boot (D857).
-    const certificates = await this.revokeForgottenNodeCertificates(nodeId)
+    const certificates = await this.revokeForgottenNodeCertificates(nodeId);
 
     const historyOutcome = this.historyStore
       ? await this.historyStore.forget(nodeId)
-      : 'store-unavailable'
+      : "store-unavailable";
     // The mirror still lists the forgotten node: the next directory re-reads.
-    this.historyMirror?.invalidate()
-    if (wasOnline) this.disconnectFromNodeCatalog(nodeId)
-    const registryRemoved = this.removeFromNodeCatalog(nodeId)
+    this.historyMirror?.invalidate();
+    if (wasOnline) this.disconnectFromNodeCatalog(nodeId);
+    const registryRemoved = this.removeFromNodeCatalog(nodeId);
     // Its intended set is gone with the row, so the back-fill breaker's memory
     // of failed deliveries to it is meaningless — drop it too.
-    this.backfillTracker.forget(nodeId)
-    this.deliveryLedger.forget(nodeId)
+    this.backfillTracker.forget(nodeId);
+    this.deliveryLedger.forget(nodeId);
     // The names the hub certified to this node are free again (a forgotten node cannot hold them).
     await getProcessAgentHttpsNames()
       ?.release(nodeId)
       .catch((err: unknown) =>
-        this.logger?.warn("forget cluster node: could not release the node's certified names", {
-          tags: { nodeId },
-          meta: { error: err instanceof Error ? err.message : String(err) },
-        }),
-      )
+        this.logger?.warn(
+          "forget cluster node: could not release the node's certified names",
+          {
+            tags: { nodeId },
+            meta: { error: err instanceof Error ? err.message : String(err) },
+          },
+        ),
+      );
 
-    const historyRemoved = historyOutcome === 'removed'
-    const stillListed = this.isNodeKnown(nodeId)
+    const historyRemoved = historyOutcome === "removed";
+    const stillListed = this.isNodeKnown(nodeId);
     // A forget of an offline node that left no row still cleans its data (#265): say so, or
     // "not forgotten" reads as "nothing happened" while the leftovers are being purged.
-    const leftoversOnly = !historyRemoved && !registryRemoved && !wasOnline
+    const leftoversOnly = !historyRemoved && !registryRemoved && !wasOnline;
     const message =
-      describeForgetOutcome(nodeId, historyOutcome, registryRemoved, stillListed) +
+      describeForgetOutcome(
+        nodeId,
+        historyOutcome,
+        registryRemoved,
+        stillListed,
+      ) +
       describeRevocation(certificates) +
       (leftoversOnly
         ? ` Data the node left behind (benchmark results, history, open alerts) is being removed.`
-        : '')
-    this.logger?.info('forget cluster node', {
+        : "");
+    this.logger?.info("forget cluster node", {
       tags: { nodeId },
       meta: { historyOutcome, historyRemoved, registryRemoved, stillListed },
-    })
+    });
     // Topology is push-only (`cluster.topology-snapshot`). Without this event
     // the Cluster page kept the forgotten row until the 30 s heartbeat — the
     // operator had to refresh by hand. `TopologyEmitterService` listens for
@@ -696,22 +755,22 @@ export class AgentRegistryService {
       // The recorded fact the owners of node-scoped data are driven from. A
       // failure here must not turn a forget that happened into an error.
       try {
-        await this.nodeRemovalCleanup?.(nodeId, Date.now())
+        await this.nodeRemovalCleanup?.(nodeId, Date.now());
       } catch (err: unknown) {
-        this.logger?.warn('node removal cleanup failed', {
+        this.logger?.warn("node removal cleanup failed", {
           tags: { nodeId },
           meta: { error: err instanceof Error ? err.message : String(err) },
-        })
+        });
       }
     }
     if (historyRemoved || registryRemoved) {
       this.eventBus.emit({
         id: randomUUID(),
         timestamp: new Date(),
-        source: { type: 'core', id: 'agent-registry' },
+        source: { type: "core", id: "agent-registry" },
         category: EventCategory.AgentUnregistered,
         data: { agentId: nodeId },
-      })
+      });
     }
     return {
       forgotten: historyRemoved || registryRemoved,
@@ -720,7 +779,7 @@ export class AgentRegistryService {
       stillListed,
       certificates,
       message,
-    }
+    };
   }
 
   /**
@@ -728,29 +787,34 @@ export class AgentRegistryService {
    * unregistered, pending requests rejected (typed, not left to time out). Idempotent.
    */
   private disconnectFromNodeCatalog(nodeId: string): void {
-    const nodes = this.nodeCatalogRegistry()?.nodes
+    const nodes = this.nodeCatalogRegistry()?.nodes;
     if (nodes?.disconnected === undefined) {
-      this.logger?.warn('cluster node catalog does not expose disconnected - calls may hang', {
-        tags: { nodeId },
-      })
-      return
+      this.logger?.warn(
+        "cluster node catalog does not expose disconnected - calls may hang",
+        {
+          tags: { nodeId },
+        },
+      );
+      return;
     }
-    nodes.disconnected(nodeId, false)
+    nodes.disconnected(nodeId, false);
   }
 
   /** Is the node currently AVAILABLE in Moleculer's catalog? */
   private isNodeOnline(nodeId: string): boolean {
-    return this.catalogNodeIds({ onlyAvailable: true }).includes(nodeId)
+    return this.catalogNodeIds({ onlyAvailable: true }).includes(nodeId);
   }
 
   /** Is the node in Moleculer's catalog at all (available or not)? */
   private isNodeKnown(nodeId: string): boolean {
-    return this.catalogNodeIds({ onlyAvailable: false }).includes(nodeId)
+    return this.catalogNodeIds({ onlyAvailable: false }).includes(nodeId);
   }
 
-  private catalogNodeIds(opts: { readonly onlyAvailable: boolean }): readonly string[] {
-    const registry = this.nodeCatalogRegistry()
-    return (registry?.getNodeList?.(opts) ?? []).map((n) => n.id)
+  private catalogNodeIds(opts: {
+    readonly onlyAvailable: boolean;
+  }): readonly string[] {
+    const registry = this.nodeCatalogRegistry();
+    return (registry?.getNodeList?.(opts) ?? []).map((n) => n.id);
   }
 
   /**
@@ -761,134 +825,150 @@ export class AgentRegistryService {
    * re-announces itself and is re-added.
    */
   private removeFromNodeCatalog(nodeId: string): boolean {
-    if (!this.isNodeKnown(nodeId)) return false
-    const registry = this.nodeCatalogRegistry()
-    const nodes = registry?.nodes
+    if (!this.isNodeKnown(nodeId)) return false;
+    const registry = this.nodeCatalogRegistry();
+    const nodes = registry?.nodes;
     if (nodes?.delete === undefined) {
-      this.logger?.warn('cluster node catalog does not expose delete — row may persist', {
-        tags: { nodeId },
-      })
-      return false
+      this.logger?.warn(
+        "cluster node catalog does not expose delete — row may persist",
+        {
+          tags: { nodeId },
+        },
+      );
+      return false;
     }
-    return nodes.delete(nodeId) === true
+    return nodes.delete(nodeId) === true;
   }
 
   /** Typed view of the broker's node catalog — reached through the ONE cast. */
   private nodeCatalogRegistry(): NodeCatalogRegistryLike | undefined {
-    return this.broker.registry
+    return this.broker.registry;
   }
 
   /** Typed view of the Moleculer broker — single documented cast. */
   private get broker(): ReconcileBrokerLike {
-    return this.moleculer.broker as ReconcileBrokerLike
+    return this.moleculer.broker as ReconcileBrokerLike;
   }
 
   onModuleInit(): void {
-    const classifyNode = (id: string): 'agent' | 'worker' | null => {
-      if (id === 'hub') return null
-      if (id.includes('/')) return 'worker'
-      return 'agent'
-    }
+    const classifyNode = (id: string): "agent" | "worker" | null => {
+      if (id === "hub") return null;
+      if (id.includes("/")) return "worker";
+      return "agent";
+    };
 
     // D3: reconcile placement when an agent completes the $hub.registerNode
     // handshake — the manifest is authoritative and complete at that point,
     // no grace delay needed. MoleculerService fires this callback from its
     // onRegisterNode dep for every bare-ID agent node.
     this.moleculer.setOnAgentRegistered((agentId) => {
-      void this.reconcileAgentAddons(agentId, 'node-registration')
-    })
-
-    this.broker.localBus.on('$node.connected', ({ node }: { node: { id: string } }) => {
-      const kind = classifyNode(node.id)
-      if (!kind) return
-      if (kind === 'agent') {
-        console.log(`[agent-registry] Agent connected: ${node.id}`)
-        const nodeName = this.knownNodeName(node.id)
-        this.eventBus.emit({
-          id: randomUUID(),
-          timestamp: new Date(),
-          source: { type: 'core', id: 'agent-registry' },
-          category: EventCategory.AgentOnline,
-          data: {
-            agentId: node.id,
-            ...(nodeName !== undefined ? { nodeName } : {}),
-          },
-        })
-      } else {
-        this.eventBus.emit({
-          id: randomUUID(),
-          timestamp: new Date(),
-          source: { type: 'core', id: 'agent-registry' },
-          category: EventCategory.WorkerOnline,
-          data: { workerId: node.id },
-        })
-      }
-    })
+      void this.reconcileAgentAddons(agentId, "node-registration");
+    });
 
     this.broker.localBus.on(
-      '$node.disconnected',
-      ({ node, unexpected }: { node: { id: string }; unexpected?: boolean }) => {
-        const kind = classifyNode(node.id)
-        if (!kind) return
-        if (kind === 'agent') {
-          console.log(
-            `[agent-registry] Agent disconnected: ${node.id}${unexpected === true ? ' (unexpected)' : ''}`,
-          )
-          // A1: stamp the disconnect time as the node's `lastActive` so its
-          // offline row reports an honest "last seen". Best-effort, no-op if the
-          // node was never snapshotted while online.
-          void this.historyStore?.touch(node.id)
+      "$node.connected",
+      ({ node }: { node: { id: string } }) => {
+        const kind = classifyNode(node.id);
+        if (!kind) return;
+        if (kind === "agent") {
+          console.log(`[agent-registry] Agent connected: ${node.id}`);
+          const nodeName = this.knownNodeName(node.id);
           this.eventBus.emit({
             id: randomUUID(),
             timestamp: new Date(),
-            source: { type: 'core', id: 'agent-registry' },
-            category: EventCategory.AgentOffline,
-            data: agentOfflineData(node.id, unexpected, this.knownNodeName(node.id)),
-          })
+            source: { type: "core", id: "agent-registry" },
+            category: EventCategory.AgentOnline,
+            data: {
+              agentId: node.id,
+              ...(nodeName !== undefined ? { nodeName } : {}),
+            },
+          });
         } else {
           this.eventBus.emit({
             id: randomUUID(),
             timestamp: new Date(),
-            source: { type: 'core', id: 'agent-registry' },
-            category: EventCategory.WorkerOffline,
+            source: { type: "core", id: "agent-registry" },
+            category: EventCategory.WorkerOnline,
             data: { workerId: node.id },
-          })
+          });
         }
       },
-    )
+    );
+
+    this.broker.localBus.on(
+      "$node.disconnected",
+      ({
+        node,
+        unexpected,
+      }: {
+        node: { id: string };
+        unexpected?: boolean;
+      }) => {
+        const kind = classifyNode(node.id);
+        if (!kind) return;
+        if (kind === "agent") {
+          console.log(
+            `[agent-registry] Agent disconnected: ${node.id}${unexpected === true ? " (unexpected)" : ""}`,
+          );
+          // A1: stamp the disconnect time as the node's `lastActive` so its
+          // offline row reports an honest "last seen". Best-effort, no-op if the
+          // node was never snapshotted while online.
+          void this.historyStore?.touch(node.id);
+          this.eventBus.emit({
+            id: randomUUID(),
+            timestamp: new Date(),
+            source: { type: "core", id: "agent-registry" },
+            category: EventCategory.AgentOffline,
+            data: agentOfflineData(
+              node.id,
+              unexpected,
+              this.knownNodeName(node.id),
+            ),
+          });
+        } else {
+          this.eventBus.emit({
+            id: randomUUID(),
+            timestamp: new Date(),
+            source: { type: "core", id: "agent-registry" },
+            category: EventCategory.WorkerOffline,
+            data: { workerId: node.id },
+          });
+        }
+      },
+    );
 
     // Retroactive scan: emit lifecycle events for nodes already
     // connected when the listener registers. Classifies each as
     // agent or worker — same logic as the live handlers above.
     try {
-      const registry = this.nodeCatalogRegistry()
-      const existing = registry?.getNodeList?.({ onlyAvailable: true }) ?? []
+      const registry = this.nodeCatalogRegistry();
+      const existing = registry?.getNodeList?.({ onlyAvailable: true }) ?? [];
       for (const { id } of existing) {
-        const kind = classifyNode(id)
-        if (!kind) continue
-        if (kind === 'agent') {
+        const kind = classifyNode(id);
+        if (!kind) continue;
+        if (kind === "agent") {
           this.eventBus.emit({
             id: randomUUID(),
             timestamp: new Date(),
-            source: { type: 'core', id: 'agent-registry' },
+            source: { type: "core", id: "agent-registry" },
             category: EventCategory.AgentOnline,
             data: { agentId: id },
-          })
+          });
         } else {
           this.eventBus.emit({
             id: randomUUID(),
             timestamp: new Date(),
-            source: { type: 'core', id: 'agent-registry' },
+            source: { type: "core", id: "agent-registry" },
             category: EventCategory.WorkerOnline,
             data: { workerId: id },
-          })
+          });
         }
       }
     } catch {
       // Registry shape varies across Moleculer versions — never fatal.
     }
 
-    this.startConvergenceTimer()
+    this.startConvergenceTimer();
   }
 
   /**
@@ -898,19 +978,19 @@ export class AgentRegistryService {
    * per-`(node, package)` breaker bounds the retries, there is no tight loop.
    */
   private startConvergenceTimer(): void {
-    if (this.convergenceTimer !== null) return
+    if (this.convergenceTimer !== null) return;
     const timer = setInterval(() => {
-      void this.requestConvergence('periodic')
-    }, ADDON_CONVERGENCE_INTERVAL_MS)
-    timer.unref()
-    this.convergenceTimer = timer
+      void this.requestConvergence("periodic");
+    }, ADDON_CONVERGENCE_INTERVAL_MS);
+    timer.unref();
+    this.convergenceTimer = timer;
   }
 
   /** Stop the convergence schedule (shutdown, specs). */
   stopConvergenceTimer(): void {
-    if (this.convergenceTimer === null) return
-    clearInterval(this.convergenceTimer)
-    this.convergenceTimer = null
+    if (this.convergenceTimer === null) return;
+    clearInterval(this.convergenceTimer);
+    this.convergenceTimer = null;
   }
 
   /**
@@ -920,66 +1000,71 @@ export class AgentRegistryService {
    */
   async requestConvergence(trigger: BackfillTrigger): Promise<void> {
     if (this.convergenceRunning) {
-      this.convergenceRerun = trigger
-      return
+      this.convergenceRerun = trigger;
+      return;
     }
-    this.convergenceRunning = true
+    this.convergenceRunning = true;
     try {
-      let next: BackfillTrigger | null = trigger
+      let next: BackfillTrigger | null = trigger;
       while (next !== null) {
-        this.convergenceRerun = null
+        this.convergenceRerun = null;
         for (const agentId of this.onlineAgentIds()) {
-          await this.reconcileAgentAddons(agentId, next)
+          await this.reconcileAgentAddons(agentId, next);
         }
-        next = this.convergenceRerun
+        next = this.convergenceRerun;
       }
     } finally {
-      this.convergenceRunning = false
+      this.convergenceRunning = false;
     }
   }
 
   /** Bare agent ids currently online (workers and the hub excluded). */
   onlineAgentIds(): readonly string[] {
-    const registry = this.nodeCatalogRegistry()
-    const nodes = registry?.getNodeList?.({ onlyAvailable: true }) ?? []
+    const registry = this.nodeCatalogRegistry();
+    const nodes = registry?.getNodeList?.({ onlyAvailable: true }) ?? [];
     return nodes
       .map((n) => n.id)
-      .filter((id) => typeof id === 'string' && id !== 'hub' && !id.includes('/'))
+      .filter(
+        (id) => typeof id === "string" && id !== "hub" && !id.includes("/"),
+      );
   }
 
   /** The version the hub follows for an agent-only tracked package, or `null`. */
   private async resolveTrackedVersions(): Promise<ReadonlyMap<string, string>> {
-    const resolver = this.trackedVersionResolver
-    const out = new Map<string, string>()
-    if (resolver === null) return out
-    const now = Date.now()
+    const resolver = this.trackedVersionResolver;
+    const out = new Map<string, string>();
+    if (resolver === null) return out;
+    const now = Date.now();
     for (const name of AGENT_TRACKED_PACKAGES) {
-      const cached = this.trackedVersionCache.get(name)
+      const cached = this.trackedVersionCache.get(name);
       if (cached !== undefined && now - cached.at < TRACKED_VERSION_TTL_MS) {
-        out.set(name, cached.version)
-        continue
+        out.set(name, cached.version);
+        continue;
       }
       try {
-        const version = await resolver(name)
-        if (version === null) continue
-        this.trackedVersionCache.set(name, { version, at: now })
-        out.set(name, version)
+        const version = await resolver(name);
+        if (version === null) continue;
+        this.trackedVersionCache.set(name, { version, at: now });
+        out.set(name, version);
       } catch (err) {
         // Unresolved = not wanted this round; a node is never moved on a guess.
-        this.logger?.warn('convergence: could not resolve a tracked package version', {
-          meta: {
-            package: name,
-            error: err instanceof Error ? err.message : String(err),
+        this.logger?.warn(
+          "convergence: could not resolve a tracked package version",
+          {
+            meta: {
+              package: name,
+              error: err instanceof Error ? err.message : String(err),
+            },
           },
-        })
+        );
       }
     }
-    return out
+    return out;
   }
 
   /** The durable history's display name for a node, when it knows a real one. */
   private knownNodeName(nodeId: string): string | undefined {
-    return nodeDisplayName(nodeId, this.historyMirror?.peek() ?? null)
+    return nodeDisplayName(nodeId, this.historyMirror?.peek() ?? null);
   }
 
   // ---- Placement reconciliation ----
@@ -994,11 +1079,13 @@ export class AgentRegistryService {
    * must not abort the pass or hub boot.
    */
   async reconcileConnectedAgents(): Promise<void> {
-    const agentIds = this.onlineAgentIds()
-    if (agentIds.length === 0) return
-    console.log(`[agent-registry] Boot reconcile: ${agentIds.length} connected agent(s)`)
+    const agentIds = this.onlineAgentIds();
+    if (agentIds.length === 0) return;
+    console.log(
+      `[agent-registry] Boot reconcile: ${agentIds.length} connected agent(s)`,
+    );
     for (const agentId of agentIds) {
-      await this.reconcileAgentAddons(agentId, 'hub-boot')
+      await this.reconcileAgentAddons(agentId, "hub-boot");
     }
   }
 
@@ -1013,8 +1100,8 @@ export class AgentRegistryService {
    * that the node could not converge to on its own.
    */
   async repairNodeAddons(agentId: string): Promise<void> {
-    console.log(`[agent-registry] Repair requested by operator for ${agentId}`)
-    await this.reconcileAgentAddons(agentId, 'operator-repair')
+    console.log(`[agent-registry] Repair requested by operator for ${agentId}`);
+    await this.reconcileAgentAddons(agentId, "operator-repair");
   }
 
   /**
@@ -1055,22 +1142,26 @@ export class AgentRegistryService {
    */
   async reconcileAgentAddons(
     agentId: string,
-    trigger: BackfillTrigger = 'node-registration',
+    trigger: BackfillTrigger = "node-registration",
   ): Promise<void> {
     if (!this.addonRegistry) {
-      console.warn(`[agent-registry] Reconcile skipped for ${agentId}: addon registry not wired`)
-      return
+      console.warn(
+        `[agent-registry] Reconcile skipped for ${agentId}: addon registry not wired`,
+      );
+      return;
     }
     // Re-entrancy guard: the registration ack and the hub-boot sweep can both
     // fire for one node, and a second pass would recompute the same diff and
     // deliver it again while the first is still shipping bytes.
     if (this.reconcilingNodes.has(agentId)) {
-      console.log(`[agent-registry] Reconcile ${agentId}: already in flight — skipping`)
-      return
+      console.log(
+        `[agent-registry] Reconcile ${agentId}: already in flight — skipping`,
+      );
+      return;
     }
-    this.reconcilingNodes.add(agentId)
+    this.reconcilingNodes.add(agentId);
     try {
-      const broker = this.broker
+      const broker = this.broker;
       // The reconcile fires the moment `$hub.registerNode` acks, which can race
       // ahead of Moleculer's service-discovery INFO packet for the agent — a
       // bare call then fails with "Service '$agent.status' is not found". Wrap
@@ -1080,16 +1171,19 @@ export class AgentRegistryService {
       // — that's banned for node readiness; this is the sanctioned primitive.)
       const statusRaw = await callWithServiceDiscovery(
         broker,
-        '$agent',
-        '$agent.status',
+        "$agent",
+        "$agent.status",
         {},
         {
           nodeID: agentId,
           timeout: AGENT_RECONCILE_RPC_TIMEOUT_MS,
         },
-      )
-      const agentAddons = this.extractAgentAddons(statusRaw)
-      this.nodeServerVersions.set(agentId, extractAgentServerVersion(statusRaw))
+      );
+      const agentAddons = this.extractAgentAddons(statusRaw);
+      this.nodeServerVersions.set(
+        agentId,
+        extractAgentServerVersion(statusRaw),
+      );
       // `null` = the node answered with no parseable `addons` array. That is a
       // broken status, NOT an empty node: acting on it would undeploy nothing
       // (fine) but would back-fill the node's ENTIRE roster (not fine). Fail
@@ -1097,32 +1191,42 @@ export class AgentRegistryService {
       if (agentAddons === null) {
         console.warn(
           `[agent-registry] Reconcile ${agentId}: $agent.status carried no addon list — skipping (no undeploy, no back-fill)`,
-        )
-        return
+        );
+        return;
       }
 
       // Build the hub's placement map: decl id → placement. Absence from
       // this map means "not installed on the hub". Also collect the set of
       // PACKAGE names the hub ships — used by the version-skew guard below —
       // and the version the hub runs, which is the back-fill's pin source.
-      const hubPlacements = new Map<string, ReturnType<typeof resolveAddonPlacement>>()
-      const hubPackages = new Set<string>()
-      const hubVersions = new Map<string, string>()
-      const hubPackagePlacements = new Map<string, AddonPlacement[]>()
+      const hubPlacements = new Map<
+        string,
+        ReturnType<typeof resolveAddonPlacement>
+      >();
+      const hubPackages = new Set<string>();
+      const hubVersions = new Map<string, string>();
+      const hubPackagePlacements = new Map<string, AddonPlacement[]>();
+      const hubPackageAddonIds = new Map<string, string[]>();
+      const closureBuiltinIds = new Set<string>();
       for (const row of this.addonRegistry.listAddons()) {
-        const declId = row.manifest.id
-        if (typeof declId !== 'string') continue
-        const decl = row.declaration ?? row.manifest
-        hubPlacements.set(declId, resolveAddonPlacement(decl))
-        const packageName = row.manifest.packageName
-        if (typeof packageName === 'string' && packageName.length > 0) {
-          hubPackages.add(packageName)
-          const siblings = hubPackagePlacements.get(packageName) ?? []
-          siblings.push(resolveAddonPlacement(decl))
-          hubPackagePlacements.set(packageName, siblings)
-          const packageVersion = row.manifest.packageVersion
-          if (typeof packageVersion === 'string' && packageVersion.length > 0) {
-            hubVersions.set(packageName, packageVersion)
+        const declId = row.manifest.id;
+        if (typeof declId !== "string") continue;
+        const decl = row.declaration ?? row.manifest;
+        hubPlacements.set(declId, resolveAddonPlacement(decl));
+        const packageName = row.manifest.packageName;
+        if (typeof packageName === "string" && packageName.length > 0) {
+          hubPackages.add(packageName);
+          const siblings = hubPackagePlacements.get(packageName) ?? [];
+          siblings.push(resolveAddonPlacement(decl));
+          hubPackagePlacements.set(packageName, siblings);
+          const ids = hubPackageAddonIds.get(packageName) ?? [];
+          ids.push(declId);
+          hubPackageAddonIds.set(packageName, ids);
+          if (packageName === CLOSURE_CARRIER_PACKAGE)
+            closureBuiltinIds.add(declId);
+          const packageVersion = row.manifest.packageVersion;
+          if (typeof packageVersion === "string" && packageVersion.length > 0) {
+            hubVersions.set(packageName, packageVersion);
           }
         }
       }
@@ -1130,9 +1234,9 @@ export class AgentRegistryService {
       // The decl-level sweep keeps its connect-time blast radius: the scheduled and
       // hub-change rounds (D982) converge by the desired set only, so a hub whose
       // registry is momentarily short can never undeploy a node's addons on a timer.
-      const sweepsStale = trigger !== 'periodic' && trigger !== 'hub-change'
+      const sweepsStale = trigger !== "periodic" && trigger !== "hub-change";
       const stale = agentAddons.filter((addon) => {
-        if (!sweepsStale) return false
+        if (!sweepsStale) return false;
         // Agent bootstrap infrastructure (storage/settings/metrics/logging from
         // `@dominevo/server/system`, plus the agent-only `addon-agent-ui` dashboard)
         // runs on every node as bootstrap infrastructure — never hub-managed
@@ -1140,84 +1244,94 @@ export class AgentRegistryService {
         // reconcile tears down the agent's own builtins (they aren't in the
         // hub's installed-addon set, so they look "stale"), which bricks the
         // agent and makes it permanently unroutable. See AGENT_BOOTSTRAP_PACKAGES.
-        if (addon.packageName !== undefined && AGENT_BOOTSTRAP_PACKAGES.has(addon.packageName)) {
-          return false
+        if (
+          addon.packageName !== undefined &&
+          AGENT_BOOTSTRAP_PACKAGES.has(addon.packageName)
+        ) {
+          return false;
         }
-        const placement = hubPlacements.get(addon.id)
+        const placement = hubPlacements.get(addon.id);
         if (placement === undefined) {
           // decl-id unknown to the hub. If the hub ships this PACKAGE, this is a
           // version-skew sibling (a newer agent bundle added a decl-id within a
           // package the hub already ships) — undeploying it would delete the whole
           // shared bundle on the agent. Only undeploy when the PACKAGE itself is
           // absent from the hub.
-          if (addon.packageName !== undefined && hubPackages.has(addon.packageName)) return false
-          return true
+          if (
+            addon.packageName !== undefined &&
+            hubPackages.has(addon.packageName)
+          )
+            return false;
+          return true;
         }
         // Installed but pinned to the hub → must not run on an agent.
-        return placement === 'hub-only'
-      })
+        return placement === "hub-only";
+      });
 
       if (stale.length === 0 && sweepsStale) {
         console.log(
           `[agent-registry] Reconcile ${agentId}: no stale addons (${agentAddons.length} checked)`,
-        )
+        );
       }
 
       // Packages fully removed from the node by this pass. Recorded so the
       // back-fill below cannot immediately put them back, and so the node's
       // intended set shrinks — the only way that happens.
-      const undeployedPackages = new Set<string>()
-      const undeployedIds = new Set<string>()
-      const survivingIds = new Set(agentAddons.filter((a) => !stale.includes(a)).map((a) => a.id))
+      const undeployedPackages = new Set<string>();
+      const undeployedIds = new Set<string>();
+      const survivingIds = new Set(
+        agentAddons.filter((a) => !stale.includes(a)).map((a) => a.id),
+      );
 
       for (const addon of stale) {
         const reason = hubPlacements.has(addon.id)
-          ? 'placement is hub-only'
-          : 'not installed on hub'
+          ? "placement is hub-only"
+          : "not installed on hub";
         try {
           await broker.call(
-            '$agent.undeploy',
+            "$agent.undeploy",
             { addonId: addon.id },
             {
               nodeID: agentId,
               timeout: AGENT_RECONCILE_RPC_TIMEOUT_MS,
             },
-          )
-          undeployedIds.add(addon.id)
+          );
+          undeployedIds.add(addon.id);
           console.log(
             `[agent-registry] Reconcile ${agentId}: undeployed stale addon "${addon.id}" (${reason})`,
-          )
+          );
           // A package only leaves the intended set when NO surviving addon
           // still belongs to it — one package ships many addons, and the agent
           // keeps the bundle dir while a sibling is still loaded.
-          const packageName = addon.packageName
+          const packageName = addon.packageName;
           if (packageName !== undefined && packageName.length > 0) {
             const siblingSurvives = agentAddons.some(
               (a) => a.packageName === packageName && survivingIds.has(a.id),
-            )
-            if (!siblingSurvives) undeployedPackages.add(packageName)
+            );
+            if (!siblingSurvives) undeployedPackages.add(packageName);
           }
           this.eventBus.emit({
             id: randomUUID(),
             timestamp: new Date(),
-            source: { type: 'core', id: 'agent-registry' },
+            source: { type: "core", id: "agent-registry" },
             category: EventCategory.AddonUninstalled,
             data: { addonId: addon.id, agentId, reason },
-          })
+          });
         } catch (err) {
           console.error(
             `[agent-registry] Reconcile ${agentId}: failed to undeploy "${addon.id}":`,
             err instanceof Error ? err.message : String(err),
-          )
+          );
         }
       }
 
-      const hubPackageFacts = new Map<string, HubPackageFact>()
+      const hubPackageFacts = new Map<string, HubPackageFact>();
       for (const [name, placements] of hubPackagePlacements) {
         hubPackageFacts.set(name, {
           version: hubVersions.get(name) ?? null,
           placements,
-        })
+          addonIds: hubPackageAddonIds.get(name) ?? [],
+        });
       }
       await this.convergeAgentAddons(
         agentId,
@@ -1225,14 +1339,15 @@ export class AgentRegistryService {
         undeployedPackages,
         hubPackageFacts,
         trigger,
-      )
+        closureBuiltinIds,
+      );
     } catch (err) {
       console.error(
         `[agent-registry] Reconcile failed for agent ${agentId}:`,
         err instanceof Error ? err.message : String(err),
-      )
+      );
     } finally {
-      this.reconcilingNodes.delete(agentId)
+      this.reconcilingNodes.delete(agentId);
     }
   }
 
@@ -1258,51 +1373,72 @@ export class AgentRegistryService {
     undeployedPackages: ReadonlySet<string>,
     hubPackages: ReadonlyMap<string, HubPackageFact>,
     trigger: BackfillTrigger,
+    closureBuiltinIds: ReadonlySet<string>,
   ): Promise<void> {
-    const store = this.historyStore
-    if (!store) return
+    const store = this.historyStore;
+    if (!store) return;
 
-    const live = rosterFromAddons(agentAddons)
-    await store.recordPackages(agentId, live)
-    if (undeployedPackages.size > 0) {
-      await store.prunePackages(agentId, [...undeployedPackages])
+    // A package folded into the closure is a leftover on the node: it is never
+    // recorded in the node's history and never delivered again (the node's own
+    // healthy-boot sweep removes the folder).
+    const foldedOnNode = new Set(
+      foldedPackagesOfRoster(agentAddons, closureBuiltinIds),
+    );
+    for (const name of foldedOnNode) {
+      console.warn(
+        `[agent-registry] Convergence ${agentId}: ignoring ${name} — ${foldedLeftoverReason(name)}`,
+      );
+    }
+    const live = rosterFromAddons(agentAddons).filter(
+      (p) => !foldedOnNode.has(p.name),
+    );
+    await store.recordPackages(agentId, live);
+    const pruned = new Set([...undeployedPackages, ...foldedOnNode]);
+    if (pruned.size > 0) {
+      await store.prunePackages(agentId, [...pruned]);
     }
 
-    const seam = this.addonBackfill
-    if (!seam) return
+    const seam = this.addonBackfill;
+    if (!seam) return;
 
-    const tombstones = await store.getTombstones(agentId)
+    const tombstones = await store.getTombstones(agentId);
     const desired = computeDesiredSet({
       hubPackages,
       trackedForAgents: await this.resolveTrackedVersions(),
       tombstones,
       bootstrap: CONVERGENCE_BOOTSTRAP,
-    })
+      closureBuiltinIds,
+    });
     const planned = diffNodeAgainstDesired({
       desired,
       observed: live.filter((p) => !undeployedPackages.has(p.name)),
       retired: this.backfillTracker.retiredFor(agentId),
       bootstrap: CONVERGENCE_BOOTSTRAP,
-    })
+    });
 
-    const changes = planned.install.length + planned.update.length + planned.remove.length
-    if (changes === 0 && planned.retired.length === 0) return
+    const changes =
+      planned.install.length + planned.update.length + planned.remove.length;
+    if (changes === 0 && planned.retired.length === 0) return;
 
-    const dryRun = this.readConvergenceDryRun(agentId)
+    const dryRun = this.readConvergenceDryRun(agentId);
     this.logger?.info(
-      dryRun ? 'convergence plan (DRY RUN, removals held back)' : 'convergence plan',
+      dryRun
+        ? "convergence plan (DRY RUN, removals held back)"
+        : "convergence plan",
       {
         tags: { nodeId: agentId },
         meta: {
           trigger,
           install: planned.install.map((t) => `${t.name}@${t.version}`),
-          update: planned.update.map((t) => `${t.name} ${t.from ?? 'absent'} -> ${t.version}`),
+          update: planned.update.map(
+            (t) => `${t.name} ${t.from ?? "absent"} -> ${t.version}`,
+          ),
           remove: planned.remove.map((r) => `${r.name} (${r.reason})`),
           retired: planned.retired,
           observed: live.length,
         },
       },
-    )
+    );
 
     // GATE 1 — the trigger allowlist. A pass that must not install says so and
     // stops; silence here would read as "nothing was missing".
@@ -1310,29 +1446,29 @@ export class AgentRegistryService {
       console.log(
         `[agent-registry] Convergence ${agentId}: SKIPPED — trigger "${trigger}" may not deliver ` +
           `(${changes} change(s) planned)`,
-      )
-      return
+      );
+      return;
     }
 
     // GATE 2 — the delivery window. A roster gap the hub itself opened is not
     // evidence a node is missing anything (`dominevo deploy … -n <agent>` was
     // reverted ~1.5s later on 2026-08-07).
-    const suppression = this.deliveryLedger.suppressionFor(agentId)
+    const suppression = this.deliveryLedger.suppressionFor(agentId);
     if (suppression !== null) {
       console.log(
         `[agent-registry] Convergence ${agentId}: SKIPPED — a hub delivery to this node is ` +
           `in flight or just finished (inFlight=${suppression.inFlight}, ` +
-          `msSinceLastDelivery=${suppression.msSinceLastDelivery ?? 'n/a'}, ` +
-          `packages=${suppression.packages.join(', ') || 'none'}); the roster gap is OURS, not the node's`,
-      )
-      return
+          `msSinceLastDelivery=${suppression.msSinceLastDelivery ?? "n/a"}, ` +
+          `packages=${suppression.packages.join(", ") || "none"}); the roster gap is OURS, not the node's`,
+      );
+      return;
     }
 
     // The dry run holds back only what D982 added — removals. Installs and
     // updates are the delivery agents always had; holding them back stopped
     // every agent from updating.
-    if (!dryRun) await this.applyRemovals(agentId, agentAddons, planned)
-    await this.applyDeliveries(agentId, live, planned, trigger, seam)
+    if (!dryRun) await this.applyRemovals(agentId, agentAddons, planned);
+    await this.applyDeliveries(agentId, live, planned, trigger, seam);
   }
 
   /**
@@ -1341,13 +1477,16 @@ export class AgentRegistryService {
    */
   private readConvergenceDryRun(agentId: string): boolean {
     try {
-      return this.convergenceDryRun()
+      return this.convergenceDryRun();
     } catch (err) {
-      this.logger?.warn('convergence: dry-run switch unreadable, treated as ON', {
-        tags: { nodeId: agentId },
-        meta: { error: err instanceof Error ? err.message : String(err) },
-      })
-      return true
+      this.logger?.warn(
+        "convergence: dry-run switch unreadable, treated as ON",
+        {
+          tags: { nodeId: agentId },
+          meta: { error: err instanceof Error ? err.message : String(err) },
+        },
+      );
+      return true;
     }
   }
 
@@ -1361,70 +1500,83 @@ export class AgentRegistryService {
     agentAddons: readonly AgentStatusAddon[],
     plan: ConvergencePlan,
   ): Promise<void> {
-    if (plan.remove.length === 0) return
-    let secondAddons: readonly AgentStatusAddon[] | null = null
+    if (plan.remove.length === 0) return;
+    let secondAddons: readonly AgentStatusAddon[] | null = null;
     try {
       secondAddons = this.extractAgentAddons(
         await this.broker.call(
-          '$agent.status',
+          "$agent.status",
           {},
           { nodeID: agentId, timeout: AGENT_RECONCILE_RPC_TIMEOUT_MS },
         ),
-      )
+      );
     } catch (err) {
-      this.logger?.warn('convergence: removals skipped, the confirmation read failed', {
-        tags: { nodeId: agentId },
-        meta: { error: err instanceof Error ? err.message : String(err) },
-      })
-      return
+      this.logger?.warn(
+        "convergence: removals skipped, the confirmation read failed",
+        {
+          tags: { nodeId: agentId },
+          meta: { error: err instanceof Error ? err.message : String(err) },
+        },
+      );
+      return;
     }
     if (secondAddons === null) {
-      this.logger?.warn('convergence: removals skipped, the confirmation read had no addon list', {
-        tags: { nodeId: agentId },
-      })
-      return
+      this.logger?.warn(
+        "convergence: removals skipped, the confirmation read had no addon list",
+        {
+          tags: { nodeId: agentId },
+        },
+      );
+      return;
     }
     const stillThere = new Set(
-      secondAddons.flatMap((a) => (a.packageName === undefined ? [] : [a.packageName])),
-    )
+      secondAddons.flatMap((a) =>
+        a.packageName === undefined ? [] : [a.packageName],
+      ),
+    );
     for (const removal of plan.remove) {
-      if (!stillThere.has(removal.name)) continue
-      const addonIds = agentAddons.filter((a) => a.packageName === removal.name).map((a) => a.id)
+      if (!stillThere.has(removal.name)) continue;
+      const addonIds = agentAddons
+        .filter((a) => a.packageName === removal.name)
+        .map((a) => a.id);
       try {
         // One package-mode call removes every addon the package ships; the first
         // id rides along so an agent that predates package mode still removes it.
         await this.broker.call(
-          '$agent.undeploy',
+          "$agent.undeploy",
           {
             packageName: removal.name,
             ...(addonIds[0] === undefined ? {} : { addonId: addonIds[0] }),
           },
           { nodeID: agentId, timeout: AGENT_RECONCILE_RPC_TIMEOUT_MS },
-        )
-        this.logger?.info('convergence: removed a package from the node', {
+        );
+        this.logger?.info("convergence: removed a package from the node", {
           tags: { nodeId: agentId },
           meta: { package: removal.name, reason: removal.reason, addonIds },
-        })
+        });
         this.eventBus.emit({
           id: randomUUID(),
           timestamp: new Date(),
-          source: { type: 'core', id: 'agent-registry' },
+          source: { type: "core", id: "agent-registry" },
           category: EventCategory.AddonUninstalled,
           data: {
             agentId,
             packageName: removal.name,
             reason: `convergence: ${removal.reason}`,
           },
-        })
+        });
       } catch (err) {
-        this.logger?.warn('convergence: removing a package failed, the next round retries', {
-          tags: { nodeId: agentId },
-          meta: {
-            package: removal.name,
-            reason: removal.reason,
-            error: err instanceof Error ? err.message : String(err),
+        this.logger?.warn(
+          "convergence: removing a package failed, the next round retries",
+          {
+            tags: { nodeId: agentId },
+            meta: {
+              package: removal.name,
+              reason: removal.reason,
+              error: err instanceof Error ? err.message : String(err),
+            },
           },
-        })
+        );
       }
     }
   }
@@ -1442,16 +1594,18 @@ export class AgentRegistryService {
         name: t.name,
         version: t.version,
         versionSource:
-          t.origin === 'agent-tracked' ? ('agent-tracked' as const) : ('hub-installed' as const),
+          t.origin === "agent-tracked"
+            ? ("agent-tracked" as const)
+            : ("hub-installed" as const),
       })),
       retired: plan.retired,
       liveCount: live.length,
-    }
-    if (planned.targets.length === 0 && planned.retired.length === 0) return
+    };
+    if (planned.targets.length === 0 && planned.retired.length === 0) return;
 
     // GATE 2b (D989) — a version needing a newer server than this node runs is
     // held, naming both versions; the node keeps what it has.
-    const requiresOf = this.deliveryRequiresOf
+    const requiresOf = this.deliveryRequiresOf;
     if (requiresOf !== null && planned.targets.length > 0) {
       const split = await splitByNodeRequirements(
         planned.targets,
@@ -1459,58 +1613,76 @@ export class AgentRegistryService {
         requiresOf,
         live,
         new Set(plan.remove.map((r) => r.name)),
-      )
+      );
       for (const held of split.held) {
-        this.logger?.warn('convergence: delivery held, the node is older than the addon needs', {
-          tags: { nodeId: agentId },
-          meta: { package: held.target.name, version: held.target.version, reason: held.reason },
-        })
+        this.logger?.warn(
+          "convergence: delivery held, the node is older than the addon needs",
+          {
+            tags: { nodeId: agentId },
+            meta: {
+              package: held.target.name,
+              version: held.target.version,
+              reason: held.reason,
+            },
+          },
+        );
       }
       if (split.held.length > 0) {
-        planned = { ...planned, targets: split.deliver }
-        if (planned.targets.length === 0 && planned.retired.length === 0) return
+        planned = { ...planned, targets: split.deliver };
+        if (planned.targets.length === 0 && planned.retired.length === 0)
+          return;
       }
     }
 
     // GATE 3 — the confirmation read (D49). A delivery overwrites whatever is
     // on the node, so the destroying direction needs a SECOND read to agree.
-    const confirmed = await this.confirmBackfillTargets(agentId, planned)
-    if (confirmed === null) return
-    if (confirmed.targets.length === 0 && confirmed.retired.length === 0) return
+    const confirmed = await this.confirmBackfillTargets(agentId, planned);
+    if (confirmed === null) return;
+    if (confirmed.targets.length === 0 && confirmed.retired.length === 0)
+      return;
 
     // Hold the delivery window open for the whole pass, so the reload this
     // delivery is about to cause cannot trigger a second one.
     const closeWindow = this.deliveryLedger.begin(
       agentId,
-      confirmed.targets.map((t) => t.name).join(', ') || 'convergence',
-    )
-    let outcome
+      confirmed.targets.map((t) => t.name).join(", ") || "convergence",
+    );
+    let outcome;
     try {
-      outcome = await executeBackfill(seam, agentId, confirmed, this.backfillTracker)
+      outcome = await executeBackfill(
+        seam,
+        agentId,
+        confirmed,
+        this.backfillTracker,
+      );
     } finally {
-      closeWindow()
+      closeWindow();
     }
 
     if (outcome.delivered.length > 0) {
       console.log(
         `[agent-registry] Convergence ${agentId}: delivered ${outcome.delivered
           .map((d) => {
-            const from = live.find((p) => p.name === d.name)?.version ?? 'absent'
-            return `${d.name} ${from} → ${d.version} (${d.versionSource})`
+            const from =
+              live.find((p) => p.name === d.name)?.version ?? "absent";
+            return `${d.name} ${from} → ${d.version} (${d.versionSource})`;
           })
-          .join(', ')} — trigger=${trigger}, node reported ${confirmed.liveCount} package(s)`,
-      )
+          .join(
+            ", ",
+          )} — trigger=${trigger}, node reported ${confirmed.liveCount} package(s)`,
+      );
       this.eventBus.emit({
         id: randomUUID(),
         timestamp: new Date(),
-        source: { type: 'core', id: 'agent-registry' },
+        source: { type: "core", id: "agent-registry" },
         category: EventCategory.AddonInstalled,
         data: {
           agentId,
           packages: outcome.delivered.map((d) => `${d.name}@${d.version}`),
-          reason: 'convergence: the hub desired set differs from what the node runs',
+          reason:
+            "convergence: the hub desired set differs from what the node runs",
         },
-      })
+      });
     }
     // Fail LOUD: a node missing capabilities must never merely look healthy.
     for (const failure of outcome.failed) {
@@ -1518,13 +1690,13 @@ export class AgentRegistryService {
         `[agent-registry] Convergence ${agentId}: FAILED to deliver ${failure.name}@${failure.version} — ${failure.error}` +
           (failure.retired
             ? ` (retired after ${MAX_BACKFILL_ATTEMPTS} attempts; this node is running WITHOUT that package)`
-            : ' (the next round retries)'),
-      )
+            : " (the next round retries)"),
+      );
     }
     for (const name of outcome.skipped) {
       console.error(
         `[agent-registry] Convergence ${agentId}: ${name} is still wrong and RETIRED — the node is degraded until an operator intervenes`,
-      )
+      );
     }
   }
 
@@ -1542,41 +1714,41 @@ export class AgentRegistryService {
     agentId: string,
     plan: BackfillPlan,
   ): Promise<BackfillPlan | null> {
-    if (plan.targets.length === 0) return plan
-    let secondRaw: unknown
+    if (plan.targets.length === 0) return plan;
+    let secondRaw: unknown;
     try {
       secondRaw = await this.broker.call(
-        '$agent.status',
+        "$agent.status",
         {},
         { nodeID: agentId, timeout: AGENT_RECONCILE_RPC_TIMEOUT_MS },
-      )
+      );
     } catch (err) {
       console.warn(
         `[agent-registry] Back-fill ${agentId}: SKIPPED — the confirmation read failed ` +
           `(${err instanceof Error ? err.message : String(err)}); refusing to install over a node ` +
           `on one unconfirmed roster`,
-      )
-      return null
+      );
+      return null;
     }
-    const secondAddons = this.extractAgentAddons(secondRaw)
+    const secondAddons = this.extractAgentAddons(secondRaw);
     if (secondAddons === null) {
       console.warn(
         `[agent-registry] Back-fill ${agentId}: SKIPPED — the confirmation read carried no addon list`,
-      )
-      return null
+      );
+      return null;
     }
     const { plan: confirmed, contradicted } = confirmBackfillPlan(
       plan,
       rosterFromAddons(secondAddons),
-    )
+    );
     if (contradicted.length > 0) {
       console.warn(
         `[agent-registry] Back-fill ${agentId}: confirmation read already has ` +
-          `${contradicted.map((t) => `${t.name}@${t.version}`).join(', ')} ` +
+          `${contradicted.map((t) => `${t.name}@${t.version}`).join(", ")} ` +
           `(or could not read the version). Not installing over that read`,
-      )
+      );
     }
-    return confirmed
+    return confirmed;
   }
 
   /**
@@ -1586,31 +1758,33 @@ export class AgentRegistryService {
    * array. The distinction is load-bearing: `[]` means "this node runs no
    * addons" (act on it), `null` means "this node did not tell us" (do not act).
    */
-  private extractAgentAddons(statusRaw: unknown): readonly AgentStatusAddon[] | null {
-    if (statusRaw === null || typeof statusRaw !== 'object') return null
-    const addons = (statusRaw as { addons?: unknown }).addons
-    if (!Array.isArray(addons)) return null
-    const result: AgentStatusAddon[] = []
+  private extractAgentAddons(
+    statusRaw: unknown,
+  ): readonly AgentStatusAddon[] | null {
+    if (statusRaw === null || typeof statusRaw !== "object") return null;
+    const addons = (statusRaw as { addons?: unknown }).addons;
+    if (!Array.isArray(addons)) return null;
+    const result: AgentStatusAddon[] = [];
     for (const entry of addons) {
-      if (entry === null || typeof entry !== 'object') continue
-      const id = (entry as { id?: unknown }).id
-      if (typeof id !== 'string' || id.length === 0) continue
+      if (entry === null || typeof entry !== "object") continue;
+      const id = (entry as { id?: unknown }).id;
+      if (typeof id !== "string" || id.length === 0) continue;
       // Preserve `packageName` — the reconcile uses it to skip system builtins,
       // and `version` — the back-fill records it as the node's declared pin.
-      const packageName = (entry as { packageName?: unknown }).packageName
-      const version = (entry as { version?: unknown }).version
+      const packageName = (entry as { packageName?: unknown }).packageName;
+      const version = (entry as { version?: unknown }).version;
       result.push({
         id,
-        packageName: typeof packageName === 'string' ? packageName : undefined,
-        version: typeof version === 'string' ? version : undefined,
-      })
+        packageName: typeof packageName === "string" ? packageName : undefined,
+        version: typeof version === "string" ? version : undefined,
+      });
     }
-    return result
+    return result;
   }
 
   /** Log an agent rename (name changes are persisted via $agent.rename RPC). */
   updateAgentName(nodeId: string, name: string): void {
-    console.log(`[agent-registry] Agent renamed: "${nodeId}" → "${name}"`)
+    console.log(`[agent-registry] Agent renamed: "${nodeId}" → "${name}"`);
   }
 
   /**
@@ -1624,7 +1798,9 @@ export class AgentRegistryService {
    * `available:false`, which is what populates `agents.offlineIds`.
    */
   listNodeLiveness(): readonly NodeLiveness[] {
-    return toNodeLiveness(this.moleculer.broker.registry.getNodeList({ onlyAvailable: false }))
+    return toNodeLiveness(
+      this.moleculer.broker.registry.getNodeList({ onlyAvailable: false }),
+    );
   }
 
   /**
@@ -1635,12 +1811,14 @@ export class AgentRegistryService {
    * store wired, or no read that ever answered, is `complete: false`.
    */
   async listNodeDirectory(): Promise<NodeDirectory> {
-    const history = this.historyMirror ? await this.historyMirror.current() : null
-    return toNodeDirectory(this.listNodeLiveness(), history)
+    const history = this.historyMirror
+      ? await this.historyMirror.current()
+      : null;
+    return toNodeDirectory(this.listNodeLiveness(), history);
   }
 
   async listNodes(): Promise<readonly AgentListItem[]> {
-    const registry = this.nodeCatalogRegistry()
+    const registry = this.nodeCatalogRegistry();
     // `onlyAvailable: false` intentionally includes nodes Moleculer still
     // remembers as disconnected (`available: false`) — the same registry
     // read `listNodeLiveness()` uses for `/health`. This surfaces recently
@@ -1649,7 +1827,7 @@ export class AgentRegistryService {
     // once Moleculer's own `cleanOfflineNodesTimeout` purges the entry, the
     // row disappears again. A hub-restart-surviving offline history is a
     // separate, deliberately deferred piece of work.
-    const nodes = registry?.getNodeList?.({ onlyAvailable: false }) ?? []
+    const nodes = registry?.getNodeList?.({ onlyAvailable: false }) ?? [];
 
     // Every node's legs are INDEPENDENT of every other node's, and the hub's
     // own legs are independent of both. Walking them with `await` in a `for`
@@ -1657,11 +1835,14 @@ export class AgentRegistryService {
     // (D317). Each leg still fails closed on its own — `allSettled` semantics
     // are preserved by the per-node `catch` inside `buildRemoteEntry`.
     const remoteTargets = nodes.filter(
-      (node) => typeof node.id === 'string' && node.id !== 'hub' && !node.id.includes('/'),
+      (node) =>
+        typeof node.id === "string" &&
+        node.id !== "hub" &&
+        !node.id.includes("/"),
       // Skip the hub (built separately), child-process nodes (contain '/'),
       // and malformed registry entries with no id (live 2026-07-16: one such
       // ghost 500'd nodes.topology — the whole Cluster page — until restart).
-    )
+    );
 
     const [hubEntry, remoteEntries] = await Promise.all([
       this.listHubProcesses().then((procs) => this.buildHubEntry(procs)),
@@ -1676,22 +1857,26 @@ export class AgentRegistryService {
               Promise.resolve(this.buildOfflineEntry(node)),
         ),
       ),
-    ])
+    ]);
 
-    return [hubEntry, ...remoteEntries.filter((entry): entry is AgentListItem => entry !== null)]
+    return [
+      hubEntry,
+      ...remoteEntries.filter(
+        (entry): entry is AgentListItem => entry !== null,
+      ),
+    ];
   }
 
   /** The hub's own runner subprocesses (`$process.list`, hub-local). */
   private async listHubProcesses(): Promise<readonly unknown[]> {
     try {
-      const processes = (await this.broker.call('$process.list')) as readonly Record<
-        string,
-        unknown
-      >[]
-      return processes.map(toSubProcess)
+      const processes = (await this.broker.call(
+        "$process.list",
+      )) as readonly Record<string, unknown>[];
+      return processes.map(toSubProcess);
     } catch {
       // $process service may not be ready yet
-      return []
+      return [];
     }
   }
 
@@ -1704,47 +1889,59 @@ export class AgentRegistryService {
    * from `$agent.status` — only its FALLBACK does, and the fallback is applied
    * after both have settled.
    */
-  private async buildRemoteEntry(nodeId: string): Promise<AgentListItem | null> {
+  private async buildRemoteEntry(
+    nodeId: string,
+  ): Promise<AgentListItem | null> {
     const [statusResult, processResult] = await Promise.allSettled([
-      this.broker.call('$agent.status', {}, { nodeID: nodeId, timeout: 5000 }) as Promise<
-        Record<string, unknown>
-      >,
-      this.broker.call('$process.list', {}, { nodeID: nodeId, timeout: 5000 }) as Promise<
-        readonly Record<string, unknown>[]
-      >,
-    ])
+      this.broker.call(
+        "$agent.status",
+        {},
+        { nodeID: nodeId, timeout: 5000 },
+      ) as Promise<Record<string, unknown>>,
+      this.broker.call(
+        "$process.list",
+        {},
+        { nodeID: nodeId, timeout: 5000 },
+      ) as Promise<readonly Record<string, unknown>[]>,
+    ]);
     // No `$agent` service — skip the node, exactly as the sequential loop did.
-    if (statusResult.status === 'rejected') return null
-    const status = statusResult.value
+    if (statusResult.status === "rejected") return null;
+    const status = statusResult.value;
 
     const subProcesses: readonly unknown[] =
-      processResult.status === 'fulfilled'
+      processResult.status === "fulfilled"
         ? processResult.value.map(toSubProcess)
         : // Fall back to the addon list from $agent.status (no stats)
-          ((status.addons as readonly Record<string, unknown>[] | undefined)?.map((a) => ({
+          ((
+            status.addons as readonly Record<string, unknown>[] | undefined
+          )?.map((a) => ({
             pid: 0,
-            name: (a.id as string) ?? '',
-            command: 'moleculer-service',
-            state: ((a.status as string) ?? 'running') as 'running' | 'stopped' | 'crashed',
+            name: (a.id as string) ?? "",
+            command: "moleculer-service",
+            state: ((a.status as string) ?? "running") as
+              "running" | "stopped" | "crashed",
             cpuPercent: 0,
             memoryRss: 0,
             uptimeSeconds: 0,
-          })) ?? [])
+          })) ?? []);
 
     // Extract addon IDs from $agent.status
     const agentAddons: readonly string[] =
-      (status.addons as readonly { id: string }[] | undefined)?.map((a) => a.id) ?? []
+      (status.addons as readonly { id: string }[] | undefined)?.map(
+        (a) => a.id,
+      ) ?? [];
 
-    const hostname = typeof status.hostname === 'string' ? status.hostname : null
-    const agentName = typeof status.name === 'string' ? status.name : nodeId
+    const hostname =
+      typeof status.hostname === "string" ? status.hostname : null;
+    const agentName = typeof status.name === "string" ? status.name : nodeId;
     return {
       info: {
         id: nodeId,
         name: agentName,
         hostname: hostname ?? nodeId,
         capabilities: [],
-        platform: (status.platform as string) ?? 'unknown',
-        arch: (status.arch as string) ?? 'unknown',
+        platform: (status.platform as string) ?? "unknown",
+        arch: (status.arch as string) ?? "unknown",
         cpuCores: (status.cpuCores as number) ?? 0,
         memoryMB: (status.totalMemoryMB as number) ?? 0,
         cpuModel: status.cpuModel as string | undefined,
@@ -1752,23 +1949,31 @@ export class AgentRegistryService {
           ? (status.pythonRuntimes as readonly string[])
           : [],
       },
-      localIps: Array.isArray(status.localIps) ? (status.localIps as string[]) : [],
+      localIps: Array.isArray(status.localIps)
+        ? (status.localIps as string[])
+        : [],
       status: {
         activeCameras: 0,
         cpuPercent: (status.cpuPercent as number) ?? 0,
-        memoryPercent: typeof status.memoryPercent === 'number' ? status.memoryPercent : null,
-        processRssBytes: typeof status.processRssBytes === 'number' ? status.processRssBytes : null,
+        memoryPercent:
+          typeof status.memoryPercent === "number"
+            ? status.memoryPercent
+            : null,
+        processRssBytes:
+          typeof status.processRssBytes === "number"
+            ? status.processRssBytes
+            : null,
         fps: {},
         errors: [],
       },
       connectedSince:
-        typeof status.uptime === 'number'
+        typeof status.uptime === "number"
           ? Date.now() - (status.uptime as number) * 1000
           : Date.now(),
       isHub: false,
       subProcesses,
       agentAddons,
-    }
+    };
   }
 
   /**
@@ -1794,9 +1999,11 @@ export class AgentRegistryService {
    * `allSettled` so a storage hiccup can never fail the pass.
    */
   async captureNodeHistory(entries: readonly AgentListItem[]): Promise<void> {
-    if (!this.historyStore) return
-    const online = entries.filter((e) => e.isOnline !== false)
-    await Promise.allSettled(online.map((e) => this.historyStore!.snapshot(toDescriptor(e))))
+    if (!this.historyStore) return;
+    const online = entries.filter((e) => e.isOnline !== false);
+    await Promise.allSettled(
+      online.map((e) => this.historyStore!.snapshot(toDescriptor(e))),
+    );
   }
 
   /**
@@ -1807,15 +2014,18 @@ export class AgentRegistryService {
    * keeps the downstream `uptime = Date.now() - connectedSince` topology
    * projection at ~0 instead of asserting a stale/undefined value.
    */
-  private buildOfflineEntry(node: { id: string; hostname?: string | null }): AgentListItem {
+  private buildOfflineEntry(node: {
+    id: string;
+    hostname?: string | null;
+  }): AgentListItem {
     return {
       info: {
         id: node.id,
         name: node.id,
         hostname: node.hostname ?? node.id,
         capabilities: [],
-        platform: 'unknown',
-        arch: 'unknown',
+        platform: "unknown",
+        arch: "unknown",
         cpuCores: 0,
         memoryMB: 0,
       },
@@ -1832,33 +2042,36 @@ export class AgentRegistryService {
       isOnline: false,
       subProcesses: [],
       agentAddons: [],
-    }
+    };
   }
 
-  private async buildHubEntry(subProcesses: readonly unknown[] = []): Promise<AgentListItem> {
-    const cpus = os.cpus()
+  private async buildHubEntry(
+    subProcesses: readonly unknown[] = [],
+  ): Promise<AgentListItem> {
+    const cpus = os.cpus();
 
     // Get live metrics from the metrics-provider capability (NativeMetricsProvider).
     // The cap contract only exposes async snapshots; the cached read is cheap
     // because the addon's background sampler keeps the snapshot warm.
-    let cpuPercent = 0
-    let memoryPercent: number | null = null
-    const registry = this.capabilityService.getRegistry()
+    let cpuPercent = 0;
+    let memoryPercent: number | null = null;
+    const registry = this.capabilityService.getRegistry();
     if (registry) {
-      const metricsProvider = registry.getSingleton<IMetricsProvider>('metrics-provider')
+      const metricsProvider =
+        registry.getSingleton<IMetricsProvider>("metrics-provider");
       if (metricsProvider) {
-        const snapshot = await metricsProvider.getCached()
+        const snapshot = await metricsProvider.getCached();
         if (snapshot) {
-          cpuPercent = snapshot.cpu.total
-          memoryPercent = snapshot.memory.percent
+          cpuPercent = snapshot.cpu.total;
+          memoryPercent = snapshot.memory.percent;
         }
       }
     }
 
     return {
       info: {
-        id: 'hub',
-        name: 'Hub',
+        id: "hub",
+        name: "Hub",
         hostname: os.hostname(),
         capabilities: [],
         platform: os.platform(),
@@ -1879,57 +2092,59 @@ export class AgentRegistryService {
       connectedSince: this.bootTimestamp,
       isHub: true,
       subProcesses,
-    }
+    };
   }
 
   // ---- Role assignments ----
 
   getAssignments(cameraId?: number): CameraRoleAssignment[] {
-    const all = [...this.assignments.values()]
-    if (cameraId !== undefined) return all.filter((a) => a.cameraId === cameraId)
-    return all
+    const all = [...this.assignments.values()];
+    if (cameraId !== undefined)
+      return all.filter((a) => a.cameraId === cameraId);
+    return all;
   }
 
   setAssignment(assignment: CameraRoleAssignment): void {
-    const key = `${assignment.cameraId}:${assignment.role}`
-    this.assignments.set(key, { ...assignment })
+    const key = `${assignment.cameraId}:${assignment.role}`;
+    this.assignments.set(key, { ...assignment });
   }
 
   removeAssignment(cameraId: number, role: AgentCapability): void {
-    const key = `${cameraId}:${role}`
-    this.assignments.delete(key)
+    const key = `${cameraId}:${role}`;
+    this.assignments.delete(key);
   }
 
   activateBackup(cameraId: number, role: AgentCapability): void {
-    const primaryKey = `${cameraId}:${role}`
-    const primary = this.assignments.get(primaryKey)
+    const primaryKey = `${cameraId}:${role}`;
+    const primary = this.assignments.get(primaryKey);
 
     const backup = [...this.assignments.values()].find(
-      (a) => a.cameraId === cameraId && a.role === role && a.priority === 'backup',
-    )
+      (a) =>
+        a.cameraId === cameraId && a.role === role && a.priority === "backup",
+    );
 
-    if (!backup) return
+    if (!backup) return;
 
     if (primary) {
-      this.assignments.delete(primaryKey)
+      this.assignments.delete(primaryKey);
     }
 
-    const promoted: CameraRoleAssignment = { ...backup, priority: 'primary' }
-    this.assignments.set(primaryKey, promoted)
+    const promoted: CameraRoleAssignment = { ...backup, priority: "primary" };
+    this.assignments.set(primaryKey, promoted);
 
     this.eventBus.emit({
       id: randomUUID(),
       timestamp: new Date(),
-      source: { type: 'core', id: 'agent-registry' },
+      source: { type: "core", id: "agent-registry" },
       category: EventCategory.AgentBackupActivated,
       data: { cameraId, role, agentId: promoted.agentId },
-    })
+    });
   }
 }
 
 /** The `@dominevo/server` version a node reported on `$agent.status`; `null` when it reported none. */
 function extractAgentServerVersion(statusRaw: unknown): string | null {
-  if (statusRaw === null || typeof statusRaw !== 'object') return null
-  const version = (statusRaw as { serverVersion?: unknown }).serverVersion
-  return typeof version === 'string' && version.length > 0 ? version : null
+  if (statusRaw === null || typeof statusRaw !== "object") return null;
+  const version = (statusRaw as { serverVersion?: unknown }).serverVersion;
+  return typeof version === "string" && version.length > 0 ? version : null;
 }

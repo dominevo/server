@@ -597,5 +597,8 @@
   "notification-group.rate-limited": "Too many messages to this group: try again in {retryAfter} s",
   "manifest.artifacts.name": "Artifacts",
   "manifest.artifacts.description": "The protected artifact store: immutable image bodies owned by one record of one addon, read through one signed-in route (a phone's device credential included), uploaded with one-shot tickets, imported from an https URL, cropped to a new square artifact. Hub-only, in its own process.",
-  "notification-group.image.derived-not-original": "This is the group's current square; pick the original image to crop again"
+  "notification-group.image.derived-not-original": "This is the group's current square; pick the original image to crop again",
+  "server": {
+    "package-folded": "Refused: {name} is folded into the server closure; nothing was installed"
+  }
 }

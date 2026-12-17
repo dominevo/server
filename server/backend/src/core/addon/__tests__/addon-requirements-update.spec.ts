@@ -41,7 +41,7 @@ function build(serverVersion: string | null): AddonPackageService {
     stubOf(LoggingService, { createLogger: () => logger() }),
     stubOf(EventBusService, { emit }),
     stubOf(ConfigService, { emit }),
-    stubOf(AddonRegistryService, { emit }),
+    stubOf(AddonRegistryService, { emit, listAddons: () => [] }),
     stubOf(NotificationServiceWrapper, { emit }),
     stubOf(ToastServiceWrapper, { emit }),
     undefined,
