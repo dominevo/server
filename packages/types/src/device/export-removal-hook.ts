@@ -39,12 +39,12 @@ export interface ExportRemovalDeps {
   readonly exposures: () => Promise<readonly ExportExposure[]>
   /** Take the device out of one instance (idempotent). */
   readonly unexpose: (instanceId: string, deviceId: number) => Promise<void>
+  /** The per-device store the instances' exposed names live in; a moved exposure keeps its name. */
+  readonly names?: ExposedNameStore
   /**
    * Expose `to` in the instance and take `from` out. `merged` when `to` was already exposed,
    * so `from` only left.
    */
-  /** The per-device store the instances' exposed names live in; a moved exposure keeps its name. */
-  readonly names?: ExposedNameStore
   readonly move: (
     instanceId: string,
     from: number,
@@ -83,14 +83,30 @@ export function createExportRemovalHook(deps: ExportRemovalDeps): ExportRemovalH
   return {
     onDeviceRemoved: async (input: DeviceRemovedInput): Promise<DeviceRemovedResult> => {
       let exposures = 0
+      const failed: string[] = []
       for (const e of await deps.exposures()) {
         if (e.deviceId !== input.deviceId) continue
-        await deps.unexpose(e.instanceId, e.deviceId)
+        // One instance that cannot be unexposed must not leave the rest holding a deleted device.
+        try {
+          await deps.unexpose(e.instanceId, e.deviceId)
+        } catch (err: unknown) {
+          const reason = err instanceof Error ? err.message : String(err)
+          failed.push(`${labelOf(e)}: ${reason}`)
+          deps.logger.warn('export: deleted device NOT unexposed — kept for the retry', {
+            tags: { deviceId: input.deviceId },
+            meta: { instanceId: e.instanceId, error: reason },
+          })
+          continue
+        }
         exposures += 1
         deps.logger.info('export: deleted device unexposed', {
           tags: { deviceId: input.deviceId },
           meta: { instanceId: e.instanceId },
         })
+      }
+      // Reported only after every instance was attempted, so the retry covers the ones left.
+      if (failed.length > 0) {
+        throw new Error(`could not unexpose the device from ${failed.join('; ')}`)
       }
       return { counts: { exposures } }
     },

@@ -63,6 +63,28 @@ describe('createExportRemovalHook', () => {
     expect(h.lines.every((l) => l.extras?.tags?.['deviceId'] === 5)).toBe(true)
   })
 
+  it('one instance that cannot unexpose does not stop the rest, and the failure is reported at the end', async () => {
+    const lines: Line[] = []
+    let held: readonly ExportExposure[] = [SKILL_A, SKILL_B]
+    const hook = createExportRemovalHook({
+      owner: 'export-test',
+      instanceNoun: 'Test skill',
+      logger: makeLogger(lines),
+      exposures: async () => held,
+      unexpose: async (instanceId, deviceId) => {
+        if (instanceId === 'a') throw new Error('skill a is unreadable')
+        held = held.filter((e) => !(e.instanceId === instanceId && e.deviceId === deviceId))
+      },
+      move: async () => ({ merged: false }),
+    })
+    await expect(
+      hook.onDeviceRemoved({ deviceId: 5, deletedAt: 1, providerAddonId: 'x' }),
+    ).rejects.toThrow(/skill a is unreadable/)
+    expect(held.map((e) => e.instanceId)).toEqual(['a'])
+    const failed = lines.find((l) => l.level === 'warn')
+    expect(failed?.extras?.tags?.['deviceId']).toBe(5)
+  })
+
   it('describeDeviceUse names the instances, and is failed (not empty) when unreadable', async () => {
     const h = harness([SKILL_A])
     const use = await h.hook.describeDeviceUse?.({ deviceId: 5 })

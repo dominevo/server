@@ -16,14 +16,20 @@ import type {
   IScopedLogger,
 } from '@dominevo/types'
 import type { EndpointBook } from './endpoint-book.js'
+import type { OnvifEndpointBody } from './settings-schema.js'
 
 export interface OnvifRemovalDeps {
   readonly logger: IScopedLogger
   readonly book: EndpointBook
-  /** Stop whatever serves the pair; a pair that does not run is fine. */
   /** The per-device store the instances' exposed names live in; a moved endpoint keeps its name. */
   readonly names?: ExposedNameStore
+  /** Stop whatever serves the pair; a pair that does not run is fine. */
   readonly stop: (instanceId: string, deviceId: number) => Promise<void>
+  /**
+   * Start the servers of one endpoint, the way an operator expose does (a no-op when its instance
+   * is off). Called for an endpoint that moved onto the target, and for one the move left behind.
+   */
+  readonly serve?: (instanceId: string, endpoint: OnvifEndpointBody) => Promise<void>
 }
 
 export type OnvifRemovalHook = IDeviceRemovalHookProvider &
@@ -74,6 +80,24 @@ export function createOnvifRemovalHook(deps: OnvifRemovalDeps): OnvifRemovalHook
         refId: `${instanceId}:${from}`,
         label: `ONVIF endpoint of instance ${instanceId}`,
       })
+      /** Serve an endpoint again; the reason it did not start, or null. Never throws. */
+      const serveQuietly = async (
+        instanceId: string,
+        endpoint: OnvifEndpointBody,
+        deviceId: number,
+      ): Promise<string | null> => {
+        if (deps.serve === undefined) return null
+        try {
+          await deps.serve(instanceId, endpoint)
+          return null
+        } catch (err: unknown) {
+          log.warn('ONVIF endpoint servers did not start after the re-point', {
+            tags: { deviceId },
+            meta: { instanceId, error: String(err) },
+          })
+          return err instanceof Error ? err.message : String(err)
+        }
+      }
       const KEPT = 'the endpoint keeps its port, MAC and uuid, so an NVR still recognises it'
       if (dryRun) {
         return {
@@ -86,42 +110,60 @@ export function createOnvifRemovalHook(deps: OnvifRemovalDeps): OnvifRemovalHook
           })),
         }
       }
+      // Which instances already held the target: their endpoint was kept, `from`'s was released.
+      const heldTarget = new Set(
+        held.filter((e) => deps.book.get(e.instanceId, to) !== undefined).map((e) => e.instanceId),
+      )
+      let failure: unknown = null
       try {
         for (const e of held) await deps.stop(e.instanceId, from)
-        const moved = await deps.book.moveDevice(from, to)
-        for (const m of moved) {
-          if (deps.names !== undefined) {
-            await carryExposedName(deps.names, m.instanceId, from, to).catch((err: unknown) => {
-              log.warn('ONVIF exposed name NOT carried', {
-                meta: { instanceId: m.instanceId, to, error: String(err) },
-              })
+        await deps.book.moveDevice(from, to)
+      } catch (err: unknown) {
+        failure = err
+        log.warn('ONVIF endpoints NOT all re-pointed', { meta: { to, error: String(err) } })
+      }
+      const failureText =
+        failure === null ? '' : failure instanceof Error ? failure.message : String(failure)
+      const references: DeviceRepointedReference[] = []
+      for (const e of held) {
+        // The book is the truth of what moved: a move that threw midway left some rows behind.
+        const left = deps.book.get(e.instanceId, from)
+        if (left !== undefined) {
+          // Stopped for the move and left where it was: serve it again under the old device.
+          await serveQuietly(e.instanceId, left, from)
+          references.push({
+            ...refOf(e.instanceId),
+            outcome: 'cannot-repoint',
+            detail: failureText,
+          })
+          continue
+        }
+        const merged = heldTarget.has(e.instanceId)
+        if (deps.names !== undefined) {
+          await carryExposedName(deps.names, e.instanceId, from, to).catch((err: unknown) => {
+            log.warn('ONVIF exposed name NOT carried', {
+              meta: { instanceId: e.instanceId, to, error: String(err) },
             })
-          }
-          log.info('ONVIF endpoint re-pointed', {
-            meta: { instanceId: m.instanceId, to, merged: m.merged },
           })
         }
-        return {
-          read: 'ok',
-          error: null,
-          references: moved.map((m) => ({
-            ...refOf(m.instanceId),
-            outcome: m.merged ? ('merged' as const) : ('repointed' as const),
-            detail: m.merged ? 'the target already had an endpoint, kept' : KEPT,
-          })),
-        }
-      } catch (err: unknown) {
-        log.warn('ONVIF endpoints NOT re-pointed', { meta: { to, error: String(err) } })
-        return {
-          read: 'ok',
-          error: null,
-          references: held.map((e) => ({
-            ...refOf(e.instanceId),
-            outcome: 'cannot-repoint' as const,
-            detail: err instanceof Error ? err.message : String(err),
-          })),
-        }
+        // A merged target kept its own endpoint, which was never stopped; a moved one serves anew.
+        const target = deps.book.get(e.instanceId, to)
+        const started =
+          merged || target === undefined ? null : await serveQuietly(e.instanceId, target, from)
+        log.info('ONVIF endpoint re-pointed', {
+          meta: { instanceId: e.instanceId, to, merged },
+        })
+        references.push({
+          ...refOf(e.instanceId),
+          outcome: merged ? 'merged' : 'repointed',
+          detail: merged
+            ? 'the target already had an endpoint, kept'
+            : started === null
+              ? KEPT
+              : `${KEPT}; but its servers did not start: ${started}`,
+        })
       }
+      return { read: 'ok', error: null, references }
     },
     listDeviceData: async (): Promise<readonly DeviceDataEntry[]> =>
       deps.book.listAll().map((e) => ({ store: 'onvif-endpoint', deviceId: e.deviceId, count: 1 })),

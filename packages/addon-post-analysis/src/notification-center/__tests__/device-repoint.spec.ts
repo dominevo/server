@@ -62,12 +62,16 @@ describe('NcDeletedSubjectPruner.repointDeviceReferences', () => {
     const dry = await h.pruner.repointDeviceReferences(FROM, TO, true, OWNER)
     expect(dry.map((r) => r.outcome)).toEqual(['would-repoint', 'would-repoint'])
     expect(h.writes()).toBe(before)
+    // A dry run is never logged as a re-point that happened.
+    expect(h.lines.filter((l) => l.message.includes('re-pointed'))).toEqual([])
+    expect(h.lines.some((l) => l.level === 'debug' && l.message.includes('would re-point'))).toBe(true)
 
     const done = await h.pruner.repointDeviceReferences(FROM, TO, false, OWNER)
     expect(done.map((r) => [r.kind, r.outcome]).sort()).toEqual([
       ['notification-mute', 'repointed'],
       ['notification-rule', 'repointed'],
     ])
+    expect(h.lines.filter((l) => l.level === 'info' && l.message.includes('re-pointed'))).toHaveLength(2)
     expect(h.rules.get(created.id)?.conditions.devices).toEqual([OTHER, TO])
     expect(h.mutes.isMuted(FROM)).toBe(false)
     expect(h.mutes.isMuted(TO)).toBe(true)

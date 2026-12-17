@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A deleted device now leaves every google exposure, and a re-point moves the exposure onto another device
+- Deleting a device now also takes it out of every Google Home instance that exposed it, and the device's use list names those instances; one instance that cannot be cleaned no longer stops the others
 
 ## [0.1.4] - 2026-12-05
 

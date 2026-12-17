@@ -258,10 +258,12 @@ export class NcDeletedSubjectPruner {
       detail: string,
     ): void => {
       out.push({ kind, owner, refId, label, outcome, detail })
-      logger.info('notification centre reference re-pointed', {
-        tags: { deviceId: from },
-        meta: { refId, kind, outcome, to, detail },
-      })
+      const extras = { tags: { deviceId: from }, meta: { refId, kind, outcome, to, detail } }
+      // A dry run wrote nothing: it is never logged as a re-point, and a refusal is a warning.
+      if (dryRun) logger.debug('notification centre reference would re-point', extras)
+      else if (outcome === 'cannot-repoint') {
+        logger.warn('notification centre reference NOT re-pointed', extras)
+      } else logger.info('notification centre reference re-pointed', extras)
     }
     const done = (merged: boolean): DeviceRepointedReference['outcome'] =>
       dryRun ? 'would-repoint' : merged ? 'merged' : 'repointed'

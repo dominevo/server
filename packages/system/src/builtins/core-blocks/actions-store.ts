@@ -40,8 +40,11 @@ export interface LinksState {
 export interface ActionStepsRepoint {
   readonly actionId: string
   readonly name: string
-  /** `repointed` once written (never on a dry run); `unreadable` when the rewritten body would not parse. */
-  readonly outcome: 'would-repoint' | 'repointed' | 'unreadable'
+  /**
+   * `repointed` once written (never on a dry run); `unreadable` when the rewritten body would not
+   * parse; `changed-meanwhile` when the action was edited (or removed) between the scan and the write.
+   */
+  readonly outcome: 'would-repoint' | 'repointed' | 'unreadable' | 'changed-meanwhile'
   readonly detail: string
 }
 
@@ -176,6 +179,10 @@ export class ActionsStore {
   }
 
   async update(actionId: string, input: ActionInput): Promise<ActionEntry> {
+    return this.serial.run(`action:${uuidOf(actionId)}`, () => this.updateRow(actionId, input))
+  }
+
+  private async updateRow(actionId: string, input: ActionInput): Promise<ActionEntry> {
     const existing = isInternalActionId(actionId) ? await this.actions.get(uuidOf(actionId)) : null
     if (existing === null) throw new ActionError('not-found', `no internal action "${actionId}"`)
     const body: ActionRowBody = {
@@ -196,6 +203,10 @@ export class ActionsStore {
 
   /** Replace the tags of an internal action; its steps and `updatedAt` are left as they are. */
   async setTags(actionId: string, tags: readonly string[]): Promise<void> {
+    return this.serial.run(`action:${uuidOf(actionId)}`, () => this.setTagsRow(actionId, tags))
+  }
+
+  private async setTagsRow(actionId: string, tags: readonly string[]): Promise<void> {
     const existing = isInternalActionId(actionId) ? await this.actions.get(uuidOf(actionId)) : null
     if (existing === null) throw new ActionError('not-found', `no internal action "${actionId}"`)
     const { tags: _previous, ...rest } = existing.data
@@ -204,6 +215,10 @@ export class ActionsStore {
 
   /** Replace the tag ids of an internal action (D1089); everything else is left as it is. */
   async setTagIds(actionId: string, tagIds: readonly string[]): Promise<void> {
+    return this.serial.run(`action:${uuidOf(actionId)}`, () => this.setTagIdsRow(actionId, tagIds))
+  }
+
+  private async setTagIdsRow(actionId: string, tagIds: readonly string[]): Promise<void> {
     const existing = isInternalActionId(actionId) ? await this.actions.get(uuidOf(actionId)) : null
     if (existing === null) throw new ActionError('not-found', `no internal action "${actionId}"`)
     const { tagIds: _previous, ...rest } = existing.data
@@ -233,35 +248,66 @@ export class ActionsStore {
     let cursor: string | undefined
     do {
       const page = await this.actions.query({ ...(cursor === undefined ? {} : { cursor }) })
-      for (const row of page.records) {
-        const steps = repointStepDeviceIds(canonicalStoredStepTargets(row.data.steps), from, to)
-        if (!steps.changed) continue
-        const actionId = internalActionId(row.id)
-        const parsed = ActionRowBodySchema.safeParse({
-          ...row.data,
-          steps: steps.value,
-          updatedAt: this.now(),
-        })
-        if (!parsed.success) {
-          out.push({
-            actionId,
-            name: row.data.name,
-            outcome: 'unreadable',
-            detail: parsed.error.issues[0]?.message ?? 'the rewritten steps do not parse',
-          })
+      for (const listed of page.records) {
+        if (!repointStepDeviceIds(canonicalStoredStepTargets(listed.data.steps), from, to).changed) {
           continue
         }
-        if (!dryRun) await this.actions.put({ id: row.id, data: parsed.data })
-        out.push({
-          actionId,
-          name: row.data.name,
-          outcome: dryRun ? 'would-repoint' : 'repointed',
-          detail: `device ${from} became ${to} in its steps`,
-        })
+        if (dryRun) {
+          out.push(this.repointedRow(listed.id, listed.data.name, 'would-repoint', from, to))
+          continue
+        }
+        // Read again under the action's own serialisation and write only the row that was read: an
+        // edit that landed after the scan page was read must not be overwritten (D49).
+        out.push(
+          await this.serial.run(`action:${listed.id}`, async () => {
+            const row = await this.actions.get(listed.id)
+            const actionId = internalActionId(listed.id)
+            if (row === null || JSON.stringify(row.data) !== JSON.stringify(listed.data)) {
+              return {
+                actionId,
+                name: listed.data.name,
+                outcome: 'changed-meanwhile' as const,
+                detail: 'the action was edited while it was being re-pointed: re-point it yourself',
+              }
+            }
+            const steps = repointStepDeviceIds(canonicalStoredStepTargets(row.data.steps), from, to)
+            if (!steps.changed) return this.repointedRow(row.id, row.data.name, 'repointed', from, to)
+            const parsed = ActionRowBodySchema.safeParse({
+              ...row.data,
+              steps: steps.value,
+              updatedAt: nextStamp(row.data.updatedAt, this.now()),
+            })
+            if (!parsed.success) {
+              return {
+                actionId,
+                name: row.data.name,
+                outcome: 'unreadable' as const,
+                detail: parsed.error.issues[0]?.message ?? 'the rewritten steps do not parse',
+              }
+            }
+            await this.actions.put({ id: row.id, data: parsed.data })
+            return this.repointedRow(row.id, row.data.name, 'repointed', from, to)
+          }),
+        )
       }
       cursor = page.nextCursor ?? undefined
     } while (cursor !== undefined)
     return out
+  }
+
+  private repointedRow(
+    id: string,
+    name: string,
+    outcome: 'would-repoint' | 'repointed',
+    from: number,
+    to: number,
+  ): ActionStepsRepoint {
+    return {
+      actionId: internalActionId(id),
+      name,
+      outcome,
+      detail: `device ${from} became ${to} in its steps`,
+    }
   }
 
   /**

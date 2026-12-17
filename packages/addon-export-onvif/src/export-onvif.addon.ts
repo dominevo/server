@@ -144,6 +144,12 @@ export class ExportOnvifAddon extends BaseAddon<Readonly<Record<string, never>>>
       book,
       names: exposedNameStoreOf(this.ctx.settings, ONVIF_ADDON_ID),
       stop: (instanceId, deviceId) => runtime.stop(instanceId, deviceId),
+      serve: async (instanceId, endpoint) => {
+        // The way an operator expose serves an endpoint, for an instance that is on.
+        if (!isInstanceOn(instanceId)) return
+        const row = (await this.listInstanceRows()).find((r) => r.id === instanceId)
+        if (row !== undefined) await runtime.start(row, endpoint)
+      },
     })
 
     return {

@@ -85,7 +85,7 @@ describe('repointStepDeviceIds', () => {
   })
 })
 
-async function storeWorld() {
+async function storeWorld(afterScan?: () => Promise<void>) {
   const w = makeRecordsWorld()
   await w.provider.init()
   const records = createRecordsAccess({
@@ -96,8 +96,19 @@ async function storeWorld() {
   await records.declare(coreBlocksRecordKinds)
   let clock = 1_000
   let ids = 0
+  const actions = records.kind(coreBlocksRecordKinds.actions)
+  // An edit that lands right after the scan page was read, before the row is written.
+  const scanned = Object.create(actions, {
+    query: {
+      value: async (...args: Parameters<typeof actions.query>) => {
+        const page = await actions.query(...args)
+        await afterScan?.()
+        return page
+      },
+    },
+  })
   return new ActionsStore({
-    actions: records.kind(coreBlocksRecordKinds.actions),
+    actions: scanned,
     links: records.kind(coreBlocksRecordKinds['action-links']),
     now: () => (clock += 1),
     newId: () => `a${(ids += 1)}`,
@@ -105,6 +116,31 @@ async function storeWorld() {
 }
 
 describe('ActionsStore re-pointing', () => {
+  it('keeps an edit that lands between the scan and the write, and reports it', async () => {
+    let edit: () => Promise<void> = async () => undefined
+    const store = await storeWorld(() => edit())
+    const made = await store.create({
+      name: 'press',
+      steps: [
+        { kind: 'command', target: { kind: 'devices', ids: [FROM] }, actionId: 'button.press' },
+      ],
+    })
+    edit = async () => {
+      edit = async () => undefined
+      await store.update(made.id, {
+        name: 'renamed by the operator',
+        steps: [
+          { kind: 'command', target: { kind: 'devices', ids: [FROM, 7] }, actionId: 'button.press' },
+        ],
+      })
+    }
+    const result = await store.repointStepDevices(FROM, TO, false)
+    expect(result.map((r) => [r.actionId, r.outcome])).toEqual([[made.id, 'changed-meanwhile']])
+    const kept = await store.get(made.id)
+    expect(kept?.name).toBe('renamed by the operator')
+    expect(JSON.stringify(kept?.steps)).toContain(`[${FROM},7]`)
+  })
+
   it('rewrites the step targets on a real run and writes nothing on a dry run', async () => {
     const store = await storeWorld()
     const made = await store.create({

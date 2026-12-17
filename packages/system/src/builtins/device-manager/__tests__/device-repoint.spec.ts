@@ -199,6 +199,36 @@ describe('repointDeviceReferences', () => {
     expect(report.providers).toContainEqual({ addonId: 'device-manager', read: 'ok', error: null })
   })
 
+  it('a store that cannot be read after earlier writes is failed AND still reports what was moved', async () => {
+    const h = await setup({ hooks: [] })
+    const from = await registerCamera(h, 'provider-rtsp', 'child')
+    const to = await registerCamera(h, 'provider-rtsp', 'parent')
+    const cam = await registerCamera(h, 'provider-rtsp', 'cam')
+    const other = await registerCamera(h, 'provider-rtsp', 'cam-two')
+    await h.settings.writeDeviceStore(cam, { [LINKED_IDS_CONFIG_KEY]: [from] })
+    await h.settings.writeDeviceStore(other, { [LINKED_IDS_CONFIG_KEY]: [from] })
+    const read = h.settings.readDeviceStore.getMockImplementation()
+    h.settings.readDeviceStore.mockImplementation(async (id: number) => {
+      if (id === other) throw new Error('store locked')
+      return (await read?.(id)) ?? {}
+    })
+
+    const report = await h.provider.repointDeviceReferences({
+      fromDeviceId: from,
+      toDeviceId: to,
+      dryRun: false,
+    })
+
+    expect(report.providers).toContainEqual({
+      addonId: 'device-manager',
+      read: 'failed',
+      error: 'store locked',
+    })
+    expect(report.references).toContainEqual(
+      expect.objectContaining({ refId: String(cam), outcome: 'repointed' }),
+    )
+  })
+
   it('a dry run changes nothing and names what would move', async () => {
     const h = await setup({ hooks: [] })
     const from = await registerCamera(h, 'provider-rtsp', 'child')

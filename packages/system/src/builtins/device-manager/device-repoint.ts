@@ -43,22 +43,6 @@ export const DEVICE_REPOINT_TIMEOUT_MS = 10_000
 /** The pseudo-provider that names device-manager's own stores in the report. */
 export const DEVICE_MANAGER_REPOINT_OWNER = 'device-manager'
 
-/**
- * Owners whose answer a fold needs before it removes the child: what they hold
- * would otherwise be deleted with the device, or left pointing at nothing.
- * `apply` (the fold) refuses while one of them is `failed` or `not-implemented`.
- */
-export const REPOINT_REQUIRED: readonly string[] = [
-  DEVICE_MANAGER_REPOINT_OWNER,
-  'core-blocks',
-  'pipeline-analytics',
-  'export-hap',
-  'export-alexa',
-  'export-google',
-  'homeassistant-export',
-  'export-onvif',
-]
-
 export interface DeviceRepointDeps {
   readonly api: RemovalHookApi | undefined
   readonly logger: IScopedLogger
@@ -202,9 +186,9 @@ async function repointLinkedLists(
   from: number,
   to: number,
   dryRun: boolean,
-): Promise<readonly DeviceRepointedReference[]> {
+  out: DeviceRepointedReference[],
+): Promise<void> {
   const logger = pctx.host.ctx.logger
-  const out: DeviceRepointedReference[] = []
   const ids = await pctx.settings.listDeviceStoreIds()
   for (const cameraId of ids) {
     if (cameraId === from) continue
@@ -251,7 +235,6 @@ async function repointLinkedLists(
       )
     }
   }
-  return out
 }
 
 /** The parent's own pick of a child entity: it names the folded child, so it is cleared. */
@@ -284,12 +267,14 @@ async function ownStores(
   to: number,
   dryRun: boolean,
 ): Promise<ProviderAnswer> {
+  // Filled as it goes: a failure after earlier writes still reports what was already moved.
+  const written: DeviceRepointedReference[] = []
   try {
-    const links = await repointLinkedLists(pctx, from, to, dryRun)
-    const primary = await repointPrimaryChild(pctx, from, to, dryRun)
+    await repointLinkedLists(pctx, from, to, dryRun, written)
+    written.push(...(await repointPrimaryChild(pctx, from, to, dryRun)))
     return {
       provider: { addonId: DEVICE_MANAGER_REPOINT_OWNER, read: 'ok', error: null },
-      references: [...links, ...primary],
+      references: written,
     }
   } catch (err: unknown) {
     pctx.host.ctx.logger.warn('device re-point: device-manager stores could not be read', {
@@ -298,7 +283,7 @@ async function ownStores(
     })
     return {
       provider: { addonId: DEVICE_MANAGER_REPOINT_OWNER, read: 'failed', error: errMsg(err) },
-      references: [],
+      references: written,
     }
   }
 }

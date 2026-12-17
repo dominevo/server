@@ -1710,8 +1710,8 @@ export const deviceManagerCapability = {
      * Move everything that refers to `fromDeviceId` onto `toDeviceId` before
      * the first is removed: every `device-removal-hook` implementer is asked
      * through its own `repointDeviceReferences` (concurrently, bounded by a
-     * timeout), and device-manager re-points its own stores (camera links,
-     * extension slots, the parent's primary child). `dryRun` reports only.
+     * timeout), and device-manager re-points its own stores (the cameras'
+     * linked-device lists, the parent's primary child). `dryRun` reports only.
      * A provider that throws or times out is `failed`, one without the method
      * `not-implemented` — never an empty list standing in for an unknown one.
      */

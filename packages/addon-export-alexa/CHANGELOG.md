@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Echo live view: the stream notes now match the paced keyframe re-send (no behaviour change in this addon).
 - A deleted device now leaves every alexa exposure, and a re-point moves the exposure onto another device
+- Deleting a device now also takes it out of every Alexa skill that exposed it, and the device's use list names those skills; one skill that cannot be cleaned no longer stops the others
 
 ## [0.1.11] - 2026-12-16
 

@@ -261,7 +261,8 @@ async function repointCompositions(
   from: number,
   to: number,
   dryRun: boolean,
-): Promise<readonly DeviceRepointedReference[]> {
+  out: DeviceRepointedReference[],
+): Promise<void> {
   const fromRef = await deps.refOfDevice(from)
   if (fromRef === null)
     throw new Error(`device ${from} has no identity row to match compositions by`)
@@ -269,7 +270,6 @@ async function repointCompositions(
   if (toRef === null)
     throw new Error(`device ${to} has no identity row to re-point compositions to`)
   const ownedId = await deps.composed.blockOf(from)
-  const out: DeviceRepointedReference[] = []
   for (const block of deps.blocks()) {
     const composition = coreBlockComposition(block)
     if (composition === null || block.id === ownedId) continue
@@ -312,7 +312,6 @@ async function repointCompositions(
       out.push({ ...base, outcome: 'cannot-repoint', detail: errorText(error) })
     }
   }
-  return out
 }
 
 /** The internal actions whose steps name `from`, and the camera's own action links. */
@@ -321,11 +320,11 @@ async function repointActions(
   from: number,
   to: number,
   dryRun: boolean,
-): Promise<readonly DeviceRepointedReference[]> {
-  const out: DeviceRepointedReference[] = []
+  out: DeviceRepointedReference[],
+): Promise<void> {
   const owner = CORE_BLOCKS_ADDON_ID
   for (const action of await deps.actions.repointStepDevices(from, to, dryRun)) {
-    if (action.outcome === 'unreadable') {
+    if (action.outcome === 'unreadable' || action.outcome === 'changed-meanwhile') {
       deps.logger.warn('core-blocks: an action was not re-pointed', {
         tags: { deviceId: from },
         meta: { actionId: action.actionId, to, reason: action.detail },
@@ -336,7 +335,10 @@ async function repointActions(
       owner,
       refId: action.actionId,
       label: action.name,
-      outcome: action.outcome === 'unreadable' ? 'cannot-repoint' : action.outcome,
+      outcome:
+        action.outcome === 'unreadable' || action.outcome === 'changed-meanwhile'
+          ? 'cannot-repoint'
+          : action.outcome,
       detail: action.detail,
     })
   }
@@ -362,7 +364,6 @@ async function repointActions(
     })
     out.push({ ...base, outcome: 'cannot-repoint', detail: errorText(error) })
   }
-  return out
 }
 
 export function createCoreBlocksRemovalHook(
@@ -598,10 +599,11 @@ export function createCoreBlocksRemovalHook(
             references.push({ ...base, outcome: 'cannot-repoint', detail: errorText(error) })
           }
         }
-        references.push(...(await repointCompositions(deps, fromDeviceId, toDeviceId, dryRun)))
-        references.push(...(await repointActions(deps, fromDeviceId, toDeviceId, dryRun)))
+        await repointCompositions(deps, fromDeviceId, toDeviceId, dryRun, references)
+        await repointActions(deps, fromDeviceId, toDeviceId, dryRun, references)
       } catch (error: unknown) {
-        return { read: 'failed', error: errorText(error), references: [] }
+        // What was already written stays reported: a failure after earlier writes is partial.
+        return { read: 'failed', error: errorText(error), references }
       }
       return { read: 'ok', error: null, references }
     },

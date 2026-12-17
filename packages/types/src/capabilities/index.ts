@@ -808,6 +808,7 @@ export type {
   DeviceUseProvider,
   DeviceInfo,
   DeviceManagerApplyInitialMetaInput,
+  DeviceRepointReport,
   DeviceTombstone,
   OrphanDeviceData,
 } from './device-manager.cap.js'
@@ -922,16 +923,23 @@ export type {
   DeviceReference,
   DeviceRemovedInput,
   DeviceRemovedResult,
+  DeviceRepointedReference,
+  DeviceRepointInput,
+  DeviceRepointResult,
   DeviceUseResult,
   IDeviceRemovalHookProvider,
 } from './device-removal-hook.cap.js'
 export {
   DEVICE_REFERENCE_EFFECTS,
   DEVICE_REFERENCE_KINDS,
+  DEVICE_REPOINT_OUTCOMES,
   DeviceDataEntrySchema,
   DeviceReferenceSchema,
   DeviceRemovedInputSchema,
   DeviceRemovedResultSchema,
+  DeviceRepointedReferenceSchema,
+  DeviceRepointInputSchema,
+  DeviceRepointResultSchema,
   DeviceUseResultSchema,
   deviceRemovalHookCapability,
 } from './device-removal-hook.cap.js'

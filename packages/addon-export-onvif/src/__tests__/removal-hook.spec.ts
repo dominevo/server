@@ -96,4 +96,59 @@ describe('onvif device-removal-hook', () => {
     expect(book.get('b', 11)).toBeUndefined()
     expect(book.get('b', 21)?.name).toBe('Porch')
   })
+
+  it('serves the moved endpoint on the target the way an expose does, and not a merged one', async () => {
+    const { book } = await world()
+    await book.allocate({ instanceId: 'b', deviceId: 21, name: 'Porch' })
+    const served: string[] = []
+    const hook = createOnvifRemovalHook({
+      logger: new RecordingLogger(),
+      book,
+      stop: async () => {},
+      serve: async (instanceId, endpoint) => {
+        served.push(`${instanceId}:${endpoint.deviceId}`)
+      },
+    })
+    await hook.repointDeviceReferences({ fromDeviceId: 11, toDeviceId: 21, dryRun: false })
+    expect(served).toEqual(['a:21'])
+  })
+
+  it('a move that throws midway reports the moved rows as moved and the rest as cannot-repoint', async () => {
+    const records = makeInMemoryRecords('export-onvif')
+    await records.records.declare({ endpoints: OnvifEndpointsKind })
+    const real = records.records.kind(OnvifEndpointsKind)
+    let puts = 0
+    let armed = false
+    const flaky = Object.create(real, {
+      put: {
+        value: async (...args: Parameters<typeof real.put>) => {
+          if (armed && (puts += 1) === 2) throw new Error('disk full')
+          return real.put(...args)
+        },
+      },
+    })
+    const book = new EndpointBook(flaky)
+    await book.load()
+    await book.allocate({ instanceId: 'a', deviceId: 11, name: 'Garage' })
+    await book.allocate({ instanceId: 'b', deviceId: 11, name: 'Garage' })
+    armed = true
+    const served: string[] = []
+    const hook = createOnvifRemovalHook({
+      logger: new RecordingLogger(),
+      book,
+      stop: async () => {},
+      serve: async (instanceId, endpoint) => {
+        served.push(`${instanceId}:${endpoint.deviceId}`)
+      },
+    })
+    const out = await hook.repointDeviceReferences({ fromDeviceId: 11, toDeviceId: 21, dryRun: false })
+    expect(out.references.map((r) => [r.refId, r.outcome])).toEqual([
+      ['a:11', 'repointed'],
+      ['b:11', 'cannot-repoint'],
+    ])
+    expect(out.references[1]?.detail).toContain('disk full')
+    expect(book.get('a', 21)).toBeDefined()
+    expect(book.get('b', 11)).toBeDefined()
+    expect(served.sort()).toEqual(['a:21', 'b:11'])
+  })
 })
