@@ -66,4 +66,9 @@ describe('ConfigColorFieldControl', () => {
     expect(screen.getByLabelText('Colour code')).toHaveValue('')
     expect(onChange).not.toHaveBeenCalled()
   })
+
+  it('shows a stored colour in the spelling it has, and upper-cases only what is written', () => {
+    render(<ConfigColorFieldControl value="#11a64c" onChange={vi.fn()} />)
+    expect(screen.getByLabelText('Colour code')).toHaveValue('#11a64c')
+  })
 })

@@ -1,5 +1,6 @@
 import { CONTROL_ENTRIES } from './entries-controls'
 import { DATA_ENTRIES } from './entries-data'
+import { LOOK_ENTRIES } from './entries-look'
 import { SURFACE_ENTRIES } from './entries-surfaces'
 import type { GalleryEntry } from './gallery-model'
 
@@ -23,6 +24,7 @@ export const GALLERY_ENTRIES: readonly GalleryEntry[] = [
   ...CONTROL_ENTRIES,
   ...SURFACE_ENTRIES,
   ...DATA_ENTRIES,
+  ...LOOK_ENTRIES,
 ].map((entry) => (WIDE.has(entry.component) ? { ...entry, wide: true } : entry))
 
 /** Every catalogue name the gallery draws: a block's own name and what it covers. */

@@ -39,8 +39,10 @@ export function ConfigColorFieldControl({
 }: ConfigColorFieldControlProps): JSX.Element {
   const t = useUiText()
   const stored = typeof value === 'string' ? normalizeHexColor(value) : null
-  const [draft, setDraft] = useState(stored ?? '')
-  useEffect(() => setDraft(stored ?? ''), [stored])
+  // The box shows the stored spelling as it is; only what the operator writes is upper-cased.
+  const shown = stored === null || typeof value !== 'string' ? '' : value.trim()
+  const [draft, setDraft] = useState(shown)
+  useEffect(() => setDraft(shown), [shown])
   const typed = draft === '' ? null : normalizeHexColor(draft)
   const invalid = draft !== '' && typed === null
 
@@ -82,7 +84,7 @@ export function ConfigColorFieldControl({
             const next = normalizeHexColor(e.target.value)
             if (next !== null) onChange(next)
           }}
-          onBlur={() => setDraft(stored ?? '')}
+          onBlur={() => setDraft(shown)}
         />
       </div>
       {stored === null && !invalid && draft === '' && (
