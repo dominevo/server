@@ -18,7 +18,11 @@ import { hmName } from './hm-name.js'
 import { buttonEventsSection } from './hm-button-events-section.js'
 import { devicePanelSection } from './hm-device-panel-section.js'
 import { publishKeyLinkStates, storedKeyLinkStates } from './hm-key-link-states.js'
-import { maintenanceFaultReading, maintenanceFaultTypes } from '../homematic-fault-mapping.js'
+import {
+  BATTERY_FAULT_KEYS,
+  deviceFaultReading,
+  maintenanceFaultTypes,
+} from '../homematic-fault-mapping.js'
 import { mapMaintenanceChannel, readReachability } from '../homematic-diagnostics-mapping.js'
 import { deriveHmEntitySpecs, type HmEntitySpec } from './hm-entity-spec.js'
 import { hmChildFactoryForSpec } from './hm-child-class-factory.js'
@@ -68,6 +72,7 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
   /** MAINTENANCE channel address and its last known flag values; null when the device has no such channel. */
   private maintenanceChannel: string | null = null
   private readonly maintenanceValues = new Map<string, HmValue>()
+  private batteryFaultDropLogged = false
 
   /** Unsubscribe for the facade `valueChanged` reachability listener. */
   private valueChangedUnsub: (() => void) | null = null
@@ -170,7 +175,7 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
       throw new Error(`Homematic CCU not connected (integration ${this.integrationId})`)
     }
     const now = Date.now()
-    const active = maintenanceFaultReading(this.maintenanceValues, now).faults ?? []
+    const active = deviceFaultReading(this.maintenanceValues, now).faults ?? []
     if (!active.some((fault) => fault.code === faultCode)) return { outcome: 'not-active' }
     const result = await acknowledgeDeviceMessages(facade, this.address, faultCode)
     for (const failure of result.failures) {
@@ -204,8 +209,23 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
     this.publishFaults()
   }
 
+  /** A reported low battery is not raised as a device fault (the battery cap carries it): say so once. */
+  private logBatteryFaultDropped(): void {
+    if (this.batteryFaultDropLogged) return
+    const reported = [...this.maintenanceValues].some(
+      ([param, value]) => BATTERY_FAULT_KEYS.has(param.toUpperCase()) && value === true,
+    )
+    if (!reported) return
+    this.batteryFaultDropLogged = true
+    this.ctx.logger.debug('HmContainerDevice: low battery not raised as a device fault', {
+      tags: { deviceId: this.id },
+      meta: { address: this.address },
+    })
+  }
+
   private publishFaults(): void {
-    const reading = maintenanceFaultReading(this.maintenanceValues, Date.now())
+    this.logBatteryFaultDropped()
+    const reading = deviceFaultReading(this.maintenanceValues, Date.now())
     this.publishError(reading).catch((err: unknown) => {
       this.ctx.logger.warn('HmContainerDevice: could not publish the device fault', {
         tags: { deviceId: this.id },

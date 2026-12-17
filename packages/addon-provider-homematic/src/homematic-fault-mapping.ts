@@ -311,12 +311,36 @@ export function maintenanceRuleOf(param: string, value: HmValue): FaultRule | nu
 }
 
 /**
+ * The low-battery flags. The battery cap already reports them as battery state
+ * (`device-battery-low`), so the device's `error` cap does not raise them: one
+ * low battery is notified once. The CCU fault listing still shows them.
+ */
+export const BATTERY_FAULT_KEYS: ReadonlySet<string> = new Set(['LOW_BAT', 'LOWBAT'])
+
+/**
  * A device's reading from its MAINTENANCE channel values (parameter -> value).
  * Until a service flag has a value the reading is UNKNOWN.
  */
 export function maintenanceFaultReading(
   values: ReadonlyMap<string, HmValue>,
   now: number,
+): ErrorStatus {
+  return readMaintenance(values, now, new Set())
+}
+
+/**
+ * The reading the device's `error` cap publishes: `maintenanceFaultReading`
+ * without the battery flags. A battery flag still counts as a known flag, so a
+ * low-battery fault raised earlier is cleared by the next publish.
+ */
+export function deviceFaultReading(values: ReadonlyMap<string, HmValue>, now: number): ErrorStatus {
+  return readMaintenance(values, now, BATTERY_FAULT_KEYS)
+}
+
+function readMaintenance(
+  values: ReadonlyMap<string, HmValue>,
+  now: number,
+  omit: ReadonlySet<string>,
 ): ErrorStatus {
   const faults: DeviceFault[] = []
   let known = 0
@@ -326,7 +350,7 @@ export function maintenanceFaultReading(
     const on = truthy(value)
     if (on === null) continue
     known += 1
-    if (on) faults.push(toFault(rule))
+    if (on && !omit.has(rule.key)) faults.push(toFault(rule))
   }
   if (known === 0) return unknown(now)
   return reading(faults, now)
@@ -359,7 +383,7 @@ export function gatewayFaultTypes(): DeviceFaultType[] {
  * published when raised but not listed here.
  */
 export function maintenanceFaultTypes(): DeviceFaultType[] {
-  return MAINTENANCE_FAULTS.map((rule) =>
+  return MAINTENANCE_FAULTS.filter((rule) => !BATTERY_FAULT_KEYS.has(rule.key)).map((rule) =>
     toFaultType(rule, ACKNOWLEDGEABLE_MAINTENANCE_FAULTS.has(rule.key)),
   )
 }

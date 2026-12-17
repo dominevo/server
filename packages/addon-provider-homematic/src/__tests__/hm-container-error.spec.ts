@@ -127,10 +127,37 @@ describe('HmContainerDevice error cap', () => {
   })
 
   it('publishes the faults the snapshot already carries', () => {
+    publishDevice(maintenance({ UNREACH: false, STICKY_UNREACH: true }))
+    const r = rig()
+    new HmContainerDevice(r.ctx)
+    expect(r.slice()).toMatchObject({ active: true, code: 'STICKY_UNREACH', severity: 'warning' })
+  })
+
+  it('does not raise a low battery as a device fault: the battery state carries it', async () => {
     publishDevice(maintenance({ UNREACH: false, LOW_BAT: true }))
     const r = rig()
     new HmContainerDevice(r.ctx)
-    expect(r.slice()).toMatchObject({ active: true, code: 'LOW_BAT', severity: 'warning' })
+    expect(r.slice()).toMatchObject({ active: false, code: null })
+    const drops = r.logger.lines.filter((l) => /low battery not raised/.test(l.message))
+    expect(drops).toHaveLength(1)
+    expect(drops[0]?.level).toBe('debug')
+    expect(drops[0]?.tags['deviceId']).toBe(9)
+  })
+
+  it('still raises UNREACH beside a low battery, and clears it without the battery', async () => {
+    const emit = publishDevice(maintenance({ UNREACH: false, LOW_BAT: true }))
+    const r = rig()
+    new HmContainerDevice(r.ctx)
+    emit(event('UNREACH', true))
+    await vi.waitFor(() =>
+      expect(r.slice()).toMatchObject({
+        active: true,
+        code: 'UNREACH',
+        faults: [{ code: 'UNREACH' }],
+      }),
+    )
+    emit(event('UNREACH', false))
+    await vi.waitFor(() => expect(r.slice()).toMatchObject({ active: false, code: null }))
   })
 
   it('follows the CCU events: raised, ranked, then cleared', async () => {
@@ -138,17 +165,17 @@ describe('HmContainerDevice error cap', () => {
     const r = rig()
     new HmContainerDevice(r.ctx)
     expect(r.slice()).toMatchObject({ active: false })
-    emit(event('LOW_BAT', true))
+    emit(event('STICKY_UNREACH', true))
     emit(event('UNREACH', true))
     await vi.waitFor(() =>
       expect(r.slice()).toMatchObject({
         active: true,
         code: 'UNREACH',
-        faults: [{ code: 'UNREACH' }, { code: 'LOW_BAT' }],
+        faults: [{ code: 'UNREACH' }, { code: 'STICKY_UNREACH' }],
       }),
     )
     emit(event('UNREACH', false))
-    emit(event('LOW_BAT', false))
+    emit(event('STICKY_UNREACH', false))
     await vi.waitFor(() => expect(r.slice()).toMatchObject({ active: false, code: null }))
   })
 
@@ -211,26 +238,27 @@ describe('HmContainerDevice error.acknowledgeFault', () => {
   })
 
   it('declares only the faults a CCU service message can confirm as acknowledgeable', async () => {
-    const { r } = setup({ UNREACH: false, LOW_BAT: false }, [])
+    const { r } = setup({ UNREACH: false, STICKY_UNREACH: false }, [])
     const fn: unknown = Reflect.get(r.providers.get('error') ?? {}, 'listFaultTypes')
     if (typeof fn !== 'function') throw new Error('no listFaultTypes')
     const out: { types: { code: string; acknowledgeable: boolean }[] } = await fn({ deviceId: 9 })
     const ack = (code: string): boolean | undefined =>
       out.types.find((t) => t.code === code)?.acknowledgeable
-    expect(ack('LOW_BAT')).toBe(true)
+    expect(ack('STICKY_UNREACH')).toBe(true)
+    expect(ack('LOW_BAT')).toBeUndefined()
     expect(ack('STICKY_UNREACH')).toBe(true)
     expect(ack('UNREACH')).toBe(false)
     expect(ack('DUTY_CYCLE')).toBe(false)
   })
 
   it("acknowledges this device's service messages of that code, and no other", async () => {
-    const { r, acked, refreshed, ack } = setup({ UNREACH: false, LOW_BAT: true }, [
-      msg('1', 'LOW_BAT'),
-      msg('2', 'LOW_BAT', '00000000000001'),
+    const { r, acked, refreshed, ack } = setup({ UNREACH: false, STICKY_UNREACH: true }, [
+      msg('1', 'STICKY_UNREACH'),
+      msg('2', 'STICKY_UNREACH', '00000000000001'),
       msg('3', 'UNREACH'),
-      msg('4', 'LOW_BAT', ADDRESS, false),
+      msg('4', 'STICKY_UNREACH', ADDRESS, false),
     ])
-    expect(await ack('LOW_BAT')).toEqual({ outcome: 'acknowledged' })
+    expect(await ack('STICKY_UNREACH')).toEqual({ outcome: 'acknowledged' })
     expect(acked).toEqual(['1'])
     expect(refreshed).toHaveBeenCalled()
     expect(
@@ -239,14 +267,16 @@ describe('HmContainerDevice error.acknowledgeFault', () => {
   })
 
   it('a fault that is not on is not-active and acknowledges nothing', async () => {
-    const { acked, ack } = setup({ UNREACH: false, LOW_BAT: false }, [msg('1', 'LOW_BAT')])
-    expect(await ack('LOW_BAT')).toEqual({ outcome: 'not-active' })
+    const { acked, ack } = setup({ UNREACH: false, STICKY_UNREACH: false }, [
+      msg('1', 'STICKY_UNREACH'),
+    ])
+    expect(await ack('STICKY_UNREACH')).toEqual({ outcome: 'not-active' })
     expect(acked).toEqual([])
   })
 
   it('a fault with no acknowledgeable service message on the CCU is unsupported', async () => {
-    const { acked, ack } = setup({ UNREACH: false, LOW_BAT: true }, [])
-    expect(await ack('LOW_BAT')).toEqual({ outcome: 'unsupported' })
+    const { acked, ack } = setup({ UNREACH: false, STICKY_UNREACH: true }, [])
+    expect(await ack('STICKY_UNREACH')).toEqual({ outcome: 'unsupported' })
     expect(acked).toEqual([])
   })
 })

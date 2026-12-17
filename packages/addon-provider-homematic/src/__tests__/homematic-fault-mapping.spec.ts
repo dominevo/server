@@ -8,6 +8,7 @@ import { ERROR_STATUS_COLD, phraseText } from '@dominevo/types'
 import type { HmSysVar, HmValue } from 'nodehomematic'
 import { describe, expect, it } from 'vitest'
 import {
+  deviceFaultReading,
   maintenanceFaultReading,
   maintenanceFaultTypes,
   RADIO_SILENT_FAULT,
@@ -137,6 +138,27 @@ describe('maintenanceFaultReading', () => {
   })
 })
 
+describe('deviceFaultReading', () => {
+  it('leaves a low battery out of the device faults but keeps every other flag', () => {
+    const reading = deviceFaultReading(
+      new Map<string, HmValue>([
+        ['LOW_BAT', true],
+        ['LOWBAT', true],
+        ['UNREACH', true],
+      ]),
+      NOW,
+    )
+    expect(reading.faults?.map((f) => f.code)).toEqual(['UNREACH'])
+  })
+
+  it('a low battery alone is a known, clear reading, so an earlier raise is cleared', () => {
+    expect(deviceFaultReading(new Map<string, HmValue>([['LOW_BAT', true]]), NOW)).toMatchObject({
+      active: false,
+      faults: [],
+    })
+  })
+})
+
 describe('the declared fault catalogs', () => {
   it('the gateway catalog lists every WatchDog code with its words', () => {
     const types = watchdogFaultTypes()
@@ -154,8 +176,9 @@ describe('the declared fault catalogs', () => {
 
   it('the device catalog lists the MAINTENANCE flags', () => {
     expect(maintenanceFaultTypes().map((t) => t.code)).toEqual(
-      expect.arrayContaining(['UNREACH', 'LOW_BAT', 'CONFIG_PENDING']),
+      expect.arrayContaining(['UNREACH', 'CONFIG_PENDING']),
     )
+    expect(maintenanceFaultTypes().map((t) => t.code)).not.toContain('LOW_BAT')
   })
 })
 
