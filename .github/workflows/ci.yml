@@ -530,12 +530,102 @@ jobs:
             .nx/workspace-data
           key: nx-${{ runner.os }}-${{ runner.arch }}-${{ steps.lock.outputs.hash }}-${{ hashFiles('nx.json') }}-${{ github.run_id }}
 
+  # What a push does not run, the night does. `*.heavy.spec.*` (timing-bound
+  # under machine load, slow, or building for real) and `*.cluster.spec.ts`
+  # (real multi-broker TCP/TLS clusters) are excluded from every per-push shard
+  # (docs/architecture/testing.md, D1197) and run HERE, alone on an idle runner,
+  # on the nightly schedule and on a manual dispatch. `check-heavy-specs.ts`
+  # fails when this job stops running either lane, so a spec moved off the push
+  # path cannot end up running nowhere. One job: it is not a shard of the 20-job
+  # push run and never exists on a push.
+  nightly-extras:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Hash what the install depends on
+        id: lock
+        run: echo "hash=$(node scripts/ci/lock-hash.mjs)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the Nx cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .nx/cache
+            .nx/workspace-data
+          key: nx-${{ runner.os }}-${{ runner.arch }}-${{ steps.lock.outputs.hash }}-${{ hashFiles('nx.json') }}-${{ github.run_id }}
+          restore-keys: |
+            nx-${{ runner.os }}-${{ runner.arch }}-${{ steps.lock.outputs.hash }}-${{ hashFiles('nx.json') }}-
+            nx-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Point the restored Nx database at this machine
+        run: |
+          echo "NX_DAEMON=false" >> "$GITHUB_ENV"
+          echo "NX_MAX_CACHE_SIZE=4GB" >> "$GITHUB_ENV"
+          bash scripts/ci/align-nx-db.sh
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Restore node_modules
+        id: node-modules
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            node_modules
+            e2e/node_modules
+            packages/*/node_modules
+            server/*/node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-${{ steps.lock.outputs.hash }}-${{ hashFiles('patches/**') }}
+
+      - name: Install dependencies
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        run: npm ci
+
+      - name: Bootstrap the Nx plugin (chicken-and-egg)
+        run: npm run build -w packages/nx-plugin
+        env:
+          NODE_OPTIONS: "--max-old-space-size=2048"
+
+      - name: Build all packages
+        run: scripts/ci/mem-step.sh build 12000 -- npm run build -- --parallel=3
+        env:
+          NODE_OPTIONS: "--max-old-space-size=4096"
+
+      - name: Restore the pinned ffmpeg
+        uses: actions/cache@v4
+        with:
+          path: .dominevo-ffmpeg
+          key: ffmpeg-${{ runner.os }}-${{ hashFiles('packages/types/src/deps/ffmpeg-artifacts.ts') }}
+
+      - name: Provision the pinned ffmpeg (the binary the product runs)
+        run: npx tsx scripts/ci-provision-ffmpeg.ts "${{ github.workspace }}/.dominevo-ffmpeg"
+        env:
+          NODE_OPTIONS: "--max-old-space-size=2048"
+
+      # Real multi-broker clusters over TCP/TLS: need an idle machine.
+      - name: Run cluster specs (hub + agents over TCP)
+        run: npm run test:cluster
+        timeout-minutes: 20
+
+      - name: Run heavy specs
+        run: npm run test:heavy
+        timeout-minutes: 20
+
   # A red nightly used to notify nobody (2026-10-27). On a failed or cancelled
   # scheduled run this opens ONE tracking issue (or comments on the open one);
   # the next green nightly closes it. Uses the run's own GITHUB_TOKEN with
   # `issues: write` on this job only — no secret.
   nightly-verdict:
-    needs: tests
+    needs: [tests, nightly-extras]
     if: always() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -544,7 +634,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      RESULT: ${{ needs.tests.result }}
+      RESULT: ${{ needs.tests.result == 'success' && needs.nightly-extras.result == 'success' && 'success' || 'failure' }}
       TITLE: Nightly CI is red
     steps:
       - name: Open, update or close the nightly tracking issue

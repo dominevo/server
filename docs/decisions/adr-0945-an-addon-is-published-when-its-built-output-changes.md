@@ -64,7 +64,7 @@ the same exception re-opens 2026-09-19.
 
 ## Enforcement
 
-`scripts/__tests__/publish-output.spec.ts` (an unchanged candidate is
+`scripts/__tests__/publish-output.heavy.spec.ts` (an unchanged candidate is
 dropped, a changed bundle is kept, a direct change is kept, the server pins
 the old version of a dropped candidate, normalisation covers the stamped
 fields, two builds of `addon-agent-ui` hash equal). `actionlint` on
