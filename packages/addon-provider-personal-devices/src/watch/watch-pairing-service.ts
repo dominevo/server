@@ -41,8 +41,6 @@ export interface WatchPairingPorts {
     readonly ownerUserId: string
     readonly force: boolean
   }): Promise<DeviceTokenMintResult>
-  /** Revoke every credential bound to a device. */
-  revoke(deviceId: number): Promise<number>
   hub(): Promise<WatchHubFacts>
 }
 
@@ -179,12 +177,6 @@ export class WatchPairingService {
     if (existing === 'refused') return refuse('replace-target')
     try {
       const target = existing ?? (await this.createWatch(info, pending.userId, pending.phoneId))
-      if (existing !== null) {
-        await existing.refreshInfo(info)
-        await existing.pairWith(pending.phoneId, body.installationId)
-        // The watch it replaces held credentials: they end now, before the new one exists.
-        await this.ports.revoke(existing.deviceId)
-      }
       const minted = await this.ports.mint({
         deviceId: target.deviceId,
         ownerUserId: pending.userId,
@@ -197,6 +189,13 @@ export class WatchPairingService {
         })
         if (existing === null) await this.ports.removeDevice(target.deviceId)
         return { status: 'failed' }
+      }
+      if (existing !== null) {
+        // The mint came first: a refusal above leaves the old watch exactly as it was, with its
+        // working credential. The mint supersedes the old tokens (they end after the rotation
+        // grace); a revoke-all here would end the new token too.
+        await existing.refreshInfo(info)
+        await existing.pairWith(pending.phoneId, body.installationId)
       }
       const hub = await this.ports.hub()
       logger.info('watch paired', {

@@ -30,8 +30,16 @@ phone must be the caller's own phone. At most three grants are live per user,
 each lives five minutes and is consumed once. Only the grant's SHA-256 is kept,
 in memory, so a restart drops pending grants; the grant is masked by the log
 redactor. The watch redeems it on the public, auth-rate-limited route
-`POST /addon/provider-personal-devices/watch/pair` and every refusal answers the
-same `401 {reason:'invalid'}`. The watch token grants device-tiles view and
+`POST /addon/provider-personal-devices/watch/pair`. Every refusal is
+`401 {reason:'invalid'}` (an unknown, spent or expired grant, a phone that is
+gone or rebound, a replace target that is not the owner's watch, a malformed
+body); an internal failure after a valid grant, such as a credential that could
+not be minted, is `500 {reason:'failed'}`, so it is not mistaken for a refusal
+and carries no oracle. A body the web framework cannot parse (bad JSON, wrong
+content type) answers 400 or 415 before the handler runs. Replacing a watch
+mints the new credential first and only then rebinds the old device, so a failed
+mint leaves the old watch and its credential untouched; the mint supersedes the
+old token, which ends after the rotation grace of D1186. The watch token grants device-tiles view and
 create, webrtc-session create and intercom create, cut to the owner's scopes;
 its live and media reach is the owner's through `liveViewOwner`, as for the
 phone. Removing the watch, signing the owner out everywhere, a password change

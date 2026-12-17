@@ -484,8 +484,6 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       removeDevice: ports.removeDevice,
       mint: (input) =>
         this.ctx.api.liveViewLink.mintDeviceToken.mutate({ ...input, surface: 'watch' }),
-      revoke: async (deviceId) =>
-        (await this.ctx.api.liveViewLink.revokeDeviceTokens.mutate({ deviceId })).revoked,
       hub: async () => {
         const [id, info, addresses] = await Promise.all([
           hubId.get(),

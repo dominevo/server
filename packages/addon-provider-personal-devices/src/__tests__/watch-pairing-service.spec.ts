@@ -1,11 +1,13 @@
 /**
  * The watch pairing grant end to end, on the real store and the real service (planning#1282):
- * who may ask, what a redeem creates, what it revokes, and that every refusal reads the same.
+ * who may ask, what a redeem creates, what it mints, and that every refusal reads the same.
  *
  * Disarm checks:
  *   - drop the `deviceBinding` check in `create` → "a device credential cannot mint a grant" fails;
  *   - drop the kind check → "only a phone" fails;
- *   - skip `revoke` when adopting → "replaceDeviceId adopts ... revokes" fails;
+ *   - change the old watch before the mint → "replaceDeviceId adopts" and "a mint that fails on adoption" fail;
+ *   - run `redeemNow` without the `writes` queue → "two concurrent grants" fails;
+ *   - make `consume` not delete → "two concurrent redeems" fails;
  *   - pass `force: false` to the mint → "mints a fresh credential" fails;
  *   - skip the owner check on the replaced watch → "another user's watch" fails;
  *   - skip `removeDevice` on a failed mint → "a failed mint leaves no device" fails.
@@ -36,7 +38,6 @@ interface FakeDevice extends PersonalDeviceHandle {
 function harness(mint: () => DeviceTokenMintResult = () => ({ status: 'ok', token: 'tok', expiresAt: T0 + 1000 })) {
   const devices = new Map<number, FakeDevice>()
   const owners = new Map<number, string>()
-  const revoked: number[] = []
   const removed: number[] = []
   const minted: { deviceId: number; ownerUserId: string; force: boolean }[] = []
   let nextId = 200
@@ -98,10 +99,6 @@ function harness(mint: () => DeviceTokenMintResult = () => ({ status: 'ok', toke
       minted.push(input)
       return mint()
     },
-    revoke: async (id) => {
-      revoked.push(id)
-      return 1
-    },
     hub: async () => ({
       hubId: 'hub-1',
       hubName: 'Home',
@@ -111,7 +108,7 @@ function harness(mint: () => DeviceTokenMintResult = () => ({ status: 'ok', toke
   const service = new WatchPairingService(ports)
   fake(7, 'phone', 'alice', 'inst-phone', null)
   fake(8, 'tablet', 'alice', 'inst-tablet', null)
-  return { service, store, devices, owners, revoked, removed, minted, fake }
+  return { service, store, devices, owners, removed, minted, fake }
 }
 
 const ALICE: CapCaller = { userId: 'alice', isAdmin: false }
@@ -188,7 +185,7 @@ describe('redeem', () => {
     expect(await h.service.redeem({ ...REDEEM, grant: 'dwp_nope' })).toEqual({ status: 'invalid' })
   })
 
-  it('replaceDeviceId adopts the existing watch of that owner and revokes its tokens', async () => {
+  it('replaceDeviceId adopts the existing watch of that owner and supersedes its tokens through the new mint', async () => {
     const h = harness()
     h.fake(50, 'watch', 'alice', 'inst-old', 7)
     const out = await h.service.redeem({
@@ -198,9 +195,48 @@ describe('redeem', () => {
     })
     if (out.status !== 'paired') throw new Error('expected paired')
     expect(out.result.deviceId).toBe(50)
-    expect(h.revoked).toEqual([50])
+    // One mint supersedes the old credential (the service holds no revoke: it would end the new token too).
+    expect(h.minted).toEqual([{ deviceId: 50, ownerUserId: 'alice', force: true }])
     expect(h.devices.get(50)?.installationId).toBe('inst-watch')
     expect(h.devices.size).toBe(3)
+  })
+
+  it('a mint that fails on adoption leaves the old watch as it was, with its credential', async () => {
+    const h = harness(() => ({ status: 'refused', reason: 'mint-failed' }))
+    h.fake(50, 'watch', 'alice', 'inst-old', 7)
+    const out = await h.service.redeem({
+      ...REDEEM,
+      grant: await grantFor(h),
+      replaceDeviceId: 50,
+    })
+    expect(out).toEqual({ status: 'failed' })
+    expect(h.removed).toEqual([])
+    expect(h.devices.get(50)?.installationId).toBe('inst-old')
+    expect(h.devices.get(50)?.pairedWith).toBe(7)
+  })
+
+  it('two concurrent redeems of one grant: exactly one pairs', async () => {
+    const h = harness()
+    const grant = await grantFor(h)
+    const outs = await Promise.all([
+      h.service.redeem({ ...REDEEM, grant }),
+      h.service.redeem({ ...REDEEM, grant, installationId: 'inst-other' }),
+    ])
+    expect(outs.map((o) => o.status).toSorted()).toEqual(['invalid', 'paired'])
+    expect(h.minted).toHaveLength(1)
+  })
+
+  it('two concurrent grants for one installation create one watch, the second adopts it', async () => {
+    const h = harness()
+    const first = await grantFor(h)
+    const second = await grantFor(h)
+    const outs = await Promise.all([
+      h.service.redeem({ ...REDEEM, grant: first }),
+      h.service.redeem({ ...REDEEM, grant: second }),
+    ])
+    const ids = outs.map((o) => (o.status === 'paired' ? o.result.deviceId : -1))
+    expect(ids[0]).toBe(ids[1])
+    expect([...h.devices.values()].filter((d) => d.kind === 'watch')).toHaveLength(1)
   })
 
   it("refuses another user's watch, and a replace target that is not a watch", async () => {
@@ -212,7 +248,6 @@ describe('redeem', () => {
     expect(
       await h.service.redeem({ ...REDEEM, grant: await grantFor(h), replaceDeviceId: 8 }),
     ).toEqual({ status: 'invalid' })
-    expect(h.revoked).toEqual([])
     expect(h.minted).toEqual([])
   })
 

@@ -9,9 +9,15 @@
  */
 import { Readable } from 'node:stream'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { AddonHttpReply, AddonHttpRequest, PersonalDeviceKind } from '@dominevo/types'
+import type {
+  AddonHttpReply,
+  AddonHttpRequest,
+  PersonalDeviceKind,
+  WatchPairResult,
+} from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import type { PersonalDeviceHandle } from '../personal-device-ports.js'
+import type { WatchPairingService } from '../watch/watch-pairing-service.js'
 import { createWatchPlaneHandler, pairRoutes, type WatchPlaneDeps } from '../watch/watch-routes.js'
 
 const logger = {
@@ -65,17 +71,10 @@ function pairReply(): { reply: AddonHttpReply; out: Replied } {
   return { reply, out }
 }
 
-async function pair(
-  redeem: () => Promise<
-    | { status: 'paired'; result: Record<string, unknown> }
-    | { status: 'invalid' }
-    | { status: 'failed' }
-  >,
-  body: unknown,
-): Promise<Replied> {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- the route only reads redeem
-  const service = { redeem } as never
-  const [route] = pairRoutes({ logger, service })
+type Redeem = WatchPairingService['redeem']
+
+async function pair(redeem: Redeem, body: unknown): Promise<Replied> {
+  const [route] = pairRoutes({ logger, service: { redeem } })
   if (route === undefined) throw new Error('no route')
   const { reply, out } = pairReply()
   const request: AddonHttpRequest = { params: {}, query: {}, body, headers: {} }
@@ -85,20 +84,25 @@ async function pair(
 
 describe('POST watch/pair', () => {
   it('is public, rate limited as an auth leg, at /watch/pair', () => {
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- shape only
-    const [route] = pairRoutes({ logger, service: { redeem: vi.fn() } as never })
+    const [route] = pairRoutes({ logger, service: { redeem: vi.fn<Redeem>() } })
     expect(route).toMatchObject({ method: 'POST', path: '/watch/pair', access: 'public', rateLimit: 'auth' })
   })
 
   it('answers 201 with the pairing result', async () => {
-    const result = { deviceId: 5, hubId: 'h' }
+    const result: WatchPairResult = {
+      deviceId: 5,
+      credential: { token: 'tok', expiresAt: 10, refreshAfter: 5 },
+      hubId: 'h',
+      hubName: 'Home',
+      mediaBase: { public: null, local: null },
+    }
     const out = await pair(async () => ({ status: 'paired', result }), PAIR_BODY)
     expect(out.status).toBe(201)
     expect(out.body).toEqual(result)
   })
 
   it('every refusal is 401 invalid, a malformed body included', async () => {
-    const redeem = vi.fn(async () => ({ status: 'invalid' as const }))
+    const redeem = vi.fn<Redeem>(async () => ({ status: 'invalid' }))
     for (const body of [PAIR_BODY, { grant: 'x' }, null, 'text']) {
       const out = await pair(redeem, body)
       expect(out.status).toBe(401)
