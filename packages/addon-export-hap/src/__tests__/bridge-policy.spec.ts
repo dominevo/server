@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { bridgeHasRoom, MAX_BRIDGED_ACCESSORIES, shouldBridge } from '../bridge-policy.js'
+import {
+  bridgeHasRoom,
+  isBridgeable,
+  MAX_BRIDGED_ACCESSORIES,
+  shouldBridge,
+} from '../bridge-policy.js'
 
 describe('shouldBridge', () => {
   it('a NON-camera rides the bridge by default — the field need not exist', () => {
@@ -16,6 +21,15 @@ describe('shouldBridge', () => {
     // produce a camera nobody can pair.
     expect(shouldBridge({ mapperKind: 'camera', useBridge: true })).toBe(false)
     expect(shouldBridge({ mapperKind: 'camera' })).toBe(false)
+  })
+})
+
+describe('a television', () => {
+  it('is never bridged, whatever is stored against it', () => {
+    expect(shouldBridge({ mapperKind: 'television', useBridge: true })).toBe(false)
+    expect(shouldBridge({ mapperKind: 'television' })).toBe(false)
+    expect(isBridgeable('television')).toBe(false)
+    expect(isBridgeable('generic')).toBe(true)
   })
 })
 

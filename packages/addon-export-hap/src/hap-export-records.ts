@@ -10,6 +10,7 @@
 import { type DefinedRecordKind, defineEntryKind } from '@dominevo/types'
 import { z } from 'zod'
 import type { ActionExportEntry } from './action-exports.js'
+import type { TelevisionSettings } from './mappers/builders/television/television-inputs.js'
 import type { MapperKind } from './mappers/kind.js'
 
 /**
@@ -57,6 +58,13 @@ export interface ExportDeviceSettings {
    * the panel says so.
    */
   readonly useBridge?: boolean
+  /**
+   * A Television's own state: the identifier each input keeps and the name and
+   * visibility the operator set in the Home app. Written by the mapper, never by
+   * the settings panel — the panel's patch spreads the stored settings, so it
+   * travels through every rebuild.
+   */
+  readonly television?: TelevisionSettings
   /**
    * Whether we may DECODE AND RE-ENCODE this camera's stream for HomeKit.
    *
@@ -144,9 +152,21 @@ const ExportDeviceSettingsSchema: z.ZodType<ExportDeviceSettings> = z.object({
   allowTranscode: z.boolean().optional(),
   keepClips: z.boolean().optional(),
   clipRetentionDays: z.number().optional(),
+  television: z
+    .object({
+      inputs: z.record(
+        z.string(),
+        z.object({
+          identifier: z.number().int().positive(),
+          configuredName: z.string().optional(),
+          hidden: z.boolean().optional(),
+        }),
+      ),
+    })
+    .optional(),
 })
 
-const MapperKindSchema: z.ZodType<MapperKind> = z.enum(['camera', 'generic'])
+const MapperKindSchema: z.ZodType<MapperKind> = z.enum(['camera', 'generic', 'television'])
 
 export const ExposedConfigEntrySchema: z.ZodType<ExposedConfigEntry> = z.object({
   deviceId: z.string(),

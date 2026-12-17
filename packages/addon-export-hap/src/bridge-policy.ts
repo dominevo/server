@@ -28,9 +28,19 @@ export interface BridgeDecisionInput {
 }
 
 /**
+ * Whether a kind CAN ride a bridge at all. A camera is HomeKit's rule; a
+ * television is too: the Home app adds an accessory of the Television category
+ * only on its own (a bridged one shows as a plain tile, with no remote), so it
+ * is published standalone whatever the entry stores and the switch is not offered.
+ */
+export function isBridgeable(kind: MapperKind): boolean {
+  return kind !== 'camera' && kind !== 'television'
+}
+
+/**
  * Whether this device's accessory belongs on the bridge.
  *
- * A camera is `false` whatever the operator picked — the answer is HomeKit's,
+ * A camera or a television is `false` whatever the operator picked — the answer is HomeKit's,
  * not ours, and an operator who switched it on before the field was gated must
  * not end up with a camera nobody can pair.
  *
@@ -38,7 +48,7 @@ export interface BridgeDecisionInput {
  * persisted before it, and the default the operator asked for is the bridge.
  */
 export function shouldBridge(input: BridgeDecisionInput): boolean {
-  if (input.mapperKind === 'camera') return false
+  if (!isBridgeable(input.mapperKind)) return false
   return input.useBridge !== false
 }
 

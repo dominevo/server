@@ -1,7 +1,7 @@
 /**
  * Mapper registry — picks the concrete orchestrator for a dominevo device.
  *
- * Two kinds, and the split is by ACCESSORY SHAPE, not by feature:
+ * Three kinds, and the split is by ACCESSORY SHAPE, not by feature:
  *
  *  - `camera` — the streaming accessory. One orchestrator inspects the device's
  *    capability binding and adds streams, HKSV recording, doorbell, motion,
@@ -10,6 +10,8 @@
  *  - `generic` — every other device. A capability→service TABLE decides what it
  *    publishes; there is no per-type branch anywhere in that path. See
  *    `generic-accessory.ts` and `builders/generic/cap-service-table.ts`.
+ *  - `television` — a media player: one Television service with its inputs and
+ *    speaker, always standalone. See `television-accessory.ts`.
  *
  * `pickMapperKind`, the supported device types and the accessory uuid
  * convention live in `kind.ts` so the orchestrators can share them without
@@ -20,6 +22,7 @@ import type { AddonContext } from '@dominevo/types'
 import { buildCameraAccessory } from './camera-accessory.js'
 import { buildGenericAccessory } from './generic-accessory.js'
 import type { MapperKind } from './kind.js'
+import { buildTelevisionAccessory } from './television-accessory.js'
 import type { CameraMapperOptions, DeviceMapper } from './types.js'
 
 export interface MapperFactoryInput {
@@ -34,6 +37,7 @@ export type MapperFactory = (input: MapperFactoryInput) => Promise<DeviceMapper>
 const REGISTRY: Readonly<Record<MapperKind, MapperFactory>> = {
   camera: buildCameraAccessory,
   generic: buildGenericAccessory,
+  television: buildTelevisionAccessory,
 }
 
 export function getMapperFactory(kind: MapperKind): MapperFactory {

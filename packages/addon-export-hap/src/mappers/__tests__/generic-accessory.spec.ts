@@ -138,10 +138,15 @@ describe('pickMapperKind', () => {
   })
 
   it('refuses a device type no HomeKit service exists for', () => {
-    // A media player is Tier B at best; returning `generic` would build an
+    // A cover has no service yet; returning `generic` would build an
     // accessory with no services on it.
-    expect(pickMapperKind(DeviceType.MediaPlayer)).toBeNull()
-    expect(HAP_EXPORTABLE_DEVICE_TYPES).not.toContain(DeviceType.MediaPlayer)
+    expect(pickMapperKind(DeviceType.Cover)).toBeNull()
+    expect(HAP_EXPORTABLE_DEVICE_TYPES).not.toContain(DeviceType.Cover)
+  })
+
+  it('gives a media player its own television orchestrator, never the generic one', () => {
+    expect(pickMapperKind(DeviceType.MediaPlayer)).toBe('television')
+    expect(HAP_EXPORTABLE_DEVICE_TYPES).toContain(DeviceType.MediaPlayer)
   })
 
   it('refuses a washer, a dryer and a dishwasher', () => {

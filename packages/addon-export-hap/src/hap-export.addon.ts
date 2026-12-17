@@ -85,7 +85,8 @@ import {
 import { type ActionExportEntry, ActionExports } from './action-exports.js'
 import { BridgeHost } from './bridge-host.js'
 import { BridgeInstance } from './bridge-instance.js'
-import { shouldBridge } from './bridge-policy.js'
+import { isBridgeable, shouldBridge } from './bridge-policy.js'
+import type { TelevisionSettings } from './mappers/builders/television/television-inputs.js'
 import { type ExportHapActions, exportHapActions } from './custom-actions.js'
 import { carryForward } from './exposed-entry.js'
 import { HAP_NAME_RULE, hapNameValidator } from './exposed-name.js'
@@ -468,6 +469,8 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
    * nothing") is only honest if it can name which refusal fired (D571).
    */
   private readonly hksvBuilds = new HksvBuildOutcomes()
+  /** Television state written while the entry was still being built (`<instance>:<device>`). */
+  private readonly pendingTelevision = new Map<string, TelevisionSettings>()
   /** The clip byte + still routes. `null` until `onInitialize` has served them. */
   private hksvClipPlanes: HksvClipPlanes | null = null
 
@@ -1348,8 +1351,19 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       'capabilities',
     ])
     const attached = await this.attachMapper(inst, baseEntry)
+    // Identifiers a Television assigned while it was BUILT: the entry did not exist yet to hold them.
+    const pendingTelevision = this.pendingTelevision.get(`${inst.id}:${deviceId}`)
+    this.pendingTelevision.delete(`${inst.id}:${deviceId}`)
     const finalEntry: ExposedConfigEntry = {
       ...baseEntry,
+      ...(pendingTelevision === undefined
+        ? {}
+        : {
+            settings: {
+              ...(baseEntry.settings ?? DEFAULT_DEVICE_SETTINGS),
+              television: pendingTelevision,
+            },
+          }),
       childAccessoryUuids: attached.childAccessoryUuids,
     }
     const next = inst.exposure.devices.filter((e) => e.deviceId !== deviceId)
@@ -1545,6 +1559,10 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         noteHksvOutcome: (outcome) => {
           this.hksvBuilds.note(outcome)
         },
+        television: {
+          settings: entrySettings.television,
+          save: (next) => this.saveTelevisionSettings(inst, entry.deviceId, next),
+        },
         hapDeviceSettings: {
           streamPreference: entrySettings.streamPreference ?? 'auto',
           keepHomekitClips: resolveKeepHomekitClips(entrySettings),
@@ -1730,8 +1748,8 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       if (bound.length === 0) return null
       const log = this.ctx.logger.withTags({ deviceId })
       const caps =
-        kind === 'camera'
-          ? shapeCapsFor('camera', bound)
+        kind === 'camera' || kind === 'television'
+          ? shapeCapsFor(kind, bound)
           : shapeCapsFor('generic', await exportableCapsOf(proxy, log))
       const named = await this.readExposedNameState(inst.id, String(deviceId))
       // An unreadable name store moves nothing: the name the accessory carries stands.
@@ -2247,7 +2265,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     const summary = await this.fetchDeviceSummary(deviceId)
     const kind = pickMapperKind(summary?.type)
     if (kind === null) return null
-    if (kind === 'camera') return 'camera'
+    if (kind === 'camera' || kind === 'television') return kind
 
     try {
       const proxy = await this.ctx.fetchDevice(deviceId)
@@ -2441,25 +2459,24 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     // would be two knobs that write a store nothing reads.
     // The bridge switch, for everything HomeKit lets us bridge. A camera never
     // sees it: the answer there is HomeKit's and there is nothing to choose.
-    const bridgeFields =
-      kind === 'camera'
-        ? []
-        : [
-            {
-              type: 'boolean' as const,
-              key: useBridgeKey,
-              label: 'Export through the bridge',
-              description:
-                'Publish this device inside the shared Dominevo bridge — one pairing and one entry in Add Accessory for every non-camera device, instead of one each. Turning this off gives it its own advertisement. Either way the switch REBUILDS the accessory and it must be added to the Home app again.',
-              style: 'switch' as const,
-              value: shouldBridge({
-                mapperKind: kind,
-                useBridge: settings.useBridge,
-              }),
-              showWhen: { field: enabledKey, equals: true },
-              immediate: true,
-            },
-          ]
+    const bridgeFields = !isBridgeable(kind)
+      ? []
+      : [
+          {
+            type: 'boolean' as const,
+            key: useBridgeKey,
+            label: 'Export through the bridge',
+            description:
+              'Publish this device inside the shared Dominevo bridge — one pairing and one entry in Add Accessory for every non-camera device, instead of one each. Turning this off gives it its own advertisement. Either way the switch REBUILDS the accessory and it must be added to the Home app again.',
+            style: 'switch' as const,
+            value: shouldBridge({
+              mapperKind: kind,
+              useBridge: settings.useBridge,
+            }),
+            showWhen: { field: enabledKey, equals: true },
+            immediate: true,
+          },
+        ]
 
     const cameraFields =
       kind !== 'camera'
@@ -2579,7 +2596,9 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       description:
         kind === 'camera'
           ? 'Publish this camera as its own HomeKit accessory so iOS Home can pair with it.'
-          : 'Publish this device as its own HomeKit accessory. Its capabilities decide which controls iOS Home shows.',
+          : kind === 'television'
+            ? 'Publish this media player as its own HomeKit Television, with a remote, inputs and volume as far as the player has them.'
+            : 'Publish this device as its own HomeKit accessory. Its capabilities decide which controls iOS Home shows.',
       tab: 'export',
       columns: 1,
       order: 10 + index,
@@ -2936,6 +2955,23 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     actions: readonly ActionExportEntry[],
   ): Promise<void> {
     return this.writeExposure(inst, { ...inst.exposure, actions })
+  }
+
+  /** A Television's input identifiers and the operator's choices, written back to its entry. */
+  private async saveTelevisionSettings(
+    inst: BridgeInstance,
+    deviceIdStr: string,
+    television: TelevisionSettings,
+  ): Promise<void> {
+    const entry = inst.exposure.devices.find((e) => e.deviceId === deviceIdStr)
+    if (entry === undefined) {
+      this.pendingTelevision.set(`${inst.id}:${deviceIdStr}`, television)
+      return
+    }
+    await this.updateEntrySettings(inst, deviceIdStr, {
+      ...(entry.settings ?? DEFAULT_DEVICE_SETTINGS),
+      television,
+    })
   }
 
   private async updateEntrySettings(

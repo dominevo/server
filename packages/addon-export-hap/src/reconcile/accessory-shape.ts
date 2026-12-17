@@ -37,6 +37,9 @@ export const CAMERA_SHAPE_CAPS: ReadonlySet<string> = new Set([
   'privacy-mask',
 ])
 
+/** A television is built from its media-player binding; its features carry the rest of the shape. */
+export const TELEVISION_SHAPE_CAPS: ReadonlySet<string> = new Set(['media-player'])
+
 /** What a mapper reports about the accessory it built — the inputs only the build saw. */
 export interface MapperShapeReport {
   /** The bound caps the build branched on, already narrowed by {@link shapeCapsFor}. */
@@ -72,7 +75,12 @@ export interface BuiltAccessoryShape {
 
 /** The caps of `bound` that change a `kind` accessory's shape, sorted. */
 export function shapeCapsFor(kind: MapperKind, bound: Iterable<string>): readonly string[] {
-  const relevant = kind === 'camera' ? CAMERA_SHAPE_CAPS : hapExportableCapNames()
+  const relevant =
+    kind === 'camera'
+      ? CAMERA_SHAPE_CAPS
+      : kind === 'television'
+        ? TELEVISION_SHAPE_CAPS
+        : hapExportableCapNames()
   return [...new Set([...bound].filter((cap) => relevant.has(cap)))].toSorted()
 }
 

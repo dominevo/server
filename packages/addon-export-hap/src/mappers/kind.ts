@@ -10,9 +10,9 @@ import { uuid } from '@homebridge/hap-nodejs'
 import { instanceSalt } from '../hap-instance-kinds.js'
 
 /** Mapper kind id — the orchestrator that builds a device's accessory. */
-export type MapperKind = 'camera' | 'generic'
+export type MapperKind = 'camera' | 'generic' | 'television'
 
-export const SUPPORTED_MAPPER_KINDS: readonly MapperKind[] = ['camera', 'generic']
+export const SUPPORTED_MAPPER_KINDS: readonly MapperKind[] = ['camera', 'generic', 'television']
 
 /**
  * The device types the Export picker offers, and the answer to the cap's
@@ -25,8 +25,7 @@ export const SUPPORTED_MAPPER_KINDS: readonly MapperKind[] = ['camera', 'generic
  *
  * Tier A plus `alarm-panel`: the types whose HomeKit services exist today and
  * need no feature-dependent shape. `cover`, `climate`, `fan`, `valve`,
- * `humidifier`, `water-heater`, `button` and `media-player` are deliberately
- * absent — each needs a service whose semantics the table cannot yet honour,
+ * `humidifier`, `water-heater` and `button` are deliberately absent — each needs a service whose semantics the table cannot yet honour,
  * and offering the tab before the mapping exists is how an operator gets an
  * accessory that pairs and does nothing.
  *
@@ -45,6 +44,8 @@ export const HAP_EXPORTABLE_DEVICE_TYPES: readonly DeviceType[] = [
   DeviceType.Lock,
   DeviceType.Presence,
   DeviceType.AlarmPanel,
+  // Every media player is a HomeKit Television (`mappers/television-accessory.ts`).
+  DeviceType.MediaPlayer,
   DeviceType.Generic,
 ]
 
@@ -61,8 +62,16 @@ export function pickMapperKind(deviceType: string | null | undefined): MapperKin
   if (deviceType === DeviceType.Camera) return 'camera'
   const withheld = applianceExport('homekit', deviceType)
   if (withheld !== null && !withheld.exported) return null
+  if (deviceType === DeviceType.MediaPlayer) return 'television'
   const known = HAP_EXPORTABLE_DEVICE_TYPES.find((type) => type === deviceType)
   return known === undefined ? null : 'generic'
+}
+
+/** The seed namespace of each kind: `camera` is FROZEN, the others only have to differ. */
+const ACCESSORY_SEED_NAMESPACE: Readonly<Record<MapperKind, string>> = {
+  camera: 'camera',
+  generic: 'device',
+  television: 'television',
 }
 
 /**
@@ -80,6 +89,6 @@ export function pickMapperKind(deviceType: string | null | undefined): MapperKin
  * the same HomeKit accessory.
  */
 export function accessoryUuidFor(kind: MapperKind, deviceId: number, instanceId?: string): string {
-  const seed = kind === 'camera' ? `dominevo:camera:${deviceId}` : `dominevo:device:${deviceId}`
+  const seed = `dominevo:${ACCESSORY_SEED_NAMESPACE[kind]}:${deviceId}`
   return uuid.generate(`${seed}${instanceSalt(instanceId)}`)
 }

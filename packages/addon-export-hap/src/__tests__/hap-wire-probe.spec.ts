@@ -89,4 +89,24 @@ describe('hap wire probe', () => {
     expect(lines).toHaveLength(0)
     expect(accessory.listenerCount('characteristic-warning')).toBe(0)
   })
+
+  it('logs a controller write to a television control, tagged with the device', () => {
+    const lines: Line[] = []
+    const accessory = new Accessory('Salotto', 'a3c9c3c0-0000-4000-8000-000000000077')
+    const tv = accessory.addService(Service.Television, 'Salotto', 'television')
+    // Documented type boundary: the probe reads only these three members of the builder context.
+    const bctx = {
+      accessory,
+      numericDeviceId: 77,
+      ctx: { logger: logger(lines) },
+    } as unknown as BuilderContext
+    buildHapWireProbe(bctx, accessory)
+
+    tv.getCharacteristic(Characteristic.RemoteKey).updateValue(Characteristic.RemoteKey.ARROW_UP)
+
+    const line = lines.find((l) => l.msg.includes('wrote a television control'))
+    expect(line?.tags).toEqual({ deviceId: 77 })
+    expect(line?.meta?.['characteristic']).toBe('RemoteKey')
+    expect(line?.meta?.['value']).toBe(Characteristic.RemoteKey.ARROW_UP)
+  })
 })

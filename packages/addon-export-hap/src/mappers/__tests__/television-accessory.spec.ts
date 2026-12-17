@@ -1,0 +1,331 @@
+/**
+ * The HomeKit Television of a media player (planning#1315).
+ *
+ * The fakes carry only what the builder reads; `DeviceProxy` is the whole
+ * generated surface, so the casts below are the documented type boundary.
+ */
+import type { AddonContext, DeviceProxy, LogExtras, LogTags } from '@dominevo/types'
+import { Categories, Characteristic, Service } from '@homebridge/hap-nodejs'
+import { describe, expect, it } from 'vitest'
+
+import { createHapDecodeMemos } from '../builders/stream-hwaccel-memo.js'
+import type { TelevisionSettings } from '../builders/television/television-inputs.js'
+import { accessoryUuidFor, pickMapperKind } from '../index.js'
+import { buildTelevisionAccessory } from '../television-accessory.js'
+import type { CameraMapperOptions } from '../types.js'
+
+const DEVICE_ID = 77
+
+interface Line {
+  readonly level: string
+  readonly msg: string
+  readonly tags: LogTags
+  readonly meta: LogExtras['meta']
+}
+
+function logger(sink: Line[], tags: LogTags = {}) {
+  const at =
+    (level: string) =>
+    (msg: string, extras?: LogExtras): void => {
+      sink.push({ level, msg, tags: { ...tags, ...(extras?.tags ?? {}) }, meta: extras?.meta })
+    }
+  const self = {
+    debug: at('debug'),
+    info: at('info'),
+    warn: at('warn'),
+    error: at('error'),
+    child: () => self,
+    withTags: (more: LogTags) => logger(sink, { ...tags, ...more }),
+  }
+  return self
+}
+
+interface World {
+  readonly features?: readonly string[]
+  readonly keys?: readonly string[]
+  readonly status?: Record<string, unknown>
+  readonly refuseKeys?: boolean
+}
+
+function statusOf(patch: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    state: 'on',
+    stateSource: 'reported',
+    assumedFields: [],
+    keys: [],
+    volumeLevel: null,
+    isMuted: null,
+    source: '',
+    availableSources: [],
+    currentMedia: null,
+    position: null,
+    duration: null,
+    shuffle: null,
+    repeat: null,
+    positionUpdatedAt: null,
+    lastChangedAt: 1,
+    ...patch,
+  }
+}
+
+function setup(world: World = {}) {
+  const lines: Line[] = []
+  const calls: { method: string; args: unknown }[] = []
+  const saved: TelevisionSettings[] = []
+  const pushes: ((value: unknown) => void)[] = []
+  // The remote must never be reached by the exporter.
+  const remote = new Proxy(
+    {},
+    {
+      get: () => {
+        throw new Error('the exporter must not call remote.*')
+      },
+    },
+  )
+  const record = (method: string) => async (args: unknown) => {
+    calls.push({ method, args })
+  }
+  const proxy = {
+    deviceId: DEVICE_ID,
+    binding: { entries: [{ capName: 'media-player' }] },
+    remote,
+    deviceManager: {
+      getDevice: async () => ({
+        id: DEVICE_ID,
+        name: 'Salotto',
+        type: 'media-player',
+        features: world.features ?? [],
+      }),
+    },
+    state: {
+      mediaPlayer: {
+        subscribe: (listener: (value: unknown) => void) => {
+          pushes.push(listener)
+          return () => {}
+        },
+      },
+    },
+    mediaPlayer: {
+      getStatus: async () => world.status ?? statusOf(),
+      listKeys: async () => world.keys ?? [],
+      sendKey: async (args: unknown) => {
+        calls.push({ method: 'sendKey', args })
+        return world.refuseKeys === true
+          ? { status: 'refused', reason: 'unsupported-key' }
+          : { status: 'sent', sends: 1 }
+      },
+      volumeUp: record('volumeUp'),
+      volumeDown: record('volumeDown'),
+      setMute: record('setMute'),
+      turnOn: record('turnOn'),
+      turnOff: record('turnOff'),
+      selectSource: record('selectSource'),
+    },
+  }
+  const ctx = {
+    logger: logger(lines),
+    fetchDevice: async () => proxy as unknown as DeviceProxy,
+  } as unknown as AddonContext
+  const options = (television?: CameraMapperOptions['television']): CameraMapperOptions => ({
+    decodeMemos: createHapDecodeMemos(),
+    resolveFfmpeg: async () => '/deps/ffmpeg',
+    hksvClipStore: null,
+    hapDeviceSettings: { streamPreference: 'auto' },
+    ...(television === undefined ? {} : { television }),
+  })
+  return {
+    lines,
+    calls,
+    saved,
+    push: (value: unknown) => pushes.forEach((listener) => listener(value)),
+    build: (stored?: TelevisionSettings) =>
+      buildTelevisionAccessory({
+        ctx,
+        deviceId: String(DEVICE_ID),
+        displayName: 'Salotto',
+        options: options({
+          settings: stored,
+          save: async (next) => {
+            saved.push(next)
+          },
+        }),
+      }),
+  }
+}
+
+const tvOf = (accessory: { services: readonly Service[] }) =>
+  accessory.services.find((s) => s.UUID === Service.Television.UUID)
+
+describe('the television mapper', () => {
+  it('routes every media player to the television kind, standalone and stable', async () => {
+    expect(pickMapperKind('media-player')).toBe('television')
+    const uuid = accessoryUuidFor('television', DEVICE_ID)
+    expect(accessoryUuidFor('television', DEVICE_ID)).toBe(uuid)
+    expect(uuid).not.toBe(accessoryUuidFor('generic', DEVICE_ID))
+    expect(uuid).not.toBe(accessoryUuidFor('camera', DEVICE_ID))
+    const { build } = setup()
+    const mapper = await build()
+    expect(mapper.accessory.category).toBe(Categories.TELEVISION)
+    expect(mapper.accessory.UUID).toBe(uuid)
+    expect(mapper.builtFrom.caps).toEqual(['media-player'])
+  })
+
+  it('RemoteKey ARROW_UP presses the role through mediaPlayer.sendKey, never the remote', async () => {
+    const { build, calls } = setup({ keys: ['up', 'down'] })
+    const { accessory } = await build()
+    await tvOf(accessory)
+      ?.getCharacteristic(Characteristic.RemoteKey)
+      .handleSetRequest(Characteristic.RemoteKey.ARROW_UP)
+    expect(calls).toEqual([{ method: 'sendKey', args: { key: 'up', repeat: 1 } }])
+  })
+
+  it('a key the player does not list is a HAP error and a tagged log line, with no call', async () => {
+    const { build, calls, lines } = setup({ keys: ['up'] })
+    const { accessory } = await build()
+    await expect(
+      tvOf(accessory)
+        ?.getCharacteristic(Characteristic.RemoteKey)
+        .handleSetRequest(Characteristic.RemoteKey.REWIND) ?? Promise.resolve(),
+    ).rejects.toBeDefined()
+    expect(calls).toEqual([])
+    const refusal = lines.find((l) => l.msg.includes('not supported by the player'))
+    expect(refusal?.tags['deviceId']).toBe(DEVICE_ID)
+  })
+
+  it('a key the player refuses is a HAP error too', async () => {
+    const { build } = setup({ keys: ['up'], refuseKeys: true })
+    const { accessory } = await build()
+    await expect(
+      tvOf(accessory)
+        ?.getCharacteristic(Characteristic.RemoteKey)
+        .handleSetRequest(Characteristic.RemoteKey.ARROW_UP) ?? Promise.resolve(),
+    ).rejects.toBeDefined()
+  })
+
+  it('PowerModeSelection exists only when menu is a listed key, and presses it', async () => {
+    const without = await setup({ keys: ['up'] }).build()
+    expect(tvOf(without.accessory)?.testCharacteristic(Characteristic.PowerModeSelection)).toBe(
+      false,
+    )
+    const world = setup({ keys: ['menu'] })
+    const withMenu = await world.build()
+    await tvOf(withMenu.accessory)
+      ?.getCharacteristic(Characteristic.PowerModeSelection)
+      .handleSetRequest(Characteristic.PowerModeSelection.SHOW)
+    expect(world.calls).toEqual([{ method: 'sendKey', args: { key: 'menu', repeat: 1 } }])
+  })
+
+  it('has no speaker without volume steps or mute', async () => {
+    const { accessory } = await setup().build()
+    expect(accessory.services.some((s) => s.UUID === Service.TelevisionSpeaker.UUID)).toBe(false)
+  })
+
+  it('VolumeSelector steps the volume by one, only with MediaPlayerVolumeStep', async () => {
+    const world = setup({ features: ['media-player-volume-step'] })
+    const { accessory } = await world.build()
+    const speaker = accessory.services.find((s) => s.UUID === Service.TelevisionSpeaker.UUID)
+    const selector = speaker?.getCharacteristic(Characteristic.VolumeSelector)
+    await selector?.handleSetRequest(Characteristic.VolumeSelector.INCREMENT)
+    await selector?.handleSetRequest(Characteristic.VolumeSelector.DECREMENT)
+    expect(world.calls).toEqual([
+      { method: 'volumeUp', args: { steps: 1 } },
+      { method: 'volumeDown', args: { steps: 1 } },
+    ])
+  })
+
+  it('mute is read back only when the status says it is a reading', async () => {
+    const world = setup({ features: ['media-player-mute'] })
+    const { accessory } = await world.build()
+    const mute = accessory.services
+      .find((s) => s.UUID === Service.TelevisionSpeaker.UUID)
+      ?.getCharacteristic(Characteristic.Mute)
+    world.push(statusOf({ isMuted: true }))
+    expect(mute?.value).toBe(false)
+    world.push(statusOf({ isMuted: true, muteReadback: true }))
+    expect(mute?.value).toBe(true)
+    await mute?.handleSetRequest(false)
+    expect(world.calls).toEqual([{ method: 'setMute', args: { muted: false } }])
+  })
+
+  it('offers power only while the power state is a reading', async () => {
+    const assumed = setup({
+      features: ['media-player-power'],
+      status: statusOf({ stateSource: 'assumed', assumedFields: ['state'] }),
+    })
+    const a = await assumed.build()
+    await expect(
+      tvOf(a.accessory)?.getCharacteristic(Characteristic.Active).handleSetRequest(0) ??
+        Promise.resolve(),
+    ).rejects.toBeDefined()
+    expect(assumed.calls).toEqual([])
+
+    const reading = setup({ features: ['media-player-power'] })
+    const r = await reading.build()
+    await tvOf(r.accessory)?.getCharacteristic(Characteristic.Active).handleSetRequest(0)
+    expect(reading.calls).toEqual([{ method: 'turnOff', args: {} }])
+    reading.push(statusOf({ state: 'off' }))
+    expect(tvOf(r.accessory)?.getCharacteristic(Characteristic.Active).value).toBe(0)
+  })
+
+  it('publishes only sequence sources as inputs, selects them by name', async () => {
+    const world = setup({
+      status: statusOf({
+        availableSources: ['HDMI 1', 'Rai 1', 'HDMI 2'],
+        declaredSources: [
+          { name: 'HDMI 1', kind: 'sequence' },
+          { name: 'Rai 1', kind: 'digits', number: '1' },
+          { name: 'HDMI 2', kind: 'sequence' },
+        ],
+      }),
+    })
+    const { accessory } = await world.build()
+    const inputs = accessory.services.filter((s) => s.UUID === Service.InputSource.UUID)
+    expect(inputs.map((s) => s.getCharacteristic(Characteristic.ConfiguredName).value)).toEqual([
+      'HDMI 1',
+      'HDMI 2',
+    ])
+    await tvOf(accessory)?.getCharacteristic(Characteristic.ActiveIdentifier).handleSetRequest(2)
+    expect(world.calls).toEqual([{ method: 'selectSource', args: { source: 'HDMI 2' } }])
+  })
+
+  it('persists new identifiers and the name and visibility the operator sets', async () => {
+    const world = setup({ status: statusOf({ availableSources: ['HDMI 1'] }) })
+    const { accessory } = await world.build()
+    await Promise.resolve()
+    expect(world.saved.at(-1)?.inputs['HDMI 1']).toEqual({ identifier: 1 })
+    const input = accessory.services.find((s) => s.UUID === Service.InputSource.UUID)
+    await input?.getCharacteristic(Characteristic.ConfiguredName).handleSetRequest('Sky')
+    await input
+      ?.getCharacteristic(Characteristic.TargetVisibilityState)
+      .handleSetRequest(Characteristic.TargetVisibilityState.HIDDEN)
+    await Promise.resolve()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(world.saved.at(-1)?.inputs['HDMI 1']).toEqual({
+      identifier: 1,
+      configuredName: 'Sky',
+      hidden: true,
+    })
+  })
+
+  it('rebuilt from stored settings, an input keeps its identifier, name and visibility', async () => {
+    const world = setup({ status: statusOf({ availableSources: ['New', 'HDMI 1'] }) })
+    const { accessory } = await world.build({
+      inputs: { 'HDMI 1': { identifier: 5, configuredName: 'Sky', hidden: true } },
+    })
+    const inputs = accessory.services.filter((s) => s.UUID === Service.InputSource.UUID)
+    const byId = new Map(
+      inputs.map((s) => [
+        s.getCharacteristic(Characteristic.Identifier).value,
+        {
+          name: s.getCharacteristic(Characteristic.ConfiguredName).value,
+          shown: s.getCharacteristic(Characteristic.CurrentVisibilityState).value,
+        },
+      ]),
+    )
+    expect(byId.get(5)).toEqual({
+      name: 'Sky',
+      shown: Characteristic.CurrentVisibilityState.HIDDEN,
+    })
+    expect(byId.get(6)?.name).toBe('New')
+  })
+})

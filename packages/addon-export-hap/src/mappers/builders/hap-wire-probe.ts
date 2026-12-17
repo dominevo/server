@@ -1,5 +1,5 @@
 /**
- * A passive probe of what HomeKit does to a camera accessory BEFORE our streaming
+ * A passive probe of what HomeKit does to a camera or television accessory BEFORE our streaming
  * delegate hears of it. A long-press on a doorbell notification left no
  * `stream prepared` / `prepareStream failed` line at all, so nothing said whether
  * iOS never wrote the stream setup, or HAP-NodeJS refused it first.
@@ -15,6 +15,17 @@
  */
 import { Characteristic, type Accessory, Service } from '@homebridge/hap-nodejs'
 import type { BuilderContext, BuilderHandle } from '../types.js'
+
+/** The Television's controls: what the Home app wrote, whatever the handler then decided. */
+const WATCHED_TELEVISION_WRITES: ReadonlyArray<{
+  readonly uuid: string
+  readonly name: string
+}> = [
+  { uuid: Characteristic.RemoteKey.UUID, name: 'RemoteKey' },
+  { uuid: Characteristic.ActiveIdentifier.UUID, name: 'ActiveIdentifier' },
+  { uuid: Characteristic.Active.UUID, name: 'Active' },
+  { uuid: Characteristic.PowerModeSelection.UUID, name: 'PowerModeSelection' },
+]
 
 const WATCHED_WRITES: ReadonlyArray<{ readonly uuid: string; readonly name: string }> = [
   { uuid: Characteristic.SetupEndpoints.UUID, name: 'SetupEndpoints' },
@@ -59,6 +70,26 @@ export function buildHapWireProbe(bctx: BuilderContext, accessory: Accessory): B
             iid: characteristic.iid ?? null,
             characteristic: watched.name,
             streamingService: service.subtype ?? null,
+          },
+        })
+      }
+      characteristic.on('change', onChange)
+      disposers.push(() => characteristic.off('change', onChange))
+    }
+  }
+
+  for (const service of accessory.services) {
+    if (service.UUID !== Service.Television.UUID) continue
+    for (const watched of WATCHED_TELEVISION_WRITES) {
+      const characteristic = service.characteristics.find((c) => c.UUID === watched.uuid)
+      if (characteristic === undefined) continue
+      const onChange = (change: { readonly newValue?: unknown }): void => {
+        log.info('export-hap: HomeKit wrote a television control', {
+          meta: {
+            aid: accessory.aid ?? null,
+            iid: characteristic.iid ?? null,
+            characteristic: watched.name,
+            value: change.newValue ?? null,
           },
         })
       }

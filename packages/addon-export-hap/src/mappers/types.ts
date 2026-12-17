@@ -22,6 +22,7 @@ import type { HksvBuildOutcome } from '../hksv/build-outcome.js'
 import type { MapperShapeReport } from '../reconcile/accessory-shape.js'
 import type { HksvClipStore } from '../hksv/clip-store.js'
 import type { HapDecodeMemos } from './builders/stream-hwaccel-memo.js'
+import type { TelevisionSettings } from './builders/television/television-inputs.js'
 
 export interface Mapper {
   readonly accessory: Accessory
@@ -38,6 +39,15 @@ export interface Mapper {
  */
 export interface DeviceMapper extends Mapper {
   readonly builtFrom: MapperShapeReport
+}
+
+/**
+ * What a Television keeps in its export entry: the stored input identifiers and
+ * the operator's own names and visibility, and where a change is written back.
+ */
+export interface TelevisionPersistence {
+  readonly settings: TelevisionSettings | undefined
+  readonly save: (next: TelevisionSettings) => Promise<void>
 }
 
 /**
@@ -90,6 +100,8 @@ export interface CameraMapperOptions {
    * (`hksv/build-outcome.ts`). Absent in a test that does not care.
    */
   readonly noteHksvOutcome?: (outcome: HksvBuildOutcome) => void
+  /** The stored state of a Television; absent for every other kind. */
+  readonly television?: TelevisionPersistence
   /**
    * Per-device HAP streaming settings from the operator's configuration.
    * Injected by the addon at mapper-attach time so builders can read
