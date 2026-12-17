@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**284 units · 10743 source files · 278 units claimed by at least one document (10724 files).**
+**285 units · 10744 source files · 278 units claimed by at least one document (10724 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -301,4 +301,5 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/ui-library/src/widgets` | 1 | `admin-ui` | `architecture/ui.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +2 more | 2026-12-10 |
 | `server/backend/src/device-tiles` | 1 | — | `decisions/adr-1189-device-tile-is-a-hero-projection.md` | — |
 | `server/backend/src/server-root` | 1 | `api-surface` | — | — |
+| `vitest.isolation.ts` | 1 | — | — | — |
 | `vitest.workers.ts` | 1 | — | — | — |
