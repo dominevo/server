@@ -48,9 +48,14 @@ class FakeLink implements CastLink {
   closed = false
   private status: Array<(s: CastReceiverSnapshot) => void> = []
   private gone: Array<() => void> = []
-  constructor(readonly host: string) {}
+  constructor(
+    readonly host: string,
+    private readonly onConnect: CastReceiverSnapshot | null,
+  ) {}
   connect(): void {
     this.calls.push('connect')
+    // The receiver answers the status request the real connection sends.
+    if (this.onConnect !== null) this.emit(this.onConnect)
   }
   async launchDefaultReceiver() {
     this.calls.push('launch')
@@ -103,6 +108,7 @@ interface Rig {
   readonly logs: Array<{ msg: string; opts: unknown }>
   readonly persisted: unknown[]
   readonly failOpens: { value: boolean }
+  readonly onConnect: { value: CastReceiverSnapshot | null }
   slice(): MediaPlayerStatus | undefined
   provider(): IMediaPlayerProvider
 }
@@ -128,12 +134,14 @@ const CONFIG = { castId: 'abc', host: '192.0.2.10', port: 8009, model: 'Chromeca
  * A DeviceContext stand-in. The kernel's context is a wide object the device only touches
  * through these members; the one widening is this documented test-boundary cast.
  */
-function rig(config: Record<string, unknown> = CONFIG): Rig {
+// Stub boundary: the real DeviceContext is far wider than the members the device reads.
+function rig(config: Record<string, unknown> = CONFIG, disabled = false): Rig {
   const links: FakeLink[] = []
   const opened: Rig['opened'] = []
   const logs: Rig['logs'] = []
   const persisted: unknown[] = []
   const failOpens = { value: false }
+  const onConnect: { value: CastReceiverSnapshot | null } = { value: snapshot({}) }
   const providers = new Map<string, unknown>()
   let runtime: IDeviceRuntimeState | null = null
   const ctx = {
@@ -144,7 +152,7 @@ function rig(config: Record<string, unknown> = CONFIG): Rig {
       type: DeviceType.MediaPlayer,
       name: 'Living room TV',
       location: null,
-      disabled: false,
+      disabled,
       addonId: 'provider-chromecast',
       metadata: {},
     },
@@ -173,7 +181,7 @@ function rig(config: Record<string, unknown> = CONFIG): Rig {
   const device = new ChromecastPlayerDevice(ctx, async (host, port) => {
     opened.push({ host, port, at: Date.now() })
     if (failOpens.value) throw new Error('connect refused')
-    const link = new FakeLink(host)
+    const link = new FakeLink(host, onConnect.value)
     links.push(link)
     return link
   })
@@ -184,6 +192,7 @@ function rig(config: Record<string, unknown> = CONFIG): Rig {
     logs,
     persisted,
     failOpens,
+    onConnect,
     slice: () => device.runtimeState.getCapState<MediaPlayerStatus>('media-player'),
     provider: () => providers.get('media-player') as IMediaPlayerProvider,
   }
@@ -361,6 +370,51 @@ describe('ChromecastPlayerDevice', () => {
     await r.device.updateReceiverAddress({ host: CONFIG.host, port: CONFIG.port })
     expect(r.persisted).toHaveLength(0)
     expect(r.opened).toHaveLength(1)
+  })
+
+  it('open-then-drop without ever answering keeps growing the backoff', async () => {
+    const r = rig()
+    r.onConnect.value = null
+    await r.device.onActivate()
+    await flush()
+    let dropped = 0
+    for (let i = 0; i < 400; i += 1) {
+      while (dropped < r.links.length) {
+        r.links[dropped]?.drop()
+        dropped += 1
+      }
+      await vi.advanceTimersByTimeAsync(1000)
+    }
+    const times = r.opened.map((o) => o.at)
+    const gaps = times.slice(1).map((t, i) => t - (times[i] ?? t))
+    expect(gaps.slice(0, 5)).toEqual([2000, 4000, 8000, 16000, 32000])
+    expect(Math.max(...gaps)).toBeLessThanOrEqual(RECONNECT_MAX_MS)
+  })
+
+  it('a reconnect while the receiver is playing never writes idle', async () => {
+    const r = rig()
+    r.onConnect.value = snapshot({ playerState: 'PLAYING', contentId: 'u' })
+    await r.device.onActivate()
+    await flush()
+    const states: string[] = []
+    const real = r.device.runtimeState.setCapState.bind(r.device.runtimeState)
+    vi.spyOn(r.device.runtimeState, 'setCapState').mockImplementation((cap, value) => {
+      real(cap, value)
+      if (cap === 'media-player') states.push(r.slice()?.state ?? 'none')
+    })
+    r.links[0]?.drop()
+    await vi.advanceTimersByTimeAsync(RECONNECT_START_MS)
+    expect(r.links).toHaveLength(2)
+    expect(states).not.toContain('idle')
+    expect(r.slice()?.state).toBe('playing')
+  })
+
+  it('a device disabled at activation does not connect, and says so', async () => {
+    const r = rig(CONFIG, true)
+    await r.device.onActivate()
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(r.opened).toHaveLength(0)
+    expect(r.logs.some((l) => /disabled/.test(l.msg))).toBe(true)
   })
 
   it('stops reconnecting once the device is removed', async () => {

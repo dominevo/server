@@ -85,18 +85,6 @@ function mapOff(): MediaPlayerStatus {
   }
 }
 
-const NO_APP: CastReceiverSnapshot = {
-  appId: null,
-  sessionId: null,
-  playerState: null,
-  idleReason: null,
-  currentTimeMs: null,
-  durationMs: null,
-  contentId: null,
-  volume: null,
-  muted: null,
-}
-
 /**
  * A cast receiver as a media player. One connection to the receiver at a time; its snapshots are
  * written to the `media-player` slice. A receiver that goes away is retried with a bounded
@@ -133,6 +121,8 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
 
   override async onActivate(): Promise<void> {
     if (this.disabled) {
+      // BaseDevice exposes `disabled` as a construction-time flag with no change hook, so a device
+      // enabled later connects on its next activation (a respawn), not live.
       this.log('info', 'cast receiver disabled, not connecting')
       return
     }
@@ -183,9 +173,11 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
       link = await this.openLink(host, port, this.id, this.ctx.logger)
     } catch (err) {
       if (generation !== this.generation) return
-      this.log('warn', 'cast receiver unreachable', {
+      // The first failure is news; the retries behind it are not.
+      this.log(this.failures === 0 ? 'warn' : 'debug', 'cast receiver unreachable', {
         host,
         port,
+        attempt: this.failures,
         err: err instanceof Error ? err.message : String(err),
       })
       this.armOffTimer()
@@ -196,18 +188,23 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
       link.close()
       return
     }
+    let confirmed = false
     link.onStatus((s) => {
-      if (generation === this.generation) this.applySnapshot(s)
+      if (generation !== this.generation) return
+      if (!confirmed) {
+        // The receiver answered: only now is it reachable, and only now does the backoff reset.
+        confirmed = true
+        this.failures = 0
+        this.clearOffTimer()
+        this.markOnline(true)
+      }
+      this.applySnapshot(s)
     })
     link.onGone(() => {
       if (generation === this.generation) this.onGone()
     })
     link.connect()
     this.link = link
-    this.failures = 0
-    this.clearOffTimer()
-    this.markOnline(true)
-    this.applySnapshot(NO_APP)
     this.log('info', 'cast receiver connected', { host, port })
   }
 
@@ -278,7 +275,7 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
     }
     const link = this.requireLink('playMedia')
     if (input.audioTrackIndex !== undefined) {
-      this.log('debug', 'audioTrackIndex not applied: the receiver picks the audio track', {
+      this.log('warn', 'audioTrackIndex not applied: the receiver picks the audio track', {
         audioTrackIndex: input.audioTrackIndex,
       })
     }

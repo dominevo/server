@@ -86,9 +86,21 @@ export class ChromecastProviderAddon extends BaseDeviceProvider {
     const devices = (await this.ctx.kernel.devices?.getAll()) ?? []
     for (const candidate of candidates) {
       const known = devices.find((d) => d.stableId === candidate.stableId)
-      if (!(known instanceof ChromecastPlayerDevice)) continue
+      if (!(known instanceof ChromecastPlayerDevice)) {
+        if (known !== undefined) {
+          this.ctx.logger.debug('cast sighting skipped: the device is not a cast player', {
+            tags: { deviceId: known.id },
+          })
+        }
+        continue
+      }
       const seen = chromecastDeviceConfigSchema.safeParse(candidate.prefilledConfig)
-      if (!seen.success) continue
+      if (!seen.success) {
+        this.ctx.logger.debug('cast sighting skipped: config does not parse', {
+          tags: { deviceId: known.id },
+        })
+        continue
+      }
       try {
         await known.updateReceiverAddress(seen.data)
       } catch (err) {

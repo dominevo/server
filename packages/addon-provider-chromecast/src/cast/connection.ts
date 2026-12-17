@@ -127,6 +127,11 @@ export class CastConnection {
     this.lastHeardAt = Date.now()
     this.send(NS_CONNECTION, PLATFORM_RECEIVER_ID, { type: 'CONNECT' })
     this.heartbeat = setInterval(() => this.beat(), HEARTBEAT_INTERVAL_MS)
+    // Ask for the receiver's state so a reconnect sees what is playing now, not a blank.
+    this.send(NS_RECEIVER, PLATFORM_RECEIVER_ID, {
+      type: 'GET_STATUS',
+      requestId: this.nextRequestId++,
+    })
   }
 
   onStatus(cb: (s: CastReceiverSnapshot) => void): void {
