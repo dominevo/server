@@ -104,22 +104,21 @@ import { IrLibraryService } from './ir-library/ir-library-service.js'
 import { LinkContributionReconciler } from './link-contributions.js'
 import { composeRedirects, LockDoorGate } from './lock-door-gate.js'
 import { type DeviceNames, doorSensorOf, seedLockDoors } from './lock-door-sensor.js'
+import { mediaKeysRedirect, type OwnKeyAction } from './media-keys-redirect.js'
 import { powerSourceDevicesOver, switchOptionsOf } from './power-source-devices.js'
 import {
   type PowerSourceDevices,
   PowerSourceService,
   timeoutScheduler,
 } from './power-source-service.js'
-import { fanLinkForwardRedirect, type LinkedControlReading } from './fan-link-forward.js'
-import { mediaKeysRedirect, type OwnKeyAction } from './media-keys-redirect.js'
 import { coreBlocksRecordKinds } from './record-kinds.js'
 import { remoteCallRedirect } from './remote-call-redirect.js'
 import { RemoteComponentsService } from './remote-components-service.js'
 import {
   buildRemoteRuntime,
   REMOTE_SLICE_INPUT_CAPS,
-  reportedStatusOver,
   type RemoteRuntime,
+  reportedStatusOver,
   seedRemoteSlices,
 } from './remote-wiring.js'
 import { actionOwner, automationOwner, schedulerOwner } from './runs-ledger.js'

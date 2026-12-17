@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1823 of 1839 methods.
+ * Coverage: 1825 of 1841 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -426,6 +426,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.renameSiteZone": "Rename a zone, carrying its icon AND its membership.",
   "deviceManager.renderDeviceTemplates": "Render device value templates (D1021). The ONE door every consumer uses: an action step, a scheduler point, a notification rule, a generated automation block. Admin-only (an in-process block carries the mesh principal): it reads device state by alias, so a non-admin never calls it directly. allowedDeviceIds is the set the END caller was proven to see; a template naming another device answers out-of-scope. Answers are index-aligned with templates.",
   "deviceManager.repairMigrationSecrets": "Repair a pair a migration left with CROSSED secrets (it ran before the keychain followed the config, D339): each device's config carries markers naming the OTHER device's keychain scope, so removing the leftover device would delete the migrated camera's password. Brings every such value under the number whose config holds it, through staged copies (stage, point both configs at the stage, write the end refs, point at them, delete the stage), so a crash at any step is re-run to the right end state. A pair crossed on one side only is repaired field by field. Idempotent; apply: false (the default) is a dry run that reports counts only. Refs only, never values.",
+  "deviceManager.repointDeviceReferences": "Move everything that refers to fromDeviceId onto toDeviceId before the first is removed: every device-removal-hook implementer is asked through its own repointDeviceReferences (concurrently, bounded by a timeout), and device-manager re-points its own stores (the cameras' linked-device lists, the parent's primary child). dryRun reports only. A provider that throws or times out is failed, one without the method not-implemented — never an empty list standing in for an unknown one.",
   "deviceManager.reportDiscoveryObservations": "Raw passive sightings from local-network; classified by the matching providers.",
   "deviceManager.runDeviceAction": "Run a named action on a device with the given input.",
   "deviceManager.runDiscoverySweep": "Run the providers' discovery once and record what it found as proposals.",
@@ -488,6 +489,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceRemovalHook.describeDeviceUse": "What this addon holds that refers to the device, and what its onDeviceRemoved would do to each. Reads only; optional — an addon that does not answer is reported not-implemented by the caller.",
   "deviceRemovalHook.listDeviceData": "Which devices this addon holds data for, per store. Reads only.",
   "deviceRemovalHook.onDeviceRemoved": "Delete everything this addon keeps for the deleted device. Idempotent.",
+  "deviceRemovalHook.repointDeviceReferences": "Move what this addon holds that refers to fromDeviceId onto toDeviceId, through its OWN api — never by another addon writing into its stores. Idempotent: a second run finds nothing left to move. A reference that cannot be moved safely (hand-edited code, an identity the outside world keys on) is cannot-repoint, never silently dropped. dryRun only reports. Optional — an addon that does not answer is reported not-implemented by the caller.",
   "deviceRuns.getCurrentRun": "The run open right now, or null (answered: there is none).",
   "deviceRuns.getRun": "Fetch one recorded run of a device by id; null when absent.",
   "deviceRuns.listRuns": "Runs of a device, newest first. limit is bounded; page with cursor.",

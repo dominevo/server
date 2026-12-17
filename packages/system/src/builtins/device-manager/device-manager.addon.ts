@@ -66,8 +66,6 @@ import {
   updateDeviceFieldsBatch,
   wireableEntryForDef,
 } from './device-aggregation.js'
-import { searchDevices } from './device-search.js'
-import { makeSearchCapSources, registryCapKind } from './device-search-sources.js'
 import { mergeAggregates } from './device-aggregation-merge.js'
 import * as aliasActions from './device-alias-actions.js'
 import {
@@ -114,7 +112,7 @@ import {
 import { repointDeviceReferences } from './device-repoint.js'
 import { DeviceRowStore, deviceRowBackendOf } from './device-row-store.js'
 import { searchDevices } from './device-search.js'
-import { makeSearchCapSources } from './device-search-sources.js'
+import { makeSearchCapSources, registryCapKind } from './device-search-sources.js'
 import {
   readWrapperActivation,
   setWrapperActive,

@@ -186,9 +186,9 @@ Singleton or collection providers, addressed without a device.
 | `device-credentials` | 8 | — | — | — | — | `local-auth` |
 | `device-export` | 14 | ✓ | — | — | — | `export-alexa` `export-google` `export-hap` `export-onvif` `homeassistant-export` |
 | `device-history` | 15 | — | — | — | — | `device-history` |
-| `device-manager` | 125 | — | — | — | — | `device-manager` |
+| `device-manager` | 126 | — | — | — | — | `device-manager` |
 | `device-provider` | 16 | — | — | — | — | `import-alexa` `matter-broker` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-chromecast` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-personal-devices` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` |
-| `device-removal-hook` | 3 | — | — | — | ✓ | `export-hap` `export-onvif` `stream-broker` `recorder` `pipeline-analytics` `provider-personal-devices` `provider-reolink` `provider-zigbee-z2m` `device-history` `climate-window-watch` `lock-guest-access` `core-blocks` |
+| `device-removal-hook` | 4 | — | — | — | ✓ | `export-alexa` `export-google` `export-hap` `export-onvif` `stream-broker` `recorder` `pipeline-analytics` `homeassistant-export` `provider-personal-devices` `provider-reolink` `provider-zigbee-z2m` `device-history` `climate-window-watch` `lock-guest-access` `core-blocks` |
 | `device-state` | 9 | — | — | — | — | `device-manager` |
 | `device-tiles` | 4 | — | — | — | — | — |
 | `display-palette` | 3 | — | — | — | — | `pipeline-orchestrator` |

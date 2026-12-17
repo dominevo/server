@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1839 method paths across 249 capabilities.
+ * Coverage: 1841 method paths across 249 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -444,6 +444,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.renameSiteZone': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.renderDeviceTemplates': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.repairMigrationSecrets': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'deviceManager.repointDeviceReferences': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.reportDiscoveryObservations': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.runDeviceAction': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.runDiscoverySweep': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -506,6 +507,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceRemovalHook.describeDeviceUse': { capName: "device-removal-hook", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceRemovalHook.listDeviceData': { capName: "device-removal-hook", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceRemovalHook.onDeviceRemoved': { capName: "device-removal-hook", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'deviceRemovalHook.repointDeviceReferences': { capName: "device-removal-hook", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceRuns.getCurrentRun': { capName: "device-runs", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'deviceRuns.getRun': { capName: "device-runs", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'deviceRuns.listRuns': { capName: "device-runs", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,

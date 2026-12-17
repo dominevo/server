@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1490 shared schemas.**
+**1493 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -2253,6 +2253,27 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 ### `DeviceRemovedResultSchema`
 
 - `counts`: `Record<string, number>`
+
+### `DeviceRepointedReferenceSchema`
+
+- `kind`: `"automation" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export"`
+- `owner`: `string`
+- `refId`: `string`
+- `label`: `string`
+- `outcome`: `"would-repoint" \| "repointed" \| "merged" \| "cannot-repoint"`
+- `detail`: `string`
+
+### `DeviceRepointInputSchema`
+
+- `fromDeviceId`: `number`
+- `toDeviceId`: `number`
+- `dryRun`: `boolean`
+
+### `DeviceRepointResultSchema`
+
+- `read`: `"ok" \| "failed"`
+- `error`: `string \| null`
+- `references`: `DeviceRepointedReferenceSchema[]`
 
 ### `DeviceRunDetailSchema`
 
