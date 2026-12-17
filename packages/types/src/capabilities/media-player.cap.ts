@@ -32,6 +32,16 @@ export const MediaPlayerStateSchema = z.enum([
 ])
 export type MediaPlayerState = z.infer<typeof MediaPlayerStateSchema>
 
+export const MEDIA_PLAYER_IDLE_REASONS = ['finished', 'stopped', 'error', 'interrupted'] as const
+/**
+ * The start of the message a media-player provider refuses a command with when its receiver is
+ * not connected. The error crosses an addon boundary as text, so a caller that wants to tell this
+ * refusal from a failure matches this prefix.
+ */
+export const MEDIA_PLAYER_NOT_CONNECTED_MESSAGE = 'receiver not connected'
+
+export type MediaPlayerIdleReason = (typeof MEDIA_PLAYER_IDLE_REASONS)[number]
+
 export const MediaPlayerRepeatSchema = z.enum(['off', 'all', 'one'])
 export type MediaPlayerRepeat = z.infer<typeof MediaPlayerRepeatSchema>
 
@@ -151,6 +161,8 @@ export const MediaPlayerStatusSchema = z.object({
   positionUpdatedAt: z.number().nullable().default(null),
   /** The id the receiver says it is playing (the `mediaId` of the load). Null when it does not say. */
   contentId: z.string().nullable().default(null),
+  /** Why an idle receiver went idle, as the receiver says. Null while it is not idle, or when it does not say. */
+  idleReason: z.enum(MEDIA_PLAYER_IDLE_REASONS).nullable().default(null),
   /** Ms epoch when the slice was last updated. */
   lastChangedAt: z.number(),
 })

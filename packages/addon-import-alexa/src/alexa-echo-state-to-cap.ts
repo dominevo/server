@@ -32,6 +32,7 @@ export function emptyEchoStatus(state: MediaPlayerState, now: number): MediaPlay
     repeat: null,
     positionUpdatedAt: null,
     contentId: null,
+    idleReason: null,
     lastChangedAt: now,
   }
 }
@@ -127,6 +128,7 @@ export function mapPlayerInfoToStatus(info: PlayerInfo, input: EchoStatusInput):
     position,
     positionUpdatedAt: position === null ? null : input.now,
     contentId: null,
+    idleReason: null,
     // A live stream reports a length of 0: no duration, not a zero-length track.
     duration: length === 0 ? null : length,
     shuffle: shuffleOf(info.transport?.shuffle),

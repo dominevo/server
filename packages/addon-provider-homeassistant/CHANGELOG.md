@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The media-player status now carries a content id and an idle reason (both always empty for a Home Assistant player)
+
 ## [0.1.9] - 2026-12-15
 
 ### Changed

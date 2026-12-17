@@ -23,6 +23,7 @@ const BASE: MediaPlayerStatus = {
   repeat: null,
   positionUpdatedAt: null,
   contentId: null,
+  idleReason: null,
   lastChangedAt: 0,
 }
 
@@ -280,6 +281,7 @@ describe('now playing and projected position', () => {
     repeat: null,
     positionUpdatedAt: null,
     contentId: null,
+    idleReason: null,
     lastChangedAt: 0,
   }
 

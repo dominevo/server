@@ -22,6 +22,7 @@ export const CAST_REFUSALS = [
   'video-codec',
   'audio-codec',
   'resolution',
+  'audio-track',
 ] as const
 export const CastRefusalSchema = z.enum(CAST_REFUSALS)
 export type CastRefusal = z.infer<typeof CastRefusalSchema>
@@ -73,7 +74,7 @@ export type CastSession = z.infer<typeof CastSessionSchema>
 
 export const CastStartRefusalSchema = z.union([
   CastRefusalSchema,
-  z.enum(['no-lan-origin', 'busy', 'not-found']),
+  z.enum(['no-lan-origin', 'busy', 'not-found', 'receiver-unavailable']),
 ])
 export type CastStartRefusal = z.infer<typeof CastStartRefusalSchema>
 
@@ -95,10 +96,13 @@ export const mediaCastCapability = {
       caller: 'required',
     }),
     /**
-     * Play one item on a receiver, from `positionMs`. `audioTrackIndex` is the ordinal among the
-     * file's audio streams (0 = the first audio stream); `subtitleId` is a sidecar id of the item.
+     * Play one item on a receiver, from `positionMs`. The receiver plays the file's default audio
+     * stream (else the first): track selection does not exist yet, so an `audioTrackIndex` (the
+     * ordinal among the audio streams) that names any other stream is refused `audio-track`.
+     * `subtitleId` is a sidecar id of the item.
      * Refused, with nothing sent to the receiver: `container` / `video-codec` / `audio-codec` /
-     * `resolution` / `unknown-probe` (the receiver cannot play the file as it is),
+     * `resolution` / `unknown-probe` / `audio-track` (the receiver cannot play the file as it is),
+     * `receiver-unavailable` (the receiver is not connected),
      * `no-lan-origin` (the hub has no http address on the LAN), `busy` (a session or foreign
      * playback holds the receiver and `takeOver` is not true), `not-found` (unknown item, not
      * visible to the caller, no file, or not a cast target).

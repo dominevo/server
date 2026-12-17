@@ -30,6 +30,7 @@ const COLD_START: MediaPlayerStatus = {
   repeat: null,
   positionUpdatedAt: null,
   contentId: null,
+  idleReason: null,
   lastChangedAt: 0,
 }
 
@@ -177,6 +178,7 @@ export function mediaPlayerStatusFromHa(
       repeat: readRepeat(attrs['repeat']),
       positionUpdatedAt: null,
       contentId: null,
+      idleReason: null,
       lastChangedAt: Date.parse(state.last_changed) || now,
     },
   }

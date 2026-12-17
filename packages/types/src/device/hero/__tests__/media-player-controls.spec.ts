@@ -18,6 +18,7 @@ const PLAYING: MediaPlayerStatus = {
   repeat: 'all',
   positionUpdatedAt: NOW - 5_000,
   contentId: null,
+  idleReason: null,
   lastChangedAt: 1,
 }
 

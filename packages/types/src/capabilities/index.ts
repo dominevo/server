@@ -3707,6 +3707,8 @@ export {
   MediaPlayerRepeatSchema,
   type MediaPlayerSubtitleTrack,
   MediaPlayerSubtitleTrackSchema,
+  MEDIA_PLAYER_NOT_CONNECTED_MESSAGE,
+  type MediaPlayerIdleReason,
   type MediaPlayerState,
   MediaPlayerStateSchema,
   type MediaPlayerStateSource,

@@ -501,6 +501,7 @@ const MEDIA_BASE = {
   repeat: null,
   positionUpdatedAt: 1_000,
   contentId: null,
+  idleReason: null,
   lastChangedAt: 0,
 } as const satisfies MediaPlayerStatus
 
