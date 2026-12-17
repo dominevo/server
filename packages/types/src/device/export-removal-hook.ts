@@ -61,7 +61,11 @@ const IDENTITY_CHANGES =
 export function createExportRemovalHook(deps: ExportRemovalDeps): ExportRemovalHook {
   const labelOf = (e: ExportExposure): string => `${deps.instanceNoun} ${e.instanceName}`
   /** Carry the instance's exposed name; a sentence for the detail when it could not be. */
-  const carryName = async (instanceId: string, from: number, to: number): Promise<string | null> => {
+  const carryName = async (
+    instanceId: string,
+    from: number,
+    to: number,
+  ): Promise<string | null> => {
     if (deps.names === undefined) return null
     try {
       return (await carryExposedName(deps.names, instanceId, from, to))

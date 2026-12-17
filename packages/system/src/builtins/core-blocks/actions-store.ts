@@ -249,7 +249,9 @@ export class ActionsStore {
     do {
       const page = await this.actions.query({ ...(cursor === undefined ? {} : { cursor }) })
       for (const listed of page.records) {
-        if (!repointStepDeviceIds(canonicalStoredStepTargets(listed.data.steps), from, to).changed) {
+        if (
+          !repointStepDeviceIds(canonicalStoredStepTargets(listed.data.steps), from, to).changed
+        ) {
           continue
         }
         if (dryRun) {
@@ -271,7 +273,8 @@ export class ActionsStore {
               }
             }
             const steps = repointStepDeviceIds(canonicalStoredStepTargets(row.data.steps), from, to)
-            if (!steps.changed) return this.repointedRow(row.id, row.data.name, 'repointed', from, to)
+            if (!steps.changed)
+              return this.repointedRow(row.id, row.data.name, 'repointed', from, to)
             const parsed = ActionRowBodySchema.safeParse({
               ...row.data,
               steps: steps.value,

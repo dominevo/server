@@ -130,7 +130,11 @@ describe('ActionsStore re-pointing', () => {
       await store.update(made.id, {
         name: 'renamed by the operator',
         steps: [
-          { kind: 'command', target: { kind: 'devices', ids: [FROM, 7] }, actionId: 'button.press' },
+          {
+            kind: 'command',
+            target: { kind: 'devices', ids: [FROM, 7] },
+            actionId: 'button.press',
+          },
         ],
       })
     }

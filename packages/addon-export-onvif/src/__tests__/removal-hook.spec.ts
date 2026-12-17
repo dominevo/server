@@ -77,12 +77,20 @@ describe('onvif device-removal-hook', () => {
   it('re-points an endpoint onto another device keeping its identity; a held target is merged', async () => {
     const { book, hook, stopped } = await world()
     const before = book.get('a', 11)
-    const dry = await hook.repointDeviceReferences({ fromDeviceId: 11, toDeviceId: 21, dryRun: true })
+    const dry = await hook.repointDeviceReferences({
+      fromDeviceId: 11,
+      toDeviceId: 21,
+      dryRun: true,
+    })
     expect(dry.references.map((r) => r.outcome)).toEqual(['would-repoint', 'would-repoint'])
     expect(book.get('a', 11)).toBeDefined()
 
     await book.allocate({ instanceId: 'b', deviceId: 21, name: 'Porch' })
-    const real = await hook.repointDeviceReferences({ fromDeviceId: 11, toDeviceId: 21, dryRun: false })
+    const real = await hook.repointDeviceReferences({
+      fromDeviceId: 11,
+      toDeviceId: 21,
+      dryRun: false,
+    })
     expect(real.references.map((r) => [r.refId, r.outcome]).sort()).toEqual([
       ['a:11', 'repointed'],
       ['b:11', 'merged'],
@@ -141,7 +149,11 @@ describe('onvif device-removal-hook', () => {
         served.push(`${instanceId}:${endpoint.deviceId}`)
       },
     })
-    const out = await hook.repointDeviceReferences({ fromDeviceId: 11, toDeviceId: 21, dryRun: false })
+    const out = await hook.repointDeviceReferences({
+      fromDeviceId: 11,
+      toDeviceId: 21,
+      dryRun: false,
+    })
     expect(out.references.map((r) => [r.refId, r.outcome])).toEqual([
       ['a:11', 'repointed'],
       ['b:11', 'cannot-repoint'],
