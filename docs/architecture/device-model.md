@@ -614,9 +614,9 @@ on a power off, when the plug reads off and on a channel step. The slice carries
 `declaredSources` (name, kind, number) so an exporter splits inputs from channels:
 Alexa offers `InputController` for `sequence` sources whose names Amazon fixes
 (the rest are logged once per device) and `ChannelController/ChangeChannel` by
-number or name against the `digits` ones. HomeKit and Google do not export a
-media player at all today. `MediaPlayerSelectSource` is a feature only with at
-least one declared source.
+number or name against the `digits` ones. HomeKit exports every media player as a
+Television (see below); Google does not export a media player. `MediaPlayerSelectSource`
+is a feature only with at least one declared source.
 
 The `remote` template's layout is a button grid plus optional **groups** (a
 titled panel, a section divider, a D-pad ring, a rocker, a keypad) that move as
@@ -626,6 +626,34 @@ is the `remote-layout-components` collection cap: core-blocks provides the
 built-in `core:*` entries, an addon adds `<addonId>:<name>` as pure data, and
 the reader dedupes by id with built-ins first. `insertComponent` / `moveGroup`
 / `removeGroup` / `ungroup` (`@dominevo/types`) are the one set of edits.
+
+### Media-player keys and the HomeKit Television (D1196)
+
+`media-player.sendKey` takes a key that is a remote role from `REMOTE_KNOWN_ROLES`
+(the colour roles included, and `custom:<key>`). There is no second key list. It
+answers `sent` or `refused` with `unsupported-key` or `action-failed`, and an
+expected refusal is a value, never a throw. `media-player.listKeys` answers the
+keys the device accepts now: the bound remote roles, the driver's native keys
+and the player's own keys. The player's own keys are `play`, `pause` and
+`play_pause` always; `stop`, `next`, `previous`, `volume`, `channel` and `mute`
+only when the matching `DeviceFeature` is set. `DeviceFeature.MediaPlayerKeys`
+gates the pair. The core-blocks `media-keys-redirect` routes `sendKey` in this
+order: a bound remote key, then a native key, then the player's own method. A key
+that none of these covers is refused and logged with the `deviceId`.
+
+`addon-export-hap` exports every media player, Sonos included, as a HomeKit
+Television (category `TELEVISION`, never bridged, UUID seeded from
+`dominevo:television:<id>`). The exporter talks only to the `mediaPlayer`
+capability. A remote key goes to `sendKey`; a key the device does not accept shows
+as an error in the Home app and is logged. Power (Active) is writable only while
+the power state is a reading, that is, `MediaPlayerPower` is not in
+`assumedFields`; otherwise it is read-only. The power button is not the power
+state. Speaker and volume selector appear only when the player offers volume step
+or mute. Inputs come from `availableSources` (IR sequences excluded); their
+identifiers are stable and never reused; names and visibility set in the Home app
+persist in `ExportDeviceSettings.television`; inputs that appear later are added
+in place. The scope is generic media players, not IR devices specifically, and the
+Home Assistant native keys are out of scope.
 
 ### Automation templates: the same store, kind `automation` (#527)
 
