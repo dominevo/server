@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Device tiles: a device or a camera's linked action is one small card (glyph, state, one primary action, two controls) the notification, watch and widgets draw; the device-tiles capability lists them and runs an action as the caller
 - The stream-broker capability gains offerJpegRelay (a node offers its JPEG picture of a camera to the hub as a node stream)
 - A data plane can declare deviceGate 'live-media': the hub then serves it only to callers a WebRTC live view would serve, per camera and per request.
 - Watch live-image protocol (session, frame, refusal wire) exported from the client entry; the getJpegLiveGrant method and its schemas are removed
@@ -19,12 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The WebRTC session debug answer carries the receiver's bandwidth estimate (receiverEstimateKbps)
-### Added
-
 ### Changed
 ### Changed
-
-- Device tiles: a device or a camera's linked action is one small card (glyph, state, one primary action, two controls) the notification, watch and widgets draw; the device-tiles capability lists them and runs an action as the caller
 
 ## [0.1.97] - 2026-12-16
 

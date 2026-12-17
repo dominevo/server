@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Notification controls: a siren and a plain cover are off by default, a lock, gate and garage are on behind the unlock; each entry says whether it is guarded; device-tiles is served by the hub
 - Live-media data planes are gated per camera by the same check as a WebRTC live view (refusal and unknown camera answer the same 404), with their own 420/min rate bucket per credential.
 - The snapshot media plane answers only what live view would: the WebRTC live-view check runs on every request
 - Watch live pictures: a gated live-media plane is now also enforced on its WebSocket upgrade, with the same 404 and rate limit as HTTP
@@ -21,8 +22,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Rebuilt against updated dependencies.
 ### Changed
-
-- Notification controls: a siren and a plain cover are off by default, a lock, gate and garage are on behind the unlock; each entry says whether it is guarded; device-tiles is served by the hub
 
 ## [0.1.160] - 2026-12-16
 
@@ -139,8 +138,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
-### Changed
-
 ## [0.1.142] - 2026-12-15
 
 ### Changed
