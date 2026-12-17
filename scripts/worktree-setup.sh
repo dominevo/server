@@ -94,8 +94,8 @@ for (const g of globs) {
 }
 
 # Dirs of <root> whose workspace package is ready to resolve: it has no build
-# step, or its build output exists (dist/, or its package.json main/module/types
-# target).
+# step, or its build output exists (dist/, the server's mirrored system/dist
+# that `typecheck-prep` writes, or its package.json main/module/types target).
 built_workspaces() {
   node -e '
 const fs = require("fs"), path = require("path");
@@ -107,6 +107,7 @@ for (const line of process.argv[2].split("\n")) {
     const pkg = JSON.parse(fs.readFileSync(path.join(root, d, "package.json"), "utf8"));
     const ok = !(pkg.scripts && pkg.scripts.build)
       || fs.existsSync(path.join(root, d, "dist"))
+      || fs.existsSync(path.join(root, d, "system", "dist"))
       || [pkg.main, pkg.module, pkg.types].some((t) => typeof t === "string" && fs.existsSync(path.join(root, d, t)));
     if (ok) console.log(d);
   } catch {}

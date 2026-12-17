@@ -73,6 +73,7 @@
     "typecheck:root": "tsx scripts/typecheck-external.ts",
     "addon:gate": "tsx scripts/addon-gate.ts",
     "typecheck:pkg": "tsx scripts/typecheck-tsgo.ts",
+    "typecheck:prep": "node scripts/ci/typecheck-prep.mjs",
     "test": "npx nx run-many -t test",
     "test:affected": "npx nx affected -t test",
     "test:e2e": "npm test -w @dominevo/e2e",
