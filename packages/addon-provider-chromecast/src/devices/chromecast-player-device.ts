@@ -4,6 +4,7 @@ import {
   DeviceFeature,
   EventCategory,
   type IMediaPlayerProvider,
+  MEDIA_PLAYER_NOT_CONNECTED_MESSAGE,
   type IScopedLogger,
   type InferNativeProvider,
   type MediaPlayerStatus,
@@ -83,6 +84,7 @@ function mapOff(): MediaPlayerStatus {
     repeat: null,
     positionUpdatedAt: null,
     contentId: null,
+    idleReason: null,
     lastChangedAt: 0,
   }
 }
@@ -103,6 +105,8 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
   ]
 
   private link: CastLink | null = null
+  /** The generation of the connect in flight, or null; a second connect while one is open or in flight is parked. */
+  private connectingGeneration: number | null = null
   /** True once this link launched the stock app and no snapshot has said it left. */
   private appRunning = false
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
@@ -181,6 +185,7 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
     this.generation += 1
     this.link?.close()
     this.link = null
+    this.connectingGeneration = null
     this.appRunning = false
     await this.connectNow()
   }
@@ -195,19 +200,24 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
     this.generation += 1
     this.link?.close()
     this.link = null
+    this.connectingGeneration = null
     this.appRunning = false
     this.failures = 0
   }
 
   private async connectNow(): Promise<void> {
     if (this.removed || !this.enabled) return
+    // A link that is open, or one being opened, is the connection: a second one would orphan it.
+    if (this.link !== null || this.connectingGeneration !== null) return
     const { host, port } = this.config.values
     const generation = ++this.generation
+    this.connectingGeneration = generation
     let link: CastLink
     try {
       link = await this.openLink(host, port, this.id, this.ctx.logger)
     } catch (err) {
       if (generation !== this.generation) return
+      this.connectingGeneration = null
       // The first failure is news; the retries behind it are not.
       this.log(this.failures === 0 ? 'warn' : 'debug', 'cast receiver unreachable', {
         host,
@@ -223,6 +233,7 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
       link.close()
       return
     }
+    this.connectingGeneration = null
     let confirmed = false
     link.onStatus((s) => {
       if (generation !== this.generation) return
@@ -288,13 +299,14 @@ export class ChromecastPlayerDevice extends BaseDevice<typeof chromecastDeviceCo
 
   private applySnapshot(s: CastReceiverSnapshot): void {
     if (s.appId !== DEFAULT_MEDIA_RECEIVER_APP_ID) this.appRunning = false
-    this.runtimeState.setCapState('media-player', mapSnapshot(s, Date.now()))
+    const previous = this.runtimeState.getCapState<MediaPlayerStatus>('media-player') ?? null
+    this.runtimeState.setCapState('media-player', mapSnapshot(s, Date.now(), previous))
   }
 
   private requireLink(action: string): CastLink {
     if (this.link === null) {
       this.log('warn', 'cast command refused: receiver not connected', { action })
-      throw new CastPlayRefusedError('not-connected', `receiver not connected (${action})`)
+      throw new CastPlayRefusedError('not-connected', `${MEDIA_PLAYER_NOT_CONNECTED_MESSAGE} (${action})`)
     }
     return this.link
   }

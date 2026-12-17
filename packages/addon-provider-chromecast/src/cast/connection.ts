@@ -12,6 +12,7 @@ import {
   NS_RECEIVER,
   PLATFORM_RECEIVER_ID,
   SENDER_ID,
+  type CastApplication,
   type CastAppSession,
   type CastInbound,
   type CastLoadRequest,
@@ -22,6 +23,12 @@ import {
 export const HEARTBEAT_INTERVAL_MS = 5_000
 export const HEARTBEAT_TIMEOUT_MS = 15_000
 export const REQUEST_TIMEOUT_MS = 15_000
+/**
+ * While a media session plays, the receiver is asked for its status this often: a stock receiver
+ * speaks only on a state change, so without the ask a position would stand where the last play,
+ * pause or seek left it.
+ */
+export const MEDIA_POLL_INTERVAL_MS = 5_000
 const CONNECT_TIMEOUT_MS = 10_000
 
 /** A byte pipe to one receiver. The connection owns the protocol; the transport owns the socket. */
@@ -97,6 +104,8 @@ interface ReceiverState {
 interface MediaState {
   readonly mediaSessionId: number
   readonly entry: MediaStatusEntry
+  /** Ms epoch of the status that carried `entry.currentTime`; `null` when it carried none. */
+  readonly positionReportedAt: number | null
 }
 
 /** One sender connection to one receiver: heartbeat, launch, load and control. */
@@ -107,6 +116,11 @@ export class CastConnection {
   private readonly goneListeners: Array<() => void> = []
   private nextRequestId = 1
   private heartbeat: ReturnType<typeof setInterval> | null = null
+  private mediaPoll: ReturnType<typeof setInterval> | null = null
+  /** True between finding a running app we did not launch and the media status that answers for it. */
+  private mediaPending = false
+  /** A launch of ours is in flight: its reply is the launch's to take, not an app to adopt. */
+  private launching = false
   private lastHeardAt = 0
   private finished = false
   private session: CastAppSession | null = null
@@ -127,7 +141,9 @@ export class CastConnection {
     this.lastHeardAt = Date.now()
     this.send(NS_CONNECTION, PLATFORM_RECEIVER_ID, { type: 'CONNECT' })
     this.heartbeat = setInterval(() => this.beat(), HEARTBEAT_INTERVAL_MS)
-    // Ask for the receiver's state so a reconnect sees what is playing now, not a blank.
+    this.mediaPoll = setInterval(() => this.pollMedia(), MEDIA_POLL_INTERVAL_MS)
+    // Ask for the receiver's state. A reply that shows the stock media app running adopts it
+    // (`adoptRunningApp`), so a reconnect finds what is playing now instead of a blank.
     this.send(NS_RECEIVER, PLATFORM_RECEIVER_ID, {
       type: 'GET_STATUS',
       requestId: this.nextRequestId++,
@@ -145,14 +161,20 @@ export class CastConnection {
 
   /** Launch the stock media receiver and resolve once a status lists it. */
   async launchDefaultReceiver(): Promise<CastAppSession> {
-    const reply = await this.request(
-      NS_RECEIVER,
-      PLATFORM_RECEIVER_ID,
-      { type: 'LAUNCH', appId: DEFAULT_MEDIA_RECEIVER_APP_ID },
-      (msg) =>
-        msg.type === 'RECEIVER_STATUS' &&
-        (msg.status.applications ?? []).some((a) => a.appId === DEFAULT_MEDIA_RECEIVER_APP_ID),
-    )
+    this.launching = true
+    let reply: CastInbound
+    try {
+      reply = await this.request(
+        NS_RECEIVER,
+        PLATFORM_RECEIVER_ID,
+        { type: 'LAUNCH', appId: DEFAULT_MEDIA_RECEIVER_APP_ID },
+        (msg) =>
+          msg.type === 'RECEIVER_STATUS' &&
+          (msg.status.applications ?? []).some((a) => a.appId === DEFAULT_MEDIA_RECEIVER_APP_ID),
+      )
+    } finally {
+      this.launching = false
+    }
     if (reply.type !== 'RECEIVER_STATUS') throw new Error('unexpected launch reply')
     const app = (reply.status.applications ?? []).find(
       (a) => a.appId === DEFAULT_MEDIA_RECEIVER_APP_ID,
@@ -339,9 +361,8 @@ export class CastConnection {
         this.emitSnapshot()
         return
       case 'MEDIA_STATUS':
-        this.media = msg.status[0]
-          ? { mediaSessionId: msg.status[0].mediaSessionId, entry: msg.status[0] }
-          : null
+        this.media = this.nextMedia(msg.status[0])
+        this.mediaPending = false
         this.settle(msg.requestId, msg)
         this.emitSnapshot()
         return
@@ -355,6 +376,54 @@ export class CastConnection {
     }
   }
 
+  /**
+   * The media state after a status. A later status of the same media session may leave out the
+   * `media` object: what is already known about it (content id, duration) is kept. A different
+   * session, or no session at all, replaces it.
+   */
+  private nextMedia(entry: MediaStatusEntry | undefined): MediaState | null {
+    if (entry === undefined) return null
+    const known = this.media?.mediaSessionId === entry.mediaSessionId ? this.media.entry.media : undefined
+    return {
+      mediaSessionId: entry.mediaSessionId,
+      entry: entry.media === undefined && known !== undefined ? { ...entry, media: known } : entry,
+      positionReportedAt: entry.currentTime === undefined ? null : Date.now(),
+    }
+  }
+
+  /** Ask a playing receiver where it is; a receiver that is not playing is left alone. */
+  private pollMedia(): void {
+    if (this.session === null || this.media?.entry.playerState !== 'PLAYING') return
+    this.send(NS_MEDIA, this.session.transportId, {
+      type: 'GET_STATUS',
+      mediaSessionId: this.media.mediaSessionId,
+      requestId: this.nextRequestId++,
+    })
+  }
+
+  /**
+   * The stock media app runs and this connection holds no link to it (a reconnect, or an app
+   * another sender launched): connect to it and ask for its media status, so `session` and `media`
+   * are known again and play, pause and seek reach it. Until that status arrives the snapshot says
+   * the media is pending, not that nothing plays.
+   */
+  private adoptRunningApp(app: CastApplication): void {
+    this.session = { appId: app.appId, sessionId: app.sessionId, transportId: app.transportId }
+    this.mediaPending = true
+    this.send(NS_CONNECTION, app.transportId, { type: 'CONNECT' })
+    this.request(NS_MEDIA, app.transportId, { type: 'GET_STATUS' }, (msg) => msg.type === 'MEDIA_STATUS').catch(
+      (err: unknown) => {
+        if (this.finished) return
+        this.logger.warn('cast media status not answered after adopting the app', {
+          tags: { deviceId: this.deviceId },
+          meta: { err: err instanceof Error ? err.message : String(err) },
+        })
+        this.mediaPending = false
+        this.emitSnapshot()
+      },
+    )
+  }
+
   /** A CLOSE from the platform ends the connection; one from the running app only ends that app. */
   private onClosed(sourceId: string): void {
     if (sourceId === PLATFORM_RECEIVER_ID) {
@@ -365,6 +434,7 @@ export class CastConnection {
       this.logger.info('cast app closed', { tags: { deviceId: this.deviceId } })
       this.session = null
       this.media = null
+      this.mediaPending = false
       this.receiver = { ...this.receiver, appId: null, sessionId: null }
       this.emitSnapshot()
       return
@@ -404,7 +474,10 @@ export class CastConnection {
       if (!apps.some((a) => a.sessionId === this.session?.sessionId)) {
         this.session = null
         this.media = null
+        this.mediaPending = false
       }
+      const stock = apps.find((a) => a.appId === DEFAULT_MEDIA_RECEIVER_APP_ID)
+      if (this.session === null && !this.launching && stock !== undefined) this.adoptRunningApp(stock)
     }
     const vol = msg.status.volume
     if (vol) {
@@ -452,6 +525,8 @@ export class CastConnection {
       playerState: state.success ? state.data : null,
       idleReason: entry?.idleReason ?? null,
       currentTimeMs: entry?.currentTime !== undefined ? Math.round(entry.currentTime * 1000) : null,
+      positionReportedAtMs: entry?.currentTime !== undefined ? (this.media?.positionReportedAt ?? null) : null,
+      mediaPending: this.mediaPending,
       durationMs:
         entry?.media?.duration !== undefined ? Math.round(entry.media.duration * 1000) : null,
       contentId: entry?.media?.contentId ?? null,
@@ -480,6 +555,8 @@ export class CastConnection {
     this.finished = true
     if (this.heartbeat) clearInterval(this.heartbeat)
     this.heartbeat = null
+    if (this.mediaPoll) clearInterval(this.mediaPoll)
+    this.mediaPoll = null
     for (const p of this.pending.values()) {
       clearTimeout(p.timer)
       p.reject(new Error(reason ?? 'connection closed'))

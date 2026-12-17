@@ -94,6 +94,10 @@ export interface CastReceiverSnapshot {
   readonly playerState: CastPlayerState | null
   readonly idleReason: string | null
   readonly currentTimeMs: number | null
+  /** Ms epoch when the receiver reported `currentTimeMs`; `null` while it reported no position. */
+  readonly positionReportedAtMs: number | null
+  /** True from the moment a running app was found without a link of ours until its media status arrives. */
+  readonly mediaPending: boolean
   readonly durationMs: number | null
   readonly contentId: string | null
   readonly volume: number | null

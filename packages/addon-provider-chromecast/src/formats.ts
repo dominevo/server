@@ -2,7 +2,7 @@ import type { MediaPlayerAcceptedFormats } from '@dominevo/types'
 
 /** The plainest receiver: H.264 up to 1080p, no HEVC. Used for an unknown or missing model. */
 const BASELINE: MediaPlayerAcceptedFormats = {
-  containers: ['mp4', 'webm'],
+  containers: ['mp4'],
   videoCodecs: ['h264'],
   audioCodecs: ['aac', 'mp3', 'opus'],
   subtitleFormats: ['webvtt'],

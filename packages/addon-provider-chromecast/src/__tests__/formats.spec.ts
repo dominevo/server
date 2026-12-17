@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { acceptedFormatsForModel } from '../formats.js'
 
 describe('acceptedFormatsForModel', () => {
-  it('Chromecast: h264, aac/mp3/opus, mp4/webm, 1080, no hevc', () => {
+  it('Chromecast: h264, aac/mp3/opus, mp4 only, 1080, no hevc', () => {
     expect(acceptedFormatsForModel('Chromecast')).toEqual({
-      containers: ['mp4', 'webm'],
+      containers: ['mp4'],
       videoCodecs: ['h264'],
       audioCodecs: ['aac', 'mp3', 'opus'],
       subtitleFormats: ['webvtt'],

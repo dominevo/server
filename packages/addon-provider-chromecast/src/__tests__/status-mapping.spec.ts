@@ -11,6 +11,8 @@ function snap(over: Partial<CastReceiverSnapshot>): CastReceiverSnapshot {
     playerState: null,
     idleReason: null,
     currentTimeMs: null,
+    positionReportedAtMs: null,
+    mediaPending: false,
     durationMs: null,
     contentId: null,
     volume: null,
@@ -75,16 +77,42 @@ describe('mapSnapshot', () => {
     const out = mapSnapshot(snap({ playerState: 'PLAYING' }), NOW)
     expect(out.position).toBeNull()
     expect(out.duration).toBeNull()
+    expect(out.positionUpdatedAt).toBeNull()
   })
 
-  it('carries a known time, stamps positionUpdatedAt and lastChangedAt with now', () => {
+  it('maps the receiver idle reason, and only on an idle player', () => {
+    const idle = (idleReason: string) => mapSnapshot(snap({ playerState: 'IDLE', idleReason }), NOW)
+    expect(idle('FINISHED').idleReason).toBe('finished')
+    expect(idle('CANCELLED').idleReason).toBe('stopped')
+    expect(idle('ERROR').idleReason).toBe('error')
+    expect(idle('INTERRUPTED').idleReason).toBe('interrupted')
+    expect(idle('SOMETHING_NEW').idleReason).toBeNull()
+    expect(mapSnapshot(snap({ playerState: 'PLAYING', idleReason: 'FINISHED' }), NOW).idleReason).toBeNull()
+  })
+
+  it('a pending media status keeps the previous slice and follows only the volume', () => {
+    const playing = mapSnapshot(
+      snap({ playerState: 'PLAYING', contentId: 'u', currentTimeMs: 5_000, positionReportedAtMs: NOW }),
+      NOW,
+    )
+    const out = mapSnapshot(snap({ mediaPending: true, volume: 0.5, muted: false }), NOW + 1, playing)
+    expect(out).toMatchObject({ state: 'playing', contentId: 'u', position: 5_000, volumeLevel: 50 })
+    expect(mapSnapshot(snap({ mediaPending: true }), NOW, null).state).toBe('on')
+  })
+
+  it('carries a known time, stamps positionUpdatedAt with the report and lastChangedAt with now', () => {
     const out = mapSnapshot(
-      snap({ playerState: 'PLAYING', currentTimeMs: 12_500, durationMs: 90_000 }),
+      snap({
+        playerState: 'PLAYING',
+        currentTimeMs: 12_500,
+        positionReportedAtMs: NOW - 3_000,
+        durationMs: 90_000,
+      }),
       NOW,
     )
     expect(out.position).toBe(12_500)
     expect(out.duration).toBe(90_000)
-    expect(out.positionUpdatedAt).toBe(NOW)
+    expect(out.positionUpdatedAt).toBe(NOW - 3_000)
     expect(out.lastChangedAt).toBe(NOW)
   })
 

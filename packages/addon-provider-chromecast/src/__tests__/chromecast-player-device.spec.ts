@@ -37,6 +37,8 @@ function snapshot(over: Partial<CastReceiverSnapshot>): CastReceiverSnapshot {
     playerState: null,
     idleReason: null,
     currentTimeMs: null,
+    positionReportedAtMs: null,
+    mediaPending: false,
     durationMs: null,
     contentId: null,
     volume: null,
@@ -329,13 +331,28 @@ describe('ChromecastPlayerDevice', () => {
     const r = rig()
     await r.device.onActivate()
     await flush()
-    r.links[0]?.emit(snapshot({ playerState: 'PLAYING', currentTimeMs: 3000, contentId: 'u' }))
+    r.links[0]?.emit(snapshot({
+        playerState: 'PLAYING',
+        currentTimeMs: 3000,
+        positionReportedAtMs: NOW - 400,
+        contentId: 'u',
+      }),)
     expect(r.slice()).toMatchObject({
       state: 'playing',
       position: 3000,
       contentId: 'u',
-      positionUpdatedAt: NOW,
+      positionUpdatedAt: NOW - 400,
     })
+  })
+
+  it('an enable event while a link is open does not open a second one', async () => {
+    const r = rig()
+    await r.device.onActivate()
+    await flush()
+    r.toggle(EventCategory.DeviceEnabled)
+    await flush()
+    expect(r.opened).toHaveLength(1)
+    expect(r.links[0]?.closed).toBe(false)
   })
 
   it('a gone connection turns the player off after 60 s, not before', async () => {

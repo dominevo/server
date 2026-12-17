@@ -287,6 +287,8 @@ describe('CastConnection', () => {
       playerState: 'PLAYING',
       idleReason: null,
       currentTimeMs: 12_250,
+      positionReportedAtMs: Date.now(),
+      mediaPending: false,
       durationMs: 600_000,
       contentId: 'u',
       volume: 0.4,
