@@ -12,6 +12,7 @@ import { AGENT_BOOTSTRAP_PACKAGES } from '../core/agent/agent-registry.service.j
 import {
   foldedPackagesOfRoster,
   isFoldedLeftover,
+  listScopedPackageDirs,
   readClosureBuiltinIds,
   readPackageAddonIds,
 } from '../folded-package.js'
@@ -165,5 +166,21 @@ describe('hub fixture: the closure declares id X, the addons dir holds a stale p
 describe('the stale sweep keeps a spawned closure builtin', () => {
   it('an agent addon reporting the closure package is bootstrap, never "not installed on the hub"', () => {
     expect(AGENT_BOOTSTRAP_PACKAGES.has('@dominevo/server')).toBe(true)
+  })
+})
+
+describe('listScopedPackageDirs', () => {
+  it('ignores a <pkg>.removing-<ts> aside and folders without a package.json', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'scoped-list-'))
+    try {
+      for (const sub of ['addon-a', 'addon-a.removing-123']) {
+        fs.mkdirSync(path.join(root, '@dominevo', sub), { recursive: true })
+        fs.writeFileSync(path.join(root, '@dominevo', sub, 'package.json'), '{}')
+      }
+      fs.mkdirSync(path.join(root, '@dominevo', 'empty'), { recursive: true })
+      expect(listScopedPackageDirs(root).map((p) => p.name)).toEqual(['@dominevo/addon-a'])
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
   })
 })

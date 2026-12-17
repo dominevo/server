@@ -122,15 +122,16 @@ export function resolveAddonPackageDirs(
 export function planAgentAddonScan(
   addonsDir: string,
   closureSystemDir: string | null,
+  folded?: FoldedScanRule,
 ): readonly string[] {
   if (closureSystemDir === null) {
     // No closure copy: fall back to whatever is on disk, including the
     // addon-root builtins, rather than booting with no infra at all.
-    return resolveAddonPackageDirs(addonsDir)
+    return resolveAddonPackageDirs(addonsDir, [], folded)
   }
   return [
     closureSystemDir,
-    ...resolveAddonPackageDirs(addonsDir, [BUILTINS_PACKAGE, LEGACY_SYSTEM_PACKAGE_NAME]),
+    ...resolveAddonPackageDirs(addonsDir, [BUILTINS_PACKAGE, LEGACY_SYSTEM_PACKAGE_NAME], folded),
   ]
 }
 
@@ -163,4 +164,23 @@ export function planClosureBuiltinCandidates(
     })
   }
   return out
+}
+
+/**
+ * Closure builtins and addon-root packages may declare the same addon id (a
+ * fold in flight). The closure builtin wins; the addon-root candidate is
+ * skipped and `onDuplicate` says which.
+ */
+export function mergeClosureCandidates(
+  closure: readonly GroupCandidate[],
+  addonRoot: readonly GroupCandidate[],
+  onDuplicate: (addonId: string, skippedDir: string) => void,
+): GroupCandidate[] {
+  const owned = new Set(closure.map((c) => c.addonId))
+  const kept = addonRoot.filter((c) => {
+    if (!owned.has(c.addonId)) return true
+    onDuplicate(c.addonId, c.addonDir)
+    return false
+  })
+  return [...closure, ...kept]
 }

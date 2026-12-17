@@ -12,6 +12,12 @@ import { ToastServiceWrapper } from '../../notification/toast-wrapper.service'
 import { AddonPackageService } from '../addon-package.service.js'
 import { AddonRegistryService } from '../addon-registry.service.js'
 
+const closure = vi.hoisted(() => ({ dir: null as string | null }))
+vi.mock('../package-dir-utils.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../package-dir-utils.js')>()),
+  resolveBuiltinsDir: () => closure.dir,
+}))
+
 vi.mock('../../lifecycle/lifecycle-runner.singleton.js', () => ({
   getLifecycleRunner: () => ({ startJob: vi.fn() }),
 }))
@@ -45,9 +51,7 @@ function logger(): IScopedLogger {
 
 function build(): AddonPackageService {
   const noop = (): void => {}
-  const registry = stubOf(AddonRegistryService, {
-    listAddons: () => [{ manifest: { id: 'terminal', packageName: '@dominevo/server' } }],
-  })
+  const registry = stubOf(AddonRegistryService, {})
   return new AddonPackageService(
     stubOf(LoggingService, { createLogger: () => logger() }),
     stubOf(EventBusService, { emit: noop }),
@@ -78,6 +82,12 @@ describe('a package folded into the closure is refused by install and update', (
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'folded-refusal-'))
     process.env.DOMINEVO_ADDONS_DIR = path.join(root, 'addons')
+    closure.dir = path.join(root, 'closure')
+    fs.mkdirSync(closure.dir, { recursive: true })
+    fs.writeFileSync(
+      path.join(closure.dir, 'package.json'),
+      JSON.stringify({ name: '@dominevo/server', dominevo: { addons: [{ id: 'terminal' }] } }),
+    )
   })
   afterEach(() => {
     vi.restoreAllMocks()
@@ -111,5 +121,21 @@ describe('a package folded into the closure is refused by install and update', (
       version: '1.0.0',
     })
     await expect(build().installFromNpm('@dominevo/addon-other')).resolves.toBeDefined()
+  })
+
+  it('an unreadable closure refuses nothing but says so', async () => {
+    closure.dir = null
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      registryDoc('@dominevo/addon-terminal', 'terminal'),
+    )
+    vi.spyOn(AddonInstaller.prototype, 'installFromNpm').mockResolvedValue({
+      name: '@dominevo/addon-terminal',
+      version: '1.0.0',
+    })
+    const warn = vi.fn()
+    const svc = build()
+    Object.defineProperty(svc, 'logger', { value: { ...logger(), warn }, configurable: true })
+    await svc.installFromNpm('@dominevo/addon-terminal')
+    expect(warn).toHaveBeenCalledWith(expect.stringMatching(/could not be read/), expect.anything())
   })
 })

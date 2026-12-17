@@ -275,6 +275,57 @@ describe('$agent.undeploy wiring', () => {
   })
 })
 
+describe('$agent.undeploy wiring — closure builtin ids (planning#1330)', () => {
+  let broker: ServiceBroker | undefined
+  let tmpDir: string
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-undeploy-closure-'))
+  })
+  afterEach(async () => {
+    await broker?.stop()
+    fs.rmSync(tmpDir, { recursive: true, force: true })
+  })
+
+  it('removes a folded leftover folder but never stops the closure-owned runner', async () => {
+    broker = new ServiceBroker({ nodeID: 'agent-test', transporter: 'Fake', logger: false })
+    const addonsDir = path.join(tmpDir, 'addons')
+    writePackage(addonsDir, '@dominevo/addon-terminal', [{ id: 'terminal' }])
+    const loadedAddons = new Map<string, LoadedAddonEntry>([
+      ['terminal', { id: 'terminal', status: 'running', packageName: '@dominevo/server' }],
+    ])
+    const stops: string[] = []
+    broker.createService({
+      name: '$process',
+      actions: {
+        listByAddon: () => [{ name: 'terminal', addonIds: ['terminal'] }],
+        stop: (ctx: { params: { name: string } }) => {
+          stops.push(ctx.params.name)
+          return { success: true }
+        },
+      },
+    })
+    broker.createService(
+      createAgentService({
+        addonsDir,
+        agentName: 'test-agent',
+        configPath: path.join(tmpDir, 'agent.json'),
+        dataDir: tmpDir,
+        loadedAddons,
+        unregisterProvider: () => undefined,
+        closureBuiltinIds: () => new Set(['terminal']),
+      }),
+    )
+    await broker.start()
+    await broker.call('$agent.undeploy', {
+      packageName: '@dominevo/addon-terminal',
+      addonId: 'terminal',
+    })
+    expect(stops).toEqual([])
+    expect(loadedAddons.get('terminal')?.status).toBe('running')
+    expect(fs.existsSync(path.join(addonsDir, '@dominevo/addon-terminal'))).toBe(false)
+  })
+})
+
 describe('undeployFromAgent — a folded leftover never stops a closure-owned runner (planning#1330)', () => {
   it('removes the leftover folder but leaves the runner, caps and row of the closure builtin alone', async () => {
     const addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-undeploy-folded-'))

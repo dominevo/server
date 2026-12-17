@@ -58,13 +58,17 @@ import {
   unscopedName,
 } from '@dominevo/server/system'
 import {
-  CLOSURE_CARRIER_PACKAGE,
   declaredAddonIds,
   foldedLeftoverReason,
   isFoldedLeftover,
+  readClosureBuiltinIds,
 } from '../../folded-package.js'
 import { admitPackageDeclaring, declaresAddons } from './addon-package-admission.js'
-import { computeDistBuildId, resolveHubClosurePackageDir } from './package-dir-utils.js'
+import {
+  computeDistBuildId,
+  resolveBuiltinsDir,
+  resolveHubClosurePackageDir,
+} from './package-dir-utils.js'
 import {
   readRunningServerVersion,
   requiresOfVersionDoc,
@@ -2520,12 +2524,14 @@ export class AddonPackageService {
    * updated: it would only come back as a leftover every node then removes.
    */
   private foldedRefusal(name: string, addonIds: readonly string[]): string | null {
-    const closureIds = new Set(
-      this.addonRegistry
-        .listAddons()
-        .filter((row) => row.manifest.packageName === CLOSURE_CARRIER_PACKAGE)
-        .flatMap((row) => (typeof row.manifest.id === 'string' ? [row.manifest.id] : [])),
-    )
+    const closureDir = resolveBuiltinsDir()
+    const closureIds = readClosureBuiltinIds(closureDir)
+    if (closureIds.size === 0) {
+      this.logger.warn(
+        'Folded-package refusal cannot run: the closure builtin ids could not be read',
+        { meta: { name, closureDir } },
+      )
+    }
     if (!isFoldedLeftover(name, addonIds, closureIds)) return null
     const reason = foldedLeftoverReason(name)
     this.logger.warn(`Package refused: ${reason}`, { meta: { name } })

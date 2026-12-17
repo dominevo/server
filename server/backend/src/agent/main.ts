@@ -84,6 +84,7 @@ import { resolveBuiltinsDir } from '../core/addon/package-dir-utils.js'
 import { runSingleCopyCleanup } from '../single-copy-cleanup-runner.js'
 import {
   BUILTINS_PACKAGE,
+  mergeClosureCandidates,
   planAgentAddonScan,
   planClosureBuiltinCandidates,
   resolveAddonPackageDirs,
@@ -1548,7 +1549,7 @@ async function bootCoreAddons(
         'falling back to the addon-root copy, if there is one',
     )
   }
-  const packageDirs = planAgentAddonScan(config.addonsDir, closureSystemDir)
+  const packageDirs = planAgentAddonScan(config.addonsDir, closureSystemDir, foldedScanRule())
   if (packageDirs.length === 0) {
     console.warn('[Agent] No addon packages found — running without infrastructure addons')
     return
@@ -1732,7 +1733,7 @@ async function loadClusterCapableAddons(
   //     loop spawned the same group multiple times — Moleculer rejected
   //     subsequent attempts with "already running" and the surviving
   //     subprocess only had the first dir's subset of addons.
-  const allGroupCandidates: GroupCandidate[] = []
+  const rootCandidates: GroupCandidate[] = []
   // Loaders are reused below for the per-addon legacy path; cache them
   // so each dir is parsed once.
   const dirToLoader = new Map<string, AddonLoader>()
@@ -1752,7 +1753,7 @@ async function loadClusterCapableAddons(
       if (registered.declaration.execution === undefined) continue
       const placement = resolveAddonPlacement(registered.declaration)
       if (placement === 'hub-only') continue
-      allGroupCandidates.push({
+      rootCandidates.push({
         groupId: agentRunnerOfAddon.record(
           registered.declaration.id,
           resolveRunnerId(registered.declaration, registered.declaration.id),
@@ -1767,8 +1768,14 @@ async function loadClusterCapableAddons(
     }
   }
 
-  allGroupCandidates.push(...closureCandidates)
-
+  const allGroupCandidates = mergeClosureCandidates(
+    closureCandidates,
+    rootCandidates,
+    (addonId, skippedDir) =>
+      console.warn(
+        `[Agent] Addon "${addonId}" is a closure builtin; skipping the addon-root copy at ${skippedDir}`,
+      ),
+  )
   const grouped = groupForSpawn(
     broker,
     allGroupCandidates,
@@ -1842,7 +1849,8 @@ async function loadDeployedAddons(
   // Same skip: a `$agent.deploy` of `@dominevo/server/system` still lands bytes in the
   // addon root, but a reload must not adopt them over the closure.
   const packageDirs = resolveAddonPackageDirs(addonsDir, systemSkipList(), foldedScanRule())
-  const groupCandidates: GroupCandidate[] = [...closureBuiltinSpawnCandidates(loadedAddons)]
+  const closureCandidates = closureBuiltinSpawnCandidates(loadedAddons)
+  const rootCandidates: GroupCandidate[] = []
   // Dirs holding a deployable NON-group addon — and ONLY these — need the
   // importing loader. None exist under the default `hub-only` placement
   // (deployable ⟹ cluster-capable), so the heavy import path is never taken.
@@ -1857,7 +1865,7 @@ async function loadDeployedAddons(
       if (!isDeployableToAgent(decl)) continue
 
       if (isGroupRunnerAddon(decl)) {
-        groupCandidates.push({
+        rootCandidates.push({
           groupId: agentRunnerOfAddon.record(addonId, resolveRunnerId(decl, addonId)),
           addonId,
           addonDir: dir,
@@ -1888,6 +1896,14 @@ async function loadDeployedAddons(
 
   // (Re)spawn each cluster-capable group runner with the current on-disk code —
   // no module import on the main thread.
+  const groupCandidates = mergeClosureCandidates(
+    closureCandidates,
+    rootCandidates,
+    (addonId, skippedDir) =>
+      console.warn(
+        `[Agent] Addon "${addonId}" is a closure builtin; skipping the addon-root copy at ${skippedDir}`,
+      ),
+  )
   if (groupCandidates.length === 0) return
   if (!capabilityRegistry) {
     console.warn(

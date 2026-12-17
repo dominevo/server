@@ -405,4 +405,13 @@ describe('AddonManifest', () => {
       expect(manifest.reconcileFromDisk(path.join(tmpDir, 'nope'))).toBe(0)
     })
   })
+
+  it('an upsert never writes back a row another writer removed (sweep then unrelated install)', () => {
+    manifest.upsert('@dominevo/addon-folded', { version: '1.0.0', source: 'npm' })
+    // The long-lived instance has the row cached; a second instance (the sweep) drops it.
+    new AddonManifest(tmpDir).remove('@dominevo/addon-folded')
+    manifest.upsert('@dominevo/addon-other', { version: '1.0.0', source: 'npm' })
+    expect(new AddonManifest(tmpDir).get('@dominevo/addon-folded')).toBeNull()
+    expect(new AddonManifest(tmpDir).get('@dominevo/addon-other')).not.toBeNull()
+  })
 })

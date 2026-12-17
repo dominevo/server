@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { resolveRunnerId } from '@dominevo/types'
 import {
   BUILTINS_PACKAGE,
+  mergeClosureCandidates,
   planAgentAddonScan,
   planClosureBuiltinCandidates,
   resolveAddonPackageDirs,
@@ -182,5 +183,44 @@ describe('folded leftovers and closure builtins on an agent (planning#1330)', ()
       groupIdOf: (decl) => resolveRunnerId(decl, decl.id),
     })
     expect(again).toEqual([])
+  })
+
+  it('the infra scan (planAgentAddonScan) never plans a folded leftover', () => {
+    writeManifest(path.join(root, '@dominevo', 'addon-terminal'), '@dominevo/addon-terminal', [
+      { id: 'terminal' },
+    ])
+    writeManifest(path.join(root, '@dominevo', 'addon-real'), '@dominevo/addon-real', [
+      { id: 'real' },
+    ])
+    const skipped: string[] = []
+    const plan = planAgentAddonScan(root, null, {
+      builtinIds: new Set(['terminal']),
+      onSkip: (pkg) => skipped.push(pkg),
+    })
+    expect(plan.map((d) => path.basename(d))).toEqual(['addon-real'])
+    expect(skipped).toEqual(['@dominevo/addon-terminal'])
+  })
+
+  it('a closure builtin beats an addon-root candidate of the same id, and the skip is reported', () => {
+    const cand = (addonId: string, addonDir: string) => ({
+      groupId: addonId,
+      addonId,
+      addonDir,
+      version: '1.0.0',
+      packageName: 'p',
+      packageVersion: '1.0.0',
+      capabilities: [],
+    })
+    const dupes: string[] = []
+    const merged = mergeClosureCandidates(
+      [cand('terminal', '/closure')],
+      [cand('terminal', '/root/terminal'), cand('real', '/root/real')],
+      (id, dir) => dupes.push(`${id}@${dir}`),
+    )
+    expect(merged.map((c) => `${c.addonId}@${c.addonDir}`)).toEqual([
+      'terminal@/closure',
+      'real@/root/real',
+    ])
+    expect(dupes).toEqual(['terminal@/root/terminal'])
   })
 })

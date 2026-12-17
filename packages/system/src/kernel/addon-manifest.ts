@@ -178,7 +178,7 @@ export class AddonManifest {
     fields: Omit<AddonManifestEntry, 'name' | 'installedAt' | 'updatedAt'>,
   ): void {
     const now = new Date().toISOString()
-    const m = this.read()
+    const m = this.readFresh()
     const prev = m.addons[name]
     m.addons[name] = {
       name,
@@ -192,7 +192,7 @@ export class AddonManifest {
 
   /** Remove an addon from tracking (e.g. uninstall). */
   remove(name: string): void {
-    const m = this.read()
+    const m = this.readFresh()
     if (!(name in m.addons)) return
     delete m.addons[name]
     m.updatedAt = new Date().toISOString()
@@ -205,6 +205,16 @@ export class AddonManifest {
    */
   invalidate(): void {
     this.cache = null
+  }
+
+  /**
+   * Read-modify-write starts from DISK, never from this instance's cache: a
+   * second writer (the post-boot sweep drops a folded package's row) must not
+   * be undone by the next upsert of an instance that cached the old file.
+   */
+  private readFresh(): AddonManifestFile {
+    this.invalidate()
+    return this.read()
   }
 
   /**

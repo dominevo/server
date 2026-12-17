@@ -254,6 +254,11 @@ interface AgentServiceDeps {
    */
   readonly bootstrapPackages?: ReadonlySet<string>
   /**
+   * Addon ids the running closure declares as builtins (default: read from the
+   * closure's package.json). `$agent.undeploy` never stops a runner of one.
+   */
+  readonly closureBuiltinIds?: () => ReadonlySet<string>
+  /**
    * Drop a cap proxy from the agent's central registry (the ones
    * `registerGroupRunnerProviders` installs). Wired by agent-bootstrap.
    */
@@ -759,7 +764,8 @@ function createAgentService(deps: AgentServiceDeps): ServiceSchema {
               addonsDir: deps.addonsDir,
               loadedAddons: deps.loadedAddons,
               bootstrapPackages: deps.bootstrapPackages ?? DEFAULT_AGENT_BOOTSTRAP_PACKAGES,
-              closureBuiltinIds: readClosureBuiltinIds(resolveBuiltinsDir()),
+              closureBuiltinIds:
+                deps.closureBuiltinIds?.() ?? readClosureBuiltinIds(resolveBuiltinsDir()),
               listRunnersByAddon: (addonId) =>
                 bkr.call<readonly AgentRunnerRow[]>(
                   '$process.listByAddon',

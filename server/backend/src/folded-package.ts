@@ -97,3 +97,23 @@ export function foldedPackagesOfRoster(
     .filter(([name, ids]) => isFoldedLeftover(name, ids, closureBuiltinIds))
     .map(([name]) => name)
 }
+
+/**
+ * Every `@dominevo/*` package directory under the addon root, with its package
+ * name. A `<pkg>.removing-<ts>` aside left by an interrupted sweep is not a
+ * package and is never listed.
+ */
+export function listScopedPackageDirs(
+  addonRoot: string,
+): readonly { readonly name: string; readonly dir: string }[] {
+  const scope = path.join(addonRoot, '@dominevo')
+  try {
+    return fs
+      .readdirSync(scope)
+      .filter((sub) => !sub.includes('.removing-'))
+      .filter((sub) => fs.existsSync(path.join(scope, sub, 'package.json')))
+      .map((sub) => ({ name: `@dominevo/${sub}`, dir: path.join(scope, sub) }))
+  } catch {
+    return []
+  }
+}

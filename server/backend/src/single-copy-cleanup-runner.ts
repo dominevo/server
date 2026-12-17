@@ -17,7 +17,11 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { AddonManifest } from '@dominevo/server/system'
-import { readClosureBuiltinIds, readPackageAddonIds } from './folded-package.js'
+import {
+  listScopedPackageDirs,
+  readClosureBuiltinIds,
+  readPackageAddonIds,
+} from './folded-package.js'
 import { resolveBuiltinsDir } from './core/addon/package-dir-utils.js'
 import type { CleanupResult } from './single-copy-cleanup.js'
 import {
@@ -58,7 +62,7 @@ export async function runSingleCopyCleanup(opts: CleanupRunnerOptions): Promise<
       {
         exists: (p) => fs.existsSync(p),
         readVersion: (dir) => readVersion(dir),
-        listScopedPackages: (root) => listScopedPackages(root),
+        listScopedPackages: (root) => listScopedPackageDirs(root),
         readAddonIds: (dir) => readPackageAddonIds(dir),
       },
     )
@@ -131,18 +135,5 @@ function readVersion(packageDir: string): string | null {
     return typeof version === 'string' ? version : null
   } catch {
     return null
-  }
-}
-
-/** Every `@dominevo/*` package directory under the addon root. */
-function listScopedPackages(addonRoot: string): { name: string; dir: string }[] {
-  const scope = path.join(addonRoot, '@dominevo')
-  try {
-    return fs
-      .readdirSync(scope)
-      .filter((sub) => fs.existsSync(path.join(scope, sub, 'package.json')))
-      .map((sub) => ({ name: `@dominevo/${sub}`, dir: path.join(scope, sub) }))
-  } catch {
-    return []
   }
 }
