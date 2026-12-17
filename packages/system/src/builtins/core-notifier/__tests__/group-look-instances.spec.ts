@@ -183,6 +183,23 @@ describe('the generic save and the look image', () => {
     expect(after?.config['glyph']).toBe('camera')
   })
 
+  it('keeps the stored image when a form save echoes back a stale one, and changes the other fields', async () => {
+    const w = await world({})
+    await w.provider.createInstance({ name: 'G', kind: 'group' })
+    const stored = await w.store.getById('g-1')
+    if (stored === null) throw new Error('no group')
+    await w.store.upsert({ ...stored, config: { ...stored.config, image: IMAGE } })
+    const staleImage = { ...IMAGE, artifactId: 'art_' + 'z'.repeat(22) }
+    await w.provider.updateInstance({
+      id: 'g-1',
+      name: 'Renamed',
+      values: { image: staleImage, color: '#aabbcc', hasAppMember: true },
+    })
+    const after = await w.store.getById('g-1')
+    expect(after?.config['image']).toEqual(IMAGE)
+    expect(after?.config['color']).toBe('#AABBCC')
+  })
+
   it('stores the colour upper-case on update too', async () => {
     const w = await world({})
     await w.provider.createInstance({ name: 'G', kind: 'group' })

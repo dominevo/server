@@ -12663,13 +12663,15 @@
         "notThisGroups": "Quell'immagine appartiene a un altro gruppo.",
         "derivedNotOriginal": "È già un'immagine ritagliata. Aggiungi di nuovo l'originale.",
         "failed": "Impossibile salvare l'immagine."
-      }
+      },
+      "unsupported": "Questo campo immagine non è supportato qui."
     },
     "colorField": {
       "picker": "Scegli un colore",
       "code": "Codice colore",
       "invalid": "Usa un codice colore con sei cifre esadecimali (#RRGGBB).",
-      "use": "Usa {{color}}"
+      "use": "Usa {{color}}",
+      "unset": "Nessun colore impostato. Sceglilo o digita un codice."
     }
   },
   "helpers": {

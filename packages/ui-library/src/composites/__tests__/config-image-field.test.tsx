@@ -245,3 +245,16 @@ describe('current image', () => {
     expect(screen.queryByRole('img', { name: 'Current image' })).toBeNull()
   })
 })
+
+describe('an unregistered capability', () => {
+  it('says the field is not supported instead of rendering nothing', () => {
+    render(
+      <ConfigImageFieldControl
+        field={{ ...FIELD, cap: 'some-other-cap' }}
+        value={null}
+        fill={() => undefined}
+      />,
+    )
+    expect(screen.getByRole('status')).toHaveTextContent('not supported here')
+  })
+})

@@ -28,7 +28,7 @@ export interface ConfigColorFieldControlProps {
   readonly onChange: (color: string) => void
 }
 
-// ui-check-ok: the colour input needs a value while none is set
+// ui-check-ok: a colour input must hold a value; it is invisible while none is set, so it never reads as chosen
 const PICKER_FALLBACK = '#000000'
 
 export function ConfigColorFieldControl({
@@ -47,14 +47,27 @@ export function ConfigColorFieldControl({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-2">
-        <input
-          type="color"
-          aria-label={t('uiLibrary.colorField.picker', 'Pick a colour')}
-          className="h-9 w-9 shrink-0 cursor-pointer rounded-md border border-border bg-background p-0.5 disabled:cursor-not-allowed disabled:opacity-50"
-          value={stored ?? PICKER_FALLBACK}
-          disabled={disabled}
-          onChange={(e) => onChange(e.target.value.toUpperCase())}
-        />
+        <div className="relative h-9 w-9 shrink-0">
+          {stored === null && (
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-md border border-dashed border-border bg-background text-foreground-subtle"
+            >
+              ?
+            </span>
+          )}
+          <input
+            type="color"
+            aria-label={t('uiLibrary.colorField.picker', 'Pick a colour')}
+            className={cn(
+              'h-9 w-9 cursor-pointer rounded-md border border-border bg-background p-0.5 disabled:cursor-not-allowed disabled:opacity-50',
+              stored === null && 'opacity-0',
+            )}
+            value={stored ?? PICKER_FALLBACK}
+            disabled={disabled}
+            onChange={(e) => onChange(e.target.value.toUpperCase())}
+          />
+        </div>
         <Input
           type="text"
           aria-label={t('uiLibrary.colorField.code', 'Colour code')}
@@ -72,6 +85,11 @@ export function ConfigColorFieldControl({
           onBlur={() => setDraft(stored ?? '')}
         />
       </div>
+      {stored === null && !invalid && draft === '' && (
+        <p className="text-caption text-foreground-muted">
+          {t('uiLibrary.colorField.unset', 'No colour set. Pick one or type a code.')}
+        </p>
+      )}
       {invalid && (
         <p className="text-caption text-danger" role="alert">
           {t('uiLibrary.colorField.invalid', 'Use a colour code with six hex digits (#RRGGBB).')}

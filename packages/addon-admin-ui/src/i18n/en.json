@@ -12641,13 +12641,15 @@
         "notThisGroups": "That image belongs to another group.",
         "derivedNotOriginal": "That is already a cropped image. Add the original again.",
         "failed": "The image could not be saved."
-      }
+      },
+      "unsupported": "This image field is not supported here."
     },
     "colorField": {
       "picker": "Pick a colour",
       "code": "Colour code",
       "invalid": "Use a colour code with six hex digits (#RRGGBB).",
-      "use": "Use {{color}}"
+      "use": "Use {{color}}",
+      "unset": "No colour set. Pick one or type a code."
     }
   },
   "helpers": {

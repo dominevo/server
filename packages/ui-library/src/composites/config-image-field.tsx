@@ -314,7 +314,8 @@ export function ConfigImageFieldView({
       if (refusal !== null) {
         setMessage(presetRefused(refusal))
       }
-    } catch {
+    } catch (error) {
+      console.warn('[image field] preset image import failed', error)
       setMessage(presetRefused(refusalText('failed')))
     } finally {
       setBusy(false)
@@ -502,7 +503,8 @@ function NotificationGroupsImageField(props: {
   const guard = async <T,>(run: () => Promise<T>): Promise<T | typeof failed> => {
     try {
       return await run()
-    } catch {
+    } catch (error) {
+      console.warn('[image field] a group image call failed', error)
       return failed
     }
   }
@@ -563,8 +565,23 @@ export interface ConfigImageFieldControlProps {
   readonly fill: ConfigImageFieldViewProps['fill']
 }
 
+type ImagePortComponent = (props: ConfigImageFieldControlProps) => JSX.Element
+
+/** One entry per capability that owns the image methods an image field writes through. */
+const IMAGE_FIELD_PORTS: Readonly<Record<string, ImagePortComponent>> = {
+  'notification-groups': NotificationGroupsImageField,
+}
+
 /** The control for a `type: 'image'` field: the owning capability decides which port draws it. */
-export function ConfigImageFieldControl(props: ConfigImageFieldControlProps): JSX.Element | null {
-  if (props.field.cap === 'notification-groups') return <NotificationGroupsImageField {...props} />
-  return null
+export function ConfigImageFieldControl(props: ConfigImageFieldControlProps): JSX.Element {
+  const t = useUiText()
+  const Port = Object.hasOwn(IMAGE_FIELD_PORTS, props.field.cap)
+    ? IMAGE_FIELD_PORTS[props.field.cap]
+    : undefined
+  if (Port !== undefined) return <Port {...props} />
+  return (
+    <p className="text-caption text-foreground-muted" role="status">
+      {t('uiLibrary.imageField.unsupported', 'This image field is not supported here.')}
+    </p>
+  )
 }

@@ -58,4 +58,12 @@ describe('ConfigColorFieldControl', () => {
     fireEvent.blur(code)
     expect(code).toHaveValue('#17A2B8')
   })
+
+  it('an unset colour shows the unset state and writes nothing until one is picked', () => {
+    const onChange = vi.fn()
+    render(<ConfigColorFieldControl value={undefined} onChange={onChange} />)
+    expect(screen.getByText('No colour set. Pick one or type a code.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Colour code')).toHaveValue('')
+    expect(onChange).not.toHaveBeenCalled()
+  })
 })
