@@ -55,6 +55,8 @@ const REFINED: ReadonlySet<string> = new Set([
   'core-blocks.compile',
   'recording-export.createExport',
   'remote.sendCommand',
+  // The key is a remote role (a catalogue or custom:<key>), checked by a refine.
+  'media-player.sendKey',
   'remote.holdStart',
   'storage-migration.plan',
   'storage-migration.start',
