@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.28] - 2026-12-17
+
 ### Changed
 
 - A push about a device now carries its numeric id (deviceId), so the app can open that camera or device directly
