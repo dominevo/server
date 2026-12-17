@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue snapshot lists the media attachment size (sizeBytes) a notification carries
+
 ## [0.1.49] - 2026-12-17
 
 ### Changed
