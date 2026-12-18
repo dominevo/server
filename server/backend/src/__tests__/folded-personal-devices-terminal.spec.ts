@@ -10,6 +10,8 @@ import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { isFoldedLeftover, readClosureBuiltinIds, readPackageAddonIds } from '../folded-package.js'
+import { planClosureBuiltinCandidates } from '../agent/addon-scan.js'
+import { readPackageManifestAddons } from '../agent/agent-group-runner.js'
 import { discoverFoldedLeftovers } from '../single-copy-cleanup.js'
 
 const SYSTEM_DIR = path.resolve(
@@ -62,5 +64,25 @@ describe('the retired addon packages are folded leftovers of the real closure ma
       )
       expect(candidates.map((c) => c.pkg).sort()).toEqual(RETIRED.map((p) => p.name).sort())
     })
+  })
+})
+
+describe('terminal python requirements resolve from the closure builtin directory', () => {
+  it('an agent spawns terminal with addonDir = the system root, and the declared requirements file is there', () => {
+    const candidates = planClosureBuiltinCandidates(SYSTEM_DIR, {
+      isLoaded: () => false,
+      groupIdOf: (decl) => decl.id,
+    })
+    const terminal = candidates.find((c) => c.addonId === 'terminal')
+    expect(terminal?.addonDir).toBe(SYSTEM_DIR)
+
+    // The runner joins the manifest path to `spec.addonDir` (installManifestPythonDeps);
+    // the hub passes the same directory (`resolveBuiltinsDir()`).
+    const declared = readPackageManifestAddons(SYSTEM_DIR)?.declarations.find(
+      (d) => d.id === 'terminal',
+    )
+    const requirements = declared?.python?.requirements
+    expect(requirements).toBeDefined()
+    expect(fs.existsSync(path.join(SYSTEM_DIR, requirements ?? ''))).toBe(true)
   })
 })
