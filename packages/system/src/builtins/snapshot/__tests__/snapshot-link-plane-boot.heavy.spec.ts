@@ -58,6 +58,7 @@ interface ServedPlane {
   readonly prefix: string
   readonly access: string
   readonly deviceGate?: string
+  readonly deviceExtension?: boolean
 }
 
 interface Harness {
@@ -95,6 +96,7 @@ async function makeHarness(storeUpAtInit: boolean): Promise<Harness> {
           prefix: args.prefix,
           access: args.access,
           ...(args.deviceGate !== undefined ? { deviceGate: args.deviceGate } : {}),
+          ...(args.deviceExtension === true ? { deviceExtension: true } : {}),
         })
         return {
           baseUrl: 'http://127.0.0.1:0',
@@ -165,7 +167,12 @@ describe('snapshot media plane — the live-media gate', () => {
   it('is served behind the WebRTC live-view check, and the signed link plane is not', async () => {
     const h = await makeHarness(true)
     const media = h.servedPlanes().find((p) => p.prefix === 'media')
-    expect(media).toMatchObject({ access: 'viewer', deviceGate: 'live-media' })
+    expect(media).toMatchObject({
+      access: 'viewer',
+      deviceGate: 'live-media',
+      // The watch's device credential reaches the plane; the gate still decides per device.
+      deviceExtension: true,
+    })
     // The link plane is public by design (its signature is the authorisation): a gated public
     // plane is refused by the facility, so it must never carry the gate.
     expect(h.servedPlanes().find((p) => p.prefix === 'link')?.deviceGate).toBeUndefined()

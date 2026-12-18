@@ -529,6 +529,8 @@ export class SnapshotAddon extends BaseAddon<SnapshotAddonConfig> {
           access: 'viewer',
           // The same check live view runs, per request: a still is a live picture.
           deviceGate: 'live-media',
+          // The watch's device credential reads stills; the gate above still decides per device.
+          deviceExtension: true,
           handler,
         })) ?? null
       this.ctx.logger.info('snapshot media data-plane served', {
