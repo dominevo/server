@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1501 shared schemas.**
+**1502 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5252,7 +5252,7 @@ Enum: `"reported" \| "assumed"`
 - `muteReadback?`: `boolean`
 - `source`: `string`
 - `availableSources`: `string[]`
-- `declaredSources?`: `({ name: string; kind: "digits" \| "sequence" \| "ir"; number?: string })[]`
+- `sources?`: `MediaSourceInfoSchema[] = []`
 - `keys?`: `string[] = []`
 - `currentMedia`: `{ type: string; title: string; artist?: string; album?: string; imageUrl?: string } \| null`
 - `position`: `number \| null`
@@ -5327,6 +5327,11 @@ Enum: `"new" \| "newEpisodes"`
 - `episodeCount`: `number`
 - `watchedCount`: `number`
 - `posterUrl`: `string \| null`
+
+### `MediaSourceInfoSchema`
+
+- `name`: `string`
+- `kind`: `"channel" \| "app" \| "input"`
 
 ### `MediaTrickplaySchema`
 
