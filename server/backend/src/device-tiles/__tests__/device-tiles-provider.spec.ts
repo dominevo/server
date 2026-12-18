@@ -161,42 +161,25 @@ function world(opts: Opts = {}) {
     getDeviceStatusAggregate: async () => ({}),
   }
   const deviceList: DeviceListPort = {
-    listLocationIcons: async () => [{ locationKey: 'yard', icon: 'tree-pine' }],
+    listAreas: async () => [
+      { id: 'a-yard', name: 'Yard', icon: 'tree-pine', parentId: null },
+      { id: 'a-shed', name: 'Shed', parentId: 'a-yard' },
+    ],
     listAll: async () => [
-      {
-        id: CAMERA,
-        name: 'Cam',
-        isCamera: true,
-        disabled: false,
-        location: 'Yard',
-        locationId: 'r1',
-      },
-      {
-        id: LOCK,
-        name: 'Door',
-        isCamera: false,
-        disabled: false,
-        location: 'Yard',
-        locationId: 'r1',
-      },
-      { id: SWITCH, name: 'Porch', isCamera: false, disabled: false, location: null },
+      { id: CAMERA, name: 'Cam', isCamera: true, disabled: false, areaId: 'a-yard' },
+      { id: LOCK, name: 'Door', isCamera: false, disabled: false, areaId: 'a-yard' },
+      { id: SWITCH, name: 'Porch', isCamera: false, disabled: false, areaId: 'a-shed' },
       {
         id: HIDDEN,
         name: 'Secret',
         isCamera: false,
         disabled: false,
-        location: 'Yard',
+        areaId: 'a-yard',
         display: { hidden: true },
       },
-      {
-        id: OWNED_BY_OTHER,
-        name: 'Bob',
-        isCamera: false,
-        disabled: false,
-        location: 'Yard',
-        locationId: 'r1',
-      },
-      { id: 99, name: 'Off', isCamera: false, disabled: true, location: 'Yard', locationId: 'r1' },
+      { id: OWNED_BY_OTHER, name: 'Bob', isCamera: false, disabled: false, areaId: 'a-yard' },
+      { id: 99, name: 'Off', isCamera: false, disabled: true, areaId: 'a-yard' },
+      { id: 98, name: 'Loose', isCamera: false, disabled: false, areaId: null },
     ],
   }
   const actions: ActionsPort = {
@@ -547,8 +530,11 @@ describe('listSections', () => {
     expect(s.cameras).toEqual([CAMERA])
     // Hidden, disabled and someone else's are out.
     expect(s.devices).toEqual([LOCK, SWITCH])
+    // One room per area, a device under its OWN area (never its ancestors'); the area's icon.
+    // Hidden, disabled, someone else's and an unassigned device are in no room.
     expect(s.locations).toEqual([
-      { id: 'r1', name: 'Yard', icon: 'tree-pine', deviceIds: [CAMERA, LOCK] },
+      { id: 'a-shed', name: 'Shed', icon: 'map-pin', deviceIds: [SWITCH] },
+      { id: 'a-yard', name: 'Yard', icon: 'tree-pine', deviceIds: [CAMERA, LOCK] },
     ])
   })
 })

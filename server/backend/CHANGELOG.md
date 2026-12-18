@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Watch thumbnails load again, and the watch lists its rooms: rooms now come from the areas.
+
 ## [0.1.176] - 2026-12-18
 
 ### Changed

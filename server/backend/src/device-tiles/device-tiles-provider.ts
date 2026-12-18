@@ -27,13 +27,13 @@ import {
   IconKeySchema,
   kebabToCamel,
   LOCATION_ICON_FALLBACK,
-  locationIconKey,
   resolveIconKey,
   tileIdentityOf,
   tileNotificationDefault,
   type CapCaller,
   type DeviceDetail,
   type DeviceTile,
+  type Area,
   type IconKey,
   type IDeviceTilesProvider,
   type IHeroLayoutProvider,
@@ -373,30 +373,17 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     return { unchanged: false, tiles, revision }
   }
 
-  /** The operator's room icons; a failed read is `map-pin` for every room, logged. */
-  const readRoomIcons = async (list: DeviceListPort): Promise<ReadonlyMap<string, IconKey>> => {
-    try {
-      const rows = await list.listLocationIcons()
-      return new Map(rows.map((r) => [r.locationKey, r.icon]))
-    } catch (err) {
-      deps.logger.warn('room icons could not be read — the map-pin fallback is used', {
-        meta: { error: errorText(err) },
-      })
-      return new Map()
-    }
-  }
-
   const listSections: IDeviceTilesProvider['listSections'] = async (input) => {
     const { userId } = input.caller
     let subject: LinkedSubject
     let everything: readonly SectionDevice[]
-    let roomIcons: ReadonlyMap<string, IconKey>
+    let areas: readonly Area[]
     try {
       subject = await requireSubject(userId)
       const list = deps.deviceList()
       if (list === null) throw new Error('device-manager is not available')
       everything = await list.listAll({ projection: 'slim' })
-      roomIcons = await readRoomIcons(list)
+      areas = await list.listAreas()
     } catch (err) {
       deps.logger.warn('device sections failed — a source could not be read', {
         meta: { userId, error: errorText(err) },
@@ -406,20 +393,21 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     const visible = everything.filter(
       (d) => !d.disabled && d.display?.hidden !== true && mayView(subject, userId, d.id),
     )
-    const rooms = new Map<string, { name: string; deviceIds: number[] }>()
+    // A room is an AREA (planning#961). A device is listed under its OWN area only — the room
+    // the operator put it in — never under that area's ancestors; an unassigned device, or one
+    // whose area is not in the tree, is in no room.
+    const byArea = new Map<string, number[]>()
     for (const d of visible) {
-      if (d.location === null) continue
-      const id = d.locationId ?? d.location
-      const room = rooms.get(id) ?? { name: d.location, deviceIds: [] }
-      room.deviceIds.push(d.id)
-      rooms.set(id, room)
+      if (d.areaId === null || d.areaId === undefined) continue
+      byArea.set(d.areaId, [...(byArea.get(d.areaId) ?? []), d.id])
     }
-    const locations: TileLocation[] = [...rooms.entries()]
-      .map(([id, room]) => ({
-        id,
-        name: room.name,
-        icon: resolveIconKey(roomIcons.get(locationIconKey(room.name)), LOCATION_ICON_FALLBACK),
-        deviceIds: room.deviceIds,
+    const locations: TileLocation[] = areas
+      .filter((area) => byArea.has(area.id))
+      .map((area) => ({
+        id: area.id,
+        name: area.name,
+        icon: resolveIconKey(area.icon, LOCATION_ICON_FALLBACK),
+        deviceIds: byArea.get(area.id) ?? [],
       }))
       .sort((a, b) => a.name.localeCompare(b.name))
     const sections: TileSections = {
