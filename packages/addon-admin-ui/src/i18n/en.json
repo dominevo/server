@@ -11925,7 +11925,8 @@
       "unavailable": {
         "title": "This device card is unavailable",
         "unbound": "The device does not report the state this card shows.",
-        "noState": "The device has not reported its state yet."
+        "noState": "The device has not reported its state yet.",
+        "unread": "The device could not be read."
       }
     },
     "language": "en",

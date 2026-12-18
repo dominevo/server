@@ -30,14 +30,17 @@ export function CardStateShell({ deviceId, bound }: CardStateShellProps): ReactE
   const t = useUiText()
   const client = useTrpcClient()
   const proxy = useDeviceProxy(client, deviceId)
-  const [waited, setWaited] = useState(false)
-  const waiting = proxy !== null && bound !== false
+  // Waiting: the bindings have not answered (a failed read never does), or a
+  // bound slice has not pushed its first value. The wait is per device.
+  const [waitedFor, setWaitedFor] = useState<number | null>(null)
+  const waiting = proxy === null || bound !== false
+  const waited = waitedFor === deviceId
   useEffect(() => {
     if (!waiting) return undefined
-    const timer = setTimeout(() => setWaited(true), CARD_FIRST_PUSH_MS)
+    const timer = setTimeout(() => setWaitedFor(deviceId), CARD_FIRST_PUSH_MS)
     return () => clearTimeout(timer)
-  }, [waiting])
-  if (proxy === null || (waiting && !waited)) {
+  }, [waiting, deviceId])
+  if (waiting && !waited) {
     return (
       <div className="w-full" data-testid="dc-state-loading" aria-busy="true">
         <Skeleton className="h-72 w-full" />
@@ -53,15 +56,17 @@ export function CardStateShell({ deviceId, bound }: CardStateShellProps): ReactE
         icon={AlertTriangle}
         title={t('uiLibrary.deviceCard.unavailable.title', 'This device card is unavailable')}
         description={
-          bound === false
-            ? t(
-                'uiLibrary.deviceCard.unavailable.unbound',
-                'The device does not report the state this card shows.',
-              )
-            : t(
-                'uiLibrary.deviceCard.unavailable.noState',
-                'The device has not reported its state yet.',
-              )
+          proxy === null
+            ? t('uiLibrary.deviceCard.unavailable.unread', 'The device could not be read.')
+            : bound === false
+              ? t(
+                  'uiLibrary.deviceCard.unavailable.unbound',
+                  'The device does not report the state this card shows.',
+                )
+              : t(
+                  'uiLibrary.deviceCard.unavailable.noState',
+                  'The device has not reported its state yet.',
+                )
         }
       />
     </div>
