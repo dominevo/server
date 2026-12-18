@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { remoteSliceWriterOver } from '../remote-wiring.js'
 
 const TV = 12
+const LINKED = 13
 
 const STATUS: MediaPlayerStatus = {
   state: 'standby',
@@ -40,11 +41,12 @@ function hub(slice: Record<string, unknown> | null) {
   const asApi = (): AddonApi | undefined => Object.assign(Object.create(null), api)
   const writer = remoteSliceWriterOver(
     {
-      listDeviceStoreIds: async () => [TV, 99],
+      listDeviceStoreIds: async () => [TV, 99, LINKED],
       readDeviceStoreBatch: async () =>
         new Map([
           [TV, { 'media-commands': EMPTY_MEDIA_COMMANDS }],
           [99, { other: 1 }],
+          [LINKED, { remote: { layoutTemplateId: 'tpl-1' } }],
         ]),
     },
     asApi,
@@ -53,8 +55,8 @@ function hub(slice: Record<string, unknown> | null) {
 }
 
 describe('remoteSliceWriterOver', () => {
-  it('lists only the devices that carry a remote configuration', async () => {
-    expect(await hub(null).writer.devices()).toEqual([TV])
+  it('lists the devices that carry a remote configuration: a command map or a layout link', async () => {
+    expect(await hub(null).writer.devices()).toEqual([TV, LINKED])
   })
 
   it('writes the media-player slice through deviceState when none exists', async () => {

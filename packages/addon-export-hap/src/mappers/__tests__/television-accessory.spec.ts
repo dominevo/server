@@ -300,6 +300,16 @@ describe('the television mapper', () => {
     expect(active?.value).toBe(Characteristic.Active.INACTIVE)
   })
 
+  it('without a power control the television never claims ON before a state arrives', async () => {
+    const world = setup({ features: [] })
+    world.failFirstStatus()
+    const { accessory } = await world.build()
+    const active = tvOf(accessory)?.getCharacteristic(Characteristic.Active)
+    expect(active?.value).toBe(Characteristic.Active.INACTIVE)
+    world.push(statusOf({ state: 'on', stateSource: 'assumed', assumedFields: ['state'] }))
+    expect(active?.value).toBe(Characteristic.Active.ACTIVE)
+  })
+
   it('a player without power control never offers a power switch', async () => {
     const { build } = setup({ features: [] })
     const { accessory } = await build()

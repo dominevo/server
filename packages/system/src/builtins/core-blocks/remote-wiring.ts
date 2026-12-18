@@ -317,7 +317,11 @@ export function remoteSliceWriterOver(
       const rows = await settings.readDeviceStoreBatch(ids)
       const carrying: number[] = []
       for (const [deviceId, row] of rows) {
-        if (readStoredMediaCommands(row[MEDIA_COMMANDS_STORE_KEY]).success) carrying.push(deviceId)
+        // A remote-backed player is one with a command map OR a layout link: without a map it
+        // still gets the slice (default map), so the answer is "nothing to offer", never silence.
+        const hasMap = readStoredMediaCommands(row[MEDIA_COMMANDS_STORE_KEY]).success
+        const hasLink = RemoteConfigSchema.safeParse(row[REMOTE_STORE_KEY]).success
+        if (hasMap || hasLink) carrying.push(deviceId)
       }
       return carrying
     },

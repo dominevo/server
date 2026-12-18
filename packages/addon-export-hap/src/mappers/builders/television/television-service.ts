@@ -221,7 +221,9 @@ export async function buildTelevision(
   /** Power is offered while its state is a reading; unknown (no status yet) is not one. */
   const powerIsReading = (): boolean =>
     hasPower && status !== null && !status.assumedFields.includes('state')
-  tv.setCharacteristic(Characteristic.Active, Characteristic.Active.ACTIVE)
+  // Never ON without a reading: the first value is INACTIVE, and `apply` moves it only when a
+  // state arrives (reported, or the remote's own assumption — a failed read is not a state, D393).
+  tv.setCharacteristic(Characteristic.Active, Characteristic.Active.INACTIVE)
   /**
    * The power control is OFFERED only while the power state is a reading: without write permission
    * the Home app shows no power switch at all. The refusal in the handler below is the fallback.
@@ -365,12 +367,12 @@ export async function buildTelevision(
     status = next
     syncInputs(next)
     offerPower()
-    if (powerIsReading()) {
-      if (OFF_STATES.has(next.state)) {
-        tv.updateCharacteristic(Characteristic.Active, Characteristic.Active.INACTIVE)
-      } else if (ON_STATES.has(next.state)) {
-        tv.updateCharacteristic(Characteristic.Active, Characteristic.Active.ACTIVE)
-      }
+    // What the Home app SHOWS follows any state the player answers, assumed included (the remote's
+    // power truth); only the power SWITCH is gated on a real reading (`offerPower`).
+    if (OFF_STATES.has(next.state)) {
+      tv.updateCharacteristic(Characteristic.Active, Characteristic.Active.INACTIVE)
+    } else if (ON_STATES.has(next.state)) {
+      tv.updateCharacteristic(Characteristic.Active, Characteristic.Active.ACTIVE)
     }
     const active = identifierOf(next.source)
     if (active !== null) tv.updateCharacteristic(Characteristic.ActiveIdentifier, active)

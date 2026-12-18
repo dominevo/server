@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A HomeKit television without a power reading no longer claims to be on; it shows off until a state (reported or the remote's own) arrives
+
 ## [0.1.10] - 2026-12-17
 
 ### Changed

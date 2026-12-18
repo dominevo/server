@@ -220,6 +220,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Personal devices (phones, tablets, watches, the app's push and doorbell calls) now ships inside the server closure as a builtin with the same addon id, so no settings or records move; the installed @dominevo/addon-provider-personal-devices copy is removed on every node and its release history stays in the repository's git log
 - Terminal (interactive sessions and Terminal cameras on every node) now ships inside the server closure as a builtin with the same addon id, so no instance or setting moves; the installed @dominevo/addon-terminal copy is removed on every node and its release history stays in the repository's git log
 - A bucket's receivers are listed by notificationBuckets.receivedBy, so a member who may only receive sees what was sent to it.
+- A remote-backed media player with a layout link but no command map now publishes its media-player state, so its page no longer goes blank
 
 ### Removed
 
