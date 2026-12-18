@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API explorer lists the own notification history methods under Notifications
+
 ## [0.1.138] - 2026-12-18
 
 ### Changed
