@@ -87,6 +87,16 @@ export interface SnapshotMediaHandlerDeps {
     deviceId: number,
     streamId: string | undefined,
   ) => Promise<SnapshotPeek | null>
+  /**
+   * The frame the wrapper ALREADY HOLDS, at any age, resized to `width` from those bytes:
+   * `null` when none is cached. It never captures and never dials a camera, so a battery
+   * camera is not woken. Serves `?cached=1`; a host without it answers that request `204`.
+   */
+  readonly getCached?: (
+    deviceId: number,
+    streamId: string | undefined,
+    width: number | undefined,
+  ) => Promise<SnapshotMedia | null>
 }
 
 /** Parsed `/<deviceId>[.jpg][?streamId=…&force=1&w=320]` request. */
@@ -94,6 +104,8 @@ export interface SnapshotMediaRequest {
   readonly deviceId: number
   readonly streamId: string | undefined
   readonly force: boolean
+  /** `?cached=1`: answer from the cache only — `force` is ignored and nothing is captured. */
+  readonly cached: boolean
   /** Snapped target width in px, or undefined for the frame as captured. */
   readonly width: number | undefined
 }
@@ -143,12 +155,14 @@ export function parseSnapshotMediaRequest(url: string): SnapshotMediaRequest | n
   const streamId = rawStream !== null && rawStream.length > 0 ? rawStream : undefined
   const rawForce = params.get('force')
   const force = rawForce === '1' || rawForce === 'true'
+  const rawCached = params.get('cached')
+  const cached = rawCached === '1' || rawCached === 'true'
   const rawWidth = params.get('w')
   const width =
     rawWidth !== null && /^\d+$/.test(rawWidth) && Number.parseInt(rawWidth, 10) > 0
       ? snapSnapshotWidth(Number.parseInt(rawWidth, 10))
       : undefined
-  return { deviceId, streamId, force, width }
+  return { deviceId, streamId, force: force && !cached, cached, width }
 }
 
 /**
@@ -200,6 +214,49 @@ export function createSnapshotMediaHandler(deps: SnapshotMediaHandlerDeps): Data
     }
 
     const inm = req.headers['if-none-match']
+
+    // `?cached=1` is the cache-only read of a surface that must never wake a camera (the
+    // watch): the held frame at any age, or `204` + `X-Snapshot: none`. It does not fall
+    // through to `getMedia` — that is the capture ladder.
+    if (parsed.cached) {
+      let held: SnapshotMedia | null = null
+      try {
+        held =
+          deps.getCached === undefined
+            ? null
+            : await deps.getCached(parsed.deviceId, parsed.streamId, parsed.width)
+      } catch {
+        res.writeHead(500, { 'content-length': '0' }).end()
+        return
+      }
+      if (held === null) {
+        res.writeHead(204, { 'x-snapshot': 'none', 'cache-control': 'no-store' }).end()
+        return
+      }
+      const heldEtag = snapshotEtag(
+        {
+          deviceId: parsed.deviceId,
+          streamId: parsed.streamId,
+          width: 'servedWidth' in held ? held.servedWidth : parsed.width,
+          variantKey: held.variantKey,
+        },
+        held.capturedAt,
+      )
+      const heldControl = `private, max-age=${Math.max(0, Math.floor(held.maxAgeS))}`
+      if (inm === heldEtag) {
+        res.writeHead(304, { etag: heldEtag, 'cache-control': heldControl }).end()
+        return
+      }
+      res.writeHead(200, {
+        'content-type': held.contentType,
+        'cache-control': heldControl,
+        etag: heldEtag,
+        'content-length': String(held.bytes.byteLength),
+      })
+      if (req.method === 'HEAD') res.end()
+      else res.end(Buffer.from(held.bytes))
+      return
+    }
 
     // Cheap 304: answer a conditional GET off the cache before the ladder and
     // the resize run. Skipped on `force` — an operator pressing refresh is

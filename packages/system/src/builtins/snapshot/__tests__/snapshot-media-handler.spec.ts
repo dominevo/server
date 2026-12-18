@@ -87,6 +87,7 @@ describe('parseSnapshotMediaRequest', () => {
       deviceId: 7,
       streamId: undefined,
       force: false,
+      cached: false,
     })
   })
 
@@ -103,6 +104,7 @@ describe('parseSnapshotMediaRequest', () => {
       deviceId: 7,
       streamId: 'high',
       force: true,
+      cached: false,
     })
   })
 
@@ -262,7 +264,13 @@ describe('requested width', () => {
 
   it('composes with the other params', () => {
     const parsed = parseSnapshotMediaRequest('/101.jpg?streamId=low&force=1&w=320')
-    expect(parsed).toEqual({ deviceId: 101, streamId: 'low', force: true, width: 320 })
+    expect(parsed).toEqual({
+      deviceId: 101,
+      streamId: 'low',
+      force: true,
+      cached: false,
+      width: 320,
+    })
   })
 })
 
@@ -271,6 +279,7 @@ describe('etag identifies the VARIANT', () => {
     deviceId: 101,
     streamId: undefined,
     force: false,
+    cached: false,
     width: undefined,
     ...over,
   })
@@ -415,5 +424,49 @@ describe('the ETag describes the bytes actually served, not the width requested'
     const full = snapshotEtag({ deviceId: 7, streamId: undefined, width: undefined }, 1000)
     const resized = snapshotEtag({ deviceId: 7, streamId: undefined, width: 320 }, 1000)
     expect(full).not.toBe(resized)
+  })
+})
+
+describe('cached=1 — the cache is the whole answer', () => {
+  it('parses cached=1 and leaves force off the capture path', () => {
+    expect(parseSnapshotMediaRequest('/7.jpg?cached=1&force=1&w=300')).toMatchObject({
+      deviceId: 7,
+      cached: true,
+      width: 320,
+    })
+    expect(parseSnapshotMediaRequest('/7.jpg')).toMatchObject({ cached: false })
+  })
+
+  it('serves the cached frame and never reaches getMedia, whatever force says', async () => {
+    const getMedia = vi.fn(async () => makeMedia())
+    const getCached = vi.fn(async () => makeMedia({ servedWidth: 160 }))
+    const handler = createSnapshotMediaHandler({ getMedia, getCached })
+    const { res, recorded } = makeRes()
+    await handler(makeReq('GET', '/7.jpg?cached=1&force=1&w=160'), res)
+
+    expect(recorded.statusCode).toBe(200)
+    expect(getMedia).not.toHaveBeenCalled()
+    expect(getCached).toHaveBeenCalledWith(7, undefined, 160)
+  })
+
+  it('answers 204 with X-Snapshot: none on a cache miss, and never captures', async () => {
+    const getMedia = vi.fn(async () => makeMedia())
+    const handler = createSnapshotMediaHandler({ getMedia, getCached: async () => null })
+    const { res, recorded } = makeRes()
+    await handler(makeReq('GET', '/7.jpg?cached=1'), res)
+
+    expect(recorded.statusCode).toBe(204)
+    expect(recorded.headers['x-snapshot']).toBe('none')
+    expect(getMedia).not.toHaveBeenCalled()
+  })
+
+  it('a host without a cache reader answers 204 too, not a capture', async () => {
+    const getMedia = vi.fn(async () => makeMedia())
+    const handler = createSnapshotMediaHandler({ getMedia })
+    const { res, recorded } = makeRes()
+    await handler(makeReq('GET', '/7.jpg?cached=1'), res)
+
+    expect(recorded.statusCode).toBe(204)
+    expect(getMedia).not.toHaveBeenCalled()
   })
 })

@@ -519,6 +519,7 @@ export class SnapshotAddon extends BaseAddon<SnapshotAddonConfig> {
       getMedia: (deviceId, streamId, force, width) =>
         this.resolveSnapshotMedia(deviceId, streamId, force, width),
       peekFresh: (deviceId, streamId) => this.peekFreshFrame(deviceId, streamId),
+      getCached: (deviceId, streamId, width) => this.cachedSnapshotMedia(deviceId, streamId, width),
     })
     try {
       this.mediaDataPlane =
@@ -989,6 +990,52 @@ export class SnapshotAddon extends BaseAddon<SnapshotAddonConfig> {
       variantKey: resolutionMeta.stateReason,
       // `undefined` when the resize failed and the FULL frame is going out —
       // the ETag must not claim a width the bytes do not have.
+      servedWidth: thumb.width,
+    }
+  }
+
+  /**
+   * The frame the cache holds right now, at any age, as renderable bytes — `null` when none.
+   * Never captures and never touches the camera: a battery camera stays asleep (a stale frame
+   * is the honest answer). Serves `?cached=1` for surfaces that must not wake anything.
+   */
+  private async cachedSnapshotMedia(
+    deviceId: number,
+    streamId: string | undefined,
+    width?: number,
+  ): Promise<SnapshotMedia | null> {
+    const hit =
+      streamId === undefined ? this.cache.latest(deviceId) : this.cache.get(deviceId, streamId)
+    if (!hit) return null
+    const prefs = await this.readDeviceSettings(deviceId).catch(() => ({}))
+    const meta = await this.lookupDeviceMeta(deviceId)
+    const state = await this.resolveSnapshotState(deviceId, meta)
+    const maxAgeS = effectiveMaxAgeS(prefs, state.isBattery)
+    if (width === undefined) {
+      return {
+        bytes: Buffer.from(hit.data.base64, 'base64'),
+        contentType: hit.data.contentType,
+        capturedAt: hit.ts,
+        maxAgeS,
+        variantKey: state.reason,
+        servedWidth: undefined,
+      }
+    }
+    const thumb = await this.thumbnailBytes(
+      deviceId,
+      hit.streamId ?? undefined,
+      width,
+      hit.ts,
+      hit.data,
+      prefs,
+      state.reason,
+    )
+    return {
+      bytes: thumb.bytes,
+      contentType: hit.data.contentType,
+      capturedAt: hit.ts,
+      maxAgeS,
+      variantKey: state.reason,
       servedWidth: thumb.width,
     }
   }
