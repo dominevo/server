@@ -2777,6 +2777,9 @@ export const useNotificationRulesPreviewTemplate: typeof trpc.notificationRules.
 /** Generated alias around `trpc.notificationRules.getHistory.useQuery`. */
 export const useNotificationRulesGetHistory: typeof trpc.notificationRules.getHistory.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.getHistory.useQuery)
 
+/** Generated alias around `trpc.notificationRules.getOwnHistory.useQuery`. */
+export const useNotificationRulesGetOwnHistory: typeof trpc.notificationRules.getOwnHistory.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.getOwnHistory.useQuery)
+
 /** Generated alias around `trpc.notificationRules.getRuleLastRuns.useQuery`. */
 export const useNotificationRulesGetRuleLastRuns: typeof trpc.notificationRules.getRuleLastRuns.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.getRuleLastRuns.useQuery)
 

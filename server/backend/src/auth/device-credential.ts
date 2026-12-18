@@ -53,6 +53,9 @@ export const WATCH_EXTENSION_GRANTS: readonly TokenScope[] = [
   { type: 'capability', target: 'device-tiles', access: ['view', 'create'] },
   { type: 'capability', target: 'webrtc-session', access: ['create'] },
   { type: 'capability', target: 'intercom', access: ['create'] },
+  // The notification history of the watch's own phone target (planning#1344): one `view` read.
+  // The cap's other `view` methods are the catalogs and the owner's own snoozes.
+  { type: 'capability', target: 'notification-rules', access: ['view'] },
 ]
 
 /** The label of the row a credential of this surface writes. */

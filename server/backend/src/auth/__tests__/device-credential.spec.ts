@@ -141,6 +141,7 @@ describe('mintDeviceToken', () => {
     expect(grants.sort()).toEqual([
       'device-tiles:view+create',
       'intercom:create',
+      'notification-rules:view',
       'webrtc-session:create',
     ])
     expect(row?.scopes).toContainEqual(DEVICE_EXTENSION_SCOPE)

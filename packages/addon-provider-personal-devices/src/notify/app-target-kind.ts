@@ -4,25 +4,11 @@ import { APP_KIND_ICON_MEDIA_TYPE, appKindIconUrl } from './app-kind-icon.js'
 /** The one notification target kind this addon contributes: the Dominevo app on a registered phone. */
 export const DOMINEVO_APP_KIND = DOMINEVO_APP_TARGET_KIND
 
-const ID_PREFIX = `${DOMINEVO_APP_KIND}-`
+export { appTargetId, deviceIdOfAppTarget } from '@dominevo/types'
 
 /** The logo of a kind, served by this addon; `icon` stays the fallback name. */
 export function logoOf(kind: string): { iconUrl: string; iconMediaType: string } {
   return { iconUrl: appKindIconUrl(kind), iconMediaType: APP_KIND_ICON_MEDIA_TYPE }
-}
-
-/** The target id of a phone: derived from its device id, never stored. */
-export function appTargetId(deviceId: number): string {
-  return `${ID_PREFIX}${deviceId}`
-}
-
-/** The device id a target id names, or null when it is not one of ours. */
-export function deviceIdOfAppTarget(targetId: string): number | null {
-  if (!targetId.startsWith(ID_PREFIX)) return null
-  const digits = targetId.slice(ID_PREFIX.length)
-  if (!/^[0-9]+$/.test(digits)) return null
-  const deviceId = Number(digits)
-  return Number.isSafeInteger(deviceId) ? deviceId : null
 }
 
 /**

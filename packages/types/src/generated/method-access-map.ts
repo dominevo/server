@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1847 method paths across 249 capabilities.
+ * Coverage: 1848 method paths across 249 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1068,6 +1068,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'notificationRules.getClipRetentionAsks': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationRules.getConditionCatalog': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationRules.getHistory': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'notificationRules.getOwnHistory': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationRules.getRule': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationRules.getRuleLastRuns': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationRules.getTemplateCatalog': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,

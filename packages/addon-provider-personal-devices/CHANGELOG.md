@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The app target id helpers now live in @dominevo/types, no behaviour change
+
 ## [0.1.30] - 2026-12-18
 
 ### Changed

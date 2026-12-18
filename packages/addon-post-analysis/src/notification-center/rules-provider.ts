@@ -21,6 +21,8 @@ import { guardPatchMedia, guardRuleMedia } from './media-guard.js'
 import { assertPatchKeepsAddressee, assertRuleHasAddressee } from './nc-actions.js'
 import type { NcOutboxEntry, NcOutboxPayload, NcOutboxRecordKind } from './outbox.js'
 import { NcOutbox } from './outbox.js'
+import type { NcDeliveryIndex } from './delivery-index.js'
+import type { OwnHistoryPage, OwnHistoryQuery } from './own-history.js'
 import { NcRuleActionRunner } from './rule-actions.js'
 import { guardPatchFamily, guardRuleFamily } from './rule-family-guard.js'
 import { NC_RULE_LAST_RUNS_SCAN_LIMIT, summariseRuleLastRuns } from './rule-last-runs.js'
@@ -66,6 +68,7 @@ import type {
 } from '@dominevo/types'
 import { NC_CONDITION_CATALOG, NC_TAXONOMY, servedTemplateVars } from '@dominevo/types'
 import { randomUUID } from 'node:crypto'
+import { readDeviceOwnHistory } from './device-own-history.js'
 import type { NcAlarmPanelPort, NotificationCenterDeps } from './index.js'
 
 /**
@@ -207,6 +210,13 @@ export interface RulesProviderHost {
   readonly deviceCompatWarnSampler: NcDeviceCompatWarnSampler
   deviceIdForRuleActions(rule: NcRule): number
   readonly deviceMutes: NcDeviceMuteStore
+  /** The delivery history narrowed to the targets named: the view `nc.listHistory` serves. */
+  listOwnHistory(
+    ownTargetIds: () => Promise<readonly string[]>,
+    query: OwnHistoryQuery,
+  ): Promise<OwnHistoryPage>
+  /** The media of recent deliveries, by delivery id: what a history row's thumbnail is read from. */
+  readonly deliveryIndex?: Pick<NcDeliveryIndex, 'lookup'>
   dryRun(rule: NcRuleInput, lookbackMinutes: number): Promise<readonly NcTestResult[]>
   readonly logger: IScopedLogger
   mutateAlarmProfile(
@@ -514,6 +524,15 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
       )
       return { entries: [...merged.entries] }
     },
+    getOwnHistory: async (input) =>
+      readDeviceOwnHistory(
+        {
+          listOwnHistory: (own, query) => host.listOwnHistory(own, query),
+          ...(host.deliveryIndex !== undefined ? { deliveryIndex: host.deliveryIndex } : {}),
+          logger: host.logger,
+        },
+        input,
+      ),
     // ONE bounded read of the outbox, never a `getHistory` per rule — see
     // `rule-last-runs.ts`. The window is the prune window read NOW, so the
     // horizon the answer names is the one the outbox is actually kept for.

@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1831 of 1847 methods.
+ * Coverage: 1832 of 1848 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1038,6 +1038,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationRules.getClipRetentionAsks": "WHAT THE RULES ACTUALLY ASK the stream broker to retain, per camera.",
   "notificationRules.getConditionCatalog": "The machine-readable condition surface a rule editor renders from, plus the picker VOCABULARY those conditions draw on.",
   "notificationRules.getHistory": "Queryable delivery history — a read-only view over the durable outbox (fired rule, subject summary, target, status, timestamps, error on a dead row). Newest-first, bounded by filter.limit. Retention follows the outbox's own terminal-row prune horizon (no separate history horizon — single collection, single source of truth). Admin-only in P1 (no user dimension); the P2 viewer History screen adds per-caller scoping on the same method.",
+  "notificationRules.getOwnHistory": "The notifications the CALLING device credential's own phone was sent, newest first: the delivered rows of that device's app target in the outbox, a deleted one excluded. A row folded into a group summary, a row delivered through a group or bucket the device belongs to, and a row still pending or dead are not listed. Another device's rows are never reachable: the device is the credential's binding, never an input. A call without a device credential is refused.",
   "notificationRules.getRule": "Fetch one notification rule by id; null when absent.",
   "notificationRules.getRuleLastRuns": "The newest delivery of every rule, in ONE bounded read of the outbox — the \"Last run\" column. Never a getHistory per rule. A rule with no delivery inside horizonMs is absent from runs; see {@link NcRuleLastRunsSchema} for what absent means. A store that cannot answer FAILS the call rather than answering \"nothing ran\". Admin-only, like getHistory, of which it is a projection.",
   "notificationRules.getTemplateCatalog": "The declared {{var}} vocabulary; editors filter it with templateVarsFor.",

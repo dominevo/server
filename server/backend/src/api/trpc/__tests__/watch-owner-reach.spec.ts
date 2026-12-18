@@ -6,10 +6,11 @@
  *
  * Disarm: make `authorizeProcedureFor` return `own` unconditionally and the admin and shared
  * rows fail; drop the `ownerVerdict.ok` test and the unshared row passes (wrongly).
+ * Remove the notification-rules grant from WATCH_EXTENSION_GRANTS and the own-history row fails (#1344).
  * Drop `deviceReachProven` from the second authorize and the allowed rows fail again.
  */
 import { DEVICE_EXTENSION_SCOPE, type CredentialScope, type UserScope } from '@dominevo/types'
-import type { DeviceScopeLookup } from '@dominevo/server/system'
+import { authorize, type DeviceScopeLookup } from '@dominevo/server/system'
 import { describe, expect, it } from 'vitest'
 import { WATCH_EXTENSION_GRANTS } from '../../../auth/device-credential.js'
 import { authorizeProcedureFor } from '../device-access.js'
@@ -67,5 +68,26 @@ describe('a watch token reaches its owner devices', () => {
     const user = watch({ isAdmin: true, scopes: [] })
     const verdict = authorizeProcedureFor(user, 'cameraControls.run', { deviceId: 5 }, lookup)
     expect(verdict.ok).toBe(false)
+  })
+
+  it('the watch reads its own notification history, and no other notification-rules read or write (planning#1344)', () => {
+    const user = watch({ isAdmin: false, scopes: [] })
+    const own = authorizeProcedureFor(
+      user,
+      'notificationRules.getOwnHistory',
+      { limit: 20 },
+      lookup,
+    )
+    expect(own.ok).toBe(true)
+    // The admin tier is asked AFTER the procedure target: the all-users history read stays refused.
+    const principal = {
+      subjectId: 'alice',
+      scopes: WATCH_SCOPES,
+      isAdmin: false,
+      interactive: false,
+    }
+    for (const path of ['notificationRules.getHistory', 'notificationRules.resolveArtifactUrl']) {
+      expect(authorize(principal, { kind: 'admin-tier', path }).ok).toBe(false)
+    }
   })
 })

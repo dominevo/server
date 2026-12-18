@@ -2739,6 +2739,10 @@ export class NotificationCenter implements NcEventConsumer {
         return self.deviceCompatWarnSampler
       },
       deviceIdForRuleActions: (rule) => self.deviceIdForRuleActions(rule),
+      get deliveryIndex() {
+        return self.deps.dispatcher.deliveryIndex
+      },
+      listOwnHistory: (own, query) => self.listOwnHistory(own, query),
       get deviceMutes() {
         return self.deviceMutes
       },

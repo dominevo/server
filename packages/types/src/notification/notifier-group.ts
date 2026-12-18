@@ -37,6 +37,22 @@ export const NOTIFIER_GROUP_KIND = 'group'
 /** The target kind of the Dominevo app on a registered phone (the personal-devices addon's one kind). */
 export const DOMINEVO_APP_TARGET_KIND = 'dominevo-app'
 
+const APP_TARGET_ID_PREFIX = `${DOMINEVO_APP_TARGET_KIND}-`
+
+/** The target id of a phone: derived from its device id, never stored. */
+export function appTargetId(deviceId: number): string {
+  return `${APP_TARGET_ID_PREFIX}${deviceId}`
+}
+
+/** The device id a target id names, or null when it is not a phone's app target. */
+export function deviceIdOfAppTarget(targetId: string): number | null {
+  if (!targetId.startsWith(APP_TARGET_ID_PREFIX)) return null
+  const digits = targetId.slice(APP_TARGET_ID_PREFIX.length)
+  if (!/^[0-9]+$/.test(digits)) return null
+  const deviceId = Number(digits)
+  return Number.isSafeInteger(deviceId) ? deviceId : null
+}
+
 /** The core builtin that owns groups. */
 export const NOTIFIER_GROUP_ADDON_ID = 'core-notifier'
 
