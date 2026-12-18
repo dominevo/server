@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notification live exchange answers whether the pass carries talk-back, so the native live view hides the mic on cameras without an intercom
+
 ## [0.1.74] - 2026-12-18
 
 ### Changed

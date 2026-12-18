@@ -98,6 +98,8 @@ export const LiveViewMintResultSchema = z.discriminatedUnion('status', [
     shareToken: z.string(),
     /** Epoch ms. */
     expiresAt: z.number().int(),
+    /** The token carries talk-back: the camera has an intercom AND the user may talk. A client draws a mic only when true. */
+    talk: z.boolean(),
   }),
   z.object({ status: z.literal('refused'), reason: LiveViewMintRefusalSchema }),
 ])

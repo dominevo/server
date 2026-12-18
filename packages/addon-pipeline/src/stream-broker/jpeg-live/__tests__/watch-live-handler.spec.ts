@@ -60,11 +60,14 @@ async function open(
   })
 }
 
+let talkRead: (deviceId: number) => Promise<boolean> = async () => true
+
 beforeEach(async () => {
   const requests: JpegFrameRequest[] = []
   const released: string[] = []
   const planes = new Map<string, JpegFramePlane>()
   const state = { failNext: null as JpegLiveRefusedError | null }
+  talkRead = async () => true
   const sessions = createWatchLiveSessions({
     logger: logger(),
     acquire: async (request): Promise<JpegFrameHandle> => {
@@ -88,7 +91,12 @@ beforeEach(async () => {
     },
     sweepMs: 60_000,
   })
-  const handler = createWatchLiveHandler({ logger: logger(), sessions, pollMs: 40 })
+  const handler = createWatchLiveHandler({
+    logger: logger(),
+    sessions,
+    pollMs: 40,
+    talkSupported: (deviceId) => talkRead(deviceId),
+  })
   server = createServer((req, res) => {
     void handler(req, res)
   })
@@ -124,6 +132,19 @@ describe('watch live: session', () => {
     expect(rig.requests).toEqual([
       { deviceId: 7, slot: 'mid', width: 320, fps: 2, liveIntent: true },
     ])
+  })
+
+  it('says talk from the talk plane read: bound to intercom is true, unbound false, unreadable false', async () => {
+    talkRead = async () => true
+    expect(await (await open({})).json()).toMatchObject({ talk: true })
+    talkRead = async () => false
+    expect(await (await open({})).json()).toMatchObject({ talk: false })
+    talkRead = async () => {
+      throw new Error('bindings unreadable')
+    }
+    const res = await open({})
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ talk: false })
   })
 
   it('wakes a battery camera only for intent play', async () => {

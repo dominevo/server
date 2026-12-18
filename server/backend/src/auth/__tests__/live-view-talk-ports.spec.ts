@@ -43,16 +43,14 @@ const LOOKUP: DeviceScopeLookup = {
   getGrantees: () => [],
 }
 
-function ports(
-  over: { features?: readonly string[] | null; noManager?: boolean; noUsers?: boolean } = {},
-) {
-  const features = over.features === undefined ? [DeviceFeature.TwoWayAudio] : over.features
+function ports(over: { caps?: readonly string[]; noManager?: boolean; noUsers?: boolean } = {}) {
+  const caps = over.caps === undefined ? ['intercom'] : over.caps
   return createLiveViewTalkPorts({
     deviceManager: () =>
       over.noManager === true
         ? null
         : {
-            getDevice: async () => (features === null ? null : { features }),
+            getBindings: async () => ({ entries: caps.map((capName) => ({ capName })) }),
           },
     users: () => (over.noUsers === true ? null : { listUsers: async () => USERS }),
     lookup: LOOKUP,
@@ -60,14 +58,23 @@ function ports(
 }
 
 describe('live-view talk ports: cameraHasTwoWayAudio', () => {
-  it('is true for a camera with the two-way-audio feature', async () => {
+  it('is true for a camera bound to intercom — what the talk plane accepts', async () => {
     expect(await ports().cameraHasTwoWayAudio(CAMERA)).toBe(true)
   })
-  it('is false for a camera without it', async () => {
-    expect(await ports({ features: ['pan-tilt-zoom'] }).cameraHasTwoWayAudio(CAMERA)).toBe(false)
+  it('is false for a camera without an intercom binding', async () => {
+    expect(await ports({ caps: ['ptz'] }).cameraHasTwoWayAudio(CAMERA)).toBe(false)
   })
-  it('is false when the device is unknown', async () => {
-    expect(await ports({ features: null }).cameraHasTwoWayAudio(CAMERA)).toBe(false)
+  it('reads the binding, not the two-way-audio feature flag: a stale flag cannot offer a mic talk refuses', async () => {
+    const manager = {
+      getBindings: async () => ({ entries: [{ capName: 'ptz' }] }),
+      getDevice: async () => ({ features: [DeviceFeature.TwoWayAudio] }),
+    }
+    const p = createLiveViewTalkPorts({
+      deviceManager: () => manager,
+      users: () => ({ listUsers: async () => USERS }),
+      lookup: LOOKUP,
+    })
+    expect(await p.cameraHasTwoWayAudio(CAMERA)).toBe(false)
   })
   it('names an absent device-manager by throwing', async () => {
     await expect(ports({ noManager: true }).cameraHasTwoWayAudio(CAMERA)).rejects.toThrow(

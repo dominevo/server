@@ -21,6 +21,7 @@ import {
   type DurableState,
   type IDeviceRemovalHookProvider,
   armRemovalReconcile,
+  hasIntercomBinding,
   deviceRemovalHookCapability,
   type LogChannelsProviderHandle,
 } from '@dominevo/types'
@@ -1048,11 +1049,18 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
 
     // The watch live-image plane: a gated long-poll of the latest JPEG for a watch / widget /
     // notification extension. The hub authorises every request (`deviceGate: 'live-media'`).
+    // ONE read of "can this camera be talked to": the talk plane refuses by it
+    // (`talk-unsupported`) and the live answer's `talk` flag is drawn from it.
+    const hasIntercom = async (deviceId: number): Promise<boolean> => {
+      const bindings = await this.ctx.api.deviceManager.getBindings.query({ deviceId })
+      return hasIntercomBinding(bindings.entries.map((entry) => entry.capName))
+    }
     this.watchLive = await serveWatchLive({
       logger: this.ctx.logger,
       dataPlane: this.ctx.dataPlane,
       addonId: bareAddonId(this.ctx.id),
       manager: this.brokerManager,
+      talkSupported: hasIntercom,
     })
 
     // The watch talk plane: half-duplex push-to-talk onto a camera's speaker through the
@@ -1063,10 +1071,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       addonId: bareAddonId(this.ctx.id),
       leases: this.talkLeases,
       intercom: {
-        hasIntercom: async (deviceId) => {
-          const bindings = await this.ctx.api.deviceManager.getBindings.query({ deviceId })
-          return bindings.entries.some((entry) => entry.capName === 'intercom')
-        },
+        hasIntercom,
         getStatus: async (deviceId) => {
           const raw = await intercomApi.getStatus.query({ deviceId })
           const parsed = IntercomStatusSchema.nullable().safeParse(raw)

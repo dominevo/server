@@ -61,6 +61,8 @@ export interface ServeWatchLiveInput {
   /** The bare addon id: the plane is reachable at `/addon/<id>/live`. */
   readonly addonId: string
   readonly manager: WatchLiveManagerPort
+  /** The talk plane's own intercom read; the live answer's `talk` flag comes from it. */
+  readonly talkSupported: (deviceId: number) => Promise<boolean>
   /** Spawns the AAC encoder (a spec injects a fake). */
   readonly spawnAudio?: AudioChildSpawn
   readonly audioLingerMs?: number
@@ -108,6 +110,7 @@ export async function serveWatchLive(
         logger: logger.child('watch-live'),
         sessions,
         audio: plane,
+        talkSupported: input.talkSupported,
       }),
     })
     // The audio is fetched by a player that cannot send the Bearer header: the token in the

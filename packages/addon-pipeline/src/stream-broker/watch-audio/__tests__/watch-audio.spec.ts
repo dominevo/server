@@ -175,7 +175,13 @@ beforeEach(async () => {
     firstSegmentWaitMs: 300,
     maxRequestsPerWindow: 25,
   })
-  const live = createWatchLiveHandler({ logger: log, sessions, audio: plane, pollMs: 40 })
+  const live = createWatchLiveHandler({
+    logger: log,
+    sessions,
+    audio: plane,
+    pollMs: 40,
+    talkSupported: async () => true,
+  })
   const audioHandler = plane.handler
   server = createServer((req, res) => {
     const url = req.url ?? '/'

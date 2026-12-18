@@ -10,6 +10,7 @@
  */
 import {
   buildHeroModel,
+  hasIntercomBinding,
   projectDeviceTile,
   projectLinkedActionTile,
   resolveDeviceTile,
@@ -141,7 +142,11 @@ export class HeroLayoutService implements IHeroLayoutProvider {
   private async read(
     deviceId: number,
     canActuate: boolean | undefined,
-  ): Promise<{ readonly draft: Draft<HeroModel>; readonly changedAt: number | null } | null> {
+  ): Promise<{
+    readonly draft: Draft<HeroModel>
+    readonly changedAt: number | null
+    readonly talk: boolean
+  } | null> {
     const { reader, logger } = this.deps
     const device = await reader.device(deviceId)
     if (device === null) {
@@ -192,7 +197,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       ...(switchOptions !== undefined ? { switchOptions } : {}),
       powerSupplySettable,
     })
-    return { draft, changedAt: latestChange(slices) }
+    return { draft, changedAt: latestChange(slices), talk: hasIntercomBinding(bound) }
   }
 
   /** One tile per request, in order; `null` = the device is unknown or could not be read (logged). */
@@ -233,6 +238,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
           ref: item.ref,
           authority: item.authority,
           at: built.changedAt ?? this.deps.now(),
+          talk: built.talk,
           ...(item.iconOverride === undefined ? {} : { iconOverride: item.iconOverride }),
           ...(item.notification === undefined ? {} : { notification: item.notification }),
         }),
@@ -273,6 +279,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       ref: { kind: 'device', deviceId },
       authority: deviceId,
       at: built.changedAt ?? this.deps.now(),
+      talk: built.talk,
     })
     if (!offers(draft, action)) return { status: 'refused', reason: 'stale' }
     const resolved = resolveTileCall(

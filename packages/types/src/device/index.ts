@@ -264,6 +264,7 @@ export {
   LocationIconAssignmentSchema,
   locationIconKey,
 } from './location-icon.js'
+export { hasIntercomBinding, INTERCOM_CAP } from './talk-support.js'
 export { getByPath, setByPath } from './path-util.js'
 export type {
   ReachabilityPollHandle,

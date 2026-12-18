@@ -143,6 +143,8 @@ function exchangeHandler(mode: 'live' | 'controls', deps: NcExchangeDeps): DataP
         expiresAt: minted.expiresAt,
         hubBase: base,
         deviceId: cameraId,
+        // Whether the pass carries talk-back: the native live view draws a mic only when true.
+        talk: minted.talk,
       })
     } catch (err: unknown) {
       deps.logger.warn('live view exchange failed', { meta: { error: messageOf(err) } })

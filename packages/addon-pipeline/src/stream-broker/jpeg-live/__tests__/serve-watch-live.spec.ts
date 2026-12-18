@@ -49,6 +49,7 @@ describe('serveWatchLive', () => {
       dataPlane: { serve },
       addonId: 'stream-broker',
       manager: m,
+      talkSupported: async () => true,
     })
     expect(sessions).not.toBeNull()
     const arg = serve.mock.calls[0]?.[0]
@@ -72,6 +73,7 @@ describe('serveWatchLive', () => {
       dataPlane: undefined,
       addonId: 'stream-broker',
       manager: manager(),
+      talkSupported: async () => true,
     })
     expect(sessions).toBeNull()
     expect(log.warn).toHaveBeenCalled()
@@ -88,6 +90,7 @@ describe('serveWatchLive', () => {
       },
       addonId: 'stream-broker',
       manager: m,
+      talkSupported: async () => true,
     })
     expect(sessions).toBeNull()
     expect(m.tally).toBeNull()

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Device tile sections: each room carries the icon picked in the admin UI (map-pin when none)
+- Live-view grant offers talk only for a camera the talk plane accepts (intercom binding), and the answer says whether talk was granted
 
 ## [0.1.173] - 2026-12-18
 

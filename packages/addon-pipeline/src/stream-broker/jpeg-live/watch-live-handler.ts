@@ -51,6 +51,11 @@ export interface WatchLiveHandlerDeps {
   readonly writeDeadlineMs?: number
   /** The camera's audio, offered on a session only when it has one (planning#1282 P3e-2). */
   readonly audio?: WatchAudioPlane
+  /**
+   * Can the camera be talked to? The SAME read the talk plane refuses by (`hasIntercom`), so a mic
+   * is never offered that `talk-unsupported` would turn down. Throws when it cannot be read.
+   */
+  readonly talkSupported: (deviceId: number) => Promise<boolean>
 }
 
 /** Seconds a client should wait before it asks again, per reason. */
@@ -193,7 +198,24 @@ export function createWatchLiveHandler(deps: WatchLiveHandlerDeps): DataPlaneHan
     refuse(res, deviceId, 'producer-failed')
   }
 
-  const sessionBody = (session: WatchSession, audio: WatchLiveAudio | null): WatchLiveSession => ({
+  /** A failed read hides the mic (and says so); it never costs the picture. */
+  const talkOf = async (deviceId: number): Promise<boolean> => {
+    try {
+      return await deps.talkSupported(deviceId)
+    } catch (err) {
+      deps.logger.warn('watch live: talk support could not be read — the mic is not offered', {
+        tags: { deviceId },
+        meta: { error: errMsg(err) },
+      })
+      return false
+    }
+  }
+
+  const sessionBody = (
+    session: WatchSession,
+    audio: WatchLiveAudio | null,
+    talk: boolean,
+  ): WatchLiveSession => ({
     sid: session.sid,
     w: session.width,
     fps: session.fps,
@@ -202,6 +224,7 @@ export function createWatchLiveHandler(deps: WatchLiveHandlerDeps): DataPlaneHan
     keepaliveMs: WATCH_LIVE_KEEPALIVE_MS,
     pollMs,
     poster: `/frame?sid=${session.sid}`,
+    talk,
     ...(audio === null ? {} : { audio }),
   })
 
@@ -313,7 +336,7 @@ export function createWatchLiveHandler(deps: WatchLiveHandlerDeps): DataPlaneHan
         return
       }
       try {
-        sendJson(res, 200, sessionBody(session, audio))
+        sendJson(res, 200, sessionBody(session, audio, await talkOf(deviceId)))
       } catch (err) {
         deps.audio?.revoke(session.sid)
         throw err
@@ -345,7 +368,11 @@ export function createWatchLiveHandler(deps: WatchLiveHandlerDeps): DataPlaneHan
     }
     try {
       const next = await deps.sessions.renegotiate(session, parsed.data)
-      sendJson(res, 200, sessionBody(next, deps.audio?.current(next.sid) ?? null))
+      sendJson(
+        res,
+        200,
+        sessionBody(next, deps.audio?.current(next.sid) ?? null, await talkOf(next.deviceId)),
+      )
       logExit(session.deviceId, 'session-renegotiate', { sid: session.sid })
     } catch (err) {
       refuseFromError(res, session.deviceId, err)

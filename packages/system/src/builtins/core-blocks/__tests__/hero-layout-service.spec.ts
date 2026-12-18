@@ -311,6 +311,17 @@ describe('hero-layout tiles (planning#1282)', () => {
     expect(tile?.stateText.key).toMatch(/^vocab:hero\./)
   })
 
+  it('a tile says talk only for a device bound to intercom — the binding the talk plane reads', async () => {
+    const withIntercom: Partial<HeroLayoutReader> = {
+      ...lockReader,
+      caps: async () => ['lock-control', 'intercom'],
+    }
+    const [bound] = await service(withIntercom).getTiles({ items: [request], locale: 'en' })
+    const [plain] = await service(lockReader).getTiles({ items: [request], locale: 'en' })
+    expect(bound?.talk).toBe(true)
+    expect(plain?.talk).toBe(false)
+  })
+
   it('a camera linked action is a ready scene tile under the camera, and nothing is read for it', async () => {
     let reads = 0
     const reader: Partial<HeroLayoutReader> = {

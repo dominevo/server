@@ -79,7 +79,12 @@ describe('live view exchange', () => {
   const ports = (over: Partial<NcLiveExchangePorts> = {}): NcLiveExchangePorts => ({
     camera: async () => 'ok',
     publicBase: async () => 'https://hub.example.com',
-    mint: async () => ({ status: 'ok', shareToken: 'tok', expiresAt: clock.now + 1000 }),
+    mint: async () => ({
+      status: 'ok',
+      shareToken: 'tok',
+      expiresAt: clock.now + 1000,
+      talk: true,
+    }),
     ...over,
   })
   const handler = (index: NcDeliveryIndex, p = ports(), log = logger()) =>
@@ -97,6 +102,7 @@ describe('live view exchange', () => {
       shareToken: 'tok',
       hubBase: 'https://hub.example.com',
       deviceId: 12,
+      talk: true,
     })
     expect(String(out.body.embedUrl)).toContain('devices=12')
   })

@@ -1833,6 +1833,8 @@ export type {
   LocationDescriptionAssignment,
   LocationIconAssignment,
 } from './device/location-icon.js'
+// Whether a camera can be talked to: the one rule behind every mic a surface draws.
+export { hasIntercomBinding, INTERCOM_CAP } from './device/talk-support.js'
 export {
   LOCATION_ICON_FALLBACK,
   LOCATION_DESCRIPTION_MAX,

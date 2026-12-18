@@ -67,6 +67,7 @@ describe('live-view-link.mint', () => {
       status: 'ok',
       shareToken: 'signed.jwt',
       expiresAt: NOW + LIVE_VIEW_TOKEN_TTL_SEC * 1000,
+      talk: false,
     })
     const rows = await tokens.list('u-alice')
     expect(rows).toHaveLength(1)

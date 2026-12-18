@@ -8,7 +8,7 @@
  * ownership gate. A provider that is absent or a read that fails THROWS: the mint
  * withholds talk, names that cause in its log, and still mints the view. A definite "no" is `false`.
  */
-import { DeviceFeature, normalizeTokenScopes } from '@dominevo/types'
+import { hasIntercomBinding, normalizeTokenScopes } from '@dominevo/types'
 import {
   checkScopeAccess,
   isOwnedDeviceVisible,
@@ -21,7 +21,9 @@ const TALK_METHOD = 'intercom.startSession'
 
 /** The slice of `device-manager` read here. */
 export interface TalkDeviceManager {
-  getDevice(input: { deviceId: number }): Promise<{ readonly features: readonly string[] } | null>
+  getBindings(input: {
+    deviceId: number
+  }): Promise<{ readonly entries: readonly { readonly capName: string }[] }>
 }
 
 /** The slice of `user-management` read here; `scopes` is the stored, still-unnormalised shape. */
@@ -49,8 +51,10 @@ export function createLiveViewTalkPorts(
     cameraHasTwoWayAudio: async (deviceId) => {
       const manager = sources.deviceManager()
       if (manager === null) throw new Error('device-manager is not available')
-      const info = await manager.getDevice({ deviceId })
-      return info?.features.includes(DeviceFeature.TwoWayAudio) === true
+      // The talk plane's own truth (an `intercom` binding), never a feature flag: a mic the
+      // grant offers must be one `talk-unsupported` will not refuse.
+      const bindings = await manager.getBindings({ deviceId })
+      return hasIntercomBinding(bindings.entries.map((e) => e.capName))
     },
     subjectMayTalk: async (userId, deviceId) => {
       const directory = sources.users()

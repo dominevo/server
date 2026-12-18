@@ -44,6 +44,7 @@
         }
       ],
       "guarded": false,
+      "talk": false,
       "at": 5
     }
   },
@@ -86,6 +87,7 @@
       "primaryGated": false,
       "secondary": [],
       "guarded": false,
+      "talk": false,
       "at": 5
     }
   },
@@ -128,6 +130,7 @@
       "primaryGated": false,
       "secondary": [],
       "guarded": false,
+      "talk": false,
       "at": 5
     }
   },
@@ -170,6 +173,7 @@
       "primaryGated": false,
       "secondary": [],
       "guarded": true,
+      "talk": false,
       "at": 5
     }
   },
@@ -212,6 +216,7 @@
       "primaryGated": false,
       "secondary": [],
       "guarded": true,
+      "talk": false,
       "at": 5
     }
   },
@@ -244,6 +249,7 @@
       "primaryGated": true,
       "secondary": [],
       "guarded": true,
+      "talk": false,
       "at": 5
     }
   },
@@ -292,6 +298,7 @@
         }
       ],
       "guarded": true,
+      "talk": false,
       "at": 5
     }
   },
@@ -342,6 +349,7 @@
         }
       ],
       "guarded": false,
+      "talk": false,
       "at": 5
     }
   },
@@ -390,6 +398,7 @@
         }
       ],
       "guarded": false,
+      "talk": false,
       "at": 5
     }
   },
@@ -463,6 +472,7 @@
         }
       ],
       "guarded": true,
+      "talk": false,
       "at": 5
     }
   },
@@ -505,6 +515,7 @@
       "primaryGated": false,
       "secondary": [],
       "guarded": true,
+      "talk": false,
       "at": 5
     }
   },
@@ -539,6 +550,7 @@
       "primaryGated": false,
       "secondary": [],
       "guarded": false,
+      "talk": false,
       "at": 5
     }
   },
@@ -581,6 +593,7 @@
       "primaryGated": false,
       "secondary": [],
       "guarded": false,
+      "talk": false,
       "at": 5
     }
   },
@@ -613,6 +626,7 @@
       "primaryGated": false,
       "secondary": [],
       "guarded": true,
+      "talk": false,
       "at": 5
     }
   }

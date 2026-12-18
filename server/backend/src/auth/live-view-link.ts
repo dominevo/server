@@ -28,7 +28,7 @@ export interface LiveViewLinkDeps {
   readonly tokens: Pick<CredentialTokenService, 'mint'>
   /** Is this user id an enabled user right now (fail closed). */
   readonly liveUser: (userId: string) => Promise<boolean>
-  /** Does the camera support two-way audio (the `two-way-audio` feature the app shows intercom by). */
+  /** Does the camera support two-way audio: an `intercom` binding, the talk plane's own rule (`hasIntercomBinding`). */
   readonly cameraHasTwoWayAudio: (deviceId: number) => Promise<boolean>
   /** May this user talk on this camera, by the authority that gates `intercom.startSession`. */
   readonly subjectMayTalk: (userId: string, deviceId: number) => Promise<boolean>
@@ -104,7 +104,7 @@ export function createLiveViewLinkProvider(
           tags,
           meta: { tokenId: minted.record.id, expiresAt },
         })
-        return { status: 'ok', shareToken: minted.token, expiresAt }
+        return { status: 'ok', shareToken: minted.token, expiresAt, talk }
       } catch (err) {
         deps.logger?.warn('live view token could not be minted', {
           tags,

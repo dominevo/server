@@ -105,6 +105,11 @@ export const WatchLiveSessionSchema = z.object({
   poster: z.string().optional(),
   /** ABSENT when the camera has no audio (or it is not served from this node): never a URL that 404s. */
   audio: WatchLiveAudioSchema.optional(),
+  /**
+   * The camera can be talked to (an `intercom` binding — the rule the talk plane refuses by,
+   * `hasIntercomBinding`). A client draws a mic only when true; a failed read is false.
+   */
+  talk: z.boolean(),
 })
 export type WatchLiveSession = z.infer<typeof WatchLiveSessionSchema>
 

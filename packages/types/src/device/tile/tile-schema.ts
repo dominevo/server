@@ -179,6 +179,8 @@ export interface DeviceTileOf<T> {
   readonly secondary: readonly TileSecondaryOf<T>[]
   /** Lock, gate or garage cover, alarm: a tile a phone-held credential may not drive while the phone is locked. */
   readonly guarded: boolean
+  /** The device can be talked to (an `intercom` binding): a surface draws a mic only when true. */
+  readonly talk: boolean
   readonly notification?: TileNotification
   /** Ms epoch of the last state change, not of the read. */
   readonly at: number
@@ -206,6 +208,7 @@ export const DeviceTileSchema: z.ZodType<DeviceTile> = z.object({
   primaryGated: z.boolean(),
   secondary: z.array(TileSecondarySchema).max(2),
   guarded: z.boolean(),
+  talk: z.boolean(),
   notification: TileNotificationSchema.optional(),
   at: z.number(),
 })

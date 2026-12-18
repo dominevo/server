@@ -83,6 +83,7 @@ function tileOf(ref: TileRequest['ref'], authority: number, over: Partial<Device
     primaryGated: false,
     secondary: [],
     guarded: false,
+    talk: false,
     at: 100,
     ...over,
   }

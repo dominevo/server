@@ -61,8 +61,14 @@ describe('watch live audio wire (planning#1282 P3e-2)', () => {
     ladder: { widths: [320], fps: [2] },
     keepaliveMs: 15000,
     pollMs: 8000,
+    talk: false,
   }
   const token = 'A'.repeat(32)
+
+  it('requires the talk flag: a client must never have to guess whether to draw a mic', () => {
+    const { talk: _talk, ...withoutTalk } = base
+    expect(WatchLiveSessionSchema.safeParse(withoutTalk).success).toBe(false)
+  })
 
   it('accepts a session without audio and with audio.url', () => {
     expect(WatchLiveSessionSchema.safeParse(base).success).toBe(true)

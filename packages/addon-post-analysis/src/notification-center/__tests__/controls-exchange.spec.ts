@@ -71,7 +71,7 @@ function setup() {
     publicBase: async () => 'https://hub.example.com',
     mint: async (input) => {
       minted.push(input)
-      return { status: 'ok', shareToken: 'tok', expiresAt: clock.now + 600_000 }
+      return { status: 'ok', shareToken: 'tok', expiresAt: clock.now + 600_000, talk: false }
     },
   }
   const log = logger()
@@ -92,7 +92,10 @@ describe('controls exchange', () => {
     const w = setup()
     clock.now = T0 + 45 * 60_000
     expect(45 * 60_000).toBeGreaterThan(LIVE_EXCHANGE_WINDOW_MS)
-    expect(await call(w.live, '/12/d1', 'ann')).toEqual({ status: 410, body: { reason: 'expired' } })
+    expect(await call(w.live, '/12/d1', 'ann')).toEqual({
+      status: 410,
+      body: { reason: 'expired' },
+    })
     const out = await call(w.controls, '/12/d1', 'ann')
     expect(out.status).toBe(200)
     expect(out.body).toMatchObject({ shareToken: 'tok', deviceId: 12 })
@@ -124,7 +127,10 @@ describe('controls exchange', () => {
     })
     expect(w.log.info).toHaveBeenCalledWith(
       'controls exchange refused',
-      expect.objectContaining({ tags: { deviceId: 12 }, meta: expect.objectContaining({ reason: 'not-owner' }) }),
+      expect.objectContaining({
+        tags: { deviceId: 12 },
+        meta: expect.objectContaining({ reason: 'not-owner' }),
+      }),
     )
     expect(w.minted).toEqual([])
   })

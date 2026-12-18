@@ -15,6 +15,7 @@ const ctx = {
   ref: { kind: 'device', deviceId: 7 } as const,
   authority: 7,
   at: 5,
+  talk: false,
 }
 const project = (label: string) => {
   const f = TILE_FIXTURES.find((x) => x.label === label)

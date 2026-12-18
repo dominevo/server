@@ -53,6 +53,8 @@ export interface TileProjectionContext {
   readonly at: number
   /** The operator's own icon, when one was picked. */
   readonly iconOverride?: IconKey
+  /** The device is bound to `intercom` (`hasIntercomBinding`). */
+  readonly talk: boolean
   /** The camera's notification choice; only given when the caller asked for it. */
   readonly notification?: TileNotification
 }
@@ -221,10 +223,7 @@ function modesOf(model: Draft<HeroModel>, identity: TileIdentity): TileSecondary
       current,
       options: options.map((value) => ({
         value,
-        label:
-          value === ALARM_MODE_DISARMED
-            ? defaultLabel('disarm')
-            : armLabelOf(model, value),
+        label: value === ALARM_MODE_DISARMED ? defaultLabel('disarm') : armLabelOf(model, value),
       })),
     }
   }
@@ -298,6 +297,7 @@ export function projectDeviceTile(
     primaryGated: primary.gated,
     secondary,
     guarded: tileGuarded(identity),
+    talk: ctx.talk,
     ...(ctx.notification === undefined ? {} : { notification: ctx.notification }),
     at: ctx.at,
   }
@@ -346,6 +346,7 @@ export function projectLinkedActionTile(input: LinkedActionTileInput): DeviceTil
     primaryGated: false,
     secondary: [],
     guarded: false,
+    talk: false,
     ...(input.notification === undefined ? {} : { notification: input.notification }),
     at: input.at,
   }
