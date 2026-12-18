@@ -476,7 +476,7 @@ export class CastConnection {
       const shown = reported[0]
       if (shown?.appId !== this.lastShownAppId) {
         this.lastShownAppId = shown?.appId
-        this.logger.debug('cast receiver app changed', {
+        this.logger.info('cast receiver app changed', {
           tags: { deviceId: this.deviceId },
           meta: {
             appId: shown?.appId ?? null,
