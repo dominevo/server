@@ -7,10 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.111] - 2026-12-18
+
 ### Changed
 
 - A media player's role commands, sources and power style are the new media-player-commands cap; the remote keeps only its layout link, and remote.listCommands is removed
-
 - The watch notification history: a device credential reads its own delivered notifications through notificationRules.getOwnHistory
 
 ## [0.1.110] - 2026-12-18

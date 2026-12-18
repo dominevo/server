@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.76] - 2026-12-18
+
 ### Changed
 
 - notificationRules.getOwnHistory lists the calling device's own delivered notifications, newest first, with a media thumbnail path while the delivery is remembered
