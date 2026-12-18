@@ -42,7 +42,7 @@ function setup(result: PushSendResult = { status: 'sent', trimmed: false }) {
 }
 
 describe('dominevo-app notification output', () => {
-  it('declares one kind whose attachments are the still, the gif, the clip, the audio and the live grant', async () => {
+  it('declares one kind whose attachments are the still, the gif, the clip, the audio the live grant and the controls grant', async () => {
     const { provider } = setup()
     const kinds = await provider.listTargetKinds({})
     expect(kinds).toHaveLength(1)
@@ -51,7 +51,7 @@ describe('dominevo-app notification output', () => {
       addonId: 'provider-personal-devices',
       caps: {
         attachments: {
-          mediaTypes: ['image', 'gif', 'video', 'audio', 'live-grant'],
+          mediaTypes: ['image', 'gif', 'video', 'audio', 'live-grant', 'controls-grant'],
           mode: 'url',
           max: 8,
         },
