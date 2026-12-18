@@ -8,86 +8,95 @@
  * without the media. Entries live 24 h; past {@link DELIVERY_STORE_MAX} the oldest goes first.
  * A read does NOT consume it: the notification is re-opened.
  */
-export const DELIVERY_STORE_TTL_MS = 24 * 3600_000
-export const DELIVERY_STORE_MAX = 2000
+export const DELIVERY_STORE_TTL_MS: number = 24 * 3600_000;
+export const DELIVERY_STORE_MAX = 2000;
 
 /** Why a read refused; typed on the wire and in the log. */
-export type DeliveryMissReason = 'unknown' | 'expired' | 'not-owner'
+export type DeliveryMissReason = "unknown" | "expired" | "not-owner";
 
 export type DeliveryTake =
-  | { readonly kind: 'hit'; readonly sealed: string }
-  | { readonly kind: 'miss'; readonly reason: DeliveryMissReason }
+  | { readonly kind: "hit"; readonly sealed: string }
+  | { readonly kind: "miss"; readonly reason: DeliveryMissReason };
 
 interface Held {
-  readonly ownerUserId: string
-  readonly sealed: string
-  readonly expiresAt: number
+  readonly ownerUserId: string;
+  readonly sealed: string;
+  readonly expiresAt: number;
 }
 
-const keyOf = (deliveryId: string, deviceId: number): string => `${deliveryId}\u0000${deviceId}`
+const keyOf = (deliveryId: string, deviceId: number): string =>
+  `${deliveryId}\u0000${deviceId}`;
 
 export class PushDeliveryStore {
-  private readonly entries = new Map<string, Held>()
-  private readonly gone = new Set<string>()
+  private readonly entries = new Map<string, Held>();
+  private readonly gone = new Set<string>();
 
   constructor(private readonly now: () => number) {}
 
   park(input: {
-    deliveryId: string
-    deviceId: number
-    ownerUserId: string
-    sealed: string
+    deliveryId: string;
+    deviceId: number;
+    ownerUserId: string;
+    sealed: string;
   }): void {
-    const at = this.now()
-    this.purge(at)
-    const key = keyOf(input.deliveryId, input.deviceId)
-    this.entries.delete(key)
+    const at = this.now();
+    this.purge(at);
+    const key = keyOf(input.deliveryId, input.deviceId);
+    this.entries.delete(key);
     this.entries.set(key, {
       ownerUserId: input.ownerUserId,
       sealed: input.sealed,
       expiresAt: at + DELIVERY_STORE_TTL_MS,
-    })
+    });
     while (this.entries.size > DELIVERY_STORE_MAX) {
-      const oldest = this.entries.keys().next().value
-      if (oldest === undefined) break
-      this.entries.delete(oldest)
-      this.forget(oldest)
+      const oldest = this.entries.keys().next().value;
+      if (oldest === undefined) break;
+      this.entries.delete(oldest);
+      this.forget(oldest);
     }
   }
 
   /** The sealed payload of `deliveryId` for the phone `deviceId`, when `userId` owns it. */
-  take(input: { deliveryId: string; deviceId: number; userId: string }): DeliveryTake {
-    const key = keyOf(input.deliveryId, input.deviceId)
-    const held = this.entries.get(key)
+  take(input: {
+    deliveryId: string;
+    deviceId: number;
+    userId: string;
+  }): DeliveryTake {
+    const key = keyOf(input.deliveryId, input.deviceId);
+    const held = this.entries.get(key);
     if (held === undefined) {
-      return { kind: 'miss', reason: this.gone.has(key) ? 'expired' : 'unknown' }
+      return {
+        kind: "miss",
+        reason: this.gone.has(key) ? "expired" : "unknown",
+      };
     }
     if (held.expiresAt <= this.now()) {
-      this.entries.delete(key)
-      this.forget(key)
-      return { kind: 'miss', reason: 'expired' }
+      this.entries.delete(key);
+      this.forget(key);
+      return { kind: "miss", reason: "expired" };
     }
-    if (held.ownerUserId !== input.userId) return { kind: 'miss', reason: 'not-owner' }
-    return { kind: 'hit', sealed: held.sealed }
+    if (held.ownerUserId !== input.userId)
+      return { kind: "miss", reason: "not-owner" };
+    return { kind: "hit", sealed: held.sealed };
   }
 
   size(): number {
-    return this.entries.size
+    return this.entries.size;
   }
 
   private purge(at: number): void {
     for (const [key, held] of this.entries) {
-      if (held.expiresAt > at) continue
-      this.entries.delete(key)
-      this.forget(key)
+      if (held.expiresAt > at) continue;
+      this.entries.delete(key);
+      this.forget(key);
     }
   }
 
   private forget(key: string): void {
-    this.gone.add(key)
+    this.gone.add(key);
     if (this.gone.size > DELIVERY_STORE_MAX) {
-      const oldest = this.gone.values().next().value
-      if (oldest !== undefined) this.gone.delete(oldest)
+      const oldest = this.gone.values().next().value;
+      if (oldest !== undefined) this.gone.delete(oldest);
     }
   }
 }

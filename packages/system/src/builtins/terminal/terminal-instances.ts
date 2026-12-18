@@ -1,40 +1,52 @@
-import { z } from 'zod'
-import { isInstanceOn } from '@dominevo/types'
-import type { TerminalBody } from './terminal-record-kinds.js'
+import { z } from "zod";
+import { isInstanceOn } from "@dominevo/types";
+import type { TerminalBody } from "./terminal-record-kinds.js";
 
-const TerminalInstanceSchema = z.object({
+export type TerminalInstance = {
+  readonly id: string;
+  readonly nodeId: string;
+  readonly profileId: string;
+  readonly profileLabel: string;
+  readonly name: string;
+  readonly enabled: boolean;
+  readonly executable: string;
+  readonly args: string[];
+  readonly cwd: string;
+  readonly environment: string[];
+  readonly profileSettings: Record<string, unknown>;
+};
+
+const TerminalInstanceSchema: z.ZodType<TerminalInstance> = z.object({
   id: z.string().uuid(),
   nodeId: z.string().min(1).max(256),
   profileId: z.string().min(1).max(64),
   profileLabel: z.string().min(1).max(120),
   name: z.string().min(1).max(160),
   enabled: z.boolean(),
-  executable: z.string().max(1024).default(''),
+  executable: z.string().max(1024).default(""),
   args: z.array(z.string().max(2048)).max(64).default([]),
-  cwd: z.string().max(1024).default(''),
+  cwd: z.string().max(1024).default(""),
   environment: z.array(z.string().max(4096)).max(64).default([]),
   profileSettings: z.record(z.string(), z.unknown()).default({}),
-})
-
-export type TerminalInstance = z.infer<typeof TerminalInstanceSchema>
+});
 
 export function environmentEntriesToRecord(
   entries: readonly string[],
 ): Readonly<Record<string, string>> {
-  const out: Record<string, string> = {}
+  const out: Record<string, string> = {};
   for (const entry of entries) {
-    const eq = entry.indexOf('=')
-    if (eq <= 0) continue
-    out[entry.slice(0, eq)] = entry.slice(eq + 1)
+    const eq = entry.indexOf("=");
+    if (eq <= 0) continue;
+    out[entry.slice(0, eq)] = entry.slice(eq + 1);
   }
-  return out
+  return out;
 }
 
 export function environmentRecordToEntries(
   env: Readonly<Record<string, string>> | undefined,
 ): readonly string[] {
-  if (env === undefined) return []
-  return Object.entries(env).map(([name, value]) => `${name}=${value}`)
+  if (env === undefined) return [];
+  return Object.entries(env).map(([name, value]) => `${name}=${value}`);
 }
 
 /**
@@ -45,27 +57,30 @@ export function readTerminalInstances(
   raw: readonly Record<string, unknown>[],
   onInvalid?: (message: string) => void,
 ): readonly TerminalInstance[] {
-  const ids = new Set<string>()
-  const instances: TerminalInstance[] = []
+  const ids = new Set<string>();
+  const instances: TerminalInstance[] = [];
   for (const value of raw) {
-    const parsed = TerminalInstanceSchema.safeParse(value)
+    const parsed = TerminalInstanceSchema.safeParse(value);
     if (!parsed.success) {
-      onInvalid?.('Ignoring malformed Terminal instance configuration')
-      continue
+      onInvalid?.("Ignoring malformed Terminal instance configuration");
+      continue;
     }
-    const instance = parsed.data
+    const instance = parsed.data;
     if (ids.has(instance.id)) {
-      onInvalid?.(`Ignoring duplicate Terminal instance ${instance.id}`)
-      continue
+      onInvalid?.(`Ignoring duplicate Terminal instance ${instance.id}`);
+      continue;
     }
-    ids.add(instance.id)
-    instances.push(instance)
+    ids.add(instance.id);
+    instances.push(instance);
   }
-  return instances
+  return instances;
 }
 
 /** The raw instance a record means: the id is the record id, the switch is the one reader's. */
-export function rawInstanceOfRecord(id: string, body: TerminalBody): Record<string, unknown> {
+export function rawInstanceOfRecord(
+  id: string,
+  body: TerminalBody,
+): Record<string, unknown> {
   return {
     id,
     nodeId: body.nodeId,
@@ -78,16 +93,16 @@ export function rawInstanceOfRecord(id: string, body: TerminalBody): Record<stri
     cwd: body.cwd,
     environment: body.environment,
     profileSettings: body.profileSettings,
-  }
+  };
 }
 
 /** The profile defaults a Terminal write may copy into the record. */
 export interface TerminalProfileDefaults {
   /** The node's resolved path. Present on a listed profile and deliberately never copied. */
-  readonly executable?: string
-  readonly args?: readonly string[]
-  readonly cwd?: string
-  readonly environment?: readonly string[]
+  readonly executable?: string;
+  readonly args?: readonly string[];
+  readonly cwd?: string;
+  readonly environment?: readonly string[];
 }
 
 /**
@@ -99,35 +114,38 @@ export interface TerminalProfileDefaults {
 export function instanceSpawnFields(
   body: TerminalBody,
   profile: TerminalProfileDefaults,
-): Pick<TerminalBody, 'executable' | 'args' | 'cwd' | 'environment'> {
+): Pick<TerminalBody, "executable" | "args" | "cwd" | "environment"> {
   return {
     executable: body.executable.trim(),
     args: body.args.length > 0 ? body.args : [...(profile.args ?? [])],
-    cwd: body.cwd.trim() || profile.cwd || '',
-    environment: body.environment.length > 0 ? body.environment : [...(profile.environment ?? [])],
-  }
+    cwd: body.cwd.trim() || profile.cwd || "",
+    environment:
+      body.environment.length > 0
+        ? body.environment
+        : [...(profile.environment ?? [])],
+  };
 }
 
 /** A record that names a node and a profile can work; a fresh row waiting for its form cannot. */
 export function isTerminalBodyConfigured(body: TerminalBody): boolean {
-  return body.nodeId.length > 0 && body.profileId.length > 0
+  return body.nodeId.length > 0 && body.profileId.length > 0;
 }
 
 /** Serializes config read-modify-write operations and their reconciliation. */
 export class TerminalInstanceMutationQueue {
-  private tail: Promise<void> = Promise.resolve()
+  private tail: Promise<void> = Promise.resolve();
 
   async run<T>(mutation: () => Promise<T>): Promise<T> {
-    const previous = this.tail
-    let release: (() => void) | undefined
+    const previous = this.tail;
+    let release: (() => void) | undefined;
     this.tail = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    await previous
+      release = resolve;
+    });
+    await previous;
     try {
-      return await mutation()
+      return await mutation();
     } finally {
-      release?.()
+      release?.();
     }
   }
 }
@@ -138,32 +156,32 @@ export class TerminalInstanceMutationQueue {
  * concurrently with a create/delete/enable write.
  */
 export class TerminalInstanceReconcileCoordinator {
-  private dirty = false
-  private running: Promise<void> | null = null
+  private dirty = false;
+  private running: Promise<void> | null = null;
 
   constructor(private readonly queue: TerminalInstanceMutationQueue) {}
 
   request(apply: () => Promise<void>): Promise<void> {
-    this.dirty = true
-    if (this.running) return this.running
+    this.dirty = true;
+    if (this.running) return this.running;
     const running = this.queue.run(async () => {
       while (this.dirty) {
-        this.dirty = false
-        await apply()
+        this.dirty = false;
+        await apply();
       }
-    })
+    });
     this.running = running.finally(() => {
-      this.running = null
-    })
-    return this.running
+      this.running = null;
+    });
+    return this.running;
   }
 }
 
 export interface AbsentNodeOutcome {
   /** Instances whose node was absent on THIS read and the previous one. */
-  readonly confirmed: readonly TerminalInstance[]
+  readonly confirmed: readonly TerminalInstance[];
   /** Instance ids whose node is absent on this read — the streak to carry. */
-  readonly absentNow: ReadonlySet<string>
+  readonly absentNow: ReadonlySet<string>;
 }
 
 /**
@@ -180,12 +198,12 @@ export function instancesOnAbsentNodes(
   knownNodeIds: ReadonlySet<string>,
   absentBefore: ReadonlySet<string>,
 ): AbsentNodeOutcome {
-  const absentNow = new Set<string>()
-  const confirmed: TerminalInstance[] = []
+  const absentNow = new Set<string>();
+  const confirmed: TerminalInstance[] = [];
   for (const instance of instances) {
-    if (knownNodeIds.has(instance.nodeId)) continue
-    absentNow.add(instance.id)
-    if (absentBefore.has(instance.id)) confirmed.push(instance)
+    if (knownNodeIds.has(instance.nodeId)) continue;
+    absentNow.add(instance.id);
+    if (absentBefore.has(instance.id)) confirmed.push(instance);
   }
-  return { confirmed, absentNow }
+  return { confirmed, absentNow };
 }

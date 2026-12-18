@@ -1,9 +1,9 @@
-import type { PersonalReadingKind } from './config.js'
-import type { PersonalDeviceHandle } from './personal-device-ports.js'
+import type { PersonalReadingKind } from "./config.js";
+import type { PersonalDeviceHandle } from "./personal-device-ports.js";
 
 /** Where a personal device pushes one optional reading: its accessory child. */
 export interface PersonalReadingSink {
-  write(value: string | number, now: number): void
+  write(value: string | number, now: number): void;
 }
 
 /**
@@ -12,43 +12,55 @@ export interface PersonalReadingSink {
  * `removeDevice`; the service and the parent device reach them through it.
  */
 export class PersonalDeviceRegistry {
-  private readonly devices = new Map<number, PersonalDeviceHandle>()
-  private readonly readings = new Map<string, PersonalReadingSink>()
+  private readonly devices = new Map<number, PersonalDeviceHandle>();
+  private readonly readings = new Map<string, PersonalReadingSink>();
 
   addDevice(handle: PersonalDeviceHandle): void {
-    this.devices.set(handle.deviceId, handle)
+    this.devices.set(handle.deviceId, handle);
   }
 
   removeDevice(deviceId: number): boolean {
-    return this.devices.delete(deviceId)
+    return this.devices.delete(deviceId);
   }
 
   device(deviceId: number): PersonalDeviceHandle | null {
-    return this.devices.get(deviceId) ?? null
+    return this.devices.get(deviceId) ?? null;
   }
 
   all(): readonly PersonalDeviceHandle[] {
-    return [...this.devices.values()]
+    return [...this.devices.values()];
   }
 
-  addReading(parentId: number, kind: PersonalReadingKind, sink: PersonalReadingSink): void {
-    this.readings.set(readingKey(parentId, kind), sink)
+  addReading(
+    parentId: number,
+    kind: PersonalReadingKind,
+    sink: PersonalReadingSink,
+  ): void {
+    this.readings.set(readingKey(parentId, kind), sink);
   }
 
-  removeReading(parentId: number, kind: PersonalReadingKind, sink: PersonalReadingSink): void {
-    const key = readingKey(parentId, kind)
+  removeReading(
+    parentId: number,
+    kind: PersonalReadingKind,
+    sink: PersonalReadingSink,
+  ): void {
+    const key = readingKey(parentId, kind);
     // A child that was rebuilt may have registered already: only the registered one leaves.
-    if (this.readings.get(key) === sink) this.readings.delete(key)
+    if (this.readings.get(key) === sink) this.readings.delete(key);
   }
 
-  reading(parentId: number, kind: PersonalReadingKind): PersonalReadingSink | null {
-    return this.readings.get(readingKey(parentId, kind)) ?? null
+  reading(
+    parentId: number,
+    kind: PersonalReadingKind,
+  ): PersonalReadingSink | null {
+    return this.readings.get(readingKey(parentId, kind)) ?? null;
   }
 }
 
 function readingKey(parentId: number, kind: PersonalReadingKind): string {
-  return `${parentId}:${kind}`
+  return `${parentId}:${kind}`;
 }
 
 /** The registry of this addon's process. */
-export const personalDeviceRegistry = new PersonalDeviceRegistry()
+export const personalDeviceRegistry: PersonalDeviceRegistry =
+  new PersonalDeviceRegistry();

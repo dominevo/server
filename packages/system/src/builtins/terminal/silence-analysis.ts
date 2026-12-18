@@ -36,8 +36,12 @@
  * resolution that fails now THROWS, because "we could not turn this off" is a
  * fact the caller must act on, not a line in a log.
  */
-import type { AddonApi, IScopedLogger } from '@dominevo/types'
-import { DERIVED_CAMERA_SILENCED_CAP_NAMES, errMsg, isWrapperBinding } from '@dominevo/types'
+import type { AddonApi, IScopedLogger } from "@dominevo/types";
+import {
+  DERIVED_CAMERA_SILENCED_CAP_NAMES,
+  errMsg,
+  isWrapperBinding,
+} from "@dominevo/types";
 
 /**
  * Every analyser a Terminal camera is created with switched OFF.
@@ -46,11 +50,12 @@ import { DERIVED_CAMERA_SILENCED_CAP_NAMES, errMsg, isWrapperBinding } from '@do
  * — neither named `pipeline-analytics` — so both now read the one in
  * `@dominevo/types`, which is the package they already share.
  */
-export const TERMINAL_SILENCED_CAP_NAMES = DERIVED_CAMERA_SILENCED_CAP_NAMES
+export const TERMINAL_SILENCED_CAP_NAMES: readonly string[] =
+  DERIVED_CAMERA_SILENCED_CAP_NAMES;
 
 export interface SilenceAnalysisDeps {
-  readonly api: AddonApi
-  readonly logger: IScopedLogger
+  readonly api: AddonApi;
+  readonly logger: IScopedLogger;
 }
 
 /**
@@ -70,16 +75,16 @@ async function resolveBoundWrapper(
   deviceId: number,
   capName: string,
 ): Promise<string | null> {
-  const bindings = await api.deviceManager.getBindings.query({ deviceId })
+  const bindings = await api.deviceManager.getBindings.query({ deviceId });
   for (const entry of bindings.entries) {
-    if (entry.capName !== capName) continue
-    if (!isWrapperBinding(entry)) continue
+    if (entry.capName !== capName) continue;
+    if (!isWrapperBinding(entry)) continue;
     // A bound wrapper with an empty provider id is a broken binding, not an
     // absent one — writing it would be a no-op nobody would ever notice.
-    if (entry.providerAddonId === '') return null
-    return entry.providerAddonId
+    if (entry.providerAddonId === "") return null;
+    return entry.providerAddonId;
   }
-  return null
+  return null;
 }
 
 /**
@@ -99,40 +104,50 @@ export async function silenceAnalysisFor(
   deps: SilenceAnalysisDeps,
   deviceId: number,
 ): Promise<void> {
-  const failures: string[] = []
+  const failures: string[] = [];
   for (const capName of TERMINAL_SILENCED_CAP_NAMES) {
     try {
-      const wrapperAddonId = await resolveBoundWrapper(deps.api, deviceId, capName)
+      const wrapperAddonId = await resolveBoundWrapper(
+        deps.api,
+        deviceId,
+        capName,
+      );
       if (wrapperAddonId === null) {
         // Nothing bound, nothing to pay for, nothing to switch. Logged because
         // a branch that drops work silently reads as "it never happened", and
         // this is the branch that would hide a rename of a cap name.
-        deps.logger.debug('terminal camera: no analyzer bound for this capability', {
-          tags: { deviceId },
-          meta: { capName },
-        })
-        continue
+        deps.logger.debug(
+          "terminal camera: no analyzer bound for this capability",
+          {
+            tags: { deviceId },
+            meta: { capName },
+          },
+        );
+        continue;
       }
       await deps.api.deviceManager.setWrapperActive.mutate({
         deviceId,
         capName,
         wrapperAddonId,
         active: false,
-      })
-      deps.logger.info('terminal camera: analyzer switched off at its authority', {
-        tags: { deviceId },
-        meta: { capName, wrapperAddonId },
-      })
+      });
+      deps.logger.info(
+        "terminal camera: analyzer switched off at its authority",
+        {
+          tags: { deviceId },
+          meta: { capName, wrapperAddonId },
+        },
+      );
     } catch (err) {
-      failures.push(`${capName}: ${errMsg(err)}`)
-      deps.logger.error('terminal camera: could NOT switch an analyzer off', {
+      failures.push(`${capName}: ${errMsg(err)}`);
+      deps.logger.error("terminal camera: could NOT switch an analyzer off", {
         tags: { deviceId },
         meta: { capName, error: errMsg(err) },
-      })
+      });
     }
   }
   if (failures.length > 0)
     throw new Error(
-      `terminal camera ${deviceId}: could not switch off ${failures.length} analyzer(s) — it will run at full detection cost (${failures.join('; ')})`,
-    )
+      `terminal camera ${deviceId}: could not switch off ${failures.length} analyzer(s) — it will run at full detection cost (${failures.join("; ")})`,
+    );
 }

@@ -28,17 +28,21 @@ import {
   isSystemBucketName,
   NOTIFICATION_AUDIENCES,
   audienceTargetId,
-} from '@dominevo/types'
-import { bucketError } from './bucket-errors.js'
-import type { BucketImageService } from './bucket-image-service.js'
-import type { BucketPostStore } from './bucket-post-store.js'
-import type { BucketSendLimiter } from './bucket-send-limiter.js'
-import type { BucketStore } from './bucket-store.js'
+} from "@dominevo/types";
+import { bucketError } from "./bucket-errors.js";
+import type {
+  BucketImageCleared,
+  BucketImageService,
+  BucketImageUploadTicket,
+} from "./bucket-image-service.js";
+import type { BucketPostStore } from "./bucket-post-store.js";
+import type { BucketSendLimiter } from "./bucket-send-limiter.js";
+import type { BucketStore } from "./bucket-store.js";
 
 /** What a post reached: the totals and each person's outcome. */
 export interface BucketDelivery {
-  readonly summary: BucketSendSummary
-  readonly recipients: readonly BucketRecipientOutcome[]
+  readonly summary: BucketSendSummary;
+  readonly recipients: readonly BucketRecipientOutcome[];
 }
 
 /** What the service needs of the fan-out: one post to one bucket. */
@@ -46,30 +50,30 @@ export type BucketDeliver = (
   bucket: NotificationBucket,
   message: BucketMessage,
   sender: string,
-) => Promise<BucketDelivery>
+) => Promise<BucketDelivery>;
 
 /** A user of the hub as the grants and the dispatch re-check read them. */
 export interface BucketAccount {
-  readonly id: string
-  readonly isAdmin: boolean
-  readonly disabled: boolean
+  readonly id: string;
+  readonly isAdmin: boolean;
+  readonly disabled: boolean;
 }
 
 export interface BucketServicePorts {
-  readonly store: BucketStore
-  readonly posts: BucketPostStore
-  readonly deliver: BucketDeliver
+  readonly store: BucketStore;
+  readonly posts: BucketPostStore;
+  readonly deliver: BucketDeliver;
   /** One burst per notification bucket. */
-  readonly limiter: BucketSendLimiter
+  readonly limiter: BucketSendLimiter;
   /** One burst per sender, across every bucket. */
-  readonly senderLimiter: BucketSendLimiter
+  readonly senderLimiter: BucketSendLimiter;
   /** Every user of the hub. A read that fails fails the call. */
-  readonly users: () => Promise<readonly BucketAccount[]>
-  readonly now: () => number
-  readonly newId: () => string
-  readonly logger: IScopedLogger
+  readonly users: () => Promise<readonly BucketAccount[]>;
+  readonly now: () => number;
+  readonly newId: () => string;
+  readonly logger: IScopedLogger;
   /** The images of buckets and groups; absent, a bucket's image is neither set nor swept. */
-  readonly images?: BucketImageService
+  readonly images?: BucketImageService;
 }
 
 /** Grants without the owner, one per user, `manage` winning over `receive`. */
@@ -77,19 +81,22 @@ function tidyGrants(
   grants: readonly BucketGrant[],
   ownerUserId: string | null,
 ): readonly BucketGrant[] {
-  const byUser = new Map<string, BucketGrant>()
+  const byUser = new Map<string, BucketGrant>();
   for (const grant of grants) {
-    if (grant.userId === ownerUserId) continue
-    const kept = byUser.get(grant.userId)
-    if (kept === undefined || (kept.level === 'receive' && grant.level === 'manage')) {
-      byUser.set(grant.userId, grant)
+    if (grant.userId === ownerUserId) continue;
+    const kept = byUser.get(grant.userId);
+    if (
+      kept === undefined ||
+      (kept.level === "receive" && grant.level === "manage")
+    ) {
+      byUser.set(grant.userId, grant);
     }
   }
-  return [...byUser.values()]
+  return [...byUser.values()];
 }
 
 function personOf(caller: CapCaller): BucketPerson {
-  return { userId: caller.userId, isAdmin: caller.isAdmin }
+  return { userId: caller.userId, isAdmin: caller.isAdmin };
 }
 
 /**
@@ -100,27 +107,31 @@ function personOf(caller: CapCaller): BucketPerson {
 export class BucketService implements INotificationBucketsProvider {
   constructor(private readonly ports: BucketServicePorts) {}
 
-  async list(input: { readonly caller: CapCaller }): Promise<{ readonly buckets: BucketView[] }> {
-    const person = personOf(input.caller)
-    const states = await this.ports.store.statesOfUser(person.userId)
-    const buckets: BucketView[] = []
+  async list(input: {
+    readonly caller: CapCaller;
+  }): Promise<{ readonly buckets: BucketView[] }> {
+    const person = personOf(input.caller);
+    const states = await this.ports.store.statesOfUser(person.userId);
+    const buckets: BucketView[] = [];
     for (const bucket of await this.ports.store.list()) {
       // Reached, not merely manageable: an administrator manages every bucket but is not listed
       // another person's private one.
-      if (!bucketReaches(bucket, person)) continue
-      buckets.push(this.viewOf(bucket, person, states.get(bucket.id)))
+      if (!bucketReaches(bucket, person)) continue;
+      buckets.push(this.viewOf(bucket, person, states.get(bucket.id)));
     }
-    return { buckets }
+    return { buckets };
   }
 
-  async create(input: NotificationBucketCreateInput & { readonly caller: CapCaller }) {
-    const person = personOf(input.caller)
-    const grants = input.grants ?? []
-    this.assertEveryoneAllowed(grants, person, [])
-    await this.assertGrantUsers(grants)
-    await this.assertNameFree(input.name)
-    if (!person.isAdmin) await this.assertRoomToOwn(person.userId)
-    const now = this.ports.now()
+  async create(
+    input: NotificationBucketCreateInput & { readonly caller: CapCaller },
+  ): Promise<BucketView> {
+    const person = personOf(input.caller);
+    const grants = input.grants ?? [];
+    this.assertEveryoneAllowed(grants, person, []);
+    await this.assertGrantUsers(grants);
+    await this.assertNameFree(input.name);
+    if (!person.isAdmin) await this.assertRoomToOwn(person.userId);
+    const now = this.ports.now();
     const bucket: NotificationBucket = {
       id: this.ports.newId(),
       name: input.name,
@@ -131,31 +142,35 @@ export class BucketService implements INotificationBucketsProvider {
       grants: [...tidyGrants(grants, person.userId)],
       createdAt: now,
       updatedAt: now,
-    }
-    await this.ports.store.put(bucket)
-    this.ports.logger.info('notification bucket created', {
+    };
+    await this.ports.store.put(bucket);
+    this.ports.logger.info("notification bucket created", {
       meta: {
         bucketId: bucket.id,
         owner: bucket.ownerUserId,
         grants: bucket.grants.length,
       },
-    })
-    return this.viewOf(bucket, person, undefined)
+    });
+    return this.viewOf(bucket, person, undefined);
   }
 
-  async update(input: NotificationBucketUpdateInput & { readonly caller: CapCaller }) {
-    const person = personOf(input.caller)
-    const bucket = await this.managed(input.id, person)
-    if (bucket.system && input.grants !== undefined) throw bucketError('system-bucket')
+  async update(
+    input: NotificationBucketUpdateInput & { readonly caller: CapCaller },
+  ): Promise<BucketView> {
+    const person = personOf(input.caller);
+    const bucket = await this.managed(input.id, person);
+    if (bucket.system && input.grants !== undefined)
+      throw bucketError("system-bucket");
     if (input.grants !== undefined) {
       // A manage grantee posts and restyles the bucket; who it is shared with is the owner's.
       if (!person.isAdmin && bucket.ownerUserId !== person.userId) {
-        throw bucketError('grants-owner-only')
+        throw bucketError("grants-owner-only");
       }
-      this.assertEveryoneAllowed(input.grants, person, bucket.grants)
-      await this.assertGrantUsers(input.grants)
+      this.assertEveryoneAllowed(input.grants, person, bucket.grants);
+      await this.assertGrantUsers(input.grants);
     }
-    if (input.name !== undefined && !bucket.system) await this.assertNameFree(input.name)
+    if (input.name !== undefined && !bucket.system)
+      await this.assertNameFree(input.name);
     const next: NotificationBucket = {
       ...bucket,
       ...(input.name === undefined ? {} : { name: input.name }),
@@ -165,94 +180,117 @@ export class BucketService implements INotificationBucketsProvider {
         ? {}
         : { grants: [...tidyGrants(input.grants, bucket.ownerUserId)] }),
       updatedAt: this.ports.now(),
-    }
-    await this.ports.store.put(next)
-    const state = (await this.ports.store.statesOfUser(person.userId)).get(next.id)
-    return this.viewOf(next, person, state)
+    };
+    await this.ports.store.put(next);
+    const state = (await this.ports.store.statesOfUser(person.userId)).get(
+      next.id,
+    );
+    return this.viewOf(next, person, state);
   }
 
-  async delete(input: { readonly id: string; readonly caller: CapCaller }) {
-    const person = personOf(input.caller)
-    const bucket = await this.visible(input.id, person)
-    if (bucket.system) throw bucketError('system-bucket')
-    if (!person.isAdmin && bucket.ownerUserId !== person.userId) throw bucketError('not-allowed')
-    await this.ports.store.delete(bucket.id)
+  async delete(input: {
+    readonly id: string;
+    readonly caller: CapCaller;
+  }): Promise<{ readonly deleted: true }> {
+    const person = personOf(input.caller);
+    const bucket = await this.visible(input.id, person);
+    if (bucket.system) throw bucketError("system-bucket");
+    if (!person.isAdmin && bucket.ownerUserId !== person.userId)
+      throw bucketError("not-allowed");
+    await this.ports.store.delete(bucket.id);
     // The bucket's image goes with it unless another bucket or a group still shows it.
-    await this.ports.images?.sweep()
-    this.ports.limiter.forget(bucket.id)
-    this.ports.logger.info('notification bucket deleted', {
+    await this.ports.images?.sweep();
+    this.ports.limiter.forget(bucket.id);
+    this.ports.logger.info("notification bucket deleted", {
       meta: { bucketId: bucket.id, by: person.userId },
-    })
-    return { deleted: true as const }
+    });
+    return { deleted: true as const };
   }
 
   async requestImageUpload(input: {
-    readonly target: NotificationBucketImageTarget
-    readonly caller: CapCaller
-  }) {
-    return this.images().requestUpload(input)
+    readonly target: NotificationBucketImageTarget;
+    readonly caller: CapCaller;
+  }): Promise<BucketImageUploadTicket> {
+    return this.images().requestUpload(input);
   }
 
   async clearImage(input: {
-    readonly target: NotificationBucketImageTarget
-    readonly caller: CapCaller
-  }) {
-    return this.images().clear(input)
+    readonly target: NotificationBucketImageTarget;
+    readonly caller: CapCaller;
+  }): Promise<BucketImageCleared> {
+    return this.images().clear(input);
   }
 
-  async setMyState(input: NotificationBucketSetMyStateInput & { readonly caller: CapCaller }) {
-    const person = personOf(input.caller)
-    const bucket = await this.visible(input.id, person)
-    const previous = await this.ports.store.getState(bucket.id, person.userId)
-    const now = this.ports.now()
-    const mute = muteRequested(input)
-    if (mute?.mode === 'until' && (mute.until <= now || mute.until > now + BUCKET_MUTE_MAX_MS)) {
-      throw bucketError('invalid-mute')
+  async setMyState(
+    input: NotificationBucketSetMyStateInput & { readonly caller: CapCaller },
+  ): Promise<BucketView> {
+    const person = personOf(input.caller);
+    const bucket = await this.visible(input.id, person);
+    const previous = await this.ports.store.getState(bucket.id, person.userId);
+    const now = this.ports.now();
+    const mute = muteRequested(input);
+    if (
+      mute?.mode === "until" &&
+      (mute.until <= now || mute.until > now + BUCKET_MUTE_MAX_MS)
+    ) {
+      throw bucketError("invalid-mute");
     }
     const next: BucketUserState = {
       bucketId: bucket.id,
       userId: person.userId,
       ...muteFields(mute, previous),
       customName:
-        input.customName === undefined ? (previous?.customName ?? null) : input.customName,
-    }
-    await this.ports.store.putState(next)
-    return this.viewOf(bucket, person, next)
+        input.customName === undefined
+          ? (previous?.customName ?? null)
+          : input.customName,
+    };
+    await this.ports.store.putState(next);
+    return this.viewOf(bucket, person, next);
   }
 
   async sendMessage(input: {
-    readonly id: string
-    readonly message: BucketMessage
-    readonly caller: CapCaller
+    readonly id: string;
+    readonly message: BucketMessage;
+    readonly caller: CapCaller;
   }): Promise<BucketSendSummary> {
-    const person = personOf(input.caller)
-    const bucket = await this.managed(input.id, person)
-    const now = this.ports.now()
-    const sender = this.ports.senderLimiter.admit(person.userId, now)
+    const person = personOf(input.caller);
+    const bucket = await this.managed(input.id, person);
+    const now = this.ports.now();
+    const sender = this.ports.senderLimiter.admit(person.userId, now);
     if (!sender.allowed) {
-      this.ports.logger.warn('notification bucket post refused: the sender is rate limited', {
-        meta: {
-          bucketId: bucket.id,
-          by: person.userId,
-          retryAfterMs: sender.retryAfterMs,
+      this.ports.logger.warn(
+        "notification bucket post refused: the sender is rate limited",
+        {
+          meta: {
+            bucketId: bucket.id,
+            by: person.userId,
+            retryAfterMs: sender.retryAfterMs,
+          },
         },
-      })
-      throw bucketError('rate-limited', Math.ceil(sender.retryAfterMs / 1000))
+      );
+      throw bucketError("rate-limited", Math.ceil(sender.retryAfterMs / 1000));
     }
-    const admission = this.ports.limiter.admit(bucket.id, now)
+    const admission = this.ports.limiter.admit(bucket.id, now);
     if (!admission.allowed) {
-      this.ports.logger.warn('notification bucket post refused: rate limited', {
+      this.ports.logger.warn("notification bucket post refused: rate limited", {
         meta: {
           bucketId: bucket.id,
           by: person.userId,
           retryAfterMs: admission.retryAfterMs,
         },
-      })
-      throw bucketError('rate-limited', Math.ceil(admission.retryAfterMs / 1000))
+      });
+      throw bucketError(
+        "rate-limited",
+        Math.ceil(admission.retryAfterMs / 1000),
+      );
     }
-    const delivery = await this.ports.deliver(bucket, input.message, person.userId)
-    await this.record(bucket, input.message, person.userId, delivery)
-    return delivery.summary
+    const delivery = await this.ports.deliver(
+      bucket,
+      input.message,
+      person.userId,
+    );
+    await this.record(bucket, input.message, person.userId, delivery);
+    return delivery.summary;
   }
 
   /**
@@ -262,48 +300,52 @@ export class BucketService implements INotificationBucketsProvider {
    * disabled can address nothing (fail closed).
    */
   async usableBy(input: {
-    readonly userId?: string | undefined
-    readonly caller?: CapCaller | undefined
-  }) {
-    const person = await this.personFor(input.userId, input.caller)
-    if (person === null) return { bucketIds: [], targetIds: [] }
-    const ids: string[] = []
+    readonly userId?: string | undefined;
+    readonly caller?: CapCaller | undefined;
+  }): Promise<{ readonly bucketIds: string[]; readonly targetIds: string[] }> {
+    const person = await this.personFor(input.userId, input.caller);
+    if (person === null) return { bucketIds: [], targetIds: [] };
+    const ids: string[] = [];
     for (const bucket of await this.ports.store.list()) {
-      if (bucketManagedBy(bucket, person)) ids.push(bucket.id)
+      if (bucketManagedBy(bucket, person)) ids.push(bucket.id);
     }
     // The audiences are administrator-authored; everyone else addresses groups and themselves.
-    const audiences = person.isAdmin ? NOTIFICATION_AUDIENCES.map(audienceTargetId) : []
+    const audiences = person.isAdmin
+      ? NOTIFICATION_AUDIENCES.map(audienceTargetId)
+      : [];
     return {
       bucketIds: ids,
       targetIds: [...audiences, ...ids.map(bucketTargetId)],
-    }
+    };
   }
 
   /** The external posts the caller sent or received; an administrator's `all` is every post. */
   async history(input: {
-    readonly userId?: string | undefined
-    readonly all?: boolean | undefined
-    readonly since?: number | undefined
-    readonly until?: number | undefined
-    readonly limit: number
-    readonly caller?: CapCaller | undefined
+    readonly userId?: string | undefined;
+    readonly all?: boolean | undefined;
+    readonly since?: number | undefined;
+    readonly until?: number | undefined;
+    readonly limit: number;
+    readonly caller?: CapCaller | undefined;
   }): Promise<{ readonly posts: BucketPostView[] }> {
-    const mayAskForAll = input.caller === undefined || input.caller.isAdmin
+    const mayAskForAll = input.caller === undefined || input.caller.isAdmin;
     const query = {
       since: input.since,
       until: input.until,
       limit: input.limit,
-    }
+    };
     if (input.all === true && mayAskForAll) {
       return {
-        posts: [...(await this.ports.posts.read({ kind: 'everyone' }, query))],
-      }
+        posts: [...(await this.ports.posts.read({ kind: "everyone" }, query))],
+      };
     }
-    const person = await this.personFor(input.userId, input.caller)
-    if (person === null) return { posts: [] }
+    const person = await this.personFor(input.userId, input.caller);
+    if (person === null) return { posts: [] };
     return {
-      posts: [...(await this.ports.posts.read({ kind: 'person', person }, query))],
-    }
+      posts: [
+        ...(await this.ports.posts.read({ kind: "person", person }, query)),
+      ],
+    };
   }
 
   /** The person a call is about, or null when the user is unknown or disabled. */
@@ -315,19 +357,24 @@ export class BucketService implements INotificationBucketsProvider {
       caller !== undefined &&
       (!caller.isAdmin || userId === undefined || userId === caller.userId)
     ) {
-      return personOf(caller)
+      return personOf(caller);
     }
     // In-process, or an administrator naming another user: that user as the hub knows them.
-    const named = userId
-    if (named === undefined || named === '') return null
-    const account = (await this.ports.users()).find((user) => user.id === named)
+    const named = userId;
+    if (named === undefined || named === "") return null;
+    const account = (await this.ports.users()).find(
+      (user) => user.id === named,
+    );
     if (account === undefined || account.disabled) {
-      this.ports.logger.warn('notification buckets: the user is unknown or disabled', {
-        meta: { userId: named },
-      })
-      return null
+      this.ports.logger.warn(
+        "notification buckets: the user is unknown or disabled",
+        {
+          meta: { userId: named },
+        },
+      );
+      return null;
     }
-    return { userId: account.id, isAdmin: account.isAdmin }
+    return { userId: account.id, isAdmin: account.isAdmin };
   }
 
   /** A post that went out is kept for the history; a failure to keep it never undoes the send. */
@@ -348,14 +395,17 @@ export class BucketService implements INotificationBucketsProvider {
         priority: message.priority ?? 3,
         createdAt: this.ports.now(),
         recipients: [...delivery.recipients],
-      })
+      });
     } catch (err: unknown) {
-      this.ports.logger.warn('notification bucket post delivered but not kept in the history', {
-        meta: {
-          bucketId: bucket.id,
-          error: err instanceof Error ? err.message : String(err),
+      this.ports.logger.warn(
+        "notification bucket post delivered but not kept in the history",
+        {
+          meta: {
+            bucketId: bucket.id,
+            error: err instanceof Error ? err.message : String(err),
+          },
         },
-      })
+      );
     }
   }
 
@@ -365,22 +415,24 @@ export class BucketService implements INotificationBucketsProvider {
     person: BucketPerson,
     existing: readonly BucketGrant[],
   ): void {
-    if (person.isAdmin) return
+    if (person.isAdmin) return;
     for (const grant of grants) {
-      if (grant.userId !== BUCKET_EVERY_USER) continue
+      if (grant.userId !== BUCKET_EVERY_USER) continue;
       const kept = existing.some(
         (old) => old.userId === BUCKET_EVERY_USER && old.level === grant.level,
-      )
-      if (!kept) throw bucketError('everyone-admin-only')
+      );
+      if (!kept) throw bucketError("everyone-admin-only");
     }
   }
 
-  private async assertGrantUsers(grants: readonly BucketGrant[]): Promise<void> {
-    const named = grants.filter((grant) => grant.userId !== BUCKET_EVERY_USER)
-    if (named.length === 0) return
-    const known = new Set((await this.ports.users()).map((user) => user.id))
+  private async assertGrantUsers(
+    grants: readonly BucketGrant[],
+  ): Promise<void> {
+    const named = grants.filter((grant) => grant.userId !== BUCKET_EVERY_USER);
+    if (named.length === 0) return;
+    const known = new Set((await this.ports.users()).map((user) => user.id));
     for (const grant of named) {
-      if (!known.has(grant.userId)) throw bucketError('unknown-user')
+      if (!known.has(grant.userId)) throw bucketError("unknown-user");
     }
   }
 
@@ -388,17 +440,17 @@ export class BucketService implements INotificationBucketsProvider {
   private async assertNameFree(name: string): Promise<void> {
     const systemNames = (await this.ports.store.list())
       .filter((bucket) => bucket.system)
-      .map((bucket) => bucket.name)
+      .map((bucket) => bucket.name);
     if (isSystemBucketName(name, [...SYSTEM_BUCKET_NAMES, ...systemNames])) {
-      throw bucketError('name-reserved')
+      throw bucketError("name-reserved");
     }
   }
 
   private async assertRoomToOwn(userId: string): Promise<void> {
     const owned = (await this.ports.store.list()).filter(
       (bucket) => bucket.ownerUserId === userId,
-    ).length
-    if (owned >= BUCKET_MAX_PER_OWNER) throw bucketError('too-many-buckets')
+    ).length;
+    if (owned >= BUCKET_MAX_PER_OWNER) throw bucketError("too-many-buckets");
   }
 
   /**
@@ -410,65 +462,80 @@ export class BucketService implements INotificationBucketsProvider {
     person: BucketPerson,
     state: BucketUserState | undefined,
   ): BucketView {
-    const canManage = bucketManagedBy(bucket, person)
-    const mute = muteAt(state, this.ports.now())
+    const canManage = bucketManagedBy(bucket, person);
+    const mute = muteAt(state, this.ports.now());
     return {
       ...bucket,
       grants: canManage
         ? bucket.grants
         : bucket.grants.filter(
-            (grant) => grant.userId === person.userId || grant.userId === BUCKET_EVERY_USER,
+            (grant) =>
+              grant.userId === person.userId ||
+              grant.userId === BUCKET_EVERY_USER,
           ),
       muted: mute.muted,
       mutedUntil: mute.until,
       customName: state?.customName ?? null,
       canManage,
-    }
+    };
   }
 
   private images(): BucketImageService {
-    const images = this.ports.images
-    if (images === undefined) throw new Error('notification buckets: no image store is wired')
-    return images
+    const images = this.ports.images;
+    if (images === undefined)
+      throw new Error("notification buckets: no image store is wired");
+    return images;
   }
 
   /** The bucket, or `not-found` when it does not exist or the caller can neither receive nor manage it. */
-  private async visible(id: string, person: BucketPerson): Promise<NotificationBucket> {
-    const bucket = await this.ports.store.get(id)
-    if (bucket === null || !bucketVisibleTo(bucket, person)) throw bucketError('not-found')
-    return bucket
+  private async visible(
+    id: string,
+    person: BucketPerson,
+  ): Promise<NotificationBucket> {
+    const bucket = await this.ports.store.get(id);
+    if (bucket === null || !bucketVisibleTo(bucket, person))
+      throw bucketError("not-found");
+    return bucket;
   }
 
-  private async managed(id: string, person: BucketPerson): Promise<NotificationBucket> {
-    const bucket = await this.visible(id, person)
-    if (!bucketManagedBy(bucket, person)) throw bucketError('not-allowed')
-    return bucket
+  private async managed(
+    id: string,
+    person: BucketPerson,
+  ): Promise<NotificationBucket> {
+    const bucket = await this.visible(id, person);
+    if (!bucketManagedBy(bucket, person)) throw bucketError("not-allowed");
+    return bucket;
   }
 }
 
 /** A mute set further ahead than this is refused: a snooze, not a second `forever`. */
-const BUCKET_MUTE_MAX_MS = 366 * 24 * 60 * 60 * 1000
+const BUCKET_MUTE_MAX_MS = 366 * 24 * 60 * 60 * 1000;
 
 /** What the call asks of the mute: `mute` wins over the legacy `muted` flag; undefined keeps it. */
-function muteRequested(input: NotificationBucketSetMyStateInput): MuteInput | undefined {
-  if (input.mute !== undefined) return input.mute
-  if (input.muted === undefined) return undefined
-  return { mode: input.muted ? 'forever' : 'off' }
+function muteRequested(
+  input: NotificationBucketSetMyStateInput,
+): MuteInput | undefined {
+  if (input.mute !== undefined) return input.mute;
+  if (input.muted === undefined) return undefined;
+  return { mode: input.muted ? "forever" : "off" };
 }
 
 /** The mute columns of the row to write: the request, or the previous row untouched. */
 function muteFields(
   mute: MuteInput | undefined,
   previous: BucketUserState | null | undefined,
-): Pick<BucketUserState, 'muted' | 'mutedUntil'> {
+): Pick<BucketUserState, "muted" | "mutedUntil"> {
   switch (mute?.mode) {
-    case 'off':
-      return { muted: false, mutedUntil: null }
-    case 'forever':
-      return { muted: true, mutedUntil: null }
-    case 'until':
-      return { muted: true, mutedUntil: mute.until }
+    case "off":
+      return { muted: false, mutedUntil: null };
+    case "forever":
+      return { muted: true, mutedUntil: null };
+    case "until":
+      return { muted: true, mutedUntil: mute.until };
     case undefined:
-      return { muted: previous?.muted ?? false, mutedUntil: previous?.mutedUntil ?? null }
+      return {
+        muted: previous?.muted ?? false,
+        mutedUntil: previous?.mutedUntil ?? null,
+      };
   }
 }
