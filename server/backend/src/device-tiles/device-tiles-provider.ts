@@ -111,6 +111,13 @@ function containersOf(visible: readonly SectionDevice[]): readonly FoldedContain
     })
 }
 
+/** The child a container's row stands in with; the row keeps the container's name and icon. */
+interface StandIn {
+  readonly childId: number
+  readonly name: string | undefined
+  readonly icon: IconKey | undefined
+}
+
 /** A container as listed, with the room it sits in (its own, else its primary child's, else a child's). */
 interface FoldedContainer {
   readonly tile: TileContainer
@@ -319,8 +326,8 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     ids: readonly number[],
     subject: LinkedSubject,
     userId: string,
-  ): Promise<ReadonlyMap<number, number>> => {
-    const out = new Map<number, number>()
+  ): Promise<ReadonlyMap<number, StandIn>> => {
+    const out = new Map<number, StandIn>()
     if (ids.length === 0) return out
     try {
       const list = deps.deviceList()
@@ -335,8 +342,13 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         (d) => !d.disabled && d.display?.hidden !== true && mayView(subject, userId, d.id),
       )
       for (const c of containersOf(seen)) {
-        if (containerIds.includes(c.tile.id) && c.tile.primaryChildId !== null)
-          out.set(c.tile.id, c.tile.primaryChildId)
+        if (!containerIds.includes(c.tile.id) || c.tile.primaryChildId === null) continue
+        const own = everything.find((d) => d.id === c.tile.id)
+        out.set(c.tile.id, {
+          childId: c.tile.primaryChildId,
+          name: own?.name,
+          icon: iconOverrideOf(own?.display?.icon),
+        })
       }
     } catch (err) {
       // Once, not per id: which ids are containers is what could not be read.
@@ -367,8 +379,10 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     // child as its authority. The child must itself be visible; no resolvable primary keeps
     // the container's own tile.
     const standIn = await primaryChildrenOf(visible, subject, userId)
-    const targets = visible.map((id) => standIn.get(id) ?? id)
-    const overrides = await Promise.all(targets.map((id) => iconOverrideFor(id)))
+    const targets = visible.map((id) => standIn.get(id)?.childId ?? id)
+    const overrides = await Promise.all(
+      targets.map((id, i) => standIn.get(visible[i] ?? -1)?.icon ?? iconOverrideFor(id)),
+    )
     const items: TileRequest[] = targets.map((id, i) => {
       const iconOverride = overrides[i]
       return {
@@ -378,7 +392,12 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         ...(iconOverride === undefined ? {} : { iconOverride }),
       }
     })
-    const read = await tilesOf(items, input.locale, subject)
+    const raw = await tilesOf(items, input.locale, subject)
+    // The row keeps the CONTAINER's name; state, controls and authority are the child's.
+    const read = raw.map((tile, i) => {
+      const name = standIn.get(visible[i] ?? -1)?.name
+      return tile !== null && name !== undefined ? { ...tile, name } : tile
+    })
     const byId = new Map<number, DeviceTile | null>()
     visible.forEach((id, i) => byId.set(id, read[i] ?? null))
     const tiles = input.deviceIds.map((id) => byId.get(id) ?? null)

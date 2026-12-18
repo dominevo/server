@@ -860,6 +860,8 @@ describe('listSections — containers (planning#1361)', () => {
     expect(heroItems[0]?.map((i) => i.deviceId)).toEqual([AC_CLIMATE])
     expect(r.tiles).toHaveLength(1)
     expect(r.tiles[0]?.authority).toBe(AC_CLIMATE)
+    // The row is the container's: its name, not the child's.
+    expect(r.tiles[0]?.name).toBe('Air conditioner')
   })
 
   it('a child the caller may not see is not folded into a container it cannot see', async () => {

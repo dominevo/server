@@ -116,7 +116,7 @@ export interface SectionDevice {
   readonly disabled: boolean
   /** The area the device sits in; `null`/absent = unassigned. */
   readonly areaId?: string | null | undefined
-  readonly display?: { readonly hidden?: boolean } | undefined
+  readonly display?: { readonly hidden?: boolean; readonly icon?: string } | undefined
   /** The `DeviceType`; a `container` groups its children. Columns the slim listing carries. */
   readonly type?: string | undefined
   readonly parentDeviceId?: number | null | undefined
