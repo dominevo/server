@@ -300,6 +300,7 @@ describe('customize declaration guard', () => {
       'fan-presets',
       'heat-pump-status',
       'lock-control',
+      'media-player-commands',
       'motion',
       'power-meter',
       'power-source',
