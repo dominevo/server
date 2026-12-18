@@ -2,22 +2,23 @@ import tls from 'node:tls'
 import type { IScopedLogger } from '@dominevo/types'
 import { CastFrameDecoder, encodeCastFrame } from './framing.js'
 import {
+  type CastApplication,
+  type CastAppSession,
+  type CastInbound,
   CastInboundSchema,
-  UnrecognisedReplySchema,
+  type CastLoadRequest,
   CastPlayerStateSchema,
+  type CastReceiverSnapshot,
   DEFAULT_MEDIA_RECEIVER_APP_ID,
+  isIdleScreenApp,
+  type MediaStatusEntry,
   NS_CONNECTION,
   NS_HEARTBEAT,
   NS_MEDIA,
   NS_RECEIVER,
   PLATFORM_RECEIVER_ID,
   SENDER_ID,
-  type CastApplication,
-  type CastAppSession,
-  type CastInbound,
-  type CastLoadRequest,
-  type CastReceiverSnapshot,
-  type MediaStatusEntry,
+  UnrecognisedReplySchema,
 } from './messages.js'
 
 export const HEARTBEAT_INTERVAL_MS = 5_000
@@ -124,6 +125,7 @@ export class CastConnection {
   private lastHeardAt = 0
   private finished = false
   private session: CastAppSession | null = null
+  private lastShownAppId: string | undefined = undefined
   private receiver: ReceiverState = { appId: null, sessionId: null, volume: null, muted: null }
   private media: MediaState | null = null
 
@@ -383,7 +385,8 @@ export class CastConnection {
    */
   private nextMedia(entry: MediaStatusEntry | undefined): MediaState | null {
     if (entry === undefined) return null
-    const known = this.media?.mediaSessionId === entry.mediaSessionId ? this.media.entry.media : undefined
+    const known =
+      this.media?.mediaSessionId === entry.mediaSessionId ? this.media.entry.media : undefined
     return {
       mediaSessionId: entry.mediaSessionId,
       entry: entry.media === undefined && known !== undefined ? { ...entry, media: known } : entry,
@@ -411,17 +414,20 @@ export class CastConnection {
     this.session = { appId: app.appId, sessionId: app.sessionId, transportId: app.transportId }
     this.mediaPending = true
     this.send(NS_CONNECTION, app.transportId, { type: 'CONNECT' })
-    this.request(NS_MEDIA, app.transportId, { type: 'GET_STATUS' }, (msg) => msg.type === 'MEDIA_STATUS').catch(
-      (err: unknown) => {
-        if (this.finished) return
-        this.logger.warn('cast media status not answered after adopting the app', {
-          tags: { deviceId: this.deviceId },
-          meta: { err: err instanceof Error ? err.message : String(err) },
-        })
-        this.mediaPending = false
-        this.emitSnapshot()
-      },
-    )
+    this.request(
+      NS_MEDIA,
+      app.transportId,
+      { type: 'GET_STATUS' },
+      (msg) => msg.type === 'MEDIA_STATUS',
+    ).catch((err: unknown) => {
+      if (this.finished) return
+      this.logger.warn('cast media status not answered after adopting the app', {
+        tags: { deviceId: this.deviceId },
+        meta: { err: err instanceof Error ? err.message : String(err) },
+      })
+      this.mediaPending = false
+      this.emitSnapshot()
+    })
   }
 
   /** A CLOSE from the platform ends the connection; one from the running app only ends that app. */
@@ -463,9 +469,22 @@ export class CastConnection {
   }
 
   private applyReceiverStatus(msg: Extract<CastInbound, { type: 'RECEIVER_STATUS' }>): void {
-    const apps = msg.status.applications
-    if (apps !== undefined) {
+    const reported = msg.status.applications
+    if (reported !== undefined) {
+      const apps = reported.filter((a) => !isIdleScreenApp(a))
       const first = apps[0]
+      const shown = reported[0]
+      if (shown?.appId !== this.lastShownAppId) {
+        this.lastShownAppId = shown?.appId
+        this.logger.debug('cast receiver app changed', {
+          tags: { deviceId: this.deviceId },
+          meta: {
+            appId: shown?.appId ?? null,
+            displayName: shown?.displayName ?? null,
+            isIdleScreen: shown?.isIdleScreen ?? null,
+          },
+        })
+      }
       this.receiver = {
         ...this.receiver,
         appId: first?.appId ?? null,
@@ -477,7 +496,8 @@ export class CastConnection {
         this.mediaPending = false
       }
       const stock = apps.find((a) => a.appId === DEFAULT_MEDIA_RECEIVER_APP_ID)
-      if (this.session === null && !this.launching && stock !== undefined) this.adoptRunningApp(stock)
+      if (this.session === null && !this.launching && stock !== undefined)
+        this.adoptRunningApp(stock)
     }
     const vol = msg.status.volume
     if (vol) {
@@ -525,7 +545,8 @@ export class CastConnection {
       playerState: state.success ? state.data : null,
       idleReason: entry?.idleReason ?? null,
       currentTimeMs: entry?.currentTime !== undefined ? Math.round(entry.currentTime * 1000) : null,
-      positionReportedAtMs: entry?.currentTime !== undefined ? (this.media?.positionReportedAt ?? null) : null,
+      positionReportedAtMs:
+        entry?.currentTime !== undefined ? (this.media?.positionReportedAt ?? null) : null,
       mediaPending: this.mediaPending,
       durationMs:
         entry?.media?.duration !== undefined ? Math.round(entry.media.duration * 1000) : null,

@@ -3,11 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CastConnection, type CastTransport } from '../cast/connection.js'
 import { CastFrameDecoder, encodeCastFrame } from '../cast/framing.js'
 import {
+  type CastReceiverSnapshot,
   NS_CONNECTION,
   NS_HEARTBEAT,
   NS_MEDIA,
   NS_RECEIVER,
-  type CastReceiverSnapshot,
 } from '../cast/messages.js'
 
 interface Sent {
@@ -362,6 +362,49 @@ describe('CastConnection', () => {
     vi.advanceTimersByTime(10_000)
     expect(gone).toHaveBeenCalledTimes(1)
     expect(t.closed).toBe(true)
+  })
+
+  describe('idle screen', () => {
+    const status = (app: Record<string, unknown>) => ({
+      type: 'RECEIVER_STATUS',
+      status: { applications: [app] },
+    })
+    const lastApp = (c: CastConnection, t: FakeTransport, app: Record<string, unknown>) => {
+      const seen: CastReceiverSnapshot[] = []
+      c.onStatus((s) => seen.push(s))
+      t.receive(NS_RECEIVER, status(app))
+      return seen.at(-1)
+    }
+
+    it('an application flagged isIdleScreen is no running app', () => {
+      c.connect()
+      const snap = lastApp(c, t, {
+        appId: 'E8C28D3C',
+        sessionId: 's-idle',
+        transportId: 'web-1',
+        isIdleScreen: true,
+        displayName: 'Backdrop',
+      })
+      expect(snap).toMatchObject({ appId: null, sessionId: null })
+    })
+
+    it('the Backdrop app is idle even when the flag is absent', () => {
+      c.connect()
+      const snap = lastApp(c, t, { appId: 'E8C28D3C', sessionId: 's-idle', transportId: 'web-1' })
+      expect(snap).toMatchObject({ appId: null, sessionId: null })
+    })
+
+    it('a real other app is still reported', () => {
+      c.connect()
+      const snap = lastApp(c, t, {
+        appId: 'ABCD1234',
+        sessionId: 's-x',
+        transportId: 'web-2',
+        isIdleScreen: false,
+        displayName: 'Other',
+      })
+      expect(snap).toMatchObject({ appId: 'ABCD1234', sessionId: 's-x' })
+    })
   })
 
   it('a CLOSE from the app clears the session and keeps the connection', async () => {

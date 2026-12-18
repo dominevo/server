@@ -12,6 +12,18 @@ export const PLATFORM_RECEIVER_ID = 'receiver-0'
 /** The stock media receiver app every cast device carries. */
 export const DEFAULT_MEDIA_RECEIVER_APP_ID = 'CC1AD845'
 
+/**
+ * The Backdrop app a receiver shows when nothing is cast. Receivers normally flag it with
+ * `isIdleScreen`; this id covers a firmware that leaves the flag out, so the idle screen is
+ * never mistaken for foreign playback.
+ */
+export const IDLE_SCREEN_APP_ID = 'E8C28D3C'
+
+/** An idle screen is the receiver's resting state, not an app that is running. */
+export function isIdleScreenApp(app: CastApplication): boolean {
+  return app.isIdleScreen ?? app.appId === IDLE_SCREEN_APP_ID
+}
+
 export const CastPlayerStateSchema = z.enum(['IDLE', 'PLAYING', 'PAUSED', 'BUFFERING'])
 export type CastPlayerState = z.infer<typeof CastPlayerStateSchema>
 
@@ -19,6 +31,9 @@ const CastApplicationSchema = z.object({
   appId: z.string(),
   sessionId: z.string(),
   transportId: z.string(),
+  /** True when the receiver says this app is its idle screen, not something playing. */
+  isIdleScreen: z.boolean().optional(),
+  displayName: z.string().optional(),
 })
 export type CastApplication = z.infer<typeof CastApplicationSchema>
 
