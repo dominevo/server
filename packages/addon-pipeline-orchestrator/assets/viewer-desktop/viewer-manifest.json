@@ -1,5 +1,5 @@
 {
-  "version": "0.1.155",
+  "version": "0.1.156",
   "bridgeContract": 1,
   "files": [
     {
@@ -78,9 +78,9 @@
       "sha256": "80ab81037e14cdfceac49b50720fe62322db049eb546cff8090bf6f9f9a81c6d"
     },
     {
-      "path": "_expo/static/js/web/__common-825d2bbb30eeefcb5fd4eaeff5618f54.js",
-      "size": 16716778,
-      "sha256": "c7720c715487240340b02edc51d70ce7ff81165a6b2441c717671c4ea9cefffb"
+      "path": "_expo/static/js/web/__common-8839a5165174dfbc260fb73fb33b083f.js",
+      "size": 16775347,
+      "sha256": "6771cdd1c2da8b03be368c93b2652a232634198cacd2b6fa21e8c003c8a313a1"
     },
     {
       "path": "_expo/static/js/web/__expo-metro-runtime-ed4c1cfa6193d76fc294130e42bd1916.js",
@@ -233,14 +233,14 @@
       "sha256": "b21b2bae83c83ad58218275d5b5e862ce1e2d3e768407e4d61ac80eeea475232"
     },
     {
-      "path": "_expo/static/js/web/index-a948a65dd7115be848030a0fc9156b86.js",
-      "size": 1262657,
-      "sha256": "cc9c549da89dbe7890d78a0b4aa28f04f9a4cd24adf834d92306d666f9f0d32d"
-    },
-    {
       "path": "_expo/static/js/web/index-c6f9c58f10b75d370c6b063b9d2a8d56.js",
       "size": 46707,
       "sha256": "dd3b7c8137843ce5e19e5d139a8ded816320fbecc1e3e9d1769093b83f46b947"
+    },
+    {
+      "path": "_expo/static/js/web/index-dffe96e4b15251222d8149dea221a03a.js",
+      "size": 1262657,
+      "sha256": "5428e8b0f7dbf03f0d9074c8505ad385001b1c04a960a52cb5029568720769c5"
     },
     {
       "path": "_expo/static/js/web/index-e5ce0fbb9002b2983b6fdeb64a7e6388.js",
@@ -548,39 +548,39 @@
       "sha256": "efc79da3c4c97dfb1571bff6202958ab0529c5aa31e8392600578b3e359d1447"
     },
     {
-      "path": "embed/assets/GeoPointPicker-DV_pEvIG-d8p_ZPpU.js",
+      "path": "embed/assets/GeoPointPicker-DV_pEvIG-1E5reSdd.js",
       "size": 157824,
-      "sha256": "b54d47c4e72e5bd984865283d92a034331760565acedb3c30a010ef487347cce"
+      "sha256": "5a8f5eeec5e33902860fce01214764528f8b063aaaeb199356c12171de4eb505"
     },
     {
-      "path": "embed/assets/MaskShapeCanvas-B_7Wy1Dx-rQttmGh5.js",
+      "path": "embed/assets/MaskShapeCanvas-B_7Wy1Dx-BJG2sVA6.js",
       "size": 351971,
-      "sha256": "b3d232ef142a2fb68bb72bbfdaf5b5415456a51790d2b48067070418d43e03ca"
+      "sha256": "39e5212c5557f839d365f6867b92fd0820582adc5ad5acd1ece94d47eb32d156"
     },
     {
-      "path": "embed/assets/MotionZonesSettings-D8z7GbcS-CgbOv9Ck.js",
+      "path": "embed/assets/MotionZonesSettings-D8z7GbcS-ChR3Zi-x.js",
       "size": 6776,
-      "sha256": "8311251b56a2f96fd936f5e49b94f4e79603a6085e6b6013c940e4c9545b02ab"
+      "sha256": "528f8b71d7135c30c1a5e586904d320c0df7210ff8d38750f028102ed00ec5c3"
     },
     {
-      "path": "embed/assets/PrivacyMaskSettings-C7tx4n-T-80GhB3_L.js",
+      "path": "embed/assets/PrivacyMaskSettings-C7tx4n-T-9ldzITvh.js",
       "size": 10522,
-      "sha256": "f437380d759f2bf27d306077665d68cbe683cd08c7e25cb4faccdddbe7283b8a"
+      "sha256": "dede91b312e162826e629e0b5b17874cba6ef101587570fab57606f6636741d9"
     },
     {
-      "path": "embed/assets/SceneMonitorEditor-IrOhqvKZ-yOr3uyai.js",
+      "path": "embed/assets/SceneMonitorEditor-IrOhqvKZ-DUp6BLCF.js",
       "size": 24926,
-      "sha256": "250170544ad5d4e5694a993e51e6907a7893c907d0970b12ac2f331b1ad50561"
+      "sha256": "db0da0cc9e316ea14b557e75623a1cf8f885f42864097ae6091d66c023123f4a"
     },
     {
-      "path": "embed/assets/icons-57PKgsjh-z48e7F4L.js",
+      "path": "embed/assets/icons-57PKgsjh-BV1pwSXF.js",
       "size": 427589,
-      "sha256": "4d6d4d1866177c576b180c7337dd6c0e64906a02b20a2038997dcbb6b68d03ae"
+      "sha256": "ffc06c88a5140bec6f3979b6e3ed3125b703741965261ca3b7636711d558b71e"
     },
     {
-      "path": "embed/assets/index-CHQuMU02.js",
-      "size": 3143145,
-      "sha256": "0245d9093acb31008b18da20f3d7ce21ec9f0b286f51c39adfd279b56b416b6f"
+      "path": "embed/assets/index-BbuZEuxx.js",
+      "size": 3161441,
+      "sha256": "99e1e6f90ee47bd67770146ee80a5b41b30f85ef02c34790ae91ca0013e004dd"
     },
     {
       "path": "embed/assets/index-CQAGIxhG.css",
@@ -588,9 +588,9 @@
       "sha256": "d01ff27b95212392e19e519c85183e97458d5eaddca7a060165dfe351c48750e"
     },
     {
-      "path": "embed/assets/mic-off-C2VTYr91-BwUjQhpn.js",
+      "path": "embed/assets/mic-off-C2VTYr91-CwN2lgQr.js",
       "size": 564,
-      "sha256": "8a4c67a4204890769f5b0bbf9996a72b7b38b7f5aab55c05587eb23935f58938"
+      "sha256": "e6a218f1ff65f50cc19447c1f9e77b1ad2f15b4eac9babd8fa9fc59b3d5b6ccc"
     },
     {
       "path": "embed/assets/uPlot.esm-p4NcFykc-BoAdSa_0.js",
@@ -600,7 +600,7 @@
     {
       "path": "embed/index.html",
       "size": 399,
-      "sha256": "ca3610cf94c122ddda5b62a1577187d069617de73b9f2a0ca74aee86c244a1c6"
+      "sha256": "3a0000ce72694766db8b06afcfbd463f1ea6b16d61387024dcd7c8c210753e37"
     },
     {
       "path": "favicon.ico",
@@ -665,7 +665,7 @@
     {
       "path": "index.html",
       "size": 4426,
-      "sha256": "2dd9dc42d5fab081932a73a6d7992a34fb060d0b6b85f394d1e9c70eae959cde"
+      "sha256": "46a437f4849639611e2154a8bf1595b8e222f08530bb1f13784bb56afbf92e88"
     },
     {
       "path": "index.template.html",
@@ -690,7 +690,7 @@
     {
       "path": "native-release.json",
       "size": 181,
-      "sha256": "cf5f5beb0e449cbf6ca51e2bf205ab4af7a2988dc1af30894448e30abf808a81"
+      "sha256": "3ac2c910fe03f9c6c6d4708e91a36023b5b27bbb1846e351714b60f0b5c1c7bf"
     }
   ]
 }
