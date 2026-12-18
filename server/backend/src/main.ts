@@ -55,6 +55,7 @@ import {
   type IHeroLayoutProvider,
   type IDeviceManagerProvider,
   type ILocalNetworkProvider,
+  type INotificationGroupsProvider,
   type IUserManagementProvider,
   normalizeTokenScopes,
 } from '@dominevo/types'
@@ -71,6 +72,7 @@ import { registerAuthWhoamiRoute } from './api/auth-whoami'
 import { remainingSeconds, verifyPersonSession } from './auth/person-session.js'
 import { registerBackupDownloadRoute } from './api/backup-download.js'
 import { registerLogsExportRoute } from './api/logs-export-route.js'
+import { registerNotifyRoute } from './api/notify-route.js'
 import { buildSettingsStoreGateway } from './api/core/cap-providers'
 import { LoggingSettingsService } from './api/core/logging-settings'
 import { RequestCensusService } from './api/core/request-census-settings'
@@ -1446,6 +1448,18 @@ async function bootstrap() {
       registry: capabilityRegistry,
       tail: app.get(LoggingService),
       logger: app.get(LoggingService).createLogger('logs-export'),
+    })
+
+    // POST /api/notify — an outside sender posts into a notifier group, with a scoped token or a
+    // group's magic code (planning#1259 S2.5). The code path is charged to the public-plane
+    // failure bucket per client address.
+    registerNotifyRoute(fastify, {
+      verifier: hubVerifier,
+      groups: () =>
+        capabilityRegistry.getSingleton<INotificationGroupsProvider>('notification-groups') ?? null,
+      limiter: publicPlaneLimiter,
+      clientOf: (request) => clientKeyFromRequest(request, authNetwork),
+      logger: app.get(LoggingService).createLogger('notify-route'),
     })
 
     // POST /api/auth/session — upgrade a tRPC-issued JWT to a browser cookie.

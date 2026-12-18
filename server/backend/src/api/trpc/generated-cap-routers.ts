@@ -11800,6 +11800,33 @@ export function createCapRouter_notificationGroups(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.history(methodInput as any)
       }),
+    revealMagicCode: protectedProcedure
+      .input(notificationGroupsCapability.methods.revealMagicCode.input.loose())
+      .output(notificationGroupsCapability.methods.revealMagicCode.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-groups', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.revealMagicCode(methodInput as any)
+      }),
+    rotateMagicCode: protectedProcedure
+      .input(notificationGroupsCapability.methods.rotateMagicCode.input.loose())
+      .output(notificationGroupsCapability.methods.rotateMagicCode.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-groups', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.rotateMagicCode(methodInput as any)
+      }),
+    revokeMagicCode: protectedProcedure
+      .input(notificationGroupsCapability.methods.revokeMagicCode.input.loose())
+      .output(notificationGroupsCapability.methods.revokeMagicCode.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-groups', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.revokeMagicCode(methodInput as any)
+      }),
     presets: protectedProcedure
       .input(notificationGroupsCapability.methods.presets.input.loose())
       .output(notificationGroupsCapability.methods.presets.output)

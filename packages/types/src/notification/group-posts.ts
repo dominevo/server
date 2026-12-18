@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { ArtifactRefusalSchema, ArtifactRowSchema } from '../artifacts/artifact.js'
+import { ArtifactIdSchema, ArtifactRefusalSchema, ArtifactRowSchema } from '../artifacts/artifact.js'
 import { BucketGlyphSchema, BucketMessageSchema } from './buckets.js'
 import { GroupImageSchema } from './notifier-group.js'
 
@@ -9,8 +9,14 @@ import { GroupImageSchema } from './notifier-group.js'
  * policies. These are the shapes the `notification-groups` cap and the core notifier share.
  */
 
-/** What a sender posts: the same message a bucket takes (title, body, priority, https click link). */
-export const GroupMessageSchema = BucketMessageSchema
+/**
+ * What a sender posts: the same message a bucket takes (title, body, priority, https click link),
+ * and optionally an image the hub fetches ONCE from a public https address (`imageUrl`, planning#1259
+ * S2.5). The address is judged by the artifact store's import, never here: one list of refusals.
+ */
+export const GroupMessageSchema = BucketMessageSchema.extend({
+  imageUrl: z.string().min(1).max(2048).optional(),
+})
 export type GroupMessage = z.infer<typeof GroupMessageSchema>
 
 /** How many members one post reached, and how many were left out or are still running. */
@@ -33,6 +39,18 @@ export const GroupPostMemberOutcomeSchema = z.object({
 })
 export type GroupPostMemberOutcome = z.infer<typeof GroupPostMemberOutcomeSchema>
 
+/**
+ * The caller id the hub's public `POST /api/notify` stamps on a post it takes by magic code. The
+ * provider honours a `magicCode` only from this caller (no person has the id), so a signed-in
+ * client of the cap can never use the code path.
+ */
+export const GROUP_MAGIC_CODE_CALLER_ID = 'system:magic-code'
+
+/** How a post reached the hub: a signed-in caller, a minted token, or the group's magic code. */
+export const GROUP_POST_VIAS = ['session', 'token', 'magic-code'] as const
+export const GroupPostViaSchema = z.enum(GROUP_POST_VIAS)
+export type GroupPostVia = z.infer<typeof GroupPostViaSchema>
+
 /** One external post, as the core notifier keeps it for the history. */
 export const GroupPostSchema = z.object({
   id: z.string().min(1),
@@ -44,6 +62,10 @@ export const GroupPostSchema = z.object({
   priority: z.number().int().min(1).max(5),
   createdAt: z.number(),
   members: z.array(GroupPostMemberOutcomeSchema),
+  /** Absent on a post written before the hub took tokens and magic codes: a signed-in caller. */
+  via: GroupPostViaSchema.optional(),
+  /** The image the post carried, kept in the artifact store; absent when it had none. */
+  imageArtifactId: ArtifactIdSchema.optional(),
 })
 export type GroupPost = z.infer<typeof GroupPostSchema>
 
@@ -54,6 +76,10 @@ export const NOTIFICATION_GROUP_ERROR_CODES = [
   /** Only an administrator posts to a group: groups are administrator-owned. */
   'not-allowed',
   'rate-limited',
+  /** The magic code names no group (never issued, rotated away or revoked). */
+  'bad-code',
+  /** The post's `imageUrl` was refused; nothing was delivered and no history row was written. */
+  'image-refused',
 ] as const
 export type NotificationGroupErrorCode = (typeof NOTIFICATION_GROUP_ERROR_CODES)[number]
 
@@ -127,3 +153,7 @@ export const GroupImageSetResultSchema = z.discriminatedUnion('ok', [
   }),
 ])
 export type GroupImageSetResult = z.infer<typeof GroupImageSetResultSchema>
+
+/** A group's magic code: the secret a sender without a token puts in `POST /api/notify`. */
+export const GroupMagicCodeResultSchema = z.object({ code: z.string().min(1) })
+export type GroupMagicCodeResult = z.infer<typeof GroupMagicCodeResultSchema>

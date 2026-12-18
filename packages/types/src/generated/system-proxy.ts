@@ -158,7 +158,7 @@ export interface SystemProxy {
   readonly networkQuality: Pick<InferProvider<typeof networkQualityCapability>, 'getAllStats'>
   readonly nodes: Pick<InferProvider<typeof nodesCapability>, 'topology' | 'directory' | 'deployAddon' | 'undeployAddon' | 'restartAddon' | 'restartProcess' | 'restartNode' | 'shutdownNode' | 'renameNode' | 'clusterAddonStatus' | 'getCapUsageGraph' | 'getNodeAddons' | 'listAddonEventKinds' | 'setProcessLogLevel' | 'executeQuery'>
   readonly notificationBuckets: Pick<InferProvider<typeof notificationBucketsCapability>, 'list' | 'create' | 'update' | 'delete' | 'requestImageUpload' | 'clearImage' | 'setMyState' | 'sendMessage' | 'history' | 'usableBy'>
-  readonly notificationGroups: Pick<InferProvider<typeof notificationGroupsCapability>, 'post' | 'history' | 'presets' | 'requestImageUpload' | 'importImageUrl' | 'setImage' | 'setImageCrop' | 'clearImage'>
+  readonly notificationGroups: Pick<InferProvider<typeof notificationGroupsCapability>, 'post' | 'history' | 'revealMagicCode' | 'rotateMagicCode' | 'revokeMagicCode' | 'presets' | 'requestImageUpload' | 'importImageUrl' | 'setImage' | 'setImageCrop' | 'clearImage'>
   readonly notificationOutput: Pick<InferProvider<typeof notificationOutputCapability>, 'listTargetKinds' | 'discoverTargets' | 'probeTargetConfig' | 'send' | 'testTarget'>
   readonly notificationRules: Pick<InferProvider<typeof notificationRulesCapability>, 'listRules' | 'getRule' | 'createRule' | 'updateRule' | 'deleteRule' | 'setRuleEnabled' | 'listRuleTags' | 'setRuleTags' | 'getClipRetentionAsks' | 'listDeviceMutes' | 'testRule' | 'previewStateSummary' | 'getConditionCatalog' | 'getTemplateCatalog' | 'previewTemplate' | 'getHistory' | 'getRuleLastRuns' | 'resolveArtifactUrl' | 'mintDeviceCommandButtons' | 'produceTestMedia' | 'applyPushAction' | 'listSnoozes' | 'createSnooze' | 'cancelSnooze' | 'getAlarmConfig' | 'setAlarmConfig' | 'createAlarmProfile' | 'renameAlarmProfile' | 'deleteAlarmProfile' | 'activateAlarmProfile' | 'getAlarmSensors'>
   readonly osdManager: Pick<InferProvider<typeof osdManagerCapability>, 'getConditionSupport' | 'copyDeviceConfiguration' | 'listTemplates' | 'upsertTemplate' | 'deleteTemplate'>
@@ -931,6 +931,9 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
   const notificationGroupsInterface = {
     post: (input?: unknown) => dispatch('notificationGroups', 'post', 'mutation', input),
     history: (input?: unknown) => dispatch('notificationGroups', 'history', 'query', input),
+    revealMagicCode: (input?: unknown) => dispatch('notificationGroups', 'revealMagicCode', 'query', input),
+    rotateMagicCode: (input?: unknown) => dispatch('notificationGroups', 'rotateMagicCode', 'mutation', input),
+    revokeMagicCode: (input?: unknown) => dispatch('notificationGroups', 'revokeMagicCode', 'mutation', input),
     presets: (input?: unknown) => dispatch('notificationGroups', 'presets', 'query', input),
     requestImageUpload: (input?: unknown) => dispatch('notificationGroups', 'requestImageUpload', 'mutation', input),
     importImageUrl: (input?: unknown) => dispatch('notificationGroups', 'importImageUrl', 'mutation', input),

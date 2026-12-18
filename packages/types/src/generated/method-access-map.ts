@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1840 method paths across 249 capabilities.
+ * Coverage: 1843 method paths across 249 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1041,6 +1041,9 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'notificationGroups.post': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'notificationGroups.presets': { capName: "notification-groups", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'notificationGroups.requestImageUpload': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'notificationGroups.revealMagicCode': { capName: "notification-groups", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'notificationGroups.revokeMagicCode': { capName: "notification-groups", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null } as const,
+  'notificationGroups.rotateMagicCode': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'notificationGroups.setImage': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'notificationGroups.setImageCrop': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'notificationOutput.discoverTargets': { capName: "notification-output", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,

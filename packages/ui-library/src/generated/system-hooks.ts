@@ -2672,6 +2672,15 @@ export const useNotificationGroupsPost: typeof trpc.notificationGroups.post.useM
 /** Generated alias around `trpc.notificationGroups.history.useQuery`. */
 export const useNotificationGroupsHistory: typeof trpc.notificationGroups.history.useQuery = /*#__PURE__*/ alias(() => trpc.notificationGroups.history.useQuery)
 
+/** Generated alias around `trpc.notificationGroups.revealMagicCode.useQuery`. */
+export const useNotificationGroupsRevealMagicCode: typeof trpc.notificationGroups.revealMagicCode.useQuery = /*#__PURE__*/ alias(() => trpc.notificationGroups.revealMagicCode.useQuery)
+
+/** Generated alias around `trpc.notificationGroups.rotateMagicCode.useMutation`. */
+export const useNotificationGroupsRotateMagicCode: typeof trpc.notificationGroups.rotateMagicCode.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.rotateMagicCode.useMutation)
+
+/** Generated alias around `trpc.notificationGroups.revokeMagicCode.useMutation`. */
+export const useNotificationGroupsRevokeMagicCode: typeof trpc.notificationGroups.revokeMagicCode.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.revokeMagicCode.useMutation)
+
 /** Generated alias around `trpc.notificationGroups.presets.useQuery`. */
 export const useNotificationGroupsPresets: typeof trpc.notificationGroups.presets.useQuery = /*#__PURE__*/ alias(() => trpc.notificationGroups.presets.useQuery)
 

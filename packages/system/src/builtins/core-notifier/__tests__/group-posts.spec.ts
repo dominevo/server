@@ -34,6 +34,19 @@ const NO_IMAGES: GroupImageService = {
   reconcile: async () => undefined,
 }
 import { MemberLedger } from '../member-ledger.js'
+import type { GroupMagicCodeService } from '../group-magic-code.js'
+
+const NO_CODES: GroupMagicCodeService = {
+  rotate: async () => ({ code: 'x' }),
+  reveal: async () => ({ code: null }),
+  revoke: async () => ({ revoked: false }),
+  resolve: async () => null,
+  release: async () => undefined,
+}
+const NO_ARTIFACTS = {
+  importUrl: async () => ({ ok: false as const, reason: 'url-invalid' as const }),
+  setOwned: async () => ({ committed: [], deleted: 0, skipped: [] }),
+}
 
 const warn = vi.fn()
 const logger: IScopedLogger = {
@@ -98,6 +111,8 @@ async function setup(options: { burst?: number; senderBurst?: number; groups?: T
     limiter: new GroupSendLimiter({ burst: options.burst ?? 5, refillMs: 60_000 }),
     senderLimiter: new GroupSendLimiter({ burst: options.senderBurst ?? 50, refillMs: 60_000 }),
     images: NO_IMAGES,
+    codes: NO_CODES,
+    artifacts: NO_ARTIFACTS,
     now: () => 5_000,
     newId: () => `post-${++n}`,
     logger,
@@ -200,6 +215,7 @@ describe('notification-groups.history and presets', () => {
           { targetId: 'phone-a', status: 'sent' },
           { targetId: 'chat', status: 'sent' },
         ],
+        via: 'session',
       },
     ])
     expect((await provider.history({ groupId: 'other', limit: 10, caller: ADMIN })).posts).toEqual(

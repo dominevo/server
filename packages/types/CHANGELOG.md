@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A stored composition that lacks a command for a method a cap gained in a release (media-player sendKey) is planned and refuses only that method, instead of going offline
 
+### Changed
+
+- A notifier group can be posted to by a scoped token or a per-group magic code, with an optional image URL
+
 ## [0.1.108] - 2026-12-18
 
 ### Added

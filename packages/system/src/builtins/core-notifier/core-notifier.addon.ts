@@ -25,6 +25,7 @@ import {
 } from '@dominevo/types'
 import { groupRecordKinds, groupTargetKind } from './group-descriptor.js'
 import { createGroupImageService } from './group-image.js'
+import { createGroupMagicCodeService, groupMagicCodeRecordKinds } from './group-magic-code.js'
 import { groupInstancesSpec, refuseNestedGroups, releaseImageOnDelete } from './group-instances.js'
 import { withGroupLook } from './group-look-instances.js'
 import { createGroupNotificationOutputProvider } from './group-notification-output.js'
@@ -56,6 +57,7 @@ export class CoreNotifierAddon extends BaseAddon {
     if (api === undefined) throw new Error('core-notifier needs ctx.api to reach its members')
     await records.declare(groupRecordKinds)
     await records.declare(groupPostRecordKinds)
+    await records.declare(groupMagicCodeRecordKinds)
     const logger = this.ctx.logger.child('notification-output')
     const store = NotificationTargetStore.of(
       records,
@@ -110,9 +112,19 @@ export class CoreNotifierAddon extends BaseAddon {
       },
       logger,
     })
+    const codes = createGroupMagicCodeService(records, {
+      groups: store,
+      now: () => Date.now(),
+      logger,
+    })
     const groups = createNotificationGroupsProvider({
       groups: store,
       images,
+      codes,
+      artifacts: {
+        importUrl: (input) => api.artifacts.importUrl.mutate(input),
+        setOwned: (input) => api.artifacts.setOwned.mutate(input),
+      },
       deliver: group.deliver,
       posts: GroupPostStore.of(records, logger),
       limiter: new GroupSendLimiter({ burst: GROUP_SEND_BURST, refillMs: GROUP_SEND_REFILL_MS }),
@@ -150,7 +162,10 @@ export class CoreNotifierAddon extends BaseAddon {
         },
         logger,
       }),
-      (groupId) => images.release(groupId),
+      async (groupId) => {
+        await images.release(groupId)
+        await codes.release(groupId)
+      },
     )
     void store
       .list()

@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**249 capabilities · 1840 methods.**
+**249 capabilities · 1843 methods.**
 
 ## Method index
 
@@ -1026,6 +1026,9 @@
 | `notificationBuckets.usableBy` | query | protected | notification-buckets |
 | `notificationGroups.post` | mutation | protected | notification-groups |
 | `notificationGroups.history` | query | protected | notification-groups |
+| `notificationGroups.revealMagicCode` | query | protected | notification-groups |
+| `notificationGroups.rotateMagicCode` | mutation | protected | notification-groups |
+| `notificationGroups.revokeMagicCode` | mutation | protected | notification-groups |
 | `notificationGroups.presets` | query | protected | notification-groups |
 | `notificationGroups.requestImageUpload` | mutation | protected | notification-groups |
 | `notificationGroups.importImageUrl` | mutation | protected | notification-groups |
@@ -4514,7 +4517,7 @@
 
 ### `notification-groups` → `notificationGroups.*`
 
-- **Source:** `packages/types/src/capabilities/notification-groups.cap.ts:41`
+- **Source:** `packages/types/src/capabilities/notification-groups.cap.ts:54`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationGroupsProvider`
@@ -4523,6 +4526,9 @@
 |---|---|---|---|---|---|
 | post | `notificationGroups.post` | mutation | protected | `NotificationGroupPostInputSchema` | `GroupSendSummarySchema` |
 | history | `notificationGroups.history` | query | protected | `NotificationGroupHistoryInputSchema` | `{ posts: GroupPostSchema[] }` |
+| revealMagicCode | `notificationGroups.revealMagicCode` | query | protected | `NotificationGroupImageTargetSchema` | `{ code: string \| null }` |
+| rotateMagicCode | `notificationGroups.rotateMagicCode` | mutation | protected | `NotificationGroupImageTargetSchema` | `GroupMagicCodeResultSchema` |
+| revokeMagicCode | `notificationGroups.revokeMagicCode` | mutation | protected | `NotificationGroupImageTargetSchema` | `{ revoked: boolean }` |
 | presets | `notificationGroups.presets` | query | protected | `{}` | `{ presets: GroupLookPresetSchema[] }` |
 | requestImageUpload | `notificationGroups.requestImageUpload` | mutation | protected | `NotificationGroupImageTargetSchema` | `GroupImageUploadResultSchema` |
 | importImageUrl | `notificationGroups.importImageUrl` | mutation | protected | `{ groupId: string; url: string }` | `GroupImageImportResultSchema` |

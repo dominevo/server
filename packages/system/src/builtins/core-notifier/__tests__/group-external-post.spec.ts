@@ -1,0 +1,312 @@
+/**
+ * External posting into a notifier group by magic code and with an image (planning#1259 S2.5):
+ * the code is a keychain secret with a non-secret hash beside it, a rotation kills the old code,
+ * the code never reaches a log line, and an image the artifact store refuses leaves no post.
+ *
+ * Disarm: let a signed-in caller's magicCode through -> the not-allowed case fails; compare the code
+ * itself instead of the hash lookup, or skip the replace on rotate -> the rotated-code case fails;
+ * log the code anywhere -> the logs case fails; deliver before the image import -> the image cases
+ * (nothing delivered, no row) fail.
+ */
+import {
+  type CapCaller,
+  GROUP_MAGIC_CODE_CALLER_ID,
+  type IScopedLogger,
+  type NotificationTargetRef,
+  type SendResult,
+  type Target,
+  makeInMemoryRecords,
+} from '@dominevo/types'
+import { describe, expect, it, vi } from 'vitest'
+import { importFromUrl } from '../../artifacts/artifact-url-import.js'
+import { GROUP_CAPS } from '../group-descriptor.js'
+import {
+  createGroupMagicCodeService,
+  groupMagicCodeRecordKinds,
+} from '../group-magic-code.js'
+import { createGroupNotificationOutputProvider } from '../group-notification-output.js'
+import { groupPostRecordKinds } from '../group-post-records.js'
+import { GroupPostStore } from '../group-post-store.js'
+import { createNotificationGroupsProvider } from '../group-posts-provider.js'
+import { GroupSendLimiter } from '../group-send-limiter.js'
+import type { GroupImageService } from '../group-image.js'
+import { MemberLedger } from '../member-ledger.js'
+
+const lines: string[] = []
+const record =
+  (level: string) =>
+  (message: string, context?: unknown): void => {
+    lines.push(`${level} ${message} ${JSON.stringify(context ?? {})}`)
+  }
+const logger: IScopedLogger = {
+  debug: record('debug'),
+  info: record('info'),
+  warn: record('warn'),
+  error: record('error'),
+  child: () => logger,
+  withTags: () => logger,
+}
+
+const ADMIN: CapCaller = { userId: 'root', isAdmin: true }
+const HUB_ROUTE: CapCaller = { userId: GROUP_MAGIC_CODE_CALLER_ID, isAdmin: false }
+const GROUP: Target = {
+  id: 'grp-1',
+  name: 'Ops',
+  kind: 'group',
+  addonId: 'core-notifier',
+  enabled: true,
+  config: { members: [{ targetId: 'phone-a' }] },
+}
+const OTHER: Target = { ...GROUP, id: 'grp-2', name: 'Other' }
+
+const NO_IMAGES: GroupImageService = {
+  requestUpload: async () => ({ ok: false, reason: 'no-image' }),
+  importUrl: async () => ({ ok: false, reason: 'no-image' }),
+  setImage: async () => ({ ok: false, reason: 'no-image' }),
+  setCrop: async () => ({ ok: false, reason: 'no-image' }),
+  clear: async () => ({ ok: true, image: null }),
+  release: async () => undefined,
+  reconcile: async () => undefined,
+}
+
+const ART_ID = 'art_aaaaaaaaaaaaaaaaaaaaaa'
+const NETWORK_TOUCHED = new Error('the network was touched')
+
+async function setup(options: { burst?: number } = {}) {
+  lines.length = 0
+  const delivered: { id: string; attachments: number }[] = []
+  const groups = [GROUP, OTHER]
+  const store = {
+    list: async () => groups,
+    getById: async (id: string) => groups.find((g) => g.id === id) ?? null,
+  }
+  const output = createGroupNotificationOutputProvider({
+    store,
+    listTargets: async () => ({
+      targets: [
+        {
+          id: 'phone-a',
+          name: 'phone-a',
+          kind: 'dominevo-app',
+          addonId: 'a',
+          enabled: true,
+        } satisfies NotificationTargetRef,
+      ],
+      unreadable: [],
+    }),
+    listMemberKinds: async () => [{ kind: 'dominevo-app', caps: { ...GROUP_CAPS } }],
+    sendToMember: async (input): Promise<SendResult> => {
+      delivered.push({
+        id: input.targetId,
+        attachments: input.notification.attachments?.length ?? 0,
+      })
+      return { success: true }
+    },
+    readAlarmState: async () => null,
+    ledger: new MemberLedger({ now: () => 0 }),
+    now: () => 0,
+    logger,
+  })
+  const memory = makeInMemoryRecords('core-notifier', { now: () => 1_000 })
+  await memory.records.declare(groupPostRecordKinds)
+  await memory.records.declare(groupMagicCodeRecordKinds)
+  const codes = createGroupMagicCodeService(memory.records, {
+    groups: store,
+    now: () => 1_000,
+    logger,
+  })
+  const posts = GroupPostStore.of(memory.records, logger)
+  let n = 0
+  const importUrl = vi.fn(async (input: { url: string }) => {
+    // The REAL url judgement, with a network that fails the spec if it is ever reached.
+    const out = await importFromUrl(input.url, {
+      open: async () => {
+        throw NETWORK_TOUCHED
+      },
+    })
+    if (!out.ok) return out
+    throw NETWORK_TOUCHED
+  })
+  const provider = createNotificationGroupsProvider({
+    groups: store,
+    deliver: output.deliver,
+    posts,
+    limiter: new GroupSendLimiter({ burst: options.burst ?? 50, refillMs: 60_000 }),
+    senderLimiter: new GroupSendLimiter({ burst: 50, refillMs: 60_000 }),
+    images: NO_IMAGES,
+    codes,
+    artifacts: { importUrl, setOwned: async () => ({ committed: [], deleted: 0, skipped: [] }) },
+    now: () => 5_000,
+    newId: () => `post-${++n}`,
+    logger,
+  })
+  return { provider, delivered, importUrl }
+}
+
+describe('magic code posting', () => {
+  it('posts to the group the code names, recorded as a magic-code post', async () => {
+    const { provider, delivered } = await setup()
+    const { code } = await provider.rotateMagicCode({ groupId: 'grp-1', caller: ADMIN })
+    const summary = await provider.post({
+      magicCode: code,
+      message: { body: 'hello' },
+      caller: HUB_ROUTE,
+    })
+    expect(summary.sent).toBe(1)
+    expect(delivered).toHaveLength(1)
+    const history = await provider.history({ limit: 10, caller: ADMIN })
+    expect(history.posts[0]).toMatchObject({ groupId: 'grp-1', via: 'magic-code' })
+  })
+
+  it('refuses a wrong code as bad-code and delivers nothing', async () => {
+    const { provider, delivered } = await setup()
+    await provider.rotateMagicCode({ groupId: 'grp-1', caller: ADMIN })
+    await expect(
+      provider.post({ magicCode: 'ngc_wrong', message: { body: 'x' }, caller: HUB_ROUTE }),
+    ).rejects.toMatchObject({ i18nCode: 'notification-group.bad-code' })
+    expect(delivered).toEqual([])
+    expect((await provider.history({ limit: 10, caller: ADMIN })).posts).toEqual([])
+  })
+
+  it('refuses the old code once the code was rotated, and takes the new one', async () => {
+    const { provider } = await setup()
+    const first = await provider.rotateMagicCode({ groupId: 'grp-1', caller: ADMIN })
+    const second = await provider.rotateMagicCode({ groupId: 'grp-1', caller: ADMIN })
+    expect(second.code).not.toBe(first.code)
+    await expect(
+      provider.post({ magicCode: first.code, message: { body: 'x' }, caller: HUB_ROUTE }),
+    ).rejects.toMatchObject({ i18nCode: 'notification-group.bad-code' })
+    await expect(
+      provider.post({ magicCode: second.code, message: { body: 'x' }, caller: HUB_ROUTE }),
+    ).resolves.toMatchObject({ sent: 1 })
+  })
+
+  it('refuses a revoked code', async () => {
+    const { provider } = await setup()
+    const { code } = await provider.rotateMagicCode({ groupId: 'grp-1', caller: ADMIN })
+    await provider.revokeMagicCode({ groupId: 'grp-1', caller: ADMIN })
+    await expect(
+      provider.post({ magicCode: code, message: { body: 'x' }, caller: HUB_ROUTE }),
+    ).rejects.toMatchObject({ i18nCode: 'notification-group.bad-code' })
+  })
+
+  it('does not honour a magic code from a signed-in caller, even the right one', async () => {
+    const { provider, delivered } = await setup()
+    const { code } = await provider.rotateMagicCode({ groupId: 'grp-1', caller: ADMIN })
+    await expect(
+      provider.post({ magicCode: code, message: { body: 'x' }, caller: ADMIN }),
+    ).rejects.toMatchObject({ i18nCode: 'notification-group.not-allowed' })
+    expect(delivered).toEqual([])
+  })
+
+  it('reveals the code on demand to an administrator only, and null before one was issued', async () => {
+    const { provider } = await setup()
+    expect(await provider.revealMagicCode({ groupId: 'grp-1', caller: ADMIN })).toEqual({
+      code: null,
+    })
+    const { code } = await provider.rotateMagicCode({ groupId: 'grp-1', caller: ADMIN })
+    expect(await provider.revealMagicCode({ groupId: 'grp-1', caller: ADMIN })).toEqual({ code })
+    await expect(
+      provider.revealMagicCode({ groupId: 'grp-1', caller: { userId: 'ann', isAdmin: false } }),
+    ).rejects.toMatchObject({ i18nCode: 'notification-group.not-allowed' })
+  })
+
+  it('never writes the code to a log line, issued, revealed, used, refused or revoked', async () => {
+    const { provider } = await setup()
+    const { code } = await provider.rotateMagicCode({ groupId: 'grp-1', caller: ADMIN })
+    await provider.revealMagicCode({ groupId: 'grp-1', caller: ADMIN })
+    await provider.post({ magicCode: code, message: { body: 'x' }, caller: HUB_ROUTE })
+    await provider
+      .post({ magicCode: `${code}x`, message: { body: 'x' }, caller: HUB_ROUTE })
+      .catch(() => undefined)
+    await provider
+      .post({ magicCode: code, message: { body: 'x' }, caller: ADMIN })
+      .catch(() => undefined)
+    await provider.revokeMagicCode({ groupId: 'grp-1', caller: ADMIN })
+    expect(lines.length).toBeGreaterThan(3)
+    expect(lines.filter((line) => line.includes(code))).toEqual([])
+    expect(lines.filter((line) => line.includes(code.slice(4)))).toEqual([])
+  })
+
+  it('is charged to the group, not to one shared sender, for the per-group limit', async () => {
+    const { provider } = await setup({ burst: 1 })
+    const a = await provider.rotateMagicCode({ groupId: 'grp-1', caller: ADMIN })
+    const b = await provider.rotateMagicCode({ groupId: 'grp-2', caller: ADMIN })
+    await provider.post({ magicCode: a.code, message: { body: '1' }, caller: HUB_ROUTE })
+    await expect(
+      provider.post({ magicCode: a.code, message: { body: '2' }, caller: HUB_ROUTE }),
+    ).rejects.toMatchObject({ i18nCode: 'notification-group.rate-limited' })
+    await expect(
+      provider.post({ magicCode: b.code, message: { body: '3' }, caller: HUB_ROUTE }),
+    ).resolves.toMatchObject({ sent: 1 })
+  })
+})
+
+describe('a post image', () => {
+  it.each([
+    ['an http address', 'http://example.com/a.png'],
+    ['a private address', 'https://192.168.1.20/a.png'],
+    ['a loopback address', 'https://127.0.0.1/a.png'],
+    ['an address with credentials', 'https://user:pw@example.com/a.png'],
+  ])('refuses %s: nothing delivered, no history row, the network untouched', async (_, imageUrl) => {
+    const { provider, delivered, importUrl } = await setup()
+    await expect(
+      provider.post({ groupId: 'grp-1', message: { body: 'x', imageUrl }, caller: ADMIN }),
+    ).rejects.toMatchObject({ i18nCode: 'notification-group.image-refused' })
+    expect(importUrl).toHaveBeenCalledTimes(1)
+    expect(delivered).toEqual([])
+    expect((await provider.history({ limit: 10, caller: ADMIN })).posts).toEqual([])
+  })
+
+  it('attaches the imported image once and records it on the post', async () => {
+    // An artifact store that accepts: the image rides on the notification.
+    const memory = makeInMemoryRecords('core-notifier', { now: () => 1_000 })
+    await memory.records.declare(groupPostRecordKinds)
+    await memory.records.declare(groupMagicCodeRecordKinds)
+    const sent: number[] = []
+    const accepting = createNotificationGroupsProvider({
+      groups: { getById: async (id) => (id === 'grp-1' ? GROUP : null) },
+      deliver: async (_group, notification) => {
+        sent.push(notification.attachments?.length ?? 0)
+        return { groupId: 'grp-1', outcomes: [{ status: 'sent', targetId: 'phone-a' }] }
+      },
+      posts: GroupPostStore.of(memory.records, logger),
+      limiter: new GroupSendLimiter({ burst: 5, refillMs: 60_000 }),
+      senderLimiter: new GroupSendLimiter({ burst: 5, refillMs: 60_000 }),
+      images: NO_IMAGES,
+      codes: createGroupMagicCodeService(memory.records, {
+        groups: { getById: async () => GROUP },
+        now: () => 1,
+        logger,
+      }),
+      artifacts: {
+        importUrl: async () => ({
+          ok: true,
+          artifact: {
+            id: ART_ID,
+            owner: { addonId: 'core-notifier', kind: 'k', recordId: 'r' },
+            mime: 'image/png',
+            sizeBytes: 10,
+            sha256: 'b'.repeat(64),
+            read: { kind: 'signed-in' },
+            state: 'staged',
+            createdBy: 'root',
+            createdAt: 1,
+          },
+        }),
+        setOwned: async () => ({ committed: [ART_ID], deleted: 0, skipped: [] }),
+      },
+      now: () => 5_000,
+      newId: () => 'post-x',
+      logger,
+    })
+    await accepting.post({
+      groupId: 'grp-1',
+      message: { body: 'x', imageUrl: 'https://example.com/a.png' },
+      caller: ADMIN,
+    })
+    expect(sent).toEqual([1])
+    const history = await accepting.history({ limit: 5, caller: ADMIN })
+    expect(history.posts[0]?.imageArtifactId).toBe(ART_ID)
+  })
+})

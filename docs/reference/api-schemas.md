@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1493 shared schemas.**
+**1496 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -3602,12 +3602,24 @@ Enum: `"too-large" \| "empty" \| "not-an-image" \| "unsupported-format" \| "too-
 - `family`: `"service" \| "dominevo"`
 - `imageUrl?`: `string`
 
+### `GroupMagicCodeResultSchema`
+
+- `code`: `string`
+
 ### `GroupMemberOutcomeSchema`
 
 - `{ targetId: string; status: "sent" }`
 - `{ targetId: string; status: "skipped"; reason: GroupSkipReasonSchema }`
 - `{ targetId: string; status: "failed"; error: string }`
 - `{ targetId: string; status: "pending" }`
+
+### `GroupMessageSchema`
+
+- `title?`: `string`
+- `body`: `string`
+- `priority?`: `number`
+- `clickUrl?`: `string`
+- `imageUrl?`: `string`
 
 ### `GroupPostMemberOutcomeSchema`
 
@@ -3626,6 +3638,12 @@ Enum: `"too-large" \| "empty" \| "not-an-image" \| "unsupported-format" \| "too-
 - `priority`: `number`
 - `createdAt`: `number`
 - `members`: `GroupPostMemberOutcomeSchema[]`
+- `via?`: `GroupPostViaSchema`
+- `imageArtifactId?`: `string`
+
+### `GroupPostViaSchema`
+
+Enum: `"session" \| "token" \| "magic-code"`
 
 ### `GroupSendSummarySchema`
 
@@ -7041,8 +7059,10 @@ Enum: `"text" \| "markdown" \| "html"`
 
 ### `NotificationGroupPostInputSchema`
 
-- `groupId`: `string`
-- `message`: `BucketMessageSchema`
+- `groupId?`: `string`
+- `magicCode?`: `string`
+- `via?`: `GroupPostViaSchema`
+- `message`: `GroupMessageSchema`
 
 ### `NotificationSchema`
 

@@ -3,7 +3,9 @@ import {
   GroupImageImportResultSchema,
   GroupImageSetResultSchema,
   GroupImageUploadResultSchema,
+  GroupMagicCodeResultSchema,
   GroupMessageSchema,
+  GroupPostViaSchema,
   GroupLookPresetSchema,
   GroupPostSchema,
   GroupSendSummarySchema,
@@ -22,10 +24,21 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
  * administrator, or an in-process caller).
  */
 
-export const NotificationGroupPostInputSchema = z.object({
-  groupId: z.string().min(1),
-  message: GroupMessageSchema,
-})
+/**
+ * Exactly one of `groupId` and `magicCode` names the group. A `magicCode` is honoured only for the
+ * hub's own public route (the provider refuses it from anyone else); `via` is the hub route's
+ * statement of how the post arrived, kept in the history (it grants nothing).
+ */
+export const NotificationGroupPostInputSchema = z
+  .object({
+    groupId: z.string().min(1).optional(),
+    magicCode: z.string().min(1).max(256).optional(),
+    via: GroupPostViaSchema.optional(),
+    message: GroupMessageSchema,
+  })
+  .refine((input) => (input.groupId === undefined) !== (input.magicCode === undefined), {
+    message: 'Name the group by groupId or by magicCode, not both and not neither',
+  })
 export type NotificationGroupPostInput = z.infer<typeof NotificationGroupPostInputSchema>
 
 export const NotificationGroupHistoryInputSchema = z.object({
@@ -46,7 +59,9 @@ export const notificationGroupsCapability = {
     /**
      * Post a message to a group: it reaches every member under that member's own policy. Refused
      * `not-found` for an unknown or disabled group, `not-allowed` for a caller who is not an
-     * administrator, `rate-limited` over the per-group or per-sender burst.
+     * administrator, `rate-limited` over the per-group or per-sender burst, `bad-code` for a magic
+     * code that names no group, `image-refused` when the message's `imageUrl` was not accepted (the
+     * post is then not delivered and not recorded).
      */
     post: method(NotificationGroupPostInputSchema, GroupSendSummarySchema, {
       role: 'baseline',
@@ -66,6 +81,25 @@ export const notificationGroupsCapability = {
         caller: 'required',
         systemCaller: true,
       },
+    ),
+    /** The group's magic code, shown again on demand (it lives in the keychain); `null` when none was issued. Administrator only. */
+    revealMagicCode: method(
+      NotificationGroupImageTargetSchema,
+      z.object({ code: z.string().min(1).nullable() }),
+      { role: 'baseline', auth: 'protected', kind: 'query', caller: 'required' },
+    ),
+    /** Issue a new magic code for the group; the previous one stops working at once. Administrator only. */
+    rotateMagicCode: method(NotificationGroupImageTargetSchema, GroupMagicCodeResultSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      caller: 'required',
+    }),
+    /** Withdraw the group's magic code: external posts by code stop. Administrator only. */
+    revokeMagicCode: method(
+      NotificationGroupImageTargetSchema,
+      z.object({ revoked: z.boolean() }),
+      { role: 'baseline', auth: 'protected', kind: 'mutation', caller: 'required' },
     ),
     /** The look catalogue: ready names with a glyph and a colour a group can take in one click. */
     presets: method(z.object({}), z.object({ presets: z.array(GroupLookPresetSchema) }), {

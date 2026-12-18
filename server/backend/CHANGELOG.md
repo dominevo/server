@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A paired watch or phone credential now reads the devices its owner can see (an admin: all, a user: their shared devices); its tiles are no longer refused with 'outside your device scope'
 
+### Changed
+
+- New POST /api/notify route posts into a notifier group with a scoped token or the group's magic code
+
 ## [0.1.172] - 2026-12-18
 
 ### Fixed
