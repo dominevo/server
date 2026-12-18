@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.140] - 2026-12-18
+
 ### Changed
 
 - A media player source is edited with the same command editor as the keys (provider command or infrared); a layout key can select one source; sequences are gone
