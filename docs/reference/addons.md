@@ -4,7 +4,7 @@
 
 # Addons
 
-106 addon manifests across 58 packages.
+106 addon manifests across 56 packages.
 
 One addon = one `addon-runner` process by default. A shared `execution.group`
 collapses its members into ONE process so their cap calls resolve in-process
@@ -91,7 +91,7 @@ this column exists to stop.
 | `provider-kia` | `@dominevo/addon-provider-kia` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
 | `provider-mqtt-ha` | `@dominevo/addon-provider-mqtt-ha` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
 | `provider-onvif` | `@dominevo/addon-provider-onvif` | providers | own runner | `hub-only` | — | unique | `device-provider` `integration-instances` |
-| `provider-personal-devices` | `@dominevo/addon-provider-personal-devices` | providers | own runner | `hub-only` | — | — | `addon-routes` `device-provider` `device-removal-hook` `doorbell-call` `integration-instances` `notification-buckets` `notification-output` `personal-device-app` |
+| `provider-personal-devices` | `@dominevo/server-framework` | providers | own runner | `hub-only` | — | — | `addon-routes` `device-provider` `device-removal-hook` `doorbell-call` `integration-instances` `notification-buckets` `notification-output` `personal-device-app` |
 | `provider-petkit` | `@dominevo/addon-provider-petkit` | providers | own runner | `hub-only` | — | multiple | `consumables` `device-adoption` `device-provider` `integration-instances` `pet-feeder` |
 | `provider-rademacher` | `@dominevo/addon-provider-rademacher` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `integration-instances` |
 | `provider-reolink` | `@dominevo/addon-provider-reolink` | providers | own runner | `hub-only` | — | multiple | `device-adoption` `device-provider` `device-removal-hook` `failure-contribution` `integration-instances` `log-channels` `motion-zones` `privacy-mask` `recording-onboard` `stream-params` `stream-signals` `videoclips` |
@@ -118,7 +118,7 @@ this column exists to stop.
 | `system-config` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | — |
 | `tailscale-client` | `@dominevo/addon-tailscale` | networking | own runner | `hub-only` | `net-access` | — | `integration-instances` `mesh-network` `network-access` |
 | `tailscale-ingress` | `@dominevo/addon-tailscale` | networking | own runner | `hub-only` | `net-access` | — | `network-access` |
-| `terminal` | `@dominevo/addon-terminal` | system | own runner | `any-node` | — | unique | `integration-instances` `terminal-session` |
+| `terminal` | `@dominevo/server-framework` | system | own runner | `any-node` | — | unique | `integration-instances` `terminal-session` |
 | `training` | `@dominevo/addon-training` | system | own runner | `hub-only` | — | — | `addon-pages-source` `training` |
 | `training-modal` | `@dominevo/addon-training` | system | own runner | `hub-only` | — | — | `integration-instances` `training-provider` |
 | `waste-collections` | `@dominevo/addon-waste-collections` | messaging | own runner | `hub-only` | `integrations` | — | `calendar-source` `integration-instances` |

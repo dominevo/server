@@ -5,8 +5,8 @@ status: accepted
 date: 2026-12-17
 supersedes:
 applies-to:
-  - packages/addon-provider-personal-devices/src/watch/**
-  - packages/addon-provider-personal-devices/src/addon.ts
+  - packages/system/src/builtins/personal-devices/watch/**
+  - packages/system/src/builtins/personal-devices/personal-devices.addon.ts
   - server/backend/src/auth/device-credential.ts
   - packages/types/src/capabilities/personal-device-app.cap.ts
 ---

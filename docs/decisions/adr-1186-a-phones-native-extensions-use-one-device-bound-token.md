@@ -7,7 +7,7 @@ supersedes:
 applies-to:
   - server/backend/src/auth/device-credential.ts
   - server/backend/src/auth/addon-route-auth.ts
-  - packages/addon-provider-personal-devices/src/push/personal-push-service.ts
+  - packages/system/src/builtins/personal-devices/push/personal-push-service.ts
 ---
 
 ## Context

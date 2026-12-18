@@ -369,7 +369,7 @@ Available with **zero new plumbing**:
 | Event clip (mp4/gif) | `streamBroker.produceEventMedia` + `fetchEventMedia` |
 
 Requiring new plumbing: **MJPEG** (no camera-facing endpoint exists — the only
-MJPEG server in the repo is `packages/addon-terminal/src/terminal-camera-relay.ts`,
+MJPEG server in the repo is `packages/system/src/builtins/terminal/terminal-camera-relay.ts`,
 which is a good template but touches nothing camera-related), **live HLS** (HLS
 exists only for recorded playback), and a **WHEP HTTP route** (`handleOffer` is
 already the exact WHEP semantic; this is HTTP glue, not protocol work). Note that

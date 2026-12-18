@@ -10,7 +10,7 @@ applies-to:
   - packages/types/src/composition/helpers/spec.ts
   - packages/system/src/builtins/composer/**
   - packages/system/src/builtins/camera-grid/**
-  - packages/addon-terminal/src/terminal-camera-host.ts
+  - packages/system/src/builtins/terminal/terminal-camera-host.ts
   - packages/addon-admin-ui/src/components/composition-editor/EngineHostedBlockEditor.tsx
   - packages/addon-admin-ui/src/components/composition-editor/TerminalCameraPicker.tsx
 ---

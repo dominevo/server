@@ -768,7 +768,7 @@ Package `packages/addon-tailscale`. Live prod hub: not installed or no form on t
 
 ### `terminal`
 
-Package `packages/addon-terminal`. Live prod hub: 13 fields shown: 4 unset, 9 at schema default, 0 set to something else.
+Package `packages/system/src/builtins/terminal`. Live prod hub: 13 fields shown: 4 unset, 9 at schema default, 0 set to something else.
 
 | Key | Type | Secret | Read at | Target scope | Shared across instances | Destination (D986/D996) | D987 migration | Note |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

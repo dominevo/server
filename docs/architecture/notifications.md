@@ -1615,7 +1615,7 @@ schema otherwise).
 
 The phone push carries an attachment only as a link (`IMAGE:<url>` in the sealed
 plaintext, `push/push-payload.ts`), so the media is not made in
-`addon-provider-personal-devices`. It asks the centre through
+the `provider-personal-devices` builtin. It asks the centre through
 `notificationRules.produceTestMedia({ cameraDeviceId, kinds, audienceUserId? })`
 (`notification-center/test-media.ts`) and gets links back. No bytes cross the
 two addons.
@@ -1665,7 +1665,7 @@ the relay's 3900 bytes, where the shrink drops every attachment at once), and
 ## The phone as a target — `dominevo-app` ([D1162](../decisions/adr-1162-a-registered-phone-is-a-derived-notification-target-and-its-owner-sends.md))
 
 Every phone with a push registration is a notification target of the kind `dominevo-app`, served by
-`addon-provider-personal-devices` (the addon that holds the send credential also sends). The
+the `provider-personal-devices` builtin (the addon that holds the send credential also sends). The
 target is **derived, never stored**: `integration-instances` computes one instance per registration
 on every read (id `dominevo-app-<deviceId>`, name = the device name, `ownerUserId` = the device
 owner), so `unregisterPush` and the device removal hook, which already delete the registration,
@@ -1714,7 +1714,7 @@ send to it answers `success: false` with `push-lost: <reason>`.
 ## A bucket as a target — `dominevo-bucket` ([D1174](../decisions/adr-1174-a-notification-bucket-is-a-shared-target-that-fans-out-and-honours-each-recipients-mute.md))
 
 A bucket is a named audience (`notification-buckets` cap, records `notification-buckets` and
-`notification-bucket-user-state`, in `addon-provider-personal-devices`). Three system buckets are
+`notification-bucket-user-state`, in the `provider-personal-devices` builtin). Three system buckets are
 seeded and never overwritten, with fixed ids: **Admin** (admins receive and post), **Alarm** and
 **Regular** (everyone receives, admins post). A person creates their own buckets (name, glyph,
 colour) and shares them with grants `receive` or `manage`.

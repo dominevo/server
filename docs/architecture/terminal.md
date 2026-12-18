@@ -5,7 +5,7 @@ applies-to:
   - packages/types/src/capabilities/terminal-session.cap.ts
   - packages/addon-admin-ui/src/pages/system/Terminal.tsx
 covers:
-  - packages/addon-terminal/**
+  - packages/system/src/builtins/terminal/**
 ---
 
 # Terminal sessions and cameras
@@ -91,7 +91,7 @@ bound.
 
 Glances uses the normal addon dependency system:
 
-1. `packages/addon-terminal/package.json` declares its requirements file.
+1. The `terminal` entry of `packages/system/package.json` declares its requirements file (`assets/terminal/requirements.txt`).
 2. The kernel installs it idempotently into Dominevo embedded Python.
 3. The addon resolves that interpreter with `ctx.deps.ensurePython()`.
 4. The profile runs `<embedded-python> -m glances`.

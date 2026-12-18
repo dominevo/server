@@ -6,9 +6,9 @@ date: 2026-11-14
 supersedes:
 applies-to:
   - packages/types/src/capabilities/terminal-session.cap.ts
-  - packages/addon-terminal/src/server-shell.ts
-  - packages/addon-terminal/src/terminal-session-manager.ts
-  - packages/addon-terminal/src/pty.ts
+  - packages/system/src/builtins/terminal/server-shell.ts
+  - packages/system/src/builtins/terminal/terminal-session-manager.ts
+  - packages/system/src/builtins/terminal/pty.ts
   - packages/addon-admin-ui/src/pages/system/terminal/NodeShells.tsx
 ---
 

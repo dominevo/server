@@ -5,8 +5,8 @@ status: proposed
 date: 2026-12-13
 supersedes:
 applies-to:
-  - packages/addon-provider-personal-devices/src/buckets/**
-  - packages/addon-provider-personal-devices/src/notify/**
+  - packages/system/src/builtins/personal-devices/buckets/**
+  - packages/system/src/builtins/personal-devices/notify/**
   - packages/types/src/notification/buckets.ts
   - packages/types/src/capabilities/notification-buckets.cap.ts
 ---

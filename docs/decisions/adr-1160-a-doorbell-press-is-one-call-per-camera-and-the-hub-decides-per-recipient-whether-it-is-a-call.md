@@ -5,7 +5,7 @@ status: accepted
 date: 2026-12-11
 supersedes:
 applies-to:
-  - packages/addon-provider-personal-devices/src/call/**
+  - packages/system/src/builtins/personal-devices/call/**
   - packages/types/src/capabilities/doorbell-call.cap.ts
   - packages/system/src/builtins/device-manager/doorbell-call-config-schema.ts
 ---

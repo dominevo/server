@@ -456,7 +456,7 @@
     - packages/system/src/builtins/camera-grid/**
     - packages/system/src/builtins/autotrack/**
     - packages/addon-osd-manager/**
-    - packages/addon-terminal/**
+    - packages/system/src/builtins/terminal/**
     - packages/system/src/builtins/snapshot/**
     - packages/system/src/builtins/shared/**
     - packages/system/src/builtins/addon-pages-aggregator/**

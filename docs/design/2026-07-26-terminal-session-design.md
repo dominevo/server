@@ -3,7 +3,7 @@ title: Terminal sessions, and streaming one as a camera
 status: deployed and live-verified
 date: 2026-07-26
 applies-to:
-  - packages/addon-terminal/src/**
+  - packages/system/src/builtins/terminal/**
   - packages/types/src/capabilities/terminal-session.cap.ts
   - packages/addon-pipeline/src/stream-broker/stream-broker/stream-broker.ts
   - packages/addon-pipeline/src/stream-broker/webrtc/session.ts
@@ -26,18 +26,18 @@ was re-read against the code on 2026-09-15.** What exists now:
 | Piece | Where |
 | --- | --- |
 | the capability | `packages/types/src/capabilities/terminal-session.cap.ts` |
-| the addon (pty, session manager, allowlist, data plane) | `packages/addon-terminal/src` |
+| the addon (pty, session manager, allowlist, data plane) | `packages/system/src/builtins/terminal` |
 | the Admin UI page | `packages/addon-admin-ui/src/pages/system/Terminal.tsx`, `packages/addon-admin-ui/src/components/TerminalPanel.tsx` |
 | the browser side of the transport | `packages/addon-admin-ui/src/lib/terminal-io.ts` |
 | cluster-safe byte transport | `pullOutput` / `writeInput` in `terminal-session` |
-| operator-created camera instances (one per camera) | `packages/addon-terminal/src/terminal-instances.ts` |
-| per-instance camera declaration and relay | `packages/addon-terminal/src/terminal-camera-*.ts` |
-| the authoritative cell grid, and `styledLines()` | `packages/addon-terminal/src/xterm-screen.ts` |
-| terminal rasterizer | `packages/addon-terminal/src/terminal-frame-renderer.ts`, `packages/addon-terminal/src/terminal-cell-runs.ts` |
-| macOS curses repair for the managed Python | `packages/addon-terminal/src/curses-shim.ts` |
-| the quiet-window gate before a cold render (`SNAPSHOT_SETTLE_QUIET_MS`) | `packages/addon-terminal/src/terminal-camera-relay.ts` |
-| every analyzer switched OFF at camera creation | `packages/addon-terminal/src/silence-analysis.ts` |
-| per-instance profile settings (Glances panels → argv) | `packages/addon-terminal/src/profile-settings.ts` |
+| operator-created camera instances (one per camera) | `packages/system/src/builtins/terminal/terminal-instances.ts` |
+| per-instance camera declaration and relay | `packages/system/src/builtins/terminal/terminal-camera-*.ts` |
+| the authoritative cell grid, and `styledLines()` | `packages/system/src/builtins/terminal/xterm-screen.ts` |
+| terminal rasterizer | `packages/system/src/builtins/terminal/terminal-frame-renderer.ts`, `packages/system/src/builtins/terminal/terminal-cell-runs.ts` |
+| macOS curses repair for the managed Python | `packages/system/src/builtins/terminal/curses-shim.ts` |
+| the quiet-window gate before a cold render (`SNAPSHOT_SETTLE_QUIET_MS`) | `packages/system/src/builtins/terminal/terminal-camera-relay.ts` |
+| every analyzer switched OFF at camera creation | `packages/system/src/builtins/terminal/silence-analysis.ts` |
+| per-instance profile settings (Glances panels → argv) | `packages/system/src/builtins/terminal/profile-settings.ts` |
 
 **BUILT since 2026-08-11, and each item is a defect this design's own reasoning
 predicted:**
@@ -107,7 +107,7 @@ predicted:**
   ReferenceError happily because they do not typecheck. Init failed, the
   provider never registered, and the Admin UI 412'd on
   `terminalSession.listProfiles`. Fixed by 142304aa0, which also added the
-  tripwire `packages/addon-terminal/src/__tests__/addon-xterm-import.spec.ts` —
+  tripwire `packages/system/src/builtins/terminal/__tests__/addon-xterm-import.spec.ts` —
   this package's ship path is vite, so `npm test` is the check that actually
   runs. The three-node live verification below predates this window and has not
   been redone.
@@ -191,7 +191,7 @@ implementation: a loopback MJPEG relay feeds the broker's existing ffmpeg
 reader, which normalizes to low-latency H.264.
 
 **So build (1) first and ship it.** It is independently useful, and (2) cannot
-invalidate it. That is what happened: (1) shipped as `packages/addon-terminal`
+invalidate it. That is what happened: (1) shipped as `packages/system/src/builtins/terminal`
 and the cap's docblock states outright that phase 2 is a separate
 `device-provider` concern which does not change the contract.
 
@@ -238,7 +238,7 @@ stated need is a monitoring view, which allowlisting satisfies completely. A she
 can be a separate, explicitly-labelled opt-in later; that direction is far easier
 than walking it back.
 
-That is exactly how it shipped: `packages/addon-terminal/src/profiles.ts` builds
+That is exactly how it shipped: `packages/system/src/builtins/terminal/profiles.ts` builds
 the list, `monitor` is always in it, and `shell` (`/bin/bash -l`, labelled "Grants
 command execution as the server user") is appended only when the addon's
 `allowShell` config is on — OFF by default.
@@ -256,7 +256,7 @@ so it is absent until somebody installs it (`dominevo deploy`).
 | keystrokes in | `terminalSession.writeInput({sessionId, data})`, node-pinned |
 
 Historically, the `io` segment was the addon's data-plane `prefix`; the rest of the path reaches
-the handler verbatim (`packages/addon-terminal/src/terminal-data-plane.ts`). Both
+the handler verbatim (`packages/system/src/builtins/terminal/terminal-data-plane.ts`). Both
 are admin-Bearer gated at the hub, and because native `EventSource` cannot carry
 an `Authorization` header the browser consumes the stream with `fetch` +
 `ReadableStream` and parses SSE frames by hand
@@ -283,7 +283,7 @@ typing.
 ### The pty — SHIPPED
 
 `node-pty`, and it shipped that way: an `optionalDependency` behind a lazy import
-and a small `PtyProcess` interface (`packages/addon-terminal/src/pty.ts`), so the
+and a small `PtyProcess` interface (`packages/system/src/builtins/terminal/pty.ts`), so the
 session manager's tests spawn no real process and the native module loads only
 when a session actually opens.
 

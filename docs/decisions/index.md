@@ -4,7 +4,7 @@
 
 # Decisions
 
-1164 architecture decision records. One file per decision, never
+1165 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1179,6 +1179,7 @@ that rots.
 | D1199 | [A spec moved off the push path runs every night, and the CI install caches are keyed on what an install depends on](adr-1199-a-spec-moved-off-the-push-path-runs-every-night-and-the-ci-caches-are-keyed-on-what-an-install-depends-on.md) | 💭 proposed | 2026-12-17 |
 | D1200 | [An outside sender posts to a group with a scoped token or the group's magic code, on one hub route](adr-1200-an-outside-sender-posts-to-a-group-with-a-scoped-token-or-the-groups-magic-code.md) | 💭 proposed | 2026-12-18 |
 | D1201 | [A media role is resolved once (override, native, own method) and the command map is its own cap](adr-1201-a-media-role-is-resolved-once-override-then-native-then-own-method-and-the-command-map-is-its-own-cap.md) | ✅ accepted | 2026-12-18 |
+| D1202 | [A folded addon keeps its id, and its installed npm copy is a leftover every node removes](adr-1202-a-folded-addon-keeps-its-id-and-its-installed-copy-is-a-leftover-every-node-removes.md) | ✅ accepted | 2026-12-18 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

@@ -6,7 +6,7 @@ date: 2026-12-17
 supersedes:
 applies-to:
   - packages/types/src/capabilities/personal-device-app.cap.ts
-  - packages/addon-provider-personal-devices/src/devices/personal-device.ts
+  - packages/system/src/builtins/personal-devices/devices/personal-device.ts
   - packages/system/src/builtins/device-history/capture/capture-engine.ts
 ---
 

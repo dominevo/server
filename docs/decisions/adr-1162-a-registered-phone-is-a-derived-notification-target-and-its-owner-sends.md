@@ -5,7 +5,7 @@ status: proposed
 date: 2026-12-11
 supersedes:
 applies-to:
-  - packages/addon-provider-personal-devices/src/notify/**
+  - packages/system/src/builtins/personal-devices/notify/**
 ---
 
 ## Context

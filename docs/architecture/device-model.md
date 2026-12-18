@@ -23,7 +23,7 @@ applies-to:
 covers:
   - packages/addon-provider-*/**
   - packages/system/src/builtins/device-manager/removal-cleanup.ts
-  - packages/addon-provider-personal-devices/src/**
+  - packages/system/src/builtins/personal-devices/**
 last-verified: 2026-11-26
 ---
 
