@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**250 capabilities · 1850 methods.**
+**251 capabilities · 1851 methods.**
 
 ## Method index
 
@@ -1030,6 +1030,7 @@
 | `notificationBuckets.setMyState` | mutation | protected | notification-buckets |
 | `notificationBuckets.sendMessage` | mutation | protected | notification-buckets |
 | `notificationBuckets.history` | query | protected | notification-buckets |
+| `notificationBuckets.receivedBy` | query | protected | notification-buckets |
 | `notificationBuckets.usableBy` | query | protected | notification-buckets |
 | `notificationGroups.post` | mutation | protected | notification-groups |
 | `notificationGroups.history` | query | protected | notification-groups |
@@ -1047,6 +1048,7 @@
 | `notificationOutput.probeTargetConfig` | mutation | admin | notification-output |
 | `notificationOutput.send` | mutation | admin | notification-output |
 | `notificationOutput.testTarget` | mutation | admin | notification-output |
+| `notificationOwnHistory.getOwnHistory` | query | protected | notification-own-history |
 | `notificationRules.listRules` | query | admin | notification-rules |
 | `notificationRules.getRule` | query | admin | notification-rules |
 | `notificationRules.createRule` | mutation | admin | notification-rules |
@@ -1064,7 +1066,6 @@
 | `notificationRules.getTemplateCatalog` | query | protected | notification-rules |
 | `notificationRules.previewTemplate` | mutation | protected | notification-rules |
 | `notificationRules.getHistory` | query | admin | notification-rules |
-| `notificationRules.getOwnHistory` | query | protected | notification-rules |
 | `notificationRules.getRuleLastRuns` | query | admin | notification-rules |
 | `notificationRules.resolveArtifactUrl` | query | admin | notification-rules |
 | `notificationRules.mintDeviceCommandButtons` | mutation | admin | notification-rules |
@@ -4537,6 +4538,7 @@
 | setMyState | `notificationBuckets.setMyState` | mutation | protected | `{ id: string; muted?: boolean; mute?: MuteInputSchema; customName?: string \| null }` | `BucketViewSchema` |
 | sendMessage | `notificationBuckets.sendMessage` | mutation | protected | `{ id: string; message: BucketMessageSchema }` | `BucketSendSummarySchema` |
 | history | `notificationBuckets.history` | query | protected | `{ userId?: string; all?: boolean; since?: number; until?: number; limit?: number = 100 }` | `{ posts: BucketPostViewSchema[] }` |
+| receivedBy | `notificationBuckets.receivedBy` | query | protected | `{ userId?: string }` | `{ bucketIds: string[]; targetIds: string[] }` |
 | usableBy | `notificationBuckets.usableBy` | query | protected | `{ userId?: string }` | `{ bucketIds: string[]; targetIds: string[] }` |
 
 ### `notification-groups` → `notificationGroups.*`
@@ -4575,9 +4577,20 @@
 | send | `notificationOutput.send` | mutation | admin | `{ targetId: string; notification: NotificationSchema }` | `SendResultSchema` |
 | testTarget | `notificationOutput.testTarget` | mutation | admin | `{ targetId: string; sample?: NotificationSchema }` | `SendResultSchema` |
 
+### `notification-own-history` → `notificationOwnHistory.*`
+
+- **Source:** `packages/types/src/capabilities/notification-own-history.cap.ts:40`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `INotificationOwnHistoryProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| getOwnHistory | `notificationOwnHistory.getOwnHistory` | query | protected | `NotificationOwnHistoryInputSchema` | `NcOwnHistoryResultSchema` |
+
 ### `notification-rules` → `notificationRules.*`
 
-- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:3989`
+- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:3988`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationRulesProvider`
@@ -4601,7 +4614,6 @@
 | getTemplateCatalog | `notificationRules.getTemplateCatalog` | query | protected | `{}` | `{ vars: NcTemplateVarDescriptorSchema[]; defaults: NcTemplateDefaultSchema[] }` |
 | previewTemplate | `notificationRules.previewTemplate` | mutation | protected | `NcTemplatePreviewInputSchema` | `NcTemplatePreviewSchema` |
 | getHistory | `notificationRules.getHistory` | query | admin | `{ filter?: NcHistoryFilterSchema = {"limit":100} }` | `{ entries: NcHistoryEntrySchema[] }` |
-| getOwnHistory | `notificationRules.getOwnHistory` | query | protected | `{ cursor?: string; limit?: number = 20; locale?: "en" \| "it"; ifChangedSince?: string }` | `NcOwnHistoryResultSchema` |
 | getRuleLastRuns | `notificationRules.getRuleLastRuns` | query | admin | `{}` | `NcRuleLastRunsSchema` |
 | resolveArtifactUrl | `notificationRules.resolveArtifactUrl` | query | admin | `{ artifactId: string }` | `{ url: string \| null }` |
 | mintDeviceCommandButtons | `notificationRules.mintDeviceCommandButtons` | mutation | admin | `NcMintDeviceCommandButtonsInputSchema` | `NcMintDeviceCommandButtonsResultSchema` |

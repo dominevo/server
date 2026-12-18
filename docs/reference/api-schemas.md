@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1497 shared schemas.**
+**1498 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -7084,6 +7084,13 @@ Enum: `"text" \| "markdown" \| "html"`
 - `groupId?`: `string`
 - `magicCode?`: `string`
 - `message`: `GroupMessageSchema`
+
+### `NotificationOwnHistoryInputSchema`
+
+- `cursor?`: `string`
+- `limit?`: `number = 20`
+- `locale?`: `"en" \| "it"`
+- `ifChangedSince?`: `string`
 
 ### `NotificationSchema`
 

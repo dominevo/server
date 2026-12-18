@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue lists notificationOwnHistory.getOwnHistory in place of notificationRules.getOwnHistory
+
 ## [0.1.55] - 2026-12-18
 
 ### Changed
