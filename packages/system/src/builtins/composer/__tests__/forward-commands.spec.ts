@@ -157,7 +157,7 @@ describe('ForwardCommands', () => {
     await expect(
       forwards.command(dispatch('consumables', 'reset', { key: 'desiccant' })),
     ).rejects.toMatchObject({
-      reason: 'no-command',
+      reason: 'not-composed',
     })
     expect(calls).toEqual([])
   })
@@ -204,7 +204,7 @@ describe('ForwardCommands', () => {
   it('a method with no command is refused, not silently dropped', async () => {
     const { forwards, lines } = world({})
     await expect(forwards.command(dispatch('pump-test', 'explode', {}))).rejects.toMatchObject({
-      reason: 'no-command',
+      reason: 'not-composed',
     })
     expect(lines.some((l) => l.message.includes('no command'))).toBe(true)
   })

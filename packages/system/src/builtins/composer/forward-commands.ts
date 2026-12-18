@@ -35,7 +35,7 @@ import type { SourceResolution } from './source-readings.js'
 
 /** Why a forward did not reach its source. */
 export type ForwardRefusalReason =
-  | 'no-command'
+  | 'not-composed'
   | 'source-gone'
   | 'source-unknown'
   | 'source-call-failed'
@@ -181,12 +181,15 @@ export class ForwardCommands {
     }
     const command = forwards === undefined ? undefined : this.commandFor(forwards, input)
     if (command === undefined) {
-      this.deps.logger.warn('forward command dropped — this method has no command', {
-        tags: { deviceId: input.groupDeviceId },
-        meta: { cap: input.cap, method: input.method },
-      })
+      this.deps.logger.warn(
+        'forward command refused (not-composed) — the composition gives this method no command',
+        {
+          tags: { deviceId: input.groupDeviceId },
+          meta: { cap: input.cap, method: input.method, reason: 'not-composed' },
+        },
+      )
       throw new ForwardRefusedError(
-        'no-command',
+        'not-composed',
         `${input.cap}.${input.method}`,
         'the composition gives this method no command',
       )

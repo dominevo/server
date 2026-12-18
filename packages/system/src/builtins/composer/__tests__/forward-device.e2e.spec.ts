@@ -264,7 +264,7 @@ describe('a forward-commanded composed device', () => {
   it('a reset of an item with no command is refused by name, and calls nothing', async () => {
     await expect(
       consumables().reset({ deviceId: fountain().id, key: 'desiccant' }),
-    ).rejects.toThrow(/no-command/)
+    ).rejects.toThrow(/not-composed/)
     expect(sourceCalls).toEqual([])
   })
 

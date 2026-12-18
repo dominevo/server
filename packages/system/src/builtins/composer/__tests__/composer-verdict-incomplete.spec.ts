@@ -15,6 +15,7 @@ describe('composer verdict — incomplete', () => {
       shape: null,
       spec: null,
       target: { kind: 'new' },
+      unwired: [],
     },
     device: null,
     runtime: null,

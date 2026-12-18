@@ -33,12 +33,12 @@ import {
 import { planItems } from './composition-items.js'
 import { capLinkServedFields, declaredCapLink, expandCapLink, expandCapLinks } from './cap-link.js'
 import {
-  commandedMethods,
   commandMethodProblems,
   featureForwards,
   forwardProblems,
   forwardSourceProblems,
   forwardSourceRefs,
+  unwiredMethods,
 } from './validate-forward.js'
 import {
   compatibility,
@@ -246,14 +246,7 @@ function builtCapProblems(
       ),
     )
   }
-  const commanded = new Set(
-    Object.entries(feature.commands ?? {}).flatMap(([name, target]) =>
-      target.kind === 'forward' || target.kind === 'extension' ? [name] : [],
-    ),
-  )
-  const unserved = commandedMethods(def)
-    .filter((name) => !commanded.has(name))
-    .map((name) => `\`${name}\``)
+  const unserved = unwiredMethods(def, feature).map((name) => `\`${name}\``)
   if (unserved.length > 0 && !servedCommands.has(def.name)) {
     problems.push(
       problem(

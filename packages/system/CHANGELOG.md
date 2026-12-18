@@ -209,6 +209,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device history can backfill a capability's trail at the times it was observed
 - The device manager can re-point every reference of a device (links, generated triggers, notification and export entries) onto another device
 - Manifest writes always start from the file on disk, so a package row dropped by another writer is no longer written back
+- A composed device whose stored composition gives a method no command keeps running; the call to that method is refused as not-composed and logged once
 
 ### Removed
 

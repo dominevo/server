@@ -62,12 +62,21 @@ has forwards takes `ForwardCommands` there instead of the fan-out.
   resolved against the device index on every command, never from a remembered
   id; a gone source is `source-gone`, an unanswered index read `source-unknown`,
   a call the source rejected (offline included) `source-call-failed`, a
-  method with no command `no-command`. Each is a `ForwardRefusedError` whose
+  method with no command `not-composed`. Each is a `ForwardRefusedError` whose
   message carries the source key, and is logged with `tags: { deviceId }` of the
   composed device and the source in `meta`.
 - **The sources are tracked like any other:** a forward's source is listed in
   `compositionSourceRefs`, so a save reads it, and `forwardSourceProblems`
   refuses one that is missing or lacks the called cap.
+
+- **Amendment (2026-12-18): a method a cap gains later never takes a stored
+  composition offline.** A save (`validateComposition`) still refuses a built
+  cap with an unwired method (`has-commands`): the editor builds the full set
+  from the cap's own method list, so a new save is complete. PLANNING a stored
+  block does not refuse it: the block plans, the wired methods forward, and a
+  call to the unwired one is refused `not-composed`, with one warn line per
+  composition and method (`tags: { deviceId }`). 0.1.170 added three methods
+  to `media-player` and every stored TV composition went offline for ~12 h.
 
 ## Consequences
 

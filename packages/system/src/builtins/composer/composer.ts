@@ -104,6 +104,7 @@ import {
 } from './composer-live-set.js'
 import {
   logPlanTransition,
+  logUnwiredMethods,
   lostTarget,
   type PlannedBlock,
   type PlannedExistingTarget,
@@ -578,6 +579,12 @@ export class Composer {
       planned.push(planUnreadable(block, this.composed.rows))
     for (const p of planned) {
       logPlanTransition(
+        this.deps.logger,
+        this.live.get(p.block.id)?.planned,
+        p,
+        this.tagsOf(p.block.id),
+      )
+      logUnwiredMethods(
         this.deps.logger,
         this.live.get(p.block.id)?.planned,
         p,

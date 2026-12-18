@@ -40,6 +40,7 @@ import {
   isEngineHostedHelper,
   type LogTags,
   planComposition,
+  unwiredMethods,
   withDefaultRunning,
 } from '@dominevo/types'
 import { NO_INPUT_STORE, type InputValuePort } from './input-device.js'
@@ -92,6 +93,13 @@ export interface PlannedBlock {
   readonly shape: string | null
   readonly spec: ComposerDerivedSpec | null
   readonly target: PlannedTarget
+  /** Methods a stored feature gives no command: planned anyway, each refused at call time (`not-composed`). */
+  readonly unwired: readonly UnwiredFeatureMethods[]
+}
+
+export interface UnwiredFeatureMethods {
+  readonly cap: string
+  readonly methods: readonly string[]
 }
 
 /** The shape of a placeholder: no caps, so no plan to take a shape from. */
@@ -104,6 +112,7 @@ const NO_PLAN = {
   declaration: null,
   shape: null,
   spec: null,
+  unwired: [],
 } as const satisfies Omit<PlannedBlock, 'block' | 'target'>
 
 /**
@@ -129,6 +138,39 @@ export function planUnreadable(
   }
 }
 
+/**
+ * A STORED composition that gained a cap method through a release (a method
+ * added to `media-player`) has no command for it. The save refuses that
+ * (`has-commands`); planning must not: the block plans, the wired methods
+ * are served and the call to the unwired one is refused by name
+ * (`not-composed`). The operator's rule: a method added to a cap never takes
+ * an existing composition offline.
+ */
+function tolerateUnwiredMethods(
+  composition: Composition,
+  lookupCap: CapabilityLookup,
+  plan: CompositionPlanResult,
+): {
+  readonly plan: CompositionPlanResult
+  readonly unwired: readonly UnwiredFeatureMethods[]
+} {
+  const unwired = plan.problems.flatMap((p): readonly UnwiredFeatureMethods[] => {
+    if (p.code !== 'has-commands') return []
+    const feature = composition.features[Number(/^features\[(\d+)\]/.exec(p.path)?.[1])]
+    if (feature === undefined || feature.kind !== 'fields') return []
+    const def = lookupCap(feature.cap)
+    return def === null ? [] : [{ cap: feature.cap, methods: unwiredMethods(def, feature) }]
+  })
+  if (unwired.length === 0) return { plan, unwired }
+  return {
+    plan: {
+      ...plan,
+      problems: plan.problems.filter((p) => p.code !== 'has-commands'),
+    },
+    unwired,
+  }
+}
+
 /** `target` is the block's own `new` target, narrowed by the caller: this path never sees an existing one (M-5). */
 export function planNew(
   block: ComposerBlock,
@@ -140,7 +182,11 @@ export function planNew(
   // The stored composition is never rewritten: a device whose actuator switch
   // drives it runs from that switch unless the operator authored a rule (D933).
   const composition = withDefaultRunning(block.composition, block.id)
-  const plan = planComposition(composition, lookupCap)
+  const { plan, unwired } = tolerateUnwiredMethods(
+    composition,
+    lookupCap,
+    planComposition(composition, lookupCap),
+  )
   const planned: PlannedNewTarget = { kind: 'new' }
   if (plan.problems.length > 0) {
     // A composition that stopped planning (a cap renamed by a release) must
@@ -179,6 +225,7 @@ export function planNew(
     fields: plan.fields,
     events: plan.events,
     problems: [],
+    unwired,
     declaration: declarationFor(declarationInput),
     shape: shapeOf(declarationInput),
     spec: {
@@ -398,6 +445,30 @@ export function sameTarget(a: PlannedTarget, b: PlannedTarget): boolean {
 }
 
 /** One line when a block starts or stops planning (or waiting, or loses its target) — never one per apply. */
+/** One line per composition and unserved method, when the set changed (not on every apply). */
+export function logUnwiredMethods(
+  logger: IScopedLogger,
+  previous: PlannedBlock | undefined,
+  p: PlannedBlock,
+  tags: LogTags,
+): void {
+  const before = new Set(
+    (previous?.unwired ?? []).flatMap((u) => u.methods.map((m) => `${u.cap}.${m}`)),
+  )
+  for (const { cap, methods } of p.unwired) {
+    for (const method of methods) {
+      if (before.has(`${cap}.${method}`)) continue
+      logger.warn(
+        'stored composition gives a cap method no command — planned anyway, calls to it are refused (not-composed)',
+        {
+          tags,
+          meta: { blockId: p.block.id, cap, method, reason: 'not-composed' },
+        },
+      )
+    }
+  }
+}
+
 export function logPlanTransition(
   logger: IScopedLogger,
   previous: PlannedBlock | undefined,

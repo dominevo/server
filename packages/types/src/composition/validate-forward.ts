@@ -103,6 +103,23 @@ export function commandedMethods(def: CapabilityDefinition): readonly string[] {
 }
 
 /**
+ * The methods of a built cap a feature gives no command (`forward` or
+ * `extension`). A save refuses them (`has-commands`); a STORED block that
+ * gained one through a cap release is planned anyway and refuses the call.
+ */
+export function unwiredMethods(
+  def: CapabilityDefinition,
+  feature: CompositionFieldsFeature,
+): readonly string[] {
+  const commanded = new Set(
+    Object.entries(feature.commands ?? {}).flatMap(([name, target]) =>
+      target.kind === 'forward' || target.kind === 'extension' ? [name] : [],
+    ),
+  )
+  return commandedMethods(def).filter((name) => !commanded.has(name))
+}
+
+/**
  * The `commands` of a `media-player` feature served by the `remote` extension:
  * every method the cap serves, each one `extension` (D967 amendment). The
  * method list is the cap's own, so a method added to it is covered here.

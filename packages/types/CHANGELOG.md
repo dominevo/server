@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A stored composition that lacks a command for a method a cap gained in a release (media-player sendKey) is planned and refuses only that method, instead of going offline
+
 ## [0.1.108] - 2026-12-18
 
 ### Added
