@@ -20,9 +20,9 @@ import {
   usePowerSourcePowerOff,
   usePowerSourcePowerOn,
   useRemoteGetAssumedStatus,
-  useRemoteListCommands,
+  useMediaPlayerCommandsDescribe,
+  useRemoteGetLayout,
   useRemoteSendCommand,
-  useTemplateList,
 } from '../../../generated/system-hooks'
 import { useCapabilityPresence } from '../../../hooks/use-capability-presence'
 import { useDeviceProxy, useDeviceStateSlice } from '../../../hooks/use-device-proxy'
@@ -40,7 +40,7 @@ import type {
 } from '../shell/model'
 import { cardFaultsOf } from '../shell/model'
 import { toCardConsumable } from './consumable-card-item'
-import { remoteLayoutPending, remotePanelOf } from './remote-panel'
+import { remotePanelOf, resolvedRoles } from './remote-panel'
 import { remoteKeyOf } from '../shell/remote-keys'
 import { sinceText } from './since-text'
 import { useCommandNotice } from './use-command-notice'
@@ -172,12 +172,12 @@ export function useCardCommon({ deviceId, canActuate }: CardCommonInput): CardCo
   const restart = usePowerSourceForceRestart()
   const remotePresence = useCapabilityPresence('remote')
   const transitionsPresence = useCapabilityPresence('device-transitions')
-  const remote = useRemoteListCommands({ deviceId }, { enabled: remotePresence === 'present' })
-  const templateId = remote.data?.layoutTemplateId ?? null
-  const templates = useTemplateList(
-    { kind: 'remote' },
-    { enabled: remotePresence === 'present' && templateId !== null },
+  const described = useMediaPlayerCommandsDescribe(
+    { deviceId },
+    { enabled: remotePresence === 'present' },
   )
+  const layout = useRemoteGetLayout({ deviceId }, { enabled: remotePresence === 'present' })
+  const remoteRoles = resolvedRoles(described.data)
   const assumed = useRemoteGetAssumedStatus({ deviceId }, { enabled: remotePresence === 'present' })
   const send = useRemoteSendCommand()
   const reset = useConsumablesReset()
@@ -275,17 +275,10 @@ export function useCardCommon({ deviceId, canActuate }: CardCommonInput): CardCo
     consumables: items,
     consumablesLoading: consumablesBound && consumables === undefined,
     remote:
-      remote.data === undefined || remote.data === null || remote.data.commands.length === 0
-        ? null
-        : remote.data.commands.map((c) => remoteKeyOf(c.role, c.label, t)),
-    remotePanel: remotePanelOf(
-      deviceId,
-      remote.data,
-      templates.data,
-      templates.status,
-      assumed.data,
-    ),
-    remoteLayoutPending: remoteLayoutPending(remote.data, templates.data, templates.status),
+      remoteRoles.length === 0 ? null : remoteRoles.map((c) => remoteKeyOf(c.role, c.label, t)),
+    remotePanel: remotePanelOf(deviceId, described.data, layout.data, assumed.data),
+    remoteLayoutPending:
+      remoteRoles.length > 0 && layout.data === undefined && layout.status !== 'error',
     deviceId,
     motionTrigger: motion.present ? { on: motion.on, pending: motion.pending } : null,
     history:
@@ -312,7 +305,7 @@ export function useCardCommon({ deviceId, canActuate }: CardCommonInput): CardCo
     },
     onConsumableReset: (key: string) => reset.mutateAsync({ deviceId, key }).then(succeed, fail),
     onRemoteKey: (id: string) => {
-      const command = remote.data?.commands.find((c) => c.role === id)
+      const command = remoteRoles.find((c) => c.role === id)
       if (command !== undefined)
         send.mutate(
           { deviceId, role: command.role, repeat: 1 },

@@ -40,6 +40,8 @@ export default defineFixtures({
         entries: [entry('media-player'), entry('device-status')],
       })),
     'remote.getConfig': remoteArea.handlers['remote.getConfig'],
+    'mediaPlayerCommands.getCommands': remoteArea.handlers['mediaPlayerCommands.getCommands'],
+    'mediaPlayerCommands.describe': remoteArea.handlers['mediaPlayerCommands.describe'],
     'remote.getAssumedStatus': remoteArea.handlers['remote.getAssumedStatus'],
     'tags.list': [],
     'template.list': [],

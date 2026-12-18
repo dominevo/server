@@ -1,49 +1,36 @@
 /**
- * The layout the device card's remote view draws. A saved template wins; while
- * that template is still loading the view waits. With no template, the preset
- * that covers the most bound roles — never the raw command ids.
+ * The layout the device card's remote view draws: what `remote.getLayout`
+ * answers (the linked template, else the one derived from the resolved roles),
+ * the roles that resolve and the declared sources (`media-player-commands`).
  */
-import type { MediaPlayerStatus, RemoteCommandList } from '@dominevo/types'
-import { layoutForRemoteCommands, layoutOf } from '../../remote'
+import type {
+  MediaCommandsDescription,
+  MediaPlayerStatus,
+  RemoteLayoutPayload,
+} from '@dominevo/types'
 import type { CardRemotePanel } from '../shell/model'
 
-interface TemplateRow {
-  readonly id: string
-  readonly payload: unknown
-}
-
-export function remoteLayoutPending(
-  commands: RemoteCommandList | null | undefined,
-  templates: readonly TemplateRow[] | undefined,
-  templateStatus: string,
-): boolean {
-  if (commands == null || commands.commands.length === 0) return false
-  if (commands.layoutTemplateId === null) return false
-  return templates === undefined && templateStatus !== 'error'
+/** The roles that do something on the device, as the card lists them. */
+export function resolvedRoles(
+  described: MediaCommandsDescription | null | undefined,
+): readonly { readonly role: string; readonly label: string }[] {
+  if (described == null) return []
+  return described.roles.filter((entry) => entry.resolution !== 'absent')
 }
 
 export function remotePanelOf(
   deviceId: number,
-  commands: RemoteCommandList | null | undefined,
-  templates: readonly TemplateRow[] | undefined,
-  templateStatus: string,
+  described: MediaCommandsDescription | null | undefined,
+  layout: RemoteLayoutPayload | null | undefined,
   assumed: Pick<MediaPlayerStatus, 'source'> | null | undefined,
 ): CardRemotePanel | null {
-  if (commands == null || commands.commands.length === 0) return null
-  if (remoteLayoutPending(commands, templates, templateStatus)) return null
-  const templateId = commands.layoutTemplateId
-  const row = templateId === null ? undefined : templates?.find((item) => item.id === templateId)
-  const parsed = row === undefined ? null : layoutOf(row.payload)
-  const saved = parsed !== null && parsed.buttons.length > 0 ? parsed : null
-  const layout = layoutForRemoteCommands(
-    saved,
-    commands.commands.map((command) => command.role),
-  )
-  if (layout === null) return null
+  const roles = resolvedRoles(described)
+  if (described == null || roles.length === 0) return null
+  if (layout == null || layout.buttons.length === 0) return null
   return {
     layout,
-    boundRoles: commands.commands.map((command) => command.role),
-    sources: commands.sources,
+    boundRoles: roles.map((entry) => entry.role),
+    sources: described.sources,
     currentSource: assumed?.source ?? '',
     deviceId,
   }

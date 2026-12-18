@@ -5,6 +5,7 @@
  * command lands on a role exactly as an import of that file would put it. Pure:
  * no hook, no translation.
  */
+import { type RemoteEditorConfig } from './remote-editor-config'
 import {
   customKeyOfRole,
   customRole,
@@ -15,7 +16,6 @@ import {
   type IrLibraryFormat,
   type IrLibraryFileRef,
   type RemoteBinding,
-  type RemoteConfig,
   type SmartIrDraft,
   type SmartIrSkipped,
   smartIrDraft,
@@ -111,7 +111,7 @@ export interface LibraryMatch {
 export function libraryMatches(
   draft: SmartIrDraft,
   roles: readonly BindableRole[],
-  config: RemoteConfig,
+  config: RemoteEditorConfig,
   onlyFree: boolean,
 ): readonly LibraryMatch[] {
   const out: LibraryMatch[] = []
@@ -130,10 +130,10 @@ export function coverageRoleNames(roles: readonly BindableRole[]): readonly stri
 
 /** The config with these bindings taken in; a role already bound is replaced only by the caller's choice. */
 export function withLibraryBindings(
-  config: RemoteConfig,
+  config: RemoteEditorConfig,
   matches: readonly LibraryMatch[],
   ref: IrLibraryFileRef | null,
-): RemoteConfig {
+): RemoteEditorConfig {
   const bindings = { ...config.bindings }
   for (const m of matches) bindings[m.role] = m.binding
   return { ...config, bindings, irLibraryFile: ref ?? config.irLibraryFile }
@@ -147,7 +147,7 @@ export function withLibraryBindings(
 export function bindAllDraft(
   draft: SmartIrDraft,
   roles: readonly BindableRole[],
-  config: RemoteConfig,
+  config: RemoteEditorConfig,
 ): SmartIrDraft {
   const free = libraryMatches(draft, roles, config, true)
   const known = new Set(config.customButtons.map((b) => b.key))
@@ -176,10 +176,10 @@ export function skippedOf(
 
 /** The config with a bind-all draft taken in, and the file remembered when asked. */
 export function withLibraryDraft(
-  config: RemoteConfig,
+  config: RemoteEditorConfig,
   draft: SmartIrDraft,
   ref: IrLibraryFileRef | null,
-): RemoteConfig {
+): RemoteEditorConfig {
   return { ...applyDraft(config, draft), irLibraryFile: ref ?? config.irLibraryFile }
 }
 
@@ -194,7 +194,7 @@ function timingsOf(binding: RemoteBinding): readonly number[] | null {
 }
 
 /** The role of this config that already sends the same pulse train, or null. */
-export function boundRoleOf(config: RemoteConfig, binding: RemoteBinding): string | null {
+export function boundRoleOf(config: RemoteEditorConfig, binding: RemoteBinding): string | null {
   const wanted = timingsOf(binding)
   if (wanted === null) return null
   const hit = Object.entries(config.bindings).find(([, b]) => {

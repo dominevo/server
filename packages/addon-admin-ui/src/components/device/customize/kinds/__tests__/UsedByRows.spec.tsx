@@ -91,7 +91,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
           listCompositions: { fetch: async () => fresh.current },
           listTemplateInstances: { fetch: async () => ({ instances: [] }) },
         },
-        remote: { getConfig: { fetch: async () => undefined } },
+        mediaPlayerCommands: { getCommands: { fetch: async () => undefined } },
       }),
       useQueries: () => [],
     },
@@ -105,7 +105,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useCoreBlocksUpdateComposition: () => ({ mutateAsync: updateComposition }),
     useCoreBlocksUpdate: () => ({ mutateAsync: updateBlock }),
     useCoreBlocksDelete: () => ({ mutateAsync: deleteBlock }),
-    useRemoteSetConfig: () => ({ mutateAsync: setRemoteConfig }),
+    useMediaPlayerCommandsSetCommands: () => ({ mutateAsync: setRemoteConfig }),
   }
 })
 vi.mock('../../assignments/use-source-candidates', () => ({

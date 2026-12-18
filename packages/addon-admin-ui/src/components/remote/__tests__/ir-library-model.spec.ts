@@ -1,9 +1,5 @@
-import {
-  EMPTY_REMOTE_CONFIG,
-  type IrLibraryCommandOut,
-  type RemoteBinding,
-  type RemoteConfig,
-} from '@dominevo/types'
+import { type RemoteEditorConfig, EMPTY_REMOTE_EDITOR_CONFIG } from '../remote-editor-config'
+import { type IrLibraryCommandOut, type RemoteBinding } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
   bindAllDraft,
@@ -94,8 +90,8 @@ describe('bindingOfLibraryCommand', () => {
 describe('libraryMatches', () => {
   const draft = libraryDraft('flipper', FLIPPER, 7)
   const roles = [role('power'), role('mute'), role('home')]
-  const bound: RemoteConfig = {
-    ...EMPTY_REMOTE_CONFIG,
+  const bound: RemoteEditorConfig = {
+    ...EMPTY_REMOTE_EDITOR_CONFIG,
     bindings: {
       power: { action: { kind: 'cap', deviceId: 1, cap: 'ir-transmitter', method: 'send' } },
     },
@@ -111,9 +107,9 @@ describe('libraryMatches', () => {
 describe('withLibraryBindings', () => {
   it('takes the bindings in and remembers the file only when given one', () => {
     const draft = libraryDraft('flipper', FLIPPER, 7)
-    const matches = libraryMatches(draft, [role('mute')], EMPTY_REMOTE_CONFIG, true)
+    const matches = libraryMatches(draft, [role('mute')], EMPTY_REMOTE_EDITOR_CONFIG, true)
     const ref = { sourceId: 'flipper-irdb', fileId: 'TVs/x.ir' }
-    const kept = withLibraryBindings(EMPTY_REMOTE_CONFIG, matches, ref)
+    const kept = withLibraryBindings(EMPTY_REMOTE_EDITOR_CONFIG, matches, ref)
     expect(Object.keys(kept.bindings)).toEqual(['mute'])
     expect(kept.irLibraryFile).toEqual(ref)
     const forgot = withLibraryBindings(kept, [], null)
@@ -124,7 +120,7 @@ describe('withLibraryBindings', () => {
 describe('bindAllDraft', () => {
   const draft = libraryDraft('flipper', FLIPPER, 7)
   const config = {
-    ...EMPTY_REMOTE_CONFIG,
+    ...EMPTY_REMOTE_EDITOR_CONFIG,
     bindings: { power: draft.bindings['power'] as RemoteBinding },
   }
 
@@ -173,7 +169,7 @@ describe('boundRoleOf', () => {
     const mute = bindingOfLibraryCommand(cmd('Mute', 4), 7)
     const other = bindingOfLibraryCommand(cmd('Power', 1), 7)
     if (mute === undefined || other === undefined) throw new Error('fixture: no binding')
-    const config: RemoteConfig = { ...EMPTY_REMOTE_CONFIG, bindings: { mute } }
+    const config: RemoteEditorConfig = { ...EMPTY_REMOTE_EDITOR_CONFIG, bindings: { mute } }
     expect(boundRoleOf(config, mute)).toBe('mute')
     expect(boundRoleOf(config, other)).toBeNull()
   })

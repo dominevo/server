@@ -50,7 +50,8 @@ vi.mock('../../../generated/system-hooks', () => {
     usePowerSourcePowerOff: mutation,
     usePowerSourcePowerOn: mutation,
     useRemoteGetAssumedStatus: query,
-    useRemoteListCommands: query,
+    useMediaPlayerCommandsDescribe: query,
+    useRemoteGetLayout: query,
     useRemoteSendCommand: mutation,
     useTemplateList: query,
   }

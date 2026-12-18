@@ -7,11 +7,12 @@
  * entry with neither renders nothing (it never invents one).
  */
 import { CAP_CUSTOMIZE_CATALOG, type DeviceInfo } from '@dominevo/types'
-import { useRemoteGetConfig } from '@dominevo/ui-library'
 import type { ComponentType, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FanPresetsExtensionCard } from '../../../fan-presets/FanPresetsExtensionCard'
 import { RemoteConfigDialog } from '../../../remote/RemoteConfigDialog'
+import { sameEditorConfig } from '../../../remote/remote-editor-config'
+import { useStoredEditorConfig } from '../../../remote/use-remote-editor-config'
 import { useConfigDraft } from './config-draft'
 
 export interface ConfigCardProps {
@@ -26,7 +27,7 @@ export interface ConfigEditorProps extends ConfigCardProps {
 export function RemoteEditor({ device, onClose }: ConfigEditorProps): ReactNode {
   const { t } = useTranslation()
   const draft = useConfigDraft()
-  const stored = useRemoteGetConfig({ deviceId: device.id })
+  const stored = useStoredEditorConfig(device.id)
   return (
     <RemoteConfigDialog
       device={device}
@@ -36,10 +37,7 @@ export function RemoteEditor({ device, onClose }: ConfigEditorProps): ReactNode 
         // The tab has no draft to keep it in: the dialog stays open and says so.
         if (draft === null) return t('customize.table.keepUnavailable')
         // A Keep that lands on what is stored is no edit: the tab stays clean.
-        draft.setRemote(
-          device,
-          JSON.stringify(config) === JSON.stringify(stored.data) ? null : config,
-        )
+        draft.setRemote(device, sameEditorConfig(config, stored.data) ? null : config)
         return null
       }}
       onClose={onClose}

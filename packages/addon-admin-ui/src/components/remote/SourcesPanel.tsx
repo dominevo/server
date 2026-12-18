@@ -3,7 +3,8 @@
  * player's source picker offers, declared by the operator — a button is never a
  * source on its own. Edits go through the pure model; nothing is saved here.
  */
-import type { RemoteConfig, RemoteSource } from '@dominevo/types'
+import { type RemoteEditorConfig } from './remote-editor-config'
+import type { RemoteSource } from '@dominevo/types'
 import {
   REMOTE_STEP_DELAY_MAX_MS,
   REMOTE_STEP_DELAY_MIN_MS,
@@ -34,8 +35,8 @@ import { SourceDialog, type TransmitterOption } from './SourceDialog'
 import { issueText } from './source-text'
 
 export interface SourcesPanelProps {
-  readonly config: RemoteConfig
-  readonly onChange: (update: (prev: RemoteConfig) => RemoteConfig) => void
+  readonly config: RemoteEditorConfig
+  readonly onChange: (update: (prev: RemoteEditorConfig) => RemoteEditorConfig) => void
   readonly roleLabel: (role: string) => string
   /** The `ir-transmitter` devices an infrared source may send through. */
   readonly transmitters: readonly TransmitterOption[]

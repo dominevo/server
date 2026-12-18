@@ -6,22 +6,14 @@
  * Customize row shows it, and the tab's one Save bar writes it. Discard drops it.
  * A refusal the capability answers is shown by the bar and keeps the draft.
  */
-import {
-  coreBlockComposition,
-  type DeviceInfo,
-  type FanPreset,
-  type RemoteConfig,
-} from '@dominevo/types'
-import {
-  trpc,
-  useCoreBlocksUpdateComposition,
-  useFanPresetsSetPresets,
-  useRemoteSetConfig,
-} from '@dominevo/ui-library'
+import { type RemoteEditorConfig } from '../../../remote/remote-editor-config'
+import { coreBlockComposition, type DeviceInfo, type FanPreset } from '@dominevo/types'
+import { trpc, useCoreBlocksUpdateComposition, useFanPresetsSetPresets } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { createContext, type ReactNode, useContext, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { composedBlockIdOf, withMediaPlayerExtension } from '../../../remote/composed-remote'
+import { useSaveEditorConfig } from '../../../remote/use-remote-editor-config'
 import { useDraftSection } from '../customize-draft'
 
 interface Held<T> {
@@ -31,10 +23,10 @@ interface Held<T> {
 
 export interface ConfigDraft {
   /** The remote configuration the operator edited and has not saved, or null. */
-  readonly remote: RemoteConfig | null
+  readonly remote: RemoteEditorConfig | null
   /** The presets list the operator edited and has not saved, or null. */
   readonly fanPresets: readonly FanPreset[] | null
-  readonly setRemote: (device: DeviceInfo, config: RemoteConfig | null) => void
+  readonly setRemote: (device: DeviceInfo, config: RemoteEditorConfig | null) => void
   readonly setFanPresets: (device: DeviceInfo, presets: readonly FanPreset[] | null) => void
 }
 
@@ -58,10 +50,10 @@ export function ConfigDraftProvider({ children }: ConfigDraftProviderProps): Rea
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const utils = trpc.useUtils()
-  const setRemoteConfig = useRemoteSetConfig()
+  const saveEditorConfig = useSaveEditorConfig()
   const setPresets = useFanPresetsSetPresets()
   const updateBlock = useCoreBlocksUpdateComposition()
-  const [remote, setRemoteHeld] = useState<Held<RemoteConfig> | null>(null)
+  const [remote, setRemoteHeld] = useState<Held<RemoteEditorConfig> | null>(null)
   const [presets, setPresetsHeld] = useState<Held<readonly FanPreset[]> | null>(null)
 
   /** A built player has no media-player cap until the remote gives it one (D1004). */
@@ -84,13 +76,13 @@ export function ConfigDraftProvider({ children }: ConfigDraftProviderProps): Rea
   const saveRemote = async (): Promise<string | null> => {
     if (remote === null) return null
     try {
-      const result = await setRemoteConfig.mutateAsync({
-        deviceId: remote.device.id,
-        config: remote.value,
-      })
-      if (result.status === 'refused') return result.detail
+      const result = await saveEditorConfig(remote.device.id, remote.value)
+      if (result.refusal !== null) return result.refusal
       await attachMediaPlayerFeature(remote.device)
-      await queryClient.invalidateQueries({ queryKey: [['remote']] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: [['remote']] }),
+        queryClient.invalidateQueries({ queryKey: [['mediaPlayerCommands']] }),
+      ])
       setRemoteHeld(null)
       return null
     } catch (err: unknown) {

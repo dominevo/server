@@ -93,6 +93,8 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     // The extension rows read their own configuration; unanswered here.
     useRemoteGetConfig: () => pending,
     useRemoteSetConfig: mutation,
+    useMediaPlayerCommandsGetCommands: () => pending,
+    useMediaPlayerCommandsSetCommands: mutation,
     useFanPresetsSetPresets: mutation,
     useTemplateList: () => pending,
     useFanPresetsGetPresets: () => pending,

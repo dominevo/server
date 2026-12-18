@@ -79,7 +79,7 @@ export default defineFixtures({
     'coreBlocks.listTemplateInstances': [],
     'deviceManager.listAreas': [],
     'deviceHistory.listSeries': [],
-    'remote.listCommands': { commands: [], layoutTemplateId: null },
+    'mediaPlayerCommands.describe': { roles: [], power: 'none', sources: [] },
     'tags.list': [],
     'userManagement.listUsers': [],
   },

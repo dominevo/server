@@ -18,7 +18,7 @@ import {
   useCapabilityPresence,
   useRemoteGetAssumedStatus,
   useRemoteGetConfig,
-  useRemoteListCommands,
+  useMediaPlayerCommandsDescribe,
   useRemoteSendCommand,
   useTemplateList,
 } from '@dominevo/ui-library'
@@ -34,10 +34,14 @@ export interface RemoteHeroButtonProps {
 export function RemoteHeroButton({ deviceId, deviceName }: RemoteHeroButtonProps): ReactNode {
   const { t } = useTranslation()
   const presence = useCapabilityPresence('remote')
-  const commands = useRemoteListCommands({ deviceId }, { enabled: presence === 'present' })
+  const described = useMediaPlayerCommandsDescribe(
+    { deviceId },
+    { enabled: presence === 'present' },
+  )
   const [open, setOpen] = useModalUrlOpenState('dlg', `remote-press:${deviceId}`)
   if (presence !== 'present') return null
-  if ((commands.data?.commands.length ?? 0) === 0 && (commands.data?.sources.length ?? 0) === 0) {
+  const resolved = (described.data?.roles ?? []).filter((c) => c.resolution !== 'absent')
+  if (resolved.length === 0 && (described.data?.sources.length ?? 0) === 0) {
     return null
   }
   return (
@@ -67,14 +71,16 @@ function RemotePressDialog({ deviceId, deviceName, onClose }: PressProps): React
   const { t } = useTranslation()
   const config = useRemoteGetConfig({ deviceId })
   const templates = useTemplateList({ kind: 'remote' })
-  const commands = useRemoteListCommands({ deviceId })
+  const described = useMediaPlayerCommandsDescribe({ deviceId })
   const send = useRemoteSendCommand()
   const assumed = useRemoteGetAssumedStatus({ deviceId })
   const [failure, setFailure] = useState<string | null>(null)
   const templateId = config.data?.layoutTemplateId ?? null
   const template = (templates.data ?? []).find((r) => r.id === templateId)
   const layout = template === undefined ? null : layoutOf(template.payload)
-  const bound = new Set((commands.data?.commands ?? []).map((c) => c.role))
+  const bound = new Set(
+    (described.data?.roles ?? []).filter((c) => c.resolution !== 'absent').map((c) => c.role),
+  )
 
   const press = async (buttonId: string): Promise<void> => {
     const role = layout?.buttons.find((b) => b.id === buttonId)?.role
@@ -119,7 +125,7 @@ function RemotePressDialog({ deviceId, deviceName, onClose }: PressProps): React
                   <SourceSelectKey
                     deviceId={deviceId}
                     button={button}
-                    sources={commands.data?.sources ?? []}
+                    sources={described.data?.sources ?? []}
                     current={assumed.data?.source ?? ''}
                     placement={placement}
                   />

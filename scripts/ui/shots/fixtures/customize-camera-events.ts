@@ -25,7 +25,7 @@ export default defineFixtures({
       const base = typeof own === 'function' ? Reflect.apply(own, undefined, [i]) : {}
       return { ...base, zones: { zones: [], lastFetchedAt: 1_700_000_000_000 } }
     },
-    'remote.listCommands': { commands: [] },
+    'mediaPlayerCommands.describe': { roles: [], power: 'none', sources: [] },
     'coreBlocks.listTemplateInstances': [],
     'deviceHistory.listSeries': [],
     'remote.getAssumedStatus': null,

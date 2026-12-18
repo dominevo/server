@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - generated hooks gain deviceTiles.getDetail, deviceTiles.runControl and heroLayout.getDetail
+- The remote panel of a device card is drawn from the roles that resolve on the player
 
 ## [0.1.77] - 2026-12-18
 

@@ -4,7 +4,8 @@
  * dialog holds a draft; the rules are the schema's, read back through
  * `draftIssues` (the whole config is parsed).
  */
-import type { RemoteConfig, RemoteSource, RemoteSourceKind } from '@dominevo/types'
+import { type RemoteEditorConfig } from './remote-editor-config'
+import type { RemoteSource, RemoteSourceKind } from '@dominevo/types'
 import { REMOTE_SOURCE_KINDS } from '@dominevo/types'
 import {
   Button,
@@ -37,14 +38,14 @@ export interface TransmitterOption {
 }
 
 export interface SourceDialogProps {
-  readonly config: RemoteConfig
+  readonly config: RemoteEditorConfig
   /** The source being edited, or null to add one. */
   readonly source: RemoteSource | null
   readonly roleLabel: (role: string) => string
   /** The `ir-transmitter` devices an infrared source may send through. */
   readonly transmitters: readonly TransmitterOption[]
   readonly onClose: () => void
-  readonly onSave: (next: RemoteConfig) => void
+  readonly onSave: (next: RemoteEditorConfig) => void
 }
 
 function Errors({ lines }: { readonly lines: readonly string[] }): ReactNode {

@@ -7,6 +7,7 @@
  * and the OWNER's record stays the one store — Save re-reads it, plans the
  * removal on that read and writes it with the stamp it carries (D49, D62).
  */
+import {} from '../../../remote/remote-editor-config'
 import {
   builtinAutomationTemplate,
   CAP_CUSTOMIZE_CATALOG,
@@ -27,7 +28,7 @@ import {
   useCoreBlocksListTemplateInstances,
   useCoreBlocksUpdate,
   useCoreBlocksUpdateComposition,
-  useRemoteSetConfig,
+  useMediaPlayerCommandsSetCommands,
   InfoHint,
 } from '@dominevo/ui-library'
 import { X } from 'lucide-react'
@@ -123,11 +124,11 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
   const updateComposition = useCoreBlocksUpdateComposition()
   const updateBlock = useCoreBlocksUpdate()
   const deleteBlock = useCoreBlocksDelete()
-  const setRemoteConfig = useRemoteSetConfig()
+  const setRemoteCommands = useMediaPlayerCommandsSetCommands()
   const remoteIndex = useCapIndex(['remote'], true)
   const remoteIds = remoteIndex.kind === 'known' ? [...remoteIndex.value.keys()] : []
   const remoteQueries = trpc.useQueries((q) =>
-    remoteIds.map((id) => q.remote.getConfig({ deviceId: id })),
+    remoteIds.map((id) => q.mediaPlayerCommands.getCommands({ deviceId: id })),
   )
   const [removed, setRemoved] = useState<ReadonlyMap<string, UsedByEntry>>(new Map())
   const [busy, setBusy] = useState(false)
@@ -235,15 +236,15 @@ export function useUsedBy(device: DeviceInfo): UsedByState {
           if (entries.some((e) => e.kind === 'config-extension')) {
             const remoteId = entries[0]?.ownerDeviceId
             if (remoteId === undefined) throw new Error(owner)
-            const config = await utils.remote.getConfig.fetch(
+            const config = await utils.mediaPlayerCommands.getCommands.fetch(
               { deviceId: remoteId },
               { staleTime: 0 },
             )
             const plan = planRemoteRemoval(config, device.id)
             if (plan.kind === 'update') {
-              const result = await setRemoteConfig.mutateAsync({
+              const result = await setRemoteCommands.mutateAsync({
                 deviceId: remoteId,
-                config: plan.config,
+                commands: plan.config,
               })
               if (result.status === 'refused') throw new Error(result.detail)
             } else failures.push(t('customize.usedBy.gone', { owner }))

@@ -12,6 +12,7 @@ import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../../i18n'
+import { EMPTY_MEDIA_COMMANDS } from '@dominevo/types'
 
 const FEEDER = {
   id: 4127,
@@ -259,6 +260,19 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useRemoteSetConfig: mutation(vi.fn(async () => ({ status: 'saved' }))),
     useFanPresetsSetPresets: mutation(vi.fn(async () => ({ status: 'saved' }))),
     useRemoteGetConfig: () => ({ ...remoteConfig.current, error: null }),
+    useMediaPlayerCommandsGetCommands: () => {
+      const { data, status } = remoteConfig.current
+      const stored = data as { bindings?: Record<string, unknown> } | undefined
+      return {
+        status,
+        error: null,
+        data:
+          stored === undefined
+            ? undefined
+            : { ...EMPTY_MEDIA_COMMANDS, roles: stored.bindings ?? {} },
+      }
+    },
+    useMediaPlayerCommandsSetCommands: mutation(vi.fn(async () => ({ status: 'saved' }))),
     useTemplateList: () => ({ ...remoteTemplates.current, error: null }),
     useFanPresetsGetPresets: () => ({
       status: 'pending',

@@ -5,12 +5,7 @@
  * the Customize tab's draft (the tab's Save writes it, planning#675). Test sends
  * the SAVED command, so a role whose binding changed in the draft is not testable.
  */
-import {
-  type DeviceInfo,
-  type RemoteBindingAction,
-  type RemoteConfig,
-  type RemoteSendResult,
-} from '@dominevo/types'
+import { type DeviceInfo, type RemoteBindingAction, type RemoteSendResult } from '@dominevo/types'
 import {
   Button,
   Dialog,
@@ -23,8 +18,7 @@ import {
   FormField,
   Select,
   useDeviceManagerListDeviceIdsByCaps,
-  useRemoteGetConfig,
-  useRemoteListCommands,
+  useMediaPlayerCommandsDescribe,
   useRemoteSendCommand,
   useTemplateList,
 } from '@dominevo/ui-library'
@@ -34,6 +28,8 @@ import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAutomationDevices } from '../../pages/build/automation/automation-data'
 import { BindingPanel } from './BindingPanel'
+import { type RemoteEditorConfig } from './remote-editor-config'
+import { useStoredEditorConfig } from './use-remote-editor-config'
 import { deviceLabel } from './binding-summary'
 import { IrLibraryPicker } from './IrLibraryPicker'
 import { withLibraryBindings, withLibraryDraft } from './ir-library-model'
@@ -57,9 +53,9 @@ export interface RemoteConfigDialogProps {
   readonly device: DeviceInfo
   readonly open: boolean
   /** The configuration the tab's draft holds, shown instead of the stored one. */
-  readonly kept?: RemoteConfig | null
+  readonly kept?: RemoteEditorConfig | null
   /** The operator confirmed the edit: the tab's draft takes this configuration. */
-  readonly onKeep: (config: RemoteConfig) => string | null
+  readonly onKeep: (config: RemoteEditorConfig) => string | null
   readonly onClose: () => void
 }
 
@@ -71,7 +67,7 @@ export function RemoteConfigDialog({
   onClose,
 }: RemoteConfigDialogProps): ReactNode {
   const { t } = useTranslation()
-  const stored = useRemoteGetConfig({ deviceId: device.id }, { enabled: open })
+  const stored = useStoredEditorConfig(device.id, open)
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent width="xl" placement="sheet-on-mobile" scroll="body">
@@ -85,7 +81,7 @@ export function RemoteConfigDialog({
                 <ErrorBox
                   title={t('remote.dialog.unreadable')}
                   message={stored.error?.message ?? ''}
-                  onRetry={() => void stored.refetch()}
+                  onRetry={() => stored.refetch()}
                 />
               ) : (
                 <p role="status" className="text-xs text-foreground-subtle">
@@ -111,9 +107,9 @@ export function RemoteConfigDialog({
 interface FormProps {
   readonly device: DeviceInfo
   /** What the capability stores: Test sends this, so it decides which roles are testable. */
-  readonly saved: RemoteConfig
-  readonly initial: RemoteConfig
-  readonly onKeep: (config: RemoteConfig) => string | null
+  readonly saved: RemoteEditorConfig
+  readonly initial: RemoteEditorConfig
+  readonly onKeep: (config: RemoteEditorConfig) => string | null
   readonly onClose: () => void
 }
 
@@ -134,7 +130,7 @@ function DialogForm({ device, saved, initial, onKeep, onClose }: FormProps): Rea
   // Why the draft did not take the edit; the dialog stays open so nothing is lost.
   const [keepRefusal, setKeepRefusal] = useState<string | null>(null)
   const { t, i18n } = useTranslation()
-  const [config, setConfig] = useState<RemoteConfig>(initial)
+  const [config, setConfig] = useState<RemoteEditorConfig>(initial)
   const [selectedRole, setSelectedRole] = useState<string | null>(null)
   // The layout editor takes the dialog body over without closing the dialog; the
   // remote's own edits live in `config` and survive the round trip.
@@ -144,7 +140,7 @@ function DialogForm({ device, saved, initial, onKeep, onClose }: FormProps): Rea
   const layoutSave = useTemplateSave()
   const [results, setResults] = useState<Readonly<Record<string, string>>>({})
   const templates = useTemplateList({ kind: 'remote' })
-  const commands = useRemoteListCommands({ deviceId: device.id })
+  const described = useMediaPlayerCommandsDescribe({ deviceId: device.id })
   const devices = useAutomationDevices()
   const transmitterIds = useDeviceManagerListDeviceIdsByCaps({
     capNames: [IR_CAP],
@@ -162,14 +158,15 @@ function DialogForm({ device, saved, initial, onKeep, onClose }: FormProps): Rea
   const savedRoles = useMemo(
     () =>
       new Set(
-        (commands.data?.commands ?? [])
+        (described.data?.roles ?? [])
+          .filter((c) => c.resolution === 'override')
           .map((c) => c.role)
           .filter(
             (role) =>
               JSON.stringify(config.bindings[role]) === JSON.stringify(saved.bindings[role]),
           ),
       ),
-    [commands.data, config.bindings, saved.bindings],
+    [described.data, config.bindings, saved.bindings],
   )
   const roleName = (role: BindableRole): string =>
     role.name ??

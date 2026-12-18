@@ -4,7 +4,8 @@
  * The way back returns to the remote with the key still selected; nothing is
  * written here (the caller's draft takes what is picked).
  */
-import type { IrLibraryFileRef, RemoteConfig, SmartIrDraft } from '@dominevo/types'
+import { type RemoteEditorConfig } from './remote-editor-config'
+import type { IrLibraryFileRef, SmartIrDraft } from '@dominevo/types'
 import { Button, DialogBody, DialogHeader, DialogTitle } from '@dominevo/ui-library'
 import { ArrowLeft } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
@@ -19,7 +20,7 @@ export interface IrLibraryPickerProps {
   readonly roleLabel: string
   readonly roles: readonly BindableRole[]
   readonly roleLabelOf: (role: string) => string
-  readonly config: RemoteConfig
+  readonly config: RemoteEditorConfig
   /** Where a library code is sent: the remote's default transmitter. */
   readonly transmitterId: number
   /** The one command the operator used for the key, and the file to remember, if asked. */

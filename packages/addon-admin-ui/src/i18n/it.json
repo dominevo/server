@@ -3291,7 +3291,8 @@
         "weather-station": "Stazione meteo",
         "heat-pump-status": "Pompa di calore",
         "energy-system": "Energia",
-        "climate-window": "Contatti finestra"
+        "climate-window": "Contatti finestra",
+        "media-player-commands": "Comandi"
       },
       "edit": "Modifica",
       "editWhat": "Modifica {{title}}",

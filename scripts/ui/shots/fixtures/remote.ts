@@ -262,11 +262,13 @@ const TV_MEDIA_PLAYER = {
   lastChangedAt: 1,
 }
 
-const REMOTE_CONFIG = {
-  layoutTemplateId: 'tpl-composed',
+const REMOTE_LAYOUT = { layoutTemplateId: 'tpl-composed' }
+
+const MEDIA_COMMANDS = {
+  power: 'auto',
   defaultTransmitterId: BOARD_ID,
   irLibraryFile: null,
-  bindings: {
+  roles: {
     power: irBinding('power'),
     mute: irBinding('mute'),
     volume_up: irBinding('volume_up'),
@@ -331,17 +333,19 @@ export default defineFixtures({
         ? TV_MEDIA_PLAYER
         : delegate('deviceState.getCapSlice', i),
     'mediaPlayer.getStatus': TV_MEDIA_PLAYER,
-    'remote.getConfig': REMOTE_CONFIG,
+    'remote.getConfig': REMOTE_LAYOUT,
     'mut:remote.setConfig': { status: 'saved' },
-    'remote.listCommands': {
-      layoutTemplateId: 'tpl-composed',
-      commands: [
-        { role: 'power', custom: false },
-        { role: 'mute', custom: false },
-        { role: 'volume_up', custom: false },
-        { role: 'custom:hdmi_1', label: 'HDMI 1', custom: true },
+    'mediaPlayerCommands.getCommands': MEDIA_COMMANDS,
+    'mut:mediaPlayerCommands.setCommands': { status: 'saved' },
+    'mediaPlayerCommands.describe': {
+      power: 'toggle',
+      roles: [
+        { role: 'power', resolution: 'override', label: 'Power' },
+        { role: 'mute', resolution: 'override', label: 'Mute' },
+        { role: 'volume_up', resolution: 'override', label: 'Volume up' },
+        { role: 'custom:hdmi_1', resolution: 'override', label: 'HDMI 1' },
       ],
-      sources: REMOTE_CONFIG.sources,
+      sources: MEDIA_COMMANDS.sources,
     },
     'remote.getAssumedStatus': { ...TV_MEDIA_PLAYER, source: 'Rai 1' },
     'mut:remote.sendMediaCommand': { status: 'sent', sends: 1 },

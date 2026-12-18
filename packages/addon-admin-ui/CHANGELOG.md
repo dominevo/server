@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Changed
+
+- The remote editor reads and saves its commands and sources through media-player-commands
 
 ## [0.1.136] - 2026-12-18
 

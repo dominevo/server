@@ -3216,7 +3216,8 @@
         "weather-station": "Weather station",
         "heat-pump-status": "Heat pump",
         "energy-system": "Energy",
-        "climate-window": "Window contacts"
+        "climate-window": "Window contacts",
+        "media-player-commands": "Commands"
       },
       "edit": "Edit",
       "editWhat": "Edit {{title}}",

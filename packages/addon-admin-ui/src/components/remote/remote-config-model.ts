@@ -1,11 +1,12 @@
 /**
  * The pure model of the Remote Customize extension's editor (D964): the roles a
  * device's remote can bind, the binding edits, and the SmartIR import. The
- * config shape is `RemoteConfig` from `@dominevo/types`; every function returns
+ * config shape is `RemoteEditorConfig` from `@dominevo/types`; every function returns
  * a new config. A SmartIR file is parsed here, in the browser, with the one
  * parser (`parseSmartIr` then `smartIrDraft`) — the file is never stored and the
  * server never receives it.
  */
+import { EditorConfigSchema, type RemoteEditorConfig } from './remote-editor-config'
 import {
   customKeyOfRole,
   customRole,
@@ -16,7 +17,6 @@ import {
   parseSmartIr,
   type RemoteBinding,
   type RemoteBindingAction,
-  type RemoteConfig,
   RemoteConfigSchema,
   type RemoteCustomButton,
   type RemoteIrSource,
@@ -49,7 +49,7 @@ export interface BindableRole {
  */
 export function bindableRoles(
   layout: RemoteLayoutPayload | null,
-  config: RemoteConfig,
+  config: RemoteEditorConfig,
 ): readonly BindableRole[] {
   const names = new Map(config.customButtons.map((b) => [customRole(b.key), b.name]))
   const labels = new Map<string, string>()
@@ -76,7 +76,11 @@ export function bindableRoles(
 }
 
 /** A custom button the layout draws must have an entry in `customButtons` once it is bound. */
-function withCustomEntry(config: RemoteConfig, role: string, fallbackName: string): RemoteConfig {
+function withCustomEntry(
+  config: RemoteEditorConfig,
+  role: string,
+  fallbackName: string,
+): RemoteEditorConfig {
   const key = customKeyOfRole(role)
   if (key === null || config.customButtons.some((b) => b.key === key)) return config
   const entry: RemoteCustomButton = { key, name: fallbackName }
@@ -84,19 +88,19 @@ function withCustomEntry(config: RemoteConfig, role: string, fallbackName: strin
 }
 
 export function setBinding(
-  config: RemoteConfig,
+  config: RemoteEditorConfig,
   role: string,
   action: RemoteBindingAction,
   customName: string = humanRole(role),
-): RemoteConfig {
-  const next: RemoteConfig = {
+): RemoteEditorConfig {
+  const next: RemoteEditorConfig = {
     ...config,
     bindings: { ...config.bindings, [role]: { action } },
   }
   return withCustomEntry(next, role, customName)
 }
 
-export function clearBinding(config: RemoteConfig, role: string): RemoteConfig {
+export function clearBinding(config: RemoteEditorConfig, role: string): RemoteEditorConfig {
   const rest = Object.fromEntries(Object.entries(config.bindings).filter(([r]) => r !== role))
   const key = customKeyOfRole(role)
   return {
@@ -130,15 +134,15 @@ export interface SaveCheck {
   /** Roles whose binding is not finished (no device, cap or method). */
   readonly incomplete: readonly string[]
   /** The config to send, or null while a binding is unfinished or the schema refuses it. */
-  readonly config: RemoteConfig | null
+  readonly config: RemoteEditorConfig | null
 }
 
-export function checkForSave(config: RemoteConfig): SaveCheck {
+export function checkForSave(config: RemoteEditorConfig): SaveCheck {
   const incomplete = Object.entries(config.bindings)
     .filter(([, binding]) => !isCompleteAction(binding.action))
     .map(([role]) => role)
   if (incomplete.length > 0) return { incomplete, config: null }
-  const parsed = RemoteConfigSchema.safeParse(config)
+  const parsed = EditorConfigSchema.safeParse(config)
   return { incomplete, config: parsed.success ? parsed.data : null }
 }
 
@@ -182,7 +186,7 @@ export function importSmartIr(text: string, transmitterDeviceId: number | null):
  * binding; a role it does not fill keeps what it had. Custom buttons merge by
  * key.
  */
-export function applyDraft(config: RemoteConfig, draft: SmartIrDraft): RemoteConfig {
+export function applyDraft(config: RemoteEditorConfig, draft: SmartIrDraft): RemoteEditorConfig {
   const known = new Set(config.customButtons.map((b) => b.key))
   return {
     ...config,
@@ -309,14 +313,14 @@ export function irSourceSummary(source: RemoteIrSource): IrSourceSummary {
 }
 
 /** The roles a sequence may press: the ones with a binding, never an unbound role. */
-export function boundStepRoles(config: RemoteConfig): readonly string[] {
+export function boundStepRoles(config: RemoteEditorConfig): readonly string[] {
   return Object.keys(config.bindings)
 }
 
 const SOURCE_ID_MAX = 48
 
 /** A lowercase slug of the name that no other source of the config already uses. */
-export function newSourceId(config: RemoteConfig, name: string): string {
+export function newSourceId(config: RemoteEditorConfig, name: string): string {
   const slug = name
     .trim()
     .toLowerCase()
@@ -354,10 +358,10 @@ function sourceOfDraft(draft: SourceDraft, id: string): RemoteSource {
  * on rename. The result is NOT validated; `draftIssues` and `checkForSave` do.
  */
 export function upsertSource(
-  config: RemoteConfig,
+  config: RemoteEditorConfig,
   draft: SourceDraft,
   id: string | null,
-): RemoteConfig {
+): RemoteEditorConfig {
   if (id === null) {
     const added = sourceOfDraft(draft, newSourceId(config, draft.name))
     return { ...config, sources: [...config.sources, added] }
@@ -368,12 +372,16 @@ export function upsertSource(
   }
 }
 
-export function deleteSource(config: RemoteConfig, id: string): RemoteConfig {
+export function deleteSource(config: RemoteEditorConfig, id: string): RemoteEditorConfig {
   return { ...config, sources: config.sources.filter((s) => s.id !== id) }
 }
 
 /** Move a source one place up (`-1`) or down (`1`); the ends stay put. */
-export function moveSource(config: RemoteConfig, id: string, delta: -1 | 1): RemoteConfig {
+export function moveSource(
+  config: RemoteEditorConfig,
+  id: string,
+  delta: -1 | 1,
+): RemoteEditorConfig {
   const from = config.sources.findIndex((s) => s.id === id)
   const to = from + delta
   if (from < 0 || to < 0 || to >= config.sources.length) return config
@@ -384,7 +392,7 @@ export function moveSource(config: RemoteConfig, id: string, delta: -1 | 1): Rem
   return { ...config, sources: next }
 }
 
-export function setStepDelay(config: RemoteConfig, stepDelayMs: number): RemoteConfig {
+export function setStepDelay(config: RemoteEditorConfig, stepDelayMs: number): RemoteEditorConfig {
   return { ...config, stepDelayMs }
 }
 
@@ -420,8 +428,8 @@ function isSourceField(value: unknown): value is SourceField {
 }
 
 /** Parse the whole config and keep the issues that name a source or the step delay. */
-export function sourceIssues(config: RemoteConfig): SourceIssues {
-  const parsed = RemoteConfigSchema.safeParse(config)
+export function sourceIssues(config: RemoteEditorConfig): SourceIssues {
+  const parsed = EditorConfigSchema.safeParse(config)
   const bySource = new Map<number, SourceIssue[]>()
   let stepDelay: SourceIssue | null = null
   if (!parsed.success) {
@@ -443,7 +451,7 @@ export function sourceIssues(config: RemoteConfig): SourceIssues {
 
 /** The issues the schema raises for the source this draft would add or replace. */
 export function draftIssues(
-  config: RemoteConfig,
+  config: RemoteEditorConfig,
   draft: SourceDraft,
   id: string | null,
 ): readonly SourceIssue[] {

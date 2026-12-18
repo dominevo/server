@@ -1,9 +1,9 @@
 import {
-  type DeviceInfo,
-  DeviceType,
-  EMPTY_REMOTE_CONFIG,
-  type RemoteConfig,
-} from '@dominevo/types'
+  type RemoteEditorConfig,
+  EMPTY_REMOTE_EDITOR_CONFIG,
+  splitEditorConfig,
+} from '../../../../remote/remote-editor-config'
+import { type DeviceInfo, DeviceType } from '@dominevo/types'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -11,19 +11,34 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../../../i18n'
 
-const STORED: RemoteConfig = { ...EMPTY_REMOTE_CONFIG, layoutTemplateId: 'tpl-stored' }
-const CHANGED: RemoteConfig = { ...EMPTY_REMOTE_CONFIG, layoutTemplateId: 'tpl-changed' }
-const setConfig = vi.fn(async (_input: { deviceId: number; config: RemoteConfig }) => ({
-  status: 'saved' as const,
-}))
+const STORED: RemoteEditorConfig = { ...EMPTY_REMOTE_EDITOR_CONFIG, layoutTemplateId: 'tpl-stored' }
+const CHANGED: RemoteEditorConfig = {
+  ...EMPTY_REMOTE_EDITOR_CONFIG,
+  layoutTemplateId: 'tpl-changed',
+}
+const setConfig = vi.fn(
+  async (_input: { deviceId: number; config: { layoutTemplateId: string | null } }) => ({
+    status: 'saved' as const,
+  }),
+)
 
 vi.mock('@dominevo/ui-library', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@dominevo/ui-library')>()
   return {
     ...actual,
     trpc: { useUtils: () => ({}) },
-    useRemoteGetConfig: () => ({ data: STORED, status: 'success' }),
+    useRemoteGetConfig: () => ({
+      data: { layoutTemplateId: STORED.layoutTemplateId },
+      status: 'success',
+    }),
+    useMediaPlayerCommandsGetCommands: () => ({
+      data: splitEditorConfig(STORED).commands,
+      status: 'success',
+    }),
     useRemoteSetConfig: () => ({ mutateAsync: setConfig }),
+    useMediaPlayerCommandsSetCommands: () => ({
+      mutateAsync: vi.fn(async () => ({ status: 'saved' as const })),
+    }),
     useFanPresetsSetPresets: () => ({ mutateAsync: vi.fn() }),
     useCoreBlocksUpdateComposition: () => ({ mutateAsync: vi.fn() }),
   }
@@ -35,8 +50,8 @@ vi.mock('../../../../remote/RemoteConfigDialog', () => ({
     kept,
     onKeep,
   }: {
-    kept: RemoteConfig | null
-    onKeep: (config: RemoteConfig) => string | null
+    kept: RemoteEditorConfig | null
+    onKeep: (config: RemoteEditorConfig) => string | null
   }) => {
     const [refusal, setRefusal] = useState<string | null>(null)
     return (
@@ -102,7 +117,10 @@ describe('RemoteEditor', () => {
     expect(setConfig).not.toHaveBeenCalled()
     fireEvent.click(await screen.findByRole('button', { name: /^save/i }))
     await waitFor(() => expect(setConfig).toHaveBeenCalledTimes(1))
-    expect(setConfig.mock.calls[0]?.[0]).toEqual({ deviceId: 5, config: CHANGED })
+    expect(setConfig.mock.calls[0]?.[0]).toEqual({
+      deviceId: 5,
+      config: splitEditorConfig(CHANGED).layout,
+    })
   })
 
   it('Keep without a change leaves the tab clean', async () => {

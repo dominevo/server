@@ -115,6 +115,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useCoreBlocksUpdate: () => ({ mutateAsync: vi.fn() }),
     useCoreBlocksDelete: () => ({ mutateAsync: vi.fn() }),
     useRemoteSetConfig: () => ({ mutateAsync: vi.fn() }),
+    useMediaPlayerCommandsSetCommands: () => ({ mutateAsync: vi.fn() }),
   }
 })
 vi.mock('../../assignments/use-source-candidates', () => ({

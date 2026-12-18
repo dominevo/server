@@ -24,6 +24,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     }),
     useFanPresetsSetPresets: () => ({ mutateAsync: setPresets }),
     useRemoteSetConfig: () => ({ mutateAsync: vi.fn() }),
+    useMediaPlayerCommandsSetCommands: () => ({ mutateAsync: vi.fn() }),
     useCoreBlocksUpdateComposition: () => ({ mutateAsync: vi.fn() }),
   }
 })

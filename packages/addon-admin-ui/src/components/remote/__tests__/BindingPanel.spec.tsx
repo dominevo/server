@@ -3,7 +3,8 @@
  *  - an unfinished binding shows an empty "Choose" row, and the modal opens only on click;
  *  - a stored call the vocabulary cannot name is read-only, with Change; Change opens the modal.
  */
-import { EMPTY_REMOTE_CONFIG, type RemoteBinding } from '@dominevo/types'
+import { EMPTY_REMOTE_EDITOR_CONFIG } from '../remote-editor-config'
+import { type RemoteBinding } from '@dominevo/types'
 import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -46,7 +47,7 @@ function mount(
       role={ROLE}
       roles={[ROLE]}
       name="Power"
-      config={{ ...EMPTY_REMOTE_CONFIG, defaultTransmitterId: 7 }}
+      config={{ ...EMPTY_REMOTE_EDITOR_CONFIG, defaultTransmitterId: 7 }}
       binding={binding}
       devices={DEVICES}
       transmitters={[]}

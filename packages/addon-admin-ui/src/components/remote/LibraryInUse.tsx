@@ -1,15 +1,11 @@
 /**
- * The file the remote remembers (`RemoteConfig.irLibraryFile`), read back from the
+ * The file the remote remembers (`RemoteEditorConfig.irLibraryFile`), read back from the
  * library: it feeds the suggestion for the selected key (the file's command for
  * that role, with Test and Use) and the "file in use" footer with Change. A file
  * that cannot be read just now is said so; it is never silently absent.
  */
-import type {
-  IrLibraryCommandOut,
-  IrLibraryFormat,
-  RemoteBinding,
-  RemoteConfig,
-} from '@dominevo/types'
+import { type RemoteEditorConfig } from './remote-editor-config'
+import type { IrLibraryCommandOut, IrLibraryFormat, RemoteBinding } from '@dominevo/types'
 import { Badge, Button, useIrLibraryDescribe, useIrLibraryReadFile } from '@dominevo/ui-library'
 import { Sparkles } from 'lucide-react'
 import { type ReactNode, useMemo } from 'react'
@@ -19,7 +15,7 @@ import type { BindableRole } from './remote-config-model'
 import { useLibraryTest } from './use-library-test'
 
 export interface LibraryInUseProps {
-  readonly config: RemoteConfig
+  readonly config: RemoteEditorConfig
   readonly role: BindableRole
   readonly roles: readonly BindableRole[]
   /** Where the remembered file's codes are sent; null until a transmitter is picked. */
@@ -35,7 +31,7 @@ interface InUse {
   readonly format: IrLibraryFormat | null
 }
 
-function useInUse(config: RemoteConfig): InUse {
+function useInUse(config: RemoteEditorConfig): InUse {
   const ref = config.irLibraryFile
   const sources = useIrLibraryDescribe({}, { enabled: ref !== null })
   const source = sources.data?.find((s) => s.id === ref?.sourceId)

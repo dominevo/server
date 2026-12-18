@@ -1,13 +1,16 @@
 import {
+  type RemoteEditorConfig,
+  EMPTY_REMOTE_EDITOR_CONFIG,
+  splitEditorConfig,
+} from '../../../../remote/remote-editor-config'
+import {
   composedDeviceStableId,
   CompositionSchema,
   CoreBlockSchema,
   type DeviceInfo,
   DeviceType,
-  EMPTY_REMOTE_CONFIG,
   type FanPreset,
   mediaPlayerExtensionCommands,
-  type RemoteConfig,
 } from '@dominevo/types'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -16,10 +19,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../../../i18n'
 
 const BLOCK_ID = 'blk-tv'
+const setCommands = vi.fn(
+  async (_input: {
+    deviceId: number
+    commands: unknown
+  }): Promise<{ status: 'saved' } | { status: 'refused'; detail: string }> => ({ status: 'saved' }),
+)
 const setConfig = vi.fn(
   async (_input: {
     deviceId: number
-    config: RemoteConfig
+    config: { layoutTemplateId: string | null }
   }): Promise<{ status: 'saved' } | { status: 'refused'; detail: string }> => ({ status: 'saved' }),
 )
 const setPresets = vi.fn(
@@ -45,6 +54,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
       }),
     },
     useRemoteSetConfig: () => ({ mutateAsync: setConfig }),
+    useMediaPlayerCommandsSetCommands: () => ({ mutateAsync: setCommands }),
     useFanPresetsSetPresets: () => ({ mutateAsync: setPresets }),
     useCoreBlocksUpdateComposition: () => ({ mutateAsync: updateBlock }),
   }
@@ -74,7 +84,7 @@ function deviceOf(id: number, name: string, stableId: string): DeviceInfo {
 const native = deviceOf(5, 'TV', 'tv')
 const built = deviceOf(6, 'Built TV', composedDeviceStableId(BLOCK_ID))
 
-const CONFIG: RemoteConfig = { ...EMPTY_REMOTE_CONFIG, layoutTemplateId: 'tpl' }
+const CONFIG: RemoteEditorConfig = { ...EMPTY_REMOTE_EDITOR_CONFIG, layoutTemplateId: 'tpl' }
 const PRESETS: FanPreset[] = [{ id: 'p1', name: 'Night', state: { speed: 30 } }]
 
 /** Two buttons that hand the draft an edit, and a probe that shows what it holds. */
@@ -129,6 +139,7 @@ function nakedView(features: readonly unknown[]) {
 
 beforeEach(() => {
   setConfig.mockClear()
+  setCommands.mockClear()
   setPresets.mockClear()
   updateBlock.mockClear()
   blockView.current = null
@@ -143,7 +154,14 @@ describe('ConfigDraftProvider', () => {
     expect(setPresets).not.toHaveBeenCalled()
     fireEvent.click(await screen.findByRole('button', { name: /^save/i }))
     await waitFor(() => expect(setConfig).toHaveBeenCalledTimes(1))
-    expect(setConfig.mock.calls[0]?.[0]).toEqual({ deviceId: 5, config: CONFIG })
+    expect(setCommands.mock.calls[0]?.[0]).toEqual({
+      deviceId: 5,
+      commands: splitEditorConfig(CONFIG).commands,
+    })
+    expect(setConfig.mock.calls[0]?.[0]).toEqual({
+      deviceId: 5,
+      config: splitEditorConfig(CONFIG).layout,
+    })
     await waitFor(() => expect(setPresets).toHaveBeenCalledTimes(1))
     expect(setPresets.mock.calls[0]?.[0]).toEqual({ deviceId: 5, presets: PRESETS })
     expect(updateBlock).not.toHaveBeenCalled()
@@ -159,11 +177,12 @@ describe('ConfigDraftProvider', () => {
   })
 
   it('a refusal keeps the draft', async () => {
-    setConfig.mockResolvedValueOnce({ status: 'refused', detail: 'no transmitter' })
+    setCommands.mockResolvedValueOnce({ status: 'refused', detail: 'no transmitter' })
     renderDraft(native)
     fireEvent.click(screen.getByText('keep-remote'))
     fireEvent.click(await screen.findByRole('button', { name: /^save/i }))
-    await waitFor(() => expect(setConfig).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(setCommands).toHaveBeenCalledTimes(1))
+    expect(setConfig).not.toHaveBeenCalled()
     expect(await screen.findByText(/no transmitter/)).toBeTruthy()
     expect(screen.getByTestId('held').textContent).toBe('tpl')
   })

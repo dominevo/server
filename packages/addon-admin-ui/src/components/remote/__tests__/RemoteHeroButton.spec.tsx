@@ -47,9 +47,14 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
       status: 'success',
       refetch: vi.fn(),
     }),
-    useRemoteListCommands: () => ({
-      data: { layoutTemplateId: 'tpl-tv', commands, sources },
+    useMediaPlayerCommandsDescribe: () => ({
+      data: {
+        roles: commands.map((c) => ({ ...c, resolution: 'override' as const, label: c.role })),
+        power: 'none' as const,
+        sources,
+      },
     }),
+    useRemoteGetLayout: () => ({ data: TEMPLATE.payload, status: 'success' }),
     useRemoteSendCommand: () => ({ mutateAsync: sendCommand }),
     useRemoteSendMediaCommand: () => ({ mutateAsync: selectSource, isPending: false }),
     useRemoteGetAssumedStatus: () => ({ data: { source: 'Rai 1' } }),

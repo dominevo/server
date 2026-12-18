@@ -4,12 +4,8 @@
  * the binding over, the file is remembered only when asked, and a code that cannot
  * be converted says so.
  */
-import {
-  EMPTY_REMOTE_CONFIG,
-  type IrLibraryCommandOut,
-  type IrLibrarySource,
-  type RemoteConfig,
-} from '@dominevo/types'
+import { type RemoteEditorConfig, EMPTY_REMOTE_EDITOR_CONFIG } from '../remote-editor-config'
+import { type IrLibraryCommandOut, type IrLibrarySource } from '@dominevo/types'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
@@ -53,7 +49,7 @@ const ROLE = (r: string): BindableRole => ({ role: r, name: null, custom: false,
 
 function mount(
   over: {
-    config?: RemoteConfig
+    config?: RemoteEditorConfig
     onUse?: ReturnType<typeof vi.fn>
     onBindAll?: ReturnType<typeof vi.fn>
   } = {},
@@ -67,7 +63,7 @@ function mount(
       roleLabel="Power"
       roles={[ROLE('power'), ROLE('volume_up'), ROLE('mute')]}
       roleLabelOf={(r) => r}
-      config={over.config ?? EMPTY_REMOTE_CONFIG}
+      config={over.config ?? EMPTY_REMOTE_EDITOR_CONFIG}
       transmitterId={7}
       onUse={onUse}
       onBindAll={onBindAll}
@@ -140,8 +136,8 @@ describe('IrLibraryCommands', () => {
       commands: COMMANDS,
       skipped: [{ name: 'Gone', reason: 'unsupported protocol' }],
     }
-    const config: RemoteConfig = {
-      ...EMPTY_REMOTE_CONFIG,
+    const config: RemoteEditorConfig = {
+      ...EMPTY_REMOTE_EDITOR_CONFIG,
       bindings: {
         power: {
           action: {

@@ -9,9 +9,9 @@ import {
   CAP_CUSTOMIZE_CATALOG,
   type Composition,
   type CompositionSourceRef,
-  type RemoteConfig,
   LINKED_TRIGGER_TEMPLATE_ID,
   linkedTriggerActionValues,
+  type MediaCommandMap,
   type TemplateInstance,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
@@ -269,14 +269,14 @@ describe('Used by: triggered-by', () => {
 })
 
 describe('Used by: config-extension (a remote naming the source)', () => {
-  const press = (deviceId: number): RemoteConfig['bindings'][string] => ({
+  const press = (deviceId: number): MediaCommandMap['roles'][string] => ({
     action: { kind: 'cap', deviceId, cap: 'switch', method: 'setOn' },
   })
-  const REMOTE: RemoteConfig = {
-    layoutTemplateId: null,
+  const REMOTE: MediaCommandMap = {
+    power: 'auto',
     defaultTransmitterId: SOURCE_ID,
     irLibraryFile: null,
-    bindings: {
+    roles: {
       power: press(SOURCE_ID),
       mute: press(SOURCE_ID),
       volumeUp: press(77),
@@ -292,7 +292,7 @@ describe('Used by: config-extension (a remote naming the source)', () => {
       {
         deviceId: 41,
         name: 'Other',
-        config: { ...REMOTE, defaultTransmitterId: null, bindings: {} },
+        config: { ...REMOTE, defaultTransmitterId: null, roles: {} },
       },
     ])
     expect(entries).toEqual([
@@ -308,7 +308,7 @@ describe('Used by: config-extension (a remote naming the source)', () => {
   it('removal drops only what names the source; the other bindings stay', () => {
     const plan = planRemoteRemoval(REMOTE, SOURCE_ID)
     if (plan.kind !== 'update') throw new Error('expected an update')
-    expect(Object.keys(plan.config.bindings)).toEqual(['volumeUp'])
+    expect(Object.keys(plan.config.roles)).toEqual(['volumeUp'])
     expect(plan.config.defaultTransmitterId).toBeNull()
   })
 

@@ -102,10 +102,11 @@ export default defineFixtures({
       const answer = base['deviceManager.listDeviceIdsByCaps']
       return typeof answer === 'function' ? Reflect.apply(answer, undefined, [i]) : []
     },
-    'remote.getConfig': {
-      layoutTemplateId: null,
+    'remote.getConfig': { layoutTemplateId: null },
+    'mediaPlayerCommands.getCommands': {
+      power: 'auto',
       defaultTransmitterId: 303,
-      bindings: {
+      roles: {
         power: { action: { kind: 'cap', deviceId: 303, cap: 'switch', method: 'setState' } },
       },
       customButtons: [],

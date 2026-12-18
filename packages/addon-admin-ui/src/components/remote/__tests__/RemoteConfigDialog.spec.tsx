@@ -1,10 +1,6 @@
+import { type RemoteEditorConfig, EMPTY_REMOTE_EDITOR_CONFIG } from '../remote-editor-config'
 import { selectOption } from '@dominevo/ui-library/testing'
-import {
-  type DeviceInfo,
-  DeviceType,
-  EMPTY_REMOTE_CONFIG,
-  type RemoteConfig,
-} from '@dominevo/types'
+import { type DeviceInfo, DeviceType } from '@dominevo/types'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -14,13 +10,13 @@ import '../../../i18n'
 const TV = 901
 const BOARD = 902
 
-const onKeep = vi.fn((_config: RemoteConfig): string | null => null)
+const onKeep = vi.fn((_config: RemoteEditorConfig): string | null => null)
 const updateTemplate = vi.fn(async (_input: { id: string; name: string; payload: unknown }) => ({
   status: 'saved' as const,
 }))
 const irSend = vi.fn(async (_input: unknown) => ({}))
 const sendCommand = vi.fn(async () => ({ status: 'sent' as const, sends: 1 }))
-let storedConfig: RemoteConfig = EMPTY_REMOTE_CONFIG
+let storedConfig: RemoteEditorConfig = EMPTY_REMOTE_EDITOR_CONFIG
 let savedCommands: readonly string[] = []
 const library: { sources: unknown; read: unknown; search: unknown } = {
   sources: [],
@@ -47,14 +43,23 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
   return {
     ...actual,
     useRemoteGetConfig: () => ({
-      data: storedConfig,
+      data: { layoutTemplateId: storedConfig.layoutTemplateId },
       status: 'success',
       refetch: vi.fn(),
     }),
-    useRemoteListCommands: () => ({
+    useMediaPlayerCommandsGetCommands: () => {
+      const { layoutTemplateId: _layout, bindings, ...rest } = storedConfig
+      return { data: { ...rest, roles: bindings }, status: 'success', refetch: vi.fn() }
+    },
+    useMediaPlayerCommandsDescribe: () => ({
       data: {
-        layoutTemplateId: null,
-        commands: savedCommands.map((role) => ({ role, custom: false })),
+        roles: savedCommands.map((role) => ({
+          role,
+          resolution: 'override' as const,
+          label: role,
+        })),
+        power: 'none' as const,
+        sources: [],
       },
     }),
     useRemoteSendCommand: () => ({ mutateAsync: sendCommand }),
@@ -150,7 +155,7 @@ beforeEach(() => {
   updateTemplate.mockClear()
   sendCommand.mockClear()
   irSend.mockClear()
-  storedConfig = { ...EMPTY_REMOTE_CONFIG, layoutTemplateId: 'tpl-tv' }
+  storedConfig = { ...EMPTY_REMOTE_EDITOR_CONFIG, layoutTemplateId: 'tpl-tv' }
   savedCommands = []
 })
 
@@ -429,7 +434,7 @@ describe('RemoteConfigDialog', () => {
       },
     }
     savedCommands = ['power']
-    const kept: RemoteConfig = {
+    const kept: RemoteEditorConfig = {
       ...storedConfig,
       bindings: {
         power: { action: { kind: 'cap', deviceId: TV, cap: 'switch', method: 'turnOff' } },
@@ -514,7 +519,7 @@ describe('RemoteConfigDialog: the IR library', () => {
 
   beforeEach(() => {
     storedConfig = {
-      ...EMPTY_REMOTE_CONFIG,
+      ...EMPTY_REMOTE_EDITOR_CONFIG,
       layoutTemplateId: 'tpl-tv',
       defaultTransmitterId: BOARD,
     }

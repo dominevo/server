@@ -8,6 +8,7 @@ import type { DeviceInfo } from '@dominevo/types'
 import { useFanPresetsGetPresets, useRemoteGetConfig, useTemplateList } from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useStoredEditorConfig } from '../../../remote/use-remote-editor-config'
 import { useConfigDraft } from '../config/config-draft'
 import type { CustomizeRowSpec } from './customize-rows'
 
@@ -70,7 +71,7 @@ interface DeviceProps {
 
 function RemoteValue({ device }: DeviceProps): ReactNode {
   const { t } = useTranslation()
-  const config = useRemoteGetConfig({ deviceId: device.id })
+  const config = useStoredEditorConfig(device.id)
   const kept = useConfigDraft()?.remote ?? null
   if (config.status === 'error') return <Unread reason={config.error?.message ?? null} />
   if (config.data === undefined) return <Checking />

@@ -1,5 +1,6 @@
+import { type RemoteEditorConfig, EMPTY_REMOTE_EDITOR_CONFIG } from '../remote-editor-config'
 import { selectOption, selectOptionValues } from '@dominevo/ui-library/testing'
-import { EMPTY_REMOTE_CONFIG, type RemoteConfig } from '@dominevo/types'
+import {} from '@dominevo/types'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -16,14 +17,14 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
 })
 
 const action = { kind: 'cap' as const, deviceId: 12, cap: 'switch', method: 'turnOn' }
-const BOUND: RemoteConfig = {
-  ...EMPTY_REMOTE_CONFIG,
+const BOUND: RemoteEditorConfig = {
+  ...EMPTY_REMOTE_EDITOR_CONFIG,
   bindings: Object.fromEntries(['input', 'ok', 'digit_1', 'digit_2'].map((r) => [r, { action }])),
 }
 
-let latest: RemoteConfig = BOUND
+let latest: RemoteEditorConfig = BOUND
 
-function Harness({ initial }: { initial: RemoteConfig }) {
+function Harness({ initial }: { initial: RemoteEditorConfig }) {
   const [config, setConfig] = useState(initial)
   latest = config
   return (
@@ -90,7 +91,7 @@ describe('SourcesPanel', () => {
   })
 
   it('flags a source whose button was unbound, and a bad step delay', () => {
-    const broken: RemoteConfig = {
+    const broken: RemoteEditorConfig = {
       ...BOUND,
       stepDelayMs: 50,
       sources: [{ id: 'menu', kind: 'sequence', name: 'Menu', steps: ['menu'] }],

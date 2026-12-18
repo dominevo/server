@@ -2,17 +2,17 @@
  * "Used by" for the remote extension (config-extension): a remote's stored
  * configuration names other devices — each button binding is a cap call on ONE
  * device, and the configuration names a default transmitter. The owner's
- * record is the remote's own configuration (`remote.getConfig` / `setConfig`),
+ * record is the remote's own configuration (`media-player-commands.getCommands` / `setCommands`),
  * so a removal edits THAT, planned on a configuration read at Save (D49).
  */
-import type { RemoteConfig } from '@dominevo/types'
+import type { MediaCommandMap } from '@dominevo/types'
 import type { UsedByEntry } from './used-by-model'
 
 /** A remote's stored configuration with the device that owns it. */
 export interface StoredRemote {
   readonly deviceId: number
   readonly name: string
-  readonly config: RemoteConfig
+  readonly config: MediaCommandMap
 }
 
 export function remoteUsageKey(remoteDeviceId: number): string {
@@ -23,8 +23,8 @@ export function remoteBlockId(remoteDeviceId: number): string {
   return `remote:${String(remoteDeviceId)}`
 }
 
-function bindingRoles(config: RemoteConfig, deviceId: number): readonly string[] {
-  return Object.entries(config.bindings)
+function bindingRoles(config: MediaCommandMap, deviceId: number): readonly string[] {
+  return Object.entries(config.roles)
     .filter(([, binding]) => binding.action.deviceId === deviceId)
     .map(([role]) => role)
 }
@@ -53,10 +53,10 @@ export function remoteEntries(
 
 export type RemoteRemovalPlan =
   | { readonly kind: 'gone' }
-  | { readonly kind: 'update'; readonly config: RemoteConfig }
+  | { readonly kind: 'update'; readonly config: MediaCommandMap }
 
 /** The configuration without the bindings that command this device and without it as the transmitter. */
-export function planRemoteRemoval(config: RemoteConfig, deviceId: number): RemoteRemovalPlan {
+export function planRemoteRemoval(config: MediaCommandMap, deviceId: number): RemoteRemovalPlan {
   const roles = bindingRoles(config, deviceId)
   const transmitter = config.defaultTransmitterId === deviceId
   if (roles.length === 0 && !transmitter) return { kind: 'gone' }
@@ -65,8 +65,8 @@ export function planRemoteRemoval(config: RemoteConfig, deviceId: number): Remot
     config: {
       ...config,
       defaultTransmitterId: transmitter ? null : config.defaultTransmitterId,
-      bindings: Object.fromEntries(
-        Object.entries(config.bindings).filter(([role]) => !roles.includes(role)),
+      roles: Object.fromEntries(
+        Object.entries(config.roles).filter(([role]) => !roles.includes(role)),
       ),
     },
   }

@@ -6,11 +6,11 @@
  * would. Nothing is written here: the dialog's draft takes the bindings and its
  * Keep / the tab's Save writes them.
  */
+import { type RemoteEditorConfig } from './remote-editor-config'
 import type {
   IrLibraryCommandOut,
   IrLibraryFileRef,
   RemoteBinding,
-  RemoteConfig,
   SmartIrDraft,
 } from '@dominevo/types'
 import {
@@ -48,7 +48,7 @@ export interface IrLibraryCommandsProps {
   readonly roleLabel: string
   readonly roles: readonly BindableRole[]
   readonly roleLabelOf: (role: string) => string
-  readonly config: RemoteConfig
+  readonly config: RemoteEditorConfig
   readonly transmitterId: number
   readonly onUse: (match: LibraryMatch, remember: IrLibraryFileRef | null) => void
   readonly onBindAll: (draft: SmartIrDraft, remember: IrLibraryFileRef | null) => void

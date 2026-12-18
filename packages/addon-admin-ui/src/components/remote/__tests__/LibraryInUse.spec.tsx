@@ -2,12 +2,8 @@
  * The file the remote remembers: it feeds a suggestion for the SELECTED key's role
  * (and only that role), and the footer says when the file cannot be read just now.
  */
-import {
-  EMPTY_REMOTE_CONFIG,
-  type IrLibraryCommandOut,
-  type IrLibrarySource,
-  type RemoteConfig,
-} from '@dominevo/types'
+import { type RemoteEditorConfig, EMPTY_REMOTE_EDITOR_CONFIG } from '../remote-editor-config'
+import { type IrLibraryCommandOut, type IrLibrarySource } from '@dominevo/types'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
@@ -41,8 +37,8 @@ import { LibraryFileInUse, LibrarySuggestion } from '../LibraryInUse'
 import type { BindableRole } from '../remote-config-model'
 
 const ROLE = (r: string): BindableRole => ({ role: r, name: null, custom: false, inLayout: true })
-const WITH_FILE: RemoteConfig = {
-  ...EMPTY_REMOTE_CONFIG,
+const WITH_FILE: RemoteEditorConfig = {
+  ...EMPTY_REMOTE_EDITOR_CONFIG,
   irLibraryFile: { sourceId: 'flipper-irdb', fileId: 'TVs/a.ir' },
 }
 
@@ -96,7 +92,7 @@ describe('LibrarySuggestion', () => {
   it('offers nothing while no file is remembered', () => {
     render(
       <LibrarySuggestion
-        config={EMPTY_REMOTE_CONFIG}
+        config={EMPTY_REMOTE_EDITOR_CONFIG}
         role={ROLE('power')}
         transmitterId={7}
         onUse={vi.fn()}
@@ -127,7 +123,7 @@ describe('LibraryFileInUse', () => {
   it('shows nothing without a remembered file', () => {
     render(
       <LibraryFileInUse
-        config={EMPTY_REMOTE_CONFIG}
+        config={EMPTY_REMOTE_EDITOR_CONFIG}
         roles={[ROLE('power')]}
         transmitterId={7}
         onChange={vi.fn()}

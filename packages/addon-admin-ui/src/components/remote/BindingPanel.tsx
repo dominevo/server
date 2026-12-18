@@ -6,12 +6,8 @@
  * the selected button's binding is rendered; the grid is the list. Test sends
  * the SAVED command once.
  */
-import {
-  type RemoteBinding,
-  type RemoteBindingAction,
-  type RemoteConfig,
-  remoteRoleIcon,
-} from '@dominevo/types'
+import { type RemoteEditorConfig } from './remote-editor-config'
+import { type RemoteBinding, type RemoteBindingAction, remoteRoleIcon } from '@dominevo/types'
 import {
   Badge,
   Button,
@@ -47,7 +43,7 @@ export interface BindingPanelProps {
   readonly roles: readonly BindableRole[]
   readonly name: string
   /** The draft: its remembered library file feeds the suggestion. */
-  readonly config: RemoteConfig
+  readonly config: RemoteEditorConfig
   readonly binding: RemoteBinding | undefined
   readonly devices: readonly AutomationDevice[]
   readonly transmitters: readonly AutomationDevice[]

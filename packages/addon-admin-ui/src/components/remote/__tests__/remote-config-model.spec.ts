@@ -1,9 +1,5 @@
-import {
-  EMPTY_REMOTE_CONFIG,
-  type RemoteBindingAction,
-  type RemoteConfig,
-  type RemoteLayoutPayload,
-} from '@dominevo/types'
+import { type RemoteEditorConfig, EMPTY_REMOTE_EDITOR_CONFIG } from '../remote-editor-config'
+import { type RemoteBindingAction, type RemoteLayoutPayload } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
   applyDraft,
@@ -51,14 +47,14 @@ const SWITCH_ACTION: RemoteBindingAction = {
 
 describe('remote-config-model: binding', () => {
   it('binds a known role and drops it again', () => {
-    const bound = setBinding(EMPTY_REMOTE_CONFIG, 'power', SWITCH_ACTION)
+    const bound = setBinding(EMPTY_REMOTE_EDITOR_CONFIG, 'power', SWITCH_ACTION)
     expect(bound.bindings['power']?.action).toEqual(SWITCH_ACTION)
     expect(checkForSave(bound).config).not.toBeNull()
     expect(clearBinding(bound, 'power').bindings).toEqual({})
   })
 
   it('a bound custom role gets its entry in customButtons, and loses it when cleared', () => {
-    const bound = setBinding(EMPTY_REMOTE_CONFIG, 'custom:hdmi_1', SWITCH_ACTION, 'HDMI 1')
+    const bound = setBinding(EMPTY_REMOTE_EDITOR_CONFIG, 'custom:hdmi_1', SWITCH_ACTION, 'HDMI 1')
     expect(bound.customButtons).toEqual([{ key: 'hdmi_1', name: 'HDMI 1' }])
     // The server schema refuses a bound custom role with no entry; this config passes it.
     expect(checkForSave(bound).config).not.toBeNull()
@@ -66,7 +62,7 @@ describe('remote-config-model: binding', () => {
   })
 
   it('refuses to save while a binding is unfinished, and names the role', () => {
-    const draft = setBinding(EMPTY_REMOTE_CONFIG, 'mute', BLANK_ACTION)
+    const draft = setBinding(EMPTY_REMOTE_EDITOR_CONFIG, 'mute', BLANK_ACTION)
     const check = checkForSave(draft)
     expect(check.incomplete).toEqual(['mute'])
     expect(check.config).toBeNull()
@@ -93,8 +89,8 @@ describe('remote-config-model: roles', () => {
   }
 
   it('lists the layout roles first, then custom and other bound roles', () => {
-    const config: RemoteConfig = setBinding(
-      setBinding(EMPTY_REMOTE_CONFIG, 'volume_up', SWITCH_ACTION),
+    const config: RemoteEditorConfig = setBinding(
+      setBinding(EMPTY_REMOTE_EDITOR_CONFIG, 'volume_up', SWITCH_ACTION),
       'custom:game',
       SWITCH_ACTION,
       'Game',
@@ -107,7 +103,7 @@ describe('remote-config-model: roles', () => {
   })
 
   it('lists nothing but the bound roles when no template is chosen', () => {
-    expect(bindableRoles(null, EMPTY_REMOTE_CONFIG)).toEqual([])
+    expect(bindableRoles(null, EMPTY_REMOTE_EDITOR_CONFIG)).toEqual([])
   })
 })
 
@@ -135,7 +131,7 @@ describe('remote-config-model: SmartIR import', () => {
     })
     expect(result.bound).toBe(3)
 
-    const applied = applyDraft(EMPTY_REMOTE_CONFIG, result.draft)
+    const applied = applyDraft(EMPTY_REMOTE_EDITOR_CONFIG, result.draft)
     expect(applied.customButtons).toEqual([{ key: 'source_hdmi_1', name: 'HDMI 1' }])
     expect(checkForSave(applied).config).not.toBeNull()
   })
@@ -143,7 +139,7 @@ describe('remote-config-model: SmartIR import', () => {
   it('a re-import replaces the roles the file fills and keeps the others', () => {
     const first = importSmartIr(smartIrFile({ on: TRAIN_A, off: TRAIN_B, mute: TRAIN_A }), 7)
     if (first.status !== 'ok') throw new Error(first.reason)
-    const withMute = applyDraft(EMPTY_REMOTE_CONFIG, first.draft)
+    const withMute = applyDraft(EMPTY_REMOTE_EDITOR_CONFIG, first.draft)
     const manual = setBinding(withMute, 'ok', SWITCH_ACTION)
     const second = importSmartIr(smartIrFile({ mute: TRAIN_B }), 8)
     if (second.status !== 'ok') throw new Error(second.reason)
@@ -171,8 +167,8 @@ describe('remote-config-model: SmartIR import', () => {
 })
 
 describe('remote-config-model: sources', () => {
-  const bound = (roles: readonly string[]): RemoteConfig => ({
-    ...EMPTY_REMOTE_CONFIG,
+  const bound = (roles: readonly string[]): RemoteEditorConfig => ({
+    ...EMPTY_REMOTE_EDITOR_CONFIG,
     bindings: Object.fromEntries(roles.map((r) => [r, { action: SWITCH_ACTION }])),
   })
   const WITH_KEYS = bound([
@@ -268,7 +264,7 @@ describe('remote-config-model: sources', () => {
       'digit_8',
       'digit_9',
     ])
-    expect(boundStepRoles(EMPTY_REMOTE_CONFIG)).toEqual([])
+    expect(boundStepRoles(EMPTY_REMOTE_EDITOR_CONFIG)).toEqual([])
   })
 
   it('maps the schema issues to the field they name', () => {
@@ -338,7 +334,7 @@ describe('remote-config-model: sources', () => {
 })
 
 describe('remote-config-model: infrared sources (planning#464)', () => {
-  const base = { ...EMPTY_REMOTE_CONFIG, defaultTransmitterId: 7 }
+  const base = { ...EMPTY_REMOTE_EDITOR_CONFIG, defaultTransmitterId: 7 }
   const irDraft: SourceDraft = {
     ...BLANK_SOURCE_DRAFT,
     kind: 'ir',
