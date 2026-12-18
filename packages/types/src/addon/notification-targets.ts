@@ -40,7 +40,12 @@ import type { RecordKindHandle, RecordsAccess } from '../records/records-access.
 import { composeInstanceKinds, type InstanceKindPart } from './compose-instance-kinds.js'
 import { optionalLinkField } from './instance-link-meta.js'
 import { isInstanceOn, recordInstanceSwitch } from './instance-switches.js'
-import { type InstanceApi, instanceSourceOverApi, instancesOfCap } from './instances-of-cap.js'
+import {
+  type InstanceApi,
+  type InstanceSource,
+  instanceSourceOverApi,
+  instancesOfCap,
+} from './instances-of-cap.js'
 import { type InstanceBody, RecordIntegrationInstances } from './record-integration-instances.js'
 
 /** The function cap every notification target is an instance of. */
@@ -980,10 +985,18 @@ export interface NotificationTargetsRead {
  * selection, refuses a send) must check it first, because a partial read is not "deleted" (D315, D49).
  */
 export async function listNotificationTargets(api: InstanceApi): Promise<NotificationTargetsRead> {
-  const { instances, unreadable } = await instancesOfCap(
-    instanceSourceOverApi(api),
-    NOTIFICATION_OUTPUT_CAP,
-  )
+  return listNotificationTargetsFrom(instanceSourceOverApi(api))
+}
+
+/**
+ * {@link listNotificationTargets} over any source. A holder that derives something from the read of
+ * every target (core-notifier's group look) passes a source that answers for ITSELF from its own
+ * unwrapped provider: reading itself back through the api would call the derivation again, forever.
+ */
+export async function listNotificationTargetsFrom(
+  source: InstanceSource,
+): Promise<NotificationTargetsRead> {
+  const { instances, unreadable } = await instancesOfCap(source, NOTIFICATION_OUTPUT_CAP)
   const targets = instances.map(({ addonId, kind, instance }): NotificationTargetRef => {
     const owner = targetOwnerOf(instance)
     return {

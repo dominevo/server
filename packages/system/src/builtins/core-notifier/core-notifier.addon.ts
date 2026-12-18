@@ -15,13 +15,16 @@ import {
   breakGlassAdminFrom,
   buildNotificationTargetInstances,
   integrationInstancesCapability,
+  instanceSourceOverApi,
   listNotificationTargets,
+  listNotificationTargetsFrom,
   notificationTargetKindOf,
   NOTIFIER_GROUP_ADDON_ID,
   NotificationTargetStore,
   notificationGroupsCapability,
   notificationOutputCapability,
 } from '@dominevo/types'
+import { memberKindsSource } from './member-kinds-source.js'
 import { groupRecordKinds, groupTargetKind } from './group-descriptor.js'
 import { createGroupImageService } from './group-image.js'
 import { withGroupLook } from './group-look-instances.js'
@@ -122,34 +125,28 @@ export class CoreNotifierAddon extends BaseAddon {
       newId: () => randomUUID(),
       logger,
     })
+    const ownInstances = refuseNestedGroups(
+      buildNotificationTargetInstances(records, groupInstancesSpec({ mintId: () => randomUUID() }), {
+        logger,
+        breakGlassAdmin: breakGlassAdminFrom(api),
+        // Groups stay admin-only: a member is not checked against who owns it.
+        userScoped: false,
+      }),
+      async () => new Set((await store.list()).map((target) => target.id)),
+    )
     const instances = releaseImageOnDelete(
-      withGroupLook(
-        refuseNestedGroups(
-          buildNotificationTargetInstances(
-            records,
-            groupInstancesSpec({ mintId: () => randomUUID() }),
-            {
-              logger,
-              breakGlassAdmin: breakGlassAdminFrom(api),
-              // Groups stay admin-only: a member is not checked against who owns it.
-              userScoped: false,
-            },
-          ),
-          async () => new Set((await store.list()).map((target) => target.id)),
-        ),
-        {
-          readMemberKinds: async () => {
-            const read = await listNotificationTargets(api)
-            return {
-              kinds: new Map(
-                read.targets.map((target) => [target.id, notificationTargetKindOf(target.kind)]),
-              ),
-              complete: read.unreadable.length === 0,
-            }
-          },
-          logger,
+      withGroupLook(ownInstances, {
+        readMemberKinds: async () => {
+          const read = await listNotificationTargetsFrom(memberKindsSource(api, ownInstances))
+          return {
+            kinds: new Map(
+              read.targets.map((target) => [target.id, notificationTargetKindOf(target.kind)]),
+            ),
+            complete: read.unreadable.length === 0,
+          }
         },
-      ),
+        logger,
+      }),
       (groupId) => images.release(groupId),
     )
     void store
