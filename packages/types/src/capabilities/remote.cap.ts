@@ -5,24 +5,17 @@ import { DeviceType } from '../device/device-type.js'
 import { MediaPlayerStatusSchema } from './media-player.cap.js'
 import { RemoteConfigSchema, RemoteLayoutPayloadSchema } from '../remote/remote-config.js'
 import { RemoteRoleSchema } from '../remote/remote-roles.js'
-import { RemoteSourceSchema } from '../remote/remote-sources.js'
 
 /**
- * remote — a button panel over a device (D963). The operator binds a ROLE
- * (`power`, `volume_up`, `custom:source_hdmi_1`, …) to an action — a cap method
- * called on a device, the shape an Action step has — and picks a layout
- * template that places the roles on a grid. What a button does is the action's
- * business: an infrared code is `ir-transmitter.send` on the transmitter, a smart
- * TV is whatever cap drives it.
- *
- * It is a Customize extension (D944) of a media player: the configuration is
- * the operator's, stored per device, and the editor is derived from the
- * `config` target below. A media-player command whose role is bound here goes
- * through the binding for EVERY caller (UI, automation, exporter); an unbound
- * role falls back to the native cap.
+ * remote — a button panel over a media player (D963). It is LAYOUT ONLY
+ * (planning#1340): which template places the roles on a grid, and the press of
+ * a role. What a role does is the media player's command map
+ * (`media-player-commands`): an override, else the native driver, else a method
+ * of the player, else absent — one resolution for `sendCommand`, `media-player.sendKey`
+ * and every media command.
  *
  * `sendCommand` answers a typed result and never throws for an expected
- * refusal, so a caller tells "that role is not bound" from "the board is off"
+ * refusal, so a caller tells "that role does nothing" from "the board is off"
  * without parsing text. How many times a command is sent is the CALLER's
  * (`repeat`, volume steps), never a stored setting.
  */
@@ -46,23 +39,6 @@ export const RemoteHoldStartResultSchema = z.discriminatedUnion('status', [
   }),
 ])
 export type RemoteHoldStartResult = z.infer<typeof RemoteHoldStartResultSchema>
-
-export const RemoteBoundCommandSchema = z.object({
-  role: RemoteRoleSchema,
-  /** The operator's name for a custom button; absent for a known role. */
-  label: z.string().optional(),
-  custom: z.boolean(),
-})
-export type RemoteBoundCommand = z.infer<typeof RemoteBoundCommandSchema>
-
-export const RemoteCommandListSchema = z.object({
-  layoutTemplateId: z.string().nullable(),
-  /** Only the roles that are BOUND — the ones a press can reach. */
-  commands: z.array(RemoteBoundCommandSchema),
-  /** The sources the operator declared; empty when none (planning#460). */
-  sources: z.array(RemoteSourceSchema),
-})
-export type RemoteCommandList = z.infer<typeof RemoteCommandListSchema>
 
 /**
  * `unknown-source`: no declared source answers to that name. `undeclared-channel`:
@@ -196,14 +172,10 @@ export const remoteCapability = {
         role: 'admin',
       },
     ),
-    /** List the commands a device's remote can send. */
-    listCommands: method(deviceInput, RemoteCommandListSchema, {
-      auth: 'protected',
-    }),
     /**
-     * The button grid of the layout template linked to a device, or null when none is
-     * linked or the template is gone. The narrow read a remote screen draws from, so
-     * it never needs the whole template list.
+     * The button grid of a device's remote: the layout template linked to it, else a
+     * DEFAULT layout derived from the roles that resolve on the device (planning#1340);
+     * null when no role resolves or the linked template is gone.
      */
     getLayout: method(deviceInput, RemoteLayoutPayloadSchema.nullable(), {
       auth: 'protected',

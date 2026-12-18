@@ -478,7 +478,10 @@ describe('DeclaredDevices — the instance record of the integration it owns', (
       integration: { id: INTEGRATION_ID, info: { fixed: true }, name: 'Renamed by the operator' },
     })
     await new DeclaredDevices(ports).reconcile(SPEC)
-    expect(seedInstance).toHaveBeenCalledWith({ id: INTEGRATION_ID, name: 'Renamed by the operator' })
+    expect(seedInstance).toHaveBeenCalledWith({
+      id: INTEGRATION_ID,
+      name: 'Renamed by the operator',
+    })
   })
 
   it('does not seed an integration owned by somebody else (a supplied integrationId)', async () => {

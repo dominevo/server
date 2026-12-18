@@ -2847,12 +2847,8 @@ export {
   REMOTE_MAX_REPEAT,
   REMOTE_MEDIA_COMMANDS,
   REMOTE_REFUSAL_REASONS,
-  type RemoteBoundCommand,
-  type RemoteCommandList,
-  RemoteCommandListSchema,
   type RemoteHoldStartResult,
   RemoteHoldStartResultSchema,
-  RemoteBoundCommandSchema,
   type RemoteMediaCommand,
   type RemoteMediaCommandResult,
   RemoteMediaCommandResultSchema,
@@ -2865,6 +2861,13 @@ export {
   RemoteSetConfigResultSchema,
   remoteCapability,
 } from './remote.cap.js'
+export {
+  type IMediaPlayerCommandsProvider,
+  MEDIA_COMMANDS_REFUSALS,
+  type MediaCommandsSetResult,
+  MediaCommandsSetResultSchema,
+  mediaPlayerCommandsCapability,
+} from './media-player-commands.cap.js'
 export {
   HERO_ROW_MODELS_MAX,
   heroLayoutCapability,
@@ -4794,6 +4797,7 @@ import type { brokerCapability } from './broker.cap.js'
 import type { buttonCapability } from './button.cap.js'
 import type { irTransmitterCapability } from './ir-transmitter.cap.js'
 import type { remoteCapability } from './remote.cap.js'
+import type { mediaPlayerCommandsCapability } from './media-player-commands.cap.js'
 import type { heroLayoutCapability } from './hero-layout.cap.js'
 import type { fanPresetsCapability } from './fan-presets.cap.js'
 import type { climateWindowCapability } from './climate-window.cap.js'
@@ -5233,6 +5237,7 @@ type AnyCapability =
   | typeof buttonCapability
   | typeof irTransmitterCapability
   | typeof remoteCapability
+  | typeof mediaPlayerCommandsCapability
   | typeof heroLayoutCapability
   | typeof fanPresetsCapability
   | typeof climateWindowCapability

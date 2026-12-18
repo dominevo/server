@@ -1,4 +1,4 @@
-import { type AddonApi, EMPTY_REMOTE_CONFIG, type MediaPlayerStatus } from '@dominevo/types'
+import { type AddonApi, EMPTY_MEDIA_COMMANDS, type MediaPlayerStatus } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { remoteSliceWriterOver } from '../remote-wiring.js'
 
@@ -43,7 +43,7 @@ function hub(slice: Record<string, unknown> | null) {
       listDeviceStoreIds: async () => [TV, 99],
       readDeviceStoreBatch: async () =>
         new Map([
-          [TV, { remote: EMPTY_REMOTE_CONFIG }],
+          [TV, { 'media-commands': EMPTY_MEDIA_COMMANDS }],
           [99, { other: 1 }],
         ]),
     },

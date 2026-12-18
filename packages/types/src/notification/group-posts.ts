@@ -1,5 +1,9 @@
 import { z } from 'zod'
-import { ArtifactIdSchema, ArtifactRefusalSchema, ArtifactRowSchema } from '../artifacts/artifact.js'
+import {
+  ArtifactIdSchema,
+  ArtifactRefusalSchema,
+  ArtifactRowSchema,
+} from '../artifacts/artifact.js'
 import { BucketGlyphSchema, BucketMessageSchema } from './buckets.js'
 import { GroupImageSchema } from './notifier-group.js'
 

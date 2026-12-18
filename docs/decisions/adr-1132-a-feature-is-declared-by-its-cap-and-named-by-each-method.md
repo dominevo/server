@@ -58,7 +58,8 @@ person's device grants: the feature gates the method, the device grant gates the
 
 **`device.remote` is the first default-on feature of the device**, held by admin and viewer and
 revocable per user; `remote.getConfig` and `remote.setConfig` stay admin, and the device-scoped
-`remote.getLayout` gives the viewer the button layout.
+`remote.getLayout` gives the viewer the button layout (D1201: `mediaPlayerCommands.describe` gives the
+roles that resolve, in place of the removed `remote.listCommands`).
 
 **Migration**: `hub/2026-12-05-feature-grants` rewrites the D1130 `app` items once. The
 `pipeline-analytics` grant becomes the four analytics features; `media-library` becomes

@@ -9,7 +9,12 @@ import { DEVICE_FEATURE_REQUIREMENTS } from '../../device/device-feature-require
 
 const playInput = mediaPlayerCapability.methods.playMedia.input
 
-const track = { url: 'http://hub/sub.vtt', language: 'it', label: 'Italiano', format: 'webvtt' as const }
+const track = {
+  url: 'http://hub/sub.vtt',
+  language: 'it',
+  label: 'Italiano',
+  format: 'webvtt' as const,
+}
 
 describe('media-player cast load', () => {
   it('parses the full cast input', () => {
@@ -30,8 +35,12 @@ describe('media-player cast load', () => {
 
   it('accepts a null activeSubtitleIndex', () => {
     expect(
-      playInput.safeParse({ deviceId: 3, mediaId: 'x', mediaType: 'movie', activeSubtitleIndex: null })
-        .success,
+      playInput.safeParse({
+        deviceId: 3,
+        mediaId: 'x',
+        mediaType: 'movie',
+        activeSubtitleIndex: null,
+      }).success,
     ).toBe(true)
   })
 
@@ -47,7 +56,8 @@ describe('media-player cast load', () => {
 
   it('rejects a negative startPositionMs', () => {
     expect(
-      playInput.safeParse({ deviceId: 3, mediaId: 'x', mediaType: 'movie', startPositionMs: -1 }).success,
+      playInput.safeParse({ deviceId: 3, mediaId: 'x', mediaType: 'movie', startPositionMs: -1 })
+        .success,
     ).toBe(false)
   })
 })
@@ -84,8 +94,10 @@ describe('media-player accepted formats', () => {
   it('parses getAcceptedFormats output', () => {
     expect(MediaPlayerAcceptedFormatsSchema.safeParse(formats).success).toBe(true)
     expect(
-      mediaPlayerCapability.methods.getAcceptedFormats.output.safeParse({ ...formats, maxHeight: null })
-        .success,
+      mediaPlayerCapability.methods.getAcceptedFormats.output.safeParse({
+        ...formats,
+        maxHeight: null,
+      }).success,
     ).toBe(true)
   })
 

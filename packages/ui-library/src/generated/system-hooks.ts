@@ -2321,6 +2321,15 @@ export const useMediaPlayerGetAcceptedFormats: typeof trpc.mediaPlayer.getAccept
 /** Generated alias around `trpc.mediaPlayer.getStatus.useQuery`. */
 export const useMediaPlayerGetStatus: typeof trpc.mediaPlayer.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.mediaPlayer.getStatus.useQuery)
 
+/** Generated alias around `trpc.mediaPlayerCommands.getCommands.useQuery`. */
+export const useMediaPlayerCommandsGetCommands: typeof trpc.mediaPlayerCommands.getCommands.useQuery = /*#__PURE__*/ alias(() => trpc.mediaPlayerCommands.getCommands.useQuery)
+
+/** Generated alias around `trpc.mediaPlayerCommands.setCommands.useMutation`. */
+export const useMediaPlayerCommandsSetCommands: typeof trpc.mediaPlayerCommands.setCommands.useMutation = /*#__PURE__*/ alias(() => trpc.mediaPlayerCommands.setCommands.useMutation)
+
+/** Generated alias around `trpc.mediaPlayerCommands.describe.useQuery`. */
+export const useMediaPlayerCommandsDescribe: typeof trpc.mediaPlayerCommands.describe.useQuery = /*#__PURE__*/ alias(() => trpc.mediaPlayerCommands.describe.useQuery)
+
 /** Generated alias around `trpc.meshNetwork.getStatus.useQuery`. */
 export const useMeshNetworkGetStatus: typeof trpc.meshNetwork.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.meshNetwork.getStatus.useQuery)
 
@@ -3988,9 +3997,6 @@ export const useRemoteGetConfig: typeof trpc.remote.getConfig.useQuery = /*#__PU
 
 /** Generated alias around `trpc.remote.setConfig.useMutation`. */
 export const useRemoteSetConfig: typeof trpc.remote.setConfig.useMutation = /*#__PURE__*/ alias(() => trpc.remote.setConfig.useMutation)
-
-/** Generated alias around `trpc.remote.listCommands.useQuery`. */
-export const useRemoteListCommands: typeof trpc.remote.listCommands.useQuery = /*#__PURE__*/ alias(() => trpc.remote.listCommands.useQuery)
 
 /** Generated alias around `trpc.remote.getLayout.useQuery`. */
 export const useRemoteGetLayout: typeof trpc.remote.getLayout.useQuery = /*#__PURE__*/ alias(() => trpc.remote.getLayout.useQuery)

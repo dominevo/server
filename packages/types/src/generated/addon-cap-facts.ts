@@ -156,6 +156,7 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "media-cast",
   "media-library",
   "media-player",
+  "media-player-commands",
   "mesh-network",
   "meter",
   "metrics-provider",

@@ -10,8 +10,9 @@ import {
   createRecordsAccess,
   DeviceType,
   type CapCall,
+  EMPTY_MEDIA_COMMANDS,
   type RemoteBindingAction,
-  type RemoteConfig,
+  type MediaCommandMap,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
@@ -49,7 +50,7 @@ interface World {
   readonly running: { value: boolean | null }
 }
 
-async function world(bound: Partial<RemoteConfig>): Promise<World> {
+async function world(bound: Partial<MediaCommandMap>): Promise<World> {
   const w = makeRecordsWorld()
   await w.provider.init()
   const records = createRecordsAccess({
@@ -120,24 +121,29 @@ async function world(bound: Partial<RemoteConfig>): Promise<World> {
     api: () => api,
     logger,
     hasNative: () => false,
+    nativeKeys: async () => [],
+    features: async () => new Set(),
+    reading: async () => null,
+    perform: async () => undefined,
   })
   const made = await runtime.templates.create({ kind: 'remote', name: 'TV', payload: LAYOUT })
   if (made.status !== 'saved') throw new Error('the layout template was refused')
   const templateId = made.template.id
   const saved = await runtime.remote.setConfig({
     deviceId: TV,
-    config: {
-      layoutTemplateId: templateId,
+    config: { layoutTemplateId: templateId },
+  })
+  expect(saved).toEqual({ status: 'saved' })
+  const commands = await runtime.commands.setCommands({
+    deviceId: TV,
+    commands: {
+      ...EMPTY_MEDIA_COMMANDS,
       defaultTransmitterId: BOARD,
-      irLibraryFile: null,
-      bindings: {},
-      customButtons: [],
-      sources: [],
       stepDelayMs: 500,
       ...bound,
     },
   })
-  expect(saved).toEqual({ status: 'saved' })
+  expect(commands).toEqual({ status: 'saved' })
   const redirect = remoteCallRedirect({
     remote: runtime.remote,
     hasNative: () => true,
@@ -156,7 +162,7 @@ const mediaCall = (method: string, args: Record<string, unknown> = {}) => ({
 describe('the Remote extension on a media player, end to end', () => {
   it('play and setMute run their bindings through the transmitter, and the native cap does not run', async () => {
     const w = await world({
-      bindings: {
+      roles: {
         play: { action: irSend('play') },
         mute: { action: irSend('mute') },
       },
@@ -175,7 +181,7 @@ describe('the Remote extension on a media player, end to end', () => {
   })
 
   it('a volume step sends the bound code as many times as the caller asked', async () => {
-    const w = await world({ bindings: { volume_up: { action: irSend('vol+') } } })
+    const w = await world({ roles: { volume_up: { action: irSend('vol+') } } })
     const result = await w.runtime.remote.sendCommand({
       deviceId: TV,
       role: 'volume_up',
@@ -190,7 +196,7 @@ describe('the Remote extension on a media player, end to end', () => {
   })
 
   it('an unbound role is left to the native cap', async () => {
-    const w = await world({ bindings: { play: { action: irSend('play') } } })
+    const w = await world({ roles: { play: { action: irSend('play') } } })
     expect(await w.redirect.attempt(mediaCall('pause'))).toEqual({ kind: 'not-redirected' })
     expect(w.sent).toEqual([])
     expect(
@@ -199,7 +205,7 @@ describe('the Remote extension on a media player, end to end', () => {
   })
 
   it('a toggle power is not sent again once the device is already in that state', async () => {
-    const w = await world({ bindings: { power: { action: irSend('power') } } })
+    const w = await world({ roles: { power: { action: irSend('power') } } })
     const on = () => w.runtime.remote.sendCommand({ deviceId: TV, role: 'power_on', repeat: 1 })
     expect(await on()).toEqual({ status: 'sent', sends: 1 })
     expect(await on()).toEqual({ status: 'skipped', reason: 'already-in-state' })
@@ -207,7 +213,7 @@ describe('the Remote extension on a media player, end to end', () => {
   })
 
   it('a running-state reading outranks what the remote assumed', async () => {
-    const w = await world({ bindings: { power: { action: irSend('power') } } })
+    const w = await world({ roles: { power: { action: irSend('power') } } })
     const off = () => w.runtime.remote.sendCommand({ deviceId: TV, role: 'power_off', repeat: 1 })
     expect(
       await w.runtime.remote.sendCommand({ deviceId: TV, role: 'power_on', repeat: 1 }),

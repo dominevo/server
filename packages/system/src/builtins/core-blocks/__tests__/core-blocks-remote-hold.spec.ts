@@ -4,7 +4,7 @@
  * addon's shutdown both reach the remote provider (planning#1273).
  */
 import {
-  EMPTY_REMOTE_CONFIG,
+  EMPTY_MEDIA_COMMANDS,
   type IDeviceRemovalHookProvider,
   type IRemoteProvider,
 } from '@dominevo/types'
@@ -18,7 +18,7 @@ import {
 } from '../../device-manager/__tests__/typed-addon-context.js'
 import { CoreBlocksAddon } from '../core-blocks.addon.js'
 import { coreBlocksRecordKinds } from '../record-kinds.js'
-import { REMOTE_STORE_KEY } from '../remote-wiring.js'
+import { MEDIA_COMMANDS_STORE_KEY } from '../remote-wiring.js'
 import { recordingLogger } from './fixtures.js'
 
 const NO_STEPS_ENGINE = {
@@ -65,9 +65,9 @@ async function boot() {
   const store = await makeSettingsStoreApi()
   const deviceStore = memoryDeviceStore()
   await deviceStore.writeDeviceStore(TV, {
-    [REMOTE_STORE_KEY]: {
-      ...EMPTY_REMOTE_CONFIG,
-      bindings: {
+    [MEDIA_COMMANDS_STORE_KEY]: {
+      ...EMPTY_MEDIA_COMMANDS,
+      roles: {
         left: { action: { kind: 'cap', deviceId: 3, cap: 'ir-transmitter', method: 'send' } },
       },
     },

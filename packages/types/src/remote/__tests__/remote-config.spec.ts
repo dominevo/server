@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { EMPTY_MEDIA_COMMANDS, MediaCommandMapSchema } from '../media-commands.js'
 import {
   EMPTY_REMOTE_CONFIG,
   RemoteConfigSchema,
@@ -32,17 +33,17 @@ describe('widget roles', () => {
   })
 
   it('refuses to bind a widget, with a message that says why', () => {
-    const parsed = RemoteConfigSchema.safeParse({
-      ...EMPTY_REMOTE_CONFIG,
-      bindings: { source_select: { action } },
+    const parsed = MediaCommandMapSchema.safeParse({
+      ...EMPTY_MEDIA_COMMANDS,
+      roles: { source_select: { action } },
     })
     expect(parsed.success).toBe(false)
     expect(JSON.stringify(parsed.error?.issues)).toContain('layout widget')
   })
 
   it('refuses a sequence step that presses a widget', () => {
-    const parsed = RemoteConfigSchema.safeParse({
-      ...EMPTY_REMOTE_CONFIG,
+    const parsed = MediaCommandMapSchema.safeParse({
+      ...EMPTY_MEDIA_COMMANDS,
       sources: [{ id: 'x', name: 'X', kind: 'sequence', steps: ['source_select'] }],
     })
     expect(parsed.success).toBe(false)
@@ -59,29 +60,29 @@ describe('widget roles', () => {
   })
 })
 
-describe('RemoteConfigSchema', () => {
-  it('accepts the empty config', () => {
-    expect(RemoteConfigSchema.safeParse(EMPTY_REMOTE_CONFIG).success).toBe(true)
+describe('MediaCommandMapSchema', () => {
+  it('accepts the empty map', () => {
+    expect(MediaCommandMapSchema.safeParse(EMPTY_MEDIA_COMMANDS).success).toBe(true)
   })
 
   it('refuses a binding under an unknown role', () => {
-    const parsed = RemoteConfigSchema.safeParse({
-      ...EMPTY_REMOTE_CONFIG,
-      bindings: { turbo: { action } },
+    const parsed = MediaCommandMapSchema.safeParse({
+      ...EMPTY_MEDIA_COMMANDS,
+      roles: { turbo: { action } },
     })
     expect(parsed.success).toBe(false)
   })
 
   it('refuses a custom binding with no catalog entry, and a duplicated catalog key', () => {
     expect(
-      RemoteConfigSchema.safeParse({
-        ...EMPTY_REMOTE_CONFIG,
-        bindings: { 'custom:tv': { action } },
+      MediaCommandMapSchema.safeParse({
+        ...EMPTY_MEDIA_COMMANDS,
+        roles: { 'custom:tv': { action } },
       }).success,
     ).toBe(false)
     expect(
-      RemoteConfigSchema.safeParse({
-        ...EMPTY_REMOTE_CONFIG,
+      MediaCommandMapSchema.safeParse({
+        ...EMPTY_MEDIA_COMMANDS,
         customButtons: [
           { key: 'tv', name: 'TV' },
           { key: 'tv', name: 'Again' },
@@ -90,25 +91,37 @@ describe('RemoteConfigSchema', () => {
     ).toBe(false)
   })
 
-  it('keeps the library file in use through a parse, and reads an old config as none', () => {
+  it('keeps the library file in use through a parse, and reads an old map as none', () => {
     const inUse = { sourceId: 'invented-library', fileId: 'Gadgets/Acme/Box.ir' }
-    const parsed = RemoteConfigSchema.safeParse({ ...EMPTY_REMOTE_CONFIG, irLibraryFile: inUse })
+    const parsed = MediaCommandMapSchema.safeParse({
+      ...EMPTY_MEDIA_COMMANDS,
+      irLibraryFile: inUse,
+    })
     expect(parsed.success && parsed.data.irLibraryFile).toEqual(inUse)
-    const { irLibraryFile: _omitted, ...old } = EMPTY_REMOTE_CONFIG
-    const reread = RemoteConfigSchema.safeParse(old)
+    const { irLibraryFile: _omitted, ...old } = EMPTY_MEDIA_COMMANDS
+    const reread = MediaCommandMapSchema.safeParse(old)
     expect(reread.success && reread.data.irLibraryFile).toBeNull()
     expect(
-      RemoteConfigSchema.safeParse({ ...EMPTY_REMOTE_CONFIG, irLibraryFile: { sourceId: '' } })
+      MediaCommandMapSchema.safeParse({ ...EMPTY_MEDIA_COMMANDS, irLibraryFile: { sourceId: '' } })
         .success,
     ).toBe(false)
   })
 
   it('a binding carries no repeat count: the caller supplies it', () => {
-    const parsed = RemoteConfigSchema.safeParse({
-      ...EMPTY_REMOTE_CONFIG,
-      bindings: { volume_up: { action, repeat: 3 } },
+    const parsed = MediaCommandMapSchema.safeParse({
+      ...EMPTY_MEDIA_COMMANDS,
+      roles: { volume_up: { action, repeat: 3 } },
     })
-    expect(parsed.success && 'repeat' in (parsed.data.bindings['volume_up'] ?? {})).toBe(false)
+    expect(parsed.success && 'repeat' in (parsed.data.roles['volume_up'] ?? {})).toBe(false)
+  })
+})
+
+describe('RemoteConfigSchema', () => {
+  it('is the layout link only', () => {
+    expect(RemoteConfigSchema.safeParse(EMPTY_REMOTE_CONFIG).success).toBe(true)
+    expect(RemoteConfigSchema.parse({ layoutTemplateId: 'tpl', roles: { play: {} } })).toEqual({
+      layoutTemplateId: 'tpl',
+    })
   })
 })
 

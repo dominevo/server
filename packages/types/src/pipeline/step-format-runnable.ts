@@ -50,7 +50,12 @@ export function stepModelRunsOnFormat(
 /** The `lastResort` flag of one model's build for `format`; false when it has no such flag or build. */
 function buildIsLastResort(model: FormatRunnableModel, format: string): boolean {
   const entry = model.formats[format]
-  return typeof entry === 'object' && entry !== null && 'lastResort' in entry && entry.lastResort === true
+  return (
+    typeof entry === 'object' &&
+    entry !== null &&
+    'lastResort' in entry &&
+    entry.lastResort === true
+  )
 }
 
 /**

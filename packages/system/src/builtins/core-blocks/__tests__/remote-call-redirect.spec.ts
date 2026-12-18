@@ -1,19 +1,20 @@
 import {
-  EMPTY_REMOTE_CONFIG,
+  EMPTY_MEDIA_COMMANDS,
   type CapCall,
+  type MediaCommandMap,
   type MediaPlayerStatus,
   type RemoteAssumedState,
-  type RemoteConfig,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { remoteCallRedirect } from '../remote-call-redirect.js'
 import { RemoteService } from '../remote-service.js'
 import { recordingLogger } from './fixtures.js'
+import { mapDeps } from './media-fixtures.js'
 
 const TV = 12
 const BOARD = 3
 
-const ir: RemoteConfig['bindings'][string] = {
+const ir: MediaCommandMap['roles'][string] = {
   action: {
     kind: 'cap',
     deviceId: BOARD,
@@ -23,13 +24,13 @@ const ir: RemoteConfig['bindings'][string] = {
   },
 }
 
-function world(config: RemoteConfig, native = false) {
+function world(config: MediaCommandMap, native = false) {
   const calls: CapCall[] = []
   const clock = { at: 0 }
   const sentAt: number[] = []
   const kept = { current: null as RemoteAssumedState | null }
   const remote = new RemoteService({
-    store: { read: async () => config, write: async () => undefined },
+    ...mapDeps(config, recordingLogger().logger),
     invoke: async (call) => {
       calls.push(call)
       sentAt.push(clock.at)
@@ -73,7 +74,7 @@ const call = (method: string, args: Record<string, unknown> = {}) => ({
 
 describe('remoteCallRedirect — precedence at dispatch (D963)', () => {
   it('covers the media-player commands and getStatus, nothing else', () => {
-    const { redirect } = world(EMPTY_REMOTE_CONFIG)
+    const { redirect } = world(EMPTY_MEDIA_COMMANDS)
     for (const m of [
       'play',
       'pause',
@@ -94,20 +95,20 @@ describe('remoteCallRedirect — precedence at dispatch (D963)', () => {
   })
 
   it('a bound role runs the binding and answers; the native cap never runs', async () => {
-    const { redirect, calls } = world({ ...EMPTY_REMOTE_CONFIG, bindings: { next: ir } })
+    const { redirect, calls } = world({ ...EMPTY_MEDIA_COMMANDS, roles: { next: ir } })
     expect(await redirect.attempt(call('next'))).toEqual({ kind: 'redirected', result: undefined })
     expect(calls).toHaveLength(1)
     expect(calls[0]).toMatchObject({ deviceId: BOARD, cap: 'ir-transmitter' })
   })
 
   it('passes the caller count through (volume-style repeat)', async () => {
-    const { redirect, calls } = world({ ...EMPTY_REMOTE_CONFIG, bindings: { next: ir } })
+    const { redirect, calls } = world({ ...EMPTY_MEDIA_COMMANDS, roles: { next: ir } })
     await redirect.attempt(call('next', { repeat: 4 }))
     expect(calls).toHaveLength(4)
   })
 
   it('an unbound role falls through to the native cap', async () => {
-    const { redirect, calls } = world(EMPTY_REMOTE_CONFIG)
+    const { redirect, calls } = world(EMPTY_MEDIA_COMMANDS)
     expect(await redirect.attempt(call('pause'))).toEqual({ kind: 'not-redirected' })
     expect(calls).toEqual([])
   })
@@ -115,10 +116,7 @@ describe('remoteCallRedirect — precedence at dispatch (D963)', () => {
   it('a refused binding fails the call instead of silently running the native cap', async () => {
     const calls: CapCall[] = []
     const remote = new RemoteService({
-      store: {
-        read: async () => ({ ...EMPTY_REMOTE_CONFIG, bindings: { next: ir } }),
-        write: async () => undefined,
-      },
+      ...mapDeps({ ...EMPTY_MEDIA_COMMANDS, roles: { next: ir } }, recordingLogger().logger),
       invoke: async (c) => {
         calls.push(c)
         throw new Error('board is off')
@@ -146,8 +144,8 @@ describe('remoteCallRedirect — precedence at dispatch (D963)', () => {
 
   it('setMute and selectSource carry their arguments to the role resolution', async () => {
     const { redirect, calls } = world({
-      ...EMPTY_REMOTE_CONFIG,
-      bindings: { mute: ir, 'custom:hdmi1': ir },
+      ...EMPTY_MEDIA_COMMANDS,
+      roles: { mute: ir, 'custom:hdmi1': ir },
       customButtons: [{ key: 'hdmi1', name: 'HDMI 1' }],
       sources: [{ kind: 'sequence', id: 'hdmi1', name: 'HDMI 1', steps: ['custom:hdmi1'] }],
     })
@@ -158,9 +156,9 @@ describe('remoteCallRedirect — precedence at dispatch (D963)', () => {
 })
 
 describe('remoteCallRedirect — the state hook (D963)', () => {
-  const toggle: RemoteConfig = {
-    ...EMPTY_REMOTE_CONFIG,
-    bindings: { power: ir },
+  const toggle: MediaCommandMap = {
+    ...EMPTY_MEDIA_COMMANDS,
+    roles: { power: ir },
   }
 
   it('serves the assumed state when no running source exists, marked assumed', async () => {
@@ -186,7 +184,7 @@ describe('remoteCallRedirect — the state hook (D963)', () => {
 })
 
 describe('remoteCallRedirect — an Alexa-shaped step call', () => {
-  const bound = { ...EMPTY_REMOTE_CONFIG, bindings: { volume_up: ir, channel_down: ir } }
+  const bound = { ...EMPTY_MEDIA_COMMANDS, roles: { volume_up: ir, channel_down: ir } }
 
   it('"volume up 5" (AdjustVolume volumeSteps 5) is five trains 150 ms apart at the transmitter', async () => {
     const { redirect, calls, sentAt } = world(bound)

@@ -30,8 +30,9 @@ was talking to (D963).
    vocabulary exported from `@dominevo/types`). `delete` refuses with a typed
    `in-use` result naming the devices that still use the template.
 2. **A remote is a Customize extension (D944) offered on media-player devices.**
-   Its config lives in the device settings store (D865):
-   `{ layoutTemplateId, bindings: { [role]: { action } }, customButtons, power }`.
+   Its config lives in the device settings store (D865). Since D1201 the extension
+   keeps only `{ layoutTemplateId }`; the `{ roles: { [role]: { action } }, customButtons, power }`
+   map (the overrides) lives in the `media-player-commands` cap.
    A binding action is the Actions-step shape (`AutomationCapStepSchema`); an IR
    binding is `ir-transmitter.send` on a transmitter device with the pulse train.
    The config also names a default transmitter; a binding carries its own device,

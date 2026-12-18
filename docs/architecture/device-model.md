@@ -560,9 +560,14 @@ so two writes to one record cannot interleave.
 ## A remote: commands that outrank the native cap, at dispatch (D964)
 
 A media-player device can carry a `remote` Customize extension (`config`
-cardinality, per-device settings store): a layout template (the generic
-`template` collection, kind `remote`), a role to Actions-step binding map, custom
-buttons and a power mode. An IR binding is `ir-transmitter.send` on a
+cardinality, per-device settings store) that links a layout template (the generic
+`template` collection, kind `remote`); with none linked, `remote.getLayout` derives a
+default layout from the roles that resolve. What a role DOES is the `media-player-commands`
+cap (store key `media-commands`, D1201): the operator's role to Actions-step overrides,
+custom buttons, sources and the power style. ONE resolver (`resolveMediaRole`) answers
+override, else native key, else the player's own method, else absent, for `media-player.sendKey`,
+`remote.sendCommand`, the media-command redirect and `turnOn`/`turnOff`; `describe` reports
+the outcome per role. An IR binding is `ir-transmitter.send` on a
 transmitter device (a default one is stored, a binding may name another). Precedence is NOT a UI rule: core-blocks installs a device-call redirect
 in the capability registry (`setDeviceCallRedirect`), so every registry
 resolution (and the three by-name transport entries: local child registry,
@@ -599,7 +604,7 @@ entities a newer bridge also announces are ignored. Learn resolves on the next
 `learn: false` and refuses `learn`.
 
 **Sources are declared, never inferred** (planning#460). A remote offers a
-source only when the operator declared it in `config.sources`; a custom button
+source only when the operator declared it in the command map's `sources`; a custom button
 is a button and nothing else, and a remote with no sources has no source list.
 Two kinds: `digits` (a name and a channel number, the steps are the number's
 `digit_N` roles) and `sequence` (a name and explicit bound roles, an input key

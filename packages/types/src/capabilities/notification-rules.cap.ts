@@ -2318,7 +2318,6 @@ export const NcTestMediaKindSchema = AttachmentMediaTypeSchema.extract([
 export type NcTestMediaKind = z.infer<typeof NcTestMediaKindSchema>
 export const NC_TEST_MEDIA_KINDS_MAX = 4
 
-
 /**
  * A typed push action as the hub's push-action route hands it over (planning#1263). `n` is the
  * delivery id the phone got as its notification id; `userId` is the person the route's own

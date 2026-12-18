@@ -1,2005 +1,1907 @@
 [
- {
-  "kind": "light",
-  "role": "light",
-  "state": "off",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "turnOn",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "level"
-   }
-  ]
- },
- {
-  "kind": "light",
-  "role": "light",
-  "state": "on",
-  "tone": "primary",
-  "animation": "none",
-  "primary": "turnOff",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "level"
-   }
-  ]
- },
- {
-  "kind": "light",
-  "role": "light",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "level"
-   }
-  ]
- },
- {
-  "kind": "light",
-  "role": "light",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "level"
-   }
-  ]
- },
- {
-  "kind": "switch",
-  "role": "plug",
-  "state": "off",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "turnOn",
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "switch",
-  "role": "plug",
-  "state": "on",
-  "tone": "primary",
-  "animation": "none",
-  "primary": "turnOff",
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "switch",
-  "role": "plug",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "switch",
-  "role": "plug",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "fan",
-  "role": "fan",
-  "state": "off",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "turnOn",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "speed"
-   }
-  ]
- },
- {
-  "kind": "fan",
-  "role": "fan",
-  "state": "on",
-  "tone": "primary",
-  "animation": "spin",
-  "primary": "turnOff",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "speed"
-   }
-  ]
- },
- {
-  "kind": "fan",
-  "role": "fan",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "speed"
-   }
-  ]
- },
- {
-  "kind": "fan",
-  "role": "fan",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "speed"
-   }
-  ]
- },
- {
-  "kind": "heater",
-  "role": "heater",
-  "state": "off",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "turnOn",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "setpoint"
-   }
-  ]
- },
- {
-  "kind": "heater",
-  "role": "heater",
-  "state": "heating",
-  "tone": "primary",
-  "animation": "none",
-  "primary": "turnOff",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "setpoint"
-   }
-  ]
- },
- {
-  "kind": "heater",
-  "role": "heater",
-  "state": "idle",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "turnOff",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "setpoint"
-   }
-  ]
- },
- {
-  "kind": "heater",
-  "role": "heater",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "setpoint"
-   }
-  ]
- },
- {
-  "kind": "heater",
-  "role": "heater",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "setpoint"
-   }
-  ]
- },
- {
-  "kind": "siren",
-  "role": "siren",
-  "state": "silent",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "siren",
-  "role": "siren",
-  "state": "sounding",
-  "tone": "danger",
-  "animation": "pulse",
-  "primary": "silence",
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "siren",
-  "role": "siren",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "siren",
-  "role": "siren",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "lock",
-  "role": "lock",
-  "state": "locked",
-  "tone": "success",
-  "animation": "none",
-  "primary": "unlock",
-  "confirm": "unlock",
-  "secondary": []
- },
- {
-  "kind": "lock",
-  "role": "lock",
-  "state": "unlocked",
-  "tone": "warning",
-  "animation": "none",
-  "primary": "lock",
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "lock",
-  "role": "lock",
-  "state": "jammed",
-  "tone": "danger",
-  "animation": "none",
-  "primary": "retry",
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "lock",
-  "role": "lock",
-  "state": "moving",
-  "tone": "primary",
-  "animation": "pulse",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "lock",
-  "role": "lock",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "lock",
-  "role": "lock",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "cover",
-  "role": "shutter",
-  "state": "open",
-  "tone": "primary",
-  "animation": "none",
-  "primary": "close",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "shutter",
-  "state": "partial",
-  "tone": "primary",
-  "animation": "none",
-  "primary": "close",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "shutter",
-  "state": "closed",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "open",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "shutter",
-  "state": "moving",
-  "tone": "primary",
-  "animation": "pulse",
-  "primary": "stop",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "shutter",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "shutter",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "blind",
-  "state": "open",
-  "tone": "primary",
-  "animation": "none",
-  "primary": "close",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "blind",
-  "state": "partial",
-  "tone": "primary",
-  "animation": "none",
-  "primary": "close",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "blind",
-  "state": "closed",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "open",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "blind",
-  "state": "moving",
-  "tone": "primary",
-  "animation": "pulse",
-  "primary": "stop",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "blind",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "blind",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "curtain",
-  "state": "open",
-  "tone": "primary",
-  "animation": "none",
-  "primary": "close",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "curtain",
-  "state": "partial",
-  "tone": "primary",
-  "animation": "none",
-  "primary": "close",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "curtain",
-  "state": "closed",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "open",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "curtain",
-  "state": "moving",
-  "tone": "primary",
-  "animation": "pulse",
-  "primary": "stop",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "curtain",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "curtain",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "awning",
-  "state": "open",
-  "tone": "primary",
-  "animation": "none",
-  "primary": "close",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "awning",
-  "state": "partial",
-  "tone": "primary",
-  "animation": "none",
-  "primary": "close",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "awning",
-  "state": "closed",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "open",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "awning",
-  "state": "moving",
-  "tone": "primary",
-  "animation": "pulse",
-  "primary": "stop",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "awning",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "awning",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "window",
-  "state": "open",
-  "tone": "primary",
-  "animation": "none",
-  "primary": "close",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "window",
-  "state": "closed",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "open",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "window",
-  "state": "moving",
-  "tone": "primary",
-  "animation": "pulse",
-  "primary": "stop",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "window",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "window",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "garage",
-  "state": "open",
-  "tone": "primary",
-  "animation": "none",
-  "primary": "close",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "garage",
-  "state": "partial",
-  "tone": "primary",
-  "animation": "none",
-  "primary": "close",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "garage",
-  "state": "closed",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "open",
-  "confirm": "garage-open",
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "garage",
-  "state": "moving",
-  "tone": "primary",
-  "animation": "pulse",
-  "primary": "stop",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "garage",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "garage",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "gate",
-  "state": "open",
-  "tone": "primary",
-  "animation": "none",
-  "primary": "close",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "gate",
-  "state": "closed",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "open",
-  "confirm": "garage-open",
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "gate",
-  "state": "moving",
-  "tone": "primary",
-  "animation": "pulse",
-  "primary": "stop",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "gate",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "gate",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "door",
-  "state": "open",
-  "tone": "primary",
-  "animation": "none",
-  "primary": "close",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "door",
-  "state": "closed",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "open",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "door",
-  "state": "moving",
-  "tone": "primary",
-  "animation": "pulse",
-  "primary": "stop",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "door",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "cover",
-  "role": "door",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "valve",
-  "role": "valve",
-  "state": "closed",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "open",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "valve",
-  "role": "valve",
-  "state": "open",
-  "tone": "primary",
-  "animation": "none",
-  "primary": "close",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "valve",
-  "role": "valve",
-  "state": "moving",
-  "tone": "primary",
-  "animation": "pulse",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "valve",
-  "role": "valve",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "valve",
-  "role": "valve",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "position"
-   }
-  ]
- },
- {
-  "kind": "climate",
-  "role": "climate",
-  "state": "off",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "turnOn",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "setpoint"
-   },
-   {
-    "type": "modes",
-    "options": [
-     "off",
-     "heat",
-     "cool",
-     "auto"
+  {
+    "kind": "light",
+    "role": "light",
+    "state": "off",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "turnOn",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "level"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "climate",
-  "role": "climate",
-  "state": "heat",
-  "tone": "primary",
-  "animation": "none",
-  "primary": "turnOff",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "setpoint"
-   },
-   {
-    "type": "modes",
-    "options": [
-     "off",
-     "heat",
-     "cool",
-     "auto"
+  },
+  {
+    "kind": "light",
+    "role": "light",
+    "state": "on",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "turnOff",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "level"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "climate",
-  "role": "climate",
-  "state": "cool",
-  "tone": "info",
-  "animation": "none",
-  "primary": "turnOff",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "setpoint"
-   },
-   {
-    "type": "modes",
-    "options": [
-     "off",
-     "heat",
-     "cool",
-     "auto"
+  },
+  {
+    "kind": "light",
+    "role": "light",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "level"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "climate",
-  "role": "climate",
-  "state": "idle",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "turnOff",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "setpoint"
-   },
-   {
-    "type": "modes",
-    "options": [
-     "off",
-     "heat",
-     "cool",
-     "auto"
+  },
+  {
+    "kind": "light",
+    "role": "light",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "level"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "climate",
-  "role": "climate",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "setpoint"
-   },
-   {
-    "type": "modes",
-    "options": [
-     "off",
-     "heat",
-     "cool",
-     "auto"
+  },
+  {
+    "kind": "switch",
+    "role": "plug",
+    "state": "off",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "turnOn",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "switch",
+    "role": "plug",
+    "state": "on",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "turnOff",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "switch",
+    "role": "plug",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "switch",
+    "role": "plug",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "fan",
+    "role": "fan",
+    "state": "off",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "turnOn",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "speed"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "climate",
-  "role": "climate",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "setpoint"
-   },
-   {
-    "type": "modes",
-    "options": [
-     "off",
-     "heat",
-     "cool",
-     "auto"
+  },
+  {
+    "kind": "fan",
+    "role": "fan",
+    "state": "on",
+    "tone": "primary",
+    "animation": "spin",
+    "primary": "turnOff",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "speed"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "alarm",
-  "role": "alarm",
-  "state": "disarmed",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "armAway",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "modes",
-    "options": [
-     "disarmed",
-     "home",
-     "away",
-     "night"
+  },
+  {
+    "kind": "fan",
+    "role": "fan",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "speed"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "alarm",
-  "role": "alarm",
-  "state": "armed_home",
-  "tone": "success",
-  "animation": "none",
-  "primary": "disarm",
-  "confirm": "disarm",
-  "secondary": [
-   {
-    "type": "modes",
-    "options": [
-     "disarmed",
-     "home",
-     "away",
-     "night"
+  },
+  {
+    "kind": "fan",
+    "role": "fan",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "speed"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "alarm",
-  "role": "alarm",
-  "state": "armed_away",
-  "tone": "success",
-  "animation": "none",
-  "primary": "disarm",
-  "confirm": "disarm",
-  "secondary": [
-   {
-    "type": "modes",
-    "options": [
-     "disarmed",
-     "home",
-     "away",
-     "night"
+  },
+  {
+    "kind": "heater",
+    "role": "heater",
+    "state": "off",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "turnOn",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "setpoint"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "alarm",
-  "role": "alarm",
-  "state": "armed_night",
-  "tone": "success",
-  "animation": "none",
-  "primary": "disarm",
-  "confirm": "disarm",
-  "secondary": [
-   {
-    "type": "modes",
-    "options": [
-     "disarmed",
-     "home",
-     "away",
-     "night"
+  },
+  {
+    "kind": "heater",
+    "role": "heater",
+    "state": "heating",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "turnOff",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "setpoint"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "alarm",
-  "role": "alarm",
-  "state": "arming",
-  "tone": "warning",
-  "animation": "pulse",
-  "primary": "cancel",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "modes",
-    "options": [
-     "disarmed",
-     "home",
-     "away",
-     "night"
+  },
+  {
+    "kind": "heater",
+    "role": "heater",
+    "state": "idle",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "turnOff",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "setpoint"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "alarm",
-  "role": "alarm",
-  "state": "triggered",
-  "tone": "danger",
-  "animation": "pulse",
-  "primary": "disarm",
-  "confirm": "disarm",
-  "secondary": [
-   {
-    "type": "modes",
-    "options": [
-     "disarmed",
-     "home",
-     "away",
-     "night"
+  },
+  {
+    "kind": "heater",
+    "role": "heater",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "setpoint"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "alarm",
-  "role": "alarm",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "modes",
-    "options": [
-     "disarmed",
-     "home",
-     "away",
-     "night"
+  },
+  {
+    "kind": "heater",
+    "role": "heater",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "setpoint"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "alarm",
-  "role": "alarm",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "modes",
-    "options": [
-     "disarmed",
-     "home",
-     "away",
-     "night"
+  },
+  {
+    "kind": "siren",
+    "role": "siren",
+    "state": "silent",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "siren",
+    "role": "siren",
+    "state": "sounding",
+    "tone": "danger",
+    "animation": "pulse",
+    "primary": "silence",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "siren",
+    "role": "siren",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "siren",
+    "role": "siren",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "lock",
+    "role": "lock",
+    "state": "locked",
+    "tone": "success",
+    "animation": "none",
+    "primary": "unlock",
+    "confirm": "unlock",
+    "secondary": []
+  },
+  {
+    "kind": "lock",
+    "role": "lock",
+    "state": "unlocked",
+    "tone": "warning",
+    "animation": "none",
+    "primary": "lock",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "lock",
+    "role": "lock",
+    "state": "jammed",
+    "tone": "danger",
+    "animation": "none",
+    "primary": "retry",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "lock",
+    "role": "lock",
+    "state": "moving",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "lock",
+    "role": "lock",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "lock",
+    "role": "lock",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "cover",
+    "role": "shutter",
+    "state": "open",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "close",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "action",
-  "role": "button",
-  "state": "ready",
-  "tone": "info",
-  "animation": "none",
-  "primary": "run",
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "action",
-  "role": "button",
-  "state": "running",
-  "tone": "primary",
-  "animation": "pulse",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "action",
-  "role": "button",
-  "state": "failed",
-  "tone": "danger",
-  "animation": "none",
-  "primary": "run",
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "action",
-  "role": "button",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "action",
-  "role": "button",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "action",
-  "role": "scene",
-  "state": "ready",
-  "tone": "info",
-  "animation": "none",
-  "primary": "run",
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "action",
-  "role": "scene",
-  "state": "running",
-  "tone": "primary",
-  "animation": "pulse",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "action",
-  "role": "scene",
-  "state": "failed",
-  "tone": "danger",
-  "animation": "none",
-  "primary": "run",
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "action",
-  "role": "scene",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "action",
-  "role": "scene",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "action",
-  "role": "script",
-  "state": "ready",
-  "tone": "info",
-  "animation": "none",
-  "primary": "run",
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "action",
-  "role": "script",
-  "state": "running",
-  "tone": "primary",
-  "animation": "pulse",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "action",
-  "role": "script",
-  "state": "failed",
-  "tone": "danger",
-  "animation": "none",
-  "primary": "run",
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "action",
-  "role": "script",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "action",
-  "role": "script",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "vacuum",
-  "role": "vacuum",
-  "state": "docked",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "start",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "modes",
-    "options": [
-     "quiet",
-     "standard",
-     "turbo"
+  },
+  {
+    "kind": "cover",
+    "role": "shutter",
+    "state": "partial",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "close",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "vacuum",
-  "role": "vacuum",
-  "state": "active",
-  "tone": "primary",
-  "animation": "pulse",
-  "primary": "pause",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "modes",
-    "options": [
-     "quiet",
-     "standard",
-     "turbo"
+  },
+  {
+    "kind": "cover",
+    "role": "shutter",
+    "state": "closed",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "open",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "vacuum",
-  "role": "vacuum",
-  "state": "paused",
-  "tone": "warning",
-  "animation": "none",
-  "primary": "resume",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "modes",
-    "options": [
-     "quiet",
-     "standard",
-     "turbo"
+  },
+  {
+    "kind": "cover",
+    "role": "shutter",
+    "state": "moving",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": "stop",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "vacuum",
-  "role": "vacuum",
-  "state": "returning",
-  "tone": "info",
-  "animation": "none",
-  "primary": "dock",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "modes",
-    "options": [
-     "quiet",
-     "standard",
-     "turbo"
+  },
+  {
+    "kind": "cover",
+    "role": "shutter",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "vacuum",
-  "role": "vacuum",
-  "state": "error",
-  "tone": "danger",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "modes",
-    "options": [
-     "quiet",
-     "standard",
-     "turbo"
+  },
+  {
+    "kind": "cover",
+    "role": "shutter",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "vacuum",
-  "role": "vacuum",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "modes",
-    "options": [
-     "quiet",
-     "standard",
-     "turbo"
+  },
+  {
+    "kind": "cover",
+    "role": "blind",
+    "state": "open",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "close",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "vacuum",
-  "role": "vacuum",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "modes",
-    "options": [
-     "quiet",
-     "standard",
-     "turbo"
+  },
+  {
+    "kind": "cover",
+    "role": "blind",
+    "state": "partial",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "close",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
     ]
-   }
-  ]
- },
- {
-  "kind": "mower",
-  "role": "mower",
-  "state": "docked",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "start",
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "mower",
-  "role": "mower",
-  "state": "active",
-  "tone": "primary",
-  "animation": "pulse",
-  "primary": "pause",
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "mower",
-  "role": "mower",
-  "state": "paused",
-  "tone": "warning",
-  "animation": "none",
-  "primary": "resume",
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "mower",
-  "role": "mower",
-  "state": "returning",
-  "tone": "info",
-  "animation": "none",
-  "primary": "dock",
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "mower",
-  "role": "mower",
-  "state": "error",
-  "tone": "danger",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "mower",
-  "role": "mower",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "mower",
-  "role": "mower",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "media",
-  "role": "media",
-  "state": "off",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "turnOn",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "level"
-   }
-  ]
- },
- {
-  "kind": "media",
-  "role": "media",
-  "state": "paused",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "play",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "level"
-   }
-  ]
- },
- {
-  "kind": "media",
-  "role": "media",
-  "state": "playing",
-  "tone": "primary",
-  "animation": "none",
-  "primary": "pause",
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "level"
-   }
-  ]
- },
- {
-  "kind": "media",
-  "role": "media",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "level"
-   }
-  ]
- },
- {
-  "kind": "media",
-  "role": "media",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": [
-   {
-    "type": "level"
-   }
-  ]
- },
- {
-  "kind": "sensor-binary",
-  "role": "leak",
-  "state": "dry",
-  "tone": "success",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-binary",
-  "role": "leak",
-  "state": "wet",
-  "tone": "danger",
-  "animation": "pulse",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-binary",
-  "role": "leak",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-binary",
-  "role": "leak",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-binary",
-  "role": "smoke",
-  "state": "clear",
-  "tone": "success",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-binary",
-  "role": "smoke",
-  "state": "smoke",
-  "tone": "danger",
-  "animation": "pulse",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-binary",
-  "role": "smoke",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-binary",
-  "role": "smoke",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-binary",
-  "role": "contact",
-  "state": "closed",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-binary",
-  "role": "contact",
-  "state": "open",
-  "tone": "primary",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-binary",
-  "role": "contact",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-binary",
-  "role": "contact",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-binary",
-  "role": "motion",
-  "state": "clear",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-binary",
-  "role": "motion",
-  "state": "motion",
-  "tone": "primary",
-  "animation": "pulse",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-binary",
-  "role": "motion",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-binary",
-  "role": "motion",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-measurement",
-  "role": "temperature",
-  "state": "normal",
-  "tone": "info",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-measurement",
-  "role": "temperature",
-  "state": "high",
-  "tone": "warning",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-measurement",
-  "role": "temperature",
-  "state": "critical",
-  "tone": "danger",
-  "animation": "pulse",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-measurement",
-  "role": "temperature",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "sensor-measurement",
-  "role": "temperature",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "camera",
-  "role": "camera",
-  "state": "idle",
-  "tone": "muted",
-  "animation": "none",
-  "primary": "snapshot",
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "camera",
-  "role": "camera",
-  "state": "recording",
-  "tone": "info",
-  "animation": "none",
-  "primary": "snapshot",
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "camera",
-  "role": "camera",
-  "state": "detection",
-  "tone": "primary",
-  "animation": "pulse",
-  "primary": "snapshot",
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "camera",
-  "role": "camera",
-  "state": "unknown",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- },
- {
-  "kind": "camera",
-  "role": "camera",
-  "state": "offline",
-  "tone": "muted",
-  "animation": "none",
-  "primary": null,
-  "confirm": null,
-  "secondary": []
- }
+  },
+  {
+    "kind": "cover",
+    "role": "blind",
+    "state": "closed",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "open",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "blind",
+    "state": "moving",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": "stop",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "blind",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "blind",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "curtain",
+    "state": "open",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "close",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "curtain",
+    "state": "partial",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "close",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "curtain",
+    "state": "closed",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "open",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "curtain",
+    "state": "moving",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": "stop",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "curtain",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "curtain",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "awning",
+    "state": "open",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "close",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "awning",
+    "state": "partial",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "close",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "awning",
+    "state": "closed",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "open",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "awning",
+    "state": "moving",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": "stop",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "awning",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "awning",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "window",
+    "state": "open",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "close",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "window",
+    "state": "closed",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "open",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "window",
+    "state": "moving",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": "stop",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "window",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "window",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "garage",
+    "state": "open",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "close",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "garage",
+    "state": "partial",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "close",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "garage",
+    "state": "closed",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "open",
+    "confirm": "garage-open",
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "garage",
+    "state": "moving",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": "stop",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "garage",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "garage",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "gate",
+    "state": "open",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "close",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "gate",
+    "state": "closed",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "open",
+    "confirm": "garage-open",
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "gate",
+    "state": "moving",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": "stop",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "gate",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "gate",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "door",
+    "state": "open",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "close",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "door",
+    "state": "closed",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "open",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "door",
+    "state": "moving",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": "stop",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "door",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "cover",
+    "role": "door",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "valve",
+    "role": "valve",
+    "state": "closed",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "open",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "valve",
+    "role": "valve",
+    "state": "open",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "close",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "valve",
+    "role": "valve",
+    "state": "moving",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "valve",
+    "role": "valve",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "valve",
+    "role": "valve",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "position"
+      }
+    ]
+  },
+  {
+    "kind": "climate",
+    "role": "climate",
+    "state": "off",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "turnOn",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "setpoint"
+      },
+      {
+        "type": "modes",
+        "options": ["off", "heat", "cool", "auto"]
+      }
+    ]
+  },
+  {
+    "kind": "climate",
+    "role": "climate",
+    "state": "heat",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "turnOff",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "setpoint"
+      },
+      {
+        "type": "modes",
+        "options": ["off", "heat", "cool", "auto"]
+      }
+    ]
+  },
+  {
+    "kind": "climate",
+    "role": "climate",
+    "state": "cool",
+    "tone": "info",
+    "animation": "none",
+    "primary": "turnOff",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "setpoint"
+      },
+      {
+        "type": "modes",
+        "options": ["off", "heat", "cool", "auto"]
+      }
+    ]
+  },
+  {
+    "kind": "climate",
+    "role": "climate",
+    "state": "idle",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "turnOff",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "setpoint"
+      },
+      {
+        "type": "modes",
+        "options": ["off", "heat", "cool", "auto"]
+      }
+    ]
+  },
+  {
+    "kind": "climate",
+    "role": "climate",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "setpoint"
+      },
+      {
+        "type": "modes",
+        "options": ["off", "heat", "cool", "auto"]
+      }
+    ]
+  },
+  {
+    "kind": "climate",
+    "role": "climate",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "setpoint"
+      },
+      {
+        "type": "modes",
+        "options": ["off", "heat", "cool", "auto"]
+      }
+    ]
+  },
+  {
+    "kind": "alarm",
+    "role": "alarm",
+    "state": "disarmed",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "armAway",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "modes",
+        "options": ["disarmed", "home", "away", "night"]
+      }
+    ]
+  },
+  {
+    "kind": "alarm",
+    "role": "alarm",
+    "state": "armed_home",
+    "tone": "success",
+    "animation": "none",
+    "primary": "disarm",
+    "confirm": "disarm",
+    "secondary": [
+      {
+        "type": "modes",
+        "options": ["disarmed", "home", "away", "night"]
+      }
+    ]
+  },
+  {
+    "kind": "alarm",
+    "role": "alarm",
+    "state": "armed_away",
+    "tone": "success",
+    "animation": "none",
+    "primary": "disarm",
+    "confirm": "disarm",
+    "secondary": [
+      {
+        "type": "modes",
+        "options": ["disarmed", "home", "away", "night"]
+      }
+    ]
+  },
+  {
+    "kind": "alarm",
+    "role": "alarm",
+    "state": "armed_night",
+    "tone": "success",
+    "animation": "none",
+    "primary": "disarm",
+    "confirm": "disarm",
+    "secondary": [
+      {
+        "type": "modes",
+        "options": ["disarmed", "home", "away", "night"]
+      }
+    ]
+  },
+  {
+    "kind": "alarm",
+    "role": "alarm",
+    "state": "arming",
+    "tone": "warning",
+    "animation": "pulse",
+    "primary": "cancel",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "modes",
+        "options": ["disarmed", "home", "away", "night"]
+      }
+    ]
+  },
+  {
+    "kind": "alarm",
+    "role": "alarm",
+    "state": "triggered",
+    "tone": "danger",
+    "animation": "pulse",
+    "primary": "disarm",
+    "confirm": "disarm",
+    "secondary": [
+      {
+        "type": "modes",
+        "options": ["disarmed", "home", "away", "night"]
+      }
+    ]
+  },
+  {
+    "kind": "alarm",
+    "role": "alarm",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "modes",
+        "options": ["disarmed", "home", "away", "night"]
+      }
+    ]
+  },
+  {
+    "kind": "alarm",
+    "role": "alarm",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "modes",
+        "options": ["disarmed", "home", "away", "night"]
+      }
+    ]
+  },
+  {
+    "kind": "action",
+    "role": "button",
+    "state": "ready",
+    "tone": "info",
+    "animation": "none",
+    "primary": "run",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "action",
+    "role": "button",
+    "state": "running",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "action",
+    "role": "button",
+    "state": "failed",
+    "tone": "danger",
+    "animation": "none",
+    "primary": "run",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "action",
+    "role": "button",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "action",
+    "role": "button",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "action",
+    "role": "scene",
+    "state": "ready",
+    "tone": "info",
+    "animation": "none",
+    "primary": "run",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "action",
+    "role": "scene",
+    "state": "running",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "action",
+    "role": "scene",
+    "state": "failed",
+    "tone": "danger",
+    "animation": "none",
+    "primary": "run",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "action",
+    "role": "scene",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "action",
+    "role": "scene",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "action",
+    "role": "script",
+    "state": "ready",
+    "tone": "info",
+    "animation": "none",
+    "primary": "run",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "action",
+    "role": "script",
+    "state": "running",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "action",
+    "role": "script",
+    "state": "failed",
+    "tone": "danger",
+    "animation": "none",
+    "primary": "run",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "action",
+    "role": "script",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "action",
+    "role": "script",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "vacuum",
+    "role": "vacuum",
+    "state": "docked",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "start",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "modes",
+        "options": ["quiet", "standard", "turbo"]
+      }
+    ]
+  },
+  {
+    "kind": "vacuum",
+    "role": "vacuum",
+    "state": "active",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": "pause",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "modes",
+        "options": ["quiet", "standard", "turbo"]
+      }
+    ]
+  },
+  {
+    "kind": "vacuum",
+    "role": "vacuum",
+    "state": "paused",
+    "tone": "warning",
+    "animation": "none",
+    "primary": "resume",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "modes",
+        "options": ["quiet", "standard", "turbo"]
+      }
+    ]
+  },
+  {
+    "kind": "vacuum",
+    "role": "vacuum",
+    "state": "returning",
+    "tone": "info",
+    "animation": "none",
+    "primary": "dock",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "modes",
+        "options": ["quiet", "standard", "turbo"]
+      }
+    ]
+  },
+  {
+    "kind": "vacuum",
+    "role": "vacuum",
+    "state": "error",
+    "tone": "danger",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "modes",
+        "options": ["quiet", "standard", "turbo"]
+      }
+    ]
+  },
+  {
+    "kind": "vacuum",
+    "role": "vacuum",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "modes",
+        "options": ["quiet", "standard", "turbo"]
+      }
+    ]
+  },
+  {
+    "kind": "vacuum",
+    "role": "vacuum",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "modes",
+        "options": ["quiet", "standard", "turbo"]
+      }
+    ]
+  },
+  {
+    "kind": "mower",
+    "role": "mower",
+    "state": "docked",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "start",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "mower",
+    "role": "mower",
+    "state": "active",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": "pause",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "mower",
+    "role": "mower",
+    "state": "paused",
+    "tone": "warning",
+    "animation": "none",
+    "primary": "resume",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "mower",
+    "role": "mower",
+    "state": "returning",
+    "tone": "info",
+    "animation": "none",
+    "primary": "dock",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "mower",
+    "role": "mower",
+    "state": "error",
+    "tone": "danger",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "mower",
+    "role": "mower",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "mower",
+    "role": "mower",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "media",
+    "role": "media",
+    "state": "off",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "turnOn",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "level"
+      }
+    ]
+  },
+  {
+    "kind": "media",
+    "role": "media",
+    "state": "paused",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "play",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "level"
+      }
+    ]
+  },
+  {
+    "kind": "media",
+    "role": "media",
+    "state": "playing",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "pause",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "level"
+      }
+    ]
+  },
+  {
+    "kind": "media",
+    "role": "media",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "level"
+      }
+    ]
+  },
+  {
+    "kind": "media",
+    "role": "media",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "level"
+      }
+    ]
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "leak",
+    "state": "dry",
+    "tone": "success",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "leak",
+    "state": "wet",
+    "tone": "danger",
+    "animation": "pulse",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "leak",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "leak",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "smoke",
+    "state": "clear",
+    "tone": "success",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "smoke",
+    "state": "smoke",
+    "tone": "danger",
+    "animation": "pulse",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "smoke",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "smoke",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "contact",
+    "state": "closed",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "contact",
+    "state": "open",
+    "tone": "primary",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "contact",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "contact",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "motion",
+    "state": "clear",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "motion",
+    "state": "motion",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "motion",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "motion",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "temperature",
+    "state": "normal",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "temperature",
+    "state": "high",
+    "tone": "warning",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "temperature",
+    "state": "critical",
+    "tone": "danger",
+    "animation": "pulse",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "temperature",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "temperature",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "camera",
+    "role": "camera",
+    "state": "idle",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "snapshot",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "camera",
+    "role": "camera",
+    "state": "recording",
+    "tone": "info",
+    "animation": "none",
+    "primary": "snapshot",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "camera",
+    "role": "camera",
+    "state": "detection",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": "snapshot",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "camera",
+    "role": "camera",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "camera",
+    "role": "camera",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  }
 ]

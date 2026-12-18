@@ -9,20 +9,21 @@
  */
 import {
   type CapCall,
-  EMPTY_REMOTE_CONFIG,
+  EMPTY_MEDIA_COMMANDS,
+  type MediaCommandMap,
   MEDIA_PLAYER_MAX_STEPS,
-  type RemoteConfig,
   REMOTE_MAX_REPEAT,
 } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { remoteCallRedirect } from '../remote-call-redirect.js'
 import { REMOTE_REPEAT_GAP_MS, RemoteService } from '../remote-service.js'
 import { recordingLogger } from './fixtures.js'
+import { mapDeps } from './media-fixtures.js'
 
 const TV = 12
 const BOARD = 3
 
-const ir = (code: number): RemoteConfig['bindings'][string] => ({
+const ir = (code: number): MediaCommandMap['roles'][string] => ({
   action: {
     kind: 'cap',
     deviceId: BOARD,
@@ -32,9 +33,9 @@ const ir = (code: number): RemoteConfig['bindings'][string] => ({
   },
 })
 
-const CONFIG: RemoteConfig = {
-  ...EMPTY_REMOTE_CONFIG,
-  bindings: {
+const CONFIG: MediaCommandMap = {
+  ...EMPTY_MEDIA_COMMANDS,
+  roles: {
     volume_up: ir(1),
     volume_down: ir(2),
     channel_up: ir(3),
@@ -45,7 +46,7 @@ const CONFIG: RemoteConfig = {
 function chain() {
   const sent: { readonly call: CapCall; readonly at: number }[] = []
   const remote = new RemoteService({
-    store: { read: async () => CONFIG, write: async () => undefined },
+    ...mapDeps(CONFIG, recordingLogger().logger),
     invoke: async (call) => {
       sent.push({ call, at: Date.now() })
     },

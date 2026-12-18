@@ -49,6 +49,7 @@ import {
   type ProviderRegistration,
   powerSourceCapability,
   type RecordsAccess,
+  mediaPlayerCommandsCapability,
   remoteCapability,
   remoteLayoutComponentsCapability,
   resolveCoreBlockEntry,
@@ -104,7 +105,8 @@ import { IrLibraryService } from './ir-library/ir-library-service.js'
 import { LinkContributionReconciler } from './link-contributions.js'
 import { composeRedirects, LockDoorGate } from './lock-door-gate.js'
 import { type DeviceNames, doorSensorOf, seedLockDoors } from './lock-door-sensor.js'
-import { mediaKeysRedirect, type OwnKeyAction } from './media-keys-redirect.js'
+import { mediaKeysRedirect } from './media-keys-redirect.js'
+import type { OwnKeyAction } from './media-roles.js'
 import { powerSourceDevicesOver, switchOptionsOf } from './power-source-devices.js'
 import {
   type PowerSourceDevices,
@@ -431,7 +433,7 @@ export class CoreBlocksAddon extends BaseAddon {
             confirmed: true,
           }),
         remoteCommands: async (deviceId) =>
-          (await requireApi().remote.listCommands.query({ deviceId })).commands.length,
+          (await requireApi().mediaPlayer.listKeys.query({ deviceId })).length,
         switchOptions: (deviceId) => switchOptionsOf(requireApi(), deviceId),
         powerSupplySettable: async (deviceId) =>
           (await requireApi().powerSource.getStatus.query({ deviceId })).switchSettable ?? null,
@@ -571,6 +573,23 @@ export class CoreBlocksAddon extends BaseAddon {
       api: () => this.ctx.api,
       logger: this.ctx.logger,
       hasNative: (deviceId) => this.hasNativeMediaPlayer(deviceId),
+      nativeKeys: async (deviceId) =>
+        (
+          await reportedStatusOver(
+            () => this.ctx.api,
+            this.ctx.logger.child('media-keys'),
+          )(deviceId)
+        )?.keys ?? [],
+      features: async (deviceId) =>
+        new Set((await this.apiOrThrow().deviceManager.getDevice.query({ deviceId }))?.features),
+      reading: async (deviceId) => {
+        const status = await reportedStatusOver(
+          () => this.ctx.api,
+          this.ctx.logger.child('media-keys'),
+        )(deviceId)
+        return status === null ? null : { state: status.state, isMuted: status.isMuted }
+      },
+      perform: (deviceId, action) => this.performOwnKey(deviceId, action),
       automationInstances: automationTemplateInstancesOver({
         blocks: () => this.requireStore().list(),
         saveCode: (blockId, code) => this.saveGeneratedCode(blockId, code),
@@ -696,7 +715,6 @@ export class CoreBlocksAddon extends BaseAddon {
     this.seedLockDoorGate = () => this.seedGate(gate)
     this.seedLockDoorGate()
     const runtime = this.remoteRuntime
-    const nativeStatus = reportedStatusOver(() => this.ctx.api, this.ctx.logger.child('media-keys'))
     registry.setDeviceCallRedirect(
       composeRedirects([
         ...(runtime === null
@@ -707,22 +725,12 @@ export class CoreBlocksAddon extends BaseAddon {
                 hasNative: (deviceId) => this.hasNativeMediaPlayer(deviceId),
                 logger: this.ctx.logger.child('remote'),
               }),
+              mediaKeysRedirect({
+                remote: runtime.remote,
+                roles: runtime.roles,
+                logger: this.ctx.logger.child('media-keys'),
+              }),
             ]),
-        mediaKeysRedirect({
-          ...(runtime === null ? {} : { remote: runtime.remote }),
-          hasNative: (deviceId) => this.hasNativeMediaPlayer(deviceId),
-          nativeKeys: async (deviceId) => (await nativeStatus(deviceId))?.keys ?? [],
-          features: async (deviceId) =>
-            new Set(
-              (await this.apiOrThrow().deviceManager.getDevice.query({ deviceId }))?.features,
-            ),
-          reading: async (deviceId) => {
-            const status = await nativeStatus(deviceId)
-            return status === null ? null : { state: status.state, isMuted: status.isMuted }
-          },
-          perform: (deviceId, action) => this.performOwnKey(deviceId, action),
-          logger: this.ctx.logger.child('media-keys'),
-        }),
         gate.redirect(),
         fanLinkForwardRedirect(this.fanLinkPorts()),
       ]),
@@ -929,6 +937,7 @@ export class CoreBlocksAddon extends BaseAddon {
     return [
       { capability: templateCapability, provider: runtime.templates },
       { capability: remoteCapability, provider: runtime.remote },
+      { capability: mediaPlayerCommandsCapability, provider: runtime.commands },
     ]
   }
 

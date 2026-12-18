@@ -462,7 +462,7 @@ describe('authorize: feature enforcement (planning#921)', () => {
 describe('authorize: the device remote (device.remote, on by default)', () => {
   const REMOTE_FEATURE = 'device.remote'
   const SENDING = ['remote.sendCommand', 'remote.sendMediaCommand'] as const
-  const READING = ['remote.listCommands', 'remote.getAssumedStatus', 'remote.getLayout'] as const
+  const READING = ['mediaPlayerCommands.describe', 'remote.getAssumedStatus', 'remote.getLayout'] as const
   const lookup = {
     getType: (id: number): string | null => (id === 7 || id === 8 ? 'media-player' : null),
     getLocation: (): string | null => null,

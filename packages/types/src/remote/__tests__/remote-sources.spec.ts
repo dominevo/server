@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
-  EMPTY_REMOTE_CONFIG,
-  readStoredRemoteConfig,
-  RemoteConfigSchema,
-  RemoteAssumedStateSchema,
-} from '../remote-config.js'
+  EMPTY_MEDIA_COMMANDS,
+  MediaCommandMapSchema,
+  readStoredMediaCommands,
+} from '../media-commands.js'
+import { RemoteAssumedStateSchema } from '../remote-config.js'
 import {
   findChannelSource,
   type RemoteSource,
@@ -41,24 +41,24 @@ const HDMI: RemoteSource = {
 }
 
 function parse(sources: readonly unknown[], unbound?: string) {
-  const bindings: Record<string, unknown> = {
+  const roles: Record<string, unknown> = {
     ...digits,
     input: binding,
     down: binding,
     ok: binding,
   }
-  if (unbound !== undefined) delete bindings[unbound]
-  return RemoteConfigSchema.safeParse({
-    ...EMPTY_REMOTE_CONFIG,
-    bindings,
+  if (unbound !== undefined) delete roles[unbound]
+  return MediaCommandMapSchema.safeParse({
+    ...EMPTY_MEDIA_COMMANDS,
+    roles,
     sources,
   })
 }
 
 describe('declared sources', () => {
   it('a remote that declares none has none, and the stored configs of before still parse', () => {
-    const { sources: _s, stepDelayMs: _d, ...stored } = EMPTY_REMOTE_CONFIG
-    const parsed = RemoteConfigSchema.safeParse(stored)
+    const { sources: _s, stepDelayMs: _d, ...stored } = EMPTY_MEDIA_COMMANDS
+    const parsed = MediaCommandMapSchema.safeParse(stored)
     expect(parsed.success && parsed.data.sources).toEqual([])
     expect(parsed.success && parsed.data.stepDelayMs).toBe(500)
   })
@@ -72,11 +72,9 @@ describe('declared sources', () => {
     expect(remoteSourceSteps(HDMI)).toEqual(['input', 'down', 'ok'])
   })
 
-  it('refuses a step that is not bound, for a sequence and for a number', () => {
-    expect(parse([HDMI]).success).toBe(true)
-    expect(parse([HDMI], 'ok').success).toBe(false)
-    expect(parse([C24]).success).toBe(true)
-    expect(parse([C24], 'digit_5').success).toBe(false)
+  it('leaves whether a step resolves to the service: the schema cannot see native keys', () => {
+    expect(parse([HDMI], 'ok').success).toBe(true)
+    expect(parse([C24], 'digit_5').success).toBe(true)
   })
 
   it('refuses a repeated id, a repeated name and a repeated channel number', () => {
@@ -103,7 +101,7 @@ describe('declared sources', () => {
 
   it('bounds stepDelayMs to 100..3000', () => {
     const ok = (stepDelayMs: number) =>
-      RemoteConfigSchema.safeParse({ ...EMPTY_REMOTE_CONFIG, stepDelayMs }).success
+      MediaCommandMapSchema.safeParse({ ...EMPTY_MEDIA_COMMANDS, stepDelayMs }).success
     expect(ok(100) && ok(3000)).toBe(true)
     expect(ok(99) || ok(3001)).toBe(false)
   })
@@ -173,40 +171,38 @@ describe('reading a stored remote with a bad source (planning#464)', () => {
     payload: { kind: 'raw', timings: [9000, 4500] },
   }
   const stored = {
-    ...EMPTY_REMOTE_CONFIG,
-    layoutTemplateId: 'tpl',
-    bindings: { ok: binding },
+    ...EMPTY_MEDIA_COMMANDS,
+    roles: { ok: binding },
     sources: [good, badIr],
   }
 
   it('the write schema still refuses it', () => {
-    expect(RemoteConfigSchema.safeParse(stored).success).toBe(false)
+    expect(MediaCommandMapSchema.safeParse(stored).success).toBe(false)
   })
 
   it('a read leaves the bad source out with its reason; the rest still loads', () => {
-    const read = readStoredRemoteConfig(stored)
+    const read = readStoredMediaCommands(stored)
     expect(read.success).toBe(true)
     if (!read.success) return
     expect(read.data.sources).toEqual([good])
-    expect(read.data.layoutTemplateId).toBe('tpl')
-    expect(Object.keys(read.data.bindings)).toEqual(['ok'])
+    expect(Object.keys(read.data.roles)).toEqual(['ok'])
     expect(read.data.refusedSources).toHaveLength(1)
     expect(read.data.refusedSources?.[0]).toMatchObject({ index: 1, id: 'hdmi2', name: 'HDMI 2' })
     expect(read.data.refusedSources?.[0]?.reason).toMatch(/space/)
   })
 
   it('a source that is not even an object shape is refused by name of its problem', () => {
-    const read = readStoredRemoteConfig({ ...stored, sources: [good, { kind: 'ir' }] })
+    const read = readStoredMediaCommands({ ...stored, sources: [good, { kind: 'ir' }] })
     expect(read.success).toBe(true)
     if (read.success) expect(read.data.refusedSources?.[0]?.id).toBeNull()
   })
 
   it('a clean config carries no refused sources', () => {
-    const read = readStoredRemoteConfig({ ...stored, sources: [good] })
+    const read = readStoredMediaCommands({ ...stored, sources: [good] })
     expect(read.success && read.data.refusedSources).toBeFalsy()
   })
 
   it('another defect still fails the whole read', () => {
-    expect(readStoredRemoteConfig({ ...stored, bindings: 3 }).success).toBe(false)
+    expect(readStoredMediaCommands({ ...stored, roles: 3 }).success).toBe(false)
   })
 })

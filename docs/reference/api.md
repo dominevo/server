@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**249 capabilities · 1843 methods.**
+**250 capabilities · 1845 methods.**
 
 ## Method index
 
@@ -858,6 +858,9 @@
 | `mediaPlayer.seek` | mutation | protected | media-player |
 | `mediaPlayer.playMedia` | mutation | protected | media-player |
 | `mediaPlayer.getAcceptedFormats` | query | protected | media-player |
+| `mediaPlayerCommands.getCommands` | query | admin | media-player-commands |
+| `mediaPlayerCommands.setCommands` | mutation | admin | media-player-commands |
+| `mediaPlayerCommands.describe` | query | protected | media-player-commands |
 | `meshNetwork.getStatus` | query | protected | mesh-network |
 | `meshNetwork.join` | mutation | protected | mesh-network |
 | `meshNetwork.startLogin` | mutation | protected | mesh-network |
@@ -1478,7 +1481,6 @@
 | `records.allocateId` | mutation | admin | records |
 | `remote.getConfig` | query | admin | remote |
 | `remote.setConfig` | mutation | admin | remote |
-| `remote.listCommands` | query | protected | remote |
 | `remote.getLayout` | query | protected | remote |
 | `remote.sendCommand` | mutation | protected | remote |
 | `remote.holdStart` | mutation | protected | remote |
@@ -4096,6 +4098,19 @@
 | playMedia | `mediaPlayer.playMedia` | mutation | protected | `{ deviceId: number; mediaId: string; mediaType: string; startPositionMs?: number; contentType?: string; title?: string; imageUrl?: string; subtitles?: MediaPlayerSubtitleTrackSchema[]; activeSubtitleIndex?: number \| null; audioTrackIndex?: number }` | `void` |
 | getAcceptedFormats | `mediaPlayer.getAcceptedFormats` | query | protected | `{ deviceId: number }` | `MediaPlayerAcceptedFormatsSchema` |
 
+### `media-player-commands` → `mediaPlayerCommands.*`
+
+- **Source:** `packages/types/src/capabilities/media-player-commands.cap.ts:48`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IMediaPlayerCommandsProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| getCommands | `mediaPlayerCommands.getCommands` | query | admin | `{ deviceId: number }` | `{ roles: Record<string, { action: { kind: "cap"; deviceId: number; cap: string; method: string; args?: Record<string, unknown>; argUnits?: Record<string, string> }; holdPeriodMs?: number }>; power?: "auto" \| "discrete" \| "toggle" = "auto"; defaultTransmitterId?: number \| null = null; irLibraryFile?: { sourceId: string; fileId: string } \| null = null; customButtons: ({ key: string; name: string })[]; sources?: ({ id: string; name: string; category?: "channel" \| "app" \| "input"; kind: "digits"; number: string } \| { id: string; name: string; category?: "channel" \| "app" \| "input"; kind: "sequence"; steps: string[] } \| { id: string; name: string; category?: "channel" \| "app" \| "input"; kind: "ir"; transmitterId?: number; payload: { kind: "raw"; timings: number[]; settings?: { carrierHz?: number; dutyCyclePercent?: number; repeat?: number; repeatDelayMs?: number } } \| { kind: "pronto"; code: string } \| { kind: "native"; format: "tuya"; code: string } })[] = []; stepDelayMs?: number = 500; refusedSources?: ({ index: number; id: string \| null; name: string \| null; reason: string })[] }` |
+| setCommands | `mediaPlayerCommands.setCommands` | mutation | admin | `{ deviceId: number; commands: { roles: Record<string, { action: { kind: "cap"; deviceId: number; cap: string; method: string; args?: Record<string, unknown>; argUnits?: Record<string, string> }; holdPeriodMs?: number }>; power?: "auto" \| "discrete" \| "toggle" = "auto"; defaultTransmitterId?: number \| null = null; irLibraryFile?: { sourceId: string; fileId: string } \| null = null; customButtons: ({ key: string; name: string })[]; sources?: ({ id: string; name: string; category?: "channel" \| "app" \| "input"; kind: "digits"; number: string } \| { id: string; name: string; category?: "channel" \| "app" \| "input"; kind: "sequence"; steps: string[] } \| { id: string; name: string; category?: "channel" \| "app" \| "input"; kind: "ir"; transmitterId?: number; payload: { kind: "raw"; timings: number[]; settings?: {…} } \| { kind: "pronto"; code: string } \| { kind: "native"; format: "tuya"; code: string } })[] = []; stepDelayMs?: number = 500; refusedSources?: ({ index: number; id: string \| null; name: string \| null; reason: string })[] } }` | `MediaCommandsSetResultSchema` |
+| describe | `mediaPlayerCommands.describe` | query | protected | `{ deviceId: number }` | `{ roles: ({ role: string; resolution: "override" \| "native" \| "own-method" \| "absent"; label: string })[]; power: "discrete" \| "toggle" \| "none"; sources: ({ id: string; name: string; category?: "channel" \| "app" \| "input"; kind: "digits"; number: string } \| { id: string; name: string; category?: "channel" \| "app" \| "input"; kind: "sequence"; steps: string[] } \| { id: string; name: string; category?: "channel" \| "app" \| "input"; kind: "ir"; transmitterId?: number; payload: { kind: "raw"; timings: number[]; settings?: { carrierHz?: number; dutyCyclePercent?: number; repeat?: number; repeatDelayMs?: number } } \| { kind: "pronto"; code: string } \| { kind: "native"; format: "tuya"; code: string } })[] }` |
+
 ### `mesh-network` → `meshNetwork.*`
 
 - **Source:** `packages/types/src/capabilities/mesh-network.cap.ts:177`
@@ -5336,16 +5351,15 @@
 
 ### `remote` → `remote.*`
 
-- **Source:** `packages/types/src/capabilities/remote.cap.ts:167`
+- **Source:** `packages/types/src/capabilities/remote.cap.ts:143`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IRemoteProvider`
 
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
-| getConfig | `remote.getConfig` | query | admin | `{ deviceId: number }` | `{ layoutTemplateId: string \| null; defaultTransmitterId?: number \| null = null; irLibraryFile?: { sourceId: string; fileId: string } \| null = null; bindings: Record<string, { action: { kind: "cap"; deviceId: number; cap: string; method: string; args?: Record<string, unknown>; argUnits?: Record<string, string> }; holdPeriodMs?: number }>; customButtons: ({ key: string; name: string })[]; sources?: ({ id: string; name: string; kind: "digits"; number: string } \| { id: string; name: string; kind: "sequence"; steps: string[] } \| { id: string; name: string; kind: "ir"; transmitterId?: number; payload: { kind: "raw"; timings: number[]; settings?: { carrierHz?: number; dutyCyclePercent?: number; repeat?: number; repeatDelayMs?: number } } \| { kind: "pronto"; code: string } \| { kind: "native"; format: "tuya"; code: string } })[] = []; stepDelayMs?: number = 500; refusedSources?: ({ index: number; id: string \| null; name: string \| null; reason: string })[] }` |
-| setConfig | `remote.setConfig` | mutation | admin | `{ deviceId: number; config: { layoutTemplateId: string \| null; defaultTransmitterId?: number \| null = null; irLibraryFile?: { sourceId: string; fileId: string } \| null = null; bindings: Record<string, { action: { kind: "cap"; deviceId: number; cap: string; method: string; args?: Record<string, unknown>; argUnits?: Record<string, string> }; holdPeriodMs?: number }>; customButtons: ({ key: string; name: string })[]; sources?: ({ id: string; name: string; kind: "digits"; number: string } \| { id: string; name: string; kind: "sequence"; steps: string[] } \| { id: string; name: string; kind: "ir"; transmitterId?: number; payload: { kind: "raw"; timings: number[]; settings?: {…} } \| { kind: "pronto"; code: string } \| { kind: "native"; format: "tuya"; code: string } })[] = []; stepDelayMs?: number = 500; refusedSources?: ({ index: number; id: string \| null; name: string \| null; reason: string })[] } }` | `RemoteSetConfigResultSchema` |
-| listCommands | `remote.listCommands` | query | protected | `{ deviceId: number }` | `RemoteCommandListSchema` |
+| getConfig | `remote.getConfig` | query | admin | `{ deviceId: number }` | `{ layoutTemplateId: string \| null }` |
+| setConfig | `remote.setConfig` | mutation | admin | `{ deviceId: number; config: { layoutTemplateId: string \| null } }` | `RemoteSetConfigResultSchema` |
 | getLayout | `remote.getLayout` | query | protected | `{ deviceId: number }` | `{ columns: number; rows: number; buttons: ({ id: string; row: number; col: number; rowSpan: number; colSpan: number; icon?: string; label?: string; role: string; shape?: "rect" \| "rounded" \| "round" \| "pill"; tone?: "neutral" \| "accent" \| "danger" \| "red" \| "green" \| "yellow" \| "blue"; showLegend?: boolean; groupId?: string })[]; groups?: ({ id: string; componentId: string; frame: "none" \| "panel" \| "divider" \| "dpad" \| "rocker-v" \| "rocker-h" \| "keypad"; row: number; col: number; rowSpan: number; colSpan: number; title?: string; size?: "compact" \| "normal"; hideTitle?: boolean })[] } \| null` |
 | sendCommand | `remote.sendCommand` | mutation | protected | `{ deviceId: number; role: string; repeat?: number = 1 }` | `RemoteSendResultSchema` |
 | holdStart | `remote.holdStart` | mutation | protected | `{ deviceId: number; role: string }` | `RemoteHoldStartResultSchema` |

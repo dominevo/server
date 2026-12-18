@@ -200,6 +200,7 @@ const BLOCKED_ROUTERS: ReadonlyMap<string, string> = new Map([
     'brightness',
     'color',
     'remote',
+    'mediaPlayerCommands',
     'fanPresets',
     'deviceOps',
     'actionSource',

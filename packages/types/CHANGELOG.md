@@ -21,6 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - deviceTiles.runControl and hero-layout.resolveControlCall: run any control of a device detail through the model's own call
 - callGuarded: a lock or alarm call is guarded whatever device exposes it
 
+### Changed
+
+- A media player's role commands, sources and power style are the new media-player-commands cap; the remote keeps only its layout link, and remote.listCommands is removed
+
 ## [0.1.109] - 2026-12-18
 
 ### Changed

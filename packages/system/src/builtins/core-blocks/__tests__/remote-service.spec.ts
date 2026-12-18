@@ -1,21 +1,21 @@
 import {
   type CapCall,
-  EMPTY_REMOTE_CONFIG,
+  type MediaCommandMap,
   type MediaPlayerStatus,
   type RemoteAssumedState,
   type RemoteConfig,
   type RemoteSource,
   customRole,
-  readStoredRemoteConfig,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { RemoteService, type RemoteServiceDeps } from '../remote-service.js'
 import { recordingLogger } from './fixtures.js'
+import { commandMap, layoutConfig, resolverOver } from './media-fixtures.js'
 
 const TV = 12
 const BOARD = 3
 
-function ir(code: string): RemoteConfig['bindings'][string] {
+function ir(code: string): MediaCommandMap['roles'][string] {
   return {
     action: {
       kind: 'cap',
@@ -27,8 +27,11 @@ function ir(code: string): RemoteConfig['bindings'][string] {
   }
 }
 
-function config(patch: Partial<RemoteConfig> = {}): RemoteConfig {
-  return { ...EMPTY_REMOTE_CONFIG, ...patch }
+/** The device's command map, plus the template its layout links (`layoutTemplateId`). */
+type WorldConfig = Partial<MediaCommandMap> & { readonly layoutTemplateId?: string | null }
+
+function config(patch: WorldConfig = {}): WorldConfig {
+  return patch
 }
 
 function nativeStatus(state: MediaPlayerStatus['state']): MediaPlayerStatus {
@@ -54,7 +57,7 @@ function nativeStatus(state: MediaPlayerStatus['state']): MediaPlayerStatus {
 }
 
 function world(
-  initial: RemoteConfig,
+  initial: WorldConfig,
   options: {
     readonly failOn?: number
     /** Holds the nth send (1-based) until released: a press in flight. */
@@ -83,7 +86,9 @@ function world(
     readonly reads?: { count: number }
   } = {},
 ) {
-  let stored: RemoteConfig = initial
+  const { layoutTemplateId, ...initialCommands } = initial
+  let stored: RemoteConfig = layoutConfig(layoutTemplateId ?? null)
+  const commands = commandMap(initialCommands)
   const kept = options.assumptions ?? { current: null }
   const calls: CapCall[] = []
   /** The fake clock a send is stamped with; `sleep` is the only thing that moves it. */
@@ -95,6 +100,16 @@ function world(
   }[] = []
   const log = recordingLogger()
   const deps: RemoteServiceDeps = {
+    roles: resolverOver(
+      {
+        commands: () => commands,
+        hasNative: options.native ?? false,
+        nativeKeys: options.reported?.keys ?? [],
+      },
+      log.logger,
+    ),
+    perform: async () => undefined,
+    reading: async () => null,
     store: {
       read: async () => stored,
       write: async (_id, next) => {
@@ -157,7 +172,7 @@ function world(
 
 describe('RemoteService.sendCommand', () => {
   it('runs the bound action once by default and repeat times when asked', async () => {
-    const w = world(config({ bindings: { volume_up: ir('vol') } }))
+    const w = world(config({ roles: { volume_up: ir('vol') } }))
     expect(
       await w.service.sendCommand({
         deviceId: TV,
@@ -196,7 +211,7 @@ describe('RemoteService.sendCommand', () => {
   })
 
   it('stops at the first failing send and reports the cause', async () => {
-    const w = world(config({ bindings: { volume_up: ir('vol') } }), {
+    const w = world(config({ roles: { volume_up: ir('vol') } }), {
       failOn: 2,
     })
     expect(
@@ -216,7 +231,7 @@ describe('RemoteService.sendCommand', () => {
   it('sends a custom button by its custom: role', async () => {
     const w = world(
       config({
-        bindings: { [customRole('hdmi1')]: ir('hdmi') },
+        roles: { [customRole('hdmi1')]: ir('hdmi') },
         customButtons: [{ key: 'hdmi1', name: 'HDMI 1' }],
       }),
     )
@@ -243,14 +258,18 @@ describe('RemoteService.sendCommand — every key leaves one outcome line (D391)
         message: 'remote: key refused',
         extras: {
           tags: { deviceId: TV },
-          meta: { role: 'mute', outcome: 'unbound-role', detail: 'mute is not bound' },
+          meta: {
+            role: 'mute',
+            outcome: 'unbound-role',
+            detail: 'mute does nothing on this device',
+          },
         },
       },
     ])
   })
 
   it('a successful send logs the role and the transmitter it went through', async () => {
-    const w = world(config({ bindings: { volume_up: ir('vol') } }))
+    const w = world(config({ roles: { volume_up: ir('vol') } }))
     await w.service.sendCommand({ deviceId: TV, role: 'volume_up', repeat: 3 })
     expect(outcomeLines(w)).toEqual([
       {
@@ -271,7 +290,7 @@ describe('RemoteService.sendCommand — every key leaves one outcome line (D391)
   })
 
   it('a failed action logs a warn line with the reason and the transmitter', async () => {
-    const w = world(config({ bindings: { volume_up: ir('vol') } }), { failOn: 1 })
+    const w = world(config({ roles: { volume_up: ir('vol') } }), { failOn: 1 })
     await w.service.sendCommand({ deviceId: TV, role: 'volume_up', repeat: 1 })
     expect(outcomeLines(w)).toMatchObject([
       {
@@ -291,7 +310,7 @@ describe('RemoteService.sendCommand — every key leaves one outcome line (D391)
   })
 
   it('a skipped power command logs one info line naming why nothing was sent', async () => {
-    const w = world(config({ bindings: { power: ir('pwr') } }), { running: true })
+    const w = world(config({ roles: { power: ir('pwr') } }), { running: true })
     await w.service.sendCommand({ deviceId: TV, role: 'power_on', repeat: 1 })
     expect(outcomeLines(w)).toMatchObject([
       {
@@ -306,7 +325,7 @@ describe('RemoteService.sendCommand — every key leaves one outcome line (D391)
 
 describe('power on a toggle remote', () => {
   const toggle = config({
-    bindings: { power: ir('pwr') },
+    roles: { power: ir('pwr') },
   })
 
   it('sends only when the current state differs from the requested one', async () => {
@@ -381,7 +400,7 @@ describe('power on a toggle remote', () => {
   })
 
   it('a remote with both power_on and power_off bound sends them explicitly, whatever the state', async () => {
-    const w = world(config({ bindings: { power_on: ir('on'), power_off: ir('off') } }))
+    const w = world(config({ roles: { power_on: ir('on'), power_off: ir('off') } }))
     await w.service.sendCommand({ deviceId: TV, role: 'power_on', repeat: 1 })
     await w.service.sendCommand({ deviceId: TV, role: 'power_on', repeat: 1 })
     await w.service.sendCommand({ deviceId: TV, role: 'power_off', repeat: 1 })
@@ -394,7 +413,7 @@ describe('power on a toggle remote', () => {
 
   it('the pair wins over a power toggle bound next to it: no state guard, no toggle', async () => {
     const w = world(
-      config({ bindings: { power: ir('pwr'), power_on: ir('on'), power_off: ir('off') } }),
+      config({ roles: { power: ir('pwr'), power_on: ir('on'), power_off: ir('off') } }),
     )
     await w.service.sendCommand({ deviceId: TV, role: 'power_off', repeat: 1 })
     await w.service.sendCommand({ deviceId: TV, role: 'power_off', repeat: 1 })
@@ -405,44 +424,38 @@ describe('power on a toggle remote', () => {
   })
 
   it('with only one of the pair bound, a bound power toggles for both directions', async () => {
-    const w = world(config({ bindings: { power: ir('pwr'), power_on: ir('on') } }))
+    const w = world(config({ roles: { power: ir('pwr'), power_on: ir('on') } }))
     await w.service.sendCommand({ deviceId: TV, role: 'power_off', repeat: 1 })
     expect(w.calls.map((c) => c.args)).toEqual([{ timings: [9000, -4500], tag: 'pwr' }])
   })
 
   it('the Power key of a remote that only has the pair sends on when off, off when on', async () => {
-    const w = world(config({ bindings: { power_on: ir('on'), power_off: ir('off') } }), {
+    const w = world(config({ roles: { power_on: ir('on'), power_off: ir('off') } }), {
       running: false,
     })
     await w.service.sendCommand({ deviceId: TV, role: 'power', repeat: 1 })
     expect(w.calls.map((c) => c.args)).toEqual([{ timings: [9000, -4500], tag: 'on' }])
-    const on = world(config({ bindings: { power_on: ir('on'), power_off: ir('off') } }), {
+    const on = world(config({ roles: { power_on: ir('on'), power_off: ir('off') } }), {
       running: true,
     })
     await on.service.sendCommand({ deviceId: TV, role: 'power', repeat: 1 })
     expect(on.calls.map((c) => c.args)).toEqual([{ timings: [9000, -4500], tag: 'off' }])
   })
 
-  it('the Power key with power AND the pair all bound sends the power binding', async () => {
-    const w = world(
-      config({ bindings: { power: ir('pwr'), power_on: ir('on'), power_off: ir('off') } }),
-    )
-    await w.service.sendCommand({ deviceId: TV, role: 'power', repeat: 1 })
-    expect(w.calls.map((c) => c.args)).toEqual([{ timings: [9000, -4500], tag: 'pwr' }])
-  })
-
-  it('a stored configuration that still carries power.mode reads, and the field is gone', () => {
-    const read = readStoredRemoteConfig({
-      ...EMPTY_REMOTE_CONFIG,
-    })
-    expect(read.success).toBe(true)
-    if (read.success) expect('power' in read.data).toBe(false)
+  it('the Power key with power AND the pair all bound follows the pair; the power setting forces the toggle', async () => {
+    const roles = { power: ir('pwr'), power_on: ir('on'), power_off: ir('off') }
+    const auto = world(config({ roles }), { running: false })
+    await auto.service.sendCommand({ deviceId: TV, role: 'power', repeat: 1 })
+    expect(auto.calls.map((c) => c.args)).toEqual([{ timings: [9000, -4500], tag: 'on' }])
+    const forced = world(config({ roles, power: 'toggle' }))
+    await forced.service.sendCommand({ deviceId: TV, role: 'power', repeat: 1 })
+    expect(forced.calls.map((c) => c.args)).toEqual([{ timings: [9000, -4500], tag: 'pwr' }])
   })
 })
 
 describe('the power source', () => {
   const toggle = config({
-    bindings: { power: ir('pwr') },
+    roles: { power: ir('pwr') },
   })
 
   it('reads the running-state source before anything else', async () => {
@@ -525,7 +538,7 @@ describe('the power source', () => {
 })
 
 describe('mute on a device that does not report it', () => {
-  const withMute = config({ bindings: { mute: ir('mute'), power: ir('pwr') } })
+  const withMute = config({ roles: { mute: ir('mute'), power: ir('pwr') } })
   const press = { deviceId: TV, command: 'setMute', muted: true, repeat: 1 } as const
 
   it('sends the key and keeps no mute state: the key is momentary', async () => {
@@ -565,7 +578,7 @@ describe('mute on a device that does not report it', () => {
 
 describe('RemoteService.sendMediaCommand', () => {
   it('routes a bound media command and passes the caller count through', async () => {
-    const w = world(config({ bindings: { next: ir('nx') } }))
+    const w = world(config({ roles: { next: ir('nx') } }))
     expect(
       await w.service.sendMediaCommand({
         deviceId: TV,
@@ -593,7 +606,7 @@ describe('RemoteService.sendMediaCommand', () => {
   })
 
   it('answers not-routed for a device with no remote at all', async () => {
-    const w = world(config({ bindings: {} }), { mediaPlayer: false })
+    const w = world(config({ roles: {} }), { mediaPlayer: false })
     expect(
       await w.service.sendMediaCommand({
         deviceId: TV,
@@ -608,7 +621,7 @@ describe('RemoteService.sendMediaCommand', () => {
   it('a custom button is a button, not a source: selectSource of its name is left to the native cap', async () => {
     const w = world(
       config({
-        bindings: { [customRole('hdmi1')]: ir('hdmi') },
+        roles: { [customRole('hdmi1')]: ir('hdmi') },
         customButtons: [{ key: 'hdmi1', name: 'HDMI 1' }],
       }),
     )
@@ -624,7 +637,7 @@ describe('RemoteService.sendMediaCommand', () => {
   })
 
   it('maps setMute to the mute role', async () => {
-    const w = world(config({ bindings: { mute: ir('m') } }))
+    const w = world(config({ roles: { mute: ir('m') } }))
     expect(
       await w.service.sendMediaCommand({
         deviceId: TV,
@@ -637,19 +650,13 @@ describe('RemoteService.sendMediaCommand', () => {
 })
 
 describe('RemoteService config', () => {
-  it('round-trips a config and lists only bound roles', async () => {
+  it('round-trips the layout link', async () => {
     const w = world(config())
-    const next = config({
-      layoutTemplateId: 'tpl',
-      bindings: { power: ir('p'), volume_up: ir('v') },
-    })
+    const next = layoutConfig('tpl')
     expect(await w.service.setConfig({ deviceId: TV, config: next })).toEqual({
       status: 'saved',
     })
     expect(await w.service.getConfig({ deviceId: TV })).toEqual(next)
-    const list = await w.service.listCommands({ deviceId: TV })
-    expect(list.commands.map((c) => c.role).toSorted()).toEqual(['power', 'volume_up'])
-    expect(list.layoutTemplateId).toBe('tpl')
   })
 
   it('refuses a template that does not exist and a device that is not a media player', async () => {
@@ -657,11 +664,11 @@ describe('RemoteService config', () => {
     expect(
       await w.service.setConfig({
         deviceId: TV,
-        config: config({ layoutTemplateId: 'ghost' }),
+        config: layoutConfig('ghost'),
       }),
     ).toMatchObject({ status: 'refused', reason: 'unknown-template' })
     const other = world(config(), { mediaPlayer: false })
-    expect(await other.service.setConfig({ deviceId: TV, config: config() })).toMatchObject({
+    expect(await other.service.setConfig({ deviceId: TV, config: layoutConfig() })).toMatchObject({
       status: 'refused',
       reason: 'not-a-media-player',
     })
@@ -671,7 +678,7 @@ describe('RemoteService config', () => {
 
 describe('RemoteService — a repeat is N full sends, 150 ms apart (D964)', () => {
   it('volumeUp x5 sends five trains, each one 150 ms after the one before', async () => {
-    const w = world(config({ bindings: { volume_up: ir('vol') } }))
+    const w = world(config({ roles: { volume_up: ir('vol') } }))
     const result = await w.service.sendMediaCommand({
       deviceId: TV,
       command: 'volumeUp',
@@ -682,7 +689,7 @@ describe('RemoteService — a repeat is N full sends, 150 ms apart (D964)', () =
   })
 
   it('a single send waits for nothing', async () => {
-    const w = world(config({ bindings: { channel_up: ir('ch') } }))
+    const w = world(config({ roles: { channel_up: ir('ch') } }))
     await w.service.sendMediaCommand({
       deviceId: TV,
       command: 'channelUp',
@@ -694,7 +701,7 @@ describe('RemoteService — a repeat is N full sends, 150 ms apart (D964)', () =
 
 describe('RemoteService.assumedStatus — power truth from the linked plug', () => {
   const standing = config({
-    bindings: { power: ir('power') },
+    roles: { power: ir('power') },
   })
 
   it('a plug that is off reports the television off, as a reading', async () => {
@@ -753,7 +760,7 @@ describe('RemoteService.assumedStatus — power truth from the linked plug', () 
 
 describe('RemoteService — ONE power truth for the status and the toggle guard', () => {
   const standing = config({
-    bindings: { power: ir('power') },
+    roles: { power: ir('power') },
   })
 
   it('a plug cut after turnOn makes the next turnOn send, not skip as already-on', async () => {
@@ -801,7 +808,7 @@ describe('RemoteService — ONE power truth for the status and the toggle guard'
 
 describe('RemoteService — the device media-player slice is written, not only answered', () => {
   const tvConfig = config({
-    bindings: { power: ir('power') },
+    roles: { power: ir('power') },
   })
 
   it('seeds the slice at registration from the assumed status', async () => {
@@ -863,7 +870,7 @@ describe('RemoteService — the device media-player slice is written, not only a
 
   it('writes the slice when a config is saved after registration', async () => {
     const w = world(tvConfig, { plug: true })
-    await w.service.setConfig({ deviceId: TV, config: tvConfig })
+    await w.service.onCommandsChanged(TV)
     expect(w.published).toHaveLength(1)
     expect(w.published[0]).toMatchObject({
       deviceId: TV,
@@ -927,9 +934,9 @@ describe('declared sources (planning#460)', () => {
     name: 'HDMI 1',
     steps: ['input', 'down', 'ok'],
   }
-  const declared = (patch: Partial<RemoteConfig> = {}) =>
+  const declared = (patch: Partial<MediaCommandMap> = {}) =>
     config({
-      bindings: {
+      roles: {
         ...keys,
         input: press('in'),
         down: press('dn'),
@@ -1113,9 +1120,9 @@ describe('declared sources (planning#460)', () => {
   })
 
   it('refuses a source with an unbound step before the first press, naming the step', async () => {
-    const bindings = { ...declared().bindings }
-    delete bindings['digit_5']
-    const w = world(declared({ bindings }))
+    const roles = { ...declared().roles }
+    delete roles['digit_5']
+    const w = world(declared({ roles }))
     expect(await select(w, 'Canale 24')).toMatchObject({
       status: 'refused',
       reason: 'unbound-step',
@@ -1235,8 +1242,33 @@ describe('RemoteService.getLayout', () => {
     expect(layout?.buttons).toHaveLength(1)
   })
 
-  it('answers null when no template is linked', async () => {
+  it('answers null when no template is linked and no role resolves', async () => {
     const w = world(config({ layoutTemplateId: null }), { payloads: { tpl: GRID } })
+    expect(await w.service.getLayout({ deviceId: TV })).toBeNull()
+  })
+
+  it('derives a layout from the resolved roles when no template is linked', async () => {
+    const w = world(config({ roles: { power: ir('p'), volume_up: ir('v') } }), {
+      native: true,
+      reported: { ...nativeStatus('on'), keys: ['home'] },
+    })
+    const layout = await w.service.getLayout({ deviceId: TV })
+    const roles = layout?.buttons.map((button) => button.role) ?? []
+    expect(roles).toContain('power')
+    expect(roles).toContain('volume_up')
+    expect(roles).toContain('home')
+    expect(roles).not.toContain('digit_1')
+  })
+
+  it('a linked template wins over the derived layout', async () => {
+    const w = world(config({ layoutTemplateId: 'tpl', roles: { volume_up: ir('v') } }), {
+      payloads: { tpl: GRID },
+    })
+    expect(await w.service.getLayout({ deviceId: TV })).toMatchObject({ columns: 1, rows: 1 })
+  })
+
+  it('a device that is not a media player has no derived layout', async () => {
+    const w = world(config({ roles: { power: ir('p') } }), { mediaPlayer: false })
     expect(await w.service.getLayout({ deviceId: TV })).toBeNull()
   })
 

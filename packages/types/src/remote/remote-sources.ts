@@ -28,6 +28,9 @@ export const MAX_REMOTE_SOURCES = 200
 export const MAX_REMOTE_SOURCE_STEPS = 16
 export const MAX_REMOTE_CHANNEL_DIGITS = 6
 
+export const REMOTE_SOURCE_CATEGORIES = ['channel', 'app', 'input'] as const
+export type RemoteSourceCategory = (typeof REMOTE_SOURCE_CATEGORIES)[number]
+
 const REMOTE_SOURCE_ID_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/
 const CHANNEL_NUMBER_RE = new RegExp(`^[0-9]{1,${MAX_REMOTE_CHANNEL_DIGITS}}$`)
 
@@ -36,6 +39,11 @@ const sourceBase = {
   id: z.string().regex(REMOTE_SOURCE_ID_RE, { message: 'a lowercase slug' }),
   /** What the operator calls it, and what a voice command or a picker names. */
   name: z.string().trim().min(1).max(60),
+  /**
+   * What the source IS to a consumer: a `channel`, an `app` or a physical
+   * `input`. Absent: a `digits` source is a channel, anything else an input.
+   */
+  category: z.enum(REMOTE_SOURCE_CATEGORIES).optional(),
 }
 
 export const RemoteDigitsSourceSchema = z.object({
@@ -136,4 +144,9 @@ export function resolveRemoteSource(
   const byId = sources.find((source) => source.id === query.trim())
   if (byId !== undefined) return byId
   return findChannelSource(sources, query)
+}
+
+/** The category of a source: the declared one, else `channel` for digits and `input` for the rest. */
+export function remoteSourceCategory(source: RemoteSource): RemoteSourceCategory {
+  return source.category ?? (source.kind === 'digits' ? 'channel' : 'input')
 }

@@ -1,4 +1,4 @@
-import { EMPTY_REMOTE_CONFIG, type RemoteConfig, type RemoteSendResult } from '@dominevo/types'
+import { EMPTY_MEDIA_COMMANDS, type MediaCommandMap, type RemoteSendResult } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
   type HoldTimerHandle,
@@ -11,6 +11,7 @@ import {
 } from '../remote-hold.js'
 import { RemoteService } from '../remote-service.js'
 import { recordingLogger } from './fixtures.js'
+import { mapDeps } from './media-fixtures.js'
 
 interface Scheduled {
   at: number
@@ -202,13 +203,13 @@ describe('RemoteHolds', () => {
 })
 
 describe('RemoteService.holdStart', () => {
-  function service(config: RemoteConfig) {
+  function service(config: MediaCommandMap) {
     const t = fakeTimers()
     const calls: number[] = []
     const slice = { writes: 0 }
     const log = recordingLogger()
     const service = new RemoteService({
-      store: { read: async () => config, write: async () => undefined },
+      ...mapDeps(config, log.logger),
       assumptions: { read: async () => null, write: async () => undefined },
       slice: { devices: async () => [], publish: async () => undefined },
       hasNative: () => false,
@@ -237,7 +238,7 @@ describe('RemoteService.holdStart', () => {
   })
 
   it('repeats the binding at the default period and a per-binding override', async () => {
-    const a = service({ ...EMPTY_REMOTE_CONFIG, bindings: { left: binding() } })
+    const a = service({ ...EMPTY_MEDIA_COMMANDS, roles: { left: binding() } })
     const started = await a.service.holdStart({ deviceId: 12, role: 'left' })
     expect(started).toMatchObject({ status: 'started', periodMs: REMOTE_HOLD_DEFAULT_PERIOD_MS })
     await flush()
@@ -248,8 +249,8 @@ describe('RemoteService.holdStart', () => {
     expect(a.calls).toHaveLength(3)
 
     const b = service({
-      ...EMPTY_REMOTE_CONFIG,
-      bindings: { left: binding({ holdPeriodMs: 60 }) },
+      ...EMPTY_MEDIA_COMMANDS,
+      roles: { left: binding({ holdPeriodMs: 60 }) },
     })
     expect(await b.service.holdStart({ deviceId: 12, role: 'left' })).toMatchObject({
       periodMs: 60,
@@ -258,8 +259,8 @@ describe('RemoteService.holdStart', () => {
 
   it('refuses a role that does not repeat and one that is not bound', async () => {
     const w = service({
-      ...EMPTY_REMOTE_CONFIG,
-      bindings: { power: binding(), left: binding() },
+      ...EMPTY_MEDIA_COMMANDS,
+      roles: { power: binding(), left: binding() },
     })
     expect(await w.service.holdStart({ deviceId: 12, role: 'power' })).toMatchObject({
       status: 'refused',
@@ -274,7 +275,7 @@ describe('RemoteService.holdStart', () => {
   })
 
   it('ends on holdStop and answers holdRenew false afterwards', async () => {
-    const w = service({ ...EMPTY_REMOTE_CONFIG, bindings: { left: binding() } })
+    const w = service({ ...EMPTY_MEDIA_COMMANDS, roles: { left: binding() } })
     const started = await w.service.holdStart({ deviceId: 12, role: 'left' })
     if (started.status !== 'started') throw new Error('expected a started hold')
     expect(await w.service.holdRenew({ holdId: started.holdId })).toEqual({ active: true })
@@ -294,8 +295,8 @@ describe('RemoteService.holdStart', () => {
     return started
   }
   const twoKeys = {
-    ...EMPTY_REMOTE_CONFIG,
-    bindings: { left: binding(), power: binding() },
+    ...EMPTY_MEDIA_COMMANDS,
+    roles: { left: binding(), power: binding() },
   }
 
   it('refreshes the slice once at the stop, never per tick', async () => {
@@ -324,10 +325,10 @@ describe('RemoteService.holdStart', () => {
     expect(w.slice.writes).toBe(0)
   })
 
-  it('ends the hold when the device config is saved', async () => {
+  it('ends the hold when the device commands are saved', async () => {
     const w = service(twoKeys)
     await begin(w)
-    await w.service.setConfig({ deviceId: 12, config: { ...twoKeys, bindings: {} } })
+    await w.service.onCommandsChanged(12)
     const before = w.calls.length
     w.t.advance(1000)
     await flush()
@@ -365,8 +366,8 @@ describe('RemoteService.holdStart', () => {
 
   it('a media command during a hold stops the repeats', async () => {
     const w = service({
-      ...EMPTY_REMOTE_CONFIG,
-      bindings: { left: binding(), volume_up: binding() },
+      ...EMPTY_MEDIA_COMMANDS,
+      roles: { left: binding(), volume_up: binding() },
     })
     await begin(w)
     await w.service.sendMediaCommand({ deviceId: 12, command: 'volumeUp', repeat: 1 })

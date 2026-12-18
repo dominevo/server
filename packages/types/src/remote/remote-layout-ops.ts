@@ -8,12 +8,12 @@ import type { RemoteLayoutComponent } from './remote-components.js'
 import {
   type LayoutRect,
   MAX_LAYOUT_GROUPS,
-  MAX_REMOTE_BINDINGS,
   type RemoteLayoutButton,
   type RemoteLayoutGroup,
   type RemoteLayoutPayload,
   rectsOverlap,
 } from './remote-config.js'
+import { MAX_REMOTE_BINDINGS } from './media-commands.js'
 
 export const LAYOUT_EDIT_REFUSALS = ['outside', 'overlap', 'unknown-group', 'too-many'] as const
 export type LayoutEditRefusal = (typeof LAYOUT_EDIT_REFUSALS)[number]

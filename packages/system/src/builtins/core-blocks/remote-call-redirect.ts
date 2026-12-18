@@ -4,8 +4,9 @@
  * an automation, an exporter, a forked addon — never in a UI.
  *
  * - A media-player command (`play`, `pause`, `stop`, `next`, `previous`,
- *   `setMute`, `selectSource`, `playMedia` of a channel) on a device whose remote binds the command's
- *   role runs the binding. An unbound role falls through to the native cap.
+ *   `setMute`, `selectSource`, `playMedia` of a channel) on a device whose command
+ *   map OVERRIDES the command's role runs the binding (the role is read by the
+ *   one resolver, `media-roles.ts`). Any other role falls through to the native cap.
  *   A binding that FAILS fails the call: the native cap never silently runs in
  *   its place. `repeat`, where the caller supplies one, is passed through.
  * - `getStatus` is answered from the remote's own bookkeeping — marked

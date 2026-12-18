@@ -114,7 +114,7 @@ export const FEATURE_CALLS_IN_BASELINE_FILES: Readonly<Record<string, string>> =
   'faceGallery.unassignFaces@components/camera/theater/detail/use-face-info.ts': 'analytics.faces',
   'faceGallery.createIdentity@components/camera/theater/detail/use-face-info.ts': 'analytics.faces',
   // The device remote is on for every viewer by default; the viewer asks only while it holds the feature.
-  'remote.listCommands@data/use-remote.ts': 'device.remote',
+  'mediaPlayerCommands.describe@data/use-remote.ts': 'device.remote',
   'remote.getLayout@data/use-remote.ts': 'device.remote',
 }
 

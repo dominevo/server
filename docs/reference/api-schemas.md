@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1496 shared schemas.**
+**1495 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -5084,6 +5084,11 @@ Enum: `"rect" \| "polygon" \| "grid" \| "line"`
 - `endSec`: `number`
 - `title`: `string \| null`
 
+### `MediaCommandsSetResultSchema`
+
+- `{ status: "saved" }`
+- `{ status: "refused"; reason: "not-a-media-player" \| "unresolved-step"; detail: string }`
+
 ### `MediaContinueEntrySchema`
 
 - `item`: `MediaItemSummarySchema`
@@ -8323,18 +8328,6 @@ Enum: `"continuous" \| "motion" \| "person" \| "vehicle" \| "animal" \| "lineCro
 - `stage`: `LoginStageEnum`
 - `linkable?`: `boolean`
 - `app?`: `{ kind: "native" } \| { kind: "browser"; startPath: string } \| null`
-
-### `RemoteBoundCommandSchema`
-
-- `role`: `string`
-- `label?`: `string`
-- `custom`: `boolean`
-
-### `RemoteCommandListSchema`
-
-- `layoutTemplateId`: `string \| null`
-- `commands`: `RemoteBoundCommandSchema[]`
-- `sources`: `({ id: string; name: string; kind: "digits"; number: string } \| { id: string; name: string; kind: "sequence"; steps: string[] } \| { id: string; name: string; kind: "ir"; transmitterId?: number; payload: { kind: "raw"; timings: number[]; settings?: { carrierHz?: number; dutyCyclePercent?: number; repeat?: number; repeatDelayMs?: number } } \| { kind: "pronto"; code: string } \| { kind: "native"; format: "tuya"; code: string } })[]`
 
 ### `RemoteHoldStartResultSchema`
 

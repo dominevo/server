@@ -7,7 +7,7 @@ import { DeviceType } from '../device/device-type.js'
 
 /**
  * Customize catalog, projected from every `*.cap.ts` `customize` block.
- * 16 caps. Field keys are `runtimeState` paths. No Zod.
+ * 17 caps. Field keys are `runtimeState` paths. No Zod.
  */
 export const CAP_CUSTOMIZE_CATALOG = {
   'battery': {
@@ -837,6 +837,25 @@ export const CAP_CUSTOMIZE_CATALOG = {
       {
         path: 'state',
         by: 'door-contact',
+      },
+    ],
+  },
+  'media-player-commands': {
+    version: 1,
+    targets: [
+      {
+        id: 'commands',
+        cardinality: 'config',
+        deviceTypes: [DeviceType.MediaPlayer],
+        apply: 'add',
+        readMethod: 'getCommands',
+        writeMethod: 'setCommands',
+        vocabularyCap: 'media-player-commands',
+        sources: [],
+        sourceReport: {
+          status: 'assignment-status',
+        },
+        advancedExpression: false,
       },
     ],
   },

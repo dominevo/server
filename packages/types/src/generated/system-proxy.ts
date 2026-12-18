@@ -51,6 +51,7 @@ import type { localNetworkCapability } from '../capabilities/local-network.cap.j
 import type { lockGuestAccessCapability } from '../capabilities/lock-guest-access.cap.js'
 import type { mediaCastCapability } from '../capabilities/media-cast.cap.js'
 import type { mediaLibraryCapability } from '../capabilities/media-library.cap.js'
+import type { mediaPlayerCommandsCapability } from '../capabilities/media-player-commands.cap.js'
 import type { meshNetworkCapability } from '../capabilities/mesh-network.cap.js'
 import type { metricsProviderCapability } from '../capabilities/metrics-provider.cap.js'
 import type { mqttBrokerCapability } from '../capabilities/mqtt-broker.cap.js'
@@ -149,6 +150,7 @@ export interface SystemProxy {
   readonly lockGuestAccess: Pick<InferProvider<typeof lockGuestAccessCapability>, 'revokeGuestAccess'>
   readonly mediaCast: Pick<InferProvider<typeof mediaCastCapability>, 'listTargets' | 'get' | 'list' | 'control' | 'stop'>
   readonly mediaLibrary: Pick<InferProvider<typeof mediaLibraryCapability>, 'listSeries' | 'listMovies' | 'listVideos' | 'listAlbumVideos' | 'listSeasons' | 'listEpisodes' | 'getItem' | 'getPlaybackLinks' | 'search' | 'searchElsewhere' | 'listRecentlyAdded' | 'listWatchlist' | 'setWatchlisted' | 'getItemDetails' | 'getProgress' | 'setProgress' | 'markWatched' | 'listContinue' | 'searchSubtitles' | 'fetchSubtitle' | 'subtitleQuota' | 'rescan' | 'follow' | 'lookupSeries' | 'unfollow' | 'listFollowed' | 'wanted' | 'followEpisodes' | 'calendar' | 'destination' | 'movieDestination' | 'lookupMovies' | 'searchSeries' | 'rescanPath' | 'getScanStatus'>
+  readonly mediaPlayerCommands: Pick<InferProvider<typeof mediaPlayerCommandsCapability>, 'getCommands' | 'setCommands' | 'describe'>
   readonly meshNetwork: Pick<InferProvider<typeof meshNetworkCapability>, 'getStatus' | 'join' | 'startLogin' | 'leave' | 'logout' | 'listPeers'>
   readonly metricsProvider: Pick<InferProvider<typeof metricsProviderCapability>, 'collectSnapshot' | 'getCached' | 'getCurrent' | 'getDiskSpace' | 'getGpuInfo' | 'getCpuTemperature' | 'getProcessStats' | 'listAddonInstances' | 'getAddonStats' | 'listNodeProcesses' | 'getLoadSeries'>
   readonly mqttBroker: Pick<InferProvider<typeof mqttBrokerCapability>, 'listBrokers' | 'getBrokerConfig' | 'addBroker' | 'removeBroker' | 'startEmbeddedBroker' | 'stopEmbeddedBroker' | 'getStatus'>
@@ -173,7 +175,7 @@ export interface SystemProxy {
   readonly recordEntries: Pick<InferProvider<typeof recordEntriesCapability>, 'listEntryKinds' | 'listEntries' | 'putEntry' | 'deleteEntry'>
   readonly recordingArchive: Pick<InferProvider<typeof recordingArchiveCapability>, 'getAvailabilityBatch' | 'getDaysWithRecordingsBatch' | 'getStorageUsage' | 'listOpsLog' | 'pauseForStorageMigration' | 'resumeForStorageMigration' | 'refreshStorageLocationsForMigration' | 'startStorageMigrationMove' | 'getStorageMigrationMoveStatus' | 'cancelStorageMigrationMove' | 'relocateFootage' | 'listRelocateJobs' | 'getRelocateResidue' | 'reconcileLedgerAgainstDisk' | 'cancelRelocateJob' | 'planStorageRebalance' | 'startStorageRebalance' | 'getPlacement' | 'setDevicePlacement'>
   readonly recordingExport: Pick<InferProvider<typeof recordingExportCapability>, 'createExport' | 'getExport' | 'cancelExport' | 'deleteExport' | 'getDownloadUrl' | 'readExportBytes'>
-  readonly remote: Pick<InferProvider<typeof remoteCapability>, 'getConfig' | 'setConfig' | 'listCommands' | 'getLayout' | 'sendCommand' | 'holdStart' | 'holdRenew' | 'holdStop' | 'getAssumedStatus' | 'sendMediaCommand'>
+  readonly remote: Pick<InferProvider<typeof remoteCapability>, 'getConfig' | 'setConfig' | 'getLayout' | 'sendCommand' | 'holdStart' | 'holdRenew' | 'holdStop' | 'getAssumedStatus' | 'sendMediaCommand'>
   readonly remoteLayoutComponents: Pick<InferProvider<typeof remoteLayoutComponentsCapability>, 'listComponents'>
   readonly schedulers: Pick<InferProvider<typeof schedulersCapability>, 'list' | 'get' | 'create' | 'update' | 'delete' | 'setEnabled' | 'preview' | 'conflicts' | 'getStatus' | 'getTraces'>
   readonly serverManagement: Pick<InferProvider<typeof serverManagementCapability>, 'getServerPackageStatus' | 'checkServerUpdate' | 'applyServerUpdate' | 'installDesktopUpdate' | 'rollbackServerUpdate' | 'restartServer' | 'getLaunchOverrides' | 'setLaunchOverrides'>
@@ -816,6 +818,12 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getScanStatus: (input?: unknown) => dispatch('mediaLibrary', 'getScanStatus', 'query', input),
   }
 
+  const mediaPlayerCommandsInterface = {
+    getCommands: (input?: unknown) => dispatch('mediaPlayerCommands', 'getCommands', 'query', input),
+    setCommands: (input?: unknown) => dispatch('mediaPlayerCommands', 'setCommands', 'mutation', input),
+    describe: (input?: unknown) => dispatch('mediaPlayerCommands', 'describe', 'query', input),
+  }
+
   const meshNetworkInterface = {
     getStatus: (input?: unknown) => dispatch('meshNetwork', 'getStatus', 'query', input),
     join: (input?: unknown) => dispatch('meshNetwork', 'join', 'mutation', input),
@@ -1199,7 +1207,6 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
   const remoteInterface = {
     getConfig: (input?: unknown) => dispatch('remote', 'getConfig', 'query', input),
     setConfig: (input?: unknown) => dispatch('remote', 'setConfig', 'mutation', input),
-    listCommands: (input?: unknown) => dispatch('remote', 'listCommands', 'query', input),
     getLayout: (input?: unknown) => dispatch('remote', 'getLayout', 'query', input),
     sendCommand: (input?: unknown) => dispatch('remote', 'sendCommand', 'mutation', input),
     holdStart: (input?: unknown) => dispatch('remote', 'holdStart', 'mutation', input),
@@ -1488,6 +1495,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     lockGuestAccess: lockGuestAccessInterface,
     mediaCast: mediaCastInterface,
     mediaLibrary: mediaLibraryInterface,
+    mediaPlayerCommands: mediaPlayerCommandsInterface,
     meshNetwork: meshNetworkInterface,
     metricsProvider: metricsProviderInterface,
     mqttBroker: mqttBrokerInterface,

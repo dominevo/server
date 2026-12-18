@@ -22,9 +22,16 @@ describe('notification category', () => {
   })
 
   it('the faces: Admin with a gear, Home and Detections with no icon (planning#1259)', () => {
-    expect(NOTIFICATION_CATEGORY_SPECS.system).toMatchObject({ label: 'Admin', glyph: 'gear', color: '#6B7280' })
+    expect(NOTIFICATION_CATEGORY_SPECS.system).toMatchObject({
+      label: 'Admin',
+      glyph: 'gear',
+      color: '#6B7280',
+    })
     expect(NOTIFICATION_CATEGORY_SPECS.home).toMatchObject({ label: 'Home', color: '#16A34A' })
-    expect(NOTIFICATION_CATEGORY_SPECS.detections).toMatchObject({ label: 'Detections', color: '#3B82F6' })
+    expect(NOTIFICATION_CATEGORY_SPECS.detections).toMatchObject({
+      label: 'Detections',
+      color: '#3B82F6',
+    })
     expect(NOTIFICATION_CATEGORY_SPECS.home.glyph).toBeUndefined()
     expect(NOTIFICATION_CATEGORY_SPECS.detections.glyph).toBeUndefined()
   })

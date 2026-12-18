@@ -406,8 +406,9 @@ grants or revokes; the four fixed labels (`public`, `baseline`, `device`, `admin
   became four analytics features, `media-library` became `media.library` plus the `app:media` root,
   and any other addon's item was dropped and named in the ledger note.
 - **Default-on device feature:** `device.remote` is held by admin and viewer by default. Its
-  `remote.getLayout({ deviceId })` gives the viewer the button layout; `remote.getConfig` and
-  `remote.setConfig` stay admin.
+  `remote.getLayout({ deviceId })` gives the viewer the button layout and
+  `mediaPlayerCommands.describe` the roles that resolve; `remote.getConfig`, `remote.setConfig` and
+  `mediaPlayerCommands.getCommands`/`setCommands` stay admin.
 
 ## Addon route and custom-action tiers (D1126)
 

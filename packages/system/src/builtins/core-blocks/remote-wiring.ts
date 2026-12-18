@@ -14,6 +14,7 @@ import {
   type AddonApi,
   type AddonContext,
   DeviceType,
+  EMPTY_MEDIA_COMMANDS,
   EMPTY_REMOTE_CONFIG,
   type IScopedLogger,
   type MediaPlayerStatus,
@@ -23,12 +24,15 @@ import {
   type RemoteAssumedState,
   RemoteAssumedStateSchema,
   type RemoteConfig,
-  readStoredRemoteConfig,
+  readStoredMediaCommands,
+  RemoteConfigSchema,
   RunningStateStatusSchema,
   type TemplateUser,
 } from '@dominevo/types'
 import { invokeCapOver } from './actions-wiring.js'
 import { coreBlocksRecordKinds } from './record-kinds.js'
+import { type MediaCommandsStore, MediaCommandsService } from './media-commands-service.js'
+import { MediaRoleResolver, type OwnKeyAction, type OwnKeyReading } from './media-roles.js'
 import {
   RemoteService,
   type RemoteAssumptionStore,
@@ -38,8 +42,11 @@ import {
 import { TemplatesService, type TemplateUsage } from './templates-service.js'
 import type { AutomationTemplateInstances } from './automation-template-instances.js'
 
-/** The key of the device's settings store that holds its remote configuration. */
+/** The key of the device's settings store that holds its remote LAYOUT link. */
 export const REMOTE_STORE_KEY = 'remote'
+
+/** The key that holds the device's command map (planning#1340): overrides, sources, power style. */
+export const MEDIA_COMMANDS_STORE_KEY = 'media-commands'
 
 /** The key that holds what the remote last sent and so guesses; never read as history. */
 export const REMOTE_ASSUMED_STORE_KEY = 'remoteAssumed'
@@ -56,6 +63,14 @@ export interface RemoteRuntimeDeps {
   readonly logger: IScopedLogger
   /** Whether a driver's native media-player cap reads the device (the redirect's predicate). */
   readonly hasNative: (deviceId: number) => boolean
+  /** The `keys` of the native media-player status (called only where `hasNative`). */
+  readonly nativeKeys: (deviceId: number) => Promise<readonly string[]>
+  /** The device's features (read only for a player a driver reads). */
+  readonly features: (deviceId: number) => Promise<ReadonlySet<string>>
+  /** The reported state a toggle key (play_pause, mute) needs. */
+  readonly reading: (deviceId: number) => Promise<OwnKeyReading | null>
+  /** Run one of the player's own methods, for a key its features derive. */
+  readonly perform: (deviceId: number, action: OwnKeyAction) => Promise<void>
   /** The automations made from a template (#527); absent where no block store runs. */
   readonly automationInstances?: AutomationTemplateInstances
   /** The wait between two sends of a repeat; a spec drives it. */
@@ -66,9 +81,13 @@ export interface RemoteRuntimeDeps {
 export interface RemoteRuntime {
   readonly templates: TemplatesService
   readonly remote: RemoteService
+  /** The `media-player-commands` provider. */
+  readonly commands: MediaCommandsService
+  /** THE role resolver every key press goes through. */
+  readonly roles: MediaRoleResolver
 }
 
-/** A stored row that no longer parses reads as "no remote", loudly, never as a throw. */
+/** A stored row that no longer parses reads as "no layout link", loudly, never as a throw. */
 export function remoteConfigStoreOver(
   settings: Pick<DeviceSettings, 'readDeviceStore' | 'writeDeviceStore'>,
   logger: IScopedLogger,
@@ -78,10 +97,37 @@ export function remoteConfigStoreOver(
       const row = await settings.readDeviceStore(deviceId)
       const raw = row[REMOTE_STORE_KEY]
       if (raw === undefined) return EMPTY_REMOTE_CONFIG
-      const parsed = readStoredRemoteConfig(raw)
+      const parsed = RemoteConfigSchema.safeParse(raw)
+      if (parsed.success) return parsed.data
+      logger.warn(
+        'remote: a stored layout link no longer parses, the device reads as having none',
+        {
+          tags: { deviceId },
+          meta: { issues: parsed.error.issues.length },
+        },
+      )
+      return EMPTY_REMOTE_CONFIG
+    },
+    write: async (deviceId, config: RemoteConfig) => {
+      await settings.writeDeviceStore(deviceId, { [REMOTE_STORE_KEY]: config })
+    },
+  }
+}
+
+/** A stored map that no longer parses reads as "no overrides", loudly, never as a throw. */
+export function mediaCommandsStoreOver(
+  settings: Pick<DeviceSettings, 'readDeviceStore' | 'writeDeviceStore'>,
+  logger: IScopedLogger,
+): MediaCommandsStore {
+  return {
+    read: async (deviceId) => {
+      const row = await settings.readDeviceStore(deviceId)
+      const raw = row[MEDIA_COMMANDS_STORE_KEY]
+      if (raw === undefined) return EMPTY_MEDIA_COMMANDS
+      const parsed = readStoredMediaCommands(raw)
       if (parsed.success) {
         for (const refused of parsed.data.refusedSources ?? []) {
-          logger.warn('remote: a stored source no longer parses, it is left out of the remote', {
+          logger.warn('media commands: a stored source no longer parses, it is left out', {
             tags: { deviceId },
             meta: { index: refused.index, sourceId: refused.id, reason: refused.reason },
           })
@@ -89,18 +135,15 @@ export function remoteConfigStoreOver(
         return parsed.data
       }
       logger.warn(
-        'remote: a stored configuration no longer parses, the device reads as having none',
-        {
-          tags: { deviceId },
-          meta: { issues: parsed.issues },
-        },
+        'media commands: a stored map no longer parses, the device reads as having none',
+        { tags: { deviceId }, meta: { issues: parsed.issues } },
       )
-      return EMPTY_REMOTE_CONFIG
+      return EMPTY_MEDIA_COMMANDS
     },
-    write: async (deviceId, config: RemoteConfig) => {
+    write: async (deviceId, commands) => {
       // `refusedSources` is a read-time report, never part of what is stored.
-      const { refusedSources: _report, ...stored } = config
-      await settings.writeDeviceStore(deviceId, { [REMOTE_STORE_KEY]: stored })
+      const { refusedSources: _report, ...stored } = commands
+      await settings.writeDeviceStore(deviceId, { [MEDIA_COMMANDS_STORE_KEY]: stored })
     },
   }
 }
@@ -213,7 +256,7 @@ export function templateUsageOver(
       const rows = await settings.readDeviceStoreBatch(ids)
       const users: TemplateUser[] = []
       for (const [deviceId, row] of rows) {
-        const parsed = readStoredRemoteConfig(row[REMOTE_STORE_KEY])
+        const parsed = RemoteConfigSchema.safeParse(row[REMOTE_STORE_KEY])
         if (!parsed.success || parsed.data.layoutTemplateId !== templateId) continue
         const found = await api()?.deviceManager.getDevice.query({ deviceId })
         users.push({ deviceId, name: found?.name ?? `#${deviceId}` })
@@ -274,7 +317,7 @@ export function remoteSliceWriterOver(
       const rows = await settings.readDeviceStoreBatch(ids)
       const carrying: number[] = []
       for (const [deviceId, row] of rows) {
-        if (readStoredRemoteConfig(row[REMOTE_STORE_KEY]).success) carrying.push(deviceId)
+        if (readStoredMediaCommands(row[MEDIA_COMMANDS_STORE_KEY]).success) carrying.push(deviceId)
       }
       return carrying
     },
@@ -345,18 +388,30 @@ export function buildRemoteRuntime(deps: RemoteRuntimeDeps): RemoteRuntime {
     ...(deps.automationInstances === undefined ? {} : { automations: deps.automationInstances }),
     logger: deps.logger.child('templates'),
   })
+  const commandsStore = mediaCommandsStoreOver(deps.settings, deps.logger.child('media-commands'))
+  const roles = new MediaRoleResolver({
+    commands: commandsStore,
+    hasNative: deps.hasNative,
+    nativeKeys: deps.nativeKeys,
+    features: deps.features,
+    logger: deps.logger.child('media-roles'),
+  })
+  const isMediaPlayer = async (deviceId: number): Promise<boolean> => {
+    const found = await deps.api()?.deviceManager.getDevice.query({ deviceId })
+    return found?.type === DeviceType.MediaPlayer
+  }
   const remote = new RemoteService({
     store: remoteConfigStoreOver(deps.settings, deps.logger.child('remote')),
+    roles,
+    perform: deps.perform,
+    reading: deps.reading,
     invoke: invokeCapOver(deps.api),
     templateExists: async (id) => (await templateRows.get(id)) !== null,
     layoutPayloadOf: async (id) => {
       const row = await templateRows.get(id)
       return row !== null && row.data.kind === 'remote' ? row.data.payload : null
     },
-    isMediaPlayer: async (deviceId) => {
-      const found = await deps.api()?.deviceManager.getDevice.query({ deviceId })
-      return found?.type === DeviceType.MediaPlayer
-    },
+    isMediaPlayer,
     reportedStatus: reportedStatusOver(deps.api, deps.logger.child('remote')),
     runningState: runningStateOver(deps.api, deps.logger.child('remote')),
     nativeFormats: nativeFormatsOver(deps.api, deps.logger.child('remote')),
@@ -369,5 +424,11 @@ export function buildRemoteRuntime(deps: RemoteRuntimeDeps): RemoteRuntime {
     ...(deps.sleep === undefined ? {} : { sleep: deps.sleep }),
     ...(deps.now === undefined ? {} : { now: deps.now }),
   })
-  return { templates, remote }
+  const commands = new MediaCommandsService({
+    store: commandsStore,
+    roles,
+    isMediaPlayer,
+    onChanged: (deviceId) => remote.onCommandsChanged(deviceId),
+  })
+  return { templates, remote, commands, roles }
 }

@@ -1,9 +1,11 @@
 /**
  * The `remote` cap (D963, D964): a button panel over a media-player device. It
- * keeps the per-device configuration (layout template, role bindings, custom
- * buttons) in the device's settings store and runs a bound ROLE by
- * calling the action it is bound to — the shape an Action step has, so an
- * infrared code and a smart-TV call are the same thing here.
+ * keeps the per-device LAYOUT link (the template) in the device's settings
+ * store and presses a ROLE. What a role does is decided by ONE resolver
+ * (`media-roles.ts`, planning#1340): the operator's override (a cap method
+ * called on a device — an infrared code and a smart-TV call are the same thing
+ * here), else the native driver, else a method the player has, else absent.
+ * `press` is the one path every key takes, `media-player.sendKey` included.
  *
  * Decisions that shape this file:
  *  - **What a button does is the action's business.** This service never
@@ -32,13 +34,21 @@
  *    unseen, so the status names a source only when a native source READS it
  *    (the picker then offers momentary choices, like a mute key).
  *  - **Precedence** (`sendMediaCommand`): a media-player command takes the
- *    remote when its role is bound, else answers `not-routed` so the native
+ *    remote when its role is OVERRIDDEN, else answers `not-routed` so the native
  *    cap runs. The dispatch redirect asks this for every caller.
  */
 import { type HoldTimers, REMOTE_HOLD_DEFAULT_PERIOD_MS, RemoteHolds } from './remote-hold.js'
 import {
+  type MediaRoleResolver,
+  type MediaRoleView,
+  type OwnKeyAction,
+  type OwnKeyReading,
+  ownKeyAction,
+  rolesOfCommand,
+} from './media-roles.js'
+import {
   type CapCall,
-  customKeyOfRole,
+  deriveDefaultLayout,
   EMPTY_REMOTE_ASSUMED_STATE,
   findChannelSource,
   type IRemoteProvider,
@@ -46,6 +56,7 @@ import {
   type MediaPlayerAssumedField,
   type MediaPlayerStatus,
   type RemoteAssumedState,
+  type MediaCommandMap,
   type RemoteBinding,
   type RemoteConfig,
   type RemoteIrSource,
@@ -64,7 +75,7 @@ import {
 const IR_TRANSMITTER_CAP = 'ir-transmitter'
 const IR_SEND_METHOD = 'send'
 
-/** Per-device remote configuration, kept in the device's settings store. */
+/** Per-device remote configuration (the layout link), kept in the device's settings store. */
 export interface RemoteConfigStore {
   read(deviceId: number): Promise<RemoteConfig>
   write(deviceId: number, config: RemoteConfig): Promise<void>
@@ -90,6 +101,12 @@ export interface RemoteSliceWriter {
 
 export interface RemoteServiceDeps {
   readonly store: RemoteConfigStore
+  /** The one role resolver: override → native → own method → absent. */
+  readonly roles: MediaRoleResolver
+  /** Run one of the player's own methods, for a key it derives (`ownKeyAction`). */
+  perform(deviceId: number, action: OwnKeyAction): Promise<void>
+  /** The reported state a toggle key (play_pause, mute) needs. */
+  reading(deviceId: number): Promise<OwnKeyReading | null>
   readonly assumptions: RemoteAssumptionStore
   readonly slice: RemoteSliceWriter
   /**
@@ -138,39 +155,6 @@ type PowerState = 'on' | 'off'
 
 const POWER_OFF_STATES: ReadonlySet<MediaPlayerStatus['state']> = new Set(['off', 'standby'])
 
-/** Roles a media-player command tries, in order. The first BOUND one wins. */
-function rolesFor(command: RemoteMediaCommand): readonly string[] {
-  switch (command) {
-    case 'play':
-      return ['play', 'power_on']
-    case 'stop':
-      return ['stop', 'power_off']
-    case 'pause':
-      return ['pause']
-    case 'next':
-      return ['next']
-    case 'previous':
-      return ['previous']
-    case 'setMute':
-      return ['mute']
-    case 'turnOn':
-      return ['power_on']
-    case 'turnOff':
-      return ['power_off']
-    case 'volumeUp':
-      return ['volume_up']
-    case 'volumeDown':
-      return ['volume_down']
-    case 'channelUp':
-      return ['channel_up']
-    case 'channelDown':
-      return ['channel_down']
-    case 'selectSource':
-    case 'playMedia':
-      return []
-  }
-}
-
 function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
@@ -210,23 +194,35 @@ export class RemoteService implements IRemoteProvider {
         tags: { deviceId },
         meta: { role },
       })
-      return { status: 'refused', reason: 'not-repeatable', detail: `${role} does not repeat` }
+      return {
+        status: 'refused',
+        reason: 'not-repeatable',
+        detail: `${role} does not repeat`,
+      }
     }
-    const config = await this.deps.store.read(deviceId)
-    const bound = this.boundFor(config, role)
-    if (bound === undefined) {
-      this.deps.logger.warn('remote: hold refused, the role is not bound', {
+    const view = await this.deps.roles.view(deviceId)
+    const resolved = view.resolve(role)
+    if (resolved.resolution === 'absent') {
+      this.deps.logger.warn('remote: hold refused, the role does nothing on this device', {
         tags: { deviceId },
         meta: { role },
       })
-      return { status: 'refused', reason: 'unbound-role', detail: `${role} is not bound` }
+      return {
+        status: 'refused',
+        reason: 'unbound-role',
+        detail: `${role} resolves to nothing`,
+      }
     }
-    const periodMs = bound.holdPeriodMs ?? REMOTE_HOLD_DEFAULT_PERIOD_MS
+    const periodMs =
+      resolved.resolution === 'override'
+        ? (resolved.binding.holdPeriodMs ?? REMOTE_HOLD_DEFAULT_PERIOD_MS)
+        : REMOTE_HOLD_DEFAULT_PERIOD_MS
     const started = this.holds.start({
       deviceId,
       role,
       periodMs,
-      send: () => this.withLock(deviceId, () => this.runRole(deviceId, config, role, 1, false)),
+      send: () =>
+        this.withLock(deviceId, async () => this.pressVia(deviceId, role, 1, false, true)),
     })
     return { status: 'started', ...started, periodMs }
   }
@@ -270,35 +266,20 @@ export class RemoteService implements IRemoteProvider {
         detail: `no template "${config.layoutTemplateId}"`,
       }
     }
-    this.holds.stopDevice(deviceId, 'config-changed')
     await this.deps.store.write(deviceId, config)
-    await this.refreshSlice(deviceId)
     return { status: 'saved' }
   }
 
-  readonly listCommands: IRemoteProvider['listCommands'] = async ({ deviceId }) => {
-    const config = await this.deps.store.read(deviceId)
-    const commands = Object.keys(config.bindings).map((role) => {
-      const key = customKeyOfRole(role)
-      const label = key === null ? undefined : config.customButtons.find((b) => b.key === key)?.name
-      return {
-        role,
-        ...(label === undefined ? {} : { label }),
-        custom: key !== null,
-      }
-    })
-    return {
-      layoutTemplateId: config.layoutTemplateId,
-      commands,
-      sources: config.sources,
-    }
-  }
-
+  /**
+   * The grid of a device's remote: the linked template; with none linked, the
+   * DEFAULT layout the resolved roles give (planning#1340). Null when the
+   * device is no media player, no role resolves, or the template is unreadable.
+   */
   readonly getLayout: IRemoteProvider['getLayout'] = async ({ deviceId }) => {
     const { layoutTemplateId } = await this.deps.store.read(deviceId)
     if (layoutTemplateId === null) {
       this.warnedLayout.delete(deviceId)
-      return null
+      return this.derivedLayout(deviceId)
     }
     const parsed = RemoteLayoutPayloadSchema.safeParse(
       await this.deps.layoutPayloadOf(layoutTemplateId),
@@ -316,11 +297,28 @@ export class RemoteService implements IRemoteProvider {
     return null
   }
 
+  private async derivedLayout(deviceId: number): Promise<ReturnType<typeof deriveDefaultLayout>> {
+    if (!(await this.deps.isMediaPlayer(deviceId))) return null
+    const view = await this.deps.roles.view(deviceId)
+    return deriveDefaultLayout(
+      (role) => this.reachable(view, role),
+      view.commands.customButtons.map((button) => ({
+        role: `custom:${button.key}`,
+        label: button.name,
+      })),
+    )
+  }
+
   readonly sendCommand: IRemoteProvider['sendCommand'] = async ({ deviceId, role, repeat }) => {
     this.holds.stopDevice(deviceId, 'superseded')
-    const config = await this.deps.store.read(deviceId)
-    const result = await this.run(deviceId, config, role, repeat)
-    this.logKey(deviceId, role, result, this.boundFor(config, role))
+    const result = await this.pressVia(deviceId, role, repeat, true)
+    const resolved = (await this.deps.roles.view(deviceId)).resolve(role)
+    this.logKey(
+      deviceId,
+      role,
+      result,
+      resolved.resolution === 'override' ? resolved.binding : undefined,
+    )
     return result
   }
 
@@ -364,36 +362,28 @@ export class RemoteService implements IRemoteProvider {
     })
   }
 
-  /**
-   * The binding a role sends through. Explicit on / off exist only when BOTH
-   * are bound; otherwise a bound `power` toggles for either direction.
-   */
-  private boundFor(config: RemoteConfig, role: string): RemoteBinding | undefined {
-    const explicit =
-      config.bindings['power_on'] !== undefined && config.bindings['power_off'] !== undefined
-    const viaToggle =
-      (role === 'power_on' || role === 'power_off') &&
-      !explicit &&
-      config.bindings['power'] !== undefined
-    return viaToggle ? config.bindings['power'] : config.bindings[role]
-  }
-
   readonly sendMediaCommand: IRemoteProvider['sendMediaCommand'] = async (input) => {
     const { deviceId, repeat } = input
     this.holds.stopDevice(deviceId, 'superseded')
-    const config = await this.deps.store.read(deviceId)
+    const view = await this.deps.roles.view(deviceId)
     if (input.command === 'selectSource') {
-      return this.selectSource(deviceId, config, input.source)
+      return this.selectSource(deviceId, view, input.source)
     }
     if (input.command === 'playMedia') {
-      return this.playMedia(deviceId, config, input.mediaType, input.mediaId)
+      return this.playMedia(deviceId, view, input.mediaType, input.mediaId)
     }
-    const role = this.mediaRole(config, input)
+    const role = this.overriddenRole(view, input.command)
     if (role === null) return { status: 'not-routed' }
     if (input.command === 'setMute' && input.muted !== undefined) {
-      return this.setMute(deviceId, config, role, input.muted)
+      return this.setMute(deviceId, role, input.muted)
     }
-    return this.run(deviceId, config, role, repeat)
+    return this.run(deviceId, role, repeat)
+  }
+
+  /** The command map changed: a hold on the old one ends and the slice follows the new sources. */
+  async onCommandsChanged(deviceId: number): Promise<void> {
+    this.holds.stopDevice(deviceId, 'config-changed')
+    await this.refreshSlice(deviceId)
   }
 
   /**
@@ -465,14 +455,14 @@ export class RemoteService implements IRemoteProvider {
   readonly getAssumedStatus: IRemoteProvider['getAssumedStatus'] = async ({ deviceId }) => {
     const kept = await this.readAssumed(deviceId)
     if (kept.power === null) return null
-    const config = await this.deps.store.read(deviceId)
+    const { sources } = await this.deps.roles.view(deviceId).then((view) => view.commands)
     return this.buildStatus({
       state: kept.power.state,
       assumedFields: ['state'],
       muted: null,
       source: '',
       changedAt: kept.power.at,
-      sources: config.sources,
+      sources,
     })
   }
 
@@ -494,14 +484,14 @@ export class RemoteService implements IRemoteProvider {
     const assumedFields: MediaPlayerAssumedField[] = truth.assumed ? ['state'] : []
     const state = truth.state
     const source = state === 'off' ? '' : await this.currentSource(deviceId)
-    const config = await this.deps.store.read(deviceId)
+    const { sources } = await this.deps.roles.view(deviceId).then((view) => view.commands)
     return this.buildStatus({
       state,
       assumedFields,
       muted: null,
       source,
       changedAt: truth.at,
-      sources: config.sources,
+      sources,
     })
   }
 
@@ -541,20 +531,28 @@ export class RemoteService implements IRemoteProvider {
     }
   }
 
-  private mediaRole(
-    config: RemoteConfig,
-    input: { readonly command: RemoteMediaCommand },
-  ): string | null {
-    for (const role of rolesFor(input.command)) {
-      if (this.isBound(config, role)) return role
+  /**
+   * The role a media-player command is OVERRIDDEN by, or null: only an override
+   * takes a command away from the native cap (every other resolution is the
+   * native cap's own answer). A bare `power` override stands for `power_on` /
+   * `power_off` when the style is a toggle.
+   */
+  private overriddenRole(view: MediaRoleView, command: RemoteMediaCommand): string | null {
+    for (const role of rolesOfCommand(command)) {
+      if (view.resolve(role).resolution === 'override') return role
+      if (
+        (role === 'power_on' || role === 'power_off') &&
+        view.power() === 'toggle' &&
+        view.resolve('power').resolution === 'override'
+      ) {
+        return role
+      }
     }
     return null
   }
 
-  /** A role is reachable when bound, or when a bound `power` stands for `power_on` / `power_off`. */
-  private isBound(config: RemoteConfig, role: string): boolean {
-    if (config.bindings[role] !== undefined) return true
-    return (role === 'power_on' || role === 'power_off') && config.bindings['power'] !== undefined
+  private reachable(view: MediaRoleView, role: string): boolean {
+    return view.reachable(role)
   }
 
   private async currentState(deviceId: number): Promise<PowerState | null> {
@@ -624,12 +622,7 @@ export class RemoteService implements IRemoteProvider {
    * that value; otherwise the mute code is sent ONCE. Nothing is assumed from
    * the send: without a reading the key is momentary and has no state.
    */
-  private async setMute(
-    deviceId: number,
-    config: RemoteConfig,
-    role: string,
-    muted: boolean,
-  ): Promise<RemoteSendResult> {
+  private async setMute(deviceId: number, role: string, muted: boolean): Promise<RemoteSendResult> {
     if ((await this.currentMute(deviceId)) === muted) {
       this.deps.logger.info('remote: mute skipped, the device is already in that state', {
         tags: { deviceId },
@@ -637,7 +630,7 @@ export class RemoteService implements IRemoteProvider {
       })
       return { status: 'skipped', reason: 'already-in-state' }
     }
-    return this.run(deviceId, config, role, 1)
+    return this.run(deviceId, role, 1)
   }
 
   /**
@@ -646,12 +639,24 @@ export class RemoteService implements IRemoteProvider {
    * (`press-timeout`) and the lock is released, so one hung press never wedges
    * the presses behind it.
    */
-  private async withLock(
+  private withLock(
     deviceId: number,
     fn: (abandoned: AbortSignal) => Promise<RemoteSendResult>,
   ): Promise<RemoteSendResult> {
+    return this.locked(deviceId, fn, (timeoutMs) => ({
+      status: 'refused',
+      reason: 'press-timeout',
+      detail: `the press did not finish within ${timeoutMs} ms`,
+    }))
+  }
+
+  private async locked<T>(
+    deviceId: number,
+    fn: (abandoned: AbortSignal) => Promise<T>,
+    expired: (timeoutMs: number) => T,
+  ): Promise<T> {
     const result = (this.locks.get(deviceId) ?? Promise.resolve()).then(() =>
-      this.boundedPress(deviceId, fn),
+      this.boundedPress(deviceId, fn, expired),
     )
     const tail = result.then(
       () => undefined,
@@ -665,18 +670,19 @@ export class RemoteService implements IRemoteProvider {
     }
   }
 
-  private async boundedPress(
+  private async boundedPress<T>(
     deviceId: number,
-    fn: (abandoned: AbortSignal) => Promise<RemoteSendResult>,
-  ): Promise<RemoteSendResult> {
+    fn: (abandoned: AbortSignal) => Promise<T>,
+    expired: (timeoutMs: number) => T,
+  ): Promise<T> {
     const giveUp = new AbortController()
     let timer: ReturnType<typeof setTimeout> | undefined
-    const expired = new Promise<'timeout'>((resolve) => {
+    const timedOut = new Promise<'timeout'>((resolve) => {
       timer = setTimeout(() => resolve('timeout'), this.lockTimeoutMs)
     })
     const started = fn(giveUp.signal)
     try {
-      const outcome = await Promise.race([started, expired])
+      const outcome = await Promise.race([started, timedOut])
       if (outcome !== 'timeout') return outcome
       giveUp.abort()
       started.catch(() => undefined)
@@ -684,36 +690,28 @@ export class RemoteService implements IRemoteProvider {
         tags: { deviceId },
         meta: { timeoutMs: this.lockTimeoutMs },
       })
-      return {
-        status: 'refused',
-        reason: 'press-timeout',
-        detail: `the press did not finish within ${this.lockTimeoutMs} ms`,
-      }
+      return expired(this.lockTimeoutMs)
     } finally {
       clearTimeout(timer)
     }
   }
 
-  private run(
-    deviceId: number,
-    config: RemoteConfig,
-    role: string,
-    repeat: number,
-  ): Promise<RemoteSendResult> {
-    return this.withLock(deviceId, () => this.runRole(deviceId, config, role, repeat))
+  private run(deviceId: number, role: string, repeat: number): Promise<RemoteSendResult> {
+    return this.pressVia(deviceId, role, repeat, true)
   }
 
   /**
    * `selectSource(name)`: the declared source a name (or its channel number)
-   * points at. A remote that declares none leaves the call to the native cap.
+   * points at. A device that declares none leaves the call to the native cap.
    */
   private async selectSource(
     deviceId: number,
-    config: RemoteConfig,
+    view: MediaRoleView,
     wanted: string | undefined,
   ): Promise<RemoteSendResult | { readonly status: 'not-routed' }> {
-    if (config.sources.length === 0) return { status: 'not-routed' }
-    const source = wanted === undefined ? null : resolveRemoteSource(config.sources, wanted)
+    const { sources } = view.commands
+    if (sources.length === 0) return { status: 'not-routed' }
+    const source = wanted === undefined ? null : resolveRemoteSource(sources, wanted)
     if (source === null) {
       this.deps.logger.warn('remote: no declared source answers to that name, nothing was sent', {
         tags: { deviceId },
@@ -725,18 +723,19 @@ export class RemoteService implements IRemoteProvider {
         detail: `no source "${wanted ?? ''}" is declared`,
       }
     }
-    return this.runSource(deviceId, config, source)
+    return this.runSource(deviceId, view, source)
   }
 
   /** `playMedia` of a channel: the `digits` source that declares the number, else a refusal. */
   private async playMedia(
     deviceId: number,
-    config: RemoteConfig,
+    view: MediaRoleView,
     mediaType: string | undefined,
     mediaId: string | undefined,
   ): Promise<RemoteSendResult | { readonly status: 'not-routed' }> {
-    if (mediaType !== 'channel' || config.sources.length === 0) return { status: 'not-routed' }
-    const source = mediaId === undefined ? null : findChannelSource(config.sources, mediaId)
+    const { sources } = view.commands
+    if (mediaType !== 'channel' || sources.length === 0) return { status: 'not-routed' }
+    const source = mediaId === undefined ? null : findChannelSource(sources, mediaId)
     if (source === null) {
       this.deps.logger.warn('remote: no source declares that channel, nothing was sent', {
         tags: { deviceId },
@@ -748,39 +747,39 @@ export class RemoteService implements IRemoteProvider {
         detail: `channel ${mediaId ?? ''} is not declared`,
       }
     }
-    return this.runSource(deviceId, config, source)
+    return this.runSource(deviceId, view, source)
   }
 
   /**
    * Presses a source's steps in order, one lock for the whole sequence,
-   * `stepDelayMs` apart. Every step is checked bound BEFORE the first press, so
-   * a half-bound source sends nothing. A step that fails stops the sequence.
+   * `stepDelayMs` apart. Every step must resolve BEFORE the first press, so a
+   * half-resolved source sends nothing. A step that fails stops the sequence.
    * An `ir` source presses nothing: its own code goes out once (planning#464).
    */
   private async runSource(
     deviceId: number,
-    config: RemoteConfig,
+    view: MediaRoleView,
     source: RemoteSource,
   ): Promise<RemoteSendResult> {
-    if (source.kind === 'ir') return this.runIrSource(deviceId, config, source)
+    if (source.kind === 'ir') return this.runIrSource(deviceId, view.commands, source)
     const steps = remoteSourceSteps(source)
-    const missing = steps.findIndex((role) => !this.isBound(config, role))
+    const missing = steps.findIndex((role) => !this.reachable(view, role))
     if (missing >= 0) {
       const role = steps[missing] ?? ''
-      this.deps.logger.warn('remote: a step of the source is not bound, nothing was sent', {
+      this.deps.logger.warn('remote: a step of the source does not resolve, nothing was sent', {
         tags: { deviceId },
         meta: { source: source.name, step: missing + 1, role },
       })
       return {
         status: 'refused',
         reason: 'unbound-step',
-        detail: `step ${missing + 1}/${steps.length} (${role}) is not bound`,
+        detail: `step ${missing + 1}/${steps.length} (${role}) does nothing on this device`,
         step: { index: missing + 1, role },
       }
     }
     return this.withLock(deviceId, async (abandoned) => {
       for (const [at, role] of steps.entries()) {
-        if (at > 0) await this.sleep(config.stepDelayMs)
+        if (at > 0) await this.sleep(view.commands.stepDelayMs)
         // The lock was given up while a step hung: this sequence must not keep pressing.
         if (abandoned.aborted) {
           this.deps.logger.warn('remote: the sequence was abandoned, no further step was sent', {
@@ -794,11 +793,16 @@ export class RemoteService implements IRemoteProvider {
             step: { index: at + 1, role },
           }
         }
-        const result = await this.runRole(deviceId, config, role, 1)
+        const result = await this.pressVia(deviceId, role, 1, false, true)
         if (result.status === 'refused') {
           this.deps.logger.warn('remote: a step of the source failed, the sequence stopped', {
             tags: { deviceId },
-            meta: { source: source.name, step: at + 1, role, reason: result.reason },
+            meta: {
+              source: source.name,
+              step: at + 1,
+              role,
+              reason: result.reason,
+            },
           })
           return {
             ...result,
@@ -815,10 +819,10 @@ export class RemoteService implements IRemoteProvider {
   /** One train through the source's own transmitter; the source is remembered only after it landed. */
   private async runIrSource(
     deviceId: number,
-    config: RemoteConfig,
+    commands: MediaCommandMap,
     source: RemoteIrSource,
   ): Promise<RemoteSendResult> {
-    const transmitterId = source.transmitterId ?? config.defaultTransmitterId
+    const transmitterId = source.transmitterId ?? commands.defaultTransmitterId
     if (transmitterId === null) {
       this.deps.logger.warn('remote: an infrared source has no emitter, nothing was sent', {
         tags: { deviceId },
@@ -827,7 +831,7 @@ export class RemoteService implements IRemoteProvider {
       return {
         status: 'refused',
         reason: 'no-transmitter',
-        detail: `"${source.name}" names no emitter and the remote has no default one`,
+        detail: `"${source.name}" names no emitter and the device has no default one`,
       }
     }
     return this.withLock(deviceId, async () => {
@@ -844,7 +848,11 @@ export class RemoteService implements IRemoteProvider {
           tags: { deviceId },
           meta: { source: source.name, transmitterId, error: errorText(err) },
         })
-        return { status: 'refused', reason: 'action-failed', detail: errorText(err) }
+        return {
+          status: 'refused',
+          reason: 'action-failed',
+          detail: errorText(err),
+        }
       }
       await this.refreshSlice(deviceId)
       return { status: 'sent', sends: 1 }
@@ -866,41 +874,202 @@ export class RemoteService implements IRemoteProvider {
     return { timings, settings }
   }
 
-  private async runRole(
+  /**
+   * THE press of a role, shared by `media-player.sendKey` (the dispatch
+   * redirect, `pressKey`) and `remote.sendCommand` (`pressVia`): both PLAN
+   * through the one resolver and so answer the same. An override runs its
+   * binding; an own method is performed; a key the native driver lists is not
+   * pressed here — the caller hands it to the driver. Planning takes no lock, so
+   * a native key (and an absent one) never waits behind an infrared sequence,
+   * and the driver call a locked press makes cannot wait on its own lock.
+   */
+  private async plan(deviceId: number, role: string): Promise<PressPlan> {
+    const view = await this.deps.roles.view(deviceId)
+    if (role === 'power' || role === 'power_on' || role === 'power_off') {
+      return this.planPower(deviceId, view, role)
+    }
+    return this.planOne(view, role, null)
+  }
+
+  private planOne(view: MediaRoleView, role: string, wants: PowerState | null): PressPlan {
+    const resolved = view.resolve(role)
+    switch (resolved.resolution) {
+      case 'absent':
+        return { kind: 'absent' }
+      case 'native':
+        return { kind: 'native', role }
+      case 'own-method':
+        return { kind: 'own', role }
+      case 'override':
+        return { kind: 'binding', role, binding: resolved.binding, wants }
+    }
+  }
+
+  /**
+   * Power, decided once (`decidePowerStyle`): a discrete pair presses the role
+   * asked; a toggle presses `power` and moves the assumed state, skipping a
+   * request the device is already in. A bare `power` on a pair presses the one
+   * the current state calls for.
+   */
+  private async planPower(
     deviceId: number,
-    config: RemoteConfig,
-    role: string,
-    repeat: number,
-    refresh = true,
-  ): Promise<RemoteSendResult> {
-    // Explicit on / off exist only when BOTH are bound; otherwise a bound `power`
-    // toggles against the known (or assumed) state.
-    const explicit =
-      config.bindings['power_on'] !== undefined && config.bindings['power_off'] !== undefined
-    if (role === 'power' && config.bindings['power'] === undefined && explicit) {
-      // The Power key of a remote that only has the pair: on when off, off when on.
+    view: MediaRoleView,
+    role: 'power' | 'power_on' | 'power_off',
+  ): Promise<PressPlan> {
+    const style = view.power()
+    if (style === 'none') return { kind: 'absent' }
+    if (role === 'power') {
+      if (style === 'toggle') return this.planOne(view, 'power', null)
       const now = await this.currentState(deviceId)
-      return this.runRole(deviceId, config, now === 'on' ? 'power_off' : 'power_on', repeat)
+      return this.planOne(
+        view,
+        now === 'on' ? 'power_off' : 'power_on',
+        now === 'on' ? 'off' : 'on',
+      )
     }
-    const wantsState: PowerState | null =
-      role === 'power_on' ? 'on' : role === 'power_off' ? 'off' : null
-    const viaToggle = wantsState !== null && !explicit && config.bindings['power'] !== undefined
-    const bound = this.boundFor(config, role)
-    if (bound === undefined) {
-      return {
-        status: 'refused',
-        reason: 'unbound-role',
-        detail: `${role} is not bound`,
-      }
-    }
-    if (viaToggle && (await this.currentState(deviceId)) === wantsState) {
+    const wants: PowerState = role === 'power_on' ? 'on' : 'off'
+    if (style === 'discrete') return this.planOne(view, role, wants)
+    if ((await this.currentState(deviceId)) === wants) {
       this.deps.logger.info('remote: power command skipped, the device is already in that state', {
         tags: { deviceId },
-        meta: { role, state: wantsState },
+        meta: { role, state: wants },
       })
-      return { status: 'skipped', reason: 'already-in-state' }
+      return { kind: 'skipped' }
     }
-    const times = wantsState === null && role !== 'power' ? repeat : 1
+    return this.planOne(view, 'power', wants)
+  }
+
+  /** Runs a plan that does something here (an override or an own method). */
+  private execute(
+    deviceId: number,
+    plan: Extract<PressPlan, { kind: 'binding' | 'own' }>,
+    repeat: number,
+    refresh: boolean,
+  ): Promise<RemoteSendResult> {
+    return plan.kind === 'binding'
+      ? this.runBinding(deviceId, plan.binding, plan.role, repeat, refresh, plan.wants)
+      : this.pressOwn(deviceId, plan.role, repeat)
+  }
+
+  /**
+   * `media-player.sendKey`'s entry (the dispatch redirect): a native or absent
+   * key answers at once, outside any lock; anything else runs under the device
+   * lock, like `remote.sendCommand`.
+   */
+  async pressKey(deviceId: number, role: string, repeat: number): Promise<KeyPress> {
+    const plan = await this.plan(deviceId, role)
+    if (plan.kind === 'native') return plan
+    if (plan.kind === 'absent') return plan
+    this.holds.stopDevice(deviceId, 'superseded')
+    if (plan.kind === 'skipped') {
+      return {
+        kind: 'result',
+        result: { status: 'skipped', reason: 'already-in-state' },
+      }
+    }
+    return {
+      kind: 'result',
+      result: await this.withLock(deviceId, () => this.execute(deviceId, plan, repeat, true)),
+    }
+  }
+
+  /**
+   * `remote.sendCommand`'s press, and a source step's or a hold's (`inLock`: the
+   * caller already holds the device lock). Same plan as `pressKey`; a native key
+   * goes to the driver through `media-player.sendKey`, which answers `native`
+   * again without a lock.
+   */
+  private async pressVia(
+    deviceId: number,
+    role: string,
+    repeat: number,
+    refresh: boolean,
+    inLock = false,
+  ): Promise<RemoteSendResult> {
+    const plan = await this.plan(deviceId, role)
+    switch (plan.kind) {
+      case 'absent':
+        return {
+          status: 'refused',
+          reason: 'unbound-role',
+          detail: `${role} does nothing on this device`,
+        }
+      case 'skipped':
+        return { status: 'skipped', reason: 'already-in-state' }
+      case 'native':
+        return this.pressNative(deviceId, plan.role, repeat)
+      case 'binding':
+      case 'own':
+        return inLock
+          ? this.execute(deviceId, plan, repeat, refresh)
+          : this.withLock(deviceId, () => this.execute(deviceId, plan, repeat, refresh))
+    }
+  }
+
+  private async pressNative(
+    deviceId: number,
+    role: string,
+    repeat: number,
+  ): Promise<RemoteSendResult> {
+    try {
+      await this.deps.invoke({
+        deviceId,
+        cap: 'media-player',
+        method: 'sendKey',
+        args: { key: role, repeat },
+      })
+    } catch (err: unknown) {
+      this.deps.logger.warn('remote: the native key failed', {
+        tags: { deviceId },
+        meta: { role, error: errorText(err) },
+      })
+      return {
+        status: 'refused',
+        reason: 'action-failed',
+        detail: errorText(err),
+      }
+    }
+    return { status: 'sent', sends: 1 }
+  }
+
+  private async pressOwn(
+    deviceId: number,
+    role: string,
+    repeat: number,
+  ): Promise<RemoteSendResult> {
+    try {
+      const action = ownKeyAction(role, repeat, await this.deps.reading(deviceId))
+      if (action === null) {
+        return {
+          status: 'refused',
+          reason: 'unbound-role',
+          detail: `${role} has no own method`,
+        }
+      }
+      await this.deps.perform(deviceId, action)
+      return { status: 'sent', sends: 1 }
+    } catch (err: unknown) {
+      this.deps.logger.warn("remote: the player's own method failed", {
+        tags: { deviceId },
+        meta: { role, error: errorText(err) },
+      })
+      return {
+        status: 'refused',
+        reason: 'action-failed',
+        detail: errorText(err),
+      }
+    }
+  }
+
+  private async runBinding(
+    deviceId: number,
+    bound: RemoteBinding,
+    role: string,
+    repeat: number,
+    refresh: boolean,
+    wants: PowerState | null,
+  ): Promise<RemoteSendResult> {
+    const times = wants === null && role !== 'power' ? repeat : 1
     for (let sent = 0; sent < times; sent += 1) {
       if (sent > 0) await this.sleep(REMOTE_REPEAT_GAP_MS)
       try {
@@ -922,7 +1091,7 @@ export class RemoteService implements IRemoteProvider {
         }
       }
     }
-    await this.moveAssumption(deviceId, role, wantsState)
+    await this.moveAssumption(deviceId, role, wants)
     if (refresh) await this.refreshSlice(deviceId)
     return { status: 'sent', sends: times }
   }
@@ -956,3 +1125,22 @@ export class RemoteService implements IRemoteProvider {
     }
   }
 }
+
+/** What `press` did: ran it, found it is the native driver's, or found nothing to run. */
+export type KeyPress =
+  | { readonly kind: 'result'; readonly result: RemoteSendResult }
+  | { readonly kind: 'native'; readonly role: string }
+  | { readonly kind: 'absent' }
+
+/** What a role press will do, decided before any lock is taken. */
+type PressPlan =
+  | { readonly kind: 'absent' }
+  | { readonly kind: 'skipped' }
+  | { readonly kind: 'native'; readonly role: string }
+  | { readonly kind: 'own'; readonly role: string }
+  | {
+      readonly kind: 'binding'
+      readonly role: string
+      readonly binding: RemoteBinding
+      readonly wants: PowerState | null
+    }

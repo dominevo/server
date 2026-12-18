@@ -175,6 +175,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   // planning#1240 (D1183): one audit record, merged on read from the owners' rows.
   'audit-source',
   'audit',
+  // planning#1340: the per-device command map of a media player (overrides, sources, power style).
+  'media-player-commands',
 ]
 
 /**

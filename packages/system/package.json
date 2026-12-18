@@ -653,6 +653,9 @@
             "name": "remote"
           },
           {
+            "name": "media-player-commands"
+          },
+          {
             "name": "hero-layout"
           },
           {

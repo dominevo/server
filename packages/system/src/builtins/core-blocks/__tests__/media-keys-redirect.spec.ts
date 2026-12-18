@@ -1,17 +1,22 @@
-import type { DeviceCallAnswer, RemoteSendResult } from '@dominevo/types'
+import type {
+  AddonApi,
+  CapCall,
+  DeviceCallAnswer,
+  DeviceCallRedirect,
+  MediaCommandMap,
+} from '@dominevo/types'
+import { EMPTY_MEDIA_COMMANDS } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import type { AddonApi, DeviceCallRedirect } from '@dominevo/types'
 import { composeRedirects } from '../lock-door-gate.js'
+import { mediaKeysRedirect } from '../media-keys-redirect.js'
+import type { OwnKeyAction, OwnKeyReading } from '../media-roles.js'
+import { RemoteService } from '../remote-service.js'
 import { reportedStatusOver } from '../remote-wiring.js'
-import {
-  mediaKeysRedirect,
-  type MediaKeysRedirectDeps,
-  type OwnKeyAction,
-  type OwnKeyReading,
-} from '../media-keys-redirect.js'
 import { recordingLogger } from './fixtures.js'
+import { layoutConfig, resolverOver } from './media-fixtures.js'
 
 const TV = 12
+const BOARD = 3
 /** What every driver-read player offers on its own methods, whatever its features. */
 const OWN = ['play', 'pause', 'play_pause']
 
@@ -20,47 +25,69 @@ function fakeApi(status: unknown): AddonApi {
   return { mediaPlayer: { getStatus: { query: async () => status } } } as unknown as AddonApi
 }
 
+const irBinding = (tag: string): MediaCommandMap['roles'][string] => ({
+  action: { kind: 'cap', deviceId: BOARD, cap: 'ir-transmitter', method: 'send', args: { tag } },
+})
+
 interface World {
+  /** Roles the operator overrode with an infrared binding. */
   readonly bound?: readonly string[]
   readonly native?: readonly string[] | null
-  readonly sent?: RemoteSendResult
-  readonly noRemote?: boolean
   readonly features?: readonly string[]
   readonly reading?: OwnKeyReading | null
   readonly performFails?: boolean
+  readonly invokeFails?: boolean
 }
 
+/** The real resolver, the real remote and the real redirect over fakes of the devices. */
 function world(config: World) {
-  const pressed: { role: string; repeat: number }[] = []
+  const invoked: CapCall[] = []
   const performed: OwnKeyAction[] = []
-  let statusReads = 0
+  const reads = { native: 0 }
   const log = recordingLogger()
-  const remote: NonNullable<MediaKeysRedirectDeps['remote']> = {
-    listCommands: async () => ({
-      layoutTemplateId: null,
-      sources: [],
-      commands: (config.bound ?? []).map((role) => ({ role, custom: role.startsWith('custom:') })),
-    }),
-    sendCommand: async ({ role, repeat }) => {
-      pressed.push({ role, repeat })
-      return config.sent ?? { status: 'sent', sends: repeat }
-    },
+  const commands: MediaCommandMap = {
+    ...EMPTY_MEDIA_COMMANDS,
+    roles: Object.fromEntries((config.bound ?? []).map((role) => [role, irBinding(role)])),
   }
-  const redirect = mediaKeysRedirect({
-    ...(config.noRemote === true ? {} : { remote }),
-    hasNative: () => config.native !== null && config.native !== undefined,
-    nativeKeys: async () => {
-      statusReads += 1
-      return config.native ?? []
+  const roles = resolverOver(
+    {
+      commands: () => commands,
+      hasNative: config.native !== null && config.native !== undefined,
+      nativeKeys: config.native ?? [],
+      features: new Set(config.features ?? []),
+      onNativeRead: () => {
+        reads.native += 1
+      },
     },
-    features: async () => new Set(config.features ?? []),
+    log.logger,
+  )
+  const perform = async (_deviceId: number, action: OwnKeyAction): Promise<void> => {
+    if (config.performFails === true) throw new Error('speaker offline')
+    performed.push(action)
+  }
+  const remote = new RemoteService({
+    roles,
+    perform,
     reading: async () => config.reading ?? null,
-    perform: async (_deviceId, action) => {
-      if (config.performFails === true) throw new Error('speaker offline')
-      performed.push(action)
+    store: { read: async () => layoutConfig(), write: async () => undefined },
+    assumptions: { read: async () => null, write: async () => undefined },
+    slice: { devices: async () => [], publish: async () => undefined },
+    hasNative: () => config.native !== null && config.native !== undefined,
+    plugDeviceOf: async () => null,
+    invoke: async (call) => {
+      invoked.push(call)
+      if (config.invokeFails === true) throw new Error('board offline')
     },
+    nativeFormats: async () => [],
+    templateExists: async () => true,
+    layoutPayloadOf: async () => null,
+    isMediaPlayer: async () => true,
+    reportedStatus: async () => null,
+    runningState: async () => null,
+    plugOn: async () => null,
     logger: log.logger,
   })
+  const redirect = mediaKeysRedirect({ remote, roles, logger: log.logger })
   const call = (method: string, args: Record<string, unknown> = {}) =>
     redirect.attempt({
       capName: 'media-player',
@@ -68,7 +95,15 @@ function world(config: World) {
       deviceId: TV,
       args: { deviceId: TV, ...args },
     })
-  return { redirect, call, pressed, performed, reads: () => statusReads, lines: log.lines }
+  return {
+    redirect,
+    remote,
+    call,
+    invoked,
+    performed,
+    reads: () => reads.native,
+    lines: log.lines,
+  }
 }
 
 const result = (answer: DeviceCallAnswer) =>
@@ -83,43 +118,34 @@ describe('mediaKeysRedirect (planning#1315)', () => {
     expect(redirect.covers('remote', 'sendKey')).toBe(false)
   })
 
-  it('lists the union of the remote roles and the native keys, once each', async () => {
+  it('lists the union of the overrides and the native keys, once each', async () => {
     const w = world({ bound: ['up', 'custom:netflix', 'ok'], native: ['ok', 'home'] })
     expect(result(await w.call('listKeys'))).toEqual(['up', 'custom:netflix', 'ok', 'home', ...OWN])
   })
 
-  it('a key bound on the remote goes through the remote even when the native has it', async () => {
+  it('a key overridden on the device runs its binding even when the native has it', async () => {
     const w = world({ bound: ['ok'], native: ['ok'] })
     expect(result(await w.call('sendKey', { key: 'ok', repeat: 3 }))).toEqual({
       status: 'sent',
       sends: 3,
     })
-    expect(w.pressed).toEqual([{ role: 'ok', repeat: 3 }])
+    expect(w.invoked).toHaveLength(3)
+    expect(w.invoked[0]).toMatchObject({ deviceId: BOARD, cap: 'ir-transmitter' })
   })
 
-  it('an unbound key the native lists runs on the native', async () => {
+  it('a key the native lists and nothing overrides runs on the native', async () => {
     const w = world({ bound: ['up'], native: ['home'] })
     expect(result(await w.call('sendKey', { key: 'home' }))).toBe('not-redirected')
-    expect(w.pressed).toEqual([])
+    expect(w.invoked).toEqual([])
   })
 
-  it('a key neither offers is refused unsupported-key and logged with the device', async () => {
+  it('a key nothing offers is refused unsupported-key and logged with the device', async () => {
     const w = world({ bound: ['up'], native: ['home'] })
     expect(result(await w.call('sendKey', { key: 'guide' }))).toEqual({
       status: 'refused',
       reason: 'unsupported-key',
     })
     expect(w.lines.some((l) => l.level === 'warn' && l.extras?.tags?.deviceId === TV)).toBe(true)
-  })
-
-  it('without a remote the native keys alone answer', async () => {
-    const w = world({ noRemote: true, native: ['home'] })
-    expect(result(await w.call('listKeys'))).toEqual(['home', ...OWN])
-    expect(result(await w.call('sendKey', { key: 'home' }))).toBe('not-redirected')
-    expect(result(await w.call('sendKey', { key: 'up' }))).toMatchObject({
-      status: 'refused',
-      reason: 'unsupported-key',
-    })
   })
 
   it('never reads a native status when no native reads the device', async () => {
@@ -130,11 +156,7 @@ describe('mediaKeysRedirect (planning#1315)', () => {
   })
 
   it('a failed press is refused action-failed, never thrown and never run natively', async () => {
-    const w = world({
-      bound: ['ok'],
-      native: ['ok'],
-      sent: { status: 'refused', reason: 'no-transmitter', detail: 'board offline' },
-    })
+    const w = world({ bound: ['ok'], native: ['ok'], invokeFails: true })
     expect(result(await w.call('sendKey', { key: 'ok' }))).toEqual({
       status: 'refused',
       reason: 'action-failed',
@@ -146,20 +168,15 @@ describe('mediaKeysRedirect (planning#1315)', () => {
     const w = world({ bound: ['ok'] })
     const throwing = mediaKeysRedirect({
       remote: {
-        listCommands: async () => ({
-          layoutTemplateId: null,
-          sources: [],
-          commands: [{ role: 'ok', custom: false }],
-        }),
-        sendCommand: async () => {
+        pressKey: async () => {
           throw new Error('socket closed')
         },
       },
-      hasNative: () => false,
-      nativeKeys: async () => [],
-      features: async () => new Set(),
-      reading: async () => null,
-      perform: async () => {},
+      roles: {
+        view: async () => {
+          throw new Error('unused')
+        },
+      },
       logger: recordingLogger().logger,
     })
     const answer = await throwing.attempt({
@@ -174,24 +191,6 @@ describe('mediaKeysRedirect (planning#1315)', () => {
       detail: 'socket closed',
     })
     expect(w.lines).toBeDefined()
-  })
-
-  it('a remote that throws on list answers the native keys, never throws', async () => {
-    const answer = await mediaKeysRedirect({
-      remote: {
-        listCommands: async () => {
-          throw new Error('boom')
-        },
-        sendCommand: async () => ({ status: 'sent', sends: 1 }),
-      },
-      hasNative: () => true,
-      nativeKeys: async () => ['home'],
-      features: async () => new Set(),
-      reading: async () => null,
-      perform: async () => {},
-      logger: recordingLogger().logger,
-    }).attempt({ capName: 'media-player', method: 'listKeys', deviceId: TV, args: {} })
-    expect(result(answer)).toEqual(['home', ...OWN])
   })
 
   it('composed after a status redirect, the key methods still reach this redirect', async () => {
@@ -241,7 +240,6 @@ describe('mediaKeysRedirect (planning#1315)', () => {
 
   describe('a player with no remote (a speaker)', () => {
     const SPEAKER = {
-      noRemote: true,
       native: [] as string[],
       features: ['media-player-next', 'media-player-volume-step', 'media-player-mute'],
     }
@@ -302,10 +300,10 @@ describe('mediaKeysRedirect (planning#1315)', () => {
       ).toEqual({ status: 'refused', reason: 'action-failed', detail: 'speaker offline' })
     })
 
-    it('a bound remote role still wins over the player own method', async () => {
-      const w = world({ ...SPEAKER, noRemote: false, bound: ['next'] })
+    it('an overridden role still wins over the player own method', async () => {
+      const w = world({ ...SPEAKER, bound: ['next'] })
       await w.call('sendKey', { key: 'next' })
-      expect(w.pressed).toEqual([{ role: 'next', repeat: 1 }])
+      expect(w.invoked).toHaveLength(1)
       expect(w.performed).toEqual([])
     })
 
@@ -313,5 +311,56 @@ describe('mediaKeysRedirect (planning#1315)', () => {
       const w = world({ bound: ['up'], native: null, features: ['media-player-next'] })
       expect(result(await w.call('listKeys'))).toEqual(['up'])
     })
+  })
+})
+
+describe('media-player.sendKey and remote.sendCommand resolve a role the same way (planning#1340)', () => {
+  it('an override: both run the SAME binding, even when the native key and an own method exist', async () => {
+    const viaKey = world({ bound: ['play'], native: ['play'] })
+    const viaRemote = world({ bound: ['play'], native: ['play'] })
+    expect(result(await viaKey.call('sendKey', { key: 'play' }))).toMatchObject({ status: 'sent' })
+    expect(await viaRemote.remote.sendCommand({ deviceId: TV, role: 'play', repeat: 1 })).toEqual({
+      status: 'sent',
+      sends: 1,
+    })
+    expect(viaKey.invoked).toEqual(viaRemote.invoked)
+    expect(viaKey.invoked[0]).toMatchObject({ cap: 'ir-transmitter' })
+    expect(viaKey.performed).toEqual([])
+  })
+
+  it('a native key: sendKey leaves it to the driver, the remote asks the driver for it', async () => {
+    const viaKey = world({ native: ['home'] })
+    const viaRemote = world({ native: ['home'] })
+    expect(result(await viaKey.call('sendKey', { key: 'home' }))).toBe('not-redirected')
+    expect(await viaRemote.remote.sendCommand({ deviceId: TV, role: 'home', repeat: 1 })).toEqual({
+      status: 'sent',
+      sends: 1,
+    })
+    expect(viaRemote.invoked).toEqual([
+      { deviceId: TV, cap: 'media-player', method: 'sendKey', args: { key: 'home', repeat: 1 } },
+    ])
+    expect(viaKey.invoked).toEqual([])
+  })
+
+  it('an own method: both perform the same call on the player', async () => {
+    const viaKey = world({ native: [], reading: { state: 'playing', isMuted: null } })
+    const viaRemote = world({ native: [], reading: { state: 'playing', isMuted: null } })
+    await viaKey.call('sendKey', { key: 'play_pause' })
+    await viaRemote.remote.sendCommand({ deviceId: TV, role: 'play_pause', repeat: 1 })
+    expect(viaKey.performed).toEqual([{ method: 'pause' }])
+    expect(viaRemote.performed).toEqual(viaKey.performed)
+  })
+
+  it('absent: both refuse and neither presses anything', async () => {
+    const viaKey = world({ native: ['home'] })
+    const viaRemote = world({ native: ['home'] })
+    expect(result(await viaKey.call('sendKey', { key: 'guide' }))).toMatchObject({
+      status: 'refused',
+      reason: 'unsupported-key',
+    })
+    expect(
+      await viaRemote.remote.sendCommand({ deviceId: TV, role: 'guide', repeat: 1 }),
+    ).toMatchObject({ status: 'refused', reason: 'unbound-role' })
+    expect([...viaKey.invoked, ...viaRemote.invoked, ...viaKey.performed]).toEqual([])
   })
 })
