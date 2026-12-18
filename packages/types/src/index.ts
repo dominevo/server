@@ -1161,6 +1161,7 @@ export * from './automation/draft/index.js'
 export * from './cap-call-context.js'
 // ── Capability definitions (Zod-schema-first) ──────────────────
 export * from './capabilities/index.js'
+export * from './live-hls/live-hls-protocol.js'
 export * from './watch-live/watch-live-protocol.js'
 export * from './watch-live/watch-talk-protocol.js'
 export * from './running-state/defaults.js'

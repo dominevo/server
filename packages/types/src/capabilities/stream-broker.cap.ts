@@ -314,6 +314,36 @@ export const JpegRelayOfferReplySchema = z.discriminatedUnion('status', [
 ])
 export type JpegRelayOfferReply = z.infer<typeof JpegRelayOfferReplySchema>
 
+/** What `ctx.nodeStreams` calls the purpose of an LL-HLS relay session (planning#1359). */
+export const HLS_RELAY_PURPOSE = 'hls-relay'
+
+/**
+ * Why a node cannot produce a relayed HLS stream: the JPEG relay's vocabulary plus
+ * `not-implemented`, which a provider answers until the producer lands (planning#1359 P4).
+ */
+export const HLS_RELAY_REFUSAL_REASONS = [...JPEG_RELAY_REFUSAL_REASONS, 'not-implemented'] as const
+export const HlsRelayRefusalReasonSchema = z.enum(HLS_RELAY_REFUSAL_REASONS)
+export type HlsRelayRefusalReason = z.infer<typeof HlsRelayRefusalReasonSchema>
+
+/** One HLS stream the hub wants a node to remux and relay (the key of the node's HLS child). */
+export const HlsRelayOfferInputSchema = z.object({
+  deviceId: z.number().int().positive(),
+  profile: CamProfileSchema,
+  /** Only an explicit live ask may wake a sleeping battery camera. */
+  liveIntent: z.boolean(),
+})
+export type HlsRelayOfferInput = z.infer<typeof HlsRelayOfferInputSchema>
+
+export const HlsRelayOfferReplySchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('offer'), offer: NodeStreamOfferSchema }),
+  z.object({
+    status: z.literal('refused'),
+    reason: HlsRelayRefusalReasonSchema,
+    detail: z.string(),
+  }),
+])
+export type HlsRelayOfferReply = z.infer<typeof HlsRelayOfferReplySchema>
+
 export const PlaceholderReasonSchema = z.enum([
   'reconnecting',
   'sleeping',
@@ -869,6 +899,17 @@ export const streamBrokerCapability = {
      * a frame the link has not drained is dropped, never queued.
      */
     offerJpegRelay: method(JpegRelayOfferInputSchema, JpegRelayOfferReplySchema, {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
+    /**
+     * The node that holds a camera's source remuxes it to LL-HLS (video copied, parts cut) and
+     * OFFERS the units to the hub as a node stream (D1172), so a camera on an agent is served by
+     * the hub's HLS plane and never answered `remote`. Same shape as `offerJpegRelay`: the
+     * refusal is the reply, named. A provider answers the typed `not-implemented` refusal until
+     * the producer lands (planning#1359 P4), so a caller already handles the cross-node refusal.
+     */
+    offerHlsRelay: method(HlsRelayOfferInputSchema, HlsRelayOfferReplySchema, {
       kind: 'mutation',
       auth: 'admin',
     }),

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The live-view exchange names the rule's live transport (webrtc or hls) and, for hls, the session path and profile; the WebRTC embed stays as the fallback
+
 ## [0.1.77] - 2026-12-18
 
 ### Changed

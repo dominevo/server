@@ -10,6 +10,8 @@
  * (every lookup answers `unknown`). Entries live 24 h, because a notification is re-opened from
  * the Notification Center hours later, and the oldest goes first past {@link DELIVERY_INDEX_MAX}.
  */
+import type { CamProfile, NcLiveTransport } from '@dominevo/types'
+
 export const DELIVERY_INDEX_TTL_MS = 24 * 3600_000
 export const DELIVERY_INDEX_MAX = 2000
 
@@ -54,6 +56,10 @@ export interface DeliveryRecord {
    * sent to. Absent = none.
    */
   readonly actionCodes?: readonly string[]
+  /** The rule's live transport (planning#1359). Absent = webrtc. */
+  readonly liveTransport?: NcLiveTransport
+  /** The stream an `hls` live view is cut from. Absent = the default live profile. */
+  readonly liveProfile?: CamProfile
 }
 
 /** Why a lookup refused; each is typed on the wire and in the log. */
@@ -93,6 +99,15 @@ export function deliveryMediaPaths(
   })
 }
 
+function liveFieldsOf(
+  record: DeliveryRecord,
+): Pick<DeliveryRecord, 'liveTransport' | 'liveProfile'> {
+  return {
+    ...(record.liveTransport !== undefined ? { liveTransport: record.liveTransport } : {}),
+    ...(record.liveProfile !== undefined ? { liveProfile: record.liveProfile } : {}),
+  }
+}
+
 export class NcDeliveryIndex {
   private readonly entries = new Map<string, Held>()
   /** Ids that were held and are gone, so a late lookup says `expired` and not `unknown`. */
@@ -117,6 +132,9 @@ export class NcDeliveryIndex {
               actionCodes: [
                 ...new Set([...(earlier.record.actionCodes ?? []), ...(record.actionCodes ?? [])]),
               ],
+              // The controls reference registers the same delivery with no live fields: it must
+              // not erase the transport the live reference froze.
+              ...liveFieldsOf(record.liveTransport === undefined ? earlier.record : record),
             },
       owners: new Set([...(earlier?.owners ?? []), record.ownerUserId]),
       registeredAt: earlier?.registeredAt ?? at,

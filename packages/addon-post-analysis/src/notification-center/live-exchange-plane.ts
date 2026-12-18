@@ -3,7 +3,9 @@
  * device credential (planning#1285 S3). It replaces the one-shot signed exchange link: the
  * delivery index says who the delivery was addressed to and which camera it is about, and the
  * exchange answers the same JSON the signed route did (`embedUrl`, `shareToken`, `expiresAt`,
- * `hubBase`, `deviceId`).
+ * `hubBase`, `deviceId`). It also names the rule's live transport (planning#1359): `liveTransport`
+ * (`webrtc` | `hls`) and, for `hls` only, `hls: {sessionPath, profile}`; `embedUrl` is kept either way
+ * as the fallback.
  *
  * The hub's gate has already answered the typed 401 (`revoked` | `rotated` | `expired` |
  * `scope`); this adds `no-caller` 401, `not-owner` answered 404 `unknown`, `unknown` 404, `expired` 410 (the
@@ -12,11 +14,13 @@
  * precondition or a missing public endpoint. A refusal is logged with the camera as `deviceId`.
  * Unlike the grant it replaces it is not one-shot: the phone may reopen the view in the window.
  */
-import type {
-  DataPlaneHandler,
-  IScopedLogger,
-  LiveViewMintInput,
-  LiveViewMintResult,
+import {
+  LIVE_HLS_DEFAULT_PROFILE,
+  liveHlsSessionPath,
+  type DataPlaneHandler,
+  type IScopedLogger,
+  type LiveViewMintInput,
+  type LiveViewMintResult,
 } from '@dominevo/types'
 import type { NcDeliveryIndex } from './delivery-index.js'
 import { answerJson, callerOfRequest, segmentsOf } from './delivery-media-plane.js'
@@ -137,8 +141,19 @@ function exchangeHandler(mode: 'live' | 'controls', deps: NcExchangeDeps): DataP
           deviceId: cameraId,
         })
       }
+      const liveTransport = found.record.liveTransport ?? 'webrtc'
       answerJson(res, 200, {
+        // Always kept, hls or not: a refused HLS session falls back to the WebRTC embed.
         embedUrl: buildLiveEmbedUrl(base, cameraId),
+        liveTransport,
+        ...(liveTransport === 'hls'
+          ? {
+              hls: {
+                sessionPath: liveHlsSessionPath(cameraId),
+                profile: found.record.liveProfile ?? LIVE_HLS_DEFAULT_PROFILE,
+              },
+            }
+          : {}),
         shareToken: minted.shareToken,
         expiresAt: minted.expiresAt,
         hubBase: base,

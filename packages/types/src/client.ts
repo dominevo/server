@@ -231,6 +231,22 @@ export {
   resolveContainerPrimaryChild,
 } from './index.js'
 export {
+  LIVE_HLS_BROKER_ADDON_ID,
+  LIVE_HLS_DEFAULT_PROFILE,
+  LIVE_HLS_KEEPALIVE_MS,
+  LIVE_HLS_MEDIA_PLANE_PREFIX,
+  LIVE_HLS_PART_TARGET_MS,
+  LIVE_HLS_PLANE_PREFIX,
+  LiveHlsIntentSchema,
+  LiveHlsRefusalReasonSchema,
+  LiveHlsRefusalSchema,
+  LiveHlsSessionRequestSchema,
+  LiveHlsSessionSchema,
+  liveHlsSessionPath,
+  parseLiveHlsMediaPath,
+  parseLiveHlsSessionPath,
+} from './live-hls/live-hls-protocol.js'
+export {
   WATCH_LIVE_DEFAULT_FPS,
   WATCH_LIVE_DEFAULT_WIDTH,
   WATCH_LIVE_FPS_PRESETS,

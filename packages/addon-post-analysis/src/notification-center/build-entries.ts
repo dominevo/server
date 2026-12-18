@@ -51,6 +51,8 @@ export type NcMediaPolicyFields = Pick<
   | 'mediaClip'
   | 'mediaAudio'
   | 'mediaLive'
+  | 'mediaLiveTransport'
+  | 'mediaLiveProfile'
   | 'mediaDevices'
   | 'mediaClipPreRollSec'
   | 'mediaClipSpeed'
@@ -96,6 +98,9 @@ export function mediaPolicyFields(
     ...(media.clip === true ? { mediaClip: true } : {}),
     ...(media.audio === true ? { mediaAudio: true } : {}),
     ...(media.live === true ? { mediaLive: true } : {}),
+    // Absent = webrtc / the default profile: only an explicit choice is frozen on the row.
+    ...(media.liveTransport !== undefined ? { mediaLiveTransport: media.liveTransport } : {}),
+    ...(media.liveProfile !== undefined ? { mediaLiveProfile: media.liveProfile } : {}),
     // Absent = on: an old rule (and an old outbox row) shows the linked devices too.
     ...(media.devices === false ? { mediaDevices: false } : {}),
     ...(media.clipPreRollSec !== undefined ? { mediaClipPreRollSec: media.clipPreRollSec } : {}),

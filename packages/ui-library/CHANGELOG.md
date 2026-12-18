@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The sensor card draws its last day as a soft floor behind the value, in the scene's colour; climate and weather cards no longer show a footer trend
+- Generated system hooks include the stream broker's offerHlsRelay method
 
 ## [0.1.81] - 2026-12-18
 

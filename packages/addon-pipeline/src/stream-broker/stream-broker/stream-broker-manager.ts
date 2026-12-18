@@ -59,6 +59,8 @@ import {
   type HwAccelCache,
   isEvent,
   type JpegRelayOfferInput,
+  type HlsRelayOfferInput,
+  type HlsRelayOfferReply,
   type JpegRelayOfferReply,
   makeProfileBrokerId,
   makeSourceBrokerId,
@@ -1870,6 +1872,18 @@ export class StreamBrokerManager {
       release: (pipelineKey) => this.releaseEgressTranscode({ pipelineKey }),
     })
     return this.jpegRelayOfferer.offer(input)
+  }
+
+  /**
+   * Cap method: offer the hub this node's LL-HLS remux of a camera as a node stream. The producer
+   * lands in planning#1359 P4; until then the refusal is typed, never an absent method.
+   */
+  async offerHlsRelay(input: HlsRelayOfferInput): Promise<HlsRelayOfferReply> {
+    this.logger.info('hls relay refused: not implemented', {
+      tags: { deviceId: input.deviceId },
+      meta: { profile: input.profile },
+    })
+    return { status: 'refused', reason: 'not-implemented', detail: 'hls relay producer pending' }
   }
 
   /** In-process: the `jpeg` data plane's lease takes a reference here. */

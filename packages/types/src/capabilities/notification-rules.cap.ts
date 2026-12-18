@@ -1509,6 +1509,10 @@ export const NcLiveOmittedReasonSchema = z.enum([
 ])
 export type NcLiveOmittedReason = z.infer<typeof NcLiveOmittedReasonSchema>
 
+/** How a notification's live view is carried (planning#1359). Absent on a rule = `webrtc`. */
+export const NcLiveTransportSchema = z.enum(['webrtc', 'hls'])
+export type NcLiveTransport = z.infer<typeof NcLiveTransportSchema>
+
 export const NcMediaPolicySchema = z.object({
   /**
    * The picture — see {@link NcMediaImageSchema}. Absent on a rule nobody has
@@ -1569,6 +1573,18 @@ export const NcMediaPolicySchema = z.object({
    * attempt records why (`liveOmitted`).
    */
   live: z.boolean().optional(),
+  /**
+   * How the live view above is carried (planning#1359). `webrtc` is the embed page the push has
+   * always opened; `hls` asks the phone for an LL-HLS stream from the hub's broker. Absent =
+   * `webrtc`. Only meaningful with `live`. A refused HLS session falls back to the WebRTC embed,
+   * which the exchange answer always keeps (`embedUrl`).
+   */
+  liveTransport: NcLiveTransportSchema.optional(),
+  /**
+   * The stream profile an HLS live view is cut from. Absent = `LIVE_HLS_DEFAULT_PROFILE`
+   * (`low`, what the live embed resolves to on a phone). Ignored for `webrtc`.
+   */
+  liveProfile: CamProfileSchema.optional(),
   /**
    * Also give the recipient the camera's LINKED DEVICES (its camera controls) in the
    * notification view: a `controls/<camera>/<delivery>` reference the app exchanges for a

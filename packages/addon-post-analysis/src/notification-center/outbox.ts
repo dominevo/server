@@ -33,9 +33,11 @@
 import type { NcOutboxLockPrincipal } from './lock-principal-vars.js'
 import {
   type AlertEpisodeAction,
+  type CamProfile,
   type IScopedLogger,
   type NcConfirmExpect,
   type NcLiveOmittedReason,
+  type NcLiveTransport,
   type NcMediaImage,
   type NcSystemEventKind,
   RECORD_QUERY_MAX,
@@ -412,6 +414,10 @@ export interface NcOutboxPayload {
   readonly mediaAudio?: boolean
   /** Rule asked for a live view (planning#971): the grant is minted at SEND, never frozen here. */
   readonly mediaLive?: boolean
+  /** How the live view is carried (planning#1359). Absent = webrtc. */
+  readonly mediaLiveTransport?: NcLiveTransport
+  /** The stream an HLS live view is cut from. Absent = the default live profile. */
+  readonly mediaLiveProfile?: CamProfile
   /** The rule's linked devices (`media.devices`): only an explicit `false` is frozen; absent = on. */
   readonly mediaDevices?: boolean
   /** Why the last send went without the live view the rule asked for. */
@@ -957,7 +963,10 @@ export class NcOutbox {
   /** Every id ever enqueued within the dedup horizon (incl. sent/dead). */
   private readonly knownIds = new Set<string>()
   /** Ids whose recipient-delete is in flight or done: a late send result writes nothing back. */
-  private readonly deleting = new Map<string, { id: string; deviceId: number; data: Record<string, unknown> }>()
+  private readonly deleting = new Map<
+    string,
+    { id: string; deviceId: number; data: Record<string, unknown> }
+  >()
   /** The `outbox` records kind (events.db) — every node reaches it through `ctx.records`. */
   private readonly rows: RecordKindHandle<DurableLedgerBody>
   /** The `meta` records kind (dominevo.db): the boot-reconcile watermark. */
