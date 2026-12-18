@@ -7,12 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.171] - 2026-12-18
+
 ### Changed
 
 - Notification group form: the look section (icon, colour, image) is shown only when a Dominevo app is a member, the colour is a #RRGGBB field, the image is edited through the group image methods, and look presets carry an image link imported once when picked
-
-### Changed
-
 - A package folded into the server (same addon ids) is now removed from every node at healthy boot, skipped by agent scans, refused by install/update and never re-delivered; agents can run isolated any-node builtins from the closure
 
 ## [0.1.170] - 2026-12-17

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-12-18
+
 ### Fixed
 
 - A Chromecast showing its idle screen is free: casting to it no longer fails as busy.

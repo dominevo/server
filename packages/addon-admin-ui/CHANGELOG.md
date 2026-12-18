@@ -7,12 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.134] - 2026-12-18
+
 ### Changed
 
 - The package's slow specs moved to the heavy test lane and its suite runs on worker threads; no change for operators.
-
-### Changed
-
 - Notification groups: the look section has a colour picker with swatches, presets and an image editor (upload, import by URL, crop, remove) that saves immediately once the group exists
 
 ## [0.1.133] - 2026-12-17

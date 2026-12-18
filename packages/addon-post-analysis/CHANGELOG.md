@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.73] - 2026-12-18
+
 ### Changed
 
 - The package's slow specs moved to the heavy test lane and its suite shares modules between spec files; no change for operators.

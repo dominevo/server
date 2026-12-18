@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.76] - 2026-12-18
+
 ### Changed
 
 - Config forms know an image field kind (drawn by a later release); a colour field names its ready colours swatches
