@@ -72,6 +72,14 @@ export default defineFixtures({
   area: 'lock-access',
   description: 'A lock with three users on the Access tab, and one without the cap',
   handlers: {
+    // As on a real hub: a device-native cap is declared in the registry with NO provider.
+    'capabilities.getCapability': (i: { name: string }) => ({
+      name: i.name,
+      mode: 'singleton',
+      providers: [],
+      activeProvider: null,
+      disabledProviders: [],
+    }),
     'deviceManager.listAll': (i: { addonId?: string }) => [
       ...(base('deviceManager.listAll')(i) as unknown[]),
       ...LOCKS,
