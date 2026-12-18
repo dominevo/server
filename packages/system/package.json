@@ -390,6 +390,47 @@
         ]
       },
       {
+        "id": "provider-personal-devices",
+        "integrationRole": "devices",
+        "category": "providers",
+        "name": "Personal devices",
+        "description": "Phones, tablets, e-readers and watches that the Dominevo app registers as their signed-in user and reports position, battery and network for",
+        "entry": "./dist/builtins/personal-devices/index.js",
+        "icon": "assets/personal-devices/icon.svg",
+        "color": "#0f3d5e",
+        "protected": true,
+        "execution": {
+          "placement": "hub-only",
+          "isolate": true
+        },
+        "capabilities": [
+          {
+            "name": "device-provider"
+          },
+          {
+            "name": "personal-device-app"
+          },
+          {
+            "name": "device-removal-hook"
+          },
+          {
+            "name": "doorbell-call"
+          },
+          {
+            "name": "integration-instances"
+          },
+          {
+            "name": "notification-output"
+          },
+          {
+            "name": "notification-buckets"
+          },
+          {
+            "name": "addon-routes"
+          }
+        ]
+      },
+      {
         "id": "lock-guest-access",
         "category": "system",
         "name": "Lock Guest Access",

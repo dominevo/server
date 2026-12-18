@@ -1,4 +1,4 @@
-export { PersonalDevicesProviderAddon } from './addon.js'
+export { PersonalDevicesProviderAddon } from './personal-devices.addon.js'
 export { PersonalDevice, roleOfKind } from './devices/personal-device.js'
 export { PersonalReadingDevice } from './devices/personal-reading-device.js'
 export { personalDeviceSchema, personalReadingSchema, PERSONAL_READING_KINDS } from './config.js'

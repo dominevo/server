@@ -15,15 +15,15 @@ import {
  */
 
 const TITLE: Phrase = {
-  key: 'provider-personal-devices:call.doorbellTitle',
+  key: 'server:personalDevicesAddon.call.doorbellTitle',
   en: 'Doorbell',
 }
 const PRESS_BODY: Phrase = {
-  key: 'provider-personal-devices:call.pressBody',
+  key: 'server:personalDevicesAddon.call.pressBody',
   en: 'Someone is at the door',
 }
 const MISSED_BODY: Phrase = {
-  key: 'provider-personal-devices:call.missedBody',
+  key: 'server:personalDevicesAddon.call.missedBody',
   en: 'Missed call from the doorbell',
 }
 

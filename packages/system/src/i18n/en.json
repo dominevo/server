@@ -600,5 +600,13 @@
   "notification-group.image.derived-not-original": "This is the group's current square; pick the original image to crop again",
   "server.package-folded": "Refused: {name} is folded into the server closure; nothing was installed",
   "notification-group.bad-code": "This magic code is not valid",
-  "notification-group.image-refused": "The image was not accepted ({reason}); nothing was posted"
+  "notification-group.image-refused": "The image was not accepted ({reason}); nothing was posted",
+  "manifest.provider-personal-devices.name": "Personal devices",
+  "manifest.provider-personal-devices.description": "Phones, tablets, e-readers and watches that the Dominevo app registers as their signed-in user and reports position, battery and network for",
+  "personalDevicesAddon.call.doorbellTitle": "Doorbell",
+  "personalDevicesAddon.call.pressBody": "Someone is at the door",
+  "personalDevicesAddon.call.missedBody": "Missed call from the doorbell",
+  "personalDevicesAddon.bucket-form.title": "Bucket",
+  "personalDevicesAddon.bucket-form.glyph": "Icon",
+  "personalDevicesAddon.bucket-form.color": "Colour"
 }

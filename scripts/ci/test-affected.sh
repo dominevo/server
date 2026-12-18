@@ -148,7 +148,6 @@ const LIGHT_WEIGHTS = {
   'dominevo': 71,
   '@dominevo/addon-export-alexa': 69,
   '@dominevo/addon-provider-homematic': 65,
-  '@dominevo/addon-provider-personal-devices': 62,
   '@dominevo/addon-export-hap': 55,
   '@dominevo/addon-provider-dreame': 52,
   '@dominevo/addon-provider-unifi': 50,

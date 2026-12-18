@@ -600,5 +600,13 @@
   "notification-group.image.derived-not-original": "Questo è il quadrato attuale del gruppo: scegli l'immagine originale da ritagliare di nuovo",
   "server.package-folded": "Rifiutato: {name} è incluso nella chiusura del server; nulla è stato installato",
   "notification-group.bad-code": "Questo codice magico non è valido",
-  "notification-group.image-refused": "L'immagine non è stata accettata ({reason}): non è stato inviato nulla"
+  "notification-group.image-refused": "L'immagine non è stata accettata ({reason}): non è stato inviato nulla",
+  "manifest.provider-personal-devices.name": "Dispositivi personali",
+  "manifest.provider-personal-devices.description": "Telefoni, tablet, e-reader e orologi che l'app Dominevo registra a nome dell'utente connesso e di cui riporta posizione, batteria e rete",
+  "personalDevicesAddon.call.doorbellTitle": "Campanello",
+  "personalDevicesAddon.call.pressBody": "Qualcuno è alla porta",
+  "personalDevicesAddon.call.missedBody": "Chiamata persa dal campanello",
+  "personalDevicesAddon.bucket-form.title": "Bucket",
+  "personalDevicesAddon.bucket-form.glyph": "Icona",
+  "personalDevicesAddon.bucket-form.color": "Colore"
 }

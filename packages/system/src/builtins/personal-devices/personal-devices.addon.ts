@@ -29,7 +29,6 @@ import {
   type PersonalDeviceRegisterInput,
   personalDeviceAppCapability,
 } from '@dominevo/types'
-import { installedCatalogLookup } from '@dominevo/types/node'
 import { createBucketAssetHandler } from './buckets/bucket-asset-plane.js'
 import { BucketAssetStore } from './buckets/bucket-asset-store.js'
 import { BucketImageTickets } from './buckets/bucket-asset-tickets.js'
@@ -50,6 +49,7 @@ import { BucketService } from './buckets/bucket-service.js'
 import { BucketStore } from './buckets/bucket-store.js'
 import { externalPostOf } from './buckets/external-post.js'
 import { CallPushSender } from './call/call-push-sender.js'
+import { serverCatalogLookup } from './call/server-catalog-lookup.js'
 import { buildDoorbellCallProvider } from './call/doorbell-call-provider.js'
 import { type CallPhone, DoorbellCallService } from './call/doorbell-call-service.js'
 import { DoorbellCallSettingsStore } from './call/doorbell-call-settings.js'
@@ -631,7 +631,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       texts: () =>
         readDoorbellCallTexts({
           defaultLanguage: async () => (await this.ctx.api.system.info.query()).defaultLanguage,
-          lookup: (language) => installedCatalogLookup(language),
+          lookup: serverCatalogLookup,
         }),
       schedule: (ms, run) => {
         const timer = setTimeout(() => void run(), ms)

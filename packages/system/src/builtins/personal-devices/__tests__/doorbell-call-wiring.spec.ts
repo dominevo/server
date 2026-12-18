@@ -231,9 +231,9 @@ describe('the texts of the hub language', () => {
     })
     expect(asked).toEqual(['it'])
     expect(texts).toEqual({
-      title: 'provider-personal-devices|call.doorbellTitle',
-      pressBody: 'provider-personal-devices|call.pressBody',
-      missedBody: 'provider-personal-devices|call.missedBody',
+      title: 'server|personalDevicesAddon.call.doorbellTitle',
+      pressBody: 'server|personalDevicesAddon.call.pressBody',
+      missedBody: 'server|personalDevicesAddon.call.missedBody',
     })
   })
 

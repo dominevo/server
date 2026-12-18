@@ -60,21 +60,21 @@ export const BUCKET_FORM_SCHEMA: ConfigUISchema = {
     {
       id: 'bucket',
       title: 'Bucket',
-      titleKey: 'provider-personal-devices:bucket-form.title',
+      titleKey: 'server:personalDevicesAddon.bucket-form.title',
       columns: 1,
       fields: [
         {
           type: 'select',
           key: 'glyph',
           label: 'Icon',
-          labelKey: 'provider-personal-devices:bucket-form.glyph',
+          labelKey: 'server:personalDevicesAddon.bucket-form.glyph',
           options: BUCKET_GLYPHS.map((glyph) => ({ value: glyph, label: glyph })),
         },
         {
           type: 'color',
           key: 'color',
           label: 'Colour',
-          labelKey: 'provider-personal-devices:bucket-form.color',
+          labelKey: 'server:personalDevicesAddon.bucket-form.color',
         },
       ],
     },
