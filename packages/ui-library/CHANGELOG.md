@@ -7,14 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.80] - 2026-12-18
+
 ### Changed
 
 - Generated hooks for the notification-own-history capability and notificationBuckets.receivedBy.
 - A reading's trend tooltip names the time of the point instead of a raw timestamp, and a fan's last row of readings keeps the width of the rows above instead of stretching one trend across the card
 - Readings shown as cells on a card (a fan's temperature and humidity, a composed sensor's tiles) no longer draw a mini trend curve; tapping a reading still opens its history
-
-### Changed
-
 - A connected device card with no state yet now keeps its hero frame: a placeholder while the state loads and an unavailable card with the reason when the device reports none
 - resolveSensorDisplay takes its unit and precision from the shared resolveReadingDisplay rule (no change in output)
 

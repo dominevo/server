@@ -7,12 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.139] - 2026-12-18
+
 ### Changed
 
 - The API explorer lists the own notification history methods under Notifications
-
-### Changed
-
 - Device card translations for the unavailable hero state (en, it)
 
 ## [0.1.138] - 2026-12-18
