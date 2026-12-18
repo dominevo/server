@@ -7,7 +7,10 @@
     "moduleResolution": "bundler",
     "declaration": true,
     "paths": {
-      "@dominevo/types/device-template-catalogue": ["../types/dist/device-template-catalogue.d.ts"]
+      "@dominevo/types/device-template-catalogue": ["../types/dist/device-template-catalogue.d.ts"],
+      // @xterm/addon-serialize types import @xterm/xterm, whose typings pull lib "dom" and
+      // break the node webcrypto types; the headless typings carry the same API without it.
+      "@xterm/xterm": ["../../node_modules/@xterm/headless/typings/xterm-headless.d.ts"]
     }
   },
   "include": [
