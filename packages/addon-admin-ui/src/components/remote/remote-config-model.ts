@@ -201,7 +201,7 @@ export function applyDraft(config: RemoteEditorConfig, draft: SmartIrDraft): Rem
 // schema's own issues next to the field they name.
 // ---------------------------------------------------------------------------
 
-/** What the add / edit dialog holds. The binding is carried through untouched: this editor does not author one. */
+/** What the add / edit dialog holds. The binding is edited with the key editor (`BindingPanel`). */
 export interface SourceDraft {
   readonly kind: MediaSourceKind
   readonly name: string
@@ -250,7 +250,9 @@ function sourceOfDraft(draft: SourceDraft, id: string): RemoteSource {
     id,
     name: draft.name,
     kind: draft.kind,
-    ...(draft.kind === 'channel' && draft.number.trim() !== '' ? { number: draft.number.trim() } : {}),
+    ...(draft.kind === 'channel' && draft.number.trim() !== ''
+      ? { number: draft.number.trim() }
+      : {}),
     ...(draft.binding === null ? {} : { binding: draft.binding }),
   }
 }
@@ -316,13 +318,7 @@ export interface SourceIssues {
   readonly stepDelay: SourceIssue | null
 }
 
-const SOURCE_FIELDS: readonly SourceField[] = [
-  'id',
-  'name',
-  'number',
-  'kind',
-  'binding',
-]
+const SOURCE_FIELDS: readonly SourceField[] = ['id', 'name', 'number', 'kind', 'binding']
 
 function isSourceField(value: unknown): value is SourceField {
   return SOURCE_FIELDS.some((f) => f === value)

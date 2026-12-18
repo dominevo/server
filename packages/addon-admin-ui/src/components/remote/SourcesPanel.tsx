@@ -5,10 +5,7 @@
  */
 import { type RemoteEditorConfig } from './remote-editor-config'
 import type { RemoteSource } from '@dominevo/types'
-import {
-  REMOTE_STEP_DELAY_MAX_MS,
-  REMOTE_STEP_DELAY_MIN_MS,
-} from '@dominevo/types'
+import { REMOTE_STEP_DELAY_MAX_MS, REMOTE_STEP_DELAY_MIN_MS } from '@dominevo/types'
 import {
   Badge,
   Button,
@@ -23,21 +20,13 @@ import {
 import { ArrowDown, ArrowUp, ListVideo, Pencil, Plus, Trash2 } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import {
-  deleteSource,
-  moveSource,
-  setStepDelay,
-  sourceIssues,
-} from './remote-config-model'
-import { SourceDialog, type TransmitterOption } from './SourceDialog'
+import { deleteSource, moveSource, setStepDelay, sourceIssues } from './remote-config-model'
+import { SourceDialog } from './SourceDialog'
 import { issueText } from './source-text'
 
 export interface SourcesPanelProps {
   readonly config: RemoteEditorConfig
   readonly onChange: (update: (prev: RemoteEditorConfig) => RemoteEditorConfig) => void
-  readonly roleLabel: (role: string) => string
-  /** The `ir-transmitter` devices an infrared source may send through. */
-  readonly transmitters: readonly TransmitterOption[]
 }
 
 /** One line on what a source IS: its number, or the action it runs. */
@@ -48,12 +37,7 @@ function SourceDetail({ source }: { readonly source: RemoteSource }): ReactNode 
 
 type Editing = { readonly source: RemoteSource | null } | null
 
-export function SourcesPanel({
-  config,
-  onChange,
-  roleLabel,
-  transmitters,
-}: SourcesPanelProps): ReactNode {
+export function SourcesPanel({ config, onChange }: SourcesPanelProps): ReactNode {
   const { t } = useTranslation()
   const [editing, setEditing] = useState<Editing>(null)
   const issues = useMemo(() => sourceIssues(config), [config])
@@ -197,8 +181,6 @@ export function SourcesPanel({
           key={editing.source?.id ?? 'new'}
           config={config}
           source={editing.source}
-          roleLabel={roleLabel}
-          transmitters={transmitters}
           onClose={() => setEditing(null)}
           onSave={(next) => {
             onChange(() => next)

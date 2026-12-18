@@ -120,8 +120,8 @@ describe('RemoteHeroButton', () => {
   describe('source_select', () => {
     beforeEach(() => {
       sources = [
-        { id: 'rai-1', name: 'Rai 1', kind: 'digits', number: '1' },
-        { id: 'hdmi', name: 'HDMI 2', kind: 'sequence', steps: ['input', 'ok'] },
+        { id: 'rai-1', name: 'Rai 1', kind: 'channel', number: '1' },
+        { id: 'hdmi', name: 'HDMI 2', kind: 'input' },
       ]
     })
 

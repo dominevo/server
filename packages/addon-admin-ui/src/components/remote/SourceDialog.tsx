@@ -1,8 +1,8 @@
 /**
- * Add or edit one source of a remote: a name, a kind (channel, app, input) and,
- * for a channel, the number typed through the digit keys. How else a source is
- * reached (a binding) is carried through untouched. The dialog holds a draft;
- * the rules are the schema's, read back through `draftIssues`.
+ * Add or edit one source of a remote: a name, a kind (channel, app, input), for
+ * a channel a number, and how the provider reaches it (a binding), edited with
+ * the same panel the keys use. A channel may be number-only. The dialog holds a
+ * draft; the rules are the schema's, read back through `draftIssues`.
  */
 import { type RemoteEditorConfig } from './remote-editor-config'
 import type { MediaSourceKind, RemoteSource } from '@dominevo/types'
@@ -10,27 +10,24 @@ import { MEDIA_SOURCE_KINDS } from '@dominevo/types'
 import { Button, FormField, Input, ItemFormDialog, Select } from '@dominevo/ui-library'
 import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useDeviceManagerListDeviceIdsByCaps } from '@dominevo/ui-library'
+import { useAutomationDevices } from '../../pages/build/automation/automation-data'
+import { BindingPanel } from './BindingPanel'
 import {
   BLANK_SOURCE_DRAFT,
   draftIssues,
+  type BindableRole,
   draftOfSource,
+  IR_CAP,
   type SourceDraft,
   upsertSource,
 } from './remote-config-model'
 import { type SourceDialogField, issuesFor, issueText } from './source-text'
 
-/** A transmitter the operator can pick. */
-export interface TransmitterOption {
-  readonly id: number
-  readonly label: string
-}
-
 export interface SourceDialogProps {
   readonly config: RemoteEditorConfig
   /** The source being edited, or null to add one. */
   readonly source: RemoteSource | null
-  readonly roleLabel: (role: string) => string
-  readonly transmitters: readonly TransmitterOption[]
   readonly onClose: () => void
   readonly onSave: (next: RemoteEditorConfig) => void
 }
@@ -68,6 +65,21 @@ export function SourceDialog({ config, source, onClose, onSave }: SourceDialogPr
     setTouched(true)
     if (issues.length > 0) return
     onSave(upsertSource(config, draft, source?.id ?? null))
+  }
+  const devices = useAutomationDevices()
+  const transmitterIds = useDeviceManagerListDeviceIdsByCaps({
+    capNames: [IR_CAP],
+  })
+  const transmitters = useMemo(() => {
+    const ids = new Set(transmitterIds.data ?? [])
+    return devices.filter((d) => ids.has(d.id))
+  }, [devices, transmitterIds.data])
+  // The key editor's role: the source itself (a custom, named one, so a library suggestion matches by name).
+  const role: BindableRole = {
+    role: `source:${source?.id ?? 'new'}`,
+    name: draft.name,
+    custom: true,
+    inLayout: true,
   }
 
   return (
@@ -124,6 +136,22 @@ export function SourceDialog({ config, source, onClose, onSave }: SourceDialogPr
             <Errors lines={lines('number')} />
           </>
         )}
+        <BindingPanel
+          role={role}
+          roles={[role]}
+          name={draft.name === '' ? t('remote.sources.dialog.binding') : draft.name}
+          config={config}
+          binding={draft.binding ?? undefined}
+          devices={devices}
+          transmitters={transmitters}
+          plain
+          testable={false}
+          testResult={null}
+          onBind={(action) => patch({ binding: { action } })}
+          onUseBinding={(binding) => patch({ binding })}
+          onClear={() => patch({ binding: null })}
+        />
+        <Errors lines={lines('binding')} />
       </div>
     </ItemFormDialog>
   )

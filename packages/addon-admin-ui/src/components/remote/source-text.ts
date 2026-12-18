@@ -7,11 +7,13 @@ import type { TFunction } from 'i18next'
 import type { SourceIssue } from './remote-config-model'
 
 export function issueText(issue: SourceIssue, t: TFunction): string {
-  return t(`remote.sources.error.${issue.field}.${issue.code}`, { defaultValue: issue.message })
+  return t(`remote.sources.error.${issue.field}.${issue.code}`, {
+    defaultValue: issue.message,
+  })
 }
 
 /** The fields the dialog shows issues under. */
-export type SourceDialogField = 'name' | 'number'
+export type SourceDialogField = 'name' | 'number' | 'binding'
 
 /** The issues for one field of the dialog. */
 export function issuesFor(
@@ -19,6 +21,6 @@ export function issuesFor(
   field: SourceDialogField,
 ): readonly SourceIssue[] {
   return issues.filter((i) =>
-    field === 'name' ? i.field === 'name' || i.field === 'id' : i.field === 'number' || i.field === 'binding',
+    field === 'name' ? i.field === 'name' || i.field === 'id' : i.field === field,
   )
 }

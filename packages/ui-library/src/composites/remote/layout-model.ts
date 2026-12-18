@@ -246,13 +246,35 @@ export function setButtonFace(
   const icon = face.icon === undefined ? button.icon : (face.icon ?? undefined)
   const rawLabel = face.label === undefined ? button.label : (face.label ?? undefined)
   const label = rawLabel === undefined || rawLabel.trim() === '' ? undefined : rawLabel
-  const { icon: _icon, label: _label, ...kept } = button
+  const { icon: _icon, label: _label, sourceId: _sourceId, ...kept } = button
+  const role = face.role ?? button.role
   const next: RemoteLayoutButton = {
     ...kept,
-    role: face.role ?? button.role,
+    role,
+    // A source reference only means something on the source key.
+    ...(role === 'source_select' && button.sourceId !== undefined
+      ? { sourceId: button.sourceId }
+      : {}),
     ...(icon === undefined ? {} : { icon }),
     ...(label === undefined ? {} : { label }),
   }
+  return ok({
+    ...grid,
+    buttons: grid.buttons.map((b) => (b.id === id ? next : b)),
+  })
+}
+
+/** Bind a `source_select` key to one declared source, or `null` to make it the picker again. */
+export function setButtonSource(
+  grid: RemoteLayoutPayload,
+  id: string,
+  sourceId: string | null,
+): LayoutResult {
+  const button = find(grid, id)
+  if (button === undefined) return refused('unknown-button')
+  if (button.role !== 'source_select') return ok(grid)
+  const { sourceId: _previous, ...kept } = button
+  const next: RemoteLayoutButton = sourceId === null ? kept : { ...kept, sourceId }
   return ok({
     ...grid,
     buttons: grid.buttons.map((b) => (b.id === id ? next : b)),

@@ -4,6 +4,8 @@
  * opens a picker of the declared sources — Channels (number and name) and
  * Inputs (sequences and infrared codes) — and a pick runs `remote.selectSource` through
  * `sendMediaCommand`. A remote that declares no source draws NOTHING here.
+ * A key that names one source (`button.sourceId`) is that source's own key: a
+ * tap selects it, no picker; a source the player no longer declares draws nothing.
  */
 import type { RemoteLayoutButton, RemoteSource, RemoteRefusalReason } from '@dominevo/types'
 import { Tv } from 'lucide-react'
@@ -55,7 +57,15 @@ export function SourceSelectKey({
   const [open, setOpen] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   if (sources.length === 0) return null
-  const label = current === '' ? t('remote.sourceSelect.label', 'Sources') : current
+  const pinned =
+    button.sourceId === undefined ? undefined : sources.find((s) => s.id === button.sourceId)
+  if (button.sourceId !== undefined && pinned === undefined) return null
+  const label =
+    pinned !== undefined
+      ? (button.label ?? pinned.name)
+      : current === ''
+        ? t('remote.sourceSelect.label', 'Sources')
+        : current
   const channels = sources.filter((s) => s.kind === 'channel')
   const inputs = sources.filter((s) => s.kind !== 'channel')
 
@@ -105,33 +115,48 @@ export function SourceSelectKey({
         style={placement}
         onClick={() => {
           setFailure(null)
-          setOpen(true)
+          if (pinned === undefined) {
+            setOpen(true)
+            return
+          }
+          void pick(pinned)
         }}
       >
         <Tv className="h-4 w-4 shrink-0" aria-hidden />
         <span className="min-w-0 truncate text-xs">{label}</span>
       </Button>
-      {open && (
-        <Dialog open onOpenChange={(next) => !next && setOpen(false)}>
+      {(open || (pinned !== undefined && failure !== null)) && (
+        <Dialog
+          open
+          onOpenChange={(next) => {
+            if (next) return
+            setOpen(false)
+            setFailure(null)
+          }}
+        >
           <DialogContent width="sm" placement="sheet-on-mobile" scroll="body">
             <DialogHeader>
               <DialogTitle>{t('remote.sourceSelect.title', 'Select source')}</DialogTitle>
             </DialogHeader>
             <DialogBody className="space-y-3" data-testid="source-picker">
-              <SourceGroup
-                title={t('remote.sourceSelect.channels', 'Channels')}
-                sources={channels}
-                current={current}
-                busy={send.isPending}
-                onPick={(s) => void pick(s)}
-              />
-              <SourceGroup
-                title={t('remote.sourceSelect.inputs', 'Inputs')}
-                sources={inputs}
-                current={current}
-                busy={send.isPending}
-                onPick={(s) => void pick(s)}
-              />
+              {pinned === undefined && (
+                <>
+                  <SourceGroup
+                    title={t('remote.sourceSelect.channels', 'Channels')}
+                    sources={channels}
+                    current={current}
+                    busy={send.isPending}
+                    onPick={(s) => void pick(s)}
+                  />
+                  <SourceGroup
+                    title={t('remote.sourceSelect.inputs', 'Inputs')}
+                    sources={inputs}
+                    current={current}
+                    busy={send.isPending}
+                    onPick={(s) => void pick(s)}
+                  />
+                </>
+              )}
               {failure !== null && (
                 <p role="alert" className="text-xs text-danger" data-testid="source-picker-failure">
                   {failure}

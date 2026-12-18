@@ -43,6 +43,7 @@ export {
   rowWeightsOf,
   setButtonFace,
   setButtonLook,
+  setButtonSource,
   setGroupTitle,
   setSeparatorOptions,
   type SeparatorOptions,

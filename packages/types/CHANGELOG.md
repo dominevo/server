@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every signed-in person, and every credential minted for one, can read their own notification history, including what was sent to a group or bucket they belong to (notificationOwnHistory.getOwnHistory, moved out of notificationRules).
 - WidgetDesign schema (v1) and the viewer.widgets account namespace value for native widgets; resolveReadingDisplay, the one unit and precision rule of a reading
 - A media player has one set of sources: each is a channel, an app or an input; how it is reached stays inside the remote, and old-shape stored sources are listed as refused until re-entered
+- A remote layout source key may carry the id of one declared source (sourceId); how the source is reached stays in the command map.
 
 ## [0.1.111] - 2026-12-18
 

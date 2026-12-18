@@ -12,6 +12,7 @@ import { z } from 'zod'
 import {
   CAP_MEDIA_PLAYER,
   channelByName,
+  channelSources,
   inputPairs,
   launcherSources,
   launchTargetOf,
@@ -50,7 +51,10 @@ const SpeakerAdjustPayload = z.object({
 const VOLUME_POINTS_PER_STEP = 10
 const MutePayload = z.object({ mute: z.boolean() })
 const InputPayload = z.object({ input: z.string() })
-const LaunchPayload = z.object({ name: z.string().optional(), identifier: z.string().optional() })
+const LaunchPayload = z.object({
+  name: z.string().optional(),
+  identifier: z.string().optional(),
+})
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
@@ -268,6 +272,28 @@ async function channel(c: AdapterDirectiveContext): Promise<unknown> {
 }
 
 /**
+ * A player that publishes sources and none of them a `channel` cannot tune a
+ * number: say so instead of sending it. A player that publishes no source at all
+ * (or whose slice cannot be read) is left to resolve the number itself.
+ */
+async function declaresNoChannel(c: AdapterDirectiveContext): Promise<boolean> {
+  try {
+    const slice = await c.deps.mediaPlayerController.ctx.api.deviceState.getCapSlice.query({
+      deviceId: c.deviceId,
+      capName: CAP_MEDIA_PLAYER,
+    })
+    const status = readMediaPlayerSlice(slice)
+    return status !== null && status.sources.length > 0 && channelSources(status).length === 0
+  } catch (err: unknown) {
+    c.deps.mediaPlayerController.logger.warn(
+      'alexa media-player-controller: the channels could not be read, the player resolves the number',
+      { tags: { deviceId: c.deviceId }, meta: { error: message(err) } },
+    )
+    return false
+  }
+}
+
+/**
  * `ChangeChannel`: a channel by its number or its name. A number goes to the
  * player as it is: `playMedia` of a channel resolves it against the channels
  * the player declares and refuses one it does not. A name must be one of the
@@ -290,6 +316,16 @@ async function changeChannel(c: AdapterDirectiveContext): Promise<unknown> {
   }
   const number = ask.number?.trim() ?? ''
   if (number.length > 0) {
+    if (await declaresNoChannel(c)) {
+      deps.logger.info(
+        'alexa media-player-controller: change channel refused, no channel declared',
+        {
+          tags: { deviceId: c.deviceId },
+          meta: { number },
+        },
+      )
+      return errorEnvelope(c.header, 'INVALID_VALUE', 'the player declares no channels')
+    }
     return attempt(
       c,
       `change channel ${number}`,

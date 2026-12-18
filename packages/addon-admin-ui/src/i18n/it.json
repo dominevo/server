@@ -14609,7 +14609,10 @@
       "separatorSizeNormal": "Normale",
       "separatorHideLabel": "Nascondi l'etichetta",
       "showLegend": "Mostra l'etichetta sul tasto colorato",
-      "editorTitle": "Layout: {{name}}"
+      "editorTitle": "Layout: {{name}}",
+      "source": "Sorgente",
+      "sourceHint": "Scegli una sorgente e il tasto la seleziona con un tocco. Lascia Tutte le sorgenti per il selettore.",
+      "sourceAll": "Tutte le sorgenti (selettore)"
     },
     "roleGroup": {
       "power": "Alimentazione",
@@ -14759,13 +14762,13 @@
       "moveDown": "Sposta la sorgente giù",
       "col": {
         "name": "Sorgente",
-        "detail": "Canale o passi",
+        "detail": "Canale o comando",
         "actions": "Azioni"
       },
       "kind": {
-        "digits": "Numero di canale",
-        "sequence": "Sequenza di pulsanti",
-        "ir": "Codice infrarosso"
+        "channel": "Canale",
+        "app": "App",
+        "input": "Ingresso"
       },
       "dialog": {
         "addTitle": "Aggiungi sorgente",
@@ -14773,25 +14776,8 @@
         "kind": "Tipo",
         "name": "Nome",
         "number": "Numero di canale",
-        "numberHint": "Preme in ordine i pulsanti delle cifre del numero, quindi ogni cifra deve essere associata.",
-        "steps": "Passi",
-        "stepsHint": "Premuti in quest'ordine.",
-        "stepsEmpty": "Nessun passo.",
-        "pickStep": "Scegli un pulsante associato",
-        "addStep": "Aggiungi passo",
-        "noBound": "Associa prima un pulsante — solo i pulsanti associati possono essere un passo.",
-        "stepUp": "Sposta il passo su",
-        "stepDown": "Sposta il passo giù",
-        "stepRemove": "Rimuovi passo",
-        "transmitter": "Trasmettitore",
-        "noTransmitter": "Emettitore predefinito del telecomando",
-        "encoding": "Formato del codice",
-        "code": "Codice infrarosso",
-        "codeHint": "Impulsi e pause in microsecondi, separati da virgole o spazi (una pausa è negativa), oppure l’array incollato da un file SmartIR.",
-        "prontoHint": "La forma appresa 0000, come la fornisce il ricevitore o una libreria di codici.",
-        "carrier": "Portante (kHz)",
-        "carrierHint": "Vuoto: decide il trasmettitore; la maggior parte dei televisori usa 38.",
-        "nativeHint": "Un codice appreso dal trasmettitore, nel suo formato. Viene inviato così com'è se il trasmettitore riproduce quel formato."
+        "numberHint": "Il numero del canale. Lascialo vuoto se la sorgente si raggiunge con un comando qui sotto.",
+        "binding": "Sorgente"
       },
       "stepDelay": "Pausa tra i passi",
       "stepDelayHint": "Quanto tempo serve al televisore tra due pressioni di una sorgente.",
@@ -14804,32 +14790,13 @@
         "number": {
           "invalid_format": "Inserisci il numero di canale: da 1 a 6 cifre."
         },
-        "steps": {
-          "too_small": "Aggiungi almeno un passo.",
-          "too_big": "Una sequenza ha al massimo 16 passi."
-        },
-        "transmitterId": {
-          "too_small": "Scegli il trasmettitore attraverso cui inviare il codice.",
-          "no_emitter": "Scegli un emettitore: questo telecomando non ne ha uno predefinito."
-        },
-        "payload": {
-          "invalid_type": "Ogni tempo è un numero intero di microsecondi."
+        "binding": {
+          "custom": "Dai alla sorgente un numero di canale o un comando che la seleziona."
         }
       },
-      "encoding": {
-        "raw": "Tempi grezzi (µs)",
-        "pronto": "Pronto hex",
-        "native": "Codice nativo del dispositivo"
-      },
-      "irDetail": "Infrarosso · {{pulses}} impulsi",
-      "irDetailCarrier": "Infrarosso · {{pulses}} impulsi · {{khz}} kHz",
-      "irDetailBroken": "Infrarosso · il codice non può essere inviato",
       "refusedTitle": "Queste sorgenti salvate non si possono leggere e sono escluse. Ricreale per riaverle.",
       "refusedRow": "{{name}}: {{reason}}",
       "learn": {
-        "button": "Impara dal telecomando",
-        "pending": "In attesa della pressione di un tasto…",
-        "hint": "Punta il telecomando originale verso il trasmettitore e premi un tasto.",
         "failed": "Apprendimento non riuscito."
       }
     },

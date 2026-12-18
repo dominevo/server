@@ -44,6 +44,7 @@ import {
   setBinding,
 } from './remote-config-model'
 import { roleName as vocabRoleName } from '@dominevo/ui-library'
+import { RemoteSourcesContext } from './remote-sources-context'
 import { SmartIrImportPanel } from './SmartIrImportPanel'
 import { SourcesPanel } from './SourcesPanel'
 import { type TemplateDraft, TemplateEditorBody } from './TemplateEditorDialog'
@@ -223,23 +224,25 @@ function DialogForm({ device, saved, initial, onKeep, onClose }: FormProps): Rea
 
   if (editing !== null) {
     return (
-      <TemplateEditorBody
-        key={editing.id ?? 'new'}
-        draft={editing}
-        saving={layoutSave.saving}
-        error={layoutSave.error}
-        back={{
-          label: device.name,
-          title: t('remote.layout.editorTitle', { name: editing.name }),
-          onBack: () => setEditing(null),
-        }}
-        onSave={(next) =>
-          void layoutSave.save(next).then((saved) => {
-            if (saved) setEditing(null)
-          })
-        }
-        onClose={() => setEditing(null)}
-      />
+      <RemoteSourcesContext.Provider value={config.sources}>
+        <TemplateEditorBody
+          key={editing.id ?? 'new'}
+          draft={editing}
+          saving={layoutSave.saving}
+          error={layoutSave.error}
+          back={{
+            label: device.name,
+            title: t('remote.layout.editorTitle', { name: editing.name }),
+            onBack: () => setEditing(null),
+          }}
+          onSave={(next) =>
+            void layoutSave.save(next).then((saved) => {
+              if (saved) setEditing(null)
+            })
+          }
+          onClose={() => setEditing(null)}
+        />
+      </RemoteSourcesContext.Provider>
     )
   }
 
@@ -378,14 +381,7 @@ function DialogForm({ device, saved, initial, onKeep, onClose }: FormProps): Rea
             </Button>
           </div>
         )}
-        <SourcesPanel
-          config={config}
-          onChange={setConfig}
-          roleLabel={(role) =>
-            roles.find((r) => r.role === role)?.name ?? vocabRoleName(role, i18n.language)
-          }
-          transmitters={transmitters.map((d) => ({ id: d.id, label: deviceLabel(d) }))}
-        />
+        <SourcesPanel config={config} onChange={setConfig} />
         <section className="space-y-2">
           <h3 className="text-sm font-medium text-foreground">{t('remote.import.title')}</h3>
           <h4 className="text-xs font-medium text-foreground-muted">

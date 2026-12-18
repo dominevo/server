@@ -99,6 +99,13 @@ export const RemoteLayoutButtonSchema = z.object({
   showLegend: z.boolean().optional(),
   /** The group this button belongs to; it must lie inside that group's rectangle. */
   groupId: z.string().min(1).max(40).optional(),
+  /**
+   * A `source_select` key bound to ONE source: the id of a source the media
+   * player declares. The key then selects that source on a tap instead of
+   * opening the picker. A reference only: how the source is reached lives in
+   * the command map, never here. Absent: the key is the picker of every source.
+   */
+  sourceId: z.string().min(1).max(48).optional(),
 })
 export type RemoteLayoutButton = z.infer<typeof RemoteLayoutButtonSchema>
 

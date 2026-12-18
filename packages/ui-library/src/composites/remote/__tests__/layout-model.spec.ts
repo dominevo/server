@@ -13,6 +13,7 @@ import {
   resizeGrid,
   roleGroup,
   setButtonFace,
+  setButtonSource,
   shiftButton,
 } from '../layout-model'
 
@@ -170,5 +171,41 @@ describe('layout-model: face and helpers', () => {
     expect(roleGroup('mute')).toBe('volume')
     expect(roleGroup('digit_3')).toBe('digits')
     expect(knownRolesOfGroup('digits')).toHaveLength(10)
+  })
+})
+
+describe('a source_select key that names one source', () => {
+  const withSourceKey = (): RemoteLayoutPayload => ({
+    columns: 2,
+    rows: 1,
+    buttons: [
+      {
+        id: 'k',
+        row: 0,
+        col: 0,
+        rowSpan: 1,
+        colSpan: 1,
+        role: 'source_select',
+      },
+    ],
+  })
+
+  it('holds the source id and nothing else about how it is reached', () => {
+    const named = must(setButtonSource(withSourceKey(), 'k', 'hdmi-1'))
+    expect(named.buttons[0]?.sourceId).toBe('hdmi-1')
+    expect(RemoteLayoutPayloadSchema.safeParse(named).success).toBe(true)
+    const cleared = must(setButtonSource(named, 'k', null))
+    expect(cleared.buttons[0]).not.toHaveProperty('sourceId')
+  })
+
+  it('drops the reference when the key stops being the source key', () => {
+    const named = must(setButtonSource(withSourceKey(), 'k', 'hdmi-1'))
+    const moved = must(setButtonFace(named, 'k', { role: 'power' }))
+    expect(moved.buttons[0]).not.toHaveProperty('sourceId')
+  })
+
+  it('leaves any other key alone', () => {
+    const g = grid2x2()
+    expect(must(setButtonSource(g, g.buttons[0]?.id ?? '', 'hdmi-1'))).toEqual(g)
   })
 })

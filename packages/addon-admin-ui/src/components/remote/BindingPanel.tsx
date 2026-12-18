@@ -55,9 +55,12 @@ export interface BindingPanelProps {
   /** A complete binding (a learned or suggested code) for this key. */
   readonly onUseBinding: (binding: RemoteBinding) => void
   /** Open the IR library for this key. */
-  readonly onLibrary: () => void
+  readonly onLibrary?: () => void
   readonly onClear: () => void
-  readonly onTest: () => void
+  /** A source's panel: no key icon and no key badges (custom, not in the layout). */
+  readonly plain?: boolean
+  /** Absent where there is nothing saved to send (a source being edited). */
+  readonly onTest?: () => void
 }
 
 function DescriptionText({ description }: { readonly description: BindingDescription }): ReactNode {
@@ -153,6 +156,7 @@ export function BindingPanel({
   onUseBinding,
   onLibrary,
   onClear,
+  plain = false,
   onTest,
 }: BindingPanelProps): ReactNode {
   const { t } = useTranslation()
@@ -177,12 +181,14 @@ export function BindingPanel({
       aria-label={t('remote.panel.title', { name })}
     >
       <div className="flex flex-wrap items-center gap-2">
-        {RoleIcon !== undefined && (
+        {!plain && RoleIcon !== undefined && (
           <RoleIcon className="h-4 w-4 shrink-0 text-foreground-muted" aria-hidden />
         )}
         <h4 className="text-sm font-medium text-foreground">{name}</h4>
-        {role.custom && <Badge variant="neutral">{t('remote.bindings.custom')}</Badge>}
-        {!role.inLayout && <Badge variant="warning">{t('remote.bindings.notInLayout')}</Badge>}
+        {!plain && role.custom && <Badge variant="neutral">{t('remote.bindings.custom')}</Badge>}
+        {!plain && !role.inLayout && (
+          <Badge variant="warning">{t('remote.bindings.notInLayout')}</Badge>
+        )}
         {irTransmitter !== null && <Badge variant="info">{t('remote.bindings.infrared')}</Badge>}
         {binding === undefined && (
           <Badge variant="neutral" data-testid={`unlearned-${role.role}`}>
@@ -261,7 +267,7 @@ export function BindingPanel({
       <div className="flex flex-wrap items-center gap-1">
         {binding === undefined ? null : (
           <>
-            {irTransmitter !== null && (
+            {irTransmitter !== null && onLibrary !== undefined && (
               <Button
                 size="sm"
                 variant="outline"
@@ -281,16 +287,18 @@ export function BindingPanel({
                 {t('commands.change')}
               </Button>
             )}
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={!testable || !complete}
-              title={testable ? undefined : t('remote.bindings.saveToTest')}
-              onClick={onTest}
-              data-testid={`test-${role.role}`}
-            >
-              {t('remote.bindings.test')}
-            </Button>
+            {onTest !== undefined && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!testable || !complete}
+                title={testable ? undefined : t('remote.bindings.saveToTest')}
+                onClick={onTest}
+                data-testid={`test-${role.role}`}
+              >
+                {t('remote.bindings.test')}
+              </Button>
+            )}
             <Button
               size="sm"
               variant="ghost"
@@ -314,12 +322,14 @@ export function BindingPanel({
           {testResult}
         </p>
       )}
-      <LibraryFileInUse
-        config={config}
-        roles={roles}
-        transmitterId={config.defaultTransmitterId}
-        onChange={onLibrary}
-      />
+      {onLibrary !== undefined && (
+        <LibraryFileInUse
+          config={config}
+          roles={roles}
+          transmitterId={config.defaultTransmitterId}
+          onChange={onLibrary}
+        />
+      )}
     </aside>
   )
 }

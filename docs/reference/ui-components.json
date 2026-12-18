@@ -20759,6 +20759,13 @@
       "summary": "Shape and tone of a button — drawing only, it never moves anything."
     },
     {
+      "name": "setButtonSource",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/remote/layout-model.ts",
+      "summary": "Bind a `source_select` key to one declared source, or `null` to make it the picker again."
+    },
+    {
       "name": "setGroupPicked",
       "kind": "function",
       "area": "composites",

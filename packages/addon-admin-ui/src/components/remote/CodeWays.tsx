@@ -12,7 +12,8 @@ import { bindingOfLearned } from './ir-library-model'
 export interface CodeWaysProps {
   /** The remote's default transmitter; null until one is picked. */
   readonly transmitterId: number | null
-  readonly onLibrary: () => void
+  /** Absent: the key has no library to search (a source). */
+  readonly onLibrary?: () => void
   readonly onOther: () => void
   readonly onLearned: (binding: RemoteBinding) => void
 }
@@ -74,13 +75,15 @@ export function CodeWays({
     <div className="space-y-2" data-testid="code-ways">
       <p className="text-xs text-foreground-muted">{t('remote.panel.otherWays')}</p>
       <div className="grid gap-2 sm:grid-cols-3">
-        <Way
-          title={t('remote.ways.library')}
-          hint={t('remote.ways.libraryHint')}
-          disabled={transmitterId === null}
-          onClick={onLibrary}
-          testId="way-library"
-        />
+        {onLibrary !== undefined && (
+          <Way
+            title={t('remote.ways.library')}
+            hint={t('remote.ways.libraryHint')}
+            disabled={transmitterId === null}
+            onClick={onLibrary}
+            testId="way-library"
+          />
+        )}
         {info.data?.learn === true && (
           <Way
             title={learn.isPending ? t('remote.ways.learning') : t('remote.ways.learn')}

@@ -519,6 +519,36 @@ describe('the sources of a player: one set, kind is all the adapter reads (plann
     )
   })
 
+  it('ChangeChannel by number on a player with no channel source is a typed refusal, nothing is sent', async () => {
+    const fake = api()
+    fake.deviceState.getCapSlice.query.mockResolvedValue(
+      declaredSlice({
+        availableSources: ['HDMI 1'],
+        sources: [{ name: 'HDMI 1', kind: 'input' }],
+      }),
+    )
+    const answer = await run(
+      'Alexa.ChannelController/ChangeChannel',
+      { channel: { number: '25' } },
+      fake,
+    )
+    expect(answer.event.header.name).toBe('ErrorResponse')
+    expect(answer.event.payload.type).toBe('INVALID_VALUE')
+    expect(fake.mediaPlayer.playMedia.mutate).not.toHaveBeenCalled()
+  })
+
+  it('ChangeChannel by number is an error, not a success, when the player refuses it', async () => {
+    const fake = api()
+    fake.deviceState.getCapSlice.query.mockResolvedValue(declaredSlice())
+    fake.mediaPlayer.playMedia.mutate.mockRejectedValue(new Error('undeclared-channel'))
+    const answer = await run(
+      'Alexa.ChannelController/ChangeChannel',
+      { channel: { number: '999' } },
+      fake,
+    )
+    expect(answer.event.header.name).toBe('ErrorResponse')
+  })
+
   it('ChangeChannel by name selects the published channel source', async () => {
     const fake = api()
     fake.deviceState.getCapSlice.query.mockResolvedValue(declaredSlice())
@@ -647,7 +677,13 @@ describe('Alexa.Launcher for app sources (planning#1166)', () => {
     const d = directive('Alexa.Launcher/LaunchTarget', { name: 'Netflix', identifier: 'x' }, fake)
     const answer = (await handleMediaPlayerDirective({
       ...d,
-      deps: { ...d.deps, mediaPlayerController: { ctx: d.deps.mediaPlayerController.ctx, logger } },
+      deps: {
+        ...d.deps,
+        mediaPlayerController: {
+          ctx: d.deps.mediaPlayerController.ctx,
+          logger,
+        },
+      },
     })) as Answer
     expect(answer.event.payload.type).toBe('INVALID_VALUE')
     expect(fake.mediaPlayer.selectSource.mutate).not.toHaveBeenCalled()

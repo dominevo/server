@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The API explorer lists the own notification history methods under Notifications
 - Device card translations for the unavailable hero state (en, it)
 - A media player has one set of sources: each is a channel, an app or an input; how it is reached stays inside the remote, and old-shape stored sources are listed as refused until re-entered
+- A media player's source is edited with the same command editor as the remote keys (including infrared learning); a channel may be just a number, and a remote key can be bound to one source.
 
 ## [0.1.138] - 2026-12-18
 

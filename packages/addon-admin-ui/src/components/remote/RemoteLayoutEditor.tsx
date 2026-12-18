@@ -63,6 +63,7 @@ import {
   resizeGrid,
   ROLE_GROUP_ORDER,
   setButtonFace,
+  setButtonSource,
   setButtonLook,
   setGroupTitle,
   setSeparatorOptions,
@@ -70,6 +71,7 @@ import {
   RemoteGrid,
   roleName,
 } from '@dominevo/ui-library'
+import { useDeclaredSources } from './remote-sources-context'
 import { useGridDrag } from './useGridDrag'
 
 const CUSTOM_CHOICE = '__custom__'
@@ -262,6 +264,7 @@ function ButtonInspector({ grid, buttonId, apply, onRemove }: InspectorProps): R
   const button = grid.buttons.find((b) => b.id === buttonId)
   const customKey = button === undefined ? null : customKeyOfRole(button.role)
   const [customDraft, setCustomDraft] = useState<string | null>(null)
+  const sources = useDeclaredSources()
   if (button === undefined) return null
   const custom = isCustomRole(button.role) || customDraft !== null
   const keyText = customDraft ?? customKey ?? ''
@@ -314,6 +317,21 @@ function ButtonInspector({ grid, buttonId, apply, onRemove }: InspectorProps): R
                 apply(setButtonFace(grid, button.id, { role: customRole(next) }))
               }
             }}
+          />
+        </FormField>
+      )}
+      {button.role === 'source_select' && sources.length > 0 && (
+        <FormField label={t('remote.layout.source')} description={t('remote.layout.sourceHint')}>
+          <Select
+            value={button.sourceId ?? ''}
+            options={[
+              { value: '', label: t('remote.layout.sourceAll') },
+              ...sources.map((s) => ({ value: s.id, label: s.name })),
+            ]}
+            onChange={(e) =>
+              apply(setButtonSource(grid, button.id, e.target.value === '' ? null : e.target.value))
+            }
+            data-testid="remote-source"
           />
         </FormField>
       )}
@@ -394,7 +412,11 @@ function ButtonInspector({ grid, buttonId, apply, onRemove }: InspectorProps): R
           <Checkbox
             checked={button.showLegend === true}
             onChange={(e) =>
-              apply(setButtonLook(grid, button.id, { showLegend: e.target.checked }))
+              apply(
+                setButtonLook(grid, button.id, {
+                  showLegend: e.target.checked,
+                }),
+              )
             }
             data-testid="remote-show-legend"
           />
