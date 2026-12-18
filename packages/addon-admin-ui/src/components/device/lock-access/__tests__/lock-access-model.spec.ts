@@ -34,7 +34,6 @@ describe('Access tab visibility', () => {
     }
   })
 })
-})
 
 describe('PIN validation', () => {
   it('uses the same pattern as the cap schema', () => {
