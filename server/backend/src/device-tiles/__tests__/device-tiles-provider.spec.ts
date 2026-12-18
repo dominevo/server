@@ -160,6 +160,7 @@ function world(opts: Opts = {}) {
     getDeviceStatusAggregate: async () => ({}),
   }
   const deviceList: DeviceListPort = {
+    listLocationIcons: async () => [{ locationKey: 'yard', icon: 'tree-pine' }],
     listAll: async () => [
       {
         id: CAMERA,
@@ -478,7 +479,9 @@ describe('listSections', () => {
     expect(s.cameras).toEqual([CAMERA])
     // Hidden, disabled and someone else's are out.
     expect(s.devices).toEqual([LOCK, SWITCH])
-    expect(s.locations).toEqual([{ id: 'r1', name: 'Yard', deviceIds: [CAMERA, LOCK] }])
+    expect(s.locations).toEqual([
+      { id: 'r1', name: 'Yard', icon: 'tree-pine', deviceIds: [CAMERA, LOCK] },
+    ])
   })
 })
 

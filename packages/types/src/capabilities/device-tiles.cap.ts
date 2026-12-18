@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { IconKeySchema } from '../device/icon-catalog.js'
 import { LocaleSchema } from '../i18n/locales.js'
 import { DeviceTileSchema, TileRefSchema } from '../device/tile/tile-schema.js'
 import { TileActionIdSchema, TileValueActionIdSchema } from '../device/tile/tile-vocabulary.js'
@@ -77,6 +78,8 @@ export const TileLocationSchema = z.object({
   /** The room id, else its name. */
   id: z.string(),
   name: z.string(),
+  /** The operator's room icon (an icon-catalog key); `map-pin` when none was picked. */
+  icon: IconKeySchema,
   deviceIds: z.array(DeviceIdSchema),
 })
 export type TileLocation = z.infer<typeof TileLocationSchema>

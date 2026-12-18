@@ -25,6 +25,9 @@ import { createHash } from 'node:crypto'
 import {
   IconKeySchema,
   kebabToCamel,
+  LOCATION_ICON_FALLBACK,
+  locationIconKey,
+  resolveIconKey,
   tileIdentityOf,
   tileNotificationDefault,
   type CapCaller,
@@ -325,15 +328,30 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     return { unchanged: false, tiles, revision }
   }
 
+  /** The operator's room icons; a failed read is `map-pin` for every room, logged. */
+  const readRoomIcons = async (list: DeviceListPort): Promise<ReadonlyMap<string, IconKey>> => {
+    try {
+      const rows = await list.listLocationIcons()
+      return new Map(rows.map((r) => [r.locationKey, r.icon]))
+    } catch (err) {
+      deps.logger.warn('room icons could not be read — the map-pin fallback is used', {
+        meta: { error: errorText(err) },
+      })
+      return new Map()
+    }
+  }
+
   const listSections: IDeviceTilesProvider['listSections'] = async (input) => {
     const { userId } = input.caller
     let subject: LinkedSubject
     let everything: readonly SectionDevice[]
+    let roomIcons: ReadonlyMap<string, IconKey>
     try {
       subject = await requireSubject(userId)
       const list = deps.deviceList()
       if (list === null) throw new Error('device-manager is not available')
       everything = await list.listAll({ projection: 'slim' })
+      roomIcons = await readRoomIcons(list)
     } catch (err) {
       deps.logger.warn('device sections failed — a source could not be read', {
         meta: { userId, error: errorText(err) },
@@ -352,7 +370,12 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       rooms.set(id, room)
     }
     const locations: TileLocation[] = [...rooms.entries()]
-      .map(([id, room]) => ({ id, name: room.name, deviceIds: room.deviceIds }))
+      .map(([id, room]) => ({
+        id,
+        name: room.name,
+        icon: resolveIconKey(roomIcons.get(locationIconKey(room.name)), LOCATION_ICON_FALLBACK),
+        deviceIds: room.deviceIds,
+      }))
       .sort((a, b) => a.name.localeCompare(b.name))
     const sections: TileSections = {
       cameras: visible.filter((d) => d.isCamera).map((d) => d.id),

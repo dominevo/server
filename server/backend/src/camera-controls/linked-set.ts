@@ -17,6 +17,7 @@ import {
   type IScopedLogger,
   type IUserManagementProvider,
   type LinkedDevice,
+  type LocationIconAssignment,
   type UserScope,
 } from '@dominevo/types'
 import {
@@ -81,6 +82,8 @@ export interface DeviceManagerPort {
 /** The slice of `device-manager` the sections of a small surface are built from. */
 export interface DeviceListPort {
   listAll(input: { projection: 'slim' }): Promise<readonly SectionDevice[]>
+  /** The operator's icon per room, keyed by `locationIconKey`. */
+  listLocationIcons(): Promise<readonly LocationIconAssignment[]>
 }
 
 /** What a section is built from: the identity and place of a device. */

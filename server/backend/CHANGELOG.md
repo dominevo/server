@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Device tile sections: each room carries the icon picked in the admin UI (map-pin when none)
+
 ## [0.1.173] - 2026-12-18
 
 ### Changed
