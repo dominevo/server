@@ -6017,6 +6017,15 @@ export function createCapRouter_deviceTiles(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.run(methodInput as any)
       }),
+    runControl: protectedProcedure
+      .input(deviceTilesCapability.methods.runControl.input.loose())
+      .output(deviceTilesCapability.methods.runControl.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-tiles', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.runControl(methodInput as any)
+      }),
   })
 }
 
@@ -7434,6 +7443,15 @@ export function createCapRouter_heroLayout(
         const p = resolveProvider('hero-layout', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.resolveTileCall(methodInput as any)
+      }),
+    resolveControlCall: protectedProcedure
+      .input(heroLayoutCapability.methods.resolveControlCall.input.loose())
+      .output(heroLayoutCapability.methods.resolveControlCall.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('hero-layout', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.resolveControlCall(methodInput as any)
       }),
     getLayout: protectedProcedure
       .input(heroLayoutCapability.methods.getLayout.input.loose())

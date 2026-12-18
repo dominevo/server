@@ -77,6 +77,12 @@ describe('hero-layout provider', () => {
     expect(logs.some((l) => JSON.stringify(l.tags) === '{"deviceId":7}')).toBe(true)
   })
 
+  it('resolveControlCall refuses an id the model does not offer as stale, with no call', async () => {
+    expect(
+      await service({}).resolveControlCall({ deviceId: 7, controlId: 'ghost', locale: 'en' }),
+    ).toEqual({ status: 'refused', reason: 'stale' })
+  })
+
   it('a switch whose provider says it cannot be set offers no on/off', async () => {
     const model = await service({
       switchOptions: async () => ({ supportsSetState: false, supportsPowerCycle: true }),

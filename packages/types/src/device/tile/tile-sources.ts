@@ -284,6 +284,54 @@ export function resolveTileCall(
     : { ok: true, call: found.call, confirm: found.confirm }
 }
 
+/**
+ * The call a DETAIL control runs, from the model as it is NOW: the control is found among the
+ * controls this caller may use (`stale` when it is not offered), then its own call is built —
+ * an action as is, a toggle from `on` / `off`, a slider, picker, number or text from the value
+ * (a slider is snapped to its step, a picker takes only its options).
+ */
+export function resolveControlCall(
+  model: Draft<HeroModel>,
+  controlId: string,
+  value: number | string | undefined,
+): TileCallResolution {
+  const bad: TileCallResolution = { ok: false, reason: 'invalid-value' }
+  for (const control of usableControls(model)) {
+    switch (control.kind) {
+      case 'action':
+        if (control.action.id !== controlId) break
+        return { ok: true, call: control.action.call, confirm: control.action.confirm }
+      case 'toggle': {
+        if (control.id !== controlId) break
+        if (value !== 'on' && value !== 'off') return bad
+        const action = value === 'on' ? control.turnOn : control.turnOff
+        return { ok: true, call: action.call, confirm: action.confirm }
+      }
+      case 'slider':
+      case 'picker':
+        if (control.id !== controlId) break
+        return valueCall(control, value)
+      case 'number':
+        if (control.id !== controlId) break
+        if (typeof value !== 'number' || !Number.isFinite(value)) return bad
+        return {
+          ok: true,
+          call: { ...control.call, args: heroArgsWithValue(control.call.args, control.valueArg, value) },
+          confirm: null,
+        }
+      case 'text':
+        if (control.id !== controlId) break
+        if (typeof value !== 'string') return bad
+        return {
+          ok: true,
+          call: { ...control.call, args: heroArgsWithValue(control.call.args, control.valueArg, value) },
+          confirm: null,
+        }
+    }
+  }
+  return { ok: false, reason: 'stale' }
+}
+
 const VALUE_ACTIONS: ReadonlySet<string> = new Set([
   'setLevel',
   'setSpeed',

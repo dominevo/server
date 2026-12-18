@@ -255,6 +255,15 @@ function world(opts: Opts = {}) {
       })
       return { tile, facts: [], badges: [], rows: [] }
     },
+    resolveControlCall: async ({ deviceId, controlId }): Promise<TileCallResolution> => {
+      if (controlId !== 'lock.key') return { status: 'refused', reason: 'stale' }
+      return {
+        status: 'ok',
+        call: { cap: 'lock-control', method: 'unlock', args: {} },
+        confirm: null,
+        tile: tileOf({ kind: 'device', deviceId }, deviceId, { guarded: deviceId === LOCK }),
+      }
+    },
     resolveTileCall: async ({ deviceId, action }): Promise<TileCallResolution> => {
       if (opts.callRefusal !== undefined) return { status: 'refused', reason: opts.callRefusal }
       const lock = deviceId === LOCK
@@ -532,6 +541,47 @@ describe('listSections', () => {
     expect(s.locations).toEqual([
       { id: 'r1', name: 'Yard', icon: 'tree-pine', deviceIds: [CAMERA, LOCK] },
     ])
+  })
+})
+
+describe('runControl — a detail control', () => {
+  const key = { deviceId: LOCK, controlId: 'lock.key' }
+
+  it('runs the control the hero resolved, as the subject, observed', async () => {
+    const { provider, ran } = world()
+    const r = await provider.runControl({ ...key, caller: CALLER })
+    expect(r).toMatchObject({ status: 'ok' })
+    expect(ran).toEqual([{ cap: 'lock-control', method: 'unlock', input: { deviceId: LOCK } }])
+  })
+
+  it('a control the model does not offer is stale and nothing runs', async () => {
+    const { provider, ran } = world()
+    expect(await provider.runControl({ deviceId: LOCK, controlId: 'ghost', caller: CALLER })).toEqual({
+      status: 'refused',
+      reason: 'stale',
+    })
+    expect(ran).toEqual([])
+  })
+
+  it('the same guards as run: a device the caller cannot see, view-only, a locked phone', async () => {
+    const hidden = world()
+    expect(
+      await hidden.provider.runControl({ deviceId: OWNED_BY_OTHER, controlId: 'lock.key', caller: CALLER }),
+    ).toEqual({ status: 'refused', reason: 'no-access' })
+    const viewOnly = world({ subject: { isAdmin: false, scopes: [...VIEW_ONLY] } })
+    expect(await viewOnly.provider.runControl({ ...key, caller: CALLER })).toEqual({
+      status: 'refused',
+      reason: 'no-access',
+    })
+    const phone = world()
+    expect(await phone.provider.runControl({ ...key, caller: PHONE })).toEqual({
+      status: 'refused',
+      reason: 'phone-locked',
+    })
+    expect(await phone.provider.runControl({ ...key, unlocked: true, caller: PHONE })).toMatchObject({
+      status: 'ok',
+    })
+    expect([...hidden.ran, ...viewOnly.ran]).toEqual([])
   })
 })
 

@@ -392,7 +392,7 @@ export interface DeviceProxy {
   readonly deviceManager: Pick<InferDeviceProxyCap<typeof deviceManagerCapability>, 'loadConfig' | 'loadRuntimeState' | 'loadMeta' | 'setName' | 'setAlias' | 'setLocation' | 'setTags' | 'setType' | 'setIntegrationId' | 'setLinkDeviceId' | 'setOwner' | 'setPrimaryChildEntityId' | 'setChildLayout' | 'setPrimaryChildPreference' | 'setDisplay' | 'getWireableFields' | 'setRole' | 'applyInitialMeta' | 'setMetadata' | 'setIdentifiers' | 'setAttachedIdentifiers' | 'listIdentityLinks' | 'setDeviceArea' | 'setDisabled' | 'getDevice' | 'getLinkedDevices' | 'getStreamSources' | 'getConfigSchema' | 'getSettingsSchema' | 'updateConfig' | 'enable' | 'disable' | 'remove' | 'getDeviceUse' | 'getStreamProfileMap' | 'setStreamProfileMap' | 'probeStreams' | 'getBindings' | 'setWrapperActive' | 'getWrapperActivation' | 'getDeviceSettingsAggregate' | 'getDeviceLiveInfoAggregate' | 'getDeviceAggregate' | 'runDeviceAction' | 'updateDeviceField' | 'updateDeviceFieldsBatch' | 'testField' | 'getDeviceStatusAggregate'>
   readonly deviceState: Pick<InferDeviceProxyCap<typeof deviceStateCapability>, 'getSnapshot' | 'getCapSlice' | 'setCapSlice' | 'claimFields' | 'patchOwnedFields' | 'releaseClaim' | 'getNativeCapSlice'>
   readonly faceGallery: Pick<InferDeviceProxyCap<typeof faceGalleryCapability>, 'listRecentFaces' | 'getFaceByTrack'>
-  readonly heroLayout: Pick<InferDeviceProxyCap<typeof heroLayoutCapability>, 'getDetail'>
+  readonly heroLayout: Pick<InferDeviceProxyCap<typeof heroLayoutCapability>, 'getDetail' | 'resolveControlCall'>
   readonly lockGuestAccess: Pick<InferDeviceProxyCap<typeof lockGuestAccessCapability>, 'createGuestAccess' | 'listGuestAccess'>
   readonly mediaCast: Pick<InferDeviceProxyCap<typeof mediaCastCapability>, 'start'>
   readonly networkQuality: Pick<InferDeviceProxyCap<typeof networkQualityCapability>, 'getDeviceStats' | 'reportClientStats'>
@@ -1449,6 +1449,7 @@ export function createDeviceProxy(
 
   const heroLayoutInterface = {
     getDetail: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('heroLayout', 'getDetail', 'query', input, undefined, options),
+    resolveControlCall: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('heroLayout', 'resolveControlCall', 'query', input, undefined, options),
   }
 
   const lockGuestAccessInterface = {

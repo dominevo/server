@@ -185,6 +185,23 @@ export const deviceTilesCapability = {
       TileRunResultSchema,
       { role: 'baseline', auth: 'protected', kind: 'mutation', caller: 'required' },
     ),
+    /**
+     * Run one control of a device's DETAIL (`getDetail`) as the caller: same guards, same
+     * refusals as `run`. A toggle takes `on` / `off`, a slider or number a number, a picker or
+     * text a string.
+     */
+    runControl: method(
+      z.object({
+        deviceId: DeviceIdSchema,
+        controlId: z.string().min(1),
+        value: z.union([z.number(), z.string()]).optional(),
+        /** As for `run`: a device credential's call on a guarded device needs `true`. */
+        unlocked: z.boolean().optional(),
+        locale: localeField,
+      }),
+      TileRunResultSchema,
+      { role: 'baseline', auth: 'protected', kind: 'mutation', caller: 'required' },
+    ),
   },
   vocabulary: {
     notOperatorFacing:

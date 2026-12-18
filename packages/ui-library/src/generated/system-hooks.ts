@@ -1406,6 +1406,9 @@ export const useDeviceTilesListSections: typeof trpc.deviceTiles.listSections.us
 /** Generated alias around `trpc.deviceTiles.run.useMutation`. */
 export const useDeviceTilesRun: typeof trpc.deviceTiles.run.useMutation = /*#__PURE__*/ alias(() => trpc.deviceTiles.run.useMutation)
 
+/** Generated alias around `trpc.deviceTiles.runControl.useMutation`. */
+export const useDeviceTilesRunControl: typeof trpc.deviceTiles.runControl.useMutation = /*#__PURE__*/ alias(() => trpc.deviceTiles.runControl.useMutation)
+
 /** Generated alias around `trpc.deviceTransitions.listTransitions.useQuery`. */
 export const useDeviceTransitionsListTransitions: typeof trpc.deviceTransitions.listTransitions.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTransitions.listTransitions.useQuery)
 
@@ -1723,6 +1726,9 @@ export const useHeroLayoutGetDetail: typeof trpc.heroLayout.getDetail.useQuery =
 
 /** Generated alias around `trpc.heroLayout.resolveTileCall.useQuery`. */
 export const useHeroLayoutResolveTileCall: typeof trpc.heroLayout.resolveTileCall.useQuery = /*#__PURE__*/ alias(() => trpc.heroLayout.resolveTileCall.useQuery)
+
+/** Generated alias around `trpc.heroLayout.resolveControlCall.useQuery`. */
+export const useHeroLayoutResolveControlCall: typeof trpc.heroLayout.resolveControlCall.useQuery = /*#__PURE__*/ alias(() => trpc.heroLayout.resolveControlCall.useQuery)
 
 /** Generated alias around `trpc.heroLayout.getLayout.useQuery`. */
 export const useHeroLayoutGetLayout: typeof trpc.heroLayout.getLayout.useQuery = /*#__PURE__*/ alias(() => trpc.heroLayout.getLayout.useQuery)

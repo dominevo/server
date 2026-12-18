@@ -12,6 +12,7 @@ import {
   buildHeroModel,
   hasIntercomBinding,
   projectDeviceDetail,
+  resolveControlCall,
   projectDeviceTile,
   projectLinkedActionTile,
   resolveDeviceTile,
@@ -319,6 +320,41 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       value,
     )
     if (!resolved.ok) return { status: 'refused', reason: resolved.reason }
+    return {
+      status: 'ok',
+      call: resolved.call,
+      confirm: resolved.confirm,
+      tile: resolveDeviceTile(draft, this.deps.lookups(locale)),
+    }
+  }
+
+  /** What a detail control runs; the same read, tile and refusals as {@link resolveTileCall}. */
+  readonly resolveControlCall: IHeroLayoutProvider['resolveControlCall'] = async ({
+    deviceId,
+    canActuate,
+    controlId,
+    value,
+    locale,
+  }): Promise<TileCallResult> => {
+    let built: Awaited<ReturnType<HeroLayoutService['read']>>
+    try {
+      built = await this.read(deviceId, canActuate)
+    } catch (error) {
+      this.deps.logger.warn('device detail: the device could not be read for a control', {
+        tags: { deviceId },
+        meta: { error: error instanceof Error ? error.message : String(error) },
+      })
+      return { status: 'refused', reason: 'unavailable' }
+    }
+    if (built === null) return { status: 'refused', reason: 'unavailable' }
+    const resolved = resolveControlCall(built.draft, controlId, value)
+    if (!resolved.ok) return { status: 'refused', reason: resolved.reason }
+    const draft: DeviceTileDraft = projectDeviceTile(built.draft, {
+      ref: { kind: 'device', deviceId },
+      authority: deviceId,
+      at: built.changedAt ?? this.deps.now(),
+      talk: built.talk,
+    })
     return {
       status: 'ok',
       call: resolved.call,

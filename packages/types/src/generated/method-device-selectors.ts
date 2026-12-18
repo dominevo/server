@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 722 methods carry a device reference, of which
- * 250 are on SYSTEM-scope caps.
+ * Coverage: 724 methods carry a device reference, of which
+ * 252 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -224,6 +224,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'deviceTiles.getDetail': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceTiles.getTiles': [{ name: "deviceIds", form: "array", optional: false }] as const,
   'deviceTiles.run': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'deviceTiles.runControl': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceTransitions.getTransition': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceTransitions.listLockPrincipals': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceTransitions.listTransitions': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -298,6 +299,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'heroLayout.getHeroModel': [{ name: "deviceId", form: "single", optional: false }] as const,
   'heroLayout.getRowModels': [{ name: "deviceIds", form: "array", optional: false }] as const,
   'heroLayout.getTiles': [{ name: "items", form: "object-array", optional: false, itemField: "deviceId" }] as const,
+  'heroLayout.resolveControlCall': [{ name: "deviceId", form: "single", optional: false }] as const,
   'heroLayout.resolveTileCall': [{ name: "deviceId", form: "single", optional: false }] as const,
   'humidifier.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'humidifier.setMode': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -861,6 +863,7 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "deviceTiles.getDetail",
   "deviceTiles.getTiles",
   "deviceTiles.run",
+  "deviceTiles.runControl",
   "faceGallery.getFaceByTrack",
   "faceGallery.listRecentFaces",
   "fanPresets.applyPreset",
@@ -871,6 +874,7 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "heroLayout.getHeroModel",
   "heroLayout.getRowModels",
   "heroLayout.getTiles",
+  "heroLayout.resolveControlCall",
   "heroLayout.resolveTileCall",
   "keychain.deleteDeviceScope",
   "liveViewLink.mintDeviceToken",

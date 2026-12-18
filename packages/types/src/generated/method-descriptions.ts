@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1829 of 1845 methods.
+ * Coverage: 1831 of 1847 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -510,6 +510,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceTiles.getTiles": "The tiles of many devices in one call, in request order.",
   "deviceTiles.listSections": "The cameras, the other devices and the rooms the caller may see, as ids.",
   "deviceTiles.run": "Run one action of a tile as the caller. deviceId is the tile's authority.",
+  "deviceTiles.runControl": "Run one control of a device's DETAIL (getDetail) as the caller: same guards, same refusals as run. A toggle takes on / off, a slider or number a number, a picker or text a string.",
   "deviceTransitions.getStatus": "The status of the device transitions tracker.",
   "deviceTransitions.getTransition": "Fetch one stored command by id; null when absent (a derived change has no stored row).",
   "deviceTransitions.listLockPrincipals": "The users a lock has been seen to name, newest first (planning#1234): the rule editor's picker. Read from the lock-operations ledger device-history keeps for every provider, so it answers for a lock that was never asked for its user table and never wakes one. complete is false when the scan stopped at its bound with older rows unread. An answered empty list means no one has operated this lock yet; a failed read is an error, never an empty list.",
@@ -623,6 +624,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "heroLayout.getLayout": "The fixed rows of a kind: the type, refined by the role (D1033 — a heater is a switch).",
   "heroLayout.getRowModels": "The list rows of many devices in ONE call, projected from the same model as the hero. One entry per requested id, in order. null has two meanings, both \"no row\": the registry does not know the device, or reading it failed (the provider logs that, tagged). It is never an empty row.",
   "heroLayout.getTiles": "The tiles of many devices in ONE call, projected from the same model as the hero (planning#1282). One entry per request, in order; null = the registry does not know the device or reading it failed.",
+  "heroLayout.resolveControlCall": "What a DETAIL control runs (getDetail row control id): the model's own call, as for resolveTileCall. A toggle takes on / off; stale = the control is not offered now.",
   "heroLayout.resolveTileCall": "What a tile action RUNS: the model's own call, never one a client names. stale = the tile does not offer the action now; invalid-value = the value is outside what the control takes.",
   "humidifier.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "humidifier.setMode": "Set the humidifier mode.",

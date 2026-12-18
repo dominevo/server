@@ -215,6 +215,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Snapshot media route: ?cached=1 answers from the cache only (a held frame at any age, or 204 with X-Snapshot: none) and never captures, so a thumbnail cannot wake a battery camera
 - Device tiles say whether the device can be talked to (talk flag from its intercom binding)
 - hero-layout serves getDetail, the whole hero of one device
+- hero-layout resolves a detail control to the model's call
 
 ### Removed
 

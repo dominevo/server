@@ -59,7 +59,7 @@ import {
 } from '../camera-controls/linked-set.js'
 
 /** The slice of `hero-layout` this provider calls. */
-export type HeroTilesPort = Pick<IHeroLayoutProvider, 'getTiles' | 'getDetail' | 'resolveTileCall'>
+export type HeroTilesPort = Pick<IHeroLayoutProvider, 'getTiles' | 'getDetail' | 'resolveTileCall' | 'resolveControlCall'>
 
 export interface DeviceTilesDeps extends LinkedSetDeps {
   /** Resolved per call; `null` = not there (a refusal, never an empty list). */
@@ -113,6 +113,13 @@ export function revisionOf(locale: Locale, tiles: readonly (DeviceTile | null)[]
 }
 
 type RunInput = Parameters<IDeviceTilesProvider['run']>[0]
+
+/** What every device run shares: who, the phone state and the language. */
+interface RunCommon {
+  readonly caller: CapCaller
+  readonly unlocked?: boolean
+  readonly locale?: Locale
+}
 
 export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesProvider {
   const linked = createLinkedSet(deps, tileShownByDefault)
@@ -566,10 +573,17 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     }
   }
 
-  const runDevice = async (
+  /**
+   * The ONE guarded run of a device command: the target's reach, the subject, the model's own
+   * call (`resolve`), the run right, the phone lock, the observed command, the settled tile.
+   * `what` names the thing run in the log.
+   */
+  const runResolved = async (
     authority: number,
     targetId: number,
-    input: RunInput,
+    input: RunCommon,
+    what: string,
+    resolve: () => Promise<Awaited<ReturnType<HeroTilesPort['resolveTileCall']>>>,
   ): Promise<TileRunResult> => {
     const { caller } = input
     const target = await targetOf(authority, targetId, caller)
@@ -592,12 +606,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     }
     let resolved: Awaited<ReturnType<HeroTilesPort['resolveTileCall']>>
     try {
-      resolved = await hero().resolveTileCall({
-        deviceId: targetId,
-        action: input.action,
-        ...(input.value === undefined ? {} : { value: input.value }),
-        locale: input.locale ?? DEFAULT_LOCALE,
-      })
+      resolved = await resolve()
     } catch (err) {
       return refuse(authority, 'unavailable', 'the action could not be resolved', {
         targetDeviceId: targetId,
@@ -607,14 +616,14 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     if (resolved.status === 'refused') {
       return refuse(authority, resolved.reason, 'the tile does not take this', {
         targetDeviceId: targetId,
-        action: input.action,
+        action: what,
       })
     }
     const { call } = resolved
     if (!linked.mayRun(subject, targetId, `${kebabToCamel(call.cap)}.${call.method}`)) {
       return refuse(authority, 'no-access', 'the subject may not run this on the device', {
         targetDeviceId: targetId,
-        action: input.action,
+        action: what,
         userId: caller.userId,
       })
     }
@@ -623,7 +632,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     if (caller.deviceBinding !== undefined && input.unlocked !== true && resolved.tile.guarded) {
       return refuse(authority, 'phone-locked', 'a guarded tile needs the phone unlocked', {
         targetDeviceId: targetId,
-        action: input.action,
+        action: what,
         userId: caller.userId,
       })
     }
@@ -646,13 +655,13 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     if (ran.status === 'failed') {
       return refuse(authority, 'unavailable', 'the device command failed', {
         targetDeviceId: targetId,
-        action: input.action,
+        action: what,
         error: ran.error,
       })
     }
     log('info', authority, 'device tile ran a device command', {
       targetDeviceId: targetId,
-      action: input.action,
+      action: what,
       userId: caller.userId,
     })
     const ref: TileRef = { kind: 'device', deviceId: targetId }
@@ -668,10 +677,30 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     )
   }
 
+  const runDevice = (authority: number, targetId: number, input: RunInput): Promise<TileRunResult> =>
+    runResolved(authority, targetId, input, input.action, () =>
+      hero().resolveTileCall({
+        deviceId: targetId,
+        action: input.action,
+        ...(input.value === undefined ? {} : { value: input.value }),
+        locale: input.locale ?? DEFAULT_LOCALE,
+      }),
+    )
+
+  const runControl: IDeviceTilesProvider['runControl'] = async (input) =>
+    runResolved(input.deviceId, input.deviceId, input, `control:${input.controlId}`, () =>
+      hero().resolveControlCall({
+        deviceId: input.deviceId,
+        controlId: input.controlId,
+        ...(input.value === undefined ? {} : { value: input.value }),
+        locale: input.locale ?? DEFAULT_LOCALE,
+      }),
+    )
+
   const run: IDeviceTilesProvider['run'] = async (input) =>
     input.ref.kind === 'action'
       ? runAction(input.deviceId, input.ref.actionId, input)
       : runDevice(input.deviceId, input.ref.deviceId, input)
 
-  return { getTiles, getDetail, getCameraTiles, listSections, run }
+  return { getTiles, getDetail, getCameraTiles, listSections, run, runControl }
 }

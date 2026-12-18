@@ -123,6 +123,21 @@ export const heroLayoutCapability = {
       auth: 'protected',
       role: 'baseline',
     }),
+    /**
+     * What a DETAIL control runs (`getDetail` row control id): the model's own call, as for
+     * `resolveTileCall`. A toggle takes `on` / `off`; `stale` = the control is not offered now.
+     */
+    resolveControlCall: method(
+      z.object({
+        deviceId: z.number().int().nonnegative(),
+        canActuate: z.boolean().optional(),
+        controlId: z.string().min(1),
+        value: z.union([z.number(), z.string()]).optional(),
+        locale: LocaleSchema,
+      }),
+      TileCallResultSchema,
+      { auth: 'protected', role: 'baseline' },
+    ),
     /** The fixed rows of a kind: the type, refined by the role (D1033 — a heater is a switch). */
     getLayout: method(
       z.object({
