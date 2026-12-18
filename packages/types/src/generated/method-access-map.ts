@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1843 method paths across 249 capabilities.
+ * Coverage: 1845 method paths across 249 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -524,6 +524,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceStateRefresh.resubscribe': { capName: "device-state-refresh", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceStatus.getStatus': { capName: "device-status", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'deviceTiles.getCameraTiles': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'deviceTiles.getDetail': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'deviceTiles.getTiles': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'deviceTiles.listSections': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'deviceTiles.run': { capName: "device-tiles", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
@@ -636,6 +637,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'heatPumpControl.setSilentMode': { capName: "heat-pump-control", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'heatPumpControl.startExtraHotWater': { capName: "heat-pump-control", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'heatPumpStatus.getStatus': { capName: "heat-pump-status", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
+  'heroLayout.getDetail': { capName: "hero-layout", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'heroLayout.getHeroModel': { capName: "hero-layout", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'heroLayout.getLayout': { capName: "hero-layout", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'heroLayout.getRowModels': { capName: "hero-layout", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,

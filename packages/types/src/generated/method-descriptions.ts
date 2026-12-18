@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1827 of 1843 methods.
+ * Coverage: 1829 of 1845 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -506,6 +506,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceStateRefresh.resubscribe": "Re-establish a device's live state subscription.",
   "deviceStatus.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "deviceTiles.getCameraTiles": "The tiles a camera shows in its notification: the linked actions then the linked devices, in stored order. notification is on each tile only with includeHidden.",
+  "deviceTiles.getDetail": "The whole hero of one device — facts, badges, every row and its controls — for a detail screen of a small surface. Same visibility and view-only rules as getTiles.",
   "deviceTiles.getTiles": "The tiles of many devices in one call, in request order.",
   "deviceTiles.listSections": "The cameras, the other devices and the rooms the caller may see, as ids.",
   "deviceTiles.run": "Run one action of a tile as the caller. deviceId is the tile's authority.",
@@ -617,6 +618,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "heatPumpControl.setSilentMode": "off / auto / on.",
   "heatPumpControl.startExtraHotWater": "Start an extra-hot-water charge now: an action, not a stored mode.",
   "heatPumpStatus.getStatus": "The device's current status as reported by this capability; null when unknown.",
+  "heroLayout.getDetail": "The whole hero of one device for a small surface — facts, badges and every row with its controls, in the caller's language (projectDeviceDetail). null = unknown or unreadable.",
   "heroLayout.getHeroModel": "null = the device is unknown to the registry (never an empty hero).",
   "heroLayout.getLayout": "The fixed rows of a kind: the type, refined by the role (D1033 — a heater is a switch).",
   "heroLayout.getRowModels": "The list rows of many devices in ONE call, projected from the same model as the hero. One entry per requested id, in order. null has two meanings, both \"no row\": the registry does not know the device, or reading it failed (the provider logs that, tagged). It is never an empty row.",

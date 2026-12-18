@@ -214,6 +214,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notification now carries its camera's linked devices (controls) for 24 hours, independent of the live view; a rule can switch it off with the new Linked devices option (on by default).
 - Snapshot media route: ?cached=1 answers from the cache only (a held frame at any age, or 204 with X-Snapshot: none) and never captures, so a thumbnail cannot wake a battery camera
 - Device tiles say whether the device can be talked to (talk flag from its intercom binding)
+- hero-layout serves getDetail, the whole hero of one device
 
 ### Removed
 

@@ -1,3 +1,4 @@
+import { DeviceDetailSchema } from '../device/tile/detail-schema.js'
 import { z } from 'zod'
 import { IconKeySchema } from '../device/icon-catalog.js'
 import { LocaleSchema } from '../i18n/locales.js'
@@ -74,6 +75,17 @@ export const DeviceTilesBatchResultSchema = z.discriminatedUnion('unchanged', [
 ])
 export type DeviceTilesBatchResult = z.infer<typeof DeviceTilesBatchResultSchema>
 
+/** One device's whole hero; `detail` is `null` = unknown, not visible, or unreadable. */
+export const DeviceDetailResultSchema = z.discriminatedUnion('unchanged', [
+  z.object({
+    unchanged: z.literal(false),
+    detail: DeviceDetailSchema.nullable(),
+    revision: z.string(),
+  }),
+  z.object({ unchanged: z.literal(true) }),
+])
+export type DeviceDetailResult = z.infer<typeof DeviceDetailResultSchema>
+
 export const TileLocationSchema = z.object({
   /** The room id, else its name. */
   id: z.string(),
@@ -119,6 +131,19 @@ export const deviceTilesCapability = {
         locale: localeField,
       }),
       DeviceTilesBatchResultSchema,
+      { role: 'baseline', auth: 'protected', kind: 'query', caller: 'required' },
+    ),
+    /**
+     * The whole hero of one device — facts, badges, every row and its controls — for a detail
+     * screen of a small surface. Same visibility and view-only rules as `getTiles`.
+     */
+    getDetail: method(
+      z.object({
+        deviceId: DeviceIdSchema,
+        ifChangedSince: TilesChangedSinceSchema,
+        locale: localeField,
+      }),
+      DeviceDetailResultSchema,
       { role: 'baseline', auth: 'protected', kind: 'query', caller: 'required' },
     ),
     /**

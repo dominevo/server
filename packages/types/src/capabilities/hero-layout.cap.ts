@@ -10,6 +10,7 @@ import {
   TILE_CALL_REFUSALS,
   TileRequestSchema,
 } from '../device/tile/tile-schema.js'
+import { DeviceDetailSchema } from '../device/tile/detail-schema.js'
 import { TileActionIdSchema, TileValueActionIdSchema } from '../device/tile/tile-vocabulary.js'
 
 /**
@@ -101,6 +102,19 @@ export const heroLayoutCapability = {
       auth: 'protected',
       role: 'baseline',
     }),
+    /**
+     * The whole hero of one device for a small surface — facts, badges and every row with its
+     * controls, in the caller's language (`projectDeviceDetail`). `null` = unknown or unreadable.
+     */
+    getDetail: method(
+      z.object({
+        deviceId: z.number().int().nonnegative(),
+        canActuate: z.boolean().optional(),
+        locale: LocaleSchema,
+      }),
+      DeviceDetailSchema.nullable(),
+      { auth: 'protected', role: 'baseline' },
+    ),
     /**
      * What a tile action RUNS: the model's own call, never one a client names. `stale` = the tile
      * does not offer the action now; `invalid-value` = the value is outside what the control takes.

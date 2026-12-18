@@ -365,7 +365,8 @@ export function tileHasControls(model: Draft<HeroModel>): boolean {
   )
 }
 
-function textOf(p: Phrase, lookup: CatalogLookup): TileText {
+/** A phrase as the wire text of the caller's language. */
+export function resolveTileText(p: Phrase, lookup: CatalogLookup): TileText {
   const params: Record<string, string> = {}
   for (const [name, value] of Object.entries(p.params ?? {})) {
     params[name] = typeof value === 'string' ? value : phraseText(value, lookup)
@@ -377,19 +378,19 @@ function textOf(p: Phrase, lookup: CatalogLookup): TileText {
 export function resolveDeviceTile(draft: DeviceTileDraft, lookup: CatalogLookup): DeviceTile {
   return {
     ...draft,
-    stateText: textOf(draft.stateText, lookup),
-    value: draft.value === null ? null : textOf(draft.value, lookup),
+    stateText: resolveTileText(draft.stateText, lookup),
+    value: draft.value === null ? null : resolveTileText(draft.value, lookup),
     primary:
       draft.primary === null
         ? null
-        : { ...draft.primary, label: textOf(draft.primary.label, lookup) },
+        : { ...draft.primary, label: resolveTileText(draft.primary.label, lookup) },
     secondary: draft.secondary.map((s) =>
       s.type === 'modes'
         ? {
             ...s,
             options: s.options.map((o) => ({
               value: o.value,
-              label: textOf(o.label, lookup),
+              label: resolveTileText(o.label, lookup),
             })),
           }
         : s,

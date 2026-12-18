@@ -31,6 +31,7 @@ import {
   tileIdentityOf,
   tileNotificationDefault,
   type CapCaller,
+  type DeviceDetail,
   type DeviceTile,
   type IconKey,
   type IDeviceTilesProvider,
@@ -58,7 +59,7 @@ import {
 } from '../camera-controls/linked-set.js'
 
 /** The slice of `hero-layout` this provider calls. */
-export type HeroTilesPort = Pick<IHeroLayoutProvider, 'getTiles' | 'resolveTileCall'>
+export type HeroTilesPort = Pick<IHeroLayoutProvider, 'getTiles' | 'getDetail' | 'resolveTileCall'>
 
 export interface DeviceTilesDeps extends LinkedSetDeps {
   /** Resolved per call; `null` = not there (a refusal, never an empty list). */
@@ -264,6 +265,42 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     const revision = revisionOf(input.locale ?? DEFAULT_LOCALE, tiles)
     if (input.ifChangedSince === revision) return { unchanged: true }
     return { unchanged: false, tiles, revision }
+  }
+
+  const getDetail: IDeviceTilesProvider['getDetail'] = async (input) => {
+    const { userId } = input.caller
+    let subject: LinkedSubject
+    try {
+      subject = await requireSubject(userId)
+    } catch (err) {
+      deps.logger.warn('device detail read refused — the subject could not be read', {
+        meta: { userId, error: errorText(err) },
+      })
+      throw new Error(UNAVAILABLE)
+    }
+    const lang = input.locale ?? DEFAULT_LOCALE
+    const { deviceId } = input
+    // Not visible reads as unknown: the same answer as an id that does not exist.
+    let detail: DeviceDetail | null = null
+    if (mayView(subject, userId, deviceId)) {
+      detail = await hero().getDetail({ deviceId, locale: lang })
+      if (detail !== null) {
+        const item: TileRequest = {
+          deviceId,
+          ref: { kind: 'device', deviceId },
+          authority: deviceId,
+        }
+        const denied = await deniedDevices([item], [detail.tile], subject, lang)
+        if (denied.has(deviceId)) {
+          detail = await hero().getDetail({ deviceId, canActuate: false, locale: lang })
+        }
+      }
+    }
+    const revision = createHash('sha1')
+      .update(JSON.stringify([lang, detail]))
+      .digest('base64url')
+    if (input.ifChangedSince === revision) return { unchanged: true }
+    return { unchanged: false, detail, revision }
   }
 
   const getCameraTiles: IDeviceTilesProvider['getCameraTiles'] = async (input) => {
@@ -636,5 +673,5 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       ? runAction(input.deviceId, input.ref.actionId, input)
       : runDevice(input.deviceId, input.ref.deviceId, input)
 
-  return { getTiles, getCameraTiles, listSections, run }
+  return { getTiles, getDetail, getCameraTiles, listSections, run }
 }

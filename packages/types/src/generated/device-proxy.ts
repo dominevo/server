@@ -135,6 +135,7 @@ import type { deviceHistoryCapability } from '../capabilities/device-history.cap
 import type { deviceManagerCapability } from '../capabilities/device-manager.cap.js'
 import type { deviceStateCapability } from '../capabilities/device-state.cap.js'
 import type { faceGalleryCapability } from '../capabilities/face-gallery.cap.js'
+import type { heroLayoutCapability } from '../capabilities/hero-layout.cap.js'
 import type { lockGuestAccessCapability } from '../capabilities/lock-guest-access.cap.js'
 import type { mediaCastCapability } from '../capabilities/media-cast.cap.js'
 import type { networkQualityCapability } from '../capabilities/network-quality.cap.js'
@@ -391,6 +392,7 @@ export interface DeviceProxy {
   readonly deviceManager: Pick<InferDeviceProxyCap<typeof deviceManagerCapability>, 'loadConfig' | 'loadRuntimeState' | 'loadMeta' | 'setName' | 'setAlias' | 'setLocation' | 'setTags' | 'setType' | 'setIntegrationId' | 'setLinkDeviceId' | 'setOwner' | 'setPrimaryChildEntityId' | 'setChildLayout' | 'setPrimaryChildPreference' | 'setDisplay' | 'getWireableFields' | 'setRole' | 'applyInitialMeta' | 'setMetadata' | 'setIdentifiers' | 'setAttachedIdentifiers' | 'listIdentityLinks' | 'setDeviceArea' | 'setDisabled' | 'getDevice' | 'getLinkedDevices' | 'getStreamSources' | 'getConfigSchema' | 'getSettingsSchema' | 'updateConfig' | 'enable' | 'disable' | 'remove' | 'getDeviceUse' | 'getStreamProfileMap' | 'setStreamProfileMap' | 'probeStreams' | 'getBindings' | 'setWrapperActive' | 'getWrapperActivation' | 'getDeviceSettingsAggregate' | 'getDeviceLiveInfoAggregate' | 'getDeviceAggregate' | 'runDeviceAction' | 'updateDeviceField' | 'updateDeviceFieldsBatch' | 'testField' | 'getDeviceStatusAggregate'>
   readonly deviceState: Pick<InferDeviceProxyCap<typeof deviceStateCapability>, 'getSnapshot' | 'getCapSlice' | 'setCapSlice' | 'claimFields' | 'patchOwnedFields' | 'releaseClaim' | 'getNativeCapSlice'>
   readonly faceGallery: Pick<InferDeviceProxyCap<typeof faceGalleryCapability>, 'listRecentFaces' | 'getFaceByTrack'>
+  readonly heroLayout: Pick<InferDeviceProxyCap<typeof heroLayoutCapability>, 'getDetail'>
   readonly lockGuestAccess: Pick<InferDeviceProxyCap<typeof lockGuestAccessCapability>, 'createGuestAccess' | 'listGuestAccess'>
   readonly mediaCast: Pick<InferDeviceProxyCap<typeof mediaCastCapability>, 'start'>
   readonly networkQuality: Pick<InferDeviceProxyCap<typeof networkQualityCapability>, 'getDeviceStats' | 'reportClientStats'>
@@ -1445,6 +1447,10 @@ export function createDeviceProxy(
     getFaceByTrack: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('faceGallery', 'getFaceByTrack', 'query', input, undefined, options),
   }
 
+  const heroLayoutInterface = {
+    getDetail: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('heroLayout', 'getDetail', 'query', input, undefined, options),
+  }
+
   const lockGuestAccessInterface = {
     createGuestAccess: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('lockGuestAccess', 'createGuestAccess', 'mutation', input, undefined, options),
     listGuestAccess: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('lockGuestAccess', 'listGuestAccess', 'query', input, undefined, options),
@@ -1782,6 +1788,7 @@ export function createDeviceProxy(
     deviceManager: deviceManagerInterface,
     deviceState: deviceStateInterface,
     faceGallery: faceGalleryInterface,
+    heroLayout: heroLayoutInterface,
     lockGuestAccess: lockGuestAccessInterface,
     mediaCast: mediaCastInterface,
     networkQuality: networkQualityInterface,

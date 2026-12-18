@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Device tile sections: each room carries its icon
 - Two-way audio: tiles, the watch live answer and the live-view grant carry a talk flag, drawn from the intercom binding the talk plane refuses by
+- device-tiles.getDetail and hero-layout.getDetail: a device's whole hero (facts, badges, rows, controls) for small surfaces
 
 ## [0.1.109] - 2026-12-18
 

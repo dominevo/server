@@ -238,6 +238,23 @@ function world(opts: Opts = {}) {
         }),
       )
     },
+    getDetail: async ({ deviceId, canActuate }) => {
+      heroActuate.push(canActuate)
+      const tile = tileOf({ kind: 'device', deviceId }, deviceId, {
+        ...(canActuate !== false
+          ? {
+              primary: {
+                id: deviceId === LOCK ? 'unlock' : 'turnOn',
+                label: { key: 'k', params: {}, text: 't' },
+                confirm: null,
+                needsInput: false,
+                local: false,
+              },
+            }
+          : { primaryGated: true }),
+      })
+      return { tile, facts: [], badges: [], rows: [] }
+    },
     resolveTileCall: async ({ deviceId, action }): Promise<TileCallResolution> => {
       if (opts.callRefusal !== undefined) return { status: 'refused', reason: opts.callRefusal }
       const lock = deviceId === LOCK
@@ -453,6 +470,38 @@ describe('getCameraTiles', () => {
     await expect(provider.getCameraTiles({ deviceId: CAMERA, caller: CALLER })).rejects.toThrow(
       'device tiles are unavailable',
     )
+  })
+})
+
+describe('getDetail', () => {
+  it('answers the detail of a visible device, with a change token', async () => {
+    const { provider } = world()
+    const r = await provider.getDetail({ deviceId: LOCK, caller: CALLER })
+    if (r.unchanged) throw new Error('expected a detail')
+    expect(r.detail?.tile.authority).toBe(LOCK)
+    expect(r.detail?.tile.primary?.id).toBe('unlock')
+    expect(await provider.getDetail({ deviceId: LOCK, ifChangedSince: r.revision, caller: CALLER })).toEqual({
+      unchanged: true,
+    })
+  })
+
+  it('a device the caller may not see reads as unknown, and the hero is not asked', async () => {
+    const { provider, heroActuate } = world()
+    const r = await provider.getDetail({ deviceId: OWNED_BY_OTHER, caller: CALLER })
+    if (r.unchanged) throw new Error('expected an answer')
+    expect(r.detail).toBeNull()
+    expect(heroActuate).toEqual([])
+  })
+
+  it('a view-only person is given the gated detail', async () => {
+    const { provider, heroActuate } = world({
+      subject: { isAdmin: false, scopes: [...VIEW_ONLY] },
+    })
+    const r = await provider.getDetail({ deviceId: LOCK, caller: CALLER })
+    if (r.unchanged) throw new Error('expected a detail')
+    expect(r.detail?.tile.primary).toBeNull()
+    expect(r.detail?.tile.primaryGated).toBe(true)
+    expect(heroActuate).toContain(false)
   })
 })
 

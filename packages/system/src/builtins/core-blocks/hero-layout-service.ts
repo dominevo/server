@@ -11,6 +11,7 @@
 import {
   buildHeroModel,
   hasIntercomBinding,
+  projectDeviceDetail,
   projectDeviceTile,
   projectLinkedActionTile,
   resolveDeviceTile,
@@ -198,6 +199,35 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       powerSupplySettable,
     })
     return { draft, changedAt: latestChange(slices), talk: hasIntercomBinding(bound) }
+  }
+
+  /** The whole hero of one device in the caller's language; `null` = unknown or unreadable (logged). */
+  readonly getDetail: IHeroLayoutProvider['getDetail'] = async ({
+    deviceId,
+    canActuate,
+    locale,
+  }) => {
+    try {
+      const built = await this.read(deviceId, canActuate)
+      if (built === null) return null
+      const lookup = this.deps.lookups(locale)
+      const tile = resolveDeviceTile(
+        projectDeviceTile(built.draft, {
+          ref: { kind: 'device', deviceId },
+          authority: deviceId,
+          at: built.changedAt ?? this.deps.now(),
+          talk: built.talk,
+        }),
+        lookup,
+      )
+      return projectDeviceDetail(built.draft, tile, lookup)
+    } catch (error) {
+      this.deps.logger.warn('device detail: the device could not be read; its detail is absent', {
+        tags: { deviceId },
+        meta: { error: error instanceof Error ? error.message : String(error) },
+      })
+      return null
+    }
   }
 
   /** One tile per request, in order; `null` = the device is unknown or could not be read (logged). */

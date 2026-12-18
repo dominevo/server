@@ -5981,6 +5981,15 @@ export function createCapRouter_deviceTiles(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getTiles(methodInput as any)
       }),
+    getDetail: protectedProcedure
+      .input(deviceTilesCapability.methods.getDetail.input.loose())
+      .output(deviceTilesCapability.methods.getDetail.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-tiles', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getDetail(methodInput as any)
+      }),
     getCameraTiles: protectedProcedure
       .input(deviceTilesCapability.methods.getCameraTiles.input.loose())
       .output(deviceTilesCapability.methods.getCameraTiles.output)
@@ -7407,6 +7416,15 @@ export function createCapRouter_heroLayout(
         const p = resolveProvider('hero-layout', nodeId, () => getProvider(ctx), createRemoteProxy)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getTiles(methodInput as any)
+      }),
+    getDetail: protectedProcedure
+      .input(heroLayoutCapability.methods.getDetail.input.loose())
+      .output(heroLayoutCapability.methods.getDetail.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('hero-layout', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getDetail(methodInput as any)
       }),
     resolveTileCall: protectedProcedure
       .input(heroLayoutCapability.methods.resolveTileCall.input.loose())

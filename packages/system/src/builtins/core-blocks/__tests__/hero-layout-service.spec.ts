@@ -65,6 +65,18 @@ describe('hero-layout provider', () => {
     expect(plain.rows).toContain('run-for')
   })
 
+  it('getDetail serves the device hero with its tile, and null for an unreadable device (tagged)', async () => {
+    const detail = await service({}).getDetail({ deviceId: 7, locale: 'en' })
+    expect(detail?.tile.authority).toBe(7)
+    const logs: Logged[] = []
+    const none = await service(
+      { device: async () => Promise.reject(new Error('gone')) },
+      logs,
+    ).getDetail({ deviceId: 7, locale: 'en' })
+    expect(none).toBeNull()
+    expect(logs.some((l) => JSON.stringify(l.tags) === '{"deviceId":7}')).toBe(true)
+  })
+
   it('a switch whose provider says it cannot be set offers no on/off', async () => {
     const model = await service({
       switchOptions: async () => ({ supportsSetState: false, supportsPowerCycle: true }),

@@ -1394,6 +1394,9 @@ export const useDeviceStatusGetStatus: typeof trpc.deviceStatus.getStatus.useQue
 /** Generated alias around `trpc.deviceTiles.getTiles.useQuery`. */
 export const useDeviceTilesGetTiles: typeof trpc.deviceTiles.getTiles.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.getTiles.useQuery)
 
+/** Generated alias around `trpc.deviceTiles.getDetail.useQuery`. */
+export const useDeviceTilesGetDetail: typeof trpc.deviceTiles.getDetail.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.getDetail.useQuery)
+
 /** Generated alias around `trpc.deviceTiles.getCameraTiles.useQuery`. */
 export const useDeviceTilesGetCameraTiles: typeof trpc.deviceTiles.getCameraTiles.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.getCameraTiles.useQuery)
 
@@ -1714,6 +1717,9 @@ export const useHeroLayoutGetRowModels: typeof trpc.heroLayout.getRowModels.useQ
 
 /** Generated alias around `trpc.heroLayout.getTiles.useQuery`. */
 export const useHeroLayoutGetTiles: typeof trpc.heroLayout.getTiles.useQuery = /*#__PURE__*/ alias(() => trpc.heroLayout.getTiles.useQuery)
+
+/** Generated alias around `trpc.heroLayout.getDetail.useQuery`. */
+export const useHeroLayoutGetDetail: typeof trpc.heroLayout.getDetail.useQuery = /*#__PURE__*/ alias(() => trpc.heroLayout.getDetail.useQuery)
 
 /** Generated alias around `trpc.heroLayout.resolveTileCall.useQuery`. */
 export const useHeroLayoutResolveTileCall: typeof trpc.heroLayout.resolveTileCall.useQuery = /*#__PURE__*/ alias(() => trpc.heroLayout.resolveTileCall.useQuery)
