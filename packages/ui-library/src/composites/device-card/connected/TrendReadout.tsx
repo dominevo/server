@@ -75,6 +75,7 @@ export function TrendReadoutView({
                 displayPreference: preferenceForQuantity(unitPreferences, quantity),
               })}
           zeroBased={false}
+          xIsTime
           height={24}
           widthClassName="w-full"
         />
@@ -109,6 +110,7 @@ export function TrendReadoutView({
                 displayPreference: preferenceForQuantity(unitPreferences, quantity),
               })}
           zeroBased={false}
+          xIsTime
           height={36}
           widthClassName="w-40 @lg:w-56"
         />

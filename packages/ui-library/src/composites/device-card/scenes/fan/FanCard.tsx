@@ -31,7 +31,7 @@ import {
 } from './model'
 
 /** The most readings one readout row holds: three keeps a long label such as "Temperatura" whole on a phone. */
-const READOUT_PER_ROW = 3
+const READOUT_PER_ROW = 3 as const
 
 /** The device's own readings as secondary rows under the fan's controls: read-only, never a control. */
 function readoutRows(
@@ -42,6 +42,7 @@ function readoutRows(
   for (let from = 0; from < readings.length; from += READOUT_PER_ROW) {
     rows.push(
       rowStats(`readings-${String(from)}`, {
+        columns: READOUT_PER_ROW,
         testId: 'dc-fan-readings',
         cellTestId: 'dc-fan-reading',
         stats: readings.slice(from, from + READOUT_PER_ROW).map((r) => ({

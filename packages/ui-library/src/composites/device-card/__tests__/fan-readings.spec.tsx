@@ -132,3 +132,25 @@ describe('the fan readout row opens a reading', () => {
     expect(screen.queryAllByRole('button', { name: /Temperature/ })).toHaveLength(0)
   })
 })
+
+describe('the last readout row', () => {
+  it('keeps the column width of the rows above: a lone reading is not stretched full width', () => {
+    render(
+      <FanCard
+        model={{
+          ...tower(),
+          readings: [
+            reading('a-0', 'A', '1'),
+            reading('b-1', 'B', '2'),
+            reading('c-2', 'C', '3'),
+            reading('d-3', 'D', '4'),
+          ],
+        }}
+        actions={actions}
+      />,
+    )
+    const rows = screen.getAllByTestId('dc-fan-readings')
+    expect(rows).toHaveLength(2)
+    for (const row of rows) expect(row.className).toContain('grid-cols-3')
+  })
+})

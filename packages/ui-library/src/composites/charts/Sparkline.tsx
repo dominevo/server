@@ -8,6 +8,7 @@ import type { DisplayPreference, ReadingQuantity } from '@dominevo/types'
 import type uPlot from 'uplot'
 import { cn } from '../../lib/cn'
 import { resolveChartColor, type ChartChromeToken, type ChartSeriesToken } from './chart-palette'
+import { formatCursorTime } from './chart-data'
 import { lineTooltipBody, nearestPointIndex } from './chart-tooltip-model'
 import { UPlotHost, type ChartPlotOptions, type ChartTooltipSpec } from './uplot-host'
 
@@ -32,7 +33,15 @@ export interface SparklineProps {
   readonly quantity?: ReadingQuantity
   /** Display preference for a base-unit sample in the point tooltip. Default metric. */
   readonly displayPreference?: DisplayPreference
+  /** The x is epoch ms: the tooltip reads a time, not the raw number. Default false (an epoch index). */
+  readonly xIsTime?: boolean
   readonly className?: string
+}
+
+/** What the point tooltip names a point by: its time of day when x is epoch ms, else the bare x (an epoch index). */
+export function sparklinePointLabel(x: number, xs: readonly number[], xIsTime: boolean): string {
+  if (!xIsTime) return String(x)
+  return formatCursorTime(x, (xs.at(-1) ?? x) - (xs[0] ?? x))
 }
 
 export function Sparkline({
@@ -45,6 +54,7 @@ export function Sparkline({
   unit = null,
   quantity,
   displayPreference,
+  xIsTime = false,
   className,
 }: SparklineProps): JSX.Element {
   const tooltip = useMemo<ChartTooltipSpec>(() => {
@@ -59,13 +69,13 @@ export function Sparkline({
         const point = points[index]
         if (point === undefined) return null
         return lineTooltipBody({
-          timeLabel: String(point.x),
+          timeLabel: sparklinePointLabel(point.x, xs, xIsTime),
           preference: displayPreference,
           series: [{ id: 'value', label: ariaLabel, value: point.v, unit, quantity }],
         })
       },
     }
-  }, [points, ariaLabel, unit, quantity, displayPreference])
+  }, [points, ariaLabel, unit, quantity, displayPreference, xIsTime])
   const data = useMemo<uPlot.AlignedData>(
     () => [points.map((p) => p.x), points.map((p) => p.v)],
     [points],

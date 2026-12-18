@@ -129,6 +129,8 @@ const STATS_COLUMNS: Readonly<Record<number, string>> = {
 export interface RowStatsProps extends RowBase {
   /** Up to four: they share the row's width equally (a fifth would wrap, so split the row). */
   readonly stats: readonly RowStat[]
+  /** Columns of the grid when a split row has fewer cells than its siblings: the last row keeps their width instead of stretching its lone cell. */
+  readonly columns?: 1 | 2 | 3 | 4
   readonly testId?: string
   /** Test id of each cell. */
   readonly cellTestId?: string
@@ -142,7 +144,7 @@ export function rowStats(key: string, props: RowStatsProps): BottomRow {
     props.label,
     <ul
       data-testid={props.testId}
-      className={cn('grid w-full gap-1.5', STATS_COLUMNS[Math.min(props.stats.length, 4)])}
+      className={cn('grid w-full gap-1.5', STATS_COLUMNS[props.columns ?? Math.min(props.stats.length, 4)])}
     >
       {props.stats.map((stat) => {
         const cell = (

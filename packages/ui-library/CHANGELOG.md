@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Generated hooks for the notification-own-history capability and notificationBuckets.receivedBy.
+- A reading's trend tooltip names the time of the point instead of a raw timestamp, and a fan's last row of readings keeps the width of the rows above instead of stretching one trend across the card
 
 ### Changed
 
