@@ -396,7 +396,7 @@
         "name": "Personal devices",
         "description": "Phones, tablets, e-readers and watches that the Dominevo app registers as their signed-in user and reports position, battery and network for",
         "entry": "./dist/builtins/personal-devices/index.js",
-        "icon": "assets/personal-devices/icon.svg",
+        "icon": "assets/provider-personal-devices/icon.svg",
         "color": "#0f3d5e",
         "protected": true,
         "execution": {
