@@ -1,14 +1,17 @@
-import { NOT_REPORTED, heroTextIn } from '@dominevo/types'
-import type { ReactElement } from 'react'
-import { useUiText } from '../../../../contexts/ui-text'
-import { Checkbox } from '../../../../primitives/checkbox'
-import { AngleRangeArc } from '../../../angle-range-arc'
-import { AmbientFx } from '../../illustrations/AmbientFx'
-import { type FanAxisDrawing, FanIllustration } from '../../illustrations/FanIllustration'
-import { MenuButton } from '../../parts/MenuButton'
-import { PopoverButton } from '../../parts/PopoverButton'
-import { useTimerSince } from '../../parts/SwitchTimer'
-import { HorizontalSlider } from '../../parts/sliders'
+import { NOT_REPORTED, heroTextIn } from "@dominevo/types";
+import type { ReactElement } from "react";
+import { useUiText } from "../../../../contexts/ui-text";
+import { Checkbox } from "../../../../primitives/checkbox";
+import { AngleRangeArc } from "../../../angle-range-arc";
+import { AmbientFx } from "../../illustrations/AmbientFx";
+import {
+  type FanAxisDrawing,
+  FanIllustration,
+} from "../../illustrations/FanIllustration";
+import { MenuButton } from "../../parts/MenuButton";
+import { PopoverButton } from "../../parts/PopoverButton";
+import { useTimerSince } from "../../parts/SwitchTimer";
+import { HorizontalSlider } from "../../parts/sliders";
 import {
   type BottomRow,
   rowButtons,
@@ -16,11 +19,11 @@ import {
   rowStats,
   rowTimer,
   rowTrend,
-} from '../../shell/bottom-rows'
-import { columnButton, columnSlider } from '../../shell/column-items'
-import { DeviceCard } from '../../shell/DeviceCard'
-import type { CardOrientation } from '../../shell/model'
-import { SCENE_DRAWING_CLASS } from '../../shell/scene-layout'
+} from "../../shell/bottom-rows";
+import { columnButton, columnSlider } from "../../shell/column-items";
+import { DeviceCard } from "../../shell/DeviceCard";
+import type { CardOrientation } from "../../shell/model";
+import { SCENE_DRAWING_CLASS } from "../../shell/scene-layout";
 import {
   type FanAxisModel,
   type FanAxisName,
@@ -28,29 +31,28 @@ import {
   type FanCardModel,
   type FanReading,
   signedDegrees,
-} from './model'
+} from "./model";
 
 /** The most readings one readout row holds: three keeps a long label such as "Temperatura" whole on a phone. */
-const READOUT_PER_ROW = 3 as const
+const READOUT_PER_ROW = 3 as const;
 
 /** The device's own readings as secondary rows under the fan's controls: read-only, never a control. */
 function readoutRows(
   readings: readonly FanReading[],
   open: FanReadingOpen | undefined,
 ): readonly BottomRow[] {
-  const rows: BottomRow[] = []
+  const rows: BottomRow[] = [];
   for (let from = 0; from < readings.length; from += READOUT_PER_ROW) {
     rows.push(
       rowStats(`readings-${String(from)}`, {
         columns: READOUT_PER_ROW,
-        testId: 'dc-fan-readings',
-        cellTestId: 'dc-fan-reading',
+        testId: "dc-fan-readings",
+        cellTestId: "dc-fan-reading",
         stats: readings.slice(from, from + READOUT_PER_ROW).map((r) => ({
           id: r.id,
           name: r.name,
           value: r.value,
           ...(r.visual === undefined ? {} : { visual: r.visual }),
-          ...(r.trend === undefined ? {} : { trend: r.trend }),
           ...(open === undefined
             ? {}
             : {
@@ -60,29 +62,29 @@ function readoutRows(
               }),
         })),
       }),
-    )
+    );
   }
   if (open?.detail !== undefined && open.detail !== null) {
-    rows.push(rowTrend('readings-detail', { trend: open.detail }))
+    rows.push(rowTrend("readings-detail", { trend: open.detail }));
   }
-  return rows
+  return rows;
 }
 
 /** Which reading is open: a tap on a readout cell opens its chart under the readout rows. */
 export interface FanReadingOpen {
-  readonly selectedId: string | null
-  readonly onSelect: (id: string) => void
+  readonly selectedId: string | null;
+  readonly onSelect: (id: string) => void;
   /** The open reading's chart; `null` = none open. */
-  readonly detail: ReactElement | null
+  readonly detail: ReactElement | null;
 }
 
 export interface FanCardProps {
-  readonly model: FanCardModel
-  readonly actions: FanCardActions
-  readonly orientation?: CardOrientation
-  readonly showName?: boolean
+  readonly model: FanCardModel;
+  readonly actions: FanCardActions;
+  readonly orientation?: CardOrientation;
+  readonly showName?: boolean;
   /** Makes the readout cells buttons that open that reading's chart (absent = read-only). */
-  readonly readingOpen?: FanReadingOpen
+  readonly readingOpen?: FanReadingOpen;
 }
 
 /** One axis: its button says the sweep (or the held angle); the popover edits it. */
@@ -92,49 +94,60 @@ function AxisButton({
   disabled,
   onAxis,
 }: {
-  readonly name: FanAxisName
-  readonly axis: FanAxisModel
-  readonly disabled: boolean
-  readonly onAxis: FanCardActions['onAxis']
+  readonly name: FanAxisName;
+  readonly axis: FanAxisModel;
+  readonly disabled: boolean;
+  readonly onAxis: FanCardActions["onAxis"];
 }): ReactElement {
-  const t = useUiText()
+  const t = useUiText();
   const title =
-    name === 'horizontal'
-      ? t('uiLibrary.deviceCard.fan.horizontal', 'Horizontal')
-      : t('uiLibrary.deviceCard.fan.vertical', 'Vertical')
+    name === "horizontal"
+      ? t("uiLibrary.deviceCard.fan.horizontal", "Horizontal")
+      : t("uiLibrary.deviceCard.fan.vertical", "Vertical");
   const summary = axis.oscillating
     ? `${String(axis.sweepTo - axis.sweepFrom)}°`
-    : t('uiLibrary.deviceCard.fan.fixedAt', 'fixed {{angle}}', {
+    : t("uiLibrary.deviceCard.fan.fixedAt", "fixed {{angle}}", {
         angle: signedDegrees(axis.angle),
-      })
+      });
   const range = {
     min: axis.min,
     max: axis.max,
     step: axis.step,
     valueLabel: signedDegrees,
-  }
+  };
   return (
     <PopoverButton
-      glyph={name === 'horizontal' ? 'swingHorizontal' : 'swing'}
-      tone={axis.oscillating ? 'on' : 'default'}
+      glyph={name === "horizontal" ? "swingHorizontal" : "swing"}
+      tone={axis.oscillating ? "on" : "default"}
       ariaLabel={title}
       disabled={disabled}
       testId={`dc-fan-axis-${name}`}
       label={
         <>
-          {title} <small className="text-foreground-muted tabular-nums">{summary}</small>
+          {title}{" "}
+          <small className="text-foreground-muted tabular-nums">
+            {summary}
+          </small>
         </>
       }
     >
       <label className="flex items-center gap-2">
         <Checkbox
           checked={axis.oscillating}
-          onChange={(e) => onAxis(name, { oscillating: e.currentTarget.checked })}
+          onChange={(e) =>
+            onAxis(name, { oscillating: e.currentTarget.checked })
+          }
           data-testid={`dc-fan-axis-${name}-osc`}
         />
-        {name === 'horizontal'
-          ? t('uiLibrary.deviceCard.fan.oscillateHorizontal', 'Oscillate horizontally')
-          : t('uiLibrary.deviceCard.fan.oscillateVertical', 'Oscillate vertically')}
+        {name === "horizontal"
+          ? t(
+              "uiLibrary.deviceCard.fan.oscillateHorizontal",
+              "Oscillate horizontally",
+            )
+          : t(
+              "uiLibrary.deviceCard.fan.oscillateVertical",
+              "Oscillate vertically",
+            )}
       </label>
       {axis.oscillating ? (
         <AngleRangeArc
@@ -147,9 +160,15 @@ function AxisButton({
           orientation={name}
           disabled={disabled}
           ariaLabel={
-            name === 'horizontal'
-              ? t('uiLibrary.deviceCard.fan.oscillateHorizontal', 'Oscillate horizontally')
-              : t('uiLibrary.deviceCard.fan.oscillateVertical', 'Oscillate vertically')
+            name === "horizontal"
+              ? t(
+                  "uiLibrary.deviceCard.fan.oscillateHorizontal",
+                  "Oscillate horizontally",
+                )
+              : t(
+                  "uiLibrary.deviceCard.fan.oscillateVertical",
+                  "Oscillate vertically",
+                )
           }
           testId={`dc-fan-axis-${name}-arc`}
           onCommit={(r) => onAxis(name, { sweepFrom: r.from, sweepTo: r.to })}
@@ -157,26 +176,30 @@ function AxisButton({
       ) : (
         <HorizontalSlider
           {...range}
-          label={t('uiLibrary.deviceCard.fan.fixed', 'Fixed')}
-          ariaLabel={t('uiLibrary.deviceCard.fan.fixed', 'Fixed')}
+          label={t("uiLibrary.deviceCard.fan.fixed", "Fixed")}
+          ariaLabel={t("uiLibrary.deviceCard.fan.fixed", "Fixed")}
           value={axis.angle}
           onCommit={(v) => onAxis(name, { angle: v })}
         />
       )}
     </PopoverButton>
-  )
+  );
 }
 
-function oscillationWord(t: ReturnType<typeof useUiText>, model: FanCardModel): string | null {
-  const axes = model.axes
+function oscillationWord(
+  t: ReturnType<typeof useUiText>,
+  model: FanCardModel,
+): string | null {
+  const axes = model.axes;
   if (axes !== null) {
-    const h = axes.horizontal?.oscillating === true
-    const v = axes.vertical?.oscillating === true
-    if (h && v) return t('uiLibrary.deviceCard.fan.oscillates3d', 'oscillates 3D')
-    if (h || v) return t('uiLibrary.deviceCard.fan.oscillates', 'oscillates')
-    return t('uiLibrary.deviceCard.fan.still', 'fixed')
+    const h = axes.horizontal?.oscillating === true;
+    const v = axes.vertical?.oscillating === true;
+    if (h && v)
+      return t("uiLibrary.deviceCard.fan.oscillates3d", "oscillates 3D");
+    if (h || v) return t("uiLibrary.deviceCard.fan.oscillates", "oscillates");
+    return t("uiLibrary.deviceCard.fan.still", "fixed");
   }
-  return null
+  return null;
 }
 
 /**
@@ -187,25 +210,27 @@ function oscillationWord(t: ReturnType<typeof useUiText>, model: FanCardModel): 
 export function FanCard({
   model,
   actions,
-  orientation = 'vertical',
+  orientation = "vertical",
   showName = true,
   readingOpen,
 }: FanCardProps): ReactElement {
-  const t = useUiText()
-  const on = model.on === true
+  const t = useUiText();
+  const on = model.on === true;
   const label =
     model.on === null
-      ? heroTextIn(NOT_REPORTED, 'en')
+      ? heroTextIn(NOT_REPORTED, "en")
       : on
-        ? t('uiLibrary.deviceCard.fan.on', 'On')
-        : t('uiLibrary.deviceCard.fan.off', 'Off')
-  const osc = oscillationWord(t, model)
+        ? t("uiLibrary.deviceCard.fan.on", "On")
+        : t("uiLibrary.deviceCard.fan.off", "Off");
+  const osc = oscillationWord(t, model);
   const running =
-    model.speed === null ? osc : [`${model.speed}%`, osc].filter((x) => x !== null).join(' · ')
-  const since = useTimerSince(model.timer, on ? running || null : model.since)
-  const reverse = model.direction === 'reverse'
-  const axes = model.axes
-  const pending = model.pending === true
+    model.speed === null
+      ? osc
+      : [`${model.speed}%`, osc].filter((x) => x !== null).join(" · ");
+  const since = useTimerSince(model.timer, on ? running || null : model.since);
+  const reverse = model.direction === "reverse";
+  const axes = model.axes;
+  const pending = model.pending === true;
   return (
     <DeviceCard
       kind="fan"
@@ -213,65 +238,75 @@ export function FanCard({
       actions={actions}
       orientation={orientation}
       showName={showName}
-      activity={on ? 'run' : 'off'}
-      state={{ label, since, tone: on ? 'info' : 'muted' }}
+      activity={on ? "run" : "off"}
+      state={{ label, since, tone: on ? "info" : "muted" }}
       scene={{
         fx: on ? (
-          <AmbientFx role="fan" activity="run" swing={false} speed={model.speed ?? 60} />
+          <AmbientFx
+            role="fan"
+            activity="run"
+            swing={false}
+            speed={model.speed ?? 60}
+          />
         ) : null,
         columns: {
           left:
             model.speed === null
               ? []
               : [
-                  columnSlider('speed', {
+                  columnSlider("speed", {
                     value: model.speed,
                     min: 0,
                     max: 100,
                     step: model.speedStep,
-                    ariaLabel: t('uiLibrary.deviceCard.fan.speed', 'Speed'),
+                    ariaLabel: t("uiLibrary.deviceCard.fan.speed", "Speed"),
                     disabled: !on || pending,
                     valueLabel: (v) => (on && !pending ? `${v}%` : null),
                     onCommit: actions.onSpeed,
-                    testId: 'dc-fan-speed',
+                    testId: "dc-fan-speed",
                   }),
                 ],
           right: [
-            columnButton('power', {
-              glyph: 'power',
-              tone: on ? 'primary' : 'default',
+            columnButton("power", {
+              glyph: "power",
+              tone: on ? "primary" : "default",
               label: on
-                ? t('uiLibrary.deviceCard.turnOff', 'Turn off')
-                : t('uiLibrary.deviceCard.turnOn', 'Turn on'),
-              testId: 'dc-fan-power',
+                ? t("uiLibrary.deviceCard.turnOff", "Turn off")
+                : t("uiLibrary.deviceCard.turnOn", "Turn on"),
+              testId: "dc-fan-power",
               onPress: () => actions.onPower(!on),
             }),
             ...(model.oscillating === null || axes !== null
               ? []
               : [
-                  columnButton('oscillate', {
-                    glyph: 'swingHorizontal',
-                    tone: model.oscillating ? 'on' : 'default',
+                  columnButton("oscillate", {
+                    glyph: "swingHorizontal",
+                    tone: model.oscillating ? "on" : "default",
                     pressed: model.oscillating,
                     disabled: !on,
-                    label: t('uiLibrary.deviceCard.fan.oscillation', 'Oscillation'),
-                    testId: 'dc-fan-oscillate',
-                    onPress: () => actions.onOscillating(model.oscillating !== true),
+                    label: t(
+                      "uiLibrary.deviceCard.fan.oscillation",
+                      "Oscillation",
+                    ),
+                    testId: "dc-fan-oscillate",
+                    onPress: () =>
+                      actions.onOscillating(model.oscillating !== true),
                   }),
                 ]),
             ...(model.direction === null
               ? []
               : [
-                  columnButton('direction', {
-                    glyph: reverse ? 'directionReverse' : 'directionForward',
+                  columnButton("direction", {
+                    glyph: reverse ? "directionReverse" : "directionForward",
                     disabled: !on || pending,
                     label: pending
-                      ? t('uiLibrary.deviceCard.fan.direction', 'Direction')
+                      ? t("uiLibrary.deviceCard.fan.direction", "Direction")
                       : reverse
-                        ? t('uiLibrary.deviceCard.fan.winter', 'Winter')
-                        : t('uiLibrary.deviceCard.fan.summer', 'Summer'),
-                    testId: 'dc-fan-direction',
-                    onPress: () => actions.onDirection(reverse ? 'forward' : 'reverse'),
+                        ? t("uiLibrary.deviceCard.fan.winter", "Winter")
+                        : t("uiLibrary.deviceCard.fan.summer", "Summer"),
+                    testId: "dc-fan-direction",
+                    onPress: () =>
+                      actions.onDirection(reverse ? "forward" : "reverse"),
                   }),
                 ]),
           ],
@@ -298,13 +333,13 @@ export function FanCard({
           ...(model.presets.length === 0
             ? []
             : [
-                rowSelector('preset', {
+                rowSelector("preset", {
                   control: (
                     <MenuButton
                       options={model.presets}
                       value={model.preset}
                       onChange={actions.onPreset}
-                      ariaLabel={t('uiLibrary.deviceCard.fan.preset', 'Preset')}
+                      ariaLabel={t("uiLibrary.deviceCard.fan.preset", "Preset")}
                       disabled={!on}
                       testId="dc-fan-preset"
                       layout="stacked"
@@ -315,7 +350,7 @@ export function FanCard({
           ...(axes === null
             ? []
             : [
-                rowButtons('axes', {
+                rowButtons("axes", {
                   buttons: [
                     ...(axes.horizontal === null
                       ? []
@@ -342,11 +377,13 @@ export function FanCard({
                   ],
                 }),
               ]),
-          ...(model.timer === null ? [] : [rowTimer('timer', { timer: model.timer, actions })]),
+          ...(model.timer === null
+            ? []
+            : [rowTimer("timer", { timer: model.timer, actions })]),
         ],
       }}
     />
-  )
+  );
 }
 
 const STILL_AXIS: FanAxisDrawing = {
@@ -354,14 +391,14 @@ const STILL_AXIS: FanAxisDrawing = {
   from: 0,
   to: 0,
   fixed: 0,
-}
+};
 
 function drawnAxis(axis: FanAxisModel | null): FanAxisDrawing {
-  if (axis === null) return STILL_AXIS
+  if (axis === null) return STILL_AXIS;
   return {
     oscillating: axis.oscillating,
     from: axis.sweepFrom,
     to: axis.sweepTo,
     fixed: axis.angle,
-  }
+  };
 }

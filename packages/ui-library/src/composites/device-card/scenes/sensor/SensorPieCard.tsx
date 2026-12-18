@@ -1,108 +1,126 @@
-import type { HeroMeasurementQuantity } from '@dominevo/types'
-import type { KeyboardEvent, ReactElement, ReactNode } from 'react'
-import { cn } from '../../../../lib/cn'
-import type { SceneVisual } from '../../../hero-scene/types'
-import { DeviceCard } from '../../shell/DeviceCard'
-import type { CardCommon, CardCommonActions, CardOrientation, CardState } from '../../shell/model'
-import { MeasurementFx } from '../../illustrations/MeasurementFx'
-import { type PieWedge, pieGeometry, type ReadingState, wedgeClipPolygon } from './pie-model'
-import { readingClasses } from './reading-colour'
-import { SENSOR_PIE_CSS } from './pie-css'
+import type { HeroMeasurementQuantity } from "@dominevo/types";
+import type { KeyboardEvent, ReactElement, ReactNode } from "react";
+import { cn } from "../../../../lib/cn";
+import type { SceneVisual } from "../../../hero-scene/types";
+import { DeviceCard } from "../../shell/DeviceCard";
+import type {
+  CardCommon,
+  CardCommonActions,
+  CardOrientation,
+  CardState,
+} from "../../shell/model";
+import { MeasurementFx } from "../../illustrations/MeasurementFx";
+import {
+  type PieWedge,
+  pieGeometry,
+  type ReadingState,
+  wedgeClipPolygon,
+} from "./pie-model";
+import { readingClasses } from "./reading-colour";
+import { SENSOR_PIE_CSS } from "./pie-css";
 
 /** One wedge as the operator reads it: already in their display unit. */
 export interface PieReading {
   /** Stable key, also what a tap reports. */
-  readonly id: string
-  readonly quantity: HeroMeasurementQuantity
+  readonly id: string;
+  readonly quantity: HeroMeasurementQuantity;
   /** "142", "Active", "—" when it has not reported. */
-  readonly value: string
-  readonly unit: string | null
+  readonly value: string;
+  readonly unit: string | null;
   /** The short name under the value ("Light", "Motion"). */
-  readonly label: string
-  readonly state: ReadingState
+  readonly label: string;
+  readonly state: ReadingState;
   /** The reading's own backdrop motion, the single-reading card's (`measurementVisual`); `null` = still. */
-  readonly visual?: SceneVisual | null
-  /** The reading's last day, the single-reading card's `SensorTrend`; absent until it answers. */
-  readonly trend?: ReactNode
+  readonly visual?: SceneVisual | null;
   /** The chart-palette slot (`assignReadingSlots`) the wedge, tile and history chart share; absent = the quantity's own. */
-  readonly slot?: number
+  readonly slot?: number;
 }
 
 export interface SensorPieCardModel {
-  readonly common: CardCommon
+  readonly common: CardCommon;
   /** The state corner: the leading reading's word and tone. */
-  readonly state: CardState
+  readonly state: CardState;
   /** One wedge each, the role's own reading first. */
-  readonly readings: readonly PieReading[]
+  readonly readings: readonly PieReading[];
   /** "Updated · 2 min ago", top-left of the scene; `null` = never observed. */
-  readonly updated: string | null
+  readonly updated: string | null;
 }
 
 export interface SensorPieCardProps {
-  readonly model: SensorPieCardModel
-  readonly actions?: CardCommonActions
-  readonly orientation?: CardOrientation
-  readonly showName?: boolean
+  readonly model: SensorPieCardModel;
+  readonly actions?: CardCommonActions;
+  readonly orientation?: CardOrientation;
+  readonly showName?: boolean;
   /** A wedge was tapped: that reading's history. */
-  readonly onSelect?: (id: string) => void
+  readonly onSelect?: (id: string) => void;
   /** The reading whose wedge is highlighted (the others dim); `null` = none. */
-  readonly selectedId?: string | null
+  readonly selectedId?: string | null;
   /** Drawn inline below the pie, inside the card: the selected reading's chart. */
-  readonly detail?: ReactNode
+  readonly detail?: ReactNode;
 }
 
 /** The size of the value, so a word and a long number stay inside the wedge. */
 function valueSizeClass(n: number, value: string): string {
-  if (value.length > 6) return 'text-caption'
-  if (n >= 5 || value.length > 4) return 'text-label'
-  return n >= 3 ? 'text-title' : 'text-heading'
+  if (value.length > 6) return "text-caption";
+  if (n >= 5 || value.length > 4) return "text-label";
+  return n >= 3 ? "text-title" : "text-heading";
 }
 
 function onKey(handler: () => void): (e: KeyboardEvent<SVGGElement>) => void {
   return (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault()
-      handler()
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      handler();
     }
-  }
+  };
 }
 
 interface WedgeProps {
-  readonly wedge: PieWedge
-  readonly count: number
-  readonly reading: PieReading
-  readonly selected: boolean
-  readonly dimmed: boolean
-  readonly onSelect: ((id: string) => void) | undefined
+  readonly wedge: PieWedge;
+  readonly count: number;
+  readonly reading: PieReading;
+  readonly selected: boolean;
+  readonly dimmed: boolean;
+  readonly onSelect: ((id: string) => void) | undefined;
 }
 
-function Wedge({ wedge, count, reading, selected, dimmed, onSelect }: WedgeProps): ReactElement {
-  const { centroid: at } = wedge
-  const classes = readingClasses(reading)
-  const tap = (): void => onSelect?.(reading.id)
+function Wedge({
+  wedge,
+  count,
+  reading,
+  selected,
+  dimmed,
+  onSelect,
+}: WedgeProps): ReactElement {
+  const { centroid: at } = wedge;
+  const classes = readingClasses(reading);
+  const tap = (): void => onSelect?.(reading.id);
   return (
     <g
       data-testid="dc-pie-wedge"
       data-quantity={reading.quantity}
       data-state={reading.state}
-      data-selected={selected ? 'true' : undefined}
+      data-selected={selected ? "true" : undefined}
       role="button"
       aria-pressed={selected}
       tabIndex={0}
-      aria-label={`${reading.label} ${reading.value}${reading.unit === null ? '' : ` ${reading.unit}`}`}
-      className={cn('dc-pie-wedge cursor-pointer transition-opacity', dimmed && 'opacity-40')}
+      aria-label={`${reading.label} ${reading.value}${reading.unit === null ? "" : ` ${reading.unit}`}`}
+      className={cn(
+        "dc-pie-wedge cursor-pointer transition-opacity",
+        dimmed && "opacity-40",
+      )}
       onClick={tap}
       onKeyDown={onKey(tap)}
     >
       <path
         d={wedge.path}
         className={cn(
-          reading.state === 'empty'
-            ? 'fill-surface stroke-foreground-subtle dc-pie-empty'
+          reading.state === "empty"
+            ? "fill-surface stroke-foreground-subtle dc-pie-empty"
             : selected
               ? classes.wedgeSelected
               : classes.wedge,
-          reading.state === 'active' && 'dc-pie-breathe',
+          reading.state === "active" && "dc-pie-breathe",
         )}
         strokeWidth={selected ? 3 : 1.5}
       />
@@ -111,14 +129,19 @@ function Wedge({ wedge, count, reading, selected, dimmed, onSelect }: WedgeProps
         y={at.y - 2}
         textAnchor="middle"
         className={cn(
-          'font-semibold tabular-nums',
-          reading.state === 'empty' ? 'fill-foreground-muted' : 'fill-foreground',
+          "font-semibold tabular-nums",
+          reading.state === "empty"
+            ? "fill-foreground-muted"
+            : "fill-foreground",
           valueSizeClass(count, reading.value),
         )}
       >
         {reading.value}
         {reading.unit === null ? null : (
-          <tspan dx={1.5} className="fill-foreground-muted text-caption font-normal">
+          <tspan
+            dx={1.5}
+            className="fill-foreground-muted text-caption font-normal"
+          >
             {reading.unit}
           </tspan>
         )}
@@ -132,7 +155,7 @@ function Wedge({ wedge, count, reading, selected, dimmed, onSelect }: WedgeProps
         {reading.label}
       </text>
     </g>
-  )
+  );
 }
 
 /**
@@ -146,15 +169,15 @@ function Wedge({ wedge, count, reading, selected, dimmed, onSelect }: WedgeProps
 export function SensorPieCard({
   model,
   actions,
-  orientation = 'vertical',
+  orientation = "vertical",
   showName = true,
   onSelect,
   selectedId = null,
   detail = null,
 }: SensorPieCardProps): ReactElement {
-  const count = model.readings.length
-  const wedges = pieGeometry(count)
-  const lead = model.readings[0]
+  const count = model.readings.length;
+  const wedges = pieGeometry(count);
+  const lead = model.readings[0];
   return (
     <DeviceCard
       kind="sensor"
@@ -162,7 +185,7 @@ export function SensorPieCard({
       orientation={orientation}
       showName={showName}
       state={model.state}
-      activity={lead?.quantity ?? 'sensor'}
+      activity={lead?.quantity ?? "sensor"}
       {...(actions === undefined ? {} : { actions })}
       scene={{
         fx: null,
@@ -184,24 +207,26 @@ export function SensorPieCard({
             )}
             <div className="relative isolate aspect-square w-full max-w-72 overflow-hidden rounded-full border border-border bg-surface">
               {model.readings.map((reading, i) => {
-                const wedge = wedges[i]
+                const wedge = wedges[i];
                 return wedge === undefined ||
                   reading.visual == null ||
-                  reading.state === 'empty' ? null : (
+                  reading.state === "empty" ? null : (
                   <div
                     key={reading.id}
                     data-testid="dc-pie-fx"
                     data-quantity={reading.quantity}
                     className={cn(
-                      'pointer-events-none absolute inset-0 transition-opacity',
-                      selectedId !== null && reading.id !== selectedId && 'opacity-40',
+                      "pointer-events-none absolute inset-0 transition-opacity",
+                      selectedId !== null &&
+                        reading.id !== selectedId &&
+                        "opacity-40",
                     )}
                     // ui-check-ok: the wedge's clip outline is geometry, not a colour or spacing
                     style={{ clipPath: wedgeClipPolygon(wedge) }}
                   >
                     <MeasurementFx visual={reading.visual} />
                   </div>
-                )
+                );
               })}
               <svg
                 viewBox="0 0 200 200"
@@ -210,7 +235,7 @@ export function SensorPieCard({
                 className="absolute inset-0 size-full"
               >
                 {model.readings.map((reading, i) => {
-                  const wedge = wedges[i]
+                  const wedge = wedges[i];
                   return wedge === undefined ? null : (
                     <Wedge
                       key={reading.id}
@@ -221,12 +246,15 @@ export function SensorPieCard({
                       dimmed={selectedId !== null && reading.id !== selectedId}
                       onSelect={onSelect}
                     />
-                  )
+                  );
                 })}
               </svg>
             </div>
             {detail === null ? null : (
-              <div data-testid="dc-pie-detail" className="flex w-full flex-col items-center gap-3">
+              <div
+                data-testid="dc-pie-detail"
+                className="flex w-full flex-col items-center gap-3"
+              >
                 {detail}
               </div>
             )}
@@ -234,5 +262,5 @@ export function SensorPieCard({
         ),
       }}
     />
-  )
+  );
 }
