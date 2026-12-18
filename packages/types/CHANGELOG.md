@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The watch notification history: a device credential reads its own delivered notifications through notificationRules.getOwnHistory
+
 ## [0.1.110] - 2026-12-18
 
 ### Changed
@@ -16,7 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - device-tiles.getDetail and hero-layout.getDetail: a device's whole hero (facts, badges, rows, controls) for small surfaces
 - deviceTiles.runControl and hero-layout.resolveControlCall: run any control of a device detail through the model's own call
 - callGuarded: a lock or alarm call is guarded whatever device exposes it
-- The watch notification history: a device credential reads its own delivered notifications through notificationRules.getOwnHistory
 
 ## [0.1.109] - 2026-12-18
 

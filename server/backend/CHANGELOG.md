@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A paired watch reaches its own notification history (notification-rules view grant); the admin reads stay refused
+
 ## [0.1.174] - 2026-12-18
 
 ### Changed
@@ -16,7 +20,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - deviceTiles.getDetail answers one device's whole hero under the getTiles access rules
 - deviceTiles.runControl runs a device detail control under the same guards and refusals as deviceTiles.run
 - deviceTiles.runControl refuses a locked phone any lock or alarm call, not only a guarded device's
-- A paired watch reaches its own notification history (notification-rules view grant); the admin reads stay refused
 
 ## [0.1.173] - 2026-12-18
 

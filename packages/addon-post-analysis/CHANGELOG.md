@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- notificationRules.getOwnHistory lists the calling device's own delivered notifications, newest first, with a media thumbnail path while the delivery is remembered
+
 ## [0.1.75] - 2026-12-18
 
 ### Changed
 
 - Notification live exchange answers whether the pass carries talk-back, so the native live view hides the mic on cameras without an intercom
-- notificationRules.getOwnHistory lists the calling device's own delivered notifications, newest first, with a media thumbnail path while the delivery is remembered
 
 ## [0.1.74] - 2026-12-18
 
