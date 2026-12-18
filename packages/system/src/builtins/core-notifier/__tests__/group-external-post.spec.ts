@@ -310,3 +310,89 @@ describe('a post image', () => {
     expect(history.posts[0]?.imageArtifactId).toBe(ART_ID)
   })
 })
+
+async function acceptingProvider(options: { deliverFails?: boolean } = {}) {
+  const memory = makeInMemoryRecords('core-notifier', { now: () => 1_000 })
+  await memory.records.declare(groupPostRecordKinds)
+  await memory.records.declare(groupMagicCodeRecordKinds)
+  const setOwnedCalls: { recordId: string; ids: readonly string[] }[] = []
+  const provider = createNotificationGroupsProvider({
+    groups: { getById: async (id) => (id === 'grp-1' ? GROUP : null) },
+    deliver: async () => {
+      if (options.deliverFails === true) throw new Error('fan-out failed')
+      return { groupId: 'grp-1', outcomes: [{ status: 'sent', targetId: 'phone-a' }] }
+    },
+    posts: GroupPostStore.of(memory.records, logger),
+    limiter: new GroupSendLimiter({ burst: 5, refillMs: 60_000 }),
+    senderLimiter: new GroupSendLimiter({ burst: 5, refillMs: 60_000 }),
+    images: NO_IMAGES,
+    codes: createGroupMagicCodeService(memory.records, {
+      groups: { getById: async () => GROUP },
+      now: () => 1,
+      logger,
+    }),
+    artifacts: {
+      importUrl: async () => ({
+        ok: true,
+        artifact: {
+          id: ART_ID,
+          owner: { addonId: 'core-notifier', kind: 'k', recordId: 'r' },
+          mime: 'image/png',
+          sizeBytes: 10,
+          sha256: 'b'.repeat(64),
+          read: { kind: 'signed-in' },
+          state: 'staged',
+          createdBy: 'root',
+          createdAt: 1,
+        },
+      }),
+      setOwned: async (input) => {
+        setOwnedCalls.push({ recordId: input.owner.recordId, ids: input.ids })
+        return { committed: [...input.ids], deleted: 0, skipped: [] }
+      },
+    },
+    now: () => 5_000,
+    newId: () => 'post-y',
+    logger,
+  })
+  return { provider, setOwnedCalls }
+}
+
+describe('how a post arrived is derived, never claimed', () => {
+  it('records a session admin as session even when the request says token', async () => {
+    const { provider } = await acceptingProvider()
+    // `via` is not an input any more: a stray field is ignored, and the caller decides.
+    const forged = { groupId: 'grp-1', message: { body: 'x' }, caller: ADMIN, via: 'token' }
+    await provider.post(forged)
+    const history = await provider.history({ limit: 5, caller: ADMIN })
+    expect(history.posts[0]?.via).toBe('session')
+  })
+
+  it('records a caller the hub route verified a token for as token', async () => {
+    const { provider } = await acceptingProvider()
+    await provider.post({
+      groupId: 'grp-1',
+      message: { body: 'x' },
+      caller: { ...ADMIN, viaToken: true },
+    })
+    expect((await provider.history({ limit: 5, caller: ADMIN })).posts[0]?.via).toBe('token')
+  })
+})
+
+describe('a post whose delivery throws after its image was kept', () => {
+  it('releases the image so no orphan is left, and writes no row', async () => {
+    const { provider, setOwnedCalls } = await acceptingProvider({ deliverFails: true })
+    await expect(
+      provider.post({
+        groupId: 'grp-1',
+        message: { body: 'x', imageUrl: 'https://example.com/a.png' },
+        caller: ADMIN,
+      }),
+    ).rejects.toThrow('fan-out failed')
+    expect(setOwnedCalls).toEqual([
+      { recordId: 'post-y', ids: [ART_ID] },
+      { recordId: 'post-y', ids: [] },
+    ])
+    expect((await provider.history({ limit: 5, caller: ADMIN })).posts).toEqual([])
+  })
+})

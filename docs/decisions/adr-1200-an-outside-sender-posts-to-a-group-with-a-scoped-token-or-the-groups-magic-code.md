@@ -19,7 +19,8 @@ reaches only that call. The bucket path it replaces had a token per bucket and n
 
 ## Decision
 
-`POST /api/notify` is a flat hub route (no tRPC envelope). Two credentials reach it:
+`POST /api/notify` is a flat hub route (no tRPC envelope; the body is `{ groupId | magicCode, title?,
+body, priority?, clickUrl?, imageUrl? }`). Two credentials reach it:
 
 - A bearer token, verified by the ONE `CredentialVerifier`, whose principal must `authorize` the
   procedure `notificationGroups.post` (scope `{ type: 'capability', target: 'notification-groups',
@@ -32,13 +33,20 @@ reaches only that call. The bucket path it replaces had a token per bucket and n
 
 Both are charged to the existing public-plane failure limiter (60 refusals a minute per client,
 then 429). Every refusal is logged with its reason and never with the token or the code. A post
-records `via` (`session | token | magic-code`).
+records `via` (`session | token | magic-code`), derived from the caller (`system:magic-code`, a
+token the route verified, otherwise a session); it is not an input.
 
 `message.imageUrl` is https only; private, loopback and credentialed addresses are refused. It is
 fetched once through `artifacts.importUrl`, owned per post, and attached. A refused image refuses
 the whole post BEFORE any delivery and writes no history row.
 
 ## Consequences
+
+The failure limiter is the existing one, charged when the response finishes (the guard peeks at the
+start), so a parallel burst of wrong codes can slip past the peek: the 60-a-minute limit is soft
+under concurrency. Codes are 256-bit random, so this is accepted. User ids are random UUIDs, so no
+user can hold `system:magic-code`.
+
 
 The code is revealable (not a one-way secret), so keychain access is the trust boundary. A
 magic-code post is rate-limited per group, not per sender. Post images follow the 30-day history

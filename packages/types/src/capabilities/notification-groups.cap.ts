@@ -5,7 +5,6 @@ import {
   GroupImageUploadResultSchema,
   GroupMagicCodeResultSchema,
   GroupMessageSchema,
-  GroupPostViaSchema,
   GroupLookPresetSchema,
   GroupPostSchema,
   GroupSendSummarySchema,
@@ -26,14 +25,13 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
 
 /**
  * Exactly one of `groupId` and `magicCode` names the group. A `magicCode` is honoured only for the
- * hub's own public route (the provider refuses it from anyone else); `via` is the hub route's
- * statement of how the post arrived, kept in the history (it grants nothing).
+ * hub's own public route (the provider refuses it from anyone else). How a post arrived
+ * (`via`) is derived from the caller, never taken from the input.
  */
 export const NotificationGroupPostInputSchema = z
   .object({
     groupId: z.string().min(1).optional(),
     magicCode: z.string().min(1).max(256).optional(),
-    via: GroupPostViaSchema.optional(),
     message: GroupMessageSchema,
   })
   .refine((input) => (input.groupId === undefined) !== (input.magicCode === undefined), {

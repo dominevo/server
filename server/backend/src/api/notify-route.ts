@@ -150,7 +150,7 @@ export function registerNotifyRoute(fastify: FastifyInstance, options: NotifyRou
       }
       // `authorize` already judged this exact procedure: the provider's administrator gate stands
       // for that decision, and the post is attributed to the credential's user.
-      caller = { userId: principal.subjectId, isAdmin: true }
+      caller = { userId: principal.subjectId, isAdmin: true, viaToken: true }
       via = 'token'
     }
 
@@ -159,7 +159,6 @@ export function registerNotifyRoute(fastify: FastifyInstance, options: NotifyRou
       const summary = await provider.post({
         ...(groupId !== undefined ? { groupId } : {}),
         ...(magicCode !== undefined ? { magicCode } : {}),
-        via,
         message: post,
         caller,
       })

@@ -6,6 +6,8 @@
  * Disarm: drop the `authorize` call -> the unscoped-403 case fails; drop `guardPublicPlane` -> the
  * 429 case fails; log the body or the bearer -> the log case fails.
  */
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import {
   type CapCaller,
   GROUP_MAGIC_CODE_CALLER_ID,
@@ -32,7 +34,6 @@ const SUMMARY = { sent: 2, failed: 0, skipped: 0, pending: 0 }
 interface Call {
   readonly groupId?: string | undefined
   readonly magicCode?: string | undefined
-  readonly via?: string | undefined
   readonly caller: CapCaller
   readonly imageUrl?: string | undefined
 }
@@ -53,7 +54,6 @@ function provider(): INotificationGroupsProvider {
       calls.push({
         groupId: input.groupId,
         magicCode: input.magicCode,
-        via: input.via,
         caller: input.caller,
         imageUrl: input.message.imageUrl,
       })
@@ -117,7 +117,10 @@ describe('POST /api/notify with a token', () => {
     expect(res.statusCode).toBe(200)
     expect(res.json()).toEqual(SUMMARY)
     expect(calls).toEqual([
-      expect.objectContaining({ groupId: 'g1', via: 'token', caller: { userId: 'u-1', isAdmin: true } }),
+      expect.objectContaining({
+        groupId: 'g1',
+        caller: { userId: 'u-1', isAdmin: true, viaToken: true },
+      }),
     ])
   })
 
@@ -161,7 +164,6 @@ describe('POST /api/notify with a magic code', () => {
     expect(res.statusCode).toBe(200)
     expect(calls[0]).toMatchObject({
       magicCode: GOOD_CODE,
-      via: 'magic-code',
       caller: { userId: GROUP_MAGIC_CODE_CALLER_ID, isAdmin: false },
     })
   })
@@ -194,5 +196,39 @@ describe('POST /api/notify with a magic code', () => {
     const res = await post({ magicCode: GOOD_CODE, body: 'hi' }, 'scoped-token')
     expect(res.statusCode).toBe(400)
     expect(calls).toEqual([])
+  })
+})
+
+describe('the request the documentation shows', () => {
+  // The curl recipes of docs/architecture/notifications.md, read from the page itself: a body the
+  // route does not take (a nested `message`) is a 400 here, so the page cannot drift from the route.
+  const page = readFileSync(
+    resolve(import.meta.dirname, '../../../../../docs/architecture/notifications.md'),
+    'utf8',
+  )
+  const start = page.indexOf('### Outside senders')
+  const section = page.slice(start, page.indexOf('\n### ', start + 10))
+  const recipes = [...section.matchAll(/-d (['"])(.+)\1\s*$/gm)]
+
+  function documented(kind: 'groupId' | 'magicCode'): Record<string, unknown> {
+    const recipe = recipes.find((m) => (m[2] ?? '').includes(kind))
+    if (recipe === undefined) throw new Error(`no documented ${kind} request`)
+    const text = (recipe[2] ?? '')
+      .replaceAll('\\"', '"')
+      .replace('$(cat ~/.dominevo/group.code)', GOOD_CODE)
+      .replace('<group id>', 'g1')
+    return JSON.parse(text)
+  }
+
+  it('posts with a token, exactly the body the page shows', async () => {
+    const res = await post(documented('groupId'), 'scoped-token')
+    expect(res.statusCode).toBe(200)
+    expect(calls[0]).toMatchObject({ groupId: 'g1' })
+  })
+
+  it('posts with a magic code, exactly the body the page shows', async () => {
+    const res = await post(documented('magicCode'))
+    expect(res.statusCode).toBe(200)
+    expect(calls[0]).toMatchObject({ magicCode: GOOD_CODE })
   })
 })

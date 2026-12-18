@@ -5110,26 +5110,28 @@ surface; it replaces what `notification-buckets.sendMessage` and `history` were 
 
 ### Outside senders: token, magic code, one flat route ([D1200](../decisions/adr-1200-an-outside-sender-posts-to-a-group-with-a-scoped-token-or-the-groups-magic-code.md))
 
-`POST /api/notify` (hub, `server/backend/src/api/notify-route.ts`) takes `{ groupId, message }` with
-a bearer token whose scope allows `notificationGroups.post`, or `{ magicCode, message }` with no
-header. The token is verified by the one `CredentialVerifier`; the code is the group's keychain
+`POST /api/notify` (hub, `server/backend/src/api/notify-route.ts`) takes a FLAT body
+(`{ groupId, title?, body, priority?, clickUrl?, imageUrl? }`) with a bearer token whose scope allows
+`notificationGroups.post`, or the same with `magicCode` instead of `groupId` and no header. The token is verified by the one `CredentialVerifier`; the code is the group's keychain
 secret (`group-magic-code.ts`, revealed / rotated / revoked by an administrator through
 `revealMagicCode` / `rotateMagicCode` / `revokeMagicCode`). Failures are charged to the public-plane
 limiter (429 after 60 a minute). Answers: 401 unknown token or wrong code, 403 token without scope,
 404 no such group, 422 refused image, 429 rate-limited (`retry-after`). `message.imageUrl` (https,
 public address) is imported once as an artifact and attached; a refused image means no delivery and
-no history row. Each history row records `via`.
+no history row. Each history row records `via`, derived by the hub (never sent by a client). The
+failure limiter is charged when the response finishes, so a burst of parallel wrong codes can pass
+the check at the start of each request: the limit is soft by design.
 
 ```bash
 # token read from a file, never inline
 curl -sS -X POST "https://<hub>/api/notify" \
   -H "Authorization: Bearer $(cat ~/.dominevo/notify.token)" \
   -H "Content-Type: application/json" \
-  -d '{"groupId":"<group id>","message":{"title":"Garage","body":"Door left open"}}'
+  -d '{"groupId":"<group id>","title":"Garage","body":"Door left open"}'
 
 # magic code, no header
 curl -sS -X POST "https://<hub>/api/notify" -H "Content-Type: application/json" \
-  -d "{\"magicCode\":\"$(cat ~/.dominevo/group.code)\",\"message\":{\"body\":\"Backup done\"}}"
+  -d "{\"magicCode\":\"$(cat ~/.dominevo/group.code)\",\"body\":\"Backup done\"}"
 ```
 
 ### A group's look image is an artifact ([D1196](../decisions/adr-1196-a-notifier-groups-look-image-is-two-artifacts-written-commit-first-config-second-delete-last.md))

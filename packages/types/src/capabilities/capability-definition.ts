@@ -59,6 +59,8 @@ export type CapabilityMethodAuth = 'public' | 'protected' | 'admin'
 export interface CapCaller {
   readonly userId: string
   readonly isAdmin: boolean
+  /** True only when the hub's own `/api/notify` route verified a bearer token for this call. */
+  readonly viaToken?: boolean
   /**
    * The feature ids a PERSON holds (planning#921), stamped by the hub from its
    * FeaturePolicy; absent for an admin and for a principal that is not a

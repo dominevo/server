@@ -79,6 +79,10 @@ function summaryOf(members: readonly GroupPostMemberOutcome[]): GroupSendSummary
  * The `notification-groups` provider: the gate (an administrator, an existing enabled group), both
  * send limits, the fan-out through the group's own delivery and the record of the post.
  */
+function postImageOwner(postId: string): ArtifactOwner {
+  return { addonId: NOTIFIER_GROUP_ADDON_ID, kind: GROUP_POST_IMAGE_OWNER_KIND, recordId: postId }
+}
+
 export function createNotificationGroupsProvider(
   deps: GroupPostsDeps,
 ): INotificationGroupsProvider {
@@ -94,11 +98,7 @@ export function createNotificationGroupsProvider(
     sender: string,
   ): Promise<{ readonly artifactId: string; readonly attachment: Attachment } | null> {
     if (message.imageUrl === undefined) return null
-    const owner: ArtifactOwner = {
-      addonId: NOTIFIER_GROUP_ADDON_ID,
-      kind: GROUP_POST_IMAGE_OWNER_KIND,
-      recordId: postId,
-    }
+    const owner = postImageOwner(postId)
     const fetched = await deps.artifacts.importUrl({
       owner,
       read: POST_IMAGE_READ,
@@ -128,11 +128,20 @@ export function createNotificationGroupsProvider(
     }
   }
 
+  async function releasePostImage(groupId: string, postId: string, artifactId: string): Promise<void> {
+    try {
+      await deps.artifacts.setOwned({ owner: postImageOwner(postId), ids: [] })
+    } catch (err: unknown) {
+      deps.logger.warn('notification group post failed and its image could not be released', {
+        meta: { groupId, postId, artifactId, error: err instanceof Error ? err.message : String(err) },
+      })
+    }
+  }
+
   return {
     async post(input: {
       readonly groupId?: string | undefined
       readonly magicCode?: string | undefined
-      readonly via?: GroupPostVia | undefined
       readonly message: GroupMessage
       readonly caller: CapCaller
     }): Promise<GroupSendSummary> {
@@ -164,7 +173,8 @@ export function createNotificationGroupsProvider(
         }
         if (input.groupId === undefined) throw groupError('not-found')
         groupId = input.groupId
-        via = input.via ?? 'session'
+        // Derived, never taken from the input: only the hub route stamps `viaToken`.
+        via = caller.viaToken === true ? 'token' : 'session'
       }
       const sender = via === 'magic-code' ? `magic-code:${groupId}` : caller.userId
       const group = await deps.groups.getById(groupId)
@@ -191,7 +201,14 @@ export function createNotificationGroupsProvider(
       }
       const id = deps.newId()
       const image = await importPostImage(groupId, id, message, sender)
-      const report = await deps.deliver(group, groupPostNotification(message, id, image?.attachment))
+      let report: Awaited<ReturnType<GroupPostsDeps['deliver']>>
+      try {
+        report = await deps.deliver(group, groupPostNotification(message, id, image?.attachment))
+      } catch (err: unknown) {
+        // Nothing went out and no row is written: the image kept for this post would be an orphan.
+        if (image !== null) await releasePostImage(groupId, id, image.artifactId)
+        throw err
+      }
       const members = report.outcomes.map(memberOutcomeOf)
       const post: GroupPost = {
         id,

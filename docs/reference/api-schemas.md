@@ -7061,7 +7061,6 @@ Enum: `"text" \| "markdown" \| "html"`
 
 - `groupId?`: `string`
 - `magicCode?`: `string`
-- `via?`: `GroupPostViaSchema`
 - `message`: `GroupMessageSchema`
 
 ### `NotificationSchema`
