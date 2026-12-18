@@ -87,12 +87,15 @@ export function sensorMeasurementOf(
 }
 
 /**
- * Whether the scene may draw the reading's last day behind the value: only a
+ * Whether a scene may draw the reading's last day behind the value: only a
  * numeric reading with no series of its own. A text, a contact or a motion has no
- * number to trend, and the power scene's wire already plots its own curve.
+ * number to trend, and a wire visual (power) already plots its own curve. Every
+ * surface that renders `SensorTrend` behind a measurement asks this one rule.
  */
-export function sceneDrawsTrend(model: Pick<SensorCardModel, 'reading' | 'visual'>): boolean {
-  const { quantity } = model.reading
+export function sceneDrawsTrend(
+  quantity: SensorCardModel['reading']['quantity'],
+  visual: SensorCardModel['visual'],
+): boolean {
   if (quantity === 'text' || quantity === 'contact' || quantity === 'motion') return false
-  return model.visual?.kind !== 'wire'
+  return visual?.kind !== 'wire'
 }

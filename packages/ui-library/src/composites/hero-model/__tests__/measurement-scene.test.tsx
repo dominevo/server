@@ -4,13 +4,17 @@ import {
   temperatureMeasurement,
   textMeasurement,
 } from '@dominevo/types'
-import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { cleanup, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 import { UnitPreferencesProvider } from '../../../contexts/unit-preferences'
 import { wireMeasurement } from './fixtures'
 import { measurementText } from '../measurement-display'
 import { measurementVisual } from '../../device-card/scenes/sensor/model'
 import { MeasurementScene } from '../MeasurementScene'
+
+vi.mock('../../device-card/connected/SensorTrend', () => ({
+  SensorTrend: () => <i data-testid="trend-probe" />,
+}))
 
 describe('the scene a measurement moves with', () => {
   it('heat when hot, flakes when cold, still when mild', () => {
@@ -86,5 +90,22 @@ describe('the card draws the reading as the operator displays it', () => {
         roleDefaults: {},
       }),
     ).toEqual({ value: 'Open', unit: null })
+  })
+})
+
+describe('the trend floor behind the value', () => {
+  it('a wire visual (power) draws no trend, a temperature does', () => {
+    const open = () => undefined
+    const power = wireMeasurement(powerMeasurement(1221, null))
+    const temp = wireMeasurement(temperatureMeasurement(21, null))
+    render(
+      <MeasurementScene measurement={{ ...power, historyKey: 'k', reading: temp.reading }} lang="en" deviceId={1} onOpenHistory={open} />,
+    )
+    expect(screen.queryByTestId('trend-probe')).toBeNull()
+    cleanup()
+    render(
+      <MeasurementScene measurement={{ ...temp, historyKey: 'k', reading: temp.reading }} lang="en" deviceId={1} onOpenHistory={open} />,
+    )
+    expect(screen.queryByTestId('trend-probe')).not.toBeNull()
   })
 })

@@ -52,7 +52,7 @@ export function SensorCard({
               cardToneClass(model.state.tone),
             )}
           >
-            {sceneDrawsTrend(model) ? trend : null}
+            {sceneDrawsTrend(reading.quantity, visual) ? trend : null}
             <div className="pointer-events-none relative">
               <ReadingValue
                 icon={reading.icon}

@@ -14,7 +14,7 @@ import { Button } from '../../primitives/button'
 import { measurementSinceText } from '../device-card/connected/measurement-since'
 import { SensorTrend } from '../device-card/connected/SensorTrend'
 import { ReadingValue } from '../device-card/parts/ReadingValue'
-import { measurementVisual } from '../device-card/scenes/sensor/model'
+import { measurementVisual, sceneDrawsTrend } from '../device-card/scenes/sensor/model'
 import { SceneBackdrop } from '../hero-scene/backdrops'
 import { HERO_SCENE_CSS } from '../hero-scene/hero-scene-css'
 import { TONE_CLASS } from '../hero-scene/scene-map'
@@ -100,7 +100,8 @@ export function MeasurementScene({
       <div className="relative z-10 flex h-64 flex-col items-center justify-center gap-3 px-4 pt-6 @lg:h-48 @lg:flex-row @lg:gap-10">
         {measurement.historyKey === null ||
         measurement.reading === null ||
-        onOpenHistory === undefined ? null : (
+        onOpenHistory === undefined ||
+        !sceneDrawsTrend(measurement.quantity, visual) ? null : (
           <SensorTrend
             deviceId={deviceId}
             historyKey={measurement.historyKey}

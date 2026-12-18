@@ -15,7 +15,7 @@ import { readingOf } from '../__fixtures__/pie-readings'
 import { sensorFixtures } from '../__fixtures__/sensor'
 import { ConnectedSensorCard } from '../connected/ConnectedSensorCard'
 import { measurementSinceText } from '../connected/measurement-since'
-import { sensorMeasurementOf } from '../scenes/sensor/model'
+import { sceneDrawsTrend, sensorMeasurementOf } from '../scenes/sensor/model'
 import { SensorCard } from '../scenes/sensor/SensorCard'
 
 const MINUTE_MS = 60_000
@@ -194,13 +194,33 @@ function nth<T>(list: readonly T[], i: number): T {
 afterEach(cleanup)
 
 describe('the scene floor trend', () => {
-  const NUMERIC_OWN_SERIES = new Set(['text', 'contact', 'motion', 'power'])
   for (const f of sensorFixtures(NOW)) {
-    it(`${f.id}: drawn only for a numeric reading with no series of its own`, () => {
+    it(`${f.id}: drawn exactly when sceneDrawsTrend allows it`, () => {
       render(<SensorCard model={f.model} orientation={f.orientation} trend={<i data-testid="probe" />} />)
-      expect(screen.queryByTestId('probe') !== null).toBe(!NUMERIC_OWN_SERIES.has(f.model.reading.quantity))
+      const { quantity } = f.model.reading
+      const own = quantity === 'text' || quantity === 'contact' || quantity === 'motion'
+      const wire = f.model.visual?.kind === 'wire'
+      expect(screen.queryByTestId('probe') !== null).toBe(!own && !wire)
     })
   }
+})
+
+describe('sceneDrawsTrend', () => {
+  const wire = { kind: 'wire', tone: 'neutral', speed: 'normal', dim: false } as const
+  const heat = { kind: 'heat', tone: 'neutral', speed: 'normal', dim: false } as const
+  it('a numeric reading draws it', () => {
+    expect(sceneDrawsTrend('temperature', null)).toBe(true)
+    expect(sceneDrawsTrend('temperature', heat)).toBe(true)
+  })
+  it('text, contact and motion never do', () => {
+    for (const q of ['text', 'contact', 'motion'] as const) {
+      expect(sceneDrawsTrend(q, null)).toBe(false)
+    }
+  })
+  it('a wire visual never does, a power reading with another visual does', () => {
+    expect(sceneDrawsTrend('power', wire)).toBe(false)
+    expect(sceneDrawsTrend('power', heat)).toBe(true)
+  })
 })
 
 describe('every sensor fixture renders through the shell', () => {
