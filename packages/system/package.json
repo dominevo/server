@@ -431,6 +431,33 @@
         ]
       },
       {
+        "id": "terminal",
+        "category": "system",
+        "name": "Terminal",
+        "description": "Interactive terminal sessions on any cluster node. Operators explicitly create virtual-camera instances from administrator-configured profile templates.",
+        "entry": "./dist/builtins/terminal/index.js",
+        "python": {
+          "requirements": "./assets/terminal/requirements.txt"
+        },
+        "icon": "assets/terminal/icon.svg",
+        "color": "#0ea5e9",
+        "instanceMode": "unique",
+        "mode": "standalone",
+        "protected": true,
+        "execution": {
+          "placement": "any-node",
+          "isolate": true
+        },
+        "capabilities": [
+          {
+            "name": "terminal-session"
+          },
+          {
+            "name": "integration-instances"
+          }
+        ]
+      },
+      {
         "id": "lock-guest-access",
         "category": "system",
         "name": "Lock Guest Access",
@@ -792,6 +819,8 @@
     "@msgpack/msgpack": "^3.1.3",
     "@trpc/client": "^11.16.0",
     "@trpc/server": "^11.16.0",
+    "@xterm/addon-serialize": "^0.13.0",
+    "@xterm/headless": "^5.5.0",
     "bcryptjs": "^3.0.3",
     "better-sqlite3": "^12.8.0",
     "croner": "^10.0.1",

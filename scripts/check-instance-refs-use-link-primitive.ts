@@ -52,10 +52,6 @@ export const NOT_AN_INSTANCE_REF_SITES: ReadonlyMap<string, string> = new Map([
     'the VeSync cloud account id the vendor returns at sign-in, not a Dominevo instance',
   ],
   [
-    'addon-terminal:terminal-camera-device.ts:instanceId',
-    'the terminal session instance a terminal camera device attaches to, not an integration instance',
-  ],
-  [
     'addon-import-alexa:alexa-login-routes.ts:brokerId',
     'a route body parameter and the id the commit returns, not a stored link',
   ],

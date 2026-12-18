@@ -172,7 +172,6 @@ const LIGHT_WEIGHTS = {
   '@dominevo/addon-provider-petkit': 20,
   '@dominevo/addon-export-google': 19,
   '@dominevo/addon-auth': 19,
-  '@dominevo/addon-terminal': 19,
   '@dominevo/addon-waste-collections': 18,
   '@dominevo/addon-agent-ui': 18,
   '@dominevo/mcp-develop': 16,

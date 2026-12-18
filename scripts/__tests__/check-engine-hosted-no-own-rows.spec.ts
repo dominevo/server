@@ -21,7 +21,7 @@ describe('check-engine-hosted-no-own-rows', () => {
   it('flags devices.create and allocateDeviceId in an engine', () => {
     const findings = findEngineOwnedRows([
       {
-        rel: 'packages/addon-terminal/src/addon.ts',
+        rel: 'packages/system/src/builtins/terminal/terminal.addon.ts',
         content: `await this.ctx.kernel.devices.create('x', Cam, {})\nawait devices.allocateDeviceId('y')\n`,
       },
     ])

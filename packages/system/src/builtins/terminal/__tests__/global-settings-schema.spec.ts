@@ -24,7 +24,7 @@ vi.mock('../pty.js', () => ({
   warmNodePty: async () => {},
 }))
 
-import { TerminalAddon } from '../addon.js'
+import { TerminalAddon } from '../terminal.addon.js'
 
 class SchemaProbe extends TerminalAddon {
   caps(): readonly string[] {

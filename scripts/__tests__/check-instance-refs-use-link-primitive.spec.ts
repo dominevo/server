@@ -58,7 +58,7 @@ describe('check-instance-refs-use-link-primitive', () => {
   })
 
   it('rule 2 exempts a named non-link site, and only that file and key', () => {
-    expect(NOT_AN_INSTANCE_REF_SITES.size).toBe(5)
+    expect(NOT_AN_INSTANCE_REF_SITES.size).toBe(4)
     const body = `x = z.object({ accountId: z.string() })`
     expect(
       siteViolations([file('packages/addon-cloudflare/src/tunnel/cloudflare-actions.ts', body)]),
@@ -69,14 +69,6 @@ describe('check-instance-refs-use-link-primitive', () => {
         (v) => v.id,
       ),
     ).toEqual(['addon-cloudflare:tunnel/other.ts:accountId'])
-    expect(
-      siteViolations([
-        file(
-          'packages/addon-terminal/src/terminal-camera-device.ts',
-          `z.object({ instanceId: z.string() })`,
-        ),
-      ]),
-    ).toEqual([])
   })
 
   it('a file that imports optionalLinkField from types is a link site, a file without it is flagged', () => {

@@ -218,6 +218,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - hero-layout resolves a detail control to the model's call
 - snapshot media: a failed cached or capture read answers 500 and logs the cause on the device
 - Personal devices (phones, tablets, watches, the app's push and doorbell calls) now ships inside the server closure as a builtin with the same addon id, so no settings or records move; the installed @dominevo/addon-provider-personal-devices copy is removed on every node and its release history stays in the repository's git log
+- Terminal (interactive sessions and Terminal cameras on every node) now ships inside the server closure as a builtin with the same addon id, so no instance or setting moves; the installed @dominevo/addon-terminal copy is removed on every node and its release history stays in the repository's git log
 
 ### Removed
 

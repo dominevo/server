@@ -1,5 +1,5 @@
-export { TerminalAddon } from './addon.js'
-export { TerminalAddon as default } from './addon.js'
+export { TerminalAddon } from './terminal.addon.js'
+export { TerminalAddon as default } from './terminal.addon.js'
 // The custom-action catalog, by the entry-module convention (`customActions`).
 export {
   TerminalSessionManager,

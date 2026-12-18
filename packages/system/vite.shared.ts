@@ -33,4 +33,8 @@ export const SYSTEM_EXTRA_EXTERNALS: readonly (string | RegExp)[] = [
    * was a save that came back with a compile error nobody could fix.
    */
   'esbuild',
+  // Terminal screen model: pure JS, but kept a runtime require like the other
+  // closure dependencies (declared in the system and server manifests).
+  '@xterm/headless',
+  '@xterm/addon-serialize',
 ]

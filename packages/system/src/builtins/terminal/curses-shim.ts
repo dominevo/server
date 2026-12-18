@@ -21,8 +21,8 @@
  * `tigetnum("colors")` at startup and logs loudly when colours are missing.
  */
 import { existsSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 
 export interface CursesShimEnvOptions {
   readonly platform: NodeJS.Platform
@@ -31,15 +31,17 @@ export interface CursesShimEnvOptions {
   readonly existingPythonPath?: string
 }
 
-/** `<addonRoot>/assets/curses-shim/py312`, valid from both src/ and dist/. */
+/**
+ * `<package root>/assets/terminal/curses-shim/py312`, found through the
+ * package's own `exports["./package.json"]` so it resolves the same way from the
+ * workspace and from an installed closure (a bundled chunk's own URL sits at an
+ * arbitrary depth under `dist/`).
+ */
 export function cursesShimDir(): string {
-  return path.join(
-    path.dirname(fileURLToPath(import.meta.url)),
-    '..',
-    'assets',
-    'curses-shim',
-    'py312',
+  const packageRoot = path.dirname(
+    createRequire(import.meta.url).resolve('@dominevo/server/system/package.json'),
   )
+  return path.join(packageRoot, 'assets', 'terminal', 'curses-shim', 'py312')
 }
 
 export function cursesShimDirExists(shimDir: string): boolean {

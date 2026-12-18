@@ -57,6 +57,7 @@ const base = buildLibPreset({
     'builtins/lock-guest-access/lock-guest-access.addon':
       'src/builtins/lock-guest-access/lock-guest-access.addon.ts',
     'builtins/personal-devices/index': 'src/builtins/personal-devices/index.ts',
+    'builtins/terminal/index': 'src/builtins/terminal/index.ts',
     'builtins/climate-window-watch/index': 'src/builtins/climate-window-watch/index.ts',
     'builtins/climate-window-watch/climate-window-watch.addon':
       'src/builtins/climate-window-watch/climate-window-watch.addon.ts',

@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest'
 describe('TerminalAddon screen factory binding', () => {
   it('imports createXtermScreen — a missing import crash-loops the runner', () => {
     const src = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), '..', 'addon.ts'),
+      join(dirname(fileURLToPath(import.meta.url)), '..', 'terminal.addon.ts'),
       'utf8',
     )
     expect(src).toMatch(

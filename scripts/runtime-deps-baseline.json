@@ -30,7 +30,6 @@
     "@dominevo/addon-provider-onvif": ["zod"],
     "@dominevo/addon-provider-reolink": ["@apocaliss92/nodelink-js"],
     "@dominevo/addon-smtp-nodemailer": ["nodemailer", "zod"],
-    "@dominevo/addon-terminal": ["@xterm/addon-serialize", "@xterm/headless"],
     "@dominevo/sdk": ["superjson"]
   }
 }

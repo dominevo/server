@@ -24,7 +24,10 @@ import { fileURLToPath } from 'node:url'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 /** The engines that host engine-hosted helper kinds (`EngineHostedHelperSpec`). */
-const ENGINE_ROOTS = ['packages/system/src/builtins/camera-grid/', 'packages/addon-terminal/src/']
+const ENGINE_ROOTS = [
+  'packages/system/src/builtins/camera-grid/',
+  'packages/system/src/builtins/terminal/',
+]
 
 /** Calls that create or declare a device row. */
 const ROW_CREATORS = ['new DeclaredDevices(', 'devices.create(', 'allocateDeviceId('] as const
