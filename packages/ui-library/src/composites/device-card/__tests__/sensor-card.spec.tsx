@@ -206,8 +206,8 @@ describe('the scene floor trend', () => {
 })
 
 describe('sceneDrawsTrend', () => {
-  const wire = { kind: 'wire', tone: 'neutral', speed: 'normal', dim: false } as const
-  const heat = { kind: 'heat', tone: 'neutral', speed: 'normal', dim: false } as const
+  const wire = { kind: 'wire', tone: 'muted', speed: 'normal', dim: false } as const
+  const heat = { kind: 'heat', tone: 'muted', speed: 'normal', dim: false } as const
   it('a numeric reading draws it', () => {
     expect(sceneDrawsTrend('temperature', null)).toBe(true)
     expect(sceneDrawsTrend('temperature', heat)).toBe(true)
