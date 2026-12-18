@@ -61,10 +61,7 @@ import {
 } from '../camera-controls/linked-set.js'
 
 /** The slice of `hero-layout` this provider calls. */
-export type HeroTilesPort = Pick<
-  IHeroLayoutProvider,
-  'getTiles' | 'getDetail' | 'resolveTileCall' | 'resolveControlCall'
->
+export type HeroTilesPort = Pick<IHeroLayoutProvider, 'getTiles' | 'getDetail' | 'resolveTileCall' | 'resolveControlCall'>
 
 export interface DeviceTilesDeps extends LinkedSetDeps {
   /** Resolved per call; `null` = not there (a refusal, never an empty list). */
@@ -697,11 +694,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     )
   }
 
-  const runDevice = (
-    authority: number,
-    targetId: number,
-    input: RunInput,
-  ): Promise<TileRunResult> =>
+  const runDevice = (authority: number, targetId: number, input: RunInput): Promise<TileRunResult> =>
     runResolved(authority, targetId, input, input.action, () =>
       hero().resolveTileCall({
         deviceId: targetId,

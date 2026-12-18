@@ -2,6 +2,7 @@ import { DeviceDetailSchema } from '../device/tile/detail-schema.js'
 import { z } from 'zod'
 import { IconKeySchema } from '../device/icon-catalog.js'
 import { LocaleSchema } from '../i18n/locales.js'
+import { DeviceValueOptionSchema } from './device-search.js'
 import { ReadingQuantitySchema } from '../units/quantity.js'
 import { WIDGET_VALUE_BATCH_MAX } from '../schemas/widget-design.js'
 import { DeviceTileSchema, TileRefSchema } from '../device/tile/tile-schema.js'
@@ -121,8 +122,8 @@ export type TileRunResult = z.infer<typeof TileRunResultSchema>
 /** One value a widget reads: a device, optionally one field (`cap` + `path`) of it. */
 export const ReadValueItemSchema = z.object({
   deviceId: DeviceIdSchema,
-  cap: z.string().min(1).optional(),
-  path: z.string().min(1).optional(),
+  cap: DeviceValueOptionSchema.shape.cap.optional(),
+  path: DeviceValueOptionSchema.shape.path.optional(),
 })
 export type ReadValueItem = z.infer<typeof ReadValueItemSchema>
 

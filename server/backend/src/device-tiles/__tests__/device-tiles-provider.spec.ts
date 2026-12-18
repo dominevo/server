@@ -138,7 +138,7 @@ function world(opts: Opts = {}) {
     [HIDDEN]: ['switch'],
     [STRANGER]: ['switch'],
     [OWNED_BY_OTHER]: ['switch'],
-    [SENSOR]: ['battery', 'numeric-sensor'],
+    [SENSOR]: ['battery', 'numeric-sensor', 'device-export'],
     [THERMOSTAT]: ['numeric-sensor'],
   }
   const link = (id: number, name: string): LinkedDevice => ({
@@ -864,11 +864,11 @@ describe('readValues', () => {
 
   it('never answers 0 for what it could not read: each cause has its own reason', async () => {
     const { provider, state } = world()
-    state.status[SENSOR] = { battery: { level: 'n/a-object' } }
+    state.status[SENSOR] = { battery: { level: { nested: 1 } } }
     const r = await read(provider, [
       { deviceId: SENSOR },
       { deviceId: SENSOR, cap: 'lock-control', path: 'state' },
-      { deviceId: SENSOR, cap: 'battery', path: 'missing' },
+      { deviceId: SENSOR, cap: 'battery', path: 'level' },
       { deviceId: SENSOR, cap: 'numeric-sensor', path: 'value' },
     ])
     expect(r.items.map((i) => [i.value, i.reason])).toEqual([
@@ -894,6 +894,30 @@ describe('readValues', () => {
       (await read(lonely.provider, [{ deviceId: SENSOR, cap: 'battery', path: 'level' }])).items[0]
         ?.reason,
     ).toBe('not-visible')
+  })
+
+  it('answers only the fields the device wires: a secret or unwired path is no-binding', async () => {
+    const { provider, state } = world()
+    state.status[SENSOR] = {
+      'numeric-sensor': { value: 1, setup: { token: 'hunter2' } },
+      'device-export': { setup: { uri: 'secret-pairing-material' } },
+    }
+    const r = await read(provider, [
+      { deviceId: SENSOR, cap: 'numeric-sensor', path: 'setup.token' },
+      { deviceId: SENSOR, cap: 'device-export', path: 'setup.uri' },
+    ])
+    expect(r.items).toEqual([
+      { value: null, quantity: null, display: null, reason: 'no-binding' },
+      { value: null, quantity: null, display: null, reason: 'no-binding' },
+    ])
+  })
+
+  it('masks the credentials of a URL it does answer', async () => {
+    const { provider, state } = world()
+    state.status[SENSOR] = { 'numeric-sensor': { label: 'rtsp://admin:hunter2@192.0.2.9/live' } }
+    const r = await read(provider, [{ deviceId: SENSOR, cap: 'numeric-sensor', path: 'label' }])
+    expect(r.items[0]?.value).toEqual(expect.any(String))
+    expect(JSON.stringify(r.items[0])).not.toContain('hunter2')
   })
 
   it('a subject that is not an enabled user is refused, never an empty list', async () => {

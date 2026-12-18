@@ -93,6 +93,8 @@ export interface DeviceManagerPort {
       readonly cap: string
       readonly fields: readonly {
         readonly path: string
+        /** A field of one item of an item-array cap: not a scalar a read may name. */
+        readonly item?: boolean | undefined
         readonly quantity?: ReadingQuantity | undefined
       }[]
     }[]

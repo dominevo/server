@@ -46,15 +46,22 @@ export interface ResolvedSensorDisplay {
   readonly format: (raw: number) => { readonly text: string; readonly unit: string }
 }
 
+function concreteQuantity(input: SensorDisplayInput): ReadingQuantity | undefined {
+  if (input.quantity === undefined) return undefined
+  if (input.quantity === 'device') {
+    const chosen = input.deviceQuantity
+    if (chosen === undefined || chosen === 'device') return undefined
+    return chosen
+  }
+  return input.quantity
+}
+
 export function resolveSensorDisplay(input: SensorDisplayInput): ResolvedSensorDisplay {
   const preference =
     input.preference ??
     (input.unitPreferences === undefined
       ? DEFAULT_DISPLAY_PREFERENCE
-      : preferenceForQuantity(
-          input.unitPreferences,
-          input.quantity === 'device' ? input.deviceQuantity : input.quantity,
-        ))
+      : preferenceForQuantity(input.unitPreferences, concreteQuantity(input)))
   const { quantity, base, unit, precision, overrideOk } = resolveReadingDisplay({
     display: input.display,
     capName: input.capName,

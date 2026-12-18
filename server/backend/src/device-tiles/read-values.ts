@@ -19,6 +19,7 @@ import {
 } from '@dominevo/types'
 import type { DeviceManagerPort, ShownDeviceInfo } from '../camera-controls/linked-set.js'
 import { errorText } from '../camera-controls/linked-set.js'
+import { maskUrlCredentialsDeep } from '../api/trpc/device-config-secret-redaction.js'
 
 type ReadScalar = number | string | boolean
 
@@ -49,7 +50,9 @@ function scalarAt(status: unknown, path: string): ReadScalar | null {
 
 /** What one device contributes: its bound caps, quantities and display rule. */
 interface DeviceFacts {
-  readonly caps: ReadonlySet<string>
+  /** `cap\0path` of every scalar status field the device WIRES: the only fields a read may name. */
+  readonly wired: ReadonlySet<string>
+  readonly bound: ReadonlySet<string>
   readonly quantityOf: (cap: string, path: string) => ReadingQuantity | undefined
   readonly info: ShownDeviceInfo | null
 }
@@ -82,6 +85,18 @@ export async function readValues(
   })
 
   const facts = new Map<number, DeviceFacts | null>()
+  const boundOf = new Map<number, ReadonlySet<string>>()
+  if (wanted.length > 0) {
+    try {
+      for (const row of await deviceManager.getBindingsBatch({ deviceIds: wanted })) {
+        boundOf.set(row.deviceId, new Set(row.entries.map((e) => e.capName)))
+      }
+    } catch (err) {
+      logger.warn('readValues: the bindings could not be read — every item answers read-failed', {
+        meta: { error: errorText(err), devices: wanted.length },
+      })
+    }
+  }
   let roleDefaults: Readonly<Record<string, RoleDisplayDefault>> = {}
   if (wanted.length > 0) {
     try {
@@ -94,20 +109,23 @@ export async function readValues(
     await Promise.all(
       wanted.map(async (deviceId) => {
         try {
-          const [bindings, wireable, info] = await Promise.all([
-            deviceManager.getBindings({ deviceId }),
+          const [wireable, info] = await Promise.all([
             deviceManager.getWireableFields({ deviceId }),
             deviceManager.getDevice({ deviceId }),
           ])
           const quantities = new Map<string, ReadingQuantity>()
+          const wired = new Set<string>()
           for (const entry of wireable.caps) {
             for (const field of entry.fields) {
+              if (field.item === true) continue
+              wired.add(`${entry.cap}\u0000${field.path}`)
               if (field.quantity !== undefined)
                 quantities.set(`${entry.cap}\u0000${field.path}`, field.quantity)
             }
           }
           facts.set(deviceId, {
-            caps: new Set(bindings.entries.map((e) => e.capName)),
+            wired,
+            bound: boundOf.get(deviceId) ?? new Set<string>(),
             quantityOf: (cap, path) => quantities.get(`${cap}\u0000${path}`),
             info,
           })
@@ -131,7 +149,11 @@ export async function readValues(
       out[i] = unread(f === null ? 'read-failed' : 'no-binding')
       return
     }
-    if (!f.caps.has(item.cap)) {
+    if (
+      item.path === undefined ||
+      !f.bound.has(item.cap) ||
+      !f.wired.has(`${item.cap}\u0000${item.path}`)
+    ) {
       out[i] = unread('no-binding')
       return
     }
@@ -179,7 +201,7 @@ export async function readValues(
       out[i] = unread('read-failed')
       return
     }
-    const value = scalarAt(status, item.path)
+    const value = scalarAt(maskUrlCredentialsDeep(status), item.path)
     if (value === null) {
       out[i] = unread('no-value')
       return
