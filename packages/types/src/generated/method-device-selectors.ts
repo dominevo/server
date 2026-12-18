@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 724 methods carry a device reference, of which
- * 252 are on SYSTEM-scope caps.
+ * Coverage: 726 methods carry a device reference, of which
+ * 254 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -368,6 +368,9 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'mediaPlayer.turnOn': [{ name: "deviceId", form: "single", optional: false }] as const,
   'mediaPlayer.volumeDown': [{ name: "deviceId", form: "single", optional: false }] as const,
   'mediaPlayer.volumeUp': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'mediaPlayerCommands.describe': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'mediaPlayerCommands.getCommands': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'mediaPlayerCommands.setCommands': [{ name: "deviceId", form: "single", optional: false }] as const,
   'meter.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'motion.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'motion.isDetected': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -622,7 +625,6 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'remote.getConfig': [{ name: "deviceId", form: "single", optional: false }] as const,
   'remote.getLayout': [{ name: "deviceId", form: "single", optional: false }] as const,
   'remote.holdStart': [{ name: "deviceId", form: "single", optional: false }] as const,
-  'remote.listCommands': [{ name: "deviceId", form: "single", optional: false }] as const,
   'remote.sendCommand': [{ name: "deviceId", form: "single", optional: false }] as const,
   'remote.sendMediaCommand': [{ name: "deviceId", form: "single", optional: false }] as const,
   'remote.setConfig': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -883,6 +885,9 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "lockGuestAccess.listGuestAccess",
   "logDestination.read",
   "mediaCast.start",
+  "mediaPlayerCommands.describe",
+  "mediaPlayerCommands.getCommands",
+  "mediaPlayerCommands.setCommands",
   "networkQuality.getDeviceStats",
   "networkQuality.reportClientStats",
   "notificationRules.getAlarmSensors",
@@ -985,7 +990,6 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "remote.getConfig",
   "remote.getLayout",
   "remote.holdStart",
-  "remote.listCommands",
   "remote.sendCommand",
   "remote.sendMediaCommand",
   "remote.setConfig",

@@ -11,7 +11,7 @@
  * Plain data, zero Zod: a forked runner must not import the schema barrel
  * (~144MB RSS per runner — D28).
  *
- * Coverage: 45 caps, 115 methods with defaults.
+ * Coverage: 46 caps, 115 methods with defaults.
  */
 export const CAP_INPUT_DEFAULTS: Readonly<
   Record<string, Readonly<Record<string, Readonly<Record<string, unknown>>>>>
@@ -79,6 +79,9 @@ export const CAP_INPUT_DEFAULTS: Readonly<
     "sendKey": {"repeat":1},
     "volumeDown": {"steps":1},
     "volumeUp": {"steps":1},
+  },
+  "media-player-commands": {
+    "setCommands": {"commands":{"__nested__":{"power":"auto","defaultTransmitterId":null,"irLibraryFile":null,"sources":[],"stepDelayMs":500}}},
   },
   "mqtt-broker": {
     "startEmbeddedBroker": {"port":1883,"allowAnonymous":false},
@@ -173,7 +176,6 @@ export const CAP_INPUT_DEFAULTS: Readonly<
   "remote": {
     "sendCommand": {"repeat":1},
     "sendMediaCommand": {"repeat":1},
-    "setConfig": {"config":{"__nested__":{"defaultTransmitterId":null,"irLibraryFile":null,"sources":[],"stepDelayMs":500}}},
   },
   "schedulers": {
     "conflicts": {"scheduler":{"__nested__":{"enabled":true,"priority":0,"maxLateMs":600000}}},

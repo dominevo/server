@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1848 method paths across 249 capabilities.
+ * Coverage: 1850 method paths across 250 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -873,6 +873,9 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'mediaPlayer.turnOn': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'mediaPlayer.volumeDown': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'mediaPlayer.volumeUp': { capName: "media-player", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
+  'mediaPlayerCommands.describe': { capName: "media-player-commands", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "device.remote" } as const,
+  'mediaPlayerCommands.getCommands': { capName: "media-player-commands", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'mediaPlayerCommands.setCommands': { capName: "media-player-commands", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'meshNetwork.getStatus': { capName: "mesh-network", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'meshNetwork.join': { capName: "mesh-network", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'meshNetwork.leave': { capName: "mesh-network", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -1498,7 +1501,6 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'remote.holdRenew': { capName: "remote", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "device.remote" } as const,
   'remote.holdStart': { capName: "remote", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "device.remote" } as const,
   'remote.holdStop': { capName: "remote", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "device.remote" } as const,
-  'remote.listCommands': { capName: "remote", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "device.remote" } as const,
   'remote.sendCommand': { capName: "remote", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "device.remote" } as const,
   'remote.sendMediaCommand': { capName: "remote", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "device.remote" } as const,
   'remote.setConfig': { capName: "remote", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -2009,6 +2011,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "media-cast",
   "media-library",
   "media-player",
+  "media-player-commands",
   "mesh-network",
   "meter",
   "metrics-provider",
@@ -2320,6 +2323,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "login-method",
   "media-cast",
   "media-library",
+  "media-player-commands",
   "mesh-network",
   "metrics-provider",
   "migrations",

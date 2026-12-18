@@ -236,7 +236,7 @@ Singleton or collection providers, addressed without a device.
 | `notification-buckets` | 10 | — | — | — | — | `provider-personal-devices` |
 | `notification-groups` | 11 | — | — | — | — | `core-notifier` |
 | `notification-output` | 5 | — | — | — | — | `import-alexa` `notifiers` `provider-homeassistant` `provider-personal-devices` `core-notifier` |
-| `notification-rules` | 32 | — | — | — | — | `pipeline-analytics` |
+| `notification-rules` | 33 | — | — | — | — | `pipeline-analytics` |
 | `oauth-integration` | 1 | — | — | — | ✓ | `export-alexa` `export-google` `homeassistant-export` |
 | `osd-manager` | 15 | — | — | — | — | `osd-manager` |
 | `permissions` | 3 | — | — | — | — | `local-auth` |
