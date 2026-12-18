@@ -175,7 +175,7 @@ that does not take a frame within 10 s is cut (D447). Open sessions count as liv
 a node-stream offer, the hub opens it (`ctx.nodeStreams`) and mirrors length-prefixed JPEGs into a
 plane, skipping any frame the link has not drained.
 
-A phone's push credential (the `device-extension` token of D1186) is asked the live-view question as its OWNER, as the owner stands now (`Principal.liveViewOwner`, set by the verifier): it serves the cameras the user may watch and no others, with no grant stored on the credential.
+A phone's push credential (the `device-extension` token of D1186) is asked the live-view question as its OWNER, as the owner stands now (`Principal.liveViewOwner`, set by the verifier): it serves the cameras the user may watch and no others, with no grant stored on the credential. The same owner reach decides the tRPC calls that name devices (`deviceTiles.getTiles` of a paired watch, planning#1334): when the credential's own scopes refuse a call, the owner is asked it as their own session would be (an admin owner covers every device, a regular owner their shares), and a yes proves the devices only; the credential's capability grants still decide the method, so a watch stays refused outside `WATCH_EXTENSION_GRANTS`.
 
 ## Audio for a watch: stream-broker `live-audio` (D1192)
 

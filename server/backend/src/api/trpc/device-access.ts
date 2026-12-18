@@ -13,7 +13,13 @@
 import { METHOD_ACCESS_MAP } from '@dominevo/server/system'
 import { ADMIN_SCOPE, type CredentialScope, type UserScope } from '@dominevo/types'
 import { personSessionScopes } from '../../auth/person-session-scopes.js'
-import { type AuthPrincipal, authorize, type DeviceScopeLookup } from '@dominevo/server/system'
+import {
+  type AuthPrincipal,
+  type AuthVerdict,
+  authorize,
+  type DeviceScopeLookup,
+} from '@dominevo/server/system'
+import type { LiveViewOwner } from '../../auth/credential-verifier.js'
 import type { AuthenticatedAgent } from './trpc.context.js'
 
 /** A device-scope `view` method with the `viewer` role (the auto-injected getStatus). */
@@ -67,6 +73,48 @@ export function authPrincipalOf(
     isAdmin: user.isAdmin,
     interactive: user.interactive === true,
   }
+}
+
+/** The principal a device credential's owner is, as their own session would be asked. */
+function ownerPrincipalOf(user: AuthenticatedAgent, owner: LiveViewOwner): AuthPrincipal {
+  return {
+    subjectId: user.id,
+    scopes: owner.isAdmin ? [ADMIN_SCOPE] : personSessionScopes(owner.scopes),
+    isAdmin: owner.isAdmin,
+    interactive: true,
+  }
+}
+
+/**
+ * The tRPC procedure verdict for `user` (planning#1334). A device-bound credential (a phone's or a
+ * watch's) sees what its OWNER sees: when its own scopes refuse the call, the owner is asked the
+ * same question as their own session would be, read now and never frozen at mint, and a yes
+ * proves the devices only. The capability grants of the credential itself still decide, so a
+ * watch token stays refused on anything outside its grants.
+ */
+export function authorizeProcedureFor(
+  user: AuthenticatedAgent,
+  path: string,
+  input: unknown,
+  lookup: DeviceScopeLookup | undefined,
+): AuthVerdict {
+  const own = authorize(authPrincipalOf(user), { kind: 'procedure', path, input, lookup })
+  const owner = user.liveViewOwner
+  if (own.ok || user.deviceBinding === undefined || owner === undefined) return own
+  const ownerVerdict = authorize(ownerPrincipalOf(user, owner), {
+    kind: 'procedure',
+    path,
+    input,
+    lookup,
+  })
+  if (!ownerVerdict.ok) return own
+  return authorize(authPrincipalOf(user), {
+    kind: 'procedure',
+    path,
+    input,
+    lookup,
+    deviceReachProven: true,
+  })
 }
 
 /** {@link DeviceAccess} for `user` on `deviceId`, decided by the hub's own matcher. */

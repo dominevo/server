@@ -357,6 +357,7 @@ export function checkScopeAccess(
   path: string,
   input?: unknown,
   lookup?: DeviceScopeLookup,
+  deviceReachProven = false,
 ): ScopeAccessResult {
   // A person's grants decide alone (D1130).
   const grants = grantItemsOf(scopes)
@@ -417,7 +418,7 @@ export function checkScopeAccess(
     // Cap-level grant passes. A SYSTEM-scope method that NAMES devices must
     // additionally be covered on each of them — otherwise `category:system`
     // reads every camera's recordings (F1 #3).
-    if (meta.capScope === 'system') {
+    if (meta.capScope === 'system' && !deviceReachProven) {
       const refs = deviceRefsSatisfied(scopes, path, input, meta.access, lookup)
       if (!refs.ok) {
         return {

@@ -5,7 +5,7 @@ import {
   localizeConfigTree,
   grantItemsOf,
 } from '@dominevo/types'
-import { authPrincipalOf } from './device-access.js'
+import { authPrincipalOf, authorizeProcedureFor } from './device-access.js'
 import { logPersonWithoutViewer } from './person-without-viewer.js'
 import { initTRPC, TRPCError } from '@trpc/server'
 import superjson from 'superjson'
@@ -154,12 +154,7 @@ export const protectedProcedure = localized.use(async ({ ctx, next, path, getRaw
   // are not a role: the session is decided by its grants row alone, and a
   // person with none reaches no labelled method. Tokens keep their rows.
   // `auth.deviceAccess` answers from the same scopes (`enforcedScopesOf`).
-  const verdict = authorize(authPrincipalOf(user), {
-    kind: 'procedure',
-    path,
-    input: await getRawInput(),
-    lookup: ctx.deviceScopeLookup,
-  })
+  const verdict = authorizeProcedureFor(user, path, await getRawInput(), ctx.deviceScopeLookup)
   if (!verdict.ok) {
     if (
       user.interactive === true &&

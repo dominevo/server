@@ -93,6 +93,13 @@ export type AuthTarget =
       readonly path: string
       readonly input: unknown
       readonly lookup?: DeviceScopeLookup
+      /**
+       * The caller already proved, through ANOTHER subject's verdict on this same call, that it
+       * may reach every device the request names (a device credential's owner, planning#1334).
+       * The ownership gate and the device-reference gate are then skipped; the capability
+       * grants of the principal itself still decide, exactly as narrow as before.
+       */
+      readonly deviceReachProven?: true
     }
   /** The ADMIN tier of the cap method at `path` (`adminProcedure`, the API catalog). */
   | { readonly kind: 'admin-tier'; readonly path: string }
@@ -182,7 +189,13 @@ export function authorize(subject: AuthSubject, target: AuthTarget): AuthVerdict
   }
   switch (target.kind) {
     case 'procedure':
-      return authorizeProcedure(subject, target.path, target.input, target.lookup)
+      return authorizeProcedure(
+        subject,
+        target.path,
+        target.input,
+        target.lookup,
+        target.deviceReachProven === true,
+      )
     case 'admin-tier':
       return authorizeAdminTier(subject.scopes, target.path)
     case 'hub-route':
@@ -254,6 +267,7 @@ function authorizeProcedure(
   path: string,
   rawInput: unknown,
   lookup: DeviceScopeLookup | undefined,
+  deviceReachProven: boolean,
 ): AuthVerdict {
   const { scopes } = subject
   const grant = shareViewGrantOf(scopes)
@@ -270,14 +284,14 @@ function authorizeProcedure(
   if (holdsAdminScope(scopes)) return ALLOW_ALL
   // An owned device is the owner's, admins' and grantees' alone — decided
   // before any scope can widen it (planning#946).
-  for (const deviceId of referencedDeviceIds(path, rawInput)) {
+  for (const deviceId of deviceReachProven ? [] : referencedDeviceIds(path, rawInput)) {
     if (isOwnedDeviceVisible(subject.subjectId, false, deviceId, lookup) === false) {
       return refuse(`Device ${deviceId} is not shared with this user`)
     }
   }
   const capability = capabilityScopesOf(scopes)
   if (path in METHOD_ACCESS_MAP) {
-    const result = checkScopeAccess(capability, path, rawInput, lookup)
+    const result = checkScopeAccess(capability, path, rawInput, lookup, deviceReachProven)
     if (!result.ok) return refuse(result.reason)
   } else {
     // The hub mounts every procedure under a namespace (`auth.me`); a path with

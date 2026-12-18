@@ -1,0 +1,71 @@
+/**
+ * A paired watch sees what its user sees (planning#1334). A device-bound credential carries
+ * capability rows only, so `deviceTiles.getTiles` (a system-scope method that names devices) was
+ * refused on every device. Its device reach is its OWNER's, read now; its capability grants stay
+ * exactly the watch's.
+ *
+ * Disarm: make `authorizeProcedureFor` return `own` unconditionally and the admin and shared
+ * rows fail; drop the `ownerVerdict.ok` test and the unshared row passes (wrongly).
+ * Drop `deviceReachProven` from the second authorize and the allowed rows fail again.
+ */
+import { DEVICE_EXTENSION_SCOPE, type CredentialScope, type UserScope } from '@dominevo/types'
+import type { DeviceScopeLookup } from '@dominevo/server/system'
+import { describe, expect, it } from 'vitest'
+import { WATCH_EXTENSION_GRANTS } from '../../../auth/device-credential.js'
+import { authorizeProcedureFor } from '../device-access.js'
+import type { AuthenticatedAgent } from '../trpc.context.js'
+
+const lookup: DeviceScopeLookup = {
+  getAncestors: () => [],
+  getType: () => 'camera',
+  getLocation: () => null,
+  getOwner: () => 'bob',
+  getGrantees: (id) => (id === 7 ? ['alice'] : []),
+}
+
+const ALL_DEVICES: readonly UserScope[] = [{ type: 'grants', items: [{ kind: 'all-devices' }] }]
+const WATCH_SCOPES: readonly CredentialScope[] = [DEVICE_EXTENSION_SCOPE, ...WATCH_EXTENSION_GRANTS]
+
+function watch(owner: AuthenticatedAgent['liveViewOwner']): AuthenticatedAgent {
+  return {
+    id: 'alice',
+    username: 'token:watch device 6610',
+    isAdmin: false,
+    permissions: { isAdmin: false, allowedProviders: '*', allowedDevices: {} },
+    isApiKey: true,
+    scopes: WATCH_SCOPES,
+    interactive: false,
+    userDelegated: false,
+    deviceBinding: 6610,
+    ...(owner !== undefined ? { liveViewOwner: owner } : {}),
+  }
+}
+
+const tiles = (deviceIds: number[]) => ({ deviceIds, locale: 'en' })
+
+describe('a watch token reaches its owner devices', () => {
+  it('an admin owner: getTiles on any device', () => {
+    const user = watch({ isAdmin: true, scopes: [] })
+    expect(authorizeProcedureFor(user, 'deviceTiles.getTiles', tiles([5, 7, 9]), lookup).ok).toBe(
+      true,
+    )
+  })
+
+  it('a regular owner: a shared device is read, an unshared one is refused', () => {
+    const user = watch({ isAdmin: false, scopes: ALL_DEVICES })
+    expect(authorizeProcedureFor(user, 'deviceTiles.getTiles', tiles([7]), lookup).ok).toBe(true)
+    const refused = authorizeProcedureFor(user, 'deviceTiles.getTiles', tiles([5]), lookup)
+    expect(refused.ok).toBe(false)
+  })
+
+  it('a token with no owner facts keeps today refusal', () => {
+    const user = watch(undefined)
+    expect(authorizeProcedureFor(user, 'deviceTiles.getTiles', tiles([7]), lookup).ok).toBe(false)
+  })
+
+  it('the capability grants stay the watch: camera-controls is refused even for an admin owner', () => {
+    const user = watch({ isAdmin: true, scopes: [] })
+    const verdict = authorizeProcedureFor(user, 'cameraControls.run', { deviceId: 5 }, lookup)
+    expect(verdict.ok).toBe(false)
+  })
+})

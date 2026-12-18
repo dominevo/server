@@ -11,6 +11,7 @@ import { DEFAULT_AUTH_NETWORK_POLICY } from '../../auth/auth-network-policy.js'
 import {
   createCredentialVerifier,
   type CredentialVerifier,
+  type LiveViewOwner,
   type Principal,
   type PrincipalAuditTag,
   type RequestFacts,
@@ -65,6 +66,8 @@ export interface AuthenticatedAgent extends AuthenticatedUser {
   sessionId?: string
   /** The personal device a device credential is bound to; absent for every other principal. */
   deviceBinding?: number
+  /** What a device credential's OWNER holds now: its device reach is the owner's (planning#1334). */
+  liveViewOwner?: LiveViewOwner
 }
 
 /** The tRPC principal a verified credential becomes. */
@@ -81,6 +84,7 @@ export function agentFromPrincipal(principal: Principal): AuthenticatedAgent {
     interactive: principal.interactive,
     userDelegated: principal.userDelegated,
     ...(principal.deviceBinding !== undefined ? { deviceBinding: principal.deviceBinding } : {}),
+    ...(principal.liveViewOwner !== undefined ? { liveViewOwner: principal.liveViewOwner } : {}),
     ...(principal.sessionId !== undefined ? { sessionId: principal.sessionId } : {}),
     ...(principal.oauthSessionId !== undefined ? { oauthSessionId: principal.oauthSessionId } : {}),
     ...(principal.credential !== undefined ? { credential: principal.credential } : {}),
