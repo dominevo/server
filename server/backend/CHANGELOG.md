@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.172] - 2026-12-18
+
 ### Fixed
 
 - The hub no longer runs out of memory when notification targets are read while a notification group exists
