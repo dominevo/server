@@ -17,6 +17,7 @@
  *               resolves (sync-system-into-server.mjs copies the whole dist; here only
  *               declarations, and it does not wipe the folder)
  *   develop     tsc7 -p tsconfig.build.json --emitDeclarationOnly
+ *   mcp-develop tsc7 -p tsconfig.build.json --emitDeclarationOnly (the cli imports it; it reads develop)
  *   node-root   tsc7 -p tsconfig.json --emitDeclarationOnly
  *
  * (`viewer-kit` ships a hand-written `index.d.ts`; nothing to emit.)
@@ -112,12 +113,14 @@ function mirrorSystemDeclarations() {
 
 async function main() {
   const started = Date.now()
-  // develop and node-root are full tsc programs that import `@dominevo/types`, so they wait for
+  // develop, mcp-develop and node-root are full tsc programs that import `@dominevo/types`, so they wait for
   // its declarations: on a clean checkout (CI) `packages/types/dist` does not exist before this
   // emit. The oxc emits read no other package and start at once.
   const types = tsc('types', 'tsconfig.json')
   await Promise.all([
-    types.then(() => tsc('develop', 'tsconfig.build.json')),
+    types
+      .then(() => tsc('develop', 'tsconfig.build.json'))
+      .then(() => tsc('mcp-develop', 'tsconfig.build.json')),
     types.then(() => tsc('node-root', 'tsconfig.json')),
     isolated('sdk'),
     isolated('ui-library'),
