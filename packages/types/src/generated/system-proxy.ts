@@ -63,6 +63,7 @@ import type { nodesCapability } from '../capabilities/nodes.cap.js'
 import type { notificationBucketsCapability } from '../capabilities/notification-buckets.cap.js'
 import type { notificationGroupsCapability } from '../capabilities/notification-groups.cap.js'
 import type { notificationOutputCapability } from '../capabilities/notification-output.cap.js'
+import type { notificationOwnHistoryCapability } from '../capabilities/notification-own-history.cap.js'
 import type { notificationRulesCapability } from '../capabilities/notification-rules.cap.js'
 import type { osdManagerCapability } from '../capabilities/osd-manager.cap.js'
 import type { permissionsCapability } from '../capabilities/permissions.cap.js'
@@ -159,10 +160,11 @@ export interface SystemProxy {
   readonly networkAccess: Pick<InferProvider<typeof networkAccessCapability>, 'start' | 'stop' | 'getEndpoint' | 'getStatus' | 'listEndpoints'>
   readonly networkQuality: Pick<InferProvider<typeof networkQualityCapability>, 'getAllStats'>
   readonly nodes: Pick<InferProvider<typeof nodesCapability>, 'topology' | 'directory' | 'deployAddon' | 'undeployAddon' | 'restartAddon' | 'restartProcess' | 'restartNode' | 'shutdownNode' | 'renameNode' | 'clusterAddonStatus' | 'getCapUsageGraph' | 'getNodeAddons' | 'listAddonEventKinds' | 'setProcessLogLevel' | 'executeQuery'>
-  readonly notificationBuckets: Pick<InferProvider<typeof notificationBucketsCapability>, 'list' | 'create' | 'update' | 'delete' | 'requestImageUpload' | 'clearImage' | 'setMyState' | 'sendMessage' | 'history' | 'usableBy'>
+  readonly notificationBuckets: Pick<InferProvider<typeof notificationBucketsCapability>, 'list' | 'create' | 'update' | 'delete' | 'requestImageUpload' | 'clearImage' | 'setMyState' | 'sendMessage' | 'history' | 'receivedBy' | 'usableBy'>
   readonly notificationGroups: Pick<InferProvider<typeof notificationGroupsCapability>, 'post' | 'history' | 'revealMagicCode' | 'rotateMagicCode' | 'revokeMagicCode' | 'presets' | 'requestImageUpload' | 'importImageUrl' | 'setImage' | 'setImageCrop' | 'clearImage'>
   readonly notificationOutput: Pick<InferProvider<typeof notificationOutputCapability>, 'listTargetKinds' | 'discoverTargets' | 'probeTargetConfig' | 'send' | 'testTarget'>
-  readonly notificationRules: Pick<InferProvider<typeof notificationRulesCapability>, 'listRules' | 'getRule' | 'createRule' | 'updateRule' | 'deleteRule' | 'setRuleEnabled' | 'listRuleTags' | 'setRuleTags' | 'getClipRetentionAsks' | 'listDeviceMutes' | 'testRule' | 'previewStateSummary' | 'getConditionCatalog' | 'getTemplateCatalog' | 'previewTemplate' | 'getHistory' | 'getOwnHistory' | 'getRuleLastRuns' | 'resolveArtifactUrl' | 'mintDeviceCommandButtons' | 'produceTestMedia' | 'applyPushAction' | 'listSnoozes' | 'createSnooze' | 'cancelSnooze' | 'getAlarmConfig' | 'setAlarmConfig' | 'createAlarmProfile' | 'renameAlarmProfile' | 'deleteAlarmProfile' | 'activateAlarmProfile' | 'getAlarmSensors'>
+  readonly notificationOwnHistory: Pick<InferProvider<typeof notificationOwnHistoryCapability>, 'getOwnHistory'>
+  readonly notificationRules: Pick<InferProvider<typeof notificationRulesCapability>, 'listRules' | 'getRule' | 'createRule' | 'updateRule' | 'deleteRule' | 'setRuleEnabled' | 'listRuleTags' | 'setRuleTags' | 'getClipRetentionAsks' | 'listDeviceMutes' | 'testRule' | 'previewStateSummary' | 'getConditionCatalog' | 'getTemplateCatalog' | 'previewTemplate' | 'getHistory' | 'getRuleLastRuns' | 'resolveArtifactUrl' | 'mintDeviceCommandButtons' | 'produceTestMedia' | 'applyPushAction' | 'listSnoozes' | 'createSnooze' | 'cancelSnooze' | 'getAlarmConfig' | 'setAlarmConfig' | 'createAlarmProfile' | 'renameAlarmProfile' | 'deleteAlarmProfile' | 'activateAlarmProfile' | 'getAlarmSensors'>
   readonly osdManager: Pick<InferProvider<typeof osdManagerCapability>, 'getConditionSupport' | 'copyDeviceConfiguration' | 'listTemplates' | 'upsertTemplate' | 'deleteTemplate'>
   readonly permissions: Pick<InferProvider<typeof permissionsCapability>, 'getCatalog' | 'getRoleOverrides' | 'setRoleOverrides'>
   readonly personalDeviceApp: Pick<InferProvider<typeof personalDeviceAppCapability>, 'register' | 'listMine' | 'adopt' | 'report' | 'getPushRelayInfo' | 'registerPush' | 'updatePush' | 'unregisterPush' | 'answerCall' | 'declineCall' | 'sendTestPush' | 'sendSelfTestPush' | 'sendSelfTestCall' | 'listMyGroups' | 'setGroupMute' | 'createWatchPairing' | 'cancelWatchPairing' | 'unregister'>
@@ -935,6 +937,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     setMyState: (input?: unknown) => dispatch('notificationBuckets', 'setMyState', 'mutation', input),
     sendMessage: (input?: unknown) => dispatch('notificationBuckets', 'sendMessage', 'mutation', input),
     history: (input?: unknown) => dispatch('notificationBuckets', 'history', 'query', input),
+    receivedBy: (input?: unknown) => dispatch('notificationBuckets', 'receivedBy', 'query', input),
     usableBy: (input?: unknown) => dispatch('notificationBuckets', 'usableBy', 'query', input),
   }
 
@@ -960,6 +963,10 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     testTarget: (input?: unknown) => dispatch('notificationOutput', 'testTarget', 'mutation', input),
   }
 
+  const notificationOwnHistoryInterface = {
+    getOwnHistory: (input?: unknown) => dispatch('notificationOwnHistory', 'getOwnHistory', 'query', input),
+  }
+
   const notificationRulesInterface = {
     listRules: (input?: unknown) => dispatch('notificationRules', 'listRules', 'query', input),
     getRule: (input?: unknown) => dispatch('notificationRules', 'getRule', 'query', input),
@@ -977,7 +984,6 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getTemplateCatalog: (input?: unknown) => dispatch('notificationRules', 'getTemplateCatalog', 'query', input),
     previewTemplate: (input?: unknown) => dispatch('notificationRules', 'previewTemplate', 'mutation', input),
     getHistory: (input?: unknown) => dispatch('notificationRules', 'getHistory', 'query', input),
-    getOwnHistory: (input?: unknown) => dispatch('notificationRules', 'getOwnHistory', 'query', input),
     getRuleLastRuns: (input?: unknown) => dispatch('notificationRules', 'getRuleLastRuns', 'query', input),
     resolveArtifactUrl: (input?: unknown) => dispatch('notificationRules', 'resolveArtifactUrl', 'query', input),
     mintDeviceCommandButtons: (input?: unknown) => dispatch('notificationRules', 'mintDeviceCommandButtons', 'mutation', input),
@@ -1507,6 +1513,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     notificationBuckets: notificationBucketsInterface,
     notificationGroups: notificationGroupsInterface,
     notificationOutput: notificationOutputInterface,
+    notificationOwnHistory: notificationOwnHistoryInterface,
     notificationRules: notificationRulesInterface,
     osdManager: osdManagerInterface,
     permissions: permissionsInterface,

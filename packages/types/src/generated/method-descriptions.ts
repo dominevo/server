@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1834 of 1850 methods.
+ * Coverage: 1835 of 1851 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1007,6 +1007,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationBuckets.delete": "Delete a bucket. Only its owner or an administrator may; a system bucket is refused.",
   "notificationBuckets.history": "The external posts the caller may read: the ones they sent or received, with their own outcome; every post and every recipient's outcome for an administrator.",
   "notificationBuckets.list": "The buckets the caller owns, is granted, or receives as a system bucket (an administrator too: another person's private bucket is not listed), with their own mute and name. The grants are carried only when the caller manages the bucket; otherwise just their own.",
+  "notificationBuckets.receivedBy": "The bucket ids, and their notification target ids, that REACH a user: the ones they own, are granted or receive as a system bucket. Not the ones they may post to (usableBy): this is who a delivery to the bucket went to, so a member reads it in their own history.",
   "notificationBuckets.requestImageUpload": "Set the image of a bucket the caller manages, or of a group (an administrator). The PNG never rides this call: it answers a one-shot upload path, and the bytes are PUT there with the caller's own session (at most 512 KB, a real PNG). The upload names the image and sets it.",
   "notificationBuckets.sendMessage": "Post a message to a bucket the caller manages: it reaches every recipient who has not muted it.",
   "notificationBuckets.setMyState": "The caller's own mute and display name for one bucket they can see.",
@@ -1028,6 +1029,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationOutput.probeTargetConfig": "Check that a target configuration works before saving it.",
   "notificationOutput.send": "Deliver a notification to one target.",
   "notificationOutput.testTarget": "Send a test notification to one target and report the outcome.",
+  "notificationOwnHistory.getOwnHistory": "ifChangedSince is the revision of the last answer: while the page would read the same, the answer is { unchanged: true }. title and body are the words as they were SENT (frozen at delivery, in the hub's notification language); locale is part of the revision, and no stored text is rewritten into it.",
   "notificationRules.activateAlarmProfile": "Make this profile active: its membership/delays blob is applied to the panel so the next arm uses it.",
   "notificationRules.applyPushAction": "Run ONE typed push action (planning#1263) on a delivery the hub already made: the phone posts {n, k, t, v} to the personal-devices route, which checks k and calls this with the person k names. SNOOZE opens the same per-rule window the snooze button of that notification opens; DELETE removes the delivery's history and outbox record. A type the centre does not serve yet (POSTPONE, MARK_AS_READ) is refused not-allowed, and a delivery that is not addressed to userId is refused not-allowed too.",
   "notificationRules.cancelSnooze": "End a window NOW. The digest still goes out (what was hidden while it was open is still what the operator missed); only the silence stops. A user may cancel their own; an admin may cancel any.",
@@ -1041,7 +1043,6 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationRules.getClipRetentionAsks": "WHAT THE RULES ACTUALLY ASK the stream broker to retain, per camera.",
   "notificationRules.getConditionCatalog": "The machine-readable condition surface a rule editor renders from, plus the picker VOCABULARY those conditions draw on.",
   "notificationRules.getHistory": "Queryable delivery history — a read-only view over the durable outbox (fired rule, subject summary, target, status, timestamps, error on a dead row). Newest-first, bounded by filter.limit. Retention follows the outbox's own terminal-row prune horizon (no separate history horizon — single collection, single source of truth). Admin-only in P1 (no user dimension); the P2 viewer History screen adds per-caller scoping on the same method.",
-  "notificationRules.getOwnHistory": "The notifications the CALLING device credential's own phone was sent, newest first: the delivered rows of that device's app target in the outbox, a deleted one excluded. A row folded into a group summary, a row delivered through a group or bucket the device belongs to, and a row still pending or dead are not listed. Another device's rows are never reachable: the device is the credential's binding, never an input. A call without a device credential is refused.",
   "notificationRules.getRule": "Fetch one notification rule by id; null when absent.",
   "notificationRules.getRuleLastRuns": "The newest delivery of every rule, in ONE bounded read of the outbox — the \"Last run\" column. Never a getHistory per rule. A rule with no delivery inside horizonMs is absent from runs; see {@link NcRuleLastRunsSchema} for what absent means. A store that cannot answer FAILS the call rather than answering \"nothing ran\". Admin-only, like getHistory, of which it is a projection.",
   "notificationRules.getTemplateCatalog": "The declared {{var}} vocabulary; editors filter it with templateVarsFor.",

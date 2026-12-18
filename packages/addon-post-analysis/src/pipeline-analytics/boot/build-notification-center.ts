@@ -161,6 +161,8 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
             limit: Math.min(limit, 200),
           })
           .then((read) => read.posts),
+      listReceivedBucketTargetIds: async (userId: string) =>
+        (await api.notificationBuckets.receivedBy.query({ userId })).targetIds,
       getSharedTargetIds: (userId: string) =>
         api.sharing.resourcesSharedWith.query({ userId, kind: 'notification-target' }),
       usersWhoSeeDevice: async (deviceId: number, userIds: readonly string[]) =>

@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1850 method paths across 250 capabilities.
+ * Coverage: 1851 method paths across 251 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1037,6 +1037,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'notificationBuckets.delete': { capName: "notification-buckets", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null } as const,
   'notificationBuckets.history': { capName: "notification-buckets", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'notificationBuckets.list': { capName: "notification-buckets", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'notificationBuckets.receivedBy': { capName: "notification-buckets", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'notificationBuckets.requestImageUpload': { capName: "notification-buckets", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'notificationBuckets.sendMessage': { capName: "notification-buckets", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'notificationBuckets.setMyState': { capName: "notification-buckets", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
@@ -1058,6 +1059,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'notificationOutput.probeTargetConfig': { capName: "notification-output", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'notificationOutput.send': { capName: "notification-output", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'notificationOutput.testTarget': { capName: "notification-output", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'notificationOwnHistory.getOwnHistory': { capName: "notification-own-history", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'notificationRules.activateAlarmProfile': { capName: "notification-rules", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'notificationRules.applyPushAction': { capName: "notification-rules", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'notificationRules.cancelSnooze': { capName: "notification-rules", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -1071,7 +1073,6 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'notificationRules.getClipRetentionAsks': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationRules.getConditionCatalog': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationRules.getHistory': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
-  'notificationRules.getOwnHistory': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationRules.getRule': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationRules.getRuleLastRuns': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'notificationRules.getTemplateCatalog': { capName: "notification-rules", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
@@ -2038,6 +2039,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "notification-buckets",
   "notification-groups",
   "notification-output",
+  "notification-own-history",
   "notification-rules",
   "notifier",
   "numeric-sensor",
@@ -2342,6 +2344,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "notification-buckets",
   "notification-groups",
   "notification-output",
+  "notification-own-history",
   "notification-rules",
   "oauth-integration",
   "osd-manager",

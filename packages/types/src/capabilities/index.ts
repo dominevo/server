@@ -4560,6 +4560,12 @@ export {
   PersonalDeviceSummarySchema,
 } from './personal-device-app.cap.js'
 export {
+  type INotificationOwnHistoryProvider,
+  type NotificationOwnHistoryInput,
+  NotificationOwnHistoryInputSchema,
+  notificationOwnHistoryCapability,
+} from './notification-own-history.cap.js'
+export {
   type INotificationBucketsProvider,
   NOTIFICATION_BUCKET_ERROR_CODES,
   type NotificationBucketCreateInput,
@@ -4990,6 +4996,7 @@ import type { placesCapability } from './places.cap.js'
 import type { sharingCapability } from './sharing.cap.js'
 import type { personalDeviceAppCapability } from './personal-device-app.cap.js'
 import type { notificationBucketsCapability } from './notification-buckets.cap.js'
+import type { notificationOwnHistoryCapability } from './notification-own-history.cap.js'
 import type { userManagementCapability } from './user-management.cap.js'
 import type { userPasskeysCapability } from './user-passkeys.cap.js'
 import type { vacuumControlCapability } from './vacuum-control.cap.js'
@@ -5208,6 +5215,7 @@ type AnyCapability =
   | typeof auditSourceCapability
   | typeof personalDeviceAppCapability
   | typeof notificationBucketsCapability
+  | typeof notificationOwnHistoryCapability
   | typeof userManagementCapability
   | typeof systemCapability
   | typeof networkQualityCapability

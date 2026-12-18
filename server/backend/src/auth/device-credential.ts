@@ -42,6 +42,8 @@ export const DEVICE_EXTENSION_GRANTS: readonly TokenScope[] = [
   { type: 'capability', target: 'device-tiles', access: ['view', 'create'] },
   { type: 'capability', target: 'snapshot', access: ['view'] },
   { type: 'capability', target: 'pipeline-analytics', access: ['view'] },
+  // The person's own notification history (planning#1344): one method, a cap of its own.
+  { type: 'capability', target: 'notification-own-history', access: ['view'] },
 ]
 
 /**
@@ -53,9 +55,8 @@ export const WATCH_EXTENSION_GRANTS: readonly TokenScope[] = [
   { type: 'capability', target: 'device-tiles', access: ['view', 'create'] },
   { type: 'capability', target: 'webrtc-session', access: ['create'] },
   { type: 'capability', target: 'intercom', access: ['create'] },
-  // The notification history of the watch's own phone target (planning#1344): one `view` read.
-  // The cap's other `view` methods are the catalogs and the owner's own snoozes.
-  { type: 'capability', target: 'notification-rules', access: ['view'] },
+  // The owner's own notification history (planning#1344): the cap holds that one read and nothing else.
+  { type: 'capability', target: 'notification-own-history', access: ['view'] },
 ]
 
 /** The label of the row a credential of this surface writes. */

@@ -24,6 +24,7 @@ import {
   type DeviceOwnerFacts,
 } from '../device-credential.js'
 import { createCredentialVerifier } from '../credential-verifier.js'
+import { installPolicy, removePolicy } from '../../__tests__/feature-policy-fixture.js'
 
 const T0 = 1_800_000_000_000
 const STAMP = { callerAddonId: 'provider-personal-devices' }
@@ -141,7 +142,7 @@ describe('mintDeviceToken', () => {
     expect(grants.sort()).toEqual([
       'device-tiles:view+create',
       'intercom:create',
-      'notification-rules:view',
+      'notification-own-history:view',
       'webrtc-session:create',
     ])
     expect(row?.scopes).toContainEqual(DEVICE_EXTENSION_SCOPE)
@@ -190,6 +191,34 @@ describe('mintDeviceToken', () => {
       s !== '*' && s.type === 'capability' ? [s.target] : [],
     )
     expect(targets).toEqual([])
+  })
+
+  it("a person's phone and watch credentials both carry the own-history read, and no other notification-rules method (planning#1344)", async () => {
+    await installPolicy()
+    try {
+      const PERSON: DeviceOwnerFacts = {
+        isAdmin: false,
+        scopes: [{ type: 'grants', items: [{ kind: 'all-devices' }] }] satisfies UserScope[],
+      }
+      const { tokens, provider } = await setup({ dana: PERSON })
+      for (const [deviceId, surface] of [
+        [78, 'phone'],
+        [79, 'watch'],
+      ] as const) {
+        await provider.mintDeviceToken({ ...STAMP, deviceId, ownerUserId: 'dana', surface })
+      }
+      const rows = await tokens.list('dana')
+      expect(rows).toHaveLength(2)
+      for (const row of rows) {
+        const grants = (row.scopes ?? []).flatMap((s) =>
+          s !== '*' && s.type === 'capability' ? [`${s.target}:${s.access.join('+')}`] : [],
+        )
+        expect(grants).toContain('notification-own-history:view')
+        expect(grants.some((g) => g.startsWith('notification-rules'))).toBe(false)
+      }
+    } finally {
+      await removePolicy()
+    }
   })
 
   it('refuses any other caller, and an owner that is not an enabled user', async () => {

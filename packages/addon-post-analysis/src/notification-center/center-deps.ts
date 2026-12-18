@@ -159,6 +159,11 @@ export interface NotificationCenterDeps {
    */
   readonly getSharedTargetIds?: (userId: string) => Promise<readonly string[]>
   /**
+   * The bucket target ids that REACH a user (`notificationBuckets.receivedBy`): who a delivery to a
+   * bucket went to, so a member reads it in their own history. Absent: no bucket row is theirs.
+   */
+  readonly listReceivedBucketTargetIds?: (userId: string) => Promise<readonly string[]>
+  /**
    * Which of `userIds` may see the device — the hub's own access model, the one the API
    * enforces (`auth.usersWhoSeeDevice`). Read fresh per fire. Absent on an older wiring:
    * user-addressed rules fan out to nothing, logged once.

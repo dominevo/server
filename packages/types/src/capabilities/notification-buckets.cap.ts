@@ -221,6 +221,22 @@ export const notificationBucketsCapability = {
         systemCaller: true,
       },
     ),
+    /**
+     * The bucket ids, and their notification target ids, that REACH a user: the ones they own, are
+     * granted or receive as a system bucket. Not the ones they may post to (`usableBy`): this is who
+     * a delivery to the bucket went to, so a member reads it in their own history.
+     */
+    receivedBy: method(
+      NotificationBucketUsableInputSchema,
+      z.object({ bucketIds: z.array(z.string()), targetIds: z.array(z.string()) }),
+      {
+        role: 'baseline',
+        auth: 'protected',
+        kind: 'query',
+        caller: 'required',
+        systemCaller: true,
+      },
+    ),
     /** The bucket ids, and their notification target ids, a user may address a rule to. */
     usableBy: method(
       NotificationBucketUsableInputSchema,

@@ -294,6 +294,24 @@ export class BucketService implements INotificationBucketsProvider {
   }
 
   /**
+   * The buckets that REACH a user (owned, granted at any level, system), as the target ids a delivery
+   * to the bucket names: who a delivery went to, not who may post to it. Same person rules as
+   * {@link usableBy}.
+   */
+  async receivedBy(input: {
+    readonly userId?: string | undefined;
+    readonly caller?: CapCaller | undefined;
+  }): Promise<{ readonly bucketIds: string[]; readonly targetIds: string[] }> {
+    const person = await this.personFor(input.userId, input.caller);
+    if (person === null) return { bucketIds: [], targetIds: [] };
+    const ids: string[] = [];
+    for (const bucket of await this.ports.store.list()) {
+      if (bucketReaches(bucket, person)) ids.push(bucket.id);
+    }
+    return { bucketIds: ids, targetIds: ids.map(bucketTargetId) };
+  }
+
+  /**
    * The buckets a user may address a rule to: the ones they manage. The caller's own answer
    * unless the call is in-process (no caller: the notification center asking for a user) or the
    * caller is an administrator, who may ask for another user. A user who does not exist or is

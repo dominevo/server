@@ -5,6 +5,7 @@ import type {
   CameraOccupancySnapshot,
   DeviceReference,
   DeviceRepointedReference,
+  INotificationOwnHistoryProvider,
   INotificationRulesProvider,
   IScopedLogger,
   MediaFileBytes,
@@ -366,6 +367,7 @@ import { type NcDwellGateStatus, type NcRuleStatus } from './rule-status.js'
 import { NcRuleStore } from './rule-store.js'
 import type { NcSnoozeCaller, RulesProviderHost } from './rules-provider.js'
 import { outboxEntryToHistory, buildProvider as runBuildProvider } from './rules-provider.js'
+import { readPersonOwnHistory } from './person-own-history.js'
 import { type NcSceneObservation, NcSceneStateCache } from './scene-state-cache.js'
 import { ScheduleSiteCache } from './schedule-site.js'
 import { readDwellGate, stateGateVerdict } from './sensor-dwell-gate.js'
@@ -2739,10 +2741,6 @@ export class NotificationCenter implements NcEventConsumer {
         return self.deviceCompatWarnSampler
       },
       deviceIdForRuleActions: (rule) => self.deviceIdForRuleActions(rule),
-      get deliveryIndex() {
-        return self.deps.dispatcher.deliveryIndex
-      },
-      listOwnHistory: (own, query) => self.listOwnHistory(own, query),
       get deviceMutes() {
         return self.deviceMutes
       },
@@ -2830,6 +2828,27 @@ export class NotificationCenter implements NcEventConsumer {
   }
   buildProvider(): INotificationRulesProvider {
     return runBuildProvider(this.rulesProviderHost())
+  }
+
+  /** `notification-own-history`: what reached the calling person (planning#1344). */
+  buildOwnHistoryProvider(): INotificationOwnHistoryProvider {
+    const { dispatcher, listReceivedBucketTargetIds, usersWhoSeeDevice } = this.deps
+    return {
+      getOwnHistory: async (input) =>
+        readPersonOwnHistory(
+          {
+            listOwnHistory: (own, query) => this.listOwnHistory(own, query),
+            listTargets: () => dispatcher.listTargets(),
+            ...(listReceivedBucketTargetIds !== undefined ? { listReceivedBucketTargetIds } : {}),
+            ...(usersWhoSeeDevice !== undefined ? { usersWhoSeeDevice } : {}),
+            ...(dispatcher.deliveryIndex !== undefined
+              ? { deliveryIndex: dispatcher.deliveryIndex }
+              : {}),
+            logger: this.logger,
+          },
+          input,
+        ),
+    }
   }
 
   // ── Alarm panel ─────────────────────────────────────────────────────

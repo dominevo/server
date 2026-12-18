@@ -99,6 +99,9 @@
             "name": "notification-rules"
           },
           {
+            "name": "notification-own-history"
+          },
+          {
             "name": "app-source"
           },
           {

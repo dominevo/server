@@ -3,7 +3,6 @@ import { BecomesOperatorSchema } from '../automation/hold.js'
 import { DevicePrincipalMethodSchema } from '../audit/device-principal.js'
 import { DeviceIsLeafSchema } from '../automation/when.js'
 import { NcTaxonomySchema } from '../catalogs/nc-taxonomy.js'
-import { LocaleSchema } from '../i18n/locales.js'
 import { LockUserMatchSchema } from '../notification/lock-principal-match.js'
 import { type AlarmArmMode, AlarmArmModeSchema, AlarmStateSchema } from './alarm-panel.cap.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
@@ -3202,14 +3201,14 @@ export const NcHistoryFilterSchema = z.object({
 })
 export type NcHistoryFilter = z.infer<typeof NcHistoryFilterSchema>
 
-// ── A device's own notification history (getOwnHistory) ─────────────
+// ── A person's own notification history (`notification-own-history`) ─────────────
 
 /** `getOwnHistory` default page size + hard ceiling (a watch draws a short list). */
 export const NC_OWN_HISTORY_LIMIT_DEFAULT = 20
 export const NC_OWN_HISTORY_LIMIT_MAX = 50
 
 /**
- * One notification the calling device was SENT, as a small surface draws it. `id` is the outbox
+ * One notification the calling person was SENT, as a small surface draws it. `id` is the outbox
  * delivery id: the push the device received names the same id as its `notificationId`.
  * `thumbnail` is a path RELATIVE to the media base the device was paired with
  * (`media/<id>/still?w=<px>`), present only while the hub still holds that delivery's still —
@@ -4179,34 +4178,6 @@ export const notificationRulesCapability = {
       }),
       z.object({ entries: z.array(NcHistoryEntrySchema) }),
       { auth: 'admin' },
-    ),
-    /**
-     * The notifications the CALLING device credential's own phone was sent, newest first: the
-     * delivered rows of that device's app target in the outbox, a deleted one excluded. A row
-     * folded into a group summary, a row delivered through a group or bucket the device belongs
-     * to, and a row still pending or dead are not listed. Another device's rows are never
-     * reachable: the device is the credential's binding, never an input. A call without a
-     * device credential is refused.
-     *
-     * `ifChangedSince` is the `revision` of the last answer: while the page would read the same,
-     * the answer is `{ unchanged: true }`. `title` and `body` are the words as they were SENT
-     * (frozen at delivery, in the hub's notification language); `locale` is part of the
-     * revision, and no stored text is rewritten into it.
-     */
-    getOwnHistory: method(
-      z.object({
-        cursor: z.string().min(1).max(256).optional(),
-        limit: z
-          .number()
-          .int()
-          .min(1)
-          .max(NC_OWN_HISTORY_LIMIT_MAX)
-          .default(NC_OWN_HISTORY_LIMIT_DEFAULT),
-        locale: LocaleSchema.optional(),
-        ifChangedSince: z.string().min(1).max(128).optional(),
-      }),
-      NcOwnHistoryResultSchema,
-      { auth: 'protected', kind: 'query', caller: 'required' },
     ),
     /**
      * The newest delivery of every rule, in ONE bounded read of the outbox —

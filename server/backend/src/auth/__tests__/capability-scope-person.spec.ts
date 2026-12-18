@@ -94,6 +94,14 @@ describe('the closed allowlist', () => {
     }
   })
 
+  it('mints notification-own-history, and not notification-rules, with the shipped list (planning#1344)', () => {
+    expect(within([cap('notification-own-history', ['view'])], person(ALL)).ok).toBe(true)
+    // Its sibling holds admin reads: a person never carries that cap.
+    const rules = within([cap('notification-rules', ['view'])], person(ALL))
+    expect(rules.ok).toBe(false)
+    if (!rules.ok) expect(rules.reason).toContain('not one a person may narrow')
+  })
+
   it('a listed cap passes; the same cap off the list is refused', () => {
     expect(within([cap('apps', ['view'])], person(ALL), undefined, new Set(['apps'])).ok).toBe(true)
     expect(within([cap('apps', ['view'])], person(ALL), undefined, new Set()).ok).toBe(false)

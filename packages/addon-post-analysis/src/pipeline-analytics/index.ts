@@ -130,6 +130,7 @@ import {
   memoizePinnedFfmpeg,
   nodePin,
   nodeRemovalHookCapability,
+  notificationOwnHistoryCapability,
   notificationRulesCapability,
   pipelineAnalyticsCapability,
   plateGalleryCapability,
@@ -6370,6 +6371,10 @@ export default class PipelineAnalyticsAddon
             {
               capability: notificationRulesCapability,
               provider: this.notificationCenter.buildProvider(),
+            },
+            {
+              capability: notificationOwnHistoryCapability,
+              provider: this.notificationCenter.buildOwnHistoryProvider(),
             },
           ]
         : []),

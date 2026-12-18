@@ -2684,6 +2684,9 @@ export const useNotificationBucketsSendMessage: typeof trpc.notificationBuckets.
 /** Generated alias around `trpc.notificationBuckets.history.useQuery`. */
 export const useNotificationBucketsHistory: typeof trpc.notificationBuckets.history.useQuery = /*#__PURE__*/ alias(() => trpc.notificationBuckets.history.useQuery)
 
+/** Generated alias around `trpc.notificationBuckets.receivedBy.useQuery`. */
+export const useNotificationBucketsReceivedBy: typeof trpc.notificationBuckets.receivedBy.useQuery = /*#__PURE__*/ alias(() => trpc.notificationBuckets.receivedBy.useQuery)
+
 /** Generated alias around `trpc.notificationBuckets.usableBy.useQuery`. */
 export const useNotificationBucketsUsableBy: typeof trpc.notificationBuckets.usableBy.useQuery = /*#__PURE__*/ alias(() => trpc.notificationBuckets.usableBy.useQuery)
 
@@ -2735,6 +2738,9 @@ export const useNotificationOutputSend: typeof trpc.notificationOutput.send.useM
 /** Generated alias around `trpc.notificationOutput.testTarget.useMutation`. */
 export const useNotificationOutputTestTarget: typeof trpc.notificationOutput.testTarget.useMutation = /*#__PURE__*/ alias(() => trpc.notificationOutput.testTarget.useMutation)
 
+/** Generated alias around `trpc.notificationOwnHistory.getOwnHistory.useQuery`. */
+export const useNotificationOwnHistoryGetOwnHistory: typeof trpc.notificationOwnHistory.getOwnHistory.useQuery = /*#__PURE__*/ alias(() => trpc.notificationOwnHistory.getOwnHistory.useQuery)
+
 /** Generated alias around `trpc.notificationRules.listRules.useQuery`. */
 export const useNotificationRulesListRules: typeof trpc.notificationRules.listRules.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.listRules.useQuery)
 
@@ -2785,9 +2791,6 @@ export const useNotificationRulesPreviewTemplate: typeof trpc.notificationRules.
 
 /** Generated alias around `trpc.notificationRules.getHistory.useQuery`. */
 export const useNotificationRulesGetHistory: typeof trpc.notificationRules.getHistory.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.getHistory.useQuery)
-
-/** Generated alias around `trpc.notificationRules.getOwnHistory.useQuery`. */
-export const useNotificationRulesGetOwnHistory: typeof trpc.notificationRules.getOwnHistory.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.getOwnHistory.useQuery)
 
 /** Generated alias around `trpc.notificationRules.getRuleLastRuns.useQuery`. */
 export const useNotificationRulesGetRuleLastRuns: typeof trpc.notificationRules.getRuleLastRuns.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.getRuleLastRuns.useQuery)

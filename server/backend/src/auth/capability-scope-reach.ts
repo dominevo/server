@@ -40,6 +40,10 @@ export const PERSON_MINTABLE_CAPABILITIES: ReadonlySet<string> = new Set([
   // `device-tiles` (planning#1282): every method reads the SUBJECT's live row per call and
   // judges each device by it, as `camera-controls` does.
   'device-tiles',
+  // `notification-own-history` (planning#1344): its one method answers the CALLER's own history,
+  // the person the hub stamps on the call (a session or a credential minted for them), never an
+  // input, and it is baseline: a token shows no more than the person's session does.
+  'notification-own-history',
 ])
 
 export type CapabilityScopeRow = Extract<UserScope, { readonly type: 'capability' }>

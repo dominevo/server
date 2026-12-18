@@ -183,6 +183,7 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "notification-buckets",
   "notification-groups",
   "notification-output",
+  "notification-own-history",
   "notification-rules",
   "notifier",
   "numeric-sensor",

@@ -325,6 +325,36 @@ describe('sendMessage', () => {
   })
 })
 
+describe('receivedBy', () => {
+  it('answers the buckets that REACH the user - owned, granted at any level, system - and not the ones that are merely manageable', async () => {
+    const { service } = await setup()
+    const shared = await service.create({
+      name: 'Family',
+      glyph: 'home',
+      grants: [{ userId: 'bob', level: 'receive' }],
+      caller: ann,
+    })
+    const private_ = await service.create({ name: 'Mine', glyph: 'home', caller: ann })
+    // Bob only RECEIVES the shared bucket: he may not post to it (usableBy), yet it reaches him.
+    expect((await service.usableBy({ userId: 'bob' })).bucketIds).not.toContain(shared.id)
+    const bobs = await service.receivedBy({ userId: 'bob' })
+    expect(bobs.bucketIds).toContain(shared.id)
+    expect(bobs.targetIds).toContain(`dominevo-bucket-${shared.id}`)
+    expect(bobs.bucketIds).not.toContain(private_.id)
+    // The owner receives their own; an administrator manages every bucket but is not reached by
+    // another person's private one.
+    expect((await service.receivedBy({ userId: 'ann' })).bucketIds).toEqual(
+      expect.arrayContaining([shared.id, private_.id]),
+    )
+    expect((await service.receivedBy({ userId: 'root' })).bucketIds).not.toContain(private_.id)
+    // A non-admin naming someone else gets their own answer, never the other person's.
+    expect((await service.receivedBy({ userId: 'ann', caller: eve })).bucketIds).not.toContain(
+      private_.id,
+    )
+    expect((await service.receivedBy({ userId: 'ghost' })).bucketIds).toEqual([])
+  })
+})
+
 describe('usableBy', () => {
   it("answers the caller's own buckets and never another user's unless the caller is an administrator or in-process", async () => {
     const { service } = await setup()
