@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue lists mediaPlayerCommands and no longer lists remote.listCommands
+
 ## [0.1.54] - 2026-12-18
 
 ### Changed
