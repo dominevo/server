@@ -37,6 +37,11 @@ const AC = 60
 const AC_CLIMATE = 61
 const AC_SWITCH = 62
 const EMPTY_BOX = 63
+const MIXED = 64
+const MIXED_CAM = 65
+const MIXED_SWITCH = 66
+const NO_AREA = 67
+const NO_AREA_CHILD = 68
 const CALLER: CapCaller = { userId: 'u-alice', isAdmin: false }
 const PHONE: CapCaller = { ...CALLER, deviceBinding: 7 }
 
@@ -54,6 +59,11 @@ const SCOPE: UserScope = {
     AC_CLIMATE,
     AC_SWITCH,
     EMPTY_BOX,
+    MIXED,
+    MIXED_CAM,
+    MIXED_SWITCH,
+    NO_AREA,
+    NO_AREA_CHILD,
   ].map((deviceId) => ({
     kind: 'device' as const,
     deviceId,
@@ -115,6 +125,8 @@ interface Opts {
   readonly tileAt?: number
   /** A container with two children, and one with none, in the device list. */
   readonly containers?: boolean
+  /** Containers with a camera child, and one without an area whose children have one. */
+  readonly mixed?: boolean
 }
 
 function world(opts: Opts = {}) {
@@ -324,6 +336,58 @@ function world(opts: Opts = {}) {
               areaId: null,
               type: 'container',
               stableId: 'box',
+            },
+          ]
+        : []),
+      ...(opts.mixed === true
+        ? [
+            {
+              id: MIXED,
+              name: 'Doorbell box',
+              isCamera: false,
+              disabled: false,
+              areaId: 'a-yard',
+              type: 'container',
+              stableId: 'mx',
+            },
+            {
+              id: MIXED_CAM,
+              name: 'Doorbell cam',
+              isCamera: true,
+              disabled: false,
+              areaId: 'a-yard',
+              type: 'camera',
+              parentDeviceId: MIXED,
+              stableId: 'mx-cam',
+            },
+            {
+              id: MIXED_SWITCH,
+              name: 'Chime',
+              isCamera: false,
+              disabled: false,
+              areaId: 'a-yard',
+              type: 'switch',
+              parentDeviceId: MIXED,
+              stableId: 'mx-chime',
+            },
+            {
+              id: NO_AREA,
+              name: 'Heater',
+              isCamera: false,
+              disabled: false,
+              areaId: null,
+              type: 'container',
+              stableId: 'na',
+            },
+            {
+              id: NO_AREA_CHILD,
+              name: 'Heater switch',
+              isCamera: false,
+              disabled: false,
+              areaId: 'a-shed',
+              type: 'switch',
+              parentDeviceId: NO_AREA,
+              stableId: 'na-sw',
             },
           ]
         : []),
@@ -750,14 +814,32 @@ describe('listSections — containers (planning#1361)', () => {
     })
   })
 
-  it('a container with no resolvable primary answers null', async () => {
+  it('a container without visible non-camera children is a plain device, not a container', async () => {
     const { provider } = world({ containers: true })
     const s = await provider.listSections({ caller: CALLER })
-    expect(s.containers.find((c) => c.id === EMPTY_BOX)).toEqual({
-      id: EMPTY_BOX,
-      primaryChildId: null,
-      childIds: [],
+    expect(s.containers.find((c) => c.id === EMPTY_BOX)).toBeUndefined()
+    expect(s.devices).toContain(EMPTY_BOX)
+  })
+
+  it('camera children stay cameras; only the switch child is folded', async () => {
+    const { provider } = world({ mixed: true })
+    const s = await provider.listSections({ caller: CALLER })
+    expect(s.cameras).toEqual([CAMERA, MIXED_CAM])
+    expect(s.devices).not.toContain(MIXED_SWITCH)
+    expect(s.containers.find((c) => c.id === MIXED)).toEqual({
+      id: MIXED,
+      primaryChildId: MIXED_SWITCH,
+      childIds: [MIXED_SWITCH],
     })
+  })
+
+  it("a container without an area sits in its child's room; one with its own keeps it", async () => {
+    const { provider } = world({ mixed: true })
+    const s = await provider.listSections({ caller: CALLER })
+    const room = (id: string) => s.locations.find((l) => l.id === id)?.deviceIds
+    expect(room('a-shed')).toContain(NO_AREA)
+    expect(room('a-shed')).not.toContain(NO_AREA_CHILD)
+    expect(room('a-yard')).toContain(MIXED)
   })
 
   it("a room's deviceIds hold the container, not its children", async () => {

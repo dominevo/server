@@ -71,14 +71,15 @@ import {
  * caller never learns of one it may not see. A child whose container is not visible stays a
  * device of its own: the caller saw it before, and still does.
  */
-function containersOf(visible: readonly SectionDevice[]): readonly TileContainer[] {
+function containersOf(visible: readonly SectionDevice[]): readonly FoldedContainer[] {
   const byParent = new Map<number, SectionDevice[]>()
   for (const d of visible) {
-    if (d.parentDeviceId === null || d.parentDeviceId === undefined) continue
+    // A camera child stays a camera of its own: it is never folded.
+    if (d.isCamera || d.parentDeviceId === null || d.parentDeviceId === undefined) continue
     byParent.set(d.parentDeviceId, [...(byParent.get(d.parentDeviceId) ?? []), d])
   }
   return visible
-    .filter((d) => isStructuralContainerType(d.type))
+    .filter((d) => isStructuralContainerType(d.type) && (byParent.get(d.id) ?? []).length > 0)
     .map((container) => {
       const children = byParent.get(container.id) ?? []
       const primary = resolveContainerPrimaryChild(
@@ -94,12 +95,26 @@ function containersOf(visible: readonly SectionDevice[]): readonly TileContainer
         container.type,
         primaryChildPreferenceOf(container),
       )
+      const primaryArea = children.find((c) => c.id === primary?.id)?.areaId
+      const areaId =
+        container.areaId ??
+        primaryArea ??
+        children.find((c) => c.areaId !== null && c.areaId !== undefined)?.areaId
       return {
-        id: container.id,
-        primaryChildId: primary?.id ?? null,
-        childIds: children.map((c) => c.id),
+        tile: {
+          id: container.id,
+          primaryChildId: primary?.id ?? null,
+          childIds: children.map((c) => c.id),
+        },
+        areaId,
       }
     })
+}
+
+/** A container as listed, with the room it sits in (its own, else its primary child's, else a child's). */
+interface FoldedContainer {
+  readonly tile: TileContainer
+  readonly areaId: string | null | undefined
 }
 
 /** The slice of `hero-layout` this provider calls. */
@@ -296,9 +311,9 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
   }
 
   /**
-   * For each container among `ids`, the primary child the caller may see. The device list is
-   * read only when an id IS a container; a failed read is logged and the container keeps its
-   * own tile.
+   * For each container among `ids`, the primary child the caller may see, from one read of the
+   * slim list. A failed read is logged once and every id keeps its own tile. `getDetail` stays
+   * the container's own: only the ROW stands in the primary child.
    */
   const primaryChildrenOf = async (
     ids: readonly number[],
@@ -308,33 +323,29 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     const out = new Map<number, number>()
     if (ids.length === 0) return out
     try {
-      const infos = await Promise.all(
-        ids.map((deviceId) => deviceManager().getDevice({ deviceId })),
-      )
-      const containerIds = ids.filter((_, i) => isStructuralContainerType(infos[i]?.type))
-      if (containerIds.length === 0) return out
       const list = deps.deviceList()
       if (list === null) throw new Error('device-manager is not available')
+      // One batched read for the whole request: the slim list carries every type.
       const everything = await list.listAll({ projection: 'slim' })
+      const containerIds = ids.filter((id) =>
+        everything.some((d) => d.id === id && isStructuralContainerType(d.type)),
+      )
+      if (containerIds.length === 0) return out
       const seen = everything.filter(
         (d) => !d.disabled && d.display?.hidden !== true && mayView(subject, userId, d.id),
       )
       for (const c of containersOf(seen)) {
-        if (containerIds.includes(c.id) && c.primaryChildId !== null)
-          out.set(c.id, c.primaryChildId)
+        if (containerIds.includes(c.tile.id) && c.tile.primaryChildId !== null)
+          out.set(c.tile.id, c.tile.primaryChildId)
       }
     } catch (err) {
-      for (const deviceId of ids) {
-        log(
-          'warn',
-          deviceId,
-          'the container primary child could not be read — its own tile is used',
-          {
-            userId,
-            error: errorText(err),
-          },
-        )
-      }
+      // Once, not per id: which ids are containers is what could not be read.
+      log(
+        'warn',
+        ids[0] ?? 0,
+        'the container primary children could not be read — the plain tiles are used',
+        { userId, asked: ids.length, error: errorText(err) },
+      )
     }
     return out
   }
@@ -521,8 +532,11 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       (d) => !d.disabled && d.display?.hidden !== true && mayView(subject, userId, d.id),
     )
     const containers = containersOf(visible)
-    const folded = new Set(containers.flatMap((c) => c.childIds))
-    const listed = visible.filter((d) => !folded.has(d.id))
+    const folded = new Set(containers.flatMap((c) => c.tile.childIds))
+    const areaOf = new Map(containers.map((c) => [c.tile.id, c.areaId]))
+    const listed = visible
+      .filter((d) => !folded.has(d.id))
+      .map((d) => (areaOf.has(d.id) ? { ...d, areaId: areaOf.get(d.id) } : d))
     // A room is an AREA (planning#961). A device is listed under its OWN area only — the room
     // the operator put it in — never under that area's ancestors; an unassigned device, or one
     // whose area is not in the tree, is in no room.
@@ -544,7 +558,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       cameras: listed.filter((d) => d.isCamera).map((d) => d.id),
       devices: listed.filter((d) => !d.isCamera).map((d) => d.id),
       locations,
-      containers: [...containers],
+      containers: containers.map((c) => c.tile),
     }
     return sections
   }
