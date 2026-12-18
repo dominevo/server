@@ -18010,6 +18010,15 @@ export function createCapRouter_streamBroker(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.offerJpegRelay(methodInput as any)
       }),
+    offerHlsRelay: adminProcedure
+      .input(streamBrokerCapability.methods.offerHlsRelay.input.loose())
+      .output(streamBrokerCapability.methods.offerHlsRelay.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('stream-broker', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.offerHlsRelay(methodInput as any)
+      }),
     getLiveViewerCounts: protectedProcedure
       .input(z.object({ nodeId: z.string().optional() }).optional())
       .output(streamBrokerCapability.methods.getLiveViewerCounts.output)

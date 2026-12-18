@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**251 capabilities · 1852 methods.**
+**251 capabilities · 1853 methods.**
 
 ## Method index
 
@@ -1650,6 +1650,7 @@
 | `streamBroker.probeStream` | mutation | admin | stream-broker |
 | `streamBroker.listClients` | query | protected | stream-broker |
 | `streamBroker.offerJpegRelay` | mutation | admin | stream-broker |
+| `streamBroker.offerHlsRelay` | mutation | admin | stream-broker |
 | `streamBroker.getLiveViewerCounts` | query | protected | stream-broker |
 | `streamBroker.listRecentWebrtcConnectFailures` | query | protected | stream-broker |
 | `streamBroker.killClient` | mutation | admin | stream-broker |
@@ -4592,7 +4593,7 @@
 
 ### `notification-rules` → `notificationRules.*`
 
-- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:3988`
+- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:4004`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationRulesProvider`
@@ -5755,7 +5756,7 @@
 
 ### `stream-broker` → `streamBroker.*`
 
-- **Source:** `packages/types/src/capabilities/stream-broker.cap.ts:532`
+- **Source:** `packages/types/src/capabilities/stream-broker.cap.ts:562`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** exposesDeviceSettings
 - **Provider interface:** `IStreamBrokerProvider`
@@ -5782,6 +5783,7 @@
 | probeStream | `streamBroker.probeStream` | mutation | admin | `{ brokerId: string }` | `{ probed: boolean; summary: string }` |
 | listClients | `streamBroker.listClients` | query | protected | `{ brokerId: string }` | `BrokerClientsSchema` |
 | offerJpegRelay | `streamBroker.offerJpegRelay` | mutation | admin | `JpegRelayOfferInputSchema` | `JpegRelayOfferReplySchema` |
+| offerHlsRelay | `streamBroker.offerHlsRelay` | mutation | admin | `HlsRelayOfferInputSchema` | `HlsRelayOfferReplySchema` |
 | getLiveViewerCounts | `streamBroker.getLiveViewerCounts` | query | protected | `void` | `LiveViewerCountSchema[]` |
 | listRecentWebrtcConnectFailures | `streamBroker.listRecentWebrtcConnectFailures` | query | protected | `void` | `recentWebrtcConnectFailureSchema[]` |
 | killClient | `streamBroker.killClient` | mutation | admin | `{ brokerId: string; channel: "rtsp" \| "audio"; handle: string }` | `{ killed: boolean }` |
