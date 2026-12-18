@@ -3676,12 +3676,6 @@
           "type": "DeviceCardView",
           "optional": true,
           "doc": "Opens on this view. The shot harness uses `history` so the list is on screen."
-        },
-        {
-          "name": "trend",
-          "type": "ReactElement",
-          "optional": true,
-          "doc": "The primary trend line, drawn under the controls."
         }
       ]
     },
@@ -19200,6 +19194,13 @@
       ]
     },
     {
+      "name": "sceneDrawsTrend",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/scenes/sensor/model.ts",
+      "summary": "Whether a scene may draw the reading's last day behind the value: only a numeric reading with no series of its own. A text, a contact or a motion has no number to trend, and a wire visual (power) already plots its own…"
+    },
+    {
       "name": "SceneGrid",
       "kind": "component",
       "area": "composites",
@@ -20615,7 +20616,7 @@
           "name": "trend",
           "type": "ReactNode",
           "optional": true,
-          "doc": "The last day of the reading, under it (beside it when horizontal); absent = none."
+          "doc": "The last day of the reading, the floor of the scene behind the value (absolutely placed); absent = none."
         }
       ]
     },
@@ -20652,7 +20653,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/connected/SensorTrend.tsx",
-      "summary": "The last day of a sensor's reading; nothing until the read answers with a line.",
+      "summary": "The last day of a sensor's reading as the floor of its scene: an area under a line, no axes, full width, behind the value. The parent is `relative`; the value is drawn above it. Nothing until the read answers with a l…",
       "props": [
         {
           "name": "deviceId",
@@ -20679,10 +20680,43 @@
           "doc": "The series is in this reading's base unit; the tooltip converts it like the value."
         },
         {
-          "name": "subject",
-          "type": "ReadingDisplaySubject | null",
+          "name": "tone",
+          "type": "CardTone",
           "optional": false,
-          "doc": "The device, so the trend reads in the unit of the card's big value."
+          "doc": "The scene's own tone: the area wears the colour of the state label."
+        }
+      ]
+    },
+    {
+      "name": "SensorTrendView",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/connected/SensorTrend.tsx",
+      "summary": "The scene floor itself: the plot with no data fetching (the fixtures draw it directly).",
+      "props": [
+        {
+          "name": "points",
+          "type": "readonly SparklinePoint[]",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "label",
+          "type": "string",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "quantity",
+          "type": "HeroMeasurementReading[\"quantity\"]",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "tone",
+          "type": "CardTone",
+          "optional": false,
+          "doc": ""
         }
       ]
     },
@@ -21607,7 +21641,7 @@
         },
         {
           "name": "token",
-          "type": "ChartSeriesToken | Extract<ChartChromeToken, 'primary'>",
+          "type": "| ChartSeriesToken | Extract<ChartChromeToken, 'primary' | 'info' | 'success' | 'warning' ",
           "optional": true,
           "doc": "Line colour token. Default `chart-series-a`."
         },
@@ -21652,6 +21686,12 @@
           "type": "boolean",
           "optional": true,
           "doc": "The x is epoch ms: the tooltip reads a time, not the raw number. Default false (an epoch index)."
+        },
+        {
+          "name": "area",
+          "type": "boolean",
+          "optional": true,
+          "doc": "Fill the area under the line with the token at low opacity: a line that reads as a surface."
         },
         {
           "name": "className",
@@ -26121,12 +26161,6 @@
           "type": "boolean",
           "optional": true,
           "doc": ""
-        },
-        {
-          "name": "trend",
-          "type": "ReactElement",
-          "optional": true,
-          "doc": "The primary trend line, drawn under the readings."
         }
       ]
     },
