@@ -233,3 +233,37 @@ describe('live-view-link.mint talk-back (planning#1298)', () => {
     expect(verdict.ok === false && verdict.reason).toContain('talk-back')
   })
 })
+
+describe('live-view-link.mint controlsOnly (linked devices)', () => {
+  it('writes a controls-view scope: control, no talk even when asked, camera controls only', async () => {
+    const { tokens, provider } = await setup(['u-alice'], { twoWay: true, mayTalk: true })
+    const out = await provider.mint({
+      cameraDeviceId: 12,
+      subjectUserId: 'u-alice',
+      talk: true,
+      controlsOnly: true,
+    })
+    expect(out.status).toBe('ok')
+    const grant = shareViewGrantOf((await tokens.list('u-alice'))[0]?.scopes ?? [])
+    expect(grant).toEqual({ kind: 'controls-view', deviceIds: [12], control: true })
+    if (grant === null) throw new Error('no grant')
+    expect(checkShareViewAccess(grant, 'cameraControls.list', { deviceId: 12 }).ok).toBe(true)
+    expect(checkShareViewAccess(grant, 'cameraControls.run', { deviceId: 12 }).ok).toBe(true)
+    expect(checkShareViewAccess(grant, 'webrtcSession.createSession', { deviceId: 12 }).ok).toBe(
+      false,
+    )
+    expect(checkShareViewAccess(grant, 'intercom.startSession', { deviceId: 12 }).ok).toBe(false)
+  })
+
+  it('still refuses an unknown subject', async () => {
+    const { provider } = await setup(['u-alice'])
+    expect(
+      await provider.mint({
+        cameraDeviceId: 12,
+        subjectUserId: 'u-gone',
+        talk: false,
+        controlsOnly: true,
+      }),
+    ).toEqual({ status: 'refused', reason: 'no-access' })
+  })
+})

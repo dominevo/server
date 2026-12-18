@@ -592,7 +592,9 @@
       "liveViewLinkHelp": "L'app apre una visione live della telecamera di 10 minuti. Lo ricevono solo i target che la supportano.",
       "liveViewLinkUnsupported": "Nessuno dei target selezionati supporta il link alla visione live.",
       "attachTheAudioOfTheEvent": "Allega l'audio dell'evento",
-      "audioUnsupported": "Nessuna delle destinazioni selezionate supporta l'audio."
+      "audioUnsupported": "Nessuna delle destinazioni selezionate supporta l'audio.",
+      "linkedDevices": "Dispositivi collegati",
+      "linkedDevicesHelp": "La notifica elenca i dispositivi collegati alla telecamera per 24 ore, indipendentemente dalla vista live. Solo i target che lo supportano la ricevono."
     },
     "notificationSimulate": {
       "simulateAnEvent": "Simula un evento",

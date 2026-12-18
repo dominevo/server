@@ -44,11 +44,37 @@ function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
-export function createLiveExchangeHandler(deps: {
+export const CONTROLS_EXCHANGE_PREFIX = 'controls'
+
+/** The path a controls attachment travels as: `controls/<cameraId>/<deliveryId>`. */
+export function controlsPathOf(cameraDeviceId: number, deliveryId: string): string {
+  return `${CONTROLS_EXCHANGE_PREFIX}/${cameraDeviceId}/${deliveryId}`
+}
+
+export interface NcExchangeDeps {
   readonly index: NcDeliveryIndex
   readonly ports: NcLiveExchangePorts
   readonly logger: IScopedLogger
-}): DataPlaneHandler {
+}
+
+/**
+ * `POST controls/<cameraId>/<deliveryId>` — the same exchange for the camera's LINKED DEVICES.
+ * It mints a `controls-view` pass (`cameraControls.list` / `run` for that camera only: no
+ * stream, no talk-back) and is good for the delivery index lifetime (24 h), not the live
+ * window, so a notification opened the next morning still lists its devices. The owner,
+ * unknown and camera checks are the live route's; the caller's own permissions still apply
+ * (the mint refuses a recipient who cannot control the camera).
+ */
+export function createControlsExchangeHandler(deps: NcExchangeDeps): DataPlaneHandler {
+  return exchangeHandler('controls', deps)
+}
+
+export function createLiveExchangeHandler(deps: NcExchangeDeps): DataPlaneHandler {
+  return exchangeHandler('live', deps)
+}
+
+function exchangeHandler(mode: 'live' | 'controls', deps: NcExchangeDeps): DataPlaneHandler {
+  const controls = mode === 'controls'
   return async (req, res) => {
     try {
       if (req.method !== 'POST') return answerJson(res, 405, { reason: 'method-not-allowed' })
@@ -61,7 +87,7 @@ export function createLiveExchangeHandler(deps: {
       if (caller === null) return answerJson(res, 401, { reason: 'no-caller' })
       const tags = { deviceId: cameraId }
       const refuse = (status: number, reason: string, extra?: Record<string, unknown>): void => {
-        deps.logger.info('live view exchange refused', {
+        deps.logger.info(controls ? 'controls exchange refused' : 'live view exchange refused', {
           tags,
           meta: { reason, deliveryId, userId: caller.userId, ...extra },
         })
@@ -73,13 +99,14 @@ export function createLiveExchangeHandler(deps: {
       const found = deps.index.lookup(deliveryId, caller.userId)
       if (!found.ok) return refuse(404, found.reason)
       if (found.record.cameraDeviceId !== cameraId) return refuse(404, 'unknown')
-      if (found.ageMs > LIVE_EXCHANGE_WINDOW_MS) return refuse(410, 'expired')
+      // The controls pass lives as long as the delivery index holds it; a live view does not.
+      if (!controls && found.ageMs > LIVE_EXCHANGE_WINDOW_MS) return refuse(410, 'expired')
       // A failed read is unknown, never "gone" (D315): the phone may retry.
       let camera: Awaited<ReturnType<NcLiveExchangePorts['camera']>>
       let base: string | null
       try {
         camera = await deps.ports.camera(cameraId)
-        base = await deps.ports.publicBase()
+        base = controls ? '' : await deps.ports.publicBase()
       } catch (err: unknown) {
         return refuse(503, 'unavailable', { error: messageOf(err) })
       }
@@ -90,7 +117,8 @@ export function createLiveExchangeHandler(deps: {
         minted = await deps.ports.mint({
           cameraDeviceId: cameraId,
           subjectUserId: caller.userId,
-          talk: true,
+          talk: !controls,
+          ...(controls ? { controlsOnly: true } : {}),
         })
       } catch (err: unknown) {
         return refuse(503, 'mint-failed', { error: messageOf(err) })
@@ -98,10 +126,17 @@ export function createLiveExchangeHandler(deps: {
       if (minted.status === 'refused') {
         return refuse(minted.reason === 'no-access' ? 403 : 503, minted.reason)
       }
-      deps.logger.info('live view exchanged', {
+      deps.logger.info(controls ? 'controls exchanged' : 'live view exchanged', {
         tags,
         meta: { deliveryId, userId: caller.userId, expiresAt: minted.expiresAt },
       })
+      if (controls) {
+        return answerJson(res, 200, {
+          shareToken: minted.shareToken,
+          expiresAt: minted.expiresAt,
+          deviceId: cameraId,
+        })
+      }
       answerJson(res, 200, {
         embedUrl: buildLiveEmbedUrl(base, cameraId),
         shareToken: minted.shareToken,

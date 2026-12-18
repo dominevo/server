@@ -19,7 +19,7 @@ export type DeliveryMediaKind = (typeof DELIVERY_MEDIA_KINDS)[number]
 
 /** The canonical attachment media type of a kind (`live-grant` has no bytes and no kind). */
 export function deliveryKindOf(
-  mediaType: 'image' | 'gif' | 'video' | 'audio' | 'live-grant',
+  mediaType: 'image' | 'gif' | 'video' | 'audio' | 'live-grant' | 'controls-grant',
 ): DeliveryMediaKind | null {
   switch (mediaType) {
     case 'image':
@@ -31,6 +31,7 @@ export function deliveryKindOf(
     case 'audio':
       return 'audio'
     case 'live-grant':
+    case 'controls-grant':
       return null
   }
 }

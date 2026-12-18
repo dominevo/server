@@ -3782,7 +3782,7 @@
 
 ### `live-view-link` → `liveViewLink.*`
 
-- **Source:** `packages/types/src/capabilities/live-view-link.cap.ts:101`
+- **Source:** `packages/types/src/capabilities/live-view-link.cap.ts:106`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** internal
 - **Provider interface:** `ILiveViewLinkProvider`
@@ -4538,7 +4538,7 @@
 
 ### `notification-output` → `notificationOutput.*`
 
-- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:604`
+- **Source:** `packages/types/src/capabilities/notification-output.cap.ts:609`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection`
 - **Archetypes:** —
 - **Provider interface:** `INotificationOutputProvider`
@@ -4553,7 +4553,7 @@
 
 ### `notification-rules` → `notificationRules.*`
 
-- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:3942`
+- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:3949`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationRulesProvider`

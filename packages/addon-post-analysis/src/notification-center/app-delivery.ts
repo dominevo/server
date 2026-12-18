@@ -30,7 +30,7 @@ export function actionCodeOfUrl(url: string): string | null {
 }
 
 interface NamedAttachment {
-  readonly mediaType: 'image' | 'gif' | 'video' | 'audio' | 'live-grant'
+  readonly mediaType: 'image' | 'gif' | 'video' | 'audio' | 'live-grant' | 'controls-grant'
   readonly url?: string
   readonly bytes?: Uint8Array
 }

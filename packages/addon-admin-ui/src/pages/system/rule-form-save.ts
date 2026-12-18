@@ -352,6 +352,8 @@ export function buildRuleInput(
           ...(form.mediaAudio ? { audio: true } : {}),
           // D1165: a live-view link needs a camera subject, which `carriesMedia` is.
           ...(form.mediaLive ? { live: true } : {}),
+          // planning#1336: only an opt-out is stored, on is absent.
+          ...(form.mediaDevices ? {} : { devices: false }),
           ...(form.mediaProfile !== undefined ? { profile: form.mediaProfile } : {}),
           ...(form.mediaClipSpeed !== undefined ? { clipSpeed: form.mediaClipSpeed } : {}),
           // Sensor rules only (ADR 0632): only a sensor has linked cameras

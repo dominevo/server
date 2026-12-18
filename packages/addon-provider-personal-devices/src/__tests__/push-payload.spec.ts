@@ -157,6 +157,57 @@ describe('buildRelayPush', () => {
     ])
   })
 
+  it('carries the linked-devices reference as CONTROLS_GRANT:controls/<camera>/<delivery>, takes no media slot, and is absent when the rule switched it off (planning#1336)', async () => {
+    const send = async (attachments: CanonicalNotification['attachments']) => {
+      const built = await buildRelayPush({
+        notification: notification({ attachments }),
+        publicKeyJwk: key.jwk,
+        keyFingerprint: 'fp-test',
+        threadId: 'device-7',
+      })
+      return openEnvelope(built.payload.e, key.privateKey)
+    }
+    const on = await send([
+      { mediaType: 'image', url: 'media/d1/still', sizeBytes: 10 },
+      { mediaType: 'live-grant', url: 'live/12/d1' },
+      { mediaType: 'controls-grant', url: 'controls/12/d1' },
+    ])
+    expect(on.att).toEqual([
+      'IMAGE:media/d1/still',
+      'LIVE_GRANT:live/12/d1',
+      'CONTROLS_GRANT:controls/12/d1',
+    ])
+    // Not a media: the hand-over list names only the still.
+    expect(on.media).toEqual([{ t: 'IMAGE', bytes: 10 }])
+    const off = await send([
+      { mediaType: 'image', url: 'media/d1/still', sizeBytes: 10 },
+      { mediaType: 'live-grant', url: 'live/12/d1' },
+    ])
+    expect(off.att).toEqual(['IMAGE:media/d1/still', 'LIVE_GRANT:live/12/d1'])
+  })
+
+  it('keeps the controls reference through the media drops, like the live one', async () => {
+    const pad = 'p'.repeat(680)
+    const built = await buildRelayPush({
+      notification: notification({
+        attachments: [
+          { mediaType: 'image', url: `https://hub.test/${pad}.jpg` },
+          { mediaType: 'gif', url: `https://hub.test/${pad}.gif` },
+          { mediaType: 'video', url: `https://hub.test/${pad}.mp4` },
+          { mediaType: 'controls-grant', url: 'controls/12/d1' },
+        ],
+      }),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-test',
+      threadId: 'device-7',
+    })
+    const opened = openEnvelope(built.payload.e, key.privateKey)
+    expect(opened.att).toEqual(expect.arrayContaining(['CONTROLS_GRANT:controls/12/d1']))
+    // Two of the three padded media fit; the third was dropped, the reference never is.
+    expect(opened.att).toHaveLength(3)
+    expect(built.trimmed).toBe(true)
+  })
+
   it('carries still, gif and video under the prefixes the phone parses (IMAGE, GIF, VIDEO), live last', async () => {
     const built = await buildRelayPush({
       notification: notification({

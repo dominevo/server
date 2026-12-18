@@ -1570,6 +1570,13 @@ export const NcMediaPolicySchema = z.object({
    */
   live: z.boolean().optional(),
   /**
+   * Also give the recipient the camera's LINKED DEVICES (its camera controls) in the
+   * notification view: a `controls/<camera>/<delivery>` reference the app exchanges for a
+   * controls-only pass, good for the delivery's 24 h lifetime. Independent of `live`. Sent
+   * only to a target kind that declares `controls-grant`, with an owner. Absent = ON.
+   */
+  devices: z.boolean().optional(),
+  /**
    * Seconds of footage BEFORE / AFTER the event instant. Absent =
    * {@link NC_CLIP_PRE_ROLL_DEFAULT_SEC} / {@link NC_CLIP_POST_ROLL_DEFAULT_SEC}
    * (4 / 6), resolved by the Notification Center at dispatch — deliberately not

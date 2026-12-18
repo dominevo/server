@@ -241,6 +241,37 @@ function checkEventsViewAccess(
   return { ok: false, reason: `'${path}' is not available to share-view tokens` }
 }
 
+/**
+ * The `controls-view` perimeter (a notification's linked devices): `cameraControls.list` and
+ * `cameraControls.run` for the token's own cameras, and NOTHING else — no stream, no snapshot,
+ * no talk-back. Needs `scope.control`, like the grid's controls.
+ */
+const CONTROLS_VIEW_METHODS: ReadonlySet<string> = new Set([
+  'cameraControls.list',
+  'cameraControls.run',
+])
+
+function checkControlsViewAccess(
+  scope: ShareViewGrant,
+  path: string,
+  input?: unknown,
+): ShareViewAccessResult {
+  if (!CONTROLS_VIEW_METHODS.has(path)) {
+    return { ok: false, reason: `'${path}' is not available to controls-view tokens` }
+  }
+  if (scope.control !== true) {
+    return { ok: false, reason: `'${path}' needs a share link minted with camera controls` }
+  }
+  const deviceId = extractDeviceId(input)
+  if (deviceId === null) {
+    return { ok: false, reason: `'${path}' requires a numeric deviceId for share-view access` }
+  }
+  if (!scope.deviceIds.includes(deviceId)) {
+    return { ok: false, reason: `Device ${deviceId} is outside this share link's scope` }
+  }
+  return { ok: true }
+}
+
 export function checkShareViewAccess(
   scope: ShareViewGrant,
   path: string,
@@ -248,6 +279,9 @@ export function checkShareViewAccess(
 ): ShareViewAccessResult {
   if (scope.kind === 'events-view') {
     return checkEventsViewAccess(scope, path, input)
+  }
+  if (scope.kind === 'controls-view') {
+    return checkControlsViewAccess(scope, path, input)
   }
   if (scope.kind !== 'grid-view') {
     return { ok: false, reason: `Unknown share scope kind '${String(scope.kind)}'` }

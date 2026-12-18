@@ -82,6 +82,11 @@ export interface PreparedNotification {
   readonly renderedAs: RenderedAs
 }
 
+/** A link the phone opens, not media: a live page, or the live / controls exchange reference. */
+function isReferenceType(mediaType: string): boolean {
+  return mediaType === 'live' || mediaType === 'live-grant' || mediaType === 'controls-grant'
+}
+
 function toResolvedLevel(level: TargetKindLevel): ResolvedLevel {
   return {
     id: level.id,
@@ -169,11 +174,10 @@ export function prepareNotification(caps: TargetKindCaps, n: Notification): Prep
       continue
     }
     // A live page is a link, not a picture: it never takes a slot from the media, and it is never fetched.
-    const isLive = att.mediaType === 'live' || att.mediaType === 'live-grant'
+    const isLive = isReferenceType(att.mediaType)
     if (
       !isLive &&
-      attachments.filter((a) => a.mediaType !== 'live' && a.mediaType !== 'live-grant').length >=
-        caps.attachments.max
+      attachments.filter((a) => !isReferenceType(a.mediaType)).length >= caps.attachments.max
     ) {
       dropped.push('attachment:max')
       continue

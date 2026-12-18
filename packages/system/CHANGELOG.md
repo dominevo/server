@@ -211,6 +211,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Manifest writes always start from the file on disk, so a package row dropped by another writer is no longer written back
 - A composed device whose stored composition gives a method no command keeps running; the call to that method is refused as not-composed and logged once
 - Notifier groups issue, reveal, rotate and revoke a magic code; posts accept an https image URL and record how they arrived
+- A notification now carries its camera's linked devices (controls) for 24 hours, independent of the live view; a rule can switch it off with the new Linked devices option (on by default).
 
 ### Removed
 

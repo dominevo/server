@@ -412,6 +412,8 @@ export interface NcOutboxPayload {
   readonly mediaAudio?: boolean
   /** Rule asked for a live view (planning#971): the grant is minted at SEND, never frozen here. */
   readonly mediaLive?: boolean
+  /** The rule's linked devices (`media.devices`): only an explicit `false` is frozen; absent = on. */
+  readonly mediaDevices?: boolean
   /** Why the last send went without the live view the rule asked for. */
   readonly liveOmitted?: NcLiveOmittedReason
   /** Stream profile to cut footage from. Absent = the cheapest assigned. */

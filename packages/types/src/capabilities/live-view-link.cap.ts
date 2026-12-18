@@ -84,6 +84,11 @@ export const LiveViewMintInputSchema = z.object({
    * (the view still works), never refused.
    */
   talk: z.boolean(),
+  /**
+   * The pass opens ONLY the camera's linked devices (`cameraControls.list` / `run`): a
+   * `controls-view` grant, no stream, no talk-back (`talk` is ignored). Absent = a live view.
+   */
+  controlsOnly: z.boolean().optional(),
 })
 export type LiveViewMintInput = z.infer<typeof LiveViewMintInputSchema>
 

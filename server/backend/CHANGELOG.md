@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A paired watch or phone credential now reads the devices its owner can see (an admin: all, a user: their shared devices); its tiles are no longer refused with 'outside your device scope'
+- A notification now carries its camera's linked devices (controls) for 24 hours, independent of the live view; a rule can switch it off with the new Linked devices option (on by default).
 
 ### Changed
 

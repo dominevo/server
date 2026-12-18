@@ -58,7 +58,7 @@ export function dominevoBucketTargetKind(addonId: string): TargetKind {
 
 const APP_KIND_CAPS: TargetKind['caps'] = {
   attachments: {
-    mediaTypes: ['image', 'gif', 'video', 'audio', 'live-grant'],
+    mediaTypes: ['image', 'gif', 'video', 'audio', 'live-grant', 'controls-grant'],
     mode: 'url',
     max: 8,
   },

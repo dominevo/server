@@ -50,7 +50,7 @@ import { deliverableNotification } from './deliverable-fields.js'
 import { isVerdictAction, verdictLinkLines } from './detection-verdict-buttons.js'
 import { KEYED_LABEL_RESERVED_PARAMS } from './keyed-label-params.js'
 import { nameMediaByDelivery } from './app-delivery.js'
-import { livePathOf } from './live-exchange-plane.js'
+import { controlsPathOf, livePathOf } from './live-exchange-plane.js'
 import type { NcDeliveryIndex } from './delivery-index.js'
 import { localizedRowParams } from './localized-text-params.js'
 import { isStateSummaryData } from './state-summary/state-summary-delivery.js'
@@ -263,6 +263,8 @@ export interface NcTargetRef {
   readonly fields?: readonly NotificationField[]
   /** The KIND declares the `live-grant` attachment (`caps.attachments.mediaTypes`). Absent = no. */
   readonly liveGrant?: boolean
+  /** The KIND declares the `controls-grant` attachment (the linked devices). Absent = no. */
+  readonly controlsGrant?: boolean
   /**
    * A group's members, by target id (`group` kind only). A live view through a group is minted
    * per member, for that member's owner (planning#1259); absent = not a group.
@@ -393,7 +395,7 @@ export interface NcNotificationInput {
  */
 export interface NcNotificationAttachment {
   /** `live-grant` is an exchange LINK (`url` only), never bytes: see `AttachmentMediaTypeSchema`. */
-  readonly mediaType: 'image' | 'gif' | 'video' | 'audio' | 'live-grant'
+  readonly mediaType: 'image' | 'gif' | 'video' | 'audio' | 'live-grant' | 'controls-grant'
   /**
    * OPTIONAL, because an attachment may be a link the centre never held the
    * bytes of. The wire `AttachmentSchema` has always allowed url-only —
@@ -2263,9 +2265,68 @@ export class NcDispatcher {
     entry: NcOutboxEntry,
     target: NcTargetRef,
   ): Promise<LiveGrantResult> {
-    if (entry.payload.mediaLive !== true) return { attachments: [] }
+    const wantsLive = entry.payload.mediaLive === true
+    const wantsDevices = entry.payload.mediaDevices !== false
+    if (!wantsLive && !wantsDevices) return { attachments: [] }
     if (target.memberIds !== undefined) return this.groupLiveGrants(entry, target)
-    return this.liveGrantOf(entry, target)
+    return this.referencesOf(entry, target)
+  }
+
+  /**
+   * The exchange references ONE target gets: the live view when the rule asked for it, and the
+   * linked devices unless the rule switched them off. Independent of each other.
+   */
+  private async referencesOf(entry: NcOutboxEntry, target: NcTargetRef): Promise<LiveGrantResult> {
+    const live =
+      entry.payload.mediaLive === true
+        ? await this.liveGrantOf(entry, target)
+        : ({ attachments: [] } satisfies LiveGrantResult)
+    const controls = this.controlsGrantOf(entry, target)
+    return {
+      attachments: [...live.attachments, ...controls],
+      ...(live.omitted !== undefined ? { omitted: live.omitted } : {}),
+    }
+  }
+
+  /**
+   * The linked-devices reference of ONE target: `controls/<camera>/<delivery>`, valid for the
+   * delivery's lifetime. It registers the delivery (one registration per delivery: the index
+   * merges a second one) so the exchange knows whose it is. A target that cannot show it
+   * (kind, no owner) simply goes without; the kind miss is the norm and is not logged.
+   */
+  private controlsGrantOf(
+    entry: NcOutboxEntry,
+    target: NcTargetRef,
+  ): readonly NcNotificationAttachment[] {
+    if (entry.payload.mediaDevices === false) return []
+    if (target.controlsGrant !== true) return []
+    const tags = { deviceId: entry.deviceId }
+    if (target.ownerUserId === undefined) {
+      this.deps.logger.info('notification goes without its controls reference', {
+        tags,
+        meta: { ruleId: entry.ruleId, targetId: target.id, reason: 'no-owner' },
+      })
+      return []
+    }
+    const index = this.deps.deliveryIndex
+    if (index === undefined) {
+      this.deps.logger.info('notification goes without its controls reference', {
+        tags,
+        meta: { ruleId: entry.ruleId, targetId: target.id, reason: 'no-delivery-index' },
+      })
+      return []
+    }
+    index.register({
+      deliveryId: entry.id,
+      ownerUserId: target.ownerUserId,
+      cameraDeviceId: entry.deviceId,
+      media: [],
+    })
+    this.deps.logger.debug('notification carries a controls reference', {
+      tags,
+      meta: { ruleId: entry.ruleId, targetId: target.id },
+    })
+    return [{ mediaType: 'controls-grant', url: controlsPathOf(entry.deviceId, entry.id) }]
   }
 
   /**
@@ -2282,6 +2343,9 @@ export class NcDispatcher {
     let firstOmitted: NcLiveOmittedReason | undefined
     for (const memberId of group.memberIds ?? []) {
       const skip = (reason: NcLiveOmittedReason, error?: string): void => {
+        // A devices-only group asked for no live view, so it omitted none.
+        if (entry.payload.mediaLive !== true) return
+        // A devices-only group asked for no live view, so it omitted none.
         this.deps.logger.info('notification goes without its live view', {
           tags: { deviceId: entry.deviceId },
           meta: {
@@ -2309,7 +2373,7 @@ export class NcDispatcher {
         skip('member-disabled')
         continue
       }
-      const live = await this.liveGrantOf(entry, member)
+      const live = await this.referencesOf(entry, member)
       if (live.attachments.length > 0) memberAttachments[member.id] = live.attachments
       else firstOmitted ??= live.omitted
     }
@@ -4888,9 +4952,13 @@ function shippedFrames(notification: NcNotificationInput): readonly NcRuleAiFram
 function attachedKinds(
   attachments: ReadonlyArray<NcNotificationAttachment> | undefined,
 ): readonly NcAttachmentKindLabel[] {
-  return (attachments ?? []).map((a) =>
-    a.mediaType === 'image' ? 'still' : a.mediaType === 'live-grant' ? 'live' : a.mediaType,
-  )
+  const kinds: NcAttachmentKindLabel[] = []
+  for (const a of attachments ?? []) {
+    // The controls reference is a link, not something the rule "asked for" in the delivered line.
+    if (a.mediaType === 'controls-grant') continue
+    kinds.push(a.mediaType === 'image' ? 'still' : a.mediaType === 'live-grant' ? 'live' : a.mediaType)
+  }
+  return kinds
 }
 
 /**

@@ -449,7 +449,7 @@ Enum: `"admin" \| "user"`
 
 ### `AttachmentMediaTypeSchema`
 
-Enum: `"image" \| "video" \| "gif" \| "audio" \| "icon" \| "live" \| "live-grant"`
+Enum: `"image" \| "video" \| "gif" \| "audio" \| "icon" \| "live" \| "live-grant" \| "controls-grant"`
 
 ### `AttachmentSchema`
 
@@ -4462,6 +4462,7 @@ Enum: `"manual"`
 - `cameraDeviceId`: `number`
 - `subjectUserId`: `string`
 - `talk`: `boolean`
+- `controlsOnly?`: `boolean`
 
 ### `LiveViewMintRefusalSchema`
 
@@ -6050,6 +6051,7 @@ Enum: `"scene-boxes" \| "crop" \| "clean" \| "none"`
 - `clip?`: `boolean`
 - `audio?`: `boolean`
 - `live?`: `boolean`
+- `devices?`: `boolean`
 - `clipPreRollSec?`: `number`
 - `clipPostRollSec?`: `number`
 - `clipSpeed?`: `number`

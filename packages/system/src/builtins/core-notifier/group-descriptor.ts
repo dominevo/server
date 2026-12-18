@@ -113,7 +113,7 @@ export function groupConfigSchema(): TargetKind['configSchema'] {
 export const GROUP_CAPS: TargetKindCaps = {
   text: { title: true, body: true },
   attachments: {
-    mediaTypes: ['image', 'video', 'gif', 'audio', 'icon', 'live-grant'],
+    mediaTypes: ['image', 'video', 'gif', 'audio', 'icon', 'live-grant', 'controls-grant'],
     mode: 'both',
     max: 10,
   },

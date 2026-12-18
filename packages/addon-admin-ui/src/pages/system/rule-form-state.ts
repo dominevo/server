@@ -116,6 +116,8 @@ export interface NcRuleFormState {
   readonly mediaAudio: boolean
   /** `media.live`: a one-shot live-view link for the app (D1165). Absent = off. */
   readonly mediaLive: boolean
+  /** `media.devices`: the camera's linked devices in the notification view. Absent = ON (planning#1336). */
+  readonly mediaDevices: boolean
   /** Stream profile for the gif/clip; undefined = the cheapest assigned. */
   readonly mediaProfile: NcMediaPolicy['profile']
   /** Playback rate of the gif/clip; undefined = the 2x default. */
@@ -423,6 +425,7 @@ export function emptyRuleForm(
     mediaClip: false,
     mediaAudio: false,
     mediaLive: false,
+    mediaDevices: true,
     mediaProfile: undefined,
     mediaClipSpeed: undefined,
     mediaLinkedCameras: undefined,
@@ -477,6 +480,7 @@ export function ruleToForm(rule: NcRule): NcRuleFormState {
     mediaClip: rule.media.clip === true,
     mediaAudio: rule.media.audio === true,
     mediaLive: rule.media.live === true,
+    mediaDevices: rule.media.devices !== false,
     mediaProfile: rule.media.profile,
     mediaClipSpeed: rule.media.clipSpeed,
     mediaLinkedCameras: rule.media.linkedCameras,

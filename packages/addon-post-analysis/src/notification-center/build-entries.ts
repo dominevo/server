@@ -51,6 +51,7 @@ export type NcMediaPolicyFields = Pick<
   | 'mediaClip'
   | 'mediaAudio'
   | 'mediaLive'
+  | 'mediaDevices'
   | 'mediaClipPreRollSec'
   | 'mediaClipSpeed'
   | 'mediaClipPostRollSec'
@@ -95,6 +96,8 @@ export function mediaPolicyFields(
     ...(media.clip === true ? { mediaClip: true } : {}),
     ...(media.audio === true ? { mediaAudio: true } : {}),
     ...(media.live === true ? { mediaLive: true } : {}),
+    // Absent = on: an old rule (and an old outbox row) shows the linked devices too.
+    ...(media.devices === false ? { mediaDevices: false } : {}),
     ...(media.clipPreRollSec !== undefined ? { mediaClipPreRollSec: media.clipPreRollSec } : {}),
     ...(media.clipSpeed !== undefined ? { mediaClipSpeed: media.clipSpeed } : {}),
     ...(media.clipPostRollSec !== undefined ? { mediaClipPostRollSec: media.clipPostRollSec } : {}),

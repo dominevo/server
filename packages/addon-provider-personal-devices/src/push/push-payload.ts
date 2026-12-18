@@ -213,7 +213,9 @@ function attPrefix(mediaType: AttachmentMediaType): string {
 
 /** The live entries: a page or an exchange link the phone opens, never media it downloads. */
 function isLiveEntry(item: string): boolean {
-  return item.startsWith('LIVE:') || item.startsWith('LIVE_GRANT:')
+  return (
+    item.startsWith('LIVE:') || item.startsWith('LIVE_GRANT:') || item.startsWith('CONTROLS_GRANT:')
+  )
 }
 
 function attachmentsOf(notification: CanonicalNotification): string[] {
@@ -233,7 +235,13 @@ function mediaEntriesOf(notification: CanonicalNotification): PushMediaEntry[] {
   const entries: PushMediaEntry[] = []
   for (const attachment of notification.attachments ?? []) {
     if (attachment.url === undefined) continue
-    if (attachment.mediaType === 'live' || attachment.mediaType === 'live-grant') continue
+    if (
+      attachment.mediaType === 'live' ||
+      attachment.mediaType === 'live-grant' ||
+      attachment.mediaType === 'controls-grant'
+    ) {
+      continue
+    }
     entries.push({ t: attPrefix(attachment.mediaType), bytes: attachment.sizeBytes ?? null })
   }
   return entries

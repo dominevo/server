@@ -89,6 +89,7 @@ export const NC_RULE_TABS: readonly NcRuleTab[] = [
       'mediaClip',
       'mediaAudio',
       'mediaLive',
+      'mediaDevices',
       'mediaProfile',
       'mediaClipSpeed',
       'mediaLinkedCameras',

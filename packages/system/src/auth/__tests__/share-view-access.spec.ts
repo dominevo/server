@@ -534,3 +534,31 @@ describe('camera controls (planning#1173)', () => {
     expect(checkShareViewAccess(events, 'cameraControls.run', { deviceId: 5 }).ok).toBe(false)
   })
 })
+
+describe('controls-view: a notification\'s linked devices, nothing else', () => {
+  const grant: ShareViewGrant = { kind: 'controls-view', deviceIds: [5], control: true }
+
+  it.each(['cameraControls.list', 'cameraControls.run'])('allows %s on its own camera', (path) => {
+    expect(checkShareViewAccess(grant, path, { deviceId: 5 })).toEqual({ ok: true })
+  })
+
+  it.each(['cameraControls.list', 'cameraControls.run'])('refuses %s on another camera', (path) => {
+    expect(checkShareViewAccess(grant, path, { deviceId: 6 }).ok).toBe(false)
+  })
+
+  it.each([
+    'webrtcSession.createSession',
+    'snapshot.getSnapshot',
+    'intercom.startSession',
+    'deviceTiles.run',
+    'auth.me',
+    'live.onEvent',
+  ])('does not open %s: no stream, no talk, no tiles', (path) => {
+    expect(checkShareViewAccess(grant, path, { deviceId: 5 }).ok).toBe(false)
+  })
+
+  it('refuses the controls of a grant minted without control', () => {
+    const bare: ShareViewGrant = { kind: 'controls-view', deviceIds: [5] }
+    expect(checkShareViewAccess(bare, 'cameraControls.list', { deviceId: 5 }).ok).toBe(false)
+  })
+})

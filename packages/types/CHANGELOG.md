@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A stored composition that lacks a command for a method a cap gained in a release (media-player sendKey) is planned and refuses only that method, instead of going offline
+- A notification now carries its camera's linked devices (controls) for 24 hours, independent of the live view; a rule can switch it off with the new Linked devices option (on by default).
 
 ### Changed
 

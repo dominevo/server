@@ -67,6 +67,7 @@ describe('pipeline-analytics data-plane access policy', () => {
   it('declares a level for every plane the addon serves, and nothing else', () => {
     expect(Object.keys(PIPELINE_ANALYTICS_PLANE_ACCESS).sort()).toEqual([
       'action',
+      'controls',
       'debug-export',
       'event-media',
       'live',

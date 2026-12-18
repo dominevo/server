@@ -78,12 +78,13 @@ export function createLiveViewLinkProvider(
         })
         return { status: 'refused', reason: 'no-access' }
       }
-      const talk = input.talk && (await talkDecision(input))
+      const controlsOnly = input.controlsOnly === true
+      const talk = !controlsOnly && input.talk && (await talkDecision(input))
       const scopes: readonly CredentialScope[] = [
         {
           type: 'share-view',
           grant: {
-            kind: 'grid-view',
+            kind: controlsOnly ? 'controls-view' : 'grid-view',
             deviceIds: [input.cameraDeviceId],
             control: true,
             ...(talk ? { talk: true } : {}),
@@ -95,7 +96,7 @@ export function createLiveViewLinkProvider(
         const minted = await deps.tokens.mint({
           subjectId: input.subjectUserId,
           createdBy: LIVE_VIEW_TOKEN_CREATOR,
-          label: `Live view · device ${input.cameraDeviceId}`,
+          label: `${controlsOnly ? 'Linked devices' : 'Live view'} · device ${input.cameraDeviceId}`,
           scopes,
           expiresAt,
         })

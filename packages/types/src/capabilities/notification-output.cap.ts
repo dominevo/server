@@ -58,6 +58,10 @@ import { type CapabilityDefinition, type InferProvider, method } from './capabil
  * gets a short-lived watch-only token and the page to load. For the degrade
  * engine it behaves exactly as `live` does: never fetched, no attachment slot,
  * dropped as `attachment:live-grant` by every kind that does not declare it.
+ *
+ * `controls-grant` is the same kind of reference for the camera's linked devices: its `url` is
+ * the `controls/<camera>/<delivery>` exchange path, valid for the delivery's lifetime and
+ * independent of the live view. It degrades exactly as `live-grant` does.
  */
 export const AttachmentMediaTypeSchema = z.enum([
   'image',
@@ -67,6 +71,7 @@ export const AttachmentMediaTypeSchema = z.enum([
   'icon',
   'live',
   'live-grant',
+  'controls-grant',
 ])
 export type AttachmentMediaType = z.infer<typeof AttachmentMediaTypeSchema>
 

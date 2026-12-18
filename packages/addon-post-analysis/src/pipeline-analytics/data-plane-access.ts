@@ -91,6 +91,8 @@ export const PIPELINE_ANALYTICS_PLANE_ACCESS = {
   media: 'viewer',
   /** The live view a push names; the exchange decides ownership on the delivery. */
   live: 'viewer',
+  /** The linked devices a push names (24 h); the exchange decides ownership on the delivery. */
+  controls: 'viewer',
   /** A rule button a push carries as a code; the delivery decides ownership. */
   action: 'viewer',
   /** Every frame behind a marked selection — a corpus, not an item. */

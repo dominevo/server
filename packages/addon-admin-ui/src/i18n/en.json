@@ -592,7 +592,9 @@
       "liveViewLinkHelp": "The app opens a 10-minute live view of the camera. Only targets that support it receive it.",
       "liveViewLinkUnsupported": "None of the selected targets supports a live view link.",
       "attachTheAudioOfTheEvent": "Attach the audio of the event",
-      "audioUnsupported": "None of the selected targets supports audio."
+      "audioUnsupported": "None of the selected targets supports audio.",
+      "linkedDevices": "Linked devices",
+      "linkedDevicesHelp": "The notification lists the camera’s linked devices for 24 hours, independent of the live view. Only targets that support it receive it."
     },
     "notificationSimulate": {
       "simulateAnEvent": "Simulate an event",

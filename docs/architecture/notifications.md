@@ -5457,6 +5457,22 @@ not a positive number (0, null, NaN) or older than 15 minutes. A slice with no
 Example: a weather-station `rainRate > 0 mm/h` gates "window open while it rains".
 Decision and rejected alternatives: [D1169](../decisions/adr-1169-a-notification-rule-can-be-gated-on-a-device-reading.md).
 
+## Live and linked-devices references of an app push
+
+An app push (a target kind declaring `live-grant` / `controls-grant`) names two exchange paths, each
+independent of the other, both answered with the phone's device credential against the delivery index
+(24 h, `DELIVERY_INDEX_TTL_MS`):
+
+- `POST live/<camera>/<delivery>` — the live view; only when the rule asked (`media.live`), and refused
+  `expired` after `LIVE_EXCHANGE_WINDOW_MS` (30 min).
+- `POST controls/<camera>/<delivery>` — the camera's linked devices; attached to EVERY app delivery
+  unless the rule says `media.devices: false` (absent = on). It mints a `controls-view` pass
+  (`cameraControls.list` / `run` for that camera, no stream, no talk) and is valid for the whole
+  index lifetime. The recipient's own permissions still apply at the mint.
+
+Both refuse with the same vocabulary (`unknown`, `not-owner` answered as `unknown`, `camera-gone`,
+`camera-disabled`); each reference is logged with the camera as `deviceId`.
+
 An image a notification refers to (a group's icon, `artifact:<id>` in the push) is an artifact of the
 hub's protected store, fetched with the phone's device credential through one route; see
 [artifacts.md](artifacts.md).

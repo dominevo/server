@@ -169,8 +169,11 @@ import {
 } from '../notification-center/delivery-media-plane.js'
 import { notificationLinkEndpoints } from '../notification-center/link-endpoints.js'
 import {
+  CONTROLS_EXCHANGE_PREFIX,
+  createControlsExchangeHandler,
   createLiveExchangeHandler,
   LIVE_EXCHANGE_PREFIX,
+  type NcLiveExchangePorts,
 } from '../notification-center/live-exchange-plane.js'
 import {
   PRUNE_SETTING_KEYS,
@@ -1966,7 +1969,7 @@ export default class PipelineAnalyticsAddon
    */
   private async serveNcDeviceCredentialPlanes(center: NotificationCenter): Promise<void> {
     const serve = async (
-      prefix: 'live' | 'action',
+      prefix: 'live' | 'controls' | 'action',
       handler: DataPlaneHandler,
     ): Promise<AddonDataPlaneHandle | null> =>
       (await this.ctx.dataPlane?.serve({
@@ -1975,20 +1978,29 @@ export default class PipelineAnalyticsAddon
         deviceExtension: true,
         handler,
       })) ?? null
+    const exchangePorts: NcLiveExchangePorts = {
+      camera: async (deviceId) => {
+        const device = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
+        if (device === null) return 'camera-gone'
+        return device.disabled ? 'camera-disabled' : 'ok'
+      },
+      publicBase: async () => pickArtifactBaseUrl(await this.ncEndpoints()),
+      mint: (input) => this.ctx.api.liveViewLink.mint.mutate(input),
+    }
     const live = await serve(
       LIVE_EXCHANGE_PREFIX,
       createLiveExchangeHandler({
         index: this.ncDeliveryIndex,
         logger: this.ctx.logger.child('nc-live-exchange'),
-        ports: {
-          camera: async (deviceId) => {
-            const device = await this.ctx.api.deviceManager.getDevice.query({ deviceId })
-            if (device === null) return 'camera-gone'
-            return device.disabled ? 'camera-disabled' : 'ok'
-          },
-          publicBase: async () => pickArtifactBaseUrl(await this.ncEndpoints()),
-          mint: (input) => this.ctx.api.liveViewLink.mint.mutate(input),
-        },
+        ports: exchangePorts,
+      }),
+    )
+    const controls = await serve(
+      CONTROLS_EXCHANGE_PREFIX,
+      createControlsExchangeHandler({
+        index: this.ncDeliveryIndex,
+        logger: this.ctx.logger.child('nc-controls-exchange'),
+        ports: exchangePorts,
       }),
     )
     const action = await serve(
@@ -2000,7 +2012,7 @@ export default class PipelineAnalyticsAddon
         logger: this.ctx.logger.child('nc-rule-action'),
       }),
     )
-    this.ncDeviceCredentialPlanes = [live, action].flatMap((plane) =>
+    this.ncDeviceCredentialPlanes = [live, controls, action].flatMap((plane) =>
       plane === null ? [] : [plane],
     )
   }

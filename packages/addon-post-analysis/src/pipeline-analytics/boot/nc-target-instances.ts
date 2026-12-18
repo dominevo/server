@@ -58,6 +58,9 @@ export async function readNcTargets(
       ...(declared?.caps.attachments.mediaTypes.includes('live-grant') === true
         ? { liveGrant: true as const }
         : {}),
+      ...(declared?.caps.attachments.mediaTypes.includes('controls-grant') === true
+        ? { controlsGrant: true as const }
+        : {}),
       // A group's members, so a live view is minted per member (planning#1259).
       ...(kind.id === NOTIFIER_GROUP_KIND
         ? { memberIds: groupMembersOf(instance.formValues).members.map((m) => m.targetId) }

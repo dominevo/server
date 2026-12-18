@@ -1914,6 +1914,23 @@ function RuleFormDialog({
                         )}
                     </span>
                   </label>
+                  <label className="flex items-start gap-2 text-xs text-foreground cursor-pointer">
+                    <Checkbox
+                      checked={form.mediaDevices}
+                      onChange={(e) => patch({ mediaDevices: e.target.checked })}
+                      className="accent-primary mt-0.5"
+                      data-testid="rule-media-devices"
+                    />
+                    <span>
+                      {t('system.notificationRules.linkedDevices', 'Linked devices')}
+                      <span className="block text-caption text-foreground-subtle">
+                        {t(
+                          'system.notificationRules.linkedDevicesHelp',
+                          'The notification lists the camera’s linked devices for 24 hours, independent of the live view. Only targets that support it receive it.',
+                        )}
+                      </span>
+                    </span>
+                  </label>
                 </div>
                 {(form.mediaGif || form.mediaClip) && (
                   <div className="mt-2">
