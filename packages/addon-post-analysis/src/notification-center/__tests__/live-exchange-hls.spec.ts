@@ -6,30 +6,36 @@
  * answer `hls` unconditionally -> the absent and webrtc cases fail.
  */
 import { createServer, request, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
 import {
   CALLER_DEVICE_BINDING_HEADER,
   CALLER_USER_ID_HEADER,
   type DataPlaneHandler,
   type IScopedLogger,
+  type LogTags,
   type NcRule,
 } from '@dominevo/types'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { mediaPolicyFields } from '../build-entries.js'
 import { NcDeliveryIndex, type DeliveryRecord } from '../delivery-index.js'
-import { createLiveExchangeHandler, type NcLiveExchangePorts } from '../live-exchange-plane.js'
+import {
+  createControlsExchangeHandler,
+  createLiveExchangeHandler,
+  type NcLiveExchangePorts,
+} from '../live-exchange-plane.js'
 
 const T0 = 1_800_000_000_000
 
-function logger(): IScopedLogger {
-  const l = {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    child: () => l,
+class SilentLogger implements IScopedLogger {
+  debug(): void {}
+  info(): void {}
+  warn(): void {}
+  error(): void {}
+  child(): IScopedLogger {
+    return this
   }
-  return l as unknown as IScopedLogger
+  withTags(_tags: LogTags): IScopedLogger {
+    return this
+  }
 }
 
 let server: Server | null = null
@@ -40,6 +46,7 @@ afterEach(() => {
 
 async function exchange(
   records: readonly DeliveryRecord[],
+  create: typeof createLiveExchangeHandler = createLiveExchangeHandler,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const index = new NcDeliveryIndex(() => T0)
   for (const record of records) index.register(record)
@@ -53,14 +60,15 @@ async function exchange(
       talk: false,
     }),
   }
-  const handler: DataPlaneHandler = createLiveExchangeHandler({
+  const handler: DataPlaneHandler = create({
     index,
     ports,
-    logger: logger(),
+    logger: new SilentLogger(),
   })
   server = createServer((req, res) => void handler(req, res))
   await new Promise<void>((ok) => server?.listen(0, '127.0.0.1', ok))
-  const port = (server?.address() as AddressInfo).port
+  const address = server?.address()
+  const port = typeof address === 'object' && address !== null ? address.port : 0
   const headers = {
     [CALLER_USER_ID_HEADER]: 'ann',
     [CALLER_DEVICE_BINDING_HEADER]: '7',
@@ -116,6 +124,17 @@ describe('live exchange: transport', () => {
     expect(absent.body['liveTransport']).toBe('webrtc')
     expect(absent.body).not.toHaveProperty('hls')
     expect(absent.body['embedUrl']).toEqual(expect.stringContaining('devices=12'))
+  })
+
+  it('the controls exchange never names a transport, even for an hls delivery', async () => {
+    const out = await exchange(
+      [{ ...BASE, liveTransport: 'hls', liveProfile: 'mid' }],
+      createControlsExchangeHandler,
+    )
+    expect(out.status).toBe(200)
+    expect(out.body).not.toHaveProperty('liveTransport')
+    expect(out.body).not.toHaveProperty('hls')
+    expect(out.body).not.toHaveProperty('embedUrl')
   })
 
   it('keeps the transport when the controls reference registers the same delivery after', async () => {

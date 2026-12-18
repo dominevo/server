@@ -19,6 +19,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The Watch device sections list a container instead of its children, and reading a container answers its primary child's tile
+### Added
+
+- The hub's tRPC router exposes the stream broker's offerHlsRelay method (answers not-implemented until the LL-HLS producer lands)
 
 ## [0.1.178] - 2026-12-18
 

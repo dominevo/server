@@ -4962,9 +4962,7 @@ function attachedKinds(
   for (const a of attachments ?? []) {
     // The controls reference is a link, not something the rule "asked for" in the delivered line.
     if (a.mediaType === 'controls-grant') continue
-    kinds.push(
-      a.mediaType === 'image' ? 'still' : a.mediaType === 'live-grant' ? 'live' : a.mediaType,
-    )
+    kinds.push(a.mediaType === 'image' ? 'still' : a.mediaType === 'live-grant' ? 'live' : a.mediaType)
   }
   return kinds
 }

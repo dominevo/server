@@ -963,10 +963,7 @@ export class NcOutbox {
   /** Every id ever enqueued within the dedup horizon (incl. sent/dead). */
   private readonly knownIds = new Set<string>()
   /** Ids whose recipient-delete is in flight or done: a late send result writes nothing back. */
-  private readonly deleting = new Map<
-    string,
-    { id: string; deviceId: number; data: Record<string, unknown> }
-  >()
+  private readonly deleting = new Map<string, { id: string; deviceId: number; data: Record<string, unknown> }>()
   /** The `outbox` records kind (events.db) — every node reaches it through `ctx.records`. */
   private readonly rows: RecordKindHandle<DurableLedgerBody>
   /** The `meta` records kind (dominevo.db): the boot-reconcile watermark. */
