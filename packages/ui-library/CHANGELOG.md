@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- generated hooks gain deviceTiles.getDetail, deviceTiles.runControl and heroLayout.getDetail
+
 ## [0.1.77] - 2026-12-18
 
 ### Changed
