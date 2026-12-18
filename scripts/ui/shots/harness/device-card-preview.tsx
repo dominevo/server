@@ -80,7 +80,7 @@ import { WAVE_E_TYPES, WaveEScene } from "./device-card-preview-wave-e";
 /** A day of a reading, hourly, for the sensor cards' scene floor. */
 const SENSOR_TREND_POINTS = Array.from({ length: 24 }, (_, i) => ({
   x: i * 3_600_000,
-  v: 20 + 4 * Math.sin(i / 3),
+  v: 20 + 4 * Math.sin(i / 3.5) + 1.4 * Math.sin(i * 2.3) + 0.9 * Math.cos(i * 5.1),
 }));
 
 /** The energy card's day panel on a fixture day; the arrows step the label, the data is one sunny day. */
@@ -584,7 +584,7 @@ export function DeviceCardPreview(): ReactElement {
               caption={f.caption}
               wide={f.orientation === "horizontal"}
             >
-              <SensorCard model={f.model} orientation={f.orientation} trend={<SensorTrendView label={f.model.reading.value} quantity={f.model.reading.quantity} points={SENSOR_TREND_POINTS} />} />
+              <SensorCard model={f.model} orientation={f.orientation} trend={<SensorTrendView label={f.model.reading.value} quantity={f.model.reading.quantity} tone={f.model.state.tone} points={SENSOR_TREND_POINTS} />} />
             </Cell>
           ))
         ) : WAVE_D_TYPES.has(type) ? (

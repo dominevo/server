@@ -106,6 +106,7 @@ export function MeasurementScene({
             historyKey={measurement.historyKey}
             label={text.value}
             reading={measurement.reading}
+            tone={measurement.tone}
           />
         )}
         <div className="pointer-events-none relative">

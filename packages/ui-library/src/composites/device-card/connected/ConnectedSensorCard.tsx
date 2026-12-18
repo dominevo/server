@@ -147,6 +147,7 @@ function MeasuredSensorCard({
         historyKey={measurement.historyKey}
         label={text.value}
         reading={measurement.reading}
+        tone={measurement.tone}
       />
     )
   return (

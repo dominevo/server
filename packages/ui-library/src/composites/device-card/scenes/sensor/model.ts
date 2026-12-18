@@ -85,3 +85,14 @@ export function sensorMeasurementOf(
   const settable = model.rows.some((row) => !gated.has(row.id) && row.controls.length > 0)
   return settable ? null : model.measurement
 }
+
+/**
+ * Whether the scene may draw the reading's last day behind the value: only a
+ * numeric reading with no series of its own. A text, a contact or a motion has no
+ * number to trend, and the power scene's wire already plots its own curve.
+ */
+export function sceneDrawsTrend(model: Pick<SensorCardModel, 'reading' | 'visual'>): boolean {
+  const { quantity } = model.reading
+  if (quantity === 'text' || quantity === 'contact' || quantity === 'motion') return false
+  return model.visual?.kind !== 'wire'
+}

@@ -5,7 +5,7 @@ import { ReadingValue } from "../../parts/ReadingValue";
 import { DeviceCard } from "../../shell/DeviceCard";
 import type { CardCommonActions, CardOrientation } from "../../shell/model";
 import { cardToneClass } from "../../shell/Corner";
-import type { SensorCardModel } from "./model";
+import { type SensorCardModel, sceneDrawsTrend } from "./model";
 
 export interface SensorCardProps {
   readonly model: SensorCardModel;
@@ -52,7 +52,7 @@ export function SensorCard({
               cardToneClass(model.state.tone),
             )}
           >
-            {trend}
+            {sceneDrawsTrend(model) ? trend : null}
             <div className="pointer-events-none relative">
               <ReadingValue
                 icon={reading.icon}

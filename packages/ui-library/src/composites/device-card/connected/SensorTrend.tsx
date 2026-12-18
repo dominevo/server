@@ -4,6 +4,7 @@ import { Sparkline, type SparklinePoint } from "../../charts/Sparkline";
 import { HISTORY_WINDOW_MS } from "../../device-history/history-window";
 import { useHistoryReads } from "../../device-history/use-device-history";
 import { preferenceForQuantity } from "../../../lib/unit-preferences";
+import type { CardTone } from "../shell/model";
 import { useUnitPreferences } from "../../../contexts/unit-preferences";
 
 const MINUTE_MS = 60_000;
@@ -21,6 +22,8 @@ export interface SensorTrendProps {
   readonly label: string;
   /** The series is in this reading's base unit; the tooltip converts it like the value. */
   readonly reading: HeroMeasurementReading;
+  /** The scene's own tone: the area wears the colour of the state label. */
+  readonly tone: CardTone;
 }
 
 /**
@@ -33,6 +36,7 @@ export function SensorTrend({
   historyKey,
   label,
   reading,
+  tone,
 }: SensorTrendProps): ReactElement | null {
   const window = useMemo(() => {
     const to = Math.ceil(Date.now() / MINUTE_MS) * MINUTE_MS;
@@ -58,6 +62,7 @@ export function SensorTrend({
       points={points}
       label={label}
       quantity={reading.quantity}
+      tone={tone}
     />
   );
 }
@@ -66,13 +71,24 @@ export interface SensorTrendViewProps {
   readonly points: readonly SparklinePoint[];
   readonly label: string;
   readonly quantity: HeroMeasurementReading["quantity"];
+  readonly tone: CardTone;
 }
+
+const TONE_TOKEN = {
+  primary: "primary",
+  info: "info",
+  warning: "warning",
+  success: "success",
+  danger: "danger",
+  muted: "foreground-muted",
+} as const satisfies Record<CardTone, string>;
 
 /** The scene floor itself: the plot with no data fetching (the fixtures draw it directly). */
 export function SensorTrendView({
   points,
   label,
   quantity,
+  tone,
 }: SensorTrendViewProps): ReactElement {
   const unitPreferences = useUnitPreferences();
   return (
@@ -80,7 +96,7 @@ export function SensorTrendView({
       <Sparkline
         points={points}
         ariaLabel={label}
-        token="primary"
+        token={TONE_TOKEN[tone]}
         quantity={quantity}
         displayPreference={preferenceForQuantity(unitPreferences, quantity)}
         zeroBased={false}

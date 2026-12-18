@@ -22,7 +22,9 @@ export interface SparklineProps {
   /** Accessible name ("mAP50 per epoch"). */
   readonly ariaLabel: string
   /** Line colour token. Default `chart-series-a`. */
-  readonly token?: ChartSeriesToken | Extract<ChartChromeToken, 'primary'>
+  readonly token?:
+    | ChartSeriesToken
+    | Extract<ChartChromeToken, 'primary' | 'info' | 'success' | 'warning' | 'danger' | 'foreground-muted'>
   /** Plot height in px. Default 32. */
   readonly height?: number
   /** Width class of the box (default `w-40`). */

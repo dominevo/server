@@ -193,6 +193,16 @@ function nth<T>(list: readonly T[], i: number): T {
 
 afterEach(cleanup)
 
+describe('the scene floor trend', () => {
+  const NUMERIC_OWN_SERIES = new Set(['text', 'contact', 'motion', 'power'])
+  for (const f of sensorFixtures(NOW)) {
+    it(`${f.id}: drawn only for a numeric reading with no series of its own`, () => {
+      render(<SensorCard model={f.model} orientation={f.orientation} trend={<i data-testid="probe" />} />)
+      expect(screen.queryByTestId('probe') !== null).toBe(!NUMERIC_OWN_SERIES.has(f.model.reading.quantity))
+    })
+  }
+})
+
 describe('every sensor fixture renders through the shell', () => {
   for (const f of sensorFixtures(NOW)) {
     it(f.id, () => {
