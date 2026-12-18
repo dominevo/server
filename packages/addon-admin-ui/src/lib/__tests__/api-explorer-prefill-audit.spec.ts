@@ -71,6 +71,8 @@ const REFINED: ReadonlySet<string> = new Set([
   'artifacts.derive',
   // The artifact id is a pattern; an empty string does not pass it.
   'notification-groups.setImage',
+  // Exactly one of groupId / magicCode names the group (a refine); the seed names neither.
+  'notification-groups.post',
 ])
 
 interface AuditResult {
