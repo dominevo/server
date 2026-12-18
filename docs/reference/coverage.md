@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**285 units · 10758 source files · 278 units claimed by at least one document (10738 files).**
+**285 units · 10761 source files · 278 units claimed by at least one document (10741 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -33,7 +33,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-pipeline/src/recorder` | 117 | `recorder` | `decisions/adr-0228-recording-write-stays-in-recorder-scrub-stays-on-the-live-webrtc-session.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +78 more, 10 ADRs | 2026-12-10 |
 | `server/backend/src/core` | 117 | `api-surface`, `auth`, `capabilities`, `device-model`, `logging`, `notification-center`, `remote-access`, `storage`, `stream-broker`, `transport`, `update-and-release` | `architecture/update-and-release.md`, `decisions/adr-0175-an-update-notification-is-polled-on-its-own-clock-and-remembered-across-restarts.md`, `architecture/addon-lifecycle.md`, +59 more, 7 ADRs | 2026-12-07 |
 | `server/backend/src/api` | 114 | `api-surface` | `architecture/authentication.md`, `decisions/adr-0892-one-token-format-permissions-are-scopes-and-one-verifier-and-one-matcher-decide-every-request.md`, `decisions/adr-0895-there-is-one-token-and-no-other-bearer-format-a-share-link-is-a-token-and-only-a-login-session-becomes-a-session.md`, +84 more, 9 ADRs | 2026-12-15 |
-| `packages/types/src/device` | 107 | `device-model` | `architecture/device-model.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1023-a-device-hero-is-one-model-with-a-look-per-type-and-role.md`, +47 more, 1 ADR | 2026-12-10 |
+| `packages/types/src/device` | 110 | `device-model` | `architecture/device-model.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1023-a-device-hero-is-one-model-with-a-look-per-type-and-role.md`, +47 more, 1 ADR | 2026-12-10 |
 | `packages/cli/src/mcp` | 95 | `tooling` | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `architecture/assisted-setup-mcp.md`, `decisions/adr-1179-a-camera-password-reaches-the-hub-at-creation-through-the-local-drop-file-and-one-confirmation-covers-a-batch.md`, +7 more | 2026-12-07 |
 | `packages/addon-pipeline-orchestrator` | 87 | `pipeline-orchestration`, `zones` | `decisions/adr-1013-one-instance-model.md`, `architecture/inference-devices.md`, `decisions/adr-0650-a-detail-step-the-elected-device-cannot-run-is-delegated-within-the-node.md`, +60 more, 13 ADRs | 2026-12-10 |
 | `packages/addon-provider-reolink` | 81 | `device-providers` | `addons/addon-provider-reolink.md` _(covers)_, `architecture/device-model.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +24 more, 2 ADRs | 2026-11-26 |

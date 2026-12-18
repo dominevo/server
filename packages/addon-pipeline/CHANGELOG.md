@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.26] - 2026-12-18
+
 ### Changed
 
 - Watch live session says whether the camera can be talked to, from the same intercom read the talk plane refuses by

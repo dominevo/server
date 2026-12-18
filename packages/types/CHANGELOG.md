@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.110] - 2026-12-18
+
 ### Changed
 
 - Device tile sections: each room carries its icon
