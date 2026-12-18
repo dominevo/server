@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**283 units · 10772 source files · 276 units claimed by at least one document (10752 files).**
+**284 units · 10773 source files · 277 units claimed by at least one document (10753 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -290,6 +290,7 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/types/src/events` | 1 | — | `architecture/addon-events.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-1117-an-addon-declares-its-own-event-kinds-and-they-ride-the-existing-handshake.md` | 2026-12-01 |
 | `packages/types/src/geometry` | 1 | — | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0903-the-subject-path-is-one-geometry-in-dominevo-types.md` | — |
 | `packages/types/src/health` | 1 | `alerts-and-health` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md` | — |
+| `packages/types/src/live-hls` | 1 | — | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md` | — |
 | `packages/types/src/media` | 1 | `post-analysis` | `decisions/adr-0476-a-media-key-names-its-table-and-the-codec-is-the-only-place-that-spells-it.md`, `decisions/adr-0482-a-media-row-is-addressed-by-its-own-id.md`, `decisions/adr-0560-a-clip-source-over-recorded-footage-is-registered-by-the-addon-that-owns-the-footage-and-the-half-that-went-remote-is-the-half-that-needs-a-degradation.md`, +2 more | 2026-10-04 |
 | `packages/types/src/process` | 1 | `alerts-and-health` | `architecture/load-ledger.md` _(covers)_, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md` | — |
 | `packages/types/src/search` | 1 | — | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md` | — |
