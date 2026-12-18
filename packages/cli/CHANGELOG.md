@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- API catalogue: media player sources are one set with a kind
+
 ## [0.1.56] - 2026-12-18
 
 ### Changed

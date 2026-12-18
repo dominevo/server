@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The source select key can select one named source
+
 ## [0.1.80] - 2026-12-18
 
 ### Changed

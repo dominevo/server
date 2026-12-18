@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Media player sources are one set (channel, app, input); the published state carries sources with name and kind only; a layout key may name one source
+
 ## [0.1.112] - 2026-12-18
 
 ### Changed

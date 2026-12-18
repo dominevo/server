@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- HomeKit receives every source of a TV (channels, apps and inputs), typed by its kind
+
 ## [0.1.11] - 2026-12-18
 
 ### Changed
