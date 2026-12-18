@@ -338,6 +338,7 @@
     "SensorHeroCard",
     "SensorInlineControl",
     "SensorTrend",
+    "SensorTrendView",
     "SensorValueAtom",
     "SettingRows",
     "ShareDialog",

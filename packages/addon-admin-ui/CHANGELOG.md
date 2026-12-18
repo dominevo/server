@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The design gallery lists the sensor scene trend among the components still waiting for an entry
+
 ## [0.1.140] - 2026-12-18
 
 ### Changed
