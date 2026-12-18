@@ -11,22 +11,18 @@ import {
   customKeyOfRole,
   customRole,
   IrCodecError,
-  type IrNativeFormat,
-  type IrPayload,
   isRemoteWidgetRole,
   parseSmartIr,
   type RemoteBinding,
   type RemoteBindingAction,
   RemoteConfigSchema,
   type RemoteCustomButton,
-  type RemoteIrSource,
   type RemoteLayoutPayload,
+  type MediaSourceKind,
   type RemoteSource,
-  type RemoteSourceKind,
   type SmartIrDraft,
   type SmartIrSkipped,
   smartIrDraft,
-  toTimings,
 } from '@dominevo/types'
 import { humanRole } from '@dominevo/ui-library'
 
@@ -205,116 +201,30 @@ export function applyDraft(config: RemoteEditorConfig, draft: SmartIrDraft): Rem
 // schema's own issues next to the field they name.
 // ---------------------------------------------------------------------------
 
-/** How an infrared code is held: signed microseconds, Pronto hex words, or a device-native code. */
-export type IrCodeEncoding = 'raw' | 'pronto' | 'native'
-
-/** What the add / edit dialog holds: every field of every kind, so a kind switch loses nothing. */
+/** What the add / edit dialog holds. The binding is carried through untouched: this editor does not author one. */
 export interface SourceDraft {
-  readonly kind: RemoteSourceKind
+  readonly kind: MediaSourceKind
   readonly name: string
-  /** The channel number, as typed (`digits`). */
+  /** The channel number, as typed (`channel`). */
   readonly number: string
-  /** The roles pressed in order (`sequence`). */
-  readonly steps: readonly string[]
-  /** The transmitter the code goes through (`ir`); null = the remote's default emitter. */
-  readonly transmitterId: number | null
-  /** How `code` is written (`ir`). */
-  readonly encoding: IrCodeEncoding
-  /** The format of a device-native code (`ir`, native). */
-  readonly nativeFormat: IrNativeFormat
-  /** The code as typed (`ir`): marks and spaces in µs, Pronto hex words, or a native code. */
-  readonly code: string
-  /** The carrier in kHz as typed (`ir`, raw); empty leaves it to the transmitter. */
-  readonly carrierKhz: string
+  /** How the provider reaches the source when it is not typed as digits. */
+  readonly binding: RemoteBinding | null
 }
 
 export const BLANK_SOURCE_DRAFT: SourceDraft = {
-  kind: 'digits',
+  kind: 'channel',
   name: '',
   number: '',
-  steps: [],
-  transmitterId: null,
-  encoding: 'raw',
-  nativeFormat: 'tuya',
-  code: '',
-  carrierKhz: '',
+  binding: null,
 }
 
 export function draftOfSource(source: RemoteSource): SourceDraft {
-  switch (source.kind) {
-    case 'digits':
-      return { ...BLANK_SOURCE_DRAFT, kind: 'digits', name: source.name, number: source.number }
-    case 'sequence':
-      return { ...BLANK_SOURCE_DRAFT, kind: 'sequence', name: source.name, steps: source.steps }
-    case 'ir':
-      return {
-        ...BLANK_SOURCE_DRAFT,
-        kind: 'ir',
-        name: source.name,
-        transmitterId: source.transmitterId ?? null,
-        ...(source.payload.kind === 'pronto'
-          ? { encoding: 'pronto', code: source.payload.code }
-          : source.payload.kind === 'native'
-            ? { encoding: 'native', nativeFormat: source.payload.format, code: source.payload.code }
-            : {
-                encoding: 'raw',
-                code: source.payload.timings.join(', '),
-                carrierKhz:
-                  source.payload.settings?.carrierHz === undefined
-                    ? ''
-                    : String(source.payload.settings.carrierHz / 1000),
-              }),
-      }
+  return {
+    kind: source.kind,
+    name: source.name,
+    number: source.number ?? '',
+    binding: source.binding ?? null,
   }
-}
-
-/**
- * The typed code as a payload. Nothing is judged here: a token that is not a
- * number, a mark where a space belongs or a carrier that is not a number all
- * reach the schema, which names the `payload` field.
- */
-function irPayloadOf(draft: SourceDraft): IrPayload {
-  if (draft.encoding === 'pronto') return { kind: 'pronto', code: draft.code.trim() }
-  if (draft.encoding === 'native') {
-    return { kind: 'native', format: draft.nativeFormat, code: draft.code.trim() }
-  }
-  const timings = draft.code
-    .replace(/[[\]]/g, ' ')
-    .split(/[\s,]+/)
-    .filter((token) => token !== '')
-    .map(Number)
-  const carrier = draft.carrierKhz.trim()
-  return carrier === ''
-    ? { kind: 'raw', timings }
-    : { kind: 'raw', timings, settings: { carrierHz: Math.round(Number(carrier) * 1000) } }
-}
-
-export interface IrSourceSummary {
-  readonly encoding: IrCodeEncoding
-  /** Pulses the code resolves to, or null when the transmitter could not send it. */
-  readonly pulses: number | null
-  readonly carrierKhz: number | null
-}
-
-/** What the sources list says of an infrared code, read from the code itself. */
-export function irSourceSummary(source: RemoteIrSource): IrSourceSummary {
-  const encoding: IrCodeEncoding = source.payload.kind
-  try {
-    const { timings, settings } = toTimings(source.payload)
-    return {
-      encoding,
-      pulses: timings.length,
-      carrierKhz: settings.carrierHz === undefined ? null : settings.carrierHz / 1000,
-    }
-  } catch (err: unknown) {
-    if (err instanceof IrCodecError) return { encoding, pulses: null, carrierKhz: null }
-    throw err
-  }
-}
-
-/** The roles a sequence may press: the ones with a binding, never an unbound role. */
-export function boundStepRoles(config: RemoteEditorConfig): readonly string[] {
-  return Object.keys(config.bindings)
 }
 
 const SOURCE_ID_MAX = 48
@@ -336,19 +246,12 @@ export function newSourceId(config: RemoteEditorConfig, name: string): string {
 }
 
 function sourceOfDraft(draft: SourceDraft, id: string): RemoteSource {
-  switch (draft.kind) {
-    case 'digits':
-      return { id, kind: 'digits', name: draft.name, number: draft.number }
-    case 'sequence':
-      return { id, kind: 'sequence', name: draft.name, steps: [...draft.steps] }
-    case 'ir':
-      return {
-        id,
-        kind: 'ir',
-        name: draft.name,
-        ...(draft.transmitterId === null ? {} : { transmitterId: draft.transmitterId }),
-        payload: irPayloadOf(draft),
-      }
+  return {
+    id,
+    name: draft.name,
+    kind: draft.kind,
+    ...(draft.kind === 'channel' && draft.number.trim() !== '' ? { number: draft.number.trim() } : {}),
+    ...(draft.binding === null ? {} : { binding: draft.binding }),
   }
 }
 
@@ -396,7 +299,7 @@ export function setStepDelay(config: RemoteEditorConfig, stepDelayMs: number): R
   return { ...config, stepDelayMs }
 }
 
-export type SourceField = 'id' | 'name' | 'number' | 'steps' | 'kind' | 'transmitterId' | 'payload'
+export type SourceField = 'id' | 'name' | 'number' | 'kind' | 'binding'
 
 export interface SourceIssue {
   readonly field: SourceField
@@ -417,10 +320,8 @@ const SOURCE_FIELDS: readonly SourceField[] = [
   'id',
   'name',
   'number',
-  'steps',
   'kind',
-  'transmitterId',
-  'payload',
+  'binding',
 ]
 
 function isSourceField(value: unknown): value is SourceField {
@@ -458,17 +359,5 @@ export function draftIssues(
   const next = upsertSource(config, draft, id)
   const index = id === null ? next.sources.length - 1 : next.sources.findIndex((s) => s.id === id)
   const schemaIssues = sourceIssues(next).bySource.get(index) ?? []
-  // The schema accepts a source with no emitter (the default may arrive later); the
-  // editor does not offer to save one that could not be sent today.
-  if (draft.kind === 'ir' && draft.transmitterId === null && config.defaultTransmitterId === null) {
-    return [
-      ...schemaIssues,
-      {
-        field: 'transmitterId',
-        code: 'no_emitter',
-        message: 'Pick an emitter: the remote has no default one', // i18n-ignore: English fallback; the screen renders the `no_emitter` issue code through the catalog
-      },
-    ]
-  }
   return schemaIssues
 }

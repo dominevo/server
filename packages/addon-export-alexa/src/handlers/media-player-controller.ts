@@ -11,7 +11,7 @@ import { MEDIA_PLAYER_MAX_STEPS } from '@dominevo/types'
 import { z } from 'zod'
 import {
   CAP_MEDIA_PLAYER,
-  channelOf,
+  channelByName,
   inputPairs,
   launcherSources,
   launchTargetOf,
@@ -268,9 +268,10 @@ async function channel(c: AdapterDirectiveContext): Promise<unknown> {
 }
 
 /**
- * `ChangeChannel`: a channel the OPERATOR declared, by its number or its name.
- * Both reach one declared source; a channel nobody declared is refused here as
- * an invalid value, and nothing is pressed.
+ * `ChangeChannel`: a channel by its number or its name. A number goes to the
+ * player as it is: `playMedia` of a channel resolves it against the channels
+ * the player declares and refuses one it does not. A name must be one of the
+ * published `channel` sources and is then selected like any other source.
  */
 async function changeChannel(c: AdapterDirectiveContext): Promise<unknown> {
   const payload = ChangeChannelPayload.safeParse(c.payload)
@@ -287,13 +288,26 @@ async function changeChannel(c: AdapterDirectiveContext): Promise<unknown> {
   if (ask === null || (ask.number === undefined && ask.name === undefined)) {
     return errorEnvelope(c.header, 'INVALID_DIRECTIVE', 'a channel number or name is required')
   }
-  let declared: ReturnType<typeof channelOf>
+  const number = ask.number?.trim() ?? ''
+  if (number.length > 0) {
+    return attempt(
+      c,
+      `change channel ${number}`,
+      () =>
+        deps.ctx.api.mediaPlayer.playMedia.mutate(
+          { deviceId: c.deviceId, mediaType: 'channel', mediaId: number },
+          alexaOrigin(c.identity),
+        ),
+      { slow: true },
+    )
+  }
+  let declared: ReturnType<typeof channelByName>
   try {
     const slice = await deps.ctx.api.deviceState.getCapSlice.query({
       deviceId: c.deviceId,
       capName: CAP_MEDIA_PLAYER,
     })
-    declared = channelOf(readMediaPlayerSlice(slice), ask)
+    declared = channelByName(readMediaPlayerSlice(slice), ask.name)
   } catch (err: unknown) {
     deps.logger.warn('alexa media-player-controller: the channels could not be read', {
       tags: { deviceId: c.deviceId },
@@ -301,24 +315,20 @@ async function changeChannel(c: AdapterDirectiveContext): Promise<unknown> {
     })
     return errorEnvelope(c.header, 'ENDPOINT_UNREACHABLE', 'the player channels could not be read')
   }
-  if (declared === null || declared.number === undefined) {
+  if (declared === null) {
     deps.logger.info('alexa media-player-controller: change channel refused, not declared', {
       tags: { deviceId: c.deviceId },
-      meta: { number: ask.number ?? null, name: ask.name ?? null },
+      meta: { name: ask.name ?? null },
     })
     return errorEnvelope(c.header, 'INVALID_VALUE', 'that channel is not declared on the player')
   }
-  const mediaId = declared.number
+  const chosen = declared.name
   return attempt(
     c,
-    `change channel ${declared.name}`,
+    `change channel ${chosen}`,
     () =>
-      deps.ctx.api.mediaPlayer.playMedia.mutate(
-        {
-          deviceId: c.deviceId,
-          mediaType: 'channel',
-          mediaId,
-        },
+      deps.ctx.api.mediaPlayer.selectSource.mutate(
+        { deviceId: c.deviceId, source: chosen },
         alexaOrigin(c.identity),
       ),
     { slow: true },
@@ -412,7 +422,7 @@ async function selectInput(c: AdapterDirectiveContext): Promise<unknown> {
   )
 }
 
-/** `Alexa.Launcher/LaunchTarget`: an app the operator declared as a `sequence` source. */
+/** `Alexa.Launcher/LaunchTarget`: an `app` source the player publishes. */
 async function launchTarget(c: AdapterDirectiveContext): Promise<unknown> {
   const payload = LaunchPayload.safeParse(c.payload)
   if (!payload.success) return errorEnvelope(c.header, 'INVALID_DIRECTIVE', 'target is required')

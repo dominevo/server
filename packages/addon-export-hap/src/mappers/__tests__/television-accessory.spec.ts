@@ -48,6 +48,10 @@ interface World {
   readonly refuseKeys?: boolean
 }
 
+function inputsOf(...names: string[]): { name: string; kind: 'input' }[] {
+  return names.map((name) => ({ name, kind: 'input' }))
+}
+
 function statusOf(patch: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     state: 'on',
@@ -58,6 +62,7 @@ function statusOf(patch: Record<string, unknown> = {}): Record<string, unknown> 
     isMuted: null,
     source: '',
     availableSources: [],
+    sources: [],
     currentMedia: null,
     position: null,
     duration: null,
@@ -327,27 +332,26 @@ describe('the television mapper', () => {
     firstStatus.release()
     const count = () => accessory.services.filter((s) => s.UUID === Service.InputSource.UUID).length
     expect(count()).toBe(0)
-    failing.push(statusOf({ availableSources: ['Old', 'HDMI 1'] }))
+    failing.push(statusOf({ sources: inputsOf('Old', 'HDMI 1') }))
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(count()).toBe(2)
     expect(failing.saved.at(-1)?.inputs).toEqual({
       Old: { identifier: 4 },
       'HDMI 1': { identifier: 5 },
     })
-    failing.push(statusOf({ availableSources: ['Old', 'HDMI 1', 'Apple TV'] }))
+    failing.push(statusOf({ sources: inputsOf('Old', 'HDMI 1', 'Apple TV') }))
     expect(count()).toBe(3)
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(failing.saved.at(-1)?.inputs['Apple TV']).toEqual({ identifier: 6 })
   })
 
-  it('publishes only sequence sources as inputs, selects them by name', async () => {
+  it('publishes every source as an input typed by its kind, in declared order, selects by name', async () => {
     const world = setup({
       status: statusOf({
-        availableSources: ['HDMI 1', 'Rai 1', 'HDMI 2'],
-        declaredSources: [
-          { name: 'HDMI 1', kind: 'sequence' },
-          { name: 'Rai 1', kind: 'digits', number: '1' },
-          { name: 'HDMI 2', kind: 'sequence' },
+        sources: [
+          { name: 'HDMI 1', kind: 'input' },
+          { name: 'Rai 1', kind: 'channel' },
+          { name: 'Netflix', kind: 'app' },
         ],
       }),
     })
@@ -355,14 +359,20 @@ describe('the television mapper', () => {
     const inputs = accessory.services.filter((s) => s.UUID === Service.InputSource.UUID)
     expect(inputs.map((s) => s.getCharacteristic(Characteristic.ConfiguredName).value)).toEqual([
       'HDMI 1',
-      'HDMI 2',
+      'Rai 1',
+      'Netflix',
+    ])
+    expect(inputs.map((s) => s.getCharacteristic(Characteristic.InputSourceType).value)).toEqual([
+      Characteristic.InputSourceType.HDMI,
+      Characteristic.InputSourceType.TUNER,
+      Characteristic.InputSourceType.APPLICATION,
     ])
     await tvOf(accessory)?.getCharacteristic(Characteristic.ActiveIdentifier).handleSetRequest(2)
-    expect(world.calls).toEqual([{ method: 'selectSource', args: { source: 'HDMI 2' } }])
+    expect(world.calls).toEqual([{ method: 'selectSource', args: { source: 'Rai 1' } }])
   })
 
   it('persists new identifiers and the name and visibility the operator sets', async () => {
-    const world = setup({ status: statusOf({ availableSources: ['HDMI 1'] }) })
+    const world = setup({ status: statusOf({ sources: inputsOf('HDMI 1') }) })
     const { accessory } = await world.build()
     await Promise.resolve()
     expect(world.saved.at(-1)?.inputs['HDMI 1']).toEqual({ identifier: 1 })
@@ -381,7 +391,7 @@ describe('the television mapper', () => {
   })
 
   it('rebuilt from stored settings, an input keeps its identifier, name and visibility', async () => {
-    const world = setup({ status: statusOf({ availableSources: ['New', 'HDMI 1'] }) })
+    const world = setup({ status: statusOf({ sources: inputsOf('New', 'HDMI 1') }) })
     const { accessory } = await world.build({
       inputs: { 'HDMI 1': { identifier: 5, configuredName: 'Sky', hidden: true } },
     })

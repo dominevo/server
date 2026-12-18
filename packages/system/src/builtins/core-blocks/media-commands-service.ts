@@ -7,7 +7,7 @@
 import {
   type IMediaPlayerCommandsProvider,
   type MediaCommandMap,
-  remoteSourceSteps,
+  remoteSourceDigitRoles,
 } from '@dominevo/types'
 import type { MediaRoleResolver } from './media-roles.js'
 
@@ -55,9 +55,10 @@ export class MediaCommandsService implements IMediaPlayerCommandsProvider {
     (await this.deps.roles.view(deviceId)).describe()
 
   /**
-   * Every step of a source must resolve (an override of the map being saved, a
-   * native key, an own method): a source that presses a role nothing answers
-   * would send half a sequence.
+   * Every digit of a number-typed source must resolve (an override of the map
+   * being saved, a native key, an own method): a source that presses a role
+   * nothing answers would send half a number. A source with a binding presses
+   * no role.
    */
   private async unresolvedStep(
     deviceId: number,
@@ -65,7 +66,7 @@ export class MediaCommandsService implements IMediaPlayerCommandsProvider {
   ): Promise<string | null> {
     const view = (await this.deps.roles.view(deviceId)).withCommands(commands)
     for (const source of commands.sources) {
-      for (const role of remoteSourceSteps(source)) {
+      for (const role of remoteSourceDigitRoles(source)) {
         if (!view.reachable(role))
           return `"${source.name}" presses ${role}, which does nothing on this device`
       }

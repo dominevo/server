@@ -1,5 +1,5 @@
 import { type RemoteEditorConfig, EMPTY_REMOTE_EDITOR_CONFIG } from '../remote-editor-config'
-import { selectOption, selectOptionValues } from '@dominevo/ui-library/testing'
+import { selectOption } from '@dominevo/ui-library/testing'
 import {} from '@dominevo/types'
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
@@ -71,71 +71,23 @@ describe('SourcesPanel', () => {
     expect(latest.sources).toEqual([])
     fireEvent.change(screen.getByTestId('source-number'), { target: { value: '12' } })
     fireEvent.click(screen.getByTestId('source-save'))
-    expect(latest.sources).toEqual([{ id: 'rai-1', kind: 'digits', name: 'Rai 1', number: '12' }])
+    expect(latest.sources).toEqual([{ id: 'rai-1', kind: 'channel', name: 'Rai 1', number: '12' }])
     expect(screen.getByText('Rai 1')).toBeTruthy()
   })
 
-  it('builds a sequence from bound roles only', () => {
+  it('adds an input and an app that carry no number', () => {
     render(<Harness initial={BOUND} />)
     fireEvent.click(screen.getByTestId('source-add'))
-    selectOption(screen.getByTestId('source-kind'), 'sequence')
+    selectOption(screen.getByTestId('source-kind'), 'input')
+    expect(screen.queryByTestId('source-number')).toBeNull()
     fireEvent.change(screen.getByTestId('source-name'), { target: { value: 'HDMI' } })
-    const offered = selectOptionValues(screen.getByTestId('source-step-pick'))
-    expect(offered).toEqual(['', 'input', 'ok', 'digit_1', 'digit_2'])
-    for (const role of ['input', 'ok']) {
-      selectOption(screen.getByTestId('source-step-pick'), role)
-      fireEvent.click(screen.getByTestId('source-step-add'))
-    }
     fireEvent.click(screen.getByTestId('source-save'))
-    expect(latest.sources[0]).toMatchObject({ kind: 'sequence', steps: ['input', 'ok'] })
+    // no binding and no number: the schema refuses it and nothing is saved
+    expect(latest.sources).toEqual([])
   })
 
-  it('flags a source whose button was unbound, and a bad step delay', () => {
-    const broken: RemoteEditorConfig = {
-      ...BOUND,
-      stepDelayMs: 50,
-      sources: [{ id: 'menu', kind: 'sequence', name: 'Menu', steps: ['menu'] }],
-    }
-    render(<Harness initial={broken} />)
-    expect(screen.getByText(/which is not bound/)).toBeTruthy()
+  it('flags a bad step delay', () => {
+    render(<Harness initial={{ ...BOUND, stepDelayMs: 50 }} />)
     expect(screen.getByText('Enter a whole number from 100 to 3000.')).toBeTruthy()
-  })
-
-  it('declares an infrared code of its own through the default transmitter, and refuses a broken one (planning#464)', () => {
-    render(<Harness initial={{ ...BOUND, defaultTransmitterId: 7 }} />)
-    fireEvent.click(screen.getByTestId('source-add'))
-    selectOption(screen.getByTestId('source-kind'), 'ir')
-    fireEvent.change(screen.getByTestId('source-name'), { target: { value: 'HDMI 2' } })
-    // Blank = the remote's default emitter; nothing is pinned on the source.
-    expect((screen.getByTestId('source-transmitter') as HTMLButtonElement).value).toBe('')
-    fireEvent.change(screen.getByTestId('source-code'), { target: { value: '9000 4500' } })
-    fireEvent.click(screen.getByTestId('source-save'))
-    expect(screen.getByText(/must be a non-zero space/)).toBeTruthy()
-    expect(latest.sources).toEqual([])
-    fireEvent.change(screen.getByTestId('source-code'), {
-      target: { value: '9000, -4500, 560, -560' },
-    })
-    fireEvent.change(screen.getByTestId('source-carrier'), { target: { value: '38' } })
-    fireEvent.click(screen.getByTestId('source-save'))
-    expect(latest.sources).toEqual([
-      {
-        id: 'hdmi-2',
-        kind: 'ir',
-        name: 'HDMI 2',
-        payload: { kind: 'raw', timings: [9000, -4500, 560, -560], settings: { carrierHz: 38000 } },
-      },
-    ])
-    expect(screen.getByText('Infrared · 4 pulses · 38 kHz')).toBeTruthy()
-  })
-
-  it('asks for a transmitter when the remote has none', () => {
-    render(<Harness initial={BOUND} />)
-    fireEvent.click(screen.getByTestId('source-add'))
-    selectOption(screen.getByTestId('source-kind'), 'ir')
-    fireEvent.change(screen.getByTestId('source-name'), { target: { value: 'HDMI 2' } })
-    fireEvent.change(screen.getByTestId('source-code'), { target: { value: '9000, -4500' } })
-    fireEvent.click(screen.getByTestId('source-save'))
-    expect(screen.getByText('Pick an emitter: this remote has no default one.')).toBeTruthy()
-    expect(latest.sources).toEqual([])
   })
 })

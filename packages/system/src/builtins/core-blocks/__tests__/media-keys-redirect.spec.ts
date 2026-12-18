@@ -78,7 +78,6 @@ function world(config: World) {
       invoked.push(call)
       if (config.invokeFails === true) throw new Error('board offline')
     },
-    nativeFormats: async () => [],
     templateExists: async () => true,
     layoutPayloadOf: async () => null,
     isMediaPlayer: async () => true,

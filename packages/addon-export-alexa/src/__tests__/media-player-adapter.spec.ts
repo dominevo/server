@@ -27,6 +27,7 @@ function slice(overrides: Record<string, unknown> = {}) {
     isMuted: null,
     source: '',
     availableSources: [],
+    sources: [],
     currentMedia: null,
     position: null,
     duration: null,
@@ -198,6 +199,10 @@ describe('media-player discovery', () => {
         stateSource: 'reported',
         assumedFields: [],
         availableSources: ['hdmi1', 'Netflix'],
+        sources: [
+          { name: 'hdmi1', kind: 'input' },
+          { name: 'Netflix', kind: 'input' },
+        ],
         source: 'hdmi1',
       }),
     )
@@ -356,7 +361,11 @@ describe('media-player directives', () => {
   it('selects an input by the player own name', async () => {
     const fake = api()
     fake.deviceState.getCapSlice.query.mockResolvedValue(
-      slice({ availableSources: ['hdmi1'], source: '' }),
+      slice({
+        availableSources: ['hdmi1'],
+        sources: [{ name: 'hdmi1', kind: 'input' }],
+        source: '',
+      }),
     )
     await run('Alexa.InputController/SelectInput', { input: 'HDMI 1' }, fake)
     expect(fake.mediaPlayer.selectSource.mutate).toHaveBeenCalledWith(
@@ -450,21 +459,21 @@ describe('a long train run does not hold the Alexa answer', () => {
   })
 })
 
-describe('declared sources of a remote (planning#460)', () => {
+describe('the sources of a player: one set, kind is all the adapter reads (planning#1354)', () => {
   const declaredSlice = (overrides: Record<string, unknown> = {}) =>
     slice({
       availableSources: ['HDMI 1', 'Cable box menu', 'Rai 1', 'Canale 24'],
-      declaredSources: [
-        { name: 'HDMI 1', kind: 'sequence' },
-        { name: 'Cable box menu', kind: 'sequence' },
-        { name: 'Rai 1', kind: 'digits', number: '1' },
-        { name: 'Canale 24', kind: 'digits', number: '25' },
+      sources: [
+        { name: 'HDMI 1', kind: 'input' },
+        { name: 'Cable box menu', kind: 'input' },
+        { name: 'Rai 1', kind: 'channel' },
+        { name: 'Canale 24', kind: 'channel' },
       ],
       ...overrides,
     })
   const features = [DeviceFeature.MediaPlayerPower, DeviceFeature.MediaPlayerSelectSource]
 
-  it('offers inputs only for sequence sources Amazon names, and a channel controller for digits sources', () => {
+  it('offers inputs for the input sources Amazon names, and a channel controller for channel sources', () => {
     const built = build(features, declaredSlice())
     const input = built?.capabilities.find((c) => c.interface === 'Alexa.InputController')
     expect(input?.inputs).toEqual([{ name: 'HDMI 1' }])
@@ -472,47 +481,45 @@ describe('declared sources of a remote (planning#460)', () => {
     if (built !== null) expect(validateAlexaEndpoint(built)).toEqual([])
   })
 
-  it('offers no channel controller without a digits source or a channel step', () => {
-    const only = slice({
-      availableSources: ['HDMI 1'],
-      declaredSources: [{ name: 'HDMI 1', kind: 'sequence' }],
-    })
-    expect(interfaces(features, only)).not.toContain('Alexa.ChannelController')
+  it('an app source is never an input, even under a name Amazon would know', () => {
+    const built = build(
+      features,
+      slice({
+        availableSources: ['hdmi1'],
+        sources: [{ name: 'hdmi1', kind: 'app' }],
+      }),
+    )
+    const input = built?.capabilities.find((c) => c.interface === 'Alexa.InputController')
+    expect(input?.inputs ?? []).not.toContainEqual({ name: 'HDMI 1' })
   })
 
-  it('an infrared source is an input, like a sequence source', () => {
-    const withIr = slice({
+  it('offers no channel controller without a channel source or a channel step', () => {
+    const only = slice({
       availableSources: ['HDMI 1'],
-      declaredSources: [{ name: 'HDMI 1', kind: 'ir' }],
+      sources: [{ name: 'HDMI 1', kind: 'input' }],
     })
-    const built = build(features, withIr)
-    const input = built?.capabilities.find((c) => c.interface === 'Alexa.InputController')
-    expect(input?.inputs).toEqual([{ name: 'HDMI 1' }])
+    expect(interfaces(features, only)).not.toContain('Alexa.ChannelController')
   })
 
   it('a channel name is never an input, even when Amazon would know it', () => {
     const channelAsInput = slice({
       availableSources: ['HDMI 1'],
-      declaredSources: [{ name: 'HDMI 1', kind: 'digits', number: '1' }],
+      sources: [{ name: 'HDMI 1', kind: 'channel' }],
     })
     expect(interfaces(features, channelAsInput)).not.toContain('Alexa.InputController')
   })
 
-  it('ChangeChannel by number plays that channel', async () => {
+  it('ChangeChannel by number hands the number to the player to resolve', async () => {
     const fake = api()
     fake.deviceState.getCapSlice.query.mockResolvedValue(declaredSlice())
     await run('Alexa.ChannelController/ChangeChannel', { channel: { number: '25' } }, fake)
     expect(fake.mediaPlayer.playMedia.mutate).toHaveBeenCalledWith(
-      {
-        deviceId: 5478,
-        mediaType: 'channel',
-        mediaId: '25',
-      },
+      { deviceId: 5478, mediaType: 'channel', mediaId: '25' },
       expect.anything(),
     )
   })
 
-  it('ChangeChannel by name reaches the same declared channel', async () => {
+  it('ChangeChannel by name selects the published channel source', async () => {
     const fake = api()
     fake.deviceState.getCapSlice.query.mockResolvedValue(declaredSlice())
     await run(
@@ -520,43 +527,38 @@ describe('declared sources of a remote (planning#460)', () => {
       { channel: {}, channelMetadata: { name: 'canale 24' } },
       fake,
     )
-    expect(fake.mediaPlayer.playMedia.mutate).toHaveBeenCalledWith(
-      {
-        deviceId: 5478,
-        mediaType: 'channel',
-        mediaId: '25',
-      },
+    expect(fake.mediaPlayer.selectSource.mutate).toHaveBeenCalledWith(
+      { deviceId: 5478, source: 'Canale 24' },
       expect.anything(),
     )
+    expect(fake.mediaPlayer.playMedia.mutate).not.toHaveBeenCalled()
   })
 
-  it('ChangeChannel to a channel nobody declared is refused and presses nothing', async () => {
+  it('ChangeChannel to a channel name nobody published is refused and selects nothing', async () => {
     const fake = api()
     fake.deviceState.getCapSlice.query.mockResolvedValue(declaredSlice())
     const answer = await run(
       'Alexa.ChannelController/ChangeChannel',
-      { channel: { number: '7' } },
+      { channel: {}, channelMetadata: { name: 'Nope' } },
       fake,
     )
     expect(answer.event.header.name).toBe('ErrorResponse')
     expect(answer.event.payload.type).toBe('INVALID_VALUE')
+    expect(fake.mediaPlayer.selectSource.mutate).not.toHaveBeenCalled()
     expect(fake.mediaPlayer.playMedia.mutate).not.toHaveBeenCalled()
   })
 
-  it('SelectInput finds a declared sequence source, not a channel', async () => {
+  it('SelectInput finds an input source, not a channel', async () => {
     const fake = api()
     fake.deviceState.getCapSlice.query.mockResolvedValue(declaredSlice())
     await run('Alexa.InputController/SelectInput', { input: 'HDMI 1' }, fake)
     expect(fake.mediaPlayer.selectSource.mutate).toHaveBeenCalledWith(
-      {
-        deviceId: 5478,
-        source: 'HDMI 1',
-      },
+      { deviceId: 5478, source: 'HDMI 1' },
       expect.anything(),
     )
   })
 
-  it('names the sequence sources it cannot offer ONCE per device, with the device tag', () => {
+  it('names the input sources it cannot offer ONCE per device, with the device tag', () => {
     const lines: { message: string; tags: unknown }[] = []
     const logger = {
       ...quietLogger,
@@ -572,21 +574,21 @@ describe('declared sources of a remote (planning#460)', () => {
   })
 })
 
-describe('Alexa.Launcher for declared apps (planning#1166)', () => {
+describe('Alexa.Launcher for app sources (planning#1166)', () => {
   const appSlice = (overrides: Record<string, unknown> = {}) =>
     slice({
       availableSources: ['HDMI 1', 'YouTube', 'Prime Video', 'Rai 1'],
-      declaredSources: [
-        { name: 'HDMI 1', kind: 'sequence' },
-        { name: 'YouTube', kind: 'sequence' },
-        { name: 'Prime Video', kind: 'sequence' },
-        { name: 'Rai 1', kind: 'digits', number: '1' },
+      sources: [
+        { name: 'HDMI 1', kind: 'input' },
+        { name: 'YouTube', kind: 'app' },
+        { name: 'Prime Video', kind: 'app' },
+        { name: 'Rai 1', kind: 'channel' },
       ],
       ...overrides,
     })
   const features = [DeviceFeature.MediaPlayerPower, DeviceFeature.MediaPlayerSelectSource]
 
-  it('is published only when a sequence source has no Amazon input name', () => {
+  it('is published only when an app source exists', () => {
     const built = build(features, appSlice())
     const launcher = built?.capabilities.find((c) => c.interface === 'Alexa.Launcher')
     expect(launcher?.version).toBe('3')
@@ -597,7 +599,7 @@ describe('Alexa.Launcher for declared apps (planning#1166)', () => {
     if (built !== null) expect(validateAlexaEndpoint(built)).toEqual([])
     const onlyInputs = slice({
       availableSources: ['HDMI 1'],
-      declaredSources: [{ name: 'HDMI 1', kind: 'sequence' }],
+      sources: [{ name: 'HDMI 1', kind: 'input' }],
     })
     expect(interfaces(features, onlyInputs)).not.toContain('Alexa.Launcher')
     expect(interfaces([DeviceFeature.MediaPlayerPower], appSlice())).not.toContain('Alexa.Launcher')

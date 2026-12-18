@@ -606,22 +606,27 @@ entities a newer bridge also announces are ignored. Learn resolves on the next
 **Sources are declared, never inferred** (planning#460). A remote offers a
 source only when the operator declared it in the command map's `sources`; a custom button
 is a button and nothing else, and a remote with no sources has no source list.
-Two kinds: `digits` (a name and a channel number, the steps are the number's
-`digit_N` roles) and `sequence` (a name and explicit bound roles, an input key
-or a menu macro). The name and the number resolve to the same source
-(`resolveRemoteSource`); a number no `digits` source declares is refused
-`undeclared-channel`, and numbers are unique among `digits` sources. A source
-runs its steps in order under a per-device lock (no other press interleaves),
-`stepDelayMs` apart (default 500, 100-3000). Refusals are typed: `unknown-source`,
-`unbound-step`, `undeclared-channel`; a failed step stops the sequence and names
-itself. The source last sent is ASSUMED (`assumedFields` gains `source`), forgotten
-on a power off, when the plug reads off and on a channel step. The slice carries
-`declaredSources` (name, kind, number) so an exporter splits inputs from channels:
-Alexa offers `InputController` for `sequence` sources whose names Amazon fixes
-(the rest are logged once per device) and `ChannelController/ChangeChannel` by
-number or name against the `digits` ones. HomeKit exports every media player as a
-Television (see below); Google does not export a media player. `MediaPlayerSelectSource`
-is a feature only with at least one declared source.
+A source is a name and a `kind` (`channel`, `app` or `input`); a media player's
+sources are ONE set and the kind is metadata only. How a source is reached stays
+private to the provider: a `binding` (the same cap action a base key carries) or,
+for a `channel`, a `number` typed through the digit roles. A binding wins when both
+exist. The name and the number resolve to the same source (`resolveRemoteSource`);
+a number no `channel` source declares is refused `undeclared-channel`, and numbers
+are unique. A source runs under a per-device lock (no other press interleaves);
+typed digits are `stepDelayMs` apart (default 500, 100-3000). Refusals are typed:
+`unknown-source`, `unbound-step`, `undeclared-channel`, `action-failed`; a failed
+digit stops the run and names itself. A stored source of an older shape (`digits`,
+`sequence`, `ir`) fails the schema, is left out and named in `refusedSources`; the
+other sources and the role overrides still load. The source last sent is ASSUMED
+(`assumedFields` gains `source`), forgotten on a power off, when the plug reads off
+and on a channel source. The slice carries `sources` (name, kind) and nothing of how
+a source is reached, so an exporter splits by kind: Alexa offers `InputController`
+for `input` sources whose names Amazon fixes (the rest are logged once per device),
+`LaunchTarget` for `app` sources and `ChannelController/ChangeChannel` for `channel`
+ones. HomeKit publishes every source as an input typed by its kind (TUNER, APPLICATION,
+HDMI). Google does not export a media player. `MediaPlayerSelectSource` is a feature
+only with at least one declared source. A remote's layout holds no physical link
+(no transmitter, no code, no device action): those live in the command map.
 
 The `remote` template's layout is a button grid plus optional **groups** (a
 titled panel, a section divider, a D-pad ring, a rocker, a keypad) that move as
@@ -654,7 +659,7 @@ as an error in the Home app and is logged. Power (Active) is writable only while
 the power state is a reading, that is, `MediaPlayerPower` is not in
 `assumedFields`; otherwise it is read-only. The power button is not the power
 state. Speaker and volume selector appear only when the player offers volume step
-or mute. Inputs come from `availableSources` (IR sequences excluded); their
+or mute. Inputs come from `sources`, one per source, typed by its kind; their
 identifiers are stable and never reused; names and visibility set in the Home app
 persist in `ExportDeviceSettings.television`; inputs that appear later are added
 in place. The scope is generic media players, not IR devices specifically, and the

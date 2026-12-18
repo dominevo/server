@@ -1,35 +1,42 @@
 import { describe, expect, it } from 'vitest'
 import {
   inputSourcesOf,
+  inputTypeOf,
   MAX_TELEVISION_INPUTS,
   planInputs,
   withInputChoice,
 } from '../television-inputs.js'
 
-describe('inputSourcesOf', () => {
-  it('offers every source of a player whose sources are its own', () => {
-    expect(inputSourcesOf({ availableSources: ['HDMI 1', 'HDMI 2', 'HDMI 1', ''] })).toEqual([
-      'HDMI 1',
-      'HDMI 2',
-    ])
-  })
+const input = (name: string): { name: string; kind: 'input' } => ({ name, kind: 'input' })
 
-  it('offers only sequence sources of a remote: digits are channels, ir are keys', () => {
+describe('inputSourcesOf', () => {
+  it('offers every source once, in declared order, whatever its kind', () => {
     expect(
       inputSourcesOf({
-        availableSources: ['HDMI 1', 'Rai 1', 'Blue'],
-        declaredSources: [
-          { name: 'HDMI 1', kind: 'sequence' },
-          { name: 'Rai 1', kind: 'digits' },
-          { name: 'Blue', kind: 'ir' },
+        sources: [
+          input('HDMI 1'),
+          { name: 'Rai 1', kind: 'channel' },
+          { name: 'Netflix', kind: 'app' },
+          input('HDMI 1'),
+          input(''),
         ],
       }),
-    ).toEqual(['HDMI 1'])
+    ).toEqual(['HDMI 1', 'Rai 1', 'Netflix'])
   })
 
   it('is bounded by what HAP allows', () => {
-    const many = Array.from({ length: 120 }, (_, i) => `S${i}`)
-    expect(inputSourcesOf({ availableSources: many })).toHaveLength(MAX_TELEVISION_INPUTS)
+    const many = Array.from({ length: 120 }, (_, i) => input(`S${i}`))
+    expect(inputSourcesOf({ sources: many })).toHaveLength(MAX_TELEVISION_INPUTS)
+  })
+})
+
+describe('inputTypeOf', () => {
+  it('draws a channel as a tuner, an app as an application and an input as HDMI', () => {
+    expect([inputTypeOf('channel'), inputTypeOf('app'), inputTypeOf('input')]).toEqual([
+      'TUNER',
+      'APPLICATION',
+      'HDMI',
+    ])
   })
 })
 

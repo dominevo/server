@@ -8,7 +8,6 @@ import type { RemoteSource } from '@dominevo/types'
 import {
   REMOTE_STEP_DELAY_MAX_MS,
   REMOTE_STEP_DELAY_MIN_MS,
-  remoteSourceSteps,
 } from '@dominevo/types'
 import {
   Badge,
@@ -26,7 +25,6 @@ import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   deleteSource,
-  irSourceSummary,
   moveSource,
   setStepDelay,
   sourceIssues,
@@ -42,28 +40,10 @@ export interface SourcesPanelProps {
   readonly transmitters: readonly TransmitterOption[]
 }
 
-/** One line on what a source IS: its number, its steps, or the code it carries. */
-function SourceDetail({
-  source,
-  roleLabel,
-}: {
-  readonly source: RemoteSource
-  readonly roleLabel: (role: string) => string
-}): ReactNode {
-  const { t } = useTranslation()
-  switch (source.kind) {
-    case 'digits':
-      return source.number
-    case 'sequence':
-      return remoteSourceSteps(source).map(roleLabel).join(' → ')
-    case 'ir': {
-      const summary = irSourceSummary(source)
-      if (summary.pulses === null) return t('remote.sources.irDetailBroken')
-      return summary.carrierKhz === null
-        ? t('remote.sources.irDetail', { pulses: summary.pulses })
-        : t('remote.sources.irDetailCarrier', { pulses: summary.pulses, khz: summary.carrierKhz })
-    }
-  }
+/** One line on what a source IS: its number, or the action it runs. */
+function SourceDetail({ source }: { readonly source: RemoteSource }): ReactNode {
+  if (source.binding === undefined) return source.number ?? ''
+  return `${source.binding.action.cap}.${source.binding.action.method}`
 }
 
 type Editing = { readonly source: RemoteSource | null } | null
@@ -102,7 +82,7 @@ export function SourcesPanel({
       render: (s, index) => (
         <div className="space-y-0.5">
           <span className="text-foreground-muted">
-            <SourceDetail source={s} roleLabel={roleLabel} />
+            <SourceDetail source={s} />
           </span>
           {(issues.bySource.get(index) ?? []).map((issue) => (
             <p key={`${issue.field}:${issue.message}`} role="alert" className="text-xs text-danger">

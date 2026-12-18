@@ -11,7 +11,6 @@ import {
   type MediaCommandMap,
   type RemoteConfig,
   RemoteConfigSchema,
-  remoteSourceSteps,
 } from '@dominevo/types'
 
 export interface RemoteEditorConfig extends RemoteConfig, Omit<MediaCommandMap, 'roles'> {
@@ -75,25 +74,6 @@ export type EditorConfigParse =
   | { readonly success: true; readonly data: RemoteEditorConfig }
   | { readonly success: false; readonly error: { readonly issues: readonly EditorIssue[] } }
 
-/**
- * The editor knows only the OVERRIDES, so it asks that a source step be one of
- * them; the server accepts a step the native driver covers too (`setCommands`
- * asks the resolver), which the Commands modal will offer.
- */
-function unboundStepIssues(editor: RemoteEditorConfig): readonly EditorIssue[] {
-  return editor.sources.flatMap((source, index) =>
-    remoteSourceSteps(source)
-      .filter((role) => editor.bindings[role] === undefined)
-      .map(
-        (role): EditorIssue => ({
-          path: ['sources', index, 'steps'],
-          code: 'custom',
-          message: `"${source.name}" presses ${role}, which is not bound`,
-        }),
-      ),
-  )
-}
-
 /** The schemas of both stored shapes, applied to the one draft. */
 export const EditorConfigSchema = {
   safeParse(editor: RemoteEditorConfig): EditorConfigParse {
@@ -103,7 +83,6 @@ export const EditorConfigSchema = {
     const issues: readonly EditorIssue[] = [
       ...(commandsParsed.success ? [] : commandsParsed.error.issues),
       ...(layoutParsed.success ? [] : layoutParsed.error.issues),
-      ...unboundStepIssues(editor),
     ]
     if (issues.length > 0 || !commandsParsed.success || !layoutParsed.success) {
       return { success: false, error: { issues } }

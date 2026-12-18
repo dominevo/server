@@ -8,6 +8,7 @@
  * stored beside the name in the export entry and never reused. The operator's
  * own ConfiguredName and visibility, set in the Home app, live there too.
  */
+import type { MediaSourceKind } from '@dominevo/types'
 
 /** HAP allows at most this many Input Source services on one Television. */
 export const MAX_TELEVISION_INPUTS = 90
@@ -29,8 +30,21 @@ export interface TelevisionSettings {
 
 /** The slice of a status the inputs are derived from. */
 export interface TelevisionSourceFacts {
-  readonly availableSources: readonly string[]
-  readonly declaredSources?: readonly { readonly name: string; readonly kind: string }[] | undefined
+  readonly sources: readonly { readonly name: string; readonly kind: MediaSourceKind }[]
+}
+
+/** The `InputSourceType` characteristic key each source kind is published as. */
+export type TelevisionInputType = 'TUNER' | 'APPLICATION' | 'HDMI'
+
+const INPUT_TYPE_BY_KIND: Readonly<Record<MediaSourceKind, TelevisionInputType>> = {
+  channel: 'TUNER',
+  app: 'APPLICATION',
+  input: 'HDMI',
+}
+
+/** What HomeKit is told a source is: a tuner, an application or an HDMI input. */
+export function inputTypeOf(kind: MediaSourceKind): TelevisionInputType {
+  return INPUT_TYPE_BY_KIND[kind]
 }
 
 /** One input as the accessory publishes it. */
@@ -50,25 +64,26 @@ export interface InputPlan {
 }
 
 /**
- * The sources that are INPUTS. A remote's declared `digits` source is a channel
- * number, not an input, and an `ir` source is a one-shot key; only a `sequence`
- * source (a press sequence that lands on the input) is one. A player whose
- * sources are its own (no declaration) offers all of them.
+ * Every source of the player, in declared order, once each by name, up to what
+ * HAP allows. What a source IS (`kind`) only picks the input type it is drawn
+ * with; how it is reached is the player's and never reaches the accessory.
  */
 export function inputSourcesOf(facts: TelevisionSourceFacts): readonly string[] {
-  const declared = new Map(
-    (facts.declaredSources ?? []).map((source) => [source.name, source.kind]),
-  )
   const seen = new Set<string>()
   const out: string[] = []
-  for (const name of facts.availableSources) {
+  for (const { name } of facts.sources) {
     if (name.length === 0 || seen.has(name)) continue
     seen.add(name)
-    const kind = declared.get(name)
-    if (kind !== undefined && kind !== 'sequence') continue
     out.push(name)
   }
   return out.slice(0, MAX_TELEVISION_INPUTS)
+}
+
+/** The input type of each source name of a status. */
+export function inputTypesOf(
+  facts: TelevisionSourceFacts,
+): ReadonlyMap<string, TelevisionInputType> {
+  return new Map(facts.sources.map((source) => [source.name, inputTypeOf(source.kind)]))
 }
 
 /** Give every source its identifier (kept when stored, the next free one otherwise). */

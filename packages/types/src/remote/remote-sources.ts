@@ -1,84 +1,58 @@
 /**
- * The sources of a remote (planning#460): what a media player's source list
- * offers, ALWAYS declared by the operator — a button is never a source on its
- * own. Two kinds:
+ * The sources of a media player (planning#460, planning#1354): ONE set of
+ * named entries the operator declares — a channel, an app, an input. `kind` is
+ * what the source IS to a consumer (a picker's icon, an exporter's input type);
+ * HOW it is reached is the provider's own business and never leaves it:
  *
- *  - `digits`: a name and a number ("Rai 1" = `1`, "Canale 24" = `25`). The
- *    steps are the number's `digit_N` roles, so the number is also the channel
- *    a voice command or `playMedia` names.
- *  - `sequence`: a name and explicit steps — bound roles pressed in order
- *    (an input key, a menu macro such as `source, down, down, ok`).
- *  - `ir`: a name and one infrared code of its own (raw timings or a Pronto
- *    string), sent through a named transmitter (planning#464). It presses no
- *    button: a source the remote's layout has no key for.
+ *  - `binding`: the SAME cap action a base key carries (`RemoteBinding`): the
+ *    provider's own select on the native device, or an infrared send.
+ *  - `number`: a channel's number, typed through the base digit roles, each of
+ *    which already resolves to the API or to an infrared code.
  *
- * The name and the number resolve to the SAME declared source. A number no
- * `digits` source declares is not a channel: it is refused, never guessed.
+ * One of the two is required. The name and the number resolve to the SAME
+ * declared source; a number no channel declares is refused, never guessed.
  */
 import { z } from 'zod'
-import { IrCodecError } from '../ir/ir-error.js'
-import { IrPayloadSchema, toTimings } from '../ir/ir-payload.js'
-import { RemoteRoleSchema } from './remote-roles.js'
+import { RemoteBindingSchema } from './remote-binding.js'
 
-export const REMOTE_SOURCE_KINDS = ['digits', 'sequence', 'ir'] as const
-export const RemoteSourceKindSchema = z.enum(REMOTE_SOURCE_KINDS)
-export type RemoteSourceKind = z.infer<typeof RemoteSourceKindSchema>
+export const MEDIA_SOURCE_KINDS = ['channel', 'app', 'input'] as const
+export const MediaSourceKindSchema = z.enum(MEDIA_SOURCE_KINDS)
+export type MediaSourceKind = z.infer<typeof MediaSourceKindSchema>
 
 export const MAX_REMOTE_SOURCES = 200
-export const MAX_REMOTE_SOURCE_STEPS = 16
 export const MAX_REMOTE_CHANNEL_DIGITS = 6
-
-export const REMOTE_SOURCE_CATEGORIES = ['channel', 'app', 'input'] as const
-export type RemoteSourceCategory = (typeof REMOTE_SOURCE_CATEGORIES)[number]
 
 const REMOTE_SOURCE_ID_RE = /^[a-z0-9][a-z0-9_-]{0,47}$/
 const CHANNEL_NUMBER_RE = new RegExp(`^[0-9]{1,${MAX_REMOTE_CHANNEL_DIGITS}}$`)
 
-const sourceBase = {
-  /** A lowercase slug, stable across renames. */
-  id: z.string().regex(REMOTE_SOURCE_ID_RE, { message: 'a lowercase slug' }),
-  /** What the operator calls it, and what a voice command or a picker names. */
-  name: z.string().trim().min(1).max(60),
-  /**
-   * What the source IS to a consumer: a `channel`, an `app` or a physical
-   * `input`. Absent: a `digits` source is a channel, anything else an input.
-   */
-  category: z.enum(REMOTE_SOURCE_CATEGORIES).optional(),
-}
-
-export const RemoteDigitsSourceSchema = z.object({
-  ...sourceBase,
-  kind: z.literal('digits'),
-  number: z.string().regex(CHANNEL_NUMBER_RE, { message: 'up to 6 digits' }),
-})
-export type RemoteDigitsSource = z.infer<typeof RemoteDigitsSourceSchema>
-
-export const RemoteSequenceSourceSchema = z.object({
-  ...sourceBase,
-  kind: z.literal('sequence'),
-  steps: z.array(RemoteRoleSchema).min(1).max(MAX_REMOTE_SOURCE_STEPS),
-})
-export type RemoteSequenceSource = z.infer<typeof RemoteSequenceSourceSchema>
-
-export const RemoteIrSourceSchema = z.object({
-  ...sourceBase,
-  kind: z.literal('ir'),
-  /**
-   * The `ir-transmitter` device the code is sent through. Absent = the remote's
-   * `defaultTransmitterId` at run time (a source stored before this field was
-   * optional keeps the emitter it names).
-   */
-  transmitterId: z.number().int().nonnegative().optional(),
-  /** The code itself; whether a transmitter could send it is `irSourceProblem`. */
-  payload: IrPayloadSchema,
-})
-export type RemoteIrSource = z.infer<typeof RemoteIrSourceSchema>
-
-export const RemoteSourceSchema = z.discriminatedUnion('kind', [
-  RemoteDigitsSourceSchema,
-  RemoteSequenceSourceSchema,
-  RemoteIrSourceSchema,
-])
+export const RemoteSourceSchema = z
+  .object({
+    /** A lowercase slug, stable across renames. */
+    id: z.string().regex(REMOTE_SOURCE_ID_RE, { message: 'a lowercase slug' }),
+    /** What the operator calls it, and what a voice command or a picker names. */
+    name: z.string().trim().min(1).max(60),
+    kind: MediaSourceKindSchema,
+    /** A channel's number: up to 6 digits, typed through the base digit roles. */
+    number: z.string().regex(CHANNEL_NUMBER_RE, { message: 'up to 6 digits' }).optional(),
+    /** The cap action that reaches this source; absent = the channel `number` is typed. */
+    binding: RemoteBindingSchema.optional(),
+  })
+  .superRefine((source, ctx) => {
+    if (source.number !== undefined && source.kind !== 'channel') {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'only a channel has a number',
+        path: ['number'],
+      })
+    }
+    if (source.number === undefined && source.binding === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'a source needs a binding or a channel number',
+        path: ['binding'],
+      })
+    }
+  })
 export type RemoteSource = z.infer<typeof RemoteSourceSchema>
 
 /** The `stepDelayMs` bounds: a property of the television's receiver, not a repeat count. */
@@ -87,46 +61,26 @@ export const REMOTE_STEP_DELAY_MIN_MS = 100
 export const REMOTE_STEP_DELAY_MAX_MS = 3000
 
 /**
- * The roles a source presses, in order. A `digits` number is its digit roles;
- * an `ir` source presses none — it carries its own code.
+ * The roles typed to reach a source with no binding: its channel number's
+ * `digit_N` roles. A source with a binding presses no role.
  */
-export function remoteSourceSteps(source: RemoteSource): readonly string[] {
-  switch (source.kind) {
-    case 'sequence':
-      return source.steps
-    case 'digits':
-      return Array.from(source.number, (digit) => `digit_${digit}`)
-    case 'ir':
-      return []
-  }
-}
-
-/**
- * Why an `ir` source's code could not be sent (the codec's own words), or null
- * when it resolves to a pulse train. The schema refuses on it; the editor shows it.
- */
-export function irSourceProblem(source: RemoteIrSource): string | null {
-  try {
-    toTimings(source.payload)
-    return null
-  } catch (err: unknown) {
-    if (err instanceof IrCodecError) return err.message
-    throw err
-  }
+export function remoteSourceDigitRoles(source: RemoteSource): readonly string[] {
+  if (source.binding !== undefined || source.number === undefined) return []
+  return Array.from(source.number, (digit) => `digit_${digit}`)
 }
 
 function same(a: string, b: string): boolean {
   return a.trim().toLowerCase() === b.trim().toLowerCase()
 }
 
-/** The `digits` source that declares this channel number, or null. */
+/** The `channel` source that declares this number, or null. */
 export function findChannelSource(
   sources: readonly RemoteSource[],
   number: string,
-): RemoteDigitsSource | null {
+): RemoteSource | null {
   const wanted = number.trim()
   for (const source of sources) {
-    if (source.kind === 'digits' && source.number === wanted) return source
+    if (source.kind === 'channel' && source.number === wanted) return source
   }
   return null
 }
@@ -146,7 +100,12 @@ export function resolveRemoteSource(
   return findChannelSource(sources, query)
 }
 
-/** The category of a source: the declared one, else `channel` for digits and `input` for the rest. */
-export function remoteSourceCategory(source: RemoteSource): RemoteSourceCategory {
-  return source.category ?? (source.kind === 'digits' ? 'channel' : 'input')
+/**
+ * A player's OWN source names as published sources: a driver that knows no
+ * better reports each as an `input`.
+ */
+export function nativeInputSources(
+  names: readonly string[],
+): { name: string; kind: MediaSourceKind }[] {
+  return names.map((name) => ({ name, kind: 'input' }))
 }

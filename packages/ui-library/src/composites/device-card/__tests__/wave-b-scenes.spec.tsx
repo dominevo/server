@@ -495,6 +495,7 @@ const MEDIA_BASE = {
   isMuted: null,
   source: '',
   availableSources: [],
+  sources: [],
   currentMedia: null,
   position: 10_000,
   duration: 60_000,

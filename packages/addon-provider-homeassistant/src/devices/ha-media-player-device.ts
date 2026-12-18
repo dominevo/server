@@ -10,6 +10,7 @@ import {
   type RunningStateStatus,
   runningFromMediaPlayer,
   runningStateCapability,
+  nativeInputSources,
 } from '@dominevo/types'
 import { HaBaseChildDevice } from '../ha-base-child-device.js'
 import type { HaEntityState } from '../ha-types.js'
@@ -24,6 +25,7 @@ const COLD_START: MediaPlayerStatus = {
   muteReadback: false,
   source: '',
   availableSources: [],
+  sources: [],
   currentMedia: null,
   position: null,
   duration: null,
@@ -160,6 +162,7 @@ export function mediaPlayerStatusFromHa(
   const attrs = state.attributes
   const isMuted = readBooleanAttr(attrs, 'is_volume_muted')
   const playerState = mapHaMediaPlayerState(state.state)
+  const sourceList = readStringArray(attrs, 'source_list')
   return {
     playerState,
     status: {
@@ -172,7 +175,8 @@ export function mediaPlayerStatusFromHa(
       // HA reports mute only when `is_volume_muted` is a boolean. Anything else is no readback.
       muteReadback: isMuted !== null,
       source: readStringAttr(attrs, 'source') ?? '',
-      availableSources: readStringArray(attrs, 'source_list'),
+      availableSources: sourceList,
+      sources: nativeInputSources(sourceList),
       currentMedia: buildCurrentMedia(attrs),
       position: readDurationMs(attrs, 'media_position'),
       duration: readDurationMs(attrs, 'media_duration'),

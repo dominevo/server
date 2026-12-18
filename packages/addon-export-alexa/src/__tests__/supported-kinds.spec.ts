@@ -67,6 +67,7 @@ describe('SUPPORTED_KINDS', () => {
           isMuted: null,
           source: '',
           availableSources: [],
+          sources: [],
           currentMedia: null,
           position: null,
           duration: null,

@@ -41,7 +41,6 @@ function world(config: MediaCommandMap, native = false) {
     reportedStatus: async () => null,
     runningState: async () => null,
     plugOn: async () => null,
-    nativeFormats: async () => [],
     slice: { devices: async () => [], publish: async () => undefined },
     hasNative: () => false,
     plugDeviceOf: async () => null,
@@ -127,7 +126,6 @@ describe('remoteCallRedirect — precedence at dispatch (D963)', () => {
       reportedStatus: async () => null,
       runningState: async () => null,
       plugOn: async () => null,
-      nativeFormats: async () => [],
       slice: { devices: async () => [], publish: async () => undefined },
       hasNative: () => false,
       plugDeviceOf: async () => null,
@@ -147,7 +145,7 @@ describe('remoteCallRedirect — precedence at dispatch (D963)', () => {
       ...EMPTY_MEDIA_COMMANDS,
       roles: { mute: ir, 'custom:hdmi1': ir },
       customButtons: [{ key: 'hdmi1', name: 'HDMI 1' }],
-      sources: [{ kind: 'sequence', id: 'hdmi1', name: 'HDMI 1', steps: ['custom:hdmi1'] }],
+      sources: [{ kind: 'input', id: 'hdmi1', name: 'HDMI 1', binding: ir }],
     })
     await redirect.attempt(call('setMute', { muted: true }))
     await redirect.attempt(call('selectSource', { source: 'HDMI 1' }))

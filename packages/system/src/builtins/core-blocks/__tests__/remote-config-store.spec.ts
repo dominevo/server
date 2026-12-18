@@ -29,7 +29,13 @@ function loggerOver(lines: WarnLine[]): IScopedLogger {
 const binding = {
   action: { kind: 'cap' as const, deviceId: 3, cap: 'ir-transmitter', method: 'send' },
 }
-const good = { kind: 'sequence' as const, id: 'hdmi1', name: 'HDMI 1', steps: ['ok'] }
+const good = { kind: 'channel' as const, id: 'hdmi1', name: 'HDMI 1', number: '1' }
+const oldSequence = {
+  kind: 'sequence',
+  id: 'hdmi3',
+  name: 'HDMI 3',
+  steps: ['ok'],
+}
 const badIr = {
   kind: 'ir' as const,
   id: 'hdmi2',
@@ -54,16 +60,16 @@ describe('mediaCommandsStoreOver with a bad stored source', () => {
   it('reads the other sources and roles, names the refusal and warns with the deviceId', async () => {
     const lines: WarnLine[] = []
     const store = storeHolding(
-      { ...EMPTY_MEDIA_COMMANDS, roles: { ok: binding }, sources: [good, badIr] },
+      { ...EMPTY_MEDIA_COMMANDS, roles: { ok: binding }, sources: [good, badIr, oldSequence] },
       [],
       lines,
     )
     const commands = await store.read(TV)
     expect(commands.sources).toEqual([good])
     expect(Object.keys(commands.roles)).toEqual(['ok'])
-    expect(commands.refusedSources?.[0]).toMatchObject({ id: 'hdmi2' })
-    expect(lines).toHaveLength(1)
-    expect(lines[0]?.deviceId).toBe(TV)
+    expect(commands.refusedSources?.map((r) => r.id)).toEqual(['hdmi2', 'hdmi3'])
+    expect(lines.length).toBeGreaterThan(0)
+    expect(lines.every((l) => l.deviceId === TV)).toBe(true)
   })
 
   it('never writes the read-time report back', async () => {

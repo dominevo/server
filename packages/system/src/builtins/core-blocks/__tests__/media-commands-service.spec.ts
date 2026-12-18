@@ -37,7 +37,10 @@ function service(options: { mediaPlayer?: boolean; native?: readonly string[] | 
   return { commands, changed, stored: () => stored }
 }
 
-const hdmi = { kind: 'sequence' as const, id: 'hdmi', name: 'HDMI', steps: ['input', 'ok'] }
+/** A channel typed through the base digit roles `digit_1` and `digit_2`. */
+const hdmi = { kind: 'channel' as const, id: 'ch12', name: 'Channel 12', number: '12' }
+/** A source that carries its own binding: it presses no role, whatever resolves. */
+const bound = { kind: 'input' as const, id: 'hdmi', name: 'HDMI', binding }
 
 describe('MediaCommandsService', () => {
   it('saves a map, reads it back, and tells the remote it changed', async () => {
@@ -59,23 +62,33 @@ describe('MediaCommandsService', () => {
     expect(w.changed).toEqual([])
   })
 
-  it('refuses a source whose step resolves to nothing, naming the step', async () => {
+  it('refuses a channel whose digit resolves to nothing, naming the role', async () => {
     const w = service()
     const refused = await w.commands.setCommands({
       deviceId: TV,
-      commands: { ...EMPTY_MEDIA_COMMANDS, roles: { input: binding }, sources: [hdmi] },
+      commands: { ...EMPTY_MEDIA_COMMANDS, roles: { digit_1: binding }, sources: [hdmi] },
     })
     expect(refused).toMatchObject({ status: 'refused', reason: 'unresolved-step' })
-    expect(JSON.stringify(refused)).toContain('ok')
+    expect(JSON.stringify(refused)).toContain('digit_2')
     expect(w.changed).toEqual([])
   })
 
-  it('accepts a step a native key answers, not only an override', async () => {
-    const w = service({ native: ['ok'] })
+  it('accepts a digit a native key answers, not only an override', async () => {
+    const w = service({ native: ['digit_2'] })
     expect(
       await w.commands.setCommands({
         deviceId: TV,
-        commands: { ...EMPTY_MEDIA_COMMANDS, roles: { input: binding }, sources: [hdmi] },
+        commands: { ...EMPTY_MEDIA_COMMANDS, roles: { digit_1: binding }, sources: [hdmi] },
+      }),
+    ).toEqual({ status: 'saved' })
+  })
+
+  it('a source with its own binding needs no role to resolve', async () => {
+    const w = service()
+    expect(
+      await w.commands.setCommands({
+        deviceId: TV,
+        commands: { ...EMPTY_MEDIA_COMMANDS, roles: {}, sources: [bound] },
       }),
     ).toEqual({ status: 'saved' })
   })

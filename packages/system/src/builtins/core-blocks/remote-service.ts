@@ -24,12 +24,14 @@
  *    differs from the requested one; a discrete pair is always sent. A mute on
  *    a device that does not report it is a momentary key: sent every time, and
  *    no mute state is kept or shown (only a native READING of it is a state).
- *  - **Sources are declared** (planning#460). `availableSources` is the
- *    operator's declared sources, never the custom buttons. A source runs its
- *    steps in order under the device's lock (no other press interleaves),
- *    `stepDelayMs` apart; a refusal is typed (`unknown-source`,
- *    `unbound-step`, `undeclared-channel`) and a failed step stops the
- *    sequence and names itself. The source last sent is NEVER a state: an
+ *  - **Sources are declared** (planning#460, planning#1354): ONE set.
+ *    `availableSources` is the operator's declared sources, never the custom
+ *    buttons, and `sources` says what each IS (`channel`, `app`, `input`) and
+ *    nothing of how it is reached. A source with a binding runs that cap action
+ *    under the device's lock; a channel without one types its number through
+ *    the base digit roles, `stepDelayMs` apart. A refusal is typed
+ *    (`unknown-source`, `unbound-step`, `undeclared-channel`) and a failed digit
+ *    stops the run and names itself. The source last sent is NEVER a state: an
  *    infrared set cannot report its input and its own remote changes it
  *    unseen, so the status names a source only when a native source READS it
  *    (the picker then offers momentary choices, like a mute key).
@@ -56,24 +58,15 @@ import {
   type MediaPlayerAssumedField,
   type MediaPlayerStatus,
   type RemoteAssumedState,
-  type MediaCommandMap,
   type RemoteBinding,
   type RemoteConfig,
-  type RemoteIrSource,
   type RemoteMediaCommand,
   type RemoteSendResult,
   type RemoteSource,
   RemoteLayoutPayloadSchema,
-  remoteSourceSteps,
+  remoteSourceDigitRoles,
   resolveRemoteSource,
-  toTimings,
-  type IrNativeFormat,
-  type IrPayload,
 } from '@dominevo/types'
-
-/** The cap and method an infrared source's code goes out through. */
-const IR_TRANSMITTER_CAP = 'ir-transmitter'
-const IR_SEND_METHOD = 'send'
 
 /** Per-device remote configuration (the layout link), kept in the device's settings store. */
 export interface RemoteConfigStore {
@@ -118,8 +111,6 @@ export interface RemoteServiceDeps {
   plugDeviceOf(deviceId: number): Promise<number | null>
   /** Runs the action a role is bound to. Throws when the call fails. */
   invoke(call: CapCall): Promise<void>
-  /** The native code formats the transmitter replays verbatim; empty when unknown or unreachable. */
-  nativeFormats(transmitterId: number): Promise<readonly IrNativeFormat[]>
   templateExists(templateId: string): Promise<boolean>
   /** The stored payload of a `remote` template, or null when there is none. */
   layoutPayloadOf(templateId: string): Promise<unknown>
@@ -513,11 +504,7 @@ export class RemoteService implements IRemoteProvider {
       muteReadback: false,
       source: input.source,
       availableSources: input.sources.map((source) => source.name),
-      declaredSources: input.sources.map((source) =>
-        source.kind === 'digits'
-          ? { name: source.name, kind: source.kind, number: source.number }
-          : { name: source.name, kind: source.kind },
-      ),
+      sources: input.sources.map((source) => ({ name: source.name, kind: source.kind })),
       keys: [],
       currentMedia: null,
       position: null,
@@ -726,7 +713,7 @@ export class RemoteService implements IRemoteProvider {
     return this.runSource(deviceId, view, source)
   }
 
-  /** `playMedia` of a channel: the `digits` source that declares the number, else a refusal. */
+  /** `playMedia` of a channel: the channel source that declares the number, else a refusal. */
   private async playMedia(
     deviceId: number,
     view: MediaRoleView,
@@ -751,18 +738,35 @@ export class RemoteService implements IRemoteProvider {
   }
 
   /**
-   * Presses a source's steps in order, one lock for the whole sequence,
-   * `stepDelayMs` apart. Every step must resolve BEFORE the first press, so a
-   * half-resolved source sends nothing. A step that fails stops the sequence.
-   * An `ir` source presses nothing: its own code goes out once (planning#464).
+   * Reaches a source: its binding when it has one (the same cap action a base
+   * key runs), else its channel number typed through the base digit roles, one
+   * lock for the whole run, `stepDelayMs` apart. Every digit must resolve BEFORE
+   * the first press, so a half-resolved source sends nothing. A digit that fails
+   * stops the run.
    */
   private async runSource(
     deviceId: number,
     view: MediaRoleView,
     source: RemoteSource,
   ): Promise<RemoteSendResult> {
-    if (source.kind === 'ir') return this.runIrSource(deviceId, view.commands, source)
-    const steps = remoteSourceSteps(source)
+    const { binding } = source
+    if (binding !== undefined) {
+      return this.withLock(deviceId, () =>
+        this.runBinding(deviceId, binding, 'source', 1, true, null),
+      )
+    }
+    const steps = remoteSourceDigitRoles(source)
+    if (steps.length === 0) {
+      this.deps.logger.warn('remote: the source has neither a binding nor a number, nothing was sent', {
+        tags: { deviceId },
+        meta: { source: source.name },
+      })
+      return {
+        status: 'refused',
+        reason: 'unbound-step',
+        detail: `"${source.name}" has neither a binding nor a channel number`,
+      }
+    }
     const missing = steps.findIndex((role) => !this.reachable(view, role))
     if (missing >= 0) {
       const role = steps[missing] ?? ''
@@ -814,64 +818,6 @@ export class RemoteService implements IRemoteProvider {
       await this.refreshSlice(deviceId)
       return { status: 'sent', sends: steps.length }
     })
-  }
-
-  /** One train through the source's own transmitter; the source is remembered only after it landed. */
-  private async runIrSource(
-    deviceId: number,
-    commands: MediaCommandMap,
-    source: RemoteIrSource,
-  ): Promise<RemoteSendResult> {
-    const transmitterId = source.transmitterId ?? commands.defaultTransmitterId
-    if (transmitterId === null) {
-      this.deps.logger.warn('remote: an infrared source has no emitter, nothing was sent', {
-        tags: { deviceId },
-        meta: { source: source.name },
-      })
-      return {
-        status: 'refused',
-        reason: 'no-transmitter',
-        detail: `"${source.name}" names no emitter and the device has no default one`,
-      }
-    }
-    return this.withLock(deviceId, async () => {
-      const args = await this.irSendArgs(transmitterId, source.payload)
-      try {
-        await this.deps.invoke({
-          deviceId: transmitterId,
-          cap: IR_TRANSMITTER_CAP,
-          method: IR_SEND_METHOD,
-          args,
-        })
-      } catch (err: unknown) {
-        this.deps.logger.warn('remote: the infrared source failed to send, nothing was assumed', {
-          tags: { deviceId },
-          meta: { source: source.name, transmitterId, error: errorText(err) },
-        })
-        return {
-          status: 'refused',
-          reason: 'action-failed',
-          detail: errorText(err),
-        }
-      }
-      await this.refreshSlice(deviceId)
-      return { status: 'sent', sends: 1 }
-    })
-  }
-
-  /** A native code goes verbatim to a transmitter that replays its format; anything else as a pulse train. */
-  private async irSendArgs(
-    transmitterId: number,
-    payload: IrPayload,
-  ): Promise<Record<string, unknown>> {
-    if (payload.kind === 'native') {
-      const formats = await this.deps.nativeFormats(transmitterId)
-      if (formats.includes(payload.format)) {
-        return { native: { format: payload.format, code: payload.code } }
-      }
-    }
-    const { timings, settings } = toTimings(payload)
-    return { timings, settings }
   }
 
   /**

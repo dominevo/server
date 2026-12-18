@@ -26,6 +26,7 @@ export function emptyEchoStatus(state: MediaPlayerState, now: number): MediaPlay
     muteReadback: false,
     source: '',
     availableSources: [],
+    sources: [],
     currentMedia: null,
     position: null,
     duration: null,

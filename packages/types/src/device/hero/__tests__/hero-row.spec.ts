@@ -42,6 +42,7 @@ const MEDIA: MediaPlayerStatus = {
   isMuted: false,
   source: 'HDMI 1',
   availableSources: ['HDMI 1'],
+  sources: [],
   currentMedia: { type: 'music', title: 'Song', artist: 'Band' },
   position: null,
   duration: null,

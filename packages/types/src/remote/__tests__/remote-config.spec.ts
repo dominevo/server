@@ -41,15 +41,6 @@ describe('widget roles', () => {
     expect(JSON.stringify(parsed.error?.issues)).toContain('layout widget')
   })
 
-  it('refuses a sequence step that presses a widget', () => {
-    const parsed = MediaCommandMapSchema.safeParse({
-      ...EMPTY_MEDIA_COMMANDS,
-      sources: [{ id: 'x', name: 'X', kind: 'sequence', steps: ['source_select'] }],
-    })
-    expect(parsed.success).toBe(false)
-    expect(JSON.stringify(parsed.error?.issues)).toContain('layout widget')
-  })
-
   it('a layout may place it', () => {
     const parsed = RemoteLayoutPayloadSchema.safeParse({
       columns: 4,

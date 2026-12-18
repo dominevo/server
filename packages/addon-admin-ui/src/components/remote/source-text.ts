@@ -3,7 +3,6 @@
  * words (a `custom` refinement) is shown as the schema wrote it; a generic Zod
  * issue (too short, wrong shape) gets a sentence in the operator's language.
  */
-import type { RemoteSourceKind } from '@dominevo/types'
 import type { TFunction } from 'i18next'
 import type { SourceIssue } from './remote-config-model'
 
@@ -12,25 +11,14 @@ export function issueText(issue: SourceIssue, t: TFunction): string {
 }
 
 /** The fields the dialog shows issues under. */
-export type SourceDialogField = 'name' | 'number' | 'steps' | 'transmitterId' | 'payload'
+export type SourceDialogField = 'name' | 'number'
 
-/** The issues for one field of the dialog; a digits source shows its step issues under the number. */
+/** The issues for one field of the dialog. */
 export function issuesFor(
   issues: readonly SourceIssue[],
   field: SourceDialogField,
-  kind: RemoteSourceKind,
 ): readonly SourceIssue[] {
-  return issues.filter((i) => {
-    switch (field) {
-      case 'name':
-        return i.field === 'name' || i.field === 'id'
-      case 'number':
-        return i.field === 'number' || (kind === 'digits' && i.field === 'steps')
-      case 'steps':
-        return kind === 'sequence' && i.field === 'steps'
-      case 'transmitterId':
-      case 'payload':
-        return kind === 'ir' && i.field === field
-    }
-  })
+  return issues.filter((i) =>
+    field === 'name' ? i.field === 'name' || i.field === 'id' : i.field === 'number' || i.field === 'binding',
+  )
 }

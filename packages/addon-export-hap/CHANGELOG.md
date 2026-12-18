@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A HomeKit television without a power reading no longer claims to be on; it shows off until a state (reported or the remote's own) arrives
+- A media player has one set of sources: each is a channel, an app or an input; how it is reached stays inside the remote, and old-shape stored sources are listed as refused until re-entered
 
 ## [0.1.10] - 2026-12-17
 

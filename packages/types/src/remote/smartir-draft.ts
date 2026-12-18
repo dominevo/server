@@ -13,7 +13,8 @@ import { IrCodecError } from '../ir/ir-error.js'
 import { toTimings } from '../ir/ir-payload.js'
 import type { IrTimings, TransmitSettings } from '../ir/ir-timings.js'
 import type { RemoteCommandTable } from '../ir/smartir.js'
-import type { RemoteBinding, RemoteCustomButton } from './media-commands.js'
+import type { RemoteBinding } from './remote-binding.js'
+import type { RemoteCustomButton } from './media-commands.js'
 import { customRole } from './remote-roles.js'
 
 /** SmartIR's own command keys and the role each one fills. */

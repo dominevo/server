@@ -77,6 +77,7 @@ function mapOff(): MediaPlayerStatus {
     muteReadback: false,
     source: '',
     availableSources: [],
+    sources: [],
     keys: [],
     currentMedia: null,
     position: null,

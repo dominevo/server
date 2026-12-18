@@ -56,8 +56,8 @@ export function SourceSelectKey({
   const [failure, setFailure] = useState<string | null>(null)
   if (sources.length === 0) return null
   const label = current === '' ? t('remote.sourceSelect.label', 'Sources') : current
-  const channels = sources.filter((s) => s.kind === 'digits')
-  const inputs = sources.filter((s) => s.kind !== 'digits')
+  const channels = sources.filter((s) => s.kind === 'channel')
+  const inputs = sources.filter((s) => s.kind !== 'channel')
 
   const pick = async (source: RemoteSource): Promise<void> => {
     setFailure(null)
@@ -170,7 +170,7 @@ function SourceGroup({ title, sources, current, busy, onPick }: GroupProps): Rea
               data-testid={`source-pick-${source.id}`}
               onClick={() => onPick(source)}
             >
-              {source.kind === 'digits' && (
+              {source.kind === 'channel' && (
                 <span className="w-10 shrink-0 text-right tabular-nums text-foreground-muted">
                   {source.number}
                 </span>

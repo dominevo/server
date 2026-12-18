@@ -15,6 +15,7 @@
  * command is sent is the CALLER's (`sendCommand({ repeat })`), never stored here.
  */
 import { z } from 'zod'
+import { RemoteBindingSchema } from './remote-binding.js'
 import {
   customKeyOfRole,
   isRemoteCustomKey,
@@ -23,37 +24,13 @@ import {
   RemoteRoleSchema,
 } from './remote-roles.js'
 import {
-  irSourceProblem,
   MAX_REMOTE_SOURCES,
   type RemoteSource,
   REMOTE_STEP_DELAY_DEFAULT_MS,
   REMOTE_STEP_DELAY_MAX_MS,
   REMOTE_STEP_DELAY_MIN_MS,
   RemoteSourceSchema,
-  remoteSourceSteps,
 } from './remote-sources.js'
-
-export const RemoteBindingActionSchema = z.object({
-  kind: z.literal('cap'),
-  deviceId: z.number().int().nonnegative(),
-  cap: z.string().min(1),
-  method: z.string().min(1),
-  args: z.record(z.string(), z.unknown()).optional(),
-  /** The unit the person picked per arg (display only); `args` always hold the cap's own unit. */
-  argUnits: z.record(z.string(), z.string().min(1)).optional(),
-})
-export type RemoteBindingAction = z.infer<typeof RemoteBindingActionSchema>
-
-export const RemoteBindingSchema = z.object({
-  action: RemoteBindingActionSchema,
-  /**
-   * The pause between two sends while the key is HELD (ms). Absent: the hub's
-   * default, a physical remote's repeat period. A protocol that repeats slower
-   * or faster says so here.
-   */
-  holdPeriodMs: z.number().int().min(40).max(1000).optional(),
-})
-export type RemoteBinding = z.infer<typeof RemoteBindingSchema>
 
 export const RemoteCustomButtonSchema = z.object({
   /** The slug after `custom:` in the role. */
@@ -117,10 +94,9 @@ export const RemoteRefusedSourceSchema = z.object({
 export type RemoteRefusedSource = z.infer<typeof RemoteRefusedSourceSchema>
 
 /**
- * The source rules: every OVERRIDDEN step role is bound here (a step the native
- * driver covers is checked by the service, which asks the resolver), ids and
- * names are unique, a channel number belongs to one `digits` source, and no name
- * or id is another source's number.
+ * The source rules: ids and names are unique, a channel number belongs to one
+ * channel (a number-typed source's digit roles are checked by the service, which
+ * asks the resolver), and no name or id is another source's number.
  */
 function refineSources(
   config: { readonly roles: Record<string, unknown>; readonly sources: readonly RemoteSource[] },
@@ -138,23 +114,14 @@ function refineSources(
     const name = source.name.trim().toLowerCase()
     if (names.has(name)) fail(`source name "${source.name}" is used twice`, 'name')
     names.add(name)
-    if (source.kind === 'digits') {
+    if (source.number !== undefined) {
       if (numbers.has(source.number)) fail(`channel ${source.number} is declared twice`, 'number')
       numbers.add(source.number)
-    }
-    if (source.kind === 'ir') {
-      const problem = irSourceProblem(source)
-      if (problem !== null) fail(problem, 'payload')
-    }
-    for (const role of remoteSourceSteps(source)) {
-      if (isRemoteWidgetRole(role)) {
-        fail(`"${source.name}" presses ${role}, a layout widget, not a command`, 'steps')
-      }
     }
   })
   config.sources.forEach((source, index) => {
     for (const other of config.sources) {
-      if (other.kind !== 'digits' || other === source) continue
+      if (other.number === undefined || other === source) continue
       for (const field of ['name', 'id'] as const) {
         if (source[field].trim() !== other.number) continue
         ctx.addIssue({
@@ -254,8 +221,8 @@ export type StoredMediaCommandsRead =
   | { readonly success: false; readonly issues: number }
 
 /**
- * Read a STORED map. A single source that no longer parses (a code the
- * transmitter could not send, a malformed entry) must not make the whole map
+ * Read a STORED map. A single source that no longer parses (a row of an older
+ * shape, a malformed entry) must not make the whole map
  * unreadable: it is left out and named in `refusedSources`, and the other
  * sources and the overrides load. Writing stays strict (`MediaCommandMapSchema`).
  */
@@ -266,14 +233,12 @@ export function readStoredMediaCommands(raw: unknown): StoredMediaCommandsRead {
   const refused: RemoteRefusedSource[] = []
   shape.data.sources.forEach((candidate, index) => {
     const parsed = RemoteSourceSchema.safeParse(candidate)
-    const problem =
-      parsed.success && parsed.data.kind === 'ir' ? irSourceProblem(parsed.data) : null
-    if (parsed.success && problem === null) {
+    if (parsed.success) {
       kept.push(candidate)
       return
     }
     const identity = SourceIdentitySchema.safeParse(candidate)
-    const reason = problem ?? parsed.error?.issues[0]?.message ?? 'not a source'
+    const reason = parsed.error.issues[0]?.message ?? 'not a source'
     refused.push({
       index,
       id: identity.success ? (identity.data.id ?? null) : null,

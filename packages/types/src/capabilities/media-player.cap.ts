@@ -7,7 +7,7 @@ import {
 } from './capability-definition.js'
 import { DeviceType } from '../device/device-type.js'
 import { RemoteRoleSchema } from '../remote/remote-roles.js'
-import { REMOTE_SOURCE_KINDS } from '../remote/remote-sources.js'
+import { MediaSourceKindSchema } from '../remote/remote-sources.js'
 import { readingMeta } from '../units/quantity.js'
 /**
  * Media-player cap. Models HA `media_player.*` (Sonos, Chromecast,
@@ -96,6 +96,13 @@ export const MediaPlayerAcceptedFormatsSchema = z.object({
 })
 export type MediaPlayerAcceptedFormats = z.infer<typeof MediaPlayerAcceptedFormatsSchema>
 
+/** One source a player offers: its name and what it IS, never how it is reached. */
+export const MediaSourceInfoSchema = z.object({
+  name: z.string(),
+  kind: MediaSourceKindSchema,
+})
+export type MediaSourceInfo = z.infer<typeof MediaSourceInfoSchema>
+
 export const MediaPlayerStatusSchema = z.object({
   /** Playback lifecycle state. */
   state: MediaPlayerStateSchema,
@@ -128,21 +135,13 @@ export const MediaPlayerStatusSchema = z.object({
    *  Pair with `DeviceFeature.MediaPlayerSelectSource`. */
   availableSources: z.array(z.string()),
   /**
-   * What each declared source IS, when the sources are the operator's own (a
-   * remote, planning#460): an exporter offers a channel by number only for a
-   * `digits` source and an input only for a `sequence` one. Absent when the
-   * player's sources are its own.
+   * The player's sources as ONE set, each with what it IS (`channel`, `app`,
+   * `input`) and nothing of how it is reached: that stays the provider's own
+   * (a native select, a bound action, a typed number). A player whose driver
+   * knows no better reports its own sources as `input`. `availableSources`
+   * names the same entries.
    */
-  declaredSources: z
-    .array(
-      z.object({
-        name: z.string(),
-        kind: z.enum(REMOTE_SOURCE_KINDS),
-        /** The channel number of a `digits` source. */
-        number: z.string().optional(),
-      }),
-    )
-    .optional(),
+  sources: z.array(MediaSourceInfoSchema).default([]),
   /**
    * The keys (remote roles) a NATIVE driver really accepts through `sendKey`. A
    * remote's bound keys are not listed here: `listKeys` answers the union.

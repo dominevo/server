@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Readings shown as cells on a card (a fan's temperature and humidity, a composed sensor's tiles) no longer draw a mini trend curve; tapping a reading still opens its history
 - A connected device card with no state yet now keeps its hero frame: a placeholder while the state loads and an unavailable card with the reason when the device reports none
 - resolveSensorDisplay takes its unit and precision from the shared resolveReadingDisplay rule (no change in output)
+- A media player has one set of sources: each is a channel, an app or an input; how it is reached stays inside the remote, and old-shape stored sources are listed as refused until re-entered
 
 ## [0.1.79] - 2026-12-18
 

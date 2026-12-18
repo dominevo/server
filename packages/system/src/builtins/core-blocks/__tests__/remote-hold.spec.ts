@@ -220,7 +220,6 @@ describe('RemoteService.holdStart', () => {
       invoke: async () => {
         calls.push(calls.length)
       },
-      nativeFormats: async () => [],
       templateExists: async () => true,
       layoutPayloadOf: async () => null,
       isMediaPlayer: async () => true,

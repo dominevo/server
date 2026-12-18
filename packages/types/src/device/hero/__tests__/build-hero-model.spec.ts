@@ -42,6 +42,7 @@ const MEDIA_BASE: MediaPlayerStatus = {
   isMuted: null,
   source: '',
   availableSources: [],
+  sources: [],
   currentMedia: null,
   position: null,
   duration: null,
@@ -379,6 +380,7 @@ describe('media player', () => {
     state: 'on' as const,
     source: 'HDMI 1',
     availableSources: ['HDMI 1', 'HDMI 2'],
+    sources: [],
   }
   const pickers = (model: HeroModel): number =>
     (model.rows.find((r) => r.id === 'source')?.controls ?? []).filter((c) => c.kind === 'picker')
@@ -583,6 +585,7 @@ describe('icons', () => {
           state: 'on',
           source: 'a',
           availableSources: ['a', 'b'],
+          sources: [],
           currentMedia: { type: 'x', title: 'T' },
         },
       },

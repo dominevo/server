@@ -20683,12 +20683,6 @@
           "type": "ReadingDisplaySubject | null",
           "optional": false,
           "doc": "The device, so the trend reads in the unit of the card's big value."
-        },
-        {
-          "name": "compact",
-          "type": "boolean",
-          "optional": true,
-          "doc": "A tile-sized line (a composed sensor's reading): the curve alone."
         }
       ]
     },
@@ -21645,6 +21639,12 @@
           "type": "DisplayPreference",
           "optional": true,
           "doc": "Display preference for a base-unit sample in the point tooltip. Default metric."
+        },
+        {
+          "name": "xIsTime",
+          "type": "boolean",
+          "optional": true,
+          "doc": "The x is epoch ms: the tooltip reads a time, not the raw number. Default false (an epoch index)."
         },
         {
           "name": "className",

@@ -13,7 +13,7 @@
  *  - the SPEAKER only with volume steps or mute; VolumeSelector only with
  *    steps (relative volume has no absolute level to promise), mute is read back
  *    only when the status says it is a reading (`muteReadback`).
- *  - INPUTS from `availableSources`, each with an identifier that never moves
+ *  - INPUTS from `sources`, each with an identifier that never moves
  *    and the operator's own name and visibility, persisted in the export entry.
  *  - PowerModeSelection (the settings menu) only when `menu` is a listed key.
  *
@@ -42,6 +42,8 @@ import { hapServiceName } from '../service-names.js'
 import { roleForRemoteKey } from './remote-key-map.js'
 import {
   inputSourcesOf,
+  inputTypesOf,
+  type TelevisionInputType,
   type PlannedInput,
   planInputs,
   type TelevisionSettings,
@@ -134,7 +136,7 @@ export async function buildTelevision(
     await saving
   }
 
-  const addInput = (input: PlannedInput): void => {
+  const addInput = (input: PlannedInput, type: TelevisionInputType): void => {
     published.push(input)
     const service = accessory.addService(
       Service.InputSource,
@@ -148,7 +150,7 @@ export async function buildTelevision(
       .setCharacteristic(Characteristic.Identifier, input.identifier)
       .setCharacteristic(Characteristic.ConfiguredName, input.configuredName)
       .setCharacteristic(Characteristic.IsConfigured, Characteristic.IsConfigured.CONFIGURED)
-      .setCharacteristic(Characteristic.InputSourceType, Characteristic.InputSourceType.OTHER)
+      .setCharacteristic(Characteristic.InputSourceType, Characteristic.InputSourceType[type])
       .setCharacteristic(Characteristic.CurrentVisibilityState, visibility)
       .setCharacteristic(Characteristic.TargetVisibilityState, visibility)
     // After the initial values: a handler registered before them would persist the build itself.
@@ -170,7 +172,8 @@ export async function buildTelevision(
       })
     tv.addLinkedService(service)
   }
-  for (const input of plan.inputs) addInput(input)
+  const initialTypes = status === null ? new Map<string, TelevisionInputType>() : inputTypesOf(status)
+  for (const input of plan.inputs) addInput(input, initialTypes.get(input.name) ?? 'HDMI')
 
   /**
    * A source the player gains (or one first read after a failed first status) becomes an input in
@@ -182,7 +185,8 @@ export async function buildTelevision(
     const known = new Set(published.map((input) => input.name))
     const added = fresh.inputs.filter((input) => !known.has(input.name))
     if (added.length === 0) return
-    for (const input of added) addInput(input)
+    const types = inputTypesOf(next)
+    for (const input of added) addInput(input, types.get(input.name) ?? 'HDMI')
     persist(fresh.settings)
     log.info('export-hap: television gained inputs', {
       meta: { added: added.map((input) => input.name) },

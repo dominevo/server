@@ -8,15 +8,17 @@
  *                real readback (`muteReadback`); otherwise `Alexa.StepSpeaker` `SetMute`
  *                (an IR remote: momentary key, nothing to read back)
  *   channel ±N → `Alexa.ChannelController`      (feature `media-player-channel-step`)
- *   channel N  → `Alexa.ChannelController`      (a declared `digits` source: by number or name)
+ *   channel N  → `Alexa.ChannelController`      (a `channel` source: by name, or by the number the
+ *                                                caller names, which the player resolves)
  *   transport  → `Alexa.PlaybackController`     (stop / next / previous by feature; play and
  *                                                pause only when the player REPORTS its state,
  *                                                since an assumed one cannot tell)
- *   apps       → `Alexa.Launcher`               (the operator's own `sequence` sources Amazon has no
- *                                                input name for: "open YouTube"; no `target` is ever
- *                                                reported, the player cannot read an app back)
- *   inputs     → `Alexa.InputController`        (the sources Amazon names; when the sources are
- *                                                the operator's own, only the `sequence` ones)
+ *   apps       → `Alexa.Launcher`               (the `app` sources: "open YouTube"; no `target` is
+ *                                                ever reported, the player cannot read an app back)
+ *   inputs     → `Alexa.InputController`        (the `input` sources Amazon has a name for)
+ *
+ * The player has ONE set of sources; `kind` (channel, app, input) is all this adapter reads of
+ * one. How a source is reached is the player's, and every selection goes through `selectSource`.
  *
  * `Speaker/AdjustVolume`, which Alexa sends for "volume up" when `Speaker` is present, is
  * handled as volume steps; `SetVolume` is refused (no absolute volume). A mute-only player with
@@ -25,7 +27,12 @@
  * A property is reported only for a known value: an assumed `standby`, a null
  * mute and an unlisted volume or input produce no property at all (D393).
  */
-import { DeviceFeature, MediaPlayerStatusSchema, type MediaPlayerStatus } from '@dominevo/types'
+import {
+  DeviceFeature,
+  type MediaPlayerStatus,
+  MediaPlayerStatusSchema,
+  type MediaSourceInfo,
+} from '@dominevo/types'
 import type { AlexaCapability } from '../types.js'
 import { iface } from './shared.js'
 import type { AdapterDevice, GenericProperty } from './types.js'
@@ -78,18 +85,12 @@ export function amazonInputOf(source: string): string | null {
   return AMAZON_INPUTS.find((name) => squash(name) === wanted) ?? null
 }
 
-/** A source the operator declared on a remote (planning#460). */
-export type DeclaredSource = NonNullable<MediaPlayerStatus['declaredSources']>[number]
+/** A source a player publishes: its name and what it IS. */
+export type DeclaredSource = MediaSourceInfo
 
-/**
- * The sources that are INPUTS. A player with its own sources offers them all; a
- * remote's declared sources split by kind (a `digits` source is a channel; a
- * `sequence` and an `ir` source are inputs).
- */
+/** The sources that are INPUTS: the `input` ones (a channel is not one, an app is launched). */
 function inputSources(status: MediaPlayerStatus): readonly string[] {
-  const declared = status.declaredSources
-  if (declared === undefined) return status.availableSources
-  return declared.filter((s) => s.kind !== 'digits').map((s) => s.name)
+  return status.sources.filter((s) => s.kind === 'input').map((s) => s.name)
 }
 
 /** The inputs of a slice that Amazon has a name for, paired with the player's own name. */
@@ -107,17 +108,14 @@ export function inputPairs(
   return pairs
 }
 
-/** The declared inputs Amazon has no fixed name for: they cannot be offered, and are logged. */
+/** The inputs Amazon has no fixed name for: they cannot be offered, and are logged. */
 export function unmappedInputs(status: MediaPlayerStatus): readonly string[] {
-  if (status.declaredSources === undefined) return []
   return inputSources(status).filter((source) => amazonInputOf(source) === null)
 }
 
-/** The declared `sequence` sources Amazon has no input name for: apps `Alexa.Launcher` opens. */
+/** The `app` sources: what `Alexa.Launcher` opens. */
 export function launcherSources(status: MediaPlayerStatus | null): readonly DeclaredSource[] {
-  return (status?.declaredSources ?? []).filter(
-    (s) => s.kind === 'sequence' && amazonInputOf(s.name) === null,
-  )
+  return (status?.sources ?? []).filter((s) => s.kind === 'app')
 }
 
 /**
@@ -128,7 +126,7 @@ const LAUNCH_TARGET_NAMES: ReadonlyMap<string, string> = new Map([
   ['amzn1.alexa-ask-target.app.72095', 'Prime Video'],
 ])
 
-/** The declared app a `LaunchTarget` names (by name, else by a known identifier), or null. */
+/** The app a `LaunchTarget` names (by name, else by a known identifier), or null. */
 export function launchTargetOf(
   status: MediaPlayerStatus | null,
   ask: { readonly name?: string | undefined; readonly identifier?: string | undefined },
@@ -142,27 +140,19 @@ export function launchTargetOf(
   return byName(ask.name) ?? byName(LAUNCH_TARGET_NAMES.get(ask.identifier ?? ''))
 }
 
-/** The declared channels (`digits` sources) of a slice. */
+/** The `channel` sources of a slice. */
 export function channelSources(status: MediaPlayerStatus | null): readonly DeclaredSource[] {
-  return (status?.declaredSources ?? []).filter((s) => s.kind === 'digits' && s.number)
+  return (status?.sources ?? []).filter((s) => s.kind === 'channel')
 }
 
-/** The declared channel an Alexa channel number or name points at, or null. */
-export function channelOf(
+/** The channel a name points at, or null. A number is the player's to resolve. */
+export function channelByName(
   status: MediaPlayerStatus | null,
-  ask: {
-    readonly number?: string | undefined
-    readonly name?: string | undefined
-  },
+  name: string | undefined,
 ): DeclaredSource | null {
-  const channels = channelSources(status)
-  const number = ask.number?.trim() ?? ''
-  const name = ask.name?.trim().toLowerCase() ?? ''
-  return (
-    channels.find((c) => number.length > 0 && c.number === number) ??
-    channels.find((c) => name.length > 0 && c.name.trim().toLowerCase() === name) ??
-    null
-  )
+  const wanted = name?.trim().toLowerCase() ?? ''
+  if (wanted.length === 0) return null
+  return channelSources(status).find((c) => c.name.trim().toLowerCase() === wanted) ?? null
 }
 
 export function readMediaPlayerSlice(slice: unknown): MediaPlayerStatus | null {

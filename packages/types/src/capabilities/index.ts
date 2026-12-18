@@ -3740,6 +3740,8 @@ export {
   type MediaPlayerAssumedField,
   type MediaPlayerStatus,
   MediaPlayerStatusSchema,
+  type MediaSourceInfo,
+  MediaSourceInfoSchema,
   mediaPlayerCapability,
   MEDIA_PLAYER_MAX_STEPS,
   MediaPlayerKeyResultSchema,

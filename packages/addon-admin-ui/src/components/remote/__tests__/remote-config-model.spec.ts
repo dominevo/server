@@ -6,17 +6,14 @@ import {
   BLANK_ACTION,
   BLANK_SOURCE_DRAFT,
   bindableRoles,
-  boundStepRoles,
   checkForSave,
   clearBinding,
   deleteSource,
   draftIssues,
   draftOfSource,
   importSmartIr,
-  irSourceSummary,
   moveSource,
   newSourceId,
-  type SourceDraft,
   setBinding,
   setStepDelay,
   sourceIssues,
@@ -167,65 +164,59 @@ describe('remote-config-model: SmartIR import', () => {
 })
 
 describe('remote-config-model: sources', () => {
-  const bound = (roles: readonly string[]): RemoteEditorConfig => ({
-    ...EMPTY_REMOTE_EDITOR_CONFIG,
-    bindings: Object.fromEntries(roles.map((r) => [r, { action: SWITCH_ACTION }])),
-  })
-  const WITH_KEYS = bound([
-    'input',
-    'down',
-    'ok',
-    ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => `digit_${d}`),
-  ])
   const channel = (name: string, number: string) => ({
     ...BLANK_SOURCE_DRAFT,
-    kind: 'digits' as const,
+    kind: 'channel' as const,
     name,
     number,
   })
+  const BINDING = {
+    action: { kind: 'cap' as const, deviceId: 12, cap: 'switch', method: 'turnOn' },
+  }
 
   it('adds a source at the end with a slug id, and the config still parses', () => {
-    const one = upsertSource(WITH_KEYS, channel('Rai 1', '1'), null)
+    const one = upsertSource(EMPTY_REMOTE_EDITOR_CONFIG, channel('Rai 1', '1'), null)
     const two = upsertSource(one, channel('Rai 2', '2'), null)
     expect(two.sources.map((s) => s.id)).toEqual(['rai-1', 'rai-2'])
     expect(checkForSave(two).config).not.toBeNull()
   })
 
   it('keeps an id unique when two names slug the same', () => {
-    const one = upsertSource(WITH_KEYS, channel('Rai 1', '1'), null)
+    const one = upsertSource(EMPTY_REMOTE_EDITOR_CONFIG, channel('Rai 1', '1'), null)
     expect(newSourceId(one, 'rai  1!')).toBe('rai-1-2')
-    expect(newSourceId(WITH_KEYS, '***')).toBe('source')
+    expect(newSourceId(EMPTY_REMOTE_EDITOR_CONFIG, '***')).toBe('source')
   })
 
   it('edits in place and keeps the id on a rename', () => {
-    const one = upsertSource(WITH_KEYS, channel('Rai 1', '1'), null)
-    const renamed = upsertSource(one, { ...channel('Rai Uno', '1') }, 'rai-1')
-    expect(renamed.sources).toEqual([{ id: 'rai-1', kind: 'digits', name: 'Rai Uno', number: '1' }])
+    const one = upsertSource(EMPTY_REMOTE_EDITOR_CONFIG, channel('Rai 1', '1'), null)
+    const renamed = upsertSource(one, channel('Rai Uno', '1'), 'rai-1')
+    expect(renamed.sources).toEqual([
+      { id: 'rai-1', kind: 'channel', name: 'Rai Uno', number: '1' },
+    ])
     expect(draftOfSource(renamed.sources[0]!)).toMatchObject({
-      kind: 'digits',
+      kind: 'channel',
       name: 'Rai Uno',
       number: '1',
     })
   })
 
-  it('switches an existing source to a sequence', () => {
-    const one = upsertSource(WITH_KEYS, channel('HDMI', '1'), null)
-    const seq = upsertSource(
-      one,
-      { ...BLANK_SOURCE_DRAFT, kind: 'sequence', name: 'HDMI', steps: ['input', 'down', 'ok'] },
-      'hdmi',
-    )
-    expect(seq.sources[0]).toEqual({
-      id: 'hdmi',
-      kind: 'sequence',
-      name: 'HDMI',
-      steps: ['input', 'down', 'ok'],
-    })
+  it('carries a binding through an edit untouched', () => {
+    const config = {
+      ...EMPTY_REMOTE_EDITOR_CONFIG,
+      sources: [{ id: 'hdmi', kind: 'input' as const, name: 'HDMI', binding: BINDING }],
+    }
+    const draft = draftOfSource(config.sources[0]!)
+    expect(draft.binding).toEqual(BINDING)
+    const renamed = upsertSource(config, { ...draft, name: 'HDMI 1' }, 'hdmi')
+    expect(renamed.sources).toEqual([
+      { id: 'hdmi', kind: 'input', name: 'HDMI 1', binding: BINDING },
+    ])
+    expect(checkForSave(renamed).config).not.toBeNull()
   })
 
   it('deletes by id and leaves the rest', () => {
     const two = upsertSource(
-      upsertSource(WITH_KEYS, channel('A', '1'), null),
+      upsertSource(EMPTY_REMOTE_EDITOR_CONFIG, channel('A', '1'), null),
       channel('B', '2'),
       null,
     )
@@ -233,7 +224,7 @@ describe('remote-config-model: sources', () => {
   })
 
   it('reorders one place and stops at the ends', () => {
-    let c = WITH_KEYS
+    let c = EMPTY_REMOTE_EDITOR_CONFIG
     for (const [n, d] of [
       ['A', '1'],
       ['B', '2'],
@@ -248,189 +239,36 @@ describe('remote-config-model: sources', () => {
     expect(moveSource(c, 'zzz', 1)).toBe(c)
   })
 
-  it('offers only bound roles as steps', () => {
-    expect(boundStepRoles(WITH_KEYS)).toEqual([
-      'input',
-      'down',
-      'ok',
-      'digit_0',
-      'digit_1',
-      'digit_2',
-      'digit_3',
-      'digit_4',
-      'digit_5',
-      'digit_6',
-      'digit_7',
-      'digit_8',
-      'digit_9',
-    ])
-    expect(boundStepRoles(EMPTY_REMOTE_EDITOR_CONFIG)).toEqual([])
-  })
-
   it('maps the schema issues to the field they name', () => {
-    expect(draftIssues(WITH_KEYS, channel('Rai 1', '1'), null)).toEqual([])
-    expect(draftIssues(WITH_KEYS, channel('', '1'), null).map((i) => i.field)).toEqual(['name'])
-    expect(draftIssues(WITH_KEYS, channel('Rai', '1234567'), null).map((i) => i.field)).toEqual([
+    const config = EMPTY_REMOTE_EDITOR_CONFIG
+    expect(draftIssues(config, channel('Rai 1', '1'), null)).toEqual([])
+    expect(draftIssues(config, channel('', '1'), null).map((i) => i.field)).toEqual(['name'])
+    expect(draftIssues(config, channel('Rai', '1234567'), null).map((i) => i.field)).toEqual([
       'number',
     ])
-    const seq = { ...BLANK_SOURCE_DRAFT, kind: 'sequence' as const, name: 'Menu' }
-    expect(draftIssues(WITH_KEYS, seq, null).map((i) => i.field)).toEqual(['steps'])
+    // an app with neither a binding nor a number cannot be reached
+    const app = { ...BLANK_SOURCE_DRAFT, kind: 'app' as const, name: 'Netflix' }
+    expect(draftIssues(config, app, null).map((i) => i.field)).toEqual(['binding'])
   })
 
-  it('reports an unbound step, a duplicate name and a duplicate number from the schema', () => {
-    const seq = {
-      ...BLANK_SOURCE_DRAFT,
-      kind: 'sequence' as const,
-      name: 'Menu',
-      steps: ['menu'],
-    }
-    const issue = draftIssues(WITH_KEYS, seq, null)[0]
-    expect(issue).toMatchObject({ field: 'steps', code: 'custom' })
-    expect(issue?.message).toContain('not bound')
-
-    const one = upsertSource(WITH_KEYS, channel('Rai 1', '1'), null)
+  it('reports a duplicate name and a duplicate number from the schema', () => {
+    const one = upsertSource(EMPTY_REMOTE_EDITOR_CONFIG, channel('Rai 1', '1'), null)
     expect(draftIssues(one, channel('RAI 1', '2'), null).map((i) => i.field)).toEqual(['name'])
     expect(draftIssues(one, channel('Other', '1'), null).map((i) => i.field)).toEqual(['number'])
     // a name that is another source's channel number reaches two sources
     expect(
-      draftIssues(
-        one,
-        { ...BLANK_SOURCE_DRAFT, kind: 'sequence', name: '1', steps: ['ok'] },
-        null,
-      ).map((i) => i.field),
+      draftIssues(one, { ...BLANK_SOURCE_DRAFT, kind: 'channel', name: '1', number: '5' }, null).map(
+        (i) => i.field,
+      ),
     ).toContain('name')
   })
 
-  it("does not blame a source for another source's problem, and finds a source broken by clearBinding", () => {
-    const one = upsertSource(
-      WITH_KEYS,
-      { ...BLANK_SOURCE_DRAFT, kind: 'sequence', name: 'Menu', steps: ['ok'] },
-      null,
-    )
-    expect(sourceIssues(one).bySource.size).toBe(0)
-    const broken = clearBinding(one, 'ok')
-    expect(sourceIssues(broken).bySource.get(0)?.[0]).toMatchObject({ field: 'steps' })
-    expect(checkForSave(broken).config).toBeNull()
-    expect(draftIssues(broken, channel('X', '9'), null)).toEqual([])
-  })
-
-  it('refuses a channel whose digit buttons are not bound, on the steps field', () => {
-    const noDigits = bound(['ok'])
-    expect(
-      draftIssues(noDigits, channel('Rai 1', '12'), null).map((i) => [i.field, i.code]),
-    ).toEqual([
-      ['steps', 'custom'],
-      ['steps', 'custom'],
-    ])
-  })
-
   it('validates the step delay against the schema bounds', () => {
-    expect(sourceIssues(setStepDelay(WITH_KEYS, 500)).stepDelay).toBeNull()
-    expect(sourceIssues(setStepDelay(WITH_KEYS, 50)).stepDelay).not.toBeNull()
-    expect(sourceIssues(setStepDelay(WITH_KEYS, 3001)).stepDelay).not.toBeNull()
-    expect(sourceIssues(setStepDelay(WITH_KEYS, Number.NaN)).stepDelay).not.toBeNull()
-    expect(checkForSave(setStepDelay(WITH_KEYS, 50)).config).toBeNull()
-  })
-})
-
-describe('remote-config-model: infrared sources (planning#464)', () => {
-  const base = { ...EMPTY_REMOTE_EDITOR_CONFIG, defaultTransmitterId: 7 }
-  const irDraft: SourceDraft = {
-    ...BLANK_SOURCE_DRAFT,
-    kind: 'ir',
-    name: 'HDMI 2',
-    transmitterId: 7,
-    encoding: 'raw',
-    code: '[9000, -4500, 560,-560]',
-    carrierKhz: '38',
-  }
-
-  it('reads a typed raw train, in brackets or not, into a payload with its carrier', () => {
-    const next = upsertSource(base, irDraft, null)
-    expect(next.sources).toEqual([
-      {
-        id: 'hdmi-2',
-        kind: 'ir',
-        name: 'HDMI 2',
-        transmitterId: 7,
-        payload: {
-          kind: 'raw',
-          timings: [9000, -4500, 560, -560],
-          settings: { carrierHz: 38000 },
-        },
-      },
-    ])
-    expect(draftIssues(base, irDraft, null)).toEqual([])
-    expect(checkForSave(next).config).not.toBeNull()
-  })
-
-  it('keeps a Pronto code as Pronto and round-trips a source back into its draft', () => {
-    const pronto = {
-      ...irDraft,
-      encoding: 'pronto' as const,
-      code: '0000 006D 0001 0000 00AC 00AC',
-    }
-    const next = upsertSource(base, pronto, null)
-    const stored = next.sources[0]
-    expect(stored).toMatchObject({ kind: 'ir', payload: { kind: 'pronto' } })
-    expect(stored === undefined ? null : draftOfSource(stored)).toMatchObject({
-      kind: 'ir',
-      transmitterId: 7,
-      encoding: 'pronto',
-      code: '0000 006D 0001 0000 00AC 00AC',
-      carrierKhz: '',
-    })
-    const raw = upsertSource(base, irDraft, null).sources[0]
-    expect(raw === undefined ? null : draftOfSource(raw)).toMatchObject({
-      encoding: 'raw',
-      code: '9000, -4500, 560, -560',
-      carrierKhz: '38',
-    })
-  })
-
-  it('lets the schema refuse a missing transmitter, a bad code and a non-numeric carrier, on their fields', () => {
-    const fields = (draft: SourceDraft) => draftIssues(base, draft, null).map((i) => i.field)
-    const noDefault = { ...base, defaultTransmitterId: null }
-    expect(
-      draftIssues(noDefault, { ...irDraft, transmitterId: null }, null).map((i) => i.field),
-    ).toEqual(['transmitterId'])
-    // With a default on the remote, a source with no emitter of its own is fine.
-    expect(fields({ ...irDraft, transmitterId: null })).toEqual([])
-    expect(fields({ ...irDraft, code: '9000 4500' })).toEqual(['payload'])
-    expect(fields({ ...irDraft, code: '9000, abc' })).toEqual(['payload'])
-    expect(fields({ ...irDraft, carrierKhz: 'x' })).toEqual(['payload'])
-    expect(fields({ ...irDraft, encoding: 'pronto', code: 'zz' })).toEqual(['payload'])
-  })
-
-  it('summarises a source for the list: pulses and carrier, or that the code is broken', () => {
-    const ok = upsertSource(base, irDraft, null).sources[0]
-    expect(ok?.kind === 'ir' ? irSourceSummary(ok) : null).toEqual({
-      encoding: 'raw',
-      pulses: 4,
-      carrierKhz: 38,
-    })
-    const broken = upsertSource(base, { ...irDraft, code: '9000 4500' }, null).sources[0]
-    expect(broken?.kind === 'ir' ? irSourceSummary(broken) : null).toEqual({
-      encoding: 'raw',
-      pulses: null,
-      carrierKhz: null,
-    })
-  })
-})
-
-describe('a native infrared code', () => {
-  it('round-trips through the draft and is summarised from its decoded pulses', async () => {
-    const { encodeTuya } = await import('@dominevo/types')
-    const code = encodeTuya([9000, -4500, 560, -560])
-    const source = {
-      id: 'tv',
-      kind: 'ir' as const,
-      name: 'TV',
-      transmitterId: 5,
-      payload: { kind: 'native' as const, format: 'tuya' as const, code },
-    }
-    const draft = draftOfSource(source)
-    expect(draft).toMatchObject({ encoding: 'native', nativeFormat: 'tuya', code })
-    expect(irSourceSummary(source)).toEqual({ encoding: 'native', pulses: 4, carrierKhz: null })
+    const c = EMPTY_REMOTE_EDITOR_CONFIG
+    expect(sourceIssues(setStepDelay(c, 500)).stepDelay).toBeNull()
+    expect(sourceIssues(setStepDelay(c, 50)).stepDelay).not.toBeNull()
+    expect(sourceIssues(setStepDelay(c, 3001)).stepDelay).not.toBeNull()
+    expect(sourceIssues(setStepDelay(c, Number.NaN)).stepDelay).not.toBeNull()
+    expect(checkForSave(setStepDelay(c, 50)).config).toBeNull()
   })
 })

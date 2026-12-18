@@ -12,6 +12,7 @@ const PLAYING: MediaPlayerStatus = {
   isMuted: false,
   source: '',
   availableSources: [],
+  sources: [],
   currentMedia: { type: 'music', title: 'Song' },
   position: 65_000,
   duration: 240_000,

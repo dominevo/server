@@ -64,6 +64,7 @@ const MEDIA: MediaPlayerStatus = {
   isMuted: false,
   source: 'Spotify',
   availableSources: ['Spotify', 'TV'],
+  sources: [],
   currentMedia: { type: 'music', title: 'Blue in Green', artist: 'Miles Davis' },
   position: 30_000,
   duration: 120_000,

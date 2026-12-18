@@ -44,6 +44,7 @@ function nativeStatus(state: MediaPlayerStatus['state']): MediaPlayerStatus {
     isMuted: null,
     source: '',
     availableSources: [],
+    sources: [],
     currentMedia: null,
     position: null,
     duration: null,
@@ -63,8 +64,6 @@ function world(
     /** Holds the nth send (1-based) until released: a press in flight. */
     readonly hold?: { readonly at: number; readonly until: Promise<void> }
     readonly lockTimeoutMs?: number
-    /** Native formats the transmitter reports in getInfo. */
-    readonly formats?: readonly 'tuya'[]
     readonly reported?: MediaPlayerStatus | null
     readonly templates?: readonly string[]
     /** Stored `remote` template payloads by id (what `getLayout` reads). */
@@ -124,7 +123,6 @@ function world(
         throw new Error('board is off')
       }
     },
-    nativeFormats: async () => options.formats ?? [],
     templateExists: async (id) => (options.templates ?? ['tpl']).includes(id),
     layoutPayloadOf: async (id) => options.payloads?.[id] ?? null,
     isMediaPlayer: async () => {
@@ -917,22 +915,22 @@ describe('declared sources (planning#460)', () => {
     Array.from({ length: 10 }, (_, d) => [`digit_${d}`, press(`d${d}`)]),
   )
   const RAI1: RemoteSource = {
-    kind: 'digits',
+    kind: 'channel',
     id: 'rai1',
     name: 'Rai 1',
     number: '1',
   }
   const C24: RemoteSource = {
-    kind: 'digits',
+    kind: 'channel',
     id: 'c24',
     name: 'Canale 24',
     number: '25',
   }
   const HDMI: RemoteSource = {
-    kind: 'sequence',
+    kind: 'input',
     id: 'hdmi1',
     name: 'HDMI 1',
-    steps: ['input', 'down', 'ok'],
+    binding: ir('hdmi1'),
   }
   const declared = (patch: Partial<MediaCommandMap> = {}) =>
     config({
@@ -958,105 +956,67 @@ describe('declared sources (planning#460)', () => {
       repeat: 1,
     })
 
-  it('lists exactly the declared sources, with their kind and number', async () => {
+  it('lists exactly the declared sources with their kind, and nothing of how they are reached', async () => {
     const w = world(declared({ customButtons: [{ key: 'x', name: 'Not a source' }] }), {
       plug: true,
     })
     await select(w, 'Rai 1')
-    expect(await w.service.assumedStatus(TV)).toMatchObject({
+    const status = await w.service.assumedStatus(TV)
+    expect(status).toMatchObject({
       availableSources: ['Rai 1', 'Canale 24', 'HDMI 1'],
-      declaredSources: [
-        { name: 'Rai 1', kind: 'digits', number: '1' },
-        { name: 'Canale 24', kind: 'digits', number: '25' },
-        { name: 'HDMI 1', kind: 'sequence' },
+      sources: [
+        { name: 'Rai 1', kind: 'channel' },
+        { name: 'Canale 24', kind: 'channel' },
+        { name: 'HDMI 1', kind: 'input' },
       ],
     })
+    expect(status?.sources.every((entry) => Object.keys(entry).sort().join() === 'kind,name')).toBe(
+      true,
+    )
   })
 
-  const HDMI2: RemoteSource = {
-    kind: 'ir',
-    id: 'hdmi2',
-    name: 'HDMI 2',
-    transmitterId: 7,
-    payload: { kind: 'raw', timings: [9000, -4500, 560, -560], settings: { carrierHz: 38000 } },
-  }
-
-  it('an infrared source sends its own code through its transmitter, once, and is not remembered as a state', async () => {
-    const w = world(declared({ sources: [RAI1, HDMI2] }), { plug: true })
-    expect(await select(w, 'HDMI 2')).toEqual({ status: 'sent', sends: 1 })
-    expect(w.calls).toEqual([
-      {
-        deviceId: 7,
-        cap: 'ir-transmitter',
-        method: 'send',
-        args: { timings: [9000, -4500, 560, -560], settings: { carrierHz: 38000 } },
+  it('a source with a binding runs that cap action once, whatever its kind, and is not remembered as a state', async () => {
+    const app: RemoteSource = {
+      kind: 'app',
+      id: 'netflix',
+      name: 'Netflix',
+      binding: {
+        action: { kind: 'cap', deviceId: 7, cap: 'switch', method: 'launch', args: { app: 'nf' } },
       },
-    ])
+    }
+    const w = world(declared({ sources: [RAI1, app] }), { plug: true })
+    expect(await select(w, 'Netflix')).toEqual({ status: 'sent', sends: 1 })
+    expect(w.calls).toEqual([{ deviceId: 7, cap: 'switch', method: 'launch', args: { app: 'nf' } }])
     expect(w.kept()?.source ?? null).toBeNull()
-    expect(await w.service.assumedStatus(TV)).toMatchObject({
-      source: '',
-      declaredSources: [
-        { name: 'Rai 1', kind: 'digits', number: '1' },
-        { name: 'HDMI 2', kind: 'ir' },
-      ],
+    expect((await w.service.assumedStatus(TV))?.source).toBe('')
+  })
+
+  it('a channel with a binding uses it and does not type its number', async () => {
+    const bound: RemoteSource = { ...RAI1, binding: ir('rai1-direct') }
+    const w = world(declared({ sources: [bound] }))
+    expect(await select(w, '1')).toEqual({ status: 'sent', sends: 1 })
+    expect(tags(w.calls)).toEqual(['rai1-direct'])
+  })
+
+  it('a binding that fails is refused as action-failed and forgets nothing', async () => {
+    const w = world(declared(), { failOn: 1 })
+    expect(await select(w, 'HDMI 1')).toMatchObject({ status: 'refused', reason: 'action-failed' })
+    expect(w.kept()?.source ?? null).toBeNull()
+  })
+
+  it('a binding source waits for the device lock like any press', async () => {
+    let release: () => void = () => undefined
+    const until = new Promise<void>((resolve) => {
+      release = resolve
     })
-  })
-
-  const NATIVE: RemoteSource = {
-    kind: 'ir',
-    id: 'tv',
-    name: 'Native TV',
-    transmitterId: 7,
-    payload: { kind: 'native', format: 'tuya', code: 'AxAAIABAAw==' },
-  }
-
-  it('a native source goes verbatim to a transmitter that replays its format', async () => {
-    const w = world(declared({ sources: [RAI1, NATIVE] }), { formats: ['tuya'] })
-    expect(await select(w, 'Native TV')).toEqual({ status: 'sent', sends: 1 })
-    expect(w.calls).toEqual([
-      {
-        deviceId: 7,
-        cap: 'ir-transmitter',
-        method: 'send',
-        args: { native: { format: 'tuya', code: 'AxAAIABAAw==' } },
-      },
-    ])
-  })
-
-  it('a native source falls back to timings on a transmitter that does not replay its format', async () => {
-    const w = world(declared({ sources: [RAI1, NATIVE] }), { formats: [] })
-    expect(await select(w, 'Native TV')).toEqual({ status: 'sent', sends: 1 })
-    expect(w.calls[0]?.args).toEqual({ timings: [16, -32, 16, -32], settings: {} })
-  })
-
-  it('an infrared source with no emitter goes through the remote default transmitter', async () => {
-    const { transmitterId: _own, ...noEmitter } = HDMI2
-    const w = world(declared({ sources: [RAI1, noEmitter], defaultTransmitterId: 9 }))
-    expect(await select(w, 'HDMI 2')).toEqual({ status: 'sent', sends: 1 })
-    expect(w.calls.map((c) => c.deviceId)).toEqual([9])
-  })
-
-  it('an infrared source naming its own emitter overrides the remote default', async () => {
-    const w = world(declared({ sources: [RAI1, HDMI2], defaultTransmitterId: 9 }))
-    await select(w, 'HDMI 2')
-    expect(w.calls.map((c) => c.deviceId)).toEqual([7])
-  })
-
-  it('an infrared source with no emitter and no default is refused no-transmitter, sending nothing', async () => {
-    const { transmitterId: _own, ...noEmitter } = HDMI2
-    const w = world(declared({ sources: [RAI1, noEmitter], defaultTransmitterId: null }))
-    expect(await select(w, 'HDMI 2')).toMatchObject({
-      status: 'refused',
-      reason: 'no-transmitter',
-    })
-    expect(w.calls).toHaveLength(0)
-    expect(w.kept()?.source ?? null).toBeNull()
-  })
-
-  it('an infrared source whose transmitter fails is refused as action-failed and forgets nothing', async () => {
-    const w = world(declared({ sources: [RAI1, HDMI2] }), { failOn: 1 })
-    expect(await select(w, 'HDMI 2')).toMatchObject({ status: 'refused', reason: 'action-failed' })
-    expect(w.kept()?.source ?? null).toBeNull()
+    const w = world(declared(), { hold: { at: 1, until } })
+    const typing = select(w, 'Canale 24')
+    const bound = select(w, 'HDMI 1')
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    expect(tags(w.calls)).toEqual(['d2'])
+    release()
+    await Promise.all([typing, bound])
+    expect(tags(w.calls)).toEqual(['d2', 'd5', 'hdmi1'])
   })
 
   it('selectSource of a number runs 2 then 5 in order, stepDelayMs apart', async () => {
@@ -1073,12 +1033,6 @@ describe('declared sources (planning#460)', () => {
     await select(byNumber, '25')
     expect(tags(byName.calls)).toEqual(tags(byNumber.calls))
     expect(byNumber.kept()?.source ?? null).toBeNull()
-  })
-
-  it('runs a sequence source step by step', async () => {
-    const w = world(declared())
-    await select(w, 'HDMI 1')
-    expect(tags(w.calls)).toEqual(['in', 'dn', 'ok'])
   })
 
   it('playMedia channel presses the declared digits and keeps no source', async () => {
@@ -1131,13 +1085,13 @@ describe('declared sources (planning#460)', () => {
     expect(w.calls).toEqual([])
   })
 
-  it('a failed step stops the sequence, names that step and keeps no source', async () => {
+  it('a failed digit stops the run, names that step and keeps no source', async () => {
     const w = world(declared(), { failOn: 2 })
-    expect(await select(w, 'HDMI 1')).toMatchObject({
+    expect(await select(w, 'Canale 24')).toMatchObject({
       status: 'refused',
       reason: 'action-failed',
-      step: { index: 2, role: 'down' },
-      detail: expect.stringContaining('step 2/3 (down)'),
+      step: { index: 2, role: 'digit_5' },
+      detail: expect.stringContaining('step 2/2 (digit_5)'),
     })
     expect(w.calls).toHaveLength(2)
     expect(w.kept()?.source ?? null).toBeNull()
