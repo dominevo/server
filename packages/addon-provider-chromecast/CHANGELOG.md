@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-18
+
 ### Changed
 
 - The app a cast target is showing is now logged at info level when it changes, so a busy refusal can be traced to the app holding the screen.
