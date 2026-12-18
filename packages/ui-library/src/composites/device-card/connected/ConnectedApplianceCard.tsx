@@ -9,6 +9,7 @@ import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { useSwitchPower } from './use-switch-power'
+import { CardStateShell } from './CardStateShell'
 
 const noop = (): void => undefined
 
@@ -34,9 +35,9 @@ export function ConnectedApplianceCard({
   )
   const hasRunning = dev?.runningState !== undefined
   useAgeTick(running?.since)
-  if (!hasRunning && !power.bound) return null
-  if (hasRunning && running === undefined) return null
-  if (power.bound && power.on === undefined) return null
+  if (!hasRunning && !power.bound) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (hasRunning && running === undefined) return <CardStateShell deviceId={deviceId} />
+  if (power.bound && power.on === undefined) return <CardStateShell deviceId={deviceId} />
   const switchOn = power.bound ? power.on : undefined
   const phase = plugAppliancePhase(running?.running, switchOn)
   const runningSince = running?.since ?? null

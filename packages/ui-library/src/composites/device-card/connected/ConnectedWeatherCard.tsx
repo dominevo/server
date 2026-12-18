@@ -7,6 +7,7 @@ import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { sinceText } from './since-text'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
+import { CardStateShell } from './CardStateShell'
 
 /**
  * A weather source (`weather`): today's reading. The cap carries no forecast,
@@ -24,7 +25,7 @@ export function ConnectedWeatherCard({
   const card = useCardCommon({ deviceId, canActuate })
   const status = useDeviceStateSlice(dev?.weather === undefined ? undefined : dev.state.weather)
   useAgeTick(status?.lastFetchedAt)
-  if (status === undefined) return null
+  if (status === undefined) return <CardStateShell deviceId={deviceId} />
   return (
     <WeatherCard
       orientation={orientation}

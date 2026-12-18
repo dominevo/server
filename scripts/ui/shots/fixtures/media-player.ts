@@ -1,7 +1,7 @@
 /**
  * The media-player hero card. `/devices/961` is an Echo playing a track (title,
  * artist, album, artwork, source, position and duration, shuffle and repeat
- * reported), `/devices/962` an idle Echo with nothing playing. Load BEFORE
+ * reported), `/devices/962` an idle Echo with nothing playing, `/devices/963` an Echo that has reported no state. Load BEFORE
  * `helpers` (`--fixtures media-player,helpers`): the first area answering a path
  * wins, and every other path falls through to it.
  */
@@ -85,13 +85,17 @@ const SLICES: Readonly<Record<number, Record<string, unknown>>> = {
 const DEVICES = [
   device(961, 'Kitchen Echo', 'echo.kitchen'),
   device(962, 'Bedroom Echo', 'echo.bed'),
+  device(963, 'Hallway Echo', 'echo.hall'),
 ]
 
 const base = (path: string): ((i: unknown) => unknown) => {
   const h = helpersArea.handlers[path]
   return typeof h === 'function' ? (i: unknown) => (h as (x: unknown) => unknown)(i) : () => h
 }
-const isOurs = (id: number | undefined): boolean => id !== undefined && id in SLICES
+// 963 is bound to `media-player` but has reported no state: the hero frame must still draw.
+const NO_STATE_ID = 963
+const isOurs = (id: number | undefined): boolean =>
+  id !== undefined && (id in SLICES || id === NO_STATE_ID)
 
 export default defineFixtures({
   area: 'media-player',
@@ -130,13 +134,17 @@ export default defineFixtures({
     'preferences.get': { rows: [] },
     'deviceState.getSnapshot': (i: { deviceId?: number }) =>
       isOurs(i.deviceId)
-        ? { 'media-player': SLICES[i.deviceId ?? 0] }
+        ? i.deviceId === NO_STATE_ID
+          ? {}
+          : { 'media-player': SLICES[i.deviceId ?? 0] }
         : base('deviceState.getSnapshot')(i),
     'deviceState.getCapSlice': (i: { deviceId?: number; capName?: string }) =>
-      isOurs(i.deviceId) && i.capName === 'media-player'
+      isOurs(i.deviceId) && i.capName === 'media-player' && i.deviceId !== NO_STATE_ID
         ? SLICES[i.deviceId ?? 0]
-        : isOurs(i.deviceId)
-          ? {}
-          : base('deviceState.getCapSlice')(i),
+        : i.deviceId === NO_STATE_ID
+          ? null
+          : isOurs(i.deviceId)
+            ? {}
+            : base('deviceState.getCapSlice')(i),
   },
 })

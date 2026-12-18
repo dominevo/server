@@ -11921,7 +11921,12 @@
       },
       "sceneSwitcher": "View",
       "justNow": "just now",
-      "seconds": "{{n}} s"
+      "seconds": "{{n}} s",
+      "unavailable": {
+        "title": "This device card is unavailable",
+        "unbound": "The device does not report the state this card shows.",
+        "noState": "The device has not reported its state yet."
+      }
     },
     "language": "en",
     "measurement": {

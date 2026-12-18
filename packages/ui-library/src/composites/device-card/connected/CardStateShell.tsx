@@ -1,0 +1,69 @@
+import { AlertTriangle } from 'lucide-react'
+import { type ReactElement, useEffect, useState } from 'react'
+import { useTrpcClient } from '../../../contexts/system-context'
+import { useUiText } from '../../../contexts/ui-text'
+import { useDeviceProxy } from '../../../hooks/use-device-proxy'
+import { Skeleton } from '../../../primitives/skeleton'
+import { EmptyState } from '../../empty-state'
+
+/** How long a bound card waits for its first state push before it says there is none. */
+export const CARD_FIRST_PUSH_MS = 6_000
+
+export interface CardStateShellProps {
+  readonly deviceId: number
+  /**
+   * False when the device's bindings answered and the card's capability is not
+   * among them (or a read failed): the answer is "absent", not "not yet known".
+   * Absent: the card was bound and is only waiting for its first state.
+   */
+  readonly bound?: boolean
+}
+
+/**
+ * What a connected card draws while it has nothing to draw: the hero frame is
+ * never an empty hole. Not yet known (the bindings are loading, or a bound slice
+ * has not pushed its first value) is a placeholder; an answer of nothing is an
+ * "unavailable" card with a short reason, so a missing state never reads as a
+ * missing device.
+ */
+export function CardStateShell({ deviceId, bound }: CardStateShellProps): ReactElement {
+  const t = useUiText()
+  const client = useTrpcClient()
+  const proxy = useDeviceProxy(client, deviceId)
+  const [waited, setWaited] = useState(false)
+  const waiting = proxy !== null && bound !== false
+  useEffect(() => {
+    if (!waiting) return undefined
+    const timer = setTimeout(() => setWaited(true), CARD_FIRST_PUSH_MS)
+    return () => clearTimeout(timer)
+  }, [waiting])
+  if (proxy === null || (waiting && !waited)) {
+    return (
+      <div className="w-full" data-testid="dc-state-loading" aria-busy="true">
+        <Skeleton className="h-72 w-full" />
+      </div>
+    )
+  }
+  return (
+    <div
+      className="w-full rounded-xl border border-border bg-surface"
+      data-testid="dc-state-unavailable"
+    >
+      <EmptyState
+        icon={AlertTriangle}
+        title={t('uiLibrary.deviceCard.unavailable.title', 'This device card is unavailable')}
+        description={
+          bound === false
+            ? t(
+                'uiLibrary.deviceCard.unavailable.unbound',
+                'The device does not report the state this card shows.',
+              )
+            : t(
+                'uiLibrary.deviceCard.unavailable.noState',
+                'The device has not reported its state yet.',
+              )
+        }
+      />
+    </div>
+  )
+}

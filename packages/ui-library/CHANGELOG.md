@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Generated hooks for the notification-own-history capability and notificationBuckets.receivedBy.
 
+### Changed
+
+- A connected device card with no state yet now keeps its hero frame: a placeholder while the state loads and an unavailable card with the reason when the device reports none
+
 ## [0.1.79] - 2026-12-18
 
 ### Changed

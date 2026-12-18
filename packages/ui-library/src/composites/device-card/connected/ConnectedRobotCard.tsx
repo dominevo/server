@@ -11,6 +11,7 @@ import { sinceText } from './since-text'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCall, reportedCommand } from './use-command-notice'
+import { CardStateShell } from './CardStateShell'
 
 const noop = (): void => undefined
 
@@ -38,7 +39,8 @@ export function ConnectedVacuumCard({
   const runCommand = useDeviceCommand()
   const cap = dev?.vacuumControl
   useAgeTick(display?.lastChangedAt)
-  if (cap === undefined || display === undefined) return null
+  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (display === undefined) return <CardStateShell deviceId={deviceId} />
   const report = { fail: card.fail, succeed: card.succeed }
   const send = reportedCommand(runCommand, report)
   const call = reportedCall(report)
@@ -95,7 +97,8 @@ export function ConnectedMowerCard({
   const runCommand = useDeviceCommand()
   const cap = dev?.lawnMowerControl
   useAgeTick(display?.lastChangedAt)
-  if (cap === undefined || display === undefined) return null
+  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (display === undefined) return <CardStateShell deviceId={deviceId} />
   const report = { fail: card.fail, succeed: card.succeed }
   const send = reportedCommand(runCommand, report)
   const call = reportedCall(report)

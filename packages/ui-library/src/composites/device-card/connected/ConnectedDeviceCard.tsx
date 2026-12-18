@@ -58,7 +58,10 @@ export function useConnectedCardKind(deviceId: number): ConnectedCardResolution 
   )
 }
 
-export type { ConnectedCardKind, ConnectedCardResolution } from './connected-card-kind'
+export type {
+  ConnectedCardKind,
+  ConnectedCardResolution,
+} from './connected-card-kind'
 export { connectedCardKindOf } from './connected-card-kind'
 
 export interface ConnectedDeviceCardProps extends ConnectedCardProps {

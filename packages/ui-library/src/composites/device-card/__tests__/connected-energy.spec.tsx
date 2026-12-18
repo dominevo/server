@@ -449,9 +449,9 @@ describe('the energy system card', () => {
     expect(screen.queryByTestId('dc-energy-today')).toBeNull()
   })
 
-  it('draws nothing before the cap answers', () => {
+  it('holds the hero frame, not the card before the cap answers', () => {
     const { container } = render(<ConnectedEnergyCard deviceId={1} />)
-    expect(container.innerHTML).toBe('')
+    expect(container.querySelector('[data-testid^="dc-state-"]')).not.toBeNull()
   })
 
   it('a linked heat pump replaces the system branch: its power, its day kWh and its COP', () => {

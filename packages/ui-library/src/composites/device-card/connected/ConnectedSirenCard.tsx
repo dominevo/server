@@ -16,6 +16,7 @@ import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
 import { useSwitchPower } from './use-switch-power'
+import { CardStateShell } from './CardStateShell'
 
 /** The siren's options are the camera's own; they change rarely. */
 const OPTIONS_STALE_MS = 5 * 60_000
@@ -53,7 +54,8 @@ export function ConnectedSirenCard({
     enabled: readsOptions,
     staleTime: OPTIONS_STALE_MS,
   })
-  if (siren === undefined && !power.bound) return null
+  if (siren === undefined && !power.bound)
+    return <CardStateShell deviceId={deviceId} bound={false} />
   // An unanswered siren is not silent: the card stays pending until a slice answers.
   const pending = siren === undefined ? power.on === undefined : sirenSlice === undefined
   if (pending) return <Skeleton className="h-72 w-full" data-testid="dc-card-pending" />

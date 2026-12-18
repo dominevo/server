@@ -240,9 +240,9 @@ describe('a heat pump', () => {
     expect(screen.queryByRole('radio', { name: 'High' })).toBeNull()
   })
 
-  it('draws nothing until the status has answered', () => {
+  it('holds the hero frame, not the card until the status has answered', () => {
     const { container } = render(<ConnectedHeatPumpCard deviceId={1} />)
-    expect(container.textContent).toBe('')
+    expect(container.querySelector('[data-testid^="dc-state-"]')).not.toBeNull()
   })
 })
 

@@ -5,6 +5,7 @@ import { useDeviceAdminLink } from '../../device-item/use-device-admin-link'
 import { GatewayCard, type GatewayFacts } from '../scenes/gateway/GatewayCard'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { useCardCommon } from './use-card-common'
+import { CardStateShell } from './CardStateShell'
 
 const fact = (metadata: Readonly<Record<string, unknown>> | null | undefined, key: string) => {
   const value = metadata?.[key]
@@ -38,7 +39,8 @@ export function ConnectedGatewayCard({
   const device = useDeviceManagerGetDevice({ deviceId })
   const adminLink = useDeviceAdminLink(client, deviceId)
   const reboot = useRebootReboot()
-  if (device.data === undefined || device.data === null) return null
+  if (device.data === undefined || device.data === null)
+    return <CardStateShell deviceId={deviceId} />
   return (
     <GatewayCard
       orientation={orientation}

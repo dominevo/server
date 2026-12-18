@@ -7,6 +7,7 @@ import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { sinceText } from './since-text'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
+import { CardStateShell } from './CardStateShell'
 
 /** A still image (`image`): its url and when it last changed. */
 export function ConnectedImageCard({
@@ -21,7 +22,7 @@ export function ConnectedImageCard({
   const card = useCardCommon({ deviceId, canActuate })
   const status = useDeviceStateSlice(dev?.image === undefined ? undefined : dev.state.image)
   useAgeTick(status?.lastUpdated)
-  if (status === undefined) return null
+  if (status === undefined) return <CardStateShell deviceId={deviceId} />
   return (
     <ImageCard
       orientation={orientation}

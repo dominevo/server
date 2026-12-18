@@ -14,6 +14,7 @@ import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { sinceText } from './since-text'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
+import { CardStateShell } from './CardStateShell'
 
 /**
  * A slice as a card may meet it. `vocabulary` is absent on a status written
@@ -71,7 +72,7 @@ export function ConnectedEventCard({
     dev?.eventEmitter === undefined ? undefined : dev.state.eventEmitter,
   )
   useAgeTick(status?.lastEvent?.timestamp)
-  if (status === undefined) return null
+  if (status === undefined) return <CardStateShell deviceId={deviceId} />
   return (
     <EventCard
       orientation={orientation}

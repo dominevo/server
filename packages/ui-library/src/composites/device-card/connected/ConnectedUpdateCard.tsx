@@ -7,6 +7,7 @@ import { UpdateCard } from '../scenes/update/UpdateCard'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
+import { CardStateShell } from './CardStateShell'
 
 /**
  * An update entity (`update`). The cap carries no progress, release notes or
@@ -25,7 +26,8 @@ export function ConnectedUpdateCard({
   const display = slice
   const runCommand = useDeviceCommand()
   const cap = dev?.update
-  if (cap === undefined || display === undefined) return null
+  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (display === undefined) return <CardStateShell deviceId={deviceId} />
   const send = reportedCommand(runCommand, card)
   return (
     <UpdateCard

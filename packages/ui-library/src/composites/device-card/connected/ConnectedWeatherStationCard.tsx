@@ -8,6 +8,7 @@ import { sinceText } from './since-text'
 import { PrimaryTrend } from './PrimaryTrend'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
+import { CardStateShell } from './CardStateShell'
 
 /** A physical weather station (`weather-station`): the outdoor readings. */
 export function ConnectedWeatherStationCard({
@@ -26,7 +27,7 @@ export function ConnectedWeatherStationCard({
       : dev.state.weatherStation,
   )
   useAgeTick(status?.lastFetchedAt)
-  if (status === undefined) return null
+  if (status === undefined) return <CardStateShell deviceId={deviceId} />
   return (
     <WeatherStationCard
       orientation={orientation}

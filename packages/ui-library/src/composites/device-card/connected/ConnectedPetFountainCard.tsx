@@ -11,6 +11,7 @@ import { sinceText } from './since-text'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
+import { CardStateShell } from './CardStateShell'
 
 const SECONDS_PER_MINUTE = 60
 
@@ -39,7 +40,8 @@ export function ConnectedPetFountainCard({
   )
   const cap = dev?.petFountain
   useAgeTick(display?.lastFetchedAt)
-  if (cap === undefined || display === undefined) return null
+  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (display === undefined) return <CardStateShell deviceId={deviceId} />
   const send = reportedCommand(runCommand, {
     fail: card.fail,
     succeed: card.succeed,

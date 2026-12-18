@@ -12,6 +12,7 @@ import { energyFlowsOf, energyTodayOf, withHeatPumpCop, withLinkedHeatPump } fro
 import { useCardCommon } from './use-card-common'
 import { useEnergyDay } from './use-energy-day'
 import { useHeatPumpLink, useLinkedHeatPump } from './use-heat-pump-link'
+import { CardStateShell } from './CardStateShell'
 
 /**
  * An energy system (`energy-system`): solar, grid, storage, house and heat
@@ -44,7 +45,8 @@ export function ConnectedEnergyCard({
     energyDayWindow(Date.now(), dayOffset),
   )
   const day = useEnergyDay(deviceId, dayOffset, t, linked === null ? undefined : linked.dayKwh)
-  if (dev?.energySystem === undefined || slice === undefined) return null
+  if (dev?.energySystem === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (slice === undefined) return <CardStateShell deviceId={deviceId} />
   const effective = linked === null ? slice : withLinkedHeatPump(slice, linked)
   const flows = energyFlowsOf(effective)
   const isToday = dayOffset === 0

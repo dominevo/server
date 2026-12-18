@@ -253,10 +253,10 @@ describe('a supply-fed washer', () => {
     await vi.waitFor(() => expect(hub.setState).toHaveBeenCalledWith({ on: false }))
   })
 
-  it('draws nothing until the running reading has answered', () => {
+  it('holds the hero frame, not the card until the running reading has answered', () => {
     hub.switchOn = null
     const { container } = render(<ConnectedApplianceCard deviceId={1} />)
-    expect(container.textContent).toBe('')
+    expect(container.querySelector('[data-testid^="dc-state-"]')).not.toBeNull()
   })
 
   it('a running state that has not reported is an empty —, never Stopped', () => {

@@ -10,6 +10,7 @@ import { sinceText } from './since-text'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCall } from './use-command-notice'
+import { CardStateShell } from './CardStateShell'
 
 /**
  * The cover card of a real device, drawn as its role (D1033). It takes a
@@ -29,7 +30,8 @@ export function ConnectedCoverCard({
   const slice = useDeviceStateSlice(dev?.cover === undefined ? undefined : dev.state.cover)
   const cap = dev?.cover
   useAgeTick(slice?.lastChangedAt)
-  if (cap === undefined || slice === undefined) return null
+  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (slice === undefined) return <CardStateShell deviceId={deviceId} />
   const send = reportedCall(card)
   const has = (feature: DeviceFeature): boolean => card.features.includes(feature)
   const setPosition = cap.setPosition

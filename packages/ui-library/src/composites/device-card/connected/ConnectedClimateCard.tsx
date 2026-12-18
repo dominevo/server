@@ -10,6 +10,7 @@ import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { PrimaryTrend } from './PrimaryTrend'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
+import { CardStateShell } from './CardStateShell'
 
 /**
  * The climate card of a real device: its `climate-control` slice, its
@@ -38,10 +39,10 @@ export function ConnectedClimateCard({
   const runCommand = useDeviceCommand()
   // A refused command says why on the card, like the shared mutations.
   const command = reportedCommand(runCommand, { fail, succeed })
-  if (dev === undefined || dev === null) return null
+  if (dev === undefined || dev === null) return <CardStateShell deviceId={deviceId} />
   const cap = dev.climateControl
   // A bound climate cap whose slice has not answered yet is not a valve-only device.
-  if (cap !== undefined && display === undefined) return null
+  if (cap !== undefined && display === undefined) return <CardStateShell deviceId={deviceId} />
 
   const modeLabel: Readonly<Record<HvacMode, string>> = {
     off: t('uiLibrary.deviceCard.off', 'Off'),

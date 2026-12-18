@@ -6,6 +6,7 @@ import type { CardOrientation } from '../shell/model'
 import { useCardCommon } from './use-card-common'
 import { usePowerCycle } from './use-power-cycle'
 import { useSwitchPower } from './use-switch-power'
+import { CardStateShell } from './CardStateShell'
 
 export interface ConnectedCardProps {
   readonly deviceId: number
@@ -31,7 +32,8 @@ export function ConnectedPlugCard({
   const power = useSwitchPower({ deviceId, card })
   const cycle = usePowerCycle({ deviceId, card })
   const role = useDeviceManagerGetDevice({ deviceId }).data?.role
-  if (!power.bound || power.on === undefined) return null
+  if (!power.bound) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (power.on === undefined) return <CardStateShell deviceId={deviceId} />
   return (
     <PlugCard
       orientation={orientation}

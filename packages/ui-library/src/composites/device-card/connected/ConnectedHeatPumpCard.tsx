@@ -11,6 +11,7 @@ import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { heatPumpCircuitView, heatPumpActivityOf, heatPumpSystemModes } from './heat-pump-model'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
+import { CardStateShell } from './CardStateShell'
 
 /** The pump's own electrical draw stands in when no power meter is bound. */
 function withPower(common: CardCommon, electricalW: number | null): CardCommon {
@@ -46,7 +47,8 @@ export function ConnectedHeatPumpCard({
   )
   const display = slice
   const runCommand = useDeviceCommand()
-  if (dev?.heatPumpStatus === undefined || display === undefined) return null
+  if (dev?.heatPumpStatus === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (display === undefined) return <CardStateShell deviceId={deviceId} />
   const control = dev.heatPumpControl
   const send = reportedCommand(runCommand, {
     fail: card.fail,

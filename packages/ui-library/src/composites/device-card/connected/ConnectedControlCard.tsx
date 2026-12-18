@@ -15,6 +15,7 @@ import { sinceText } from './since-text'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
+import { CardStateShell } from './CardStateShell'
 
 /**
  * A settable value (`control`). A number is shown and typed in the operator's
@@ -39,7 +40,8 @@ export function ConnectedControlCard({
   const runCommand = useDeviceCommand()
   const cap = dev?.control
   useAgeTick(display?.lastChangedAt)
-  if (cap === undefined || display === undefined) return null
+  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (display === undefined) return <CardStateShell deviceId={deviceId} />
   const send = reportedCommand(runCommand, card)
   const numeric = numericControlDisplay({
     quantity: controlQuantityOf(info?.sourceInfo?.quantity),

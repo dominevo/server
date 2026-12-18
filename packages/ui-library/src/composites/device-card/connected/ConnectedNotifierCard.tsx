@@ -7,6 +7,7 @@ import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { sinceText } from './since-text'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
+import { CardStateShell } from './CardStateShell'
 
 /** A notification destination (`notifier`); the test goes through `send`. */
 export function ConnectedNotifierCard({
@@ -22,7 +23,8 @@ export function ConnectedNotifierCard({
   const status = useDeviceStateSlice(dev?.notifier === undefined ? undefined : dev.state.notifier)
   const cap = dev?.notifier
   useAgeTick(status?.lastSentAt)
-  if (cap === undefined || status === undefined) return null
+  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (status === undefined) return <CardStateShell deviceId={deviceId} />
   return (
     <NotifierCard
       orientation={orientation}

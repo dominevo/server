@@ -12,6 +12,7 @@ import { WorkloadCard } from '../scenes/workload/WorkloadCard'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
+import { CardStateShell } from './CardStateShell'
 
 /**
  * A workload (`workload` cap): the state slice, the controls `getOptions`
@@ -42,7 +43,8 @@ export function ConnectedWorkloadCard({
   )
   const openDevice = useDeviceQuickDetailOpen()
   const cap = dev?.workload
-  if (cap === undefined || display === undefined) return null
+  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (display === undefined) return <CardStateShell deviceId={deviceId} />
   const send = reportedCommand(runCommand, {
     fail: card.fail,
     succeed: card.succeed,

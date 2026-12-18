@@ -16,6 +16,7 @@ import {
   waterHeaterModeOptions,
   waterHeaterOnMode,
 } from './water-heater-model'
+import { CardStateShell } from './CardStateShell'
 
 /**
  * A water heater (`water-heater`): target within its range, operation mode,
@@ -39,7 +40,8 @@ export function ConnectedWaterHeaterCard({
   const runCommand = useDeviceCommand()
   const cap = dev?.waterHeater
   useAgeTick(display?.lastChangedAt)
-  if (cap === undefined || display === undefined) return null
+  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (display === undefined) return <CardStateShell deviceId={deviceId} />
   const send = reportedCommand(runCommand, {
     fail: card.fail,
     succeed: card.succeed,

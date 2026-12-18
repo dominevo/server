@@ -12,6 +12,7 @@ import { lockDoorOpen, lockReadingOf } from './lock-model'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
+import { CardStateShell } from './CardStateShell'
 
 /**
  * A lock (`lock-control`): lock, unlock and — when the device declares
@@ -36,7 +37,8 @@ export function ConnectedLockCard({
   const runCommand = useDeviceCommand()
   const cap = dev?.lockControl
   useAgeTick(display?.lastChangedAt)
-  if (cap === undefined || display === undefined) return null
+  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (display === undefined) return <CardStateShell deviceId={deviceId} />
   const send = reportedCommand(runCommand, {
     fail: card.fail,
     succeed: card.succeed,

@@ -50,6 +50,7 @@ function feederPower(
 import { petFaultOf, petFeedInput, petFeederActivityOf } from './pet-model'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
+import { CardStateShell } from './CardStateShell'
 
 /** The portion the Feed button starts at when the feeder has not fed yet. */
 const DEFAULT_PORTION = 20
@@ -77,7 +78,8 @@ export function ConnectedPetFeederCard({
   // Feed is one-shot: a double tap must not feed twice (D1061).
   const feedShot = useOneShotCommand()
   const cap = dev?.petFeeder
-  if (cap === undefined || display === undefined) return null
+  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (display === undefined) return <CardStateShell deviceId={deviceId} />
   const send = reportedCommand(runCommand, {
     fail: card.fail,
     succeed: card.succeed,

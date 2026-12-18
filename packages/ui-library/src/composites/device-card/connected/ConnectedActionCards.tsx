@@ -10,6 +10,7 @@ import { sinceText } from './since-text'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
+import { CardStateShell } from './CardStateShell'
 
 /** A `button`: fire-only, so the card is a press and nothing else. */
 export function ConnectedButtonCard({
@@ -22,7 +23,7 @@ export function ConnectedButtonCard({
   const dev = useDeviceProxy(client, deviceId)
   const card = useCardCommon({ deviceId, canActuate })
   const cap = dev?.button
-  if (cap === undefined) return null
+  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
   return (
     <ButtonCard
       orientation={orientation}
@@ -61,7 +62,8 @@ export function ConnectedScriptCard({
   const runShot = useOneShotCommand()
   const cap = dev?.scriptRunner
   useAgeTick(display?.lastRunAt)
-  if (cap === undefined || display === undefined) return null
+  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (display === undefined) return <CardStateShell deviceId={deviceId} />
   const send = reportedCommand(runCommand, card)
   return (
     <ScriptCard
@@ -109,7 +111,8 @@ export function ConnectedAutomationCard({
   const runCommand = useDeviceCommand()
   const cap = dev?.automationControl
   useAgeTick(display?.lastTriggeredAt)
-  if (cap === undefined || display === undefined) return null
+  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (display === undefined) return <CardStateShell deviceId={deviceId} />
   const send = reportedCommand(runCommand, card)
   const has = (method: string): boolean => card.implements('automation-control', method)
   return (

@@ -12,6 +12,7 @@ import { useCardCommon } from './use-card-common'
 import { useMeasurementReadings } from './use-measurement-readings'
 import { reportedCall } from './use-command-notice'
 import { useSwitchPower } from './use-switch-power'
+import { CardStateShell } from './CardStateShell'
 
 const NO_PRESETS: readonly FanPreset[] = []
 
@@ -40,7 +41,8 @@ export function ConnectedFanCard({
   )
   const apply = useFanPresetsApplyPreset()
   const { readings, open: readingOpen } = useMeasurementReadings(deviceId)
-  if (!power.bound || power.on === undefined) return null
+  if (!power.bound) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (power.on === undefined) return <CardStateShell deviceId={deviceId} />
   const send = reportedCall(card)
   const cap = dev?.fanControl
   const slices = fanSliceModel({

@@ -16,6 +16,7 @@ import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
 import { useSwitchPower } from './use-switch-power'
+import { CardStateShell } from './CardStateShell'
 
 interface ProgramCatalogue {
   readonly getOptions?: (input?: unknown) => Promise<unknown>
@@ -89,7 +90,8 @@ export function ConnectedDishwasherCard({
   const runCommand = useDeviceCommand()
   const cap = dev?.dishwasher
   const catalog = useDishwasherProgramCatalog(deviceId, cap)
-  if (cap === undefined || display === undefined) return null
+  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (display === undefined) return <CardStateShell deviceId={deviceId} />
   const send = reportedCommand(runCommand, {
     fail: card.fail,
     succeed: card.succeed,

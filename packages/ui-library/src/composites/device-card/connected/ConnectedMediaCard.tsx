@@ -18,6 +18,7 @@ import { sinceText } from './since-text'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { presentCommand, reportedCall, reportedCommand } from './use-command-notice'
+import { CardStateShell } from './CardStateShell'
 
 /**
  * The media card of a real `media-player`: every control is drawn only when
@@ -41,7 +42,8 @@ export function ConnectedMediaCard({
   const runCommand = useDeviceCommand()
   const cap = dev?.mediaPlayer
   useAgeTick(display?.lastChangedAt)
-  if (cap === undefined || display === undefined) return null
+  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (display === undefined) return <CardStateShell deviceId={deviceId} />
   const report = { fail: card.fail, succeed: card.succeed }
   const send = reportedCommand(runCommand, report)
   const call = reportedCall(report)

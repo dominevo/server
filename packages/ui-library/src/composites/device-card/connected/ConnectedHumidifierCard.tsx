@@ -14,6 +14,7 @@ import {
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
+import { CardStateShell } from './CardStateShell'
 
 /**
  * A humidifier or dehumidifier (`humidifier`): power, target humidity within
@@ -36,7 +37,8 @@ export function ConnectedHumidifierCard({
   const runCommand = useDeviceCommand()
   const cap = dev?.humidifier
   useAgeTick(display?.lastChangedAt)
-  if (cap === undefined || display === undefined) return null
+  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
+  if (display === undefined) return <CardStateShell deviceId={deviceId} />
   const send = reportedCommand(runCommand, {
     fail: card.fail,
     succeed: card.succeed,
