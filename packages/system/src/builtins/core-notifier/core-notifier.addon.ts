@@ -11,28 +11,26 @@ import {
   type AddonInitResult,
   AlarmPanelStatusSchema,
   BaseAddon,
-  errMsg,
   breakGlassAdminFrom,
   buildNotificationTargetInstances,
+  errMsg,
   integrationInstancesCapability,
-  instanceSourceOverApi,
   listNotificationTargets,
   listNotificationTargetsFrom,
-  notificationTargetKindOf,
   NOTIFIER_GROUP_ADDON_ID,
   NotificationTargetStore,
   notificationGroupsCapability,
   notificationOutputCapability,
+  notificationTargetKindOf,
 } from '@dominevo/types'
-import { memberKindsSource } from './member-kinds-source.js'
 import { groupRecordKinds, groupTargetKind } from './group-descriptor.js'
 import { createGroupImageService } from './group-image.js'
-import { withGroupLook } from './group-look-instances.js'
 import { groupInstancesSpec, refuseNestedGroups, releaseImageOnDelete } from './group-instances.js'
+import { withGroupLook } from './group-look-instances.js'
 import { createGroupNotificationOutputProvider } from './group-notification-output.js'
-import { createNotificationGroupsProvider } from './group-posts-provider.js'
 import { groupPostRecordKinds } from './group-post-records.js'
 import { GroupPostStore } from './group-post-store.js'
+import { createNotificationGroupsProvider } from './group-posts-provider.js'
 import {
   GROUP_SEND_BURST,
   GROUP_SEND_REFILL_MS,
@@ -40,8 +38,9 @@ import {
   SENDER_SEND_BURST,
   SENDER_SEND_REFILL_MS,
 } from './group-send-limiter.js'
-import { MemberLedger } from './member-ledger.js'
 import { readMemberKinds } from './member-kinds.js'
+import { memberKindsSource } from './member-kinds-source.js'
+import { MemberLedger } from './member-ledger.js'
 
 export class CoreNotifierAddon extends BaseAddon {
   readonly id: string = NOTIFIER_GROUP_ADDON_ID
@@ -126,12 +125,16 @@ export class CoreNotifierAddon extends BaseAddon {
       logger,
     })
     const ownInstances = refuseNestedGroups(
-      buildNotificationTargetInstances(records, groupInstancesSpec({ mintId: () => randomUUID() }), {
-        logger,
-        breakGlassAdmin: breakGlassAdminFrom(api),
-        // Groups stay admin-only: a member is not checked against who owns it.
-        userScoped: false,
-      }),
+      buildNotificationTargetInstances(
+        records,
+        groupInstancesSpec({ mintId: () => randomUUID() }),
+        {
+          logger,
+          breakGlassAdmin: breakGlassAdminFrom(api),
+          // Groups stay admin-only: a member is not checked against who owns it.
+          userScoped: false,
+        },
+      ),
       async () => new Set((await store.list()).map((target) => target.id)),
     )
     const instances = releaseImageOnDelete(
