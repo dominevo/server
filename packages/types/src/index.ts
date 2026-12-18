@@ -718,6 +718,27 @@ export {
   PREFERENCES_NAMESPACE_PATTERN,
 } from './schemas/user-preferences.js'
 export {
+  WIDGETS_PREFERENCE_NAMESPACE,
+  WIDGET_VALUE_BATCH_MAX,
+  WIDGET_FAMILIES,
+  WIDGET_TEMPLATES,
+  WIDGET_TAPS,
+  WidgetBindingSchema,
+  WidgetDesignListSchema,
+  WidgetDesignSchema,
+  WidgetFamilySchema,
+  WidgetRangeEndSchema,
+  WidgetTapSchema,
+  WidgetTemplateSchema,
+  type WidgetBinding,
+  type WidgetDesign,
+  type WidgetDesignList,
+  type WidgetFamily,
+  type WidgetRangeEnd,
+  type WidgetTap,
+  type WidgetTemplate,
+} from './schemas/widget-design.js'
+export {
   type ApiCallable,
   ApiCallableSchema,
   type ApiCatalogEntry,

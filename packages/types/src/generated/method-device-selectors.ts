@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 726 methods carry a device reference, of which
- * 254 are on SYSTEM-scope caps.
+ * Coverage: 727 methods carry a device reference, of which
+ * 255 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -223,6 +223,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'deviceTiles.getCameraTiles': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceTiles.getDetail': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceTiles.getTiles': [{ name: "deviceIds", form: "array", optional: false }] as const,
+  'deviceTiles.readValues': [{ name: "items", form: "object-array", optional: false, itemField: "deviceId" }] as const,
   'deviceTiles.run': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceTiles.runControl': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceTransitions.getTransition': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -864,6 +865,7 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "deviceTiles.getCameraTiles",
   "deviceTiles.getDetail",
   "deviceTiles.getTiles",
+  "deviceTiles.readValues",
   "deviceTiles.run",
   "deviceTiles.runControl",
   "faceGallery.getFaceByTrack",

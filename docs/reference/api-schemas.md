@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1498 shared schemas.**
+**1501 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -8049,6 +8049,23 @@ Enum: `"SNOOZE" \| "POSTPONE" \| "DELETE" \| "MARK_AS_READ" \| "OPEN_NOTIFICATIO
 ### `ReadSegmentBytesResultSchema`
 
 - `data`: `<custom>`
+
+### `ReadValueItemSchema`
+
+- `deviceId`: `number`
+- `cap?`: `string`
+- `path?`: `string`
+
+### `ReadValueReasonSchema`
+
+Enum: `"not-visible" \| "no-binding" \| "no-value" \| "read-failed"`
+
+### `ReadValueResultSchema`
+
+- `value`: `number \| string \| boolean \| null`
+- `quantity`: `"temperature" \| "pressure" \| "speed" \| "precipitation" \| "precipitation-rate" \| "length" \| "area" \| "illuminance" \| "irradiance" \| "power" \| "energy" \| "voltage" \| "current" \| "apparent-power" \| "humidity" \| "percentage" \| "concentration-volume" \| "concentration-mass" \| "concentration-ppb" \| "volume" \| "price-per-volume" \| "duration" \| "duration-ms" \| "information" \| "sound-level" \| "signal-level" \| "signal-ratio" \| "frequency" \| "colour-temperature" \| "angle" \| "bitrate" \| "rate" \| "mass" \| "index" \| "ratio" \| "count" \| "none" \| "device" \| null`
+- `display`: `{ unit: string; precision: number \| null } \| null`
+- `reason?`: `ReadValueReasonSchema`
 
 ### `ReadWindowBytesResultSchema`
 

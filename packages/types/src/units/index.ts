@@ -26,6 +26,8 @@ export {
   readingMeta,
 } from './quantity.js'
 export type { DisplayPreference, ReadingMeta, ReadingQuantity } from './quantity.js'
+export { resolveReadingDisplay } from './resolve-display.js'
+export type { ReadingDisplay, ReadingDisplayInput } from './resolve-display.js'
 export { baseUnitForQuantity, unitsForQuantity } from './quantity-units.js'
 export {
   QuantityUnitError,

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Every signed-in person, and every credential minted for one, can read their own notification history, including what was sent to a group or bucket they belong to (notificationOwnHistory.getOwnHistory, moved out of notificationRules).
+- WidgetDesign schema (v1) and the viewer.widgets account namespace value for native widgets; resolveReadingDisplay, the one unit and precision rule of a reading
 
 ## [0.1.111] - 2026-12-18
 

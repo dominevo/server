@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1835 of 1851 methods.
+ * Coverage: 1836 of 1852 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -509,6 +509,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceTiles.getDetail": "The whole hero of one device — facts, badges, every row and its controls — for a detail screen of a small surface. Same visibility and view-only rules as getTiles.",
   "deviceTiles.getTiles": "The tiles of many devices in one call, in request order.",
   "deviceTiles.listSections": "The cameras, the other devices and the rooms the caller may see, as ids.",
+  "deviceTiles.readValues": "The values a widget binds, in one call: per item the number, text or flag in the base unit of its quantity, and the unit and precision to show it in (the device's display setting, else its role's defaults, else the metric default). Same visibility as getTiles.",
   "deviceTiles.run": "Run one action of a tile as the caller. deviceId is the tile's authority.",
   "deviceTiles.runControl": "Run one control of a device's DETAIL (getDetail) as the caller: same guards, same refusals as run. A toggle takes on / off, a slider or number a number, a picker or text a string.",
   "deviceTransitions.getStatus": "The status of the device transitions tracker.",

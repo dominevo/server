@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A connected device card with no state yet now keeps its hero frame: a placeholder while the state loads and an unavailable card with the reason when the device reports none
+- resolveSensorDisplay takes its unit and precision from the shared resolveReadingDisplay rule (no change in output)
 
 ## [0.1.79] - 2026-12-18
 

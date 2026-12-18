@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Watch thumbnails load again, and the watch lists its rooms: rooms now come from the areas.
 - Every signed-in person, and every credential minted for one, can read their own notification history, including what was sent to a group or bucket they belong to (notificationOwnHistory.getOwnHistory, moved out of notificationRules).
+- A paired phone or watch can read the values a widget shows (value, quantity and the unit and precision to draw it in) for the devices its owner can see, in one call
 
 ## [0.1.176] - 2026-12-18
 

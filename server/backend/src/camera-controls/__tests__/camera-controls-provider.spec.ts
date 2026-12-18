@@ -190,6 +190,8 @@ function world(
       if (deviceId === SIREN) return { siren: { active: false } }
       return { switch: { on: false } }
     },
+    getDeviceStatusAggregateBatch: async () => ({}),
+    getWireableFields: async () => ({ caps: [] }),
   }
   const links: Record<number, readonly string[]> = {
     [CAMERA]: ['a-light'],

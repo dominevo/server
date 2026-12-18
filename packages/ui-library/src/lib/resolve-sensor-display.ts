@@ -6,11 +6,8 @@
 import type { DeviceDisplayOverride, ReadingQuantity, RoleDisplayDefault } from '@dominevo/types'
 import {
   DEFAULT_DISPLAY_PREFERENCE,
-  baseUnitOf,
-  canConvertUnit,
-  displayUnitFor,
   formatReading,
-  normalizeUnit,
+  resolveReadingDisplay,
   tryConvertUnit,
   type DisplayPreference,
 } from '@dominevo/types'
@@ -49,44 +46,24 @@ export interface ResolvedSensorDisplay {
   readonly format: (raw: number) => { readonly text: string; readonly unit: string }
 }
 
-function canonUnit(raw: string | undefined): string | undefined {
-  if (raw === undefined) return undefined
-  return normalizeUnit(raw) ?? raw
-}
-
-function concreteQuantity(input: SensorDisplayInput): ReadingQuantity | undefined {
-  if (input.quantity === undefined) return undefined
-  if (input.quantity === 'device') {
-    const chosen = input.deviceQuantity
-    if (chosen === undefined || chosen === 'device') return undefined
-    return chosen
-  }
-  return input.quantity
-}
-
 export function resolveSensorDisplay(input: SensorDisplayInput): ResolvedSensorDisplay {
-  const perCap = input.capName !== undefined ? input.display?.perCap?.[input.capName] : undefined
-  const precision =
-    perCap?.precision ??
-    input.display?.precision ??
-    input.roleDefault?.precision ??
-    input.declarationPrecision
-
-  const quantity = concreteQuantity(input)
   const preference =
     input.preference ??
     (input.unitPreferences === undefined
       ? DEFAULT_DISPLAY_PREFERENCE
-      : preferenceForQuantity(input.unitPreferences, quantity))
-  const base = quantity === undefined ? undefined : baseUnitOf(quantity)
-  const preferred = quantity === undefined ? undefined : displayUnitFor(quantity, preference)
-  const overrideUnit = canonUnit(perCap?.unit ?? input.display?.unit ?? input.roleDefault?.unit)
-  const overrideOk =
-    overrideUnit !== undefined &&
-    base !== undefined &&
-    overrideUnit !== base &&
-    canConvertUnit(base, overrideUnit)
-  const unit = overrideOk ? overrideUnit : (preferred ?? '')
+      : preferenceForQuantity(
+          input.unitPreferences,
+          input.quantity === 'device' ? input.deviceQuantity : input.quantity,
+        ))
+  const { quantity, base, unit, precision, overrideOk } = resolveReadingDisplay({
+    display: input.display,
+    capName: input.capName,
+    roleDefault: input.roleDefault,
+    quantity: input.quantity,
+    deviceQuantity: input.deviceQuantity,
+    declarationPrecision: input.declarationPrecision,
+    preference,
+  })
 
   const scales = quantity === 'duration' || quantity === 'information' || quantity === 'duration-ms'
 

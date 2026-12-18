@@ -45,6 +45,7 @@ import {
   type TileRunResult,
   type TileSections,
 } from '@dominevo/types'
+import { readValues as readWidgetValues } from './read-values.js'
 import { isShownInNotification, quickFamilyOf } from '../camera-controls/quick-control.js'
 import {
   actionErrorCode,
@@ -60,7 +61,10 @@ import {
 } from '../camera-controls/linked-set.js'
 
 /** The slice of `hero-layout` this provider calls. */
-export type HeroTilesPort = Pick<IHeroLayoutProvider, 'getTiles' | 'getDetail' | 'resolveTileCall' | 'resolveControlCall'>
+export type HeroTilesPort = Pick<
+  IHeroLayoutProvider,
+  'getTiles' | 'getDetail' | 'resolveTileCall' | 'resolveControlCall'
+>
 
 export interface DeviceTilesDeps extends LinkedSetDeps {
   /** Resolved per call; `null` = not there (a refusal, never an empty list). */
@@ -273,6 +277,28 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     const revision = revisionOf(input.locale ?? DEFAULT_LOCALE, tiles)
     if (input.ifChangedSince === revision) return { unchanged: true }
     return { unchanged: false, tiles, revision }
+  }
+
+  const readValues: IDeviceTilesProvider['readValues'] = async (input) => {
+    const { userId } = input.caller
+    let subject: LinkedSubject
+    try {
+      subject = await requireSubject(userId)
+    } catch (err) {
+      deps.logger.warn('device value read refused — the subject could not be read', {
+        meta: { userId, error: errorText(err) },
+      })
+      throw new Error(UNAVAILABLE)
+    }
+    const items = await readWidgetValues(
+      {
+        deviceManager: deviceManager(),
+        mayView: (deviceId) => mayView(subject, userId, deviceId),
+        logger: deps.logger,
+      },
+      input.items,
+    )
+    return { items }
   }
 
   const getDetail: IDeviceTilesProvider['getDetail'] = async (input) => {
@@ -671,7 +697,11 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     )
   }
 
-  const runDevice = (authority: number, targetId: number, input: RunInput): Promise<TileRunResult> =>
+  const runDevice = (
+    authority: number,
+    targetId: number,
+    input: RunInput,
+  ): Promise<TileRunResult> =>
     runResolved(authority, targetId, input, input.action, () =>
       hero().resolveTileCall({
         deviceId: targetId,
@@ -696,5 +726,5 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       ? runAction(input.deviceId, input.ref.actionId, input)
       : runDevice(input.deviceId, input.ref.deviceId, input)
 
-  return { getTiles, getDetail, getCameraTiles, listSections, run, runControl }
+  return { getTiles, readValues, getDetail, getCameraTiles, listSections, run, runControl }
 }

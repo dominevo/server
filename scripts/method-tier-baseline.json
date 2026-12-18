@@ -468,6 +468,7 @@
   "deviceTiles.getDetail": "protected",
   "deviceTiles.getTiles": "protected",
   "deviceTiles.listSections": "protected",
+  "deviceTiles.readValues": "protected",
   "deviceTiles.run": "protected",
   "deviceTiles.runControl": "protected",
   "deviceTransitions.getStatus": "admin",

@@ -32,13 +32,14 @@ const HIDDEN = 32
 const STRANGER = 40
 const OWNED_BY_OTHER = 34
 const SENSOR = 35
+const THERMOSTAT = 36
 const CALLER: CapCaller = { userId: 'u-alice', isAdmin: false }
 const PHONE: CapCaller = { ...CALLER, deviceBinding: 7 }
 
 // A person's grants decide alone (D1130): a covered device is seen and run.
 const SCOPE: UserScope = {
   type: 'grants',
-  items: [LOCK, SWITCH, STRANGER, SENSOR, CAMERA].map((deviceId) => ({
+  items: [LOCK, SWITCH, STRANGER, SENSOR, THERMOSTAT, CAMERA].map((deviceId) => ({
     kind: 'device' as const,
     deviceId,
   })),
@@ -110,6 +111,10 @@ function world(opts: Opts = {}) {
     scopes: undefined as UserScope[] | undefined,
     actionName: 'Lights',
     stamp: 5,
+    /** The status each device answers per cap; absent = the cap answered nothing (`null`). */
+    status: {} as Record<number, Record<string, unknown>>,
+    statusThrows: false,
+    roleDefaults: {} as Record<string, { unit?: string; precision?: number }>,
   }
   let clock = 1000
   const logs: { message: string; tags: unknown }[] = []
@@ -119,7 +124,13 @@ function world(opts: Opts = {}) {
     [HIDDEN]: { features: [], disabled: false, type: 'switch', display: { hidden: true } },
     [STRANGER]: { features: [], disabled: false, type: 'switch' },
     [OWNED_BY_OTHER]: { features: [], disabled: false, type: 'switch' },
-    [SENSOR]: { features: [], disabled: false, type: 'sensor' },
+    [THERMOSTAT]: { features: [], disabled: false, type: 'sensor', role: 'thermostat' },
+    [SENSOR]: {
+      features: [],
+      disabled: false,
+      type: 'sensor',
+      display: { unit: '°F', precision: 1 },
+    },
   }
   const bound: Record<number, string[]> = {
     [LOCK]: ['lock-control'],
@@ -127,7 +138,8 @@ function world(opts: Opts = {}) {
     [HIDDEN]: ['switch'],
     [STRANGER]: ['switch'],
     [OWNED_BY_OTHER]: ['switch'],
-    [SENSOR]: ['battery'],
+    [SENSOR]: ['battery', 'numeric-sensor'],
+    [THERMOSTAT]: ['numeric-sensor'],
   }
   const link = (id: number, name: string): LinkedDevice => ({
     deviceId: id,
@@ -149,7 +161,7 @@ function world(opts: Opts = {}) {
           : [link(STRANGER, 'Elsewhere')],
     }),
     getDevice: async ({ deviceId }) => infos[deviceId] ?? null,
-    getRoleDisplayDefaults: async () => ({ defaults: {} }),
+    getRoleDisplayDefaults: async () => ({ defaults: state.roleDefaults }),
     getBindings: async ({ deviceId }) => ({
       entries: (bound[deviceId] ?? []).map((capName) => ({ capName })),
     }),
@@ -159,6 +171,24 @@ function world(opts: Opts = {}) {
         entries: (bound[deviceId] ?? []).map((capName) => ({ capName })),
       })),
     getDeviceStatusAggregate: async () => ({}),
+    getDeviceStatusAggregateBatch: async ({ deviceIds, caps }) => {
+      if (state.statusThrows) throw new Error('offline')
+      return Object.fromEntries(
+        deviceIds.map((id) => [
+          String(id),
+          Object.fromEntries(caps.map((cap) => [cap, state.status[id]?.[cap] ?? null])),
+        ]),
+      )
+    },
+    getWireableFields: async () => ({
+      caps: [
+        { cap: 'battery', fields: [{ path: 'level', quantity: 'percentage' as const }] },
+        {
+          cap: 'numeric-sensor',
+          fields: [{ path: 'value', quantity: 'temperature' as const }, { path: 'label' }],
+        },
+      ],
+    }),
   }
   const deviceList: DeviceListPort = {
     listAreas: async () => [
@@ -481,7 +511,9 @@ describe('getDetail', () => {
     if (r.unchanged) throw new Error('expected a detail')
     expect(r.detail?.tile.authority).toBe(LOCK)
     expect(r.detail?.tile.primary?.id).toBe('unlock')
-    expect(await provider.getDetail({ deviceId: LOCK, ifChangedSince: r.revision, caller: CALLER })).toEqual({
+    expect(
+      await provider.getDetail({ deviceId: LOCK, ifChangedSince: r.revision, caller: CALLER }),
+    ).toEqual({
       unchanged: true,
     })
   })
@@ -551,7 +583,9 @@ describe('runControl — a detail control', () => {
 
   it('a control the model does not offer is stale and nothing runs', async () => {
     const { provider, ran } = world()
-    expect(await provider.runControl({ deviceId: LOCK, controlId: 'ghost', caller: CALLER })).toEqual({
+    expect(
+      await provider.runControl({ deviceId: LOCK, controlId: 'ghost', caller: CALLER }),
+    ).toEqual({
       status: 'refused',
       reason: 'stale',
     })
@@ -574,7 +608,11 @@ describe('runControl — a detail control', () => {
   it('the same guards as run: a device the caller cannot see, view-only, a locked phone', async () => {
     const hidden = world()
     expect(
-      await hidden.provider.runControl({ deviceId: OWNED_BY_OTHER, controlId: 'lock.key', caller: CALLER }),
+      await hidden.provider.runControl({
+        deviceId: OWNED_BY_OTHER,
+        controlId: 'lock.key',
+        caller: CALLER,
+      }),
     ).toEqual({ status: 'refused', reason: 'no-access' })
     const viewOnly = world({ subject: { isAdmin: false, scopes: [...VIEW_ONLY] } })
     expect(await viewOnly.provider.runControl({ ...key, caller: CALLER })).toEqual({
@@ -586,7 +624,9 @@ describe('runControl — a detail control', () => {
       status: 'refused',
       reason: 'phone-locked',
     })
-    expect(await phone.provider.runControl({ ...key, unlocked: true, caller: PHONE })).toMatchObject({
+    expect(
+      await phone.provider.runControl({ ...key, unlocked: true, caller: PHONE }),
+    ).toMatchObject({
       status: 'ok',
     })
     expect([...hidden.ran, ...viewOnly.ran]).toEqual([])
@@ -766,5 +806,100 @@ describe('the notification default of a tile', () => {
     expect(tileShownByDefault(lock)).toBe(true)
     expect(tileShownByDefault(sensor)).toBe(false)
     expect(tileShownByDefault(ownSwitch)).toBe(false)
+  })
+})
+
+describe('readValues', () => {
+  const read = (
+    provider: ReturnType<typeof world>['provider'],
+    items: { deviceId: number; cap?: string; path?: string }[],
+    caller: CapCaller = CALLER,
+  ) => provider.readValues({ items, caller })
+
+  it('answers the base-unit value with the quantity and the device display override', async () => {
+    const { provider, state } = world()
+    state.status[SENSOR] = {
+      battery: { level: 57 },
+      'numeric-sensor': { value: 21.5, label: 'Hall' },
+    }
+    const r = await read(provider, [
+      { deviceId: SENSOR, cap: 'battery', path: 'level' },
+      { deviceId: SENSOR, cap: 'numeric-sensor', path: 'value' },
+      { deviceId: SENSOR, cap: 'numeric-sensor', path: 'label' },
+    ])
+    expect(r.items).toEqual([
+      // No override unit can convert a percentage: the base unit shows.
+      { value: 57, quantity: 'percentage', display: { unit: '%', precision: 1 } },
+      // The operator's °F override wins over the metric default; the value stays in °C.
+      { value: 21.5, quantity: 'temperature', display: { unit: '°F', precision: 1 } },
+      { value: 'Hall', quantity: null, display: null },
+    ])
+  })
+
+  it('falls back to the role defaults, then to the metric default', async () => {
+    const { provider, state } = world()
+    state.status[THERMOSTAT] = { 'numeric-sensor': { value: 20 } }
+    const item = [{ deviceId: THERMOSTAT, cap: 'numeric-sensor', path: 'value' }]
+    expect((await read(provider, item)).items[0]?.display).toEqual({ unit: '°C', precision: null })
+    state.roleDefaults['thermostat'] = { unit: '°F', precision: 2 }
+    expect((await read(provider, item)).items[0]).toEqual({
+      value: 20,
+      quantity: 'temperature',
+      display: { unit: '°F', precision: 2 },
+    })
+  })
+
+  it('a device that may not be seen reads as not-visible, same as an unknown one', async () => {
+    const { provider, state } = world()
+    state.status[OWNED_BY_OTHER] = { switch: { on: true } }
+    const r = await read(provider, [
+      { deviceId: OWNED_BY_OTHER, cap: 'switch', path: 'on' },
+      { deviceId: 9999, cap: 'switch', path: 'on' },
+    ])
+    expect(r.items.map((i) => [i.value, i.reason])).toEqual([
+      [null, 'not-visible'],
+      [null, 'not-visible'],
+    ])
+  })
+
+  it('never answers 0 for what it could not read: each cause has its own reason', async () => {
+    const { provider, state } = world()
+    state.status[SENSOR] = { battery: { level: 'n/a-object' } }
+    const r = await read(provider, [
+      { deviceId: SENSOR },
+      { deviceId: SENSOR, cap: 'lock-control', path: 'state' },
+      { deviceId: SENSOR, cap: 'battery', path: 'missing' },
+      { deviceId: SENSOR, cap: 'numeric-sensor', path: 'value' },
+    ])
+    expect(r.items.map((i) => [i.value, i.reason])).toEqual([
+      [null, 'no-binding'],
+      [null, 'no-binding'],
+      [null, 'no-value'],
+      [null, 'read-failed'],
+    ])
+    state.statusThrows = true
+    const failed = await read(provider, [{ deviceId: SENSOR, cap: 'battery', path: 'level' }])
+    expect(failed.items[0]).toEqual({
+      value: null,
+      quantity: null,
+      display: null,
+      reason: 'read-failed',
+    })
+  })
+
+  it('a non-admin without view on the device is refused', async () => {
+    const lonely = world({ subject: { isAdmin: false, scopes: [] } })
+    lonely.state.status[SENSOR] = { battery: { level: 5 } }
+    expect(
+      (await read(lonely.provider, [{ deviceId: SENSOR, cap: 'battery', path: 'level' }])).items[0]
+        ?.reason,
+    ).toBe('not-visible')
+  })
+
+  it('a subject that is not an enabled user is refused, never an empty list', async () => {
+    const { provider } = world({ subject: null })
+    await expect(
+      read(provider, [{ deviceId: SENSOR, cap: 'battery', path: 'level' }]),
+    ).rejects.toThrow()
   })
 })

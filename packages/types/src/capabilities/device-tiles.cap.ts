@@ -2,6 +2,8 @@ import { DeviceDetailSchema } from '../device/tile/detail-schema.js'
 import { z } from 'zod'
 import { IconKeySchema } from '../device/icon-catalog.js'
 import { LocaleSchema } from '../i18n/locales.js'
+import { ReadingQuantitySchema } from '../units/quantity.js'
+import { WIDGET_VALUE_BATCH_MAX } from '../schemas/widget-design.js'
 import { DeviceTileSchema, TileRefSchema } from '../device/tile/tile-schema.js'
 import { TileActionIdSchema, TileValueActionIdSchema } from '../device/tile/tile-vocabulary.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
@@ -116,6 +118,37 @@ export const TileRunResultSchema = z.discriminatedUnion('status', [
 ])
 export type TileRunResult = z.infer<typeof TileRunResultSchema>
 
+/** One value a widget reads: a device, optionally one field (`cap` + `path`) of it. */
+export const ReadValueItemSchema = z.object({
+  deviceId: DeviceIdSchema,
+  cap: z.string().min(1).optional(),
+  path: z.string().min(1).optional(),
+})
+export type ReadValueItem = z.infer<typeof ReadValueItemSchema>
+
+/** Why an item has no value. `null` + a reason, never `0` (D393). */
+export const ReadValueReasonSchema = z.enum([
+  /** Unknown to the hub or not visible to the caller: one answer, no oracle on which ids exist. */
+  'not-visible',
+  /** The device has no such cap, or the item names no cap / path. */
+  'no-binding',
+  /** The field holds no value now (absent, or not a number, text or flag). */
+  'no-value',
+  /** The read itself failed. */
+  'read-failed',
+])
+export type ReadValueReason = z.infer<typeof ReadValueReasonSchema>
+
+export const ReadValueResultSchema = z.object({
+  /** In the quantity's BASE unit; `null` = no value (see `reason`). */
+  value: z.union([z.number(), z.string(), z.boolean()]).nullable(),
+  quantity: ReadingQuantitySchema.nullable(),
+  /** The unit (`''` = none) and precision (`null` = auto) to draw `value` in; `null` when unread. */
+  display: z.object({ unit: z.string(), precision: z.number().int().nullable() }).nullable(),
+  reason: ReadValueReasonSchema.optional(),
+})
+export type ReadValueResult = z.infer<typeof ReadValueResultSchema>
+
 const localeField = LocaleSchema.optional()
 
 export const deviceTilesCapability = {
@@ -131,6 +164,16 @@ export const deviceTilesCapability = {
         locale: localeField,
       }),
       DeviceTilesBatchResultSchema,
+      { role: 'baseline', auth: 'protected', kind: 'query', caller: 'required' },
+    ),
+    /**
+     * The values a widget binds, in one call: per item the number, text or flag in the base unit
+     * of its quantity, and the unit and precision to show it in (the device's display setting,
+     * else its role's defaults, else the metric default). Same visibility as `getTiles`.
+     */
+    readValues: method(
+      z.object({ items: z.array(ReadValueItemSchema).max(WIDGET_VALUE_BATCH_MAX) }),
+      z.object({ items: z.array(ReadValueResultSchema) }),
       { role: 'baseline', auth: 'protected', kind: 'query', caller: 'required' },
     ),
     /**

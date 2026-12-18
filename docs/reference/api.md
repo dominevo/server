@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**251 capabilities · 1851 methods.**
+**251 capabilities · 1852 methods.**
 
 ## Method index
 
@@ -513,6 +513,7 @@
 | `deviceStateRefresh.resubscribe` | mutation | admin | device-state-refresh |
 | `deviceStatus.getStatus` | query | protected | device-status (auto) |
 | `deviceTiles.getTiles` | query | protected | device-tiles |
+| `deviceTiles.readValues` | query | protected | device-tiles |
 | `deviceTiles.getDetail` | query | protected | device-tiles |
 | `deviceTiles.getCameraTiles` | query | protected | device-tiles |
 | `deviceTiles.listSections` | query | protected | device-tiles |
@@ -3148,7 +3149,7 @@
 
 ### `device-tiles` → `deviceTiles.*`
 
-- **Source:** `packages/types/src/capabilities/device-tiles.cap.ts:121`
+- **Source:** `packages/types/src/capabilities/device-tiles.cap.ts:154`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceTilesProvider`
@@ -3156,6 +3157,7 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | getTiles | `deviceTiles.getTiles` | query | protected | `{ deviceIds: number[]; ifChangedSince?: string; locale?: "en" \| "it" }` | `DeviceTilesBatchResultSchema` |
+| readValues | `deviceTiles.readValues` | query | protected | `{ items: ReadValueItemSchema[] }` | `{ items: ReadValueResultSchema[] }` |
 | getDetail | `deviceTiles.getDetail` | query | protected | `{ deviceId: number; ifChangedSince?: string; locale?: "en" \| "it" }` | `{ unchanged: false; detail: { tile: { v: 1; ref: { kind: "device"; deviceId: number } \| { kind: "action"; actionId: string }; authority: number; kind: "light" \| "switch" \| "fan" \| "heater" \| "siren" \| "lock" \| "cover" \| "valve" \| "climate" \| "alarm" \| "action" \| "vacuum" \| "mower" \| "media" \| "sensor-binary" \| "sensor-measurement" \| "camera" \| "generic"; role: string; state: string; tone: "success" \| "warning" \| "danger" \| "primary" \| "info" \| "muted"; animation: "none" \| "pulse" \| "spin"; glyph: "light.light" \| "switch.plug" \| "fan.fan" \| "heater.heater" \| "siren.siren" \| "lock.lock" \| "cover.shutter" \| "cover.blind" \| "cover.curtain" \| "cover.awning" \| "cover.window" \| "cover.garage" \| "cover.gate" \| "cover.door" \| "valve.valve" \| "climate.climate" \| "alarm.alarm" \| "action.button" \| "action.scene" \| "action.script" \| "vacuum.vacuum" \| "mower.mower" \| "media.media" \| "sensor-binary.leak" \| "sensor-binary.smoke" \| "sensor-binary.contact" \| "sensor-binary.motion" \| "sensor-measurement.temperature" \| "camera.camera" \| "generic.generic"; icon: <custom>; iconOverridden: boolean; name: string; stateText: { key: string; params: Record<string, string>; text: string }; value: { key: string; params: Record<string, string>; text: string } \| null; stateAssumed: boolean; primary: { id: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot"; label: {…}; confirm: "unlock" \| "disarm" \| "garage-open" \| null; needsInput: boolean; local: boolean } \| null; primaryGated: boolean; secondary: ({ type: "level"; value: number \| null; step: number } \| { type: "speed"; value: number \| null; steps: number \| null } \| { type: "position"; value: number \| null; canStop: boolean } \| { type: "setpoint"; value: number \| null; unit: "°C" \| "°F"; min: number; max: number; step: number } \| { type: "modes"; current: string \| null; options: {…}[] })[]; guarded: boolean; talk: boolean; notification?: { shown: boolean; byDefault: boolean }; at: number }; facts: ({ id: string; icon: <custom> \| null; text: { key: string; params: Record<string, string>; text: string }; tone: "success" \| "warning" \| "danger" \| "primary" \| "info" \| "muted" })[]; badges: ({ id: string; icon: <custom>; tone: "success" \| "warning" \| "danger" \| "primary" \| "info" \| "muted"; value: number \| null; label: { key: string; params: Record<string, string>; text: string } })[]; rows: ({ id: string; icon: <custom>; label: { key: string; params: Record<string, string>; text: string } \| null; status: { key: string; params: Record<string, string>; text: string } \| null; pills: ({ icon: <custom> \| null; text: {…}; tone: "success" \| "warning" \| "danger" \| "primary" \| "info" \| "muted" })[]; controls: ({ kind: "action"; id: string; label: {…}; icon: <custom>; emphasis: "primary" \| "normal"; confirm: string \| null } \| { kind: "toggle"; id: string; label: {…}; on: boolean \| null } \| { kind: "slider"; id: string; label: {…}; value: number \| null; min: number; max: number; step: number; unit: string } \| { kind: "picker"; id: string; label: {…}; current: string \| null; options: {…}[] } \| { kind: "number"; id: string; label: {…}; value: number \| null; step: number \| null; unit: string } \| { kind: "text"; id: string; label: {…}; value: string \| null })[] })[] } \| null; revision: string } \| { unchanged: true }` |
 | getCameraTiles | `deviceTiles.getCameraTiles` | query | protected | `{ deviceId: number; includeHidden?: boolean; ifChangedSince?: string; locale?: "en" \| "it" }` | `DeviceTilesResultSchema` |
 | listSections | `deviceTiles.listSections` | query | protected | `{}` | `TileSectionsSchema` |

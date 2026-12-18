@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1851 method paths across 251 capabilities.
+ * Coverage: 1852 method paths across 251 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -527,6 +527,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceTiles.getDetail': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'deviceTiles.getTiles': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'deviceTiles.listSections': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'deviceTiles.readValues': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'deviceTiles.run': { capName: "device-tiles", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'deviceTiles.runControl': { capName: "device-tiles", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'deviceTransitions.getStatus': { capName: "device-transitions", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,

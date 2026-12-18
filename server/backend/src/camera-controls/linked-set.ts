@@ -14,7 +14,10 @@ import {
   normalizeTokenScopes,
   type CameraControlNotification,
   type CapCaller,
+  type DeviceDisplayOverride,
   type IScopedLogger,
+  type ReadingQuantity,
+  type RoleDisplayDefault,
   type IUserManagementProvider,
   type LinkedDevice,
   type Area,
@@ -45,7 +48,9 @@ export interface ShownDeviceInfo {
   readonly disabled: boolean
   /** The `DeviceType`: the last step of the icon. */
   readonly type: string
-  readonly display?: { readonly hidden?: boolean; readonly icon?: string } | undefined
+  readonly display?: DeviceDisplayOverride | undefined
+  /** What the provider stored once at adopt: the quantity of a `device`-quantity reading. */
+  readonly sourceInfo?: { readonly quantity?: ReadingQuantity | undefined } | undefined
   /** The device tree parent: a camera's own accessories are its children. */
   readonly parentDeviceId?: number | null | undefined
   /** The semantic `DeviceRole` of an accessory, when its provider set one. */
@@ -60,7 +65,7 @@ export interface DeviceManagerPort {
   getDevice(input: { deviceId: number }): Promise<ShownDeviceInfo | null>
   /** The operator's per-role display defaults: the icon level the admin's rows read too. */
   getRoleDisplayDefaults(input: Record<string, never>): Promise<{
-    readonly defaults: Readonly<Record<string, { readonly icon?: string | undefined }>>
+    readonly defaults: Readonly<Record<string, RoleDisplayDefault>>
   }>
   /** One call for many devices; a device the answer omits was not read. */
   getBindingsBatch(input: { deviceIds: number[] }): Promise<
@@ -77,6 +82,21 @@ export interface DeviceManagerPort {
     deviceId: number
     caps: string[]
   }): Promise<Readonly<Record<string, unknown>>>
+  /** One round-trip for many devices; keyed by device id as a string. A cap that could not be read is `null`. */
+  getDeviceStatusAggregateBatch(input: {
+    deviceIds: number[]
+    caps: string[]
+  }): Promise<Readonly<Record<string, Readonly<Record<string, unknown>>>>>
+  /** The status fields of the caps bound to a device, with the quantity each declares. */
+  getWireableFields(input: { deviceId: number }): Promise<{
+    readonly caps: readonly {
+      readonly cap: string
+      readonly fields: readonly {
+        readonly path: string
+        readonly quantity?: ReadingQuantity | undefined
+      }[]
+    }[]
+  }>
 }
 
 /** The slice of `device-manager` the sections of a small surface are built from. */
