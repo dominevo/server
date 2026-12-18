@@ -91,7 +91,7 @@ vi.mock('@dominevo/ui-library', async () => {
     usePowerSourceForceRestart: mutationStub,
     useAddonsRestartAddon: mutationStub,
     useDeviceBattery: () => null,
-    useCapabilityPresence: () => 'absent',
+    useDeviceCapabilityPresence: () => 'absent',
     useDeviceSeriesList: () => ({
       presence: 'present',
       list: { status: 'ok', data: historyState.series },

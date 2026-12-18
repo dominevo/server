@@ -61,7 +61,7 @@ import {
   useSystem,
   useUiText,
   ZoneEditingProvider,
-  useCapabilityPresence,
+  useDeviceCapabilityPresence,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -440,14 +440,10 @@ export function DeviceDetailPage() {
   // for this device: a device whose caps record nothing gets no empty tab (D315).
   const historySeries = useDeviceSeriesList(deviceId)
   const hasHistory = historyTabVisible(historySeries.presence, historySeries.list)
-  // The Access tab (planning#1234): admins, `lock-credentials` present in the registry
-  // AND bound to this device. Pending and unknown answers hide it, never show it (D315).
-  const lockCredentialsPresence = useCapabilityPresence(LOCK_CREDENTIALS_CAP)
-  const hasAccess = lockAccessTabVisible({
-    isAdmin,
-    presence: lockCredentialsPresence,
-    entries: dishwasherBindings.data?.entries,
-  })
+  // The Access tab (planning#1234): admins, `lock-credentials` bound to THIS device. It is
+  // device-native, so the registry never lists it; the device's bindings answer (D315).
+  const lockCredentialsPresence = useDeviceCapabilityPresence(deviceId, LOCK_CREDENTIALS_CAP)
+  const hasAccess = lockAccessTabVisible({ isAdmin, presence: lockCredentialsPresence })
   const heroSectionWidgets = useMemo(
     () =>
       heroWidgets({

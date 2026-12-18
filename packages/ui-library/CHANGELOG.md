@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- New useDeviceCapabilityPresence(deviceId, cap): per-device capability presence from the device's own bindings
+
 ## [0.1.82] - 2026-12-18
 
 ### Changed

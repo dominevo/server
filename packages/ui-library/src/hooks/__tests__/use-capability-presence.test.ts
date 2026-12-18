@@ -4,7 +4,11 @@
  * `unknown`, and a row that cannot name its nodes is `unknown` per node.
  */
 import { describe, expect, it } from 'vitest'
-import { capabilityPresenceOnNode, capabilityProviderNodes } from '../use-capability-presence'
+import {
+  capabilityPresenceOnNode,
+  capabilityProviderNodes,
+  classifyDeviceBindingPresence,
+} from '../use-capability-presence'
 
 const row = (providers: string[], perNode?: { nodeId: string; providers: string[] }[]) => ({
   name: 'terminal-session',
@@ -88,5 +92,20 @@ describe('capabilityProviderNodes', () => {
     expect(capabilityProviderNodes({ status: 'success', data: row(['terminal']) })).toEqual({
       state: 'unknown',
     })
+  })
+})
+
+describe('classifyDeviceBindingPresence', () => {
+  const lock = { status: 'success', data: { entries: [{ capName: 'lock-credentials' }] } } as const
+  it('is present when the device bindings name the cap', () => {
+    expect(classifyDeviceBindingPresence(lock, 'lock-credentials')).toBe('present')
+  })
+  it('is absent only when the bindings ANSWERED without the cap', () => {
+    const other = { status: 'success', data: { entries: [{ capName: 'lock-control' }] } } as const
+    expect(classifyDeviceBindingPresence(other, 'lock-credentials')).toBe('absent')
+  })
+  it('is pending while unanswered and unknown when the read failed (D315)', () => {
+    expect(classifyDeviceBindingPresence({ status: 'pending' }, 'lock-credentials')).toBe('pending')
+    expect(classifyDeviceBindingPresence({ status: 'error' }, 'lock-credentials')).toBe('unknown')
   })
 })

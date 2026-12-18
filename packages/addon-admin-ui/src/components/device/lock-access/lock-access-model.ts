@@ -19,22 +19,12 @@ export const PIN_PATTERN = /^\d{4,10}$/
 /** Mirrors `UserNameSchema` (`.max(10)`) in `lock-credentials.cap.ts`. */
 export const USER_NAME_MAX = 10
 
-interface BindingLike {
-  readonly capName: string
-}
-
-/** True only once the bindings ANSWERED and name the cap; an unanswered read is not a binding (D315). */
-export function hasLockCredentialsBinding(entries: readonly BindingLike[] | undefined): boolean {
-  return entries !== undefined && entries.some((e) => e.capName === LOCK_CREDENTIALS_CAP)
-}
-
-/** The Access tab: admins only, the cap present in the registry AND bound to this device. */
+/** The Access tab: admins only, and only once this device's bindings ANSWERED with the cap (D315). */
 export function lockAccessTabVisible(input: {
   readonly isAdmin: boolean
   readonly presence: 'pending' | 'present' | 'absent' | 'unknown'
-  readonly entries: readonly BindingLike[] | undefined
 }): boolean {
-  return input.isAdmin && input.presence === 'present' && hasLockCredentialsBinding(input.entries)
+  return input.isAdmin && input.presence === 'present'
 }
 
 export type PinProblem = 'not-digits' | 'length'

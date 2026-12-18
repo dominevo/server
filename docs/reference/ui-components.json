@@ -3599,6 +3599,13 @@
       "summary": "Classify a settled registry answer."
     },
     {
+      "name": "classifyDeviceBindingPresence",
+      "kind": "function",
+      "area": "hooks",
+      "file": "packages/ui-library/src/hooks/use-capability-presence.ts",
+      "summary": "Presence of a capability ON ONE DEVICE, from that device's own bindings."
+    },
+    {
       "name": "classifyDeviceChildren",
       "kind": "function",
       "area": "composites",
@@ -24714,6 +24721,13 @@
       "area": "hooks",
       "file": "packages/ui-library/src/hooks/use-device-capability.ts",
       "summary": "useDeviceCapability — accessor-based readiness wrapper around `useDeviceProxy` + `useDeviceStateSlice`. Combines the three preconditions a UI quick-action needs in one call:"
+    },
+    {
+      "name": "useDeviceCapabilityPresence",
+      "kind": "hook",
+      "area": "hooks",
+      "file": "packages/ui-library/src/hooks/use-capability-presence.ts",
+      "summary": "Ask the device's own bindings whether `capabilityName` is bound to `deviceId`."
     },
     {
       "name": "useDeviceCapSlice",

@@ -103,6 +103,45 @@ export function classifyDeviceNativePresence(answer: DeviceSearchAnswer): Capabi
   return (answer.data?.items ?? []).some((item) => item.compatible) ? 'present' : 'absent'
 }
 
+/** A `deviceManager.getBindings` read as React Query reports it, narrowed to what presence needs. */
+export interface DeviceBindingsAnswer {
+  readonly status: 'pending' | 'error' | 'success'
+  readonly data?: { readonly entries: readonly { readonly capName: string }[] } | undefined
+}
+
+/**
+ * Presence of a capability ON ONE DEVICE, from that device's own bindings.
+ *
+ * A device-native capability never appears in the registry (`getCapability`
+ * answers `providers: []`), so a per-device surface gated on
+ * `useCapabilityPresence` is hidden forever. The device's bindings are the
+ * authority: `present` when they name the cap, `absent` only when they
+ * ANSWERED without it, `pending` until they answer, `unknown` when the read
+ * failed (D315).
+ */
+export function classifyDeviceBindingPresence(
+  answer: DeviceBindingsAnswer,
+  capabilityName: string,
+): CapabilityPresence {
+  if (answer.status === 'pending') return 'pending'
+  if (answer.status === 'error') return 'unknown'
+  return (answer.data?.entries ?? []).some((entry) => entry.capName === capabilityName)
+    ? 'present'
+    : 'absent'
+}
+
+/** Ask the device's own bindings whether `capabilityName` is bound to `deviceId`. */
+export function useDeviceCapabilityPresence(
+  deviceId: number,
+  capabilityName: string,
+): CapabilityPresence {
+  const query = trpc.deviceManager.getBindings.useQuery({ deviceId })
+  return classifyDeviceBindingPresence(
+    { status: query.status, data: query.data },
+    capabilityName,
+  )
+}
+
 /** A registry read as React Query reports it: its status and, once settled, its row. */
 export interface CapabilityRegistryAnswer {
   readonly status: 'pending' | 'error' | 'success'

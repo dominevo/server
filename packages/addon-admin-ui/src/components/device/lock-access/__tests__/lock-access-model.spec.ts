@@ -2,7 +2,6 @@ import { lockCredentialsCapability, type LockCredentialsRefusal } from '@dominev
 import { describe, expect, it } from 'vitest'
 import {
   changeOutcome,
-  hasLockCredentialsBinding,
   lockAccessTabVisible,
   pinProblem,
   PIN_PATTERN,
@@ -23,24 +22,18 @@ const ALL_REFUSALS: readonly LockCredentialsRefusal[] = [
 ]
 
 describe('Access tab visibility', () => {
-  const bound = [{ capName: 'lock-control' }, { capName: 'lock-credentials' }]
-  it('shows for an admin, a present cap and a bound device', () => {
-    expect(lockAccessTabVisible({ isAdmin: true, presence: 'present', entries: bound })).toBe(true)
+  it('shows for an admin when the device binding is present', () => {
+    expect(lockAccessTabVisible({ isAdmin: true, presence: 'present' })).toBe(true)
   })
   it('hides for a non-admin', () => {
-    expect(lockAccessTabVisible({ isAdmin: false, presence: 'present', entries: bound })).toBe(
-      false,
-    )
+    expect(lockAccessTabVisible({ isAdmin: false, presence: 'present' })).toBe(false)
   })
-  it('hides while the registry has not answered, or when it failed (D315)', () => {
+  it('hides while the bindings are unanswered, failed, or lack the cap (D315)', () => {
     for (const presence of ['pending', 'unknown', 'absent'] as const) {
-      expect(lockAccessTabVisible({ isAdmin: true, presence, entries: bound })).toBe(false)
+      expect(lockAccessTabVisible({ isAdmin: true, presence })).toBe(false)
     }
   })
-  it('hides without a lock-credentials binding, and while the bindings are unanswered', () => {
-    expect(hasLockCredentialsBinding([{ capName: 'lock-control' }])).toBe(false)
-    expect(hasLockCredentialsBinding(undefined)).toBe(false)
-  })
+})
 })
 
 describe('PIN validation', () => {
