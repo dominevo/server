@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- listNotificationTargetsFrom reads the notification targets from a given instance source.
+
 ## [0.1.107] - 2026-12-18
 
 ### Changed
