@@ -7,13 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.173] - 2026-12-18
+
 ### Changed
 
 - A paired watch or phone credential now reads the devices its owner can see (an admin: all, a user: their shared devices); its tiles are no longer refused with 'outside your device scope'
 - A notification now carries its camera's linked devices (controls) for 24 hours, independent of the live view; a rule can switch it off with the new Linked devices option (on by default).
-
-### Changed
-
 - New POST /api/notify route posts into a notifier group with a scoped token or the group's magic code
 
 ## [0.1.172] - 2026-12-18
