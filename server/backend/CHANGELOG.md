@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Personal devices and terminal are builtins of the server closure; the retired installed packages are removed on every node
+
 ## [0.1.175] - 2026-12-18
 
 ### Changed
