@@ -4,7 +4,7 @@
 
 # Packages
 
-70 workspace packages. Roles are derived: `dominevo.system: true` →
+68 workspace packages. Roles are derived: `dominevo.system: true` →
 framework; a `dominevo.addons[]` entry → addon; `server/*` → the root app;
 everything else → tooling.
 
@@ -27,7 +27,7 @@ Host-provided: addons do NOT bundle these, they resolve them from the running cl
 | `@dominevo/types` | `packages/types` | 0.1.111 | `@dominevo/server` closure | Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem |
 | `@dominevo/ui-library` | `packages/ui-library` | 0.1.79 | `@dominevo/server` closure | — |
 
-## Addons (58)
+## Addons (56)
 
 Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/addons/`. Updated with `dominevo deploy` (or the Addons page) — NOT by a root-package update. The ones marked _image-seeded_ are also dependencies of the root package: the image copies them into the addons dir on first boot, after which the addons-dir copy is what loads and the closure copy is inert.
 
@@ -71,7 +71,6 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-provider-kia` | `packages/addon-provider-kia` | 0.1.5 | addons dir | Kia Connect (Kia UVO / Hyundai Bluelink) vehicle device-provider addon for Dominevo: reads the car (odometer, range, fuel, locks, doors, tyre warnings, position) and locks, unlocks and pre-conditions it through the maker cloud, in a bundled Python worker |
 | `@dominevo/addon-provider-mqtt-ha` | `packages/addon-provider-mqtt-ha` | 0.1.3 | addons dir | Home Assistant MQTT discovery import provider for Dominevo — adopts entities published on homeassistant/+/+/config |
 | `@dominevo/addon-provider-onvif` | `packages/addon-provider-onvif` | 0.1.4 | addons dir | ONVIF camera device provider addon for Dominevo |
-| `@dominevo/addon-provider-personal-devices` | `packages/addon-provider-personal-devices` | 0.1.31 | addons dir | Personal devices (phone, tablet, e-reader, watch) reported by the Dominevo app: the app registers its own device as the signed-in user and sends its position, battery and network |
 | `@dominevo/addon-provider-petkit` | `packages/addon-provider-petkit` | 0.1.4 | addons dir | PetKit smart-feeder device-provider addon for Dominevo — wraps the @apocaliss92/nodepetkit PetKit cloud client |
 | `@dominevo/addon-provider-rademacher` | `packages/addon-provider-rademacher` | 0.1.3 | addons dir | Rademacher HomePilot device-provider addon for Dominevo — wraps the @apocaliss92/noderademacher local-hub client (roller shutters over the cover cap) |
 | `@dominevo/addon-provider-reolink` | `packages/addon-provider-reolink` | 0.1.10 | addons dir | Reolink camera device provider addon for Dominevo — native Baichuan protocol |
@@ -87,7 +86,6 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-smtp-nodemailer` | `packages/addon-smtp-nodemailer` | 0.1.4 | addons dir | SMTP email provider addon for Dominevo — wraps `nodemailer` and registers a `smtp-provider` cap collection entry. Used by notifier addons. |
 | `@dominevo/addon-static-turn` | `packages/addon-static-turn` | 0.1.3 | addons dir | Static / self-hosted (coturn) TURN provider for Dominevo |
 | `@dominevo/addon-tailscale` | `packages/addon-tailscale` | 0.1.5 | addons dir | Tailscale bundle for Dominevo — joins the host to a tailnet (client) and exposes the hub via Serve/Funnel (ingress). Multi-entry npm package shipping 2 addons under a single bundle. |
-| `@dominevo/addon-terminal` | `packages/addon-terminal` | 0.1.5 | addons dir | Interactive terminal sessions (pty + xterm) as a Dominevo addon |
 | `@dominevo/addon-training` | `packages/addon-training` | 0.1.7 | addons dir | Cloud training for Dominevo: fine-tune the root detector on your own frames, on your own GPU-cloud account |
 | `@dominevo/addon-waste-collections` | `packages/addon-waste-collections` | 0.1.4 | addons dir | Waste collection schedules via the vendored HACS waste_collection_schedule Python core — full source catalog as calendar-source. |
 | `@dominevo/server-framework` | `packages/system` | _private_ | addons dir | Source of the kernel + builtins. Private workspace: its built dist ships inside the @dominevo/server tarball as @dominevo/server/system. |
