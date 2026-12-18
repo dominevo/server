@@ -45,6 +45,9 @@ interface DeferredChild {
   exit(code: number | null): void
 }
 
+// A fake child gets a pid above every OS limit (Linux 4194304, macOS 99999): a cut runs
+// `process.kill(-pid)`, and a small fake pid can name a REAL process group, on a CI runner
+// the test run itself (SIGTERM, exit 143). Windows tests that only spawn taskkill are exempt.
 function deferredChild(pid: number): DeferredChild {
   let onExit: ((code: number | null, signal: NodeJS.Signals | null) => void) | null = null
   let pending: number | null | undefined
@@ -99,7 +102,7 @@ describe('progress walks only an npm install staging directory', () => {
     let clock = 0
     const started = Date.now()
     const spawnProcess: WatchedSpawner = () => {
-      const child = deferredChild(7101)
+      const child = deferredChild(2_000_007_101)
       queueMicrotask(() => child.exit(0))
       return child.child
     }
@@ -128,7 +131,7 @@ describe('progress walks only an npm install staging directory', () => {
   it('does not stall npm install when the cwd is only the process directory', async () => {
     const lines: string[] = []
     let clock = 0
-    const spawnProcess: WatchedSpawner = () => deferredChild(7102).child
+    const spawnProcess: WatchedSpawner = () => deferredChild(2_000_007_102).child
     const outcome = runWatchedCommand({
       command: 'npm',
       args: ['install', '--omit=dev'],
@@ -153,7 +156,7 @@ describe('progress walks only an npm install staging directory', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'npm-watch-ls-'))
     const lines: string[] = []
     let clock = 0
-    const spawnProcess: WatchedSpawner = () => deferredChild(7103).child
+    const spawnProcess: WatchedSpawner = () => deferredChild(2_000_007_103).child
     const outcome = runWatchedCommand({
       command: 'npm',
       args: ['ls', '--omit=dev', '--all'],
@@ -182,7 +185,7 @@ describe('progress walks only an npm install staging directory', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'npm-watch-ls-fail-'))
     const lines: string[] = []
     const spawnProcess: WatchedSpawner = () => {
-      const child = deferredChild(7104)
+      const child = deferredChild(2_000_007_104)
       queueMicrotask(() => child.exit(1))
       return child.child
     }
@@ -216,7 +219,7 @@ describe('bounded install progress', () => {
     const stallMs = 120_000
     let clock = 0
     let polls = 0
-    const handle = deferredChild(7107)
+    const handle = deferredChild(2_000_007_107)
     const outcome = runWatchedCommand({
       command: process.execPath,
       args: ['-e', ''],
@@ -251,7 +254,7 @@ describe('bounded install progress', () => {
     const stallMs = 5 * 60_000
     const pollMs = 60_000
     let clock = 0
-    const spawnProcess: WatchedSpawner = () => deferredChild(7105).child
+    const spawnProcess: WatchedSpawner = () => deferredChild(2_000_007_105).child
     const outcome = runWatchedCommand({
       command: process.execPath,
       args: ['-e', ''],
@@ -285,7 +288,7 @@ describe('bounded install progress', () => {
     const stallMs = 5 * 60_000
     const pollMs = 60_000
     let clock = 0
-    const handle = deferredChild(7108)
+    const handle = deferredChild(2_000_007_108)
     const outcome = runWatchedCommand({
       command: process.execPath,
       args: ['-e', ''],

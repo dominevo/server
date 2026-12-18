@@ -27,119 +27,106 @@
  *
  * Usage: node scripts/ci/typecheck-prep.mjs [--quiet]
  */
-import { spawn } from "node:child_process";
-import * as fs from "node:fs";
-import * as path from "node:path";
-import { fileURLToPath } from "node:url";
+import { spawn } from 'node:child_process'
+import * as fs from 'node:fs'
+import * as path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "..",
-  "..",
-);
-const QUIET = process.argv.includes("--quiet");
-const TSC7 = path.join(ROOT, "scripts", "tsc7");
-const ISOLATED_DTS = path.join(ROOT, "scripts", "emit-isolated-dts.ts");
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
+const QUIET = process.argv.includes('--quiet')
+const TSC7 = path.join(ROOT, 'scripts', 'tsc7')
+const ISOLATED_DTS = path.join(ROOT, 'scripts', 'emit-isolated-dts.ts')
 
 /** Run a command, resolve with its output; reject with it on a non-zero exit. */
 function run(label, command, args, cwd) {
   return new Promise((resolve, reject) => {
-    const started = Date.now();
+    const started = Date.now()
     const child = spawn(command, args, {
       cwd,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let output = "";
-    child.stdout.on("data", (chunk) => (output += chunk));
-    child.stderr.on("data", (chunk) => (output += chunk));
-    child.on("error", reject);
-    child.on("close", (code) => {
-      const seconds = ((Date.now() - started) / 1000).toFixed(1);
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let output = ''
+    child.stdout.on('data', (chunk) => (output += chunk))
+    child.stderr.on('data', (chunk) => (output += chunk))
+    child.on('error', reject)
+    child.on('close', (code) => {
+      const seconds = ((Date.now() - started) / 1000).toFixed(1)
       if (code !== 0) {
-        reject(
-          new Error(
-            `typecheck-prep: ${label} failed (exit ${code})\n${output}`,
-          ),
-        );
-        return;
+        reject(new Error(`typecheck-prep: ${label} failed (exit ${code})\n${output}`))
+        return
       }
-      if (!QUIET) console.log(`typecheck-prep: ${label} ${seconds}s`);
-      resolve();
-    });
-  });
+      if (!QUIET) console.log(`typecheck-prep: ${label} ${seconds}s`)
+      resolve()
+    })
+  })
 }
 
-const pkg = (name) => path.join(ROOT, "packages", name);
+const pkg = (name) => path.join(ROOT, 'packages', name)
 
 const isolated = (name) =>
   run(
     `${name} (isolated declarations)`,
     process.execPath,
     [
-      path.join(ROOT, "node_modules", "tsx", "dist", "cli.mjs"),
+      path.join(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs'),
       ISOLATED_DTS,
-      "--root",
-      ".",
-      "--src",
-      "src",
-      "--out",
-      "dist",
+      '--root',
+      '.',
+      '--src',
+      'src',
+      '--out',
+      'dist',
     ],
     pkg(name),
-  );
+  )
 
 const tsc = (name, project) =>
   run(
     `${name} (tsc7 --emitDeclarationOnly)`,
     TSC7,
-    ["-p", project, "--emitDeclarationOnly"],
+    ['-p', project, '--emitDeclarationOnly'],
     pkg(name),
-  );
+  )
 
 /** Mirror `packages/system/dist/**\/*.d.ts` into `server/backend/system/dist` (merge, never wipe). */
 function mirrorSystemDeclarations() {
-  const from = path.join(pkg("system"), "dist");
-  const to = path.join(ROOT, "server", "backend", "system", "dist");
-  let copied = 0;
+  const from = path.join(pkg('system'), 'dist')
+  const to = path.join(ROOT, 'server', 'backend', 'system', 'dist')
+  let copied = 0
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      const source = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(source);
-      else if (entry.name.endsWith(".d.ts")) {
-        const target = path.join(to, path.relative(from, source));
-        fs.mkdirSync(path.dirname(target), { recursive: true });
-        fs.copyFileSync(source, target);
-        copied += 1;
+      const source = path.join(dir, entry.name)
+      if (entry.isDirectory()) walk(source)
+      else if (entry.name.endsWith('.d.ts')) {
+        const target = path.join(to, path.relative(from, source))
+        fs.mkdirSync(path.dirname(target), { recursive: true })
+        fs.copyFileSync(source, target)
+        copied += 1
       }
     }
-  };
-  walk(from);
-  if (copied === 0)
-    throw new Error("typecheck-prep: system emitted no declarations");
-  if (!QUIET)
-    console.log(
-      `typecheck-prep: system -> server/backend/system/dist (${copied} .d.ts)`,
-    );
+  }
+  walk(from)
+  if (copied === 0) throw new Error('typecheck-prep: system emitted no declarations')
+  if (!QUIET) console.log(`typecheck-prep: system -> server/backend/system/dist (${copied} .d.ts)`)
 }
 
 async function main() {
-  const started = Date.now();
-  // The four oxc emits are seconds each; the two tsc emits are the long ones, so everything starts at once.
+  const started = Date.now()
+  // develop and node-root are full tsc programs that import `@dominevo/types`, so they wait for
+  // its declarations: on a clean checkout (CI) `packages/types/dist` does not exist before this
+  // emit. The oxc emits read no other package and start at once.
+  const types = tsc('types', 'tsconfig.json')
   await Promise.all([
-    tsc("types", "tsconfig.json"),
-    tsc("develop", "tsconfig.build.json"),
-    tsc("node-root", "tsconfig.json"),
-    isolated("sdk"),
-    isolated("ui-library"),
-    isolated("system").then(mirrorSystemDeclarations),
-  ]);
-  if (!QUIET)
-    console.log(
-      `typecheck-prep: done in ${((Date.now() - started) / 1000).toFixed(1)}s`,
-    );
+    types.then(() => tsc('develop', 'tsconfig.build.json')),
+    types.then(() => tsc('node-root', 'tsconfig.json')),
+    isolated('sdk'),
+    isolated('ui-library'),
+    isolated('system').then(mirrorSystemDeclarations),
+  ])
+  if (!QUIET) console.log(`typecheck-prep: done in ${((Date.now() - started) / 1000).toFixed(1)}s`)
 }
 
 main().catch((error) => {
-  console.error(error instanceof Error ? error.message : error);
-  process.exit(1);
-});
+  console.error(error instanceof Error ? error.message : error)
+  process.exit(1)
+})

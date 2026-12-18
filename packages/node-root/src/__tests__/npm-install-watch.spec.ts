@@ -338,6 +338,9 @@ interface RecordedSpawn {
   readonly shell: boolean
 }
 
+// A fake child gets a pid above every OS limit (Linux 4194304, macOS 99999): a cut runs
+// `process.kill(-pid)`, and a small fake pid can name a REAL process group, on a CI runner
+// the test run itself (SIGTERM, exit 143). Windows tests that only spawn taskkill are exempt.
 function deferredChild(pid: number): {
   readonly child: WatchedChild
   exit(code: number | null): void
@@ -462,7 +465,7 @@ describe('a cut whose process never exits', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'npm-watch-hang-'))
     const errors: string[] = []
     let clock = 0
-    const spawnProcess: WatchedSpawner = () => deferredChild(4242).child
+    const spawnProcess: WatchedSpawner = () => deferredChild(2_000_004_242).child
     const outcome = runWatchedCommand({
       command: process.execPath,
       args: ['-e', ''],
@@ -564,7 +567,7 @@ describe('cheap install progress', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'npm-watch-flat-stall-'))
     let clock = 0
     const stallMs = 5 * 60_000
-    const spawnProcess: WatchedSpawner = () => deferredChild(5152).child
+    const spawnProcess: WatchedSpawner = () => deferredChild(2_000_005_152).child
     const outcome = runWatchedCommand({
       command: process.execPath,
       args: ['-e', ''],
