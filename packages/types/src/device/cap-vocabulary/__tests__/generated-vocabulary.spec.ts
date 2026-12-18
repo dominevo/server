@@ -115,6 +115,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'notification-buckets',
   // planning#1259 (D1195): post to a notifier group from outside.
   'notification-groups',
+  // planning#1344: a person reads their own delivered notifications.
+  'notification-own-history',
   // planning#1282 (D1189): device tiles, the hero projected as small cards.
   'device-tiles',
   // planning#1320 (D1197): start a library item on a media-player device.
