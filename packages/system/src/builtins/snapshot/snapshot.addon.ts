@@ -516,6 +516,7 @@ export class SnapshotAddon extends BaseAddon<SnapshotAddonConfig> {
    */
   private async serveMediaDataPlane(): Promise<void> {
     const handler = createSnapshotMediaHandler({
+      logger: this.ctx.logger,
       getMedia: (deviceId, streamId, force, width) =>
         this.resolveSnapshotMedia(deviceId, streamId, force, width),
       peekFresh: (deviceId, streamId) => this.peekFreshFrame(deviceId, streamId),
@@ -594,6 +595,7 @@ export class SnapshotAddon extends BaseAddon<SnapshotAddonConfig> {
       if (secret === null) return
       const prefix = this.linkRoutePrefix()
       const handler = createSnapshotMediaHandler({
+        logger: this.ctx.logger,
         // `force` is dropped, not forwarded. A public URL must never be able to
         // wake a battery camera, and the rewritten url carries no `force` param
         // to parse in the first place — this is the second of the two.

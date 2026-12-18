@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Live-view grant offers talk only for a camera the talk plane accepts (intercom binding), and the answer says whether talk was granted
 - deviceTiles.getDetail answers one device's whole hero under the getTiles access rules
 - deviceTiles.runControl runs a device detail control under the same guards and refusals as deviceTiles.run
+- deviceTiles.runControl refuses a locked phone any lock or alarm call, not only a guarded device's
 
 ## [0.1.173] - 2026-12-18
 

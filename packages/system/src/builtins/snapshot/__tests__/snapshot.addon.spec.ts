@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { IncomingMessage, ServerResponse } from 'node:http'
+import { Socket } from 'node:net'
 import sharp from 'sharp'
+import type { AddonDataPlane, DataPlaneHandler } from '@dominevo/types'
 import {
   snapshotCapability,
   nodePin,
@@ -956,5 +959,48 @@ describe('SnapshotAddon coalescing / SWR / force', () => {
     expect(one?.lastCapturedAt).toBeTypeOf('number')
     expect(one?.etag).toBe(`"1-${one?.lastCapturedAt}"`)
     expect(two).toEqual({ deviceId: 2, lastCapturedAt: null, cacheAgeMs: null, etag: null })
+  })
+})
+
+describe('SnapshotAddon cached=1 media — a peek, never a capture', () => {
+  it('serves the held frame and never calls the native getSnapshot or a capture path', async () => {
+    const addon = new SnapshotAddon()
+    const native = makeNativeMock({ base64: 'Q0FDSEVE', contentType: 'image/jpeg' })
+    const { ctx } = makeCtx({ nativeFactory: () => native })
+    let served: DataPlaneHandler | null = null
+    const dataPlane: AddonDataPlane = {
+      serve: async (opts) => {
+        if (opts.prefix === 'media') served = opts.handler
+        return { baseUrl: '/x', prefix: opts.prefix, dispose: async () => undefined }
+      },
+      proxy: async (opts) => ({ baseUrl: '/x', prefix: opts.prefix, dispose: async () => undefined }),
+    }
+    const withPlane: AddonContext = { ...ctx, dataPlane }
+    const provider = getProvider(addon, await initAddon(addon, withPlane))
+    await provider.getSnapshot({ deviceId: 1 }) // primes the cache: one capture
+    const captured = native.getSnapshot.mock.calls.length
+    const getSnapshot = vi.spyOn(provider, 'getSnapshot')
+    expect(served).not.toBeNull()
+
+    const respond = async (url: string) => {
+      const req = new IncomingMessage(new Socket())
+      req.method = 'GET'
+      req.url = url
+      const res = new ServerResponse(req)
+      res.assignSocket(new Socket())
+      let status = 0
+      res.writeHead = ((code: number) => {
+        status = code
+        return res
+      }) as typeof res.writeHead
+      res.end = (() => res) as typeof res.end
+      await served?.(req, res)
+      return status
+    }
+    expect(await respond('/1.jpg?cached=1&force=1')).toBe(200)
+    // A device that was never captured: a miss, not a dial.
+    expect(await respond('/2.jpg?cached=1&force=1')).toBe(204)
+    expect(native.getSnapshot).toHaveBeenCalledTimes(captured)
+    expect(getSnapshot).not.toHaveBeenCalled()
   })
 })

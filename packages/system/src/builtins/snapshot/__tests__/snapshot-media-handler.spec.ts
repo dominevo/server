@@ -14,6 +14,7 @@
  *  - Cache-Control max-age mirrors the device's effective maxAgeS
  */
 import { describe, it, expect, vi } from 'vitest'
+import type { IScopedLogger } from '@dominevo/types'
 import { IncomingMessage, ServerResponse } from 'node:http'
 import type { OutgoingHttpHeader } from 'node:http'
 import { Socket } from 'node:net'
@@ -427,6 +428,18 @@ describe('the ETag describes the bytes actually served, not the width requested'
   })
 })
 
+function loggerOf(warn: ReturnType<typeof vi.fn>): IScopedLogger {
+  const self: IScopedLogger = {
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn,
+    error: vi.fn(),
+    child: () => self,
+    withTags: () => self,
+  }
+  return self
+}
+
 describe('cached=1 — the cache is the whole answer', () => {
   it('parses cached=1 and leaves force off the capture path', () => {
     expect(parseSnapshotMediaRequest('/7.jpg?cached=1&force=1&w=300')).toMatchObject({
@@ -458,6 +471,39 @@ describe('cached=1 — the cache is the whole answer', () => {
     expect(recorded.statusCode).toBe(204)
     expect(recorded.headers['x-snapshot']).toBe('none')
     expect(getMedia).not.toHaveBeenCalled()
+  })
+
+  it('a failed cached read answers 500 and says so on the device, tagged', async () => {
+    const warn = vi.fn()
+    const logger = loggerOf(warn)
+    const handler = createSnapshotMediaHandler({
+      getMedia: async () => makeMedia(),
+      getCached: async () => Promise.reject(new Error('cache read exploded')),
+      logger,
+    })
+    const { res, recorded } = makeRes()
+    await handler(makeReq('GET', '/7.jpg?cached=1'), res)
+    expect(recorded.statusCode).toBe(500)
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('cached read failed'),
+      expect.objectContaining({ tags: { deviceId: 7 } }),
+    )
+  })
+
+  it('a failed capture answers 500 and says so on the device, tagged', async () => {
+    const warn = vi.fn()
+    const logger = loggerOf(warn)
+    const handler = createSnapshotMediaHandler({
+      getMedia: async () => Promise.reject(new Error('ladder exploded')),
+      logger,
+    })
+    const { res, recorded } = makeRes()
+    await handler(makeReq('GET', '/7.jpg'), res)
+    expect(recorded.statusCode).toBe(500)
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('capture failed'),
+      expect.objectContaining({ tags: { deviceId: 7 } }),
+    )
   })
 
   it('a host without a cache reader answers 204 too, not a capture', async () => {

@@ -216,6 +216,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device tiles say whether the device can be talked to (talk flag from its intercom binding)
 - hero-layout serves getDetail, the whole hero of one device
 - hero-layout resolves a detail control to the model's call
+- snapshot media: a failed cached or capture read answers 500 and logs the cause on the device
 
 ### Removed
 

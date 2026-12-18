@@ -23,6 +23,7 @@
  */
 import { createHash } from 'node:crypto'
 import {
+  callGuarded,
   IconKeySchema,
   kebabToCamel,
   LOCATION_ICON_FALLBACK,
@@ -627,10 +628,15 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         userId: caller.userId,
       })
     }
-    // A phone extension's tap on a GUARDED tile is allowed only when it states the phone was
-    // unlocked (planning#1285, #1282).
-    if (caller.deviceBinding !== undefined && input.unlocked !== true && resolved.tile.guarded) {
-      return refuse(authority, 'phone-locked', 'a guarded tile needs the phone unlocked', {
+    // A phone extension's tap on a GUARDED tile, or on a guarded CALL (a lock or alarm control
+    // a plain device exposes), is allowed only when it states the phone was unlocked
+    // (planning#1285, #1282).
+    if (
+      caller.deviceBinding !== undefined &&
+      input.unlocked !== true &&
+      (resolved.tile.guarded || callGuarded(call))
+    ) {
+      return refuse(authority, 'phone-locked', 'a guarded tile or call needs the phone unlocked', {
         targetDeviceId: targetId,
         action: what,
         userId: caller.userId,

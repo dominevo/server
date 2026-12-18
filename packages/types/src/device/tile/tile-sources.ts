@@ -373,9 +373,24 @@ export const TILE_NOTIFICATION_DEFAULT: Readonly<Record<TileKind, boolean>> = {
 /** The cover roles that are guarded and shown by default: a gate and a garage door. */
 export const TILE_GUARDED_COVER_ROLES: readonly string[] = ['gate', 'garage']
 
+/** The kinds a locked phone may not drive, with the capability whose call is that kind's. */
+const TILE_GUARDED_KIND_CAPS: Readonly<Record<string, string>> = {
+  lock: 'lock-control',
+  alarm: 'alarm-panel',
+}
+
+/**
+ * Whether a CALL is one a locked phone may not make: a lock's or an alarm's, on whatever device
+ * exposes it (a detail control of a non-guarded device can carry one). Same vocabulary as
+ * {@link tileGuarded}; a gate or garage cover is guarded by its device role, not by its call.
+ */
+export function callGuarded(call: { readonly cap: string }): boolean {
+  return Object.values(TILE_GUARDED_KIND_CAPS).includes(call.cap)
+}
+
 /** A tile a locked phone may not drive: a lock, a gate or garage cover, an alarm. */
 export function tileGuarded(identity: TileIdentity): boolean {
-  if (identity.kind === 'lock' || identity.kind === 'alarm') return true
+  if (identity.kind in TILE_GUARDED_KIND_CAPS) return true
   return identity.kind === 'cover' && TILE_GUARDED_COVER_ROLES.includes(identity.role)
 }
 

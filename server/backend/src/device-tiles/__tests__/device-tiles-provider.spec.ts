@@ -256,6 +256,15 @@ function world(opts: Opts = {}) {
       return { tile, facts: [], badges: [], rows: [] }
     },
     resolveControlCall: async ({ deviceId, controlId }): Promise<TileCallResolution> => {
+      if (controlId === 'plug.keypad') {
+        // A plain (unguarded) device exposing a lock control.
+        return {
+          status: 'ok',
+          call: { cap: 'lock-control', method: 'unlock', args: {} },
+          confirm: null,
+          tile: tileOf({ kind: 'device', deviceId }, deviceId, { guarded: false }),
+        }
+      }
       if (controlId !== 'lock.key') return { status: 'refused', reason: 'stale' }
       return {
         status: 'ok',
@@ -561,6 +570,19 @@ describe('runControl — a detail control', () => {
       reason: 'stale',
     })
     expect(ran).toEqual([])
+  })
+
+  it('a locked phone is refused a guarded CALL even on an unguarded device', async () => {
+    const { provider, ran } = world()
+    const input = { deviceId: SWITCH, controlId: 'plug.keypad' }
+    expect(await provider.runControl({ ...input, caller: PHONE })).toEqual({
+      status: 'refused',
+      reason: 'phone-locked',
+    })
+    expect(ran).toEqual([])
+    expect(await provider.runControl({ ...input, unlocked: true, caller: PHONE })).toMatchObject({
+      status: 'ok',
+    })
   })
 
   it('the same guards as run: a device the caller cannot see, view-only, a locked phone', async () => {

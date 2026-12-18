@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Two-way audio: tiles, the watch live answer and the live-view grant carry a talk flag, drawn from the intercom binding the talk plane refuses by
 - device-tiles.getDetail and hero-layout.getDetail: a device's whole hero (facts, badges, rows, controls) for small surfaces
 - deviceTiles.runControl and hero-layout.resolveControlCall: run any control of a device detail through the model's own call
+- callGuarded: a lock or alarm call is guarded whatever device exposes it
 
 ## [0.1.109] - 2026-12-18
 

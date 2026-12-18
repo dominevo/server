@@ -14,7 +14,7 @@
  * (the `.jpg` suffix is optional; `?streamId=` and `?force=1` are honoured).
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { DataPlaneHandler } from '@dominevo/types'
+import type { DataPlaneHandler, IScopedLogger } from '@dominevo/types'
 
 /** A renderable snapshot frame resolved for one device. */
 export interface SnapshotMedia {
@@ -52,6 +52,8 @@ export interface SnapshotPeek {
 }
 
 export interface SnapshotMediaHandlerDeps {
+  /** Where a 500 says why, tagged with the device. Absent: the failure is silent (a bare host). */
+  readonly logger?: IScopedLogger
   /**
    * Resolve a device (+ optional stream, + force) to a renderable frame. Runs
    * the wrapper's coalesced capture ladder; returns null when no frame can be
@@ -225,7 +227,11 @@ export function createSnapshotMediaHandler(deps: SnapshotMediaHandlerDeps): Data
           deps.getCached === undefined
             ? null
             : await deps.getCached(parsed.deviceId, parsed.streamId, parsed.width)
-      } catch {
+      } catch (err) {
+        deps.logger?.warn('snapshot media: the cached read failed — answered 500', {
+          tags: { deviceId: parsed.deviceId },
+          meta: { error: err instanceof Error ? err.message : String(err) },
+        })
         res.writeHead(500, { 'content-length': '0' }).end()
         return
       }
@@ -295,7 +301,11 @@ export function createSnapshotMediaHandler(deps: SnapshotMediaHandlerDeps): Data
     let media: SnapshotMedia | null
     try {
       media = await deps.getMedia(parsed.deviceId, parsed.streamId, parsed.force, parsed.width)
-    } catch {
+    } catch (err) {
+      deps.logger?.warn('snapshot media: the capture failed — answered 500', {
+        tags: { deviceId: parsed.deviceId },
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
       const body = 'Internal server error'
       res.writeHead(500, {
         'content-type': 'text/plain',
