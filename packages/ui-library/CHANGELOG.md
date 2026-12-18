@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.82] - 2026-12-18
+
 ### Changed
 
 - The sensor card draws its last day as a soft floor behind the value, in the scene's colour; climate and weather cards no longer show a footer trend
