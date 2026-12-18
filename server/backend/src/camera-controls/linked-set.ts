@@ -117,6 +117,14 @@ export interface SectionDevice {
   /** The area the device sits in; `null`/absent = unassigned. */
   readonly areaId?: string | null | undefined
   readonly display?: { readonly hidden?: boolean } | undefined
+  /** The `DeviceType`; a `container` groups its children. Columns the slim listing carries. */
+  readonly type?: string | undefined
+  readonly parentDeviceId?: number | null | undefined
+  readonly stableId?: string | undefined
+  readonly role?: string | null | undefined
+  /** A container's own pick and declared preference (`resolveContainerPrimaryChild`). */
+  readonly primaryChildEntityId?: string | null | undefined
+  readonly primaryChildPreference?: readonly string[] | null | undefined
 }
 
 /** What the provider reads of a camera's linked action. */

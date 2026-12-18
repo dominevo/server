@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Changed
+
+- The Watch device sections list a container instead of its children, and reading a container answers its primary child's tile
 
 ## [0.1.178] - 2026-12-18
 

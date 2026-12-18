@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Watch sections list a container in place of its children and name its primary child
+
 ## [0.1.113] - 2026-12-18
 
 ### Changed

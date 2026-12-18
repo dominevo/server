@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1502 shared schemas.**
+**1503 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -9958,6 +9958,12 @@ Enum: `"jwt-signing-key"`
 
 Enum: `"validated" \| "rejected" \| "inconclusive" \| "unsupported"`
 
+### `TileContainerSchema`
+
+- `id`: `number`
+- `primaryChildId`: `number \| null`
+- `childIds`: `number[]`
+
 ### `TileLocationSchema`
 
 - `id`: `string`
@@ -9979,6 +9985,7 @@ Enum: `"not-linked" \| "no-access" \| "phone-locked" \| "stale" \| "invalid-valu
 - `cameras`: `number[]`
 - `devices`: `number[]`
 - `locations`: `TileLocationSchema[]`
+- `containers`: `TileContainerSchema[]`
 
 ### `TimedRunOptionsSchema`
 

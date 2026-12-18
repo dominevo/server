@@ -33,13 +33,28 @@ const STRANGER = 40
 const OWNED_BY_OTHER = 34
 const SENSOR = 35
 const THERMOSTAT = 36
+const AC = 60
+const AC_CLIMATE = 61
+const AC_SWITCH = 62
+const EMPTY_BOX = 63
 const CALLER: CapCaller = { userId: 'u-alice', isAdmin: false }
 const PHONE: CapCaller = { ...CALLER, deviceBinding: 7 }
 
 // A person's grants decide alone (D1130): a covered device is seen and run.
 const SCOPE: UserScope = {
   type: 'grants',
-  items: [LOCK, SWITCH, STRANGER, SENSOR, THERMOSTAT, CAMERA].map((deviceId) => ({
+  items: [
+    LOCK,
+    SWITCH,
+    STRANGER,
+    SENSOR,
+    THERMOSTAT,
+    CAMERA,
+    AC,
+    AC_CLIMATE,
+    AC_SWITCH,
+    EMPTY_BOX,
+  ].map((deviceId) => ({
     kind: 'device' as const,
     deviceId,
   })),
@@ -98,6 +113,8 @@ interface Opts {
   readonly callRefusal?: 'stale' | 'invalid-value' | 'unavailable'
   readonly commandThrows?: boolean
   readonly tileAt?: number
+  /** A container with two children, and one with none, in the device list. */
+  readonly containers?: boolean
 }
 
 function world(opts: Opts = {}) {
@@ -121,16 +138,40 @@ function world(opts: Opts = {}) {
   const infos: Record<number, ShownDeviceInfo> = {
     [LOCK]: { features: [], disabled: false, type: 'lock' },
     [SWITCH]: { features: [], disabled: false, type: 'switch' },
-    [HIDDEN]: { features: [], disabled: false, type: 'switch', display: { hidden: true } },
+    [HIDDEN]: {
+      features: [],
+      disabled: false,
+      type: 'switch',
+      display: { hidden: true },
+    },
     [STRANGER]: { features: [], disabled: false, type: 'switch' },
     [OWNED_BY_OTHER]: { features: [], disabled: false, type: 'switch' },
-    [THERMOSTAT]: { features: [], disabled: false, type: 'sensor', role: 'thermostat' },
+    [THERMOSTAT]: {
+      features: [],
+      disabled: false,
+      type: 'sensor',
+      role: 'thermostat',
+    },
     [SENSOR]: {
       features: [],
       disabled: false,
       type: 'sensor',
       display: { unit: '°F', precision: 1 },
     },
+    [AC]: { features: [], disabled: false, type: 'container' },
+    [AC_CLIMATE]: {
+      features: [],
+      disabled: false,
+      type: 'climate',
+      parentDeviceId: AC,
+    },
+    [AC_SWITCH]: {
+      features: [],
+      disabled: false,
+      type: 'switch',
+      parentDeviceId: AC,
+    },
+    [EMPTY_BOX]: { features: [], disabled: false, type: 'container' },
   }
   const bound: Record<number, string[]> = {
     [LOCK]: ['lock-control'],
@@ -182,7 +223,10 @@ function world(opts: Opts = {}) {
     },
     getWireableFields: async () => ({
       caps: [
-        { cap: 'battery', fields: [{ path: 'level', quantity: 'percentage' as const }] },
+        {
+          cap: 'battery',
+          fields: [{ path: 'level', quantity: 'percentage' as const }],
+        },
         {
           cap: 'numeric-sensor',
           fields: [{ path: 'value', quantity: 'temperature' as const }, { path: 'label' }],
@@ -196,9 +240,27 @@ function world(opts: Opts = {}) {
       { id: 'a-shed', name: 'Shed', parentId: 'a-yard' },
     ],
     listAll: async () => [
-      { id: CAMERA, name: 'Cam', isCamera: true, disabled: false, areaId: 'a-yard' },
-      { id: LOCK, name: 'Door', isCamera: false, disabled: false, areaId: 'a-yard' },
-      { id: SWITCH, name: 'Porch', isCamera: false, disabled: false, areaId: 'a-shed' },
+      {
+        id: CAMERA,
+        name: 'Cam',
+        isCamera: true,
+        disabled: false,
+        areaId: 'a-yard',
+      },
+      {
+        id: LOCK,
+        name: 'Door',
+        isCamera: false,
+        disabled: false,
+        areaId: 'a-yard',
+      },
+      {
+        id: SWITCH,
+        name: 'Porch',
+        isCamera: false,
+        disabled: false,
+        areaId: 'a-shed',
+      },
       {
         id: HIDDEN,
         name: 'Secret',
@@ -207,9 +269,64 @@ function world(opts: Opts = {}) {
         areaId: 'a-yard',
         display: { hidden: true },
       },
-      { id: OWNED_BY_OTHER, name: 'Bob', isCamera: false, disabled: false, areaId: 'a-yard' },
-      { id: 99, name: 'Off', isCamera: false, disabled: true, areaId: 'a-yard' },
+      {
+        id: OWNED_BY_OTHER,
+        name: 'Bob',
+        isCamera: false,
+        disabled: false,
+        areaId: 'a-yard',
+      },
+      {
+        id: 99,
+        name: 'Off',
+        isCamera: false,
+        disabled: true,
+        areaId: 'a-yard',
+      },
       { id: 98, name: 'Loose', isCamera: false, disabled: false, areaId: null },
+      ...(opts.containers === true
+        ? [
+            {
+              id: AC,
+              name: 'Air conditioner',
+              isCamera: false,
+              disabled: false,
+              areaId: 'a-shed',
+              type: 'container',
+              stableId: 'ac',
+            },
+            // The switch is listed BEFORE the climate: the rule, not the order, picks.
+            {
+              id: AC_SWITCH,
+              name: 'X-fan',
+              isCamera: false,
+              disabled: false,
+              areaId: 'a-shed',
+              type: 'switch',
+              parentDeviceId: AC,
+              stableId: 'ac-xfan',
+            },
+            {
+              id: AC_CLIMATE,
+              name: 'Climate',
+              isCamera: false,
+              disabled: false,
+              areaId: 'a-shed',
+              type: 'climate',
+              parentDeviceId: AC,
+              stableId: 'ac-climate',
+            },
+            {
+              id: EMPTY_BOX,
+              name: 'Empty',
+              isCamera: false,
+              disabled: false,
+              areaId: null,
+              type: 'container',
+              stableId: 'box',
+            },
+          ]
+        : []),
     ],
   }
   const actions: ActionsPort = {
@@ -217,7 +334,10 @@ function world(opts: Opts = {}) {
       deviceId === CAMERA
         ? [{ id: 'a-light', name: state.actionName }]
         : [{ id: 'a-gate', name: 'Gate' }],
-    getLinks: async () => ({ notificationHiddenActionIds: [], updatedAt: state.stamp }),
+    getLinks: async () => ({
+      notificationHiddenActionIds: [],
+      updatedAt: state.stamp,
+    }),
     run: async ({ actionId, deviceId }) => {
       actionRuns.push({ actionId, deviceId })
       return { outcome: 'ran', runId: 'r1' }
@@ -245,7 +365,12 @@ function world(opts: Opts = {}) {
               }
             : { primaryGated: item.ref.kind === 'device' }),
           ...(item.deviceId === LOCK
-            ? { kind: 'lock', role: 'lock', state: opts.lockState ?? 'locked', guarded: true }
+            ? {
+                kind: 'lock',
+                role: 'lock',
+                state: opts.lockState ?? 'locked',
+                guarded: true,
+              }
             : {}),
           ...(item.notification === undefined ? {} : { notification: item.notification }),
         }),
@@ -275,7 +400,9 @@ function world(opts: Opts = {}) {
           status: 'ok',
           call: { cap: 'lock-control', method: 'unlock', args: {} },
           confirm: null,
-          tile: tileOf({ kind: 'device', deviceId }, deviceId, { guarded: false }),
+          tile: tileOf({ kind: 'device', deviceId }, deviceId, {
+            guarded: false,
+          }),
         }
       }
       if (controlId !== 'lock.key') return { status: 'refused', reason: 'stale' }
@@ -283,7 +410,9 @@ function world(opts: Opts = {}) {
         status: 'ok',
         call: { cap: 'lock-control', method: 'unlock', args: {} },
         confirm: null,
-        tile: tileOf({ kind: 'device', deviceId }, deviceId, { guarded: deviceId === LOCK }),
+        tile: tileOf({ kind: 'device', deviceId }, deviceId, {
+          guarded: deviceId === LOCK,
+        }),
       }
     },
     resolveTileCall: async ({ deviceId, action }): Promise<TileCallResolution> => {
@@ -292,7 +421,11 @@ function world(opts: Opts = {}) {
       return {
         status: 'ok',
         call: lock
-          ? { cap: 'lock-control', method: action === 'unlock' ? 'unlock' : 'lock', args: {} }
+          ? {
+              cap: 'lock-control',
+              method: action === 'unlock' ? 'unlock' : 'lock',
+              args: {},
+            }
           : { cap: 'switch', method: 'toggle', args: { on: true } },
         confirm: null,
         tile: tileOf({ kind: 'device', deviceId }, deviceId, { guarded: lock }),
@@ -328,7 +461,10 @@ function world(opts: Opts = {}) {
         ? null
         : {
             username: 'alice',
-            ...(opts.subject ?? { isAdmin: false, scopes: state.scopes ?? [SCOPE] }),
+            ...(opts.subject ?? {
+              isAdmin: false,
+              scopes: state.scopes ?? [SCOPE],
+            }),
           },
     lookup: OWNERSHIP,
     logger,
@@ -342,7 +478,10 @@ const idsOf = (tiles: readonly DeviceTile[]): (number | string)[] =>
 describe('getCameraTiles', () => {
   it('lists the linked action, then the shown devices the subject sees, all under the camera', async () => {
     const { provider, heroItems } = world()
-    const r = await provider.getCameraTiles({ deviceId: CAMERA, caller: CALLER })
+    const r = await provider.getCameraTiles({
+      deviceId: CAMERA,
+      caller: CALLER,
+    })
     if (r.unchanged) throw new Error('expected tiles')
     // Hidden, someone else's and a sensor (off by default) are not listed.
     expect(idsOf(r.tiles)).toEqual(['a-light', LOCK, SWITCH])
@@ -376,7 +515,9 @@ describe('getCameraTiles', () => {
       const { provider } = world()
       const first = await read(provider)
       if (first.unchanged) throw new Error('expected tiles')
-      expect(await read(provider, { ifChangedSince: first.revision })).toEqual({ unchanged: true })
+      expect(await read(provider, { ifChangedSince: first.revision })).toEqual({
+        unchanged: true,
+      })
       expect((await read(provider, { ifChangedSince: 'old' })).unchanged).toBe(false)
     })
 
@@ -446,7 +587,10 @@ describe('getCameraTiles', () => {
 
     it('getTiles carries the same kind of token, and a lost view is a change', async () => {
       const { provider, state } = world()
-      const first = await provider.getTiles({ deviceIds: [LOCK, SWITCH], caller: CALLER })
+      const first = await provider.getTiles({
+        deviceIds: [LOCK, SWITCH],
+        caller: CALLER,
+      })
       if (first.unchanged) throw new Error('expected tiles')
       expect(
         await provider.getTiles({
@@ -470,7 +614,10 @@ describe('getCameraTiles', () => {
       const { provider, heroActuate } = world({
         subject: { isAdmin: false, scopes: [...VIEW_ONLY] },
       })
-      const r = await provider.getCameraTiles({ deviceId: CAMERA, caller: CALLER })
+      const r = await provider.getCameraTiles({
+        deviceId: CAMERA,
+        caller: CALLER,
+      })
       if (r.unchanged) throw new Error('expected tiles')
       const lock = r.tiles.find((t) => t.ref.kind === 'device' && t.ref.deviceId === LOCK)
       expect(lock?.primary).toBeNull()
@@ -481,7 +628,10 @@ describe('getCameraTiles', () => {
 
     it('a person who may run is given the controls', async () => {
       const { provider } = world()
-      const r = await provider.getCameraTiles({ deviceId: CAMERA, caller: CALLER })
+      const r = await provider.getCameraTiles({
+        deviceId: CAMERA,
+        caller: CALLER,
+      })
       if (r.unchanged) throw new Error('expected tiles')
       const lock = r.tiles.find((t) => t.ref.kind === 'device' && t.ref.deviceId === LOCK)
       expect(lock?.primary?.id).toBe('unlock')
@@ -489,7 +639,9 @@ describe('getCameraTiles', () => {
     })
 
     it('getTiles gates the same way', async () => {
-      const { provider } = world({ subject: { isAdmin: false, scopes: [...VIEW_ONLY] } })
+      const { provider } = world({
+        subject: { isAdmin: false, scopes: [...VIEW_ONLY] },
+      })
       const r = await provider.getTiles({ deviceIds: [LOCK], caller: CALLER })
       if (r.unchanged) throw new Error('expected tiles')
       expect(r.tiles[0]?.primary).toBeNull()
@@ -512,7 +664,11 @@ describe('getDetail', () => {
     expect(r.detail?.tile.authority).toBe(LOCK)
     expect(r.detail?.tile.primary?.id).toBe('unlock')
     expect(
-      await provider.getDetail({ deviceId: LOCK, ifChangedSince: r.revision, caller: CALLER }),
+      await provider.getDetail({
+        deviceId: LOCK,
+        ifChangedSince: r.revision,
+        caller: CALLER,
+      }),
     ).toEqual({
       unchanged: true,
     })
@@ -520,7 +676,10 @@ describe('getDetail', () => {
 
   it('a device the caller may not see reads as unknown, and the hero is not asked', async () => {
     const { provider, heroActuate } = world()
-    const r = await provider.getDetail({ deviceId: OWNED_BY_OTHER, caller: CALLER })
+    const r = await provider.getDetail({
+      deviceId: OWNED_BY_OTHER,
+      caller: CALLER,
+    })
     if (r.unchanged) throw new Error('expected an answer')
     expect(r.detail).toBeNull()
     expect(heroActuate).toEqual([])
@@ -566,8 +725,72 @@ describe('listSections', () => {
     // Hidden, disabled, someone else's and an unassigned device are in no room.
     expect(s.locations).toEqual([
       { id: 'a-shed', name: 'Shed', icon: 'map-pin', deviceIds: [SWITCH] },
-      { id: 'a-yard', name: 'Yard', icon: 'tree-pine', deviceIds: [CAMERA, LOCK] },
+      {
+        id: 'a-yard',
+        name: 'Yard',
+        icon: 'tree-pine',
+        deviceIds: [CAMERA, LOCK],
+      },
     ])
+  })
+})
+
+describe('listSections — containers (planning#1361)', () => {
+  it('a container lists once, in place of its children, naming the primary child', async () => {
+    const { provider } = world({ containers: true })
+    const s = await provider.listSections({ caller: CALLER })
+    expect(s.devices).toEqual([LOCK, SWITCH, AC, EMPTY_BOX])
+    expect(s.devices).not.toContain(AC_CLIMATE)
+    expect(s.devices).not.toContain(AC_SWITCH)
+    const ac = s.containers.find((c) => c.id === AC)
+    expect(ac).toEqual({
+      id: AC,
+      primaryChildId: AC_CLIMATE,
+      childIds: [AC_SWITCH, AC_CLIMATE],
+    })
+  })
+
+  it('a container with no resolvable primary answers null', async () => {
+    const { provider } = world({ containers: true })
+    const s = await provider.listSections({ caller: CALLER })
+    expect(s.containers.find((c) => c.id === EMPTY_BOX)).toEqual({
+      id: EMPTY_BOX,
+      primaryChildId: null,
+      childIds: [],
+    })
+  })
+
+  it("a room's deviceIds hold the container, not its children", async () => {
+    const { provider } = world({ containers: true })
+    const s = await provider.listSections({ caller: CALLER })
+    expect(s.locations.find((l) => l.id === 'a-shed')?.deviceIds).toEqual([SWITCH, AC])
+  })
+
+  it('without containers nothing changes', async () => {
+    const { provider } = world()
+    expect((await provider.listSections({ caller: CALLER })).containers).toEqual([])
+  })
+
+  it('getTiles(container) answers the primary child projection: one row, one action', async () => {
+    const { provider, heroItems } = world({ containers: true })
+    const r = await provider.getTiles({ deviceIds: [AC], caller: CALLER })
+    if (r.unchanged) throw new Error('expected tiles')
+    expect(heroItems[0]?.map((i) => i.deviceId)).toEqual([AC_CLIMATE])
+    expect(r.tiles).toHaveLength(1)
+    expect(r.tiles[0]?.authority).toBe(AC_CLIMATE)
+  })
+
+  it('a child the caller may not see is not folded into a container it cannot see', async () => {
+    const { provider } = world({
+      containers: true,
+      subject: {
+        isAdmin: false,
+        scopes: [{ type: 'grants', items: [{ kind: 'device', deviceId: AC_SWITCH }] }],
+      },
+    })
+    const s = await provider.listSections({ caller: CALLER })
+    expect(s.devices).toEqual([AC_SWITCH])
+    expect(s.containers).toEqual([])
   })
 })
 
@@ -584,7 +807,11 @@ describe('runControl — a detail control', () => {
   it('a control the model does not offer is stale and nothing runs', async () => {
     const { provider, ran } = world()
     expect(
-      await provider.runControl({ deviceId: LOCK, controlId: 'ghost', caller: CALLER }),
+      await provider.runControl({
+        deviceId: LOCK,
+        controlId: 'ghost',
+        caller: CALLER,
+      }),
     ).toEqual({
       status: 'refused',
       reason: 'stale',
@@ -614,7 +841,9 @@ describe('runControl — a detail control', () => {
         caller: CALLER,
       }),
     ).toEqual({ status: 'refused', reason: 'no-access' })
-    const viewOnly = world({ subject: { isAdmin: false, scopes: [...VIEW_ONLY] } })
+    const viewOnly = world({
+      subject: { isAdmin: false, scopes: [...VIEW_ONLY] },
+    })
     expect(await viewOnly.provider.runControl({ ...key, caller: CALLER })).toEqual({
       status: 'refused',
       reason: 'no-access',
@@ -625,7 +854,11 @@ describe('runControl — a detail control', () => {
       reason: 'phone-locked',
     })
     expect(
-      await phone.provider.runControl({ ...key, unlocked: true, caller: PHONE }),
+      await phone.provider.runControl({
+        ...key,
+        unlocked: true,
+        caller: PHONE,
+      }),
     ).toMatchObject({
       status: 'ok',
     })
@@ -668,7 +901,9 @@ describe('run a device tile', () => {
   })
 
   it('a subject who may only view is no-access', async () => {
-    const { provider, ran } = world({ subject: { isAdmin: false, scopes: [...VIEW_ONLY] } })
+    const { provider, ran } = world({
+      subject: { isAdmin: false, scopes: [...VIEW_ONLY] },
+    })
     const r = await provider.run({ ...lockRun, caller: CALLER })
     expect(r).toEqual({ status: 'refused', reason: 'no-access' })
     expect(ran).toEqual([])
@@ -801,7 +1036,13 @@ describe('the notification default of a tile', () => {
     const ownSwitch = {
       ...base,
       caps: ['switch'],
-      info: { features: [], disabled: false, type: 'switch', parentDeviceId: CAMERA, role: 'pir' },
+      info: {
+        features: [],
+        disabled: false,
+        type: 'switch',
+        parentDeviceId: CAMERA,
+        role: 'pir',
+      },
     }
     expect(tileShownByDefault(lock)).toBe(true)
     expect(tileShownByDefault(sensor)).toBe(false)
@@ -829,9 +1070,17 @@ describe('readValues', () => {
     ])
     expect(r.items).toEqual([
       // No override unit can convert a percentage: the base unit shows.
-      { value: 57, quantity: 'percentage', display: { unit: '%', precision: 1 } },
+      {
+        value: 57,
+        quantity: 'percentage',
+        display: { unit: '%', precision: 1 },
+      },
       // The operator's °F override wins over the metric default; the value stays in °C.
-      { value: 21.5, quantity: 'temperature', display: { unit: '°F', precision: 1 } },
+      {
+        value: 21.5,
+        quantity: 'temperature',
+        display: { unit: '°F', precision: 1 },
+      },
       { value: 'Hall', quantity: null, display: null },
     ])
   })
@@ -840,7 +1089,10 @@ describe('readValues', () => {
     const { provider, state } = world()
     state.status[THERMOSTAT] = { 'numeric-sensor': { value: 20 } }
     const item = [{ deviceId: THERMOSTAT, cap: 'numeric-sensor', path: 'value' }]
-    expect((await read(provider, item)).items[0]?.display).toEqual({ unit: '°C', precision: null })
+    expect((await read(provider, item)).items[0]?.display).toEqual({
+      unit: '°C',
+      precision: null,
+    })
     state.roleDefaults['thermostat'] = { unit: '°F', precision: 2 }
     expect((await read(provider, item)).items[0]).toEqual({
       value: 20,
@@ -914,7 +1166,9 @@ describe('readValues', () => {
 
   it('masks the credentials of a URL it does answer', async () => {
     const { provider, state } = world()
-    state.status[SENSOR] = { 'numeric-sensor': { label: 'rtsp://admin:hunter2@192.0.2.9/live' } }
+    state.status[SENSOR] = {
+      'numeric-sensor': { label: 'rtsp://admin:hunter2@192.0.2.9/live' },
+    }
     const r = await read(provider, [{ deviceId: SENSOR, cap: 'numeric-sensor', path: 'label' }])
     expect(r.items[0]?.value).toEqual(expect.any(String))
     expect(JSON.stringify(r.items[0])).not.toContain('hunter2')

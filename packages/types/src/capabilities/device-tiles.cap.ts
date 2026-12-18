@@ -99,11 +99,28 @@ export const TileLocationSchema = z.object({
 })
 export type TileLocation = z.infer<typeof TileLocationSchema>
 
-/** What a small surface lists: the caller's cameras, its other devices, and the rooms with their devices. */
+/**
+ * A container (an appliance grouping climate + switch children) as the sections list it:
+ * `devices` and a room's `deviceIds` carry the CONTAINER id, never its children.
+ */
+export const TileContainerSchema = z.object({
+  id: DeviceIdSchema,
+  /** The child the container stands for (`getTiles(id)` answers its tile); `null` = none resolvable. */
+  primaryChildId: DeviceIdSchema.nullable(),
+  /** The children the caller may see, folded into the container. */
+  childIds: z.array(DeviceIdSchema),
+})
+export type TileContainer = z.infer<typeof TileContainerSchema>
+
+/**
+ * What a small surface lists: the caller's cameras, its other devices, and the rooms with
+ * their devices. A container is listed in place of its children, which `containers` names.
+ */
 export const TileSectionsSchema = z.object({
   cameras: z.array(DeviceIdSchema),
   devices: z.array(DeviceIdSchema),
   locations: z.array(TileLocationSchema),
+  containers: z.array(TileContainerSchema),
 })
 export type TileSections = z.infer<typeof TileSectionsSchema>
 

@@ -25,6 +25,9 @@ import { createHash } from 'node:crypto'
 import {
   callGuarded,
   IconKeySchema,
+  isStructuralContainerType,
+  primaryChildPreferenceOf,
+  resolveContainerPrimaryChild,
   kebabToCamel,
   LOCATION_ICON_FALLBACK,
   resolveIconKey,
@@ -38,6 +41,7 @@ import {
   type IDeviceTilesProvider,
   type IHeroLayoutProvider,
   type Locale,
+  type TileContainer,
   type TileLocation,
   type TileRef,
   type TileRequest,
@@ -60,8 +64,49 @@ import {
   type ShownDevice,
 } from '../camera-controls/linked-set.js'
 
+/**
+ * The containers among `visible` and what each folds in (planning#1361). A container is a
+ * visible device of the container type; its children are the visible devices whose parent it
+ * is. The primary child is `resolveContainerPrimaryChild` over the VISIBLE children only, so a
+ * caller never learns of one it may not see. A child whose container is not visible stays a
+ * device of its own: the caller saw it before, and still does.
+ */
+function containersOf(visible: readonly SectionDevice[]): readonly TileContainer[] {
+  const byParent = new Map<number, SectionDevice[]>()
+  for (const d of visible) {
+    if (d.parentDeviceId === null || d.parentDeviceId === undefined) continue
+    byParent.set(d.parentDeviceId, [...(byParent.get(d.parentDeviceId) ?? []), d])
+  }
+  return visible
+    .filter((d) => isStructuralContainerType(d.type))
+    .map((container) => {
+      const children = byParent.get(container.id) ?? []
+      const primary = resolveContainerPrimaryChild(
+        children.map((c) => ({
+          id: c.id,
+          stableId: c.stableId ?? '',
+          type: c.type ?? '',
+          ...(c.role !== undefined && c.role !== null ? { role: c.role } : {}),
+          name: c.name,
+        })),
+        container.primaryChildEntityId,
+        container.name,
+        container.type,
+        primaryChildPreferenceOf(container),
+      )
+      return {
+        id: container.id,
+        primaryChildId: primary?.id ?? null,
+        childIds: children.map((c) => c.id),
+      }
+    })
+}
+
 /** The slice of `hero-layout` this provider calls. */
-export type HeroTilesPort = Pick<IHeroLayoutProvider, 'getTiles' | 'getDetail' | 'resolveTileCall' | 'resolveControlCall'>
+export type HeroTilesPort = Pick<
+  IHeroLayoutProvider,
+  'getTiles' | 'getDetail' | 'resolveTileCall' | 'resolveControlCall'
+>
 
 export interface DeviceTilesDeps extends LinkedSetDeps {
   /** Resolved per call; `null` = not there (a refusal, never an empty list). */
@@ -231,10 +276,16 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
   const linkRecord = async (
     cameraId: number,
     strict: boolean,
-  ): Promise<{ readonly hidden: ReadonlySet<string>; readonly stamp: number | undefined }> => {
+  ): Promise<{
+    readonly hidden: ReadonlySet<string>
+    readonly stamp: number | undefined
+  }> => {
     try {
       const links = await actions().getLinks({ deviceId: cameraId })
-      return { hidden: new Set(links.notificationHiddenActionIds ?? []), stamp: links.updatedAt }
+      return {
+        hidden: new Set(links.notificationHiddenActionIds ?? []),
+        stamp: links.updatedAt,
+      }
     } catch (err) {
       if (strict) throw err
       log('warn', cameraId, 'the link record could not be read — none hidden, no stamp', {
@@ -242,6 +293,50 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       })
       return { hidden: new Set(), stamp: undefined }
     }
+  }
+
+  /**
+   * For each container among `ids`, the primary child the caller may see. The device list is
+   * read only when an id IS a container; a failed read is logged and the container keeps its
+   * own tile.
+   */
+  const primaryChildrenOf = async (
+    ids: readonly number[],
+    subject: LinkedSubject,
+    userId: string,
+  ): Promise<ReadonlyMap<number, number>> => {
+    const out = new Map<number, number>()
+    if (ids.length === 0) return out
+    try {
+      const infos = await Promise.all(
+        ids.map((deviceId) => deviceManager().getDevice({ deviceId })),
+      )
+      const containerIds = ids.filter((_, i) => isStructuralContainerType(infos[i]?.type))
+      if (containerIds.length === 0) return out
+      const list = deps.deviceList()
+      if (list === null) throw new Error('device-manager is not available')
+      const everything = await list.listAll({ projection: 'slim' })
+      const seen = everything.filter(
+        (d) => !d.disabled && d.display?.hidden !== true && mayView(subject, userId, d.id),
+      )
+      for (const c of containersOf(seen)) {
+        if (containerIds.includes(c.id) && c.primaryChildId !== null)
+          out.set(c.id, c.primaryChildId)
+      }
+    } catch (err) {
+      for (const deviceId of ids) {
+        log(
+          'warn',
+          deviceId,
+          'the container primary child could not be read — its own tile is used',
+          {
+            userId,
+            error: errorText(err),
+          },
+        )
+      }
+    }
+    return out
   }
 
   const getTiles: IDeviceTilesProvider['getTiles'] = async (input) => {
@@ -257,8 +352,13 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     }
     // Not visible reads as unknown: one answer, no oracle on which ids exist.
     const visible = [...new Set(input.deviceIds)].filter((id) => mayView(subject, userId, id))
-    const overrides = await Promise.all(visible.map((id) => iconOverrideFor(id)))
-    const items: TileRequest[] = visible.map((id, i) => {
+    // A container answers its primary child's tile (planning#1361): one row, one action, the
+    // child as its authority. The child must itself be visible; no resolvable primary keeps
+    // the container's own tile.
+    const standIn = await primaryChildrenOf(visible, subject, userId)
+    const targets = visible.map((id) => standIn.get(id) ?? id)
+    const overrides = await Promise.all(targets.map((id) => iconOverrideFor(id)))
+    const items: TileRequest[] = targets.map((id, i) => {
       const iconOverride = overrides[i]
       return {
         deviceId: id,
@@ -323,7 +423,11 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         }
         const denied = await deniedDevices([item], [detail.tile], subject, lang)
         if (denied.has(deviceId)) {
-          detail = await hero().getDetail({ deviceId, canActuate: false, locale: lang })
+          detail = await hero().getDetail({
+            deviceId,
+            canActuate: false,
+            locale: lang,
+          })
         }
       }
     }
@@ -416,11 +520,14 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     const visible = everything.filter(
       (d) => !d.disabled && d.display?.hidden !== true && mayView(subject, userId, d.id),
     )
+    const containers = containersOf(visible)
+    const folded = new Set(containers.flatMap((c) => c.childIds))
+    const listed = visible.filter((d) => !folded.has(d.id))
     // A room is an AREA (planning#961). A device is listed under its OWN area only — the room
     // the operator put it in — never under that area's ancestors; an unassigned device, or one
     // whose area is not in the tree, is in no room.
     const byArea = new Map<string, number[]>()
-    for (const d of visible) {
+    for (const d of listed) {
       if (d.areaId === null || d.areaId === undefined) continue
       byArea.set(d.areaId, [...(byArea.get(d.areaId) ?? []), d.id])
     }
@@ -434,9 +541,10 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       }))
       .sort((a, b) => a.name.localeCompare(b.name))
     const sections: TileSections = {
-      cameras: visible.filter((d) => d.isCamera).map((d) => d.id),
-      devices: visible.filter((d) => !d.isCamera).map((d) => d.id),
+      cameras: listed.filter((d) => d.isCamera).map((d) => d.id),
+      devices: listed.filter((d) => !d.isCamera).map((d) => d.id),
       locations,
+      containers: [...containers],
     }
     return sections
   }
@@ -475,7 +583,9 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
   ): Promise<TileRunResult> => {
     const { caller } = input
     if (input.action !== 'run') {
-      return refuse(cameraId, 'stale', 'a linked action offers only run', { actionId })
+      return refuse(cameraId, 'stale', 'a linked action offers only run', {
+        actionId,
+      })
     }
     let found: LinkedActionInfo | undefined
     let stamp: number | undefined
@@ -499,7 +609,11 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       })
     }
     try {
-      const result = await actions().run({ actionId, deviceId: cameraId, caller })
+      const result = await actions().run({
+        actionId,
+        deviceId: cameraId,
+        caller,
+      })
       if (result.outcome !== 'ran' && result.outcome !== 'started') {
         return refuse(cameraId, 'unavailable', `the action did not run (${result.outcome})`, {
           actionId,
@@ -573,7 +687,10 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
           }),
         }
       }
-      return { ok: true, iconOverride: iconOverrideOf(device.info.display?.icon) }
+      return {
+        ok: true,
+        iconOverride: iconOverrideOf(device.info.display?.icon),
+      }
     } catch (err) {
       return {
         ok: false,
@@ -694,7 +811,11 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     )
   }
 
-  const runDevice = (authority: number, targetId: number, input: RunInput): Promise<TileRunResult> =>
+  const runDevice = (
+    authority: number,
+    targetId: number,
+    input: RunInput,
+  ): Promise<TileRunResult> =>
     runResolved(authority, targetId, input, input.action, () =>
       hero().resolveTileCall({
         deviceId: targetId,
@@ -719,5 +840,13 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       ? runAction(input.deviceId, input.ref.actionId, input)
       : runDevice(input.deviceId, input.ref.deviceId, input)
 
-  return { getTiles, readValues, getDetail, getCameraTiles, listSections, run, runControl }
+  return {
+    getTiles,
+    readValues,
+    getDetail,
+    getCameraTiles,
+    listSections,
+    run,
+    runControl,
+  }
 }
