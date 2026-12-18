@@ -1,5 +1,5 @@
 {
-  "version": "0.1.161",
+  "version": "0.1.162",
   "bridgeContract": 1,
   "files": [
     {
@@ -78,9 +78,9 @@
       "sha256": "5105efd476a9cb79d12e65071c84ef59d5a97482d578164389fcc545452c4fed"
     },
     {
-      "path": "_expo/static/js/web/__common-ae6a872eb65c8230f573f78021859bd0.js",
-      "size": 16787063,
-      "sha256": "9f77e97afe9b0c44ebc3e3a77de0713b303f0ad9df58650f20b7b6f7f25162c4"
+      "path": "_expo/static/js/web/__common-0eb0d25e8c4fd8209c27974e5cc4fe7b.js",
+      "size": 16787689,
+      "sha256": "375c3aba0e7a18565a863598a32438a86504421e114d45d142f84a7ab32ae9ab"
     },
     {
       "path": "_expo/static/js/web/__expo-metro-runtime-ed4c1cfa6193d76fc294130e42bd1916.js",
@@ -218,6 +218,11 @@
       "sha256": "3d7afcbc394800ad95776482496f7ed5aa836510fd9c149a75f5103d921d149a"
     },
     {
+      "path": "_expo/static/js/web/index-38fb5b57372bcd84785f7dc9c21e6c89.js",
+      "size": 1262657,
+      "sha256": "bb50df24633c64b69f72b73c5b32a985031bf6cbaa71153958a9681480d69959"
+    },
+    {
       "path": "_expo/static/js/web/index-4a492cc274a3c0bd3bb6a1ebf5b9824f.js",
       "size": 46707,
       "sha256": "f9f93f14f018aaec21d4cc8d6680f6a15196121f991678c6a7d6b6b62cd51ca1"
@@ -241,11 +246,6 @@
       "path": "_expo/static/js/web/index-af4e3521a3dfc55a85ff78d3932db0c2.js",
       "size": 62728,
       "sha256": "5a78741a9a3816b496a5b23d53b5ce977baa42d880783dc974e056873fcca6de"
-    },
-    {
-      "path": "_expo/static/js/web/index-e71ec5742415aec5417aa827d392b426.js",
-      "size": 1262657,
-      "sha256": "df8860cfe74cb7fe78a42985e4cacf62dbd5eb1971bbcbde7d3a05a64c3f0417"
     },
     {
       "path": "_expo/static/js/web/kit-showroom-5c0b2577ece66d35defde1f3bbb785a5.js",
@@ -665,7 +665,7 @@
     {
       "path": "index.html",
       "size": 4426,
-      "sha256": "19ae93442782532fc746c20dccfdac5589fe0a528647625cc17cee6452381640"
+      "sha256": "0d2c8dcbca6c862a0d8fe648e7937a1913a610b4709e1770dc25a8480884685d"
     },
     {
       "path": "index.template.html",
@@ -690,7 +690,7 @@
     {
       "path": "native-release.json",
       "size": 181,
-      "sha256": "9038a3d881fb332ad75a78b861580986b15b0afb7dbb908945221452cfc9d3fe"
+      "sha256": "81f8249fbe875496d59ca934eb3c1efaccf113aa4c3606dd34ef01f9c09a2a6e"
     }
   ]
 }
