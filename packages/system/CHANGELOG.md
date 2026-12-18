@@ -212,6 +212,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A composed device whose stored composition gives a method no command keeps running; the call to that method is refused as not-composed and logged once
 - Notifier groups issue, reveal, rotate and revoke a magic code; posts accept an https image URL and record how they arrived
 - A notification now carries its camera's linked devices (controls) for 24 hours, independent of the live view; a rule can switch it off with the new Linked devices option (on by default).
+- Snapshot media route: ?cached=1 answers from the cache only (a held frame at any age, or 204 with X-Snapshot: none) and never captures, so a thumbnail cannot wake a battery camera
 
 ### Removed
 
