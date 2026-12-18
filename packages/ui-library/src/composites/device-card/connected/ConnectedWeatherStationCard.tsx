@@ -5,7 +5,6 @@ import { useDeviceProxy, useDeviceStateSlice } from '../../../hooks/use-device-p
 import { WeatherStationCard } from '../scenes/weather-station/WeatherStationCard'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { sinceText } from './since-text'
-import { PrimaryTrend } from './PrimaryTrend'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { CardStateShell } from './CardStateShell'
@@ -32,7 +31,6 @@ export function ConnectedWeatherStationCard({
     <WeatherStationCard
       orientation={orientation}
       showName={showName}
-      trend={<PrimaryTrend deviceId={deviceId} label={card.common.name} />}
       actions={card.actions}
       model={{
         common: card.common,

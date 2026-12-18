@@ -98,12 +98,6 @@ export function MeasurementScene({
       {visual === null ? null : <SceneBackdrop visual={visual} />}
       <StateCorner measurement={measurement} lang={lang} onOpenHistory={onOpenHistory} />
       <div className="relative z-10 flex h-64 flex-col items-center justify-center gap-3 px-4 pt-6 @lg:h-48 @lg:flex-row @lg:gap-10">
-        <ReadingValue
-          icon={measurement.icon}
-          value={text.value}
-          unit={text.unit}
-          text={measurement.quantity === 'text'}
-        />
         {measurement.historyKey === null ||
         measurement.reading === null ||
         onOpenHistory === undefined ? null : (
@@ -112,9 +106,16 @@ export function MeasurementScene({
             historyKey={measurement.historyKey}
             label={text.value}
             reading={measurement.reading}
-            subject={subject}
           />
         )}
+        <div className="pointer-events-none relative">
+          <ReadingValue
+            icon={measurement.icon}
+            value={text.value}
+            unit={text.unit}
+            text={measurement.quantity === 'text'}
+          />
+        </div>
       </div>
     </div>
   )

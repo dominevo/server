@@ -12,7 +12,7 @@ export interface SensorCardProps {
   readonly actions?: CardCommonActions;
   readonly orientation?: CardOrientation;
   readonly showName?: boolean;
-  /** The last day of the reading, under it (beside it when horizontal); absent = none. */
+  /** The last day of the reading, the floor of the scene behind the value (absolutely placed); absent = none. */
   readonly trend?: ReactNode;
 }
 
@@ -47,20 +47,22 @@ export function SensorCard({
             data-testid="dc-sensor"
             data-quantity={reading.quantity}
             className={cn(
-              "flex w-full flex-col items-center justify-center gap-3",
+              "relative flex w-full flex-col items-center justify-center gap-3",
               horizontal ? "min-h-32 sm:flex-row sm:gap-10" : "min-h-56",
               cardToneClass(model.state.tone),
             )}
           >
-            <ReadingValue
-              icon={reading.icon}
-              value={reading.value}
-              unit={reading.unit}
-              text={
-                reading.quantity === "text" || reading.quantity === "contact"
-              }
-            />
             {trend}
+            <div className="pointer-events-none relative">
+              <ReadingValue
+                icon={reading.icon}
+                value={reading.value}
+                unit={reading.unit}
+                text={
+                  reading.quantity === "text" || reading.quantity === "contact"
+                }
+              />
+            </div>
           </div>
         ),
       }}

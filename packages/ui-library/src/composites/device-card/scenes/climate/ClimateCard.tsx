@@ -15,7 +15,6 @@ import {
   rowButtons,
   rowPills,
   rowSelector,
-  rowTrend,
 } from '../../shell/bottom-rows'
 import { type ColumnItem, columnButton, columnValue } from '../../shell/column-items'
 import { DeviceCard, type DeviceCardView } from '../../shell/DeviceCard'
@@ -37,8 +36,6 @@ export interface ClimateCardProps {
   readonly showName?: boolean
   /** Opens on this view. The shot harness uses `history` so the list is on screen. */
   readonly initialView?: DeviceCardView
-  /** The primary trend line, drawn under the controls. */
-  readonly trend?: ReactElement
 }
 
 const TONE: Readonly<Record<ClimateActivity, Exclude<CardTone, 'success' | 'danger'>>> = {
@@ -68,7 +65,6 @@ export function ClimateCard({
   orientation = 'vertical',
   showName = true,
   initialView = 'scene',
-  trend,
 }: ClimateCardProps): ReactElement {
   const t = useUiText()
   const [draft, setDraft] = useState<number | null>(null)
@@ -418,7 +414,7 @@ export function ClimateCard({
         ),
         columns: { left, right },
         image,
-        bottom: trend === undefined ? bottom : [...bottom, rowTrend('trend', { trend })],
+        bottom,
       }}
     />
   )

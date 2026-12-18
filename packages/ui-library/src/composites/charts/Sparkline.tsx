@@ -7,7 +7,7 @@ import { useCallback, useMemo, type JSX } from 'react'
 import type { DisplayPreference, ReadingQuantity } from '@dominevo/types'
 import type uPlot from 'uplot'
 import { cn } from '../../lib/cn'
-import { resolveChartColor, type ChartChromeToken, type ChartSeriesToken } from './chart-palette'
+import { resolveChartColor, withAlpha, type ChartChromeToken, type ChartSeriesToken } from './chart-palette'
 import { formatCursorTime } from './chart-data'
 import { lineTooltipBody, nearestPointIndex } from './chart-tooltip-model'
 import { UPlotHost, type ChartPlotOptions, type ChartTooltipSpec } from './uplot-host'
@@ -35,6 +35,8 @@ export interface SparklineProps {
   readonly displayPreference?: DisplayPreference
   /** The x is epoch ms: the tooltip reads a time, not the raw number. Default false (an epoch index). */
   readonly xIsTime?: boolean
+  /** Fill the area under the line with the token at low opacity: a line that reads as a surface. */
+  readonly area?: boolean
   readonly className?: string
 }
 
@@ -55,6 +57,7 @@ export function Sparkline({
   quantity,
   displayPreference,
   xIsTime = false,
+  area = false,
   className,
 }: SparklineProps): JSX.Element {
   const tooltip = useMemo<ChartTooltipSpec>(() => {
@@ -101,13 +104,14 @@ export function Sparkline({
         {
           stroke: () => resolveChartColor(token),
           width: 1.5,
+          ...(area ? { fill: () => withAlpha(resolveChartColor(token), 0.15) } : {}),
           points: { show: false },
           spanGaps: false,
           ...(lib.paths.linear ? { paths: lib.paths.linear() } : {}),
         },
       ],
     }),
-    [token, zeroBased],
+    [token, zeroBased, area],
   )
   return (
     <span
@@ -116,7 +120,7 @@ export function Sparkline({
       className={cn('inline-block align-middle', widthClassName, className)}
     >
       <UPlotHost
-        optionsKey={`${token}#${zeroBased ? 'z' : ''}`}
+        optionsKey={`${token}#${zeroBased ? 'z' : ''}${area ? 'a' : ''}`}
         buildOptions={buildOptions}
         data={data}
         height={height}

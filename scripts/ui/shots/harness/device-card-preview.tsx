@@ -72,9 +72,16 @@ import {
 import { robotFixtures } from "../../../../packages/ui-library/src/composites/device-card/__fixtures__/robot";
 import { waterHeaterFixtures } from "../../../../packages/ui-library/src/composites/device-card/__fixtures__/water-heater";
 import { irFixtures } from "../../../../packages/ui-library/src/composites/device-card/__fixtures__/ir";
+import { SensorTrendView } from "../../../../packages/ui-library/src/composites/device-card/connected/SensorTrend";
 import { sensorFixtures } from "../../../../packages/ui-library/src/composites/device-card/__fixtures__/sensor";
 import { WAVE_D_TYPES, WaveDScene } from "./device-card-preview-wave-d";
 import { WAVE_E_TYPES, WaveEScene } from "./device-card-preview-wave-e";
+
+/** A day of a reading, hourly, for the sensor cards' scene floor. */
+const SENSOR_TREND_POINTS = Array.from({ length: 24 }, (_, i) => ({
+  x: i * 3_600_000,
+  v: 20 + 4 * Math.sin(i / 3),
+}));
 
 /** The energy card's day panel on a fixture day; the arrows step the label, the data is one sunny day. */
 function EnergyDayFixturePanel(): ReactElement {
@@ -577,7 +584,7 @@ export function DeviceCardPreview(): ReactElement {
               caption={f.caption}
               wide={f.orientation === "horizontal"}
             >
-              <SensorCard model={f.model} orientation={f.orientation} />
+              <SensorCard model={f.model} orientation={f.orientation} trend={<SensorTrendView label={f.model.reading.value} quantity={f.model.reading.quantity} points={SENSOR_TREND_POINTS} />} />
             </Cell>
           ))
         ) : WAVE_D_TYPES.has(type) ? (

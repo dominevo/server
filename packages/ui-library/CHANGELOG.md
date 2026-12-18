@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The source select key can select one named source
+- The single-reading sensor card draws its last 24 hours as a soft area behind the value instead of a footer chart with axes; the climate and weather cards no longer show a footer trend (tapping a reading still opens its history)
 
 ## [0.1.80] - 2026-12-18
 

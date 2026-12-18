@@ -1,15 +1,18 @@
 import type { HeroMeasurementReading } from "@dominevo/types";
 import { type ReactElement, useMemo } from "react";
-import type { SparklinePoint } from "../../charts/Sparkline";
+import { Sparkline, type SparklinePoint } from "../../charts/Sparkline";
 import { HISTORY_WINDOW_MS } from "../../device-history/history-window";
 import { useHistoryReads } from "../../device-history/use-device-history";
-import type { ReadingDisplaySubject } from "../../hero-model/measurement-display";
-import { TrendReadoutView } from "./TrendReadout";
+import { preferenceForQuantity } from "../../../lib/unit-preferences";
+import { useUnitPreferences } from "../../../contexts/unit-preferences";
 
 const MINUTE_MS = 60_000;
 
 /** The fewest points a trend line is drawn from: one point is not a trend. */
 export const TREND_MIN_POINTS = 2;
+
+/** The plot's height; the scene it sits in is at least this tall under the value. */
+const TREND_HEIGHT = 56;
 
 export interface SensorTrendProps {
   readonly deviceId: number;
@@ -18,17 +21,18 @@ export interface SensorTrendProps {
   readonly label: string;
   /** The series is in this reading's base unit; the tooltip converts it like the value. */
   readonly reading: HeroMeasurementReading;
-  /** The device, so the trend reads in the unit of the card's big value. */
-  readonly subject: ReadingDisplaySubject | null;
 }
 
-/** The last day of a sensor's reading; nothing until the read answers with a line. */
+/**
+ * The last day of a sensor's reading as the floor of its scene: an area under a
+ * line, no axes, full width, behind the value. The parent is `relative`; the value
+ * is drawn above it. Nothing until the read answers with a line.
+ */
 export function SensorTrend({
   deviceId,
   historyKey,
   label,
   reading,
-  subject,
 }: SensorTrendProps): ReactElement | null {
   const window = useMemo(() => {
     const to = Math.ceil(Date.now() / MINUTE_MS) * MINUTE_MS;
@@ -50,14 +54,42 @@ export function SensorTrend({
   );
   if (points.filter((p) => p.v !== null).length < TREND_MIN_POINTS) return null;
   return (
-    <TrendReadoutView
-      testId="dc-sensor-trend"
+    <SensorTrendView
       points={points}
       label={label}
       quantity={reading.quantity}
-      subject={subject}
-      currentAriaHidden
-      windowMs={HISTORY_WINDOW_MS["24h"]}
     />
+  );
+}
+
+export interface SensorTrendViewProps {
+  readonly points: readonly SparklinePoint[];
+  readonly label: string;
+  readonly quantity: HeroMeasurementReading["quantity"];
+}
+
+/** The scene floor itself: the plot with no data fetching (the fixtures draw it directly). */
+export function SensorTrendView({
+  points,
+  label,
+  quantity,
+}: SensorTrendViewProps): ReactElement {
+  const unitPreferences = useUnitPreferences();
+  return (
+    <div data-testid="dc-sensor-trend" className="absolute inset-x-0 bottom-0">
+      <Sparkline
+        points={points}
+        ariaLabel={label}
+        token="primary"
+        quantity={quantity}
+        displayPreference={preferenceForQuantity(unitPreferences, quantity)}
+        zeroBased={false}
+        xIsTime
+        area
+        height={TREND_HEIGHT}
+        widthClassName="w-full"
+        className="block"
+      />
+    </div>
   );
 }
