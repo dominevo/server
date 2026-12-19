@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Media players expose one inputs helper (the typed sources without channels) that Home Assistant, HomeKit and Alexa all read
 - A media player's Customize power proposal now reads an on/off load, not an appliance: the threshold sits just above the standby level, the start hold is one report and the stop hold covers the longest dip while on
 - The media player power proposal puts its threshold at the midpoint between the standby and the lowest sustained on level, and ignores stretches where the plug sent nothing
+- A device list row carries the parent it is listed under (groupParentId), computed once by the server
 
 ### Fixed
 

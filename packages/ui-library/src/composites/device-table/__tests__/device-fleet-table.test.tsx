@@ -307,12 +307,14 @@ describe('<DeviceFleetTable> accessories', () => {
       name: 'Kitchen cam siren',
       role: 'siren',
       parentDeviceId: 1,
+      groupParentId: 1,
       type: 'siren',
     }),
     dev(3, {
       name: 'Kitchen cam floodlight',
       role: 'floodlight',
       parentDeviceId: 1,
+      groupParentId: 1,
       type: 'light',
     }),
   ]
@@ -352,6 +354,7 @@ describe('<DeviceFleetTable> accessories', () => {
         name: 'Robot vacuum',
         type: 'vacuum',
         parentDeviceId: 1,
+        groupParentId: 1,
         stableId: 'robot-vac',
       }),
       dev(3, { name: 'Lamp', type: 'light' }),
@@ -364,7 +367,9 @@ describe('<DeviceFleetTable> accessories', () => {
 
   it('an orphan accessory (parent absent) is a top-level row', () => {
     const { container } = renderTable({
-      devices: [dev(2, { name: 'Loose siren', parentDeviceId: 99, type: 'siren' })],
+      devices: [
+        dev(2, { name: 'Loose siren', parentDeviceId: 99, groupParentId: 99, type: 'siren' }),
+      ],
     })
     expect(container.querySelectorAll('tbody > tr').length).toBe(1)
     expect(screen.getByText('Loose siren')).toBeDefined()
@@ -378,6 +383,7 @@ const accessory = (id: number, suffix: string, name: string): DeviceItemDevice =
     name,
     role: 'numeric-sensor',
     parentDeviceId: 1,
+    groupParentId: 1,
     type: 'numeric-sensor',
   })
 
@@ -745,6 +751,7 @@ describe('<DeviceFleetTable> batch mode', () => {
         name: 'Floodlight',
         role: 'floodlight',
         parentDeviceId: 1,
+        groupParentId: 1,
         type: 'light',
       }),
     ]
@@ -807,8 +814,8 @@ describe('<DeviceFleetTable> tags', () => {
   it('reads the primary child as primary of its container, and a hub camera as adopted by', () => {
     renderTable({
       devices: [
-        dev(5766, { name: 'Battery', parentDeviceId: 5684 }),
-        dev(12, { name: 'Porch', parentDeviceId: 3 }),
+        dev(5766, { name: 'Battery', parentDeviceId: 5684, groupParentId: 5684 }),
+        dev(12, { name: 'Porch', parentDeviceId: 3, groupParentId: 3 }),
       ],
       resolveParent: (id) =>
         id === 5684

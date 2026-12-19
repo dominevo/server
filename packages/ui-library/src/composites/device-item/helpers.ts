@@ -72,6 +72,8 @@ export interface DeviceItemDevice {
    *  Matches `DeviceInfo.disabled` so the wire row passes through. */
   readonly disabled: boolean
   readonly parentDeviceId: number | null
+  /** The parent the SERVER lists this row under (`DeviceInfo.groupParentId`); `null`/absent = a top-level row. */
+  readonly groupParentId?: number | null
   /** The integration that CREATED this device — may differ from `addonId`,
    *  the addon that owns and SERVES it (e.g. a composed device is created
    *  under the "Blocks" integration but served by the `composer` addon).

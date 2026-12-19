@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { DeviceType } from "../device-type.js";
+import { describe, expect, it } from 'vitest'
+import { DeviceType } from '../device-type.js'
 import {
   containerIdOf,
   hasOwnStateType,
@@ -7,158 +7,138 @@ import {
   isNestedUnderParent,
   isPickable,
   isStructuralContainer,
-} from "../device-grouping.js";
+} from '../device-grouping.js'
 
-const container = { type: DeviceType.Container };
-const heatPump = { type: DeviceType.HeatPump };
-const vehicle = { type: DeviceType.Vehicle };
-const camera = { type: DeviceType.Camera };
-const plainSwitch = { type: DeviceType.Switch };
+const container = { type: DeviceType.Container }
+const heatPump = { type: DeviceType.HeatPump }
+const vehicle = { type: DeviceType.Vehicle }
+const camera = { type: DeviceType.Camera }
+const plainSwitch = { type: DeviceType.Switch }
 
-describe("isGroupingDevice", () => {
-  it("is true for a container and for the types that declare a primary child", () => {
-    expect(isGroupingDevice(container)).toBe(true);
-    expect(isGroupingDevice(heatPump)).toBe(true);
-    expect(isGroupingDevice(vehicle)).toBe(true);
-  });
-  it("is false for a camera, a plain switch and an unknown device", () => {
-    expect(isGroupingDevice(camera)).toBe(false);
-    expect(isGroupingDevice(plainSwitch)).toBe(false);
-    expect(isGroupingDevice(undefined)).toBe(false);
-    expect(isGroupingDevice(null)).toBe(false);
-  });
-});
+describe('isGroupingDevice', () => {
+  it('is true for a container and for the types that declare a primary child', () => {
+    expect(isGroupingDevice(container)).toBe(true)
+    expect(isGroupingDevice(heatPump)).toBe(true)
+    expect(isGroupingDevice(vehicle)).toBe(true)
+  })
+  it('is false for a camera, a plain switch and an unknown device', () => {
+    expect(isGroupingDevice(camera)).toBe(false)
+    expect(isGroupingDevice(plainSwitch)).toBe(false)
+    expect(isGroupingDevice(undefined)).toBe(false)
+    expect(isGroupingDevice(null)).toBe(false)
+  })
+})
 
-describe("isStructuralContainer", () => {
-  it("is Container only, never a declared type", () => {
-    expect(isStructuralContainer(container)).toBe(true);
-    expect(isStructuralContainer(heatPump)).toBe(false);
-    expect(isStructuralContainer(vehicle)).toBe(false);
-    expect(isStructuralContainer(camera)).toBe(false);
-  });
-});
+describe('isStructuralContainer', () => {
+  it('is Container only, never a declared type', () => {
+    expect(isStructuralContainer(container)).toBe(true)
+    expect(isStructuralContainer(heatPump)).toBe(false)
+    expect(isStructuralContainer(vehicle)).toBe(false)
+    expect(isStructuralContainer(camera)).toBe(false)
+  })
+})
 
-describe("isPickable", () => {
+describe('isPickable', () => {
   const table: ReadonlyArray<{
-    readonly name: string;
-    readonly meta: Parameters<typeof isPickable>[0];
-    readonly pickable: boolean;
+    readonly name: string
+    readonly meta: Parameters<typeof isPickable>[0]
+    readonly pickable: boolean
   }> = [
     {
-      name: "a container, hasFunctionCap unknown",
+      name: 'a container, hasFunctionCap unknown',
       meta: container,
       pickable: false,
     },
     {
-      name: "a container with a function cap of its own",
+      name: 'a container with a function cap of its own',
       meta: { ...container, hasFunctionCap: true },
       pickable: true,
     },
     {
-      name: "a container with diagnostic caps only",
+      name: 'a container with diagnostic caps only',
       meta: { ...container, hasFunctionCap: false, probed: true },
       pickable: false,
     },
     {
-      name: "a non-container with diagnostic caps only",
+      name: 'a non-container with diagnostic caps only',
       meta: { ...plainSwitch, hasFunctionCap: false, probed: true },
       pickable: false,
     },
     {
-      name: "a non-container with a false flag while NOT probed (partial caps)",
+      name: 'a non-container with a false flag while NOT probed (partial caps)',
       meta: { ...plainSwitch, hasFunctionCap: false, probed: false },
       pickable: true,
     },
     {
-      name: "a non-container with a false flag and no probed field",
+      name: 'a non-container with a false flag and no probed field',
       meta: { ...plainSwitch, hasFunctionCap: false },
       pickable: true,
     },
     {
-      name: "a sensor with a function cap",
+      name: 'a sensor with a function cap',
       meta: { type: DeviceType.Sensor, hasFunctionCap: true },
       pickable: true,
     },
-    { name: "a camera, hasFunctionCap unknown", meta: camera, pickable: true },
+    { name: 'a camera, hasFunctionCap unknown', meta: camera, pickable: true },
     {
-      name: "a camera, hasFunctionCap explicitly undefined",
+      name: 'a camera, hasFunctionCap explicitly undefined',
       meta: { ...camera, hasFunctionCap: undefined },
       pickable: true,
     },
     {
-      name: "a heat pump, hasFunctionCap unknown",
+      name: 'a heat pump, hasFunctionCap unknown',
       meta: heatPump,
       pickable: true,
     },
     {
-      name: "a vehicle, hasFunctionCap unknown",
+      name: 'a vehicle, hasFunctionCap unknown',
       meta: vehicle,
       pickable: true,
     },
-    { name: "an unknown device", meta: undefined, pickable: false },
-    { name: "a null device", meta: null, pickable: false },
-  ];
-  it.each(table)("$name -> $pickable", ({ meta, pickable }) => {
-    expect(isPickable(meta)).toBe(pickable);
-  });
-});
+    { name: 'an unknown device', meta: undefined, pickable: false },
+    { name: 'a null device', meta: null, pickable: false },
+  ]
+  it.each(table)('$name -> $pickable', ({ meta, pickable }) => {
+    expect(isPickable(meta)).toBe(pickable)
+  })
+})
 
-describe("hasOwnStateType", () => {
-  it("excludes Container only", () => {
-    expect(hasOwnStateType(DeviceType.Container)).toBe(false);
-    expect(hasOwnStateType(DeviceType.HeatPump)).toBe(true);
-    expect(hasOwnStateType(DeviceType.Camera)).toBe(true);
-    expect(hasOwnStateType(DeviceType.Switch)).toBe(true);
-  });
-});
+describe('hasOwnStateType', () => {
+  it('excludes Container only', () => {
+    expect(hasOwnStateType(DeviceType.Container)).toBe(false)
+    expect(hasOwnStateType(DeviceType.HeatPump)).toBe(true)
+    expect(hasOwnStateType(DeviceType.Camera)).toBe(true)
+    expect(hasOwnStateType(DeviceType.Switch)).toBe(true)
+  })
+})
 
-describe("containerIdOf", () => {
-  it("names the parent, else itself when it is a container, else nothing", () => {
-    expect(containerIdOf(camera, 5, 9)).toBe(9);
-    expect(containerIdOf(container, 5, null)).toBe(5);
-    expect(containerIdOf(heatPump, 5, undefined)).toBeNull();
-    expect(containerIdOf(undefined, 5, undefined)).toBeNull();
-  });
-});
+describe('containerIdOf', () => {
+  it('names the parent, else itself when it is a container, else nothing', () => {
+    expect(containerIdOf(camera, 5, 9)).toBe(9)
+    expect(containerIdOf(container, 5, null)).toBe(5)
+    expect(containerIdOf(heatPump, 5, undefined)).toBeNull()
+    expect(containerIdOf(undefined, 5, undefined)).toBeNull()
+  })
+})
 
-describe("isNestedUnderParent", () => {
-  const host = { type: "workload" };
-  const nvr = { type: "nvr" };
-  it("nests a child of any parent type: a switch host is not only a container", () => {
+describe('isNestedUnderParent', () => {
+  const host = { type: 'workload' }
+  const nvr = { type: 'nvr' }
+  it('nests a child of any parent type: a switch host is not only a container', () => {
+    expect(isNestedUnderParent({ id: 2, type: 'switch', parentDeviceId: 1 }, host)).toBe(true)
+    expect(isNestedUnderParent({ id: 2, type: 'switch', parentDeviceId: 1 }, container)).toBe(true)
+  })
+  it('a child without a parent is never nested', () => {
+    expect(isNestedUnderParent({ id: 2, type: 'switch', parentDeviceId: null }, host)).toBe(false)
+    expect(isNestedUnderParent({ id: 2, type: 'switch' }, host)).toBe(false)
+  })
+  it('a role-less child of an NVR is a primary row; a role always nests', () => {
+    expect(isNestedUnderParent({ id: 2, type: 'camera', parentDeviceId: 1 }, nvr)).toBe(false)
+    expect(isNestedUnderParent({ id: 2, type: 'camera', role: null, parentDeviceId: 1 }, nvr)).toBe(
+      false,
+    )
     expect(
-      isNestedUnderParent({ id: 2, type: "switch", parentDeviceId: 1 }, host),
-    ).toBe(true);
-    expect(
-      isNestedUnderParent(
-        { id: 2, type: "switch", parentDeviceId: 1 },
-        container,
-      ),
-    ).toBe(true);
-  });
-  it("a child without a parent is never nested", () => {
-    expect(
-      isNestedUnderParent(
-        { id: 2, type: "switch", parentDeviceId: null },
-        host,
-      ),
-    ).toBe(false);
-    expect(isNestedUnderParent({ id: 2, type: "switch" }, host)).toBe(false);
-  });
-  it("a role-less child of an NVR is a primary row; a role always nests", () => {
-    expect(
-      isNestedUnderParent({ id: 2, type: "camera", parentDeviceId: 1 }, nvr),
-    ).toBe(false);
-    expect(
-      isNestedUnderParent(
-        { id: 2, type: "camera", role: null, parentDeviceId: 1 },
-        nvr,
-      ),
-    ).toBe(false);
-    expect(
-      isNestedUnderParent(
-        { id: 2, type: "siren", role: "siren", parentDeviceId: 1 },
-        nvr,
-      ),
-    ).toBe(true);
-  });
-});
+      isNestedUnderParent({ id: 2, type: 'siren', role: 'siren', parentDeviceId: 1 }, nvr),
+    ).toBe(true)
+  })
+})

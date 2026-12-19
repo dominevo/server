@@ -167,6 +167,14 @@ export const DeviceInfoSchema = z.object({
   /** Soft-disabled flag. */
   disabled: z.boolean(),
   parentDeviceId: z.number().nullable(),
+  /**
+   * The device this row is LISTED under (planning#1361): its parent, when the shared nesting
+   * rule (`isNestedUnderParent`) says the row nests, else `null` = a top-level row. Computed by
+   * `listAll` over the whole fleet, so every list (the admin Devices table, the Watch) groups
+   * the same way and no client decides. Absent = not computed by this call (`getDevice`,
+   * `getChildren`): never read as "top-level" (D315).
+   */
+  groupParentId: z.number().nullable().optional(),
   /** Optional semantic role — `DeviceRole` string. null for top-level devices. */
   role: z.string().nullable().optional(),
   online: z.boolean(),

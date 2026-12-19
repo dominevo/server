@@ -11,6 +11,7 @@ const dev = (overrides: Partial<DeviceItemDevice> & { id: number }): DeviceItemD
   online: overrides.online ?? true,
   disabled: overrides.disabled ?? false,
   parentDeviceId: overrides.parentDeviceId ?? null,
+  groupParentId: overrides.groupParentId ?? null,
   role: overrides.role ?? null,
   features: overrides.features,
   display: overrides.display,
@@ -31,7 +32,7 @@ describe('groupTopLevelAndAccessories', () => {
     expect(result.accessoriesByParent.size).toBe(0)
   })
 
-  it('treats role=null adopted children as top-level (cameras adopted under an nvr)', () => {
+  it('a row the server lists top-level stays top-level (cameras adopted under an nvr)', () => {
     const hub = dev({ id: 1, type: 'nvr' })
     const cam = dev({ id: 2, type: 'camera', parentDeviceId: 1 })
     const result = groupTopLevelAndAccessories([hub, cam])
@@ -41,15 +42,27 @@ describe('groupTopLevelAndAccessories', () => {
 
   it('groups accessories (role!=null) under their parent', () => {
     const cam = dev({ id: 1, type: 'camera' })
-    const flood = dev({ id: 2, type: 'light', role: 'floodlight', parentDeviceId: 1 })
-    const siren = dev({ id: 3, type: 'siren', role: 'siren', parentDeviceId: 1 })
+    const flood = dev({
+      id: 2,
+      type: 'light',
+      role: 'floodlight',
+      parentDeviceId: 1,
+      groupParentId: 1,
+    })
+    const siren = dev({ id: 3, type: 'siren', role: 'siren', parentDeviceId: 1, groupParentId: 1 })
     const result = groupTopLevelAndAccessories([cam, flood, siren])
     expect(result.topLevel).toEqual([cam])
     expect(result.accessoriesByParent.get(1)).toEqual([flood, siren])
   })
 
   it('keeps orphan accessories (parent missing) as top-level', () => {
-    const orphan = dev({ id: 99, type: 'siren', role: 'siren', parentDeviceId: 42 })
+    const orphan = dev({
+      id: 99,
+      type: 'siren',
+      role: 'siren',
+      parentDeviceId: 42,
+      groupParentId: 42,
+    })
     const result = groupTopLevelAndAccessories([orphan])
     expect(result.topLevel).toEqual([orphan])
     expect(result.accessoriesByParent.size).toBe(0)
@@ -58,12 +71,19 @@ describe('groupTopLevelAndAccessories', () => {
   it('excludes devices with display.hidden from both top-level and accessories by default', () => {
     const cam = dev({ id: 1, type: 'camera' })
     const hiddenTop = dev({ id: 2, type: 'camera', display: { hidden: true } })
-    const flood = dev({ id: 3, type: 'light', role: 'floodlight', parentDeviceId: 1 })
+    const flood = dev({
+      id: 3,
+      type: 'light',
+      role: 'floodlight',
+      parentDeviceId: 1,
+      groupParentId: 1,
+    })
     const hiddenAcc = dev({
       id: 4,
       type: 'siren',
       role: 'siren',
       parentDeviceId: 1,
+      groupParentId: 1,
       display: { hidden: true },
     })
     const result = groupTopLevelAndAccessories([cam, hiddenTop, flood, hiddenAcc])
@@ -87,6 +107,17 @@ describe('groupTopLevelAndAccessories', () => {
   })
 })
 
+describe('groupTopLevelAndAccessories — the server field alone decides', () => {
+  it('nests by groupParentId only: parentDeviceId alone does not nest, the field does', () => {
+    const parent = dev({ id: 1, type: 'container' })
+    const byParentOnly = dev({ id: 2, type: 'switch', parentDeviceId: 1, groupParentId: null })
+    const byField = dev({ id: 3, type: 'switch', groupParentId: 1 })
+    const result = groupTopLevelAndAccessories([parent, byParentOnly, byField])
+    expect(result.topLevel).toEqual([parent, byParentOnly])
+    expect(result.accessoriesByParent.get(1)).toEqual([byField])
+  })
+})
+
 describe('countableDevices', () => {
   it('returns empty for empty input', () => {
     expect(countableDevices([])).toEqual([])
@@ -102,8 +133,8 @@ describe('countableDevices', () => {
     // Container (id=1) with 2 entity-children → container counts as 1, children excluded
     // NVR (id=2) with 1 camera child → nvr + camera both counted
     const container = dev({ id: 1, type: 'container' })
-    const cover = dev({ id: 3, type: 'cover', parentDeviceId: 1 })
-    const sensor = dev({ id: 4, type: 'sensor', parentDeviceId: 1 })
+    const cover = dev({ id: 3, type: 'cover', parentDeviceId: 1, groupParentId: 1 })
+    const sensor = dev({ id: 4, type: 'sensor', parentDeviceId: 1, groupParentId: 1 })
     const hub = dev({ id: 2, type: 'nvr' })
     const cam = dev({ id: 5, type: 'camera', parentDeviceId: 2 })
 
@@ -120,14 +151,14 @@ describe('countableDevices', () => {
   })
 
   it('counts orphan devices (parent not in list) — safe default', () => {
-    const orphan = dev({ id: 7, type: 'sensor', parentDeviceId: 999 })
+    const orphan = dev({ id: 7, type: 'sensor', parentDeviceId: 999, groupParentId: 999 })
     const result = countableDevices([orphan])
     expect(result).toEqual([orphan])
   })
 
   it('excludes children of container regardless of child type', () => {
     const container = dev({ id: 1, type: 'container' })
-    const light = dev({ id: 2, type: 'light', parentDeviceId: 1 })
+    const light = dev({ id: 2, type: 'light', parentDeviceId: 1, groupParentId: 1 })
     const result = countableDevices([container, light])
     expect(result).toHaveLength(1)
     expect(result[0]?.id).toBe(1)

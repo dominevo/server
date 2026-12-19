@@ -29,6 +29,7 @@ import {
   deviceProviderCapability,
   errMsg,
   InferProvider,
+  isNestedUnderParent,
 } from '@dominevo/types'
 import {
   projectSourceInfo,
@@ -378,7 +379,48 @@ export async function listAll(
       })(),
     })
   }
-  return results
+  return stampGroupParents(pctx, results)
+}
+
+/**
+ * Stamps every row with the parent it is listed under (`groupParentId`, planning#1361): the
+ * ONE place the nesting rule runs. The parent's type is read from the answer itself, or from
+ * one batched read of the parents a filtered answer left out; a parent that does not exist
+ * leaves the row top-level.
+ */
+async function stampGroupParents<T extends GroupableRow>(
+  pctx: ProviderContext,
+  results: readonly T[],
+): Promise<(T & { groupParentId: number | null })[]> {
+  const byId = new Map(results.map((r) => [r.id, r.type]))
+  const missing = [
+    ...new Set(
+      results.flatMap((r) =>
+        r.parentDeviceId !== null && r.parentDeviceId !== undefined && !byId.has(r.parentDeviceId)
+          ? [r.parentDeviceId]
+          : [],
+      ),
+    ),
+  ]
+  const rows = missing.length > 0 ? await pctx.metaStore.rows.getMany(missing) : null
+  return results.map((r) => {
+    const parentId = r.parentDeviceId
+    if (parentId === null || parentId === undefined) return { ...r, groupParentId: null }
+    const parentType = byId.get(parentId) ?? rows?.get(parentId)?.meta.type
+    if (parentType === undefined) return { ...r, groupParentId: null }
+    return {
+      ...r,
+      groupParentId: isNestedUnderParent(r, { type: parentType }) ? parentId : null,
+    }
+  })
+}
+
+/** The columns the nesting rule reads. */
+interface GroupableRow {
+  readonly id: number
+  readonly type: string
+  readonly role?: string | null | undefined
+  readonly parentDeviceId?: number | null | undefined
 }
 
 export async function getDevice(

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Generated system hooks include the new calendars-read capability
 - The Dialog gains a wider size (wide) for editors with a list beside a detail panel
+- The device table nests rows by the server's groupParentId instead of deciding itself
 
 ### Fixed
 

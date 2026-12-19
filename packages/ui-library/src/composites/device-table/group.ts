@@ -2,75 +2,38 @@
  * groupTopLevelAndAccessories — pure splitter for the device table's
  * row pipeline.
  *
- * Classification:
- *   - Top-level rows: standalone devices (`parentDeviceId === null`)
- *     plus adopted devices whose parent is an NVR. Adopted devices keep their parent badge but
- *     render as primary rows + paginate.
- *   - Accessories: devices whose parent is a CAMERA (or any non-
- *     NVR type). Render nested under the parent's chevron.
- *
- * Why parent-type and not the device's own `role`: the wire response
- * from `deviceManager.listAll` ships `role: null` even for siren /
- * floodlight / pir-sensor children — `device.role` is currently only
- * populated on the in-memory `IDevice` instance and is dropped during
- * `toDeviceInfo()` projection. Using parent-type gives the same answer
- * without depending on a field that's empty in practice. As a defensive
- * fallback we ALSO treat any row with a non-null `role` as an accessory
- * so a future wire fix doesn't accidentally re-flatten the table.
- *
- *   - Orphan accessories (parentDeviceId references a device not in
- *     the input list) fall through to topLevel — better to show them
- *     once with a stale parent badge than hide them entirely.
+ * It does NOT decide what nests: the server lists every row with the parent it is listed
+ * under (`groupParentId`, `deviceManager.listAll`; planning#1361), the same answer the Watch
+ * reads. A row with a `groupParentId` is an accessory of that parent, nested under its
+ * chevron; any other row is top-level. A row whose parent is missing from the input list
+ * stays top-level — shown once rather than hidden.
  *
  * Pure: no side effects, no React; testable as a unit.
  */
-import { isNestedUnderParent, isParentAsOwnerType } from "@dominevo/types";
-
 /** The slice of a device row the tree rules read. */
 export interface GroupableDevice {
-  readonly id: number;
-  readonly type: string;
-  readonly role?: string | null;
-  readonly parentDeviceId?: number | null;
-  readonly display?: { readonly hidden?: boolean };
+  readonly id: number
+  /** Only the ORDER of top-level rows reads it (`orderAdoptedAfterParent`); nesting is `groupParentId`. */
+  readonly parentDeviceId?: number | null
+  readonly groupParentId?: number | null
+  readonly display?: { readonly hidden?: boolean }
 }
 
 /**
- * countableDevices — the subset of `devices` that should be counted in
- * the device-list footer "Showing N of **M** devices".
- *
- * A device is countable when:
- *   - it has no parent (`parentDeviceId === null`), OR
- *   - its parent's type is an NVR (`nvr`) — an NVR's cameras are real,
- *     individually-operable devices.
- *
- * Excluded:
- *   - devices whose parent has type `container` — a Container is a grouping
- *     shell for entity-children (e.g. a HA device's entities); the children
- *     are represented by the parent row and must NOT inflate the total.
- *   - orphan devices (parent id present but not in the input list) are
- *     treated as countable — better to over-count by one than hide them.
- *
- * Pure: builds a `Map<id, device>` once and then filters in a single pass.
+ * countableDevices — the subset of `devices` counted in the device-list footer
+ * "Showing N of **M** devices": the rows the server lists top-level, plus orphans (the parent
+ * is not in the input list), so a container's children never inflate the total.
  */
-export function countableDevices<T extends GroupableDevice>(
-  devices: readonly T[],
-): readonly T[] {
-  const byId = new Map<number, T>();
-  for (const d of devices) byId.set(d.id, d);
-
-  return devices.filter((d) => {
-    if (d.parentDeviceId === null || d.parentDeviceId === undefined)
-      return true;
-    const parent = byId.get(d.parentDeviceId);
-    if (!parent) return true; // orphan — show, don't silently drop
-    return isParentAsOwnerType(parent.type);
-  });
+export function countableDevices<T extends GroupableDevice>(devices: readonly T[]): readonly T[] {
+  const ids = new Set(devices.map((d) => d.id))
+  return devices.filter(
+    (d) => d.groupParentId === null || d.groupParentId === undefined || !ids.has(d.groupParentId),
+  )
 }
 
 export interface GroupedDevices<T extends GroupableDevice = GroupableDevice> {
-  readonly topLevel: readonly T[];
-  readonly accessoriesByParent: ReadonlyMap<number, readonly T[]>;
+  readonly topLevel: readonly T[]
+  readonly accessoriesByParent: ReadonlyMap<number, readonly T[]>
 }
 
 /** Options for `groupTopLevelAndAccessories`. */
@@ -80,7 +43,7 @@ export interface GroupDevicesOptions {
    *  lists. NOTE: distinct from the HA `accessories` cap `hiddenChildIds`
    *  mechanism (container-scoped, provider-persisted) — this is the device-level
    *  `display.hidden` flag. A future "show hidden" toggle flips this one prop. */
-  readonly includeHidden?: boolean;
+  readonly includeHidden?: boolean
 }
 
 /**
@@ -96,75 +59,55 @@ export interface GroupDevicesOptions {
 export function orderAdoptedAfterParent<T extends GroupableDevice>(
   rows: readonly T[],
 ): readonly T[] {
-  const topIds = new Set(rows.map((d) => d.id));
-  const childrenOf = new Map<number, T[]>();
-  const roots: T[] = [];
+  const topIds = new Set(rows.map((d) => d.id))
+  const childrenOf = new Map<number, T[]>()
+  const roots: T[] = []
   for (const d of rows) {
-    const parentId = d.parentDeviceId;
-    if (
-      parentId !== null &&
-      parentId !== undefined &&
-      parentId !== d.id &&
-      topIds.has(parentId)
-    ) {
-      const list = childrenOf.get(parentId);
-      if (list) list.push(d);
-      else childrenOf.set(parentId, [d]);
-      continue;
+    const parentId = d.parentDeviceId
+    if (parentId !== null && parentId !== undefined && parentId !== d.id && topIds.has(parentId)) {
+      const list = childrenOf.get(parentId)
+      if (list) list.push(d)
+      else childrenOf.set(parentId, [d])
+      continue
     }
-    roots.push(d);
+    roots.push(d)
   }
-  const ordered: T[] = [];
-  const emitted = new Set<number>();
+  const ordered: T[] = []
+  const emitted = new Set<number>()
   const emit = (device: T): void => {
-    if (emitted.has(device.id)) return;
-    emitted.add(device.id);
-    ordered.push(device);
-    const kids = childrenOf.get(device.id);
-    if (kids) for (const kid of kids) emit(kid);
-  };
-  for (const root of roots) emit(root);
+    if (emitted.has(device.id)) return
+    emitted.add(device.id)
+    ordered.push(device)
+    const kids = childrenOf.get(device.id)
+    if (kids) for (const kid of kids) emit(kid)
+  }
+  for (const root of roots) emit(root)
   // Leftovers: children whose parent chain never reached a root (a cycle or
   // a parent filtered upstream). Emit in incoming order rather than dropping.
-  for (const d of rows) emit(d);
-  return ordered;
+  for (const d of rows) emit(d)
+  return ordered
 }
 
 export function groupTopLevelAndAccessories<T extends GroupableDevice>(
   devices: readonly T[],
   options?: GroupDevicesOptions,
 ): GroupedDevices<T> {
-  const includeHidden = options?.includeHidden ?? false;
-  const byId = new Map<number, T>();
-  for (const d of devices) byId.set(d.id, d);
-  const topLevel: T[] = [];
-  const accessoriesByParent = new Map<number, T[]>();
+  const includeHidden = options?.includeHidden ?? false
+  const ids = new Set(devices.map((d) => d.id))
+  const topLevel: T[] = []
+  const accessoriesByParent = new Map<number, T[]>()
 
   for (const d of devices) {
-    if (!includeHidden && d.display?.hidden === true) continue;
-    const parentId = d.parentDeviceId;
-    if (parentId === null || parentId === undefined) {
-      topLevel.push(d);
-      continue;
+    if (!includeHidden && d.display?.hidden === true) continue
+    const parentId = d.groupParentId
+    if (parentId === null || parentId === undefined || !ids.has(parentId)) {
+      topLevel.push(d)
+      continue
     }
-    const parent = byId.get(parentId);
-    if (!parent) {
-      // Orphan — parent missing from the input list. Show at top-level
-      // so the operator at least sees the device.
-      topLevel.push(d);
-      continue;
-    }
-    // The nesting rule is shared with the device tiles (`isNestedUnderParent`).
-    if (!isNestedUnderParent(d, parent)) {
-      topLevel.push(d);
-      continue;
-    }
-    // Otherwise: accessory of a camera (or other non-NVR parent). Group
-    // under the parent so the table renders it as a nested row.
-    const list = accessoriesByParent.get(parentId);
-    if (list) list.push(d);
-    else accessoriesByParent.set(parentId, [d]);
+    const list = accessoriesByParent.get(parentId)
+    if (list) list.push(d)
+    else accessoriesByParent.set(parentId, [d])
   }
 
-  return { topLevel: orderAdoptedAfterParent(topLevel), accessoriesByParent };
+  return { topLevel: orderAdoptedAfterParent(topLevel), accessoriesByParent }
 }

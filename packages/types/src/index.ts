@@ -1503,7 +1503,6 @@ export {
   isStructuralContainer,
   isStructuralContainerType,
   isNestedUnderParent,
-  isParentAsOwnerType,
   type HasDeviceType,
   type NestableDevice,
   type PickableSource,

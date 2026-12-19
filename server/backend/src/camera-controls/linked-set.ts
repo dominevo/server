@@ -120,6 +120,8 @@ export interface SectionDevice {
   /** The `DeviceType`; a `container` groups its children. Columns the slim listing carries. */
   readonly type?: string | undefined
   readonly parentDeviceId?: number | null | undefined
+  /** The parent the device is LISTED under, computed by `device-manager` (`null` = top-level). */
+  readonly groupParentId?: number | null | undefined
   readonly stableId?: string | undefined
   readonly role?: string | null | undefined
   /** A container's own pick and declared preference (`resolveContainerPrimaryChild`). */
