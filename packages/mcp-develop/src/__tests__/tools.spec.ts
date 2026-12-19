@@ -52,5 +52,11 @@ describe('registerDevelopTools options', () => {
     expect(all).toContain('scaffold_cap_stub')
     expect(all).toContain('addon_gate')
     expect(all.some((n) => n.startsWith('track_review_'))).toBe(true)
+    expect(all).toContain('track_funnel')
+    expect(all).toContain('occupancy_audit')
+  })
+
+  it('registers the analysis tools alone when only they are asked for', async () => {
+    expect(await toolNames({ only: [], analysis: true })).toEqual(['occupancy_audit', 'track_funnel'])
   })
 })

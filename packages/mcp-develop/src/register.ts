@@ -27,6 +27,8 @@ import {
   validateAddon,
   whoProvides,
 } from '@dominevo/develop'
+import { createReadHubProvider } from './analysis/read-hub.js'
+import { registerAnalysisTools } from './analysis/register.js'
 import { createReviewHubProvider } from './track-review/config.js'
 import { registerTrackReviewTools } from './track-review/register.js'
 
@@ -61,6 +63,8 @@ export interface RegisterDevelopOptions {
   readonly only?: readonly string[]
   /** Register the `track_review_*` tools. Defaults to on when `only` is absent. */
   readonly trackReview?: boolean
+  /** Register `track_funnel` and `occupancy_audit`. Defaults to on when `only` is absent. */
+  readonly analysis?: boolean
   /** The workspace the tools read; defaults to `DOMINEVO_WORKSPACE`, else the working directory's. */
   readonly workspaceRoot?: () => string
   /** Annotation class for a tool name, when the host classifies its tools. */
@@ -256,6 +260,10 @@ export function registerDevelopTools(
   )
 
   const reviewHub = createReviewHubProvider()
+
+  if (options.analysis ?? options.only === undefined) {
+    registerAnalysisTools(server, { getHub: createReadHubProvider(), now: () => Date.now() })
+  }
 
   if (!(options.trackReview ?? options.only === undefined)) return
   registerTrackReviewTools(server, {

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Added read-only track_funnel and occupancy_audit tools that answer with an issue-ready report and server log excerpts
+
 ## [0.1.3] - 2026-12-14
 
 ### Changed
