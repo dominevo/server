@@ -4,6 +4,7 @@ import {
   WALKIE_CODEC,
   WALKIE_FRAME_MS,
   WALKIE_PLANE_PREFIX,
+  type WalkieDeviceForm,
   type WalkieOk,
   type WalkieRefusal,
   type WalkieReleaseInput,
@@ -12,6 +13,7 @@ import {
   type WalkieStartInput,
   type WalkieStartResult,
   type WalkieTarget,
+  type WalkieTalkTarget,
   type WalkieTargetDevice,
   type WalkieTargetGroup,
   type WalkieTargetsInput,
@@ -29,12 +31,19 @@ interface Called {
   readonly caller: CapCaller
 }
 
-/** A personal device as the walkie plane sees it. A watch is reached through its phone's registration. */
+/** A personal device as the walkie plane sees it. A watch is woken through its phone's registration. */
 export interface WalkieDevice {
   readonly deviceId: number
   readonly name: string
   readonly userId: string
-  readonly isWatch: boolean
+  readonly form: WalkieDeviceForm
+}
+
+/** A camera the caller may view that has an `intercom` binding. */
+export interface WalkieTalkCamera {
+  readonly deviceId: number
+  readonly name: string
+  readonly online: boolean
 }
 
 export interface WalkieServicePorts {
@@ -56,6 +65,8 @@ export interface WalkieServicePorts {
   /** The caller owns the device and runs as that installation; throws otherwise. */
   assertCaller(deviceId: number, installationId: string, caller: CapCaller): Promise<void>
   devices(): readonly WalkieDevice[]
+  /** The cameras `caller` may view that are bound to `intercom`. */
+  talkCameras(caller: CapCaller): Promise<readonly WalkieTalkCamera[]>
   ownerName(userId: string): Promise<string>
   groups(): Promise<readonly MuteGroupRow[]>
   /** Whether the hub serves the audio plane at all; without it nothing could carry a session. */
@@ -89,7 +100,7 @@ export class WalkieService {
     const devices: WalkieTargetDevice[] = []
     const owners = new Map<string, string>()
     for (const device of this.ports.devices()) {
-      if (device.deviceId === input.deviceId || device.isWatch) continue
+      if (device.deviceId === input.deviceId) continue
       if (!owners.has(device.userId)) {
         owners.set(device.userId, await this.ports.ownerName(device.userId))
       }
@@ -97,6 +108,7 @@ export class WalkieService {
       devices.push({
         deviceId: device.deviceId,
         name: device.name,
+        form: device.form,
         ownerName: owners.get(device.userId) ?? '',
         available: reason === null,
         ...(reason === null ? {} : { reason }),
@@ -109,7 +121,14 @@ export class WalkieService {
         groups.push({ groupId: group.id, name: group.name, memberCount: members.length })
       }
     }
-    return { devices, groups, dnd: this.ports.dnd.isDnd(input.deviceId) }
+    const talk: WalkieTalkTarget[] = (await this.ports.talkCameras(input.caller)).map((camera) => ({
+      deviceId: camera.deviceId,
+      name: camera.name,
+      kind: 'camera',
+      available: camera.online,
+      ...(camera.online ? {} : { reason: 'offline' as const }),
+    }))
+    return { devices, groups, talk, dnd: this.ports.dnd.isDnd(input.deviceId) }
   }
 
   async start(input: WalkieStartInput & Called): Promise<WalkieStartResult> {
@@ -235,7 +254,7 @@ export class WalkieService {
       const deviceId = deviceIdOfAppTarget(member.targetId)
       if (deviceId === null || deviceId === callerId || seen.has(deviceId)) continue
       const device = known.get(deviceId)
-      if (device === undefined || device.isWatch) continue
+      if (device === undefined) continue
       seen.add(deviceId)
       out.push(device)
     }
@@ -247,7 +266,7 @@ export class WalkieService {
       const device = this.ports
         .devices()
         .find((candidate) => candidate.deviceId === target.deviceId)
-      if (device === undefined || device.isWatch || device.deviceId === callerId) {
+      if (device === undefined || device.deviceId === callerId) {
         return { kind: 'refused', refused: 'no-target' }
       }
       const reason = await this.unavailableReason(device.deviceId)

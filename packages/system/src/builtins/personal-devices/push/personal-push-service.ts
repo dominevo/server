@@ -46,7 +46,6 @@ const TYPED_ACTION_MIN_LIFE_SEC = 3600
 /** A provider input carries the session the router injected; it is never in the wire schema. */
 /** The registration fields a dead walkie token clears (the watch's key goes with its token). */
 interface WalkieTokensCleared {
-  readonly pttToken?: null
   readonly watchVoipToken?: null
   readonly watchPublicKeyJwk?: null
   readonly watchKeyFingerprint?: null
@@ -635,7 +634,6 @@ export class PersonalPushService {
           meta: { status: 422, reason: 'no-voip-token' },
         })
         return { status: 'failed', reason: 'no-voip-token' }
-      case 'no-ptt-token':
       case 'no-watch-token':
       case 'invalid-token-kind':
         // Walkie answers: an alert is never routed to those tokens. Treated as a failed send.
@@ -696,13 +694,19 @@ export class PersonalPushService {
     })
   }
 
-  /** The relay declared a walkie token dead (410 `pushtotalk` | `watch-voip`): forget just that one. */
-  walkieTokenLost(deviceId: number, kind: 'pushtotalk' | 'watch-voip'): Promise<void> {
+  /**
+   * The relay declared a walkie token dead (410 `voip` | `watch-voip`): forget just that one. The
+   * phone's `voip` is the call token the doorbell uses too, so it goes the way a dead call push
+   * does (`callTokenLost`); the watch's takes its key with it.
+   */
+  walkieTokenLost(deviceId: number, kind: 'voip' | 'watch-voip'): Promise<void> {
+    if (kind === 'voip') return this.callTokenLost(deviceId)
     return this.serialised(deviceId, async () => {
-      const partial: WalkieTokensCleared =
-        kind === 'pushtotalk'
-          ? { pttToken: null }
-          : { watchVoipToken: null, watchPublicKeyJwk: null, watchKeyFingerprint: null }
+      const partial: WalkieTokensCleared = {
+        watchVoipToken: null,
+        watchPublicKeyJwk: null,
+        watchKeyFingerprint: null,
+      }
       await this.ports.store.patch(deviceId, { ...partial, updatedAt: this.ports.now() })
       this.ports.logger.warn('personal device walkie token dropped: APNs declared it dead', {
         tags: { deviceId },
@@ -784,7 +788,6 @@ export class PersonalPushService {
       keyFingerprint: input.keyFingerprint,
       apnsToken: input.apnsToken,
       ...(input.voipToken === undefined ? {} : { voipToken: input.voipToken }),
-      ...(input.pttToken === undefined ? {} : { pttToken: input.pttToken }),
       ...(input.watch === undefined
         ? {}
         : {
@@ -906,8 +909,6 @@ export class PersonalPushService {
     if (input.apnsToken !== undefined) partial.apnsToken = input.apnsToken
     // `null` withdraws the call token: the phone can no longer be rung as a call (D1160).
     if (input.voipToken !== undefined) partial.voipToken = input.voipToken
-    // `null` withdraws a walkie token: the iPhone left its channel, or the watch app went away.
-    if (input.pttToken !== undefined) partial.pttToken = input.pttToken
     if (input.watch !== undefined) {
       partial.watchVoipToken = input.watch === null ? null : input.watch.voipToken
       partial.watchPublicKeyJwk = input.watch === null ? null : input.watch.publicKeyJwk
@@ -933,8 +934,6 @@ export class PersonalPushService {
         token: input.apnsToken !== undefined,
         callToken:
           input.voipToken === undefined ? 'kept' : input.voipToken === null ? 'removed' : 'set',
-        pttToken:
-          input.pttToken === undefined ? 'kept' : input.pttToken === null ? 'removed' : 'set',
         watch: input.watch === undefined ? 'kept' : input.watch === null ? 'removed' : 'set',
         key: input.publicKeyJwk !== undefined,
         credential: input.sendCredential !== undefined,

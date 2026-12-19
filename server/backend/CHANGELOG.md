@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Pipeline analytics serves discarded tracks: births retracted as near-misses are kept for a week, with the same structure as a track, and can be labelled.
 
+### Changed
+
+- Walkie-talkie wakes a phone through its call push and a watch directly; the PushToTalk token is gone, and the targets list the cameras with an intercom.
+
 ## [0.1.183] - 2026-12-19
 
 ### Changed

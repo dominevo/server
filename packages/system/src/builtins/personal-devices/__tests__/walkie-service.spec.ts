@@ -1,6 +1,6 @@
 import type { CapCaller, WalkieWake } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import { WalkieService, type WalkieDevice } from '../walkie/walkie-service.js'
+import { WalkieService, type WalkieDevice, type WalkieTalkCamera } from '../walkie/walkie-service.js'
 import { WalkieSessions } from '../walkie/walkie-sessions.js'
 import type { WalkieWakeResult } from '../walkie/walkie-wake.js'
 import { spyLogger } from './push-test-support.js'
@@ -8,14 +8,14 @@ import { spyLogger } from './push-test-support.js'
 const caller: CapCaller = { userId: 'u1', isAdmin: false }
 
 const DEVICES: WalkieDevice[] = [
-  { deviceId: 1, name: 'My phone', userId: 'u1', isWatch: false },
-  { deviceId: 2, name: 'Anna phone', userId: 'u2', isWatch: false },
-  { deviceId: 3, name: 'Luca phone', userId: 'u3', isWatch: false },
-  { deviceId: 4, name: 'Old Android', userId: 'u3', isWatch: false },
-  { deviceId: 5, name: 'My watch', userId: 'u1', isWatch: true },
+  { deviceId: 1, name: 'My phone', userId: 'u1', form: 'phone' },
+  { deviceId: 2, name: 'Anna phone', userId: 'u2', form: 'phone' },
+  { deviceId: 3, name: 'Luca phone', userId: 'u3', form: 'phone' },
+  { deviceId: 4, name: 'Old Android', userId: 'u3', form: 'phone' },
+  { deviceId: 5, name: 'My watch', userId: 'u1', form: 'watch' },
 ]
 
-function rig(options: { dnd?: number[]; noTransport?: number[]; failWake?: boolean; noPlane?: boolean; rateLimited?: number[] } = {}) {
+function rig(options: { dnd?: number[]; noTransport?: number[]; failWake?: boolean; noPlane?: boolean; rateLimited?: number[]; talk?: WalkieTalkCamera[] } = {}) {
   const dnd = new Set(options.dnd ?? [])
   const noTransport = new Set(options.noTransport ?? [])
   const logger = spyLogger()
@@ -48,11 +48,12 @@ function rig(options: { dnd?: number[]; noTransport?: number[]; failWake?: boole
         }
         return options.failWake === true
           ? { status: 'skipped', reason: 'no-transport' }
-          : { status: 'woken', endpoints: ['pushtotalk'] }
+          : { status: 'woken', endpoints: ['voip'] }
       },
     },
     assertCaller: vi.fn(async () => undefined),
     devices: () => DEVICES,
+    talkCameras: async () => options.talk ?? [],
     ownerName: async (userId) => `owner-${userId}`,
     groups: async () => [
       {
@@ -84,17 +85,41 @@ describe('walkie targets', () => {
     const result = await service.targets({ deviceId: 1, installationId: 'inst', caller })
     expect(result.dnd).toBe(true)
     expect(result.devices).toEqual([
-      { deviceId: 2, name: 'Anna phone', ownerName: 'owner-u2', available: false, reason: 'dnd' },
-      { deviceId: 3, name: 'Luca phone', ownerName: 'owner-u3', available: true },
+      { deviceId: 2, name: 'Anna phone', form: 'phone', ownerName: 'owner-u2', available: false, reason: 'dnd' },
+      { deviceId: 3, name: 'Luca phone', form: 'phone', ownerName: 'owner-u3', available: true },
       {
         deviceId: 4,
         name: 'Old Android',
+        form: 'phone',
         ownerName: 'owner-u3',
         available: false,
         reason: 'no-transport',
       },
+      { deviceId: 5, name: 'My watch', form: 'watch', ownerName: 'owner-u1', available: true },
     ])
     expect(result.groups).toEqual([{ groupId: 'g-family', name: 'Family', memberCount: 2 }])
+  })
+})
+
+describe('walkie talk targets', () => {
+  it('lists the intercom cameras the port returns; an offline one is unavailable with its reason', async () => {
+    const { service } = rig({
+      talk: [
+        { deviceId: 70, name: 'Front door', online: true },
+        { deviceId: 71, name: 'Garage', online: false },
+      ],
+    })
+    const result = await service.targets({ deviceId: 1, installationId: 'inst', caller })
+    expect(result.talk).toEqual([
+      { deviceId: 70, name: 'Front door', kind: 'camera', available: true },
+      { deviceId: 71, name: 'Garage', kind: 'camera', available: false, reason: 'offline' },
+    ])
+  })
+
+  it('a watch is a wakeable target: a start to it opens a session and wakes it', async () => {
+    const { start, wakes } = rig()
+    expect(await start({ kind: 'device', deviceId: 5 })).toMatchObject({ ok: true, woken: 1 })
+    expect(wakes.map((w) => w.deviceId)).toEqual([5])
   })
 })
 
@@ -187,10 +212,6 @@ describe('walkie start', () => {
       refused: 'no-target',
     })
     expect(await start({ kind: 'device', deviceId: 1 })).toEqual({
-      ok: false,
-      refused: 'no-target',
-    })
-    expect(await start({ kind: 'device', deviceId: 5 })).toEqual({
       ok: false,
       refused: 'no-target',
     })

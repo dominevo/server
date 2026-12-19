@@ -7652,7 +7652,6 @@ Enum: `"group" \| "category"`
 - `environment`: `"production"`
 - `apnsToken`: `string`
 - `voipToken?`: `string`
-- `pttToken?`: `string`
 - `watch?`: `{ publicKeyJwk: string; keyFingerprint: string; voipToken: string }`
 - `relay`: `PersonalDevicePushRelaySchema`
 - `extensionCredential?`: `"missing"`
@@ -7760,7 +7759,6 @@ Enum: `"no-access" \| "camera-not-found" \| "not-a-camera" \| "no-snapshot" \| "
 - `installationId`: `string`
 - `apnsToken?`: `string`
 - `voipToken?`: `string \| null`
-- `pttToken?`: `string \| null`
 - `watch?`: `{ publicKeyJwk: string; keyFingerprint: string; voipToken: string } \| null`
 - `publicKeyJwk?`: `string`
 - `keyFingerprint?`: `string`

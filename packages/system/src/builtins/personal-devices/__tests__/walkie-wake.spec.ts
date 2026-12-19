@@ -18,7 +18,7 @@ const WAKE: WalkieWake = {
   startedAt: 1_800_000_000_000,
 }
 
-function rig(options: { platform?: string; ptt?: boolean; watch?: boolean } = {}) {
+function rig(options: { platform?: string; voip?: boolean; watch?: boolean } = {}) {
   const phone = phoneKey()
   const watch = phoneKey()
   const body: PushRegistrationBody = {
@@ -30,7 +30,7 @@ function rig(options: { platform?: string; ptt?: boolean; watch?: boolean } = {}
     publicKeyJwk: phone.jwk,
     keyFingerprint: 'fp-phone',
     apnsToken: 't',
-    ...(options.ptt === false ? {} : { pttToken: 'ptt' }),
+    ...(options.voip === false ? {} : { voipToken: 'vt' }),
     ...(options.watch === true
       ? {
           watchVoipToken: 'wv',
@@ -46,7 +46,14 @@ function rig(options: { platform?: string; ptt?: boolean; watch?: boolean } = {}
   const logger = spyLogger()
   const sender = new WalkieWakeSender({
     logger,
-    store: { getResolved: async () => ({ body, sendCredential: 'rdc_x' }) },
+    store: { getResolved: async (id) => (id === 9 ? { body, sendCredential: 'rdc_x' } : null) },
+    // Device 4 is the phone, device 5 its watch (reached through the phone's registration 9).
+    routeOf: (id) =>
+      id === 4
+        ? { form: 'phone', registrationDeviceId: 9 }
+        : id === 5
+          ? { form: 'watch', registrationDeviceId: 9 }
+          : null,
     sendWake: async (request) => {
       sent.push(request)
       return { kind: 'sent' }
@@ -72,35 +79,44 @@ describe('walkie wake payload', () => {
     expect(openEnvelope(payload.e, key.privateKey)).toEqual(WAKE)
   })
 
-  it('wakes the iPhone as pushtotalk, sealed for the phone key', async () => {
+  it('wakes the phone as a voip call push, sealed for the phone key', async () => {
     const { sender, sent, phone } = rig()
-    expect(await sender.wake(4, WAKE)).toEqual({ status: 'woken', endpoints: ['pushtotalk'] })
+    expect(await sender.wake(4, WAKE)).toEqual({ status: 'woken', endpoints: ['voip'] })
     expect(sent).toHaveLength(1)
-    expect(sent[0]?.target).toBe('pushtotalk')
+    expect(sent[0]?.target).toBe('voip')
     expect(sent[0]?.payload.f).toBe('fp-phone')
     expect(openEnvelope(sent[0]?.payload.e ?? '', phone.privateKey)).toEqual(WAKE)
   })
 
   it('wakes the Watch as watch-voip, sealed for the WATCH key and not the phone key', async () => {
-    const { sender, sent, phone, watch } = rig({ ptt: false, watch: true })
-    expect(await sender.wake(4, WAKE)).toEqual({ status: 'woken', endpoints: ['watch-voip'] })
+    const { sender, sent, phone, watch } = rig({ voip: false, watch: true })
+    expect(await sender.wake(5, WAKE)).toEqual({ status: 'woken', endpoints: ['watch-voip'] })
     expect(sent[0]?.target).toBe('watch-voip')
     expect(sent[0]?.payload.f).toBe('fp-watch')
     expect(openEnvelope(sent[0]?.payload.e ?? '', watch.privateKey)).toEqual(WAKE)
     expect(() => openEnvelope(sent[0]?.payload.e ?? '', phone.privateKey)).toThrow()
   })
 
-  it('wakes both endpoints of a phone with a paired watch', async () => {
+  it('a phone with a paired watch is woken as the phone only; the watch is its own target', async () => {
     const { sender, sent } = rig({ watch: true })
-    expect(await sender.wake(4, WAKE)).toEqual({
-      status: 'woken',
-      endpoints: ['pushtotalk', 'watch-voip'],
-    })
-    expect(sent.map((request) => request.target)).toEqual(['pushtotalk', 'watch-voip'])
+    expect(await sender.wake(4, WAKE)).toEqual({ status: 'woken', endpoints: ['voip'] })
+    expect(sent.map((request) => request.target)).toEqual(['voip'])
+  })
+
+  it('a watch is woken at its own token only, even when its phone has a call token', async () => {
+    const { sender, sent } = rig({ watch: true })
+    expect(await sender.wake(5, WAKE)).toEqual({ status: 'woken', endpoints: ['watch-voip'] })
+    expect(sent.map((request) => request.target)).toEqual(['watch-voip'])
+  })
+
+  it('there is no pushtotalk endpoint: a phone with only an old ptt field is no-transport', async () => {
+    const { sender, sent } = rig({ voip: false })
+    expect(await sender.wake(4, WAKE)).toEqual({ status: 'skipped', reason: 'no-transport' })
+    expect(sent).toHaveLength(0)
   })
 
   it('skips Android and a phone with no walkie token as no-transport, logged with its device', async () => {
-    for (const options of [{ platform: 'android' }, { ptt: false }]) {
+    for (const options of [{ platform: 'android' }, { voip: false }]) {
       const { sender, sent, logger } = rig(options)
       expect(await sender.wake(4, WAKE)).toEqual({ status: 'skipped', reason: 'no-transport' })
       expect(sent).toHaveLength(0)
@@ -111,7 +127,12 @@ describe('walkie wake payload', () => {
     }
   })
 
-  it('forgets only the token the relay declared dead (410 pushtotalk)', async () => {
+  it('a watch with no paired phone is no-transport', async () => {
+    const { sender } = rig({ watch: true })
+    expect(await sender.wake(6, WAKE)).toEqual({ status: 'skipped', reason: 'no-transport' })
+  })
+
+  it('forgets only the token the relay declared dead (410 voip), on the registration that holds it', async () => {
     const lost = vi.fn(async () => undefined)
     const pushLost = vi.fn(async () => undefined)
     const dead = new WalkieWakeSender({
@@ -127,7 +148,7 @@ describe('walkie wake payload', () => {
             publicKeyJwk: phoneKey().jwk,
             keyFingerprint: 'f',
             apnsToken: 't',
-            pttToken: 'ptt',
+            voipToken: 'vt',
             state: 'active',
             registeredAt: 1,
             updatedAt: 1,
@@ -135,18 +156,19 @@ describe('walkie wake payload', () => {
           sendCredential: 'rdc_x',
         }),
       },
-      sendWake: async () => ({ kind: 'gone', tokenKind: 'pushtotalk' }),
+      routeOf: () => ({ form: 'phone', registrationDeviceId: 4 }),
+      sendWake: async () => ({ kind: 'gone', tokenKind: 'voip' }),
       now: () => 1,
       pushLost,
       walkieTokenLost: lost,
     })
     expect(await dead.wake(4, WAKE)).toEqual({ status: 'skipped', reason: 'no-transport' })
-    expect(lost).toHaveBeenCalledWith(4, 'pushtotalk')
+    expect(lost).toHaveBeenCalledWith(4, 'voip')
     expect(pushLost).not.toHaveBeenCalled()
   })
 
   function senderAnswering(
-    kind: 'no-ptt-token' | 'no-watch-token' | 'invalid-token-kind' | 'rate-limited',
+    kind: 'no-voip-token' | 'no-watch-token' | 'invalid-token-kind' | 'rate-limited',
     ports: { lost: ReturnType<typeof vi.fn>; withWatch?: boolean },
   ) {
     const watch = phoneKey()
@@ -165,7 +187,7 @@ describe('walkie wake payload', () => {
             apnsToken: 't',
             ...(ports.withWatch === true
               ? { watchVoipToken: 'wv', watchPublicKeyJwk: watch.jwk, watchKeyFingerprint: 'fw' }
-              : { pttToken: 'ptt' }),
+              : { voipToken: 'vt' }),
             state: 'active',
             registeredAt: 1,
             updatedAt: 1,
@@ -175,19 +197,23 @@ describe('walkie wake payload', () => {
       },
       sendWake: async () =>
         kind === 'rate-limited' ? { kind, retryAfter: 5 } : { kind },
+      routeOf: () => ({
+        form: ports.withWatch === true ? 'watch' : 'phone',
+        registrationDeviceId: 4,
+      }),
       now: () => 1,
       pushLost: vi.fn(async () => undefined),
       walkieTokenLost: async (deviceId, target) => void ports.lost(deviceId, target),
     })
   }
 
-  it('clears the hub-side token the relay says it does not have (422 no-ptt-token / no-watch-token)', async () => {
+  it('a 422 no-voip-token forgets nothing (the relay may learn its call token), no-watch-token clears the watch token', async () => {
     const lost = vi.fn()
-    expect(await senderAnswering('no-ptt-token', { lost }).wake(4, WAKE)).toEqual({
+    expect(await senderAnswering('no-voip-token', { lost }).wake(4, WAKE)).toEqual({
       status: 'skipped',
       reason: 'no-transport',
     })
-    expect(lost).toHaveBeenCalledWith(4, 'pushtotalk')
+    expect(lost).not.toHaveBeenCalled()
     const watchLost = vi.fn()
     await senderAnswering('no-watch-token', { lost: watchLost, withWatch: true }).wake(4, WAKE)
     expect(watchLost).toHaveBeenCalledWith(4, 'watch-voip')

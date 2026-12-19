@@ -4748,7 +4748,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:636`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:629`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`
@@ -4762,7 +4762,7 @@
 | getPushRelayInfo | `personalDeviceApp.getPushRelayInfo` | query | protected | `{}` | `PersonalDevicePushRelayInfoSchema` |
 | registerPush | `personalDeviceApp.registerPush` | mutation | protected | `PersonalDeviceRegisterPushInputSchema` | `PersonalDevicePushResultSchema` |
 | updatePush | `personalDeviceApp.updatePush` | mutation | protected | `PersonalDeviceUpdatePushInputSchema` | `PersonalDevicePushResultSchema` |
-| walkieTargets | `personalDeviceApp.walkieTargets` | query | protected | `{ deviceId: number; installationId: string }` | `{ devices: ({ deviceId: number; name: string; ownerName: string; available: boolean; reason?: "dnd" \| "no-transport" })[]; groups: ({ groupId: string; name: string; memberCount: number })[]; dnd: boolean }` |
+| walkieTargets | `personalDeviceApp.walkieTargets` | query | protected | `{ deviceId: number; installationId: string }` | `{ devices: ({ deviceId: number; name: string; form: "phone" \| "watch"; ownerName: string; available: boolean; reason?: "dnd" \| "no-transport" })[]; groups: ({ groupId: string; name: string; memberCount: number })[]; talk: ({ deviceId: number; name: string; kind: "camera"; available: boolean; reason?: "offline" \| "no-talk" })[]; dnd: boolean }` |
 | walkieStart | `personalDeviceApp.walkieStart` | mutation | protected | `{ deviceId: number; installationId: string; target: { kind: "device"; deviceId: number } \| { kind: "group"; groupId: string } }` | `{ ok: true; sessionId: string; sendUrl: string; codec: "g711-ulaw-8k"; frameMs: 20; woken: number; skipped: ({ deviceId: number; reason: "dnd" \| "no-transport" \| "rate-limited" })[] } \| { ok: false; refused: "busy" \| "unavailable" \| "no-target" \| "no-transport" }` |
 | walkieRelease | `personalDeviceApp.walkieRelease` | mutation | protected | `{ deviceId: number; installationId: string; sessionId: string }` | `{ ok: true }` |
 | setWalkieDnd | `personalDeviceApp.setWalkieDnd` | mutation | protected | `{ deviceId: number; installationId: string; dnd: boolean }` | `{ ok: true }` |

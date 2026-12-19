@@ -193,14 +193,14 @@ describe('RelayClient.sendCall (D1160)', () => {
 describe('RelayClient.sendWake (planning#1305)', () => {
   const WAKE = { e: 'blob', n: 'sess-1', f: 'fp-1' }
 
-  it('wakes the iPhone as pushtotalk: no aps, priority 10, the expiry', async () => {
+  it('wakes the phone as a voip call push: no aps, no tokenKind, priority 10, the expiry', async () => {
     const { doFetch, client } = clientAnswering(200, { status: 'sent' })
     expect(
       await client.sendWake({
         baseUrl: BASE,
         credential: CREDENTIAL,
         payload: WAKE,
-        target: 'pushtotalk',
+        target: 'voip',
         expiration: 1_800_000_015,
       }),
     ).toEqual({ kind: 'sent' })
@@ -209,7 +209,7 @@ describe('RelayClient.sendWake (planning#1305)', () => {
     expect(JSON.parse(init?.body ?? '{}')).toEqual({
       payload: WAKE,
       priority: 10,
-      pushType: 'pushtotalk',
+      pushType: 'voip',
       expiration: 1_800_000_015,
     })
   })
@@ -232,7 +232,7 @@ describe('RelayClient.sendWake (planning#1305)', () => {
     })
   })
 
-  it.each(['pushtotalk', 'watch-voip'] as const)('reads the %s kind of a 410', async (tokenKind) => {
+  it.each(['voip', 'watch-voip'] as const)('reads the %s kind of a 410', async (tokenKind) => {
     const { client } = clientAnswering(410, { status: 'gone', tokenKind })
     expect(
       await client.sendWake({
@@ -246,7 +246,7 @@ describe('RelayClient.sendWake (planning#1305)', () => {
   })
 
   it.each([
-    ['no-ptt-token', { kind: 'no-ptt-token' }],
+    ['no-voip-token', { kind: 'no-voip-token' }],
     ['no-watch-token', { kind: 'no-watch-token' }],
     ['invalid-token-kind', { kind: 'invalid-token-kind' }],
   ] as const)('maps the relay 422 %s to its own outcome', async (status, expected) => {
@@ -256,7 +256,7 @@ describe('RelayClient.sendWake (planning#1305)', () => {
         baseUrl: BASE,
         credential: CREDENTIAL,
         payload: WAKE,
-        target: 'pushtotalk',
+        target: 'voip',
         expiration: 1,
       }),
     ).toEqual(expected)

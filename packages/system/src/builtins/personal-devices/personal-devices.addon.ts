@@ -104,6 +104,7 @@ import {
   walkieHttpHandler,
 } from './walkie/walkie-plane.js'
 import { WalkieService } from './walkie/walkie-service.js'
+import { listTalkCameras } from './walkie/walkie-talk-cameras.js'
 import { WalkieSessions } from './walkie/walkie-sessions.js'
 import { WalkieWakeSender } from './walkie/walkie-wake.js'
 
@@ -642,6 +643,14 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       now: () => Date.now(),
       pushLost: (deviceId, reason) => push.pushLost(deviceId, reason),
       walkieTokenLost: (deviceId, kind) => push.walkieTokenLost(deviceId, kind),
+      routeOf: (deviceId) => {
+        const snapshot = personalDeviceRegistry.device(deviceId)?.snapshot()
+        if (snapshot === undefined) return null
+        if (snapshot.kind !== 'watch') return { form: 'phone', registrationDeviceId: deviceId }
+        return snapshot.pairedWith === null
+          ? null
+          : { form: 'watch', registrationDeviceId: snapshot.pairedWith }
+      },
     })
     const service = new WalkieService({
       logger: this.ctx.logger,
@@ -659,9 +668,31 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
             deviceId: handle.deviceId,
             name: snapshot.name,
             userId: snapshot.userId,
-            isWatch: snapshot.kind === 'watch',
+            form: snapshot.kind === 'watch' ? 'watch' : 'phone',
           }
         }),
+      talkCameras: (caller) =>
+        listTalkCameras(
+          {
+            cameras: async () =>
+              (
+                await this.ctx.api.deviceManager.listAll.query({
+                  projection: 'slim',
+                  isCamera: true,
+                })
+              ).map((device) => ({ id: device.id, name: device.name, online: device.online })),
+            usersWhoSeeDevice: async (deviceId, userIds) =>
+              (await this.ctx.api.auth.usersWhoSeeDevice.query({ deviceId, userIds: [...userIds] }))
+                .userIds,
+            boundCaps: async (deviceIds) =>
+              new Map(
+                (await this.ctx.api.deviceManager.getBindingsBatch.query({ deviceIds: [...deviceIds] })).map(
+                  (row) => [row.deviceId, row.entries.map((entry) => entry.capName)],
+                ),
+              ),
+          },
+          caller,
+        ),
       ownerName: async (userId) => {
         const user = (await this.ctx.api.userManagement.listUsers.query()).find(
           (row) => row.id === userId,

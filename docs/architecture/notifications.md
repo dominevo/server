@@ -5493,13 +5493,19 @@ named **walkie** (the cap name `intercom` is the cameras'). Contract: the `walki
   use, carried in the wake push and handed back when its wake did not leave).
   Each binary message is one 160-byte G.711 µ-law frame of 20 ms; the replay ring holds the last 150.
   The plane is gated by the device extension credential, as every plane of the personal devices.
-- **Wake.** A push through the relay, sealed `{ e, n, f }`: `pushType: 'pushtotalk'` to the iPhone's
-  PTChannel token (sealed for the phone's key) and `pushType: 'voip'` with `tokenKind: 'watch-voip'`
-  to the Watch app's own token (sealed for the WATCH's key). An Android device is skipped
-  `no-transport`. A relay 410 names the dead token (`pushtotalk` | `watch-voip`) and only that token
-  is forgotten; a relay 422 `no-ptt-token` / `no-watch-token` says the relay never had it, and the
-  hub forgets its copy too. The relay counts walkie wakes in their own bucket, so a group walkie
+- **Wake.** A push through the relay, sealed `{ e, n, f }`, always a call push (`pushType: 'voip'`):
+  a phone is woken at its call token (the one a doorbell call uses, sealed for the phone's key) and
+  a watch, which is its own target (`form: 'watch'`), at the Watch app's token with
+  `tokenKind: 'watch-voip'` on its paired phone's registration (sealed for the WATCH's key). There
+  is no PushToTalk token. An Android device is skipped `no-transport`. A relay 410 names the dead
+  token (`voip` | `watch-voip`) and only that token is forgotten, a `voip` one the way a dead
+  doorbell call token is; a relay 422 `no-watch-token` says the relay never had the watch's, and
+  the hub forgets its copy (`no-voip-token` forgets nothing, as for a call). The relay counts walkie wakes in their own bucket, so a group walkie
   never uses the budget of a doorbell call; a wake the relay rate-limited is skipped `rate-limited`.
+- **Targets.** `walkieTargets` answers the devices (each with its `form`, `phone` or `watch`), the
+  groups, and `talk[]`: the cameras the caller may view (the rule of the doorbell call) that are
+  bound to `intercom`. A camera with no `intercom` binding is left out, not listed as unavailable;
+  an offline one is `available: false, reason: 'offline'`.
 - **Do not disturb** is per device (`walkieDnd` in its device settings). A device target in DND is
   refused `unavailable`; a group skips its DND members and is `unavailable` only when every member
   is skipped. Every refusal and skip is logged with `tags: { deviceId }`.

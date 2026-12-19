@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - pipeline-analytics gains the discarded-track methods (list, recent, get, media, label).
+- The walkie-talkie targets now say whether a device is a phone or a watch, and list the cameras you can talk to.
 
 ## [0.1.116] - 2026-12-19
 

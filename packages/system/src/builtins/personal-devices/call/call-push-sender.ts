@@ -136,7 +136,6 @@ export class CallPushSender {
         // The hub holds a call token the relay does not: logged per phone, nothing is forgotten
         // (the relay may learn its token any time), so canRing keeps answering from the hub's row.
         return this.dropped(deviceId, ring, 'no-voip-token', 'the relay has no call token')
-      case 'no-ptt-token':
       case 'no-watch-token':
       case 'invalid-token-kind':
         // Walkie answers: a call push is never routed to those tokens.

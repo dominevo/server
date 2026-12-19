@@ -184,9 +184,6 @@ const PushPublicKeySchema = z.object({
  */
 const VoipTokenSchema = z.string().min(1).max(512)
 
-/** The iPhone PTChannel's ephemeral push token (planning#1305). */
-const PttTokenSchema = z.string().min(1).max(512)
-
 /** The Watch app's own PushKit token and RSA key: its walkie wake is sealed for the WATCH's key. */
 export const PersonalDeviceWatchPushSchema = PushPublicKeySchema.extend({
   voipToken: VoipTokenSchema,
@@ -203,8 +200,6 @@ export const PersonalDeviceRegisterPushInputSchema = PushPublicKeySchema.extend(
   apnsToken: z.string().min(1).max(512),
   /** The phone's CALL token, when its build can ring as a system call (see `voipToken` below). */
   voipToken: VoipTokenSchema.optional(),
-  /** The iPhone PTChannel's ephemeral push token (walkie wake, planning#1305). */
-  pttToken: PttTokenSchema.optional(),
   /** The independent Watch app's own call token and key; the walkie wake to the watch is sealed for ITS key. */
   watch: PersonalDeviceWatchPushSchema.optional(),
   relay: PersonalDevicePushRelaySchema,
@@ -224,8 +219,6 @@ export const PersonalDeviceUpdatePushInputSchema = z.object({
   apnsToken: z.string().min(1).max(512).optional(),
   /** A new call token; `null` withdraws it (the phone can no longer be rung as a call). */
   voipToken: VoipTokenSchema.nullable().optional(),
-  /** A new PTChannel token; `null` withdraws it (the app left the channel). */
-  pttToken: PttTokenSchema.nullable().optional(),
   /** The watch's token and key; `null` withdraws the watch. */
   watch: PersonalDeviceWatchPushSchema.nullable().optional(),
   publicKeyJwk: PushPublicKeySchema.shape.publicKeyJwk.optional(),

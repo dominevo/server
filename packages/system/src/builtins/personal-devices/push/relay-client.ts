@@ -75,14 +75,14 @@ export interface RelaySendRequest {
 }
 
 /**
- * Which token a `gone` answer is about: the phone's alert or call token, its PushToTalk channel
- * token, or the Watch app's own call token (planning#1305).
+ * Which token a `gone` answer is about: the phone's alert or call token, or the Watch app's own
+ * call token (planning#1305).
  */
-export const RELAY_TOKEN_KINDS = ['voip', 'alert', 'pushtotalk', 'watch-voip'] as const
+export const RELAY_TOKEN_KINDS = ['voip', 'alert', 'watch-voip'] as const
 export type RelayTokenKind = (typeof RELAY_TOKEN_KINDS)[number]
 
-/** A walkie wake: to the iPhone's PTChannel token, or to the Watch app's call token. */
-export type RelayWakeTarget = 'pushtotalk' | 'watch-voip'
+/** A walkie wake: a call push to the phone's call token, or to the Watch app's call token. */
+export type RelayWakeTarget = 'voip' | 'watch-voip'
 
 export interface RelayWakeRequest {
   readonly baseUrl: string
@@ -101,8 +101,7 @@ export type RelaySendOutcome =
   | { readonly kind: 'credential-lost'; readonly reason: 'unknown-credential' | 'revoked' }
   | { readonly kind: 'gone'; readonly tokenKind?: RelayTokenKind }
   | { readonly kind: 'no-voip-token' }
-  /** The relay has no PTChannel / Watch call token for this device (planning#1305): the hub's copy is stale. */
-  | { readonly kind: 'no-ptt-token' }
+  /** The relay has no Watch call token for this device (planning#1305): the hub's copy is stale. */
   | { readonly kind: 'no-watch-token' }
   | { readonly kind: 'invalid-token-kind' }
   | { readonly kind: 'refused'; readonly reason: string }
@@ -231,14 +230,14 @@ export class RelayClient {
   }
 
   /**
-   * A walkie wake (planning#1305). The iPhone's goes as `pushType: 'pushtotalk'` (APNs topic
-   * `<bundle>.voip-ptt`, resolved by the relay); the Watch's as `pushType: 'voip'` with
-   * `tokenKind: 'watch-voip'`. Both: no `aps`, priority 10, the sealed `{ e, n, f }`.
+   * A walkie wake (planning#1305). The phone's goes as a call push, `pushType: 'voip'` to its
+   * call token; the Watch's as `pushType: 'voip'` with `tokenKind: 'watch-voip'`. Both: no `aps`,
+   * priority 10, the sealed `{ e, n, f }`.
    */
   sendWake(request: RelayWakeRequest): Promise<RelaySendOutcome> {
     const route =
-      request.target === 'pushtotalk'
-        ? { pushType: 'pushtotalk' }
+      request.target === 'voip'
+        ? { pushType: 'voip' }
         : { pushType: 'voip', tokenKind: 'watch-voip' }
     return this.post(request.baseUrl, request.credential, {
       payload: request.payload,
@@ -301,8 +300,6 @@ export class RelayClient {
         switch (relayStatus) {
           case 'no-voip-token':
             return { kind: 'no-voip-token' }
-          case 'no-ptt-token':
-            return { kind: 'no-ptt-token' }
           case 'no-watch-token':
             return { kind: 'no-watch-token' }
           case 'invalid-token-kind':

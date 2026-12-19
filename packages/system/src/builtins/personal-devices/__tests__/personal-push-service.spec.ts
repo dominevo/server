@@ -6,6 +6,7 @@ import {
   type NcProduceTestMediaInput,
   type NcProduceTestMediaResult,
   PersonalDeviceSendSelfTestPushInputSchema,
+  PersonalDeviceUpdatePushInputSchema,
   PersonalDeviceSendTestPushInputSchema,
   makeInMemoryRecords,
 } from '@dominevo/types'
@@ -1808,15 +1809,15 @@ describe('asleep on a camera push (planning#1282 P4)', () => {
 describe('the walkie tokens (planning#1305)', () => {
   const WATCH = { voipToken: 'wv'.repeat(32), publicKeyJwk: key.jwk, keyFingerprint: 'fp-watch' }
 
-  it('registerPush keeps the PTT token and the watch token + key, in the keychain, never logged', async () => {
+  it('registerPush keeps the call token and the watch token + key, in the keychain, never logged', async () => {
     const world = await setup()
     await world.service.registerPush({
       ...registerInput(),
-      pttToken: 'pt'.repeat(32),
+      voipToken: 'pt'.repeat(32),
       watch: WATCH,
     })
     const row = await world.store.getResolved(DEVICE)
-    expect(row?.body.pttToken).toBe('pt'.repeat(32))
+    expect(row?.body.voipToken).toBe('pt'.repeat(32))
     expect(row?.body.watchVoipToken).toBe(WATCH.voipToken)
     expect(row?.body.watchKeyFingerprint).toBe('fp-watch')
     expect(logged(world)).not.toContain('pt'.repeat(32))
@@ -1827,14 +1828,14 @@ describe('the walkie tokens (planning#1305)', () => {
     const world = await setup()
     await world.service.registerPush(registerInput())
     const base = { caller: alice, deviceId: DEVICE, installationId: INSTALLATION }
-    await world.service.updatePush({ ...base, pttToken: 'aa'.repeat(32), watch: WATCH })
+    await world.service.updatePush({ ...base, voipToken: 'aa'.repeat(32), watch: WATCH })
     await world.service.updatePush({ ...base, apnsToken: 'bb'.repeat(32) })
     const kept = await world.store.getResolved(DEVICE)
-    expect(kept?.body.pttToken).toBe('aa'.repeat(32))
+    expect(kept?.body.voipToken).toBe('aa'.repeat(32))
     expect(kept?.body.watchVoipToken).toBe(WATCH.voipToken)
-    await world.service.updatePush({ ...base, pttToken: null, watch: null })
+    await world.service.updatePush({ ...base, voipToken: null, watch: null })
     const gone = await world.store.getResolved(DEVICE)
-    expect(gone?.body.pttToken).toBeUndefined()
+    expect(gone?.body.voipToken).toBeUndefined()
     expect(gone?.body.watchVoipToken).toBeUndefined()
     expect(gone?.body.watchPublicKeyJwk).toBeUndefined()
   })
@@ -1849,13 +1850,26 @@ describe('the walkie tokens (planning#1305)', () => {
     ).rejects.toThrow()
   })
 
-  it('walkieTokenLost drops only the named token', async () => {
+  it('walkieTokenLost drops only the named token: watch-voip takes its key, voip is the call token', async () => {
     const world = await setup()
-    await world.service.registerPush({ ...registerInput(), pttToken: 'pt'.repeat(32), watch: WATCH })
-    await world.service.walkieTokenLost(DEVICE, 'pushtotalk')
-    const row = await world.store.getResolved(DEVICE)
-    expect(row?.body.pttToken).toBeUndefined()
-    expect(row?.body.watchVoipToken).toBe(WATCH.voipToken)
-    expect(row?.body.state).toBe('active')
+    await world.service.registerPush({ ...registerInput(), voipToken: 'pt'.repeat(32), watch: WATCH })
+    await world.service.walkieTokenLost(DEVICE, 'watch-voip')
+    const afterWatch = await world.store.getResolved(DEVICE)
+    expect(afterWatch?.body.watchVoipToken).toBeUndefined()
+    expect(afterWatch?.body.watchPublicKeyJwk).toBeUndefined()
+    expect(afterWatch?.body.voipToken).toBe('pt'.repeat(32))
+    await world.service.walkieTokenLost(DEVICE, 'voip')
+    const afterVoip = await world.store.getResolved(DEVICE)
+    expect(afterVoip?.body.voipToken).toBeUndefined()
+    expect(afterVoip?.body.state).toBe('active')
+  })
+
+  it('a client that still sends pttToken (null) is not rejected: the field is ignored', () => {
+    const parsed = PersonalDeviceUpdatePushInputSchema.parse({
+      deviceId: DEVICE,
+      installationId: INSTALLATION,
+      pttToken: null,
+    })
+    expect('pttToken' in parsed).toBe(false)
   })
 })

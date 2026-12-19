@@ -25,7 +25,6 @@ export type PushRegistrationBody = {
   readonly previousKeyFingerprint?: string | undefined;
   readonly apnsToken: string;
   readonly voipToken?: string | undefined;
-  readonly pttToken?: string | undefined;
   readonly watchVoipToken?: string | undefined;
   readonly watchPublicKeyJwk?: string | undefined;
   readonly watchKeyFingerprint?: string | undefined;
@@ -53,8 +52,6 @@ export const PushRegistrationBodySchema: z.ZodType<PushRegistrationBody> =
      * the phone can be rung as a system call. Absent: it cannot.
      */
     voipToken: z.string().optional().meta({ secret: true }),
-    /** The iPhone PTChannel token (walkie wake, planning#1305): present means the phone can be woken. */
-    pttToken: z.string().optional().meta({ secret: true }),
     /** The Watch app's own call token; its wake is sealed for `watchPublicKeyJwk`, not the phone's key. */
     watchVoipToken: z.string().optional().meta({ secret: true }),
     watchPublicKeyJwk: z.string().optional(),

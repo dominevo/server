@@ -54,9 +54,34 @@ const WalkieCallerSchema = z.object({
 export const WalkieTargetsInputSchema = WalkieCallerSchema
 export type WalkieTargetsInput = z.infer<typeof WalkieTargetsInputSchema>
 
+/** What a household device is: a phone, or a watch paired to one. */
+export const WALKIE_DEVICE_FORMS = ['phone', 'watch'] as const
+export const WalkieDeviceFormSchema = z.enum(WALKIE_DEVICE_FORMS)
+export type WalkieDeviceForm = z.infer<typeof WalkieDeviceFormSchema>
+
+/**
+ * Why a camera cannot be talked to right now. Only `offline` is listed today (a camera without an
+ * `intercom` binding is left out, not shown as unavailable); `no-talk` is reserved for a client
+ * that wants the whole list.
+ */
+export const WALKIE_TALK_UNAVAILABLE_REASONS = ['offline', 'no-talk'] as const
+export const WalkieTalkUnavailableReasonSchema = z.enum(WALKIE_TALK_UNAVAILABLE_REASONS)
+export type WalkieTalkUnavailableReason = z.infer<typeof WalkieTalkUnavailableReasonSchema>
+
+/** A camera the caller may view and can talk to through its `intercom` capability. */
+export const WalkieTalkTargetSchema = z.object({
+  deviceId: z.number().int().positive(),
+  name: z.string(),
+  kind: z.literal('camera'),
+  available: z.boolean(),
+  reason: WalkieTalkUnavailableReasonSchema.optional(),
+})
+export type WalkieTalkTarget = z.infer<typeof WalkieTalkTargetSchema>
+
 export const WalkieTargetDeviceSchema = z.object({
   deviceId: z.number().int().positive(),
   name: z.string(),
+  form: WalkieDeviceFormSchema,
   ownerName: z.string(),
   available: z.boolean(),
   reason: WalkieUnavailableReasonSchema.optional(),
@@ -73,6 +98,8 @@ export type WalkieTargetGroup = z.infer<typeof WalkieTargetGroupSchema>
 export const WalkieTargetsResultSchema = z.object({
   devices: z.array(WalkieTargetDeviceSchema),
   groups: z.array(WalkieTargetGroupSchema),
+  /** The cameras the caller may view that have an `intercom`. */
+  talk: z.array(WalkieTalkTargetSchema),
   /** The caller's own do-not-disturb, read back. */
   dnd: z.boolean(),
 })
