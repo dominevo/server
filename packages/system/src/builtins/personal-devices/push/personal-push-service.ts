@@ -668,13 +668,22 @@ export class PersonalPushService {
 
   /**
    * The gate of a call the app makes for ITS phone outside the registration (answering or
-   * declining a ring, D1160): the caller owns the device and runs as its installation.
+   * declining a ring, D1160; the walkie, planning#1305): the caller owns the device and runs as
+   * its installation. A DEVICE CREDENTIAL (`caller.deviceBinding`) acts only for the device it is
+   * bound to, whichever other devices its owner holds: refused `personal-device.not-this-device`.
    */
   async assertOwnInstallation(
     deviceId: number,
     installationId: string,
     caller: CapCaller,
   ): Promise<void> {
+    if (caller.deviceBinding !== undefined && caller.deviceBinding !== deviceId) {
+      this.ports.logger.warn('device credential refused: it is bound to another device', {
+        tags: { deviceId },
+        meta: { boundTo: caller.deviceBinding },
+      })
+      throw personalDeviceError('not-this-device', deviceId)
+    }
     this.assertInstallation(await this.ownedDevice(deviceId, caller), installationId)
   }
 

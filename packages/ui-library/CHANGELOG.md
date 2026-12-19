@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Generated hooks for personalDeviceSelf replace the walkie and call-reply hooks of personalDeviceApp.
+
 ## [0.1.86] - 2026-12-19
 
 ### Changed

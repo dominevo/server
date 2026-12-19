@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**252 capabilities · 1865 methods.**
+**253 capabilities · 1865 methods.**
 
 ## Method index
 
@@ -1116,13 +1116,7 @@
 | `personalDeviceApp.getPushRelayInfo` | query | protected | personal-device-app |
 | `personalDeviceApp.registerPush` | mutation | protected | personal-device-app |
 | `personalDeviceApp.updatePush` | mutation | protected | personal-device-app |
-| `personalDeviceApp.walkieTargets` | query | protected | personal-device-app |
-| `personalDeviceApp.walkieStart` | mutation | protected | personal-device-app |
-| `personalDeviceApp.walkieRelease` | mutation | protected | personal-device-app |
-| `personalDeviceApp.setWalkieDnd` | mutation | protected | personal-device-app |
 | `personalDeviceApp.unregisterPush` | mutation | protected | personal-device-app |
-| `personalDeviceApp.answerCall` | mutation | protected | personal-device-app |
-| `personalDeviceApp.declineCall` | mutation | protected | personal-device-app |
 | `personalDeviceApp.sendTestPush` | mutation | admin | personal-device-app |
 | `personalDeviceApp.sendSelfTestPush` | mutation | protected | personal-device-app |
 | `personalDeviceApp.sendSelfTestCall` | mutation | protected | personal-device-app |
@@ -1131,6 +1125,12 @@
 | `personalDeviceApp.createWatchPairing` | mutation | protected | personal-device-app |
 | `personalDeviceApp.cancelWatchPairing` | mutation | protected | personal-device-app |
 | `personalDeviceApp.unregister` | mutation | protected | personal-device-app |
+| `personalDeviceSelf.walkieTargets` | query | protected | personal-device-self |
+| `personalDeviceSelf.walkieStart` | mutation | protected | personal-device-self |
+| `personalDeviceSelf.walkieRelease` | mutation | protected | personal-device-self |
+| `personalDeviceSelf.setWalkieDnd` | mutation | protected | personal-device-self |
+| `personalDeviceSelf.answerCall` | mutation | protected | personal-device-self |
+| `personalDeviceSelf.declineCall` | mutation | protected | personal-device-self |
 | `petFeeder.getStatus` | query | protected | pet-feeder (auto) |
 | `petFeeder.feed` | mutation | protected | pet-feeder |
 | `petFeeder.cancelFeed` | mutation | protected | pet-feeder |
@@ -4748,7 +4748,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:629`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:604`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`
@@ -4762,13 +4762,7 @@
 | getPushRelayInfo | `personalDeviceApp.getPushRelayInfo` | query | protected | `{}` | `PersonalDevicePushRelayInfoSchema` |
 | registerPush | `personalDeviceApp.registerPush` | mutation | protected | `PersonalDeviceRegisterPushInputSchema` | `PersonalDevicePushResultSchema` |
 | updatePush | `personalDeviceApp.updatePush` | mutation | protected | `PersonalDeviceUpdatePushInputSchema` | `PersonalDevicePushResultSchema` |
-| walkieTargets | `personalDeviceApp.walkieTargets` | query | protected | `{ deviceId: number; installationId: string }` | `{ devices: ({ deviceId: number; name: string; form: "phone" \| "watch"; ownerName: string; available: boolean; reason?: "dnd" \| "no-transport" })[]; groups: ({ groupId: string; name: string; memberCount: number })[]; talk: ({ deviceId: number; name: string; kind: "camera"; available: boolean; reason?: "offline" \| "no-talk" })[]; dnd: boolean }` |
-| walkieStart | `personalDeviceApp.walkieStart` | mutation | protected | `{ deviceId: number; installationId: string; target: { kind: "device"; deviceId: number } \| { kind: "group"; groupId: string } }` | `{ ok: true; sessionId: string; sendUrl: string; codec: "g711-ulaw-8k"; frameMs: 20; woken: number; skipped: ({ deviceId: number; reason: "dnd" \| "no-transport" \| "rate-limited" })[] } \| { ok: false; refused: "busy" \| "unavailable" \| "no-target" \| "no-transport" }` |
-| walkieRelease | `personalDeviceApp.walkieRelease` | mutation | protected | `{ deviceId: number; installationId: string; sessionId: string }` | `{ ok: true }` |
-| setWalkieDnd | `personalDeviceApp.setWalkieDnd` | mutation | protected | `{ deviceId: number; installationId: string; dnd: boolean }` | `{ ok: true }` |
 | unregisterPush | `personalDeviceApp.unregisterPush` | mutation | protected | `PersonalDeviceRefSchema` | `PersonalDeviceUnregisterPushResultSchema` |
-| answerCall | `personalDeviceApp.answerCall` | mutation | protected | `PersonalDeviceCallReplyInputSchema` | `PersonalDeviceCallReplyResultSchema` |
-| declineCall | `personalDeviceApp.declineCall` | mutation | protected | `PersonalDeviceCallReplyInputSchema` | `PersonalDeviceCallReplyResultSchema` |
 | sendTestPush | `personalDeviceApp.sendTestPush` | mutation | admin | `PersonalDeviceSendTestPushInputSchema` | `PersonalDeviceSendTestPushResultSchema` |
 | sendSelfTestPush | `personalDeviceApp.sendSelfTestPush` | mutation | protected | `PersonalDeviceSendSelfTestPushInputSchema` | `PersonalDeviceSendTestPushResultSchema` |
 | sendSelfTestCall | `personalDeviceApp.sendSelfTestCall` | mutation | protected | `PersonalDeviceSendSelfTestCallInputSchema` | `PersonalDeviceSendSelfTestCallResultSchema` |
@@ -4777,6 +4771,22 @@
 | createWatchPairing | `personalDeviceApp.createWatchPairing` | mutation | protected | `PersonalDeviceCreateWatchPairingInputSchema` | `PersonalDeviceWatchPairingSchema` |
 | cancelWatchPairing | `personalDeviceApp.cancelWatchPairing` | mutation | protected | `PersonalDeviceCancelWatchPairingInputSchema` | `{ cancelled: boolean }` |
 | unregister | `personalDeviceApp.unregister` | mutation | protected | `PersonalDeviceRefSchema` | `{ removed: boolean }` |
+
+### `personal-device-self` → `personalDeviceSelf.*`
+
+- **Source:** `packages/types/src/capabilities/personal-device-self.cap.ts:41`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IPersonalDeviceSelfProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| walkieTargets | `personalDeviceSelf.walkieTargets` | query | protected | `{ deviceId: number; installationId: string }` | `{ devices: ({ deviceId: number; name: string; form: "phone" \| "watch"; ownerName: string; available: boolean; reason?: "dnd" \| "no-transport" })[]; groups: ({ groupId: string; name: string; memberCount: number })[]; talk: ({ deviceId: number; name: string; kind: "camera"; available: boolean; reason?: "offline" \| "no-talk" })[]; dnd: boolean }` |
+| walkieStart | `personalDeviceSelf.walkieStart` | mutation | protected | `{ deviceId: number; installationId: string; target: { kind: "device"; deviceId: number } \| { kind: "group"; groupId: string } }` | `{ ok: true; sessionId: string; sendUrl: string; codec: "g711-ulaw-8k"; frameMs: 20; woken: number; skipped: ({ deviceId: number; reason: "dnd" \| "no-transport" \| "rate-limited" })[] } \| { ok: false; refused: "busy" \| "unavailable" \| "no-target" \| "no-transport" }` |
+| walkieRelease | `personalDeviceSelf.walkieRelease` | mutation | protected | `{ deviceId: number; installationId: string; sessionId: string }` | `{ ok: true }` |
+| setWalkieDnd | `personalDeviceSelf.setWalkieDnd` | mutation | protected | `{ deviceId: number; installationId: string; dnd: boolean }` | `{ ok: true }` |
+| answerCall | `personalDeviceSelf.answerCall` | mutation | protected | `PersonalDeviceCallReplyInputSchema` | `PersonalDeviceCallReplyResultSchema` |
+| declineCall | `personalDeviceSelf.declineCall` | mutation | protected | `PersonalDeviceCallReplyInputSchema` | `PersonalDeviceCallReplyResultSchema` |
 
 ### `pet-feeder` → `petFeeder.*`
 

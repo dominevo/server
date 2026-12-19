@@ -8,15 +8,6 @@ import {
   NcTestMediaKindSchema,
   NcTestMediaRefusalSchema,
 } from './notification-rules.cap.js'
-import {
-  WalkieOkSchema,
-  WalkieReleaseInputSchema,
-  WalkieSetDndInputSchema,
-  WalkieStartInputSchema,
-  WalkieStartResultSchema,
-  WalkieTargetsInputSchema,
-  WalkieTargetsResultSchema,
-} from '../walkie/walkie-protocol.js'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 
 /**
@@ -490,23 +481,6 @@ export type PersonalDeviceSendTestPushResult = z.infer<
   typeof PersonalDeviceSendTestPushResultSchema
 >
 
-/** The id of a ring: it ends up in a route on the phone, so it is a plain token. */
-export const PersonalDeviceCallIdSchema = z.string().regex(/^[A-Za-z0-9._:-]{1,128}$/)
-
-/** What a phone says about a ring it received: it answered it, or it declined it. */
-export const PersonalDeviceCallReplyInputSchema = z.object({
-  deviceId: z.number().int().positive(),
-  installationId: InstallationIdSchema,
-  callId: PersonalDeviceCallIdSchema,
-})
-export type PersonalDeviceCallReplyInput = z.infer<typeof PersonalDeviceCallReplyInputSchema>
-
-export const PersonalDeviceCallReplyResultSchema = z.object({
-  /** False when the hub no longer holds that ring (it ended, or was answered elsewhere). */
-  known: z.boolean(),
-})
-export type PersonalDeviceCallReplyResult = z.infer<typeof PersonalDeviceCallReplyResultSchema>
-
 /** What one phone mutes: a notifier group, or a category of system notifications. */
 export const PersonalDeviceMuteScopeKindSchema = z.enum(['group', 'category'])
 
@@ -623,6 +597,7 @@ export const PERSONAL_DEVICE_ERROR_CODES = [
   'too-many-pairings',
   'pairing-not-found',
   'not-a-session',
+  'not-this-device',
 ] as const
 export type PersonalDeviceErrorCode = (typeof PERSONAL_DEVICE_ERROR_CODES)[number]
 
@@ -686,59 +661,12 @@ export const personalDeviceAppCapability = {
       access: 'create',
       caller: 'required',
     }),
-    /** Walkie-talkie (planning#1305): who the caller's device may talk to, and its own do-not-disturb. */
-    walkieTargets: method(WalkieTargetsInputSchema, WalkieTargetsResultSchema, {
-      role: 'baseline',
-      auth: 'protected',
-      kind: 'query',
-      caller: 'required',
-    }),
-    /** Take the floor on one device or group: wakes the receivers and returns where to send audio. */
-    walkieStart: method(WalkieStartInputSchema, WalkieStartResultSchema, {
-      role: 'baseline',
-      auth: 'protected',
-      kind: 'mutation',
-      access: 'create',
-      caller: 'required',
-    }),
-    /** Give the floor back (idempotent). */
-    walkieRelease: method(WalkieReleaseInputSchema, WalkieOkSchema, {
-      role: 'baseline',
-      auth: 'protected',
-      kind: 'mutation',
-      access: 'create',
-      caller: 'required',
-    }),
-    /** The caller's device refuses (or accepts again) walkie wakes; senders see it unavailable. */
-    setWalkieDnd: method(WalkieSetDndInputSchema, WalkieOkSchema, {
-      role: 'baseline',
-      auth: 'protected',
-      kind: 'mutation',
-      access: 'create',
-      caller: 'required',
-    }),
     /** Stop pushing to this phone: revoke its relay device and forget the credential. */
     unregisterPush: method(PersonalDeviceRefSchema, PersonalDeviceUnregisterPushResultSchema, {
       role: 'baseline',
       auth: 'protected',
       kind: 'mutation',
       access: 'delete',
-      caller: 'required',
-    }),
-    /** This phone answered a ring: every other phone ringing for it stops ("answered elsewhere"). */
-    answerCall: method(PersonalDeviceCallReplyInputSchema, PersonalDeviceCallReplyResultSchema, {
-      role: 'baseline',
-      auth: 'protected',
-      kind: 'mutation',
-      access: 'create',
-      caller: 'required',
-    }),
-    /** This phone declined a ring; the ring ends when every phone declined. */
-    declineCall: method(PersonalDeviceCallReplyInputSchema, PersonalDeviceCallReplyResultSchema, {
-      role: 'baseline',
-      auth: 'protected',
-      kind: 'mutation',
-      access: 'create',
       caller: 'required',
     }),
     /**

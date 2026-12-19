@@ -51,6 +51,10 @@ export const DEVICE_EXTENSION_GRANTS: readonly TokenScope[] = [
   // holds the `calendars.view` feature (the grant is cut to what the owner holds). Revoking the feature
   // cuts it at the next verify (the verifier re-cuts a person's scopes, memoised for 30 s), with no wait for a rotation.
   { type: "capability", target: "calendars-read", access: ["view"] },
+  // The walkie-talkie and the answer to a ring (planning#1305): its own cap, so the credential
+  // never holds registration, adoption or unregistering; the provider cuts every call to the
+  // credential's own device (`personal-device.not-this-device`).
+  { type: "capability", target: "personal-device-self", access: ["view", "create"] },
 ];
 
 /**
@@ -64,6 +68,8 @@ export const WATCH_EXTENSION_GRANTS: readonly TokenScope[] = [
   { type: "capability", target: "intercom", access: ["create"] },
   // The owner's own notification history (planning#1344): the cap holds that one read and nothing else.
   { type: "capability", target: "notification-own-history", access: ["view"] },
+  // The watch's own walkie and call answers, for its own device only (planning#1305).
+  { type: "capability", target: "personal-device-self", access: ["view", "create"] },
 ];
 
 /** The label of the row a credential of this surface writes. */

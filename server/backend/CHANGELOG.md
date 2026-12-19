@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A phone's or watch's own device credential is granted the personal-device-self capability (walkie-talkie, answer and decline a ring), never registration, adoption or unregistering.
+
 ## [0.1.184] - 2026-12-19
 
 ### Added

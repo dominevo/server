@@ -69,6 +69,7 @@ import type { notificationRulesCapability } from '../capabilities/notification-r
 import type { osdManagerCapability } from '../capabilities/osd-manager.cap.js'
 import type { permissionsCapability } from '../capabilities/permissions.cap.js'
 import type { personalDeviceAppCapability } from '../capabilities/personal-device-app.cap.js'
+import type { personalDeviceSelfCapability } from '../capabilities/personal-device-self.cap.js'
 import type { pipelineExecutorCapability } from '../capabilities/pipeline-executor.cap.js'
 import type { pipelineOrchestratorCapability } from '../capabilities/pipeline-orchestrator.cap.js'
 import type { pipelineRunnerCapability } from '../capabilities/pipeline-runner.cap.js'
@@ -169,7 +170,8 @@ export interface SystemProxy {
   readonly notificationRules: Pick<InferProvider<typeof notificationRulesCapability>, 'listRules' | 'getRule' | 'createRule' | 'updateRule' | 'deleteRule' | 'setRuleEnabled' | 'listRuleTags' | 'setRuleTags' | 'getClipRetentionAsks' | 'listDeviceMutes' | 'testRule' | 'previewStateSummary' | 'getConditionCatalog' | 'getTemplateCatalog' | 'previewTemplate' | 'getHistory' | 'getRuleLastRuns' | 'resolveArtifactUrl' | 'mintDeviceCommandButtons' | 'produceTestMedia' | 'applyPushAction' | 'listSnoozes' | 'createSnooze' | 'cancelSnooze' | 'getAlarmConfig' | 'setAlarmConfig' | 'createAlarmProfile' | 'renameAlarmProfile' | 'deleteAlarmProfile' | 'activateAlarmProfile' | 'getAlarmSensors'>
   readonly osdManager: Pick<InferProvider<typeof osdManagerCapability>, 'getConditionSupport' | 'copyDeviceConfiguration' | 'listTemplates' | 'upsertTemplate' | 'deleteTemplate'>
   readonly permissions: Pick<InferProvider<typeof permissionsCapability>, 'getCatalog' | 'getRoleOverrides' | 'setRoleOverrides'>
-  readonly personalDeviceApp: Pick<InferProvider<typeof personalDeviceAppCapability>, 'register' | 'listMine' | 'adopt' | 'report' | 'getPushRelayInfo' | 'registerPush' | 'updatePush' | 'walkieTargets' | 'walkieStart' | 'walkieRelease' | 'setWalkieDnd' | 'unregisterPush' | 'answerCall' | 'declineCall' | 'sendTestPush' | 'sendSelfTestPush' | 'sendSelfTestCall' | 'listMyGroups' | 'setGroupMute' | 'createWatchPairing' | 'cancelWatchPairing' | 'unregister'>
+  readonly personalDeviceApp: Pick<InferProvider<typeof personalDeviceAppCapability>, 'register' | 'listMine' | 'adopt' | 'report' | 'getPushRelayInfo' | 'registerPush' | 'updatePush' | 'unregisterPush' | 'sendTestPush' | 'sendSelfTestPush' | 'sendSelfTestCall' | 'listMyGroups' | 'setGroupMute' | 'createWatchPairing' | 'cancelWatchPairing' | 'unregister'>
+  readonly personalDeviceSelf: Pick<InferProvider<typeof personalDeviceSelfCapability>, 'walkieTargets' | 'walkieStart' | 'walkieRelease' | 'setWalkieDnd' | 'answerCall' | 'declineCall'>
   readonly pipelineExecutor: Pick<InferProvider<typeof pipelineExecutorCapability>, 'getAvailableEngines' | 'getSelectedEngine' | 'getEngineProvisioning' | 'getActiveModelDownloads' | 'getVideoPipelineSteps' | 'setVideoPipelineSteps' | 'getInferenceDeviceHealth' | 'rearmInferenceDevice' | 'getSchema' | 'getOrchestratorConfigSchema' | 'validatePipeline' | 'getCapabilities' | 'getAddonModels' | 'downloadModel' | 'deleteModel' | 'cacheFrameInPool' | 'inferCached' | 'uncacheFrame' | 'getEffectiveTuning' | 'listLoadedEngines' | 'spinEngine' | 'killEngine' | 'listReferenceImages' | 'getReferenceImage' | 'getReferenceAudioFiles' | 'getReferenceAudio' | 'getAudioCapabilities' | 'runAudioTest' | 'getDetectionConfigSchema'>
   readonly pipelineOrchestrator: Pick<InferProvider<typeof pipelineOrchestratorCapability>, 'requestOccupancyLook' | 'pauseForStorageMigration' | 'resumeForStorageMigration' | 'rebalance' | 'getPipelineAssignments' | 'getAgentLoad' | 'getClusterModelChoice' | 'getGlobalMetrics' | 'getCapabilityBindings' | 'setCapabilityBinding' | 'getIngestOwner' | 'getAudioNodeLoad' | 'getAudioAssignments' | 'getAgentSettings' | 'listAgentSettings' | 'removeAgentSettings' | 'setAgentMaxCameras' | 'setAgentCapabilities' | 'setAgentDecodeLimits' | 'setAgentReachableHost' | 'setAgentInferenceDevices' | 'setNodeStepSettings' | 'setClusterStepMode' | 'setNodeStepEnabled' | 'setDeviceStepEnabled' | 'getStepSwitches' | 'getNodeInferenceDevices' | 'forgetInferenceDevice' | 'resetNodePipelineDefaults' | 'planAutoTune' | 'applyAutoTune' | 'setLoadBalancingShares' | 'getPlacementStats' | 'getHealthDigest' | 'suggestShares' | 'getEffectiveShares' | 'setShareSource' | 'getNodeBenchmarkPreflight' | 'startNodeBenchmark' | 'getNodeBenchmarkStatus' | 'abortNodeBenchmark' | 'getNodeBenchmarkCandidates' | 'listNodeBenchmarkResults' | 'getNodeCapacityVerdict' | 'planDetectionDefaults' | 'applyDetectionDefaults' | 'setClusterDetectionDefaults' | 'deleteNodeBenchmarkResult' | 'getCameraStatuses' | 'setCameraSensors' | 'reconcileFromDisk' | 'getReconcileFromDiskStatus'>
   readonly pipelineRunner: Pick<InferProvider<typeof pipelineRunnerCapability>, 'attachCamera' | 'reportMotion' | 'getLocalLoad' | 'getLocalMetrics' | 'getAllCameraMetrics' | 'getLocalCameras' | 'getNativeCrop' | 'runStatelessStep' | 'startNodeBench' | 'getNodeBenchStatus' | 'abortNodeBench'>
@@ -1031,13 +1033,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getPushRelayInfo: (input?: unknown) => dispatch('personalDeviceApp', 'getPushRelayInfo', 'query', input),
     registerPush: (input?: unknown) => dispatch('personalDeviceApp', 'registerPush', 'mutation', input),
     updatePush: (input?: unknown) => dispatch('personalDeviceApp', 'updatePush', 'mutation', input),
-    walkieTargets: (input?: unknown) => dispatch('personalDeviceApp', 'walkieTargets', 'query', input),
-    walkieStart: (input?: unknown) => dispatch('personalDeviceApp', 'walkieStart', 'mutation', input),
-    walkieRelease: (input?: unknown) => dispatch('personalDeviceApp', 'walkieRelease', 'mutation', input),
-    setWalkieDnd: (input?: unknown) => dispatch('personalDeviceApp', 'setWalkieDnd', 'mutation', input),
     unregisterPush: (input?: unknown) => dispatch('personalDeviceApp', 'unregisterPush', 'mutation', input),
-    answerCall: (input?: unknown) => dispatch('personalDeviceApp', 'answerCall', 'mutation', input),
-    declineCall: (input?: unknown) => dispatch('personalDeviceApp', 'declineCall', 'mutation', input),
     sendTestPush: (input?: unknown) => dispatch('personalDeviceApp', 'sendTestPush', 'mutation', input),
     sendSelfTestPush: (input?: unknown) => dispatch('personalDeviceApp', 'sendSelfTestPush', 'mutation', input),
     sendSelfTestCall: (input?: unknown) => dispatch('personalDeviceApp', 'sendSelfTestCall', 'mutation', input),
@@ -1046,6 +1042,15 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     createWatchPairing: (input?: unknown) => dispatch('personalDeviceApp', 'createWatchPairing', 'mutation', input),
     cancelWatchPairing: (input?: unknown) => dispatch('personalDeviceApp', 'cancelWatchPairing', 'mutation', input),
     unregister: (input?: unknown) => dispatch('personalDeviceApp', 'unregister', 'mutation', input),
+  }
+
+  const personalDeviceSelfInterface = {
+    walkieTargets: (input?: unknown) => dispatch('personalDeviceSelf', 'walkieTargets', 'query', input),
+    walkieStart: (input?: unknown) => dispatch('personalDeviceSelf', 'walkieStart', 'mutation', input),
+    walkieRelease: (input?: unknown) => dispatch('personalDeviceSelf', 'walkieRelease', 'mutation', input),
+    setWalkieDnd: (input?: unknown) => dispatch('personalDeviceSelf', 'setWalkieDnd', 'mutation', input),
+    answerCall: (input?: unknown) => dispatch('personalDeviceSelf', 'answerCall', 'mutation', input),
+    declineCall: (input?: unknown) => dispatch('personalDeviceSelf', 'declineCall', 'mutation', input),
   }
 
   const pipelineExecutorInterface = {
@@ -1532,6 +1537,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     osdManager: osdManagerInterface,
     permissions: permissionsInterface,
     personalDeviceApp: personalDeviceAppInterface,
+    personalDeviceSelf: personalDeviceSelfInterface,
     pipelineExecutor: pipelineExecutorInterface,
     pipelineOrchestrator: pipelineOrchestratorInterface,
     pipelineRunner: pipelineRunnerInterface,

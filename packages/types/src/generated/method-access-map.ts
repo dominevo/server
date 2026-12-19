@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1865 method paths across 252 capabilities.
+ * Coverage: 1865 method paths across 253 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1121,10 +1121,8 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'permissions.getRoleOverrides': { capName: "permissions", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'permissions.setRoleOverrides': { capName: "permissions", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'personalDeviceApp.adopt': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
-  'personalDeviceApp.answerCall': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.cancelWatchPairing': { capName: "personal-device-app", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null } as const,
   'personalDeviceApp.createWatchPairing': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
-  'personalDeviceApp.declineCall': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.getPushRelayInfo': { capName: "personal-device-app", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'personalDeviceApp.listMine': { capName: "personal-device-app", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'personalDeviceApp.listMyGroups': { capName: "personal-device-app", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
@@ -1135,13 +1133,15 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'personalDeviceApp.sendSelfTestPush': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.sendTestPush': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.setGroupMute': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
-  'personalDeviceApp.setWalkieDnd': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.unregister': { capName: "personal-device-app", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null } as const,
   'personalDeviceApp.unregisterPush': { capName: "personal-device-app", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null } as const,
   'personalDeviceApp.updatePush': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
-  'personalDeviceApp.walkieRelease': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
-  'personalDeviceApp.walkieStart': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
-  'personalDeviceApp.walkieTargets': { capName: "personal-device-app", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'personalDeviceSelf.answerCall': { capName: "personal-device-self", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'personalDeviceSelf.declineCall': { capName: "personal-device-self", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'personalDeviceSelf.setWalkieDnd': { capName: "personal-device-self", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'personalDeviceSelf.walkieRelease': { capName: "personal-device-self", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'personalDeviceSelf.walkieStart': { capName: "personal-device-self", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'personalDeviceSelf.walkieTargets': { capName: "personal-device-self", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'petFeeder.callPet': { capName: "pet-feeder", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'petFeeder.cancelFeed': { capName: "pet-feeder", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'petFeeder.feed': { capName: "pet-feeder", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
@@ -2063,6 +2063,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "osd-manager",
   "permissions",
   "personal-device-app",
+  "personal-device-self",
   "pet-feeder",
   "pet-fountain",
   "pipeline-analytics",
@@ -2366,6 +2367,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "osd-manager",
   "permissions",
   "personal-device-app",
+  "personal-device-self",
   "pipeline-executor",
   "pipeline-orchestrator",
   "pipeline-runner",

@@ -22,6 +22,7 @@ import {
   EventCategory,
   type IDevice,
   type IPersonalDeviceAppProvider,
+  type IPersonalDeviceSelfProvider,
   integrationInstancesCapability,
   NOTIFIER_GROUP_ADDON_ID,
   NOTIFIER_GROUP_KIND,
@@ -29,6 +30,7 @@ import {
   notificationOutputCapability,
   type PersonalDeviceRegisterInput,
   personalDeviceAppCapability,
+  personalDeviceSelfCapability,
   WALKIE_PLANE_PREFIX,
 } from '@dominevo/types'
 import { createBucketAssetHandler } from './buckets/bucket-asset-plane.js'
@@ -99,10 +101,7 @@ import { RelayClient } from './push/relay-client.js'
 import { PUBLIC_RELAY_BASE_URL } from './push/relay-config.js'
 import { buildPersonalDeviceRemovalHook, type WalkieRevoker } from './removal-hook.js'
 import { WalkieDndStore } from './walkie/walkie-dnd-store.js'
-import {
-  createWalkieUpgradeHandler,
-  walkieHttpHandler,
-} from './walkie/walkie-plane.js'
+import { createWalkieUpgradeHandler, walkieHttpHandler } from './walkie/walkie-plane.js'
 import { WalkieService } from './walkie/walkie-service.js'
 import { listTalkCameras } from './walkie/walkie-talk-cameras.js'
 import {
@@ -267,6 +266,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       sendSelfTestCall: (input) => selfTestCall.send(input),
       listMyGroups: (input) => muteService.listMyGroups(input),
       setGroupMute: (input) => muteService.setGroupMute(input),
+    }
+    const self: IPersonalDeviceSelfProvider = {
       walkieTargets: (input) => walkie.service.targets(input),
       walkieStart: (input) => walkie.service.start(input),
       walkieRelease: (input) => walkie.service.release(input),
@@ -402,6 +403,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         { capability: notificationBucketsCapability, provider: buckets },
         { capability: addonRoutesCapability, provider: iconRoutes },
         { capability: personalDeviceAppCapability, provider: app },
+        { capability: personalDeviceSelfCapability, provider: self },
         { capability: deviceRemovalHookCapability, provider: removalHook },
         { capability: doorbellCallCapability, provider: doorbellCall },
         { capability: appSourceCapability, provider: createIntercomAppSource() },
@@ -587,12 +589,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     if (walkieRemoval === null) {
       throw new Error('provider-personal-devices: the walkie plane is not built')
     }
-    const hook = buildPersonalDeviceRemovalHook(
-      this.ctx.logger,
-      push,
-      this.pairings,
-      walkieRemoval,
-    )
+    const hook = buildPersonalDeviceRemovalHook(this.ctx.logger, push, this.pairings, walkieRemoval)
     this.ctx.addDisposer(
       armRemovalReconcile({
         api: this.ctx.api,
@@ -689,9 +686,11 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
                 .userIds,
             boundCaps: async (deviceIds) =>
               new Map(
-                (await this.ctx.api.deviceManager.getBindingsBatch.query({ deviceIds: [...deviceIds] })).map(
-                  (row) => [row.deviceId, row.entries.map((entry) => entry.capName)],
-                ),
+                (
+                  await this.ctx.api.deviceManager.getBindingsBatch.query({
+                    deviceIds: [...deviceIds],
+                  })
+                ).map((row) => [row.deviceId, row.entries.map((entry) => entry.capName)]),
               ),
           },
           caller,

@@ -411,6 +411,9 @@
             "name": "personal-device-app"
           },
           {
+            "name": "personal-device-self"
+          },
+          {
             "name": "device-removal-hook"
           },
           {

@@ -3,7 +3,7 @@ import {
   DeviceType,
   EventCategory,
   type IEventBus,
-  type IPersonalDeviceAppProvider,
+  type IPersonalDeviceSelfProvider,
 } from '@dominevo/types'
 import type { DoorbellCallService } from './doorbell-call-service.js'
 
@@ -59,7 +59,7 @@ export interface CallReplyGate {
   assertOwnInstallation(deviceId: number, installationId: string, caller: CapCaller): Promise<void>
 }
 
-export type CallReplyMethods = Pick<IPersonalDeviceAppProvider, 'answerCall' | 'declineCall'>
+export type CallReplyMethods = Pick<IPersonalDeviceSelfProvider, 'answerCall' | 'declineCall'>
 
 /**
  * The app's answer and decline. The gate runs FIRST: an answer stops every other phone, so it

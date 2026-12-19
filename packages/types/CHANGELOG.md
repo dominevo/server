@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Walkie targets carry the device form (phone or watch) and a talk list of intercom cameras; the push-to-talk token is gone.
 
+### Fixed
+
+- The walkie-talkie and the answer or decline of a ring are the new personal-device-self capability (personalDeviceSelf.*), no longer part of personal-device-app; a phone's or watch's own credential may call it, for its own device only.
+
 ## [0.1.117] - 2026-12-19
 
 ### Changed

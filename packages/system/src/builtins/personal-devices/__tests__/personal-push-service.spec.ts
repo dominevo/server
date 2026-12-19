@@ -675,9 +675,14 @@ describe('the removal hook', () => {
   it('revokes the relay device when the device is removed, then drops the row', async () => {
     const world = await setup()
     await world.service.registerPush(registerInput())
-    const hook = buildPersonalDeviceRemovalHook(world.logger, world.service, {
-      cancelForPhone: () => 0,
-    }, { revoke: () => 0, forget: () => undefined })
+    const hook = buildPersonalDeviceRemovalHook(
+      world.logger,
+      world.service,
+      {
+        cancelForPhone: () => 0,
+      },
+      { revoke: () => 0, forget: () => undefined },
+    )
     const removed = {
       deviceId: DEVICE,
       deletedAt: T0,
@@ -697,9 +702,14 @@ describe('the removal hook', () => {
     const world = await setup()
     await world.service.registerPush(registerInput())
     world.relay.revoke.mockRejectedValueOnce(new Error('ECONNRESET'))
-    const hook = buildPersonalDeviceRemovalHook(world.logger, world.service, {
-      cancelForPhone: () => 0,
-    }, { revoke: () => 0, forget: () => undefined })
+    const hook = buildPersonalDeviceRemovalHook(
+      world.logger,
+      world.service,
+      {
+        cancelForPhone: () => 0,
+      },
+      { revoke: () => 0, forget: () => undefined },
+    )
     const removed = {
       deviceId: DEVICE,
       deletedAt: T0,
@@ -983,6 +993,23 @@ describe('the call token (D1160)', () => {
     )
     await expect(world.service.assertOwnInstallation(DEVICE, INSTALLATION, bob)).rejects.toThrow()
     await expect(world.service.assertOwnInstallation(DEVICE, 'other', alice)).rejects.toThrow()
+  })
+
+  it('a device credential acts only for its own device (planning#1305)', async () => {
+    const world = await setup()
+    const phone: CapCaller = { ...alice, deviceBinding: DEVICE }
+    await expect(world.service.assertOwnInstallation(DEVICE, INSTALLATION, phone)).resolves.toBe(
+      undefined,
+    )
+    // The same owner's OTHER device (the paired watch's phone, a second phone): refused by name,
+    // before any ownership read.
+    await expect(
+      world.service.assertOwnInstallation(DEVICE + 1, INSTALLATION, phone),
+    ).rejects.toMatchObject({ i18nCode: 'personal-device.not-this-device' })
+    // A signed-in session keeps the owner check alone: a binding-less caller is unaffected.
+    await expect(world.service.assertOwnInstallation(DEVICE, INSTALLATION, alice)).resolves.toBe(
+      undefined,
+    )
   })
 })
 
@@ -1852,7 +1879,11 @@ describe('the walkie tokens (planning#1305)', () => {
 
   it('walkieTokenLost drops only the named token: watch-voip takes its key, voip is the call token', async () => {
     const world = await setup()
-    await world.service.registerPush({ ...registerInput(), voipToken: 'pt'.repeat(32), watch: WATCH })
+    await world.service.registerPush({
+      ...registerInput(),
+      voipToken: 'pt'.repeat(32),
+      watch: WATCH,
+    })
     await world.service.walkieTokenLost(DEVICE, 'watch-voip')
     const afterWatch = await world.store.getResolved(DEVICE)
     expect(afterWatch?.body.watchVoipToken).toBeUndefined()

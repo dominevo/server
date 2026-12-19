@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue lists the walkie form and talk targets.
+- The API catalogue moves the walkie and call-reply methods to personalDeviceSelf.
 
 ## [0.1.61] - 2026-12-19
 

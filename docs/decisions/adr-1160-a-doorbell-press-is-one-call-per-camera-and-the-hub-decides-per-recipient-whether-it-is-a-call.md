@@ -63,7 +63,7 @@ awaited, so:
   repeated ring that fails (the relay is busy) changes nothing: that phone is
   still ringing from the ring that arrived, so its answer still stops the
   others and it still gets the cancel and the missed call;
-- the first answer (`personal-device-app.answerCall`) ends it, and every other
+- the first answer (`personal-device-self.answerCall`) ends it, and every other
   ringing phone gets a cancel push (`rsn: answered-elsewhere`);
 - a decline (`declineCall`) takes that phone out; the call ends when no phone
   is ringing;

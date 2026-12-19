@@ -5481,7 +5481,14 @@ hub's protected store, fetched with the phone's device credential through one ro
 
 A person talks to another personal device, or to a notifier group, through the hub. The plane is
 named **walkie** (the cap name `intercom` is the cameras'). Contract: the `walkie*` methods of
-`personal-device-app` and `packages/types/src/walkie/walkie-protocol.ts`.
+`personal-device-self` and `packages/types/src/walkie/walkie-protocol.ts`.
+
+`personal-device-self` holds only what a device does about ITSELF: the walkie, `setWalkieDnd`,
+`answerCall` and `declineCall`. A device credential (phone or watch) is granted that cap and never
+`personal-device-app` (register, adopt, unregister, push, pairing); a credential is granted a cap
+whole, which is why the six methods are a cap of their own. Every call names a `deviceId`, and
+`assertOwnInstallation` refuses a credential naming any device but its own
+(`personal-device.not-this-device`), even one its owner holds.
 
 - **Floor.** One live session per target (`WalkieSessions`); a second start on a held target is
   `busy`. A session ends `released` (the sender's `end`, a closed socket or `walkieRelease`), `idle`

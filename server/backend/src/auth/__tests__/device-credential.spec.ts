@@ -143,6 +143,7 @@ describe('mintDeviceToken', () => {
       'device-tiles:view+create',
       'intercom:create',
       'notification-own-history:view',
+      'personal-device-self:view+create',
       'webrtc-session:create',
     ])
     expect(row?.scopes).toContainEqual(DEVICE_EXTENSION_SCOPE)

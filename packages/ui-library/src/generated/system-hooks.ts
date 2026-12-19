@@ -2939,26 +2939,8 @@ export const usePersonalDeviceAppRegisterPush: typeof trpc.personalDeviceApp.reg
 /** Generated alias around `trpc.personalDeviceApp.updatePush.useMutation`. */
 export const usePersonalDeviceAppUpdatePush: typeof trpc.personalDeviceApp.updatePush.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.updatePush.useMutation)
 
-/** Generated alias around `trpc.personalDeviceApp.walkieTargets.useQuery`. */
-export const usePersonalDeviceAppWalkieTargets: typeof trpc.personalDeviceApp.walkieTargets.useQuery = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.walkieTargets.useQuery)
-
-/** Generated alias around `trpc.personalDeviceApp.walkieStart.useMutation`. */
-export const usePersonalDeviceAppWalkieStart: typeof trpc.personalDeviceApp.walkieStart.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.walkieStart.useMutation)
-
-/** Generated alias around `trpc.personalDeviceApp.walkieRelease.useMutation`. */
-export const usePersonalDeviceAppWalkieRelease: typeof trpc.personalDeviceApp.walkieRelease.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.walkieRelease.useMutation)
-
-/** Generated alias around `trpc.personalDeviceApp.setWalkieDnd.useMutation`. */
-export const usePersonalDeviceAppSetWalkieDnd: typeof trpc.personalDeviceApp.setWalkieDnd.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.setWalkieDnd.useMutation)
-
 /** Generated alias around `trpc.personalDeviceApp.unregisterPush.useMutation`. */
 export const usePersonalDeviceAppUnregisterPush: typeof trpc.personalDeviceApp.unregisterPush.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.unregisterPush.useMutation)
-
-/** Generated alias around `trpc.personalDeviceApp.answerCall.useMutation`. */
-export const usePersonalDeviceAppAnswerCall: typeof trpc.personalDeviceApp.answerCall.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.answerCall.useMutation)
-
-/** Generated alias around `trpc.personalDeviceApp.declineCall.useMutation`. */
-export const usePersonalDeviceAppDeclineCall: typeof trpc.personalDeviceApp.declineCall.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.declineCall.useMutation)
 
 /** Generated alias around `trpc.personalDeviceApp.sendTestPush.useMutation`. */
 export const usePersonalDeviceAppSendTestPush: typeof trpc.personalDeviceApp.sendTestPush.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.sendTestPush.useMutation)
@@ -2983,6 +2965,24 @@ export const usePersonalDeviceAppCancelWatchPairing: typeof trpc.personalDeviceA
 
 /** Generated alias around `trpc.personalDeviceApp.unregister.useMutation`. */
 export const usePersonalDeviceAppUnregister: typeof trpc.personalDeviceApp.unregister.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.unregister.useMutation)
+
+/** Generated alias around `trpc.personalDeviceSelf.walkieTargets.useQuery`. */
+export const usePersonalDeviceSelfWalkieTargets: typeof trpc.personalDeviceSelf.walkieTargets.useQuery = /*#__PURE__*/ alias(() => trpc.personalDeviceSelf.walkieTargets.useQuery)
+
+/** Generated alias around `trpc.personalDeviceSelf.walkieStart.useMutation`. */
+export const usePersonalDeviceSelfWalkieStart: typeof trpc.personalDeviceSelf.walkieStart.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceSelf.walkieStart.useMutation)
+
+/** Generated alias around `trpc.personalDeviceSelf.walkieRelease.useMutation`. */
+export const usePersonalDeviceSelfWalkieRelease: typeof trpc.personalDeviceSelf.walkieRelease.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceSelf.walkieRelease.useMutation)
+
+/** Generated alias around `trpc.personalDeviceSelf.setWalkieDnd.useMutation`. */
+export const usePersonalDeviceSelfSetWalkieDnd: typeof trpc.personalDeviceSelf.setWalkieDnd.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceSelf.setWalkieDnd.useMutation)
+
+/** Generated alias around `trpc.personalDeviceSelf.answerCall.useMutation`. */
+export const usePersonalDeviceSelfAnswerCall: typeof trpc.personalDeviceSelf.answerCall.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceSelf.answerCall.useMutation)
+
+/** Generated alias around `trpc.personalDeviceSelf.declineCall.useMutation`. */
+export const usePersonalDeviceSelfDeclineCall: typeof trpc.personalDeviceSelf.declineCall.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceSelf.declineCall.useMutation)
 
 /** Generated alias around `trpc.petFeeder.feed.useMutation`. */
 export const usePetFeederFeed: typeof trpc.petFeeder.feed.useMutation = /*#__PURE__*/ alias(() => trpc.petFeeder.feed.useMutation)

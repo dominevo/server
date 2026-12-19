@@ -47,6 +47,9 @@ export const PERSON_MINTABLE_CAPABILITIES: ReadonlySet<string> = new Set([
   // `calendars-read` (planning#1364): the `calendars.view` feature decides it, and reaching its
   // methods needs the feature, so `capabilityScopeReachableUnderGrants` mints it only for a holder.
   'calendars-read',
+  // `personal-device-self` (planning#1305): baseline methods that each name a `deviceId` the
+  // provider checks against the caller's own device; no admin or device-role method.
+  'personal-device-self',
 ])
 
 export type CapabilityScopeRow = Extract<UserScope, { readonly type: 'capability' }>

@@ -4521,11 +4521,6 @@ export {
   PersonalDeviceReadingsSchema,
   PERSONAL_DEVICE_PUSH_ENVIRONMENTS,
   PERSONAL_DEVICE_PUSH_PLATFORMS,
-  type PersonalDeviceCallReplyInput,
-  PersonalDeviceCallReplyInputSchema,
-  type PersonalDeviceCallReplyResult,
-  PersonalDeviceCallReplyResultSchema,
-  PersonalDeviceCallIdSchema,
   type PersonalDevicePushRelay,
   PersonalDevicePushRelaySchema,
   type PersonalDevicePushRelayInfo,
@@ -4590,6 +4585,15 @@ export {
   type PersonalDeviceSummary,
   PersonalDeviceSummarySchema,
 } from './personal-device-app.cap.js'
+export {
+  type PersonalDeviceCallReplyInput,
+  PersonalDeviceCallReplyInputSchema,
+  type PersonalDeviceCallReplyResult,
+  PersonalDeviceCallReplyResultSchema,
+  PersonalDeviceCallIdSchema,
+  personalDeviceSelfCapability,
+  type IPersonalDeviceSelfProvider,
+} from './personal-device-self.cap.js'
 export {
   CALENDARS_READ_MAX_RANGE_DAYS,
   CALENDARS_READ_RANGE_ERROR_CODE,
@@ -5034,6 +5038,7 @@ import type { updateCapability } from './update.cap.js'
 import type { placesCapability } from './places.cap.js'
 import type { sharingCapability } from './sharing.cap.js'
 import type { personalDeviceAppCapability } from './personal-device-app.cap.js'
+import type { personalDeviceSelfCapability } from './personal-device-self.cap.js'
 import type { notificationBucketsCapability } from './notification-buckets.cap.js'
 import type { notificationOwnHistoryCapability } from './notification-own-history.cap.js'
 import type { userManagementCapability } from './user-management.cap.js'
@@ -5254,6 +5259,7 @@ type AnyCapability =
   | typeof auditCapability
   | typeof auditSourceCapability
   | typeof personalDeviceAppCapability
+  | typeof personalDeviceSelfCapability
   | typeof notificationBucketsCapability
   | typeof notificationOwnHistoryCapability
   | typeof userManagementCapability

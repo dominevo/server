@@ -84,5 +84,11 @@ export function personalDeviceError(
         params,
         'A watch is paired from a signed-in session, not from a device credential',
       )
+    case 'not-this-device':
+      return userError(
+        'personal-device.not-this-device',
+        params,
+        'A device credential acts only for the device it was issued to',
+      )
   }
 }
