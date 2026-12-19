@@ -460,6 +460,12 @@ export class RtspListenServer {
       },
       isMuted,
       declaration,
+      (userAgent) => {
+        this.logger?.debug('RTSP client declared a consumer kind this broker does not know', {
+          tags: { deviceId: deviceIdOfBroker(brokerId) },
+          meta: { brokerId, userAgent },
+        })
+      },
     )
     restreamer.addSession(session)
     playDeadline = setTimeout(() => {

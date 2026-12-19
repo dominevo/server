@@ -909,7 +909,7 @@ export const streamBrokerCapability = {
      * cheap enough to poll (a walk of the live session maps, no I/O).
      *
      * Counts EXTERNAL viewers only: WebRTC sessions of a viewer kind
-     * (`webrtc-browser` / `-mobile` / `-whep`, `alexa`, `homekit`) that are on
+     * (`webrtc-browser` / `-app` / `-nce` / `-whep`, `alexa`, `homekit`) that are on
      * the live edge, plus RTSP restream clients from outside that are playing.
      * The system's own consumers are never counted: the detection decoder, the
      * recorder, snapshots, the prebuffer hold, audio analysis, and the RTSP

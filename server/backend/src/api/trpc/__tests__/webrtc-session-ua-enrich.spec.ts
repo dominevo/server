@@ -66,6 +66,9 @@ describe('enrichInputWithUserAgent', () => {
   })
 })
 
+const EDGE = 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/120.0 Safari/537.36 Edg/120.0'
+const CHROME_IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) AppleWebKit/605.1.15 CriOS/120.0 Mobile/15E148'
+
 describe('wrapWebrtcSessionProviderWithRelay — UA enrichment', () => {
   function mockProvider(): WebrtcSessionProvider {
     const createSession = vi.fn().mockResolvedValue({ sessionId: 's', sdpOffer: 'o' })
@@ -94,23 +97,30 @@ describe('wrapWebrtcSessionProviderWithRelay — UA enrichment', () => {
 
   it('injects the request UA into createSession attribution', async () => {
     const provider = mockProvider()
-    const wrapped = wrapWebrtcSessionProviderWithRelay(provider, ctxWith('Edg/120'))
+    const wrapped = wrapWebrtcSessionProviderWithRelay(provider, ctxWith(EDGE))
 
     await wrapped.createSession({ deviceId: 1, target: { kind: 'adaptive' } })
 
     expect(provider.createSession).toHaveBeenCalledTimes(1)
     const arg = vi.mocked(provider.createSession).mock.calls[0]![0]
-    expect(arg.consumerAttribution).toEqual({ kind: 'webrtc-browser', userAgent: 'Edg/120' })
+    expect(arg.consumerAttribution).toEqual({
+      kind: 'webrtc-browser',
+      label: 'Edge',
+      userAgent: EDGE,
+    })
   })
 
   it('injects the request UA into handleOffer attribution', async () => {
     const provider = mockProvider()
-    const wrapped = wrapWebrtcSessionProviderWithRelay(provider, ctxWith('CriOS/120'))
+    const wrapped = wrapWebrtcSessionProviderWithRelay(provider, ctxWith(CHROME_IOS))
 
     await wrapped.handleOffer({ deviceId: 1, sdpOffer: 'x' })
 
     const arg = vi.mocked(provider.handleOffer).mock.calls[0]![0]
-    expect(arg.consumerAttribution).toEqual({ kind: 'webrtc-browser', userAgent: 'CriOS/120' })
+    expect(arg.consumerAttribution).toEqual({
+      kind: 'webrtc-browser',
+      userAgent: CHROME_IOS,
+    })
   })
 
   it('strips talkback from a request-bound handleOffer — a browser cannot reach the speaker this way (D771)', async () => {
@@ -146,14 +156,14 @@ describe('wrapWebrtcSessionProviderWithRelay — UA enrichment', () => {
     })
   })
 
-  it('does not alter the call when no UA header is present', async () => {
+  it('classifies a request with no UA header as an app, with no user agent to record', async () => {
     const provider = mockProvider()
     const wrapped = wrapWebrtcSessionProviderWithRelay(provider, ctxWith(undefined))
 
     await wrapped.createSession({ deviceId: 1, target: { kind: 'adaptive' } })
 
     const arg = vi.mocked(provider.createSession).mock.calls[0]![0]
-    expect(arg.consumerAttribution).toBeUndefined()
+    expect(arg.consumerAttribution).toEqual({ kind: 'webrtc-app' })
   })
 
   it('delegates other methods straight through', async () => {

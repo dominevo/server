@@ -1,5 +1,9 @@
 import { attributeRestreamClient } from './restream-attribution.js'
-import type { BrokerConsumerAttribution } from '@dominevo/types'
+import {
+  CONSUMER_USER_AGENT_PREFIX,
+  parseConsumerUserAgent,
+  type BrokerConsumerAttribution,
+} from '@dominevo/types'
 import { randomUUID } from 'node:crypto'
 import type { Socket } from 'node:net'
 import { writeHeld } from '../stream-broker/held-write.js'
@@ -136,6 +140,7 @@ export class RtspSession {
     onClose?: () => void,
     muted?: boolean,
     declaration?: RestreamDeclaration,
+    private readonly onUnrecognisedConsumer?: (userAgent: string) => void,
   ) {
     this.sdp = sdp
     this.onClose = onClose
@@ -522,7 +527,19 @@ export class RtspSession {
 
       const request = this.parseRequest(requestText)
       if (request) {
-        if (this.userAgent === null) this.userAgent = request.headers.get('user-agent') ?? null
+        if (this.userAgent === null) {
+          this.userAgent = request.headers.get('user-agent') ?? null
+          // Once per session: a `consumer/…` agent that names no kind we know is
+          // attributed `unknown`, and the line says why.
+          const ua = this.userAgent
+          if (
+            ua !== null &&
+            ua.startsWith(CONSUMER_USER_AGENT_PREFIX) &&
+            parseConsumerUserAgent(ua) === null
+          ) {
+            this.onUnrecognisedConsumer?.(ua)
+          }
+        }
         this.handleRequest(request)
       }
     }

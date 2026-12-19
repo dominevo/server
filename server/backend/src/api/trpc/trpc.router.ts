@@ -324,7 +324,6 @@ export function wrapWebrtcSessionProviderWithRelay(
   const clientFacts: WebrtcClientFacts = {
     userAgent,
     deviceCredential: ctx.user?.deviceBinding !== undefined,
-    username: ctx.user?.username ?? null,
   }
   const hold = (deviceId: number, mediaSessionId: string): void => {
     if (authSessionId === undefined) return

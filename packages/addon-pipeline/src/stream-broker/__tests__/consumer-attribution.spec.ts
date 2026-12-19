@@ -46,13 +46,13 @@ describe('watch JPEG sessions are attributed consumers', () => {
     poll: null,
     busy: Promise.resolve(),
   }
-  it('names the kind, the client label and the owner', () => {
+  it('names the kind and the client label, never the person who owns the session', () => {
     const [c] = watchSessionConsumers([session])
     expect(c?.attribution).toMatchObject({
       kind: 'jpeg-watch',
       label: 'watch-phone',
-      userId: 'alice',
     })
+    expect(JSON.stringify(c)).not.toContain('alice')
   })
   it('lists nothing when there is no session', () => {
     expect(watchSessionConsumers([])).toEqual([])

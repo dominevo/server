@@ -19,7 +19,6 @@ export function watchSessionConsumers(
     attribution: {
       kind: 'jpeg-watch',
       label: s.client,
-      userId: s.owner,
       sessionId: s.sid,
       media: 'video',
       transport: 'transcode',

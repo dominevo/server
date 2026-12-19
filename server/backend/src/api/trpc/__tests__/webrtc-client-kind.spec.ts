@@ -20,16 +20,16 @@ describe('webrtc client kind', () => {
     const out = enrichInputWithClientKind(input, {
       userAgent: 'Mozilla/5.0',
       deviceCredential: false,
-      username: 'bob',
     })
     expect(out.consumerAttribution.kind).toBe('alexa')
   })
 
-  it('names the user as the label when it declares one', () => {
-    const out = enrichInputWithClientKind(
-      {},
-      { userAgent: 'Mozilla/5.0', deviceCredential: false, username: 'bob' },
-    )
-    expect(out.consumerAttribution).toMatchObject({ kind: 'webrtc-browser', label: 'bob' })
+  it('never puts the signed-in user on the row; a browser row names only its family', () => {
+    const chrome =
+      'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36'
+    const out = enrichInputWithClientKind({}, { userAgent: chrome, deviceCredential: false })
+    expect(out.consumerAttribution).toEqual({ kind: 'webrtc-browser', label: 'Chrome' })
+    const app = enrichInputWithClientKind({}, { userAgent: null, deviceCredential: false })
+    expect(app.consumerAttribution).toEqual({ kind: 'webrtc-app' })
   })
 })
