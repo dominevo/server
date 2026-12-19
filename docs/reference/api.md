@@ -4815,7 +4815,7 @@
 
 ### `pipeline-analytics` → `pipelineAnalytics.*`
 
-- **Source:** `packages/types/src/capabilities/pipeline-analytics.cap.ts:2859`
+- **Source:** `packages/types/src/capabilities/pipeline-analytics.cap.ts:2872`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped` · deviceTypes: `camera`
 - **Archetypes:** exposesDeviceSettings · wrapper(defaultActive)
 - **Provider interface:** `IPipelineAnalyticsProvider`
@@ -4830,8 +4830,8 @@
 | getTrack | `pipelineAnalytics.getTrack` | query | protected | `{ deviceId: number; trackId: string }` | `TrackSchema \| null` |
 | listTracks | `pipelineAnalytics.listTracks` | query | protected | `{ deviceId: number; since?: number; until?: number; limit?: number; zone?: TrackZoneFilterSchema; projection?: TrackProjectionSchema; includeStationary?: boolean; classes?: string[]; excludeSources?: TrackSourceSchema[] }` | `TrackSchema[]` |
 | listRecentTracks | `pipelineAnalytics.listRecentTracks` | query | protected | `RecentTracksQueryInput` | `RecentTracksPageSchema` |
-| listDiscardedTracks | `pipelineAnalytics.listDiscardedTracks` | query | protected | `{ deviceId: number; since?: number; until?: number; limit?: number; zone?: TrackZoneFilterSchema; projection?: TrackProjectionSchema; includeStationary?: boolean; classes?: string[]; excludeSources?: TrackSourceSchema[]; notifiedOnly?: boolean }` | `DiscardedTrackSchema[]` |
-| listRecentDiscardedTracks | `pipelineAnalytics.listRecentDiscardedTracks` | query | protected | `{ deviceIds: number[]; since?: number; until?: number; limit?: number = 200; cursor?: string; projection?: TrackProjectionSchema; includeStationary?: boolean; classes?: string[]; excludeSources?: TrackSourceSchema[]; notifiedOnly?: boolean }` | `{ tracks: DiscardedTrackSchema[]; nextCursor: string \| null }` |
+| listDiscardedTracks | `pipelineAnalytics.listDiscardedTracks` | query | protected | `{ deviceId: number; since?: number; until?: number; limit?: number; zone?: TrackZoneFilterSchema; classes?: string[]; notifiedOnly?: boolean }` | `DiscardedTrackSchema[]` |
+| listRecentDiscardedTracks | `pipelineAnalytics.listRecentDiscardedTracks` | query | protected | `{ deviceIds: number[]; since?: number; until?: number; limit?: number = 200; cursor?: string; classes?: string[]; zone?: TrackZoneFilterSchema; notifiedOnly?: boolean }` | `{ tracks: DiscardedTrackSchema[]; nextCursor: string \| null }` |
 | getDiscardedTrack | `pipelineAnalytics.getDiscardedTrack` | query | protected | `{ deviceId: number; trackId: string }` | `DiscardedTrackSchema \| null` |
 | listDiscardedTrackMedia | `pipelineAnalytics.listDiscardedTrackMedia` | query | protected | `{ trackId: string; deviceId: number }` | `MediaFileInfoSchema[]` |
 | labelDiscardedTrack | `pipelineAnalytics.labelDiscardedTrack` | mutation | admin | `{ deviceId: number; trackId: string; label: DiscardLabelSchema \| null }` | `DiscardedTrackSchema \| null` |

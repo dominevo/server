@@ -3,11 +3,12 @@
  * against the real records engine in memory. The reduction itself is pinned by
  * `discard-reduction.spec.ts`; this is what is DONE with each decision.
  */
-import type { DiscardedTrack, IScopedLogger, Track } from '@dominevo/types'
+import type { DiscardedTrack, IScopedLogger, Track, TrackZoneFilter } from '@dominevo/types'
 import sharp from 'sharp'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { type DiscardOffer, DiscardedTrackRecorder } from '../birth/discarded-track-recorder.js'
 import { DISCARD_MAX_PER_DEVICE } from '../birth/discard-reduction.js'
+import { DiscardedTrackFacade } from '../discarded-track-facade.js'
 import { DiscardedTrackStore, discardedRecordId } from '../store/discarded-track-store.js'
 import { DISCARDED_TRACK_OWNER_KIND, type MediaPutInput } from '../store/media-store.js'
 import { makeAnalyticsRecords } from './fake-records.js'
@@ -140,20 +141,32 @@ describe('DiscardedTrackRecorder', () => {
     expect(row?.discard.notified).toBe(true)
   })
 
-  it('a failing notification read over-keeps instead of dropping', async () => {
+  it('a failing notification read changes nothing: the normal rules apply, stored as not notified, and the failure is logged (D49)', async () => {
     const world = await makeAnalyticsRecords()
     const store = DiscardedTrackStore.of(world.records)
+    const log = logger()
     const recorder = new DiscardedTrackRecorder({
       store: () => store,
       mediaStore: () => null,
       wasNotified: async () => {
         throw new Error('outbox unreadable')
       },
-      logger: logger(),
+      logger: log,
     })
-    recorder.offer(offer('t1', { bestScore: 0.01 }))
+    // A far-below score is dropped by the near-miss rule, as without the failure.
+    recorder.offer(offer('far', { bestScore: 0.01 }))
+    // A near miss is kept, and never as notified.
+    recorder.offer(offer('near', { bestScore: 0.3, box: { x: 10, y: 10, w: 40, h: 80 } }))
     await recorder.idle()
-    expect((await store.get(DEVICE, 't1'))?.discard.notified).toBe(true)
+    expect(await store.get(DEVICE, 'far')).toBeNull()
+    expect((await store.get(DEVICE, 'near'))?.discard.notified).toBe(false)
+    expect(log.warn).toHaveBeenCalledWith(
+      expect.stringContaining('notification read failed'),
+      expect.objectContaining({
+        tags: { deviceId: DEVICE },
+        meta: expect.objectContaining({ error: 'outbox unreadable' }),
+      }),
+    )
   })
 
   it('collapses a repeat of the same class and cell into one record, keeping the better picture', async () => {
@@ -307,6 +320,58 @@ describe('DiscardedTrackStore retention', () => {
     expect([...removed].toSorted()).toEqual(['p0', 'p1', 'p2'])
     expect(await store.get(DEVICE, 'keep-me')).not.toBeNull()
     expect(await store.get(DEVICE, 'p3')).not.toBeNull()
+  })
+
+  it('does not count a labelled record toward the cap: it is retrain data', async () => {
+    const world = await makeAnalyticsRecords()
+    const store = DiscardedTrackStore.of(world.records)
+    await seed(store, 'real', 1)
+    await seed(store, 'fine', 2)
+    await store.setLabel(DEVICE, 'real', 'was-real', NOW)
+    await store.setLabel(DEVICE, 'fine', 'correct-discard', NOW)
+    for (let i = 0; i < DISCARD_MAX_PER_DEVICE; i += 1) await seed(store, `p${i}`, 1_000 + i)
+    expect(await store.trim(DEVICE)).toEqual([])
+    await seed(store, 'one-more', 5_000)
+    expect(await store.trim(DEVICE)).toEqual(['p0'])
+    expect(await store.get(DEVICE, 'real')).not.toBeNull()
+    expect(await store.get(DEVICE, 'fine')).not.toBeNull()
+  })
+
+  it('filters by zone on the trajectory, and lets a record of unknown frame size pass', async () => {
+    const world = await makeAnalyticsRecords()
+    const store = DiscardedTrackStore.of(world.records)
+    const at = (trackId: string, x: number, frame: boolean): DiscardedTrack => ({
+      ...track(trackId, NOW),
+      active: false,
+      ...(frame ? { frameWidth: 640, frameHeight: 480 } : {}),
+      positions: [{ x, y: 240, bbox: { x: x - 20, y: 200, w: 40, h: 80 }, timestamp: NOW }],
+      discard: { reason: 'x', decidedAt: NOW, notified: false, collapsedCount: 1, cell: '0:0' },
+    })
+    await store.put(at('left', 100, true))
+    await store.put(at('right', 540, true))
+    await store.put(at('unknown', 540, false))
+    const rightHalf: TrackZoneFilter = { kind: 'rect', x: 0.6, y: 0, width: 0.4, height: 1 }
+    const ids = (await store.list({ deviceId: DEVICE, limit: 10, zone: rightHalf }))
+      .map((t) => t.trackId)
+      .toSorted()
+    expect(ids).toEqual(['right', 'unknown'])
+
+    // Both reads of the cap take the same zone.
+    const facade = new DiscardedTrackFacade({
+      store: () => store,
+      mediaStore: () => null,
+      eventMediaPathPrefix: () => '',
+      zoneCatalogue: () => null,
+      now: () => NOW,
+    })
+    const listed = await facade.listDiscardedTracks({ deviceId: DEVICE, zone: rightHalf })
+    expect(listed.map((t) => t.trackId).toSorted()).toEqual(['right', 'unknown'])
+    const page = await facade.listRecentDiscardedTracks({
+      deviceIds: [DEVICE],
+      limit: 10,
+      zone: rightHalf,
+    })
+    expect(page.tracks.map((t) => t.trackId).toSorted()).toEqual(['right', 'unknown'])
   })
 
   it("removes a camera's records and reports the ids so the media can follow", async () => {

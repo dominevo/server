@@ -96,7 +96,16 @@ export class DiscardedTrackRecorder {
     if (store === null) return
     const { deviceId, track } = offer
     const log = this.deps.logger
-    const notified = await this.deps.wasNotified(deviceId, track.trackId).catch(() => true)
+    // A failed read changes nothing (D49): the record is judged and stored as
+    // not notified, under the normal near-miss, collapse and cap rules. Keeping
+    // it as notified would exempt it from all three during an outage.
+    const notified = await this.deps.wasNotified(deviceId, track.trackId).catch((err: unknown) => {
+      log.warn('discarded track: the notification read failed, judged as not notified', {
+        tags: { deviceId },
+        meta: { trackId: track.trackId, reason: offer.reason, error: errMsg(err) },
+      })
+      return false
+    })
     const cell = cellOf(offer.box, offer.frameWidth, offer.frameHeight)
     const recent = await store.recentFor(deviceId, offer.decidedAtMs - DISCARD_COLLAPSE_WINDOW_MS)
     const decision = reduceDiscard(

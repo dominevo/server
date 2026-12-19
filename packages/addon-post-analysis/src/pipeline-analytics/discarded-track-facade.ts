@@ -3,9 +3,9 @@
  * reads answer, from the `discarded-tracks` store.
  *
  * Every row is a full `Track` plus `discard`, so a consumer that knows tracks
- * reads these unchanged. `projection`, `zone`, `includeStationary` and
- * `excludeSources` are accepted for shape parity and do not apply: a discarded
- * track is never a stationary promotion and carries no persisted envelope.
+ * reads these unchanged. The inputs are the track reads' without `projection`,
+ * `includeStationary` and `excludeSources`, which cannot apply to a discarded
+ * track; every field that remains takes effect.
  */
 import type {
   DiscardedTrack,
@@ -77,6 +77,7 @@ export class DiscardedTrackFacade {
       ...(input.until !== undefined ? { until: input.until } : {}),
       limit: input.limit ?? DEFAULT_LIMIT,
       ...(input.classes !== undefined ? { classes: input.classes } : {}),
+      ...(input.zone !== undefined ? { zone: input.zone } : {}),
       ...(input.notifiedOnly !== undefined ? { notifiedOnly: input.notifiedOnly } : {}),
     })
     return this.withZoneNames(rows)
@@ -102,6 +103,7 @@ export class DiscardedTrackFacade {
         // One past the page, per device: enough to know whether another page exists.
         limit: limit + 1,
         ...(input.classes !== undefined ? { classes: input.classes } : {}),
+        ...(input.zone !== undefined ? { zone: input.zone } : {}),
         ...(input.notifiedOnly !== undefined ? { notifiedOnly: input.notifiedOnly } : {}),
       })
       for (const row of rows) {

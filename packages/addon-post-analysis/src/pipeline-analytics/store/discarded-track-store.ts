@@ -13,9 +13,16 @@
  * Media is owned by the record (`discarded-track` owner kind) and leaves with
  * it — this store returns the trackIds it removed so the caller deletes theirs.
  */
-import type { DiscardedTrack, DiscardLabel, RecordKindHandle, RecordsAccess } from '@dominevo/types'
+import type {
+  DiscardedTrack,
+  DiscardLabel,
+  RecordKindHandle,
+  RecordsAccess,
+  TrackZoneFilter,
+} from '@dominevo/types'
 import { DISCARD_MAX_PER_DEVICE, type RecentDiscard } from '../birth/discard-reduction.js'
 import { pipelineAnalyticsRecordKinds } from '../record-kinds.js'
+import { positionsIntersectZone } from './zone-geometry.js'
 
 /** The record id: a track id is only unique per camera. */
 export function discardedRecordId(deviceId: number, trackId: string): string {
@@ -32,6 +39,8 @@ export interface DiscardedListQuery {
   readonly limit: number
   readonly classes?: readonly string[]
   readonly notifiedOnly?: boolean
+  /** The trajectory must intersect it; a record whose frame size is unknown passes, as for tracks. */
+  readonly zone?: TrackZoneFilter
 }
 
 export interface DiscardedSweepInput {
@@ -152,7 +161,7 @@ export class DiscardedTrackStore {
   async trim(deviceId: number, max: number = DISCARD_MAX_PER_DEVICE): Promise<readonly string[]> {
     const capped: DiscardedTrack[] = []
     await this.walk(deviceId, (track) => {
-      if (!track.discard.notified) capped.push(track)
+      if (!track.discard.notified && track.discard.label === undefined) capped.push(track)
     })
     if (capped.length <= max) return []
     const oldestFirst = [...capped].sort((a, b) => a.lastSeen - b.lastSeen)
@@ -201,6 +210,11 @@ function matchesQuery(track: DiscardedTrack, query: DiscardedListQuery): boolean
   if (query.notifiedOnly === true && !track.discard.notified) return false
   if (query.classes !== undefined && query.classes.length > 0) {
     if (!query.classes.includes(track.className)) return false
+  }
+  if (query.zone !== undefined) {
+    if (!positionsIntersectZone(track.positions, track.frameWidth, track.frameHeight, query.zone)) {
+      return false
+    }
   }
   return true
 }

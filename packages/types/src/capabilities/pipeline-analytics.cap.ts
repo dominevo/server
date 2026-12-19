@@ -2207,13 +2207,26 @@ const RecentTracksPageSchema = z.object({
 export type RecentTracksPage = z.infer<typeof RecentTracksPageSchema>
 
 /** `listDiscardedTracks`: the `listTracks` input, plus the notified-only cut. */
-const ListDiscardedTracksInputSchema = ListTracksInputSchema.extend({
+const ListDiscardedTracksInputSchema = ListTracksInputSchema.omit({
+  // A discarded track is never a stationary promotion, carries no persisted
+  // envelope to slim, and has no source to exclude: those fields would be
+  // accepted and do nothing, so they are not part of this input.
+  projection: true,
+  includeStationary: true,
+  excludeSources: true,
+}).extend({
   /** Only the discards that already notified — what the timeline shows with its filter off. */
   notifiedOnly: z.boolean().optional(),
 })
 
 /** `listRecentDiscardedTracks`: the `listRecentTracks` input, plus the notified-only cut. */
-const RecentDiscardedTracksQueryInput = RecentTracksQueryInput.extend({
+const RecentDiscardedTracksQueryInput = RecentTracksQueryInput.omit({
+  projection: true,
+  includeStationary: true,
+  excludeSources: true,
+}).extend({
+  /** Spatial filter, the one `listTracks` takes: the trajectory must intersect the zone. */
+  zone: TrackZoneFilterSchema.optional(),
   notifiedOnly: z.boolean().optional(),
 })
 

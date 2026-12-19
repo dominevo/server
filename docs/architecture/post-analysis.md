@@ -2396,8 +2396,11 @@ historical feed, the vector index or a track cascade.
   offer at a time, in a bounded queue; a failure is logged with
   `tags: { deviceId }` and drops nothing else.
 - **What is kept** (`birth/discard-reduction.ts`, pure). A suppression for
-  which an immediate rule already notified (`holdsDeliveredNotification`, which
-  fails to `true`: it over-keeps, D49) is always kept. Otherwise only a NEAR
+  which an immediate rule already notified (`holdsDeliveredNotification`) is
+  always kept. A failed notification read changes nothing (D49): it is logged
+  with the reason and the record goes through the normal rules, stored as not
+  notified — never as notified, which would exempt it from the near-miss filter,
+  the collapse and the cap during an outage. Otherwise only a NEAR
   MISS: a compatible `bestScore` within 0.15 of the bar it was measured against.
   A far-below score, a reason that measured nothing (the undecided family), or
   no measurement leaves no record. Repeats of the same class in the same frame
@@ -2413,16 +2416,23 @@ historical feed, the vector index or a track cascade.
   `trackRetentionDays` (the camera's track window, follow-recordings included).
   Every other record follows `discardedRetentionDays` (default 7, `0` = keep
   forever), resolved with the other retention settings in
-  `resolveRetentionCutoffs` as `discardedCutoffMs`. Non-notified records are also
-  capped at 300 per camera, oldest out. A camera whose follow floor is unreadable
+  `resolveRetentionCutoffs` as `discardedCutoffMs`. Records that are neither notified nor labelled are also
+  capped at 300 per camera, oldest out; a labelled record is retrain data and
+  does not count toward the cap. A camera whose follow floor is unreadable
   is skipped, like its tracks. Removing a camera deletes its rows and pictures
   through the `device-removal-hook`.
 - **API** (`pipeline-analytics`): `listDiscardedTracks`,
   `listRecentDiscardedTracks` (the feed's cursor and `tracks` page key, so the
   share-view projection applies), `getDiscardedTrack`, `listDiscardedTrackMedia`
-  and `labelDiscardedTrack` (admin, `analytics.retrain`). `projection`, `zone`,
-  `includeStationary` and `excludeSources` are accepted for shape parity and do
-  not apply.
+  and `labelDiscardedTrack` (admin, `analytics.retrain`). The list inputs are
+  the track reads' without `projection`, `includeStationary` and
+  `excludeSources`; every field they accept takes effect, `zone` included (the
+  trajectory must intersect it, an unknown frame size passes, as for tracks).
+  A label records `labelledAt` but not who set it: there is no caller identity
+  on the method, so `labelledBy` is not recorded.
+- **A retraction nothing records says so.** When the verdict has no active
+  record or no suppression decision to hand over, `discarded track not offered`
+  is logged with the cause.
 
 ## Disk-wins reconcile
 

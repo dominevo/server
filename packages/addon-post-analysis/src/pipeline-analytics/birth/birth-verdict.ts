@@ -280,6 +280,15 @@ export class BirthVerdict {
           decidedAtMs: gateNowMs,
           keyFrame: judgedEvidence,
         })
+      } else {
+        // A retraction nothing records is a drop; it says why (D391).
+        log.info('discarded track not offered', {
+          tags: { deviceId },
+          meta: {
+            trackId: id,
+            cause: retracted === null ? 'no-active-track-record' : 'no-suppression-decision',
+          },
+        })
       }
       log.info('birth suppressed — track record retracted', {
         tags: { deviceId },
