@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.148] - 2026-12-19
+
 ### Changed
 
 - The media-player Commands editor gets Learn in sequence, the power type above the Power keys, a sheet for the selected role on a phone and a summary line; the Remote layout dialog picks the layout from preview cards (planning#1341)
