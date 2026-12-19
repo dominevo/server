@@ -47,12 +47,7 @@
  *    it is simply not absorbed.
  */
 
-import {
-  DeviceFeature,
-  MediaSourceInfoSchema,
-  mediaInputs,
-  type IScopedLogger,
-} from '@dominevo/types'
+import { DeviceFeature, type IScopedLogger, MediaSourceInfoSchema } from '@dominevo/types'
 import { z } from 'zod'
 
 import { assumedFieldsOf } from './assumed-fields.js'
@@ -473,17 +468,18 @@ function readStringArray(
   field: string,
   report?: { readonly log: IScopedLogger; readonly deviceId: number; readonly capName: string },
 ) {
-  // The player's sources are typed entries, read through the shared `mediaInputs` (no channels).
+  // The player's sources are typed entries, every declared one (channels, apps and inputs) is offered.
   if (field === 'sources') {
     const parsed = z.array(MediaSourceInfoSchema).safeParse(slice?.[field])
     if (!parsed.success) {
-      report?.log.withTags({ deviceId: report.deviceId }).warn(
-        'ha-export: the player sources do not parse, so no input list is announced',
-        { meta: { capName: report.capName, field, issues: parsed.error.issues.length } },
-      )
+      report?.log
+        .withTags({ deviceId: report.deviceId })
+        .warn('ha-export: the player sources do not parse, so no input list is announced', {
+          meta: { capName: report.capName, field, issues: parsed.error.issues.length },
+        })
       return undefined
     }
-    const names = mediaInputs({ sources: parsed.data }).map((source) => source.name)
+    const names = parsed.data.map((source) => source.name)
     return names.length > 0 ? names : undefined
   }
   const raw = slice?.[field]

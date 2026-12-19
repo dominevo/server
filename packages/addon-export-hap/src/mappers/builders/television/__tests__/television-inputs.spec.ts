@@ -10,7 +10,7 @@ import {
 const input = (name: string): { name: string; kind: 'input' } => ({ name, kind: 'input' })
 
 describe('inputSourcesOf', () => {
-  it('offers every input once, in declared order, and never a channel', () => {
+  it('offers every source once, in declared order, channels included', () => {
     expect(
       inputSourcesOf({
         sources: [
@@ -21,7 +21,7 @@ describe('inputSourcesOf', () => {
           input(''),
         ],
       }),
-    ).toEqual(['HDMI 1', 'Netflix'])
+    ).toEqual(['HDMI 1', 'Rai 1', 'Netflix'])
   })
 
   it('is bounded by what HAP allows', () => {
@@ -31,8 +31,12 @@ describe('inputSourcesOf', () => {
 })
 
 describe('inputTypeOf', () => {
-  it('draws an app as an application and an input as HDMI', () => {
-    expect([inputTypeOf('app'), inputTypeOf('input')]).toEqual(['APPLICATION', 'HDMI'])
+  it('draws a channel as a tuner, an app as an application and an input as HDMI', () => {
+    expect([inputTypeOf('channel'), inputTypeOf('app'), inputTypeOf('input')]).toEqual([
+      'TUNER',
+      'APPLICATION',
+      'HDMI',
+    ])
   })
 })
 

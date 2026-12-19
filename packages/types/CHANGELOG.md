@@ -13,7 +13,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Media players expose one inputs helper (the typed sources without channels) that Home Assistant, HomeKit and Alexa all read
 
 ## [0.1.115] - 2026-12-19
 

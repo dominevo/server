@@ -1,3 +1,4 @@
+import type { IScopedLogger, LogExtras, LogTags } from '@dominevo/types'
 import {
   AlarmPanelStatusSchema,
   ClimateControlStatusSchema,
@@ -10,7 +11,6 @@ import {
   ValveStatusSchema,
   WaterHeaterStatusSchema,
 } from '@dominevo/types'
-import type { IScopedLogger, LogExtras, LogTags } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { LEGACY_SUPPORT } from '../component-support.js'
 import { buildDerivedPlan, CAP_ENTITY_MAP } from '../entity-catalog.js'
@@ -430,7 +430,7 @@ describe('the two tables agree', () => {
     expect(warns[0]?.msg).toContain('sources do not parse')
   })
 
-  it('offers a media player the sources through mediaInputs (no channels) and the power and step controls its features raise', () => {
+  it('offers a media player every declared source (channels included) and the power and step controls its features raise', () => {
     const mapping = CAP_ENTITY_MAP['media-player']
     if (mapping === undefined) throw new Error('media-player has no entity mapping')
     const build = (features: readonly string[]) =>
@@ -451,7 +451,7 @@ describe('the two tables agree', () => {
         },
         mapping,
       })?.component
-    expect(build([])?.controls?.['source']?.options).toEqual(['HDMI 1', 'Netflix'])
+    expect(build([])?.controls?.['source']?.options).toEqual(['HDMI 1', 'Netflix', 'Rai 1'])
     expect(Object.keys(build([])?.controls ?? {})).not.toContain('turn_on')
     const all = Object.keys(
       build(['media-player-power', 'media-player-volume-step', 'media-player-channel-step'])

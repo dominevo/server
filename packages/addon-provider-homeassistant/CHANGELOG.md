@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Home Assistant media player: turn on/off, volume and channel step buttons, and the source list without channels
+- Home Assistant media player: turn on/off, volume and channel step buttons, and a source list that carries every declared source (channels, apps and inputs)
 
 ## [0.1.11] - 2026-12-18
 

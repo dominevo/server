@@ -8,7 +8,7 @@
  * stored beside the name in the export entry and never reused. The operator's
  * own ConfiguredName and visibility, set in the Home app, live there too.
  */
-import { type MediaInput, type MediaSourceInfo, mediaInputs } from '@dominevo/types'
+import type { MediaSourceInfo, MediaSourceKind } from '@dominevo/types'
 
 /** HAP allows at most this many Input Source services on one Television. */
 export const MAX_TELEVISION_INPUTS = 90
@@ -33,16 +33,17 @@ export interface TelevisionSourceFacts {
   readonly sources: readonly MediaSourceInfo[]
 }
 
-/** The `InputSourceType` characteristic key each input kind is published as. */
-export type TelevisionInputType = 'APPLICATION' | 'HDMI'
+/** The `InputSourceType` characteristic key each source kind is published as. */
+export type TelevisionInputType = 'TUNER' | 'APPLICATION' | 'HDMI'
 
-const INPUT_TYPE_BY_KIND: Readonly<Record<MediaInput['kind'], TelevisionInputType>> = {
+const INPUT_TYPE_BY_KIND: Readonly<Record<MediaSourceKind, TelevisionInputType>> = {
+  channel: 'TUNER',
   app: 'APPLICATION',
   input: 'HDMI',
 }
 
-/** What HomeKit is told an input is: an application or an HDMI input. */
-export function inputTypeOf(kind: MediaInput['kind']): TelevisionInputType {
+/** What HomeKit is told a source is: a tuner, an application or an HDMI input. */
+export function inputTypeOf(kind: MediaSourceKind): TelevisionInputType {
   return INPUT_TYPE_BY_KIND[kind]
 }
 
@@ -63,15 +64,15 @@ export interface InputPlan {
 }
 
 /**
- * Every input of the player (`mediaInputs`: the typed sources minus channels),
- * in declared order, once each by name, up to what HAP allows. What a source IS
- * (`kind`) only picks the input type it is drawn with; how it is reached is the
+ * Every declared source of the player (channels, apps and inputs), in declared
+ * order, once each by name, up to what HAP allows. What a source IS (`kind`)
+ * only picks the input type it is drawn with; how it is reached is the
  * player's and never reaches the accessory.
  */
 export function inputSourcesOf(facts: TelevisionSourceFacts): readonly string[] {
   const seen = new Set<string>()
   const out: string[] = []
-  for (const { name } of mediaInputs(facts)) {
+  for (const { name } of facts.sources) {
     if (name.length === 0 || seen.has(name)) continue
     seen.add(name)
     out.push(name)
@@ -83,11 +84,7 @@ export function inputSourcesOf(facts: TelevisionSourceFacts): readonly string[] 
 export function inputTypesOf(
   facts: TelevisionSourceFacts,
 ): ReadonlyMap<string, TelevisionInputType> {
-  const types = new Map<string, TelevisionInputType>()
-  for (const source of mediaInputs(facts)) {
-    types.set(source.name, inputTypeOf(source.kind))
-  }
-  return types
+  return new Map(facts.sources.map((source) => [source.name, inputTypeOf(source.kind)]))
 }
 
 /** Give every source its identifier (kept when stored, the next free one otherwise). */

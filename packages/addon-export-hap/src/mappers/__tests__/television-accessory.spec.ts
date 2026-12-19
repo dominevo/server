@@ -441,7 +441,7 @@ describe('the television mapper', () => {
     expect(failing.saved.at(-1)?.inputs['Apple TV']).toEqual({ identifier: 6 })
   })
 
-  it('publishes every input (no channel) typed by its kind, in declared order, selects by name', async () => {
+  it('publishes every declared source (channels, apps, inputs) typed by its kind, in declared order, selects by name', async () => {
     const world = setup({
       status: statusOf({
         sources: [
@@ -455,14 +455,34 @@ describe('the television mapper', () => {
     const inputs = accessory.services.filter((s) => s.UUID === Service.InputSource.UUID)
     expect(inputs.map((s) => s.getCharacteristic(Characteristic.ConfiguredName).value)).toEqual([
       'HDMI 1',
+      'Rai 1',
       'Netflix',
     ])
     expect(inputs.map((s) => s.getCharacteristic(Characteristic.InputSourceType).value)).toEqual([
       Characteristic.InputSourceType.HDMI,
+      Characteristic.InputSourceType.TUNER,
       Characteristic.InputSourceType.APPLICATION,
     ])
     await tvOf(accessory)?.getCharacteristic(Characteristic.ActiveIdentifier).handleSetRequest(2)
-    expect(world.calls).toEqual([{ method: 'selectSource', args: { source: 'Netflix' } }])
+    expect(world.calls).toEqual([{ method: 'selectSource', args: { source: 'Rai 1' } }])
+  })
+
+  it('a 34-source TV (30 channels, 1 HDMI, 3 apps) publishes 34 inputs; a channel selects by name', async () => {
+    const sources = [
+      ...Array.from({ length: 30 }, (_, i) => ({ name: `Canale ${i + 1}`, kind: 'channel' })),
+      { name: 'HDMI 1', kind: 'input' },
+      { name: 'Netflix', kind: 'app' },
+      { name: 'YouTube', kind: 'app' },
+      { name: 'Prime', kind: 'app' },
+    ]
+    const world = setup({ status: statusOf({ sources }) })
+    const { accessory } = await world.build()
+    const inputs = accessory.services.filter((s) => s.UUID === Service.InputSource.UUID)
+    expect(inputs).toHaveLength(34)
+    const types = inputs.map((s) => s.getCharacteristic(Characteristic.InputSourceType).value)
+    expect(types.filter((t) => t === Characteristic.InputSourceType.TUNER)).toHaveLength(30)
+    await tvOf(accessory)?.getCharacteristic(Characteristic.ActiveIdentifier).handleSetRequest(7)
+    expect(world.calls).toEqual([{ method: 'selectSource', args: { source: 'Canale 7' } }])
   })
 
   it('persists new identifiers and the name and visibility the operator sets', async () => {
