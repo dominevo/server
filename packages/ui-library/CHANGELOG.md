@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Generated hooks for the device-tiles widget library methods
+
 ## [0.1.87] - 2026-12-19
 
 ### Changed

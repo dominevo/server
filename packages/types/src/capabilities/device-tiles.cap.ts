@@ -4,7 +4,11 @@ import { IconKeySchema } from '../device/icon-catalog.js'
 import { LocaleSchema } from '../i18n/locales.js'
 import { DeviceValueOptionSchema } from './device-search.js'
 import { ReadingQuantitySchema } from '../units/quantity.js'
-import { WIDGET_VALUE_BATCH_MAX } from '../schemas/widget-design.js'
+import {
+  SharedWidgetDesignSchema,
+  WIDGET_VALUE_BATCH_MAX,
+  WidgetDesignSchema,
+} from '../schemas/widget-design.js'
 import { DeviceTileSchema, TileRefSchema } from '../device/tile/tile-schema.js'
 import { TileActionIdSchema, TileValueActionIdSchema } from '../device/tile/tile-vocabulary.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
@@ -167,6 +171,33 @@ export const ReadValueResultSchema = z.object({
 })
 export type ReadValueResult = z.infer<typeof ReadValueResultSchema>
 
+/** Why the hub-wide widget library did not take or drop a design. */
+export const WidgetLibraryRefusalSchema = z.enum([
+  /** The library already holds its bound (`WIDGET_LIBRARY_MAX`). */
+  'limit',
+  /** No entry has this id. */
+  'not-found',
+  /** The entry is another user's and the caller is not an administrator. */
+  'not-author',
+  /** The caller is not an enabled user, or the library could not be read or written now. */
+  'unavailable',
+])
+export type WidgetLibraryRefusal = z.infer<typeof WidgetLibraryRefusalSchema>
+
+export const WidgetLibraryListResultSchema = z.object({
+  /** Newest first. */
+  entries: z.array(SharedWidgetDesignSchema),
+  /** The bound a publish is refused over. */
+  max: z.number().int().positive(),
+})
+export type WidgetLibraryListResult = z.infer<typeof WidgetLibraryListResultSchema>
+
+export const WidgetLibraryResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('ok'), entry: SharedWidgetDesignSchema }),
+  z.object({ status: z.literal('refused'), reason: WidgetLibraryRefusalSchema }),
+])
+export type WidgetLibraryResult = z.infer<typeof WidgetLibraryResultSchema>
+
 const localeField = LocaleSchema.optional()
 
 export const deviceTilesCapability = {
@@ -261,6 +292,33 @@ export const deviceTilesCapability = {
         locale: localeField,
       }),
       TileRunResultSchema,
+      { role: 'baseline', auth: 'protected', kind: 'mutation', caller: 'required' },
+    ),
+    /**
+     * The designs users shared with the system (a hub-wide library, planning#1388): data only,
+     * newest first. Importing one is a COPY the recipient saves into its own `viewer.widgets`;
+     * the bindings are then read with the recipient's credential, as for any design.
+     */
+    listSharedDesigns: method(z.object({}), WidgetLibraryListResultSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'query',
+      caller: 'required',
+    }),
+    /**
+     * Share a design with the system. With `replaceId` the entry of that id takes the design
+     * instead (author or administrator only); without it a new entry is added, refused `limit`
+     * when the library is full.
+     */
+    publishDesign: method(
+      z.object({ design: WidgetDesignSchema, replaceId: z.string().min(1).max(64).optional() }),
+      WidgetLibraryResultSchema,
+      { role: 'baseline', auth: 'protected', kind: 'mutation', caller: 'required' },
+    ),
+    /** Take a design out of the library: its author or an administrator. Copies already imported stay. */
+    unpublishDesign: method(
+      z.object({ id: z.string().min(1).max(64) }),
+      WidgetLibraryResultSchema,
       { role: 'baseline', auth: 'protected', kind: 'mutation', caller: 'required' },
     ),
   },

@@ -2361,6 +2361,9 @@ export type {
   DeviceTilesBatchResult,
   DeviceTilesResult,
   IDeviceTilesProvider,
+  WidgetLibraryListResult,
+  WidgetLibraryRefusal,
+  WidgetLibraryResult,
   ReadValueItem,
   ReadValueReason,
   ReadValueResult,
@@ -2381,6 +2384,9 @@ export {
   TileRunRefusalSchema,
   TileRunResultSchema,
   TileSectionsSchema,
+  WidgetLibraryListResultSchema,
+  WidgetLibraryRefusalSchema,
+  WidgetLibraryResultSchema,
   deviceTilesCapability,
 } from './device-tiles.cap.js'
 export type {

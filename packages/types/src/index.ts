@@ -721,6 +721,8 @@ export {
 export {
   WIDGETS_PREFERENCE_NAMESPACE,
   WIDGET_VALUE_BATCH_MAX,
+  WIDGET_LIBRARY_MAX,
+  SharedWidgetDesignSchema,
   WIDGET_FAMILIES,
   WIDGET_TEMPLATES,
   WIDGET_TAPS,
@@ -731,6 +733,7 @@ export {
   WidgetRangeEndSchema,
   WidgetTapSchema,
   WidgetTemplateSchema,
+  type SharedWidgetDesign,
   type WidgetBinding,
   type WidgetDesign,
   type WidgetDesignList,

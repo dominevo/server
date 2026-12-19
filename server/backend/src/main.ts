@@ -109,6 +109,7 @@ import { createLiveViewTalkPorts } from './auth/live-view-talk-ports.js'
 import { createCameraControlsProvider } from './camera-controls/camera-controls-provider.js'
 import { subjectLookup, type LinkedSubject } from './camera-controls/linked-set.js'
 import { createDeviceTilesProvider } from './device-tiles/device-tiles-provider.js'
+import { createWidgetLibrary } from './device-tiles/widget-library.js'
 import { registerServerUploadRoute } from './api/server-upload'
 import type { AgentDeliveryBroker } from './api/agent-addon-delivery'
 import { registerServerUploadPropagateRoute } from './api/server-upload-propagate'
@@ -878,6 +879,10 @@ async function bootstrap() {
     'device-tiles',
     '$hub',
     createDeviceTilesProvider({
+      widgetLibrary: createWidgetLibrary({
+        kind: () => addonRegistry.getWidgetLibraryKind(),
+        logger: loggingService.createLogger('widget-library'),
+      }),
       deviceManager: () =>
         capabilityRegistry.getSingleton<IDeviceManagerProvider>('device-manager') ?? null,
       actions: () => capabilityRegistry.getSingleton<IActionsProvider>('actions') ?? null,

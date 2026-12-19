@@ -24,6 +24,7 @@ import {
   tileShownByDefault,
   type HeroTilesPort,
 } from '../device-tiles-provider.js'
+import { createWidgetLibrary } from '../widget-library.js'
 
 const CAMERA = 10
 const LOCK = 30
@@ -609,6 +610,7 @@ function world(opts: Opts = {}) {
     withTags: () => logger,
   }
   const provider = createDeviceTilesProvider({
+    widgetLibrary: createWidgetLibrary({ kind: () => null, logger }),
     deviceManager: () => deviceManager,
     actions: () => actions,
     heroLayout: () => hero,

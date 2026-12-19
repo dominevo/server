@@ -78,6 +78,8 @@ import type {
   IRecordsProvider,
   KeychainTransport,
   RecordsAccess,
+  RecordKindHandle,
+  SharedWidgetDesign,
   RecordsTransport,
   SecretsAccess,
 } from '@dominevo/types'
@@ -121,6 +123,7 @@ import { createFilteredIntegrationRegistry } from './integration-visibility.js'
 import type { ClusterNodeHistoryStore } from '../agent/cluster-node-history-store.js'
 import type { NodeTombstoneStore } from '../agent/node-removal-hooks.js'
 import { coreAuthRecordKinds } from '../auth/record-kinds.js'
+import { WIDGET_LIBRARY_OWNER, deviceTilesRecordKinds } from '../../device-tiles/record-kinds.js'
 import { startDailyReap, type CredentialTokenService } from '../auth/credential-token.service.js'
 import { materializeRoutePath } from './materialize-route-path.js'
 import { resolveBuiltinsDir } from './package-dir-utils'
@@ -666,6 +669,7 @@ export class AddonRegistryService {
   private clusterNodeHistoryStore: ClusterNodeHistoryStore | null = null
   private nodeTombstoneStore: NodeTombstoneStore | null = null
   private clusterAgentRecords: RecordsAccess | null = null
+  private widgetLibraryHandle: RecordKindHandle<SharedWidgetDesign> | null = null
   private credentialTokenService: CredentialTokenService | null = null
   private stopTokenReap: (() => void) | null = null
 
@@ -1924,6 +1928,11 @@ export class AddonRegistryService {
     store.bindRecordsKind(() => kind)
   }
 
+  /** The widget library's records kind; `null` until the records are declared at boot. */
+  getWidgetLibraryKind(): RecordKindHandle<SharedWidgetDesign> | null {
+    return this.widgetLibraryHandle
+  }
+
   /** The unified token store (D892), bound to its `core-auth` records. */
   setCredentialTokenService(service: CredentialTokenService): void {
     this.credentialTokenService = service
@@ -1977,6 +1986,14 @@ export class AddonRegistryService {
     this.clusterAgentRecords = clusterRecords
     this.bindClusterNodeHistoryRecordsKind()
     this.bindNodeTombstoneRecordsKind()
+
+    // The hub-wide widget library (planning#1388), owned by `device-tiles`.
+    const tilesRecords = this.recordsForOwner(
+      WIDGET_LIBRARY_OWNER,
+      this.secretsForOwner(WIDGET_LIBRARY_OWNER),
+    )
+    await tilesRecords.declare(deviceTilesRecordKinds)
+    this.widgetLibraryHandle = tilesRecords.kind(deviceTilesRecordKinds['widget-library'])
 
     const credentialTokens = this.credentialTokenService
     if (credentialTokens !== null) {

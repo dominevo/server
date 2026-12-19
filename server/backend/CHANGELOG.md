@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The hub keeps a bounded library of shared widget designs (device-tiles listSharedDesigns / publishDesign / unpublishDesign); a cap change, the server needs a force-publish
+
 ### Fixed
 
 - A watch or phone tile tap on a device that is already in the commanded state now answers ok instead of a stale refusal, and a command whose tile still shows the old state is reported pending.

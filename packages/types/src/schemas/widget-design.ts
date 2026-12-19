@@ -99,3 +99,22 @@ export type WidgetDesign = z.infer<typeof WidgetDesignSchema>
 /** The value of the `viewer.widgets` namespace. */
 export const WidgetDesignListSchema = z.object({ designs: z.array(WidgetDesignSchema).max(64) })
 export type WidgetDesignList = z.infer<typeof WidgetDesignListSchema>
+
+/** How many designs the hub-wide library holds. A publish over it is refused `limit`. */
+export const WIDGET_LIBRARY_MAX = 200
+
+/**
+ * A design a user shared with the system. Importing one makes a COPY in the importer's own
+ * `viewer.widgets`: the entry is data only, never a live reference, and its bindings are read
+ * with the importer's credential like any other design.
+ */
+export const SharedWidgetDesignSchema = z.object({
+  /** The library's own id (server minted); NOT the design's `id`, which is the author's local one. */
+  id: z.string().min(1).max(64),
+  design: WidgetDesignSchema,
+  authorId: z.string().min(1),
+  authorName: z.string(),
+  /** Epoch ms of the publish (or of the last replace). */
+  publishedAt: z.number().int().nonnegative(),
+})
+export type SharedWidgetDesign = z.infer<typeof SharedWidgetDesignSchema>

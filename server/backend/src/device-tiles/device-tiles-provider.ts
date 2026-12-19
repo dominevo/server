@@ -22,6 +22,7 @@
  * `unavailable` or an absent tile, never an empty answer (D315).
  */
 import { createHash } from 'node:crypto'
+import type { WidgetLibrary, LibraryActor } from './widget-library.js'
 import {
   callGuarded,
   IconKeySchema,
@@ -33,6 +34,7 @@ import {
   tileIdentityOf,
   tileNotificationDefault,
   type CapCaller,
+  type WidgetLibraryResult,
   type DeviceDetail,
   type DeviceTile,
   type Area,
@@ -135,6 +137,8 @@ export type HeroTilesPort = Pick<
 >
 
 export interface DeviceTilesDeps extends LinkedSetDeps {
+  /** The hub-wide widget library (planning#1388). */
+  readonly widgetLibrary: WidgetLibrary
   /** Resolved per call; `null` = not there (a refusal, never an empty list). */
   readonly heroLayout: () => HeroTilesPort | null
   /** The device list the sections are built from. */
@@ -973,7 +977,42 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       ? runAction(input.deviceId, input.ref.actionId, input)
       : runDevice(input.deviceId, input.ref.deviceId, input)
 
+  /** The caller as the library judges it; `null` = not an enabled user. */
+  const libraryActor = async (caller: CapCaller): Promise<LibraryActor | null> => {
+    try {
+      const subject = await deps.subject(caller.userId)
+      if (subject === null) return null
+      return { userId: caller.userId, name: subject.username, isAdmin: subject.isAdmin }
+    } catch (err) {
+      deps.logger.warn('widget library refused — the subject could not be read', {
+        meta: { userId: caller.userId, error: errorText(err) },
+      })
+      return null
+    }
+  }
+  const UNAVAILABLE_ENTRY: WidgetLibraryResult = { status: 'refused', reason: 'unavailable' }
+
+  const listSharedDesigns: IDeviceTilesProvider['listSharedDesigns'] = async (input) => {
+    if ((await libraryActor(input.caller)) === null) throw new Error(UNAVAILABLE)
+    return deps.widgetLibrary.list()
+  }
+
+  const publishDesign: IDeviceTilesProvider['publishDesign'] = async (input) => {
+    const actor = await libraryActor(input.caller)
+    if (actor === null) return UNAVAILABLE_ENTRY
+    return deps.widgetLibrary.publish(actor, input.design, input.replaceId)
+  }
+
+  const unpublishDesign: IDeviceTilesProvider['unpublishDesign'] = async (input) => {
+    const actor = await libraryActor(input.caller)
+    if (actor === null) return UNAVAILABLE_ENTRY
+    return deps.widgetLibrary.unpublish(actor, input.id)
+  }
+
   return {
+    listSharedDesigns,
+    publishDesign,
+    unpublishDesign,
     getTiles,
     readValues,
     getDetail,

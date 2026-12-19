@@ -6067,6 +6067,33 @@ export function createCapRouter_deviceTiles(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.runControl(methodInput as any)
       }),
+    listSharedDesigns: protectedProcedure
+      .input(deviceTilesCapability.methods.listSharedDesigns.input.loose())
+      .output(deviceTilesCapability.methods.listSharedDesigns.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-tiles', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listSharedDesigns(methodInput as any)
+      }),
+    publishDesign: protectedProcedure
+      .input(deviceTilesCapability.methods.publishDesign.input.loose())
+      .output(deviceTilesCapability.methods.publishDesign.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-tiles', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.publishDesign(methodInput as any)
+      }),
+    unpublishDesign: protectedProcedure
+      .input(deviceTilesCapability.methods.unpublishDesign.input.loose())
+      .output(deviceTilesCapability.methods.unpublishDesign.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-tiles', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.unpublishDesign(methodInput as any)
+      }),
   })
 }
 
