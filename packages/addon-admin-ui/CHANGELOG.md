@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.146] - 2026-12-19
+
 ### Changed
 
 - The API explorer lists the personalDeviceSelf router with the device group.

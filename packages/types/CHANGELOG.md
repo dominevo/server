@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.118] - 2026-12-19
+
 ### Changed
 
 - Walkie targets carry the device form (phone or watch) and a talk list of intercom cameras; the push-to-talk token is gone.
