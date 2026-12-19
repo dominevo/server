@@ -16,6 +16,7 @@ const updateTemplate = vi.fn(async (_input: { id: string; name: string; payload:
 }))
 const irSend = vi.fn(async (_input: unknown) => ({}))
 const sendCommand = vi.fn(async () => ({ status: 'sent' as const, sends: 1 }))
+let describeAnswered = true
 let storedConfig: RemoteEditorConfig = EMPTY_REMOTE_EDITOR_CONFIG
 let savedCommands: readonly string[] = []
 const library: { sources: unknown; read: unknown; search: unknown } = {
@@ -52,21 +53,23 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
       return { data: { ...rest, roles: bindings }, status: 'success', refetch: vi.fn() }
     },
     useMediaPlayerCommandsDescribe: () => ({
-      data: {
-        roles: [
-          ...['power', 'mute', 'volume_up'].map((role) => ({
-            role,
-            resolution: savedCommands.includes(role)
-              ? ('override' as const)
-              : role === 'volume_up'
-                ? ('native' as const)
-                : ('absent' as const),
-            label: role,
-          })),
-        ],
-        power: 'none' as const,
-        sources: [],
-      },
+      data: !describeAnswered
+        ? undefined
+        : {
+            roles: [
+              ...['power', 'mute', 'volume_up'].map((role) => ({
+                role,
+                resolution: savedCommands.includes(role)
+                  ? ('override' as const)
+                  : role === 'volume_up'
+                    ? ('native' as const)
+                    : ('absent' as const),
+                label: role,
+              })),
+            ],
+            power: 'none' as const,
+            sources: [],
+          },
       status: 'success',
       refetch: vi.fn(),
     }),
@@ -165,6 +168,7 @@ beforeEach(() => {
   irSend.mockClear()
   storedConfig = { ...EMPTY_REMOTE_EDITOR_CONFIG, layoutTemplateId: 'tpl-tv' }
   savedCommands = []
+  describeAnswered = true
 })
 
 describe('CommandsDialog', () => {
@@ -202,6 +206,25 @@ describe('CommandsDialog', () => {
     expect(screen.queryByTestId('way-other')).toBeNull()
     fireEvent.click(screen.getByTestId('override-volume_up'))
     expect(screen.getByTestId('way-other')).toBeTruthy()
+  })
+
+  it('shows the unanswered state, never an empty list, and cannot Keep until described', () => {
+    describeAnswered = false
+    renderDialog()
+    expect(screen.getByRole('status')).toBeTruthy()
+    expect(screen.queryByTestId('commands-roles')).toBeNull()
+    expect((screen.getByTestId('remote-save') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('names a role the server does not describe readably, not by its raw id', () => {
+    storedConfig = {
+      ...storedConfig,
+      bindings: {
+        zoom_in: { action: { kind: 'cap', deviceId: TV, cap: 'switch', method: 'turnOn' } },
+      },
+    }
+    renderDialog()
+    expect(screen.getByTestId('role-zoom_in').textContent).toMatch(/Zoom in/)
   })
 
   it('keeps the power style in the draft', () => {

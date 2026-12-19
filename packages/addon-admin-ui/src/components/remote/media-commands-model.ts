@@ -17,7 +17,13 @@ import {
   type MediaSourceKind,
   type RemoteSource,
 } from '@dominevo/types'
-import { type BadgeProps, ROLE_GROUP_ORDER, type RoleGroup, roleGroup } from '@dominevo/ui-library'
+import {
+  type BadgeProps,
+  humanRole,
+  ROLE_GROUP_ORDER,
+  type RoleGroup,
+  roleGroup,
+} from '@dominevo/ui-library'
 import type { RemoteEditorConfig } from './remote-editor-config'
 
 export type RoleStatus = 'native' | 'bound' | 'missing' | 'restored'
@@ -82,7 +88,7 @@ export function roleRows(
     if (rows.has(role)) continue
     rows.set(role, {
       role,
-      label: names.get(role) ?? role,
+      label: names.get(role) ?? humanRole(role),
       group: roleGroup(role),
       status: 'bound',
     })

@@ -25,6 +25,7 @@ import {
 import { Pencil } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { checkForSave } from './remote-config-model'
 import { type RemoteEditorConfig } from './remote-editor-config'
 import { RemoteRoleResolutionContext } from './remote-role-resolution-context'
 import { RemoteSourcesContext } from './remote-sources-context'
@@ -117,6 +118,7 @@ function DialogForm({ device, initial, onKeep, onClose }: FormProps): ReactNode 
       ),
     [described.data],
   )
+  const check = checkForSave(config)
   const template = (templates.data ?? []).find((r) => r.id === config.layoutTemplateId)
   const layout = template === undefined ? null : layoutOf(template.payload)
 
@@ -233,8 +235,10 @@ function DialogForm({ device, initial, onKeep, onClose }: FormProps): ReactNode 
           {t('common.cancel')}
         </Button>
         <Button
+          disabled={check.config === null}
           onClick={() => {
-            const refusal = onKeep(config)
+            if (check.config === null) return
+            const refusal = onKeep(check.config)
             if (refusal === null) onClose()
             else setKeepRefusal(refusal)
           }}

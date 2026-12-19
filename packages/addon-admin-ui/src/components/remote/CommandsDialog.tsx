@@ -26,12 +26,13 @@ import {
   SettingRow,
   roleName as vocabRoleName,
   useDeviceManagerListDeviceIdsByCaps,
+  humanRole,
   useMediaPlayerCommandsDescribe,
   useRemoteSendCommand,
 } from '@dominevo/ui-library'
 import { Library, Search } from 'lucide-react'
 import type { TFunction } from 'i18next'
-import { type ReactNode, useMemo, useState } from 'react'
+import { type ReactNode, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAutomationDevices } from '../../pages/build/automation/automation-data'
 import { CommandPanel } from './CommandPanel'
@@ -172,6 +173,13 @@ function RoleChip({
   )
 }
 
+/** The vocabulary's name; a role it does not know reads as words, never as the raw id. */
+function readableRole(row: RoleRow, language: string): string {
+  const name = vocabRoleName(row.role, language)
+  const plain = humanRole(row.role)
+  return name === row.role || name.toLowerCase() === plain.toLowerCase() ? plain : name
+}
+
 function bindableOf(row: RoleRow): BindableRole {
   const custom = row.role.startsWith('custom:')
   return {
@@ -189,6 +197,7 @@ function CommandsForm({ device, saved, initial, onKeep, onClose }: FormProps): R
   const [selectedRole, setSelectedRole] = useState<string | null>(null)
   const [filter, setFilter] = useState<StatusFilter>('all')
   const [query, setQuery] = useState('')
+  const panelRef = useRef<HTMLDivElement>(null)
   // The IR library takes the body over, for the role it was opened from.
   const [libraryOpen, setLibraryOpen] = useState(false)
   const [results, setResults] = useState<Readonly<Record<string, string>>>({})
@@ -207,9 +216,7 @@ function CommandsForm({ device, saved, initial, onKeep, onClose }: FormProps): R
   const rows = useMemo(
     () =>
       roleRows(described.data, config).map((row) =>
-        row.role.startsWith('custom:')
-          ? row
-          : { ...row, label: vocabRoleName(row.role, i18n.language) },
+        row.role.startsWith('custom:') ? row : { ...row, label: readableRole(row, i18n.language) },
       ),
     [described.data, config, i18n.language],
   )
@@ -386,7 +393,16 @@ function CommandsForm({ device, saved, initial, onKeep, onClose }: FormProps): R
                             key={row.role}
                             row={row}
                             selected={row.role === selectedRole}
-                            onSelect={() => setSelectedRole(row.role)}
+                            onSelect={() => {
+                              setSelectedRole(row.role)
+                              // Below `md` the panel is under every role group: bring it into view.
+                              requestAnimationFrame(() =>
+                                panelRef.current?.scrollIntoView?.({
+                                  block: 'nearest',
+                                  behavior: 'smooth',
+                                }),
+                              )
+                            }}
                           />
                         ))}
                       </div>
@@ -394,7 +410,7 @@ function CommandsForm({ device, saved, initial, onKeep, onClose }: FormProps): R
                   ))
                 )}
               </div>
-              <div className="min-w-0 self-start">
+              <div className="min-w-0 self-start" ref={panelRef}>
                 {selected === undefined ? (
                   <div
                     className="rounded-lg border border-dashed border-border p-4 text-sm text-foreground-muted"
@@ -477,9 +493,9 @@ function CommandsForm({ device, saved, initial, onKeep, onClose }: FormProps): R
           {t('common.cancel')}
         </Button>
         <Button
-          disabled={check.config === null}
+          disabled={check.config === null || unanswered}
           onClick={() => {
-            if (check.config === null) return
+            if (check.config === null || unanswered) return
             const refusal = onKeep(check.config)
             if (refusal === null) onClose()
             else setKeepRefusal(refusal)

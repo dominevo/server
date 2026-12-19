@@ -3364,7 +3364,8 @@
       "entryClearFilters": "Azzera i filtri",
       "keepUnavailable": "Questo editor non ha una scheda Personalizza dove tenere la modifica, quindi non e stato tenuto nulla. Apri la scheda Personalizza del dispositivo e riprova.",
       "fanPresetDeleteWarning": "{{name}} verra eliminato e Alexa, HomeKit e Home Assistant smettono di offrirlo.",
-      "commandsSummary": "{{native}} nativi · {{bound}} associati · {{missing}} non disponibili"
+      "commandsSummary": "{{native}} nativi · {{bound}} associati · {{missing}} non disponibili",
+      "noTransmitter": "Nessun trasmettitore"
     },
     "followSwitch": {
       "label": "Segui lo switch del dispositivo",

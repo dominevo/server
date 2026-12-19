@@ -6,6 +6,7 @@
  */
 import type { DeviceInfo } from '@dominevo/types'
 import {
+  useDeviceLabelById,
   useFanPresetsGetPresets,
   useMediaPlayerCommandsDescribe,
   useRemoteGetConfig,
@@ -65,8 +66,9 @@ export function ConfigValueCell(props: ConfigRowProps): ReactNode {
 export function ConfigSourceCell(props: ConfigRowProps): ReactNode {
   switch (props.spec.cap) {
     case 'remote':
-    case 'media-player-commands':
       return <Text muted>—</Text>
+    case 'media-player-commands':
+      return <CommandsSource device={props.device} />
     case 'fan-presets':
       return <FanSource device={props.device} />
     default:
@@ -89,6 +91,22 @@ function CommandsValue({ device }: DeviceProps): ReactNode {
   if (config.data === undefined || described.data === undefined) return <Checking />
   const counts = statusCounts(roleRows(described.data, kept ?? config.data))
   return <Text>{t('customize.table.commandsSummary', counts)}</Text>
+}
+
+/** The transmitter the bound codes go through; native commands need none. */
+function CommandsSource({ device }: DeviceProps): ReactNode {
+  const { t } = useTranslation()
+  const config = useStoredEditorConfig(device.id)
+  const kept = useConfigDraft()?.remote ?? null
+  if (config.status === 'error') return <Unread reason={config.error?.message ?? null} />
+  if (config.data === undefined) return <Checking />
+  const id = (kept ?? config.data).defaultTransmitterId
+  if (id === null) return <Text muted>{t('customize.table.noTransmitter')}</Text>
+  return <TransmitterName id={id} />
+}
+
+function TransmitterName({ id }: { readonly id: number }): ReactNode {
+  return <Text>{useDeviceLabelById(id, 'compact')}</Text>
 }
 
 /** The layout template the remote is drawn from. */

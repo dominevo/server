@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { BLANK_ACTION } from '../remote-config-model'
 import '../../../i18n'
 
 const TV = 901
@@ -126,6 +127,24 @@ describe('RemoteConfigDialog', () => {
     const sent = onKeep.mock.calls[0]?.[0]
     expect(sent?.layoutTemplateId).toBe('tpl-tv')
     expect(sent?.stepDelayMs).toBe(777)
+  })
+
+  it('refuses to keep a payload with an unfinished binding', () => {
+    const kept: RemoteEditorConfig = {
+      ...storedConfig,
+      bindings: { mute: { action: BLANK_ACTION } },
+    }
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <RemoteConfigDialog device={DEVICE} open kept={kept} onKeep={onKeep} onClose={vi.fn()} />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    )
+    const save = screen.getByTestId('remote-save') as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    fireEvent.click(save)
+    expect(onKeep).not.toHaveBeenCalled()
   })
 
   it('says which of the layout buttons the player cannot resolve yet', () => {
