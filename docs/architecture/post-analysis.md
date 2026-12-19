@@ -8,6 +8,9 @@ applies-to:
   - packages/addon-post-analysis/src/pipeline-analytics/event-thumbnail-resolver.ts
   - packages/addon-post-analysis/src/pipeline-analytics/pipeline/face-matcher.ts
   - packages/addon-post-analysis/src/pipeline-analytics/index.ts
+  - packages/addon-post-analysis/src/pipeline-analytics/birth/discarded-track-recorder.ts
+  - packages/addon-post-analysis/src/pipeline-analytics/birth/discard-reduction.ts
+  - packages/addon-post-analysis/src/pipeline-analytics/store/discarded-track-store.ts
   - packages/addon-post-analysis/src/pipeline-analytics/pipeline/key-event-query.ts
   - packages/addon-post-analysis/src/pipeline-analytics/media-settings.ts
   - packages/addon-post-analysis/src/pipeline-analytics/package-settings.ts
@@ -2368,6 +2371,58 @@ boot and removes a reference whose blob is gone from the filesystem, through
 the operator's own delete path — a pixel-less sample strands on every model
 flip and drags the `unrecoverable` count around forever, which is a different
 failure from an aged-out track.
+
+## Discarded tracks — a retracted birth kept for review (planning#1377)
+
+When the confirmation gate retracts a birth (`birth suppressed — track record
+retracted`), the track is dropped and, until now, nothing remained: an operator
+could not see what the gate had refused, so a wrong threshold was invisible. A
+retraction is now optionally KEPT as a **discarded track**, in its own record
+kind `discarded-tracks`, never in the tracks table — so it can never reach the
+historical feed, the vector index or a track cascade.
+
+- **The row is a `Track` plus `discard`** (`DiscardedTrackSchema =
+  TrackSchema.extend({ discard })`): the reason code, `bestScore`,
+  `appliedMinConfidence`, `decidedAt`, `detectorModelId`, `notified`,
+  `collapsedCount`, the 8x8 `cell`, and the operator's `label`
+  (`was-real` | `correct-discard`, with `labelledAt`). Every consumer of a track
+  reads a discarded one unchanged.
+- **Capture is on the retraction only.** `BirthVerdict` reads the active record
+  before `dropActive` and the judged pixels before the evidence slot is freed,
+  then hands both to `DiscardedTrackRecorder.offer` and returns. A held
+  suppression (`suppressionMayRetract` false, the camera firmware is the root
+  detector) keeps its track and stores nothing here. Everything else — the
+  notification read, the reduction, the writes — runs off the frame path, one
+  offer at a time, in a bounded queue; a failure is logged with
+  `tags: { deviceId }` and drops nothing else.
+- **What is kept** (`birth/discard-reduction.ts`, pure). A suppression for
+  which an immediate rule already notified (`holdsDeliveredNotification`, which
+  fails to `true`: it over-keeps, D49) is always kept. Otherwise only a NEAR
+  MISS: a compatible `bestScore` within 0.15 of the bar it was measured against.
+  A far-below score, a reason that measured nothing (the undecided family), or
+  no measurement leaves no record. Repeats of the same class in the same frame
+  cell within 10 minutes are ONE record: `collapsedCount` goes up, `lastSeen`
+  extends, and the key frame is replaced only by a higher score. A notified
+  record never collapses. Every decision — kept, collapsed, not kept — is a log
+  line with the reason (D391).
+- **Media** goes through the media store with owner kind `discarded-track`
+  (`keyFrame`, plus `keyFrameSmall` derived from the same bytes). The orphan
+  audit counts the kind and never deletes it (it is writer-bounded): the store's
+  own sweep, the cap and the device-removal hook delete the pictures with the row.
+- **Retention.** A notified record and a record labelled `was-real` follow
+  `trackRetentionDays` (the camera's track window, follow-recordings included).
+  Every other record follows `discardedRetentionDays` (default 7, `0` = keep
+  forever), resolved with the other retention settings in
+  `resolveRetentionCutoffs` as `discardedCutoffMs`. Non-notified records are also
+  capped at 300 per camera, oldest out. A camera whose follow floor is unreadable
+  is skipped, like its tracks. Removing a camera deletes its rows and pictures
+  through the `device-removal-hook`.
+- **API** (`pipeline-analytics`): `listDiscardedTracks`,
+  `listRecentDiscardedTracks` (the feed's cursor and `tracks` page key, so the
+  share-view projection applies), `getDiscardedTrack`, `listDiscardedTrackMedia`
+  and `labelDiscardedTrack` (admin, `analytics.retrain`). `projection`, `zone`,
+  `includeStationary` and `excludeSources` are accepted for shape parity and do
+  not apply.
 
 ## Disk-wins reconcile
 

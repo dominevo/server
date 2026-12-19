@@ -11,9 +11,10 @@ import type { AddonContext, TrackCascadeCounts } from '@dominevo/types'
 import { errMsg } from '@dominevo/types'
 import { deriveSuggestedBufferCap, FACE_DEFAULTS, resolveFaceSettings } from '../face-settings.js'
 import { type DeviceRetentionCutoffs, resolveRetentionSettings } from '../retention-policy.js'
+import type { DiscardedTrackStore } from '../store/discarded-track-store.js'
 import type { EventStore } from '../store/event-store.js'
 import type { FaceStore } from '../store/face-store.js'
-import type { MediaStore } from '../store/media-store.js'
+import { DISCARDED_TRACK_OWNER_KIND, type MediaStore } from '../store/media-store.js'
 import type { OpsLogStore } from '../store/ops-log-store.js'
 import type { PlateStore } from '../store/plate-store.js'
 import type { SensorEventStore } from '../store/sensor-event-store.js'
@@ -35,6 +36,7 @@ export interface RetentionSweepRunnerDeps {
   readonly trackStore: () => TrackStore | null
   readonly eventStore: () => EventStore | null
   readonly mediaStore: () => MediaStore | null
+  readonly discardedTrackStore: () => DiscardedTrackStore | null
   readonly sensorEventStore: () => SensorEventStore | null
   readonly faceStore: () => FaceStore | null
   readonly plateStore: () => PlateStore | null
@@ -224,6 +226,9 @@ export class RetentionSweepRunner {
       // ── 1. THE age sweep: tracks, per device, cascading ────────────────
       await this.runTrackRetentionSweep(deviceIds, now, sweepSummary)
 
+      // ── 1b. Discarded tracks (planning#1377), per device, two windows ──
+      await this.runDiscardedRetentionSweep(deviceIds, now)
+
       // ── 2. The trackless roots, per device, on the SAME window ─────────
       const eventStore = this.eventStore
       const sensorEventStore = this.sensorEventStore
@@ -404,6 +409,47 @@ export class RetentionSweepRunner {
    * `deviceIds` is passed in so the whole pass shares one device set and one
    * `now`, rather than each sweep resolving its own and drifting.
    */
+  /**
+   * Age out the discarded tracks. A notified record and one labelled `was-real`
+   * follow the camera's track window; the rest follow `discardedRetentionDays`.
+   * Rows and their pictures leave in the same pass. A camera whose follow-
+   * recordings floor could not be read is skipped, like its tracks.
+   */
+  private async runDiscardedRetentionSweep(
+    deviceIds: readonly number[],
+    nowMs: number,
+  ): Promise<void> {
+    const store = this.deps.discardedTrackStore()
+    if (store === null) return
+    for (const deviceId of deviceIds) {
+      if (this.shuttingDown) return
+      try {
+        const cutoffs = await this.deviceRetentionCutoffs(deviceId, nowMs)
+        if (cutoffs.floorUnreadable === true) continue
+        const removed = await store.sweep({
+          deviceId,
+          trackCutoffMs: cutoffs.cutoffMs,
+          discardedCutoffMs: cutoffs.discardedCutoffMs,
+        })
+        if (removed.length === 0) continue
+        await this.mediaStore?.deleteForOwner(DISCARDED_TRACK_OWNER_KIND, removed)
+        this.ctx.logger.info('discarded tracks aged out', {
+          tags: { deviceId },
+          meta: {
+            removed: removed.length,
+            trackCutoffMs: cutoffs.cutoffMs,
+            discardedCutoffMs: cutoffs.discardedCutoffMs,
+          },
+        })
+      } catch (err) {
+        this.ctx.logger.warn('discarded track retention failed for a device', {
+          tags: { deviceId },
+          meta: { error: errMsg(err) },
+        })
+      }
+    }
+  }
+
   private async runTrackRetentionSweep(
     deviceIds: readonly number[],
     nowMs: number,

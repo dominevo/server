@@ -338,8 +338,39 @@ describe('checkShareViewAccess — events-view', () => {
     expect(checkShareViewAccess(EVENTS_SCOPE, 'displayPalette.setPalette', {}).ok).toBe(false)
   })
 
+  describe('listRecentDiscardedTracks — an ARRAY input, so the rule is INTERSECTION', () => {
+    const PATH = 'pipelineAnalytics.listRecentDiscardedTracks'
+
+    it('allows an in-scope and a partially in-scope request', () => {
+      expect(checkShareViewAccess(EVENTS_SCOPE, PATH, { deviceIds: [5, 7] })).toEqual({ ok: true })
+      expect(checkShareViewAccess(EVENTS_SCOPE, PATH, { deviceIds: [5, 42] })).toEqual({
+        ok: true,
+      })
+    })
+
+    it('denies a disjoint, missing or malformed deviceIds', () => {
+      expect(checkShareViewAccess(EVENTS_SCOPE, PATH, { deviceIds: [42, 43] }).ok).toBe(false)
+      expect(checkShareViewAccess(EVENTS_SCOPE, PATH, {}).ok).toBe(false)
+      expect(checkShareViewAccess(EVENTS_SCOPE, PATH, undefined).ok).toBe(false)
+    })
+
+    it('stays closed to the labelling mutation', () => {
+      expect(
+        checkShareViewAccess(EVENTS_SCOPE, 'pipelineAnalytics.labelDiscardedTrack', {
+          deviceId: 5,
+          trackId: 't1',
+        }).ok,
+      ).toBe(false)
+    })
+  })
+
   describe('single-track reads (getTrack / listTrackMedia)', () => {
-    const METHODS = ['pipelineAnalytics.getTrack', 'pipelineAnalytics.listTrackMedia']
+    const METHODS = [
+      'pipelineAnalytics.getTrack',
+      'pipelineAnalytics.listTrackMedia',
+      'pipelineAnalytics.getDiscardedTrack',
+      'pipelineAnalytics.listDiscardedTrackMedia',
+    ]
 
     it.each(METHODS)('allows %s for an in-scope deviceId', (path) => {
       expect(checkShareViewAccess(EVENTS_SCOPE, path, { deviceId: 5, trackId: 't1' })).toEqual({

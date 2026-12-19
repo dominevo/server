@@ -145,6 +145,8 @@
   "generalSections.s_retention.retentionMode.o_custom.label": "Custom window",
   "generalSections.s_retention.trackRetentionDays.label": "Window",
   "generalSections.s_retention.trackRetentionDays.description": "How long this camera's analytics history is kept in Custom mode — and the bound in Follow mode when the camera has no footage at all. 0 = keep forever, which switches retention OFF for this camera entirely (motion and audio events included, and those grow by thousands of rows a day).",
+  "generalSections.s_retention.discardedRetentionDays.label": "Discarded tracks",
+  "generalSections.s_retention.discardedRetentionDays.description": "How long a retracted track kept for review is held. A discarded track an operator was notified about, or one labelled as real, follows the Window above instead. 0 = keep forever.",
   "generalSections.s_prune-windows.title": "What else is kept, and for how long",
   "generalSections.s_prune-windows.description": "These are CLUSTER-wide and independent of the per-camera window above: notification history, rendered timelapses, the browsable artefact shelf and a rule's digest mosaics. 0 = keep forever, except the timelapse window, which has a minimum of 1 day because the export engine cannot hold a file indefinitely. The artefact shelf is bounded by this window ALONE — there is no row or byte cap behind it, and nothing else sweeps that disk.",
   "generalSections.s_prune-windows.outboxDays.label": "Notification history",

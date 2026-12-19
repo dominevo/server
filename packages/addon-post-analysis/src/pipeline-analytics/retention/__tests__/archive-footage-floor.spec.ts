@@ -20,8 +20,16 @@ import { FOLLOW_FLOOR_DAYS, type RetentionSettings } from '../../retention-polic
 
 const DAY = 86_400_000
 const NOW = Date.UTC(2026, 8, 28, 10, 21)
-const FOLLOW: RetentionSettings = { retentionMode: 'follow-recordings', trackRetentionDays: 7 }
-const CUSTOM: RetentionSettings = { retentionMode: 'custom', trackRetentionDays: 3 }
+const FOLLOW: RetentionSettings = {
+  retentionMode: 'follow-recordings',
+  trackRetentionDays: 7,
+  discardedRetentionDays: 7,
+}
+const CUSTOM: RetentionSettings = {
+  retentionMode: 'custom',
+  trackRetentionDays: 3,
+  discardedRetentionDays: 7,
+}
 
 interface Line {
   readonly level: 'warn' | 'info'
@@ -79,7 +87,11 @@ describe('D674 — the follow floor is the archive ledger, never an availability
     const oldest = NOW - 20 * DAY
     const h = harness(async () => usage([{ deviceId: 104, usedBytes: 1, oldestMs: oldest }]))
     const cutoffs = await h.floors.cutoffsFor(104, FOLLOW, NOW)
-    expect(cutoffs).toEqual({ cutoffMs: oldest, effectiveMode: 'follow-recordings' })
+    expect(cutoffs).toEqual({
+      cutoffMs: oldest,
+      discardedCutoffMs: NOW - 7 * DAY,
+      effectiveMode: 'follow-recordings',
+    })
     expect(h.availability).not.toHaveBeenCalled()
   })
 
@@ -107,10 +119,12 @@ describe('D674 — the follow floor is the archive ledger, never an availability
     const h = harness(async () => usage([{ deviceId: 101, usedBytes: 0, oldestMs: null }]))
     expect(await h.floors.cutoffsFor(104, FOLLOW, NOW)).toEqual({
       cutoffMs: NOW - 7 * DAY,
+      discardedCutoffMs: NOW - 7 * DAY,
       effectiveMode: 'custom',
     })
     expect(await h.floors.cutoffsFor(101, FOLLOW, NOW)).toEqual({
       cutoffMs: NOW - 7 * DAY,
+      discardedCutoffMs: NOW - 7 * DAY,
       effectiveMode: 'custom',
     })
   })
@@ -119,6 +133,7 @@ describe('D674 — the follow floor is the archive ledger, never an availability
     const h = harness(async () => usage([]))
     expect(await h.floors.cutoffsFor(104, CUSTOM, NOW)).toEqual({
       cutoffMs: NOW - 3 * DAY,
+      discardedCutoffMs: NOW - 7 * DAY,
       effectiveMode: 'custom',
     })
     expect(h.storageUsage).not.toHaveBeenCalled()
@@ -239,7 +254,7 @@ describe("D674 review M1 — an unreadable floor is not the operator's keep-fore
       resolveCutoffs: async (deviceId) =>
         deviceId === 104
           ? UNREADABLE_FLOOR_CUTOFFS
-          : { cutoffMs: null, effectiveMode: 'custom' as const },
+          : { cutoffMs: null, discardedCutoffMs: null, effectiveMode: 'custom' as const },
       evictTracklessEvents: async ({ deviceId }) => {
         evicted.push(deviceId)
         return { motion: [], audio: [] }

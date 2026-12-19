@@ -68,6 +68,12 @@ export const FOLLOW_FLOOR_DAYS = 7
 export const RetentionSettingsSchema = z.object({
   retentionMode: z.enum(['follow-recordings', 'custom']).default('follow-recordings'),
   trackRetentionDays: z.number().min(0).default(7),
+  /**
+   * How long a discarded track (a retracted birth kept for review, planning#1377)
+   * is held, unless it was notified or labelled `was-real` — those follow
+   * `trackRetentionDays`. `0` = keep forever.
+   */
+  discardedRetentionDays: z.number().min(0).default(7),
 })
 export type RetentionSettings = z.infer<typeof RetentionSettingsSchema>
 
@@ -83,6 +89,7 @@ export type RetentionSettings = z.infer<typeof RetentionSettingsSchema>
 export const RETENTION_SETTING_KEYS: readonly (keyof RetentionSettings)[] = [
   'retentionMode',
   'trackRetentionDays',
+  'discardedRetentionDays',
 ]
 
 /** The default retention window, in days. The form's default reads from here so
@@ -90,6 +97,11 @@ export const RETENTION_SETTING_KEYS: readonly (keyof RetentionSettings)[] = [
 export const TRACK_RETENTION_DEFAULT_DAYS: number = RetentionSettingsSchema.parse(
   {},
 ).trackRetentionDays
+
+/** The default window of a discarded track, in days. */
+export const DISCARDED_RETENTION_DEFAULT_DAYS: number = RetentionSettingsSchema.parse(
+  {},
+).discardedRetentionDays
 
 /** Resolve the settings from a raw device-store blob — invalid or missing
  *  fields fall back to defaults, never throw. */
@@ -105,9 +117,13 @@ export function resolveRetentionSettings(raw: Record<string, unknown>): Retentio
   const defaults = RetentionSettingsSchema.parse({})
   const mode = shape.retentionMode.safeParse(raw['retentionMode'])
   const days = shape.trackRetentionDays.safeParse(raw['trackRetentionDays'])
+  const discardedDays = shape.discardedRetentionDays.safeParse(raw['discardedRetentionDays'])
   return {
     retentionMode: mode.success ? mode.data : defaults.retentionMode,
     trackRetentionDays: days.success ? days.data : defaults.trackRetentionDays,
+    discardedRetentionDays: discardedDays.success
+      ? discardedDays.data
+      : defaults.discardedRetentionDays,
   }
 }
 
@@ -119,6 +135,12 @@ export interface DeviceRetentionCutoffs {
   /** Everything scoped to this device older than this instant is deleted.
    *  `null` = retention is OFF for this device. */
   readonly cutoffMs: number | null
+  /**
+   * The cutoff for a discarded track that was neither notified nor labelled
+   * `was-real` (planning#1377). `null` = keep forever, or the floor was
+   * unreadable this pass.
+   */
+  readonly discardedCutoffMs: number | null
   /** Which mode actually decided the number (follow may fall back to custom). */
   readonly effectiveMode: RetentionMode
   /**
@@ -148,12 +170,17 @@ export function resolveRetentionCutoffs(
   nowMs: number,
   earliestFootageMs: number | null,
 ): DeviceRetentionCutoffs {
+  const discardedCutoffMs =
+    settings.discardedRetentionDays <= 0 ? null : nowMs - settings.discardedRetentionDays * DAY_MS
   if (settings.retentionMode === 'follow-recordings') {
     const cutoff = followCutoffMs(nowMs, earliestFootageMs)
-    if (cutoff !== null) return { cutoffMs: cutoff, effectiveMode: 'follow-recordings' }
+    if (cutoff !== null) {
+      return { cutoffMs: cutoff, discardedCutoffMs, effectiveMode: 'follow-recordings' }
+    }
     // No footage → bounded by the custom window (fall through).
   }
   return {
+    discardedCutoffMs,
     cutoffMs:
       settings.trackRetentionDays <= 0 ? null : nowMs - settings.trackRetentionDays * DAY_MS,
     effectiveMode: 'custom',

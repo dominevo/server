@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1860 method paths across 252 capabilities.
+ * Coverage: 1865 method paths across 252 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1175,6 +1175,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineAnalytics.getAudioEvents': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.getDeviceLiveContribution': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.getDeviceSettingsContribution': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
+  'pipelineAnalytics.getDiscardedTrack': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.getEventDensity': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.getEventDensityBatch': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.getEventMedia': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
@@ -1196,12 +1197,16 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineAnalytics.getTrackMedia': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.getTrainingExportSummary': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineAnalytics.getTrainingExportUrl': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'pipelineAnalytics.labelDiscardedTrack': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "feature", featureId: "analytics.retrain" } as const,
   'pipelineAnalytics.listArchivedDebugNotes': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.listBirthDecisions': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
+  'pipelineAnalytics.listDiscardedTrackMedia': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
+  'pipelineAnalytics.listDiscardedTracks': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.listEventKinds': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.listEventKindsBatch': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.listEventMedia': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.listOpsLog': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'pipelineAnalytics.listRecentDiscardedTracks': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.listRecentTracks': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.listRelocateMediaJobs': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineAnalytics.listRetrainAnnotations': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "feature", featureId: "analytics.retrain" } as const,

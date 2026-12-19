@@ -3035,6 +3035,21 @@ export const usePipelineAnalyticsListTracks: typeof trpc.pipelineAnalytics.listT
 /** Generated alias around `trpc.pipelineAnalytics.listRecentTracks.useQuery`. */
 export const usePipelineAnalyticsListRecentTracks: typeof trpc.pipelineAnalytics.listRecentTracks.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.listRecentTracks.useQuery)
 
+/** Generated alias around `trpc.pipelineAnalytics.listDiscardedTracks.useQuery`. */
+export const usePipelineAnalyticsListDiscardedTracks: typeof trpc.pipelineAnalytics.listDiscardedTracks.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.listDiscardedTracks.useQuery)
+
+/** Generated alias around `trpc.pipelineAnalytics.listRecentDiscardedTracks.useQuery`. */
+export const usePipelineAnalyticsListRecentDiscardedTracks: typeof trpc.pipelineAnalytics.listRecentDiscardedTracks.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.listRecentDiscardedTracks.useQuery)
+
+/** Generated alias around `trpc.pipelineAnalytics.getDiscardedTrack.useQuery`. */
+export const usePipelineAnalyticsGetDiscardedTrack: typeof trpc.pipelineAnalytics.getDiscardedTrack.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.getDiscardedTrack.useQuery)
+
+/** Generated alias around `trpc.pipelineAnalytics.listDiscardedTrackMedia.useQuery`. */
+export const usePipelineAnalyticsListDiscardedTrackMedia: typeof trpc.pipelineAnalytics.listDiscardedTrackMedia.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.listDiscardedTrackMedia.useQuery)
+
+/** Generated alias around `trpc.pipelineAnalytics.labelDiscardedTrack.useMutation`. */
+export const usePipelineAnalyticsLabelDiscardedTrack: typeof trpc.pipelineAnalytics.labelDiscardedTrack.useMutation = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.labelDiscardedTrack.useMutation)
+
 /** Generated alias around `trpc.pipelineAnalytics.clearTracks.useMutation`. */
 export const usePipelineAnalyticsClearTracks: typeof trpc.pipelineAnalytics.clearTracks.useMutation = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.clearTracks.useMutation)
 

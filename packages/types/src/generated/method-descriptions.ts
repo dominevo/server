@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1844 of 1860 methods.
+ * Coverage: 1849 of 1865 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1145,6 +1145,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineAnalytics.getAudioEvents": "Query a camera's recorded audio events in a time window.",
   "pipelineAnalytics.getDeviceLiveContribution": "The live controls and readouts this capability contributes to a device's detail page; null when none.",
   "pipelineAnalytics.getDeviceSettingsContribution": "The settings form this capability contributes to a device's Config tab, with current values; null when none.",
+  "pipelineAnalytics.getDiscardedTrack": "One discarded track; null when unknown or when it belongs to another camera.",
   "pipelineAnalytics.getEventDensity": "Event counts per time bucket for a camera between two timestamps, for activity charts.",
   "pipelineAnalytics.getEventDensityBatch": "The same histogram, for a SET of cameras, in one round trip.",
   "pipelineAnalytics.getEventMedia": "The media an EVENT owns.",
@@ -1166,12 +1167,16 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineAnalytics.getTrackMedia": "All media rows owned by a track. kinds narrows to a kind subset so a client can fetch the SMALL display variants on open and pull the multi-MB native variants only on demand (mirrors getEventMedia.kind). Absent ⇒ every kind (back-compat).",
   "pipelineAnalytics.getTrainingExportSummary": "The CHEAP QUESTION, asked before any media moves: how big is the dataset the marked (markForTrain) tracks would produce?",
   "pipelineAnalytics.getTrainingExportUrl": "Where to download the dataset archive.",
+  "pipelineAnalytics.labelDiscardedTrack": "\"It was real\" / \"Correct discard\" on ONE discarded track; label: null clears it. A was-real record leaves with the track retention, not the discarded one. Never promotes the record to a track. Answers the updated record, null when the track is unknown.",
   "pipelineAnalytics.listArchivedDebugNotes": "The archived debug notes, newest first — the corpus of what operators have asked to be checked, across tracks that no longer exist (D405).",
   "pipelineAnalytics.listBirthDecisions": "Birth decisions — one row per resolved confirmation-gate verdict (D409).",
+  "pipelineAnalytics.listDiscardedTrackMedia": "What media a discarded track HAS (keyFrame, keyFrameSmall), without any of it.",
+  "pipelineAnalytics.listDiscardedTracks": "Discarded tracks of a camera, newest first — listTracks' filters plus notifiedOnly. Persisted rows only.",
   "pipelineAnalytics.listEventKinds": "Every event kind the device can produce: built-ins (motion + audio), detection classes actually observed for the device (from the track history), and sensor kinds contributed by LINKED devices (resolved via device-manager.getLinkedDevices, mapped through EVENT_KIND_BY_CAP).",
   "pipelineAnalytics.listEventKindsBatch": "The same answer for many cameras in ONE call.",
   "pipelineAnalytics.listEventMedia": "What media an EVENT has, without any of it — the twin getEventMedia never had.",
   "pipelineAnalytics.listOpsLog": "List entries of the analytics operations log (what ran, when, with what outcome).",
+  "pipelineAnalytics.listRecentDiscardedTracks": "Batched cluster-wide discarded listing, the page shape of listRecentTracks.",
   "pipelineAnalytics.listRecentTracks": "Batched cluster-wide track listing — ONE call for the events page / reel first paint instead of a per-camera listTracks fan-out. Merges the persisted completed tracks of every requested device, sorted by lastSeen DESC with a stable (lastSeen, trackId) cursor. Per-device indexed pages (idx_tracks_device_lastSeen) are k-way merged provider-side; projection: 'slim' drops the heavy positions[] / snapshots[] JSON (returned as empty arrays). Active in-RAM tracks are not included (same contract as listTracks).",
   "pipelineAnalytics.listRelocateMediaJobs": "Every relocate job this addon knows about, newest first (in RAM: the move is resumable, so a lost list costs nothing but the display).",
   "pipelineAnalytics.listRetrainAnnotations": "Every annotation on a track, or on named frames (a recording still has no track), oldest first. One of the two is required.",

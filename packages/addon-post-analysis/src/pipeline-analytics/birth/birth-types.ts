@@ -2,6 +2,7 @@
  * The birth path's named types: what each piece of `birth/` reads from the
  * addon, and what the frame path hands it (Plan B, extraction 5).
  */
+import type { DiscardedTrackRecorder } from './discarded-track-recorder.js'
 import type {
   AddonContext,
   DetectionSource,
@@ -117,4 +118,6 @@ export interface BirthVerdictDeps {
   readonly birthLedger: () => BirthLedger
   readonly offerDebugCrop: (input: DebugCropCaptureInput) => void
   readonly clearLiveTrackState: (deviceId: number, trackId: string) => void
+  /** Keeps a retracted birth for review (planning#1377). */
+  readonly discardedRecorder: () => DiscardedTrackRecorder
 }

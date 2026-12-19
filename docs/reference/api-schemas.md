@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1508 shared schemas.**
+**1511 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -2220,6 +2220,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `tagIds?`: `string[]`
 - `disabled`: `boolean`
 - `parentDeviceId`: `number \| null`
+- `groupParentId?`: `number \| null`
 - `role?`: `string \| null`
 - `online`: `boolean`
 - `lastSeenAt?`: `number`
@@ -2493,6 +2494,67 @@ Enum: `"request-census"`
 - `armedUntilMs`: `number`
 - `remainingMs`: `number`
 - `persisted`: `boolean`
+
+### `DiscardedTrackSchema`
+
+- `trackId`: `string`
+- `deviceId`: `number`
+- `className`: `string`
+- `label?`: `string`
+- `labelScore?`: `number`
+- `labelMeta?`: `LabelAttributionSchema`
+- `subLabel?`: `string`
+- `subLabelScore?`: `number`
+- `subLabelMeta?`: `LabelAttributionSchema`
+- `producingDeviceName?`: `string`
+- `source?`: `TrackSourceSchema`
+- `firstSeen`: `number`
+- `lastSeen`: `number`
+- `positions`: `({ x: number; y: number; timestamp: number; bbox: BoundingBoxSchema; source?: "frame" \| "recovery"; score?: number })[]`
+- `snapshots`: `({ timestamp: number; position: { x: number; y: number; timestamp: number; bbox: BoundingBoxSchema; source?: "frame" \| "recovery"; score?: number }; mediaId: number })[]`
+- `zonesVisited`: `string[]`
+- `zoneNames?`: `string[]`
+- `classes?`: `string[]`
+- `totalDistance`: `number`
+- `state`: `TrackStateSchema`
+- `active`: `boolean`
+- `importance?`: `number`
+- `bestEventId?`: `string`
+- `importanceReason?`: `string`
+- `audioLabels?`: `({ label: string; peakScore: number; count: number; firstAt: number; lastAt: number })[]`
+- `envelope?`: `TrackEnvelopeSchema`
+- `hasFace?`: `boolean`
+- `hasEmbeddedFace?`: `boolean`
+- `hasRider?`: `boolean`
+- `previewMissReason?`: `string`
+- `modelId?`: `string`
+- `openedPlacement?`: `TrackPlacementSchema`
+- `closedPlacement?`: `TrackPlacementSchema`
+- `frameWidth?`: `number`
+- `frameHeight?`: `number`
+- `markForTrain?`: `boolean`
+- `debug?`: `boolean`
+- `debugNote?`: `string`
+- `favourited?`: `boolean`
+- `retrainStatus?`: `RetrainStatusSchema`
+- `discard`: `DiscardInfoSchema`
+
+### `DiscardInfoSchema`
+
+- `reason`: `string`
+- `bestScore?`: `number`
+- `appliedMinConfidence?`: `number`
+- `decidedAt`: `number`
+- `detectorModelId?`: `string`
+- `notified`: `boolean`
+- `collapsedCount`: `number`
+- `cell`: `string`
+- `label?`: `DiscardLabelSchema`
+- `labelledAt?`: `number`
+
+### `DiscardLabelSchema`
+
+Enum: `"was-real" \| "correct-discard"`
 
 ### `DiscoveredChildStatusSchema`
 

@@ -91,6 +91,12 @@ export class BirthVerdict {
     // The verdict is in, so the pixels that produced it are dead weight. The
     // reserve is small and per camera precisely so a slot is worth freeing
     // the instant it stops being evidence (D379).
+    // A discarded track keeps the pixels the gate judged (planning#1377), so a
+    // SUPPRESSED birth's evidence is read BEFORE the slot is freed below. The
+    // judged crop is the fallback when no evidence was carried.
+    const judgedEvidence = outcome.confirmed.has(id)
+      ? null
+      : (this.frameState.birthEvidence.get(key, id, gateNowMs) ?? run.crops.get(id) ?? null)
     this.frameState.birthEvidence.resolve(key, id)
 
     // Confirmation gate verdict — a suppressed birth is a rejected false
@@ -238,6 +244,9 @@ export class BirthVerdict {
         return false
       }
       this.frameState.suppressedBirths.reject(key, id)
+      // The record as it stood, read BEFORE `dropActive` removes it: a
+      // discarded track is that very record plus the verdict (planning#1377).
+      const retracted = this.trackStore?.getActiveByTrack(id) ?? null
       // Review H3: a refused birth never becomes a link end in L2.
       processor.markSuppressed(id)
       this.trackStore?.dropActive(id)
@@ -252,6 +261,26 @@ export class BirthVerdict {
       // The line names WHY and on WHAT (D922): a retraction is a discarded
       // birth, and a branch that discards work says so on the record.
       const suppression = run.decisions.get(id)
+      if (retracted !== null && suppression !== undefined) {
+        // Off the frame path: the recorder decides, stores and logs later.
+        this.deps.discardedRecorder().offer({
+          deviceId,
+          track: retracted,
+          box: { x: t.bbox.x, y: t.bbox.y, w: t.bbox.w, h: t.bbox.h },
+          frameWidth: result.frameWidth,
+          frameHeight: result.frameHeight,
+          reason: suppression.reason,
+          ...(suppression.bestScore !== undefined ? { bestScore: suppression.bestScore } : {}),
+          ...(suppression.appliedMinConfidence !== undefined
+            ? { appliedMinConfidence: suppression.appliedMinConfidence }
+            : {}),
+          ...(sessionDetector?.modelId !== undefined
+            ? { detectorModelId: sessionDetector.modelId }
+            : {}),
+          decidedAtMs: gateNowMs,
+          keyFrame: judgedEvidence,
+        })
+      }
       log.info('birth suppressed — track record retracted', {
         tags: { deviceId },
         meta: {

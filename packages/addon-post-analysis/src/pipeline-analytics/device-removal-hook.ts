@@ -44,6 +44,10 @@ export interface AnalyticsRemovalDeps {
    * store; throws when a collection could not be cleaned.
    */
   readonly removeNotificationRows: (deviceId: number) => Promise<Record<string, number>>
+  /** The camera's discarded tracks and their media (planning#1377). Returns the rows removed. */
+  readonly removeDiscardedTracks: (deviceId: number) => Promise<number>
+  /** Devices holding discarded tracks, with the row count. */
+  readonly discardedTrackCounts: () => Promise<ReadonlyMap<number, number>>
   /** The notification centre's per-device rows, per store. */
   readonly listNotificationData: () => Promise<readonly DeviceDataEntry[]>
   /**
@@ -67,6 +71,7 @@ export function createAnalyticsRemovalHook(deps: AnalyticsRemovalDeps): IDeviceR
       const tracks = await deps.wipeAllAnalytics({ deviceId })
       const sensor = await deps.evictSensorEvents(deviceId, Number.MAX_SAFE_INTEGER)
       const notification = await deps.removeNotificationRows(deviceId)
+      const discarded = await deps.removeDiscardedTracks(deviceId)
       const counts = {
         ...notification,
         events: events.motion + events.object + events.audio,
@@ -77,6 +82,7 @@ export function createAnalyticsRemovalHook(deps: AnalyticsRemovalDeps): IDeviceR
         plates: tracks.plates,
         embeddings: tracks.embeddings,
         'sensor-events': sensor,
+        'discarded-tracks': discarded,
       }
       const total = Object.values(counts).reduce((sum, n) => sum + n, 0)
       if (total > 0) {
@@ -133,6 +139,11 @@ export function createAnalyticsRemovalHook(deps: AnalyticsRemovalDeps): IDeviceR
       for (const deviceId of await deps.trackDeviceIds()) {
         if (Number.isInteger(deviceId) && deviceId > 0) {
           out.push({ store: 'tracks', deviceId, count: 1 })
+        }
+      }
+      for (const [deviceId, count] of await deps.discardedTrackCounts()) {
+        if (count > 0 && Number.isInteger(deviceId) && deviceId > 0) {
+          out.push({ store: 'discarded-tracks', deviceId, count })
         }
       }
       for (const entry of await deps.listNotificationData()) {

@@ -145,6 +145,8 @@
   "generalSections.s_retention.retentionMode.o_custom.label": "Finestra personalizzata",
   "generalSections.s_retention.trackRetentionDays.label": "Finestra",
   "generalSections.s_retention.trackRetentionDays.description": "Per quanto tempo viene conservata la cronologia delle analisi di questa telecamera in modalità Personalizzata — e il limite in modalità Segui quando la telecamera non ha alcun filmato. 0 = conserva per sempre, il che DISATTIVA del tutto la conservazione per questa telecamera (inclusi gli eventi di movimento e audio, che crescono di migliaia di righe al giorno).",
+  "generalSections.s_retention.discardedRetentionDays.label": "Tracce scartate",
+  "generalSections.s_retention.discardedRetentionDays.description": "Per quanto tempo si conserva una traccia ritirata tenuta per revisione. Una traccia scartata per cui l'operatore è stato notificato, o etichettata come reale, segue invece la finestra qui sopra. 0 = conserva per sempre.",
   "generalSections.s_prune-windows.title": "Che cos'altro viene conservato, e per quanto",
   "generalSections.s_prune-windows.description": "Questi valori valgono per TUTTO il cluster e sono indipendenti dalla finestra per telecamera qui sopra: cronologia delle notifiche, timelapse renderizzati, lo scaffale sfogliabile degli artefatti e i mosaici dei riepiloghi di una regola. 0 = conserva per sempre, tranne la finestra dei timelapse, che ha un minimo di 1 giorno perché il motore di esportazione non può tenere un file a tempo indeterminato. Lo scaffale degli artefatti è limitato SOLO da questa finestra — dietro non c'è alcun limite di righe o di byte, e nient'altro ripulisce quel disco.",
   "generalSections.s_prune-windows.outboxDays.label": "Cronologia delle notifiche",

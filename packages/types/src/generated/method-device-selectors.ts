@@ -6,7 +6,7 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 733 methods carry a device reference, of which
+ * Coverage: 738 methods carry a device reference, of which
  * 261 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
@@ -467,6 +467,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'pipelineAnalytics.getAudioEvents': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.getDeviceLiveContribution': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.getDeviceSettingsContribution': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'pipelineAnalytics.getDiscardedTrack': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.getEventDensity': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.getEventDensityBatch': [{ name: "deviceIds", form: "array", optional: false }] as const,
   'pipelineAnalytics.getEventMedia': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -481,12 +482,16 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'pipelineAnalytics.getTrackMedia': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.getTrainingExportSummary': [{ name: "deviceIds", form: "array", optional: true }] as const,
   'pipelineAnalytics.getTrainingExportUrl': [{ name: "deviceIds", form: "array", optional: true }] as const,
+  'pipelineAnalytics.labelDiscardedTrack': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.listArchivedDebugNotes': [{ name: "deviceId", form: "single", optional: true }] as const,
   'pipelineAnalytics.listBirthDecisions': [{ name: "deviceId", form: "single", optional: true }] as const,
+  'pipelineAnalytics.listDiscardedTrackMedia': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'pipelineAnalytics.listDiscardedTracks': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.listEventKinds': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.listEventKindsBatch': [{ name: "deviceIds", form: "array", optional: false }] as const,
   'pipelineAnalytics.listEventMedia': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.listOpsLog': [{ name: "deviceId", form: "single", optional: true }] as const,
+  'pipelineAnalytics.listRecentDiscardedTracks': [{ name: "deviceIds", form: "array", optional: false }] as const,
   'pipelineAnalytics.listRecentTracks': [{ name: "deviceIds", form: "array", optional: false }] as const,
   'pipelineAnalytics.listRetrainCorpusPage': [{ name: "deviceIds", form: "array", optional: true }] as const,
   'pipelineAnalytics.listRetrainStaging': [{ name: "deviceIds", form: "array", optional: true }] as const,

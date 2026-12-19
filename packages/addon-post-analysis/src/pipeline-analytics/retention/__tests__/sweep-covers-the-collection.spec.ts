@@ -29,6 +29,7 @@ import { describe, expect, it } from 'vitest'
 import { makeLogRecorder } from '../../__tests__/test-helpers.js'
 import {
   MEDIA_COLLECTION,
+  isWriterBoundedOwnerKind,
   OWNER_KINDS,
   RETIRED_OWNER_KINDS,
   SUMMARY_MOSAIC_OWNER_KIND,
@@ -193,7 +194,7 @@ describe("the retired 'event' owner kind", () => {
 describe('the walk is sharded by owner kind', () => {
   it('every owner kind that CAN orphan has its own shard, and the exempt ones are not walked', () => {
     for (const kind of OWNER_KINDS) {
-      const exempt = RETENTION_EXEMPT_OWNER_KINDS.has(kind) || kind === SUMMARY_MOSAIC_OWNER_KIND
+      const exempt = RETENTION_EXEMPT_OWNER_KINDS.has(kind) || isWriterBoundedOwnerKind(kind)
       expect(MEDIA_AUDIT_SHARD_KINDS.includes(kind)).toBe(!exempt)
     }
     for (const kind of RETIRED_OWNER_KINDS) expect(MEDIA_AUDIT_SHARD_KINDS).toContain(kind)

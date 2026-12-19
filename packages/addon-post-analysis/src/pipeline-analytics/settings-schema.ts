@@ -20,7 +20,10 @@ import {
   SUGGESTION_BAND_FACTOR,
 } from './face-settings.js'
 import { PACKAGE_DROP_DEFAULTS } from './package-settings.js'
-import { TRACK_RETENTION_DEFAULT_DAYS } from './retention-policy.js'
+import {
+  DISCARDED_RETENTION_DEFAULT_DAYS,
+  TRACK_RETENTION_DEFAULT_DAYS,
+} from './retention-policy.js'
 import { buildDetectionSettingsSections } from './settings-schema-sections.js'
 
 /** Cluster setting key (in the centralized addon store) selecting the SINGLE
@@ -598,6 +601,21 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           max: 365,
           step: 1,
           default: TRACK_RETENTION_DEFAULT_DAYS,
+          unit: 'days',
+        },
+        {
+          type: 'number',
+          key: 'discardedRetentionDays',
+          label: 'Discarded tracks',
+          labelKey: 'post-analysis:generalSections.s_retention.discardedRetentionDays.label',
+          description:
+            'How long a retracted track kept for review is held. A discarded track an operator was notified about, or one labelled as real, follows the Window above instead. 0 = keep forever.',
+          descriptionKey:
+            'post-analysis:generalSections.s_retention.discardedRetentionDays.description',
+          min: 0,
+          max: 365,
+          step: 1,
+          default: DISCARDED_RETENTION_DEFAULT_DAYS,
           unit: 'days',
         },
       ],

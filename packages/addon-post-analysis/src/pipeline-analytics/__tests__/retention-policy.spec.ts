@@ -25,8 +25,12 @@ const DAY = 24 * 60 * 60 * 1000
 const NOW = 200 * DAY
 
 describe('the operator-visible retention surface', () => {
-  it('is exactly the two keys one policy needs — a mode and a window', () => {
-    expect([...RETENTION_SETTING_KEYS]).toEqual(['retentionMode', 'trackRetentionDays'])
+  it('is exactly the keys one policy needs — a mode, a window and the discarded window', () => {
+    expect([...RETENTION_SETTING_KEYS]).toEqual([
+      'retentionMode',
+      'trackRetentionDays',
+      'discardedRetentionDays',
+    ])
   })
 
   it('the declared key list IS the schema — neither can grow without the other', () => {
@@ -44,7 +48,11 @@ describe('the operator-visible retention surface', () => {
       retentionMotionDays: 14,
       retentionAudioDays: 7,
     })
-    expect(Object.keys(s).toSorted()).toEqual(['retentionMode', 'trackRetentionDays'])
+    expect(Object.keys(s).toSorted()).toEqual([
+      'discardedRetentionDays',
+      'retentionMode',
+      'trackRetentionDays',
+    ])
   })
 })
 
@@ -124,5 +132,28 @@ describe('resolveRetentionCutoffs — ONE cutoff', () => {
   it('follow mode with no footage AND a 0 window is off too — the fallback is honest', () => {
     const s = resolveRetentionSettings({ trackRetentionDays: 0 })
     expect(resolveRetentionCutoffs(s, NOW, null).cutoffMs).toBeNull()
+  })
+})
+
+describe('discardedRetentionDays (planning#1377)', () => {
+  it('defaults to 7 days and resolves to its own cutoff, independent of the track window', () => {
+    const settings = resolveRetentionSettings({ trackRetentionDays: 30 })
+    expect(settings.discardedRetentionDays).toBe(7)
+    const cutoffs = resolveRetentionCutoffs(settings, NOW, null)
+    expect(cutoffs.cutoffMs).toBe(NOW - 30 * DAY)
+    expect(cutoffs.discardedCutoffMs).toBe(NOW - 7 * DAY)
+  })
+
+  it('0 keeps discarded tracks forever without touching the track window', () => {
+    const settings = resolveRetentionSettings({ discardedRetentionDays: 0, trackRetentionDays: 3 })
+    const cutoffs = resolveRetentionCutoffs(settings, NOW, null)
+    expect(cutoffs.discardedCutoffMs).toBeNull()
+    expect(cutoffs.cutoffMs).toBe(NOW - 3 * DAY)
+  })
+
+  it('a bad value falls back to the default and keeps the other fields', () => {
+    const settings = resolveRetentionSettings({ discardedRetentionDays: -1, trackRetentionDays: 9 })
+    expect(settings.discardedRetentionDays).toBe(7)
+    expect(settings.trackRetentionDays).toBe(9)
   })
 })

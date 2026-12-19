@@ -57,6 +57,11 @@ import type {
   PipelineAnalyticsTrackLifecyclePayload,
   PipelineAudioInferenceResultPayload,
   ProviderRegistration,
+  DiscardedTrack,
+  DiscardLabel,
+  ListDiscardedTracksInput,
+  RecentDiscardedTracksPage,
+  RecentDiscardedTracksQuery,
   RecentTracksPage,
   RecordsAccess,
   RetrainAnnotation,
@@ -1134,6 +1139,9 @@ import { BirthCandidates } from './birth/birth-candidates.js'
 import { BirthGate } from './birth/birth-gate.js'
 import { BirthLedger } from './birth/birth-ledger.js'
 import { BirthVerdict } from './birth/birth-verdict.js'
+import { DiscardedTrackRecorder } from './birth/discarded-track-recorder.js'
+import { DiscardedTrackFacade } from './discarded-track-facade.js'
+import { DiscardedTrackStore } from './store/discarded-track-store.js'
 import { buildRuleAiActions } from './boot/ai-actions-wiring.js'
 import type {
   AnalyticsApi,
@@ -1165,6 +1173,7 @@ import { SemanticBestShot } from './media/semantic-best-shot.js'
 import { SnapshotTargetPlanner } from './media/snapshot-targets.js'
 import {
   GALLERY_MEDIA_LOCATION,
+  DISCARDED_TRACK_OWNER_KIND,
   GALLERY_TENANT_SUBPATH,
   isMediaOwnerKind,
   MEDIA_COLLECTION,
@@ -1606,6 +1615,8 @@ export default class PipelineAnalyticsAddon
   private debugNoteArchive: DebugNoteArchiveStore | null = null
   /** The durable birth-decision ledger (D409) — measurement, never a gate. */
   private birthDecisionLedger: BirthDecisionLedgerStore | null = null
+  /** Retracted births kept for review (planning#1377) — null until onInitialize. */
+  private discardedTrackStore: DiscardedTrackStore | null = null
   /** Ground-truth marks for the tracking bench (D681) — hub only, like the
    *  debug-note archive above. */
   private trackRelations: TrackRelationsStore | null = null
@@ -3548,6 +3559,9 @@ export default class PipelineAnalyticsAddon
       logger: logger.child('birth-decision-ledger'),
       birthLedger: wireBirthDecisionLedger(ledgerWiring),
     })
+
+    // Discarded tracks (planning#1377): a retracted birth kept for review.
+    this.discardedTrackStore = DiscardedTrackStore.of(this.requireRecords())
 
     // Ground-truth marks for the tracking bench (D681) — track relations and
     // purity, kept as provenance past track retention. Hub only, like the
@@ -6477,6 +6491,9 @@ export default class PipelineAnalyticsAddon
       trackDeviceIds: async () => (await this.trackStore?.listDeviceIds()) ?? [],
       removeNotificationRows: async (deviceId) =>
         (await this.notificationCenter?.removeDeviceData(deviceId)) ?? {},
+      removeDiscardedTracks: (deviceId) => this.removeDiscardedTracksOf(deviceId),
+      discardedTrackCounts: async () =>
+        (await this.discardedTrackStore?.countByDevice()) ?? new Map(),
       listNotificationData: async () => (await this.notificationCenter?.listDeviceData()) ?? [],
       describeNotificationUse: async (deviceId) => {
         const center = this.notificationCenter
@@ -6497,6 +6514,15 @@ export default class PipelineAnalyticsAddon
   }
 
   private removalHookImpl: IDeviceRemovalHookProvider | null = null
+
+  /** A removed camera's discarded tracks and their pictures, together. */
+  private async removeDiscardedTracksOf(deviceId: number): Promise<number> {
+    const removed = (await this.discardedTrackStore?.removeDevice(deviceId)) ?? []
+    if (removed.length > 0) {
+      await this.mediaStore?.deleteForOwner(DISCARDED_TRACK_OWNER_KIND, removed)
+    }
+    return removed.length
+  }
 
   /** The `node-removal-hook` provider of the notification centre (#265). */
   private get nodeRemovalHook(): INodeRemovalHookProvider {
@@ -8821,6 +8847,33 @@ export default class PipelineAnalyticsAddon
     return this.birthCandidatesInstance
   }
 
+  private discardedRecorderInstance: DiscardedTrackRecorder | null = null
+
+  private get discardedRecorder(): DiscardedTrackRecorder {
+    this.discardedRecorderInstance ??= new DiscardedTrackRecorder({
+      store: () => this.discardedTrackStore,
+      mediaStore: () => this.mediaStore,
+      // Fails to `true` inside the outbox: over-keeps, never deletes (D49).
+      wasNotified: async (deviceId, trackId) =>
+        (await this.notificationCenter?.holdsDeliveredNotification(deviceId, trackId)) === true,
+      logger: this.ctx.logger,
+    })
+    return this.discardedRecorderInstance
+  }
+
+  private discardedFacadeInstance: DiscardedTrackFacade | null = null
+
+  private get discardedFacade(): DiscardedTrackFacade {
+    this.discardedFacadeInstance ??= new DiscardedTrackFacade({
+      store: () => this.discardedTrackStore,
+      mediaStore: () => this.mediaStore,
+      eventMediaPathPrefix: () => this.eventMediaPathPrefix(),
+      zoneCatalogue: () => this.zoneCatalogue,
+      now: () => Date.now(),
+    })
+    return this.discardedFacadeInstance
+  }
+
   private get birthVerdict(): BirthVerdict {
     this.birthVerdictInstance ??= new BirthVerdict({
       frameState: this.frameState,
@@ -8829,6 +8882,7 @@ export default class PipelineAnalyticsAddon
       birthLedger: () => this.birthLedger,
       offerDebugCrop: (input) => this.offerDebugCrop(input),
       clearLiveTrackState: (deviceId, trackId) => this.clearLiveTrackState(deviceId, trackId),
+      discardedRecorder: () => this.discardedRecorder,
     })
     return this.birthVerdictInstance
   }
@@ -10130,6 +10184,7 @@ export default class PipelineAnalyticsAddon
       trackStore: () => this.trackStore,
       eventStore: () => this.eventStore,
       mediaStore: () => this.mediaStore,
+      discardedTrackStore: () => this.discardedTrackStore,
       sensorEventStore: () => this.sensorEventStore,
       faceStore: () => this.faceStore,
       plateStore: () => this.plateStore,
@@ -11365,6 +11420,38 @@ export default class PipelineAnalyticsAddon
     excludeSources?: readonly TrackSource[]
   }): Promise<RecentTracksPage> {
     return this.queryFacade.listRecentTracks(input)
+  }
+
+  async listDiscardedTracks(input: ListDiscardedTracksInput): Promise<readonly DiscardedTrack[]> {
+    return this.discardedFacade.listDiscardedTracks(input)
+  }
+
+  async listRecentDiscardedTracks(
+    input: RecentDiscardedTracksQuery,
+  ): Promise<RecentDiscardedTracksPage> {
+    return this.discardedFacade.listRecentDiscardedTracks(input)
+  }
+
+  async getDiscardedTrack(input: {
+    deviceId: number
+    trackId: string
+  }): Promise<DiscardedTrack | null> {
+    return this.discardedFacade.getDiscardedTrack(input)
+  }
+
+  async listDiscardedTrackMedia(input: {
+    trackId: string
+    deviceId: number
+  }): Promise<readonly MediaFileInfo[]> {
+    return this.discardedFacade.listDiscardedTrackMedia(input)
+  }
+
+  async labelDiscardedTrack(input: {
+    deviceId: number
+    trackId: string
+    label: DiscardLabel | null
+  }): Promise<DiscardedTrack | null> {
+    return this.discardedFacade.labelDiscardedTrack(input)
   }
 
   /**

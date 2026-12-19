@@ -72,6 +72,7 @@ export const FOOTAGE_FLOOR_RETRY_MS = 60_000
  *  retention OFF for this pass — nothing is deleted on a guess. */
 export const UNREADABLE_FLOOR_CUTOFFS: DeviceRetentionCutoffs = {
   cutoffMs: null,
+  discardedCutoffMs: null,
   effectiveMode: 'follow-recordings',
   floorUnreadable: true,
 }

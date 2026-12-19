@@ -41,6 +41,8 @@ function hook(overrides: Partial<Parameters<typeof createAnalyticsRemovalHook>[0
     eventCountsByDevice: async () => new Map([[4483, 8]]),
     trackDeviceIds: async () => [4483, 12],
     removeNotificationRows: async () => ({ 'nc-liveness': 1, 'nc-device-alerts': 2 }),
+    removeDiscardedTracks: async () => 0,
+    discardedTrackCounts: async () => new Map(),
     listNotificationData: async () => [{ store: 'occupancy', deviceId: 4483, count: 3 }],
     describeNotificationUse: async () => [],
     repointNotificationUse: async () => [],

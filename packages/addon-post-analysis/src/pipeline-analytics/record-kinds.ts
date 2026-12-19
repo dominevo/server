@@ -9,7 +9,12 @@
  * (`pipeline-analytics`).
  */
 import { z } from 'zod'
-import { defineRecordKinds, RECORD_MAX_DATA_BYTES, SceneMonitorSchema } from '@dominevo/types'
+import {
+  DiscardedTrackSchema,
+  defineRecordKinds,
+  RECORD_MAX_DATA_BYTES,
+  SceneMonitorSchema,
+} from '@dominevo/types'
 import { DurableLedgerBodySchema } from '../durable/durable-record-body.js'
 import {
   AudioEventBodySchema,
@@ -400,6 +405,25 @@ export const pipelineAnalyticsRecordKinds = defineRecordKinds({
     ],
     retention: {
       none: 'row-count ceiling MAX_BIRTH_DECISION_RECORDS in application code',
+    },
+  },
+  // A track the birth gate retracted and the reduction kept (planning#1377). The
+  // body is a full `Track` plus `discard`, so the read API returns the TrackSchema
+  // fields unchanged. `at` is the record's `lastSeen`.
+  'discarded-tracks': {
+    schema: DiscardedTrackSchema,
+    class: 'ledger',
+    database: 'events',
+    writeTrigger:
+      'one row per kept suppression, collapsed on (device, class, 8x8 cell) within 10 min; written off the frame path',
+    device: 'required',
+    at: 'required',
+    // `deviceId` indexed so the per-camera census can group on it.
+    indexes: [{ name: 'device', fields: ['deviceId'] }],
+    // Rows AND media leave together through the device-removal hook, which
+    // knows the media owner ids; an engine-side delete would orphan the pictures.
+    retention: {
+      none: 'swept by DiscardedTrackStore: notified and was-real rows on trackRetentionDays, the rest on discardedRetentionDays, plus a per-camera cap',
     },
   },
   'debug-note-archive': {

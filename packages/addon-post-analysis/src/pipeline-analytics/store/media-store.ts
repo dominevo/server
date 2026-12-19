@@ -84,6 +84,9 @@ export interface MediaReclaimCandidate {
  *  `fullFrameBoxed` (boxed). */
 export type MediaKind = MediaFileKind
 
+/** The owner kind of a discarded track's media. */
+export const DISCARDED_TRACK_OWNER_KIND = 'discarded-track'
+
 /**
  * `scene` is its own owner kind rather than borrowing `event`.
  *
@@ -118,6 +121,10 @@ export const OWNER_KINDS = [
   // A notification summary MOSAIC (D480). See `SUMMARY_MOSAIC_OWNER_KIND` for
   // why it is a kind of its own and not a borrowed one.
   'mosaic',
+  // A track the birth gate retracted and the reduction kept (planning#1377): its
+  // `keyFrame` / `keyFrameSmall` are owned by the DISCARDED record, never by a
+  // track, so they leave with it (`DiscardedTrackStore` sweep and device removal).
+  DISCARDED_TRACK_OWNER_KIND,
 ] as const
 
 export type OwnerKind = (typeof OWNER_KINDS)[number]
@@ -157,7 +164,12 @@ export const SUMMARY_MOSAIC_OWNER_KIND = 'mosaic'
  * `writer-bounded` (this — counted, never probed, never deleted), and
  * `unresolvable` (the row does not say who owns it).
  */
-const WRITER_BOUNDED_OWNER_KINDS: readonly OwnerKind[] = [SUMMARY_MOSAIC_OWNER_KIND]
+const WRITER_BOUNDED_OWNER_KINDS: readonly OwnerKind[] = [
+  SUMMARY_MOSAIC_OWNER_KIND,
+  // The discarded store sweeps its own rows and deletes the media in the same
+  // pass; the audit has no table to probe for them and never condemns them.
+  DISCARDED_TRACK_OWNER_KIND,
+]
 
 /** Is this an owner kind whose writer bounds it? See {@link WRITER_BOUNDED_OWNER_KINDS}. */
 export function isWriterBoundedOwnerKind(value: OwnerKind): boolean {

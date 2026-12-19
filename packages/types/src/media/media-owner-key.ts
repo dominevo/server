@@ -76,6 +76,9 @@ export const MEDIA_OWNER_TYPES = [
   // writer bounds how many a rule keeps, so the key names a real owner instead
   // of a synthetic `summary-<ruleId>-<windowEndMs>` in a table's namespace.
   'mosaic',
+  // A track the birth gate retracted and the reduction kept (planning#1377).
+  // Its media leaves with the discarded record, on the discarded retention.
+  'discarded-track',
 ] as const
 
 export type MediaOwnerType = (typeof MEDIA_OWNER_TYPES)[number]

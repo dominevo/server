@@ -223,6 +223,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A remote-backed media player with a layout link but no command map now publishes its media-player state, so its page no longer goes blank
 - Walkie-talkie between household devices: the app can talk to a device or a notification group through the hub (live audio, a push wakes the receivers, a per-device do-not-disturb), on a new walkie data plane of the personal devices builtin
 - The Customize power proposal for a media player reads the plug's history as an on/off load: the device type now reaches the algorithm, so the threshold sits mid-gap between standby and on, with a one-report start hold
+- A share link on events now serves the discarded-track reads for its cameras.
 
 ### Removed
 

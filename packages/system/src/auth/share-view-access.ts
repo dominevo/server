@@ -155,6 +155,7 @@ const EVENTS_VIEW_OPEN_METHODS: ReadonlySet<string> = new Set([
  */
 const EVENTS_VIEW_DEVICE_ARRAY_METHODS: ReadonlySet<string> = new Set([
   'pipelineAnalytics.listRecentTracks',
+  'pipelineAnalytics.listRecentDiscardedTracks',
   'pipelineAnalytics.listEventKindsBatch',
 ])
 
@@ -185,7 +186,9 @@ const EVENTS_VIEW_OPTIONAL_DEVICE_METHODS: ReadonlySet<string> = new Set([
  */
 const EVENTS_VIEW_REQUIRED_DEVICE_METHODS: ReadonlySet<string> = new Set([
   'pipelineAnalytics.getTrack',
+  'pipelineAnalytics.getDiscardedTrack',
   'pipelineAnalytics.listTrackMedia',
+  'pipelineAnalytics.listDiscardedTrackMedia',
 ])
 
 /** Pull a `deviceIds` array off a raw tRPC input. Null when absent/malformed. */
@@ -435,6 +438,7 @@ export function projectShareScopeRows(data: unknown, scope: ShareViewGrant): unk
  *  in the other is visible in a single file. */
 export const SHARE_SCOPE_PROJECTED_METHODS: ReadonlySet<string> = new Set([
   'pipelineAnalytics.listRecentTracks',
+  'pipelineAnalytics.listRecentDiscardedTracks',
   'pipelineAnalytics.listEventKindsBatch',
   'pipelineAnalytics.searchObjectEvents',
 ])

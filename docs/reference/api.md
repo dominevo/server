@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**252 capabilities · 1860 methods.**
+**252 capabilities · 1865 methods.**
 
 ## Method index
 
@@ -1151,6 +1151,11 @@
 | `pipelineAnalytics.getTrack` | query | protected | pipeline-analytics |
 | `pipelineAnalytics.listTracks` | query | protected | pipeline-analytics |
 | `pipelineAnalytics.listRecentTracks` | query | protected | pipeline-analytics |
+| `pipelineAnalytics.listDiscardedTracks` | query | protected | pipeline-analytics |
+| `pipelineAnalytics.listRecentDiscardedTracks` | query | protected | pipeline-analytics |
+| `pipelineAnalytics.getDiscardedTrack` | query | protected | pipeline-analytics |
+| `pipelineAnalytics.listDiscardedTrackMedia` | query | protected | pipeline-analytics |
+| `pipelineAnalytics.labelDiscardedTrack` | mutation | admin | pipeline-analytics |
 | `pipelineAnalytics.clearTracks` | mutation | admin | pipeline-analytics |
 | `pipelineAnalytics.getMotionEvents` | query | protected | pipeline-analytics |
 | `pipelineAnalytics.getObjectEvents` | query | protected | pipeline-analytics |
@@ -2919,7 +2924,7 @@
 
 ### `device-manager` → `deviceManager.*`
 
-- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:659`
+- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:667`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceManagerProvider`
@@ -4810,7 +4815,7 @@
 
 ### `pipeline-analytics` → `pipelineAnalytics.*`
 
-- **Source:** `packages/types/src/capabilities/pipeline-analytics.cap.ts:2762`
+- **Source:** `packages/types/src/capabilities/pipeline-analytics.cap.ts:2859`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped` · deviceTypes: `camera`
 - **Archetypes:** exposesDeviceSettings · wrapper(defaultActive)
 - **Provider interface:** `IPipelineAnalyticsProvider`
@@ -4825,6 +4830,11 @@
 | getTrack | `pipelineAnalytics.getTrack` | query | protected | `{ deviceId: number; trackId: string }` | `TrackSchema \| null` |
 | listTracks | `pipelineAnalytics.listTracks` | query | protected | `{ deviceId: number; since?: number; until?: number; limit?: number; zone?: TrackZoneFilterSchema; projection?: TrackProjectionSchema; includeStationary?: boolean; classes?: string[]; excludeSources?: TrackSourceSchema[] }` | `TrackSchema[]` |
 | listRecentTracks | `pipelineAnalytics.listRecentTracks` | query | protected | `RecentTracksQueryInput` | `RecentTracksPageSchema` |
+| listDiscardedTracks | `pipelineAnalytics.listDiscardedTracks` | query | protected | `{ deviceId: number; since?: number; until?: number; limit?: number; zone?: TrackZoneFilterSchema; projection?: TrackProjectionSchema; includeStationary?: boolean; classes?: string[]; excludeSources?: TrackSourceSchema[]; notifiedOnly?: boolean }` | `DiscardedTrackSchema[]` |
+| listRecentDiscardedTracks | `pipelineAnalytics.listRecentDiscardedTracks` | query | protected | `{ deviceIds: number[]; since?: number; until?: number; limit?: number = 200; cursor?: string; projection?: TrackProjectionSchema; includeStationary?: boolean; classes?: string[]; excludeSources?: TrackSourceSchema[]; notifiedOnly?: boolean }` | `{ tracks: DiscardedTrackSchema[]; nextCursor: string \| null }` |
+| getDiscardedTrack | `pipelineAnalytics.getDiscardedTrack` | query | protected | `{ deviceId: number; trackId: string }` | `DiscardedTrackSchema \| null` |
+| listDiscardedTrackMedia | `pipelineAnalytics.listDiscardedTrackMedia` | query | protected | `{ trackId: string; deviceId: number }` | `MediaFileInfoSchema[]` |
+| labelDiscardedTrack | `pipelineAnalytics.labelDiscardedTrack` | mutation | admin | `{ deviceId: number; trackId: string; label: DiscardLabelSchema \| null }` | `DiscardedTrackSchema \| null` |
 | clearTracks | `pipelineAnalytics.clearTracks` | mutation | admin | `{ deviceId: number }` | `void` |
 | getMotionEvents | `pipelineAnalytics.getMotionEvents` | query | protected | `{ deviceId: number; since?: number; until?: number; limit?: number = 1000; projection?: "full" \| "slim" }` | `MotionEventSchema[]` |
 | getObjectEvents | `pipelineAnalytics.getObjectEvents` | query | protected | `{ deviceId: number; since?: number; until?: number; limit?: number = 1000; projection?: "full" \| "slim"; classFilter?: string }` | `ObjectEventSchema[]` |

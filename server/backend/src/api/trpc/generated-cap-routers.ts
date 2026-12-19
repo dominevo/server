@@ -13100,6 +13100,51 @@ export function createCapRouter_pipelineAnalytics(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listRecentTracks(methodInput as any)
       }),
+    listDiscardedTracks: protectedProcedure
+      .input(pipelineAnalyticsCapability.methods.listDiscardedTracks.input.loose())
+      .output(pipelineAnalyticsCapability.methods.listDiscardedTracks.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('pipeline-analytics', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listDiscardedTracks(methodInput as any)
+      }),
+    listRecentDiscardedTracks: protectedProcedure
+      .input(pipelineAnalyticsCapability.methods.listRecentDiscardedTracks.input.loose())
+      .output(pipelineAnalyticsCapability.methods.listRecentDiscardedTracks.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('pipeline-analytics', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listRecentDiscardedTracks(methodInput as any)
+      }),
+    getDiscardedTrack: protectedProcedure
+      .input(pipelineAnalyticsCapability.methods.getDiscardedTrack.input.loose())
+      .output(pipelineAnalyticsCapability.methods.getDiscardedTrack.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('pipeline-analytics', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getDiscardedTrack(methodInput as any)
+      }),
+    listDiscardedTrackMedia: protectedProcedure
+      .input(pipelineAnalyticsCapability.methods.listDiscardedTrackMedia.input.loose())
+      .output(pipelineAnalyticsCapability.methods.listDiscardedTrackMedia.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('pipeline-analytics', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listDiscardedTrackMedia(methodInput as any)
+      }),
+    labelDiscardedTrack: adminProcedure
+      .input(pipelineAnalyticsCapability.methods.labelDiscardedTrack.input.loose())
+      .output(pipelineAnalyticsCapability.methods.labelDiscardedTrack.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('pipeline-analytics', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.labelDiscardedTrack(methodInput as any)
+      }),
     clearTracks: adminProcedure
       .input(pipelineAnalyticsCapability.methods.clearTracks.input.loose())
       .output(pipelineAnalyticsCapability.methods.clearTracks.output)
