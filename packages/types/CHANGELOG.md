@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The client entry exports the widget design schemas and the widgets preference namespace.
+
 ### Changed
 
 - Watch sections list a container in place of its children and name its primary child

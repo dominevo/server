@@ -362,3 +362,26 @@ export type {
   TileText,
   TileValueActionId,
 } from './device/tile/index.js'
+export {
+  WIDGETS_PREFERENCE_NAMESPACE,
+  WIDGET_VALUE_BATCH_MAX,
+  WIDGET_FAMILIES,
+  WIDGET_TEMPLATES,
+  WIDGET_TAPS,
+  WidgetBindingSchema,
+  WidgetDesignListSchema,
+  WidgetDesignSchema,
+  WidgetFamilySchema,
+  WidgetRangeEndSchema,
+  WidgetTapSchema,
+  WidgetTemplateSchema,
+} from './schemas/widget-design.js'
+export type {
+  WidgetBinding,
+  WidgetDesign,
+  WidgetDesignList,
+  WidgetFamily,
+  WidgetRangeEnd,
+  WidgetTap,
+  WidgetTemplate,
+} from './schemas/widget-design.js'
