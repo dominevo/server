@@ -327,6 +327,7 @@ export class DeviceManagerAddon extends BaseAddon {
       waitDeviceProvider: (addonId, timeoutMs) => this.waitDeviceProvider(addonId, timeoutMs),
       requireDeviceProvider: (addonId) => this.requireDeviceProvider(addonId),
       requireDeviceAdoptionProvider: (addonId) => this.requireDeviceAdoptionProvider(addonId),
+      discoveryDeps: () => this.discoveryDeps(),
       adoptionJobs: this.adoptionJobsImpl,
       get adoptionAutopilot(): AdoptionAutopilot {
         return autopilot()

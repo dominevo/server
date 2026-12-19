@@ -225,6 +225,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The Customize power proposal for a media player reads the plug's history as an on/off load: the device type now reaches the algorithm, so the threshold sits mid-gap between standby and on, with a one-report start hold
 - A share link on events now serves the discarded-track reads for its cameras.
 - A customization of an existing device whose added capability gains a method in a release keeps planning; the new method is refused by name instead of taking the block offline
+- Device discovery on a provider whose discovery is driven by the network engine (Chromecast and similar) now finds its devices instead of answering an empty list, and a failed scan is reported
 
 ### Removed
 

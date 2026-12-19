@@ -29,6 +29,7 @@ import type { RoomStore } from './room-store.js'
 import type { BindingsDeps } from './device-bindings-store.js'
 import type { DeviceConfigReads } from './device-config-memo.js'
 import type { DeviceManagerSettings, DeviceMetaStore } from './device-meta-store.js'
+import type { DiscoveryOrchestratorDeps } from './discovery-orchestrator.js'
 import type { FieldClaimsIndex } from './field-claims-index.js'
 import type { OwnedCaps } from './field-ownership.js'
 import type { MigrationGuard } from './migrate-guard.js'
@@ -105,6 +106,8 @@ export interface ProviderHost {
   waitDeviceProvider(addonId: string, timeoutMs?: number): Promise<IDeviceProviderCap | null>
   /** Require a device-provider by addonId — throws if not found. */
   requireDeviceProvider(addonId: string): Promise<IDeviceProviderCap>
+  /** What network discovery needs: provider lookup, the engine, the owned-origin read (`discoverProviders`). */
+  discoveryDeps(): DiscoveryOrchestratorDeps
   /** Require a device-adoption provider by addonId — throws if not found. */
   requireDeviceAdoptionProvider(addonId: string): Promise<IDeviceAdoptionProvider>
   /** Background adoption jobs — the deadline-free form of `adoptionAdopt`. */

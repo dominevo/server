@@ -44,6 +44,7 @@ import {
 import { persistedOnlineFallback } from './device-online-fallback.js'
 import { secretConfigPathsField } from './secret-config-paths.js'
 import type { ProviderContext } from './device-provider-context.js'
+import { type DiscoveryOrchestratorDeps, discoverProviders } from './discovery-orchestrator.js'
 import type { DeviceRow } from './device-row-store.js'
 
 type IDeviceManagerProvider = InferProvider<typeof deviceManagerCapability>
@@ -1177,8 +1178,16 @@ export async function probeStreams(
 
 // ── Device-provider operations (routed via CapabilityRegistry) ───────
 
+/** What `discoverDevices` reads of the provider context: the provider and the discovery engine's deps. */
+export interface DiscoverDevicesContext {
+  readonly host: {
+    requireDeviceProvider(addonId: string): Promise<Pick<IDeviceProviderCap, 'supportsDiscovery'>>
+    discoveryDeps(): DiscoveryOrchestratorDeps
+  }
+}
+
 export async function discoverDevices(
-  pctx: ProviderContext,
+  pctx: DiscoverDevicesContext,
   input: Parameters<IDeviceManagerProvider['discoverDevices']>[0],
 ): ReturnType<IDeviceManagerProvider['discoverDevices']> {
   const dp = await pctx.host.requireDeviceProvider(input.addonId)
@@ -1192,7 +1201,16 @@ export async function discoverDevices(
     )
   }
 
-  const discovered = await dp.discoverDevices({})
+  // The orchestrator `discoverProvider` uses: a provider that declares discovery modes is scanned
+  // by the engine and its own `discoverDevices` has nothing to scan with (planning#1329).
+  const [outcome] = await discoverProviders(pctx.host.discoveryDeps(), {
+    addonIds: [input.addonId],
+  })
+  if (outcome === undefined) {
+    throw new Error(`discovery of "${input.addonId}" answered nothing`)
+  }
+  if (outcome.error !== null) throw new Error(outcome.error)
+  const discovered = outcome.candidates
   // Field-by-field so the wire shape is explicit — but every field a provider
   // sets must be listed. `alreadyOnboarded` was invisible to the operator for
   // exactly as long as this projection dropped it.
