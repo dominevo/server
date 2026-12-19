@@ -15,7 +15,7 @@
  */
 import type { FfmpegSpawnFn, SpawnedFfmpegProcess } from '@dominevo/types/node'
 import type { IScopedLogger } from '@dominevo/types'
-import { errMsg } from '@dominevo/types'
+import { errMsg, formatConsumerUserAgent } from '@dominevo/types'
 
 import { JpegFrameSplitter } from './jpeg-frame-splitter.js'
 import type { JpegFramePlane } from './jpeg-frame-plane.js'
@@ -63,6 +63,10 @@ export function buildJpegLiveArgs(args: {
     '200000',
     '-probesize',
     '65536',
+    // Before `-i`: the dial names itself, so the camera's client list shows the watch plane's one
+    // shared encoder instead of an unnamed ffmpeg. Still no viewer: the sessions are (planning#1332).
+    '-user_agent',
+    formatConsumerUserAgent({ kind: 'jpeg-watch', label: 'shared encoder' }),
     '-i',
     args.sourceUrl,
     '-an',

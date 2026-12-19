@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The watch live-image plane's shared encoder now names itself as a watch consumer in the stream broker widget, instead of showing as an unnamed client
+
 ## [0.1.28] - 2026-12-19
 
 ### Changed
