@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1859 method paths across 252 capabilities.
+ * Coverage: 1860 method paths across 252 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1669,6 +1669,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'streamBroker.listAllCameraStreams': { capName: "stream-broker", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'streamBroker.listAllProfileSlots': { capName: "stream-broker", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'streamBroker.listClients': { capName: "stream-broker", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'streamBroker.listDeviceConsumers': { capName: "stream-broker", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'streamBroker.listRecentWebrtcConnectFailures': { capName: "stream-broker", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'streamBroker.offerHlsRelay': { capName: "stream-broker", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'streamBroker.offerJpegRelay': { capName: "stream-broker", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,

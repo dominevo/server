@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1843 of 1859 methods.
+ * Coverage: 1844 of 1860 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -174,7 +174,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "calendarSource.listCalendars": "List the calendars this source provides.",
   "calendarSource.listEvents": "List events of this source's calendars in a time window.",
   "calendarsRead.listCalendars": "Every calendar on the hub.",
-  "calendarsRead.listEvents": "The events of the chosen calendars (all when calendarIds is absent) in a window of at most 62 days. A wider or reversed window is refused with calendar-range-too-large.",
+  "calendarsRead.listEvents": "The events of the chosen calendars (all when calendarIds is absent) in a window of at most 62 days. A wider, reversed, negative or non-finite window is refused: an RPC caller sees an error whose message starts with calendar-range-too-large: .",
   "cameraControls.list": "The camera's linked actions and linked devices, each device with one quick control and its state.",
   "cameraControls.run": "Run one linked action or one linked device's control, as the caller. Refusals are typed.",
   "cameraCredentials.getCredentials": "Return the camera's full credential bundle for admin consumers. Each provider implementation returns a snapshot of its persisted config — no I/O to the camera. Returns null when the device is not owned by this addon (deviceId mismatch).",
@@ -1638,6 +1638,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "streamBroker.listAllCameraStreams": "List every camera stream published across all cameras.",
   "streamBroker.listAllProfileSlots": "List every camera profile slot and the stream assigned to it.",
   "streamBroker.listClients": "List the clients currently attached to one stream broker, per channel.",
+  "streamBroker.listDeviceConsumers": "Every live consumer of one camera across ALL the brokers that serve it: profile slots, derived brokers, egress legs, plus the watch live-image sessions and the talk lease. Read off the live session maps (no stored list). Audio subscribers are included; the audio plane is a consumer too.",
   "streamBroker.listRecentWebrtcConnectFailures": "The WebRTC sessions that ended without connecting in the last minutes, newest first, each with its cause and client position. Bounded (the hub keeps the last few minutes and a fixed count), so an empty list means \"none recently\", not \"never\". While the provider's WebRTC server is not running the call throws instead of answering an empty list, so an unread state never looks like an all-clear. role: 'baseline' is deliberate: the same exposure class as getLiveViewerCounts (a camera id and a closed cause, no address, no client identity). It covers the sessions THIS provider serves. The answer to \"why does live view not play from outside my LAN\".",
   "streamBroker.offerHlsRelay": "The node that holds a camera's source remuxes it to LL-HLS (video copied, parts cut) and OFFERS the units to the hub as a node stream (D1172), so a camera on an agent is served by the hub's HLS plane and never answered remote. Same shape as offerJpegRelay: the refusal is the reply, named. A provider answers the typed not-implemented refusal until the producer lands (planning#1359 P4), so a caller already handles the cross-node refusal.",
   "streamBroker.offerJpegRelay": "The node that holds a camera's source cuts its JPEG picture and OFFERS it to the hub as a node stream (D1172), so a watch of an agent-owned camera pulls small frames, never the video. The node acquires the picture first — a refusal (a sleeping battery camera, no source, the ffmpeg budget) is the reply, named — and the offer is opened by the hub's own broker through ctx.nodeStreams.open. Frames are length-prefixed JPEGs, the latest only; a frame the link has not drained is dropped, never queued.",

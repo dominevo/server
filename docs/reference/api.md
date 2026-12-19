@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**252 capabilities · 1859 methods.**
+**252 capabilities · 1860 methods.**
 
 ## Method index
 
@@ -1655,6 +1655,7 @@
 | `streamBroker.previewDerivedEncode` | query | protected | stream-broker |
 | `streamBroker.probeStream` | mutation | admin | stream-broker |
 | `streamBroker.listClients` | query | protected | stream-broker |
+| `streamBroker.listDeviceConsumers` | query | protected | stream-broker |
 | `streamBroker.offerJpegRelay` | mutation | admin | stream-broker |
 | `streamBroker.offerHlsRelay` | mutation | admin | stream-broker |
 | `streamBroker.getLiveViewerCounts` | query | protected | stream-broker |
@@ -5778,7 +5779,7 @@
 
 ### `stream-broker` → `streamBroker.*`
 
-- **Source:** `packages/types/src/capabilities/stream-broker.cap.ts:562`
+- **Source:** `packages/types/src/capabilities/stream-broker.cap.ts:584`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** exposesDeviceSettings
 - **Provider interface:** `IStreamBrokerProvider`
@@ -5804,6 +5805,7 @@
 | previewDerivedEncode | `streamBroker.previewDerivedEncode` | query | protected | `{ deviceId: number; profile: { video: { codec: "h264" \| "h265" \| "copy" \| "source"; profile?: "baseline" \| "main" \| "high"; level?: string; width?: number; height?: number; fps?: number; bitrateKbps?: number; gopFrames?: number; bf?: number; preset?: "ultrafast" \| "superfast" \| "veryfast" \| "faster" \| "fast" \| "medium"; tune?: "zerolatency" \| "film" \| "animation"; singleSlicePerFrame?: boolean }; audio: "passthrough" \| { codec: "opus" \| "aac" \| "pcmu" \| "pcma" \| "copy" \| "none"; bitrateKbps?: number; sampleRateHz?: number; channels?: 1 \| 2 }; inputArgs?: string[]; outputArgs?: string[] }; source?: DerivedSourceRefSchema }` | `PreviewDerivedEncodeResultSchema` |
 | probeStream | `streamBroker.probeStream` | mutation | admin | `{ brokerId: string }` | `{ probed: boolean; summary: string }` |
 | listClients | `streamBroker.listClients` | query | protected | `{ brokerId: string }` | `BrokerClientsSchema` |
+| listDeviceConsumers | `streamBroker.listDeviceConsumers` | query | protected | `{ deviceId: number }` | `DeviceConsumerSchema[]` |
 | offerJpegRelay | `streamBroker.offerJpegRelay` | mutation | admin | `JpegRelayOfferInputSchema` | `JpegRelayOfferReplySchema` |
 | offerHlsRelay | `streamBroker.offerHlsRelay` | mutation | admin | `HlsRelayOfferInputSchema` | `HlsRelayOfferReplySchema` |
 | getLiveViewerCounts | `streamBroker.getLiveViewerCounts` | query | protected | `void` | `LiveViewerCountSchema[]` |
@@ -6297,8 +6299,8 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | listStreams | `webrtcSession.listStreams` | query | protected | `{ deviceId: number }` | `WebrtcStreamChoiceSchema[]` |
-| createSession | `webrtcSession.createSession` | mutation | protected | `{ deviceId: number; target: WebrtcStreamTargetSchema; hints?: webrtcClientHintsSchema; relayOnly?: boolean; consumerAttribution?: { kind: BrokerConsumerKindSchema; label?: string; media?: "audio" \| "video" \| "both"; targetCodec?: string; transport?: "passthrough" \| "repacketize" \| "transcode"; remoteAddr?: string; userAgent?: string; userId?: string; sessionId?: string; extra?: Record<string, string> } }` | `{ sessionId: string; sdpOffer: string }` |
-| handleOffer | `webrtcSession.handleOffer` | mutation | protected | `{ deviceId: number; target?: WebrtcStreamTargetSchema; sdpOffer: string; sessionId?: string; relayOnly?: boolean; clientNetwork?: webrtcClientNetworkSchema; nonTrickle?: boolean; disableTurn?: boolean; disableIpv6?: boolean; consumerAttribution?: { kind: BrokerConsumerKindSchema; label?: string; media?: "audio" \| "video" \| "both"; targetCodec?: string; transport?: "passthrough" \| "repacketize" \| "transcode"; remoteAddr?: string; userAgent?: string; userId?: string; sessionId?: string; extra?: Record<string, string> }; hints?: webrtcClientHintsSchema; talkback?: boolean }` | `{ sessionId: string; sdpAnswer: string }` |
+| createSession | `webrtcSession.createSession` | mutation | protected | `{ deviceId: number; target: WebrtcStreamTargetSchema; hints?: webrtcClientHintsSchema; relayOnly?: boolean; consumerAttribution?: { kind: BrokerConsumerKindSchema; label?: string; direction?: "down" \| "up"; ownerAddonId?: string; media?: "audio" \| "video" \| "both"; targetCodec?: string; transport?: "passthrough" \| "repacketize" \| "transcode"; remoteAddr?: string; userAgent?: string; userId?: string; sessionId?: string; extra?: Record<string, string> } }` | `{ sessionId: string; sdpOffer: string }` |
+| handleOffer | `webrtcSession.handleOffer` | mutation | protected | `{ deviceId: number; target?: WebrtcStreamTargetSchema; sdpOffer: string; sessionId?: string; relayOnly?: boolean; clientNetwork?: webrtcClientNetworkSchema; nonTrickle?: boolean; disableTurn?: boolean; disableIpv6?: boolean; consumerAttribution?: { kind: BrokerConsumerKindSchema; label?: string; direction?: "down" \| "up"; ownerAddonId?: string; media?: "audio" \| "video" \| "both"; targetCodec?: string; transport?: "passthrough" \| "repacketize" \| "transcode"; remoteAddr?: string; userAgent?: string; userId?: string; sessionId?: string; extra?: Record<string, string> }; hints?: webrtcClientHintsSchema; talkback?: boolean }` | `{ sessionId: string; sdpAnswer: string }` |
 | handleAnswer | `webrtcSession.handleAnswer` | mutation | protected | `{ deviceId: number; sessionId: string; sdpAnswer: string }` | `void` |
 | addIceCandidate | `webrtcSession.addIceCandidate` | mutation | protected | `{ deviceId: number; sessionId: string; candidate: string; sdpMid?: string \| null; sdpMLineIndex?: number \| null }` | `void` |
 | getIceCandidates | `webrtcSession.getIceCandidates` | query | protected | `{ deviceId: number; sessionId: string }` | `{ candidates: ({ candidate: string; sdpMid: string \| null; sdpMLineIndex: number \| null })[]; done: boolean }` |
