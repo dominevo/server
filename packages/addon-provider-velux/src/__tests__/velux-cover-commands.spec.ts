@@ -61,6 +61,7 @@ interface CoverCommands {
   close(input: object): Promise<void>
   stop(input: object): Promise<void>
   setPosition(input: { position: number }): Promise<void>
+  setTiltPosition(input: object): Promise<void>
 }
 
 /** The kernel's DeviceContext is far wider than the device reads: the one documented spec boundary. */
@@ -168,6 +169,16 @@ describe('a velux cover command', () => {
     const { commands } = makeDevice(logger)
     await expect(commands.open({})).rejects.toThrow('no live gateway session')
     const line = logger.lines.find((l) => l.message.startsWith('velux cover: open'))
+    expect(line?.level).toBe('warn')
+    expect(line?.tags).toMatchObject({ deviceId: DEVICE_ID })
+  })
+
+  it('the unsupported tilt is on the record too', async () => {
+    await liveGateway()
+    const logger = new RecordingLogger()
+    const { commands } = makeDevice(logger)
+    await expect(commands.setTiltPosition({})).rejects.toThrow('does not support tilt')
+    const line = logger.lines.find((l) => l.message.startsWith('velux cover: setTiltPosition'))
     expect(line?.level).toBe('warn')
     expect(line?.tags).toMatchObject({ deviceId: DEVICE_ID })
   })

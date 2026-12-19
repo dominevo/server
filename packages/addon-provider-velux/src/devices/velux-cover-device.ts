@@ -139,9 +139,10 @@ export class VeluxCoverDevice extends BaseDevice<typeof veluxCoverSchema> {
     args: { readonly position?: number },
     send: (client: VeluxGatewayClient, nodeId: number) => Promise<void>,
   ): Promise<void> {
-    const nodeId = this.liveNodeId()
     const tags = { deviceId: this.id }
+    let nodeId: number | null = null
     try {
+      nodeId = this.liveNodeId()
       await send(this.resolveClient(), nodeId)
     } catch (err) {
       this.ctx.logger.warn(`velux cover: ${name} failed`, {
@@ -165,9 +166,10 @@ export class VeluxCoverDevice extends BaseDevice<typeof veluxCoverSchema> {
         ),
       // Velux actuators have no tilt — the cap method is a no-op that reports the
       // unsupported surface honestly.
-      setTiltPosition: async () => {
-        throw new Error('velux: this actuator does not support tilt')
-      },
+      setTiltPosition: () =>
+        this.runCommand('setTiltPosition', {}, async () => {
+          throw new Error('velux: this actuator does not support tilt')
+        }),
     }
     this.ctx.registerNativeCap(coverCapability, provider)
   }
