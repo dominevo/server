@@ -19,6 +19,7 @@ import { CredentialTokenService } from '../../core/auth/credential-token.service
 import { coreAuthRecordKinds } from '../../core/auth/record-kinds.js'
 import {
   DEVICE_TOKEN_ROTATION_GRACE_MS,
+  DEVICE_EXTENSION_GRANTS,
   DEVICE_TOKEN_TTL_MS,
   createDeviceCredentialProvider,
   type DeviceOwnerFacts,
@@ -340,6 +341,56 @@ describe('mintDeviceToken', () => {
     expect(await verifier.verify(first.token)).toBeNull()
     expect(await verifier.refusalOf(first.token)).toBe('rotated')
     expect((await verifier.verify(second.token))?.deviceBinding).toBe(DEVICE)
+  })
+
+  describe('a credential minted before a grant joined the list (planning#1364)', () => {
+    /** A live row as an older build wrote it: today's grants minus `calendars-read`. */
+    async function mintOld(tokens: Awaited<ReturnType<typeof setup>>['tokens'], owner: string) {
+      await tokens.mint({
+        subjectId: owner,
+        createdBy: 'device-credential',
+        label: `push device ${DEVICE}`,
+        scopes: [
+          DEVICE_EXTENSION_SCOPE,
+          ...DEVICE_EXTENSION_GRANTS.filter((g) => g.type !== 'capability' || g.target !== 'calendars-read'),
+        ],
+        expiresAt: T0 + DEVICE_TOKEN_TTL_MS,
+        deviceBinding: DEVICE,
+      })
+    }
+    const targetsOf = (scopes: readonly unknown[] | undefined) =>
+      (scopes ?? []).flatMap((s) =>
+        typeof s === 'object' && s !== null && 'target' in s ? [String(s.target)] : [],
+      )
+
+    it('re-mints on the next registration, though most of its life is left', async () => {
+      const { tokens, provider } = await setup({ alice: ADMIN })
+      await mintOld(tokens, 'alice')
+      const out = await provider.mintDeviceToken({ ...STAMP, deviceId: DEVICE, ownerUserId: 'alice' })
+      expect(out.status).toBe('ok')
+      const live = (await tokens.list('alice')).filter((r) => r.supersededBy === null)
+      expect(live).toHaveLength(1)
+      expect(targetsOf(live[0]?.scopes)).toContain('calendars-read')
+    })
+
+    it('does not re-mint a credential that is already current', async () => {
+      const { provider } = await setup({ alice: ADMIN })
+      const first = await provider.mintDeviceToken({ ...STAMP, deviceId: DEVICE, ownerUserId: 'alice' })
+      expect(first.status).toBe('ok')
+      expect(
+        (await provider.mintDeviceToken({ ...STAMP, deviceId: DEVICE, ownerUserId: 'alice' })).status,
+      ).toBe('fresh')
+    })
+
+    it('does not re-mint every time for an owner who lacks a grant', async () => {
+      const { provider } = await setup({ bob: PERSON_WITH_CONTROLS })
+      expect(
+        (await provider.mintDeviceToken({ ...STAMP, deviceId: DEVICE, ownerUserId: 'bob' })).status,
+      ).toBe('ok')
+      expect(
+        (await provider.mintDeviceToken({ ...STAMP, deviceId: DEVICE, ownerUserId: 'bob' })).status,
+      ).toBe('fresh')
+    })
   })
 
   it('force mints even when the live token is fresh (a reinstall)', async () => {

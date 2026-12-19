@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The hub keeps a bounded library of shared widget designs (device-tiles listSharedDesigns / publishDesign / unpublishDesign); a cap change, the server needs a force-publish
 - A phone or watch credential's device-access answer follows the same owner-reach rule the API enforces
+- A phone or watch credential minted before a new grant existed is re-minted at the next registration, so the calendar widget works without waiting for a rotation
 
 ### Fixed
 

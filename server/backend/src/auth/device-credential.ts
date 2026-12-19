@@ -5,7 +5,7 @@
  * (`deviceBinding` on its row). It carries the `device-extension` scope, which opens only the
  * data planes that declare it, plus the tRPC grants a notification's expanded view needs, each
  * cut down to what the owner holds NOW. It lives 30 days; a registration pass with less than
- * half of that left mints the next one and lets the previous die after a short grace, answering
+ * half of that left, or whose grants differ from today's, mints the next one and lets the previous die after a short grace, answering
  * `rotated` meanwhile. The value is shown once, in the mint's answer; the row keeps only a hash.
  */
 import type {
@@ -140,6 +140,29 @@ export function deviceCredentialScopes(
   return [DEVICE_EXTENSION_SCOPE, ...grants];
 }
 
+/** One scope as a stable string: object keys and the access list sorted, so order never matters. */
+function scopeKey(scope: CredentialScope): string {
+  if (scope === "*") return "*";
+  return JSON.stringify(
+    Object.entries(scope)
+      .map(([key, value]): [string, unknown] => [
+        key,
+        Array.isArray(value) ? value.map(String).toSorted() : value,
+      ])
+      .toSorted(([a], [b]) => a.localeCompare(b)),
+  );
+}
+
+/** True when two scope lists hold the same scopes, whatever their order. */
+function sameScopes(
+  a: readonly CredentialScope[],
+  b: readonly CredentialScope[],
+): boolean {
+  const left = a.map(scopeKey).toSorted();
+  const right = b.map(scopeKey).toSorted();
+  return left.length === right.length && left.every((k, i) => k === right[i]);
+}
+
 export function createDeviceCredentialProvider(
   deps: DeviceCredentialDeps,
 ): DeviceCredentialProvider {
@@ -168,6 +191,7 @@ export function createDeviceCredentialProvider(
       const current = live.find(
         (token) => token.subjectId === input.ownerUserId,
       );
+      const scopes = deviceCredentialScopes(owner, surface);
       if (
         input.force !== true &&
         current !== undefined &&
@@ -175,7 +199,15 @@ export function createDeviceCredentialProvider(
         current.expiresAt - at >=
           DEVICE_TOKEN_TTL_MS * DEVICE_TOKEN_ROTATE_BELOW
       ) {
-        return { status: "fresh", expiresAt: current.expiresAt };
+        // A credential minted before a grant joined the list never gets it by waiting: re-mint
+        // when the stored grants differ from today's list cut to what the owner holds now.
+        if (sameScopes(current.scopes, scopes)) {
+          return { status: "fresh", expiresAt: current.expiresAt };
+        }
+        deps.logger?.info("device credential re-minted: its grants changed", {
+          tags,
+          meta: { tokenId: current.id, reason: "grants-changed" },
+        });
       }
       const expiresAt = at + DEVICE_TOKEN_TTL_MS;
       try {
@@ -183,7 +215,7 @@ export function createDeviceCredentialProvider(
           subjectId: input.ownerUserId,
           createdBy: DEVICE_TOKEN_CREATOR,
           label: labelOf(surface, input.deviceId),
-          scopes: deviceCredentialScopes(owner, surface),
+          scopes,
           expiresAt,
           deviceBinding: input.deviceId,
         });
