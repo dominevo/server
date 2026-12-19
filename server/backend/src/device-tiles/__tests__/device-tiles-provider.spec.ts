@@ -9,45 +9,49 @@ import type {
   LinkedDevice,
   TileRequest,
   UserScope,
-} from '@dominevo/types'
-import type { DeviceScopeLookup } from '@dominevo/server/system'
-import { describe, expect, it } from 'vitest'
+} from "@dominevo/types";
+import type { DeviceScopeLookup } from "@dominevo/server/system";
+import { describe, expect, it } from "vitest";
 import type {
   ActionsPort,
   DeviceListPort,
   DeviceManagerPort,
   ShownDeviceInfo,
-} from '../../camera-controls/linked-set.js'
+} from "../../camera-controls/linked-set.js";
 import {
   createDeviceTilesProvider,
   revisionOf,
   tileShownByDefault,
   type HeroTilesPort,
-} from '../device-tiles-provider.js'
+} from "../device-tiles-provider.js";
 
-const CAMERA = 10
-const LOCK = 30
-const SWITCH = 31
-const HIDDEN = 32
-const STRANGER = 40
-const OWNED_BY_OTHER = 34
-const SENSOR = 35
-const THERMOSTAT = 36
-const AC = 60
-const AC_CLIMATE = 61
-const AC_SWITCH = 62
-const EMPTY_BOX = 63
-const MIXED = 64
-const MIXED_CAM = 65
-const MIXED_SWITCH = 66
-const NO_AREA = 67
-const NO_AREA_CHILD = 68
-const CALLER: CapCaller = { userId: 'u-alice', isAdmin: false }
-const PHONE: CapCaller = { ...CALLER, deviceBinding: 7 }
+const CAMERA = 10;
+const LOCK = 30;
+const SWITCH = 31;
+const HIDDEN = 32;
+const STRANGER = 40;
+const OWNED_BY_OTHER = 34;
+const SENSOR = 35;
+const THERMOSTAT = 36;
+const AC = 60;
+const AC_CLIMATE = 61;
+const AC_SWITCH = 62;
+const EMPTY_BOX = 63;
+const MIXED = 64;
+const MIXED_CAM = 65;
+const HOST = 5876;
+const HOST_PORT = 5878;
+const NVR = 5880;
+const NVR_CHILD = 5881;
+const MIXED_SWITCH = 66;
+const NO_AREA = 67;
+const NO_AREA_CHILD = 68;
+const CALLER: CapCaller = { userId: "u-alice", isAdmin: false };
+const PHONE: CapCaller = { ...CALLER, deviceBinding: 7 };
 
 // A person's grants decide alone (D1130): a covered device is seen and run.
 const SCOPE: UserScope = {
-  type: 'grants',
+  type: "grants",
   items: [
     LOCK,
     SWITCH,
@@ -64,44 +68,52 @@ const SCOPE: UserScope = {
     MIXED_SWITCH,
     NO_AREA,
     NO_AREA_CHILD,
+    HOST,
+    HOST_PORT,
+    NVR,
+    NVR_CHILD,
   ].map((deviceId) => ({
-    kind: 'device' as const,
+    kind: "device" as const,
     deviceId,
   })),
-}
+};
 // A legacy row set: the hero may be read on those devices, but nothing is run.
 const VIEW_ONLY: readonly UserScope[] = [
-  { type: 'capability', target: 'hero-layout', access: ['view'] },
+  { type: "capability", target: "hero-layout", access: ["view"] },
   {
-    type: 'device',
-    selector: { kind: 'ids', ids: [LOCK, SWITCH, STRANGER, SENSOR, CAMERA] },
-    access: ['view'],
+    type: "device",
+    selector: { kind: "ids", ids: [LOCK, SWITCH, STRANGER, SENSOR, CAMERA] },
+    access: ["view"],
   },
-]
+];
 
 const OWNERSHIP: DeviceScopeLookup = {
   getAncestors: () => [],
-  getType: () => 'device',
+  getType: () => "device",
   getLocation: () => null,
-  getOwner: (id) => (id === OWNED_BY_OTHER ? 'u-bob' : null),
+  getOwner: (id) => (id === OWNED_BY_OTHER ? "u-bob" : null),
   getGrantees: () => [],
-}
+};
 
-function tileOf(ref: TileRequest['ref'], authority: number, over: Partial<DeviceTile>): DeviceTile {
-  const text = { key: 'k', params: {}, text: 't' }
+function tileOf(
+  ref: TileRequest["ref"],
+  authority: number,
+  over: Partial<DeviceTile>,
+): DeviceTile {
+  const text = { key: "k", params: {}, text: "t" };
   return {
     v: 1,
     ref,
     authority,
-    kind: 'switch',
-    role: 'plug',
-    state: 'off',
-    tone: 'muted',
-    animation: 'none',
-    glyph: 'switch.plug',
-    icon: 'lock',
+    kind: "switch",
+    role: "plug",
+    state: "off",
+    tone: "muted",
+    animation: "none",
+    glyph: "switch.plug",
+    icon: "lock",
     iconOverridden: false,
-    name: 'n',
+    name: "n",
     stateText: text,
     value: null,
     stateAssumed: false,
@@ -112,106 +124,108 @@ function tileOf(ref: TileRequest['ref'], authority: number, over: Partial<Device
     talk: false,
     at: 100,
     ...over,
-  }
+  };
 }
 
-type TileCallResolution = Awaited<ReturnType<HeroTilesPort['resolveTileCall']>>
+type TileCallResolution = Awaited<ReturnType<HeroTilesPort["resolveTileCall"]>>;
 
 interface Opts {
-  readonly subject?: { isAdmin: boolean; scopes: UserScope[] } | null
-  readonly lockState?: string
-  readonly callRefusal?: 'stale' | 'invalid-value' | 'unavailable'
-  readonly commandThrows?: boolean
-  readonly tileAt?: number
+  readonly subject?: { isAdmin: boolean; scopes: UserScope[] } | null;
+  readonly lockState?: string;
+  readonly callRefusal?: "stale" | "invalid-value" | "unavailable";
+  readonly commandThrows?: boolean;
+  readonly tileAt?: number;
   /** A container with two children, and one with none, in the device list. */
-  readonly containers?: boolean
+  readonly containers?: boolean;
   /** Containers with a camera child, and one without an area whose children have one. */
-  readonly mixed?: boolean
+  readonly mixed?: boolean;
+  /** A host of a non-container type (a switch) with a port child, and a role-less child of an NVR. */
+  readonly hosts?: boolean;
 }
 
 function world(opts: Opts = {}) {
-  const ran: { cap: string; method: string; input: unknown }[] = []
-  const actionRuns: { actionId: string; deviceId: number }[] = []
-  const heroItems: TileRequest[][] = []
-  const heroActuate: (boolean | undefined)[] = []
+  const ran: { cap: string; method: string; input: unknown }[] = [];
+  const actionRuns: { actionId: string; deviceId: number }[] = [];
+  const heroItems: TileRequest[][] = [];
+  const heroActuate: (boolean | undefined)[] = [];
   // What a test changes between two reads of the same world.
   const state = {
     unlinked: new Set<number>(),
     scopes: undefined as UserScope[] | undefined,
-    actionName: 'Lights',
+    actionName: "Lights",
     stamp: 5,
     /** The status each device answers per cap; absent = the cap answered nothing (`null`). */
     status: {} as Record<number, Record<string, unknown>>,
     statusThrows: false,
     roleDefaults: {} as Record<string, { unit?: string; precision?: number }>,
-  }
-  let clock = 1000
-  const logs: { message: string; tags: unknown }[] = []
+  };
+  let clock = 1000;
+  const logs: { message: string; tags: unknown }[] = [];
   const infos: Record<number, ShownDeviceInfo> = {
-    [LOCK]: { features: [], disabled: false, type: 'lock' },
-    [SWITCH]: { features: [], disabled: false, type: 'switch' },
+    [LOCK]: { features: [], disabled: false, type: "lock" },
+    [SWITCH]: { features: [], disabled: false, type: "switch" },
     [HIDDEN]: {
       features: [],
       disabled: false,
-      type: 'switch',
+      type: "switch",
       display: { hidden: true },
     },
-    [STRANGER]: { features: [], disabled: false, type: 'switch' },
-    [OWNED_BY_OTHER]: { features: [], disabled: false, type: 'switch' },
+    [STRANGER]: { features: [], disabled: false, type: "switch" },
+    [OWNED_BY_OTHER]: { features: [], disabled: false, type: "switch" },
     [THERMOSTAT]: {
       features: [],
       disabled: false,
-      type: 'sensor',
-      role: 'thermostat',
+      type: "sensor",
+      role: "thermostat",
     },
     [SENSOR]: {
       features: [],
       disabled: false,
-      type: 'sensor',
-      display: { unit: '°F', precision: 1 },
+      type: "sensor",
+      display: { unit: "°F", precision: 1 },
     },
-    [AC]: { features: [], disabled: false, type: 'container' },
+    [AC]: { features: [], disabled: false, type: "container" },
     [AC_CLIMATE]: {
       features: [],
       disabled: false,
-      type: 'climate',
+      type: "climate",
       parentDeviceId: AC,
     },
     [AC_SWITCH]: {
       features: [],
       disabled: false,
-      type: 'switch',
+      type: "switch",
       parentDeviceId: AC,
     },
-    [EMPTY_BOX]: { features: [], disabled: false, type: 'container' },
-  }
+    [EMPTY_BOX]: { features: [], disabled: false, type: "container" },
+  };
   const bound: Record<number, string[]> = {
-    [LOCK]: ['lock-control'],
-    [SWITCH]: ['switch'],
-    [HIDDEN]: ['switch'],
-    [STRANGER]: ['switch'],
-    [OWNED_BY_OTHER]: ['switch'],
-    [SENSOR]: ['battery', 'numeric-sensor', 'device-export'],
-    [THERMOSTAT]: ['numeric-sensor'],
-  }
+    [LOCK]: ["lock-control"],
+    [SWITCH]: ["switch"],
+    [HIDDEN]: ["switch"],
+    [STRANGER]: ["switch"],
+    [OWNED_BY_OTHER]: ["switch"],
+    [SENSOR]: ["battery", "numeric-sensor", "device-export"],
+    [THERMOSTAT]: ["numeric-sensor"],
+  };
   const link = (id: number, name: string): LinkedDevice => ({
     deviceId: id,
     name,
     location: null,
     features: [],
-  })
+  });
   const deviceManager: DeviceManagerPort = {
     getLinkedDevices: async ({ deviceId }) => ({
       devices:
         deviceId === CAMERA
           ? [
-              link(LOCK, 'Front door'),
-              link(SWITCH, 'Porch'),
-              link(HIDDEN, 'Secret'),
-              link(OWNED_BY_OTHER, 'Bob lamp'),
-              link(SENSOR, 'Sensor'),
+              link(LOCK, "Front door"),
+              link(SWITCH, "Porch"),
+              link(HIDDEN, "Secret"),
+              link(OWNED_BY_OTHER, "Bob lamp"),
+              link(SENSOR, "Sensor"),
             ].filter((l) => !state.unlinked.has(l.deviceId))
-          : [link(STRANGER, 'Elsewhere')],
+          : [link(STRANGER, "Elsewhere")],
     }),
     getDevice: async ({ deviceId }) => infos[deviceId] ?? null,
     getRoleDisplayDefaults: async () => ({ defaults: state.roleDefaults }),
@@ -225,117 +239,165 @@ function world(opts: Opts = {}) {
       })),
     getDeviceStatusAggregate: async () => ({}),
     getDeviceStatusAggregateBatch: async ({ deviceIds, caps }) => {
-      if (state.statusThrows) throw new Error('offline')
+      if (state.statusThrows) throw new Error("offline");
       return Object.fromEntries(
         deviceIds.map((id) => [
           String(id),
-          Object.fromEntries(caps.map((cap) => [cap, state.status[id]?.[cap] ?? null])),
+          Object.fromEntries(
+            caps.map((cap) => [cap, state.status[id]?.[cap] ?? null]),
+          ),
         ]),
-      )
+      );
     },
     getWireableFields: async () => ({
       caps: [
         {
-          cap: 'battery',
-          fields: [{ path: 'level', quantity: 'percentage' as const }],
+          cap: "battery",
+          fields: [{ path: "level", quantity: "percentage" as const }],
         },
         {
-          cap: 'numeric-sensor',
-          fields: [{ path: 'value', quantity: 'temperature' as const }, { path: 'label' }],
+          cap: "numeric-sensor",
+          fields: [
+            { path: "value", quantity: "temperature" as const },
+            { path: "label" },
+          ],
         },
       ],
     }),
-  }
+  };
   const deviceList: DeviceListPort = {
     listAreas: async () => [
-      { id: 'a-yard', name: 'Yard', icon: 'tree-pine', parentId: null },
-      { id: 'a-shed', name: 'Shed', parentId: 'a-yard' },
+      { id: "a-yard", name: "Yard", icon: "tree-pine", parentId: null },
+      { id: "a-shed", name: "Shed", parentId: "a-yard" },
     ],
     listAll: async () => [
       {
         id: CAMERA,
-        name: 'Cam',
+        name: "Cam",
         isCamera: true,
         disabled: false,
-        areaId: 'a-yard',
+        areaId: "a-yard",
       },
       {
         id: LOCK,
-        name: 'Door',
+        name: "Door",
         isCamera: false,
         disabled: false,
-        areaId: 'a-yard',
+        areaId: "a-yard",
       },
       {
         id: SWITCH,
-        name: 'Porch',
+        name: "Porch",
         isCamera: false,
         disabled: false,
-        areaId: 'a-shed',
+        areaId: "a-shed",
       },
       {
         id: HIDDEN,
-        name: 'Secret',
+        name: "Secret",
         isCamera: false,
         disabled: false,
-        areaId: 'a-yard',
+        areaId: "a-yard",
         display: { hidden: true },
       },
       {
         id: OWNED_BY_OTHER,
-        name: 'Bob',
+        name: "Bob",
         isCamera: false,
         disabled: false,
-        areaId: 'a-yard',
+        areaId: "a-yard",
       },
       {
         id: 99,
-        name: 'Off',
+        name: "Off",
         isCamera: false,
         disabled: true,
-        areaId: 'a-yard',
+        areaId: "a-yard",
       },
-      { id: 98, name: 'Loose', isCamera: false, disabled: false, areaId: null },
+      { id: 98, name: "Loose", isCamera: false, disabled: false, areaId: null },
       ...(opts.containers === true
         ? [
             {
               id: AC,
-              name: 'Air conditioner',
+              name: "Air conditioner",
               isCamera: false,
               disabled: false,
-              areaId: 'a-shed',
-              type: 'container',
-              stableId: 'ac',
+              areaId: "a-shed",
+              type: "container",
+              stableId: "ac",
             },
             // The switch is listed BEFORE the climate: the rule, not the order, picks.
             {
               id: AC_SWITCH,
-              name: 'X-fan',
+              name: "X-fan",
               isCamera: false,
               disabled: false,
-              areaId: 'a-shed',
-              type: 'switch',
+              areaId: "a-shed",
+              type: "switch",
               parentDeviceId: AC,
-              stableId: 'ac-xfan',
+              stableId: "ac-xfan",
             },
             {
               id: AC_CLIMATE,
-              name: 'Climate',
+              name: "Climate",
               isCamera: false,
               disabled: false,
-              areaId: 'a-shed',
-              type: 'climate',
+              areaId: "a-shed",
+              type: "climate",
               parentDeviceId: AC,
-              stableId: 'ac-climate',
+              stableId: "ac-climate",
             },
             {
               id: EMPTY_BOX,
-              name: 'Empty',
+              name: "Empty",
               isCamera: false,
               disabled: false,
               areaId: null,
-              type: 'container',
-              stableId: 'box',
+              type: "container",
+              stableId: "box",
+            },
+          ]
+        : []),
+      ...(opts.hosts === true
+        ? [
+            {
+              id: HOST,
+              name: "Switch 8",
+              isCamera: false,
+              disabled: false,
+              areaId: "a-shed",
+              type: "workload",
+              stableId: "host",
+            },
+            {
+              id: HOST_PORT,
+              name: "Port 2",
+              isCamera: false,
+              disabled: false,
+              areaId: "a-shed",
+              type: "switch",
+              role: "poe-port",
+              parentDeviceId: HOST,
+              stableId: "host-p2",
+            },
+            {
+              id: NVR,
+              name: "Recorder",
+              isCamera: false,
+              disabled: false,
+              areaId: "a-shed",
+              type: "nvr",
+              stableId: "nvr",
+            },
+            {
+              id: NVR_CHILD,
+              name: "Recorder channel",
+              isCamera: false,
+              disabled: false,
+              areaId: "a-shed",
+              type: "switch",
+              parentDeviceId: NVR,
+              stableId: "nvr-ch",
             },
           ]
         : []),
@@ -343,162 +405,175 @@ function world(opts: Opts = {}) {
         ? [
             {
               id: MIXED,
-              name: 'Doorbell box',
+              name: "Doorbell box",
               isCamera: false,
               disabled: false,
-              areaId: 'a-yard',
-              type: 'container',
-              stableId: 'mx',
+              areaId: "a-yard",
+              type: "container",
+              stableId: "mx",
             },
             {
               id: MIXED_CAM,
-              name: 'Doorbell cam',
+              name: "Doorbell cam",
               isCamera: true,
               disabled: false,
-              areaId: 'a-yard',
-              type: 'camera',
+              areaId: "a-yard",
+              type: "camera",
               parentDeviceId: MIXED,
-              stableId: 'mx-cam',
+              stableId: "mx-cam",
             },
             {
               id: MIXED_SWITCH,
-              name: 'Chime',
+              name: "Chime",
               isCamera: false,
               disabled: false,
-              areaId: 'a-yard',
-              type: 'switch',
+              areaId: "a-yard",
+              type: "switch",
               parentDeviceId: MIXED,
-              stableId: 'mx-chime',
+              stableId: "mx-chime",
             },
             {
               id: NO_AREA,
-              name: 'Heater',
+              name: "Heater",
               isCamera: false,
               disabled: false,
               areaId: null,
-              type: 'container',
-              stableId: 'na',
+              type: "container",
+              stableId: "na",
             },
             {
               id: NO_AREA_CHILD,
-              name: 'Heater switch',
+              name: "Heater switch",
               isCamera: false,
               disabled: false,
-              areaId: 'a-shed',
-              type: 'switch',
+              areaId: "a-shed",
+              type: "switch",
               parentDeviceId: NO_AREA,
-              stableId: 'na-sw',
+              stableId: "na-sw",
             },
           ]
         : []),
     ],
-  }
+  };
   const actions: ActionsPort = {
     listForCamera: async ({ deviceId }) =>
       deviceId === CAMERA
-        ? [{ id: 'a-light', name: state.actionName }]
-        : [{ id: 'a-gate', name: 'Gate' }],
+        ? [{ id: "a-light", name: state.actionName }]
+        : [{ id: "a-gate", name: "Gate" }],
     getLinks: async () => ({
       notificationHiddenActionIds: [],
       updatedAt: state.stamp,
     }),
     run: async ({ actionId, deviceId }) => {
-      actionRuns.push({ actionId, deviceId })
-      return { outcome: 'ran', runId: 'r1' }
+      actionRuns.push({ actionId, deviceId });
+      return { outcome: "ran", runId: "r1" };
     },
-  }
+  };
   const hero: HeroTilesPort = {
     getTiles: async ({ items, canActuate }) => {
-      heroItems.push([...items])
-      heroActuate.push(canActuate)
+      heroItems.push([...items]);
+      heroActuate.push(canActuate);
       return items.map((item) =>
         tileOf(item.ref, item.authority, {
           // A device tile is stamped by its last state change; a linked action by what the
           // request says, else by the read itself (what the real hero does without a stamp).
-          at: item.ref.kind === 'action' ? (item.action?.at ?? (clock += 1)) : (opts.tileAt ?? 100),
-          ...(item.ref.kind === 'device' && canActuate !== false
+          at:
+            item.ref.kind === "action"
+              ? (item.action?.at ?? (clock += 1))
+              : (opts.tileAt ?? 100),
+          ...(item.ref.kind === "device" && canActuate !== false
             ? {
                 primary: {
-                  id: item.deviceId === LOCK ? 'unlock' : 'turnOn',
-                  label: { key: 'k', params: {}, text: 't' },
+                  id: item.deviceId === LOCK ? "unlock" : "turnOn",
+                  label: { key: "k", params: {}, text: "t" },
                   confirm: null,
                   needsInput: false,
                   local: false,
                 },
-                secondary: [{ type: 'level' as const, value: 50, step: 10 }],
+                secondary: [{ type: "level" as const, value: 50, step: 10 }],
               }
-            : { primaryGated: item.ref.kind === 'device' }),
+            : { primaryGated: item.ref.kind === "device" }),
           ...(item.deviceId === LOCK
             ? {
-                kind: 'lock',
-                role: 'lock',
-                state: opts.lockState ?? 'locked',
+                kind: "lock",
+                role: "lock",
+                state: opts.lockState ?? "locked",
                 guarded: true,
               }
             : {}),
-          ...(item.notification === undefined ? {} : { notification: item.notification }),
+          ...(item.notification === undefined
+            ? {}
+            : { notification: item.notification }),
         }),
-      )
+      );
     },
     getDetail: async ({ deviceId, canActuate }) => {
-      heroActuate.push(canActuate)
-      const tile = tileOf({ kind: 'device', deviceId }, deviceId, {
+      heroActuate.push(canActuate);
+      const tile = tileOf({ kind: "device", deviceId }, deviceId, {
         ...(canActuate !== false
           ? {
               primary: {
-                id: deviceId === LOCK ? 'unlock' : 'turnOn',
-                label: { key: 'k', params: {}, text: 't' },
+                id: deviceId === LOCK ? "unlock" : "turnOn",
+                label: { key: "k", params: {}, text: "t" },
                 confirm: null,
                 needsInput: false,
                 local: false,
               },
             }
           : { primaryGated: true }),
-      })
-      return { tile, facts: [], badges: [], rows: [] }
+      });
+      return { tile, facts: [], badges: [], rows: [] };
     },
-    resolveControlCall: async ({ deviceId, controlId }): Promise<TileCallResolution> => {
-      if (controlId === 'plug.keypad') {
+    resolveControlCall: async ({
+      deviceId,
+      controlId,
+    }): Promise<TileCallResolution> => {
+      if (controlId === "plug.keypad") {
         // A plain (unguarded) device exposing a lock control.
         return {
-          status: 'ok',
-          call: { cap: 'lock-control', method: 'unlock', args: {} },
+          status: "ok",
+          call: { cap: "lock-control", method: "unlock", args: {} },
           confirm: null,
-          tile: tileOf({ kind: 'device', deviceId }, deviceId, {
+          tile: tileOf({ kind: "device", deviceId }, deviceId, {
             guarded: false,
           }),
-        }
+        };
       }
-      if (controlId !== 'lock.key') return { status: 'refused', reason: 'stale' }
+      if (controlId !== "lock.key")
+        return { status: "refused", reason: "stale" };
       return {
-        status: 'ok',
-        call: { cap: 'lock-control', method: 'unlock', args: {} },
+        status: "ok",
+        call: { cap: "lock-control", method: "unlock", args: {} },
         confirm: null,
-        tile: tileOf({ kind: 'device', deviceId }, deviceId, {
+        tile: tileOf({ kind: "device", deviceId }, deviceId, {
           guarded: deviceId === LOCK,
         }),
-      }
+      };
     },
-    resolveTileCall: async ({ deviceId, action }): Promise<TileCallResolution> => {
-      if (opts.callRefusal !== undefined) return { status: 'refused', reason: opts.callRefusal }
-      const lock = deviceId === LOCK
+    resolveTileCall: async ({
+      deviceId,
+      action,
+    }): Promise<TileCallResolution> => {
+      if (opts.callRefusal !== undefined)
+        return { status: "refused", reason: opts.callRefusal };
+      const lock = deviceId === LOCK;
       return {
-        status: 'ok',
+        status: "ok",
         call: lock
           ? {
-              cap: 'lock-control',
-              method: action === 'unlock' ? 'unlock' : 'lock',
+              cap: "lock-control",
+              method: action === "unlock" ? "unlock" : "lock",
               args: {},
             }
-          : { cap: 'switch', method: 'toggle', args: { on: true } },
+          : { cap: "switch", method: "toggle", args: { on: true } },
         confirm: null,
-        tile: tileOf({ kind: 'device', deviceId }, deviceId, { guarded: lock }),
-      }
+        tile: tileOf({ kind: "device", deviceId }, deviceId, { guarded: lock }),
+      };
     },
-  }
+  };
   const record = (message: string, ctx?: { tags?: unknown }): void => {
-    logs.push({ message, tags: ctx?.tags })
-  }
+    logs.push({ message, tags: ctx?.tags });
+  };
   const logger: IScopedLogger = {
     debug: () => undefined,
     info: record,
@@ -506,25 +581,27 @@ function world(opts: Opts = {}) {
     error: record,
     child: () => logger,
     withTags: () => logger,
-  }
+  };
   const provider = createDeviceTilesProvider({
     deviceManager: () => deviceManager,
     actions: () => actions,
     heroLayout: () => hero,
     deviceList: () => deviceList,
     deviceProvider: (cap) => ({
-      lock: async (input: unknown) => void ran.push({ cap, method: 'lock', input }),
-      unlock: async (input: unknown) => void ran.push({ cap, method: 'unlock', input }),
+      lock: async (input: unknown) =>
+        void ran.push({ cap, method: "lock", input }),
+      unlock: async (input: unknown) =>
+        void ran.push({ cap, method: "unlock", input }),
       toggle: async (input: unknown) => {
-        if (opts.commandThrows === true) throw new Error('offline')
-        ran.push({ cap, method: 'toggle', input })
+        if (opts.commandThrows === true) throw new Error("offline");
+        ran.push({ cap, method: "toggle", input });
       },
     }),
     subject: async () =>
       opts.subject === null
         ? null
         : {
-            username: 'alice',
+            username: "alice",
             ...(opts.subject ?? {
               isAdmin: false,
               scopes: state.scopes ?? [SCOPE],
@@ -532,201 +609,225 @@ function world(opts: Opts = {}) {
           },
     lookup: OWNERSHIP,
     logger,
-  })
-  return { provider, ran, actionRuns, heroItems, heroActuate, logs, state }
+  });
+  return { provider, ran, actionRuns, heroItems, heroActuate, logs, state };
 }
 
 const idsOf = (tiles: readonly DeviceTile[]): (number | string)[] =>
-  tiles.map((t) => (t.ref.kind === 'device' ? t.ref.deviceId : t.ref.actionId))
+  tiles.map((t) => (t.ref.kind === "device" ? t.ref.deviceId : t.ref.actionId));
 
-describe('getCameraTiles', () => {
-  it('lists the linked action, then the shown devices the subject sees, all under the camera', async () => {
-    const { provider, heroItems } = world()
+describe("getCameraTiles", () => {
+  it("lists the linked action, then the shown devices the subject sees, all under the camera", async () => {
+    const { provider, heroItems } = world();
     const r = await provider.getCameraTiles({
       deviceId: CAMERA,
       caller: CALLER,
-    })
-    if (r.unchanged) throw new Error('expected tiles')
+    });
+    if (r.unchanged) throw new Error("expected tiles");
     // Hidden, someone else's and a sensor (off by default) are not listed.
-    expect(idsOf(r.tiles)).toEqual(['a-light', LOCK, SWITCH])
-    expect(r.tiles.every((t) => t.authority === CAMERA)).toBe(true)
-    expect(r.tiles.every((t) => t.notification === undefined)).toBe(true)
-    expect(heroItems[0]?.map((i) => i.authority)).toEqual([CAMERA, CAMERA, CAMERA])
-  })
+    expect(idsOf(r.tiles)).toEqual(["a-light", LOCK, SWITCH]);
+    expect(r.tiles.every((t) => t.authority === CAMERA)).toBe(true);
+    expect(r.tiles.every((t) => t.notification === undefined)).toBe(true);
+    expect(heroItems[0]?.map((i) => i.authority)).toEqual([
+      CAMERA,
+      CAMERA,
+      CAMERA,
+    ]);
+  });
 
-  it('carries the notification choice, and the off-by-default devices, only with includeHidden', async () => {
-    const { provider } = world()
+  it("carries the notification choice, and the off-by-default devices, only with includeHidden", async () => {
+    const { provider } = world();
     const r = await provider.getCameraTiles({
       deviceId: CAMERA,
       includeHidden: true,
       caller: CALLER,
-    })
-    if (r.unchanged) throw new Error('expected tiles')
-    expect(idsOf(r.tiles)).toContain(SENSOR)
+    });
+    if (r.unchanged) throw new Error("expected tiles");
+    expect(idsOf(r.tiles)).toContain(SENSOR);
     expect(
-      r.tiles.find((t) => t.ref.kind === 'device' && t.ref.deviceId === SENSOR)?.notification,
-    ).toEqual({ shown: false, byDefault: false })
-    expect(r.tiles.every((t) => t.notification !== undefined)).toBe(true)
-  })
+      r.tiles.find((t) => t.ref.kind === "device" && t.ref.deviceId === SENSOR)
+        ?.notification,
+    ).toEqual({ shown: false, byDefault: false });
+    expect(r.tiles.every((t) => t.notification !== undefined)).toBe(true);
+  });
 
-  describe('the change token', () => {
+  describe("the change token", () => {
     const read = async (
-      provider: ReturnType<typeof world>['provider'],
-      over: { ifChangedSince?: string; locale?: 'en' | 'it' } = {},
-    ) => provider.getCameraTiles({ deviceId: CAMERA, caller: CALLER, ...over })
+      provider: ReturnType<typeof world>["provider"],
+      over: { ifChangedSince?: string; locale?: "en" | "it" } = {},
+    ) => provider.getCameraTiles({ deviceId: CAMERA, caller: CALLER, ...over });
 
-    it('answers unchanged only for the token it handed out', async () => {
-      const { provider } = world()
-      const first = await read(provider)
-      if (first.unchanged) throw new Error('expected tiles')
+    it("answers unchanged only for the token it handed out", async () => {
+      const { provider } = world();
+      const first = await read(provider);
+      if (first.unchanged) throw new Error("expected tiles");
       expect(await read(provider, { ifChangedSince: first.revision })).toEqual({
         unchanged: true,
-      })
-      expect((await read(provider, { ifChangedSince: 'old' })).unchanged).toBe(false)
-    })
+      });
+      expect((await read(provider, { ifChangedSince: "old" })).unchanged).toBe(
+        false,
+      );
+    });
 
-    it('a camera with a linked action is unchanged between two reads (a stable stamp)', async () => {
-      const { provider } = world()
-      const first = await read(provider)
-      if (first.unchanged) throw new Error('expected tiles')
-      expect(first.tiles.some((t) => t.ref.kind === 'action')).toBe(true)
-      expect((await read(provider, { ifChangedSince: first.revision })).unchanged).toBe(true)
-    })
+    it("a camera with a linked action is unchanged between two reads (a stable stamp)", async () => {
+      const { provider } = world();
+      const first = await read(provider);
+      if (first.unchanged) throw new Error("expected tiles");
+      expect(first.tiles.some((t) => t.ref.kind === "action")).toBe(true);
+      expect(
+        (await read(provider, { ifChangedSince: first.revision })).unchanged,
+      ).toBe(true);
+    });
 
-    it('an unlinked device changes it', async () => {
-      const { provider, state } = world()
-      const first = await read(provider)
-      if (first.unchanged) throw new Error('expected tiles')
-      state.unlinked.add(SWITCH)
-      const next = await read(provider, { ifChangedSince: first.revision })
-      if (next.unchanged) throw new Error('an unlinked device still reads unchanged')
-      expect(idsOf(next.tiles)).not.toContain(SWITCH)
-    })
+    it("an unlinked device changes it", async () => {
+      const { provider, state } = world();
+      const first = await read(provider);
+      if (first.unchanged) throw new Error("expected tiles");
+      state.unlinked.add(SWITCH);
+      const next = await read(provider, { ifChangedSince: first.revision });
+      if (next.unchanged)
+        throw new Error("an unlinked device still reads unchanged");
+      expect(idsOf(next.tiles)).not.toContain(SWITCH);
+    });
 
-    it('a device whose view was lost changes it', async () => {
-      const { provider, state } = world()
-      const first = await read(provider)
-      if (first.unchanged) throw new Error('expected tiles')
+    it("a device whose view was lost changes it", async () => {
+      const { provider, state } = world();
+      const first = await read(provider);
+      if (first.unchanged) throw new Error("expected tiles");
       state.scopes = [
         {
-          type: 'grants',
+          type: "grants",
           items: [
-            { kind: 'device', deviceId: LOCK },
-            { kind: 'device', deviceId: CAMERA },
+            { kind: "device", deviceId: LOCK },
+            { kind: "device", deviceId: CAMERA },
           ],
         },
-      ]
-      const next = await read(provider, { ifChangedSince: first.revision })
-      if (next.unchanged) throw new Error('a lost view still reads unchanged')
-      expect(idsOf(next.tiles)).not.toContain(SWITCH)
-    })
+      ];
+      const next = await read(provider, { ifChangedSince: first.revision });
+      if (next.unchanged) throw new Error("a lost view still reads unchanged");
+      expect(idsOf(next.tiles)).not.toContain(SWITCH);
+    });
 
-    it('a locale switch changes it', async () => {
-      const { provider } = world()
-      const first = await read(provider, { locale: 'en' })
-      if (first.unchanged) throw new Error('expected tiles')
+    it("a locale switch changes it", async () => {
+      const { provider } = world();
+      const first = await read(provider, { locale: "en" });
+      if (first.unchanged) throw new Error("expected tiles");
       expect(
-        (await read(provider, { ifChangedSince: first.revision, locale: 'it' })).unchanged,
-      ).toBe(false)
-    })
+        (await read(provider, { ifChangedSince: first.revision, locale: "it" }))
+          .unchanged,
+      ).toBe(false);
+    });
 
-    it('a renamed linked action changes it', async () => {
-      const { provider, state } = world()
-      const first = await read(provider)
-      if (first.unchanged) throw new Error('expected tiles')
-      state.actionName = 'Porch lights'
-      state.stamp = 6
-      expect((await read(provider, { ifChangedSince: first.revision })).unchanged).toBe(false)
-    })
+    it("a renamed linked action changes it", async () => {
+      const { provider, state } = world();
+      const first = await read(provider);
+      if (first.unchanged) throw new Error("expected tiles");
+      state.actionName = "Porch lights";
+      state.stamp = 6;
+      expect(
+        (await read(provider, { ifChangedSince: first.revision })).unchanged,
+      ).toBe(false);
+    });
 
-    it('a field that changes nothing else, such as the icon override, changes it', async () => {
-      const { provider } = world()
-      const first = await read(provider)
-      if (first.unchanged) throw new Error('expected tiles')
-      const [tile, ...rest] = first.tiles
-      if (tile === undefined) throw new Error('expected a tile')
-      const recolored = [{ ...tile, iconOverridden: !tile.iconOverridden }, ...rest]
-      expect(revisionOf('en', recolored)).not.toBe(revisionOf('en', first.tiles))
-    })
+    it("a field that changes nothing else, such as the icon override, changes it", async () => {
+      const { provider } = world();
+      const first = await read(provider);
+      if (first.unchanged) throw new Error("expected tiles");
+      const [tile, ...rest] = first.tiles;
+      if (tile === undefined) throw new Error("expected a tile");
+      const recolored = [
+        { ...tile, iconOverridden: !tile.iconOverridden },
+        ...rest,
+      ];
+      expect(revisionOf("en", recolored)).not.toBe(
+        revisionOf("en", first.tiles),
+      );
+    });
 
-    it('getTiles carries the same kind of token, and a lost view is a change', async () => {
-      const { provider, state } = world()
+    it("getTiles carries the same kind of token, and a lost view is a change", async () => {
+      const { provider, state } = world();
       const first = await provider.getTiles({
         deviceIds: [LOCK, SWITCH],
         caller: CALLER,
-      })
-      if (first.unchanged) throw new Error('expected tiles')
+      });
+      if (first.unchanged) throw new Error("expected tiles");
       expect(
         await provider.getTiles({
           deviceIds: [LOCK, SWITCH],
           ifChangedSince: first.revision,
           caller: CALLER,
         }),
-      ).toEqual({ unchanged: true })
-      state.scopes = [{ type: 'grants', items: [{ kind: 'device', deviceId: LOCK }] }]
+      ).toEqual({ unchanged: true });
+      state.scopes = [
+        { type: "grants", items: [{ kind: "device", deviceId: LOCK }] },
+      ];
       const next = await provider.getTiles({
         deviceIds: [LOCK, SWITCH],
         ifChangedSince: first.revision,
         caller: CALLER,
-      })
-      expect(next.unchanged).toBe(false)
-    })
-  })
+      });
+      expect(next.unchanged).toBe(false);
+    });
+  });
 
-  describe('what the caller may run is not drawn', () => {
-    it('a view-only person is given tiles with a gated primary and no secondary', async () => {
+  describe("what the caller may run is not drawn", () => {
+    it("a view-only person is given tiles with a gated primary and no secondary", async () => {
       const { provider, heroActuate } = world({
         subject: { isAdmin: false, scopes: [...VIEW_ONLY] },
-      })
+      });
       const r = await provider.getCameraTiles({
         deviceId: CAMERA,
         caller: CALLER,
-      })
-      if (r.unchanged) throw new Error('expected tiles')
-      const lock = r.tiles.find((t) => t.ref.kind === 'device' && t.ref.deviceId === LOCK)
-      expect(lock?.primary).toBeNull()
-      expect(lock?.primaryGated).toBe(true)
-      expect(lock?.secondary).toEqual([])
-      expect(heroActuate).toContain(false)
-    })
+      });
+      if (r.unchanged) throw new Error("expected tiles");
+      const lock = r.tiles.find(
+        (t) => t.ref.kind === "device" && t.ref.deviceId === LOCK,
+      );
+      expect(lock?.primary).toBeNull();
+      expect(lock?.primaryGated).toBe(true);
+      expect(lock?.secondary).toEqual([]);
+      expect(heroActuate).toContain(false);
+    });
 
-    it('a person who may run is given the controls', async () => {
-      const { provider } = world()
+    it("a person who may run is given the controls", async () => {
+      const { provider } = world();
       const r = await provider.getCameraTiles({
         deviceId: CAMERA,
         caller: CALLER,
-      })
-      if (r.unchanged) throw new Error('expected tiles')
-      const lock = r.tiles.find((t) => t.ref.kind === 'device' && t.ref.deviceId === LOCK)
-      expect(lock?.primary?.id).toBe('unlock')
-      expect(lock?.secondary.length).toBe(1)
-    })
+      });
+      if (r.unchanged) throw new Error("expected tiles");
+      const lock = r.tiles.find(
+        (t) => t.ref.kind === "device" && t.ref.deviceId === LOCK,
+      );
+      expect(lock?.primary?.id).toBe("unlock");
+      expect(lock?.secondary.length).toBe(1);
+    });
 
-    it('getTiles gates the same way', async () => {
+    it("getTiles gates the same way", async () => {
       const { provider } = world({
         subject: { isAdmin: false, scopes: [...VIEW_ONLY] },
-      })
-      const r = await provider.getTiles({ deviceIds: [LOCK], caller: CALLER })
-      if (r.unchanged) throw new Error('expected tiles')
-      expect(r.tiles[0]?.primary).toBeNull()
-    })
-  })
+      });
+      const r = await provider.getTiles({ deviceIds: [LOCK], caller: CALLER });
+      if (r.unchanged) throw new Error("expected tiles");
+      expect(r.tiles[0]?.primary).toBeNull();
+    });
+  });
 
-  it('a subject that is not an enabled user is refused, never an empty list', async () => {
-    const { provider } = world({ subject: null })
-    await expect(provider.getCameraTiles({ deviceId: CAMERA, caller: CALLER })).rejects.toThrow(
-      'device tiles are unavailable',
-    )
-  })
-})
+  it("a subject that is not an enabled user is refused, never an empty list", async () => {
+    const { provider } = world({ subject: null });
+    await expect(
+      provider.getCameraTiles({ deviceId: CAMERA, caller: CALLER }),
+    ).rejects.toThrow("device tiles are unavailable");
+  });
+});
 
-describe('getDetail', () => {
-  it('answers the detail of a visible device, with a change token', async () => {
-    const { provider } = world()
-    const r = await provider.getDetail({ deviceId: LOCK, caller: CALLER })
-    if (r.unchanged) throw new Error('expected a detail')
-    expect(r.detail?.tile.authority).toBe(LOCK)
-    expect(r.detail?.tile.primary?.id).toBe('unlock')
+describe("getDetail", () => {
+  it("answers the detail of a visible device, with a change token", async () => {
+    const { provider } = world();
+    const r = await provider.getDetail({ deviceId: LOCK, caller: CALLER });
+    if (r.unchanged) throw new Error("expected a detail");
+    expect(r.detail?.tile.authority).toBe(LOCK);
+    expect(r.detail?.tile.primary?.id).toBe("unlock");
     expect(
       await provider.getDetail({
         deviceId: LOCK,
@@ -735,208 +836,243 @@ describe('getDetail', () => {
       }),
     ).toEqual({
       unchanged: true,
-    })
-  })
+    });
+  });
 
-  it('a device the caller may not see reads as unknown, and the hero is not asked', async () => {
-    const { provider, heroActuate } = world()
+  it("a device the caller may not see reads as unknown, and the hero is not asked", async () => {
+    const { provider, heroActuate } = world();
     const r = await provider.getDetail({
       deviceId: OWNED_BY_OTHER,
       caller: CALLER,
-    })
-    if (r.unchanged) throw new Error('expected an answer')
-    expect(r.detail).toBeNull()
-    expect(heroActuate).toEqual([])
-  })
+    });
+    if (r.unchanged) throw new Error("expected an answer");
+    expect(r.detail).toBeNull();
+    expect(heroActuate).toEqual([]);
+  });
 
-  it('a view-only person is given the gated detail', async () => {
+  it("a view-only person is given the gated detail", async () => {
     const { provider, heroActuate } = world({
       subject: { isAdmin: false, scopes: [...VIEW_ONLY] },
-    })
-    const r = await provider.getDetail({ deviceId: LOCK, caller: CALLER })
-    if (r.unchanged) throw new Error('expected a detail')
-    expect(r.detail?.tile.primary).toBeNull()
-    expect(r.detail?.tile.primaryGated).toBe(true)
-    expect(heroActuate).toContain(false)
-  })
-})
+    });
+    const r = await provider.getDetail({ deviceId: LOCK, caller: CALLER });
+    if (r.unchanged) throw new Error("expected a detail");
+    expect(r.detail?.tile.primary).toBeNull();
+    expect(r.detail?.tile.primaryGated).toBe(true);
+    expect(heroActuate).toContain(false);
+  });
+});
 
-describe('getTiles', () => {
-  it('a device the subject cannot see is null, like an unknown one, in request order', async () => {
-    const { provider } = world()
+describe("getTiles", () => {
+  it("a device the subject cannot see is null, like an unknown one, in request order", async () => {
+    const { provider } = world();
     const r = await provider.getTiles({
       deviceIds: [SWITCH, OWNED_BY_OTHER, 12345, LOCK],
       caller: CALLER,
-    })
-    if (r.unchanged) throw new Error('expected tiles')
+    });
+    if (r.unchanged) throw new Error("expected tiles");
     expect(r.tiles.map((t) => (t === null ? null : t.authority))).toEqual([
       SWITCH,
       null,
       null,
       LOCK,
-    ])
-  })
-})
+    ]);
+  });
+});
 
-describe('listSections', () => {
-  it('lists only what the subject sees: cameras, devices and rooms with their devices', async () => {
-    const { provider } = world()
-    const s = await provider.listSections({ caller: CALLER })
-    expect(s.cameras).toEqual([CAMERA])
+describe("listSections", () => {
+  it("lists only what the subject sees: cameras, devices and rooms with their devices", async () => {
+    const { provider } = world();
+    const s = await provider.listSections({ caller: CALLER });
+    expect(s.cameras).toEqual([CAMERA]);
     // Hidden, disabled and someone else's are out.
-    expect(s.devices).toEqual([LOCK, SWITCH])
+    expect(s.devices).toEqual([LOCK, SWITCH]);
     // One room per area, a device under its OWN area (never its ancestors'); the area's icon.
     // Hidden, disabled, someone else's and an unassigned device are in no room.
     expect(s.locations).toEqual([
-      { id: 'a-shed', name: 'Shed', icon: 'map-pin', deviceIds: [SWITCH] },
+      { id: "a-shed", name: "Shed", icon: "map-pin", deviceIds: [SWITCH] },
       {
-        id: 'a-yard',
-        name: 'Yard',
-        icon: 'tree-pine',
+        id: "a-yard",
+        name: "Yard",
+        icon: "tree-pine",
         deviceIds: [CAMERA, LOCK],
       },
-    ])
-  })
-})
+    ]);
+  });
+});
 
-describe('listSections — containers (planning#1361)', () => {
-  it('a container lists once, in place of its children, naming the primary child', async () => {
-    const { provider } = world({ containers: true })
-    const s = await provider.listSections({ caller: CALLER })
-    expect(s.devices).toEqual([LOCK, SWITCH, AC, EMPTY_BOX])
-    expect(s.devices).not.toContain(AC_CLIMATE)
-    expect(s.devices).not.toContain(AC_SWITCH)
-    const ac = s.containers.find((c) => c.id === AC)
+describe("listSections — containers (planning#1361)", () => {
+  it("a container lists once, in place of its children, naming the primary child", async () => {
+    const { provider } = world({ containers: true });
+    const s = await provider.listSections({ caller: CALLER });
+    expect(s.devices).toEqual([LOCK, SWITCH, AC, EMPTY_BOX]);
+    expect(s.devices).not.toContain(AC_CLIMATE);
+    expect(s.devices).not.toContain(AC_SWITCH);
+    const ac = s.containers.find((c) => c.id === AC);
     expect(ac).toEqual({
       id: AC,
       primaryChildId: AC_CLIMATE,
       childIds: [AC_SWITCH, AC_CLIMATE],
-    })
-  })
+    });
+  });
 
-  it('a container without visible non-camera children is a plain device, not a container', async () => {
-    const { provider } = world({ containers: true })
-    const s = await provider.listSections({ caller: CALLER })
-    expect(s.containers.find((c) => c.id === EMPTY_BOX)).toBeUndefined()
-    expect(s.devices).toContain(EMPTY_BOX)
-  })
+  it("a container without visible non-camera children is a plain device, not a container", async () => {
+    const { provider } = world({ containers: true });
+    const s = await provider.listSections({ caller: CALLER });
+    expect(s.containers.find((c) => c.id === EMPTY_BOX)).toBeUndefined();
+    expect(s.devices).toContain(EMPTY_BOX);
+  });
 
-  it('camera children stay cameras; only the switch child is folded', async () => {
-    const { provider } = world({ mixed: true })
-    const s = await provider.listSections({ caller: CALLER })
-    expect(s.cameras).toEqual([CAMERA, MIXED_CAM])
-    expect(s.devices).not.toContain(MIXED_SWITCH)
+  it("camera children stay cameras; only the switch child is folded", async () => {
+    const { provider } = world({ mixed: true });
+    const s = await provider.listSections({ caller: CALLER });
+    expect(s.cameras).toEqual([CAMERA, MIXED_CAM]);
+    expect(s.devices).not.toContain(MIXED_SWITCH);
     expect(s.containers.find((c) => c.id === MIXED)).toEqual({
       id: MIXED,
       primaryChildId: MIXED_SWITCH,
       childIds: [MIXED_SWITCH],
-    })
-  })
+    });
+  });
 
   it("a container without an area sits in its child's room; one with its own keeps it", async () => {
-    const { provider } = world({ mixed: true })
-    const s = await provider.listSections({ caller: CALLER })
-    const room = (id: string) => s.locations.find((l) => l.id === id)?.deviceIds
-    expect(room('a-shed')).toContain(NO_AREA)
-    expect(room('a-shed')).not.toContain(NO_AREA_CHILD)
-    expect(room('a-yard')).toContain(MIXED)
-  })
+    const { provider } = world({ mixed: true });
+    const s = await provider.listSections({ caller: CALLER });
+    const room = (id: string) =>
+      s.locations.find((l) => l.id === id)?.deviceIds;
+    expect(room("a-shed")).toContain(NO_AREA);
+    expect(room("a-shed")).not.toContain(NO_AREA_CHILD);
+    expect(room("a-yard")).toContain(MIXED);
+  });
 
   it("a room's deviceIds hold the container, not its children", async () => {
-    const { provider } = world({ containers: true })
-    const s = await provider.listSections({ caller: CALLER })
-    expect(s.locations.find((l) => l.id === 'a-shed')?.deviceIds).toEqual([SWITCH, AC])
-  })
+    const { provider } = world({ containers: true });
+    const s = await provider.listSections({ caller: CALLER });
+    expect(s.locations.find((l) => l.id === "a-shed")?.deviceIds).toEqual([
+      SWITCH,
+      AC,
+    ]);
+  });
 
-  it('without containers nothing changes', async () => {
-    const { provider } = world()
-    expect((await provider.listSections({ caller: CALLER })).containers).toEqual([])
-  })
+  it("without containers nothing changes", async () => {
+    const { provider } = world();
+    expect(
+      (await provider.listSections({ caller: CALLER })).containers,
+    ).toEqual([]);
+  });
 
-  it('getTiles(container) answers the primary child projection: one row, one action', async () => {
-    const { provider, heroItems } = world({ containers: true })
-    const r = await provider.getTiles({ deviceIds: [AC], caller: CALLER })
-    if (r.unchanged) throw new Error('expected tiles')
-    expect(heroItems[0]?.map((i) => i.deviceId)).toEqual([AC_CLIMATE])
-    expect(r.tiles).toHaveLength(1)
-    expect(r.tiles[0]?.authority).toBe(AC_CLIMATE)
+  it("getTiles(container) answers the primary child projection: one row, one action", async () => {
+    const { provider, heroItems } = world({ containers: true });
+    const r = await provider.getTiles({ deviceIds: [AC], caller: CALLER });
+    if (r.unchanged) throw new Error("expected tiles");
+    expect(heroItems[0]?.map((i) => i.deviceId)).toEqual([AC_CLIMATE]);
+    expect(r.tiles).toHaveLength(1);
+    expect(r.tiles[0]?.authority).toBe(AC_CLIMATE);
     // The row is the container's: its name, not the child's.
-    expect(r.tiles[0]?.name).toBe('Air conditioner')
-  })
+    expect(r.tiles[0]?.name).toBe("Air conditioner");
+  });
 
-  it('a child the caller may not see is not folded into a container it cannot see', async () => {
+  it("a child the caller may not see is not folded into a container it cannot see", async () => {
     const { provider } = world({
       containers: true,
       subject: {
         isAdmin: false,
-        scopes: [{ type: 'grants', items: [{ kind: 'device', deviceId: AC_SWITCH }] }],
+        scopes: [
+          { type: "grants", items: [{ kind: "device", deviceId: AC_SWITCH }] },
+        ],
       },
-    })
-    const s = await provider.listSections({ caller: CALLER })
-    expect(s.devices).toEqual([AC_SWITCH])
-    expect(s.containers).toEqual([])
-  })
-})
+    });
+    const s = await provider.listSections({ caller: CALLER });
+    expect(s.devices).toEqual([AC_SWITCH]);
+    expect(s.containers).toEqual([]);
+  });
+});
 
-describe('runControl — a detail control', () => {
-  const key = { deviceId: LOCK, controlId: 'lock.key' }
+describe("listSections — a non-container host (planning#1361)", () => {
+  it("folds a workload host's port into the host, as the admin Devices table nests it", async () => {
+    const { provider } = world({ hosts: true });
+    const s = await provider.listSections({ caller: CALLER });
+    expect(s.devices).toContain(HOST);
+    expect(s.devices).not.toContain(HOST_PORT);
+    expect(s.containers.find((c) => c.id === HOST)).toEqual({
+      id: HOST,
+      primaryChildId: HOST_PORT,
+      childIds: [HOST_PORT],
+    });
+  });
 
-  it('runs the control the hero resolved, as the subject, observed', async () => {
-    const { provider, ran } = world()
-    const r = await provider.runControl({ ...key, caller: CALLER })
-    expect(r).toMatchObject({ status: 'ok' })
-    expect(ran).toEqual([{ cap: 'lock-control', method: 'unlock', input: { deviceId: LOCK } }])
-  })
+  it("a role-less child of an NVR is a row of its own, as in the admin table", async () => {
+    const { provider } = world({ hosts: true });
+    const s = await provider.listSections({ caller: CALLER });
+    expect(s.devices).toContain(NVR_CHILD);
+    expect(s.containers.find((c) => c.id === NVR)).toBeUndefined();
+  });
+});
 
-  it('a control the model does not offer is stale and nothing runs', async () => {
-    const { provider, ran } = world()
+describe("runControl — a detail control", () => {
+  const key = { deviceId: LOCK, controlId: "lock.key" };
+
+  it("runs the control the hero resolved, as the subject, observed", async () => {
+    const { provider, ran } = world();
+    const r = await provider.runControl({ ...key, caller: CALLER });
+    expect(r).toMatchObject({ status: "ok" });
+    expect(ran).toEqual([
+      { cap: "lock-control", method: "unlock", input: { deviceId: LOCK } },
+    ]);
+  });
+
+  it("a control the model does not offer is stale and nothing runs", async () => {
+    const { provider, ran } = world();
     expect(
       await provider.runControl({
         deviceId: LOCK,
-        controlId: 'ghost',
+        controlId: "ghost",
         caller: CALLER,
       }),
     ).toEqual({
-      status: 'refused',
-      reason: 'stale',
-    })
-    expect(ran).toEqual([])
-  })
+      status: "refused",
+      reason: "stale",
+    });
+    expect(ran).toEqual([]);
+  });
 
-  it('a locked phone is refused a guarded CALL even on an unguarded device', async () => {
-    const { provider, ran } = world()
-    const input = { deviceId: SWITCH, controlId: 'plug.keypad' }
+  it("a locked phone is refused a guarded CALL even on an unguarded device", async () => {
+    const { provider, ran } = world();
+    const input = { deviceId: SWITCH, controlId: "plug.keypad" };
     expect(await provider.runControl({ ...input, caller: PHONE })).toEqual({
-      status: 'refused',
-      reason: 'phone-locked',
-    })
-    expect(ran).toEqual([])
-    expect(await provider.runControl({ ...input, unlocked: true, caller: PHONE })).toMatchObject({
-      status: 'ok',
-    })
-  })
+      status: "refused",
+      reason: "phone-locked",
+    });
+    expect(ran).toEqual([]);
+    expect(
+      await provider.runControl({ ...input, unlocked: true, caller: PHONE }),
+    ).toMatchObject({
+      status: "ok",
+    });
+  });
 
-  it('the same guards as run: a device the caller cannot see, view-only, a locked phone', async () => {
-    const hidden = world()
+  it("the same guards as run: a device the caller cannot see, view-only, a locked phone", async () => {
+    const hidden = world();
     expect(
       await hidden.provider.runControl({
         deviceId: OWNED_BY_OTHER,
-        controlId: 'lock.key',
+        controlId: "lock.key",
         caller: CALLER,
       }),
-    ).toEqual({ status: 'refused', reason: 'no-access' })
+    ).toEqual({ status: "refused", reason: "no-access" });
     const viewOnly = world({
       subject: { isAdmin: false, scopes: [...VIEW_ONLY] },
-    })
-    expect(await viewOnly.provider.runControl({ ...key, caller: CALLER })).toEqual({
-      status: 'refused',
-      reason: 'no-access',
-    })
-    const phone = world()
+    });
+    expect(
+      await viewOnly.provider.runControl({ ...key, caller: CALLER }),
+    ).toEqual({
+      status: "refused",
+      reason: "no-access",
+    });
+    const phone = world();
     expect(await phone.provider.runControl({ ...key, caller: PHONE })).toEqual({
-      status: 'refused',
-      reason: 'phone-locked',
-    })
+      status: "refused",
+      reason: "phone-locked",
+    });
     expect(
       await phone.provider.runControl({
         ...key,
@@ -944,324 +1080,338 @@ describe('runControl — a detail control', () => {
         caller: PHONE,
       }),
     ).toMatchObject({
-      status: 'ok',
-    })
-    expect([...hidden.ran, ...viewOnly.ran]).toEqual([])
-  })
-})
+      status: "ok",
+    });
+    expect([...hidden.ran, ...viewOnly.ran]).toEqual([]);
+  });
+});
 
-describe('run a device tile', () => {
+describe("run a device tile", () => {
   const lockRun = {
     deviceId: CAMERA,
-    ref: { kind: 'device', deviceId: LOCK },
-    action: 'unlock',
-  } as const
+    ref: { kind: "device", deviceId: LOCK },
+    action: "unlock",
+  } as const;
 
-  it('runs the model call as the subject, observed, and returns the settled tile', async () => {
-    const { provider, ran } = world()
-    const r = await provider.run({ ...lockRun, caller: CALLER })
-    expect(r).toMatchObject({ status: 'ok', pending: false })
-    expect(ran).toEqual([{ cap: 'lock-control', method: 'unlock', input: { deviceId: LOCK } }])
-  })
+  it("runs the model call as the subject, observed, and returns the settled tile", async () => {
+    const { provider, ran } = world();
+    const r = await provider.run({ ...lockRun, caller: CALLER });
+    expect(r).toMatchObject({ status: "ok", pending: false });
+    expect(ran).toEqual([
+      { cap: "lock-control", method: "unlock", input: { deviceId: LOCK } },
+    ]);
+  });
 
-  it('a lock still moving is pending', async () => {
-    const { provider } = world({ lockState: 'moving' })
+  it("a lock still moving is pending", async () => {
+    const { provider } = world({ lockState: "moving" });
     expect(await provider.run({ ...lockRun, caller: CALLER })).toMatchObject({
-      status: 'ok',
+      status: "ok",
       pending: true,
-    })
-  })
+    });
+  });
 
-  it('a device not linked to the camera is not-linked and nothing runs', async () => {
-    const { provider, ran } = world()
+  it("a device not linked to the camera is not-linked and nothing runs", async () => {
+    const { provider, ran } = world();
     const r = await provider.run({
       deviceId: CAMERA,
-      ref: { kind: 'device', deviceId: STRANGER },
-      action: 'turnOn',
+      ref: { kind: "device", deviceId: STRANGER },
+      action: "turnOn",
       caller: CALLER,
-    })
-    expect(r).toEqual({ status: 'refused', reason: 'not-linked' })
-    expect(ran).toEqual([])
-  })
+    });
+    expect(r).toEqual({ status: "refused", reason: "not-linked" });
+    expect(ran).toEqual([]);
+  });
 
-  it('a subject who may only view is no-access', async () => {
+  it("a subject who may only view is no-access", async () => {
     const { provider, ran } = world({
       subject: { isAdmin: false, scopes: [...VIEW_ONLY] },
-    })
-    const r = await provider.run({ ...lockRun, caller: CALLER })
-    expect(r).toEqual({ status: 'refused', reason: 'no-access' })
-    expect(ran).toEqual([])
-  })
+    });
+    const r = await provider.run({ ...lockRun, caller: CALLER });
+    expect(r).toEqual({ status: "refused", reason: "no-access" });
+    expect(ran).toEqual([]);
+  });
 
-  it('a phone credential on a guarded tile needs the phone unlocked', async () => {
-    const { provider, ran } = world()
+  it("a phone credential on a guarded tile needs the phone unlocked", async () => {
+    const { provider, ran } = world();
     expect(await provider.run({ ...lockRun, caller: PHONE })).toEqual({
-      status: 'refused',
-      reason: 'phone-locked',
-    })
-    expect(ran).toEqual([])
-    expect(await provider.run({ ...lockRun, unlocked: true, caller: PHONE })).toMatchObject({
-      status: 'ok',
-    })
-    expect(ran).toHaveLength(1)
-  })
+      status: "refused",
+      reason: "phone-locked",
+    });
+    expect(ran).toEqual([]);
+    expect(
+      await provider.run({ ...lockRun, unlocked: true, caller: PHONE }),
+    ).toMatchObject({
+      status: "ok",
+    });
+    expect(ran).toHaveLength(1);
+  });
 
-  it('a phone credential on an unguarded tile needs no unlock', async () => {
-    const { provider } = world()
+  it("a phone credential on an unguarded tile needs no unlock", async () => {
+    const { provider } = world();
     const r = await provider.run({
       deviceId: CAMERA,
-      ref: { kind: 'device', deviceId: SWITCH },
-      action: 'turnOn',
+      ref: { kind: "device", deviceId: SWITCH },
+      action: "turnOn",
       caller: PHONE,
-    })
-    expect(r).toMatchObject({ status: 'ok' })
-  })
+    });
+    expect(r).toMatchObject({ status: "ok" });
+  });
 
-  it.each([
-    'stale',
-    'invalid-value',
-    'unavailable',
-  ] as const)('the hero refusing %s reaches the caller and nothing runs', async (reason) => {
-    const { provider, ran } = world({ callRefusal: reason })
-    expect(await provider.run({ ...lockRun, caller: CALLER })).toEqual({
-      status: 'refused',
-      reason,
-    })
-    expect(ran).toEqual([])
-  })
+  it.each(["stale", "invalid-value", "unavailable"] as const)(
+    "the hero refusing %s reaches the caller and nothing runs",
+    async (reason) => {
+      const { provider, ran } = world({ callRefusal: reason });
+      expect(await provider.run({ ...lockRun, caller: CALLER })).toEqual({
+        status: "refused",
+        reason,
+      });
+      expect(ran).toEqual([]);
+    },
+  );
 
-  it('a failing command is unavailable, logged with the camera deviceId', async () => {
-    const { provider, logs } = world({ commandThrows: true })
+  it("a failing command is unavailable, logged with the camera deviceId", async () => {
+    const { provider, logs } = world({ commandThrows: true });
     const r = await provider.run({
       deviceId: CAMERA,
-      ref: { kind: 'device', deviceId: SWITCH },
-      action: 'turnOn',
+      ref: { kind: "device", deviceId: SWITCH },
+      action: "turnOn",
       caller: CALLER,
-    })
-    expect(r).toEqual({ status: 'refused', reason: 'unavailable' })
-    expect(logs.some((l) => JSON.stringify(l.tags) === JSON.stringify({ deviceId: CAMERA }))).toBe(
-      true,
-    )
-  })
+    });
+    expect(r).toEqual({ status: "refused", reason: "unavailable" });
+    expect(
+      logs.some(
+        (l) => JSON.stringify(l.tags) === JSON.stringify({ deviceId: CAMERA }),
+      ),
+    ).toBe(true);
+  });
 
-  it('runs a device directly when the tile is its own authority', async () => {
-    const { provider, ran } = world()
+  it("runs a device directly when the tile is its own authority", async () => {
+    const { provider, ran } = world();
     const r = await provider.run({
       deviceId: SWITCH,
-      ref: { kind: 'device', deviceId: SWITCH },
-      action: 'turnOn',
+      ref: { kind: "device", deviceId: SWITCH },
+      action: "turnOn",
       caller: CALLER,
-    })
-    expect(r).toMatchObject({ status: 'ok' })
-    expect(ran).toHaveLength(1)
-  })
+    });
+    expect(r).toMatchObject({ status: "ok" });
+    expect(ran).toHaveLength(1);
+  });
 
-  it('refuses a device the subject may not see, even directly', async () => {
-    const { provider, ran } = world()
+  it("refuses a device the subject may not see, even directly", async () => {
+    const { provider, ran } = world();
     const r = await provider.run({
       deviceId: OWNED_BY_OTHER,
-      ref: { kind: 'device', deviceId: OWNED_BY_OTHER },
-      action: 'turnOn',
+      ref: { kind: "device", deviceId: OWNED_BY_OTHER },
+      action: "turnOn",
       caller: CALLER,
-    })
-    expect(r).toEqual({ status: 'refused', reason: 'no-access' })
-    expect(ran).toEqual([])
-  })
-})
+    });
+    expect(r).toEqual({ status: "refused", reason: "no-access" });
+    expect(ran).toEqual([]);
+  });
+});
 
-describe('run an action tile', () => {
-  it('runs a linked action as the caller', async () => {
-    const { provider, actionRuns } = world()
+describe("run an action tile", () => {
+  it("runs a linked action as the caller", async () => {
+    const { provider, actionRuns } = world();
     const r = await provider.run({
       deviceId: CAMERA,
-      ref: { kind: 'action', actionId: 'a-light' },
-      action: 'run',
+      ref: { kind: "action", actionId: "a-light" },
+      action: "run",
       caller: CALLER,
-    })
-    expect(r).toMatchObject({ status: 'ok' })
-    expect(actionRuns).toEqual([{ actionId: 'a-light', deviceId: CAMERA }])
-  })
+    });
+    expect(r).toMatchObject({ status: "ok" });
+    expect(actionRuns).toEqual([{ actionId: "a-light", deviceId: CAMERA }]);
+  });
 
   it("another camera's action is not-linked; an action other than run is stale", async () => {
-    const { provider, actionRuns } = world()
+    const { provider, actionRuns } = world();
     expect(
       await provider.run({
         deviceId: CAMERA,
-        ref: { kind: 'action', actionId: 'a-gate' },
-        action: 'run',
+        ref: { kind: "action", actionId: "a-gate" },
+        action: "run",
         caller: CALLER,
       }),
-    ).toEqual({ status: 'refused', reason: 'not-linked' })
+    ).toEqual({ status: "refused", reason: "not-linked" });
     expect(
       await provider.run({
         deviceId: CAMERA,
-        ref: { kind: 'action', actionId: 'a-light' },
-        action: 'turnOn',
+        ref: { kind: "action", actionId: "a-light" },
+        action: "turnOn",
         caller: CALLER,
       }),
-    ).toEqual({ status: 'refused', reason: 'stale' })
-    expect(actionRuns).toEqual([])
-  })
-})
+    ).toEqual({ status: "refused", reason: "stale" });
+    expect(actionRuns).toEqual([]);
+  });
+});
 
-describe('the notification default of a tile', () => {
-  const base = { cameraId: CAMERA }
-  it('follows the tile table, except a camera function switch which stays off', () => {
+describe("the notification default of a tile", () => {
+  const base = { cameraId: CAMERA };
+  it("follows the tile table, except a camera function switch which stays off", () => {
     const lock = {
       ...base,
-      caps: ['lock-control'],
-      info: { features: [], disabled: false, type: 'lock' },
-    }
+      caps: ["lock-control"],
+      info: { features: [], disabled: false, type: "lock" },
+    };
     const sensor = {
       ...base,
-      caps: ['battery'],
-      info: { features: [], disabled: false, type: 'sensor' },
-    }
+      caps: ["battery"],
+      info: { features: [], disabled: false, type: "sensor" },
+    };
     const ownSwitch = {
       ...base,
-      caps: ['switch'],
+      caps: ["switch"],
       info: {
         features: [],
         disabled: false,
-        type: 'switch',
+        type: "switch",
         parentDeviceId: CAMERA,
-        role: 'pir',
+        role: "pir",
       },
-    }
-    expect(tileShownByDefault(lock)).toBe(true)
-    expect(tileShownByDefault(sensor)).toBe(false)
-    expect(tileShownByDefault(ownSwitch)).toBe(false)
-  })
-})
+    };
+    expect(tileShownByDefault(lock)).toBe(true);
+    expect(tileShownByDefault(sensor)).toBe(false);
+    expect(tileShownByDefault(ownSwitch)).toBe(false);
+  });
+});
 
-describe('readValues', () => {
+describe("readValues", () => {
   const read = (
-    provider: ReturnType<typeof world>['provider'],
+    provider: ReturnType<typeof world>["provider"],
     items: { deviceId: number; cap?: string; path?: string }[],
     caller: CapCaller = CALLER,
-  ) => provider.readValues({ items, caller })
+  ) => provider.readValues({ items, caller });
 
-  it('answers the base-unit value with the quantity and the device display override', async () => {
-    const { provider, state } = world()
+  it("answers the base-unit value with the quantity and the device display override", async () => {
+    const { provider, state } = world();
     state.status[SENSOR] = {
       battery: { level: 57 },
-      'numeric-sensor': { value: 21.5, label: 'Hall' },
-    }
+      "numeric-sensor": { value: 21.5, label: "Hall" },
+    };
     const r = await read(provider, [
-      { deviceId: SENSOR, cap: 'battery', path: 'level' },
-      { deviceId: SENSOR, cap: 'numeric-sensor', path: 'value' },
-      { deviceId: SENSOR, cap: 'numeric-sensor', path: 'label' },
-    ])
+      { deviceId: SENSOR, cap: "battery", path: "level" },
+      { deviceId: SENSOR, cap: "numeric-sensor", path: "value" },
+      { deviceId: SENSOR, cap: "numeric-sensor", path: "label" },
+    ]);
     expect(r.items).toEqual([
       // No override unit can convert a percentage: the base unit shows.
       {
         value: 57,
-        quantity: 'percentage',
-        display: { unit: '%', precision: 1 },
+        quantity: "percentage",
+        display: { unit: "%", precision: 1 },
       },
       // The operator's °F override wins over the metric default; the value stays in °C.
       {
         value: 21.5,
-        quantity: 'temperature',
-        display: { unit: '°F', precision: 1 },
+        quantity: "temperature",
+        display: { unit: "°F", precision: 1 },
       },
-      { value: 'Hall', quantity: null, display: null },
-    ])
-  })
+      { value: "Hall", quantity: null, display: null },
+    ]);
+  });
 
-  it('falls back to the role defaults, then to the metric default', async () => {
-    const { provider, state } = world()
-    state.status[THERMOSTAT] = { 'numeric-sensor': { value: 20 } }
-    const item = [{ deviceId: THERMOSTAT, cap: 'numeric-sensor', path: 'value' }]
+  it("falls back to the role defaults, then to the metric default", async () => {
+    const { provider, state } = world();
+    state.status[THERMOSTAT] = { "numeric-sensor": { value: 20 } };
+    const item = [
+      { deviceId: THERMOSTAT, cap: "numeric-sensor", path: "value" },
+    ];
     expect((await read(provider, item)).items[0]?.display).toEqual({
-      unit: '°C',
+      unit: "°C",
       precision: null,
-    })
-    state.roleDefaults['thermostat'] = { unit: '°F', precision: 2 }
+    });
+    state.roleDefaults["thermostat"] = { unit: "°F", precision: 2 };
     expect((await read(provider, item)).items[0]).toEqual({
       value: 20,
-      quantity: 'temperature',
-      display: { unit: '°F', precision: 2 },
-    })
-  })
+      quantity: "temperature",
+      display: { unit: "°F", precision: 2 },
+    });
+  });
 
-  it('a device that may not be seen reads as not-visible, same as an unknown one', async () => {
-    const { provider, state } = world()
-    state.status[OWNED_BY_OTHER] = { switch: { on: true } }
+  it("a device that may not be seen reads as not-visible, same as an unknown one", async () => {
+    const { provider, state } = world();
+    state.status[OWNED_BY_OTHER] = { switch: { on: true } };
     const r = await read(provider, [
-      { deviceId: OWNED_BY_OTHER, cap: 'switch', path: 'on' },
-      { deviceId: 9999, cap: 'switch', path: 'on' },
-    ])
+      { deviceId: OWNED_BY_OTHER, cap: "switch", path: "on" },
+      { deviceId: 9999, cap: "switch", path: "on" },
+    ]);
     expect(r.items.map((i) => [i.value, i.reason])).toEqual([
-      [null, 'not-visible'],
-      [null, 'not-visible'],
-    ])
-  })
+      [null, "not-visible"],
+      [null, "not-visible"],
+    ]);
+  });
 
-  it('never answers 0 for what it could not read: each cause has its own reason', async () => {
-    const { provider, state } = world()
-    state.status[SENSOR] = { battery: { level: { nested: 1 } } }
+  it("never answers 0 for what it could not read: each cause has its own reason", async () => {
+    const { provider, state } = world();
+    state.status[SENSOR] = { battery: { level: { nested: 1 } } };
     const r = await read(provider, [
       { deviceId: SENSOR },
-      { deviceId: SENSOR, cap: 'lock-control', path: 'state' },
-      { deviceId: SENSOR, cap: 'battery', path: 'level' },
-      { deviceId: SENSOR, cap: 'numeric-sensor', path: 'value' },
-    ])
+      { deviceId: SENSOR, cap: "lock-control", path: "state" },
+      { deviceId: SENSOR, cap: "battery", path: "level" },
+      { deviceId: SENSOR, cap: "numeric-sensor", path: "value" },
+    ]);
     expect(r.items.map((i) => [i.value, i.reason])).toEqual([
-      [null, 'no-binding'],
-      [null, 'no-binding'],
-      [null, 'no-value'],
-      [null, 'read-failed'],
-    ])
-    state.statusThrows = true
-    const failed = await read(provider, [{ deviceId: SENSOR, cap: 'battery', path: 'level' }])
+      [null, "no-binding"],
+      [null, "no-binding"],
+      [null, "no-value"],
+      [null, "read-failed"],
+    ]);
+    state.statusThrows = true;
+    const failed = await read(provider, [
+      { deviceId: SENSOR, cap: "battery", path: "level" },
+    ]);
     expect(failed.items[0]).toEqual({
       value: null,
       quantity: null,
       display: null,
-      reason: 'read-failed',
-    })
-  })
+      reason: "read-failed",
+    });
+  });
 
-  it('a non-admin without view on the device is refused', async () => {
-    const lonely = world({ subject: { isAdmin: false, scopes: [] } })
-    lonely.state.status[SENSOR] = { battery: { level: 5 } }
+  it("a non-admin without view on the device is refused", async () => {
+    const lonely = world({ subject: { isAdmin: false, scopes: [] } });
+    lonely.state.status[SENSOR] = { battery: { level: 5 } };
     expect(
-      (await read(lonely.provider, [{ deviceId: SENSOR, cap: 'battery', path: 'level' }])).items[0]
-        ?.reason,
-    ).toBe('not-visible')
-  })
+      (
+        await read(lonely.provider, [
+          { deviceId: SENSOR, cap: "battery", path: "level" },
+        ])
+      ).items[0]?.reason,
+    ).toBe("not-visible");
+  });
 
-  it('answers only the fields the device wires: a secret or unwired path is no-binding', async () => {
-    const { provider, state } = world()
+  it("answers only the fields the device wires: a secret or unwired path is no-binding", async () => {
+    const { provider, state } = world();
     state.status[SENSOR] = {
-      'numeric-sensor': { value: 1, setup: { token: 'hunter2' } },
-      'device-export': { setup: { uri: 'secret-pairing-material' } },
-    }
+      "numeric-sensor": { value: 1, setup: { token: "hunter2" } },
+      "device-export": { setup: { uri: "secret-pairing-material" } },
+    };
     const r = await read(provider, [
-      { deviceId: SENSOR, cap: 'numeric-sensor', path: 'setup.token' },
-      { deviceId: SENSOR, cap: 'device-export', path: 'setup.uri' },
-    ])
+      { deviceId: SENSOR, cap: "numeric-sensor", path: "setup.token" },
+      { deviceId: SENSOR, cap: "device-export", path: "setup.uri" },
+    ]);
     expect(r.items).toEqual([
-      { value: null, quantity: null, display: null, reason: 'no-binding' },
-      { value: null, quantity: null, display: null, reason: 'no-binding' },
-    ])
-  })
+      { value: null, quantity: null, display: null, reason: "no-binding" },
+      { value: null, quantity: null, display: null, reason: "no-binding" },
+    ]);
+  });
 
-  it('masks the credentials of a URL it does answer', async () => {
-    const { provider, state } = world()
+  it("masks the credentials of a URL it does answer", async () => {
+    const { provider, state } = world();
     state.status[SENSOR] = {
-      'numeric-sensor': { label: 'rtsp://admin:hunter2@192.0.2.9/live' },
-    }
-    const r = await read(provider, [{ deviceId: SENSOR, cap: 'numeric-sensor', path: 'label' }])
-    expect(r.items[0]?.value).toEqual(expect.any(String))
-    expect(JSON.stringify(r.items[0])).not.toContain('hunter2')
-  })
+      "numeric-sensor": { label: "rtsp://admin:hunter2@192.0.2.9/live" },
+    };
+    const r = await read(provider, [
+      { deviceId: SENSOR, cap: "numeric-sensor", path: "label" },
+    ]);
+    expect(r.items[0]?.value).toEqual(expect.any(String));
+    expect(JSON.stringify(r.items[0])).not.toContain("hunter2");
+  });
 
-  it('a subject that is not an enabled user is refused, never an empty list', async () => {
-    const { provider } = world({ subject: null })
+  it("a subject that is not an enabled user is refused, never an empty list", async () => {
+    const { provider } = world({ subject: null });
     await expect(
-      read(provider, [{ deviceId: SENSOR, cap: 'battery', path: 'level' }]),
-    ).rejects.toThrow()
-  })
-})
+      read(provider, [{ deviceId: SENSOR, cap: "battery", path: "level" }]),
+    ).rejects.toThrow();
+  });
+});

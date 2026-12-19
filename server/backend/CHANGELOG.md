@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A person holding the new Calendars (calendars.view) permission can read the hub's calendars from a phone widget, 62 days at most per call
 
+### Fixed
+
+- The Watch device list folds a device's children under it the way the admin Devices table does, so a switch's ports no longer appear as separate devices
+
 ## [0.1.181] - 2026-12-19
 
 ### Changed

@@ -21,11 +21,11 @@
  * Every refusal is typed and logged with the device's `deviceId`. A read that fails is
  * `unavailable` or an absent tile, never an empty answer (D315).
  */
-import { createHash } from 'node:crypto'
+import { createHash } from "node:crypto";
 import {
   callGuarded,
   IconKeySchema,
-  isStructuralContainerType,
+  isNestedUnderParent,
   primaryChildPreferenceOf,
   resolveContainerPrimaryChild,
   kebabToCamel,
@@ -48,9 +48,12 @@ import {
   type TileRunRefusal,
   type TileRunResult,
   type TileSections,
-} from '@dominevo/types'
-import { readValues as readWidgetValues } from './read-values.js'
-import { isShownInNotification, quickFamilyOf } from '../camera-controls/quick-control.js'
+} from "@dominevo/types";
+import { readValues as readWidgetValues } from "./read-values.js";
+import {
+  isShownInNotification,
+  quickFamilyOf,
+} from "../camera-controls/quick-control.js";
 import {
   actionErrorCode,
   createLinkedSet,
@@ -62,31 +65,54 @@ import {
   type LinkedSubject,
   type SectionDevice,
   type ShownDevice,
-} from '../camera-controls/linked-set.js'
+} from "../camera-controls/linked-set.js";
 
 /**
  * The containers among `visible` and what each folds in (planning#1361). A container is a
- * visible device of the container type; its children are the visible devices whose parent it
- * is. The primary child is `resolveContainerPrimaryChild` over the VISIBLE children only, so a
+ * visible device that has nested children (`isNestedUnderParent`, the rule of the admin
+ * Devices table: any type of parent, e.g. a switch host, not only `container`). The primary child is `resolveContainerPrimaryChild` over the VISIBLE children only, so a
  * caller never learns of one it may not see. A child whose container is not visible stays a
  * device of its own: the caller saw it before, and still does.
  */
-function containersOf(visible: readonly SectionDevice[]): readonly FoldedContainer[] {
-  const byParent = new Map<number, SectionDevice[]>()
+function containersOf(
+  visible: readonly SectionDevice[],
+): readonly FoldedContainer[] {
+  const byId = new Map(visible.map((d) => [d.id, d]));
+  const byParent = new Map<number, SectionDevice[]>();
   for (const d of visible) {
-    // A camera child stays a camera of its own: it is never folded.
-    if (d.isCamera || d.parentDeviceId === null || d.parentDeviceId === undefined) continue
-    byParent.set(d.parentDeviceId, [...(byParent.get(d.parentDeviceId) ?? []), d])
+    // A camera child stays a camera of its own: the cameras section lists it.
+    if (
+      d.isCamera ||
+      d.parentDeviceId === null ||
+      d.parentDeviceId === undefined
+    )
+      continue;
+    const parent = byId.get(d.parentDeviceId);
+    // The parent is not visible, or is a camera (its accessories are its linked set): the
+    // child stays a device of its own.
+    if (parent === undefined || parent.isCamera) continue;
+    // The admin Devices table's rule, not a copy of it.
+    if (
+      !isNestedUnderParent(
+        { ...d, type: d.type ?? "" },
+        { type: parent.type ?? "" },
+      )
+    )
+      continue;
+    byParent.set(d.parentDeviceId, [
+      ...(byParent.get(d.parentDeviceId) ?? []),
+      d,
+    ]);
   }
   return visible
-    .filter((d) => isStructuralContainerType(d.type) && (byParent.get(d.id) ?? []).length > 0)
+    .filter((d) => !d.isCamera && (byParent.get(d.id) ?? []).length > 0)
     .map((container) => {
-      const children = byParent.get(container.id) ?? []
+      const children = byParent.get(container.id) ?? [];
       const primary = resolveContainerPrimaryChild(
         children.map((c) => ({
           id: c.id,
-          stableId: c.stableId ?? '',
-          type: c.type ?? '',
+          stableId: c.stableId ?? "",
+          type: c.type ?? "",
           ...(c.role !== undefined && c.role !== null ? { role: c.role } : {}),
           name: c.name,
         })),
@@ -94,12 +120,13 @@ function containersOf(visible: readonly SectionDevice[]): readonly FoldedContain
         container.name,
         container.type,
         primaryChildPreferenceOf(container),
-      )
-      const primaryArea = children.find((c) => c.id === primary?.id)?.areaId
+      );
+      const primaryArea = children.find((c) => c.id === primary?.id)?.areaId;
       const areaId =
         container.areaId ??
         primaryArea ??
-        children.find((c) => c.areaId !== null && c.areaId !== undefined)?.areaId
+        children.find((c) => c.areaId !== null && c.areaId !== undefined)
+          ?.areaId;
       return {
         tile: {
           id: container.id,
@@ -107,65 +134,67 @@ function containersOf(visible: readonly SectionDevice[]): readonly FoldedContain
           childIds: children.map((c) => c.id),
         },
         areaId,
-      }
-    })
+      };
+    });
 }
 
 /** The child a container's row stands in with; the row keeps the container's name and icon. */
 interface StandIn {
-  readonly childId: number
-  readonly name: string | undefined
-  readonly icon: IconKey | undefined
+  readonly childId: number;
+  readonly name: string | undefined;
+  readonly icon: IconKey | undefined;
 }
 
 /** A container as listed, with the room it sits in (its own, else its primary child's, else a child's). */
 interface FoldedContainer {
-  readonly tile: TileContainer
-  readonly areaId: string | null | undefined
+  readonly tile: TileContainer;
+  readonly areaId: string | null | undefined;
 }
 
 /** The slice of `hero-layout` this provider calls. */
 export type HeroTilesPort = Pick<
   IHeroLayoutProvider,
-  'getTiles' | 'getDetail' | 'resolveTileCall' | 'resolveControlCall'
->
+  "getTiles" | "getDetail" | "resolveTileCall" | "resolveControlCall"
+>;
 
 export interface DeviceTilesDeps extends LinkedSetDeps {
   /** Resolved per call; `null` = not there (a refusal, never an empty list). */
-  readonly heroLayout: () => HeroTilesPort | null
+  readonly heroLayout: () => HeroTilesPort | null;
   /** The device list the sections are built from. */
-  readonly deviceList: () => DeviceListPort | null
+  readonly deviceList: () => DeviceListPort | null;
 }
 
 /** What the caller is told when a list cannot be built; the cause is in the log. */
-const UNAVAILABLE = 'device tiles are unavailable'
+const UNAVAILABLE = "device tiles are unavailable";
 
 /** The one `view` path every tile read is judged by. */
-const VIEW_PATH = 'heroLayout.getHeroModel'
+const VIEW_PATH = "heroLayout.getHeroModel";
 
-const DEFAULT_LOCALE: Locale = 'en'
+const DEFAULT_LOCALE: Locale = "en";
 
 /** The tile is in a camera's notification when nothing was chosen (the tile defaults, one table). */
 export function tileShownByDefault(input: DefaultShownInput): boolean {
   // A switch that is one of the camera's OWN functions keeps the camera-controls rule.
-  if (quickFamilyOf(input.caps)?.family === 'switch') {
+  if (quickFamilyOf(input.caps)?.family === "switch") {
     return isShownInNotification({
       cameraId: input.cameraId,
       features: input.caps,
       info: input.info,
-    })
+    });
   }
-  return tileNotificationDefault(tileIdentityOf(input.info.type, input.info.role ?? null))
+  return tileNotificationDefault(
+    tileIdentityOf(input.info.type, input.info.role ?? null),
+  );
 }
 
 function iconOverrideOf(icon: string | undefined): IconKey | undefined {
-  if (icon === undefined) return undefined
-  const parsed = IconKeySchema.safeParse(icon)
-  return parsed.success ? parsed.data : undefined
+  if (icon === undefined) return undefined;
+  const parsed = IconKeySchema.safeParse(icon);
+  return parsed.success ? parsed.data : undefined;
 }
 
 const refKey = (ref: TileRef): string =>
-  ref.kind === 'action' ? `a:${ref.actionId}` : `d:${ref.deviceId}`
+  ref.kind === "action" ? `a:${ref.actionId}` : `d:${ref.deviceId}`;
 
 /**
  * The change token of an answer: a hash over what the answer SAYS, so any change a client
@@ -174,41 +203,49 @@ const refKey = (ref: TileRef): string =>
  * tile (state, name, icon, value, controls, notification flags). A tile that is absent is its
  * own mark.
  */
-export function revisionOf(locale: Locale, tiles: readonly (DeviceTile | null)[]): string {
-  const rows = tiles.map((t) => (t === null ? null : [refKey(t.ref), t]))
-  return createHash('sha1')
+export function revisionOf(
+  locale: Locale,
+  tiles: readonly (DeviceTile | null)[],
+): string {
+  const rows = tiles.map((t) => (t === null ? null : [refKey(t.ref), t]));
+  return createHash("sha1")
     .update(JSON.stringify([locale, rows]))
-    .digest('base64url')
+    .digest("base64url");
 }
 
-type RunInput = Parameters<IDeviceTilesProvider['run']>[0]
+type RunInput = Parameters<IDeviceTilesProvider["run"]>[0];
 
 /** What every device run shares: who, the phone state and the language. */
 interface RunCommon {
-  readonly caller: CapCaller
-  readonly unlocked?: boolean
-  readonly locale?: Locale
+  readonly caller: CapCaller;
+  readonly unlocked?: boolean;
+  readonly locale?: Locale;
 }
 
-export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesProvider {
-  const linked = createLinkedSet(deps, tileShownByDefault)
-  const { actions, log, shownDevices, deviceManager } = linked
+export function createDeviceTilesProvider(
+  deps: DeviceTilesDeps,
+): IDeviceTilesProvider {
+  const linked = createLinkedSet(deps, tileShownByDefault);
+  const { actions, log, shownDevices, deviceManager } = linked;
 
   const hero = (): HeroTilesPort => {
-    const port = deps.heroLayout()
-    if (port === null) throw new Error('hero-layout is not available')
-    return port
-  }
+    const port = deps.heroLayout();
+    if (port === null) throw new Error("hero-layout is not available");
+    return port;
+  };
 
   /** The subject now; a user that is gone or disabled sees nothing. */
   const requireSubject = async (userId: string): Promise<LinkedSubject> => {
-    const subject = await deps.subject(userId)
-    if (subject === null) throw new Error('the subject is not an enabled user')
-    return subject
-  }
+    const subject = await deps.subject(userId);
+    if (subject === null) throw new Error("the subject is not an enabled user");
+    return subject;
+  };
 
-  const mayView = (subject: LinkedSubject, userId: string, deviceId: number): boolean =>
-    linked.mayView(subject, userId, deviceId, VIEW_PATH)
+  const mayView = (
+    subject: LinkedSubject,
+    userId: string,
+    deviceId: number,
+  ): boolean => linked.mayView(subject, userId, deviceId, VIEW_PATH);
 
   /**
    * The devices of `items` this subject may NOT actuate: the model's own primary call is
@@ -221,30 +258,37 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     subject: LinkedSubject,
     locale: Locale,
   ): Promise<ReadonlySet<number>> => {
-    const denied = new Set<number>()
-    if (subject.isAdmin) return denied
+    const denied = new Set<number>();
+    if (subject.isAdmin) return denied;
     await Promise.all(
       items.map(async (item, i) => {
-        const tile = tiles[i]
-        if (item.ref.kind !== 'device' || !tile?.primary || tile.primary.local) return
+        const tile = tiles[i];
+        if (item.ref.kind !== "device" || !tile?.primary || tile.primary.local)
+          return;
         try {
           const resolved = await hero().resolveTileCall({
             deviceId: item.deviceId,
             action: tile.primary.id,
             locale,
-          })
-          if (resolved.status !== 'ok') return
-          const path = `${kebabToCamel(resolved.call.cap)}.${resolved.call.method}`
-          if (!linked.mayRun(subject, item.deviceId, path)) denied.add(item.deviceId)
+          });
+          if (resolved.status !== "ok") return;
+          const path = `${kebabToCamel(resolved.call.cap)}.${resolved.call.method}`;
+          if (!linked.mayRun(subject, item.deviceId, path))
+            denied.add(item.deviceId);
         } catch (err) {
-          log('warn', item.deviceId, 'the primary call could not be judged — drawn as able', {
-            error: errorText(err),
-          })
+          log(
+            "warn",
+            item.deviceId,
+            "the primary call could not be judged — drawn as able",
+            {
+              error: errorText(err),
+            },
+          );
         }
       }),
-    )
-    return denied
-  }
+    );
+    return denied;
+  };
 
   /**
    * The tiles the hero answers for `items`, in order; an unreadable one is `null` (the hero
@@ -256,39 +300,48 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     locale: Locale | undefined,
     subject: LinkedSubject | null,
   ): Promise<(DeviceTile | null)[]> => {
-    if (items.length === 0) return []
-    const lang = locale ?? DEFAULT_LOCALE
-    const read = await hero().getTiles({ items: [...items], locale: lang })
+    if (items.length === 0) return [];
+    const lang = locale ?? DEFAULT_LOCALE;
+    const read = await hero().getTiles({ items: [...items], locale: lang });
     const denied =
-      subject === null ? new Set<number>() : await deniedDevices(items, read, subject, lang)
-    if (denied.size === 0) return read
+      subject === null
+        ? new Set<number>()
+        : await deniedDevices(items, read, subject, lang);
+    if (denied.size === 0) return read;
     const redo = items
       .map((item, i) => ({ item, i }))
-      .filter(({ item }) => denied.has(item.deviceId))
+      .filter(({ item }) => denied.has(item.deviceId));
     const gated = await hero().getTiles({
       items: redo.map(({ item }) => item),
       canActuate: false,
       locale: lang,
-    })
-    const out = [...read]
+    });
+    const out = [...read];
     redo.forEach(({ i }, k) => {
-      out[i] = gated[k] ?? null
-    })
-    return out
-  }
+      out[i] = gated[k] ?? null;
+    });
+    return out;
+  };
 
   /** The operator's own icon of a device, when one was picked; a failed read is no override. */
-  const iconOverrideFor = async (deviceId: number): Promise<IconKey | undefined> => {
+  const iconOverrideFor = async (
+    deviceId: number,
+  ): Promise<IconKey | undefined> => {
     try {
-      const info = await deviceManager().getDevice({ deviceId })
-      return iconOverrideOf(info?.display?.icon)
+      const info = await deviceManager().getDevice({ deviceId });
+      return iconOverrideOf(info?.display?.icon);
     } catch (err) {
-      log('warn', deviceId, 'a device icon could not be read — the kind icon is used', {
-        error: errorText(err),
-      })
-      return undefined
+      log(
+        "warn",
+        deviceId,
+        "a device icon could not be read — the kind icon is used",
+        {
+          error: errorText(err),
+        },
+      );
+      return undefined;
     }
-  }
+  };
 
   /**
    * The hidden-in-notification ids and the stamp of a camera's link record (what a linked
@@ -299,23 +352,28 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     cameraId: number,
     strict: boolean,
   ): Promise<{
-    readonly hidden: ReadonlySet<string>
-    readonly stamp: number | undefined
+    readonly hidden: ReadonlySet<string>;
+    readonly stamp: number | undefined;
   }> => {
     try {
-      const links = await actions().getLinks({ deviceId: cameraId })
+      const links = await actions().getLinks({ deviceId: cameraId });
       return {
         hidden: new Set(links.notificationHiddenActionIds ?? []),
         stamp: links.updatedAt,
-      }
+      };
     } catch (err) {
-      if (strict) throw err
-      log('warn', cameraId, 'the link record could not be read — none hidden, no stamp', {
-        error: errorText(err),
-      })
-      return { hidden: new Set(), stamp: undefined }
+      if (strict) throw err;
+      log(
+        "warn",
+        cameraId,
+        "the link record could not be read — none hidden, no stamp",
+        {
+          error: errorText(err),
+        },
+      );
+      return { hidden: new Set(), stamp: undefined };
     }
-  }
+  };
 
   /**
    * For each container among `ids`, the primary child the caller may see, from one read of the
@@ -327,95 +385,105 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     subject: LinkedSubject,
     userId: string,
   ): Promise<ReadonlyMap<number, StandIn>> => {
-    const out = new Map<number, StandIn>()
-    if (ids.length === 0) return out
+    const out = new Map<number, StandIn>();
+    if (ids.length === 0) return out;
     try {
-      const list = deps.deviceList()
-      if (list === null) throw new Error('device-manager is not available')
+      const list = deps.deviceList();
+      if (list === null) throw new Error("device-manager is not available");
       // One batched read for the whole request: the slim list carries every type.
-      const everything = await list.listAll({ projection: 'slim' })
-      const containerIds = ids.filter((id) =>
-        everything.some((d) => d.id === id && isStructuralContainerType(d.type)),
-      )
-      if (containerIds.length === 0) return out
+      const everything = await list.listAll({ projection: "slim" });
       const seen = everything.filter(
-        (d) => !d.disabled && d.display?.hidden !== true && mayView(subject, userId, d.id),
-      )
+        (d) =>
+          !d.disabled &&
+          d.display?.hidden !== true &&
+          mayView(subject, userId, d.id),
+      );
       for (const c of containersOf(seen)) {
-        if (!containerIds.includes(c.tile.id) || c.tile.primaryChildId === null) continue
-        const own = everything.find((d) => d.id === c.tile.id)
+        if (!ids.includes(c.tile.id) || c.tile.primaryChildId === null)
+          continue;
+        const own = everything.find((d) => d.id === c.tile.id);
         out.set(c.tile.id, {
           childId: c.tile.primaryChildId,
           name: own?.name,
           icon: iconOverrideOf(own?.display?.icon),
-        })
+        });
       }
     } catch (err) {
       // Once, not per id: which ids are containers is what could not be read.
       log(
-        'warn',
+        "warn",
         ids[0] ?? 0,
-        'the container primary children could not be read — the plain tiles are used',
+        "the container primary children could not be read — the plain tiles are used",
         { userId, asked: ids.length, error: errorText(err) },
-      )
+      );
     }
-    return out
-  }
+    return out;
+  };
 
-  const getTiles: IDeviceTilesProvider['getTiles'] = async (input) => {
-    const { userId } = input.caller
-    let subject: LinkedSubject
+  const getTiles: IDeviceTilesProvider["getTiles"] = async (input) => {
+    const { userId } = input.caller;
+    let subject: LinkedSubject;
     try {
-      subject = await requireSubject(userId)
+      subject = await requireSubject(userId);
     } catch (err) {
-      deps.logger.warn('device tiles read refused — the subject could not be read', {
-        meta: { userId, error: errorText(err) },
-      })
-      throw new Error(UNAVAILABLE)
+      deps.logger.warn(
+        "device tiles read refused — the subject could not be read",
+        {
+          meta: { userId, error: errorText(err) },
+        },
+      );
+      throw new Error(UNAVAILABLE);
     }
     // Not visible reads as unknown: one answer, no oracle on which ids exist.
-    const visible = [...new Set(input.deviceIds)].filter((id) => mayView(subject, userId, id))
+    const visible = [...new Set(input.deviceIds)].filter((id) =>
+      mayView(subject, userId, id),
+    );
     // A container answers its primary child's tile (planning#1361): one row, one action, the
     // child as its authority. The child must itself be visible; no resolvable primary keeps
     // the container's own tile.
-    const standIn = await primaryChildrenOf(visible, subject, userId)
-    const targets = visible.map((id) => standIn.get(id)?.childId ?? id)
+    const standIn = await primaryChildrenOf(visible, subject, userId);
+    const targets = visible.map((id) => standIn.get(id)?.childId ?? id);
     const overrides = await Promise.all(
-      targets.map((id, i) => standIn.get(visible[i] ?? -1)?.icon ?? iconOverrideFor(id)),
-    )
+      targets.map(
+        (id, i) => standIn.get(visible[i] ?? -1)?.icon ?? iconOverrideFor(id),
+      ),
+    );
     const items: TileRequest[] = targets.map((id, i) => {
-      const iconOverride = overrides[i]
+      const iconOverride = overrides[i];
       return {
         deviceId: id,
-        ref: { kind: 'device', deviceId: id },
+        ref: { kind: "device", deviceId: id },
         authority: id,
         ...(iconOverride === undefined ? {} : { iconOverride }),
-      }
-    })
-    const raw = await tilesOf(items, input.locale, subject)
+      };
+    });
+    const raw = await tilesOf(items, input.locale, subject);
     // The row keeps the CONTAINER's name; state, controls and authority are the child's.
     const read = raw.map((tile, i) => {
-      const name = standIn.get(visible[i] ?? -1)?.name
-      return tile !== null && name !== undefined ? { ...tile, name } : tile
-    })
-    const byId = new Map<number, DeviceTile | null>()
-    visible.forEach((id, i) => byId.set(id, read[i] ?? null))
-    const tiles = input.deviceIds.map((id) => byId.get(id) ?? null)
-    const revision = revisionOf(input.locale ?? DEFAULT_LOCALE, tiles)
-    if (input.ifChangedSince === revision) return { unchanged: true }
-    return { unchanged: false, tiles, revision }
-  }
+      const name = standIn.get(visible[i] ?? -1)?.name;
+      return tile !== null && name !== undefined ? { ...tile, name } : tile;
+    });
+    const byId = new Map<number, DeviceTile | null>();
+    visible.forEach((id, i) => byId.set(id, read[i] ?? null));
+    const tiles = input.deviceIds.map((id) => byId.get(id) ?? null);
+    const revision = revisionOf(input.locale ?? DEFAULT_LOCALE, tiles);
+    if (input.ifChangedSince === revision) return { unchanged: true };
+    return { unchanged: false, tiles, revision };
+  };
 
-  const readValues: IDeviceTilesProvider['readValues'] = async (input) => {
-    const { userId } = input.caller
-    let subject: LinkedSubject
+  const readValues: IDeviceTilesProvider["readValues"] = async (input) => {
+    const { userId } = input.caller;
+    let subject: LinkedSubject;
     try {
-      subject = await requireSubject(userId)
+      subject = await requireSubject(userId);
     } catch (err) {
-      deps.logger.warn('device value read refused — the subject could not be read', {
-        meta: { userId, error: errorText(err) },
-      })
-      throw new Error(UNAVAILABLE)
+      deps.logger.warn(
+        "device value read refused — the subject could not be read",
+        {
+          meta: { userId, error: errorText(err) },
+        },
+      );
+      throw new Error(UNAVAILABLE);
     }
     const items = await readWidgetValues(
       {
@@ -424,145 +492,167 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         logger: deps.logger,
       },
       input.items,
-    )
-    return { items }
-  }
+    );
+    return { items };
+  };
 
-  const getDetail: IDeviceTilesProvider['getDetail'] = async (input) => {
-    const { userId } = input.caller
-    let subject: LinkedSubject
+  const getDetail: IDeviceTilesProvider["getDetail"] = async (input) => {
+    const { userId } = input.caller;
+    let subject: LinkedSubject;
     try {
-      subject = await requireSubject(userId)
+      subject = await requireSubject(userId);
     } catch (err) {
-      deps.logger.warn('device detail read refused — the subject could not be read', {
-        meta: { userId, error: errorText(err) },
-      })
-      throw new Error(UNAVAILABLE)
+      deps.logger.warn(
+        "device detail read refused — the subject could not be read",
+        {
+          meta: { userId, error: errorText(err) },
+        },
+      );
+      throw new Error(UNAVAILABLE);
     }
-    const lang = input.locale ?? DEFAULT_LOCALE
-    const { deviceId } = input
+    const lang = input.locale ?? DEFAULT_LOCALE;
+    const { deviceId } = input;
     // Not visible reads as unknown: the same answer as an id that does not exist.
-    let detail: DeviceDetail | null = null
+    let detail: DeviceDetail | null = null;
     if (mayView(subject, userId, deviceId)) {
-      detail = await hero().getDetail({ deviceId, locale: lang })
+      detail = await hero().getDetail({ deviceId, locale: lang });
       if (detail !== null) {
         const item: TileRequest = {
           deviceId,
-          ref: { kind: 'device', deviceId },
+          ref: { kind: "device", deviceId },
           authority: deviceId,
-        }
-        const denied = await deniedDevices([item], [detail.tile], subject, lang)
+        };
+        const denied = await deniedDevices(
+          [item],
+          [detail.tile],
+          subject,
+          lang,
+        );
         if (denied.has(deviceId)) {
           detail = await hero().getDetail({
             deviceId,
             canActuate: false,
             locale: lang,
-          })
+          });
         }
       }
     }
-    const revision = createHash('sha1')
+    const revision = createHash("sha1")
       .update(JSON.stringify([lang, detail]))
-      .digest('base64url')
-    if (input.ifChangedSince === revision) return { unchanged: true }
-    return { unchanged: false, detail, revision }
-  }
+      .digest("base64url");
+    if (input.ifChangedSince === revision) return { unchanged: true };
+    return { unchanged: false, detail, revision };
+  };
 
-  const getCameraTiles: IDeviceTilesProvider['getCameraTiles'] = async (input) => {
-    const cameraId = input.deviceId
-    const { userId } = input.caller
-    const includeHidden = input.includeHidden === true
-    let linkedActions: readonly LinkedActionInfo[]
-    let hiddenActions: ReadonlySet<string>
-    let visible: readonly ShownDevice[]
-    let subject: LinkedSubject
-    let linkStamp: number | undefined
+  const getCameraTiles: IDeviceTilesProvider["getCameraTiles"] = async (
+    input,
+  ) => {
+    const cameraId = input.deviceId;
+    const { userId } = input.caller;
+    const includeHidden = input.includeHidden === true;
+    let linkedActions: readonly LinkedActionInfo[];
+    let hiddenActions: ReadonlySet<string>;
+    let visible: readonly ShownDevice[];
+    let subject: LinkedSubject;
+    let linkStamp: number | undefined;
     try {
-      subject = await requireSubject(userId)
-      linkedActions = await actions().listForCamera({ deviceId: cameraId })
-      const links = await linkRecord(cameraId, includeHidden)
-      hiddenActions = links.hidden
-      linkStamp = links.stamp
-      const { shown } = await shownDevices(cameraId, includeHidden)
-      visible = shown.filter((d) => mayView(subject, userId, d.linked.deviceId))
+      subject = await requireSubject(userId);
+      linkedActions = await actions().listForCamera({ deviceId: cameraId });
+      const links = await linkRecord(cameraId, includeHidden);
+      hiddenActions = links.hidden;
+      linkStamp = links.stamp;
+      const { shown } = await shownDevices(cameraId, includeHidden);
+      visible = shown.filter((d) =>
+        mayView(subject, userId, d.linked.deviceId),
+      );
     } catch (err) {
-      log('warn', cameraId, 'camera tiles failed — a source could not be read', {
-        userId,
-        error: errorText(err),
-      })
-      throw new Error(UNAVAILABLE)
+      log(
+        "warn",
+        cameraId,
+        "camera tiles failed — a source could not be read",
+        {
+          userId,
+          error: errorText(err),
+        },
+      );
+      throw new Error(UNAVAILABLE);
     }
-    const items: TileRequest[] = []
+    const items: TileRequest[] = [];
     for (const action of linkedActions) {
-      const hidden = hiddenActions.has(action.id)
-      if (hidden && !includeHidden) continue
+      const hidden = hiddenActions.has(action.id);
+      if (hidden && !includeHidden) continue;
       items.push({
         deviceId: cameraId,
-        ref: { kind: 'action', actionId: action.id },
+        ref: { kind: "action", actionId: action.id },
         authority: cameraId,
         action: {
           name: action.name,
           needsInput: (action.variables ?? []).length > 0,
           ...(linkStamp === undefined ? {} : { at: linkStamp }),
         },
-        ...(includeHidden ? { notification: { shown: !hidden, byDefault: true } } : {}),
-      })
+        ...(includeHidden
+          ? { notification: { shown: !hidden, byDefault: true } }
+          : {}),
+      });
     }
     for (const device of visible) {
-      const iconOverride = iconOverrideOf(device.info.display?.icon)
+      const iconOverride = iconOverrideOf(device.info.display?.icon);
       items.push({
         deviceId: device.linked.deviceId,
-        ref: { kind: 'device', deviceId: device.linked.deviceId },
+        ref: { kind: "device", deviceId: device.linked.deviceId },
         authority: cameraId,
         ...(iconOverride === undefined ? {} : { iconOverride }),
         ...(includeHidden ? { notification: device.notification } : {}),
-      })
+      });
     }
-    const read = await tilesOf(items, input.locale, subject)
-    const tiles = read.filter((t): t is DeviceTile => t !== null)
-    const revision = revisionOf(input.locale ?? DEFAULT_LOCALE, tiles)
-    log('info', cameraId, 'camera tiles listed', {
+    const read = await tilesOf(items, input.locale, subject);
+    const tiles = read.filter((t): t is DeviceTile => t !== null);
+    const revision = revisionOf(input.locale ?? DEFAULT_LOCALE, tiles);
+    log("info", cameraId, "camera tiles listed", {
       userId,
       asked: items.length,
       tiles: tiles.length,
-    })
-    if (input.ifChangedSince === revision) return { unchanged: true }
-    return { unchanged: false, tiles, revision }
-  }
+    });
+    if (input.ifChangedSince === revision) return { unchanged: true };
+    return { unchanged: false, tiles, revision };
+  };
 
-  const listSections: IDeviceTilesProvider['listSections'] = async (input) => {
-    const { userId } = input.caller
-    let subject: LinkedSubject
-    let everything: readonly SectionDevice[]
-    let areas: readonly Area[]
+  const listSections: IDeviceTilesProvider["listSections"] = async (input) => {
+    const { userId } = input.caller;
+    let subject: LinkedSubject;
+    let everything: readonly SectionDevice[];
+    let areas: readonly Area[];
     try {
-      subject = await requireSubject(userId)
-      const list = deps.deviceList()
-      if (list === null) throw new Error('device-manager is not available')
-      everything = await list.listAll({ projection: 'slim' })
-      areas = await list.listAreas()
+      subject = await requireSubject(userId);
+      const list = deps.deviceList();
+      if (list === null) throw new Error("device-manager is not available");
+      everything = await list.listAll({ projection: "slim" });
+      areas = await list.listAreas();
     } catch (err) {
-      deps.logger.warn('device sections failed — a source could not be read', {
+      deps.logger.warn("device sections failed — a source could not be read", {
         meta: { userId, error: errorText(err) },
-      })
-      throw new Error(UNAVAILABLE)
+      });
+      throw new Error(UNAVAILABLE);
     }
     const visible = everything.filter(
-      (d) => !d.disabled && d.display?.hidden !== true && mayView(subject, userId, d.id),
-    )
-    const containers = containersOf(visible)
-    const folded = new Set(containers.flatMap((c) => c.tile.childIds))
-    const areaOf = new Map(containers.map((c) => [c.tile.id, c.areaId]))
+      (d) =>
+        !d.disabled &&
+        d.display?.hidden !== true &&
+        mayView(subject, userId, d.id),
+    );
+    const containers = containersOf(visible);
+    const folded = new Set(containers.flatMap((c) => c.tile.childIds));
+    const areaOf = new Map(containers.map((c) => [c.tile.id, c.areaId]));
     const listed = visible
       .filter((d) => !folded.has(d.id))
-      .map((d) => (areaOf.has(d.id) ? { ...d, areaId: areaOf.get(d.id) } : d))
+      .map((d) => (areaOf.has(d.id) ? { ...d, areaId: areaOf.get(d.id) } : d));
     // A room is an AREA (planning#961). A device is listed under its OWN area only — the room
     // the operator put it in — never under that area's ancestors; an unassigned device, or one
     // whose area is not in the tree, is in no room.
-    const byArea = new Map<string, number[]>()
+    const byArea = new Map<string, number[]>();
     for (const d of listed) {
-      if (d.areaId === null || d.areaId === undefined) continue
-      byArea.set(d.areaId, [...(byArea.get(d.areaId) ?? []), d.id])
+      if (d.areaId === null || d.areaId === undefined) continue;
+      byArea.set(d.areaId, [...(byArea.get(d.areaId) ?? []), d.id]);
     }
     const locations: TileLocation[] = areas
       .filter((area) => byArea.has(area.id))
@@ -572,15 +662,15 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         icon: resolveIconKey(area.icon, LOCATION_ICON_FALLBACK),
         deviceIds: byArea.get(area.id) ?? [],
       }))
-      .sort((a, b) => a.name.localeCompare(b.name))
+      .sort((a, b) => a.name.localeCompare(b.name));
     const sections: TileSections = {
       cameras: listed.filter((d) => d.isCamera).map((d) => d.id),
       devices: listed.filter((d) => !d.isCamera).map((d) => d.id),
       locations,
       containers: containers.map((c) => c.tile),
-    }
-    return sections
-  }
+    };
+    return sections;
+  };
 
   const refuse = (
     deviceId: number,
@@ -588,9 +678,9 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     why: string,
     meta: Readonly<Record<string, unknown>>,
   ): TileRunResult => {
-    log('info', deviceId, `device tile refused — ${why}`, { reason, ...meta })
-    return { status: 'refused', reason }
-  }
+    log("info", deviceId, `device tile refused — ${why}`, { reason, ...meta });
+    return { status: "refused", reason };
+  };
 
   /** The settled tile of what was just run; `null` when it could not be read again. */
   const settled = async (
@@ -598,84 +688,106 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     locale: Locale | undefined,
     subject: LinkedSubject | null,
   ): Promise<TileRunResult> => {
-    let tile: DeviceTile | null = null
+    let tile: DeviceTile | null = null;
     try {
-      tile = (await tilesOf([request], locale, subject))[0] ?? null
+      tile = (await tilesOf([request], locale, subject))[0] ?? null;
     } catch (err) {
-      log('warn', request.deviceId, 'the tile could not be read after the command', {
-        error: errorText(err),
-      })
+      log(
+        "warn",
+        request.deviceId,
+        "the tile could not be read after the command",
+        {
+          error: errorText(err),
+        },
+      );
     }
-    return { status: 'ok', tile, pending: tile?.state === 'moving' }
-  }
+    return { status: "ok", tile, pending: tile?.state === "moving" };
+  };
 
   const runAction = async (
     cameraId: number,
     actionId: string,
     input: RunInput,
   ): Promise<TileRunResult> => {
-    const { caller } = input
-    if (input.action !== 'run') {
-      return refuse(cameraId, 'stale', 'a linked action offers only run', {
+    const { caller } = input;
+    if (input.action !== "run") {
+      return refuse(cameraId, "stale", "a linked action offers only run", {
         actionId,
-      })
+      });
     }
-    let found: LinkedActionInfo | undefined
-    let stamp: number | undefined
+    let found: LinkedActionInfo | undefined;
+    let stamp: number | undefined;
     try {
-      const record = await linkRecord(cameraId, false)
-      const hidden = record.hidden
-      stamp = record.stamp
+      const record = await linkRecord(cameraId, false);
+      const hidden = record.hidden;
+      stamp = record.stamp;
       found = hidden.has(actionId)
         ? undefined
-        : (await actions().listForCamera({ deviceId: cameraId })).find((a) => a.id === actionId)
+        : (await actions().listForCamera({ deviceId: cameraId })).find(
+            (a) => a.id === actionId,
+          );
     } catch (err) {
-      return refuse(cameraId, 'unavailable', 'the camera links could not be read', {
-        actionId,
-        error: errorText(err),
-      })
+      return refuse(
+        cameraId,
+        "unavailable",
+        "the camera links could not be read",
+        {
+          actionId,
+          error: errorText(err),
+        },
+      );
     }
     if (found === undefined) {
-      return refuse(cameraId, 'not-linked', 'the action is not linked to this camera', {
-        actionId,
-        userId: caller.userId,
-      })
+      return refuse(
+        cameraId,
+        "not-linked",
+        "the action is not linked to this camera",
+        {
+          actionId,
+          userId: caller.userId,
+        },
+      );
     }
     try {
       const result = await actions().run({
         actionId,
         deviceId: cameraId,
         caller,
-      })
-      if (result.outcome !== 'ran' && result.outcome !== 'started') {
-        return refuse(cameraId, 'unavailable', `the action did not run (${result.outcome})`, {
-          actionId,
-          runId: result.runId,
-        })
+      });
+      if (result.outcome !== "ran" && result.outcome !== "started") {
+        return refuse(
+          cameraId,
+          "unavailable",
+          `the action did not run (${result.outcome})`,
+          {
+            actionId,
+            runId: result.runId,
+          },
+        );
       }
-      log('info', cameraId, 'device tile ran an action', {
+      log("info", cameraId, "device tile ran an action", {
         actionId,
         runId: result.runId,
         userId: caller.userId,
-      })
+      });
     } catch (err) {
-      const code = actionErrorCode(err)
+      const code = actionErrorCode(err);
       const reason: TileRunRefusal =
-        code === 'not-linked'
-          ? 'not-linked'
-          : code === 'template-scope'
-            ? 'no-access'
-            : 'unavailable'
-      return refuse(cameraId, reason, 'the action was refused', {
+        code === "not-linked"
+          ? "not-linked"
+          : code === "template-scope"
+            ? "no-access"
+            : "unavailable";
+      return refuse(cameraId, reason, "the action was refused", {
         actionId,
         userId: caller.userId,
         error: errorText(err),
-      })
+      });
     }
     return settled(
       {
         deviceId: cameraId,
-        ref: { kind: 'action', actionId },
+        ref: { kind: "action", actionId },
         authority: cameraId,
         action: {
           name: found.name,
@@ -685,8 +797,8 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       },
       input.locale,
       null,
-    )
-  }
+    );
+  };
 
   /** The device a device tile is about, when it is reachable from `authority` by this caller's route. */
   const targetOf = async (
@@ -698,42 +810,57 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     | { readonly ok: false; readonly result: TileRunResult }
   > => {
     if (authority === targetId) {
-      return { ok: true, iconOverride: await iconOverrideFor(targetId) }
+      return { ok: true, iconOverride: await iconOverrideFor(targetId) };
     }
     try {
-      const set = await shownDevices(authority)
+      const set = await shownDevices(authority);
       if (set.unreadable.has(targetId)) {
         return {
           ok: false,
-          result: refuse(authority, 'unavailable', 'the device could not be read', {
-            targetDeviceId: targetId,
-          }),
-        }
+          result: refuse(
+            authority,
+            "unavailable",
+            "the device could not be read",
+            {
+              targetDeviceId: targetId,
+            },
+          ),
+        };
       }
-      const device = set.shown.find((d) => d.linked.deviceId === targetId)
+      const device = set.shown.find((d) => d.linked.deviceId === targetId);
       if (device === undefined) {
         return {
           ok: false,
-          result: refuse(authority, 'not-linked', 'the device is not linked to this camera', {
-            targetDeviceId: targetId,
-            userId: caller.userId,
-          }),
-        }
+          result: refuse(
+            authority,
+            "not-linked",
+            "the device is not linked to this camera",
+            {
+              targetDeviceId: targetId,
+              userId: caller.userId,
+            },
+          ),
+        };
       }
       return {
         ok: true,
         iconOverride: iconOverrideOf(device.info.display?.icon),
-      }
+      };
     } catch (err) {
       return {
         ok: false,
-        result: refuse(authority, 'unavailable', 'the linked devices could not be read', {
-          targetDeviceId: targetId,
-          error: errorText(err),
-        }),
-      }
+        result: refuse(
+          authority,
+          "unavailable",
+          "the linked devices could not be read",
+          {
+            targetDeviceId: targetId,
+            error: errorText(err),
+          },
+        ),
+      };
     }
-  }
+  };
 
   /**
    * The ONE guarded run of a device command: the target's reach, the subject, the model's own
@@ -745,49 +872,72 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     targetId: number,
     input: RunCommon,
     what: string,
-    resolve: () => Promise<Awaited<ReturnType<HeroTilesPort['resolveTileCall']>>>,
+    resolve: () => Promise<
+      Awaited<ReturnType<HeroTilesPort["resolveTileCall"]>>
+    >,
   ): Promise<TileRunResult> => {
-    const { caller } = input
-    const target = await targetOf(authority, targetId, caller)
-    if (!target.ok) return target.result
-    let subject: LinkedSubject | null
+    const { caller } = input;
+    const target = await targetOf(authority, targetId, caller);
+    if (!target.ok) return target.result;
+    let subject: LinkedSubject | null;
     try {
-      subject = await deps.subject(caller.userId)
+      subject = await deps.subject(caller.userId);
     } catch (err) {
-      return refuse(authority, 'unavailable', 'the subject could not be read', {
+      return refuse(authority, "unavailable", "the subject could not be read", {
         targetDeviceId: targetId,
         userId: caller.userId,
         error: errorText(err),
-      })
+      });
     }
     if (subject === null || !mayView(subject, caller.userId, targetId)) {
-      return refuse(authority, 'no-access', 'the subject may not see the device', {
-        targetDeviceId: targetId,
-        userId: caller.userId,
-      })
+      return refuse(
+        authority,
+        "no-access",
+        "the subject may not see the device",
+        {
+          targetDeviceId: targetId,
+          userId: caller.userId,
+        },
+      );
     }
-    let resolved: Awaited<ReturnType<HeroTilesPort['resolveTileCall']>>
+    let resolved: Awaited<ReturnType<HeroTilesPort["resolveTileCall"]>>;
     try {
-      resolved = await resolve()
+      resolved = await resolve();
     } catch (err) {
-      return refuse(authority, 'unavailable', 'the action could not be resolved', {
-        targetDeviceId: targetId,
-        error: errorText(err),
-      })
+      return refuse(
+        authority,
+        "unavailable",
+        "the action could not be resolved",
+        {
+          targetDeviceId: targetId,
+          error: errorText(err),
+        },
+      );
     }
-    if (resolved.status === 'refused') {
-      return refuse(authority, resolved.reason, 'the tile does not take this', {
+    if (resolved.status === "refused") {
+      return refuse(authority, resolved.reason, "the tile does not take this", {
         targetDeviceId: targetId,
         action: what,
-      })
+      });
     }
-    const { call } = resolved
-    if (!linked.mayRun(subject, targetId, `${kebabToCamel(call.cap)}.${call.method}`)) {
-      return refuse(authority, 'no-access', 'the subject may not run this on the device', {
-        targetDeviceId: targetId,
-        action: what,
-        userId: caller.userId,
-      })
+    const { call } = resolved;
+    if (
+      !linked.mayRun(
+        subject,
+        targetId,
+        `${kebabToCamel(call.cap)}.${call.method}`,
+      )
+    ) {
+      return refuse(
+        authority,
+        "no-access",
+        "the subject may not run this on the device",
+        {
+          targetDeviceId: targetId,
+          action: what,
+          userId: caller.userId,
+        },
+      );
     }
     // A phone extension's tap on a GUARDED tile, or on a guarded CALL (a lock or alarm control
     // a plain device exposes), is allowed only when it states the phone was unlocked
@@ -797,11 +947,16 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       input.unlocked !== true &&
       (resolved.tile.guarded || callGuarded(call))
     ) {
-      return refuse(authority, 'phone-locked', 'a guarded tile or call needs the phone unlocked', {
-        targetDeviceId: targetId,
-        action: what,
-        userId: caller.userId,
-      })
+      return refuse(
+        authority,
+        "phone-locked",
+        "a guarded tile or call needs the phone unlocked",
+        {
+          targetDeviceId: targetId,
+          action: what,
+          userId: caller.userId,
+        },
+      );
     }
     // The same seams the hub tRPC mount runs a device command through (D1022, D1062).
     const ran = await linked.runDeviceCommand({
@@ -811,38 +966,40 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       callArgs: call.args ?? {},
       userId: caller.userId,
       subject,
-    })
-    if (ran.status === 'no-provider') {
-      return refuse(authority, 'unavailable', 'no provider serves the action', {
+    });
+    if (ran.status === "no-provider") {
+      return refuse(authority, "unavailable", "no provider serves the action", {
         targetDeviceId: targetId,
         cap: call.cap,
         method: call.method,
-      })
+      });
     }
-    if (ran.status === 'failed') {
-      return refuse(authority, 'unavailable', 'the device command failed', {
+    if (ran.status === "failed") {
+      return refuse(authority, "unavailable", "the device command failed", {
         targetDeviceId: targetId,
         action: what,
         error: ran.error,
-      })
+      });
     }
-    log('info', authority, 'device tile ran a device command', {
+    log("info", authority, "device tile ran a device command", {
       targetDeviceId: targetId,
       action: what,
       userId: caller.userId,
-    })
-    const ref: TileRef = { kind: 'device', deviceId: targetId }
+    });
+    const ref: TileRef = { kind: "device", deviceId: targetId };
     return settled(
       {
         deviceId: targetId,
         ref,
         authority,
-        ...(target.iconOverride === undefined ? {} : { iconOverride: target.iconOverride }),
+        ...(target.iconOverride === undefined
+          ? {}
+          : { iconOverride: target.iconOverride }),
       },
       input.locale,
       subject,
-    )
-  }
+    );
+  };
 
   const runDevice = (
     authority: number,
@@ -856,22 +1013,27 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         ...(input.value === undefined ? {} : { value: input.value }),
         locale: input.locale ?? DEFAULT_LOCALE,
       }),
-    )
+    );
 
-  const runControl: IDeviceTilesProvider['runControl'] = async (input) =>
-    runResolved(input.deviceId, input.deviceId, input, `control:${input.controlId}`, () =>
-      hero().resolveControlCall({
-        deviceId: input.deviceId,
-        controlId: input.controlId,
-        ...(input.value === undefined ? {} : { value: input.value }),
-        locale: input.locale ?? DEFAULT_LOCALE,
-      }),
-    )
+  const runControl: IDeviceTilesProvider["runControl"] = async (input) =>
+    runResolved(
+      input.deviceId,
+      input.deviceId,
+      input,
+      `control:${input.controlId}`,
+      () =>
+        hero().resolveControlCall({
+          deviceId: input.deviceId,
+          controlId: input.controlId,
+          ...(input.value === undefined ? {} : { value: input.value }),
+          locale: input.locale ?? DEFAULT_LOCALE,
+        }),
+    );
 
-  const run: IDeviceTilesProvider['run'] = async (input) =>
-    input.ref.kind === 'action'
+  const run: IDeviceTilesProvider["run"] = async (input) =>
+    input.ref.kind === "action"
       ? runAction(input.deviceId, input.ref.actionId, input)
-      : runDevice(input.deviceId, input.ref.deviceId, input)
+      : runDevice(input.deviceId, input.ref.deviceId, input);
 
   return {
     getTiles,
@@ -881,5 +1043,5 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     listSections,
     run,
     runControl,
-  }
+  };
 }

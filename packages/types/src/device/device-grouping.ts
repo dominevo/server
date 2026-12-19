@@ -14,20 +14,20 @@
  * in one place.
  */
 
-import { CONTAINER_PRIMARY_CHILD_RULES } from './container-primary-child.js'
-import { DeviceType } from './device-type.js'
+import { CONTAINER_PRIMARY_CHILD_RULES } from "./container-primary-child.js";
+import { DeviceType } from "./device-type.js";
 
 /** Anything that knows its device type. */
 export interface HasDeviceType {
-  readonly type: string
+  readonly type: string;
 }
 
 /** A device type, plus the hub's derived answer to "has a function cap" when it is known. */
 export interface PickableSource extends HasDeviceType {
   /** `DeviceInfo.hasFunctionCap`: absent = unknown, never `false` (D315). */
-  readonly hasFunctionCap?: boolean | undefined
+  readonly hasFunctionCap?: boolean | undefined;
   /** `DeviceInfo.probed`: a `false` cap flag counts only once the probe finished. */
-  readonly probed?: boolean | undefined
+  readonly probed?: boolean | undefined;
 }
 
 /**
@@ -38,41 +38,49 @@ export interface PickableSource extends HasDeviceType {
  * that is not listed here would make it pickable — list it.
  */
 export const DIAGNOSTIC_CAPS: ReadonlySet<string> = new Set([
-  'battery',
-  'network-link',
-  'resync',
-  'device-admin-link',
-  'live-view-link',
-])
+  "battery",
+  "network-link",
+  "resync",
+  "device-admin-link",
+  "live-view-link",
+]);
 
 /** Exactly `DeviceType.Container`: the structural parent, nothing that merely behaves like one. */
-export function isStructuralContainerType(type: string | null | undefined): boolean {
-  return type === DeviceType.Container
+export function isStructuralContainerType(
+  type: string | null | undefined,
+): boolean {
+  return type === DeviceType.Container;
 }
 
 /** A type that names its own primary child (heat pump, vehicle, personal device). */
 export function declaresPrimaryChildType(type: string): boolean {
-  return CONTAINER_PRIMARY_CHILD_RULES.some((rule) => rule.deviceType === type)
+  return CONTAINER_PRIMARY_CHILD_RULES.some((rule) => rule.deviceType === type);
 }
 
 /** A container, or a device type that names its own primary child. */
 export function isGroupingDeviceType(type: string): boolean {
-  return isStructuralContainerType(type) || declaresPrimaryChildType(type)
+  return isStructuralContainerType(type) || declaresPrimaryChildType(type);
 }
 
 /** The device groups children: a container or a type that declares a primary child. */
-export function isGroupingDevice(meta: HasDeviceType | null | undefined): boolean {
-  return meta !== null && meta !== undefined && isGroupingDeviceType(meta.type)
+export function isGroupingDevice(
+  meta: HasDeviceType | null | undefined,
+): boolean {
+  return meta !== null && meta !== undefined && isGroupingDeviceType(meta.type);
 }
 
 /** The device is exactly a structural container (not a declared grouping type). */
-export function isStructuralContainer(meta: HasDeviceType | null | undefined): boolean {
-  return meta !== null && meta !== undefined && isStructuralContainerType(meta.type)
+export function isStructuralContainer(
+  meta: HasDeviceType | null | undefined,
+): boolean {
+  return (
+    meta !== null && meta !== undefined && isStructuralContainerType(meta.type)
+  );
 }
 
 /** Whether any of the caps is a function (not a diagnostic one). */
 export function hasFunctionCap(caps: readonly string[]): boolean {
-  return caps.some((cap) => !DIAGNOSTIC_CAPS.has(cap))
+  return caps.some((cap) => !DIAGNOSTIC_CAPS.has(cap));
 }
 
 /**
@@ -83,11 +91,12 @@ export function hasFunctionCap(caps: readonly string[]): boolean {
  * this one rule (`isPickable` applies it).
  */
 export function settledHasFunctionCap(device: {
-  readonly hasFunctionCap?: boolean | undefined
-  readonly probed?: boolean | undefined
+  readonly hasFunctionCap?: boolean | undefined;
+  readonly probed?: boolean | undefined;
 }): boolean | undefined {
-  if (device.hasFunctionCap === false && device.probed !== true) return undefined
-  return device.hasFunctionCap
+  if (device.hasFunctionCap === false && device.probed !== true)
+    return undefined;
+  return device.hasFunctionCap;
 }
 
 /**
@@ -104,10 +113,10 @@ export function settledHasFunctionCap(device: {
  * unpicked is a container whose function cap has not been seen.
  */
 export function isPickable(meta: PickableSource | null | undefined): boolean {
-  if (meta === null || meta === undefined) return false
-  const settled = settledHasFunctionCap(meta)
-  if (settled !== undefined) return settled
-  return !isStructuralContainerType(meta.type)
+  if (meta === null || meta === undefined) return false;
+  const settled = settledHasFunctionCap(meta);
+  if (settled !== undefined) return settled;
+  return !isStructuralContainerType(meta.type);
 }
 
 /**
@@ -117,7 +126,7 @@ export function isPickable(meta: PickableSource | null | undefined): boolean {
  * have state of its own.
  */
 export function hasOwnStateType(type: string): boolean {
-  return !isStructuralContainerType(type)
+  return !isStructuralContainerType(type);
 }
 
 /**
@@ -129,5 +138,40 @@ export function containerIdOf(
   id: number,
   parentDeviceId: number | null | undefined,
 ): number | null {
-  return parentDeviceId ?? (isStructuralContainer(meta) ? id : null)
+  return parentDeviceId ?? (isStructuralContainer(meta) ? id : null);
+}
+
+/** The device types whose children are real, individually-operable devices of their own. */
+const PARENT_AS_OWNER_TYPES: ReadonlySet<string> = new Set(["nvr"]);
+
+/** The type's children are real, individually-operable devices of their own (an NVR). */
+export function isParentAsOwnerType(type: string): boolean {
+  return PARENT_AS_OWNER_TYPES.has(type.toLowerCase());
+}
+
+/** The slice of a device row the nesting rule reads. */
+export interface NestableDevice {
+  readonly id: number;
+  readonly type: string;
+  readonly role?: string | null | undefined;
+  readonly parentDeviceId?: number | null | undefined;
+}
+
+/**
+ * Whether `child` is listed UNDER `parent` instead of in the main device list
+ * (planning#1361). The one rule, for the admin Devices table and the device
+ * tiles of the Watch alike: a device nests under the parent it names, except
+ * a child without a role of an NVR, which is a primary row of its own (its
+ * cameras are operated individually). A role always nests. Whether the parent
+ * is in the list at all is the caller's: a child whose parent is absent stays
+ * a row of its own.
+ */
+export function isNestedUnderParent(
+  child: NestableDevice,
+  parent: HasDeviceType,
+): boolean {
+  if (child.parentDeviceId === null || child.parentDeviceId === undefined)
+    return false;
+  const hasRole = child.role !== null && child.role !== undefined;
+  return hasRole || !isParentAsOwnerType(parent.type);
 }

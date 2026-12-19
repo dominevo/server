@@ -1502,7 +1502,10 @@ export {
   settledHasFunctionCap,
   isStructuralContainer,
   isStructuralContainerType,
+  isNestedUnderParent,
+  isParentAsOwnerType,
   type HasDeviceType,
+  type NestableDevice,
   type PickableSource,
 } from './device/device-grouping.js'
 // The cap vocabulary (D920): every cap's actions and triggers, phrased. The
