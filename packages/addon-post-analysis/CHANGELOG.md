@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.79] - 2026-12-19
+
 ### Changed
 
 - A parked car is no longer retired (and its zone no longer flips free then occupied) while people stand in front of it, or when the departure confirmation look was refused (it is asked again until one answers)
