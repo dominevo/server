@@ -234,5 +234,39 @@
     "x265": "x265",
     "global": "Globali",
     "audio": "Audio"
+  },
+  "consumers": {
+    "heading": "{{count}} consumer (audio incluso)",
+    "talking": "+{{count}} parlano alla camera",
+    "none": "Nessuno sta usando questa camera.",
+    "loading": "Lettura dei consumer…",
+    "up": "verso la camera",
+    "role": {
+      "profile": "profilo",
+      "derived": "derivato",
+      "egress": "egress",
+      "session": "sessione"
+    },
+    "kind": {
+      "alexa": "Alexa",
+      "homekit": "HomeKit",
+      "homekit-hksv": "HomeKit secure video",
+      "onvif": "ONVIF",
+      "webrtc-nce": "Estensione notifica (WebRTC)",
+      "webrtc-app": "App (WebRTC)",
+      "webrtc-browser": "Browser (WebRTC)",
+      "webrtc-whep": "WHEP",
+      "jpeg-watch": "Immagine live del watch",
+      "talk": "Parla",
+      "rtsp-listen": "RTSP",
+      "egress": "Transcodifica egress",
+      "derived-broker": "Stream derivato",
+      "grid": "Griglia camere",
+      "recording": "Registrazione",
+      "pipeline": "Rilevamento e analisi audio",
+      "snapshot": "Snapshot",
+      "warmup": "Mantenimento a caldo",
+      "unknown": "Non identificato"
+    }
   }
 }

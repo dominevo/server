@@ -1,3 +1,4 @@
+import { enrichInputWithClientKind, type WebrtcClientFacts } from './webrtc-client-kind.js'
 import type { SignInApprovals } from '../../auth/signin-approvals.js'
 import { createIntegrationAddonResolver } from './integration-addon-resolver'
 import * as path from 'node:path'
@@ -320,6 +321,11 @@ export function wrapWebrtcSessionProviderWithRelay(
   // The login session this request runs under: media opened here dies with it
   // (`session-connections.ts`). A principal with no `sid` has nothing to tie to.
   const authSessionId = ctx.user?.sessionId
+  const clientFacts: WebrtcClientFacts = {
+    userAgent,
+    deviceCredential: ctx.user?.deviceBinding !== undefined,
+    username: ctx.user?.username ?? null,
+  }
   const hold = (deviceId: number, mediaSessionId: string): void => {
     if (authSessionId === undefined) return
     getSessionConnections().trackMedia(authSessionId, {
@@ -333,7 +339,10 @@ export function wrapWebrtcSessionProviderWithRelay(
     createSession: async (input: CreateSessionInput) => {
       const created = await provider.createSession(
         enrichHintsWithClientClass(
-          enrichInputWithRelayClass(enrichInputWithUserAgent(input, userAgent), clientClass),
+          enrichInputWithRelayClass(
+            enrichInputWithUserAgent(enrichInputWithClientKind(input, clientFacts), userAgent),
+            clientClass,
+          ),
           clientClass,
         ),
       )
@@ -346,7 +355,7 @@ export function wrapWebrtcSessionProviderWithRelay(
           enrichInputWithRelayClass(
             enrichInputWithUserAgent(
               stripTalkbackFromRequest(
-                enrichInputWithClientNetwork(input, clientNetwork),
+                enrichInputWithClientNetwork(enrichInputWithClientKind(input, clientFacts), clientNetwork),
                 clientClass,
               ),
               userAgent,

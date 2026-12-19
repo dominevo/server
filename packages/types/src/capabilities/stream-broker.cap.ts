@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { EncodeProfileSchema } from '../encode-profile.js'
+import { BROKER_CONSUMER_KINDS } from '../consumer-declaration.js'
 import { NodeStreamOfferSchema } from '../interfaces/addon-node-streams.js'
 import {
   type CapabilityDefinition,
@@ -141,20 +142,6 @@ const RtspRestreamEntrySchema = z.object({
     .optional(),
 })
 
-export const BrokerRtspClientSchema = z.object({
-  sessionId: z.string(),
-  remoteAddr: z.string(),
-  /** Client `User-Agent` (e.g. `recorder` for the recorder's RTSP pull), or
-   *  null/absent when the client sent none. Lets the UI label a consumer by
-   *  purpose. Optional so a client built against an older schema stays valid. */
-  userAgent: z.string().nullish(),
-  playing: z.boolean(),
-  muted: z.boolean(),
-  connectedAt: z.number(),
-  lastRtpAt: z.number(),
-  bytesSent: z.number(),
-})
-
 export const BrokerAudioClientSchema = z.object({
   tag: z.string(),
   subscribedAt: z.number(),
@@ -168,20 +155,7 @@ export const BrokerAudioClientSchema = z.object({
  * migrated. The widget surfaces every field that's set so an operator
  * can answer "who is keeping cam X warm?" without grepping logs.
  */
-export const BrokerConsumerKindSchema = z.enum([
-  'alexa',
-  'homekit',
-  'webrtc-browser',
-  'webrtc-mobile',
-  'webrtc-whep',
-  'rtsp-listen',
-  'derived-broker',
-  'recording',
-  'pipeline',
-  'snapshot',
-  'warmup',
-  'unknown',
-])
+export const BrokerConsumerKindSchema = z.enum(BROKER_CONSUMER_KINDS)
 export type BrokerConsumerKind = z.infer<typeof BrokerConsumerKindSchema>
 
 export const BrokerConsumerAttributionSchema = z
@@ -195,6 +169,13 @@ export const BrokerConsumerAttributionSchema = z
      * <sessionId tail>`.
      */
     label: z.string().optional(),
+    /**
+     * Which way the media flows. Absent means `'down'`, camera towards the
+     * consumer; `'up'` is a consumer talking TO the camera (the talk lease).
+     */
+    direction: z.enum(['down', 'up']).optional(),
+    /** The addon that attached, when the attach point is an addon (`export-hap`). */
+    ownerAddonId: z.string().optional(),
     /**
      * Which part of the encoded plane this subscription consumes:
      *   - `'audio'` — audio packets only
@@ -241,6 +222,27 @@ export const BrokerConsumerAttributionSchema = z
   .readonly()
 export type BrokerConsumerAttribution = z.infer<typeof BrokerConsumerAttributionSchema>
 
+export const BrokerRtspClientSchema = z.object({
+  sessionId: z.string(),
+  remoteAddr: z.string(),
+  /** Client `User-Agent` (e.g. `recorder` for the recorder's RTSP pull), or
+   *  null/absent when the client sent none. Lets the UI label a consumer by
+   *  purpose. Optional so a client built against an older schema stays valid. */
+  userAgent: z.string().nullish(),
+  playing: z.boolean(),
+  muted: z.boolean(),
+  connectedAt: z.number(),
+  lastRtpAt: z.number(),
+  bytesSent: z.number(),
+  /**
+   * Who the dial declared itself to be (`consumer-declaration.ts`), `unknown`
+   * when it declared nothing. A loopback ffmpeg of ours carries its owner's
+   * kind here, so it is never an anonymous `Lavf` row.
+   */
+  attribution: BrokerConsumerAttributionSchema,
+})
+
+
 export const BrokerEncodedClientSchema = z.object({
   /** Stable id assigned on attach; used by `killClient`. */
   id: z.string(),
@@ -261,6 +263,26 @@ export const BrokerClientsSchema = z.object({
   /** Total encoded + raw-RTP callback subscriber count (sum of `encoded[].length`). */
   encodedSubscribers: z.number(),
 })
+
+/**
+ * One live consumer of a camera, whichever broker or plane it rides: a profile
+ * slot, a derived broker, an egress leg, a watch live-image session or a talk
+ * lease. `listDeviceConsumers` answers a flat list so the widget groups by kind
+ * without walking brokers.
+ */
+export const DeviceConsumerSchema = z.object({
+  /** Unique within one answer: `<brokerId>#<channel>:<handle>`. */
+  id: z.string(),
+  /** The broker or plane the consumer rides (`101/high`, `egress:101:ab12`, `watch`, `talk`). */
+  brokerId: z.string(),
+  brokerRole: z.enum(['profile', 'derived', 'egress', 'session']),
+  channel: z.enum(['rtsp', 'encoded', 'audio', 'watch', 'talk']),
+  attribution: BrokerConsumerAttributionSchema,
+  since: z.number(),
+  /** `channel`+`handle` when `killClient` can drop it on `brokerId`. */
+  killable: z.object({ channel: z.enum(['rtsp', 'audio']), handle: z.string() }).optional(),
+})
+export type DeviceConsumer = z.infer<typeof DeviceConsumerSchema>
 
 export type BrokerRtspClient = z.infer<typeof BrokerRtspClientSchema>
 export type BrokerAudioClient = z.infer<typeof BrokerAudioClientSchema>
@@ -872,6 +894,16 @@ export const streamBrokerCapability = {
     ),
     /** List the clients currently attached to one stream broker, per channel. */
     listClients: method(z.object({ brokerId: z.string() }), BrokerClientsSchema),
+    /**
+     * Every live consumer of one camera across ALL the brokers that serve it:
+     * profile slots, derived brokers, egress legs, plus the watch live-image
+     * sessions and the talk lease. Read off the live session maps (no stored
+     * list). Audio subscribers are included; the audio plane is a consumer too.
+     */
+    listDeviceConsumers: method(
+      z.object({ deviceId: z.number().int().nonnegative() }),
+      z.array(DeviceConsumerSchema).readonly(),
+    ),
     /**
      * People watching each camera LIVE right now, for every camera at once —
      * cheap enough to poll (a walk of the live session maps, no I/O).

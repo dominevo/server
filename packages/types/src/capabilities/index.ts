@@ -2425,6 +2425,7 @@ export type {
   AudioCodecTarget,
   BrokerAudioClient,
   BrokerClients,
+  DeviceConsumer,
   HlsRelayOfferInput,
   HlsRelayOfferReply,
   HlsRelayRefusalReason,
@@ -2445,6 +2446,7 @@ export type {
 export {
   BrokerAudioClientSchema,
   BrokerClientsSchema,
+  DeviceConsumerSchema,
   HLS_RELAY_PURPOSE,
   HLS_RELAY_REFUSAL_REASONS,
   HlsRelayOfferInputSchema,

@@ -25,6 +25,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The web viewer ships 0.1.165.
 
+### Changed
+
+- WebRTC viewer kinds renamed (app, phone) in the camera status
+
 ## [0.1.180] - 2026-12-19
 
 ### Changed

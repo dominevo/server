@@ -149,3 +149,14 @@ describe('buildRecordingInvocation — shared', () => {
     expect(build(TRANSCODE, { audioActive: true }).audio.kind).toBe('encode')
   })
 })
+
+describe('HKSV declares itself to the broker', () => {
+  it('dials with a homekit-hksv consumer declaration, so the widget does not show an anonymous row', () => {
+    for (const source of [COPY, TRANSCODE]) {
+      expect(build(source).input.consumer).toMatchObject({
+        kind: 'homekit-hksv',
+        ownerAddonId: 'export-hap',
+      })
+    }
+  })
+})

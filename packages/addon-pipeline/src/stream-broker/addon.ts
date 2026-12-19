@@ -72,6 +72,7 @@ import { TokenRecovery } from './rtsp-token-recovery.js'
 import type { FfmpegHwAccelSetting } from './stream-broker/ffmpeg-invocation'
 import { FFMPEG_HW_ACCEL_SETTINGS } from './stream-broker/ffmpeg-invocation'
 import type { CamProfile } from '@dominevo/types'
+import { talkLeaseConsumers } from './talk/talk-consumers.js'
 import { TalkLeases } from './talk/talk-lease.js'
 import { serveTalk } from './talk/serve-talk.js'
 import type { TalkSessions } from './talk/talk-sessions.js'
@@ -1055,6 +1056,9 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       const bindings = await this.ctx.api.deviceManager.getBindings.query({ deviceId })
       return hasIntercomBinding(bindings.entries.map((entry) => entry.capName))
     }
+    this.brokerManager.setSessionConsumerSource('talk', (deviceId) =>
+      talkLeaseConsumers(this.talkLeases, deviceId),
+    )
     this.watchLive = await serveWatchLive({
       logger: this.ctx.logger,
       dataPlane: this.ctx.dataPlane,
@@ -1252,6 +1256,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       })
     }
     this.watchLive = null
+    this.brokerManager?.setSessionConsumerSource('talk', null)
     try {
       await this.watchTalk?.dispose()
     } catch (err) {

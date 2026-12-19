@@ -173,6 +173,21 @@ export class RtspListenServer {
     return this.internalAliases.get(brokerId) ?? this.brokerTokens.get(brokerId)
   }
 
+  /**
+   * The restreamers whose broker id starts with `prefix` (an egress leg is
+   * `egress:<deviceId>:<n>`), keyed by broker id. Read-only: the per-camera
+   * consumer list walks it, nothing else.
+   */
+  restreamersByBrokerPrefix(prefix: string): ReadonlyMap<string, RtspRestreamer> {
+    const out = new Map<string, RtspRestreamer>()
+    for (const [brokerId, token] of this.brokerTokens) {
+      if (!brokerId.startsWith(prefix)) continue
+      const restreamer = this.restreamers.get(token)
+      if (restreamer !== undefined) out.set(brokerId, restreamer)
+    }
+    return out
+  }
+
   unregisterRestreamer(brokerId: string): void {
     const alias = this.internalAliases.get(brokerId)
     if (alias !== undefined) {

@@ -22,6 +22,7 @@
  * ffmpeg-invocation.spec.ts` asserts INDEXES, never membership.
  */
 import type { AudioEncode, EncodeProfile } from '../encode-profile.js'
+import { type ConsumerDeclaration, formatConsumerUserAgent } from '../consumer-declaration.js'
 
 // ---------------------------------------------------------------------------
 // Input
@@ -45,6 +46,12 @@ export interface FfmpegInputPlan {
    * UDP loses packets under a burst.
    */
   readonly rtspTransport?: 'tcp' | 'udp' | null
+  /**
+   * Who this pull belongs to, written as the RTSP `User-Agent` so the broker's
+   * client list attributes the loopback row to its owner instead of `Lavf`
+   * (`consumer-declaration.ts`). Absent for a non-RTSP input.
+   */
+  readonly consumer?: ConsumerDeclaration
   /** `-fflags` values, e.g. `['+discardcorrupt']`, `['+genpts']`. */
   readonly fflags?: readonly string[]
   /**
@@ -591,6 +598,9 @@ export function buildInputArgs(input: FfmpegInputPlan, decodeHwAccel: string | n
     for (const flag of input.fflags) args.push('-fflags', flag)
   }
   if (input.rtspTransport) args.push('-rtsp_transport', input.rtspTransport)
+  if (input.consumer !== undefined) {
+    args.push('-user_agent', formatConsumerUserAgent(input.consumer))
+  }
   // Last before `-i`, and all four together: `-f` selects the demuxer and the
   // other three are the only way it can be told what it is reading.
   if (input.rawVideo !== undefined) {

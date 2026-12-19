@@ -6,7 +6,7 @@
  */
 import { randomBytes } from 'node:crypto'
 import { connect, createServer, type Server, type Socket } from 'node:net'
-import type { IScopedLogger } from '@dominevo/types'
+import { formatConsumerUserAgent, type IScopedLogger } from '@dominevo/types'
 import type { CameraGateway } from '../camera-bridge.js'
 import { Authenticator } from '../onvif/auth.js'
 import { MAX_MAPPED_URLS, UrlMap } from './rewrite.js'
@@ -344,6 +344,17 @@ export async function startRtspFront(
       let headers = withHeader(request.headers, 'Require', null)
       headers = withHeader(headers, 'Session', upstreamSession)
       headers = withHeader(headers, 'Authorization', null)
+      // The front is the one dial to the broker for an ONVIF client, so it
+      // declares who holds the slot (the client's own agent is its business).
+      headers = withHeader(
+        headers,
+        'User-Agent',
+        formatConsumerUserAgent({
+          kind: 'onvif',
+          ownerAddonId: 'export-onvif',
+          label: target.profile.name,
+        }),
+      )
       pending.push(method)
       write(
         connectUpstream(target),

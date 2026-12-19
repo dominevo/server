@@ -1197,8 +1197,8 @@ export class BrokerWebrtcServer {
             if (packet.type === 'video') onPacket(packet)
           },
           {
-            kind: 'webrtc-browser',
-            label: 'egress-transcode',
+            kind: 'egress',
+            label: 'transcode',
             media: 'video',
             targetCodec: handle.videoCodec,
             transport: 'transcode',

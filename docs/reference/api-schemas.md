@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1507 shared schemas.**
+**1508 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -878,13 +878,13 @@ Enum: `"unknown-source" \| "not-admin" \| "no-builder" \| "no-ingress-url" \| "u
 
 ### `BrokerConsumerKindSchema`
 
-Enum: `"alexa" \| "homekit" \| "webrtc-browser" \| "webrtc-mobile" \| "webrtc-whep" \| "rtsp-listen" \| "derived-broker" \| "recording" \| "pipeline" \| "snapshot" \| "warmup" \| "unknown"`
+Enum: `"alexa" \| "homekit" \| "homekit-hksv" \| "onvif" \| "webrtc-nce" \| "webrtc-app" \| "webrtc-browser" \| "webrtc-whep" \| "jpeg-watch" \| "talk" \| "rtsp-listen" \| "egress" \| "derived-broker" \| "grid" \| "recording" \| "pipeline" \| "snapshot" \| "warmup" \| "unknown"`
 
 ### `BrokerEncodedClientSchema`
 
 - `id`: `string`
 - `channel`: `"annexb" \| "rtp"`
-- `attribution`: `{ kind: BrokerConsumerKindSchema; label?: string; media?: "audio" \| "video" \| "both"; targetCodec?: string; transport?: "passthrough" \| "repacketize" \| "transcode"; remoteAddr?: string; userAgent?: string; userId?: string; sessionId?: string; extra?: Record<string, string> }`
+- `attribution`: `{ kind: BrokerConsumerKindSchema; label?: string; direction?: "down" \| "up"; ownerAddonId?: string; media?: "audio" \| "video" \| "both"; targetCodec?: string; transport?: "passthrough" \| "repacketize" \| "transcode"; remoteAddr?: string; userAgent?: string; userId?: string; sessionId?: string; extra?: Record<string, string> }`
 - `subscribedAt`: `number`
 - `packetsDelivered`: `number`
 
@@ -914,6 +914,7 @@ Enum: `"alexa" \| "homekit" \| "webrtc-browser" \| "webrtc-mobile" \| "webrtc-wh
 - `connectedAt`: `number`
 - `lastRtpAt`: `number`
 - `bytesSent`: `number`
+- `attribution`: `{ kind: BrokerConsumerKindSchema; label?: string; direction?: "down" \| "up"; ownerAddonId?: string; media?: "audio" \| "video" \| "both"; targetCodec?: string; transport?: "passthrough" \| "repacketize" \| "transcode"; remoteAddr?: string; userAgent?: string; userId?: string; sessionId?: string; extra?: Record<string, string> }`
 
 ### `BrokerStatsSchema`
 
@@ -2087,6 +2088,16 @@ Enum: `"pipeline" \| "onboard"`
 ### `DeviceCodeSeveritySchema`
 
 Enum: `"info" \| "warning" \| "error"`
+
+### `DeviceConsumerSchema`
+
+- `id`: `string`
+- `brokerId`: `string`
+- `brokerRole`: `"profile" \| "derived" \| "egress" \| "session"`
+- `channel`: `"rtsp" \| "encoded" \| "audio" \| "watch" \| "talk"`
+- `attribution`: `{ kind: BrokerConsumerKindSchema; label?: string; direction?: "down" \| "up"; ownerAddonId?: string; media?: "audio" \| "video" \| "both"; targetCodec?: string; transport?: "passthrough" \| "repacketize" \| "transcode"; remoteAddr?: string; userAgent?: string; userId?: string; sessionId?: string; extra?: Record<string, string> }`
+- `since`: `number`
+- `killable?`: `{ channel: "rtsp" \| "audio"; handle: string }`
 
 ### `DeviceDataEntrySchema`
 

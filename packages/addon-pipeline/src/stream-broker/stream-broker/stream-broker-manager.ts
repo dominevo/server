@@ -41,6 +41,7 @@ import type {
   SubscribeAudioChunksInput,
   SubscribeAudioChunksResult,
   SystemEvent,
+  DeviceConsumer,
 } from '@dominevo/types'
 import {
   LowPowerSleepStatusSchema,
@@ -207,6 +208,11 @@ import { CH_WEBRTC } from '../log-channels.js'
 import { judgeCatalogAbsence, type CatalogAbsenceMarks } from '../catalog-absence.js'
 import { StreamBroker, type SourceRefreshReason } from './stream-broker'
 import type { EgressChannel } from './transcode-egress.js'
+import {
+  flattenBrokerClients,
+  sortDeviceConsumers,
+  type SessionConsumerSource,
+} from '../device-consumers.js'
 import { TranscodePipelineManager } from './transcode-pipeline.js'
 
 interface StreamPreBuffer {
@@ -1245,6 +1251,7 @@ export class StreamBrokerManager {
   private jpegRelayOfferer: JpegRelayOfferer | null = null
   /** Per-camera count of open watch live-image sessions, read live (never a stored counter). */
   private watchViewerCounts: (() => ViewerCounts) | null = null
+  private readonly sessionConsumerSources = new Map<string, SessionConsumerSource>()
   /**
    * brokerId → the profile tier a remote-ensured adapter was created for
    * (Slice 3b Task 2). `this.assignments` only tracks LOCALLY-owned devices,
@@ -5097,6 +5104,57 @@ export class StreamBrokerManager {
       }
     }
     return broker.listClients()
+  }
+
+  /**
+   * Plug in a plane that holds a camera without owning a broker (the watch
+   * live image, the talk lease). `null` unplugs it. One registry keyed by plane
+   * name so a second plane is one `set`, not a second field and a second branch
+   * in `listDeviceConsumers`.
+   */
+  setSessionConsumerSource(plane: string, source: SessionConsumerSource | null): void {
+    if (source === null) this.sessionConsumerSources.delete(plane)
+    else this.sessionConsumerSources.set(plane, source)
+  }
+
+  /**
+   * `streamBroker.listDeviceConsumers` — every live consumer of one camera, over
+   * the profile and derived brokers, the egress legs and the session planes.
+   */
+  async listDeviceConsumers(input: { deviceId: number }): Promise<readonly DeviceConsumer[]> {
+    const { deviceId } = input
+    const out: DeviceConsumer[] = []
+    for (const [brokerId, broker] of this.brokers) {
+      if (deviceIdFromBrokerId(brokerId) !== deviceId) continue
+      const camStreamId = brokerId.slice(brokerId.indexOf('/') + 1)
+      const derived = this.cameraStreams.get(deviceId)?.get(camStreamId)?.kind === 'derived'
+      out.push(
+        ...flattenBrokerClients({
+          brokerId,
+          role: derived ? 'derived' : 'profile',
+          clients: broker.listClients(),
+        }),
+      )
+    }
+    for (const [brokerId, restreamer] of this.rtspServer.restreamersByBrokerPrefix(
+      `egress:${String(deviceId)}:`,
+    )) {
+      out.push(
+        ...flattenBrokerClients({
+          brokerId,
+          role: 'egress',
+          clients: {
+            rtsp: restreamer.listSessionInfos(),
+            audio: [],
+            encoded: [],
+            pipeClients: 0,
+            encodedSubscribers: 0,
+          },
+        }),
+      )
+    }
+    for (const source of this.sessionConsumerSources.values()) out.push(...source(deviceId))
+    return sortDeviceConsumers(out)
   }
 
   /**

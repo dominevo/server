@@ -31,7 +31,8 @@ import type { RestreamIntent } from './rtsp/restream-intent.js'
  */
 export const VIEWER_CONSUMER_KINDS: ReadonlySet<BrokerConsumerKind> = new Set<BrokerConsumerKind>([
   'webrtc-browser',
-  'webrtc-mobile',
+  'webrtc-app',
+  'webrtc-nce',
   'webrtc-whep',
   'alexa',
   'homekit',

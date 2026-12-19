@@ -1,3 +1,4 @@
+import type { SessionConsumerSource } from '../../device-consumers.js'
 import type {
   AddonDataPlaneHandle,
   AddonDataPlaneServeOptions,
@@ -19,14 +20,22 @@ function logger(): IScopedLogger {
   return l
 }
 
-function manager(): WatchLiveManagerPort & { tally: (() => ReadonlyMap<number, number>) | null } {
+function manager(): WatchLiveManagerPort & {
+  tally: (() => ReadonlyMap<number, number>) | null
+  sources: Map<string, SessionConsumerSource>
+} {
   const m = {
     tally: null as (() => ReadonlyMap<number, number>) | null,
+    sources: new Map<string, SessionConsumerSource>(),
     acquireWatchFrames: async () => ({ pipelineKey: 'k', plane: new JpegFramePlane() }),
     releaseWatchFrames: async () => undefined,
     watchAudioAvailability: async () => 'no-audio' as const,
     watchAudioSource: { subscribe: async () => null },
     watchAudioFfmpegPath: () => null,
+    setSessionConsumerSource(plane: string, source: SessionConsumerSource | null) {
+      if (source === null) m.sources.delete(plane)
+      else m.sources.set(plane, source)
+    },
     setWatchViewerCounts(counts: (() => ReadonlyMap<number, number>) | null) {
       m.tally = counts
     },

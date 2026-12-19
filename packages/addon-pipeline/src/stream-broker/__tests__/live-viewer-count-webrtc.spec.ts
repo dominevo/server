@@ -136,7 +136,7 @@ describe('BrokerWebrtcServer.countLiveViewers', () => {
 
   it('counts every viewer kind and keeps cameras apart', async () => {
     await open('5/high', 'webrtc-browser')
-    await open('5/high', 'webrtc-mobile')
+    await open('5/high', 'webrtc-app')
     await open('5/high', 'webrtc-whep')
     await open('5/high', 'alexa')
     await open('6/high', 'homekit')

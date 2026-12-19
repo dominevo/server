@@ -70,7 +70,8 @@ import type { RepeatWarnSampler } from './repeat-warn-sampler.js'
 /** WebRTC consumer kinds counted toward `BrokerResult.webrtcSessions`. */
 const WEBRTC_KINDS: ReadonlySet<string> = new Set([
   'webrtc-browser',
-  'webrtc-mobile',
+  'webrtc-app',
+  'webrtc-nce',
   'webrtc-whep',
 ])
 

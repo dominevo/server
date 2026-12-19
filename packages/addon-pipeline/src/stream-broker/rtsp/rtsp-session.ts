@@ -1,3 +1,5 @@
+import { attributeRestreamClient } from './restream-attribution.js'
+import type { BrokerConsumerAttribution } from '@dominevo/types'
 import { randomUUID } from 'node:crypto'
 import type { Socket } from 'node:net'
 import { writeHeld } from '../stream-broker/held-write.js'
@@ -291,10 +293,17 @@ export class RtspSession {
     readonly connectedAt: number
     readonly lastRtpAt: number
     readonly bytesSent: number
+    readonly attribution: BrokerConsumerAttribution
   } {
     const remoteIp = this.socket.remoteAddress ?? 'unknown'
     const remotePort = this.socket.remotePort ?? 0
     return {
+      attribution: attributeRestreamClient({
+        userAgent: this.userAgent,
+        remoteAddr: `${remoteIp}:${remotePort}`,
+        intent: this.declaration.intent,
+        muted: this.muted,
+      }),
       sessionId: this.sessionId,
       remoteAddr: `${remoteIp}:${remotePort}`,
       userAgent: this.userAgent,

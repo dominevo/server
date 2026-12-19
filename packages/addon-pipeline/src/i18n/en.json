@@ -234,5 +234,39 @@
     "x265": "x265",
     "global": "Global",
     "audio": "Audio"
+  },
+  "consumers": {
+    "heading": "{{count}} consumers (audio included)",
+    "talking": "+{{count}} talking to the camera",
+    "none": "Nobody is holding this camera.",
+    "loading": "Reading consumers…",
+    "up": "up",
+    "role": {
+      "profile": "profile",
+      "derived": "derived",
+      "egress": "egress",
+      "session": "session"
+    },
+    "kind": {
+      "alexa": "Alexa",
+      "homekit": "HomeKit",
+      "homekit-hksv": "HomeKit secure video",
+      "onvif": "ONVIF",
+      "webrtc-nce": "Notification extension (WebRTC)",
+      "webrtc-app": "App (WebRTC)",
+      "webrtc-browser": "Browser (WebRTC)",
+      "webrtc-whep": "WHEP",
+      "jpeg-watch": "Watch live image",
+      "talk": "Talk",
+      "rtsp-listen": "RTSP",
+      "egress": "Egress transcode",
+      "derived-broker": "Derived stream",
+      "grid": "Camera grid",
+      "recording": "Recording",
+      "pipeline": "Detection and audio analysis",
+      "snapshot": "Snapshot",
+      "warmup": "Warm-up hold",
+      "unknown": "Unidentified"
+    }
   }
 }

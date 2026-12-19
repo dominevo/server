@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - HomeKit Television: the power switch is offered from the player's resolved keys and the accessory is rebuilt, at most once a minute, when power becomes available; every declared source (channels as tuner inputs, apps and inputs) is offered as a TV input
 
+### Changed
+
+- HomeKit live and recording streams now identify themselves to the broker
+
 ## [0.1.12] - 2026-12-18
 
 ### Changed

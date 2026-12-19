@@ -31,6 +31,7 @@
  * way; deleting one loses the reason a flag is there.
  */
 import {
+  type ConsumerDeclaration,
   type FfmpegAudioPlan,
   type FfmpegInvocation,
   type FfmpegVideoPlan,
@@ -152,6 +153,13 @@ const HAP_INPUT_PROBE = { analyzeDurationUs: 200_000, probeSizeBytes: 64 * 1024 
  * `-threads` is an OUTPUT option here, emitted inside the video leg by the
  * shared builder, so it never reaches the decoder or the audio leg.
  */
+/** The dial's own declaration to the broker's restream (D1363): who holds this slot. */
+const HAP_LIVE_CONSUMER: ConsumerDeclaration = {
+  kind: 'homekit',
+  ownerAddonId: 'export-hap',
+  label: 'live',
+}
+
 const HAP_ENCODER_THREADS = 1
 
 function encoderThreadCount(video: FfmpegVideoPlan): number {
@@ -170,6 +178,7 @@ export function buildSessionInvocation(input: SessionInvocationInput): FfmpegInv
     input: {
       url: input.rtspUrl,
       rtspTransport: 'tcp',
+      consumer: HAP_LIVE_CONSUMER,
       // The controller is watching a loader for every microsecond of this.
       //
       // ffmpeg's defaults inspect the input for up to 5 s / 5 MB before it

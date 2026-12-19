@@ -8,6 +8,8 @@
  * the wiring is a function a spec can drive with a fake data plane; a failure here is one logged
  * line and no plane, never a stream-broker that does not start.
  */
+import type { SessionConsumerSource } from '../device-consumers.js'
+import { watchSessionConsumers } from './watch-live-consumers.js'
 import { spawn } from 'node:child_process'
 import type { AddonDataPlane, IScopedLogger } from '@dominevo/types'
 import {
@@ -44,6 +46,7 @@ export interface WatchLiveManagerPort {
   acquireWatchFrames(request: JpegFrameRequest): Promise<JpegFrameHandle>
   releaseWatchFrames(pipelineKey: string): Promise<unknown>
   setWatchViewerCounts(counts: (() => ViewerCounts) | null): void
+  setSessionConsumerSource(plane: string, source: SessionConsumerSource | null): void
   /** Whether the camera's audio can be served from THIS node. */
   watchAudioAvailability(deviceId: number): Promise<WatchAudioAvailability>
   /** The camera's decoded audio, for the shared encoder. */
@@ -122,12 +125,16 @@ export async function serveWatchLive(
       handler: plane.handler,
     })
     manager.setWatchViewerCounts(() => watchSessionViewerCounts(sessions.deviceIds()))
+    manager.setSessionConsumerSource('watch', (deviceId) =>
+      watchSessionConsumers(sessions.ofDevice(deviceId)),
+    )
     logger.info('watch live: plane served', {
       meta: { prefix: `/addon/${input.addonId}/${WATCH_LIVE_PLANE_PREFIX}` },
     })
     return {
       ...sessions,
       dispose: async () => {
+        manager.setSessionConsumerSource('watch', null)
         await sessions.dispose()
         plane.dispose()
         await encoders.dispose()
@@ -136,6 +143,7 @@ export async function serveWatchLive(
   } catch (err) {
     logger.warn('watch live: plane failed to serve', { meta: { error: errMsg(err) } })
     manager.setWatchViewerCounts(null)
+    manager.setSessionConsumerSource('watch', null)
     await sessions.dispose()
     plane.dispose()
     await encoders.dispose()

@@ -40,6 +40,7 @@ import {
   useStreamBrokerKillClient,
   useStreamBrokerListAllProfileSlots,
   useStreamBrokerListClients,
+  useStreamBrokerListDeviceConsumers,
   useStreamBrokerSetDeviceAudioMute,
   useSystem,
   type WidgetProps,
@@ -48,6 +49,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, Radio, Volume2, VolumeX, X } from 'lucide-react'
 import { type ReactNode, useCallback, useRef, useState } from 'react'
 import { useT } from '../../i18n/index.js'
+import { consumerTotals, groupConsumersByKind, isUpstream } from './consumer-groups.js'
 import { brokerAudioWrite, resolveBrokerAudio } from './broker-audio-switch.js'
 import { formatUa } from './format-ua.js'
 import {
@@ -88,9 +90,16 @@ const PROFILE_ORDER: readonly CamProfile[] = ['high', 'mid', 'low']
 const ENCODED_KIND_CLASS: Readonly<Record<string, string>> = {
   alexa: 'bg-blue-500/15 text-blue-400',
   homekit: 'bg-purple-500/15 text-purple-400',
+  'homekit-hksv': 'bg-primary/10 text-primary-text',
+  onvif: 'bg-info/15 text-info',
   'webrtc-browser': 'bg-emerald-500/15 text-emerald-400',
-  'webrtc-mobile': 'bg-emerald-500/15 text-emerald-400',
+  'webrtc-app': 'bg-success/15 text-success',
+  'webrtc-nce': 'bg-success/15 text-success',
   'webrtc-whep': 'bg-emerald-500/15 text-emerald-400',
+  'jpeg-watch': 'bg-success/15 text-success',
+  talk: 'bg-danger/15 text-danger',
+  egress: 'bg-warning/15 text-warning',
+  grid: 'bg-info/15 text-info',
   'rtsp-listen': 'bg-warning/15 text-warning',
   'derived-broker': 'bg-amber-500/15 text-amber-400',
   recording: 'bg-rose-500/15 text-rose-400',
@@ -104,9 +113,16 @@ const ENCODED_KIND_CLASS: Readonly<Record<string, string>> = {
 const ENCODED_KIND_BADGE: Readonly<Record<string, string>> = {
   alexa: 'ALEXA',
   homekit: 'HOMEKIT',
+  'homekit-hksv': 'HKSV',
+  onvif: 'ONVIF',
   'webrtc-browser': 'BROWSER',
-  'webrtc-mobile': 'MOBILE',
+  'webrtc-app': 'APP',
+  'webrtc-nce': 'NCE',
   'webrtc-whep': 'WHEP',
+  'jpeg-watch': 'WATCH',
+  talk: 'TALK',
+  egress: 'EGRESS',
+  grid: 'GRID',
   'rtsp-listen': 'RTSP',
   'derived-broker': 'DERIVED',
   recording: 'RECORD',
@@ -373,6 +389,7 @@ export function StreamBrokerPanelInner({
               : t('audio.costWhenOff')}
         </p>
       </div>
+      <ConsumersSection deviceId={deviceId} nodeId={sourceNodeId} />
       {hasSlots ? (
         <div className="divide-y divide-border/30">
           {slots.map((slot) => (
@@ -660,8 +677,13 @@ function BrokerRow({ slot, camStreams, compact }: BrokerRowProps) {
   const label = resolution
     ? `${profileLabel} (${resolution.width}×${resolution.height})`
     : profileLabel
+  // Audio subscribers are clients of the broker too: the number counts every
+  // row the breakdown lists, so it never reads lower than what is shown.
   const totalClients = stats
-    ? stats.encodedSubscribers + (stats.rtspClients ?? 0) + (stats.pipeClients ?? 0)
+    ? stats.encodedSubscribers +
+      (stats.rtspClients ?? 0) +
+      (stats.pipeClients ?? 0) +
+      (clients?.audio.length ?? 0)
     : 0
 
   return (
@@ -803,11 +825,6 @@ function BrokerRow({ slot, camStreams, compact }: BrokerRowProps) {
                 </div>
               )}
             </div>
-            <SubscribersSection
-              clients={clients}
-              encodedCount={stats.encodedSubscribers}
-              onKill={onKill}
-            />
           </>
         )
       ) : (
@@ -909,136 +926,107 @@ function formatAge(ms: number): string {
   return `${h}h ${m % 60}m`
 }
 
-interface SubscribersSectionProps {
-  readonly clients: BrokerClients | undefined
-  readonly encodedCount: number
-  readonly onKill?: (input: { channel: 'rtsp' | 'audio'; handle: string }) => void
+interface ConsumersSectionProps {
+  readonly deviceId: number
+  readonly nodeId: string | null
 }
 
-function SubscribersSection({ clients, encodedCount, onKill }: SubscribersSectionProps) {
+/**
+ * Every live consumer of the camera, over ALL the brokers that serve it (profile
+ * slots, derived, egress legs) plus the watch live image and the talk lease,
+ * grouped by kind. The header counts exactly the rows shown, audio subscribers
+ * included; a talker (media going UP to the camera) is counted apart.
+ */
+function ConsumersSection({ deviceId, nodeId }: ConsumersSectionProps) {
   const { t } = useT()
-  const audio = clients?.audio ?? []
-  const rtsp = clients?.rtsp ?? []
-  const encoded = clients?.encoded ?? []
-  const total = audio.length + rtsp.length + encoded.length
+  const queryClient = useQueryClient()
+  useEventInvalidation(['streamBroker', 'listDeviceConsumers'], ['stream-broker.metrics-snapshot'])
+  const { data } = useStreamBrokerListDeviceConsumers(
+    { deviceId, nodeId: nodeId ?? undefined },
+    { enabled: nodeId !== null, staleTime: 2_000, refetchInterval: 5_000 },
+  )
+  const killClient = useStreamBrokerKillClient({
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: [['streamBroker', 'listDeviceConsumers']] })
+    },
+  })
   const [open, setOpen] = useState(true)
-
-  if (total === 0) {
+  const list = data ?? []
+  const groups = groupConsumersByKind(list)
+  const totals = consumerTotals(list)
+  if (data === undefined || list.length === 0) {
     return (
-      <div className="mt-1.5 text-[10px] text-foreground-subtle italic">
-        {t('subscribers.none')}
+      <div className="border-b border-border px-4 py-2 text-caption text-foreground-subtle italic">
+        {data === undefined ? t('consumers.loading') : t('consumers.none')}
       </div>
     )
   }
-
   return (
-    <div className="mt-1.5 border-t border-border/30 pt-1.5">
+    <div className="border-b border-border px-4 py-2">
       <Button
         variant="unstyled"
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1 text-[10px] text-foreground-subtle hover:text-foreground transition-colors"
+        className="flex items-center gap-1 text-caption text-foreground-subtle hover:text-foreground transition-colors"
       >
         {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
         <span className="uppercase tracking-wider">
-          {t('subscribers.heading', { count: total })}
+          {t('consumers.heading', { count: totals.down })}
         </span>
+        {totals.up > 0 && (
+          <span className="normal-case text-danger">
+            {t('consumers.talking', { count: totals.up })}
+          </span>
+        )}
       </Button>
       {open && (
-        <div className="mt-1 divide-y divide-border/20">
-          {audio.map((c, i) => (
-            <SubscriberRow
-              key={`a-${i}`}
-              kind={t('subscribers.kindAudio')}
-              kindClass="bg-info/10 text-info"
-              tag={c.tag || t('subscribers.unknown')}
-              metrics={[t('subscribers.chunks', { count: c.chunksDelivered })]}
-              age={Date.now() - c.subscribedAt}
-              onKill={
-                onKill && c.tag ? () => onKill({ channel: 'audio', handle: c.tag }) : undefined
-              }
-            />
-          ))}
-          {rtsp.map((s) => {
-            const staleMs = Date.now() - s.lastRtpAt
-            const isStale = staleMs > 5000
-            const stateLabel = s.playing
-              ? isStale
-                ? t('subscribers.stalled')
-                : t('subscribers.playing')
-              : t('subscribers.paused')
-            const stateClass = s.playing
-              ? isStale
-                ? 'bg-amber-400/10 text-amber-400'
-                : 'bg-success/10 text-success'
-              : 'bg-foreground-subtle/10 text-foreground-subtle'
-            return (
-              <SubscriberRow
-                key={`r-${s.sessionId}`}
-                kind="RTSP"
-                kindClass="bg-warning/10 text-warning"
-                // Prefer the client's User-Agent (e.g. `recorder` for the
-                // recorder's pull) so a consumer reads by purpose, not by a bare
-                // localhost address; fall back to the address for anonymous pulls.
-                tag={s.userAgent ? formatUa(s.userAgent) : s.remoteAddr}
-                state={{
-                  text: s.muted ? t('subscribers.stateMuted', { state: stateLabel }) : stateLabel,
-                  className: stateClass,
-                }}
-                metrics={[
-                  formatBytes(s.bytesSent),
-                  t('subscribers.lastRtp', { age: formatAge(staleMs) }),
-                ]}
-                age={Date.now() - s.connectedAt}
-                onKill={onKill ? () => onKill({ channel: 'rtsp', handle: s.sessionId }) : undefined}
-              />
-            )
-          })}
-          {encoded.map((c) => {
-            const a = c.attribution
-            const kindClass =
-              ENCODED_KIND_CLASS[a.kind] ?? 'bg-foreground-subtle/10 text-foreground-subtle'
-            // The tag is intentionally LEAN: parent broker row already
-            // shows brokerId / cam name / cam-stream, so repeating them
-            // here is pure noise. Surface only what disambiguates the
-            // SUBSCRIBER from siblings of the same kind on the same
-            // broker — short sessionId + optional human label + optional
-            // remoteAddr/user.
-            const sessShort = a.sessionId ? a.sessionId.slice(0, 8) : null
-            const tagParts: string[] = []
-            if (a.label) tagParts.push(a.label)
-            if (sessShort) tagParts.push(t('subscribers.session', { id: sessShort }))
-            if (a.userId) tagParts.push(t('subscribers.user', { id: a.userId.slice(0, 8) }))
-            if (a.remoteAddr) tagParts.push(`@${a.remoteAddr}`)
-            if (a.userAgent) tagParts.push(formatUa(a.userAgent))
-            const tag = tagParts.length > 0 ? tagParts.join(' · ') : kindLabel(a.kind)
-            const metrics: Array<string | { text: string }> = []
-            // Media chip
-            if (a.media) metrics.push({ text: a.media })
-            // Target codec
-            if (a.targetCodec) metrics.push(a.targetCodec)
-            // Transport (passthrough/repacketize/transcode)
-            if (a.transport) metrics.push(a.transport)
-            metrics.push(t('subscribers.pkts', { count: c.packetsDelivered }))
-            return (
-              <SubscriberRow
-                key={c.id}
-                kind={kindBadge(a.kind)}
-                kindClass={kindClass}
-                tag={tag}
-                metrics={metrics}
-                age={Date.now() - c.subscribedAt}
-              />
-            )
-          })}
-          {encoded.length === 0 && encodedCount > 0 && (
-            <div className="py-0.5 text-[10px] text-foreground-subtle">
-              <span className="inline-block px-1 rounded text-[9px] font-bold bg-foreground-subtle/10 text-foreground-subtle mr-2">
-                {t('subscribers.kindEncoded')}
-              </span>
-              {t('subscribers.callbackCount', { count: encodedCount })}
+        <div className="mt-1 space-y-1.5">
+          {groups.map((group) => (
+            <div key={group.kind}>
+              <div className="text-caption font-bold uppercase tracking-wider text-foreground-subtle">
+                {t(`consumers.kind.${group.kind}`)} · {group.consumers.length}
+              </div>
+              <div className="divide-y divide-border/20">
+                {group.consumers.map((c) => {
+                  const a = c.attribution
+                  const tagParts: string[] = []
+                  if (isUpstream(c)) tagParts.push(t('consumers.up'))
+                  if (a.label) tagParts.push(a.label)
+                  if (a.userId) tagParts.push(t('subscribers.user', { id: a.userId.slice(0, 8) }))
+                  if (a.remoteAddr) tagParts.push(`@${a.remoteAddr}`)
+                  if (a.userAgent && a.kind === 'unknown') tagParts.push(formatUa(a.userAgent))
+                  const metrics: string[] = [t(`consumers.role.${c.brokerRole}`)]
+                  if (a.media) metrics.push(a.media)
+                  if (a.targetCodec) metrics.push(a.targetCodec)
+                  if (a.transport) metrics.push(a.transport)
+                  const killable = c.killable
+                  return (
+                    <SubscriberRow
+                      key={c.id}
+                      kind={kindBadge(a.kind)}
+                      kindClass={
+                        ENCODED_KIND_CLASS[a.kind] ?? 'bg-foreground-subtle/10 text-foreground-subtle'
+                      }
+                      tag={tagParts.length > 0 ? tagParts.join(' · ') : kindLabel(a.kind)}
+                      metrics={metrics}
+                      age={Date.now() - c.since}
+                      onKill={
+                        killable === undefined
+                          ? undefined
+                          : () =>
+                              killClient.mutate({
+                                brokerId: c.brokerId,
+                                nodeId: nodeId ?? undefined,
+                                channel: killable.channel,
+                                handle: killable.handle,
+                              })
+                      }
+                    />
+                  )
+                })}
+              </div>
             </div>
-          )}
+          ))}
         </div>
       )}
     </div>

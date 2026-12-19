@@ -4403,6 +4403,9 @@ export const useStreamBrokerProbeStream: typeof trpc.streamBroker.probeStream.us
 /** Generated alias around `trpc.streamBroker.listClients.useQuery`. */
 export const useStreamBrokerListClients: typeof trpc.streamBroker.listClients.useQuery = /*#__PURE__*/ alias(() => trpc.streamBroker.listClients.useQuery)
 
+/** Generated alias around `trpc.streamBroker.listDeviceConsumers.useQuery`. */
+export const useStreamBrokerListDeviceConsumers: typeof trpc.streamBroker.listDeviceConsumers.useQuery = /*#__PURE__*/ alias(() => trpc.streamBroker.listDeviceConsumers.useQuery)
+
 /** Generated alias around `trpc.streamBroker.offerJpegRelay.useMutation`. */
 export const useStreamBrokerOfferJpegRelay: typeof trpc.streamBroker.offerJpegRelay.useMutation = /*#__PURE__*/ alias(() => trpc.streamBroker.offerJpegRelay.useMutation)
 

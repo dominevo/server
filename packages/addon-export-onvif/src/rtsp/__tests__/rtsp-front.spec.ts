@@ -1,5 +1,6 @@
 /** The RTSP front relays a broker restream and carries the ONVIF audio backchannel. */
 import { connect, createServer, type Server, type Socket } from 'node:net'
+import { parseConsumerUserAgent } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { CameraGateway, TalkCodec } from '../../camera-bridge.js'
 import { idlePtz, RecordingLogger } from '../../__tests__/fakes.js'
@@ -58,6 +59,9 @@ async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 30))
 }
 
+/** The User-Agent of every request the fake restream received. */
+const seenAgents: string[] = []
+
 /** A fake broker restream: answers DESCRIBE with a fixed SDP and acknowledges everything else. */
 async function fakeUpstream(
   seen: string[],
@@ -72,6 +76,7 @@ async function fakeUpstream(
       for (const unit of parser.push(chunk)) {
         if (unit.kind !== 'message') continue
         seen.push(unit.startLine)
+        seenAgents.push(headerOf(unit, 'User-Agent') ?? '')
         const cseq = headerOf(unit, 'CSeq') ?? '0'
         const describe = unit.startLine.startsWith('DESCRIBE')
         const body = describe ? Buffer.from(source.sdp) : Buffer.alloc(0)
@@ -188,6 +193,24 @@ describe('rtsp front', () => {
   const describeHeaders = (
     extra: readonly (readonly [string, string])[] = [],
   ): readonly (readonly [string, string])[] => [['CSeq', '1'], ['Authorization', AUTH], ...extra]
+
+  it('declares itself to the broker as an onvif consumer, whatever the NVR calls itself', async () => {
+    seenAgents.length = 0
+    const { front } = await setup(false, [])
+    const client = await Client.open(front.port)
+    closers.push(() => {
+      client.socket.destroy()
+    })
+    await client.request(
+      `DESCRIBE rtsp://127.0.0.1:${front.port}/profile_0 RTSP/1.0`,
+      describeHeaders([['User-Agent', 'SomeNvr/1.0']]),
+    )
+    expect(seenAgents).toHaveLength(1)
+    expect(parseConsumerUserAgent(seenAgents[0] ?? '')).toMatchObject({
+      kind: 'onvif',
+      ownerAddonId: 'export-onvif',
+    })
+  })
 
   it('refuses a request without credentials', async () => {
     const { front } = await setup(true, [])

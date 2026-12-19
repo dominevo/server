@@ -17,7 +17,7 @@ describe('StreamBrokerAddon.onShutdown', () => {
     // Inject the collaborators the way onInitialize would have.
     Object.assign(addon as unknown as Record<string, unknown>, {
       webrtcServer: { stop },
-      brokerManager: { destroyAll },
+      brokerManager: { destroyAll, setSessionConsumerSource: vi.fn() },
     })
 
     await (addon as unknown as { onShutdown(): Promise<void> }).onShutdown()

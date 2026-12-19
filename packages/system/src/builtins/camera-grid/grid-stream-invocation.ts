@@ -146,6 +146,7 @@ function inputPlanFor(source: GridStreamSource): FfmpegInputPlan {
   return {
     url: source.url,
     rtspTransport: 'tcp',
+    consumer: { kind: 'grid', ownerAddonId: 'camera-grid' },
     // A consumer joins the restream mid-GOP, so the first decoded frames
     // reference pictures this child never saw. Drop them rather than compose a
     // corrupt tile into an otherwise good picture.

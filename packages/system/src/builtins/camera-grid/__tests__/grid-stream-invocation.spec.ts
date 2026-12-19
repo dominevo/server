@@ -68,6 +68,8 @@ function inputBlock(url: string): readonly string[] {
     '+discardcorrupt',
     '-rtsp_transport',
     'tcp',
+    '-user_agent',
+    'consumer/grid/camera-grid/',
     '-i',
     url,
   ]

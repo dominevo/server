@@ -3268,6 +3268,7 @@ export class StreamBroker implements IStreamBroker {
       readonly connectedAt: number
       readonly lastRtpAt: number
       readonly bytesSent: number
+      readonly attribution: BrokerConsumerAttribution
     }[]
     readonly audio: readonly {
       readonly tag: string

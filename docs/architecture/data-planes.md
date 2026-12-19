@@ -898,7 +898,7 @@ session maps). The definition is one pure module,
 `stream-broker/live-viewers.ts`, and it is a POSITIVE classification, because
 most consumers of a broker are the system itself:
 
-- **Counted:** WebRTC sessions of a viewer kind (`webrtc-browser`, `-mobile`,
+- **Counted:** WebRTC sessions of a viewer kind (`webrtc-browser`, `-app`, `-nce`,
   `-whep`, `alexa`, `homekit`) whose track is on the live edge, and RTSP
   restream clients that reached PLAY and are not ours.
 - **Not counted:** every other consumer kind (`recording`, `pipeline`,
@@ -913,6 +913,29 @@ most consumers of a broker are the system itself:
   from another host counts as a viewer — add a new internal puller's
   `User-Agent` prefix to `INTERNAL_RESTREAM_AGENT_PREFIXES`.
 - One session or connection is one viewer: two tabs on one camera read 2.
+
+## Who is attached: `listDeviceConsumers`
+
+`streamBroker.listDeviceConsumers({ deviceId })` lists EVERY consumer of one
+camera, attributed, across the profile and derived brokers, the egress legs and
+the planes that hold no broker (Watch JPEG sessions, talk leases). It reads live
+state only; there is no registry of consumers.
+
+- **A consumer declares itself at its ONE attach point.** A dialled (RTSP)
+  consumer sets `FfmpegInputPlan.consumer`; the one ffmpeg builder writes it as
+  `-user_agent consumer/<kind>/<owner>/<label>` (`@dominevo/types`,
+  `consumer-declaration.ts`) and the restream server reads it back
+  (`rtsp/restream-attribution.ts`). The ONVIF front, which proxies raw RTSP,
+  writes the same header. The prefix is not an internal-agent prefix, so
+  declaring never changes whether a dial counts as a viewer.
+- **Precedence:** the declaration, then the path intent, then the old agent
+  prefixes, then `unknown` (shown with its address).
+- **WebRTC** is classified hub-side from the request: a phone's device
+  credential is `webrtc-nce`, a `Mozilla/` agent `webrtc-browser`, else
+  `webrtc-app`; an attribution the caller supplied (Alexa) is kept.
+- **Talk is `direction: 'up'`** (towards the camera). Both talk planes take the
+  one per-device `TalkLeases`, so reading it covers the Watch talk, intercom and
+  WebRTC two-way audio. The header counts viewers and talkers separately.
 
 ## WebRTC gotchas
 

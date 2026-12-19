@@ -18,7 +18,7 @@ describe('isViewerConsumerKind', () => {
   it('counts the kinds that are a person watching', () => {
     for (const k of [
       'webrtc-browser',
-      'webrtc-mobile',
+      'webrtc-app',
       'webrtc-whep',
       'alexa',
       'homekit',

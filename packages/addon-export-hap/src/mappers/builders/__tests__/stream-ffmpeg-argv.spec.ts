@@ -293,6 +293,8 @@ describe('HomeKit argv — the halves that are byte-identical to the pre-migrati
       '65536',
       '-rtsp_transport',
       'tcp',
+      '-user_agent',
+      'consumer/homekit/export-hap/live',
       '-i',
       RTSP_URL,
     ])
@@ -313,6 +315,8 @@ describe('HomeKit argv — the halves that are byte-identical to the pre-migrati
       '65536',
       '-rtsp_transport',
       'tcp',
+      '-user_agent',
+      'consumer/homekit/export-hap/live',
       '-i',
       RTSP_URL,
     ])
@@ -471,5 +475,17 @@ describe('HomeKit argv — the video encode block, flag by flag', () => {
     const software = argv(session())
     expect(hardware.slice(hardware.indexOf('-i'))).toEqual(software.slice(software.indexOf('-i')))
     expect(hardware).toHaveLength(software.length + 4)
+  })
+})
+
+describe('HomeKit argv — the consumer declaration', () => {
+  it('dials the broker as a homekit consumer, before -i, on both the copy and the encode branch', () => {
+    for (const input of [session(), session({ decode: SOFTWARE })]) {
+      const args = argv(input)
+      const ua = args.indexOf('-user_agent')
+      expect(ua).toBeGreaterThan(-1)
+      expect(ua).toBeLessThan(args.indexOf('-i'))
+      expect(args[ua + 1]).toMatch(/^consumer\/homekit\/export-hap/)
+    }
   })
 })

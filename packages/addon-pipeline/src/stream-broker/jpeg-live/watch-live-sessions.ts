@@ -112,6 +112,8 @@ export interface WatchLiveSessions {
   close(sid: string, why: SessionCloseReason): Promise<boolean>
   /** Sessions per camera, for the live-viewer roll-up. */
   deviceIds(): readonly number[]
+  /** The open sessions of one camera, for the per-camera consumer list. */
+  ofDevice(deviceId: number): readonly WatchSession[]
   size(): number
   dispose(): Promise<void>
 }
@@ -358,6 +360,7 @@ export function createWatchLiveSessions(deps: WatchLiveSessionsDeps): WatchLiveS
     close,
 
     deviceIds: () => [...sessions.values()].map((s) => s.deviceId),
+    ofDevice: (deviceId) => [...sessions.values()].filter((s) => s.deviceId === deviceId),
     size: () => sessions.size,
 
     async dispose() {

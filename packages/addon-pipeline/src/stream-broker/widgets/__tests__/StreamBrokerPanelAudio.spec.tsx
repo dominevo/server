@@ -44,6 +44,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   useStreamBrokerKillClient: () => ({ mutate: vi.fn(), isPending: false }),
   useStreamBrokerListAllProfileSlots: () => ({ data: [] }),
   useStreamBrokerListClients: () => ({ data: undefined }),
+  useStreamBrokerListDeviceConsumers: () => ({ data: [] }),
   useStreamBrokerGetDeviceAudioMute: (input: unknown) => {
     lastReadInput = input
     return { data: audioMuteData }

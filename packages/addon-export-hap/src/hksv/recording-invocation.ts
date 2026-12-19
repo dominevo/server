@@ -27,7 +27,12 @@
  * `h264_vaapi` / `h264_qsv` carry their own rate control and emit parameter
  * sets on their own schedule.
  */
-import type { FfmpegAudioPlan, FfmpegInvocation, FfmpegVideoPlan } from '@dominevo/types'
+import type {
+  ConsumerDeclaration,
+  FfmpegAudioPlan,
+  FfmpegInvocation,
+  FfmpegVideoPlan,
+} from '@dominevo/types'
 
 import { HKSV_AUDIO_BITRATE_KBPS, HKSV_AUDIO_SAMPLE_RATE_HZ } from './recording-options.js'
 import { MAX_RECORDING_HEIGHT, type RecordingSource } from './recording-source.js'
@@ -50,6 +55,13 @@ export interface RecordingOutputResolution {
  * pipeline the 6.35 MB 4K fragment is a choice rather than a fact, and iOS
  * renders HKSV clips at 1080p regardless.
  */
+/** The dial's own declaration to the broker's restream: HKSV holds this slot to record. */
+const HKSV_CONSUMER: ConsumerDeclaration = {
+  kind: 'homekit-hksv',
+  ownerAddonId: 'export-hap',
+  label: 'recording',
+}
+
 export function recordingOutput(source: RecordingSource): RecordingOutputResolution {
   if (!source.transcode || source.height <= MAX_RECORDING_HEIGHT) {
     return { width: source.width, height: source.height, scaled: false }
@@ -128,6 +140,7 @@ export function buildRecordingInvocation(
     input: {
       url: input.audioActive ? source.url : source.mutedUrl,
       rtspTransport: 'tcp',
+      consumer: HKSV_CONSUMER,
       ...(source.transcode &&
       input.decodeInputArgs !== undefined &&
       input.decodeInputArgs.length > 0

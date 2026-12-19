@@ -30,6 +30,14 @@ export interface TalkLeasePort {
 interface Held {
   readonly holder: TalkHolder
   readonly endsAt: number | null
+  readonly since: number
+}
+
+/** A talker as the broker's client list shows it. */
+export interface TalkHolderInfo {
+  readonly deviceId: number
+  readonly holder: TalkHolder
+  readonly since: number
 }
 
 export class TalkLeases implements TalkLeasePort {
@@ -46,13 +54,19 @@ export class TalkLeases implements TalkLeasePort {
           : Math.max(1, Math.ceil((current.endsAt - this.now()) / 1000))
       return { ok: false, holder: current.holder, retryAfterS: remainingS }
     }
-    this.held.set(deviceId, { holder, endsAt: endsAt ?? null })
+    this.held.set(deviceId, { holder, endsAt: endsAt ?? null, since: this.now() })
     return { ok: true }
   }
 
   /** Releases only a lease `holder` owns: a late release cannot free another talker's. */
   release(deviceId: number, holder: TalkHolder): void {
     if (this.held.get(deviceId)?.holder === holder) this.held.delete(deviceId)
+  }
+
+  /** The talker holding `deviceId`'s speaker, with when it took it; `null` when free. */
+  describe(deviceId: number): TalkHolderInfo | null {
+    const held = this.held.get(deviceId)
+    return held === undefined ? null : { deviceId, holder: held.holder, since: held.since }
   }
 
   holderOf(deviceId: number): TalkHolder | null {
