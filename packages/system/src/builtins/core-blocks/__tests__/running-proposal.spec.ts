@@ -4,6 +4,7 @@ import {
   type DeviceHistoryQueryPoint,
   type DeviceHistoryQueryResult,
   type DeviceHistorySeriesInfo,
+  DeviceType,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { recordingLogger } from '../../composer/__tests__/fixtures.js'
@@ -184,5 +185,62 @@ describe('proposeForDevice', () => {
       ],
     })
     await expect(proposeForDevice(ports, REQUEST)).rejects.toThrow(/numeric gauge/)
+  })
+})
+
+/** A television on a plug: 0 W a minute off; per session a 41-52 W first report, 150-230 W every 5 s, a 38 W standby plateau for 40 s. */
+function tvAt(from: number, to: number): DeviceHistoryQueryPoint[] {
+  const out: DeviceHistoryQueryPoint[] = []
+  const days = 3
+  const start = NOW - days * DAY_MS
+  const sessions = Array.from({ length: days }, (_, d) => start + d * DAY_MS + 20 * 60 * MIN)
+  const SEC = 1000
+  const all: [number, number][] = []
+  for (let t = start; t < NOW; t += MIN) {
+    if (!sessions.some((s) => t >= s - MIN && t < s + 150 * MIN + 40 * SEC)) all.push([t, 0])
+  }
+  sessions.forEach((s, i) => {
+    all.push([s, 45])
+    for (let t = s + 5 * SEC; t < s + 150 * MIN; t += 5 * SEC) {
+      all.push([t, 150 + ((t / SEC + i) % 8) * 10])
+    }
+    for (let t = s + 150 * MIN; t < s + 150 * MIN + 40 * SEC; t += 5 * SEC) all.push([t, 38])
+  })
+  for (const [t, v] of all.sort((a, b) => a[0] - b[0])) {
+    if (t >= from && t < to) out.push(point(t, v))
+  }
+  return out
+}
+
+describe('proposeForDevice, the device type reaches the algorithm', () => {
+  function tvPorts(): RunningProposalPorts {
+    const base = fake({}).ports
+    return {
+      ...base,
+      query: async (input) => ({
+        resolution: 'raw',
+        truncated: false,
+        series: [
+          { scope: '', before: null, points: tvAt(input.from, input.to), derivedFrom: null },
+        ],
+      }),
+    }
+  }
+
+  it('a media player gets the instant-load profile', async () => {
+    const answer = await proposeForDevice(tvPorts(), {
+      ...REQUEST,
+      deviceType: DeviceType.MediaPlayer,
+    })
+    if (answer.state !== 'proposal') throw new Error(`expected a proposal, got ${answer.reason}`)
+    expect(answer.transform.startDwellMs).toBe(5000)
+    expect(answer.transform.minSamples).toBe(1)
+    expect(answer.transform.threshold).toBeGreaterThan(38)
+    expect(answer.transform.threshold).toBeLessThan(150)
+  })
+
+  it('the same history asked as a washer is read with the appliance profile', async () => {
+    const answer = await proposeForDevice(tvPorts(), { ...REQUEST, deviceType: DeviceType.Washer })
+    expect(answer.state === 'proposal' ? answer.transform.minSamples : 'none').toBeUndefined()
   })
 })

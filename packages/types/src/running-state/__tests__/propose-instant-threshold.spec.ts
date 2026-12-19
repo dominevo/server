@@ -4,7 +4,19 @@ import { INSTANT_LOAD_DEVICE_TYPES, isInstantLoad } from '../defaults.js'
 import { RunningThresholdProposalSchema } from '../proposal-schema.js'
 import { proposeRunningThreshold, replayDwellIntervals } from '../propose-threshold.js'
 import * as power from './__fixtures__/power-series.js'
-import * as tv from './__fixtures__/tv-series.js'
+import * as tvSeries from './__fixtures__/tv-series.js'
+
+type Series = Parameters<typeof proposeRunningThreshold>[0]
+
+/** The type comes from the request, never from the fixture: production supplies it separately. */
+const asMediaPlayer = (series: Series): Series => ({
+  ...series,
+  deviceType: DeviceType.MediaPlayer,
+})
+const tv = {
+  tvSalone: (): Series => asMediaPlayer(tvSeries.tvSalone()),
+  tvCamera: (): Series => asMediaPlayer(tvSeries.tvCamera()),
+}
 
 function proposalOf(series: Parameters<typeof proposeRunningThreshold>[0]) {
   const answer = proposeRunningThreshold(series)
@@ -25,7 +37,10 @@ describe('proposeRunningThreshold, instant load profile', () => {
     const p = proposalOf(tv.tvSalone())
     expect(p.transform.kind).toBe('threshold')
     expect(p.transform.threshold).toBeGreaterThan(38)
-    expect(p.transform.threshold).toBeLessThanOrEqual(45)
+    // the midpoint of the gap between the standby plateau and the lowest sustained on level
+    expect(p.transform.threshold).toBe(
+      Math.ceil((p.evidence.noiseCeilingW + p.evidence.plateauW) / 2),
+    )
     expect(p.transform.startDwellMs).toBe(5000)
     expect(p.transform.stopDwellMs).toBe(10_000)
     expect(p.transform.minSamples).toBe(1)
@@ -37,6 +52,9 @@ describe('proposeRunningThreshold, instant load profile', () => {
     const p = proposalOf(tv.tvCamera())
     expect(p.transform.threshold).toBeGreaterThan(14)
     expect(p.transform.threshold).toBeLessThan(34)
+    expect(p.transform.threshold).toBe(
+      Math.ceil((p.evidence.noiseCeilingW + p.evidence.plateauW) / 2),
+    )
     expect(p.transform.startDwellMs).toBe(5000)
     expect(p.transform.stopDwellMs).toBeGreaterThanOrEqual(17_000 + 5000)
     expect(p.evidence.longestPauseMs).toBe(17_000)
@@ -74,6 +92,38 @@ describe('proposeRunningThreshold, instant load profile', () => {
       points: flat.points.map((p) => ({ t: p.t, value: p.value === null ? null : 0 })),
     })
     expect(answer.state).toBe('insufficient')
+  })
+
+  it('a type that is not supplied gets the appliance profile (the fixture does not pre-seed it)', () => {
+    const answer = proposeRunningThreshold(tvSeries.tvSalone())
+    expect(answer.state === 'proposal' ? answer.transform.startDwellMs : 0).not.toBe(5000)
+  })
+
+  it('a plug that sends nothing while the load is off: no level invented, no gap read as a dip', () => {
+    const base = tv.tvSalone()
+    const quiet: Series = {
+      ...base,
+      points: base.points.map((p) => (p.value === 0 ? { t: p.t, value: null } : p)),
+    }
+    const p = proposalOf(quiet)
+    const reference = proposalOf(base)
+    expect(p.transform).toEqual(reference.transform)
+    expect(p.evidence.longestPauseMs).toBe(5000)
+    expect(p.evidence.replay).toEqual({ intervals: 4, extra: 0, missed: 0 })
+  })
+
+  it('a short silence inside a session is not a dip', () => {
+    const base = tv.tvSalone()
+    const from = base.from + 12 * 3_600_000 + 10 * 60_000
+    const silent: Series = {
+      ...base,
+      points: base.points.map((p) =>
+        p.t >= from && p.t < from + 20_000 ? { t: p.t, value: null } : p,
+      ),
+    }
+    const p = proposalOf(silent)
+    expect(p.transform.stopDwellMs).toBe(10_000)
+    expect(p.evidence.pausesFound).toBe(1)
   })
 
   it('the appliance profile is unchanged for a washer', () => {

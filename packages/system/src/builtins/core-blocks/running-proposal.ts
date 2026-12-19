@@ -71,7 +71,7 @@ export async function proposeForDevice(
       tags: { deviceId: request.deviceId },
       meta: { key },
     })
-    return proposeRunningThreshold(emptySeries(now))
+    return proposeRunningThreshold(emptySeries(now, request.deviceType))
   }
   if (info.kind !== 'gauge') {
     throw new Error(
@@ -85,8 +85,8 @@ export async function proposeForDevice(
   const from = Math.max(now - Math.min(LOOKBACK_MS, keptMs), info.firstTs)
   const read =
     tier === 'raw'
-      ? await readRawSlices(ports, request.deviceId, key, from, now)
-      : await readFiveMinute(ports, request.deviceId, key, from, now)
+      ? await readRawSlices(ports, request.deviceId, key, from, now, request.deviceType)
+      : await readFiveMinute(ports, request.deviceId, key, from, now, request.deviceType)
 
   const answer = proposeRunningThreshold(read)
   ports.logger.info(`running proposal: ${answer.state}`, {
@@ -108,15 +108,21 @@ export async function proposeForDevice(
   return answer
 }
 
-function emptySeries(now: number): ProposalSeries {
+function emptySeries(now: number, deviceType: DeviceType | undefined): ProposalSeries {
   return {
     tier: 'raw',
+    ...typeOf(deviceType),
     from: now,
     to: now,
     truncated: false,
     before: null,
     points: [],
   }
+}
+
+/** The appliance kind rides on the series: it picks the profile and the dwell floors. */
+function typeOf(deviceType: DeviceType | undefined): { readonly deviceType?: DeviceType } {
+  return deviceType === undefined ? {} : { deviceType }
 }
 
 /** Day slices ending at `to`, newest first, none reaching before `from`. */
@@ -133,6 +139,7 @@ async function readRawSlices(
   key: string,
   from: number,
   to: number,
+  deviceType: DeviceType | undefined,
 ): Promise<ProposalSeries> {
   const points: ProposalStepPoint[] = []
   let before: ProposalStepPoint | null = null
@@ -161,6 +168,7 @@ async function readRawSlices(
   }
   return {
     tier: 'raw',
+    ...typeOf(deviceType),
     from: reached,
     to,
     truncated,
@@ -175,6 +183,7 @@ async function readFiveMinute(
   key: string,
   from: number,
   to: number,
+  deviceType: DeviceType | undefined,
 ): Promise<ProposalSeries> {
   const result = await queryOrNull(ports, deviceId, {
     deviceId,
@@ -186,10 +195,19 @@ async function readFiveMinute(
   })
   const series = result?.series[0]
   if (result === null || series === undefined) {
-    return { tier: '5m', from, to, truncated: true, before: null, points: [] }
+    return {
+      tier: '5m',
+      ...typeOf(deviceType),
+      from,
+      to,
+      truncated: true,
+      before: null,
+      points: [],
+    }
   }
   return {
     tier: '5m',
+    ...typeOf(deviceType),
     from,
     to,
     truncated: result.truncated || result.resolution !== '5m',

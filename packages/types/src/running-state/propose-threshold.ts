@@ -501,17 +501,14 @@ function judge(intervals: readonly Span[], runs: readonly Span[]): RunningPropos
 //  2. The levels split in two at the largest gap between neighbours. S is the top
 //     of the lower cluster (the highest sustained off level), U the bottom of the
 //     upper one.
-//  3. T sits just above S (a margin that survives sensor jitter) and never past
-//     the middle of the gap, so the lowest sustained on level stays above it.
+//  3. T is the midpoint of that gap: the widest margin on both sides.
 //  4. Start hold: one report interval, read while on. Stop hold: the longest dip
 //     below T bounded on both sides by on reports, plus one interval.
 // ---------------------------------------------------------------------------
 
-const INSTANT_LEVEL_BAND_FRACTION = 0.1
+const INSTANT_LEVEL_BAND_FRACTION = 0.25
 const INSTANT_LEVEL_BAND_MIN_W = 3
 const INSTANT_LEVEL_MIN_REPORTS = 3
-const INSTANT_MARGIN_MIN_W = 6
-const INSTANT_MARGIN_FRACTION = 0.1
 const INSTANT_MIN_GAP_W = 10
 const INSTANT_START_MIN_MS = 2 * SECOND_MS
 const INSTANT_STOP_MIN_MS = 3 * SECOND_MS
@@ -540,8 +537,7 @@ function proposeInstantLoad(
   if (split === null) return insufficient('no-runs', 0)
   const gap = split.upper - split.lower
   if (gap < INSTANT_MIN_GAP_W) return insufficient('no-separation', 0)
-  const margin = Math.max(INSTANT_MARGIN_MIN_W, INSTANT_MARGIN_FRACTION * split.lower)
-  const threshold = Math.ceil(Math.min(split.lower + margin, split.lower + gap / 2))
+  const threshold = Math.ceil(split.lower + gap / 2)
 
   const stretches = mergeContiguous(segments.filter((s) => s.value >= threshold))
   const interval = reportInterval(series.points, threshold)
@@ -550,9 +546,20 @@ function proposeInstantLoad(
   const bodies = stretches.filter((s) => s.end - s.start >= start)
   if (bodies.length === 0) return insufficient('no-runs', 0)
   const dipCeiling = INSTANT_STOP_MAX_MS
+  // A dip is KNOWN time below T: a stretch with no report (unknown) is no dip.
+  const below = segments.filter((s) => s.value < threshold)
   const dips = bodies.slice(1).flatMap((s, i) => {
-    const gapMs = s.start - (bodies[i]?.end ?? s.start)
-    return gapMs <= dipCeiling ? [gapMs] : []
+    const from = bodies[i]?.end ?? s.start
+    const gapMs = s.start - from
+    const known = durationOf(
+      below
+        .filter((b) => b.start < s.start && b.end > from)
+        .map((b) => ({
+          start: Math.max(b.start, from),
+          end: Math.min(b.end, s.start),
+        })),
+    )
+    return gapMs <= dipCeiling && known === gapMs ? [gapMs] : []
   })
   const longestDip = maxOf(dips)
   const stop = clamp(
@@ -566,7 +573,6 @@ function proposeInstantLoad(
   const notes: string[] = []
   if (longestDip + interval > INSTANT_STOP_MAX_MS) notes.push('stop-hold-bounded')
   if (!isClean(replay)) notes.push('replay-not-clean')
-  const below = segments.filter((s) => s.value < threshold)
   return {
     state: 'proposal',
     transform: {
@@ -611,7 +617,10 @@ function sustainedLevels(segments: readonly Segment[]): Level[] {
     let max = first.value
     while (j < segments.length) {
       const seg = segments[j]
+      const prev = segments[j - 1]
       if (seg === undefined || Math.abs(seg.value - first.value) > band) break
+      // A stretch with no report is not part of a plateau.
+      if (j > i && prev !== undefined && prev.end !== seg.start) break
       min = Math.min(min, seg.value)
       max = Math.max(max, seg.value)
       j += 1

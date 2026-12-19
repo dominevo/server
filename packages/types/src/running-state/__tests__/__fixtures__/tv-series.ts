@@ -3,7 +3,6 @@
  * plug reports about every 5 s while the TV is on; a held value stands until the
  * next point, so a quiet stretch is a sparse run of points.
  */
-import { DeviceType } from '../../../device/device-type.js'
 import type { ProposalSeries, ProposalStepPoint } from '../../propose-threshold.js'
 
 const SEC = 1000
@@ -48,7 +47,6 @@ function sample(
 function finish(b: Tv, days: number): ProposalSeries {
   return {
     tier: 'raw',
-    deviceType: DeviceType.MediaPlayer,
     from: T0,
     to: T0 + days * DAY,
     truncated: false,
