@@ -43,6 +43,21 @@ const silentLog = {
   error: () => undefined,
 }
 
+function fileSize(file: string): number {
+  try {
+    return fs.statSync(file).size
+  } catch {
+    return 0
+  }
+}
+
+async function waitForGrowth(file: string, seen: number): Promise<void> {
+  const deadline = Date.now() + 30_000
+  while (fileSize(file) <= seen && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+}
+
 function pidAlive(pid: number): boolean {
   try {
     process.kill(pid, 0)
@@ -168,6 +183,7 @@ describe('npm install process group', () => {
     let clock = 0
     const now = (): number => clock
     let settled = false
+    let seenBytes = 0
     const outcome = runWatchedCommand({
       command: process.execPath,
       args: ['-e', script, bytes, stop],
@@ -178,6 +194,10 @@ describe('npm install process group', () => {
       graceMs: 50,
       now,
       sleep: async (ms) => {
+        // The virtual clock only moves once the child has written since the last poll, so a slow
+        // host that is still starting node never reads as 10 silent minutes (a stall cut).
+        await waitForGrowth(bytes, seenBytes)
+        seenBytes = fileSize(bytes)
         clock += ms
         await new Promise((resolve) => setTimeout(resolve, 30))
       },
