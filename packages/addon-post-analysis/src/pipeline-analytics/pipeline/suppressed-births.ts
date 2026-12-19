@@ -98,6 +98,24 @@ export class SuppressedBirthRegistry {
     if (ids.size === 0) this.byDevice.delete(deviceKey)
   }
 
+  /**
+   * Bring back every retired id that the tracker carries again. A rejection is
+   * about the id, not about one stretch of frames: a phantom that drops out of
+   * the active set for a frame and returns is still the rejected birth, and
+   * every reader (occupancy, the TrackStore upsert, `rejectedThisFrame`, the
+   * verdict) must keep seeing it as such — one answer, `isRejected`. Called once
+   * per frame with the ids the tracker carries THIS frame, before any reader.
+   */
+  revive(deviceKey: string, carriedTrackIds: ReadonlySet<string>): void {
+    const retired = this.retired.get(deviceKey)
+    if (!retired) return
+    for (const id of carriedTrackIds) {
+      if (!retired.delete(id)) continue
+      this.reject(deviceKey, id)
+    }
+    if (retired.size === 0) this.retired.delete(deviceKey)
+  }
+
   private retire(deviceKey: string, trackId: string): void {
     let ids = this.retired.get(deviceKey)
     if (!ids) {

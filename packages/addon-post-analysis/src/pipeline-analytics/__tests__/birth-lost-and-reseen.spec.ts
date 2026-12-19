@@ -14,6 +14,7 @@ import { BirthCandidates } from '../birth/birth-candidates.js'
 import { BirthGate } from '../birth/birth-gate.js'
 import type { BirthRoundInput } from '../birth/birth-types.js'
 import { CONFIRMATION_GATE_DEFAULTS } from '../confirmation-gate-settings.js'
+import { EventMediaDispatcher } from '../services/event-media-dispatcher.js'
 import { TrackResidentState } from '../pipeline/track-resident-state.js'
 import { FrameState } from '../frame/frame-state.js'
 import type { FrameProcessorResult, TrackedDetectionOut } from '../pipeline/frame-processor.js'
@@ -72,12 +73,14 @@ const FRAME: FrameResult = {
   detections: [],
 }
 
-function rig(): {
+function rig(withMedia = false): {
+  readonly residents: TrackResidentState
   readonly frameState: FrameState
   readonly candidates: BirthCandidates
   readonly input: (ids: readonly string[]) => BirthRoundInput
 } {
   const frameState = new FrameState()
+  const residents = new TrackResidentState()
   const unused = (): never => {
     throw new Error('not used by this spec')
   }
@@ -97,12 +100,15 @@ function rig(): {
   const candidates = new BirthCandidates({
     ctx: unused,
     frameState,
-    residents: new TrackResidentState(),
-    eventMediaDispatcher: () => null,
+    residents,
+    // The resume side effects run only with a media dispatcher; nothing here
+    // calls into it, so the prototype stands in for one.
+    eventMediaDispatcher: () => (withMedia ? Object.create(EventMediaDispatcher.prototype) : null),
     birthGate: () => birthGate,
     resolveDeviceConfirmationGateSettings: resolveSettings,
   })
   return {
+    residents,
     frameState,
     candidates,
     input: (ids) => ({
@@ -149,6 +155,7 @@ describe('a lost and re-seen birth id', () => {
     r.frameState.suppressedBirths.reject(KEY, 't-1')
     // The retraction already took it out of the TrackStore.
     r.candidates.retainBirths(KEY, new Set<string>(), new Set<string>())
+    r.frameState.suppressedBirths.revive(KEY, new Set(['t-1']))
     const round = await r.candidates.collectAndConfirm(r.input(['t-1']))
     expect(round.bornCandidates).toEqual([])
   })
@@ -165,5 +172,25 @@ describe('a lost and re-seen birth id', () => {
     r.candidates.retainBirths(KEY, new Set<string>(), new Set(['t-1']))
     const round = await r.candidates.collectAndConfirm(r.input(['t-1']))
     expect(round.bornCandidates.map((c) => c.id)).toEqual(['t-1'])
+  })
+
+  it('started and lost: resuming re-seeds the lastFrame clock and re-arms firstFrame pending', async () => {
+    const r = rig(true)
+    r.frameState.startedBirths.markStarted(KEY, 't-1')
+    r.residents.setLastFrameAt(DEVICE_ID, 't-1', 100)
+    await r.candidates.collectAndConfirm(r.input(['t-1']))
+    expect(r.residents.lastFrameAt('t-1')).toBe(1_000)
+    expect(r.residents.isFirstFramePending('t-1')).toBe(true)
+  })
+
+  it('rejected, lost for a frame and carried again: still rejected for every reader', async () => {
+    const r = rig()
+    r.frameState.suppressedBirths.reject(KEY, 't-1')
+    r.candidates.retainBirths(KEY, new Set<string>(), new Set<string>())
+    // The frame that carries it again (the revive runs before any reader).
+    r.frameState.suppressedBirths.revive(KEY, new Set(['t-1']))
+    expect(r.frameState.suppressedBirths.isRejected(KEY, 't-1')).toBe(true)
+    const rejected = r.candidates.rejectedThisFrame(DEVICE_ID, KEY, log, frameResult(['t-1']))
+    expect([...rejected]).toEqual(['t-1'])
   })
 })

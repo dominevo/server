@@ -28,9 +28,10 @@
  *
  * So the id that has already been born is remembered HERE, and both halves of
  * the birth path consult it: it is not offered to the gate again, and a verdict
- * that arrives for it anyway cannot retract it. Same lifetime discipline as
- * {@link SuppressedBirthRegistry} — held while the tracker still carries the
- * id, forgotten the frame it stops.
+ * that arrives for it anyway cannot retract it. Held while the TrackStore still carries the
+ * id (a gap in the active set does not forget it), forgotten when the track ends.
+ * (The rejected side keeps its gone ids in a `retired` memory bounded by a
+ * COUNT, not a TTL.)
  */
 export class StartedBirthRegistry {
   private readonly byDevice = new Map<string, Set<string>>()

@@ -77,7 +77,7 @@ export class BirthCandidates {
       // box. It is not: this is a continuing track (D377).
       // ALREADY JUDGED. The first birth verdict wins in both directions: a
       // rejected id is never offered to the gate again.
-      if (this.frameState.suppressedBirths.suppressesEvents(key, id)) continue
+      if (this.frameState.suppressedBirths.isRejected(key, id)) continue
       // ALREADY BORN: a continuing track the tracker lost for a frame and re-saw
       // (D377) — resumed, never offered to the gate again.
       if (this.frameState.startedBirths.hasStarted(key, id)) {
@@ -231,8 +231,9 @@ export class BirthCandidates {
    * a gap in the active set: an id lost for a frame and seen again is the same
    * track, and forgetting it would repeat its `start` / firstFrame. It is bounded
    * all the same — it shrinks when the track ends. "Already rejected" outlives a
-   * gap through the registry's own bounded `retired` memory (a retracted birth
-   * leaves the TrackStore at once, so the store cannot be its anchor). A
+   * gap through the registry's bounded `retired` memory, revived into the
+   * rejected set when the tracker carries the id again (a retracted birth leaves
+   * the TrackStore at once, so the store cannot be its anchor). A
    * deferral and its evidence are working state of an UNDECIDED birth: an id the
    * frame no longer carries has nothing to decide, so those follow the frame.
    */

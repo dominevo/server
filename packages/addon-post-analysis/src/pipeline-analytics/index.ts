@@ -7373,6 +7373,9 @@ export default class PipelineAnalyticsAddon
       // concat nothing can tell them apart without parsing the trackId.
       standing: true,
     }))
+    // A rejected id lost for a frame and carried again is still rejected:
+    // revive it BEFORE any reader below asks.
+    this.frameState.suppressedBirths.revive(key, new Set(result.tracked.map((t) => t.trackId)))
     // A birth the gate already rejected is a track that never existed — it
     // must not count toward zone OCCUPANCY either (an occupancy rule is a zone
     // rule). The tracker keeps carrying such an id for seconds; the general
