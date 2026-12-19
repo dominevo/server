@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.180] - 2026-12-19
+
 ### Changed
 
 - Watch sections list a device container in place of its children; a container's tile answers from its primary child and keeps the container's name and icon.

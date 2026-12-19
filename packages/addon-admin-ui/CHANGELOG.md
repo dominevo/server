@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.142] - 2026-12-19
+
 ### Changed
 
 - The lock Access tab (users and PINs) now shows for a lock bound to lock-credentials

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.27] - 2026-12-19
+
 ### Changed
 
 - The stream broker answers offerHlsRelay with a typed not-implemented refusal until the LL-HLS producer lands

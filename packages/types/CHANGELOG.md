@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.114] - 2026-12-19
+
 ### Added
 
 - The client entry exports the widget design schemas and the widgets preference namespace.
@@ -14,9 +16,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Watch sections list a container in place of its children and name its primary child
-
-### Changed
-
 - A notification rule can ask for its live view over LL-HLS (media.liveTransport, media.liveProfile); the LL-HLS wire contract and the broker's offerHlsRelay capability method are defined
 
 ## [0.1.113] - 2026-12-18
