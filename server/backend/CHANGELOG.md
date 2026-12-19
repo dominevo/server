@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Pipeline analytics serves discarded tracks: births retracted as near-misses are kept for a week, with the same structure as a track, and can be labelled.
+
 ## [0.1.183] - 2026-12-19
 
 ### Changed
