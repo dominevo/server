@@ -3026,7 +3026,8 @@
           "truncated": "The history is too dense to read in full.",
           "no-idle-floor": "The device does not rest near one level.",
           "no-runs": "No run was found in the history.",
-          "no-separation": "Standby and running levels overlap, so no threshold separates them."
+          "no-separation": "Standby and running levels overlap, so no threshold separates them.",
+          "resolution-too-coarse": "Only five-minute averages are kept, too coarse to tell a short dip from a switch-off."
         },
         "seconds": "{{n}} s",
         "minutes": "{{n}} min"

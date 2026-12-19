@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A new calendars-read capability (calendars.view feature): a person who holds it reads the hub's calendars and events (at most 62 days a call), and a phone's device credential carries it
 
+- Media players expose one inputs helper (the typed sources without channels) that Home Assistant, HomeKit and Alexa all read
+- A media player's Customize power proposal now reads an on/off load, not an appliance: the threshold sits just above the standby level, the start hold is one report and the stop hold covers the longest dip while on
+
 ## [0.1.115] - 2026-12-19
 
 ### Changed

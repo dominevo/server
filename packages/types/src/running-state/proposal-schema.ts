@@ -26,6 +26,8 @@ export const RunningProposalInsufficientReasonSchema = z.enum([
   'no-idle-floor',
   /** Nothing ran (or under ten minutes in total). */
   'no-runs',
+  /** Only a five-minute rollup is kept: a short dip cannot be told from a stop. */
+  'resolution-too-coarse',
   /** Standby noise and the running level overlap: no threshold separates them. */
   'no-separation',
 ])

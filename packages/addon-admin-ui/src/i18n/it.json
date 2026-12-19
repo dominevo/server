@@ -3101,7 +3101,8 @@
           "truncated": "Lo storico è troppo fitto per essere letto per intero.",
           "no-idle-floor": "Il dispositivo non resta a riposo su un livello.",
           "no-runs": "Nessun ciclo trovato nello storico.",
-          "no-separation": "Standby e funzionamento si sovrappongono, nessuna soglia li separa."
+          "no-separation": "Standby e funzionamento si sovrappongono, nessuna soglia li separa.",
+          "resolution-too-coarse": "Restano solo medie da cinque minuti, troppo grossolane per distinguere un calo breve da uno spegnimento."
         },
         "seconds": "{{n}} s",
         "minutes": "{{n}} min"

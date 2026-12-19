@@ -40,6 +40,19 @@ export const RUNNING_POWER_DEFAULTS_BY_TYPE: Readonly<
   },
 }
 
+/**
+ * Device types whose on/off follows a load that draws power the moment it is on
+ * and stops the moment it is off (a television, a media player): the proposal
+ * reads their history with the instant-load profile, not the appliance one.
+ * Customize's only power-threshold target is `running-state`, so the TARGET alone
+ * cannot tell them apart: the host's type does (planning#1366).
+ */
+export const INSTANT_LOAD_DEVICE_TYPES: readonly DeviceType[] = [DeviceType.MediaPlayer]
+
+export function isInstantLoad(deviceType: DeviceType | undefined): boolean {
+  return deviceType !== undefined && INSTANT_LOAD_DEVICE_TYPES.includes(deviceType)
+}
+
 /** True when the type has its own row, so its numbers are stated rather than inherited. */
 export function hasOwnRunningPowerDefaults(deviceType: DeviceType | undefined): boolean {
   return deviceType !== undefined && RUNNING_POWER_DEFAULTS_BY_TYPE[deviceType] !== undefined

@@ -27,6 +27,7 @@ import type { DwellCallState } from '../expression/expression-source.js'
 import {
   RUNNING_POWER_MIN_SAMPLES,
   hasOwnRunningPowerDefaults,
+  isInstantLoad,
   RUNNING_POWER_THRESHOLD_WATTS,
   runningPowerDefaultsFor,
 } from './defaults.js'
@@ -136,6 +137,9 @@ export function proposeRunningThreshold(series: ProposalSeries): RunningThreshol
   if (series.truncated) return insufficient('truncated', 0)
   if (segments.length === 0) return insufficient('no-history', 0)
   if (spanMs < PROPOSAL_MIN_SPAN_MS) return insufficient('span-too-short', 0)
+  if (isInstantLoad(series.deviceType)) {
+    return proposeInstantLoad(series, segments, spanMs, insufficient)
+  }
 
   const idleFloor = weightedQuantile(weigh(segments), 0.5)
   const band = Math.max(IDLE_BAND_MIN_W, IDLE_BAND_FRACTION * idleFloor)
@@ -383,6 +387,8 @@ export interface ReplayTransform {
   readonly threshold: number
   readonly startDwellMs: number
   readonly stopDwellMs: number
+  /** Absent = the appliance default. */
+  readonly minSamples?: number
 }
 
 /** The intervals the real `dwell` evaluation holds true over a series, deadlines included. */
@@ -396,6 +402,7 @@ export function replayDwellIntervals(
     transform.threshold,
     transform.startDwellMs,
     transform.stopDwellMs,
+    transform.minSamples,
   )
 }
 
@@ -416,6 +423,7 @@ function runDwell(
   threshold: number,
   startMs: number,
   stopMs: number,
+  minSamples: number = RUNNING_POWER_MIN_SAMPLES,
 ): Span[] {
   const call: DwellCallState = {
     kind: 'dwell',
@@ -441,7 +449,7 @@ function runDwell(
       active,
       startMs,
       stopMs,
-      RUNNING_POWER_MIN_SAMPLES,
+      minSamples,
       call,
       at,
       timer ? timerHooks : hooks,
@@ -478,4 +486,176 @@ function judge(intervals: readonly Span[], runs: readonly Span[]): RunningPropos
     extra += Math.max(0, mine - 1)
   }
   return { intervals: intervals.length, extra, missed }
+}
+
+// ---------------------------------------------------------------------------
+// The instant-load profile (planning#1366): a television, a media player.
+//
+// The load draws its power the moment it is on and stops the moment it is off, so
+// there are no pulses, pauses or minimum runs: only a standby plateau that must
+// stay below the threshold, a first sample that may be low, and a dip while on.
+//
+//  1. A LEVEL is a stretch of consecutive reports within a small band that lasts
+//     at least three reports: a plateau, not a ramp sample. The standby plateau
+//     and the on levels are levels; the first report after "on" is not.
+//  2. The levels split in two at the largest gap between neighbours. S is the top
+//     of the lower cluster (the highest sustained off level), U the bottom of the
+//     upper one.
+//  3. T sits just above S (a margin that survives sensor jitter) and never past
+//     the middle of the gap, so the lowest sustained on level stays above it.
+//  4. Start hold: one report interval, read while on. Stop hold: the longest dip
+//     below T bounded on both sides by on reports, plus one interval.
+// ---------------------------------------------------------------------------
+
+const INSTANT_LEVEL_BAND_FRACTION = 0.1
+const INSTANT_LEVEL_BAND_MIN_W = 3
+const INSTANT_LEVEL_MIN_REPORTS = 3
+const INSTANT_MARGIN_MIN_W = 6
+const INSTANT_MARGIN_FRACTION = 0.1
+const INSTANT_MIN_GAP_W = 10
+const INSTANT_START_MIN_MS = 2 * SECOND_MS
+const INSTANT_STOP_MIN_MS = 3 * SECOND_MS
+const INSTANT_STOP_MAX_MS = 30 * SECOND_MS
+const INSTANT_MAX_INTERVAL_MS = 30 * SECOND_MS
+
+/** A plateau: the lowest and the highest report it held. */
+interface Level {
+  readonly min: number
+  readonly max: number
+}
+
+type InsufficientBuilder = (
+  reason: RunningProposalInsufficientReason,
+  runsFound: number,
+) => RunningThresholdProposal
+
+function proposeInstantLoad(
+  series: ProposalSeries,
+  segments: readonly Segment[],
+  spanMs: number,
+  insufficient: InsufficientBuilder,
+): RunningThresholdProposal {
+  if (series.tier !== 'raw') return insufficient('resolution-too-coarse', 0)
+  const split = splitLevels(sustainedLevels(segments))
+  if (split === null) return insufficient('no-runs', 0)
+  const gap = split.upper - split.lower
+  if (gap < INSTANT_MIN_GAP_W) return insufficient('no-separation', 0)
+  const margin = Math.max(INSTANT_MARGIN_MIN_W, INSTANT_MARGIN_FRACTION * split.lower)
+  const threshold = Math.ceil(Math.min(split.lower + margin, split.lower + gap / 2))
+
+  const stretches = mergeContiguous(segments.filter((s) => s.value >= threshold))
+  const interval = reportInterval(series.points, threshold)
+  const start = Math.max(INSTANT_START_MIN_MS, Math.round(interval / SECOND_MS) * SECOND_MS)
+  // A stretch shorter than the start hold can never open a run.
+  const bodies = stretches.filter((s) => s.end - s.start >= start)
+  if (bodies.length === 0) return insufficient('no-runs', 0)
+  const dipCeiling = INSTANT_STOP_MAX_MS
+  const dips = bodies.slice(1).flatMap((s, i) => {
+    const gapMs = s.start - (bodies[i]?.end ?? s.start)
+    return gapMs <= dipCeiling ? [gapMs] : []
+  })
+  const longestDip = maxOf(dips)
+  const stop = clamp(
+    roundUp(longestDip + interval, SECOND_MS),
+    INSTANT_STOP_MIN_MS,
+    INSTANT_STOP_MAX_MS,
+  )
+  const runs = mergeBridged(bodies, dipCeiling)
+  const replay = judge(runDwell(segments, series.to, threshold, start, stop, 1), runs)
+
+  const notes: string[] = []
+  if (longestDip + interval > INSTANT_STOP_MAX_MS) notes.push('stop-hold-bounded')
+  if (!isClean(replay)) notes.push('replay-not-clean')
+  const below = segments.filter((s) => s.value < threshold)
+  return {
+    state: 'proposal',
+    transform: {
+      kind: 'threshold',
+      comparison: 'gte',
+      threshold,
+      startDwellMs: start,
+      stopDwellMs: stop,
+      minSamples: 1,
+    },
+    evidence: {
+      tier: series.tier,
+      spanMs,
+      from: series.from,
+      to: series.to,
+      points: series.points.length,
+      runsFound: runs.length,
+      pausesFound: dips.length,
+      longestPauseMs: longestDip,
+      pulsesFound: 0,
+      longestPulseMs: 0,
+      idleFloorW: weightedQuantile(weigh(below), 0.5),
+      noiseCeilingW: split.lower,
+      plateauW: split.upper,
+      replay,
+    },
+    confidence: confidenceOf(runs.length, series.tier, notes),
+    notes,
+  }
+}
+
+/** Plateaus: a held run within a small band of its first value, long enough to be a state. */
+function sustainedLevels(segments: readonly Segment[]): Level[] {
+  const out: Level[] = []
+  let i = 0
+  while (i < segments.length) {
+    const first = segments[i]
+    if (first === undefined) break
+    const band = Math.max(INSTANT_LEVEL_BAND_MIN_W, INSTANT_LEVEL_BAND_FRACTION * first.value)
+    let j = i
+    let min = first.value
+    let max = first.value
+    while (j < segments.length) {
+      const seg = segments[j]
+      if (seg === undefined || Math.abs(seg.value - first.value) > band) break
+      min = Math.min(min, seg.value)
+      max = Math.max(max, seg.value)
+      j += 1
+    }
+    if (j - i >= INSTANT_LEVEL_MIN_REPORTS) out.push({ min, max })
+    i = Math.max(j, i + 1)
+  }
+  return out
+}
+
+/** The largest gap between neighbouring levels: the top of the lower cluster, the bottom of the upper. */
+function splitLevels(levels: readonly Level[]): { lower: number; upper: number } | null {
+  const sorted = [...levels].sort((a, b) => a.min + a.max - (b.min + b.max))
+  let best: { lower: number; upper: number } | null = null
+  for (let i = 0; i + 1 < sorted.length; i += 1) {
+    const lower = sorted[i]?.max ?? 0
+    const upper = sorted[i + 1]?.min ?? 0
+    if (best === null || upper - lower > best.upper - best.lower) best = { lower, upper }
+  }
+  return best
+}
+
+/** The median spacing of reports that stand at or above `threshold`: how often the plug speaks while on. */
+function reportInterval(points: readonly ProposalStepPoint[], threshold: number): number {
+  const deltas: number[] = []
+  points.forEach((p, i) => {
+    const next = points[i + 1]
+    if (next === undefined || p.value === null || p.value < threshold) return
+    const delta = next.t - p.t
+    if (delta > 0 && delta <= INSTANT_MAX_INTERVAL_MS) deltas.push(delta)
+  })
+  if (deltas.length === 0) return INSTANT_START_MIN_MS
+  deltas.sort((a, b) => a - b)
+  return deltas[Math.floor(deltas.length / 2)] ?? INSTANT_START_MIN_MS
+}
+
+/** Stretches separated by a dip no longer than `dipMs` are one run. */
+function mergeBridged(spans: readonly Span[], dipMs: number): Span[] {
+  const out: Span[] = []
+  for (const s of spans) {
+    const last = out[out.length - 1]
+    if (last !== undefined && s.start - last.end <= dipMs) {
+      out[out.length - 1] = { start: last.start, end: s.end }
+    } else out.push({ start: s.start, end: s.end })
+  }
+  return out
 }

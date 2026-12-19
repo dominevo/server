@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API explorer lists the calendars-read methods under Calendars.
+- The power proposal for a media player's running state suggests a threshold and short holds from the plug's history, and says when only five-minute averages are kept
 
 ## [0.1.143] - 2026-12-19
 
