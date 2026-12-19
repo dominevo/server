@@ -1248,6 +1248,18 @@ export class TrackStore {
     }
   }
 
+  /**
+   * The ids of the device's live tracks — the ones not ended or swept. Cheap
+   * (no clones): the per-frame birth bookkeeping asks it.
+   */
+  activeIdsOf(deviceId: number): ReadonlySet<string> {
+    const out = new Set<string>()
+    for (const t of this.active.values()) {
+      if (t.deviceId === deviceId && t.active) out.add(t.trackId)
+    }
+    return out
+  }
+
   getActive(deviceId: number): readonly Track[] {
     const out: Track[] = []
     for (const t of this.active.values()) {

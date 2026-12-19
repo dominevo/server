@@ -8,17 +8,27 @@
  * bookkeeping and was NEVER offered to the gate on that frame. A track that had
  * never been born could sit un-judged for as long as it kept flapping.
  */
-import type { FrameResult } from '@dominevo/types'
+import type { FrameResult, IScopedLogger } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { BirthCandidates } from '../birth/birth-candidates.js'
 import { BirthGate } from '../birth/birth-gate.js'
 import type { BirthRoundInput } from '../birth/birth-types.js'
 import { CONFIRMATION_GATE_DEFAULTS } from '../confirmation-gate-settings.js'
+import { TrackResidentState } from '../pipeline/track-resident-state.js'
 import { FrameState } from '../frame/frame-state.js'
 import type { FrameProcessorResult, TrackedDetectionOut } from '../pipeline/frame-processor.js'
 
 const DEVICE_ID = 101
 const KEY = '101:ml'
+
+const log: IScopedLogger = {
+  debug: () => {},
+  info: () => {},
+  warn: () => {},
+  error: () => {},
+  child: () => log,
+  withTags: () => log,
+}
 
 function tracked(trackId: string): TrackedDetectionOut {
   return {
@@ -87,6 +97,8 @@ function rig(): {
   const candidates = new BirthCandidates({
     ctx: unused,
     frameState,
+    residents: new TrackResidentState(),
+    eventMediaDispatcher: () => null,
     birthGate: () => birthGate,
     resolveDeviceConfirmationGateSettings: resolveSettings,
   })
@@ -97,6 +109,7 @@ function rig(): {
       deviceId: DEVICE_ID,
       source: 'pipeline',
       key: KEY,
+      log,
       frame: FRAME,
       frameHandle: undefined,
       result: frameResult(ids),
@@ -122,17 +135,35 @@ describe('a lost and re-seen birth id', () => {
     expect(round.bornCandidates.map((c) => c.id)).toEqual(['t-1'])
   })
 
-  it('truly started: is a continuing track, not offered again', async () => {
+  it('truly started: still a continuing track after a frame without it', async () => {
     const r = rig()
     r.frameState.startedBirths.markStarted(KEY, 't-1')
+    // The frame that lost it: not active now, still alive in the TrackStore.
+    r.candidates.retainBirths(KEY, new Set<string>(), new Set(['t-1']))
     const round = await r.candidates.collectAndConfirm(r.input(['t-1']))
     expect(round.bornCandidates).toEqual([])
   })
 
-  it('rejected: stays rejected, not offered again', async () => {
+  it('rejected: still rejected after a frame without it, not judged twice', async () => {
     const r = rig()
     r.frameState.suppressedBirths.reject(KEY, 't-1')
+    // The retraction already took it out of the TrackStore.
+    r.candidates.retainBirths(KEY, new Set<string>(), new Set<string>())
     const round = await r.candidates.collectAndConfirm(r.input(['t-1']))
     expect(round.bornCandidates).toEqual([])
+  })
+
+  it('started is forgotten once the TrackStore no longer knows the id', async () => {
+    const r = rig()
+    r.frameState.startedBirths.markStarted(KEY, 't-1')
+    r.candidates.retainBirths(KEY, new Set<string>(), new Set<string>())
+    expect(r.frameState.startedBirths.hasStarted(KEY, 't-1')).toBe(false)
+  })
+
+  it('never judged: lost for a frame and re-seen still reaches the gate', async () => {
+    const r = rig()
+    r.candidates.retainBirths(KEY, new Set<string>(), new Set(['t-1']))
+    const round = await r.candidates.collectAndConfirm(r.input(['t-1']))
+    expect(round.bornCandidates.map((c) => c.id)).toEqual(['t-1'])
   })
 })

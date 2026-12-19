@@ -22,7 +22,9 @@ import type {
   TrackedDetectionOut,
 } from '../pipeline/frame-processor.js'
 import type { PhantomCellRegistry } from '../pipeline/stationary/phantom-cells.js'
+import type { TrackResidentState } from '../pipeline/track-resident-state.js'
 import type { CaptureScheduler } from '../runtime/capture-scheduler.js'
+import type { EventMediaDispatcher } from '../services/event-media-dispatcher.js'
 import type { BirthDecisionLedgerStore } from '../store/birth-decision-ledger-store.js'
 import type { MediaStore } from '../store/media-store.js'
 import type { TrackStore } from '../store/track-store.js'
@@ -61,6 +63,7 @@ export interface BirthRoundInput {
   readonly deviceId: number
   readonly source: DetectionSource
   readonly key: string
+  readonly log: IScopedLogger
   readonly frame: FrameResult
   readonly frameHandle: FrameHandle | undefined
   readonly result: FrameProcessorResult
@@ -81,6 +84,8 @@ export interface BirthRound {
 export interface BirthCandidatesDeps {
   readonly ctx: () => AddonContext
   readonly frameState: FrameState
+  readonly residents: TrackResidentState
+  readonly eventMediaDispatcher: () => EventMediaDispatcher | null
   readonly birthGate: () => BirthGate
   readonly resolveDeviceConfirmationGateSettings: (
     deviceId: number,

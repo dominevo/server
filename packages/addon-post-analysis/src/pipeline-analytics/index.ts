@@ -7505,6 +7505,7 @@ export default class PipelineAnalyticsAddon
         deviceId,
         source,
         key,
+        log,
         frame,
         frameHandle,
         result,
@@ -7686,7 +7687,7 @@ export default class PipelineAnalyticsAddon
         })
       }
     }
-    this.birthCandidates.retainBirths(key, currentTrackIds)
+    this.birthCandidates.retainBirths(key, currentTrackIds, this.trackStore!.activeIdsOf(deviceId))
     this.frameState.lastActiveTrackIds.set(key, currentTrackIds)
     // A rejected birth is a track that never existed: no later reader of this
     // frame may do media / best-shot / park / detail work for it. The tracker
@@ -8751,16 +8752,21 @@ export default class PipelineAnalyticsAddon
     deviceId: number,
   ): Promise<ConfirmationGateSettings> {
     return this.confirmationGateSettingsCache.get(deviceId, (id) =>
-      this.readDeviceSettings(id, (raw) =>
-        resolveConfirmationGateSettings(raw, (stored, applied) => {
+      this.readDeviceSettings(id, (raw) => {
+        let clamped = false
+        const settings = resolveConfirmationGateSettings(raw, (stored, applied) => {
+          clamped = true
           if (this.clampedGateBarLogged.has(id)) return
           this.clampedGateBarLogged.add(id)
           this.ctx.logger.warn(
             'confirmation gate: stored minimum score is above what a score can reach — clamped',
             { tags: { deviceId: id }, meta: { stored, applied } },
           )
-        }),
-      ),
+        })
+        // Fixed: a later break warns again.
+        if (!clamped) this.clampedGateBarLogged.delete(id)
+        return settings
+      }),
     )
   }
 
@@ -8803,6 +8809,8 @@ export default class PipelineAnalyticsAddon
     this.birthCandidatesInstance ??= new BirthCandidates({
       ctx: () => this.ctx,
       frameState: this.frameState,
+      residents: this.residents,
+      eventMediaDispatcher: () => this.eventMediaDispatcher,
       birthGate: () => this.birthGate,
       resolveDeviceConfirmationGateSettings: (deviceId) =>
         this.resolveDeviceConfirmationGateSettings(deviceId),

@@ -13,6 +13,8 @@ import type { ConfirmationGateSettings } from '../confirmation-gate-settings.js'
 import { sessionDetectorOf } from '../confirmation-session-detector.js'
 import type { FrameState } from '../frame/frame-state.js'
 import type { FrameProcessorResult } from '../pipeline/frame-processor.js'
+import type { TrackResidentState } from '../pipeline/track-resident-state.js'
+import type { EventMediaDispatcher } from '../services/event-media-dispatcher.js'
 import type { BirthGate } from './birth-gate.js'
 import type {
   BirthCandidatesDeps,
@@ -32,6 +34,14 @@ export class BirthCandidates {
     return this.deps.frameState
   }
 
+  private get residents(): TrackResidentState {
+    return this.deps.residents
+  }
+
+  private get eventMediaDispatcher(): EventMediaDispatcher | null {
+    return this.deps.eventMediaDispatcher()
+  }
+
   private get birthGate(): BirthGate {
     return this.deps.birthGate()
   }
@@ -44,7 +54,8 @@ export class BirthCandidates {
 
   /** The fresh ids that are births, and the gate's run over them. */
   async collectAndConfirm(input: BirthRoundInput): Promise<BirthRound> {
-    const { deviceId, source, key, frame, frameHandle, result, prevIds, currentTrackIds } = input
+    const { deviceId, source, key, log, frame, frameHandle, result, prevIds, currentTrackIds } =
+      input
     // Pre-pass: every fresh id that was never judged is a birth candidate —
     // including one the tracker lost and re-saw (a fusion reuses the survivor
     // id, so the same id can go quiet for a frame and come back). A id that
@@ -64,10 +75,50 @@ export class BirthCandidates {
       // state of a subject the full-frame pass is too coarse to see. So the
       // id would be offered to the gate a second time and judged on a stale
       // box. It is not: this is a continuing track (D377).
-      if (this.frameState.startedBirths.hasStarted(key, id)) continue
       // ALREADY JUDGED. The first birth verdict wins in both directions: a
       // rejected id is never offered to the gate again.
-      if (this.frameState.suppressedBirths.isRejected(key, id)) continue
+      if (this.frameState.suppressedBirths.suppressesEvents(key, id)) continue
+      // ALREADY BORN: a continuing track the tracker lost for a frame and re-saw
+      // (D377) — resumed, never offered to the gate again.
+      if (this.frameState.startedBirths.hasStarted(key, id)) {
+        log.info('track resumed', {
+          tags: { deviceId },
+          meta: {
+            trackId: id,
+            className: t.className,
+            source,
+            resurrected: true,
+          },
+        })
+        // A resurrected id skips the fresh-birth seed below, but the media
+        // bookkeeping clocks (the rolling-lastFrame clock, the in-flight flags) are
+        // cleared ONLY on track END (TTL expiry), never on the intervening
+        // "lost" transition — so this id still carries the STALE positive
+        // `lastFrameAt` from its PRIOR life. Left stale, `lastFrameElapsed` is
+        // immediately true on the resurrection frame → an anomalous near-birth
+        // `lastFrame` (~90ms after resume) that then freezes (the "lastFrame
+        // frozen <200ms" class in sweeps — resurrections, not the landed-clock
+        // defect). Re-seed the rolling-lastFrame clock to THIS frame's timestamp
+        // (mirroring the fresh-birth seed) so the first rolled `lastFrame` can
+        // fire no sooner than one interval AFTER the resume. The track KEEPS its
+        // media history: the firstFrame-pending / thumbnail-landed flags and
+        // the snapshot clock are deliberately left untouched.
+        if (this.eventMediaDispatcher) {
+          this.residents.setLastFrameAt(deviceId, id, result.timestamp)
+          // firstFrame self-heal (live evidence 2026-07-23, tracks e1d1df37 /
+          // 0e178201 / 8200edf1 on dev101): a track whose birth the confirmation
+          // gate SUPPRESSED (or that flapped straight into resurrection) never
+          // entered the firstFrame-pending set, yet keeps living and persisting
+          // media — it ended with NO firstFrame at all. On resume, when nothing
+          // has ever landed for this id, re-arm pending so the DEFECT-A retry
+          // captures the earliest available view. `firstFrameLanded` guards the
+          // true first view from being overwritten by a later retry.
+          if (!this.residents.isFirstFrameLanded(id) && !this.residents.isFirstFramePending(id)) {
+            this.residents.markFirstFramePending(deviceId, id)
+          }
+        }
+        continue
+      }
       // A never-judged id that was lost and re-seen is NOT a resumption: nothing
       // of it was born, so there is no start work to skip and no media history
       // to continue. It is a birth candidate like any fresh id — the gate judges
@@ -172,16 +223,30 @@ export class BirthCandidates {
     return { bornCandidates, exhaustedIds, withBirthEvidence, sessionDetector, run }
   }
 
-  /** The per-frame retain of the birth sets, against the ids the tracker still carries. */
-  retainBirths(key: string, currentTrackIds: ReadonlySet<string>): void {
-    // Forget a rejected birth once the tracker stops carrying its id, so the
-    // set cannot grow for the process's lifetime on a camera that produces
-    // phantoms continuously — which is exactly the camera this exists for.
+  /**
+   * The per-frame retain of the birth sets.
+   *
+   * `liveTrackIds` is what the TrackStore still carries (not ended, not swept);
+   * `currentTrackIds` is only what THIS frame saw. "Already started" must outlive
+   * a gap in the active set: an id lost for a frame and seen again is the same
+   * track, and forgetting it would repeat its `start` / firstFrame. It is bounded
+   * all the same — it shrinks when the track ends. "Already rejected" outlives a
+   * gap through the registry's own bounded `retired` memory (a retracted birth
+   * leaves the TrackStore at once, so the store cannot be its anchor). A
+   * deferral and its evidence are working state of an UNDECIDED birth: an id the
+   * frame no longer carries has nothing to decide, so those follow the frame.
+   */
+  retainBirths(
+    key: string,
+    currentTrackIds: ReadonlySet<string>,
+    liveTrackIds: ReadonlySet<string>,
+  ): void {
     this.frameState.suppressedBirths.retain(key, currentTrackIds)
-    this.frameState.startedBirths.retain(key, currentTrackIds)
-    // Same contract, same frame: an id the tracker dropped can never be decided.
+    this.frameState.startedBirths.retain(
+      key,
+      new Set<string>([...currentTrackIds, ...liveTrackIds]),
+    )
     this.frameState.deferredBirths.retain(key, currentTrackIds)
-    // …and its evidence is pixels held for a question nobody will ask again.
     this.frameState.birthEvidence.retain(key, currentTrackIds)
   }
 
