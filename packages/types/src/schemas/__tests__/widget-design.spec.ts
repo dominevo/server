@@ -43,6 +43,13 @@ describe('WidgetDesign', () => {
     ).toBe(false)
   })
 
+  it('keeps a state tone beside the palette entry, and refuses an unknown tone', () => {
+    const parsed = WidgetDesignSchema.parse({ ...gauge, style: { colorRole: 'live', tone: 'danger' } })
+    expect(parsed.style?.tone).toBe('danger')
+    expect(parsed.style?.colorRole).toBe('live')
+    expect(WidgetDesignSchema.safeParse({ ...gauge, style: { tone: 'neutral' } }).success).toBe(false)
+  })
+
   it('round-trips a gauge whose max comes from a device', () => {
     const parsed = WidgetDesignSchema.parse(gauge)
     expect(parsed.range?.max).toEqual({ kind: 'device', binding: gauge.range.max.binding })

@@ -8,6 +8,7 @@
 import { z } from 'zod'
 import { DeviceValueOptionSchema } from '../capabilities/device-search.js'
 import { PALETTE_ENTRY_IDS } from '../catalogs/palette-entries.js'
+import { HERO_TONES } from '../device/hero/hero-state.js'
 import { IconKeySchema } from '../device/icon-catalog.js'
 import { TileKindSchema } from '../device/tile/tile-vocabulary.js'
 
@@ -75,6 +76,8 @@ export const WidgetDesignSchema = z.object({
   style: z
     .object({
       colorRole: z.enum(PALETTE_ENTRY_IDS).optional(),
+      /** A state tone (danger, muted…), the hero vocabulary; separate from the palette entry above. */
+      tone: z.enum(HERO_TONES).optional(),
       category: TileKindSchema.optional(),
       icon: IconKeySchema.optional(),
     })
