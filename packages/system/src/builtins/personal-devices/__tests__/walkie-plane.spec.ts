@@ -97,6 +97,14 @@ describe('walkie plane', () => {
     ])
   })
 
+  it('refuses a second send socket for the same session (409) and keeps the first one alive', async () => {
+    const { connect, sessions } = await world()
+    const first = connect('/sess/send', SENDER)
+    expect(await outcome(first)).toBe('open')
+    expect(await outcome(connect('/sess/send', SENDER))).toBe(409)
+    expect(sessions.endReason('sess')).toBeNull()
+  })
+
   it('a listen token works once: the second socket with it is refused', async () => {
     const { connect } = await world()
     const first = connect('/sess/listen?lt=lt-1', RECEIVER)

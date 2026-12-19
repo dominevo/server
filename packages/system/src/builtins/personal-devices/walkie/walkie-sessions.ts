@@ -1,5 +1,6 @@
 import {
   type IScopedLogger,
+  WALKIE_ATTACH_MS,
   WALKIE_FRAME_BYTES,
   WALKIE_IDLE_MS,
   WALKIE_MAX_MS,
@@ -32,6 +33,8 @@ interface Live {
   readonly listenTokens: Map<string, number>
   readonly listeners: Set<WalkieListener>
   lastFrameAt: number
+  /** Whether the sender's socket is on: one per session. */
+  senderAttached: boolean
   frames: number
   endedAt: number | null
   endReason: WalkieEndReason | null
@@ -74,6 +77,15 @@ export class WalkieSessions {
   open(input: WalkieOpenInput): WalkieOpenResult {
     const key = floorKey(input.target)
     const holder = this.floors.get(key)
+    const sending = this.liveOfSender(input.sender.deviceId)
+    if (sending !== undefined) {
+      // One floor per speaker: a device that is already talking cannot take a second one.
+      this.ports.logger.info('walkie refused: the sender already holds a floor', {
+        tags: { deviceId: input.sender.deviceId },
+        meta: { reason: 'busy', target: key, heldBy: sending },
+      })
+      return { kind: 'busy' }
+    }
     if (holder !== undefined) {
       this.ports.logger.info('walkie refused: the floor is held', {
         tags: { deviceId: input.sender.deviceId },
@@ -95,12 +107,29 @@ export class WalkieSessions {
       listenTokens: new Map(),
       listeners: new Set(),
       lastFrameAt: now,
+      senderAttached: false,
       frames: 0,
       endedAt: null,
       endReason: null,
     })
     this.floors.set(key, session.id)
     return { kind: 'opened', session }
+  }
+
+  /** The id of the live session this device speaks in, if any. */
+  private liveOfSender(deviceId: number): string | undefined {
+    for (const [id, live] of this.byId) {
+      if (live.endReason === null && live.session.sender.deviceId === deviceId) return id
+    }
+    return undefined
+  }
+
+  /** The sender's socket joins; false when one already did (a second one is refused). */
+  attachSender(sessionId: string): boolean {
+    const live = this.byId.get(sessionId)
+    if (live === undefined || live.endReason !== null || live.senderAttached) return false
+    live.senderAttached = true
+    return true
   }
 
   get(sessionId: string): WalkieSession | null {
@@ -115,6 +144,11 @@ export class WalkieSessions {
   /** One token for one receiver of a live session. `token` is what the wake push carries. */
   issueListenToken(sessionId: string, receiverDeviceId: number, token: string): void {
     this.byId.get(sessionId)?.listenTokens.set(token, receiverDeviceId)
+  }
+
+  /** A token whose wake did not leave is worthless: it must not open a listener later. */
+  revokeListenToken(sessionId: string, token: string): void {
+    this.byId.get(sessionId)?.listenTokens.delete(token)
   }
 
   /** The receiver a token belongs to; a token works ONCE, whatever the answer. */
@@ -175,13 +209,15 @@ export class WalkieSessions {
   }
 
   /** The device left (removed, credential revoked): every session it sends in or is woken for ends. */
-  revoke(deviceId: number): void {
+  revoke(deviceId: number): number {
+    let ended = 0
     for (const [id, live] of this.byId) {
       if (live.endReason !== null) continue
       if (live.session.sender.deviceId === deviceId || live.session.receivers.includes(deviceId)) {
-        this.end(id, 'revoked')
+        if (this.end(id, 'revoked')) ended += 1
       }
     }
+    return ended
   }
 
   /** Ends what ran out of time, forgets what ended long ago. The addon's timer calls it. */
@@ -190,7 +226,10 @@ export class WalkieSessions {
     for (const [id, live] of this.byId) {
       if (live.endReason === null) {
         if (now - live.session.startedAt >= WALKIE_MAX_MS) this.end(id, 'max')
-        else if (now - live.lastFrameAt >= WALKIE_IDLE_MS) this.end(id, 'idle')
+        else if (live.frames === 0) {
+          // Nobody spoke yet: the sender is still attaching, so the 3 s idle rule waits.
+          if (now - live.session.startedAt >= WALKIE_ATTACH_MS) this.end(id, 'idle')
+        } else if (now - live.lastFrameAt >= WALKIE_IDLE_MS) this.end(id, 'idle')
       } else if (live.endedAt !== null && now - live.endedAt >= ENDED_KEEP_MS) {
         this.byId.delete(id)
       }

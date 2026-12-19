@@ -7,7 +7,7 @@ export type PushState = (typeof PUSH_STATES)[number];
 export const PushStateSchema: z.ZodType<PushState> = z.enum(PUSH_STATES);
 
 /**
- * One phone's push registration; the record id is the personal device id. The row has THREE
+ * One phone's push registration; the record id is the personal device id. The row has FIVE
  * keychain-backed secrets (D878): the send credential, the APNs token, the call token, the PTT token and the watch call token. The
  * records facade stores each value in the keychain and the row holds a marker. `apnsToken` is kept for
  * diagnostics only, the relay holds the token it sends to. The relay's address is not in the row:

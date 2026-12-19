@@ -10,7 +10,7 @@
  * - A TEXT message is JSON control ({@link WalkieControlSchema}): the sender says `end`; the hub
  *   greets a listener with `hello`, replays up to {@link WALKIE_REPLAY_MAX_FRAMES} frames, streams
  *   live and closes with `ended`.
- * - No frame for {@link WALKIE_IDLE_MS} ends the session `idle`; it lasts at most
+ * - The first frame may take up to {@link WALKIE_ATTACH_MS}; after it, no frame for {@link WALKIE_IDLE_MS} ends the session `idle`; it lasts at most
  *   {@link WALKIE_MAX_MS} (`max`).
  */
 import { z } from 'zod'
@@ -21,6 +21,8 @@ export const WALKIE_FRAME_MS = 20
 /** 8 kHz * 20 ms, one byte per µ-law sample. */
 export const WALKIE_FRAME_BYTES = 160
 export const WALKIE_REPLAY_MAX_FRAMES = 150
+/** How long a session waits for the sender's FIRST frame (the wake and the connect take time) before the idle rule applies. */
+export const WALKIE_ATTACH_MS = 10_000
 export const WALKIE_IDLE_MS = 3_000
 export const WALKIE_MAX_MS = 60_000
 
@@ -33,6 +35,11 @@ export type WalkieRefusal = z.infer<typeof WalkieRefusalSchema>
 export const WALKIE_UNAVAILABLE_REASONS = ['dnd', 'no-transport'] as const
 export const WalkieUnavailableReasonSchema = z.enum(WALKIE_UNAVAILABLE_REASONS)
 export type WalkieUnavailableReason = z.infer<typeof WalkieUnavailableReasonSchema>
+
+/** Why one device was left out of a wake: unavailable (above), or the relay's walkie budget ran out. */
+export const WALKIE_SKIP_REASONS = ['dnd', 'no-transport', 'rate-limited'] as const
+export const WalkieSkipReasonSchema = z.enum(WALKIE_SKIP_REASONS)
+export type WalkieSkipReason = z.infer<typeof WalkieSkipReasonSchema>
 
 /** Why a session ended. */
 export const WALKIE_END_REASONS = ['released', 'idle', 'max', 'revoked'] as const
@@ -82,7 +89,7 @@ export type WalkieStartInput = z.infer<typeof WalkieStartInputSchema>
 
 export const WalkieSkipSchema = z.object({
   deviceId: z.number().int().positive(),
-  reason: WalkieUnavailableReasonSchema,
+  reason: WalkieSkipReasonSchema,
 })
 export type WalkieSkip = z.infer<typeof WalkieSkipSchema>
 

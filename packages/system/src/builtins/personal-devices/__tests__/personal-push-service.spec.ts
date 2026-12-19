@@ -676,7 +676,7 @@ describe('the removal hook', () => {
     await world.service.registerPush(registerInput())
     const hook = buildPersonalDeviceRemovalHook(world.logger, world.service, {
       cancelForPhone: () => 0,
-    })
+    }, { revoke: () => 0, forget: () => undefined })
     const removed = {
       deviceId: DEVICE,
       deletedAt: T0,
@@ -698,7 +698,7 @@ describe('the removal hook', () => {
     world.relay.revoke.mockRejectedValueOnce(new Error('ECONNRESET'))
     const hook = buildPersonalDeviceRemovalHook(world.logger, world.service, {
       cancelForPhone: () => 0,
-    })
+    }, { revoke: () => 0, forget: () => undefined })
     const removed = {
       deviceId: DEVICE,
       deletedAt: T0,

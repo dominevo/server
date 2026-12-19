@@ -1,4 +1,4 @@
-import { WALKIE_FRAME_BYTES, WALKIE_IDLE_MS, WALKIE_MAX_MS } from '@dominevo/types'
+import { WALKIE_ATTACH_MS, WALKIE_FRAME_BYTES, WALKIE_IDLE_MS, WALKIE_MAX_MS } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { WalkieSessions, type WalkieEvent } from '../walkie/walkie-sessions.js'
 import { spyLogger } from './push-test-support.js'
@@ -32,6 +32,45 @@ function rig() {
     },
   }
 }
+
+describe('walkie sender', () => {
+  it('a device that already holds a floor cannot take a second one, on any target', () => {
+    const { sessions, open, logger } = rig()
+    open(1, 9)
+    const second = sessions.open({
+      sender: { deviceId: 1, name: 'Phone' },
+      target: { kind: 'device', deviceId: 8 },
+      receivers: [8],
+    })
+    expect(second.kind).toBe('busy')
+    expect(logger.info).toHaveBeenCalledWith(
+      'walkie refused: the sender already holds a floor',
+      expect.objectContaining({ tags: { deviceId: 1 } }),
+    )
+  })
+
+  it('the sender floor is free again once the session ended', () => {
+    const { sessions, open } = rig()
+    const session = open(1, 9)
+    sessions.end(session.id, 'released')
+    expect(open(1, 8).id).not.toBe(session.id)
+  })
+
+  it('only one sender socket attaches to a session', () => {
+    const { sessions, open } = rig()
+    const session = open()
+    expect(sessions.attachSender(session.id)).toBe(true)
+    expect(sessions.attachSender(session.id)).toBe(false)
+  })
+
+  it('a revoked listen token never opens a listener', () => {
+    const { sessions, open } = rig()
+    const session = open(1, 9)
+    sessions.issueListenToken(session.id, 9, 'lt')
+    sessions.revokeListenToken(session.id, 'lt')
+    expect(sessions.redeemListenToken(session.id, 'lt')).toBeNull()
+  })
+})
 
 describe('walkie floor', () => {
   it('holds one floor per target: a second start on a held target is busy, another target is free', () => {
@@ -135,9 +174,24 @@ describe('walkie clocks', () => {
     expect(sessions.endReason(session.id)).toBe('max')
   })
 
-  it('a session that never sends is idle from its start', () => {
+  it('a session that never sends is idle after the attach grace, not after 3 s', () => {
     const { sessions, open, advance } = rig()
     const session = open()
+    advance(WALKIE_ATTACH_MS - 1)
+    sessions.sweep()
+    expect(sessions.endReason(session.id)).toBeNull()
+    advance(1)
+    sessions.sweep()
+    expect(sessions.endReason(session.id)).toBe('idle')
+  })
+
+  it('a slow wake keeps the floor: the first frame 4 s after open is heard, then the 3 s rule applies', () => {
+    const { sessions, open, advance, frame } = rig()
+    const session = open()
+    advance(4_000)
+    sessions.sweep()
+    expect(sessions.endReason(session.id)).toBeNull()
+    expect(sessions.pushFrame(session.id, frame())).toBe(true)
     advance(WALKIE_IDLE_MS)
     sessions.sweep()
     expect(sessions.endReason(session.id)).toBe('idle')

@@ -16,6 +16,14 @@ export interface PairingCanceller {
   cancelForPhone(phoneId: number): number
 }
 
+/** What the hook needs of the walkie plane: the sessions a removed device is in end, its mirror goes. */
+export interface WalkieRevoker {
+  /** Ends every session the device sends in or is woken for `revoked`; returns how many. */
+  revoke(deviceId: number): number
+  /** Drops the in-memory do-not-disturb of the device. */
+  forget(deviceId: number): void
+}
+
 /**
  * `device-removal-hook` of the personal devices (D865). A device keeps no data of its own beyond
  * its settings (cleared centrally) and its live handle, plus its push registration: the hook
@@ -28,9 +36,13 @@ export function buildPersonalDeviceRemovalHook(
   logger: IScopedLogger,
   push: PushRevoker,
   pairings: PairingCanceller,
+  walkie: WalkieRevoker,
 ): IDeviceRemovalHookProvider {
   return {
     onDeviceRemoved: async (input): Promise<DeviceRemovedResult> => {
+      // First: a session the device is in ends `revoked` before its handle and credential go.
+      const sessions = walkie.revoke(input.deviceId)
+      walkie.forget(input.deviceId)
       const handles = personalDeviceRegistry.removeDevice(input.deviceId) ? 1 : 0
       // A phone that goes takes its unredeemed grants with it; a watch it already paired keeps
       // its own credential (planning#1282), and a watch that goes has its credential revoked
@@ -46,7 +58,7 @@ export function buildPersonalDeviceRemovalHook(
         })
         throw err
       }
-      return { counts: { 'live-handles': handles, 'push-registrations': registrations, 'watch-pairings': grants } }
+      return { counts: { 'live-handles': handles, 'push-registrations': registrations, 'watch-pairings': grants, 'walkie-sessions': sessions } }
     },
     // The only other data is the push registration; the hook revokes and deletes it, nothing for the admin cleanup.
     listDeviceData: async () => [],

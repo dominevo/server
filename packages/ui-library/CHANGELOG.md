@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Walkie-talkie calls of the personal devices app are available as generated hooks
+
 ## [0.1.83] - 2026-12-19
 
 ### Changed

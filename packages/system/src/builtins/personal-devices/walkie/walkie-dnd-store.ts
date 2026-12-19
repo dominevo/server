@@ -39,6 +39,12 @@ export class WalkieDndStore {
     }
   }
 
+  /** The device was removed: its mirror goes (its stored blob goes with the device, D865). */
+  forget(deviceId: number): void {
+    this.byDevice.delete(deviceId)
+    this.written.delete(deviceId)
+  }
+
   isDnd(deviceId: number): boolean {
     return this.byDevice.get(deviceId) ?? false
   }

@@ -144,4 +144,70 @@ describe('walkie wake payload', () => {
     expect(lost).toHaveBeenCalledWith(4, 'pushtotalk')
     expect(pushLost).not.toHaveBeenCalled()
   })
+
+  function senderAnswering(
+    kind: 'no-ptt-token' | 'no-watch-token' | 'invalid-token-kind' | 'rate-limited',
+    ports: { lost: ReturnType<typeof vi.fn>; withWatch?: boolean },
+  ) {
+    const watch = phoneKey()
+    return new WalkieWakeSender({
+      logger: spyLogger(),
+      store: {
+        getResolved: async () => ({
+          body: {
+            installationId: 'i',
+            platform: 'ios',
+            appId: 'a',
+            environment: 'production',
+            relayDeviceId: 'r',
+            publicKeyJwk: phoneKey().jwk,
+            keyFingerprint: 'f',
+            apnsToken: 't',
+            ...(ports.withWatch === true
+              ? { watchVoipToken: 'wv', watchPublicKeyJwk: watch.jwk, watchKeyFingerprint: 'fw' }
+              : { pttToken: 'ptt' }),
+            state: 'active',
+            registeredAt: 1,
+            updatedAt: 1,
+          },
+          sendCredential: 'rdc_x',
+        }),
+      },
+      sendWake: async () =>
+        kind === 'rate-limited' ? { kind, retryAfter: 5 } : { kind },
+      now: () => 1,
+      pushLost: vi.fn(async () => undefined),
+      walkieTokenLost: async (deviceId, target) => void ports.lost(deviceId, target),
+    })
+  }
+
+  it('clears the hub-side token the relay says it does not have (422 no-ptt-token / no-watch-token)', async () => {
+    const lost = vi.fn()
+    expect(await senderAnswering('no-ptt-token', { lost }).wake(4, WAKE)).toEqual({
+      status: 'skipped',
+      reason: 'no-transport',
+    })
+    expect(lost).toHaveBeenCalledWith(4, 'pushtotalk')
+    const watchLost = vi.fn()
+    await senderAnswering('no-watch-token', { lost: watchLost, withWatch: true }).wake(4, WAKE)
+    expect(watchLost).toHaveBeenCalledWith(4, 'watch-voip')
+  })
+
+  it('an invalid token kind is dropped without forgetting anything', async () => {
+    const lost = vi.fn()
+    expect(await senderAnswering('invalid-token-kind', { lost }).wake(4, WAKE)).toEqual({
+      status: 'skipped',
+      reason: 'no-transport',
+    })
+    expect(lost).not.toHaveBeenCalled()
+  })
+
+  it('the relay walkie budget is the skip reason rate-limited, not no-transport', async () => {
+    const lost = vi.fn()
+    expect(await senderAnswering('rate-limited', { lost }).wake(4, WAKE)).toEqual({
+      status: 'skipped',
+      reason: 'rate-limited',
+    })
+    expect(lost).not.toHaveBeenCalled()
+  })
 })

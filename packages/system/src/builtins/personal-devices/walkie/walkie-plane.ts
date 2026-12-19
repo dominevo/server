@@ -32,7 +32,7 @@ export interface WalkiePlaneDeps {
   readonly logger: IScopedLogger
   readonly sessions: Pick<
     WalkieSessions,
-    'get' | 'endReason' | 'redeemListenToken' | 'listen' | 'pushFrame' | 'end'
+    'get' | 'endReason' | 'redeemListenToken' | 'listen' | 'pushFrame' | 'end' | 'attachSender'
   >
 }
 
@@ -41,10 +41,17 @@ function header(req: IncomingMessage, name: string): string | undefined {
   return Array.isArray(value) ? value[0] : value
 }
 
+const STATUS_TEXT: Readonly<Record<number, string>> = {
+  401: 'Unauthorized',
+  403: 'Forbidden',
+  404: 'Not Found',
+  409: 'Conflict',
+}
+
 function refuseSocket(socket: Duplex, status: number, reason: string): void {
   const body = JSON.stringify({ reason })
   socket.write(
-    `HTTP/1.1 ${status} ${status === 401 ? 'Unauthorized' : status === 403 ? 'Forbidden' : 'Not Found'}\r\n` +
+    `HTTP/1.1 ${status} ${STATUS_TEXT[status] ?? 'Error'}\r\n` +
       `Content-Type: application/json\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`,
   )
   socket.destroy()
@@ -96,6 +103,13 @@ export function createWalkieUpgradeHandler(deps: WalkiePlaneDeps): DataPlaneUpgr
           },
         })
         return refuseSocket(socket, 403, 'not-sender')
+      }
+      if (!sessions.attachSender(sessionId)) {
+        logger.warn('walkie send refused: the sender is already on this session', {
+          tags,
+          meta: { reason: 'sender-attached', sessionId },
+        })
+        return refuseSocket(socket, 409, 'sender-attached')
       }
       wss.handleUpgrade(req, socket, head, (ws) => serveSender(ws, sessionId, binding))
       return

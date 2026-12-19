@@ -44,6 +44,14 @@ import {
 const TYPED_ACTION_MIN_LIFE_SEC = 3600
 
 /** A provider input carries the session the router injected; it is never in the wire schema. */
+/** The registration fields a dead walkie token clears (the watch's key goes with its token). */
+interface WalkieTokensCleared {
+  readonly pttToken?: null
+  readonly watchVoipToken?: null
+  readonly watchPublicKeyJwk?: null
+  readonly watchKeyFingerprint?: null
+}
+
 interface Called {
   readonly caller: CapCaller
 }
@@ -627,6 +635,15 @@ export class PersonalPushService {
           meta: { status: 422, reason: 'no-voip-token' },
         })
         return { status: 'failed', reason: 'no-voip-token' }
+      case 'no-ptt-token':
+      case 'no-watch-token':
+      case 'invalid-token-kind':
+        // Walkie answers: an alert is never routed to those tokens. Treated as a failed send.
+        this.ports.logger.warn('personal device push failed at the relay', {
+          tags: { deviceId },
+          meta: { status: 422, reason: outcome.kind },
+        })
+        return { status: 'failed', reason: outcome.kind }
       case 'refused':
         this.ports.logger.warn('personal device push dropped: the relay refused it', {
           tags: { deviceId },
@@ -682,7 +699,7 @@ export class PersonalPushService {
   /** The relay declared a walkie token dead (410 `pushtotalk` | `watch-voip`): forget just that one. */
   walkieTokenLost(deviceId: number, kind: 'pushtotalk' | 'watch-voip'): Promise<void> {
     return this.serialised(deviceId, async () => {
-      const partial: Record<string, unknown> =
+      const partial: WalkieTokensCleared =
         kind === 'pushtotalk'
           ? { pttToken: null }
           : { watchVoipToken: null, watchPublicKeyJwk: null, watchKeyFingerprint: null }

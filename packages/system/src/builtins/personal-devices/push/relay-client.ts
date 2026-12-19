@@ -101,6 +101,10 @@ export type RelaySendOutcome =
   | { readonly kind: 'credential-lost'; readonly reason: 'unknown-credential' | 'revoked' }
   | { readonly kind: 'gone'; readonly tokenKind?: RelayTokenKind }
   | { readonly kind: 'no-voip-token' }
+  /** The relay has no PTChannel / Watch call token for this device (planning#1305): the hub's copy is stale. */
+  | { readonly kind: 'no-ptt-token' }
+  | { readonly kind: 'no-watch-token' }
+  | { readonly kind: 'invalid-token-kind' }
   | { readonly kind: 'refused'; readonly reason: string }
   | { readonly kind: 'invalid-payload'; readonly problems: readonly string[] }
   | { readonly kind: 'failed'; readonly status: number | null; readonly reason: string }
@@ -294,9 +298,18 @@ export class RelayClient {
           ? { kind: 'gone' }
           : { kind: 'gone', tokenKind: tokenKindOf(answer) }
       case 422:
-        return relayStatus === 'no-voip-token'
-          ? { kind: 'no-voip-token' }
-          : { kind: 'failed', status, reason: relayStatus ?? 'HTTP 422' }
+        switch (relayStatus) {
+          case 'no-voip-token':
+            return { kind: 'no-voip-token' }
+          case 'no-ptt-token':
+            return { kind: 'no-ptt-token' }
+          case 'no-watch-token':
+            return { kind: 'no-watch-token' }
+          case 'invalid-token-kind':
+            return { kind: 'invalid-token-kind' }
+          default:
+            return { kind: 'failed', status, reason: relayStatus ?? 'HTTP 422' }
+        }
       case 429:
         return { kind: 'rate-limited', retryAfter: retryAfterOf(answer) }
       case 400:

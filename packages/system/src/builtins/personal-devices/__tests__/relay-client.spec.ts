@@ -244,4 +244,21 @@ describe('RelayClient.sendWake (planning#1305)', () => {
       }),
     ).toEqual({ kind: 'gone', tokenKind })
   })
+
+  it.each([
+    ['no-ptt-token', { kind: 'no-ptt-token' }],
+    ['no-watch-token', { kind: 'no-watch-token' }],
+    ['invalid-token-kind', { kind: 'invalid-token-kind' }],
+  ] as const)('maps the relay 422 %s to its own outcome', async (status, expected) => {
+    const { client } = clientAnswering(422, { status })
+    expect(
+      await client.sendWake({
+        baseUrl: BASE,
+        credential: CREDENTIAL,
+        payload: WAKE,
+        target: 'pushtotalk',
+        expiration: 1,
+      }),
+    ).toEqual(expected)
+  })
 })

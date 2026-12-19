@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { PersonalDeviceHandle } from '../personal-device-ports.js'
 import { personalDeviceRegistry } from '../personal-device-registry.js'
 import { buildPersonalDeviceRemovalHook } from '../removal-hook.js'
+import { WalkieSessions } from '../walkie/walkie-sessions.js'
 
 const quiet = {
   debug: vi.fn(),
@@ -13,6 +14,7 @@ const quiet = {
 }
 
 const noPairings = { cancelForPhone: () => 0 }
+const noWalkie = { revoke: () => 0, forget: () => undefined }
 const noPush = { revokeForRemoval: async () => 0 }
 
 const REMOVED = { deviceId: 31, deletedAt: 1, providerAddonId: 'provider-personal-devices' }
@@ -31,7 +33,7 @@ function handle(deviceId: number): PersonalDeviceHandle {
 describe('personal device removal hook', () => {
   it('drops the live handle of a removed device, and is idempotent', async () => {
     personalDeviceRegistry.addDevice(handle(31))
-    const hook = buildPersonalDeviceRemovalHook(quiet, noPush, noPairings)
+    const hook = buildPersonalDeviceRemovalHook(quiet, noPush, noPairings, noWalkie)
     const first = await hook.onDeviceRemoved(REMOVED)
     expect(first.counts['live-handles']).toBe(1)
     expect(personalDeviceRegistry.device(31)).toBeNull()
@@ -46,6 +48,7 @@ describe('personal device removal hook', () => {
       quiet,
       { revokeForRemoval: async (id) => (revoked.push(id), 0) },
       { cancelForPhone: (id) => (cancelled.push(id), 2) },
+      noWalkie,
     )
     const out = await hook.onDeviceRemoved(REMOVED)
     expect(cancelled).toEqual([31])
@@ -54,6 +57,29 @@ describe('personal device removal hook', () => {
   })
 
   it('has no data to list for the cleanup', async () => {
-    expect(await buildPersonalDeviceRemovalHook(quiet, noPush, noPairings).listDeviceData()).toEqual([])
+    expect(await buildPersonalDeviceRemovalHook(quiet, noPush, noPairings, noWalkie).listDeviceData()).toEqual([])
+  })
+
+  it('ends the walkie sessions of a removed device `revoked` BEFORE its credential is revoked, and forgets its dnd', async () => {
+    const order: string[] = []
+    const sessions = new WalkieSessions({ now: () => 1, newId: () => 's1', logger: quiet })
+    sessions.open({
+      sender: { deviceId: 31, name: 'Phone' },
+      target: { kind: 'device', deviceId: 9 },
+      receivers: [9],
+    })
+    const forgotten: number[] = []
+    const hook = buildPersonalDeviceRemovalHook(
+      quiet,
+      {
+        revokeForRemoval: async () => (order.push(`push:${sessions.endReason('s1')}`), 0),
+      },
+      noPairings,
+      { revoke: (id) => sessions.revoke(id), forget: (id) => void forgotten.push(id) },
+    )
+    const out = await hook.onDeviceRemoved(REMOVED)
+    expect(order).toEqual(['push:revoked'])
+    expect(out.counts['walkie-sessions']).toBe(1)
+    expect(forgotten).toEqual([31])
   })
 })

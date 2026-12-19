@@ -1,6 +1,6 @@
 import {
   type IScopedLogger,
-  type WalkieUnavailableReason,
+  type WalkieSkipReason,
   type WalkieWake,
   WalkieWakeSchema,
 } from '@dominevo/types'
@@ -33,7 +33,7 @@ export async function buildWalkieWakePush(input: {
 /** What a wake to one device did: how many of its endpoints (phone, watch) were reached. */
 export type WalkieWakeResult =
   | { readonly status: 'woken'; readonly endpoints: readonly RelayWakeTarget[] }
-  | { readonly status: 'skipped'; readonly reason: WalkieUnavailableReason }
+  | { readonly status: 'skipped'; readonly reason: WalkieSkipReason }
 
 export interface WalkieWakeSenderPorts {
   readonly logger: IScopedLogger
@@ -43,6 +43,9 @@ export interface WalkieWakeSenderPorts {
   pushLost(deviceId: number, reason: string): Promise<void>
   walkieTokenLost(deviceId: number, kind: RelayWakeTarget): Promise<void>
 }
+
+/** What one endpoint's push came to: reached, out of the walkie budget, or dropped for another reason. */
+type WalkieSendResult = 'sent' | 'rate-limited' | 'dropped'
 
 interface Endpoint {
   readonly target: RelayWakeTarget
@@ -101,12 +104,16 @@ export class WalkieWakeSender {
     }
     const expiration = Math.ceil(this.ports.now() / 1000) + WALKIE_WAKE_EXPIRY_SECONDS
     const reached: RelayWakeTarget[] = []
+    let rateLimited = false
     for (const endpoint of endpoints) {
-      if (await this.sendOne(deviceId, row, endpoint, wake, expiration)) {
-        reached.push(endpoint.target)
-      }
+      const sent = await this.sendOne(deviceId, row, endpoint, wake, expiration)
+      if (sent === 'sent') reached.push(endpoint.target)
+      else if (sent === 'rate-limited') rateLimited = true
     }
-    if (reached.length === 0) return { status: 'skipped', reason: 'no-transport' }
+    if (reached.length === 0) {
+      // The relay's walkie budget is its own answer: it must not read as "no push path".
+      return { status: 'skipped', reason: rateLimited ? 'rate-limited' : 'no-transport' }
+    }
     return { status: 'woken', endpoints: reached }
   }
 
@@ -116,8 +123,8 @@ export class WalkieWakeSender {
     endpoint: Endpoint,
     wake: WalkieWake,
     expiration: number,
-  ): Promise<boolean> {
-    const drop = (reason: string, detail?: string): false => {
+  ): Promise<WalkieSendResult> {
+    const drop = (reason: string, detail?: string): 'dropped' => {
       this.ports.logger.warn(`walkie wake dropped: ${reason}`, {
         tags: { deviceId },
         meta: {
@@ -127,7 +134,7 @@ export class WalkieWakeSender {
           ...(detail === undefined ? {} : { detail }),
         },
       })
-      return false
+      return 'dropped'
     }
     let payload: RelayCallPayload
     try {
@@ -148,7 +155,7 @@ export class WalkieWakeSender {
     })
     switch (outcome.kind) {
       case 'sent':
-        return true
+        return 'sent'
       case 'credential-lost':
         await this.ports.pushLost(deviceId, outcome.reason)
         return drop('push-lost', outcome.reason)
@@ -161,12 +168,22 @@ export class WalkieWakeSender {
         return drop('token-dead-other', outcome.tokenKind)
       case 'invalid-payload':
         return drop('relay-rejected-payload', outcome.problems.join('; '))
+      case 'no-ptt-token':
+      case 'no-watch-token':
+        // The relay holds no such token for this device: the hub's copy is stale, forget it so the
+        // device stops reading as reachable.
+        await this.ports.walkieTokenLost(deviceId, endpoint.target)
+        return drop('relay-has-no-token', outcome.kind)
+      case 'invalid-token-kind':
+        return drop('relay-rejected-token-kind', endpoint.target)
+      case 'rate-limited':
+        drop('rate-limited', String(outcome.retryAfter))
+        return 'rate-limited'
       case 'refused':
         return drop('relay-refused', outcome.reason)
       case 'failed':
         return drop('relay-failed', outcome.reason)
       case 'relay-disabled':
-      case 'rate-limited':
       case 'no-voip-token':
         return drop(outcome.kind)
     }

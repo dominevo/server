@@ -128,7 +128,7 @@ describe('dominevo-app instances', () => {
     ])
     const hook = buildPersonalDeviceRemovalHook(spyLogger(), {
       revokeForRemoval: async (deviceId) => ((await store.delete(deviceId)) ? 1 : 0),
-    }, { cancelForPhone: () => 0 })
+    }, { cancelForPhone: () => 0 }, { revoke: () => 0, forget: () => undefined })
     await hook.onDeviceRemoved({
       deviceId: 32,
       deletedAt: 1,

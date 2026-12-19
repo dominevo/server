@@ -15,7 +15,7 @@ const DEVICES: WalkieDevice[] = [
   { deviceId: 5, name: 'My watch', userId: 'u1', isWatch: true },
 ]
 
-function rig(options: { dnd?: number[]; noTransport?: number[]; failWake?: boolean } = {}) {
+function rig(options: { dnd?: number[]; noTransport?: number[]; failWake?: boolean; noPlane?: boolean; rateLimited?: number[] } = {}) {
   const dnd = new Set(options.dnd ?? [])
   const noTransport = new Set(options.noTransport ?? [])
   const logger = spyLogger()
@@ -43,6 +43,9 @@ function rig(options: { dnd?: number[]; noTransport?: number[]; failWake?: boole
       canWake: async (id) => !noTransport.has(id),
       wake: async (deviceId, wake): Promise<WalkieWakeResult> => {
         wakes.push({ deviceId, wake })
+        if (options.rateLimited?.includes(deviceId) === true) {
+          return { status: 'skipped', reason: 'rate-limited' }
+        }
         return options.failWake === true
           ? { status: 'skipped', reason: 'no-transport' }
           : { status: 'woken', endpoints: ['pushtotalk'] }
@@ -65,6 +68,7 @@ function rig(options: { dnd?: number[]; noTransport?: number[]; failWake?: boole
       },
       { id: 'g-empty', name: 'Empty', config: { members: [{ targetId: 'dominevo-app-1' }] } },
     ],
+    planeAvailable: () => options.noPlane !== true,
     planeBase: async () => 'https://hub.example.com/',
     addonId: 'provider-personal-devices',
   })
@@ -91,6 +95,35 @@ describe('walkie targets', () => {
       },
     ])
     expect(result.groups).toEqual([{ groupId: 'g-family', name: 'Family', memberCount: 2 }])
+  })
+})
+
+describe('walkie start, the review round', () => {
+  it('a wake that did not leave gives its listen token back: it cannot open a listener', async () => {
+    const { start, sessions } = rig({ rateLimited: [3] })
+    const result = await start({ kind: 'group', groupId: 'g-family' })
+    expect(result).toMatchObject({ ok: true, woken: 1, skipped: [{ deviceId: 3, reason: 'rate-limited' }] })
+    // lt1 went to device 2 (woken), lt2 to device 3 (skipped).
+    expect(sessions.redeemListenToken('s1', 'lt2')).toBeNull()
+    expect(sessions.redeemListenToken('s1', 'lt1')).toBe(2)
+  })
+
+  it('names the relay budget as its own skip reason, never no-transport', async () => {
+    const { start } = rig({ rateLimited: [2] })
+    expect(await start({ kind: 'device', deviceId: 2 })).toEqual({ ok: false, refused: 'unavailable' })
+  })
+
+  it('refuses a start while the sender already holds a live floor', async () => {
+    const { start } = rig()
+    expect(await start({ kind: 'device', deviceId: 2 })).toMatchObject({ ok: true })
+    expect(await start({ kind: 'device', deviceId: 3 })).toEqual({ ok: false, refused: 'busy' })
+  })
+
+  it('refuses no-transport when the hub serves no audio plane, and takes no floor', async () => {
+    const { start, wakes, sessions } = rig({ noPlane: true })
+    expect(await start({ kind: 'device', deviceId: 2 })).toEqual({ ok: false, refused: 'no-transport' })
+    expect(wakes).toHaveLength(0)
+    expect(sessions.get('s1')).toBeNull()
   })
 })
 

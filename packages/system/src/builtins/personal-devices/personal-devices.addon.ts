@@ -95,7 +95,7 @@ import { personalDevicePushRecordKinds } from './push/push-record-kinds.js'
 import { PushRegistrationStore } from './push/push-registration-store.js'
 import { RelayClient } from './push/relay-client.js'
 import { PUBLIC_RELAY_BASE_URL } from './push/relay-config.js'
-import { buildPersonalDeviceRemovalHook } from './removal-hook.js'
+import { buildPersonalDeviceRemovalHook, type WalkieRevoker } from './removal-hook.js'
 import { WalkieDndStore } from './walkie/walkie-dnd-store.js'
 import {
   createWalkieUpgradeHandler,
@@ -120,6 +120,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
   private service: PersonalDeviceService | null = null
   /** The pending watch pairing grants: in memory, a restart drops them (planning#1282). */
   private readonly pairings = new WatchPairingStore()
+  /** What a removed device leaves in the walkie plane; set when the plane is built. */
+  private walkieRemoval: WalkieRevoker | null = null
   private push: PersonalPushService | null = null
   /** The sealed full payload of each trimmed push, by delivery id (24 h, in memory). */
   private readonly deliveryStore = new PushDeliveryStore(() => Date.now())
@@ -203,7 +205,6 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       this.ctx.api.deviceManager.getDevice.query({ deviceId })
     // The press reads the lists from memory (D49); until this lands a press is dropped and logged.
     void callLists.load()
-    const removalHook = buildPersonalDeviceRemovalHook(this.ctx.logger, push, this.pairings)
     const selfTestCall = new SelfTestCallService({
       logger: this.ctx.logger,
       checkOwner: (deviceId, caller, installationId) =>
@@ -234,6 +235,13 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       calls,
     })
     const walkie = await this.buildWalkie(settings, pushStore, relay, push)
+    this.walkieRemoval = walkie.removal
+    const removalHook = buildPersonalDeviceRemovalHook(
+      this.ctx.logger,
+      push,
+      this.pairings,
+      walkie.removal,
+    )
     const app: IPersonalDeviceAppProvider = {
       register: (input) => service.register(input),
       listMine: (input) => service.listMine(input),
@@ -566,7 +574,16 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     void this.images?.sweep()
     const push = this.push
     if (push === null) throw new Error('provider-personal-devices: the push service is not built')
-    const hook = buildPersonalDeviceRemovalHook(this.ctx.logger, push, this.pairings)
+    const walkieRemoval = this.walkieRemoval
+    if (walkieRemoval === null) {
+      throw new Error('provider-personal-devices: the walkie plane is not built')
+    }
+    const hook = buildPersonalDeviceRemovalHook(
+      this.ctx.logger,
+      push,
+      this.pairings,
+      walkieRemoval,
+    )
     this.ctx.addDisposer(
       armRemovalReconcile({
         api: this.ctx.api,
@@ -598,7 +615,11 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     pushStore: PushRegistrationStore,
     relay: RelayClient,
     push: PersonalPushService,
-  ): Promise<{ readonly service: WalkieService; readonly sessions: WalkieSessions }> {
+  ): Promise<{
+    readonly service: WalkieService
+    readonly sessions: WalkieSessions
+    readonly removal: WalkieRevoker
+  }> {
     const sessions = new WalkieSessions({
       now: () => Date.now(),
       newId: () => randomUUID(),
@@ -652,16 +673,24 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         )
           .filter((row) => row.kind === NOTIFIER_GROUP_KIND)
           .map((row) => ({ id: row.id, name: row.name, config: row.formValues })),
+      planeAvailable: () => this.ctx.dataPlane !== undefined,
       planeBase: async () =>
         (await this.ctx.api.localNetwork.getAddresses.query()).roles.publicEndpoint.resolved,
       addonId: PERSONAL_DEVICES_ROUTE_ID,
     })
-    return { service, sessions }
+    return {
+      service,
+      sessions,
+      removal: {
+        revoke: (deviceId) => sessions.revoke(deviceId),
+        forget: (deviceId) => dnd.forget(deviceId),
+      },
+    }
   }
 
   /**
    * `WS walkie/<sessionId>/send` and `listen?lt=…`: the half-duplex audio plane. Without a data
-   * plane the app is told `no-transport` by the wake having nowhere to point; it is logged here.
+   * plane `walkieStart` refuses `no-transport` (the service checks `planeAvailable`); it is logged here.
    */
   private async serveWalkie(sessions: WalkieSessions): Promise<void> {
     const plane = this.ctx.dataPlane

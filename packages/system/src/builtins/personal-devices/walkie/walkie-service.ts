@@ -43,7 +43,7 @@ export interface WalkieServicePorts {
   readonly newToken: () => string
   readonly sessions: Pick<
     WalkieSessions,
-    'open' | 'end' | 'get' | 'issueListenToken'
+    'open' | 'end' | 'get' | 'issueListenToken' | 'revokeListenToken'
   >
   readonly dnd: {
     isDnd(deviceId: number): boolean
@@ -58,6 +58,8 @@ export interface WalkieServicePorts {
   devices(): readonly WalkieDevice[]
   ownerName(userId: string): Promise<string>
   groups(): Promise<readonly MuteGroupRow[]>
+  /** Whether the hub serves the audio plane at all; without it nothing could carry a session. */
+  planeAvailable(): boolean
   /** The https base of the hub for a phone away from home, or null. */
   planeBase(): Promise<string | null>
   /** The addon's id in the `/addon/<id>/…` path of its data planes. */
@@ -114,6 +116,9 @@ export class WalkieService {
     await this.ports.assertCaller(input.deviceId, input.installationId, input.caller)
     const sender = this.ports.devices().find((device) => device.deviceId === input.deviceId)
     if (sender === undefined) return this.refuse(input.deviceId, input.target, 'no-target')
+    if (!this.ports.planeAvailable()) {
+      return this.refuse(input.deviceId, input.target, 'no-transport')
+    }
     const resolved = await this.resolve(input.deviceId, input.target)
     if (resolved.kind === 'refused') {
       return this.refuse(input.deviceId, input.target, resolved.refused)
@@ -157,17 +162,27 @@ export class WalkieService {
           frameMs: WALKIE_FRAME_MS,
           startedAt: session.startedAt,
         }
-        return { receiver, result: await this.ports.waker.wake(receiver.deviceId, wake) }
+        return {
+          receiver,
+          listenToken,
+          result: await this.ports.waker.wake(receiver.deviceId, wake),
+        }
       }),
     )
     let woken = 0
-    for (const { receiver, result } of results) {
+    for (const { receiver, listenToken, result } of results) {
       if (result.status === 'woken') woken += 1
-      else skipped.push({ deviceId: receiver.deviceId, reason: result.reason })
+      else {
+        // Nobody holds this token: it must not open a listener later.
+        this.ports.sessions.revokeListenToken(session.id, listenToken)
+        skipped.push({ deviceId: receiver.deviceId, reason: result.reason })
+      }
     }
     if (woken === 0) {
       this.ports.sessions.end(session.id, 'released')
-      return this.refuse(input.deviceId, input.target, 'no-transport')
+      for (const skip of skipped) this.logSkip(skip, session.id)
+      const budget = skipped.every((skip) => skip.reason === 'rate-limited')
+      return this.refuse(input.deviceId, input.target, budget ? 'unavailable' : 'no-transport')
     }
     for (const skip of skipped) this.logSkip(skip, session.id)
     return {

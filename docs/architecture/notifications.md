@@ -5485,16 +5485,21 @@ named **walkie** (the cap name `intercom` is the cameras'). Contract: the `walki
 
 - **Floor.** One live session per target (`WalkieSessions`); a second start on a held target is
   `busy`. A session ends `released` (the sender's `end`, a closed socket or `walkieRelease`), `idle`
-  (no frame for 3 s), `max` (60 s) or `revoked` (a device that left).
+  (no frame for 3 s once the sender spoke; the first frame has 10 s to arrive, for the wake and the
+  connect), `max` (60 s) or `revoked` (a device that left, ended by its removal hook). A device
+  holds one floor at a time, and a session takes one sender socket (a second is refused 409).
 - **Audio.** `WS /addon/provider-personal-devices/walkie/<sessionId>/send` (the sender device only)
-  and `…/listen?lt=<token>` (one token per receiver, burnt on first use, carried in the wake push).
+  and `…/listen` (the client appends `?lt=<listenToken>`: one token per receiver, burnt on first
+  use, carried in the wake push and handed back when its wake did not leave).
   Each binary message is one 160-byte G.711 µ-law frame of 20 ms; the replay ring holds the last 150.
   The plane is gated by the device extension credential, as every plane of the personal devices.
 - **Wake.** A push through the relay, sealed `{ e, n, f }`: `pushType: 'pushtotalk'` to the iPhone's
   PTChannel token (sealed for the phone's key) and `pushType: 'voip'` with `tokenKind: 'watch-voip'`
   to the Watch app's own token (sealed for the WATCH's key). An Android device is skipped
   `no-transport`. A relay 410 names the dead token (`pushtotalk` | `watch-voip`) and only that token
-  is forgotten.
+  is forgotten; a relay 422 `no-ptt-token` / `no-watch-token` says the relay never had it, and the
+  hub forgets its copy too. The relay counts walkie wakes in their own bucket, so a group walkie
+  never uses the budget of a doorbell call; a wake the relay rate-limited is skipped `rate-limited`.
 - **Do not disturb** is per device (`walkieDnd` in its device settings). A device target in DND is
   refused `unavailable`; a group skips its DND members and is `unavailable` only when every member
   is skipped. Every refusal and skip is logged with `tags: { deviceId }`.
