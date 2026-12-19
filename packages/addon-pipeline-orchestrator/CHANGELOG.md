@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The web viewer ships 0.1.167.
+- The camera status counts WebRTC viewers by their new kinds (app, notification preview).
 
 ## [0.1.182] - 2026-12-19
 
@@ -24,10 +25,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The web viewer ships 0.1.165.
-
-### Changed
-
-- WebRTC viewer kinds renamed (app, phone) in the camera status
 
 ## [0.1.180] - 2026-12-19
 
