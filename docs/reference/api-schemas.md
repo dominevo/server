@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1503 shared schemas.**
+**1507 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -3813,6 +3813,21 @@ Enum: `"idle" \| "ch" \| "dhw" \| "frost"`
 
 Enum: `"minute" \| "5min" \| "hour"`
 
+### `HlsRelayOfferInputSchema`
+
+- `deviceId`: `number`
+- `profile`: `CamProfileSchema`
+- `liveIntent`: `boolean`
+
+### `HlsRelayOfferReplySchema`
+
+- `{ status: "offer"; offer: { offerId: string; nodeId: string; addonId: string; purpose: string; expiresAtMs: number } }`
+- `{ status: "refused"; reason: HlsRelayRefusalReasonSchema; detail: string }`
+
+### `HlsRelayRefusalReasonSchema`
+
+Enum: `"battery-asleep" \| "battery-unavailable" \| "no-source" \| "source-unavailable" \| "producer-failed" \| "capacity" \| "not-implemented"`
+
 ### `HttpsLeafInfoSchema`
 
 - `fingerprintSha256`: `string`
@@ -6036,6 +6051,10 @@ Enum: `"mosaic" \| "each"`
 
 Enum: `"kind-not-supported" \| "no-owner" \| "no-public-endpoint" \| "not-https" \| "mint-failed" \| "member-missing" \| "member-disabled" \| "member-lookup-failed"`
 
+### `NcLiveTransportSchema`
+
+Enum: `"webrtc" \| "hls"`
+
 ### `NcLockUserMatchSchema`
 
 - `name?`: `string`
@@ -6061,6 +6080,8 @@ Enum: `"scene-boxes" \| "crop" \| "clean" \| "none"`
 - `clip?`: `boolean`
 - `audio?`: `boolean`
 - `live?`: `boolean`
+- `liveTransport?`: `NcLiveTransportSchema`
+- `liveProfile?`: `CamProfileSchema`
 - `devices?`: `boolean`
 - `clipPreRollSec?`: `number`
 - `clipPostRollSec?`: `number`
