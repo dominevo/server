@@ -62,6 +62,11 @@ export interface TelevisionBuild {
   readonly inputs: readonly PlannedInput[]
 }
 
+const POWER_KEYS: ReadonlySet<string> = new Set(['power', 'power_on', 'power_off'])
+const isPowerKey = (key: string): boolean => POWER_KEYS.has(key)
+/** The resolved key set as one comparable value: order does not matter. */
+const keySignature = (keys: readonly string[]): string => [...keys].sort().join('|')
+
 function errMsg(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
@@ -172,7 +177,8 @@ export async function buildTelevision(
       })
     tv.addLinkedService(service)
   }
-  const initialTypes = status === null ? new Map<string, TelevisionInputType>() : inputTypesOf(status)
+  const initialTypes =
+    status === null ? new Map<string, TelevisionInputType>() : inputTypesOf(status)
   for (const input of plan.inputs) addInput(input, initialTypes.get(input.name) ?? 'HDMI')
 
   /**
@@ -221,7 +227,8 @@ export async function buildTelevision(
   )
 
   // ── power ─────────────────────────────────────────────────────────────
-  const hasPower = features.has(DeviceFeature.MediaPlayerPower)
+  /** Power is the player's when it declares the feature or resolves a power role. */
+  const hasPower = features.has(DeviceFeature.MediaPlayerPower) || keysAtBuild.some(isPowerKey)
   /** Power is offered while its state is a reading; unknown (no status yet) is not one. */
   const powerIsReading = (): boolean =>
     hasPower && status !== null && !status.assumedFields.includes('state')
@@ -230,20 +237,39 @@ export async function buildTelevision(
   tv.setCharacteristic(Characteristic.Active, Characteristic.Active.INACTIVE)
   /**
    * The power control is OFFERED only while the power state is a reading: without write permission
-   * the Home app shows no power switch at all. The refusal in the handler below is the fallback.
+   * the Home app shows no power switch at all. What is offered is fixed at build — a controller
+   * caches it, so a power state that becomes (or stops being) a reading, or a key set that moves,
+   * REBUILDS the accessory (`requestRebuild`) instead of editing the characteristic in place. The
+   * refusal in the handler below is the fallback.
    */
-  let powerOffered: boolean | null = null
-  const offerPower = (): void => {
-    const offered = powerIsReading()
-    if (offered === powerOffered) return
-    powerOffered = offered
-    tv.getCharacteristic(Characteristic.Active).setProps({
-      perms: offered
-        ? [Perms.PAIRED_READ, Perms.PAIRED_WRITE, Perms.NOTIFY]
-        : [Perms.PAIRED_READ, Perms.NOTIFY],
+  const powerOfferedAtBuild = powerIsReading()
+  tv.getCharacteristic(Characteristic.Active).setProps({
+    perms: powerOfferedAtBuild
+      ? [Perms.PAIRED_READ, Perms.PAIRED_WRITE, Perms.NOTIFY]
+      : [Perms.PAIRED_READ, Perms.NOTIFY],
+  })
+  const keysAtBuildSignature = keySignature(keysAtBuild)
+  let rebuildAsked = false
+  const askRebuild = (reason: string): void => {
+    if (rebuildAsked) return
+    rebuildAsked = true
+    log.info('export-hap: television offer changed — asking for a rebuild', {
+      meta: { reason },
     })
+    persistence?.requestRebuild(reason)
   }
-  offerPower()
+  let keysCheck: Promise<void> | null = null
+  /** The resolved key set the accessory was built from still is the player's, or it is rebuilt. */
+  const checkKeys = (): void => {
+    if (rebuildAsked || keysCheck !== null) return
+    keysCheck = listKeys()
+      .then((keys) => {
+        if (keySignature(keys) !== keysAtBuildSignature) askRebuild('the resolved key set changed')
+      })
+      .finally(() => {
+        keysCheck = null
+      })
+  }
   tv.getCharacteristic(Characteristic.Active).onSet(
     async (value: CharacteristicValue, _context, connection) => {
       if (!powerIsReading()) {
@@ -370,9 +396,9 @@ export async function buildTelevision(
   const apply = (next: MediaPlayerStatus): void => {
     status = next
     syncInputs(next)
-    offerPower()
+    if (powerIsReading() !== powerOfferedAtBuild) askRebuild('the power state changed its reading')
     // What the Home app SHOWS follows any state the player answers, assumed included (the remote's
-    // power truth); only the power SWITCH is gated on a real reading (`offerPower`).
+    // power truth); only the power SWITCH is gated on a real reading (`powerOfferedAtBuild`).
     if (OFF_STATES.has(next.state)) {
       tv.updateCharacteristic(Characteristic.Active, Characteristic.Active.INACTIVE)
     } else if (ON_STATES.has(next.state)) {
@@ -389,7 +415,10 @@ export async function buildTelevision(
   const unsubscribe =
     proxy.state.mediaPlayer?.subscribe((value) => {
       const parsed = MediaPlayerStatusSchema.safeParse(value)
-      if (parsed.success) apply(parsed.data)
+      if (parsed.success) {
+        apply(parsed.data)
+        checkKeys()
+      }
     }) ?? null
 
   log.info('export-hap: built television', {

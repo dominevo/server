@@ -78,6 +78,8 @@ function setup(world: World = {}) {
   const lines: Line[] = []
   const calls: { method: string; args: unknown }[] = []
   const saved: TelevisionSettings[] = []
+  const rebuilds: string[] = []
+  let keys: readonly string[] = world.keys ?? []
   const pushes: ((value: unknown) => void)[] = []
   let statusFails = false
   // The remote must never be reached by the exporter.
@@ -117,7 +119,7 @@ function setup(world: World = {}) {
         if (statusFails) throw new Error('no status yet')
         return world.status ?? statusOf()
       },
-      listKeys: async () => world.keys ?? [],
+      listKeys: async () => keys,
       sendKey: async (args: unknown) => {
         calls.push({ method: 'sendKey', args })
         return world.refuseKeys === true
@@ -147,6 +149,10 @@ function setup(world: World = {}) {
     lines,
     calls,
     saved,
+    rebuilds,
+    setKeys: (next: readonly string[]) => {
+      keys = next
+    },
     failFirstStatus: () => {
       statusFails = true
       return {
@@ -165,6 +171,9 @@ function setup(world: World = {}) {
           settings: stored,
           save: async (next) => {
             saved.push(next)
+          },
+          requestRebuild: (reason) => {
+            rebuilds.push(reason)
           },
         }),
       }),
@@ -285,7 +294,7 @@ describe('the television mapper', () => {
     expect(tvOf(r.accessory)?.getCharacteristic(Characteristic.Active).value).toBe(0)
   })
 
-  it('power is read-only while it is not a reading, writable once a reading arrives, and an unknown state holds', async () => {
+  it('power is read-only while it is not a reading; a reading that arrives REBUILDS the accessory instead of editing it', async () => {
     const world = setup({
       features: ['media-player-power'],
       status: statusOf({ stateSource: 'assumed', assumedFields: ['state'] }),
@@ -294,7 +303,8 @@ describe('the television mapper', () => {
     const active = tvOf(accessory)?.getCharacteristic(Characteristic.Active)
     expect(active?.props.perms).toEqual([Perms.PAIRED_READ, Perms.NOTIFY])
     world.push(statusOf({ state: 'off' }))
-    expect(active?.props.perms).toEqual([Perms.PAIRED_READ, Perms.PAIRED_WRITE, Perms.NOTIFY])
+    expect(active?.props.perms).toEqual([Perms.PAIRED_READ, Perms.NOTIFY])
+    expect(world.rebuilds).toEqual(['the power state changed its reading'])
     expect(active?.value).toBe(Characteristic.Active.INACTIVE)
     world.push(statusOf({ state: 'on' }))
     expect(active?.value).toBe(Characteristic.Active.ACTIVE)
@@ -305,13 +315,44 @@ describe('the television mapper', () => {
     expect(active?.value).toBe(Characteristic.Active.INACTIVE)
   })
 
+  it('offers Active from a resolved power key at build, without the feature flag', async () => {
+    const world = setup({ keys: ['power'] })
+    const { accessory } = await world.build()
+    expect(tvOf(accessory)?.getCharacteristic(Characteristic.Active).props.perms).toEqual([
+      Perms.PAIRED_READ,
+      Perms.PAIRED_WRITE,
+      Perms.NOTIFY,
+    ])
+    expect(world.rebuilds).toEqual([])
+  })
+
+  it('asks for a rebuild once when the resolved key set changes', async () => {
+    const world = setup({ keys: ['up'] })
+    await world.build()
+    world.push(statusOf())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(world.rebuilds).toEqual([])
+    world.setKeys(['up', 'power'])
+    world.push(statusOf())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    world.push(statusOf())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(world.rebuilds).toEqual(['the resolved key set changed'])
+  })
+
   it('without a power control the television never claims ON before a state arrives', async () => {
     const world = setup({ features: [] })
     world.failFirstStatus()
     const { accessory } = await world.build()
     const active = tvOf(accessory)?.getCharacteristic(Characteristic.Active)
     expect(active?.value).toBe(Characteristic.Active.INACTIVE)
-    world.push(statusOf({ state: 'on', stateSource: 'assumed', assumedFields: ['state'] }))
+    world.push(
+      statusOf({
+        state: 'on',
+        stateSource: 'assumed',
+        assumedFields: ['state'],
+      }),
+    )
     expect(active?.value).toBe(Characteristic.Active.ACTIVE)
   })
 
@@ -345,7 +386,7 @@ describe('the television mapper', () => {
     expect(failing.saved.at(-1)?.inputs['Apple TV']).toEqual({ identifier: 6 })
   })
 
-  it('publishes every source as an input typed by its kind, in declared order, selects by name', async () => {
+  it('publishes every input (no channel) typed by its kind, in declared order, selects by name', async () => {
     const world = setup({
       status: statusOf({
         sources: [
@@ -359,16 +400,14 @@ describe('the television mapper', () => {
     const inputs = accessory.services.filter((s) => s.UUID === Service.InputSource.UUID)
     expect(inputs.map((s) => s.getCharacteristic(Characteristic.ConfiguredName).value)).toEqual([
       'HDMI 1',
-      'Rai 1',
       'Netflix',
     ])
     expect(inputs.map((s) => s.getCharacteristic(Characteristic.InputSourceType).value)).toEqual([
       Characteristic.InputSourceType.HDMI,
-      Characteristic.InputSourceType.TUNER,
       Characteristic.InputSourceType.APPLICATION,
     ])
     await tvOf(accessory)?.getCharacteristic(Characteristic.ActiveIdentifier).handleSetRequest(2)
-    expect(world.calls).toEqual([{ method: 'selectSource', args: { source: 'Rai 1' } }])
+    expect(world.calls).toEqual([{ method: 'selectSource', args: { source: 'Netflix' } }])
   })
 
   it('persists new identifiers and the name and visibility the operator sets', async () => {

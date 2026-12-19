@@ -400,6 +400,45 @@ describe('the two tables agree', () => {
     expect(build({ state: 'on' })?.assumed_state).toBeUndefined()
   })
 
+  it('offers a media player the sources through mediaInputs (no channels) and the power and step controls its features raise', () => {
+    const mapping = CAP_ENTITY_MAP['media-player']
+    if (mapping === undefined) throw new Error('media-player has no entity mapping')
+    const build = (features: readonly string[]) =>
+      buildNativeComponent({
+        deviceKey: 'dominevo-tv1',
+        deviceId: 812,
+        capName: 'media-player',
+        label: 'TV',
+        features,
+        slice: {
+          state: 'on',
+          availableSources: ['HDMI 1', 'Rai 1'],
+          sources: [
+            { name: 'HDMI 1', kind: 'input' },
+            { name: 'Netflix', kind: 'app' },
+            { name: 'Rai 1', kind: 'channel' },
+          ],
+        },
+        mapping,
+      })?.component
+    expect(build([])?.controls?.['source']?.options).toEqual(['HDMI 1', 'Netflix'])
+    expect(Object.keys(build([])?.controls ?? {})).not.toContain('turn_on')
+    const all = Object.keys(
+      build(['media-player-power', 'media-player-volume-step', 'media-player-channel-step'])
+        ?.controls ?? {},
+    )
+    expect(all).toEqual(
+      expect.arrayContaining([
+        'turn_on',
+        'turn_off',
+        'volume_up',
+        'volume_down',
+        'channel_up',
+        'channel_down',
+      ]),
+    )
+  })
+
   it('leaves an unbound control BESIDE the native entity rather than losing it', () => {
     /**
      * Rule 3 in the other direction. A thermostat's vertical swing is a

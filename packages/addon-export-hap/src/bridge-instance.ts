@@ -37,6 +37,11 @@ export class BridgeInstance {
    * lands meanwhile sets `rerun`, and the running one goes again with the latest state.
    */
   readonly reconcileFlights = new Map<string, { rerun: boolean }>()
+  /**
+   * Devices whose live accessory asked to be rebuilt although its shape key did not move (a
+   * Television whose resolved key set changed): the next reconcile of the device rebuilds it.
+   */
+  readonly forcedRebuilds = new Set<string>()
   /** Pending rebuild timers per device id: debounce, cleared on detach. */
   readonly pendingRebuildTimers = new Map<string, ReturnType<typeof setTimeout>>()
   /**

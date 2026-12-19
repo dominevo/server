@@ -1604,6 +1604,9 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
         television: {
           settings: entrySettings.television,
           save: (next) => this.saveTelevisionSettings(inst, entry.deviceId, next),
+          requestRebuild: (reason) => {
+            this.requestForcedRebuild(inst, entry.deviceId, reason)
+          },
         },
         hapDeviceSettings: {
           streamPreference: entrySettings.streamPreference ?? 'auto',
@@ -2088,6 +2091,19 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
   }
 
   /**
+   * Rebuild a live accessory whose shape KEY did not move: a Television whose resolved key set
+   * changed offers other controls, and a controller only sees that on a rebuilt accessory.
+   * Serialised with the reconcile, like any shape change.
+   */
+  private requestForcedRebuild(inst: BridgeInstance, deviceId: string, reason: string): void {
+    this.ctx.logger
+      .withTags({ deviceId: Number.parseInt(deviceId, 10) })
+      .info('export-hap: accessory rebuild requested by its builder', { meta: { reason } })
+    inst.forcedRebuilds.add(deviceId)
+    this.runReconcile(inst, deviceId)
+  }
+
+  /**
    * Reconcile one exposed device against the shape its live accessory was
    * BUILT from (`inst.builtShapes`; the persisted key when nothing was recorded).
    *   - shape unchanged → no-op (the storm-killer: a respawn's binding churn
@@ -2116,8 +2132,9 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     }
     const built = inst.builtShapes.get(deviceId)
     const builtKey = built?.key ?? (await this.syncStateOf(inst)).get(numericId)?.fingerprint
+    const forced = inst.forcedRebuilds.delete(deviceId)
 
-    if (builtKey === current.key) {
+    if (builtKey === current.key && !forced) {
       this.cancelDeferredRemoval(inst, deviceId, log)
       if (!inst.exposed.has(deviceId)) {
         // Exposed in config but not attached (boot re-attach failed earlier) —

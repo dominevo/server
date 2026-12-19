@@ -47,6 +47,9 @@
  *    it is simply not absorbed.
  */
 
+import { DeviceFeature, MediaSourceInfoSchema, mediaInputs } from '@dominevo/types'
+import { z } from 'zod'
+
 import { assumedFieldsOf } from './assumed-fields.js'
 import { commandTopic, derivedEntityId, derivedExtraEntityId, stateTopic } from './topics.js'
 import type { HaComponent, HaNativeControl, HaPlatform } from './types.js'
@@ -367,7 +370,7 @@ export const NATIVE_CAP_PLATFORMS: Readonly<Record<string, NativePlatformMapping
     controls: {
       volume: { from: 'volume', min: 0, max: 100, step: 1 },
       mute: { from: 'muted' },
-      source: { from: 'source', optionsField: 'availableSources' },
+      source: { from: 'source', optionsField: 'sources' },
       shuffle: { from: 'shuffle' },
       repeat: { from: 'repeat' },
       play: { from: 'play', commandOnly: true },
@@ -375,6 +378,38 @@ export const NATIVE_CAP_PLATFORMS: Readonly<Record<string, NativePlatformMapping
       stop: { from: 'stop', commandOnly: true },
       next: { from: 'next', commandOnly: true },
       previous: { from: 'previous', commandOnly: true },
+      // Power and the step keys exist only where the player really has them: a bound or a native
+      // role raises the feature, and the press is `turnOn` / `sendKey` through the resolved role.
+      turn_on: {
+        from: 'turn_on',
+        commandOnly: true,
+        requiresFeature: DeviceFeature.MediaPlayerPower,
+      },
+      turn_off: {
+        from: 'turn_off',
+        commandOnly: true,
+        requiresFeature: DeviceFeature.MediaPlayerPower,
+      },
+      volume_up: {
+        from: 'volume_up',
+        commandOnly: true,
+        requiresFeature: DeviceFeature.MediaPlayerVolumeStep,
+      },
+      volume_down: {
+        from: 'volume_down',
+        commandOnly: true,
+        requiresFeature: DeviceFeature.MediaPlayerVolumeStep,
+      },
+      channel_up: {
+        from: 'channel_up',
+        commandOnly: true,
+        requiresFeature: DeviceFeature.MediaPlayerChannelStep,
+      },
+      channel_down: {
+        from: 'channel_down',
+        commandOnly: true,
+        requiresFeature: DeviceFeature.MediaPlayerChannelStep,
+      },
     },
   },
 }
@@ -427,6 +462,13 @@ export function nativePlatformFor(capName: string): HaPlatform | null {
 }
 
 function readStringArray(slice: Readonly<Record<string, unknown>> | undefined, field: string) {
+  // The player's sources are typed entries, read through the shared `mediaInputs` (no channels).
+  if (field === 'sources') {
+    const parsed = z.array(MediaSourceInfoSchema).safeParse(slice?.[field])
+    if (!parsed.success) return undefined
+    const names = mediaInputs({ sources: parsed.data }).map((source) => source.name)
+    return names.length > 0 ? names : undefined
+  }
   const raw = slice?.[field]
   if (!Array.isArray(raw)) return undefined
   const values = raw.filter((entry): entry is string => typeof entry === 'string')

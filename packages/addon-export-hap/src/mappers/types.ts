@@ -48,6 +48,12 @@ export interface DeviceMapper extends Mapper {
 export interface TelevisionPersistence {
   readonly settings: TelevisionSettings | undefined
   readonly save: (next: TelevisionSettings) => Promise<void>
+  /**
+   * Ask for this accessory to be rebuilt: what it offered at build (its power control, its keys)
+   * is no longer what the player has. A controller caches what an accessory offers, so a changed
+   * offer must be a rebuilt accessory, never a characteristic edited in place.
+   */
+  readonly requestRebuild: (reason: string) => void
 }
 
 /**

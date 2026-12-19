@@ -1911,6 +1911,36 @@ export const CAP_ENTITY_MAP: Readonly<Record<string, CapEntityMapping>> = {
       stop: { label: 'Stop', icon: 'mdi:stop', enabledByDefault: false },
       next: { label: 'Next', icon: 'mdi:skip-next' },
       previous: { label: 'Previous', icon: 'mdi:skip-previous' },
+      turn_on: {
+        label: 'Turn on',
+        icon: 'mdi:power-on',
+        enabledByDefault: false,
+      },
+      turn_off: {
+        label: 'Turn off',
+        icon: 'mdi:power-off',
+        enabledByDefault: false,
+      },
+      volume_up: {
+        label: 'Volume up',
+        icon: 'mdi:volume-plus',
+        enabledByDefault: false,
+      },
+      volume_down: {
+        label: 'Volume down',
+        icon: 'mdi:volume-minus',
+        enabledByDefault: false,
+      },
+      channel_up: {
+        label: 'Channel up',
+        icon: 'mdi:chevron-up',
+        enabledByDefault: false,
+      },
+      channel_down: {
+        label: 'Channel down',
+        icon: 'mdi:chevron-down',
+        enabledByDefault: false,
+      },
     },
   },
   /**

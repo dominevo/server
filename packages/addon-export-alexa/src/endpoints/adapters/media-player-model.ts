@@ -32,6 +32,7 @@ import {
   type MediaPlayerStatus,
   MediaPlayerStatusSchema,
   type MediaSourceInfo,
+  mediaInputs,
 } from '@dominevo/types'
 import type { AlexaCapability } from '../types.js'
 import { iface } from './shared.js'
@@ -88,9 +89,14 @@ export function amazonInputOf(source: string): string | null {
 /** A source a player publishes: its name and what it IS. */
 export type DeclaredSource = MediaSourceInfo
 
-/** The sources that are INPUTS: the `input` ones (a channel is not one, an app is launched). */
+/**
+ * The sources that are INPUTS for Amazon: of the player's `mediaInputs` (never a channel), the
+ * `input` ones. An app is not one: it is launched (`Alexa.Launcher`).
+ */
 function inputSources(status: MediaPlayerStatus): readonly string[] {
-  return status.sources.filter((s) => s.kind === 'input').map((s) => s.name)
+  return mediaInputs(status)
+    .filter((s) => s.kind === 'input')
+    .map((s) => s.name)
 }
 
 /** The inputs of a slice that Amazon has a name for, paired with the player's own name. */
@@ -115,7 +121,7 @@ export function unmappedInputs(status: MediaPlayerStatus): readonly string[] {
 
 /** The `app` sources: what `Alexa.Launcher` opens. */
 export function launcherSources(status: MediaPlayerStatus | null): readonly DeclaredSource[] {
-  return (status?.sources ?? []).filter((s) => s.kind === 'app')
+  return mediaInputs(status ?? { sources: [] }).filter((s) => s.kind === 'app')
 }
 
 /**

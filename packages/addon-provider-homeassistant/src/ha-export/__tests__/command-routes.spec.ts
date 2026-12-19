@@ -133,7 +133,10 @@ function recordingDevice(calls: RecordedCall[]): CapCommandDevice {
       setShuffle: rec(calls, 'mediaPlayer.setShuffle'),
       setRepeat: rec(calls, 'mediaPlayer.setRepeat'),
       selectSource: rec(calls, 'mediaPlayer.selectSource'),
-      sendKey: async () => ({ status: 'sent' as const, sends: 1 }),
+      sendKey: async (input: unknown) => {
+        calls.push({ method: 'mediaPlayer.sendKey', input })
+        return { status: 'sent' as const, sends: 1 }
+      },
       listKeys: async () => [],
       playMedia: rec(calls, 'mediaPlayer.playMedia'),
       getAcceptedFormats: async () => ({
@@ -822,6 +825,48 @@ describe('resolveCommand — the derived half', () => {
       value: 'PRESS',
       method: 'mediaPlayer.previous',
       input: {},
+    },
+    {
+      cap: 'media-player',
+      suffix: '!turn_on',
+      value: 'PRESS',
+      method: 'mediaPlayer.turnOn',
+      input: {},
+    },
+    {
+      cap: 'media-player',
+      suffix: '!turn_off',
+      value: 'PRESS',
+      method: 'mediaPlayer.turnOff',
+      input: {},
+    },
+    {
+      cap: 'media-player',
+      suffix: '!volume_up',
+      value: 'PRESS',
+      method: 'mediaPlayer.sendKey',
+      input: { key: 'volume_up', repeat: 1 },
+    },
+    {
+      cap: 'media-player',
+      suffix: '!volume_down',
+      value: 'PRESS',
+      method: 'mediaPlayer.sendKey',
+      input: { key: 'volume_down', repeat: 1 },
+    },
+    {
+      cap: 'media-player',
+      suffix: '!channel_up',
+      value: 'PRESS',
+      method: 'mediaPlayer.sendKey',
+      input: { key: 'channel_up', repeat: 1 },
+    },
+    {
+      cap: 'media-player',
+      suffix: '!channel_down',
+      value: 'PRESS',
+      method: 'mediaPlayer.sendKey',
+      input: { key: 'channel_down', repeat: 1 },
     },
     {
       cap: 'color',

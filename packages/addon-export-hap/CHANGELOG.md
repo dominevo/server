@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- HomeKit Television: the power switch is offered from the player's resolved keys and the accessory is rebuilt when they change; inputs are apps and inputs, never channels
+
 ## [0.1.12] - 2026-12-18
 
 ### Changed

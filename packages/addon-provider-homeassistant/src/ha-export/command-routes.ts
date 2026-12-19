@@ -274,6 +274,17 @@ export type CapExportCommand =
       readonly verb: MediaVerb
     }
   | {
+      readonly kind: 'media-power'
+      readonly deviceId: number
+      readonly on: boolean
+    }
+  | {
+      /** A step key (volume or channel) pressed through the player's resolved roles. */
+      readonly kind: 'media-key'
+      readonly deviceId: number
+      readonly key: MediaStepKey
+    }
+  | {
       readonly kind: 'media-volume'
       readonly deviceId: number
       readonly volumeLevel: number
@@ -365,6 +376,8 @@ export type ValveVerb = 'open' | 'close' | 'stop'
 export type VacuumVerb = 'start' | 'pause' | 'stop' | 'return-to-base' | 'locate'
 export type MowerVerb = 'start' | 'pause' | 'dock'
 export type MediaVerb = 'play' | 'pause' | 'stop' | 'next' | 'previous'
+/** The step roles HA's media player presses through `mediaPlayer.sendKey`. */
+export type MediaStepKey = 'volume_up' | 'volume_down' | 'channel_up' | 'channel_down'
 export type ScriptVerb = 'run' | 'stop'
 
 export type ExportCommand = CameraExportCommand | CapExportCommand
@@ -837,6 +850,12 @@ export const CAP_COMMAND_ROUTES: Readonly<Record<string, CapCommandRoute>> = {
         deviceId,
         verb: 'previous',
       }),
+      turn_on: (deviceId) => ({ kind: 'media-power', deviceId, on: true }),
+      turn_off: (deviceId) => ({ kind: 'media-power', deviceId, on: false }),
+      volume_up: (deviceId) => ({ kind: 'media-key', deviceId, key: 'volume_up' }),
+      volume_down: (deviceId) => ({ kind: 'media-key', deviceId, key: 'volume_down' }),
+      channel_up: (deviceId) => ({ kind: 'media-key', deviceId, key: 'channel_up' }),
+      channel_down: (deviceId) => ({ kind: 'media-key', deviceId, key: 'channel_down' }),
     },
   },
   color: {
@@ -1435,6 +1454,17 @@ export async function applyCapCommand(
             return media.next({}, options)
           case 'previous':
             return media.previous({}, options)
+        }
+      })
+    case 'media-power':
+      return call(device.mediaPlayer, 'media-player', (media) =>
+        command.on ? media.turnOn({}, options) : media.turnOff({}, options),
+      )
+    case 'media-key':
+      return call(device.mediaPlayer, 'media-player', async (media) => {
+        const result = await media.sendKey({ key: command.key, repeat: 1 }, options)
+        if (result.status === 'refused') {
+          throw new Error(`${command.key} refused: ${result.reason}`)
         }
       })
     case 'media-volume':
