@@ -173,6 +173,28 @@ describe('register', () => {
     expect(h.devices.size).toBe(1)
   })
 
+  it('never makes a second device while the first one owner cannot be read (planning#1301)', async () => {
+    const h = harness()
+    const first = await h.service.register({ ...registration('inst-a'), caller: alice })
+    h.owners.delete(first.deviceId)
+    await expect(h.service.register({ ...registration('inst-a'), caller: alice })).rejects.toThrow(
+      /owner/,
+    )
+    expect(h.devices.size).toBe(1)
+    h.owners.set(first.deviceId, 'alice')
+    const again = await h.service.register({ ...registration('inst-a'), caller: alice })
+    expect(again.deviceId).toBe(first.deviceId)
+    expect(h.devices.size).toBe(1)
+  })
+
+  it('still creates a device when the same installation is owned by another user now', async () => {
+    const h = harness()
+    const first = await h.service.register({ ...registration('inst-a'), caller: alice })
+    h.owners.set(first.deviceId, 'bob')
+    const second = await h.service.register({ ...registration('inst-a'), caller: alice })
+    expect(second.deviceId).not.toBe(first.deviceId)
+  })
+
   it('gives another user on the same installation a NEW device', async () => {
     const h = harness()
     const mine = await h.service.register({ ...registration('shared-tablet'), caller: alice })

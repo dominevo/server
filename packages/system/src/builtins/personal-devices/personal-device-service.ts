@@ -201,7 +201,19 @@ export class PersonalDeviceService {
     for (const handle of this.ports.handles()) {
       const snapshot = handle.snapshot()
       if (snapshot.installationId !== input.installationId || snapshot.userId !== userId) continue
-      if (!(await this.isOwnedBy(handle.deviceId, userId))) continue
+      const owner = await this.ports.ownerState(handle.deviceId)
+      if (owner.kind === 'owned' && owner.userId !== userId) continue
+      if (owner.kind !== 'owned') {
+        // One personal device per (user, installation): an owner that cannot be read yet is a
+        // refusal to retry, never a second device for the same phone.
+        this.ports.logger.warn('personal device registration refused: the owner is not readable', {
+          tags: { deviceId: handle.deviceId },
+          meta: { ownerState: owner.kind },
+        })
+        throw new Error(
+          'This installation is already registered and its owner is not readable yet: retry',
+        )
+      }
       const appVersionFrom = snapshot.appVersion
       await handle.refreshInfo(input)
       this.ports.logger.info('personal device registration: info refreshed', {
