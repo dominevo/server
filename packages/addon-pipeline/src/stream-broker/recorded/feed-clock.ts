@@ -58,6 +58,8 @@ export class MonotonicClock {
   private lastSrcMs: number | null = null
   private lastOutMs = 0
   private rate = 1
+  /** Priming AUs stamped since the last `markSeek`/`markDiscontinuity`/target. */
+  private burstCount = 0
   private readonly origin: FeedOrigin
 
   constructor(
@@ -75,6 +77,50 @@ export class MonotonicClock {
     this.lastOutMs = Math.max(this.lastOutMs, outMs)
     this.origin.highWaterMs = Math.max(this.origin.highWaterMs, this.lastOutMs)
     return Math.round((this.lastOutMs * this.rateHz) / 1000)
+  }
+
+  /**
+   * Stamp a PRIMING access unit of a paused render's decode prefix (keyframe up
+   * to the frame before the target). The source PTS are ignored: each AU lands
+   * ONE tick (1/rateHz s, ~11 us at 90 kHz) after the previous one, so the
+   * receiver decodes the prefix at once and has nothing to present on the way.
+   * A prefix stamped on its source schedule carries seconds of RTP time, and
+   * the receiver paints it on that schedule: the paused picture rolls from the
+   * GOP head to the target. One tick (not zero) keeps the timestamps strictly
+   * increasing, which the jitter buffer needs to order them. Finish with
+   * {@link stampBurstTarget}.
+   */
+  stampBurstPrime(srcPtsMs: number): number {
+    if (this.burstCount === 0) {
+      this.burstCount = 1
+      return this.stamp(srcPtsMs)
+    }
+    this.burstCount++
+    const outMs = this.lastOutMs + 1000 / this.rateHz
+    this.lastOutMs = outMs
+    this.lastSrcMs = srcPtsMs
+    this.origin.highWaterMs = Math.max(this.origin.highWaterMs, outMs)
+    return Math.round((outMs * this.rateHz) / 1000)
+  }
+
+  /**
+   * Stamp the TARGET access unit that ends a burst: one normal frame cadence
+   * (33 ms / rate, the `markSeek` nudge) after the last priming AU, so it is
+   * the only frame the receiver presents. Then it re-anchors the shared origin
+   * at the target, so the next stamp (a frame-forward step, or playback
+   * resuming) continues at the source cadence strictly after it. With no
+   * priming AU before it (the target IS the keyframe) it is a plain `stamp`.
+   */
+  stampBurstTarget(srcPtsMs: number): number {
+    if (this.burstCount === 0) return this.stamp(srcPtsMs)
+    this.burstCount = 0
+    const outMs = this.lastOutMs + 33 / this.rate
+    this.lastOutMs = outMs
+    this.lastSrcMs = srcPtsMs
+    this.origin.outBaseMs = outMs
+    this.origin.srcAnchorMs = srcPtsMs
+    this.origin.highWaterMs = Math.max(this.origin.highWaterMs, outMs)
+    return Math.round((outMs * this.rateHz) / 1000)
   }
 
   /**
@@ -105,6 +151,7 @@ export class MonotonicClock {
     this.origin.outBaseMs = this.origin.highWaterMs + gapMs
     this.origin.srcAnchorMs = null
     this.lastSrcMs = null
+    this.burstCount = 0
   }
 
   /**

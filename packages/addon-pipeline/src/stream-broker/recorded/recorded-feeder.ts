@@ -1,8 +1,9 @@
-import { SNAP_MAX_DISTANCE_MS } from './playback-profile-fallback.js'
 import { errMsg } from '@dominevo/types'
+import type { RecordedFeederSnapshot } from '../webrtc/recorded-pli-followup.js'
 import { clampPlaybackRate } from './control-protocol'
 import type { DemuxPathCounts, DemuxPathTally } from './demux-path-tally'
 import { FeedOrigin, MonotonicClock } from './feed-clock'
+import { SNAP_MAX_DISTANCE_MS } from './playback-profile-fallback.js'
 import { type ScrubCoverage, ScrubDragStats, type ScrubMapMode } from './scrub-drag-stats'
 import { SCRUB_FRAGMENT_CACHE_MAX_BYTES, ScrubFragmentCache } from './scrub-fragment-cache'
 import {
@@ -13,7 +14,6 @@ import {
 } from './scrub-read-budget'
 import type { AccessUnit } from './segment-demux'
 import { repairSegmentPts } from './segment-pts-repair.js'
-import type { RecordedFeederSnapshot } from '../webrtc/recorded-pli-followup.js'
 
 /**
  * recorded-feeder — orchestrates a playback cursor for one (deviceId, profile).
@@ -508,6 +508,7 @@ const SCRUB_RIDE_WINDOW_MS = 10_000
  * moved on to. At the cap, a tick rides the newest in-flight read instead.
  */
 const SCRUB_RESOLVE_MAX_INFLIGHT = 2
+
 /**
  * READ-AHEAD LEAD — the fix for "the picture chases the finger".
  *
@@ -3515,12 +3516,28 @@ export class RecordedFeeder {
     }
     for (let i = fromIdx; i <= targetIdx; i++) {
       const au = seg.aus[i]
-      if (au) this.deps.sink.pushAccessUnit(au.data, this.clock.stamp(au.ptsMs), au.codec)
+      if (au) this.pushPrefixAu(au, i === targetIdx)
     }
     this.clockHasAdvanced = true
     this.lastFedVideoIdx = targetIdx
     this.cursorMs = this.clampIntoSegment(seg, seg.startMs + (target.ptsMs - first.ptsMs))
     this.deps.onPosition(this.cursorMs)
+  }
+
+  /**
+   * Push one access unit of a decode prefix. Paused (rate 0): the priming AUs
+   * are stamped a tick apart and only the target at the frame cadence, so the
+   * receiver shows the target and not the GOP rolling toward it. At rate > 0
+   * the prefix keeps its source schedule (the advance loop paces the rest).
+   */
+  private pushPrefixAu(au: AccessUnit, isTarget: boolean): void {
+    const rtp =
+      this.rate !== 0
+        ? this.clock.stamp(au.ptsMs)
+        : isTarget
+          ? this.clock.stampBurstTarget(au.ptsMs)
+          : this.clock.stampBurstPrime(au.ptsMs)
+    this.deps.sink.pushAccessUnit(au.data, rtp, au.codec)
   }
 
   /**
@@ -3561,7 +3578,7 @@ export class RecordedFeeder {
     const burstStart = performance.now()
     for (let i = 0; i <= lastIdx; i++) {
       const au = aus[i]
-      if (au) this.deps.sink.pushAccessUnit(au.data, this.clock.stamp(au.ptsMs), au.codec)
+      if (au) this.pushPrefixAu(au, i === lastIdx)
     }
     const burstMs = performance.now() - burstStart
     this.clockHasAdvanced = true

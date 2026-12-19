@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { FeedOrigin, MonotonicClock, msToRtp90k } from '../feed-clock'
 
 describe('msToRtp90k', () => {
@@ -203,5 +203,39 @@ describe('two tracks on ONE origin keep their offset across seeks', () => {
     solo.stamp(1000)
     solo.markDiscontinuity(250)
     expect(solo.stamp(0) / 90).toBeCloseTo(1250, 0)
+  })
+})
+
+describe('MonotonicClock burst (paused prefix)', () => {
+  it('stamps the priming AUs a tick apart, the target a frame later, and continues normally', () => {
+    const c = new MonotonicClock()
+    c.stamp(0)
+    c.stamp(1000)
+    c.markSeek()
+    const prime = [10_000, 11_000, 12_000, 13_000].map((p) => c.stampBurstPrime(p))
+    const target = c.stampBurstTarget(14_000)
+    for (let i = 1; i < prime.length; i++) expect(prime[i]).toBeGreaterThan(prime[i - 1] ?? 0)
+    expect((prime[3] ?? 0) - (prime[0] ?? 0)).toBeLessThanOrEqual(msToRtp90k(2))
+    expect(target - (prime[3] ?? 0)).toBe(msToRtp90k(33))
+    // The next frame-forward step: source cadence, strictly after the target.
+    const next = c.stamp(14_040)
+    expect(next - target).toBe(msToRtp90k(40))
+  })
+  it('a target with no priming AU is a plain stamp', () => {
+    const a = new MonotonicClock()
+    const b = new MonotonicClock()
+    a.markSeek()
+    b.markSeek()
+    expect(a.stampBurstTarget(500)).toBe(b.stamp(500))
+  })
+  it('scales the target cadence by the rate and leaves normal stamps untouched', () => {
+    const c = new MonotonicClock()
+    c.setRate(2)
+    c.markSeek()
+    const p = c.stampBurstPrime(0)
+    expect(c.stampBurstTarget(1000) - p).toBeCloseTo(msToRtp90k(16.5), -1)
+    const d = new MonotonicClock()
+    expect(d.stamp(1000)).toBe(0)
+    expect(d.stamp(1040)).toBe(msToRtp90k(40))
   })
 })

@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { msToRtp90k } from '../feed-clock.js'
 import type {
   FeederStateTransition,
   LocateResult,
@@ -3355,6 +3356,60 @@ describe('RecordedFeeder.seek — snapping is a nearby correction, never a searc
     expect(h.pushed.length).toBe(0)
     expect(h.deps.readBytes).not.toHaveBeenCalled()
     expect(h.logs.some((l) => l.msg === 'scrub-feeder:snap-too-far')).toBe(true)
+    feeder.dispose()
+  })
+})
+
+describe('RecordedFeeder paused prefix burst (planning#1295)', () => {
+  const BURST_BOUND = msToRtp90k(60)
+
+  it('a paused step back across a keyframe stamps the prefix in a burst, target at frame cadence', async () => {
+    const d = twoSegmentDeps()
+    const feeder = new RecordedFeeder(d)
+    feeder.setRate(0)
+    await feeder.seek(8999) // 4 pushes
+    feeder.stepFrame(-1)
+    await stepTick()
+    const refed = d.pushed.slice(4) // idx 0..2, source spacing 1000 ms
+    expect(refed.length).toBe(3)
+    expect((refed[2] ?? 0) - (refed[0] ?? 0)).toBeLessThanOrEqual(BURST_BOUND)
+    expect(refed[1] ?? 0).toBeGreaterThan(refed[0] ?? 0)
+    expect(refed[2] ?? 0).toBeGreaterThan(refed[1] ?? 0)
+    expect(refed[0] ?? 0).toBeGreaterThan(d.pushed[3] ?? 0)
+    feeder.dispose()
+  })
+
+  it('a step forward after the burst continues strictly after the target', async () => {
+    const d = twoSegmentDeps()
+    const feeder = new RecordedFeeder(d)
+    feeder.setRate(0)
+    await feeder.seek(8999)
+    feeder.stepFrame(-1)
+    await stepTick()
+    feeder.stepFrame(1)
+    await stepTick()
+    const n = d.pushed.length
+    expect(d.pushed[n - 1] ?? 0).toBeGreaterThan(d.pushed[n - 2] ?? 0)
+    expect((d.pushed[n - 1] ?? 0) - (d.pushed[n - 2] ?? 0)).toBeLessThanOrEqual(msToRtp90k(1100))
+    feeder.dispose()
+  })
+
+  it('a paused seek stamps its prefix in a burst', async () => {
+    const d = twoSegmentDeps()
+    const feeder = new RecordedFeeder(d)
+    feeder.setRate(0)
+    await feeder.seek(7500) // idx 0..2
+    expect(d.pushed.length).toBe(3)
+    expect((d.pushed[2] ?? 0) - (d.pushed[0] ?? 0)).toBeLessThanOrEqual(BURST_BOUND)
+    expect(d.pushed[1] ?? 0).toBeGreaterThan(d.pushed[0] ?? 0)
+    feeder.dispose()
+  })
+
+  it('a seek at rate > 0 keeps the source schedule of the prefix', async () => {
+    const d = twoSegmentDeps()
+    const feeder = new RecordedFeeder(d)
+    await feeder.seek(7500)
+    expect((d.pushed[2] ?? 0) - (d.pushed[0] ?? 0)).toBe(msToRtp90k(2000))
     feeder.dispose()
   })
 })
