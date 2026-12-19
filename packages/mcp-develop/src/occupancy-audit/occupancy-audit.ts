@@ -17,7 +17,13 @@ import { z } from 'zod'
 import { type LogExcerpt, pickLogSource, readLogEntries, readLogExcerpt } from '../analysis/logs.js'
 import { attempt, type Read, readParsed, resolveCamera } from '../analysis/read.js'
 import type { ReadHub } from '../analysis/read-hub.js'
-import { defaultTimeZone, formatLocalTime, isTimeZone, parseLocalTime } from '../analysis/time.js'
+import {
+  defaultTimeZone,
+  formatLocalTime,
+  isTimeZone,
+  parseLocalTime,
+  timeZoneNote,
+} from '../analysis/time.js'
 import {
   edgesFromHistory,
   edgesFromSeries,
@@ -440,7 +446,12 @@ export async function occupancyAudit(
   const structured = {
     camera: { deviceId, name: camera.name },
     zone: { id: zone.id, name: zone.name },
-    window: { from: formatLocalTime(from, tz), to: formatLocalTime(to, tz), timeZone: tz },
+    window: {
+      from: formatLocalTime(from, tz),
+      to: formatLocalTime(to, tz),
+      timeZone: tz,
+      timeZoneNote: timeZoneNote(args.timeZone),
+    },
     classes,
     now: {
       read: snapshot.ok,

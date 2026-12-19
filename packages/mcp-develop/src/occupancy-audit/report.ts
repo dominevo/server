@@ -46,7 +46,12 @@ export interface ParkedRow {
 export interface OccupancyReportInput {
   readonly camera: { readonly deviceId: number; readonly name: string | null }
   readonly zone: { readonly id: string; readonly name: string }
-  readonly window: { readonly from: string; readonly to: string; readonly timeZone: string }
+  readonly window: {
+    readonly from: string
+    readonly to: string
+    readonly timeZone: string
+    readonly timeZoneNote: string
+  }
   readonly rules: readonly RuleRow[] | null
   readonly nowOccupancy: {
     readonly total: number
@@ -86,7 +91,7 @@ export function buildOccupancyReport(i: OccupancyReportInput): string {
   out.push(`## Occupancy audit: ${cam}, zone "${i.zone.name}"`, '')
   out.push('### Problem', '')
   out.push(
-    `Zone occupancy flipped between ${i.window.from} and ${i.window.to} (${i.window.timeZone}): ${i.totalFlips} flip(s) found, ${i.flips.length} analysed. Question: was each flip real?`,
+    `Zone occupancy flipped between ${i.window.from} and ${i.window.to} (${i.window.timeZone}: ${i.window.timeZoneNote}): ${i.totalFlips} flip(s) found, ${i.flips.length} analysed. Question: was each flip real?`,
     '',
   )
   out.push('### State now', '')

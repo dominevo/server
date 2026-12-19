@@ -18,7 +18,13 @@ import { z } from 'zod'
 import { type LogExcerpt, pickLogSource, readLogExcerpt } from '../analysis/logs.js'
 import { attempt, DAY_MS, pct, type Read, readParsed, resolveCamera } from '../analysis/read.js'
 import type { ReadHub } from '../analysis/read-hub.js'
-import { defaultTimeZone, formatLocalTime, isTimeZone, parseLocalTime } from '../analysis/time.js'
+import {
+  defaultTimeZone,
+  formatLocalTime,
+  isTimeZone,
+  parseLocalTime,
+  timeZoneNote,
+} from '../analysis/time.js'
 import {
   buildClassFunnels,
   clusterHints,
@@ -378,6 +384,7 @@ export async function trackFunnel(
       since: formatLocalTime(since, tz),
       until: formatLocalTime(now, tz),
       timeZone: tz,
+      timeZoneNote: timeZoneNote(args.timeZone),
       matchWindowSec: windowMs / 1000,
     },
     ...(unreadable.length > 0 ? { unreadable } : {}),

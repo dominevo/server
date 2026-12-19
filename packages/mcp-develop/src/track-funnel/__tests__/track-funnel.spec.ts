@@ -273,7 +273,7 @@ function fakeHub(opts: FakeOptions = {}): ReadHub & { calls: { path: string; inp
               {
                 id: 'rule-a:trk-person-1:target',
                 ruleId: 'rule-a',
-                ruleName: 'Persona su Uscio',
+                ruleName: 'Person at door',
                 delivery: 'immediate',
                 deviceId: CAM,
                 recordKind: 'object-event',
@@ -286,7 +286,7 @@ function fakeHub(opts: FakeOptions = {}): ReadHub & { calls: { path: string; inp
               {
                 id: 'rule-b:pa-sensor-1:target',
                 ruleId: 'rule-b',
-                ruleName: 'Campanello',
+                ruleName: 'Doorbell',
                 delivery: 'device-event',
                 deviceId: CAM,
                 recordKind: 'device-event',
@@ -300,7 +300,7 @@ function fakeHub(opts: FakeOptions = {}): ReadHub & { calls: { path: string; inp
         case 'notificationRules.getRule':
           return {
             rule: {
-              name: i.ruleId === 'rule-a' ? 'Persona su Uscio' : 'Campanello',
+              name: i.ruleId === 'rule-a' ? 'Person at door' : 'Doorbell',
               enabled: true,
               conditions: { classes: ['person'], minConfidence: 0.7 },
             },

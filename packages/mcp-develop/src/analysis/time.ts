@@ -62,6 +62,13 @@ export function defaultTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone
 }
 
+/** Where the zone of a report came from, stated in its header: the caller's, or the process's (the hub's own zone is not read). */
+export function timeZoneNote(given: string | undefined): string {
+  return given === undefined
+    ? 'the zone of this MCP process; the hub zone is not read'
+    : 'the zone requested by the caller'
+}
+
 /** Whether `Intl` knows the zone name. */
 export function isTimeZone(name: string): boolean {
   try {

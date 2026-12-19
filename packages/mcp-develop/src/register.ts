@@ -262,7 +262,11 @@ export function registerDevelopTools(
   const reviewHub = createReviewHubProvider()
 
   if (options.analysis ?? options.only === undefined) {
-    registerAnalysisTools(server, { getHub: createReadHubProvider(), now: () => Date.now() })
+    registerAnalysisTools(
+      server,
+      { getHub: createReadHubProvider(), now: () => Date.now() },
+      options.only,
+    )
   }
 
   if (!(options.trackReview ?? options.only === undefined)) return

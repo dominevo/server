@@ -6,6 +6,7 @@
  * its timestamp, node, addon and device tag. When the hub cannot serve the
  * window, the result says so and carries the reason: absence is a finding.
  */
+import { scrubSecrets, scrubValue } from '@dominevo/develop'
 import { z } from 'zod'
 import { attempt, type Read, readParsed } from './read.js'
 import type { ReadHub } from './read-hub.js'
@@ -85,7 +86,8 @@ export async function pickLogSource(
 
 function fieldsOf(meta: Record<string, unknown> | undefined): string | null {
   if (meta === undefined || Object.keys(meta).length === 0) return null
-  const text = JSON.stringify(meta)
+  // Scrub the OBJECT first so key-based redaction (password, token, authorization) still sees the keys.
+  const text = JSON.stringify(scrubValue(meta))
   return text.length > FIELDS_CHARS ? `${text.slice(0, FIELDS_CHARS)}…` : text
 }
 
@@ -166,7 +168,7 @@ export function toLogLine(e: RawLogEntry, timeZone: string): LogLine {
     node: e.tags['nodeId'] ?? null,
     addon: e.tags['addonId'] ?? null,
     deviceId: e.tags['deviceId'] ?? null,
-    message: e.message,
+    message: scrubSecrets(e.message),
     fields: fieldsOf(e.meta),
   }
 }

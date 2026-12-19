@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Added read-only track_funnel and occupancy_audit tools that answer with an issue-ready report and server log excerpts
+- Added read-only track_funnel and occupancy_audit tools that answer with an issue-ready report and server log excerpts; log lines in the report are scrubbed of tokens, passwords and bearer credentials, and the header names the time zone used
 
 ## [0.1.3] - 2026-12-14
 

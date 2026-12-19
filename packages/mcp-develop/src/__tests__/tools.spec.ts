@@ -57,6 +57,13 @@ describe('registerDevelopTools options', () => {
   })
 
   it('registers the analysis tools alone when only they are asked for', async () => {
-    expect(await toolNames({ only: [], analysis: true })).toEqual(['occupancy_audit', 'track_funnel'])
+    expect(await toolNames({ only: ['track_funnel', 'occupancy_audit'], analysis: true })).toEqual([
+      'occupancy_audit',
+      'track_funnel',
+    ])
+  })
+
+  it('filters the analysis tools by name like the others', async () => {
+    expect(await toolNames({ only: ['track_funnel'], analysis: true })).toEqual(['track_funnel'])
   })
 })

@@ -12,6 +12,7 @@ export interface FunnelReportInput {
     readonly since: string
     readonly until: string
     readonly timeZone: string
+    readonly timeZoneNote: string
   }
   readonly totals: { readonly motion: number; readonly object: number } | null
   readonly episodesRead: number | null
@@ -84,7 +85,7 @@ export function buildFunnelReport(i: FunnelReportInput): string {
   out.push(`## Track funnel: ${label}`, '')
   out.push('### Problem', '')
   out.push(
-    `Events on ${label} between ${i.window.since} and ${i.window.until} (${i.window.timeZone}, last ${i.window.days} day(s)): which motion and detection events became tracks, which did not, and the recorded reason.`,
+    `Events on ${label} between ${i.window.since} and ${i.window.until} (${i.window.timeZone}: ${i.window.timeZoneNote}; last ${i.window.days} day(s)): which motion and detection events became tracks, which did not, and the recorded reason.`,
     '',
   )
   out.push('### What happened', '')
