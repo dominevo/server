@@ -12,7 +12,7 @@
 import { DEVICE_EXTENSION_SCOPE, type CredentialScope, type UserScope } from '@dominevo/types'
 import { authorize, type DeviceScopeLookup } from '@dominevo/server/system'
 import { describe, expect, it } from 'vitest'
-import { WATCH_EXTENSION_GRANTS } from '../../../auth/device-credential.js'
+import { DEVICE_EXTENSION_GRANTS, WATCH_EXTENSION_GRANTS } from '../../../auth/device-credential.js'
 import { authorizeProcedureFor } from '../device-access.js'
 import type { AuthenticatedAgent } from '../trpc.context.js'
 
@@ -123,5 +123,55 @@ describe('a watch token reaches its owner devices', () => {
     expect(authorizeProcedureFor(user, 'calendarsRead.listCalendars', undefined, lookup).ok).toBe(
       false,
     )
+  })
+})
+
+describe('the owner reach is the device credential only (planning#1334 follow-up)', () => {
+  it('a phone credential (DEVICE_EXTENSION_GRANTS) of an admin owner reads getTiles on any device', () => {
+    const phone: AuthenticatedAgent = {
+      ...watch({ isAdmin: true, scopes: [] }),
+      username: 'token:push device 6608',
+      deviceBinding: 6608,
+      scopes: [DEVICE_EXTENSION_SCOPE, ...DEVICE_EXTENSION_GRANTS],
+    }
+    expect(authorizeProcedureFor(phone, 'deviceTiles.getTiles', tiles([5, 7, 9]), lookup).ok).toBe(
+      true,
+    )
+  })
+
+  it('a phone credential of a regular owner is refused on an unshared device, naming the device', () => {
+    const phone: AuthenticatedAgent = {
+      ...watch({ isAdmin: false, scopes: ALL_DEVICES }),
+      deviceBinding: 6608,
+      scopes: [DEVICE_EXTENSION_SCOPE, ...DEVICE_EXTENSION_GRANTS],
+    }
+    const refused = authorizeProcedureFor(phone, 'deviceTiles.getTiles', tiles([5]), lookup)
+    expect(refused.ok).toBe(false)
+    if (!refused.ok) {
+      expect(refused.status).toBe(403)
+      expect(refused.denial).toBe('scope')
+      expect(refused.reason).toContain('Device 5 is not shared with this user')
+    }
+  })
+
+  it('a token WITHOUT a deviceBinding gains nothing from an admin owner fact', () => {
+    const { deviceBinding: _bound, ...unbound } = watch({ isAdmin: true, scopes: [] })
+    const verdict = authorizeProcedureFor(unbound, 'deviceTiles.getTiles', tiles([7]), lookup)
+    expect(verdict.ok).toBe(false)
+    if (!verdict.ok) expect(verdict.reason).toContain('Device 7 is outside your device scope')
+  })
+
+  it('the refusal of a grant the watch lacks keeps its own reason, not the owner reach', () => {
+    const verdict = authorizeProcedureFor(
+      watch({ isAdmin: true, scopes: [] }),
+      'cameraControls.run',
+      { deviceId: 5 },
+      lookup,
+    )
+    expect(verdict.ok).toBe(false)
+    if (!verdict.ok) {
+      expect(verdict.reason).not.toContain('outside your device scope')
+      expect(verdict.denial).toBe('scope')
+    }
   })
 })

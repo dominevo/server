@@ -123,10 +123,9 @@ export function deviceAccessOf(
   deviceId: number,
   lookup: DeviceScopeLookup | undefined,
 ): DeviceAccess {
-  const principal = authPrincipalOf(user)
   const input = { deviceId }
-  const probe = (path: string) =>
-    authorize(principal, { kind: 'procedure', path, input, lookup }).ok
+  // The same verdict the middleware gives, so a device credential's owner reach reads alike here.
+  const probe = (path: string) => authorizeProcedureFor(user, path, input, lookup).ok
   return {
     view: probe(DEVICE_VIEW_PROBE),
     command: probe(DEVICE_COMMAND_PROBE),
