@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A Velux cover command (open, close, stop, set position) is now logged on the device's own log, with the node, the position and whether the gateway took it
+
 ## [0.1.5] - 2026-12-17
 
 ### Changed

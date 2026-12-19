@@ -130,21 +130,39 @@ export class VeluxCoverDevice extends BaseDevice<typeof veluxCoverSchema> {
     return client
   }
 
+  /**
+   * One command to the actuator, on the record with the device tag: what was asked, and whether the
+   * gateway took it (planning#1312). A refusal is a warning and still fails the call.
+   */
+  private async runCommand(
+    name: string,
+    args: { readonly position?: number },
+    send: (client: VeluxGatewayClient, nodeId: number) => Promise<void>,
+  ): Promise<void> {
+    const nodeId = this.liveNodeId()
+    const tags = { deviceId: this.id }
+    try {
+      await send(this.resolveClient(), nodeId)
+    } catch (err) {
+      this.ctx.logger.warn(`velux cover: ${name} failed`, {
+        tags,
+        meta: { nodeId, ...args, error: errMsg(err) },
+      })
+      throw err
+    }
+    this.ctx.logger.info(`velux cover: ${name} sent`, { tags, meta: { nodeId, ...args } })
+  }
+
   private registerCoverCap(): void {
     const provider: InferNativeProvider<typeof coverCapability> = {
       getStatus: async () => this.runtimeState.getCapState<CoverStatus>('cover') ?? COLD_START,
-      open: async () => {
-        await this.resolveClient().open(this.liveNodeId())
-      },
-      close: async () => {
-        await this.resolveClient().close(this.liveNodeId())
-      },
-      stop: async () => {
-        await this.resolveClient().stop(this.liveNodeId())
-      },
-      setPosition: async ({ position }) => {
-        await this.resolveClient().setPosition(this.liveNodeId(), position)
-      },
+      open: () => this.runCommand('open', {}, (client, nodeId) => client.open(nodeId)),
+      close: () => this.runCommand('close', {}, (client, nodeId) => client.close(nodeId)),
+      stop: () => this.runCommand('stop', {}, (client, nodeId) => client.stop(nodeId)),
+      setPosition: ({ position }) =>
+        this.runCommand('setPosition', { position }, (client, nodeId) =>
+          client.setPosition(nodeId, position),
+        ),
       // Velux actuators have no tilt — the cap method is a no-op that reports the
       // unsupported surface honestly.
       setTiltPosition: async () => {
