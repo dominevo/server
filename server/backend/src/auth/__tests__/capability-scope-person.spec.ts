@@ -94,9 +94,12 @@ describe('the closed allowlist', () => {
     }
   })
 
-  it('mints calendars-read only for a person who holds calendars.view, with the shipped list (planning#1364)', () => {
+  it('mints calendars-read for a person who holds calendars.view (default) and not for one revoked it, with the shipped list (planning#1364)', () => {
     const CALENDARS: GrantItem = { kind: 'feature', featureId: 'calendars.view', effect: 'grant' }
-    const lacking = within([cap('calendars-read', ['view'])], person(ALL))
+    const REVOKED: GrantItem = { kind: 'feature', featureId: 'calendars.view', effect: 'revoke' }
+    // A plain person holds it by default (a viewer default); an explicit revoke removes it.
+    expect(within([cap('calendars-read', ['view'])], person(ALL)).ok).toBe(true)
+    const lacking = within([cap('calendars-read', ['view'])], person(ALL, REVOKED))
     expect(lacking.ok).toBe(false)
     if (!lacking.ok) expect(lacking.reason).toContain('calendars.view')
     expect(within([cap('calendars-read', ['view'])], person(ALL, CALENDARS)).ok).toBe(true)

@@ -223,7 +223,7 @@ describe('mintDeviceToken', () => {
     }
   })
 
-  it("a phone credential carries the calendars read only for an owner who holds the calendars.view feature (planning#1364)", async () => {
+  it("a phone credential carries the calendars read for an owner who holds calendars.view (a viewer default) and not for one revoked it (planning#1364)", async () => {
     await installPolicy()
     try {
       const withFeature: DeviceOwnerFacts = {
@@ -238,15 +238,28 @@ describe('mintDeviceToken', () => {
           },
         ] satisfies UserScope[],
       }
-      const without: DeviceOwnerFacts = {
+      // calendars.view is a viewer default: a plain person holds it, only an explicit revoke removes it.
+      const plain: DeviceOwnerFacts = {
         isAdmin: false,
         scopes: [{ type: 'grants', items: [{ kind: 'all-devices' }] }] satisfies UserScope[],
       }
-      const { tokens, provider } = await setup({ erin: withFeature, finn: without, root: ADMIN })
+      const without: DeviceOwnerFacts = {
+        isAdmin: false,
+        scopes: [
+          { type: 'grants', items: [{ kind: 'all-devices' }, { kind: 'feature', featureId: 'calendars.view', effect: 'revoke' }] },
+        ] satisfies UserScope[],
+      }
+      const { tokens, provider } = await setup({
+        erin: withFeature,
+        finn: without,
+        pam: plain,
+        root: ADMIN,
+      })
       for (const [deviceId, owner] of [
         [81, 'erin'],
         [82, 'finn'],
         [83, 'root'],
+        [85, 'pam'],
       ] as const) {
         await provider.mintDeviceToken({ ...STAMP, deviceId, ownerUserId: owner })
       }
@@ -259,6 +272,7 @@ describe('mintDeviceToken', () => {
       expect(await grantsOf('erin')).toContain('calendars-read:view')
       expect(await grantsOf('finn')).not.toContain('calendars-read:view')
       expect(await grantsOf('root')).toContain('calendars-read:view')
+      expect(await grantsOf('pam')).toContain('calendars-read:view')
       // Only the read: never the aggregator's own (admin) methods.
       expect((await grantsOf('erin')).some((g) => g.startsWith('calendars:'))).toBe(false)
     } finally {
@@ -292,7 +306,9 @@ describe('mintDeviceToken', () => {
       expect(await reads()).toBe(true)
       owners['gus'] = {
         isAdmin: false,
-        scopes: [{ type: 'grants', items: [{ kind: 'all-devices' }] }] satisfies UserScope[],
+        scopes: [
+          { type: 'grants', items: [{ kind: 'all-devices' }, { kind: 'feature', featureId: 'calendars.view', effect: 'revoke' }] },
+        ] satisfies UserScope[],
       }
       clock.now += 31_000
       expect(await reads()).toBe(false)
