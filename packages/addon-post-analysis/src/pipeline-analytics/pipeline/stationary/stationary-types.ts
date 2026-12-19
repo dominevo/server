@@ -271,7 +271,23 @@ export interface DepartureStrike {
   /** Consecutive frames since arming on which no same-class detection was
    *  associated with the entry. Any association resets it to 0. */
   readonly absentReads: number
+  /** Set when the strike was armed by WITNESSED movement (a moving partial
+   *  box), not by a bare departing read. Such a strike is the weakest kind: the
+   *  moving box may be an occluder, so it cannot retire the entry on absence
+   *  while something stands over the entry (planning#1376). */
+  readonly witnessedMovement?: true
 }
+
+/**
+ * How an occluder must sit over an entry for the entry's absence to be
+ * ambiguous: at least this fraction of the OTHER-class detection's own area is
+ * inside the entry's box. A person standing in front of a parked car is wholly
+ * inside it; one walking past its edge is not.
+ */
+export const OCCLUDER_MIN_INSIDE_FRAC = 0.25
+
+/** What a confirmation look came back as (planning#1376). */
+export type ConfirmationLookOutcome = 'answered' | 'refused' | 'failed'
 
 export interface StationaryDepartureConfig {
   readonly confirmMinGapMs: number

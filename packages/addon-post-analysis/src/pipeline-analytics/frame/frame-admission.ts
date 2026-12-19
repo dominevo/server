@@ -17,6 +17,7 @@ import {
   type PipelineInferenceResultPayload,
 } from '@dominevo/types'
 import { type FrameLagObserver, isAlarmingLagReport, lagVerdict } from '../frame-lag-observer.js'
+import type { ConfirmationLookOutcome } from '../pipeline/stationary/stationary-types.js'
 import type { FrameState } from './frame-state.js'
 
 /** The ask the stationary registry makes of {@link FrameAdmission.requestConfirmationLook}. */
@@ -25,6 +26,8 @@ export interface ConfirmationLookAsk {
   entryId: string
   afterMs: number
   frames: number
+  /** Told once whether the runner answered, refused or could not be asked. */
+  onSettled: (outcome: ConfirmationLookOutcome) => void
 }
 
 /** `processFrame`'s arguments, in order — the one thing admission hands on. */
@@ -80,7 +83,16 @@ export class FrameAdmission {
     if (this.frameState.pendingConfirmationLooks.has(key)) return
     const nodeId = this.frameState.lastRunnerNodeByDevice.get(ask.deviceId)
     const runnerApi = this.ctx.api.pipelineRunner
-    if (nodeId === undefined || !runnerApi?.requestOccupancyBurst) return
+    if (nodeId === undefined || !runnerApi?.requestOccupancyBurst) {
+      // No runner to ask is a look that cannot answer: the registry must not
+      // read the silence that follows as an empty spot.
+      this.ctx.logger.debug('departure confirmation look not asked — no runner to ask', {
+        tags: { deviceId: ask.deviceId },
+        meta: { entryId: ask.entryId },
+      })
+      ask.onSettled('failed')
+      return
+    }
     const timer = setTimeout(() => {
       this.frameState.pendingConfirmationLooks.delete(key)
       if (this.deps.shuttingDown()) return
@@ -98,6 +110,7 @@ export class FrameAdmission {
           // the four are protections working (asleep, mid-session, already
           // bursting) and one is a routing fault (not attached here) — folding
           // them into one line would hide the only one that is a bug.
+          ask.onSettled(answer.started ? 'answered' : 'refused')
           if (!answer.started) {
             this.ctx.logger.debug('departure confirmation look refused', {
               tags: { deviceId: ask.deviceId },
@@ -110,6 +123,7 @@ export class FrameAdmission {
           }
         })
         .catch((err: unknown) => {
+          ask.onSettled('failed')
           this.ctx.logger.debug('departure confirmation look failed', {
             tags: { deviceId: ask.deviceId },
             meta: { entryId: ask.entryId, nodeId, error: String(err) },

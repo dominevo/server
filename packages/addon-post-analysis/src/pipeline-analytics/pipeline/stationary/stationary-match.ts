@@ -34,6 +34,7 @@ import {
   SESSION_STILLNESS_MIN_POINTS,
   SUPPRESS_IOU,
   WAKE_ASSOC_IOU,
+  OCCLUDER_MIN_INSIDE_FRAC,
   type DepartureStrike,
   type SessionStillnessConfig,
   type StationaryBbox,
@@ -146,6 +147,16 @@ export interface StationaryWake {
   readonly absentReads: number
 }
 
+/** Why a read of a pending departure did NOT count as absence (planning#1376). */
+export type AbsenceDeferralReason = 'detections-elsewhere' | 'occluded'
+
+/** A read the gate refused to count toward a sustained absence. Reported, never
+ *  silent: it is work the gate accepted and then discarded (D391). */
+export interface AbsenceDeferral {
+  readonly entryId: string
+  readonly reason: AbsenceDeferralReason
+}
+
 /** Why an entry's departure strike changed this frame. Named so the rolled-up
  *  log line can say which of them the camera is producing. */
 export type DepartureStrikeReason =
@@ -178,6 +189,8 @@ export interface PartitionResult {
   readonly woken: readonly StationaryWake[]
   /** Departure-strike state transitions for the caller to commit. */
   readonly strikeChanges: readonly DepartureStrikeChange[]
+  /** Reads that could not count toward a sustained absence this frame. */
+  readonly absenceDeferrals: readonly AbsenceDeferral[]
   /** Departing reads DISCARDED because the frame sits inside the session
    *  warm-up. Counted, never silent — this is work the gate refused to do. */
   readonly warmUpDepartureReads: number
@@ -276,6 +289,40 @@ export function isOversizeBox(
 ): boolean {
   const frame = frameWidth * frameHeight
   return frame > 0 && (bbox.w * bbox.h) / frame >= OVERSIZE_AREA_FRAC
+}
+
+/** True when something of ANOTHER class sits over the entry's box. */
+function isOccluded(
+  entryBbox: StationaryBbox,
+  entryClass: string,
+  detections: readonly StationaryDetectionLike[],
+  detClasses: readonly string[],
+): boolean {
+  for (let di = 0; di < detections.length; di++) {
+    if (detClasses[di] === entryClass) continue
+    const b = detections[di]!.bbox
+    const area = b.w * b.h
+    if (area <= 0) continue
+    if (intersectionArea(entryBbox, b) / area >= OCCLUDER_MIN_INSIDE_FRAC) return true
+  }
+  return false
+}
+
+/** An empty same-class read counts (the detector answered "nothing"); a read
+ *  whose same-class boxes all sit away from the entry does not. */
+function sameClassReachesEntry(
+  entryBbox: StationaryBbox,
+  entryClass: string,
+  detections: readonly StationaryDetectionLike[],
+  detClasses: readonly string[],
+): boolean {
+  let any = false
+  for (let di = 0; di < detections.length; di++) {
+    if (detClasses[di] !== entryClass) continue
+    any = true
+    if (intersectionArea(entryBbox, detections[di]!.bbox) > 0) return true
+  }
+  return !any
 }
 
 function intersectionArea(a: StationaryBbox, b: StationaryBbox): number {
@@ -592,6 +639,7 @@ export function partitionDetectionsAgainstRegistry(input: {
   const confirmed: StationaryConfirmation[] = []
   const woken: StationaryWake[] = []
   const strikeChanges: DepartureStrikeChange[] = []
+  const absenceDeferrals: AbsenceDeferral[] = []
   let warmUpDepartureReads = 0
 
   // Normalise ONCE per side rather than per (entry, detection) pair: this runs
@@ -689,6 +737,25 @@ export function partitionDetectionsAgainstRegistry(input: {
       input.movingIndices?.has(bestIdx) === true
     if (!departingRead && !witnessed) {
       if (strike === undefined) continue
+      // WHAT KIND OF READ IS THIS? An absence is only evidence about THIS spot
+      // when the detector looked at it (planning#1376).
+      //  - something of another class stands over the entry of a strike armed by
+      //    witnessed movement: that is the occluder that slid the partial box,
+      //    and an occluded car is not an absent one.
+      //  - same-class boxes exist but none reaches the entry: the detector saw
+      //    ANOTHER object, which says nothing about this spot. An empty read
+      //    (no same-class box at all) is the detector answering "nothing here".
+      if (
+        strike.witnessedMovement === true &&
+        isOccluded(entry.bbox, entryClass, detections, detClasses)
+      ) {
+        absenceDeferrals.push({ entryId: entry.id, reason: 'occluded' })
+        continue
+      }
+      if (!sameClassReachesEntry(entry.bbox, entryClass, detections, detClasses)) {
+        absenceDeferrals.push({ entryId: entry.id, reason: 'detections-elsewhere' })
+        continue
+      }
       const absentReads = strike.absentReads + 1
       if (strikeAgeMs >= departure.confirmMinGapMs && absentReads >= departure.absenceMinReads) {
         woken.push({
@@ -701,7 +768,7 @@ export function partitionDetectionsAgainstRegistry(input: {
       }
       strikeChanges.push({
         entryId: entry.id,
-        strike: { armedAt: strike.armedAt, absentReads },
+        strike: { ...strike, absentReads },
         reason: 'absent',
       })
       continue
@@ -722,7 +789,7 @@ export function partitionDetectionsAgainstRegistry(input: {
       // detection suppressed so a box we do not trust cannot spawn a track.
       strikeChanges.push({
         entryId: entry.id,
-        strike: { armedAt: now, absentReads: 0 },
+        strike: { armedAt: now, absentReads: 0, ...(witnessed ? { witnessedMovement: true } : {}) },
         reason: witnessed ? 'armed-witnessed-movement' : 'armed',
       })
       suppressed.add(bestIdx)
@@ -745,7 +812,7 @@ export function partitionDetectionsAgainstRegistry(input: {
     // object WAS associated this frame.
     strikeChanges.push({
       entryId: entry.id,
-      strike: { armedAt: strike.armedAt, absentReads: 0 },
+      strike: { ...strike, absentReads: 0 },
       reason: 'held',
     })
     suppressed.add(bestIdx)
@@ -780,6 +847,7 @@ export function partitionDetectionsAgainstRegistry(input: {
     confirmed,
     woken,
     strikeChanges,
+    absenceDeferrals,
     warmUpDepartureReads,
     reachSuppressedCount,
   }
