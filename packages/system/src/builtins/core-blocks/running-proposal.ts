@@ -121,7 +121,7 @@ function emptySeries(now: number, deviceType: DeviceType | undefined): ProposalS
 }
 
 /** The appliance kind rides on the series: it picks the profile and the dwell floors. */
-function typeOf(deviceType: DeviceType | undefined): { readonly deviceType?: DeviceType } {
+function typeOf(deviceType: DeviceType | undefined): Pick<ProposalSeries, 'deviceType'> {
   return deviceType === undefined ? {} : { deviceType }
 }
 
