@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.80] - 2026-12-19
+
 ### Changed
 
 - Tracks the confirmation gate retracts as a near miss are now kept for review as discarded tracks, with a retention setting (default 7 days) and a cap of 300 per camera.

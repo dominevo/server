@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.117] - 2026-12-19
+
 ### Changed
 
 - pipeline-analytics gains the discarded-track methods (list, recent, get, media, label).
