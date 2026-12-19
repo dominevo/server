@@ -1804,3 +1804,58 @@ describe('asleep on a camera push (planning#1282 P4)', () => {
     }
   })
 })
+
+describe('the walkie tokens (planning#1305)', () => {
+  const WATCH = { voipToken: 'wv'.repeat(32), publicKeyJwk: key.jwk, keyFingerprint: 'fp-watch' }
+
+  it('registerPush keeps the PTT token and the watch token + key, in the keychain, never logged', async () => {
+    const world = await setup()
+    await world.service.registerPush({
+      ...registerInput(),
+      pttToken: 'pt'.repeat(32),
+      watch: WATCH,
+    })
+    const row = await world.store.getResolved(DEVICE)
+    expect(row?.body.pttToken).toBe('pt'.repeat(32))
+    expect(row?.body.watchVoipToken).toBe(WATCH.voipToken)
+    expect(row?.body.watchKeyFingerprint).toBe('fp-watch')
+    expect(logged(world)).not.toContain('pt'.repeat(32))
+    expect(logged(world)).not.toContain(WATCH.voipToken)
+  })
+
+  it('updatePush sets, keeps and withdraws them on null', async () => {
+    const world = await setup()
+    await world.service.registerPush(registerInput())
+    const base = { caller: alice, deviceId: DEVICE, installationId: INSTALLATION }
+    await world.service.updatePush({ ...base, pttToken: 'aa'.repeat(32), watch: WATCH })
+    await world.service.updatePush({ ...base, apnsToken: 'bb'.repeat(32) })
+    const kept = await world.store.getResolved(DEVICE)
+    expect(kept?.body.pttToken).toBe('aa'.repeat(32))
+    expect(kept?.body.watchVoipToken).toBe(WATCH.voipToken)
+    await world.service.updatePush({ ...base, pttToken: null, watch: null })
+    const gone = await world.store.getResolved(DEVICE)
+    expect(gone?.body.pttToken).toBeUndefined()
+    expect(gone?.body.watchVoipToken).toBeUndefined()
+    expect(gone?.body.watchPublicKeyJwk).toBeUndefined()
+  })
+
+  it('a watch key that cannot seal is refused', async () => {
+    const world = await setup()
+    await expect(
+      world.service.registerPush({
+        ...registerInput(),
+        watch: { ...WATCH, publicKeyJwk: '{"kty":"oct"}' },
+      }),
+    ).rejects.toThrow()
+  })
+
+  it('walkieTokenLost drops only the named token', async () => {
+    const world = await setup()
+    await world.service.registerPush({ ...registerInput(), pttToken: 'pt'.repeat(32), watch: WATCH })
+    await world.service.walkieTokenLost(DEVICE, 'pushtotalk')
+    const row = await world.store.getResolved(DEVICE)
+    expect(row?.body.pttToken).toBeUndefined()
+    expect(row?.body.watchVoipToken).toBe(WATCH.voipToken)
+    expect(row?.body.state).toBe('active')
+  })
+})

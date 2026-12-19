@@ -679,6 +679,22 @@ export class PersonalPushService {
     })
   }
 
+  /** The relay declared a walkie token dead (410 `pushtotalk` | `watch-voip`): forget just that one. */
+  walkieTokenLost(deviceId: number, kind: 'pushtotalk' | 'watch-voip'): Promise<void> {
+    return this.serialised(deviceId, async () => {
+      const partial: Record<string, unknown> =
+        kind === 'pushtotalk'
+          ? { pttToken: null }
+          : { watchVoipToken: null, watchPublicKeyJwk: null, watchKeyFingerprint: null }
+      await this.ports.store.patch(deviceId, { ...partial, updatedAt: this.ports.now() })
+      this.ports.logger.warn('personal device walkie token dropped: APNs declared it dead', {
+        tags: { deviceId },
+        meta: { tokenKind: kind },
+      })
+      this.ports.emit({ deviceId, change: 'updated' })
+    })
+  }
+
   // ── internals ───────────────────────────────────────────────────────
 
   private serialised<T>(deviceId: number, run: () => Promise<T>): Promise<T> {
@@ -728,6 +744,7 @@ export class PersonalPushService {
     this.assertInstallation(device, input.installationId)
     this.assertRelayDeviceId(deviceId, input.relay.relayDeviceId)
     await this.assertKey(deviceId, input.publicKeyJwk)
+    if (input.watch !== undefined) await this.assertKey(deviceId, input.watch.publicKeyJwk)
     const existing = await this.ports.store.getResolved(deviceId)
     const unresolved = existing === null ? await this.ports.store.get(deviceId) : null
     if (unresolved !== null) {
@@ -750,6 +767,14 @@ export class PersonalPushService {
       keyFingerprint: input.keyFingerprint,
       apnsToken: input.apnsToken,
       ...(input.voipToken === undefined ? {} : { voipToken: input.voipToken }),
+      ...(input.pttToken === undefined ? {} : { pttToken: input.pttToken }),
+      ...(input.watch === undefined
+        ? {}
+        : {
+            watchVoipToken: input.watch.voipToken,
+            watchPublicKeyJwk: input.watch.publicKeyJwk,
+            watchKeyFingerprint: input.watch.keyFingerprint,
+          }),
       state: 'active',
       registeredAt: existing?.body.registeredAt ?? unresolved?.registeredAt ?? now,
       updatedAt: now,
@@ -857,10 +882,20 @@ export class PersonalPushService {
     if ((input.publicKeyJwk === undefined) !== (input.keyFingerprint === undefined)) {
       throw personalDeviceError('push-key-invalid', deviceId)
     }
+    if (input.watch !== undefined && input.watch !== null) {
+      await this.assertKey(deviceId, input.watch.publicKeyJwk)
+    }
     const partial: Record<string, unknown> = { updatedAt: this.ports.now() }
     if (input.apnsToken !== undefined) partial.apnsToken = input.apnsToken
     // `null` withdraws the call token: the phone can no longer be rung as a call (D1160).
     if (input.voipToken !== undefined) partial.voipToken = input.voipToken
+    // `null` withdraws a walkie token: the iPhone left its channel, or the watch app went away.
+    if (input.pttToken !== undefined) partial.pttToken = input.pttToken
+    if (input.watch !== undefined) {
+      partial.watchVoipToken = input.watch === null ? null : input.watch.voipToken
+      partial.watchPublicKeyJwk = input.watch === null ? null : input.watch.publicKeyJwk
+      partial.watchKeyFingerprint = input.watch === null ? null : input.watch.keyFingerprint
+    }
     if (input.sendCredential !== undefined) {
       partial.sendCredential = input.sendCredential
       // Only a rotated credential can undo a lost push: a token or a key does not make the relay
@@ -881,6 +916,9 @@ export class PersonalPushService {
         token: input.apnsToken !== undefined,
         callToken:
           input.voipToken === undefined ? 'kept' : input.voipToken === null ? 'removed' : 'set',
+        pttToken:
+          input.pttToken === undefined ? 'kept' : input.pttToken === null ? 'removed' : 'set',
+        watch: input.watch === undefined ? 'kept' : input.watch === null ? 'removed' : 'set',
         key: input.publicKeyJwk !== undefined,
         credential: input.sendCredential !== undefined,
       },

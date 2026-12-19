@@ -74,8 +74,24 @@ export interface RelaySendRequest {
   readonly collapseId?: string
 }
 
-/** Which of the phone's two tokens a `gone` answer is about. */
-export type RelayTokenKind = 'voip' | 'alert'
+/**
+ * Which token a `gone` answer is about: the phone's alert or call token, its PushToTalk channel
+ * token, or the Watch app's own call token (planning#1305).
+ */
+export const RELAY_TOKEN_KINDS = ['voip', 'alert', 'pushtotalk', 'watch-voip'] as const
+export type RelayTokenKind = (typeof RELAY_TOKEN_KINDS)[number]
+
+/** A walkie wake: to the iPhone's PTChannel token, or to the Watch app's call token. */
+export type RelayWakeTarget = 'pushtotalk' | 'watch-voip'
+
+export interface RelayWakeRequest {
+  readonly baseUrl: string
+  readonly credential: string
+  readonly payload: RelayCallPayload
+  readonly target: RelayWakeTarget
+  /** Epoch SECONDS; a walkie wake is worthless late. */
+  readonly expiration: number
+}
 
 /** Why a send did not reach APNs; `credential-lost` and `gone` end the phone's push. */
 export type RelaySendOutcome =
@@ -137,7 +153,7 @@ function isInvalidCredential(body: Record<string, unknown>): boolean {
 function tokenKindOf(body: Record<string, unknown>): RelayTokenKind | undefined {
   const nested = typeof body.message === 'object' && body.message !== null ? body.message : body
   const kind = 'tokenKind' in nested ? nested.tokenKind : undefined
-  return kind === 'voip' || kind === 'alert' ? kind : undefined
+  return RELAY_TOKEN_KINDS.find((known) => known === kind)
 }
 
 function problemsOf(body: Record<string, unknown>): string[] {
@@ -206,6 +222,24 @@ export class RelayClient {
       payload: request.payload,
       priority: 10,
       pushType: 'voip',
+      expiration: request.expiration,
+    })
+  }
+
+  /**
+   * A walkie wake (planning#1305). The iPhone's goes as `pushType: 'pushtotalk'` (APNs topic
+   * `<bundle>.voip-ptt`, resolved by the relay); the Watch's as `pushType: 'voip'` with
+   * `tokenKind: 'watch-voip'`. Both: no `aps`, priority 10, the sealed `{ e, n, f }`.
+   */
+  sendWake(request: RelayWakeRequest): Promise<RelaySendOutcome> {
+    const route =
+      request.target === 'pushtotalk'
+        ? { pushType: 'pushtotalk' }
+        : { pushType: 'voip', tokenKind: 'watch-voip' }
+    return this.post(request.baseUrl, request.credential, {
+      payload: request.payload,
+      priority: 10,
+      ...route,
       expiration: request.expiration,
     })
   }

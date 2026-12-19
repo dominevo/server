@@ -12720,6 +12720,42 @@ export function createCapRouter_personalDeviceApp(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.updatePush(methodInput as any)
       }),
+    walkieTargets: protectedProcedure
+      .input(personalDeviceAppCapability.methods.walkieTargets.input.loose())
+      .output(personalDeviceAppCapability.methods.walkieTargets.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('personal-device-app', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.walkieTargets(methodInput as any)
+      }),
+    walkieStart: protectedProcedure
+      .input(personalDeviceAppCapability.methods.walkieStart.input.loose())
+      .output(personalDeviceAppCapability.methods.walkieStart.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('personal-device-app', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.walkieStart(methodInput as any)
+      }),
+    walkieRelease: protectedProcedure
+      .input(personalDeviceAppCapability.methods.walkieRelease.input.loose())
+      .output(personalDeviceAppCapability.methods.walkieRelease.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('personal-device-app', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.walkieRelease(methodInput as any)
+      }),
+    setWalkieDnd: protectedProcedure
+      .input(personalDeviceAppCapability.methods.setWalkieDnd.input.loose())
+      .output(personalDeviceAppCapability.methods.setWalkieDnd.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('personal-device-app', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setWalkieDnd(methodInput as any)
+      }),
     unregisterPush: protectedProcedure
       .input(personalDeviceAppCapability.methods.unregisterPush.input.loose())
       .output(personalDeviceAppCapability.methods.unregisterPush.output)

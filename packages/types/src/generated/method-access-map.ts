@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1853 method paths across 251 capabilities.
+ * Coverage: 1857 method paths across 251 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1133,9 +1133,13 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'personalDeviceApp.sendSelfTestPush': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.sendTestPush': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.setGroupMute': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'personalDeviceApp.setWalkieDnd': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'personalDeviceApp.unregister': { capName: "personal-device-app", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null } as const,
   'personalDeviceApp.unregisterPush': { capName: "personal-device-app", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null } as const,
   'personalDeviceApp.updatePush': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'personalDeviceApp.walkieRelease': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'personalDeviceApp.walkieStart': { capName: "personal-device-app", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'personalDeviceApp.walkieTargets': { capName: "personal-device-app", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'petFeeder.callPet': { capName: "pet-feeder", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'petFeeder.cancelFeed': { capName: "pet-feeder", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'petFeeder.feed': { capName: "pet-feeder", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,

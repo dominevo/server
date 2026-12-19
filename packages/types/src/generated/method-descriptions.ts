@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1837 of 1853 methods.
+ * Coverage: 1841 of 1857 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1103,9 +1103,13 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "personalDeviceApp.sendSelfTestPush": "The owner's test of their own phone: the same send as sendTestPush, for the device's owner only and rate-limited per user and device (refused as personal-device.rate-limited with retryAfter seconds). Media as in sendTestPush, only for a camera the owner may see (no-access otherwise); allow 5 to 15 s when a gif or a video is asked.",
   "personalDeviceApp.sendTestPush": "Admin only: seal and send one test notification to one phone's push registration. With mediaKinds, the media of cameraDeviceId is taken now and attached as links; the answer lists each kind in media. A gif or a video makes the call take 5 to 15 s.",
   "personalDeviceApp.setGroupMute": "Mute, snooze or unmute one group or category for this phone only. The phone's owner or an admin.",
+  "personalDeviceApp.setWalkieDnd": "The caller's device refuses (or accepts again) walkie wakes; senders see it unavailable.",
   "personalDeviceApp.unregister": "Remove the device. Its owner or an admin.",
   "personalDeviceApp.unregisterPush": "Stop pushing to this phone: revoke its relay device and forget the credential.",
   "personalDeviceApp.updatePush": "A new APNs token, public key or send credential of an existing push registration.",
+  "personalDeviceApp.walkieRelease": "Give the floor back (idempotent).",
+  "personalDeviceApp.walkieStart": "Take the floor on one device or group: wakes the receivers and returns where to send audio.",
+  "personalDeviceApp.walkieTargets": "Walkie-talkie (planning#1305): who the caller's device may talk to, and its own do-not-disturb.",
   "petFeeder.callPet": "Call the pet with the recorded prompt (D3).",
   "petFeeder.cancelFeed": "Cancel an in-progress manual feed.",
   "petFeeder.feed": "Dispense food now. Single-hopper feeders take grams; dual-hopper feeders (D4S/D4SH) accept hopper1/hopper2 to target one or both hoppers. All portions honour the 4–200 g hardware range. At least one of the three must be present — the provider rejects an empty request.",

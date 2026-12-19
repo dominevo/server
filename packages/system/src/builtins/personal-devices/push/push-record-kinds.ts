@@ -8,7 +8,7 @@ export const PushStateSchema: z.ZodType<PushState> = z.enum(PUSH_STATES);
 
 /**
  * One phone's push registration; the record id is the personal device id. The row has THREE
- * keychain-backed secrets (D878): the send credential, the APNs token and the call token. The
+ * keychain-backed secrets (D878): the send credential, the APNs token, the call token, the PTT token and the watch call token. The
  * records facade stores each value in the keychain and the row holds a marker. `apnsToken` is kept for
  * diagnostics only, the relay holds the token it sends to. The relay's address is not in the row:
  * it is the hub's constant.
@@ -25,6 +25,10 @@ export type PushRegistrationBody = {
   readonly previousKeyFingerprint?: string | undefined;
   readonly apnsToken: string;
   readonly voipToken?: string | undefined;
+  readonly pttToken?: string | undefined;
+  readonly watchVoipToken?: string | undefined;
+  readonly watchPublicKeyJwk?: string | undefined;
+  readonly watchKeyFingerprint?: string | undefined;
   readonly state: PushState;
   readonly lostReason?: string | undefined;
   readonly revokeAttempts?: number | undefined;
@@ -49,6 +53,12 @@ export const PushRegistrationBodySchema: z.ZodType<PushRegistrationBody> =
      * the phone can be rung as a system call. Absent: it cannot.
      */
     voipToken: z.string().optional().meta({ secret: true }),
+    /** The iPhone PTChannel token (walkie wake, planning#1305): present means the phone can be woken. */
+    pttToken: z.string().optional().meta({ secret: true }),
+    /** The Watch app's own call token; its wake is sealed for `watchPublicKeyJwk`, not the phone's key. */
+    watchVoipToken: z.string().optional().meta({ secret: true }),
+    watchPublicKeyJwk: z.string().optional(),
+    watchKeyFingerprint: z.string().optional(),
     state: PushStateSchema,
     /** Why push was lost; present only while `state` is `lost`. */
     lostReason: z.string().optional(),

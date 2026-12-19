@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Walkie-talkie between household devices: the app can talk to a device or a notification group through the hub (live audio, a push wakes the receivers, a per-device do-not-disturb), on a new walkie data plane of the personal devices builtin
+
 ## [0.1.114] - 2026-12-19
 
 ### Added

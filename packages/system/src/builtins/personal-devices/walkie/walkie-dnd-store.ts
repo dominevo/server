@@ -1,0 +1,51 @@
+import type { IScopedLogger } from '@dominevo/types'
+import { z } from 'zod'
+import type { PhoneMuteSettingsBackend } from '../notify/phone-mutes.js'
+
+/** The per-device settings key (D865): it goes with the device, no removal hook needed. */
+export const WALKIE_DND_KEY = 'walkieDnd'
+
+export interface WalkieDndStoreDeps {
+  readonly settings: PhoneMuteSettingsBackend
+  readonly logger: IScopedLogger
+}
+
+/**
+ * Each device's walkie do-not-disturb. A wake reads the in-memory mirror only (D49): a failed
+ * read changes nothing, and the load says so. The mirror follows only a write that landed.
+ */
+export class WalkieDndStore {
+  private readonly byDevice = new Map<number, boolean>()
+  private readonly written = new Set<number>()
+
+  constructor(private readonly deps: WalkieDndStoreDeps) {}
+
+  async load(): Promise<void> {
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      try {
+        const ids = await this.deps.settings.listDeviceStoreIds()
+        const blobs = await this.deps.settings.readDeviceStoreBatch(ids)
+        for (const [deviceId, blob] of blobs) {
+          if (this.written.has(deviceId)) continue
+          const parsed = z.boolean().safeParse(blob[WALKIE_DND_KEY])
+          if (parsed.success) this.byDevice.set(deviceId, parsed.data)
+        }
+        return
+      } catch (err: unknown) {
+        this.deps.logger.warn('walkie dnd not loaded', {
+          meta: { attempt, error: err instanceof Error ? err.message : String(err) },
+        })
+      }
+    }
+  }
+
+  isDnd(deviceId: number): boolean {
+    return this.byDevice.get(deviceId) ?? false
+  }
+
+  async set(deviceId: number, dnd: boolean): Promise<void> {
+    await this.deps.settings.writeDeviceStore(deviceId, { [WALKIE_DND_KEY]: dnd })
+    this.byDevice.set(deviceId, dnd)
+    this.written.add(deviceId)
+  }
+}

@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 728 methods carry a device reference, of which
- * 256 are on SYSTEM-scope caps.
+ * Coverage: 732 methods carry a device reference, of which
+ * 260 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -434,9 +434,13 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'personalDeviceApp.sendSelfTestPush': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.sendTestPush': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.setGroupMute': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'personalDeviceApp.setWalkieDnd': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.unregister': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.unregisterPush': [{ name: "deviceId", form: "single", optional: false }] as const,
   'personalDeviceApp.updatePush': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'personalDeviceApp.walkieRelease': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'personalDeviceApp.walkieStart': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'personalDeviceApp.walkieTargets': [{ name: "deviceId", form: "single", optional: false }] as const,
   'petFeeder.callPet': [{ name: "deviceId", form: "single", optional: false }] as const,
   'petFeeder.cancelFeed': [{ name: "deviceId", form: "single", optional: false }] as const,
   'petFeeder.feed': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -918,9 +922,13 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "personalDeviceApp.sendSelfTestPush",
   "personalDeviceApp.sendTestPush",
   "personalDeviceApp.setGroupMute",
+  "personalDeviceApp.setWalkieDnd",
   "personalDeviceApp.unregister",
   "personalDeviceApp.unregisterPush",
   "personalDeviceApp.updatePush",
+  "personalDeviceApp.walkieRelease",
+  "personalDeviceApp.walkieStart",
+  "personalDeviceApp.walkieTargets",
   "pipelineExecutor.runPipeline",
   "pipelineExecutor.runPipelineBatch",
   "pipelineOrchestrator.applyDeviceSettingsPatch",

@@ -189,3 +189,59 @@ describe('RelayClient.sendCall (D1160)', () => {
     ).toEqual({ kind: 'invalid-payload', problems: ['aps is required'] })
   })
 })
+
+describe('RelayClient.sendWake (planning#1305)', () => {
+  const WAKE = { e: 'blob', n: 'sess-1', f: 'fp-1' }
+
+  it('wakes the iPhone as pushtotalk: no aps, priority 10, the expiry', async () => {
+    const { doFetch, client } = clientAnswering(200, { status: 'sent' })
+    expect(
+      await client.sendWake({
+        baseUrl: BASE,
+        credential: CREDENTIAL,
+        payload: WAKE,
+        target: 'pushtotalk',
+        expiration: 1_800_000_015,
+      }),
+    ).toEqual({ kind: 'sent' })
+    const [url, init] = doFetch.mock.calls[0] ?? []
+    expect(url).toBe(`${BASE}/api/v1/relay/push`)
+    expect(JSON.parse(init?.body ?? '{}')).toEqual({
+      payload: WAKE,
+      priority: 10,
+      pushType: 'pushtotalk',
+      expiration: 1_800_000_015,
+    })
+  })
+
+  it('wakes the Watch as a voip push to the watch-voip token', async () => {
+    const { doFetch, client } = clientAnswering(200, { status: 'sent' })
+    await client.sendWake({
+      baseUrl: BASE,
+      credential: CREDENTIAL,
+      payload: WAKE,
+      target: 'watch-voip',
+      expiration: 1_800_000_015,
+    })
+    expect(JSON.parse(doFetch.mock.calls[0]?.[1]?.body ?? '{}')).toEqual({
+      payload: WAKE,
+      priority: 10,
+      pushType: 'voip',
+      tokenKind: 'watch-voip',
+      expiration: 1_800_000_015,
+    })
+  })
+
+  it.each(['pushtotalk', 'watch-voip'] as const)('reads the %s kind of a 410', async (tokenKind) => {
+    const { client } = clientAnswering(410, { status: 'gone', tokenKind })
+    expect(
+      await client.sendWake({
+        baseUrl: BASE,
+        credential: CREDENTIAL,
+        payload: WAKE,
+        target: tokenKind,
+        expiration: 1,
+      }),
+    ).toEqual({ kind: 'gone', tokenKind })
+  })
+})

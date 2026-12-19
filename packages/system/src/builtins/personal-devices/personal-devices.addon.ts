@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { join } from 'node:path'
 import {
@@ -28,6 +28,7 @@ import {
   notificationOutputCapability,
   type PersonalDeviceRegisterInput,
   personalDeviceAppCapability,
+  WALKIE_PLANE_PREFIX,
 } from '@dominevo/types'
 import { createBucketAssetHandler } from './buckets/bucket-asset-plane.js'
 import { BucketAssetStore } from './buckets/bucket-asset-store.js'
@@ -95,6 +96,14 @@ import { PushRegistrationStore } from './push/push-registration-store.js'
 import { RelayClient } from './push/relay-client.js'
 import { PUBLIC_RELAY_BASE_URL } from './push/relay-config.js'
 import { buildPersonalDeviceRemovalHook } from './removal-hook.js'
+import { WalkieDndStore } from './walkie/walkie-dnd-store.js'
+import {
+  createWalkieUpgradeHandler,
+  walkieHttpHandler,
+} from './walkie/walkie-plane.js'
+import { WalkieService } from './walkie/walkie-service.js'
+import { WalkieSessions } from './walkie/walkie-sessions.js'
+import { WalkieWakeSender } from './walkie/walkie-wake.js'
 
 /**
  * Device provider of the phones, tablets, e-readers and watches the app registers for its
@@ -224,6 +233,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       ringRefusal: (phoneDeviceId) => callSender.refusalOf(phoneDeviceId),
       calls,
     })
+    const walkie = await this.buildWalkie(settings, pushStore, relay, push)
     const app: IPersonalDeviceAppProvider = {
       register: (input) => service.register(input),
       listMine: (input) => service.listMine(input),
@@ -241,6 +251,10 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       sendSelfTestCall: (input) => selfTestCall.send(input),
       listMyGroups: (input) => muteService.listMyGroups(input),
       setGroupMute: (input) => muteService.setGroupMute(input),
+      walkieTargets: (input) => walkie.service.targets(input),
+      walkieStart: (input) => walkie.service.start(input),
+      walkieRelease: (input) => walkie.service.release(input),
+      setWalkieDnd: (input) => walkie.service.setDnd(input),
       ...buildCallReplies(push, calls),
     }
     const doorbellCall = buildDoorbellCallProvider({
@@ -300,6 +314,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     this.images = images
     await this.serveBucketAssets(images)
     await this.servePushDeliveries()
+    await this.serveWalkie(walkie.sessions)
     await this.serveWatchPlanes(service, watch)
     // A group deleted in core-notifier leaves its image behind: the next change of the instances
     // sweeps it (an event may be dropped; the sweep also runs at start and after every image change).
@@ -571,6 +586,97 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
 
   protected override async onCreateDevice(): Promise<CreateDeviceSpec> {
     throw new Error('Personal devices are registered by the app, not created by hand')
+  }
+
+  /**
+   * The walkie plane's parts (planning#1305): the floors, the do-not-disturb mirror, the wake
+   * sender through the relay and the service the app calls. The sweep timer ends idle and
+   * over-long sessions; it and the open floors go with the addon.
+   */
+  private async buildWalkie(
+    settings: NonNullable<typeof this.ctx.settings>,
+    pushStore: PushRegistrationStore,
+    relay: RelayClient,
+    push: PersonalPushService,
+  ): Promise<{ readonly service: WalkieService; readonly sessions: WalkieSessions }> {
+    const sessions = new WalkieSessions({
+      now: () => Date.now(),
+      newId: () => randomUUID(),
+      logger: this.ctx.logger,
+    })
+    const sweep = setInterval(() => sessions.sweep(), 500)
+    this.ctx.addDisposer(() => {
+      clearInterval(sweep)
+      sessions.dispose()
+    })
+    const dnd = new WalkieDndStore({ settings, logger: this.ctx.logger })
+    void dnd.load()
+    const waker = new WalkieWakeSender({
+      logger: this.ctx.logger,
+      store: pushStore,
+      sendWake: (request) => relay.sendWake({ baseUrl: PUBLIC_RELAY_BASE_URL, ...request }),
+      now: () => Date.now(),
+      pushLost: (deviceId, reason) => push.pushLost(deviceId, reason),
+      walkieTokenLost: (deviceId, kind) => push.walkieTokenLost(deviceId, kind),
+    })
+    const service = new WalkieService({
+      logger: this.ctx.logger,
+      now: () => Date.now(),
+      newToken: () => randomBytes(24).toString('base64url'),
+      sessions,
+      dnd,
+      waker,
+      assertCaller: (deviceId, installationId, caller) =>
+        push.assertOwnInstallation(deviceId, installationId, caller),
+      devices: () =>
+        personalDeviceRegistry.all().map((handle) => {
+          const snapshot = handle.snapshot()
+          return {
+            deviceId: handle.deviceId,
+            name: snapshot.name,
+            userId: snapshot.userId,
+            isWatch: snapshot.kind === 'watch',
+          }
+        }),
+      ownerName: async (userId) => {
+        const user = (await this.ctx.api.userManagement.listUsers.query()).find(
+          (row) => row.id === userId,
+        )
+        return user === undefined ? '' : (user.displayName ?? user.username)
+      },
+      groups: async () =>
+        (
+          await this.ctx.api.integrationInstances.listInstances.query({
+            addonId: NOTIFIER_GROUP_ADDON_ID,
+          })
+        )
+          .filter((row) => row.kind === NOTIFIER_GROUP_KIND)
+          .map((row) => ({ id: row.id, name: row.name, config: row.formValues })),
+      planeBase: async () =>
+        (await this.ctx.api.localNetwork.getAddresses.query()).roles.publicEndpoint.resolved,
+      addonId: PERSONAL_DEVICES_ROUTE_ID,
+    })
+    return { service, sessions }
+  }
+
+  /**
+   * `WS walkie/<sessionId>/send` and `listen?lt=…`: the half-duplex audio plane. Without a data
+   * plane the app is told `no-transport` by the wake having nowhere to point; it is logged here.
+   */
+  private async serveWalkie(sessions: WalkieSessions): Promise<void> {
+    const plane = this.ctx.dataPlane
+    if (plane === undefined) {
+      this.ctx.logger.warn('personal devices: no data plane, the walkie-talkie cannot carry audio')
+      return
+    }
+    await plane.serve({
+      prefix: WALKIE_PLANE_PREFIX,
+      access: 'viewer',
+      deviceExtension: true,
+      websocket: true,
+      upgrade: createWalkieUpgradeHandler({ logger: this.ctx.logger, sessions }),
+      handler: walkieHttpHandler,
+    })
   }
 
   private phones(): CallPhone[] {

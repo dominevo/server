@@ -106,7 +106,7 @@ export function isProviderOptionalMethodName(capName: string, method: string): b
  * Per capability, the methods declared `caller: 'required'` — the ones whose provider reads
  * the authenticated caller the hub tRPC router injects.
  *
- * Coverage: 21 caps, 137 methods.
+ * Coverage: 21 caps, 141 methods.
  */
 export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -127,7 +127,7 @@ export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>
   "notification-groups": ["clearImage", "importImageUrl", "post", "requestImageUpload", "revealMagicCode", "revokeMagicCode", "rotateMagicCode", "setImage", "setImageCrop"],
   "notification-own-history": ["getOwnHistory"],
   "notification-rules": ["cancelSnooze", "createRule", "createSnooze", "listSnoozes", "updateRule"],
-  "personal-device-app": ["adopt", "answerCall", "cancelWatchPairing", "createWatchPairing", "declineCall", "listMine", "listMyGroups", "register", "registerPush", "report", "sendSelfTestCall", "sendSelfTestPush", "setGroupMute", "unregister", "unregisterPush", "updatePush"],
+  "personal-device-app": ["adopt", "answerCall", "cancelWatchPairing", "createWatchPairing", "declineCall", "listMine", "listMyGroups", "register", "registerPush", "report", "sendSelfTestCall", "sendSelfTestPush", "setGroupMute", "setWalkieDnd", "unregister", "unregisterPush", "updatePush", "walkieRelease", "walkieStart", "walkieTargets"],
   "sharing": ["grant", "listGrants", "listSharedWithMe", "revoke"],
   "storage-admin": ["dropOrphanedKind", "unsetStaleSettingsKey"],
   "user-management": ["renameUser", "setUserDisabled", "transferBreakGlass"],

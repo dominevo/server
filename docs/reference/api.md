@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**251 capabilities · 1853 methods.**
+**251 capabilities · 1857 methods.**
 
 ## Method index
 
@@ -1114,6 +1114,10 @@
 | `personalDeviceApp.getPushRelayInfo` | query | protected | personal-device-app |
 | `personalDeviceApp.registerPush` | mutation | protected | personal-device-app |
 | `personalDeviceApp.updatePush` | mutation | protected | personal-device-app |
+| `personalDeviceApp.walkieTargets` | query | protected | personal-device-app |
+| `personalDeviceApp.walkieStart` | mutation | protected | personal-device-app |
+| `personalDeviceApp.walkieRelease` | mutation | protected | personal-device-app |
+| `personalDeviceApp.setWalkieDnd` | mutation | protected | personal-device-app |
 | `personalDeviceApp.unregisterPush` | mutation | protected | personal-device-app |
 | `personalDeviceApp.answerCall` | mutation | protected | personal-device-app |
 | `personalDeviceApp.declineCall` | mutation | protected | personal-device-app |
@@ -4724,7 +4728,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:610`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:636`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`
@@ -4738,6 +4742,10 @@
 | getPushRelayInfo | `personalDeviceApp.getPushRelayInfo` | query | protected | `{}` | `PersonalDevicePushRelayInfoSchema` |
 | registerPush | `personalDeviceApp.registerPush` | mutation | protected | `PersonalDeviceRegisterPushInputSchema` | `PersonalDevicePushResultSchema` |
 | updatePush | `personalDeviceApp.updatePush` | mutation | protected | `PersonalDeviceUpdatePushInputSchema` | `PersonalDevicePushResultSchema` |
+| walkieTargets | `personalDeviceApp.walkieTargets` | query | protected | `{ deviceId: number; installationId: string }` | `{ devices: ({ deviceId: number; name: string; ownerName: string; available: boolean; reason?: "dnd" \| "no-transport" })[]; groups: ({ groupId: string; name: string; memberCount: number })[]; dnd: boolean }` |
+| walkieStart | `personalDeviceApp.walkieStart` | mutation | protected | `{ deviceId: number; installationId: string; target: { kind: "device"; deviceId: number } \| { kind: "group"; groupId: string } }` | `{ ok: true; sessionId: string; sendUrl: string; codec: "g711-ulaw-8k"; frameMs: 20; woken: number; skipped: ({ deviceId: number; reason: "dnd" \| "no-transport" })[] } \| { ok: false; refused: "busy" \| "unavailable" \| "no-target" \| "no-transport" }` |
+| walkieRelease | `personalDeviceApp.walkieRelease` | mutation | protected | `{ deviceId: number; installationId: string; sessionId: string }` | `{ ok: true }` |
+| setWalkieDnd | `personalDeviceApp.setWalkieDnd` | mutation | protected | `{ deviceId: number; installationId: string; dnd: boolean }` | `{ ok: true }` |
 | unregisterPush | `personalDeviceApp.unregisterPush` | mutation | protected | `PersonalDeviceRefSchema` | `PersonalDeviceUnregisterPushResultSchema` |
 | answerCall | `personalDeviceApp.answerCall` | mutation | protected | `PersonalDeviceCallReplyInputSchema` | `PersonalDeviceCallReplyResultSchema` |
 | declineCall | `personalDeviceApp.declineCall` | mutation | protected | `PersonalDeviceCallReplyInputSchema` | `PersonalDeviceCallReplyResultSchema` |

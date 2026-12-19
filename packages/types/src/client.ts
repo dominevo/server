@@ -268,6 +268,8 @@ export {
   snapWatchLiveFps,
   snapWatchLiveWidth,
 } from './watch-live/watch-live-protocol.js'
+// Walkie-talkie plane between household devices (planning#1305): the viewer resolves only this entry.
+export * from './walkie/walkie-protocol.js'
 export type { ContainerPrimaryChildPreference } from './index.js'
 export type { PaletteReady, PaletteResult, PaletteEntryId, PalettePresetId } from './index.js'
 export type { RemoteRoleVocabEntry, VocabEntryText, VocabLocale, VocabText } from './index.js'

@@ -1,0 +1,174 @@
+import {
+  type IScopedLogger,
+  type WalkieUnavailableReason,
+  type WalkieWake,
+  WalkieWakeSchema,
+} from '@dominevo/types'
+import { EnvelopeKeyError, encryptWithPublicKey } from '../push/envelope-encryptor.js'
+import type {
+  PushRegistrationStore,
+  ResolvedPushRegistration,
+} from '../push/push-registration-store.js'
+import type {
+  RelayCallPayload,
+  RelaySendOutcome,
+  RelayWakeRequest,
+  RelayWakeTarget,
+} from '../push/relay-client.js'
+
+/** A walkie wake is worthless late: APNs may retry only this long. */
+export const WALKIE_WAKE_EXPIRY_SECONDS = 15
+
+/** The wake push for one key: the wake sealed with it, the session id and the key's fingerprint. */
+export async function buildWalkieWakePush(input: {
+  readonly wake: WalkieWake
+  readonly publicKeyJwk: string
+  readonly keyFingerprint: string
+}): Promise<RelayCallPayload> {
+  const wake = WalkieWakeSchema.parse(input.wake)
+  const e = await encryptWithPublicKey(JSON.stringify(wake), input.publicKeyJwk)
+  return { e, n: wake.sessionId, f: input.keyFingerprint }
+}
+
+/** What a wake to one device did: how many of its endpoints (phone, watch) were reached. */
+export type WalkieWakeResult =
+  | { readonly status: 'woken'; readonly endpoints: readonly RelayWakeTarget[] }
+  | { readonly status: 'skipped'; readonly reason: WalkieUnavailableReason }
+
+export interface WalkieWakeSenderPorts {
+  readonly logger: IScopedLogger
+  readonly store: Pick<PushRegistrationStore, 'getResolved'>
+  readonly sendWake: (request: Omit<RelayWakeRequest, 'baseUrl'>) => Promise<RelaySendOutcome>
+  readonly now: () => number
+  pushLost(deviceId: number, reason: string): Promise<void>
+  walkieTokenLost(deviceId: number, kind: RelayWakeTarget): Promise<void>
+}
+
+interface Endpoint {
+  readonly target: RelayWakeTarget
+  readonly publicKeyJwk: string
+  readonly keyFingerprint: string
+}
+
+/**
+ * Wakes one device for a walkie session: the iPhone's PTChannel token (sealed for the phone's
+ * key) and/or the Watch app's call token (sealed for the WATCH's key). A device with neither, or
+ * on a platform that has no transport (Android), is skipped `no-transport`.
+ */
+export class WalkieWakeSender {
+  constructor(private readonly ports: WalkieWakeSenderPorts) {}
+
+  private endpointsOf(row: ResolvedPushRegistration | null): readonly Endpoint[] {
+    if (row === null || row.body.state === 'lost' || row.body.platform !== 'ios') return []
+    const out: Endpoint[] = []
+    const body = row.body
+    if (body.pttToken !== undefined && body.pttToken !== '') {
+      out.push({
+        target: 'pushtotalk',
+        publicKeyJwk: body.publicKeyJwk,
+        keyFingerprint: body.keyFingerprint,
+      })
+    }
+    if (
+      body.watchVoipToken !== undefined &&
+      body.watchVoipToken !== '' &&
+      body.watchPublicKeyJwk !== undefined &&
+      body.watchKeyFingerprint !== undefined
+    ) {
+      out.push({
+        target: 'watch-voip',
+        publicKeyJwk: body.watchPublicKeyJwk,
+        keyFingerprint: body.watchKeyFingerprint,
+      })
+    }
+    return out
+  }
+
+  /** Whether a wake could leave for this device right now. */
+  async canWake(deviceId: number): Promise<boolean> {
+    return this.endpointsOf(await this.ports.store.getResolved(deviceId)).length > 0
+  }
+
+  async wake(deviceId: number, wake: WalkieWake): Promise<WalkieWakeResult> {
+    const row = await this.ports.store.getResolved(deviceId)
+    const endpoints = this.endpointsOf(row)
+    if (row === null || endpoints.length === 0) {
+      this.ports.logger.info('walkie wake skipped: no push path to this device', {
+        tags: { deviceId },
+        meta: { reason: 'no-transport', sessionId: wake.sessionId },
+      })
+      return { status: 'skipped', reason: 'no-transport' }
+    }
+    const expiration = Math.ceil(this.ports.now() / 1000) + WALKIE_WAKE_EXPIRY_SECONDS
+    const reached: RelayWakeTarget[] = []
+    for (const endpoint of endpoints) {
+      if (await this.sendOne(deviceId, row, endpoint, wake, expiration)) {
+        reached.push(endpoint.target)
+      }
+    }
+    if (reached.length === 0) return { status: 'skipped', reason: 'no-transport' }
+    return { status: 'woken', endpoints: reached }
+  }
+
+  private async sendOne(
+    deviceId: number,
+    row: ResolvedPushRegistration,
+    endpoint: Endpoint,
+    wake: WalkieWake,
+    expiration: number,
+  ): Promise<boolean> {
+    const drop = (reason: string, detail?: string): false => {
+      this.ports.logger.warn(`walkie wake dropped: ${reason}`, {
+        tags: { deviceId },
+        meta: {
+          reason,
+          endpoint: endpoint.target,
+          sessionId: wake.sessionId,
+          ...(detail === undefined ? {} : { detail }),
+        },
+      })
+      return false
+    }
+    let payload: RelayCallPayload
+    try {
+      payload = await buildWalkieWakePush({
+        wake,
+        publicKeyJwk: endpoint.publicKeyJwk,
+        keyFingerprint: endpoint.keyFingerprint,
+      })
+    } catch (err: unknown) {
+      if (err instanceof EnvelopeKeyError) return drop('key-invalid', err.message)
+      throw err
+    }
+    const outcome = await this.ports.sendWake({
+      credential: row.sendCredential,
+      payload,
+      target: endpoint.target,
+      expiration,
+    })
+    switch (outcome.kind) {
+      case 'sent':
+        return true
+      case 'credential-lost':
+        await this.ports.pushLost(deviceId, outcome.reason)
+        return drop('push-lost', outcome.reason)
+      case 'gone':
+        // An older relay's 410 names no token: the wake went to THIS endpoint's token, so only it is forgotten.
+        if (outcome.tokenKind === undefined || outcome.tokenKind === endpoint.target) {
+          await this.ports.walkieTokenLost(deviceId, endpoint.target)
+          return drop('token-dead')
+        }
+        return drop('token-dead-other', outcome.tokenKind)
+      case 'invalid-payload':
+        return drop('relay-rejected-payload', outcome.problems.join('; '))
+      case 'refused':
+        return drop('relay-refused', outcome.reason)
+      case 'failed':
+        return drop('relay-failed', outcome.reason)
+      case 'relay-disabled':
+      case 'rate-limited':
+      case 'no-voip-token':
+        return drop(outcome.kind)
+    }
+  }
+}
