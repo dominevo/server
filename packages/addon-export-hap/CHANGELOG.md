@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-12-19
+
 ### Changed
 
 - An exported TV shows its input picker in the Home control view: the Television service is the accessory's primary service.

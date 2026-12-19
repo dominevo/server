@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.187] - 2026-12-19
+
 ### Changed
 
 - The hub keeps a bounded library of shared widget designs (device-tiles listSharedDesigns / publishDesign / unpublishDesign); a cap change, the server needs a force-publish

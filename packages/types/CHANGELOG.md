@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.120] - 2026-12-19
+
 ### Changed
 
 - A widget design can be shared with the system library: device-tiles gains listSharedDesigns, publishDesign and unpublishDesign (author or administrator)

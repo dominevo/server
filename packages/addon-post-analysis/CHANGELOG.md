@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.81] - 2026-12-19
+
 ### Changed
 
 - A notification opened up to 24 h after delivery still serves its attachments and opens its live view, including after a restart: the delivery index is now stored, and the live window matches the attachment window.
