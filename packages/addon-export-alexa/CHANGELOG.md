@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-12-19
+
 ### Changed
 
 - Alexa media player: inputs, apps and channels are read from the player's declared sources; channels stay on the channel controller

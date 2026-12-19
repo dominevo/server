@@ -7,13 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.144] - 2026-12-19
+
 ### Changed
 
 - The API explorer lists the calendars-read methods under Calendars.
 - The power proposal for a media player's running state suggests a threshold and short holds from the plug's history, and says when only five-minute averages are kept
-
-### Changed
-
 - A media player's Customize page has a Commands editor (roles with native, bound and not-available status, power style, sources by kind); the Remote editor is now the layout alone, with a searchable role picker
 
 ## [0.1.143] - 2026-12-19
