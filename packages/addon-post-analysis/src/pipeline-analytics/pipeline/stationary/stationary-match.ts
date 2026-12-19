@@ -148,7 +148,7 @@ export interface StationaryWake {
 }
 
 /** Why a read of a pending departure did NOT count as absence (planning#1376). */
-export type AbsenceDeferralReason = 'detections-elsewhere' | 'occluded'
+export type AbsenceDeferralReason = 'occluded'
 
 /** A read the gate refused to count toward a sustained absence. Reported, never
  *  silent: it is work the gate accepted and then discarded (D391). */
@@ -306,23 +306,6 @@ function isOccluded(
     if (intersectionArea(entryBbox, b) / area >= OCCLUDER_MIN_INSIDE_FRAC) return true
   }
   return false
-}
-
-/** An empty same-class read counts (the detector answered "nothing"); a read
- *  whose same-class boxes all sit away from the entry does not. */
-function sameClassReachesEntry(
-  entryBbox: StationaryBbox,
-  entryClass: string,
-  detections: readonly StationaryDetectionLike[],
-  detClasses: readonly string[],
-): boolean {
-  let any = false
-  for (let di = 0; di < detections.length; di++) {
-    if (detClasses[di] !== entryClass) continue
-    any = true
-    if (intersectionArea(entryBbox, detections[di]!.bbox) > 0) return true
-  }
-  return !any
 }
 
 function intersectionArea(a: StationaryBbox, b: StationaryBbox): number {
@@ -742,18 +725,14 @@ export function partitionDetectionsAgainstRegistry(input: {
       //  - something of another class stands over the entry of a strike armed by
       //    witnessed movement: that is the occluder that slid the partial box,
       //    and an occluded car is not an absent one.
-      //  - same-class boxes exist but none reaches the entry: the detector saw
-      //    ANOTHER object, which says nothing about this spot. An empty read
-      //    (no same-class box at all) is the detector answering "nothing here".
+      // Another same-class box elsewhere (the second parked car) neither
+      // qualifies nor disqualifies the read: detection runs on the whole frame,
+      // so a frame that answered covered this spot.
       if (
         strike.witnessedMovement === true &&
         isOccluded(entry.bbox, entryClass, detections, detClasses)
       ) {
         absenceDeferrals.push({ entryId: entry.id, reason: 'occluded' })
-        continue
-      }
-      if (!sameClassReachesEntry(entry.bbox, entryClass, detections, detClasses)) {
-        absenceDeferrals.push({ entryId: entry.id, reason: 'detections-elsewhere' })
         continue
       }
       const absentReads = strike.absentReads + 1

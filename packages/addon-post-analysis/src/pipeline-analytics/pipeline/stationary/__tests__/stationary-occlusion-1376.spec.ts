@@ -9,10 +9,11 @@
  * car elsewhere; the confirmation look was refused (`not-watching`) 0.4 s
  * before the retirement, which went ahead anyway.
  *
- * Three independent holds, each with its own spec that fails without it:
- *  1. a read whose same-class boxes are all elsewhere is not absence HERE;
+ * Holds, each with its own spec that fails without it (another parked car
+ * elsewhere is irrelevant in both directions, spec 1):
  *  2. a witnessed strike cannot retire on absence while something occludes;
- *  3. a retirement by absence waits for the confirmation look to ANSWER.
+ *  3. a retirement by absence waits for the confirmation look to ANSWER, and
+ *     a look that did not is asked again (never stuck).
  */
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { IScopedLogger, LogTags } from '@dominevo/types'
@@ -81,6 +82,7 @@ describe('an occluded parked car is not a departed one (planning#1376)', () => {
   let reg: StationaryObjectRegistry
   let lines: LogLine[]
   let settle: (outcome: ConfirmationLookOutcome) => void
+  let asks = 0
 
   function frame(at: number, reads: readonly Read[], moving: readonly number[] = []): void {
     reg.noteFrame(DEV, at)
@@ -114,6 +116,7 @@ describe('an occluded parked car is not a departed one (planning#1376)', () => {
   beforeEach(async () => {
     world = makeAnalyticsRecordsNow()
     lines = []
+    asks = 0
     settle = () => {
       throw new Error('no confirmation look was asked')
     }
@@ -122,6 +125,7 @@ describe('an occluded parked car is not a departed one (planning#1376)', () => {
       logger: capturingLogger(lines),
       entryTtlMs: 300_000,
       requestConfirmationLook: (ask) => {
+        asks += 1
         settle = ask.onSettled
       },
     })
@@ -140,14 +144,13 @@ describe('an occluded parked car is not a departed one (planning#1376)', () => {
     expect(lines.some((l) => l.msg === 'stationary entry retired')).toBe(false)
   })
 
-  it('1: reads that see only ANOTHER car elsewhere are not absence here', () => {
+  it('1: another parked car in view is irrelevant — the watched car leaves, the other stays, it retires', () => {
     arm([car(PARTIAL), car(OTHER)])
     settle('answered')
     run([car(OTHER)], STEP, 8_000)
-    expect(reg.count(DEV)).toBe(1)
-    const deferred = lines.find((l) => l.msg === 'stationary absence read not counted')
-    expect(deferred?.ctx?.tags).toEqual({ deviceId: DEV })
-    expect(deferred?.ctx?.meta?.['reason']).toBe('detections-elsewhere')
+    expect(reg.count(DEV)).toBe(0)
+    const retired = lines.find((l) => l.msg === 'stationary entry retired')
+    expect(retired?.ctx?.meta?.['cause']).toBe('sustained-absence')
   })
 
   it('2: a witnessed strike does not retire while a person stands over the entry', () => {
@@ -169,6 +172,18 @@ describe('an occluded parked car is not a departed one (planning#1376)', () => {
     )
     expect(held?.ctx?.tags).toEqual({ deviceId: DEV })
     expect(held?.ctx?.meta?.['lookOutcome']).toBe('refused')
+  })
+
+  it('3c: a refused look is asked again and the retirement goes through once one answers empty', () => {
+    arm([car(PARTIAL), car(OTHER)])
+    settle('refused')
+    // Held: the next reads past the gap ask a new look (pending) and retire nothing.
+    run([car(OTHER)], STEP, 4_000)
+    expect(reg.count(DEV)).toBe(1)
+    expect(asks).toBe(2)
+    settle('answered')
+    run([car(OTHER)], 4_000 + STEP, 8_000)
+    expect(reg.count(DEV)).toBe(0)
   })
 
   it('3b: a look that has not come back yet holds the retirement too', () => {

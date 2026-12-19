@@ -231,8 +231,6 @@ describe('partitionDetectionsAgainstRegistry — a departure needs an INDEPENDEN
   // overlaps (IoU ≈ 0.23) with its centroid OUTSIDE the parked box — one frame's
   // evidence of a departure, and the exact geometry the old code retired on.
   const departing = [{ bbox: { x: 150, y: 100, w: 80, h: 60 }, className: 'vehicle' }]
-  /** The detector answered and found nothing at all: an empty spot. */
-  const emptyRead: typeof nowhereNear = []
   const nowhereNear = [{ bbox: { x: 1800, y: 1000, w: 80, h: 60 }, className: 'vehicle' }]
 
   it('the FIRST departing read arms the entry — it does NOT retire it, and the detection stays suppressed', () => {
@@ -294,7 +292,7 @@ describe('partitionDetectionsAgainstRegistry — a departure needs an INDEPENDEN
     // nothing — the absence has to be SUSTAINED.
     const res = partitionDetectionsAgainstRegistry({
       entries: [entry({})],
-      detections: emptyRead,
+      detections: nowhereNear,
       config: DEFAULT_MATCH_CONFIG,
       now: NOW,
       strikes: strikeMap('e1', INDEPENDENT_MS),
@@ -316,7 +314,7 @@ describe('partitionDetectionsAgainstRegistry — a departure needs an INDEPENDEN
     // the independent confirmation for that case.
     const res = partitionDetectionsAgainstRegistry({
       entries: [entry({})],
-      detections: emptyRead,
+      detections: nowhereNear,
       config: DEFAULT_MATCH_CONFIG,
       now: NOW,
       strikes: strikeMap('e1', INDEPENDENT_MS, DEFAULT_DEPARTURE_CONFIG.absenceMinReads - 1),
@@ -334,7 +332,7 @@ describe('partitionDetectionsAgainstRegistry — a departure needs an INDEPENDEN
   it('an absence run one read SHORT of the floor retires nothing', () => {
     const res = partitionDetectionsAgainstRegistry({
       entries: [entry({})],
-      detections: emptyRead,
+      detections: nowhereNear,
       config: DEFAULT_MATCH_CONFIG,
       now: NOW,
       strikes: strikeMap('e1', INDEPENDENT_MS, DEFAULT_DEPARTURE_CONFIG.absenceMinReads - 2),
@@ -347,7 +345,7 @@ describe('partitionDetectionsAgainstRegistry — a departure needs an INDEPENDEN
     // arming read is exactly what a detector dropout looks like.
     const res = partitionDetectionsAgainstRegistry({
       entries: [entry({})],
-      detections: emptyRead,
+      detections: nowhereNear,
       config: DEFAULT_MATCH_CONFIG,
       now: NOW,
       strikes: strikeMap('e1', 900, 40),

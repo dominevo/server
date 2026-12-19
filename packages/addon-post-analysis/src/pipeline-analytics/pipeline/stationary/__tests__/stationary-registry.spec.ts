@@ -351,10 +351,10 @@ describe('StationaryObjectRegistry departure strikes (D49, D279)', () => {
   const ARM_AT = T0 + 3_000
   const GAP = DEFAULT_DEPARTURE_CONFIG.confirmMinGapMs
 
-  function frame(bbox: { x: number; y: number; w: number; h: number } | null, at: number): void {
+  function frame(bbox: { x: number; y: number; w: number; h: number }, at: number): void {
     const res = reg.filter({
       deviceId: 102,
-      detections: bbox === null ? [] : [{ bbox, className: 'vehicle' }],
+      detections: [{ bbox, className: 'vehicle' }],
       frameWidth: 1920,
       frameHeight: 1080,
       timestamp: at,
@@ -434,7 +434,7 @@ describe('StationaryObjectRegistry departure strikes (D49, D279)', () => {
   it('a departing read then ONE miss retires nothing — a miss is not a read', () => {
     openSession()
     frame(slidOff, ARM_AT)
-    frame(null, ARM_AT + GAP)
+    frame(elsewhere, ARM_AT + GAP)
     expect(reg.count(102)).toBe(1)
   })
 
@@ -442,7 +442,7 @@ describe('StationaryObjectRegistry departure strikes (D49, D279)', () => {
     openSession()
     frame(slidOff, ARM_AT)
     // Frames keep flowing at ~5 fps and the spot is empty on every one of them.
-    for (let i = 1; i <= 20 && reg.count(102) > 0; i++) frame(null, ARM_AT + i * 200)
+    for (let i = 1; i <= 20 && reg.count(102) > 0; i++) frame(elsewhere, ARM_AT + i * 200)
     expect(reg.count(102)).toBe(0)
     expect(changes.filter((c) => c.phase === 'departed').map((c) => c.id)).toEqual(['car1'])
   })

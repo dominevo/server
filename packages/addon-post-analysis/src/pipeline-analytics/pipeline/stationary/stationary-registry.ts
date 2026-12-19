@@ -385,6 +385,9 @@ export class StationaryObjectRegistry {
   private readonly lookOutcomes = new Map<string, ConfirmationLookOutcome | 'pending'>()
   /** Last logged reason a read was kept out of an absence run / a retirement
    *  was held, per entry — so a 7 fps stream logs a change, not every frame. */
+  /** Observed time of the last look asked per entry — a held retirement asks
+   *  again no sooner than `confirmMinGapMs` after it. */
+  private readonly lookAskedAt = new Map<string, number>()
   private readonly absenceNoteAt = new Map<string, { key: string; at: number }>()
   /**
    * Latest gate-frame time per device, and when the current observation session
@@ -605,7 +608,7 @@ export class StationaryObjectRegistry {
       ...(strikes !== undefined ? { strikes } : {}),
       ...(input.movingIndices !== undefined ? { movingIndices: input.movingIndices } : {}),
     })
-    this.applyStrikeChanges(deviceId, result.strikeChanges)
+    this.applyStrikeChanges(deviceId, result.strikeChanges, timestamp)
     this.noteAbsenceDeferrals(deviceId, timestamp, result.absenceDeferrals)
     const woken = this.holdUnansweredAbsences(deviceId, timestamp, result.woken)
     this.traceEntryReads(
@@ -669,10 +672,7 @@ export class StationaryObjectRegistry {
           deviceId,
           entryId: d.entryId,
           reason: d.reason,
-          why:
-            d.reason === 'occluded'
-              ? 'something stands over the entry; an occluded object is not an absent one'
-              : 'the detector saw same-class boxes only away from the entry',
+          why: 'something stands over the entry; an occluded object is not an absent one',
         },
       })
     }
@@ -697,6 +697,16 @@ export class StationaryObjectRegistry {
         kept.push(wake)
         continue
       }
+      // Held is not stuck: a look that did not answer is asked again, no sooner
+      // than the separation gap after the last one, and the retirement goes
+      // through once one answers.
+      const askedAt = this.lookAskedAt.get(wake.entryId)
+      if (
+        outcome !== 'pending' &&
+        (askedAt === undefined || timestamp - askedAt >= this.departureConfig.confirmMinGapMs)
+      ) {
+        this.askConfirmationLook(deviceId, wake.entryId, timestamp)
+      }
       if (this.shouldNote(wake.entryId, `held:${outcome}`, timestamp)) {
         this.logger.info('stationary retirement held — the confirmation look did not answer', {
           tags: { deviceId },
@@ -711,6 +721,23 @@ export class StationaryObjectRegistry {
       }
     }
     return kept
+  }
+
+  /** Ask the runner for a confirmation look and remember what came of it. */
+  private askConfirmationLook(deviceId: number, entryId: string, timestamp: number): void {
+    if (this.requestConfirmationLook === undefined) return
+    this.lookOutcomes.set(entryId, 'pending')
+    this.lookAskedAt.set(entryId, timestamp)
+    this.requestConfirmationLook({
+      deviceId,
+      entryId,
+      afterMs: this.departureConfig.confirmMinGapMs,
+      frames: this.departureConfig.absenceMinReads,
+      onSettled: (outcome) => {
+        // An entry retired meanwhile has no outcome to remember.
+        if (this.lookOutcomes.has(entryId)) this.lookOutcomes.set(entryId, outcome)
+      },
+    })
   }
 
   private shouldNote(entryId: string, key: string, timestamp: number): boolean {
@@ -1282,13 +1309,18 @@ export class StationaryObjectRegistry {
   }
 
   /** Commit the frame's strike transitions. A `null` strike removes it. */
-  private applyStrikeChanges(deviceId: number, changes: readonly DepartureStrikeChange[]): void {
+  private applyStrikeChanges(
+    deviceId: number,
+    changes: readonly DepartureStrikeChange[],
+    timestamp: number,
+  ): void {
     if (changes.length === 0) return
     let pending = this.departureStrikes.get(deviceId)
     for (const change of changes) {
       if (change.strike === null) {
         pending?.delete(change.entryId)
         this.lookOutcomes.delete(change.entryId)
+        this.lookAskedAt.delete(change.entryId)
         if (change.reason === 'expired') {
           this.bumpStrikeCounters(deviceId, { expired: 1 })
           this.logger.debug('stationary departure strike expired unconfirmed', {
@@ -1343,20 +1375,7 @@ export class StationaryObjectRegistry {
         // design; and it asks for at least `absenceMinReads` frames, because
         // the recheck's own default is FOUR and an absence needs five — which
         // is why a single burst could never confirm one.
-        if (this.requestConfirmationLook !== undefined) {
-          const entryId = change.entryId
-          this.lookOutcomes.set(entryId, 'pending')
-          this.requestConfirmationLook({
-            deviceId,
-            entryId,
-            afterMs: this.departureConfig.confirmMinGapMs,
-            frames: this.departureConfig.absenceMinReads,
-            onSettled: (outcome) => {
-              // An entry retired meanwhile has no outcome to remember.
-              if (this.lookOutcomes.has(entryId)) this.lookOutcomes.set(entryId, outcome)
-            },
-          })
-        }
+        this.askConfirmationLook(deviceId, change.entryId, timestamp)
       }
     }
     if (pending !== undefined && pending.size === 0) this.departureStrikes.delete(deviceId)
@@ -1606,6 +1625,7 @@ export class StationaryObjectRegistry {
   private dropEntry(deviceId: number, id: string): void {
     this.unconfirmedWatched.delete(id)
     this.lookOutcomes.delete(id)
+    this.lookAskedAt.delete(id)
     this.absenceNoteAt.delete(id)
     this.entryTraceAt.delete(id)
     this.overlapSeenAt.delete(id)

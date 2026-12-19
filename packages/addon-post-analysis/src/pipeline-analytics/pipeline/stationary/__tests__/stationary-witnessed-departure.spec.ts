@@ -104,8 +104,8 @@ describe('a witnessed departure of an oversize parked car (planning#923)', () =>
     const t1 = T0 + 600_000
     frame(reg, t1, [PARTIAL], [0])
     expect(reg.strikesFor(DEV).map((s) => s.entryId)).toEqual(['2bd4fb28'])
-    // The spot is empty: the detector answered and found nothing.
-    for (let t = t1 + 1_000; t <= t1 + 12_000; t += 1_000) frame(reg, t, [])
+    // The spot is empty, other cars are seen.
+    for (let t = t1 + 1_000; t <= t1 + 12_000; t += 1_000) frame(reg, t, [OTHER])
     expect(reg.count(DEV)).toBe(0)
   })
 
