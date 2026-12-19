@@ -313,7 +313,11 @@ export async function planExisting(input: ExistingPlanInput): Promise<PlannedBlo
       `the target device \`${key}\` could not be described (its bindings did not read) — nothing is claimed until it is; retried on the next apply`,
     )
   }
-  const plan = planComposition(block.composition, input.lookupCap, description)
+  const { plan, unwired } = tolerateUnwiredMethods(
+    block.composition,
+    input.lookupCap,
+    planComposition(block.composition, input.lookupCap, description),
+  )
   const pending = unboundNativeCaps(block.composition, input.lookupCap, description, plan)
   if (pending.length > 0) {
     return waitingPlan(
@@ -329,6 +333,7 @@ export async function planExisting(input: ExistingPlanInput): Promise<PlannedBlo
     fields: plan.problems.length > 0 ? [] : plan.fields,
     events: plan.problems.length > 0 ? [] : plan.events,
     problems: plan.problems.map((p) => `${p.path}: ${p.message}`),
+    unwired,
     target: {
       ...existing,
       features: plan.features,

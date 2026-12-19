@@ -75,7 +75,8 @@ has forwards takes `ForwardCommands` there instead of the fan-out.
   from the cap's own method list, so a new save is complete. PLANNING a stored
   block does not refuse it: the block plans, the wired methods forward, and a
   call to the unwired one is refused `not-composed`, with one warn line per
-  composition and method (`tags: { deviceId }`). 0.1.170 added three methods
+  composition and method (`tags: { deviceId }`), for a new device (`planNew`) and for a
+  customization of an existing one (`planExisting`) alike. 0.1.170 added three methods
   to `media-player` and every stored TV composition went offline for ~12 h.
 
 ## Consequences
