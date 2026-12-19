@@ -1,9 +1,10 @@
 /** Learn in sequence: one missing key at a time, each learned code bound through the transmitter. */
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
 
 let info: { learn: boolean } | undefined
+let pending = false
 const learn = vi.fn(async (_input: unknown) => ({
   native: null,
   timings: [900, -900],
@@ -13,7 +14,7 @@ const learn = vi.fn(async (_input: unknown) => ({
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
   useIrTransmitterGetInfo: () => ({ data: info }),
-  useIrTransmitterLearn: () => ({ mutateAsync: learn, isPending: false }),
+  useIrTransmitterLearn: () => ({ mutateAsync: learn, isPending: pending }),
 }))
 
 import { LearnSequence } from '../LearnSequence'
@@ -33,10 +34,30 @@ function mount() {
 
 beforeEach(() => {
   info = { learn: true }
+  pending = false
   learn.mockClear()
 })
 
 describe('LearnSequence', () => {
+  it('cannot go back while a key is being learned', () => {
+    pending = true
+    mount()
+    expect((screen.getByTestId('sequence-back') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('binds nothing when the learn answers after the screen is gone', async () => {
+    let answer: (value: { native: null; timings: number[]; carrierHz: number }) => void = () =>
+      undefined
+    learn.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    const props = mount()
+    fireEvent.click(screen.getByTestId('sequence-learn'))
+    cleanup()
+    answer({ native: null, timings: [900, -900], carrierHz: 36000 })
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(props.onBind).not.toHaveBeenCalled()
+  })
+
   it('learns each key in turn, binds it and ends on a summary', async () => {
     const props = mount()
     expect(screen.getByText('Key 1 of 2')).toBeTruthy()

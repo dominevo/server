@@ -129,6 +129,13 @@ describe('RemoteConfigDialog', () => {
     expect(screen.queryByTestId('binding-panel')).toBeNull()
   })
 
+  it('ties the resolution badge to its card button', () => {
+    renderDialog()
+    const button = screen.getByTestId('remote-template-tpl-tv')
+    const badge = document.getElementById(button.getAttribute('aria-describedby') ?? '')
+    expect(badge?.textContent).toMatch(/keys? unavailable|Every key resolves/)
+  })
+
   it('picks a layout from the cards and keeps it in the draft', () => {
     renderDialog()
     expect(screen.getByTestId('remote-template-tpl-tv').getAttribute('aria-pressed')).toBe('true')

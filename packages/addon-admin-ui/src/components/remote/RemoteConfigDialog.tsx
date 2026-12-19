@@ -22,7 +22,7 @@ import {
   useTemplateList,
 } from '@dominevo/ui-library'
 import { Pencil } from 'lucide-react'
-import { type ReactNode, useMemo, useState } from 'react'
+import { type ReactNode, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { checkForSave } from './remote-config-model'
 import { type RemoteEditorConfig } from './remote-editor-config'
@@ -116,6 +116,7 @@ function LayoutCard({
   onSelect,
 }: LayoutCardProps): ReactNode {
   const { t } = useTranslation()
+  const badgeId = useId()
   const unresolved = layout === null || !loaded ? null : unresolvedKeys(layout, resolved)
   return (
     <div
@@ -140,6 +141,7 @@ function LayoutCard({
           variant="ghost"
           size="sm"
           aria-pressed={selected}
+          aria-describedby={unresolved === null ? undefined : badgeId}
           onClick={onSelect}
           data-testid={`remote-template-${id}`}
           className="h-auto p-0 text-sm font-medium text-foreground after:absolute after:inset-0 after:content-[''] hover:bg-transparent"
@@ -151,6 +153,7 @@ function LayoutCard({
           <Badge
             variant={unresolved === 0 ? 'success' : 'warning'}
             size="sm"
+            id={badgeId}
             data-testid="remote-resolution-note"
           >
             {unresolved === 0

@@ -16,7 +16,7 @@ import {
   useIrTransmitterLearn,
 } from '@dominevo/ui-library'
 import { ArrowLeft } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { bindingOfLearned } from './ir-library-model'
 
@@ -45,6 +45,14 @@ export function LearnSequence({
   const [error, setError] = useState<string | null>(null)
   const info = useIrTransmitterGetInfo({ deviceId: transmitterId })
   const learn = useIrTransmitterLearn()
+  // A learn that answers after the screen is gone binds nothing.
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
   const step = steps[index]
   const advance = (): void => {
     setError(null)
@@ -55,12 +63,15 @@ export function LearnSequence({
     learn
       .mutateAsync({ deviceId: transmitterId })
       .then((result) => {
+        if (!alive.current) return
         onBind(current.role, bindingOfLearned(result, transmitterId))
         setLearned((n) => n + 1)
         advance()
       })
-      .catch((err: unknown) =>
-        setError(err instanceof Error ? err.message : t('remote.sources.learn.failed')),
+      .catch(
+        (err: unknown) =>
+          alive.current &&
+          setError(err instanceof Error ? err.message : t('remote.sources.learn.failed')),
       )
   }
   return (
@@ -69,6 +80,7 @@ export function LearnSequence({
         <Button
           size="sm"
           variant="ghost"
+          disabled={learn.isPending}
           onClick={onBack}
           aria-label={t('remote.sequence.back')}
           data-testid="sequence-back"

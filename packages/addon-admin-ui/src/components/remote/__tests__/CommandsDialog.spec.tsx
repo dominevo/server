@@ -41,6 +41,13 @@ const TEMPLATE = {
   },
 }
 
+let phone = false
+const learnCode = vi.fn(async (_input: unknown) => ({
+  native: null,
+  timings: [900, -900],
+  carrierHz: 36000,
+}))
+
 vi.mock('@dominevo/ui-library', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@dominevo/ui-library')>()
   return {
@@ -104,8 +111,9 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
       refetch: vi.fn(),
     }),
     useIrLibraryCoverage: () => ({ data: undefined, status: 'pending' }),
-    useIrTransmitterGetInfo: () => ({ data: undefined }),
-    useIrTransmitterLearn: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useIrTransmitterGetInfo: () => ({ data: { learn: true } }),
+    useIrTransmitterLearn: () => ({ mutateAsync: learnCode, isPending: false }),
+    useIsPhone: () => phone,
     useIrTransmitterSend: () => ({ mutateAsync: irSend, isPending: false }),
   }
 })
@@ -194,6 +202,8 @@ beforeEach(() => {
   storedConfig = { ...EMPTY_REMOTE_EDITOR_CONFIG, layoutTemplateId: 'tpl-tv' }
   savedCommands = []
   describeAnswered = true
+  phone = false
+  learnCode.mockClear()
 })
 
 describe('CommandsDialog', () => {
@@ -313,6 +323,35 @@ describe('CommandsDialog', () => {
     expect(screen.getByTestId('learn-sequence')).toBeTruthy()
     fireEvent.click(screen.getByTestId('sequence-back'))
     expect(screen.getByTestId('commands-roles')).toBeTruthy()
+  })
+
+  it('walks the keys that were missing when the sequence opened, though each bind changes the list', async () => {
+    storedConfig = { ...storedConfig, defaultTransmitterId: BOARD }
+    renderDialog()
+    fireEvent.click(screen.getByTestId('commands-learn-sequence'))
+    expect(screen.getByText('Key 1 of 2')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('sequence-learn'))
+    await waitFor(() => expect(screen.getByText('Key 2 of 2')).toBeTruthy())
+    expect(screen.getByTestId('learn-sequence').textContent).toMatch(/press Mute/)
+    fireEvent.click(screen.getByTestId('sequence-learn'))
+    await waitFor(() => expect(screen.getByTestId('sequence-finish')).toBeTruthy())
+    expect(screen.getAllByText(/2 keys learned/).length).toBeGreaterThan(0)
+    expect(learnCode).toHaveBeenCalledTimes(2)
+  })
+
+  it('on a phone the selected role opens a sheet that Escape closes, and it stays shut after the library', () => {
+    phone = true
+    storedConfig = { ...storedConfig, defaultTransmitterId: BOARD }
+    renderDialog()
+    pick('mute')
+    expect(screen.getAllByRole('dialog').length).toBe(2)
+    // Escape on a native dialog ends in its close event.
+    fireEvent(screen.getAllByRole('dialog')[1] as HTMLElement, new Event('close'))
+    expect(screen.getAllByRole('dialog').length).toBe(1)
+    pick('mute')
+    fireEvent.click(screen.getByTestId('way-library'))
+    fireEvent.click(screen.getByTestId('library-back'))
+    expect(screen.getAllByRole('dialog').length).toBe(1)
   })
 
   it('keeps a binding made with the command picker in the draft, writing nothing', async () => {

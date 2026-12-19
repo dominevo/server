@@ -38,7 +38,7 @@ import { useAutomationDevices } from '../../pages/build/automation/automation-da
 import { CommandPanel } from './CommandPanel'
 import { deviceLabel } from './binding-summary'
 import { IrLibraryPicker } from './IrLibraryPicker'
-import { LearnSequence } from './LearnSequence'
+import { type LearnStep, LearnSequence } from './LearnSequence'
 import { withLibraryBindings, withLibraryDraft } from './ir-library-model'
 import {
   filterRoleRows,
@@ -242,9 +242,11 @@ function CommandsForm({ device, saved, initial, onKeep, onClose }: FormProps): R
   const [filter, setFilter] = useState<StatusFilter>('all')
   const [query, setQuery] = useState('')
   // The IR library takes the body over, for the role it was opened from.
-  const [libraryOpen, setLibraryOpen] = useState(false)
+  // The role the library was opened for (the sheet closes meanwhile): null = closed.
+  const [libraryRole, setLibraryRole] = useState<string | null>(null)
   // Learn in sequence takes the body over too, one missing key at a time.
-  const [sequenceOpen, setSequenceOpen] = useState(false)
+  // The keys the sequence walks, fixed when it opens: binding one must not reshuffle the list.
+  const [sequenceSteps, setSequenceSteps] = useState<readonly LearnStep[] | null>(null)
   const isPhone = useIsPhone()
   const [results, setResults] = useState<Readonly<Record<string, string>>>({})
   const described = useMediaPlayerCommandsDescribe({ deviceId: device.id })
@@ -304,20 +306,22 @@ function CommandsForm({ device, saved, initial, onKeep, onClose }: FormProps): R
   const bind = (role: string, action: RemoteBindingAction): void =>
     setConfig((prev) => setBinding(prev, role, action))
 
-  if (sequenceOpen && config.defaultTransmitterId !== null) {
+  const openLibrary = (): void => {
+    setLibraryRole((selected ?? rows[0])?.role ?? null)
+    setSelectedRole(null)
+  }
+  if (sequenceSteps !== null && config.defaultTransmitterId !== null) {
     return (
       <LearnSequence
-        steps={rows
-          .filter((row) => row.status === 'missing')
-          .map((row) => ({ role: row.role, label: labelOf(row) }))}
+        steps={sequenceSteps}
         transmitterId={config.defaultTransmitterId}
         onBind={(role, binding) => bind(role, binding.action)}
-        onBack={() => setSequenceOpen(false)}
+        onBack={() => setSequenceSteps(null)}
       />
     )
   }
-  if (libraryOpen && config.defaultTransmitterId !== null) {
-    const target = selected ?? rows[0]
+  if (libraryRole !== null && config.defaultTransmitterId !== null) {
+    const target = rows.find((r) => r.role === libraryRole) ?? rows[0]
     if (target !== undefined) {
       return (
         <IrLibraryPicker
@@ -332,13 +336,13 @@ function CommandsForm({ device, saved, initial, onKeep, onClose }: FormProps): R
           transmitterId={config.defaultTransmitterId}
           onUse={(match, remember) => {
             setConfig((prev) => withLibraryBindings(prev, [match], remember))
-            setLibraryOpen(false)
+            setLibraryRole(null)
           }}
           onBindAll={(draft, remember) => {
             setConfig((prev) => withLibraryDraft(prev, draft, remember))
-            setLibraryOpen(false)
+            setLibraryRole(null)
           }}
-          onBack={() => setLibraryOpen(false)}
+          onBack={() => setLibraryRole(null)}
         />
       )
     }
@@ -376,7 +380,7 @@ function CommandsForm({ device, saved, initial, onKeep, onClose }: FormProps): R
           testResult={results[selected.role] ?? null}
           onBind={(action) => bind(selected.role, action)}
           onUseBinding={(next) => bind(selected.role, next.action)}
-          onLibrary={() => setLibraryOpen(true)}
+          onLibrary={openLibrary}
           onClear={() => setConfig((prev) => clearBinding(prev, selected.role))}
           onTest={() => void doTest(selected.role)}
         />
@@ -397,7 +401,7 @@ function CommandsForm({ device, saved, initial, onKeep, onClose }: FormProps): R
             title={
               config.defaultTransmitterId === null ? t('remote.library.noTransmitter') : undefined
             }
-            onClick={() => setLibraryOpen(true)}
+            onClick={openLibrary}
             data-testid="commands-import-library"
           >
             <Library className="h-4 w-4" aria-hidden />
@@ -413,7 +417,14 @@ function CommandsForm({ device, saved, initial, onKeep, onClose }: FormProps): R
                   ? t('remote.commands.learnSequenceNone')
                   : undefined
             }
-            onClick={() => setSequenceOpen(true)}
+            onClick={() => {
+              setSequenceSteps(
+                rows
+                  .filter((row) => row.status === 'missing')
+                  .map((row) => ({ role: row.role, label: labelOf(row) })),
+              )
+              setSelectedRole(null)
+            }}
             data-testid="commands-learn-sequence"
           >
             <ListOrdered className="h-4 w-4" aria-hidden />
