@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- HomeKit Television: the power switch is offered from the player's resolved keys and the accessory is rebuilt when they change; inputs are apps and inputs, never channels
+- HomeKit Television: the power switch is offered from the player's resolved keys and the accessory is rebuilt, at most once a minute, when power becomes available; inputs are apps and inputs, never channels, so existing channel (TUNER) inputs are removed from the TV accessory on its next rebuild
 
 ## [0.1.12] - 2026-12-18
 

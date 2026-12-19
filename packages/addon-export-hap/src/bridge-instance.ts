@@ -23,6 +23,12 @@ export interface DeferredShapeRemoval {
   readonly due: boolean
 }
 
+/** The pacing of a device's forced rebuilds: when the last one ran and the one waiting, if any. */
+export interface ForcedRebuildGate {
+  readonly lastAt: number
+  readonly timer: ReturnType<typeof setTimeout> | null
+}
+
 export class BridgeInstance {
   /** The devices of this bridge that have a live accessory, by device id. */
   readonly exposed = new Map<string, Mapper>()
@@ -42,6 +48,8 @@ export class BridgeInstance {
    * Television whose resolved key set changed): the next reconcile of the device rebuilds it.
    */
   readonly forcedRebuilds = new Set<string>()
+  /** Pacing of the forced rebuilds per device id (`FORCED_REBUILD_MIN_INTERVAL_MS`). */
+  readonly forcedRebuildGates = new Map<string, ForcedRebuildGate>()
   /** Pending rebuild timers per device id: debounce, cleared on detach. */
   readonly pendingRebuildTimers = new Map<string, ReturnType<typeof setTimeout>>()
   /**

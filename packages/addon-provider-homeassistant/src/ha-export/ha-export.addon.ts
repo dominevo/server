@@ -1396,6 +1396,7 @@ export class HaExportAddon extends BaseAddon<Record<string, never>> {
          */
         const plan = buildDevicePlan(catalogDevice, {
           platforms: this.componentSupport.supportForAll(brokerIds),
+          log: this.ctx.logger,
         })
 
         exported.set(plan.deviceKey, {

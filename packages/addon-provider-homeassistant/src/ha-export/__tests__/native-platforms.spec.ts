@@ -10,6 +10,7 @@ import {
   ValveStatusSchema,
   WaterHeaterStatusSchema,
 } from '@dominevo/types'
+import type { IScopedLogger, LogExtras, LogTags } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { LEGACY_SUPPORT } from '../component-support.js'
 import { buildDerivedPlan, CAP_ENTITY_MAP } from '../entity-catalog.js'
@@ -398,6 +399,35 @@ describe('the two tables agree', () => {
     expect(build({ state: 'on', assumedFields: ['state'] })?.assumed_state).toBe(true)
     expect(build({ state: 'on', assumedFields: ['volumeLevel'] })?.assumed_state).toBeUndefined()
     expect(build({ state: 'on' })?.assumed_state).toBeUndefined()
+  })
+
+  it('names, tagged with the device, a sources list that does not parse', () => {
+    const mapping = CAP_ENTITY_MAP['media-player']
+    if (mapping === undefined) throw new Error('media-player has no entity mapping')
+    const warns: { msg: string; tags: LogTags; meta: LogExtras['meta'] }[] = []
+    const scoped = (tags: LogTags): IScopedLogger => ({
+      debug: () => {},
+      info: () => {},
+      error: () => {},
+      warn: (msg, extras) => {
+        warns.push({ msg, tags, meta: extras?.meta })
+      },
+      child: () => scoped(tags),
+      withTags: (more) => scoped({ ...tags, ...more }),
+    })
+    const plan = buildNativeComponent({
+      deviceKey: 'dominevo-tv1',
+      deviceId: 812,
+      capName: 'media-player',
+      label: 'TV',
+      slice: { state: 'on', sources: [{ nope: true }] },
+      mapping,
+      log: scoped({}),
+    })
+    expect(plan?.component.controls?.['source']?.options).toBeUndefined()
+    expect(warns).toHaveLength(1)
+    expect(warns[0]?.tags).toEqual({ deviceId: 812 })
+    expect(warns[0]?.msg).toContain('sources do not parse')
   })
 
   it('offers a media player the sources through mediaInputs (no channels) and the power and step controls its features raise', () => {

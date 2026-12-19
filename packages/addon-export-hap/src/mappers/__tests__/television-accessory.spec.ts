@@ -6,7 +6,7 @@
  */
 import type { AddonContext, DeviceProxy, LogExtras, LogTags } from '@dominevo/types'
 import { Categories, Characteristic, Perms, Service } from '@homebridge/hap-nodejs'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { boundaryFake } from '../../__tests__/boundary-fake.js'
 import { createHapDecodeMemos } from '../builders/stream-hwaccel-memo.js'
@@ -79,6 +79,7 @@ function setup(world: World = {}) {
   const calls: { method: string; args: unknown }[] = []
   const saved: TelevisionSettings[] = []
   const rebuilds: string[] = []
+  const listKeysCalls = { count: 0 }
   let keys: readonly string[] = world.keys ?? []
   const pushes: ((value: unknown) => void)[] = []
   let statusFails = false
@@ -119,7 +120,10 @@ function setup(world: World = {}) {
         if (statusFails) throw new Error('no status yet')
         return world.status ?? statusOf()
       },
-      listKeys: async () => keys,
+      listKeys: async () => {
+        listKeysCalls.count += 1
+        return keys
+      },
       sendKey: async (args: unknown) => {
         calls.push({ method: 'sendKey', args })
         return world.refuseKeys === true
@@ -150,6 +154,7 @@ function setup(world: World = {}) {
     calls,
     saved,
     rebuilds,
+    listKeysCalls,
     setKeys: (next: readonly string[]) => {
       keys = next
     },
@@ -183,7 +188,19 @@ function setup(world: World = {}) {
 const tvOf = (accessory: { services: readonly Service[] }) =>
   accessory.services.find((s) => s.UUID === Service.Television.UUID)
 
+const KEY_RECHECK_MS = 60_000
+const afterRecheckWindow = (): void => {
+  vi.setSystemTime(Date.now() + KEY_RECHECK_MS + 1)
+}
+
 describe('the television mapper', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('routes every media player to the television kind, standalone and stable', async () => {
     expect(pickMapperKind('media-player')).toBe('television')
     const uuid = accessoryUuidFor('television', DEVICE_ID)
@@ -326,18 +343,56 @@ describe('the television mapper', () => {
     expect(world.rebuilds).toEqual([])
   })
 
-  it('asks for a rebuild once when the resolved key set changes', async () => {
+  it('asks for a rebuild once when the resolved key set gains a power key', async () => {
     const world = setup({ keys: ['up'] })
     await world.build()
+    afterRecheckWindow()
     world.push(statusOf())
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(world.rebuilds).toEqual([])
     world.setKeys(['up', 'power'])
+    afterRecheckWindow()
     world.push(statusOf())
     await new Promise((resolve) => setTimeout(resolve, 0))
+    afterRecheckWindow()
     world.push(statusOf())
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(world.rebuilds).toEqual(['the resolved key set changed'])
+  })
+
+  it('keys that move outside the power ones never rebuild', async () => {
+    const world = setup({ keys: ['up'] })
+    await world.build()
+    world.setKeys(['up', 'menu', 'home'])
+    afterRecheckWindow()
+    world.push(statusOf())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(world.rebuilds).toEqual([])
+  })
+
+  it('reads the key list at most once per interval, however many statuses arrive', async () => {
+    const world = setup({ keys: ['up'] })
+    await world.build()
+    const atBuild = world.listKeysCalls.count
+    for (let i = 0; i < 5; i += 1) world.push(statusOf())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(world.listKeysCalls.count).toBe(atBuild)
+    afterRecheckWindow()
+    for (let i = 0; i < 5; i += 1) world.push(statusOf())
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(world.listKeysCalls.count).toBe(atBuild + 1)
+  })
+
+  it('an offered power switch survives the state flapping between reported and assumed', async () => {
+    const world = setup({ features: ['media-player-power'] })
+    const { accessory } = await world.build()
+    const active = tvOf(accessory)?.getCharacteristic(Characteristic.Active)
+    expect(active?.props.perms).toContain(Perms.PAIRED_WRITE)
+    for (let i = 0; i < 3; i += 1) {
+      world.push(statusOf({ stateSource: 'assumed', assumedFields: ['state'] }))
+      world.push(statusOf())
+    }
+    expect(world.rebuilds).toEqual([])
   })
 
   it('without a power control the television never claims ON before a state arrives', async () => {

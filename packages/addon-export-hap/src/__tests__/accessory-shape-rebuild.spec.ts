@@ -20,7 +20,11 @@ import type { z } from 'zod'
 import { BridgeHost } from '../bridge-host.js'
 import { BridgeInstance } from '../bridge-instance.js'
 import type { ExposedConfigEntry } from '../hap-export-records.js'
-import { ExportHapAddon, type ExportSyncStateSchema } from '../hap-export.addon.js'
+import {
+  ExportHapAddon,
+  FORCED_REBUILD_MIN_INTERVAL_MS,
+  type ExportSyncStateSchema,
+} from '../hap-export.addon.js'
 import { HAP_DEFAULT_INSTANCE_ID } from '../hap-instance-kinds.js'
 import { accessoryUuidFor } from '../mappers/kind.js'
 import type { DeviceMapper } from '../mappers/types.js'
@@ -221,6 +225,11 @@ class TestAddon extends ExportHapAddon {
       data,
     }
     this.handlers.get(category)?.(event)
+  }
+
+  /** What a builder's `requestRebuild` does: ask for a rebuild although the shape key held. */
+  forceRebuild(reason: string): void {
+    this.requestForcedRebuild(this.inst, String(CAM), reason)
   }
 
   /** The key an earlier boot persisted for this device. */
@@ -569,5 +578,40 @@ describe('accessory shape — a removal is confirmed by a second read', () => {
 
     expect(addon.builds).toHaveLength(1)
     expect(addon.inst.deferredRemovals.size).toBe(0)
+  })
+})
+
+describe('accessory shape — a builder-forced rebuild is paced', () => {
+  const settleReconcile = async (): Promise<void> => {
+    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(0)
+  }
+
+  it('rebuilds an accessory whose shape key did not move', async () => {
+    await addon.boot()
+    addon.forceRebuild('the resolved key set changed')
+    await settleReconcile()
+    expect(addon.builds).toHaveLength(2)
+    expect(addon.liveBuilds).toBe(1)
+  })
+
+  it('a second request inside the interval is coalesced into one later rebuild', async () => {
+    await addon.boot()
+    addon.forceRebuild('first')
+    await settleReconcile()
+    expect(addon.builds).toHaveLength(2)
+    addon.forceRebuild('second')
+    addon.forceRebuild('third')
+    await settleReconcile()
+    expect(addon.builds).toHaveLength(2)
+    await vi.advanceTimersByTimeAsync(FORCED_REBUILD_MIN_INTERVAL_MS)
+    await settleReconcile()
+    expect(addon.builds).toHaveLength(3)
+    await vi.advanceTimersByTimeAsync(FORCED_REBUILD_MIN_INTERVAL_MS * 2)
+    await settleReconcile()
+    expect(addon.builds).toHaveLength(3)
+    const tagged = addon.infos.filter((line) => line.msg.includes('accessory rebuild'))
+    expect(tagged.length).toBeGreaterThanOrEqual(4)
+    for (const line of tagged) expect(line.tags).toEqual({ deviceId: CAM })
   })
 })

@@ -240,6 +240,13 @@ export function describeHksvCamera(
 /** What ships, and what an unset global resolves to. */
 export const DEFAULT_CLIP_RETENTION_DAYS = 14
 
+/**
+ * The least time between two forced rebuilds of one accessory (a builder asked for one although
+ * its shape key did not move). A rebuild makes a controller see the accessory vanish and come
+ * back, so a builder that keeps asking is paced, never obeyed on every request.
+ */
+export const FORCED_REBUILD_MIN_INTERVAL_MS = 60_000
+
 /** The rails on the retention itself. Zero would silently disable the tee. */
 const MIN_CLIP_RETENTION_DAYS = 1
 const MAX_CLIP_RETENTION_DAYS = 365
@@ -937,6 +944,10 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     this.bridges.delete(id)
     for (const timer of inst.pendingRebuildTimers.values()) clearTimeout(timer)
     inst.pendingRebuildTimers.clear()
+    for (const gate of inst.forcedRebuildGates.values()) {
+      if (gate.timer !== null) clearTimeout(gate.timer)
+    }
+    inst.forcedRebuildGates.clear()
     for (const deferred of inst.deferredRemovals.values()) clearTimeout(deferred.timer)
     inst.deferredRemovals.clear()
     await inst.actionExports?.dispose()
@@ -2095,7 +2106,34 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
    * changed offers other controls, and a controller only sees that on a rebuilt accessory.
    * Serialised with the reconcile, like any shape change.
    */
-  private requestForcedRebuild(inst: BridgeInstance, deviceId: string, reason: string): void {
+  protected requestForcedRebuild(inst: BridgeInstance, deviceId: string, reason: string): void {
+    const log = this.ctx.logger.withTags({ deviceId: Number.parseInt(deviceId, 10) })
+    const gate = inst.forcedRebuildGates.get(deviceId)
+    const now = Date.now()
+    if (gate?.timer != null) {
+      log.info('export-hap: accessory rebuild coalesced into the one already waiting', {
+        meta: { reason },
+      })
+      return
+    }
+    const waitMs = gate === undefined ? 0 : gate.lastAt + FORCED_REBUILD_MIN_INTERVAL_MS - now
+    if (waitMs > 0) {
+      log.info('export-hap: accessory rebuild deferred to the end of its minimum interval', {
+        meta: { reason, waitMs },
+      })
+      const timer = setTimeout(() => {
+        inst.forcedRebuildGates.set(deviceId, { lastAt: Date.now(), timer: null })
+        this.startForcedRebuild(inst, deviceId, reason)
+      }, waitMs)
+      if (typeof timer.unref === 'function') timer.unref()
+      inst.forcedRebuildGates.set(deviceId, { lastAt: gate?.lastAt ?? now, timer })
+      return
+    }
+    inst.forcedRebuildGates.set(deviceId, { lastAt: now, timer: null })
+    this.startForcedRebuild(inst, deviceId, reason)
+  }
+
+  private startForcedRebuild(inst: BridgeInstance, deviceId: string, reason: string): void {
     this.ctx.logger
       .withTags({ deviceId: Number.parseInt(deviceId, 10) })
       .info('export-hap: accessory rebuild requested by its builder', { meta: { reason } })

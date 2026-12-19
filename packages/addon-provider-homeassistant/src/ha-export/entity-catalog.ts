@@ -31,6 +31,7 @@ import {
   FanDirectionSchema,
   HvacModeSchema,
   MediaPlayerRepeatSchema,
+  type IScopedLogger,
   type ReadingQuantity,
   type WebrtcStreamTarget,
   baseUnitOf,
@@ -2951,6 +2952,8 @@ export const CAPS_NOT_EXPORTED: readonly UnexportedCap[] = [
  */
 export interface DevicePlanOptions {
   readonly platforms: PlatformSupport
+  /** Reports what a native control could not read from its slice. */
+  readonly log?: IScopedLogger
 }
 
 export const UNNEGOTIATED_PLAN_OPTIONS: DevicePlanOptions = {
@@ -3072,6 +3075,7 @@ export function buildDerivedPlan(
             features: device.features,
             slice: device.capSlices?.[cap],
             mapping,
+            ...(options.log === undefined ? {} : { log: options.log }),
           })
     if (plan === null) {
       specs.push(

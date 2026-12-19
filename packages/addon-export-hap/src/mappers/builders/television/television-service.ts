@@ -66,6 +66,10 @@ const POWER_KEYS: ReadonlySet<string> = new Set(['power', 'power_on', 'power_off
 const isPowerKey = (key: string): boolean => POWER_KEYS.has(key)
 /** The resolved key set as one comparable value: order does not matter. */
 const keySignature = (keys: readonly string[]): string => [...keys].sort().join('|')
+/** The part of the key set that decides the power offer: other keys never rebuild the accessory. */
+const powerKeySignature = (keys: readonly string[]): string => keySignature(keys.filter(isPowerKey))
+/** The least time between two `listKeys` reads made to watch the key set of one television. */
+const KEY_RECHECK_MIN_MS = 60_000
 
 function errMsg(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
@@ -248,7 +252,8 @@ export async function buildTelevision(
       ? [Perms.PAIRED_READ, Perms.PAIRED_WRITE, Perms.NOTIFY]
       : [Perms.PAIRED_READ, Perms.NOTIFY],
   })
-  const keysAtBuildSignature = keySignature(keysAtBuild)
+  const keysAtBuildSignature = powerKeySignature(keysAtBuild)
+  let keysCheckedAt = Date.now()
   let rebuildAsked = false
   const askRebuild = (reason: string): void => {
     if (rebuildAsked) return
@@ -261,10 +266,16 @@ export async function buildTelevision(
   let keysCheck: Promise<void> | null = null
   /** The resolved key set the accessory was built from still is the player's, or it is rebuilt. */
   const checkKeys = (): void => {
-    if (rebuildAsked || keysCheck !== null) return
+    // Power already offered stays offered: a key set that stops carrying power never rebuilds.
+    if (rebuildAsked || keysCheck !== null || powerOfferedAtBuild) return
+    const now = Date.now()
+    if (now - keysCheckedAt < KEY_RECHECK_MIN_MS) return
+    keysCheckedAt = now
     keysCheck = listKeys()
       .then((keys) => {
-        if (keySignature(keys) !== keysAtBuildSignature) askRebuild('the resolved key set changed')
+        if (powerKeySignature(keys) !== keysAtBuildSignature) {
+          askRebuild('the resolved key set changed')
+        }
       })
       .finally(() => {
         keysCheck = null
@@ -396,7 +407,9 @@ export async function buildTelevision(
   const apply = (next: MediaPlayerStatus): void => {
     status = next
     syncInputs(next)
-    if (powerIsReading() !== powerOfferedAtBuild) askRebuild('the power state changed its reading')
+    // Only the edge "not offered at build -> offerable now" rebuilds: a player that flips between
+    // assumed and reported keeps the offered switch, and a controller never sees it vanish.
+    if (!powerOfferedAtBuild && powerIsReading()) askRebuild('the power state changed its reading')
     // What the Home app SHOWS follows any state the player answers, assumed included (the remote's
     // power truth); only the power SWITCH is gated on a real reading (`powerOfferedAtBuild`).
     if (OFF_STATES.has(next.state)) {

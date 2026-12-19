@@ -47,7 +47,12 @@
  *    it is simply not absorbed.
  */
 
-import { DeviceFeature, MediaSourceInfoSchema, mediaInputs } from '@dominevo/types'
+import {
+  DeviceFeature,
+  MediaSourceInfoSchema,
+  mediaInputs,
+  type IScopedLogger,
+} from '@dominevo/types'
 import { z } from 'zod'
 
 import { assumedFieldsOf } from './assumed-fields.js'
@@ -448,6 +453,8 @@ export interface NativeBuildInput {
   readonly slice: Readonly<Record<string, unknown>> | undefined
   /** The capability's row in `CAP_ENTITY_MAP`. */
   readonly mapping: NativeSourceMapping
+  /** Where a slice that does not parse is reported; absent in a pure projection. */
+  readonly log?: IScopedLogger
 }
 
 export interface NativeComponentPlan {
@@ -461,11 +468,21 @@ export function nativePlatformFor(capName: string): HaPlatform | null {
   return NATIVE_CAP_PLATFORMS[capName]?.platform ?? null
 }
 
-function readStringArray(slice: Readonly<Record<string, unknown>> | undefined, field: string) {
+function readStringArray(
+  slice: Readonly<Record<string, unknown>> | undefined,
+  field: string,
+  report?: { readonly log: IScopedLogger; readonly deviceId: number; readonly capName: string },
+) {
   // The player's sources are typed entries, read through the shared `mediaInputs` (no channels).
   if (field === 'sources') {
     const parsed = z.array(MediaSourceInfoSchema).safeParse(slice?.[field])
-    if (!parsed.success) return undefined
+    if (!parsed.success) {
+      report?.log.withTags({ deviceId: report.deviceId }).warn(
+        'ha-export: the player sources do not parse, so no input list is announced',
+        { meta: { capName: report.capName, field, issues: parsed.error.issues.length } },
+      )
+      return undefined
+    }
     const names = mediaInputs({ sources: parsed.data }).map((source) => source.name)
     return names.length > 0 ? names : undefined
   }
@@ -533,7 +550,13 @@ function resolveBinding(
   const options =
     binding.optionsField === undefined
       ? undefined
-      : readStringArray(input.slice, binding.optionsField)
+      : readStringArray(
+          input.slice,
+          binding.optionsField,
+          input.log === undefined
+            ? undefined
+            : { log: input.log, deviceId: input.deviceId, capName: input.capName },
+        )
   /**
    * The DEVICE's own bounds win over the static ones. A heat-pump water
    * heater that reports `maxTemp: 60` must not offer 90, and a static
