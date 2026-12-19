@@ -134,6 +134,13 @@ interface Opts {
   readonly lockState?: string
   readonly callRefusal?: 'stale' | 'invalid-value' | 'unavailable'
   readonly commandThrows?: boolean
+  /** The device accepts a command and still shows its old state (a read in the same ms). */
+  readonly commandIgnored?: boolean
+  /** The lock starts unlocked, the switch starts on. */
+  readonly startUnlocked?: boolean
+  readonly startOn?: boolean
+  /** What the read model says of a SWITCH tile, over the fake's own state and primary. */
+  readonly switchTile?: Partial<DeviceTile>
   readonly tileAt?: number
   /** A container with two children, and one with none, in the device list. */
   readonly containers?: boolean
@@ -154,13 +161,17 @@ function world(opts: Opts = {}) {
     scopes: undefined as UserScope[] | undefined,
     actionName: 'Lights',
     stamp: 5,
+    locked: opts.startUnlocked !== true,
+    on: opts.startOn === true,
     /** The status each device answers per cap; absent = the cap answered nothing (`null`). */
     status: {} as Record<number, Record<string, unknown>>,
     statusThrows: false,
     roleDefaults: {} as Record<string, { unit?: string; precision?: number }>,
   }
   let clock = 1000
-  const logs: { message: string; tags: unknown }[] = []
+  const primaryIdOf = (deviceId: number): 'lock' | 'unlock' | 'turnOn' | 'turnOff' =>
+    deviceId === LOCK ? (state.locked ? 'unlock' : 'lock') : state.on ? 'turnOff' : 'turnOn'
+  const logs: { message: string; tags: unknown; meta?: unknown }[] = []
   const infos: Record<number, ShownDeviceInfo> = {
     [LOCK]: { features: [], disabled: false, type: 'lock' },
     [SWITCH]: { features: [], disabled: false, type: 'switch' },
@@ -504,7 +515,7 @@ function world(opts: Opts = {}) {
           ...(item.ref.kind === 'device' && canActuate !== false
             ? {
                 primary: {
-                  id: item.deviceId === LOCK ? 'unlock' : 'turnOn',
+                  id: primaryIdOf(item.deviceId),
                   label: { key: 'k', params: {}, text: 't' },
                   confirm: null,
                   needsInput: false,
@@ -513,11 +524,14 @@ function world(opts: Opts = {}) {
                 secondary: [{ type: 'level' as const, value: 50, step: 10 }],
               }
             : { primaryGated: item.ref.kind === 'device' }),
+          ...(item.deviceId === SWITCH && item.ref.kind === 'device'
+            ? { state: state.on ? 'on' : 'off', ...opts.switchTile }
+            : {}),
           ...(item.deviceId === LOCK
             ? {
                 kind: 'lock',
                 role: 'lock',
-                state: opts.lockState ?? 'locked',
+                state: opts.lockState ?? (state.locked ? 'locked' : 'unlocked'),
                 guarded: true,
               }
             : {}),
@@ -567,6 +581,8 @@ function world(opts: Opts = {}) {
     resolveTileCall: async ({ deviceId, action }): Promise<TileCallResolution> => {
       if (opts.callRefusal !== undefined) return { status: 'refused', reason: opts.callRefusal }
       const lock = deviceId === LOCK
+      // The real hero offers one primary: any other action is stale.
+      if (action !== primaryIdOf(deviceId)) return { status: 'refused', reason: 'stale' }
       return {
         status: 'ok',
         call: lock
@@ -581,8 +597,8 @@ function world(opts: Opts = {}) {
       }
     },
   }
-  const record = (message: string, ctx?: { tags?: unknown }): void => {
-    logs.push({ message, tags: ctx?.tags })
+  const record = (message: string, ctx?: { tags?: unknown; meta?: unknown }): void => {
+    logs.push({ message, tags: ctx?.tags, meta: ctx?.meta })
   }
   const logger: IScopedLogger = {
     debug: () => undefined,
@@ -598,11 +614,18 @@ function world(opts: Opts = {}) {
     heroLayout: () => hero,
     deviceList: () => deviceList,
     deviceProvider: (cap) => ({
-      lock: async (input: unknown) => void ran.push({ cap, method: 'lock', input }),
-      unlock: async (input: unknown) => void ran.push({ cap, method: 'unlock', input }),
+      lock: async (input: unknown) => {
+        ran.push({ cap, method: 'lock', input })
+        if (opts.commandIgnored !== true) state.locked = true
+      },
+      unlock: async (input: unknown) => {
+        ran.push({ cap, method: 'unlock', input })
+        if (opts.commandIgnored !== true) state.locked = false
+      },
       toggle: async (input: unknown) => {
         if (opts.commandThrows === true) throw new Error('offline')
         ran.push({ cap, method: 'toggle', input })
+        if (opts.commandIgnored !== true) state.on = true
       },
     }),
     subject: async () =>
@@ -1086,6 +1109,108 @@ describe('run a device tile', () => {
       status: 'ok',
       pending: true,
     })
+  })
+
+  it('a command whose read still shows the old state is pending', async () => {
+    const { provider, ran } = world({ commandIgnored: true })
+    expect(await provider.run({ ...lockRun, caller: CALLER })).toMatchObject({
+      status: 'ok',
+      pending: true,
+    })
+    expect(ran).toHaveLength(1)
+  })
+
+  it('a command whose read shows the commanded state is not pending', async () => {
+    const { provider } = world()
+    expect(await provider.run({ ...lockRun, caller: CALLER })).toMatchObject({
+      status: 'ok',
+      pending: false,
+    })
+  })
+
+  it('the ran-a-command line carries the state the tile showed', async () => {
+    const { provider, logs } = world({ commandIgnored: true })
+    await provider.run({ ...lockRun, caller: CALLER })
+    const line = logs.find((l) => l.message === 'device tile ran a device command')
+    expect(line).toBeDefined()
+    expect(line?.meta).toMatchObject({ state: 'locked', pending: true })
+  })
+
+  it('an action already satisfied is an ok no-op with the fresh tile, logged', async () => {
+    const { provider, ran, logs } = world({ startOn: true })
+    const r = await provider.run({
+      deviceId: CAMERA,
+      ref: { kind: 'device', deviceId: SWITCH },
+      action: 'turnOn',
+      caller: CALLER,
+    })
+    expect(r).toMatchObject({
+      status: 'ok',
+      pending: false,
+      tile: { primary: { id: 'turnOff' } },
+    })
+    expect(ran).toEqual([])
+    expect(
+      logs.some(
+        (l) =>
+          /already satisfied/.test(l.message) &&
+          JSON.stringify(l.tags) === JSON.stringify({ deviceId: SWITCH }),
+      ),
+    ).toBe(true)
+  })
+
+  it.each([
+    ['a partial cover asked to open', 'open', 'close', 'partial'],
+    ['a jammed lock asked to lock', 'lock', 'unlock', 'jammed'],
+    ['an offline device asked to turn off', 'turnOff', 'turnOn', 'offline'],
+    ['an unknown device asked to turn on', 'turnOn', 'turnOff', 'unknown'],
+  ] as const)('%s is stale: the opposite primary alone is not the commanded state', async (_n, action, primary, tileState) => {
+    const { provider, ran } = world({
+      startOn: action === 'turnOn',
+      switchTile: {
+        state: tileState,
+        primary: {
+          id: primary,
+          label: { key: 'k', params: {}, text: 't' },
+          confirm: null,
+          needsInput: false,
+          local: false,
+        },
+      },
+    })
+    expect(
+      await provider.run({
+        deviceId: SWITCH,
+        ref: { kind: 'device', deviceId: SWITCH },
+        action,
+        caller: CALLER,
+      }),
+    ).toEqual({ status: 'refused', reason: 'stale' })
+    expect(ran).toEqual([])
+  })
+
+  it('a lock already locked answers lock as an ok no-op', async () => {
+    const { provider, ran } = world()
+    const r = await provider.run({
+      ...lockRun,
+      action: 'lock',
+      caller: CALLER,
+    })
+    expect(r).toMatchObject({ status: 'ok', pending: false })
+    expect(ran).toEqual([])
+  })
+
+  it('an action that conflicts with the tile (not the opposite of its primary) stays stale', async () => {
+    const { provider, ran } = world()
+    expect(
+      await provider.run({
+        deviceId: SWITCH,
+        ref: { kind: 'device', deviceId: SWITCH },
+        action: 'lock',
+        caller: CALLER,
+      }),
+    ).toEqual({ status: 'refused', reason: 'stale' })
+    expect(ran).toEqual([])
   })
 
   it('a device not linked to the camera is not-linked and nothing runs', async () => {

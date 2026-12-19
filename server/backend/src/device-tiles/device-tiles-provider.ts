@@ -141,6 +141,33 @@ export interface DeviceTilesDeps extends LinkedSetDeps {
   readonly deviceList: () => DeviceListPort | null
 }
 
+/**
+ * The two-state tile actions and the primary the tile offers once the device is in the
+ * commanded state: `turnOn` on a device that is on finds `turnOff` as the primary.
+ */
+const TWO_STATE_OPPOSITE: Readonly<Record<string, string>> = {
+  turnOn: 'turnOff',
+  turnOff: 'turnOn',
+  lock: 'unlock',
+  unlock: 'lock',
+  open: 'close',
+  close: 'open',
+}
+
+/**
+ * The tile states that ARE the commanded state, per action. The opposite primary alone is not
+ * enough (a `partial` cover offers `close`, yet is not open). A heater or climate that is
+ * powered but idle counts as on: its primary is `turnOff`, so the power IS on.
+ */
+const SATISFIED_STATES: Readonly<Record<string, readonly string[]>> = {
+  turnOn: ['on', 'heating', 'heat', 'cool', 'idle'],
+  turnOff: ['off'],
+  lock: ['locked'],
+  unlock: ['unlocked'],
+  open: ['open'],
+  close: ['closed'],
+}
+
 /** What the caller is told when a list cannot be built; the cause is in the log. */
 const UNAVAILABLE = 'device tiles are unavailable'
 
@@ -592,11 +619,16 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     return { status: 'refused', reason }
   }
 
-  /** The settled tile of what was just run; `null` when it could not be read again. */
+  /**
+   * The settled tile of what was just run; `null` when it could not be read again. A two-state
+   * action (`commanded`) is pending until the tile no longer offers it as its primary: the read
+   * can land in the same ms as the run and still show the old state, and the client re-reads.
+   */
   const settled = async (
     request: TileRequest,
     locale: Locale | undefined,
     subject: LinkedSubject | null,
+    commanded?: string,
   ): Promise<TileRunResult> => {
     let tile: DeviceTile | null = null
     try {
@@ -606,7 +638,49 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         error: errorText(err),
       })
     }
-    return { status: 'ok', tile, pending: tile?.state === 'moving' }
+    const unchanged =
+      commanded !== undefined && TWO_STATE_OPPOSITE[commanded] !== undefined
+        ? tile?.primary?.id === commanded
+        : false
+    return {
+      status: 'ok',
+      tile,
+      pending: tile?.state === 'moving' || unchanged,
+    }
+  }
+
+  /**
+   * A two-state action the tile no longer offers because the device is ALREADY in the commanded
+   * state (the tile's primary is the opposite action): answered ok, nothing run. Any other
+   * action the tile does not offer stays `stale`.
+   */
+  const alreadySatisfied = async (
+    request: TileRequest,
+    locale: Locale | undefined,
+    subject: LinkedSubject | null,
+    action: string,
+  ): Promise<TileRunResult | null> => {
+    const opposite = TWO_STATE_OPPOSITE[action]
+    if (opposite === undefined) return null
+    let tile: DeviceTile | null = null
+    try {
+      tile = (await tilesOf([request], locale, subject))[0] ?? null
+    } catch (err) {
+      log('warn', request.deviceId, 'the tile could not be read to judge a stale action', {
+        error: errorText(err),
+      })
+      return null
+    }
+    if (tile === null || tile.primary?.id !== opposite) return null
+    if (!(SATISFIED_STATES[action] ?? []).includes(tile.state)) return null
+    // Trusts the hero read model: a lock unlocked by hand while the cache says locked answers
+    // ok here, and the client re-reads the same model anyway.
+    log('info', request.deviceId, 'device tile action already satisfied — nothing run', {
+      targetDeviceId: request.deviceId,
+      action,
+      state: tile.state,
+    })
+    return { status: 'ok', tile, pending: false }
   }
 
   const runAction = async (
@@ -746,6 +820,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     input: RunCommon,
     what: string,
     resolve: () => Promise<Awaited<ReturnType<HeroTilesPort['resolveTileCall']>>>,
+    tileAction?: string,
   ): Promise<TileRunResult> => {
     const { caller } = input
     const target = await targetOf(authority, targetId, caller)
@@ -776,6 +851,20 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       })
     }
     if (resolved.status === 'refused') {
+      if (resolved.reason === 'stale' && tileAction !== undefined) {
+        const noop = await alreadySatisfied(
+          {
+            deviceId: targetId,
+            ref: { kind: 'device', deviceId: targetId },
+            authority,
+            ...(target.iconOverride === undefined ? {} : { iconOverride: target.iconOverride }),
+          },
+          input.locale,
+          subject,
+          tileAction,
+        )
+        if (noop !== null) return noop
+      }
       return refuse(authority, resolved.reason, 'the tile does not take this', {
         targetDeviceId: targetId,
         action: what,
@@ -826,22 +915,27 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         error: ran.error,
       })
     }
-    log('info', authority, 'device tile ran a device command', {
-      targetDeviceId: targetId,
-      action: what,
-      userId: caller.userId,
-    })
-    const ref: TileRef = { kind: 'device', deviceId: targetId }
-    return settled(
+    const result = await settled(
       {
         deviceId: targetId,
-        ref,
+        ref: { kind: 'device', deviceId: targetId },
         authority,
         ...(target.iconOverride === undefined ? {} : { iconOverride: target.iconOverride }),
       },
       input.locale,
       subject,
+      tileAction,
     )
+    // The state the tile showed right after the run: tells a command the device ignored from a
+    // tile the client failed to repaint (planning#1389).
+    log('info', authority, 'device tile ran a device command', {
+      targetDeviceId: targetId,
+      action: what,
+      userId: caller.userId,
+      state: result.status === 'ok' ? (result.tile?.state ?? null) : null,
+      pending: result.status === 'ok' ? result.pending : null,
+    })
+    return result
   }
 
   const runDevice = (
@@ -849,13 +943,19 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     targetId: number,
     input: RunInput,
   ): Promise<TileRunResult> =>
-    runResolved(authority, targetId, input, input.action, () =>
-      hero().resolveTileCall({
-        deviceId: targetId,
-        action: input.action,
-        ...(input.value === undefined ? {} : { value: input.value }),
-        locale: input.locale ?? DEFAULT_LOCALE,
-      }),
+    runResolved(
+      authority,
+      targetId,
+      input,
+      input.action,
+      () =>
+        hero().resolveTileCall({
+          deviceId: targetId,
+          action: input.action,
+          ...(input.value === undefined ? {} : { value: input.value }),
+          locale: input.locale ?? DEFAULT_LOCALE,
+        }),
+      input.action,
     )
 
   const runControl: IDeviceTilesProvider['runControl'] = async (input) =>

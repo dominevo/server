@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A watch or phone tile tap on a device that is already in the commanded state now answers ok instead of a stale refusal, and a command whose tile still shows the old state is reported pending.
+
 ## [0.1.186] - 2026-12-19
 
 ### Changed
