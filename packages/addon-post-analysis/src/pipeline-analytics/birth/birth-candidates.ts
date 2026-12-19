@@ -13,9 +13,6 @@ import type { ConfirmationGateSettings } from '../confirmation-gate-settings.js'
 import { sessionDetectorOf } from '../confirmation-session-detector.js'
 import type { FrameState } from '../frame/frame-state.js'
 import type { FrameProcessorResult } from '../pipeline/frame-processor.js'
-import { classifyTrackAppearance } from '../pipeline/track-appearance.js'
-import type { TrackResidentState } from '../pipeline/track-resident-state.js'
-import type { EventMediaDispatcher } from '../services/event-media-dispatcher.js'
 import type { BirthGate } from './birth-gate.js'
 import type {
   BirthCandidatesDeps,
@@ -35,14 +32,6 @@ export class BirthCandidates {
     return this.deps.frameState
   }
 
-  private get residents(): TrackResidentState {
-    return this.deps.residents
-  }
-
-  private get eventMediaDispatcher(): EventMediaDispatcher | null {
-    return this.deps.eventMediaDispatcher()
-  }
-
   private get birthGate(): BirthGate {
     return this.deps.birthGate()
   }
@@ -55,30 +44,12 @@ export class BirthCandidates {
 
   /** The fresh ids that are births, and the gate's run over them. */
   async collectAndConfirm(input: BirthRoundInput): Promise<BirthRound> {
-    const {
-      deviceId,
-      source,
-      key,
-      log,
-      frame,
-      frameHandle,
-      result,
-      prevIds,
-      currentTrackIds,
-      positionsCountById,
-    } = input
-    // Pre-pass: classify every fresh id as a true BIRTH vs a RESURRECTION — a
-    // root id dropping out of the active set and reappearing. Tracker v2 never
-    // resurrects an id across a gap in the sense the old tracker did (L2 links
-    // pieces instead); what still produces this shape is a fusion: the
-    // survivor id IS the root id, reused across however many pieces fuse into
-    // it, so the same store-level trackId can go quiet for a frame (its live
-    // piece coasted out or ended) and reappear once a LATER piece is fused
-    // into that same survivor. A resurrected track is already known to the
-    // TrackStore (>1 recorded position), so the once-per-track start work —
-    // firstFrame media, `start` lifecycle, snapshot-clock seed, update-gate
-    // memory — must NOT run again; doing so appended duplicate firstFrames and
-    // re-emitted `start`. The gate continues from its existing reference.
+    const { deviceId, source, key, frame, frameHandle, result, prevIds, currentTrackIds } = input
+    // Pre-pass: every fresh id that was never judged is a birth candidate —
+    // including one the tracker lost and re-saw (a fusion reuses the survivor
+    // id, so the same id can go quiet for a frame and come back). A id that
+    // HAS started is a continuing track and is skipped below; a rejected one
+    // stays rejected.
     // Births are COLLECTED here (in currentTrackIds iteration order) so the
     // optional confirmation gate can run one concurrent re-detection pass
     // before any `start` is emitted.
@@ -87,14 +58,9 @@ export class BirthCandidates {
       if (prevIds.has(id)) continue
       const t = result.tracked.find((x) => x.trackId === id)
       if (!t) continue
-      const appearance = classifyTrackAppearance({
-        inPrevActive: false,
-        positionsCount: positionsCountById.get(id) ?? 1,
-      })
-      // ALREADY BORN. `classifyTrackAppearance` cannot see this on its own:
-      // `inPrevActive` is read from a map several in-flight frames write at
-      // their END, and `positionsCount` stays 1 for as long as the track
-      // COASTS (a coasted upsert appends no position) — which is precisely the
+      // ALREADY BORN. `prevIds` is read from a map several in-flight frames
+      // write at their END, and the position count stays 1 for as long as the
+      // track COASTS (a coasted upsert appends no position) — which is precisely the
       // state of a subject the full-frame pass is too coarse to see. So the
       // id would be offered to the gate a second time and judged on a stale
       // box. It is not: this is a continuing track (D377).
@@ -102,45 +68,11 @@ export class BirthCandidates {
       // ALREADY JUDGED. The first birth verdict wins in both directions: a
       // rejected id is never offered to the gate again.
       if (this.frameState.suppressedBirths.isRejected(key, id)) continue
-      if (appearance === 'resurrection') {
-        log.info('track resumed', {
-          tags: { deviceId },
-          meta: {
-            trackId: id,
-            className: t.className,
-            source,
-            resurrected: true,
-          },
-        })
-        // A resurrected id skips the fresh-birth seed below, but the media
-        // bookkeeping clocks (the rolling-lastFrame clock, the in-flight flags) are
-        // cleared ONLY on track END (TTL expiry), never on the intervening
-        // "lost" transition — so this id still carries the STALE positive
-        // `lastFrameAt` from its PRIOR life. Left stale, `lastFrameElapsed` is
-        // immediately true on the resurrection frame → an anomalous near-birth
-        // `lastFrame` (~90ms after resume) that then freezes (the "lastFrame
-        // frozen <200ms" class in sweeps — resurrections, not the landed-clock
-        // defect). Re-seed the rolling-lastFrame clock to THIS frame's timestamp
-        // (mirroring the fresh-birth seed) so the first rolled `lastFrame` can
-        // fire no sooner than one interval AFTER the resume. The track KEEPS its
-        // media history: the firstFrame-pending / thumbnail-landed flags and
-        // the snapshot clock are deliberately left untouched.
-        if (this.eventMediaDispatcher) {
-          this.residents.setLastFrameAt(deviceId, id, result.timestamp)
-          // firstFrame self-heal (live evidence 2026-07-23, tracks e1d1df37 /
-          // 0e178201 / 8200edf1 on dev101): a track whose birth the confirmation
-          // gate SUPPRESSED (or that flapped straight into resurrection) never
-          // entered the firstFrame-pending set, yet keeps living and persisting
-          // media — it ended with NO firstFrame at all. On resume, when nothing
-          // has ever landed for this id, re-arm pending so the DEFECT-A retry
-          // captures the earliest available view. `firstFrameLanded` guards the
-          // true first view from being overwritten by a later retry.
-          if (!this.residents.isFirstFrameLanded(id) && !this.residents.isFirstFramePending(id)) {
-            this.residents.markFirstFramePending(deviceId, id)
-          }
-        }
-        continue
-      }
+      // A never-judged id that was lost and re-seen is NOT a resumption: nothing
+      // of it was born, so there is no start work to skip and no media history
+      // to continue. It is a birth candidate like any fresh id — the gate judges
+      // it now, and its events keep flowing as before. (A deferred id is offered
+      // again by the loop below, which skips ids already collected here.)
       bornCandidates.push({ id, t })
     }
 

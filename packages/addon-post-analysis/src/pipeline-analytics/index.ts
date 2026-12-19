@@ -7417,11 +7417,8 @@ export default class PipelineAnalyticsAddon
       })
     }
 
-    // Update TrackStore — per-track upsert with position + zones. The upsert
-    // returns the (post-sighting) position count, which distinguishes a track's
-    // very first sighting (===1) from a resurrection/reappearance (>1) below.
+    // Update TrackStore — per-track upsert with position + zones.
     const currentTrackIds = new Set<string>()
-    const positionsCountById = new Map<string, number>()
     // Root model + detection-frame size of THIS frame — kept by a track only
     // when it is BORN here (D646), so a later replay can name the original.
     const provenance = trackProvenanceOf(frame)
@@ -7444,7 +7441,7 @@ export default class PipelineAnalyticsAddon
       // `t.label` is the enrichment label (identity / plate text) resolved by
       // the FrameProcessor, falling back to the raw detector class when it
       // differs from the macro class. Kept as the track's `label`.
-      const upserted = this.trackStore!.upsert({
+      this.trackStore!.upsert({
         trackId: t.trackId,
         deviceId,
         className: t.className,
@@ -7476,7 +7473,6 @@ export default class PipelineAnalyticsAddon
         ...(provenance !== undefined ? { provenance } : {}),
         ...(placement !== undefined ? { placement } : {}),
       })
-      positionsCountById.set(t.trackId, upserted.positions.length)
     }
 
     // Zero-media policy (spec §"Zero-media track policy"): mark a track
@@ -7509,13 +7505,11 @@ export default class PipelineAnalyticsAddon
         deviceId,
         source,
         key,
-        log,
         frame,
         frameHandle,
         result,
         prevIds,
         currentTrackIds,
-        positionsCountById,
       })
     const outcome = run.outcome
 
@@ -8748,13 +8742,25 @@ export default class PipelineAnalyticsAddon
     )
   }
 
+  /** Cameras whose over-ceiling confirmation bar was already reported (once each). */
+  private readonly clampedGateBarLogged = new Set<number>()
+
   /** Per-device confirmation-gate settings (default OFF), TTL-cached like the
    *  other per-device tunables. */
   private async resolveDeviceConfirmationGateSettings(
     deviceId: number,
   ): Promise<ConfirmationGateSettings> {
     return this.confirmationGateSettingsCache.get(deviceId, (id) =>
-      this.readDeviceSettings(id, resolveConfirmationGateSettings),
+      this.readDeviceSettings(id, (raw) =>
+        resolveConfirmationGateSettings(raw, (stored, applied) => {
+          if (this.clampedGateBarLogged.has(id)) return
+          this.clampedGateBarLogged.add(id)
+          this.ctx.logger.warn(
+            'confirmation gate: stored minimum score is above what a score can reach — clamped',
+            { tags: { deviceId: id }, meta: { stored, applied } },
+          )
+        }),
+      ),
     )
   }
 
@@ -8797,8 +8803,6 @@ export default class PipelineAnalyticsAddon
     this.birthCandidatesInstance ??= new BirthCandidates({
       ctx: () => this.ctx,
       frameState: this.frameState,
-      residents: this.residents,
-      eventMediaDispatcher: () => this.eventMediaDispatcher,
       birthGate: () => this.birthGate,
       resolveDeviceConfirmationGateSettings: (deviceId) =>
         this.resolveDeviceConfirmationGateSettings(deviceId),

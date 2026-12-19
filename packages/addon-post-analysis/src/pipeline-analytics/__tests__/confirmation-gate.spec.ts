@@ -19,9 +19,11 @@ import {
 } from '../confirmation-gate.js'
 import {
   CONFIRMATION_GATE_DEFAULTS,
+  CONFIRMATION_GATE_MAX_MIN_CONFIDENCE,
   type ConfirmationGateSettings,
   resolveConfirmationGateSettings,
 } from '../confirmation-gate-settings.js'
+import { buildDetectionSettingsSections } from '../settings-schema-sections.js'
 
 const candidate = (trackId: string, className: string, size = 100): BirthCandidate => ({
   trackId,
@@ -377,6 +379,28 @@ describe('resolveConfirmationGateSettings', () => {
     expect(s.enabled).toBe(true)
     expect(s.minConfidence).toBe(CONFIRMATION_GATE_DEFAULTS.minConfidence)
     expect(s.minCropPx).toBe(CONFIRMATION_GATE_DEFAULTS.minCropPx)
+  })
+
+  it('clamps a stored bar above the reachable ceiling and reports it once per read', () => {
+    // A score never reaches 1.0: a bar of 1.0 suppressed every birth on a camera.
+    const seen: Array<readonly [number, number]> = []
+    const s = resolveConfirmationGateSettings({ confirmationGateMinConfidence: 1 }, (a, b) =>
+      seen.push([a, b]),
+    )
+    expect(s.minConfidence).toBe(CONFIRMATION_GATE_MAX_MIN_CONFIDENCE)
+    expect(s.minConfidence).toBe(0.95)
+    expect(seen).toEqual([[1, 0.95]])
+    const ok = resolveConfirmationGateSettings({ confirmationGateMinConfidence: 0.95 }, (a, b) =>
+      seen.push([a, b]),
+    )
+    expect(ok.minConfidence).toBe(0.95)
+    expect(seen).toHaveLength(1)
+  })
+
+  it('the minimum-score slider cannot be dragged past the ceiling', () => {
+    const fields = buildDetectionSettingsSections().flatMap((sec) => sec.fields)
+    const slider = fields.find((f) => f.key === 'confirmationGateMinConfidence')
+    expect(slider).toMatchObject({ type: 'slider', max: 0.95 })
   })
 
   it('ignores a legacy nested confirmationGate blob (flat keys only)', () => {

@@ -20,12 +20,11 @@
  *     the frame's node plus a re-detection: 130–490 ms measured on this camera,
  *     against 100 ms frame spacing). Several frames are therefore in flight at
  *     once and each of them sees the same fresh id as unjudged.
- *  2. The other birth discriminator, `positionsCount > 1`, does not close the
- *     gap either: a COASTED frame deliberately appends no position
- *     (`TrackStore.upsert`, `matched: false`), so a track the full-frame pass
- *     cannot see — which is the entire premise of the small-subject recovery —
- *     keeps exactly one position for as long as it coasts, and
- *     `classifyTrackAppearance` keeps answering `birth`.
+ *  2. A position count does not close the gap either: a COASTED frame
+ *     deliberately appends no position (`TrackStore.upsert`, `matched: false`),
+ *     so a track the full-frame pass cannot see — which is the entire premise
+ *     of the small-subject recovery — keeps exactly one position for as long
+ *     as it coasts.
  *
  * So the id that has already been born is remembered HERE, and both halves of
  * the birth path consult it: it is not offered to the gate again, and a verdict

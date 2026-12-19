@@ -9,7 +9,11 @@
  * 800-line file cap.
  */
 import type { ConfigSection } from '@dominevo/types'
-import { CONFIRMATION_GATE_DEFAULTS, CONFIRMATION_GATE_KEYS } from './confirmation-gate-settings.js'
+import {
+  CONFIRMATION_GATE_DEFAULTS,
+  CONFIRMATION_GATE_KEYS,
+  CONFIRMATION_GATE_MAX_MIN_CONFIDENCE,
+} from './confirmation-gate-settings.js'
 import { DETECTION_SENSITIVITY_DEFAULTS } from './detection-sensitivity-settings.js'
 import { STILLNESS_BAR_MAX } from './pipeline/tracker/stillness-scale.js'
 import { STATIONARY_DEFAULTS } from './stationary-settings.js'
@@ -107,7 +111,7 @@ export function buildDetectionSettingsSections(): readonly ConfigSection[] {
           description:
             'Minimum re-detection score (0..1) required in the crop, class-compatible with the track, for a birth to be confirmed.',
           min: 0,
-          max: 1,
+          max: CONFIRMATION_GATE_MAX_MIN_CONFIDENCE,
           step: 0.05,
           default: CONFIRMATION_GATE_DEFAULTS.minConfidence,
           showValue: true,

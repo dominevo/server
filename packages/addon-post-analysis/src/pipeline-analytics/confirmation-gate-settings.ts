@@ -44,6 +44,13 @@ export const CONFIRMATION_GATE_KEYS = {
   maxAttempts: 'confirmationGateMaxAttempts',
 } as const
 
+/**
+ * The highest bar the gate accepts. A re-detection score never reaches 1.0, so
+ * a bar of 1.0 suppresses EVERY birth (a user camera confirmed 0 births in 3
+ * days). A stored value above it is clamped to it when read.
+ */
+export const CONFIRMATION_GATE_MAX_MIN_CONFIDENCE = 0.95
+
 const ConfirmationGateSettingsSchema = z.object({
   /** Master switch. DEFAULT ON (2026-07-20 rollout) — the gate is FAIL-OPEN (any
    *  crop-fetch / re-detection error or timeout confirms the birth), so enabling
@@ -55,7 +62,7 @@ const ConfirmationGateSettingsSchema = z.object({
    * confirmed. A detection must clear this AND be class-compatible with the
    * track's class.
    */
-  minConfidence: z.number().min(0).max(1).default(0.4),
+  minConfidence: z.number().min(0).max(CONFIRMATION_GATE_MAX_MIN_CONFIDENCE).default(0.4),
   /**
    * Minimum crop size (px, longest side in detection-frame pixel space) worth
    * re-detecting. A subject box smaller than this is too tiny to confirm
@@ -95,15 +102,22 @@ export const CONFIRMATION_GATE_DEFAULTS: ConfirmationGateSettings =
  */
 export function resolveConfirmationGateSettings(
   raw: Record<string, unknown>,
+  onClamp?: (stored: number, applied: number) => void,
 ): ConfirmationGateSettings {
   const s = ConfirmationGateSettingsSchema.shape
+  const storedBar = raw[CONFIRMATION_GATE_KEYS.minConfidence]
+  const aboveCeiling =
+    typeof storedBar === 'number' &&
+    Number.isFinite(storedBar) &&
+    storedBar > CONFIRMATION_GATE_MAX_MIN_CONFIDENCE
+  if (aboveCeiling) onClamp?.(storedBar, CONFIRMATION_GATE_MAX_MIN_CONFIDENCE)
   return {
     enabled: s.enabled
       .catch(CONFIRMATION_GATE_DEFAULTS.enabled)
       .parse(raw[CONFIRMATION_GATE_KEYS.enabled]),
     minConfidence: s.minConfidence
       .catch(CONFIRMATION_GATE_DEFAULTS.minConfidence)
-      .parse(raw[CONFIRMATION_GATE_KEYS.minConfidence]),
+      .parse(aboveCeiling ? CONFIRMATION_GATE_MAX_MIN_CONFIDENCE : storedBar),
     minCropPx: s.minCropPx
       .catch(CONFIRMATION_GATE_DEFAULTS.minCropPx)
       .parse(raw[CONFIRMATION_GATE_KEYS.minCropPx]),

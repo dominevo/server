@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A parked car is no longer retired (and its zone no longer flips free then occupied) while people stand in front of it, or when the departure confirmation look was refused (it is asked again until one answers)
+- The track confirmation score can no longer be set to 1.0 (a bar no detection can reach, which blocked every new track): the slider stops at 0.95 and a stored higher value is applied as 0.95 with a warning; a track that was lost before it was ever confirmed is now judged by the confirmation gate when it reappears instead of being treated as resumed.
 
 ## [0.1.78] - 2026-12-19
 

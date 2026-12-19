@@ -123,7 +123,6 @@ describe('device-scoped log lines carry tags.deviceId', () => {
   })
 
   it.each([
-    ['pipeline-analytics/birth/birth-candidates.ts', "log.info('track resumed'"],
     ['pipeline-analytics/index.ts', "log.info('track lost'"],
     ['pipeline-analytics/pipeline/track-close.ts', "logger.info('track ended'"],
     [
