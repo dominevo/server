@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.184] - 2026-12-19
+
 ### Changed
 
 - The camera status counts WebRTC viewers by their new kinds (app, notification preview).

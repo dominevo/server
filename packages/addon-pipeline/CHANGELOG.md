@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.28] - 2026-12-19
+
 ### Changed
 
 - The Stream broker widget lists every consumer of a camera by kind: Watch live images, talk and intercom (shown as going up to the camera), HomeKit, ONVIF, WebRTC apps, phones and browsers, egress and derived legs

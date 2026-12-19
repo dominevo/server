@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.116] - 2026-12-19
+
 ### Changed
 
 - A new calendars-read capability (calendars.view feature): a person who holds it reads the hub's calendars and events (at most 62 days a call), and a phone's device credential carries it
