@@ -21,8 +21,8 @@
  * device: the controller shows the failure, the operator can find the reason.
  */
 import {
-  type DeviceProxy,
   DeviceFeature,
+  type DeviceProxy,
   type MediaPlayerStatus,
   MediaPlayerStatusSchema,
 } from '@dominevo/types'
@@ -43,9 +43,9 @@ import { roleForRemoteKey } from './remote-key-map.js'
 import {
   inputSourcesOf,
   inputTypesOf,
-  type TelevisionInputType,
   type PlannedInput,
   planInputs,
+  type TelevisionInputType,
   type TelevisionSettings,
   withInputChoice,
 } from './television-inputs.js'
@@ -118,6 +118,9 @@ export async function buildTelevision(
   const label = hapServiceName([displayName], `TV ${numericDeviceId}`)
   const tv = accessory.addService(Service.Television, label, TV_SUBTYPE)
   applyServiceLabel(tv, label)
+  // The primary service decides which service Home's control view opens on: without it
+  // the view shows power only, with no input picker wheel.
+  tv.setPrimaryService(true)
   tv.setCharacteristic(
     Characteristic.SleepDiscoveryMode,
     Characteristic.SleepDiscoveryMode.ALWAYS_DISCOVERABLE,

@@ -201,6 +201,13 @@ describe('the television mapper', () => {
     vi.useRealTimers()
   })
 
+  it('marks the Television service primary so the Home control view shows the input picker', async () => {
+    const { build } = setup({ status: statusOf({ sources: inputsOf('HDMI 1', 'HDMI 2') }) })
+    const mapper = await build()
+    const tv = mapper.accessory.services.find((s) => s.UUID === Service.Television.UUID)
+    expect(tv?.isPrimaryService).toBe(true)
+  })
+
   it('routes every media player to the television kind, standalone and stable', async () => {
     expect(pickMapperKind('media-player')).toBe('television')
     const uuid = accessoryUuidFor('television', DEVICE_ID)

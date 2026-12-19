@@ -40,6 +40,13 @@ export const CAMERA_SHAPE_CAPS: ReadonlySet<string> = new Set([
 /** A television is built from its media-player binding; its features carry the rest of the shape. */
 export const TELEVISION_SHAPE_CAPS: ReadonlySet<string> = new Set(['media-player'])
 
+/**
+ * The structure of a television accessory beyond its inputs. Raise it when a build
+ * change must reach a TV that is already paired: it moves the key, so the TV rebuilds
+ * once and the HAP config number bumps (v2: the Television service is primary).
+ */
+export const TELEVISION_STRUCTURE_VERSION = 2
+
 /** What a mapper reports about the accessory it built — the inputs only the build saw. */
 export interface MapperShapeReport {
   /** The bound caps the build branched on, already narrowed by {@link shapeCapsFor}. */
@@ -100,7 +107,11 @@ export function normaliseShapeInputs(inputs: AccessoryShapeInputs): AccessorySha
  */
 export function accessoryShapeKey(shape: AccessoryShape, persisted?: string): string {
   return withRecordabilityToken({
-    base: canonicalHash(normaliseShapeInputs(shape.inputs)),
+    base: canonicalHash(
+      shape.inputs.kind === 'television'
+        ? { ...normaliseShapeInputs(shape.inputs), structure: TELEVISION_STRUCTURE_VERSION }
+        : normaliseShapeInputs(shape.inputs),
+    ),
     token: shape.recordability,
     persisted,
   })
