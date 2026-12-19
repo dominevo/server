@@ -177,10 +177,22 @@ describe('projectListAllForShareScope', () => {
       type: 'camera',
       location: null,
       disabled: false,
+      groupParentId: null,
     })
     expect(out[0]).not.toHaveProperty('config')
     expect(out[0]).not.toHaveProperty('stableId')
     expect(out[0]).not.toHaveProperty('addonId')
+  })
+
+  it('keeps a group parent only when that parent is in scope', () => {
+    const out = projectListAllForShareScope(
+      [device(5, { groupParentId: 7 }), device(7, { groupParentId: 6 }), device(8)],
+      SCOPE,
+    ) as ReadonlyArray<{ id: number; groupParentId: number | null }>
+    expect(out.map((r) => [r.id, r.groupParentId])).toEqual([
+      [5, 7],
+      [7, null],
+    ])
   })
 
   it('passes non-array payloads through untouched (defensive)', () => {
@@ -535,7 +547,7 @@ describe('camera controls (planning#1173)', () => {
   })
 })
 
-describe('controls-view: a notification\'s linked devices, nothing else', () => {
+describe("controls-view: a notification's linked devices, nothing else", () => {
   const grant: ShareViewGrant = { kind: 'controls-view', deviceIds: [5], control: true }
 
   it.each(['cameraControls.list', 'cameraControls.run'])('allows %s on its own camera', (path) => {

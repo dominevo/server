@@ -337,6 +337,8 @@ interface ShareViewDeviceRow {
   readonly type: unknown
   readonly location: unknown
   readonly disabled: unknown
+  /** The parent this row nests under, only when that parent is in scope too. */
+  readonly groupParentId: number | null
 }
 
 /**
@@ -359,6 +361,11 @@ export function projectListAllForShareScope(data: unknown, scope: ShareViewGrant
  * would be two chances to forget `config` — which carries the camera
  * credentials in plaintext.
  */
+/** A parent outside the share scope is not named: the row is top-level for this principal. */
+function scopedGroupParent(value: unknown, allowed: ReadonlySet<number>): number | null {
+  return typeof value === 'number' && allowed.has(value) ? value : null
+}
+
 export function projectListAllForDeviceIds(data: unknown, allowed: ReadonlySet<number>): unknown {
   if (!Array.isArray(data)) return data
   const rows: ShareViewDeviceRow[] = []
@@ -374,6 +381,7 @@ export function projectListAllForDeviceIds(data: unknown, allowed: ReadonlySet<n
       type: Reflect.get(entry, 'type'),
       location: Reflect.get(entry, 'location'),
       disabled: Reflect.get(entry, 'disabled'),
+      groupParentId: scopedGroupParent(Reflect.get(entry, 'groupParentId'), allowed),
     })
   }
   return rows
