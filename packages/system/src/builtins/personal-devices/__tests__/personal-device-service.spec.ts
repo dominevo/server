@@ -173,18 +173,32 @@ describe('register', () => {
     expect(h.devices.size).toBe(1)
   })
 
-  it('never makes a second device while the first one owner cannot be read (planning#1301)', async () => {
+  it('claims the matching device whose owner is missing, never a second one (planning#1301)', async () => {
     const h = harness()
     const first = await h.service.register({ ...registration('inst-a'), caller: alice })
     h.owners.delete(first.deviceId)
-    await expect(h.service.register({ ...registration('inst-a'), caller: alice })).rejects.toThrow(
-      /owner/,
-    )
-    expect(h.devices.size).toBe(1)
-    h.owners.set(first.deviceId, 'alice')
     const again = await h.service.register({ ...registration('inst-a'), caller: alice })
     expect(again.deviceId).toBe(first.deviceId)
     expect(h.devices.size).toBe(1)
+    expect(h.owners.get(first.deviceId)).toBe('alice')
+    expect(h.log.warn).toHaveBeenCalledWith(
+      expect.stringContaining('claimed'),
+      expect.objectContaining({ tags: { deviceId: first.deviceId } }),
+    )
+  })
+
+  it('refuses to retry, and creates nothing, while the owner cannot be read (planning#1301)', async () => {
+    const h = harness()
+    const first = await h.service.register({ ...registration('inst-a'), caller: alice })
+    const unreadable: PersonalDevicePorts = {
+      ...h.ports,
+      ownerState: async () => ({ kind: 'unknown' }),
+    }
+    await expect(
+      new PersonalDeviceService(unreadable).register({ ...registration('inst-a'), caller: alice }),
+    ).rejects.toThrow(/retry/)
+    expect(h.devices.size).toBe(1)
+    expect(h.owners.get(first.deviceId)).toBe('alice')
   })
 
   it('still creates a device when the same installation is owned by another user now', async () => {
