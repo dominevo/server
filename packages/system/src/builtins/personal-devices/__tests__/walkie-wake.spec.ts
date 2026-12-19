@@ -109,6 +109,12 @@ describe('walkie wake payload', () => {
     expect(sent.map((request) => request.target)).toEqual(['watch-voip'])
   })
 
+  it('a phone with both a call token and a watch token gets the voip endpoint only', async () => {
+    const { sender, sent } = rig({ watch: true })
+    expect(await sender.wake(4, WAKE)).toEqual({ status: 'woken', endpoints: ['voip'] })
+    expect(sent).toHaveLength(1)
+  })
+
   it('there is no pushtotalk endpoint: a phone with only an old ptt field is no-transport', async () => {
     const { sender, sent } = rig({ voip: false })
     expect(await sender.wake(4, WAKE)).toEqual({ status: 'skipped', reason: 'no-transport' })

@@ -105,6 +105,11 @@ import {
 } from './walkie/walkie-plane.js'
 import { WalkieService } from './walkie/walkie-service.js'
 import { listTalkCameras } from './walkie/walkie-talk-cameras.js'
+import {
+  type WalkieDeviceLookup,
+  walkieEffectiveDnd,
+  walkieRouteOf,
+} from './walkie/walkie-routing.js'
 import { WalkieSessions } from './walkie/walkie-sessions.js'
 import { WalkieWakeSender } from './walkie/walkie-wake.js'
 
@@ -636,6 +641,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
     const dnd = new WalkieDndStore({ settings, logger: this.ctx.logger })
     void dnd.load()
+    const walkieLookup: WalkieDeviceLookup = (deviceId) =>
+      personalDeviceRegistry.device(deviceId)?.snapshot() ?? null
     const waker = new WalkieWakeSender({
       logger: this.ctx.logger,
       store: pushStore,
@@ -643,21 +650,17 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       now: () => Date.now(),
       pushLost: (deviceId, reason) => push.pushLost(deviceId, reason),
       walkieTokenLost: (deviceId, kind) => push.walkieTokenLost(deviceId, kind),
-      routeOf: (deviceId) => {
-        const snapshot = personalDeviceRegistry.device(deviceId)?.snapshot()
-        if (snapshot === undefined) return null
-        if (snapshot.kind !== 'watch') return { form: 'phone', registrationDeviceId: deviceId }
-        return snapshot.pairedWith === null
-          ? null
-          : { form: 'watch', registrationDeviceId: snapshot.pairedWith }
-      },
+      routeOf: (deviceId) => walkieRouteOf(walkieLookup, deviceId),
     })
     const service = new WalkieService({
       logger: this.ctx.logger,
       now: () => Date.now(),
       newToken: () => randomBytes(24).toString('base64url'),
       sessions,
-      dnd,
+      dnd: {
+        isDnd: (deviceId) => walkieEffectiveDnd(walkieLookup, dnd, deviceId),
+        set: (deviceId, value) => dnd.set(deviceId, value),
+      },
       waker,
       assertCaller: (deviceId, installationId, caller) =>
         push.assertOwnInstallation(deviceId, installationId, caller),

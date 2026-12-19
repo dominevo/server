@@ -45,6 +45,10 @@ export class WalkieDndStore {
     this.written.delete(deviceId)
   }
 
+  hasOwn(deviceId: number): boolean {
+    return this.byDevice.has(deviceId)
+  }
+
   isDnd(deviceId: number): boolean {
     return this.byDevice.get(deviceId) ?? false
   }
