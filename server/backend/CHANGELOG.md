@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The iPhone Intercom screen has its entry in the app drawer.
+
 ### Changed
 
 - A person holding the new Calendars (calendars.view) permission can read the hub's calendars from a phone widget, 62 days at most per call

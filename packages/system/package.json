@@ -417,6 +417,9 @@
             "name": "doorbell-call"
           },
           {
+            "name": "app-source"
+          },
+          {
             "name": "integration-instances"
           },
           {

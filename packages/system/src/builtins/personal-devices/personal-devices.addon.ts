@@ -16,6 +16,7 @@ import {
   type DeviceConstructor,
   DeviceType,
   isSecretMarker,
+  appSourceCapability,
   deviceRemovalHookCapability,
   doorbellCallCapability,
   EventCategory,
@@ -51,6 +52,7 @@ import { BucketStore } from './buckets/bucket-store.js'
 import { externalPostOf } from './buckets/external-post.js'
 import { CallPushSender } from './call/call-push-sender.js'
 import { serverCatalogLookup } from './call/server-catalog-lookup.js'
+import { createIntercomAppSource } from './app-source.js'
 import { buildDoorbellCallProvider } from './call/doorbell-call-provider.js'
 import { type CallPhone, DoorbellCallService } from './call/doorbell-call-service.js'
 import { DoorbellCallSettingsStore } from './call/doorbell-call-settings.js'
@@ -396,6 +398,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         { capability: personalDeviceAppCapability, provider: app },
         { capability: deviceRemovalHookCapability, provider: removalHook },
         { capability: doorbellCallCapability, provider: doorbellCall },
+        { capability: appSourceCapability, provider: createIntercomAppSource() },
       ],
     }
   }
