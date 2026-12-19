@@ -42,8 +42,8 @@ export const IMPORTERS: Readonly<Record<string, string>> = {
     'the steps of an automation template',
   'packages/addon-admin-ui/src/pages/build/templates/TemplateActionPicker.tsx':
     'the command of a template step (its arguments are the shared CommandArgs)',
-  'packages/addon-admin-ui/src/components/remote/BindingPanel.tsx':
-    'the command a remote key sends',
+  'packages/addon-admin-ui/src/components/remote/CommandPanel.tsx':
+    'the action a media player command runs',
   'packages/addon-admin-ui/src/pages/build/automation/NotifyButtons.tsx':
     'the device command a notification button runs',
 }
