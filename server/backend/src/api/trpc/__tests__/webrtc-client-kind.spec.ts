@@ -1,3 +1,4 @@
+import type { BrokerConsumerAttribution } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { classifyWebrtcClient, enrichInputWithClientKind } from '../webrtc-client-kind.js'
 
@@ -24,12 +25,24 @@ describe('webrtc client kind', () => {
     expect(out.consumerAttribution.kind).toBe('alexa')
   })
 
+  /** A signalling input with no attribution, typed as the routers declare it. */
+  interface SignallingInput {
+    readonly consumerAttribution?: BrokerConsumerAttribution
+  }
+  const unattributed: SignallingInput = {}
+
   it('never puts the signed-in user on the row; a browser row names only its family', () => {
     const chrome =
       'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36'
-    const out = enrichInputWithClientKind({}, { userAgent: chrome, deviceCredential: false })
+    const out = enrichInputWithClientKind(unattributed, {
+      userAgent: chrome,
+      deviceCredential: false,
+    })
     expect(out.consumerAttribution).toEqual({ kind: 'webrtc-browser', label: 'Chrome' })
-    const app = enrichInputWithClientKind({}, { userAgent: null, deviceCredential: false })
+    const app = enrichInputWithClientKind(unattributed, {
+      userAgent: null,
+      deviceCredential: false,
+    })
     expect(app.consumerAttribution).toEqual({ kind: 'webrtc-app' })
   })
 })

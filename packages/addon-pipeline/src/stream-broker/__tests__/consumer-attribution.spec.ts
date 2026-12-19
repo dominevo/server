@@ -1,10 +1,10 @@
+import { type DeviceConsumer, formatConsumerUserAgent } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { formatConsumerUserAgent, type DeviceConsumer } from '@dominevo/types'
 import { flattenBrokerClients } from '../device-consumers.js'
-import { attributeRestreamClient } from '../rtsp/restream-attribution.js'
 import { JpegFramePlane } from '../jpeg-live/jpeg-frame-plane.js'
 import { watchSessionConsumers } from '../jpeg-live/watch-live-consumers.js'
 import type { WatchSession } from '../jpeg-live/watch-live-sessions.js'
+import { attributeRestreamClient } from '../rtsp/restream-attribution.js'
 import { talkLeaseConsumers } from '../talk/talk-consumers.js'
 import { TalkLeases } from '../talk/talk-lease.js'
 
@@ -36,7 +36,7 @@ describe('watch JPEG sessions are attributed consumers', () => {
     deviceId: 7,
     owner: 'alice',
     client: 'watch-phone',
-    intent: 'live',
+    intent: 'play',
     width: 640,
     fps: 2,
     slot: 'low',
@@ -87,11 +87,15 @@ describe('flattenBrokerClients', () => {
           {
             sessionId: 'a',
             remoteAddr: '10.0.0.2',
+            playing: true,
+            muted: false,
             connectedAt: 10,
+            lastRtpAt: 10,
+            bytesSent: 0,
             attribution: { kind: 'onvif', label: 'profile_0', media: 'both' },
           },
         ],
-        audio: [{ tag: 'analyzer', subscribedAt: 20 }],
+        audio: [{ tag: 'analyzer', subscribedAt: 20, chunksDelivered: 0 }],
         encoded: [],
         pipeClients: 0,
         encodedSubscribers: 0,

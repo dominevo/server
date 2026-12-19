@@ -1,21 +1,20 @@
-import { EventEmitter } from 'node:events'
-import type { Socket } from 'node:net'
-import { describe, expect, it, vi } from 'vitest'
+import { Socket } from 'node:net'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RtspSession } from '../rtsp-session.js'
 
 const SDP = 'v=0\r\nm=video 0 RTP/AVP 96\r\na=rtpmap:96 H264/90000\r\na=control:trackID=0\r\n'
 
+const sockets: Socket[] = []
+afterEach(() => {
+  for (const socket of sockets.splice(0)) socket.destroy()
+})
+
+/** An unconnected socket whose writes go nowhere: the session only parses and answers. */
 function socketOf(): Socket {
-  const emitter = new EventEmitter()
-  return Object.assign(emitter, {
-    write: () => true,
-    cork: () => undefined,
-    uncork: () => undefined,
-    destroy: vi.fn(),
-    unshift: () => undefined,
-    writableLength: 0,
-    destroyed: false,
-  })
+  const socket = new Socket()
+  socket.write = (): boolean => true
+  sockets.push(socket)
+  return socket
 }
 
 function options(agent: string): Buffer {
