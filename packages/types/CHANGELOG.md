@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A widget design can be shared with the system library: device-tiles gains listSharedDesigns, publishDesign and unpublishDesign (author or administrator)
+- The Calendars feature (calendars.view) is now granted to every role by default
 
 ## [0.1.119] - 2026-12-19
 

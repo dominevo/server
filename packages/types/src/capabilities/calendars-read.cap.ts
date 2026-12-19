@@ -39,7 +39,7 @@ export const calendarsReadCapability = {
         key: 'feature.calendars.view.description',
         fallback: 'Read every calendar on the hub, for example in a phone widget.',
       },
-      defaultRoles: ['admin'],
+      defaultRoles: ['admin', 'viewer'],
     },
   ],
   methods: {
