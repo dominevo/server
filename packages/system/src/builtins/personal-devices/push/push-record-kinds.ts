@@ -20,6 +20,7 @@ export type PushRegistrationBody = {
   readonly environment: string;
   readonly relayDeviceId: string;
   readonly sendCredential?: string | undefined;
+  readonly pttToken?: string | undefined;
   readonly publicKeyJwk: string;
   readonly keyFingerprint: string;
   readonly previousKeyFingerprint?: string | undefined;
@@ -54,6 +55,12 @@ export const PushRegistrationBodySchema: z.ZodType<PushRegistrationBody> =
     voipToken: z.string().optional().meta({ secret: true }),
     /** The Watch app's own call token; its wake is sealed for `watchPublicKeyJwk`, not the phone's key. */
     watchVoipToken: z.string().optional().meta({ secret: true }),
+    /**
+     * RETIRED (planning#1305): nothing writes it any more. It stays declared because the records
+     * engine refuses a secret path that stops being secret (records-catalog assertAdditive); dropping
+     * it kept the personal-devices runner from starting.
+     */
+    pttToken: z.string().optional().meta({ secret: true }),
     watchPublicKeyJwk: z.string().optional(),
     watchKeyFingerprint: z.string().optional(),
     state: PushStateSchema,
