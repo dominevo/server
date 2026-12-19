@@ -135,6 +135,8 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'device-state-refresh',
   // planning#946: the phone the viewer app registers as a personal device.
   'personal-device-app',
+  // planning#1305: the six walkie and call-reply methods a device credential reaches for itself.
+  'personal-device-self',
   // planning#972 (D1160): the doorbell press that rings a phone as a call.
   'doorbell-call',
   // planning#507: window contacts a climate is linked to.
