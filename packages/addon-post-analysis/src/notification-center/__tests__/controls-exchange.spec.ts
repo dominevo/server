@@ -1,9 +1,8 @@
 /**
  * The linked devices of a notification (planning#1336): `controls/<camera>/<delivery>` mints a
- * controls-only pass for the delivery's whole index lifetime, where the live route refuses
- * `expired` after 30 minutes.
+ * controls-only pass for the delivery's whole index lifetime, as the live route now does.
  *
- * Disarm: apply the live window to the controls route -> the 45 min case answers 410; mint
+ * Disarm: give the live route its own 30 min age check -> the 45 min case answers 410; mint
  * without `controlsOnly` -> the minted input case fails.
  */
 import { createServer, request, type Server } from 'node:http'
@@ -18,7 +17,6 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DELIVERY_INDEX_TTL_MS, NcDeliveryIndex } from '../delivery-index.js'
 import {
-  LIVE_EXCHANGE_WINDOW_MS,
   controlsPathOf,
   createControlsExchangeHandler,
   createLiveExchangeHandler,
@@ -88,14 +86,12 @@ describe('controls exchange', () => {
     expect(controlsPathOf(12, 'd1')).toBe('controls/12/d1')
   })
 
-  it('answers at 45 minutes where the live route refuses expired', async () => {
+  it('answers at 45 minutes, live and controls alike (one 24 h window)', async () => {
     const w = setup()
     clock.now = T0 + 45 * 60_000
-    expect(45 * 60_000).toBeGreaterThan(LIVE_EXCHANGE_WINDOW_MS)
-    expect(await call(w.live, '/12/d1', 'ann')).toEqual({
-      status: 410,
-      body: { reason: 'expired' },
-    })
+    const live = await call(w.live, '/12/d1', 'ann')
+    expect(live.status).toBe(200)
+    expect(live.body).toHaveProperty('embedUrl')
     const out = await call(w.controls, '/12/d1', 'ann')
     expect(out.status).toBe(200)
     expect(out.body).toMatchObject({ shareToken: 'tok', deviceId: 12 })

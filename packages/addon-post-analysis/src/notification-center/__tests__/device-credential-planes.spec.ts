@@ -14,9 +14,8 @@ import {
 } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NcActionTokenRegistry, type NcActionGrant } from '../action-token.js'
-import { NcDeliveryIndex } from '../delivery-index.js'
+import { DELIVERY_INDEX_TTL_MS, NcDeliveryIndex } from '../delivery-index.js'
 import {
-  LIVE_EXCHANGE_WINDOW_MS,
   type NcLiveExchangePorts,
   createLiveExchangeHandler,
   livePathOf,
@@ -128,8 +127,11 @@ describe('live view exchange', () => {
   it('refuses a stale delivery expired, and an unavailable camera by name', async () => {
     clock.now = 1_800_000_000_000
     const index = seeded()
-    clock.now += LIVE_EXCHANGE_WINDOW_MS + 1
-    expect((await call(handler(index), 'POST', '/12/d1', as('ann'))).status).toBe(410)
+    clock.now += DELIVERY_INDEX_TTL_MS + 1
+    expect(await call(handler(index), 'POST', '/12/d1', as('ann'))).toEqual({
+      status: 404,
+      body: { reason: 'expired' },
+    })
     clock.now = 1_800_000_000_000
     const gone = handler(seeded(), ports({ camera: async () => 'camera-disabled' }))
     expect(await call(gone, 'POST', '/12/d1', as('ann'))).toEqual({

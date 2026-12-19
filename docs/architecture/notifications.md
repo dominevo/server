@@ -1683,7 +1683,7 @@ send to it answers `success: false` with `push-lost: <reason>`.
   the live view as `live/<cameraId>/<deliveryId>`, a rule button as `{t:'RULE', c:<code>}`, the full
   content of a trimmed push as `more = push/delivery/<deliveryId>`. The phone resolves them with its
   own device credential (`deviceExtension` routes of post-analysis and personal-devices); the
-  delivery index (24 h, in memory, a hub restart empties it) says whose each delivery is, and a
+  delivery index (24 h, persisted as the `delivery-index` records kind and re-read at boot) says whose each delivery is, and a
   miss is a typed refusal (`unknown`, `expired`, `not-owner`) logged with the device.
 - **What a watch needs before it opens anything** (planning#1282). The sealed payload also carries
   `media: [{t, bytes}]` (one entry per downloadable media, in `att` order; `t` is the `att` prefix
@@ -5463,8 +5463,9 @@ An app push (a target kind declaring `live-grant` / `controls-grant`) names two 
 independent of the other, both answered with the phone's device credential against the delivery index
 (24 h, `DELIVERY_INDEX_TTL_MS`):
 
-- `POST live/<camera>/<delivery>` — the live view; only when the rule asked (`media.live`), and refused
-  `expired` after `LIVE_EXCHANGE_WINDOW_MS` (30 min).
+- `POST live/<camera>/<delivery>` — the live view; only when the rule asked (`media.live`). It lives as
+  long as the delivery index holds the delivery, like the attachments and the controls pass, so one
+  rule (24 h) covers all three and a hub restart does not shorten it (planning#1384).
 - `POST controls/<camera>/<delivery>` — the camera's linked devices; attached to EVERY app delivery
   unless the rule says `media.devices: false` (absent = on). It mints a `controls-view` pass
   (`cameraControls.list` / `run` for that camera, no stream, no talk) and is valid for the whole

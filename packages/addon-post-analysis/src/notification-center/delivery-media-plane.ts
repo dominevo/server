@@ -97,11 +97,19 @@ export function createDeliveryMediaHandler(deps: DeliveryMediaPlaneDeps): DataPl
       const caller = callerOfRequest(req)
       if (caller === null) return answerJson(res, 401, { reason: 'no-caller' })
       const found = deps.index.lookup(deliveryId, caller.userId)
-      const tags = caller.deviceId === undefined ? undefined : { deviceId: caller.deviceId }
+      // The credential's device; failing that the camera the delivery is about, when known.
+      const knownCamera = found.ok ? found.record.cameraDeviceId : found.cameraDeviceId
+      const taggedDevice = caller.deviceId ?? knownCamera
+      const tags = taggedDevice === undefined ? undefined : { deviceId: taggedDevice }
       const refuse = (reason: string, status: number): void => {
         deps.logger.info('delivery media refused', {
           ...(tags === undefined ? {} : { tags }),
-          meta: { reason, deliveryId, userId: caller.userId },
+          meta: {
+            reason,
+            deliveryId,
+            userId: caller.userId,
+            ...(knownCamera === undefined ? {} : { cameraDeviceId: knownCamera }),
+          },
         })
         // A stranger is told what an unknown id is told: the distinct reason stays in the log.
         answerJson(res, reason === 'not-owner' ? 404 : status, {

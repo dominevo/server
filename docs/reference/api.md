@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**253 capabilities · 1865 methods.**
+**253 capabilities · 1868 methods.**
 
 ## Method index
 
@@ -521,6 +521,9 @@
 | `deviceTiles.listSections` | query | protected | device-tiles |
 | `deviceTiles.run` | mutation | protected | device-tiles |
 | `deviceTiles.runControl` | mutation | protected | device-tiles |
+| `deviceTiles.listSharedDesigns` | query | protected | device-tiles |
+| `deviceTiles.publishDesign` | mutation | protected | device-tiles |
+| `deviceTiles.unpublishDesign` | mutation | protected | device-tiles |
 | `deviceTransitions.listTransitions` | query | protected | device-transitions |
 | `deviceTransitions.listLockPrincipals` | query | protected | device-transitions |
 | `deviceTransitions.getTransition` | query | protected | device-transitions |
@@ -3174,7 +3177,7 @@
 
 ### `device-tiles` → `deviceTiles.*`
 
-- **Source:** `packages/types/src/capabilities/device-tiles.cap.ts:172`
+- **Source:** `packages/types/src/capabilities/device-tiles.cap.ts:203`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceTilesProvider`
@@ -3188,6 +3191,9 @@
 | listSections | `deviceTiles.listSections` | query | protected | `{}` | `TileSectionsSchema` |
 | run | `deviceTiles.run` | mutation | protected | `{ deviceId: number; ref: { kind: "device"; deviceId: number } \| { kind: "action"; actionId: string }; action: "turnOn" \| "turnOff" \| "lock" \| "unlock" \| "retry" \| "open" \| "close" \| "stop" \| "silence" \| "armAway" \| "armHome" \| "armNight" \| "disarm" \| "cancel" \| "run" \| "start" \| "pause" \| "resume" \| "dock" \| "play" \| "snapshot" \| "setLevel" \| "setSpeed" \| "setPosition" \| "setSetpoint" \| "setMode"; value?: number \| string; unlocked?: boolean; locale?: "en" \| "it" }` | `TileRunResultSchema` |
 | runControl | `deviceTiles.runControl` | mutation | protected | `{ deviceId: number; controlId: string; value?: number \| string; unlocked?: boolean; locale?: "en" \| "it" }` | `TileRunResultSchema` |
+| listSharedDesigns | `deviceTiles.listSharedDesigns` | query | protected | `{}` | `WidgetLibraryListResultSchema` |
+| publishDesign | `deviceTiles.publishDesign` | mutation | protected | `{ design: { version: 1; id: string; name: string; families: ("small" \| "medium" \| "accessoryCircular" \| "accessoryRectangular" \| "accessoryInline" \| "accessoryCorner")[]; template: "device-state" \| "value" \| "gauge" \| "camera-snapshot" \| "multi"; bindings: ({ key: string; deviceId: number; cap?: string; path?: string; label?: string })[]; style?: { colorRole?: "motion" \| "audio" \| "recording" \| "live" \| "heatmapScrub" \| "person" \| "vehicle" \| "animal" \| "package" \| "sensor" \| "control" \| "face" \| "plate" \| "car" \| "truck" \| "bus" \| "motorcycle" \| "bicycle" \| "airplane" \| "boat" \| "train" \| "bird" \| "dog" \| "cat" \| "horse" \| "sheep" \| "cow" \| "elephant" \| "bear" \| "zebra" \| "giraffe" \| "package-delivered" \| "package-picked-up" \| "suitcase" \| "backpack" \| "handbag" \| "contact" \| "motion-sensor" \| "smoke" \| "flood" \| "gas" \| "carbon-monoxide" \| "vibration" \| "tamper" \| "presence" \| "enum-sensor" \| "device-event" \| "lock" \| "cover" \| "switch" \| "siren" \| "button" \| "doorbell" \| "appliance-cycle"; tone?: "success" \| "warning" \| "danger" \| "primary" \| "info" \| "muted"; category?: "light" \| "switch" \| "fan" \| "heater" \| "siren" \| "lock" \| "cover" \| "valve" \| "climate" \| "alarm" \| "action" \| "vacuum" \| "mower" \| "media" \| "sensor-binary" \| "sensor-measurement" \| "camera" \| "generic"; icon?: <custom> }; format?: { unit?: string; precision?: number }; range?: { min?: { kind: "fixed"; value: number } \| { kind: "device"; binding: {…} }; max?: { kind: "fixed"; value: number } \| { kind: "device"; binding: {…} } }; tap?: "open-device" \| "open-camera-live" \| "open-app" \| "primary-action" }; replaceId?: string }` | `WidgetLibraryResultSchema` |
+| unpublishDesign | `deviceTiles.unpublishDesign` | mutation | protected | `{ id: string }` | `WidgetLibraryResultSchema` |
 
 ### `device-transitions` → `deviceTransitions.*`
 

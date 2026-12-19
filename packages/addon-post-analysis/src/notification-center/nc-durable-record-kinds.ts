@@ -112,6 +112,18 @@ export const ncDurableRecordKinds = defineRecordKinds({
     // A payload carries the confirm verdict, the media ids and the rendered words.
     maxDataBytes: RECORD_MAX_DATA_BYTES,
   },
+  'delivery-index': {
+    ...QUERIED,
+    class: 'ledger',
+    database: 'events',
+    writeTrigger:
+      'one row per app delivery the push names (its owners, camera and media), upserted on each registration',
+    retention: {
+      owner: 'notification-center',
+      reason:
+        'a row is dropped 24 h after its last registration, and the oldest past 2000 rows, by the index itself',
+    },
+  },
   artifacts: {
     ...QUERIED,
     class: 'ledger',

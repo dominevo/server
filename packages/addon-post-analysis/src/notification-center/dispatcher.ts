@@ -3044,6 +3044,10 @@ export class NcDispatcher {
         out.push(pub.url === null ? { ...att } : { ...att, url: pub.url })
         continue
       }
+      // Scratch shelf (6 h / 500): reached only when `indexArtifact` is not wired. The addon wires
+      // both ports from one `NcArtifactPlane` built with the artifact index (a node without the
+      // index has no plane, hence no media at all), so an app delivery's media always takes the
+      // `indexArtifact` branch above and sits on the retained shelf for its 24 h lifetime.
       const url = await publish!(att.bytes, att.mime, common.deviceId).catch(() => null)
       out.push(url === null ? { ...att } : { ...att, url })
     }

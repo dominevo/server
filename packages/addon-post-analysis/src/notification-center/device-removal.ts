@@ -44,6 +44,7 @@ export const NC_DEVICE_ROW_KINDS: readonly NcDeviceRowKind[] = [
   { key: 'nc-track-groups', kind: ncDurableRecordKinds['track-groups'] },
   { key: 'nc-artifacts', kind: ncDurableRecordKinds.artifacts },
   { key: 'nc-detection-verdicts', kind: ncDurableRecordKinds['detection-verdicts'] },
+  { key: 'nc-delivery-index', kind: ncDurableRecordKinds['delivery-index'] },
 ]
 
 export interface NcDeviceRemovalDeps extends DurableKindDeps {

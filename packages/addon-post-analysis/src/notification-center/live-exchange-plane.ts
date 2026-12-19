@@ -8,9 +8,10 @@
  * as the fallback.
  *
  * The hub's gate has already answered the typed 401 (`revoked` | `rotated` | `expired` |
- * `scope`); this adds `no-caller` 401, `not-owner` answered 404 `unknown`, `unknown` 404, `expired` 410 (the
- * delivery is older than {@link LIVE_EXCHANGE_WINDOW_MS}: a stale notification must not open a
- * camera hours later), `camera-gone` | `camera-disabled` 409, and 503 for an unreadable
+ * `scope`); this adds `no-caller` 401, `not-owner` answered 404 `unknown`, `unknown` 404, `expired` 404 `{reason: 'expired'}`
+ * (the delivery index no longer holds it: one rule for the attachments, the live view and the
+ * controls pass, 24 h from the last registration, and it survives a restart because the index is
+ * persisted), `camera-gone` | `camera-disabled` 409, and 503 for an unreadable
  * precondition or a missing public endpoint. A refusal is logged with the camera as `deviceId`.
  * Unlike the grant it replaces it is not one-shot: the phone may reopen the view in the window.
  */
@@ -27,7 +28,6 @@ import { answerJson, callerOfRequest, segmentsOf } from './delivery-media-plane.
 import { buildLiveEmbedUrl } from './live-view-embed.js'
 
 export const LIVE_EXCHANGE_PREFIX = 'live'
-export const LIVE_EXCHANGE_WINDOW_MS = 30 * 60_000
 
 /** What the exchange needs from the hub. */
 export interface NcLiveExchangePorts {
@@ -103,8 +103,7 @@ function exchangeHandler(mode: 'live' | 'controls', deps: NcExchangeDeps): DataP
       const found = deps.index.lookup(deliveryId, caller.userId)
       if (!found.ok) return refuse(404, found.reason)
       if (found.record.cameraDeviceId !== cameraId) return refuse(404, 'unknown')
-      // The controls pass lives as long as the delivery index holds it; a live view does not.
-      if (!controls && found.ageMs > LIVE_EXCHANGE_WINDOW_MS) return refuse(410, 'expired')
+      // Live view and controls pass live exactly as long as the delivery index holds the delivery.
       // A failed read is unknown, never "gone" (D315): the phone may retry.
       let camera: Awaited<ReturnType<NcLiveExchangePorts['camera']>>
       let base: string | null

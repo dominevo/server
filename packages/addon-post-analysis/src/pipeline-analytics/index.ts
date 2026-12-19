@@ -169,6 +169,7 @@ import { NcArtifactReadPlane } from '../notification-center/artifact-read-plane.
 import { ARTIFACTS_MEDIA_LOCATION, NcArtifactStore } from '../notification-center/artifact-store.js'
 import { type ArtifactEndpoint, pickArtifactBaseUrl } from '../notification-center/artifact-url.js'
 import { NcDeliveryIndex } from '../notification-center/delivery-index.js'
+import { NcDeliveryIndexStore, onceUnlessFailed } from '../notification-center/delivery-index-store.js'
 import {
   createDeliveryMediaHandler,
   DELIVERY_MEDIA_PREFIX,
@@ -1758,7 +1759,7 @@ export default class PipelineAnalyticsAddon
    *  bytes route, and the store the two share. Null until served. */
   private ncArtifactIndex: NcArtifactIndex | null = null
   private ncArtifactStore: NcArtifactStore | null = null
-  /** What a phone's device credential may open of each app delivery; in memory, 24 h. */
+  /** What a phone's device credential may open of each app delivery: 24 h, persisted (planning#1384). */
   private readonly ncDeliveryIndex = new NcDeliveryIndex()
   private ncDeliveryMediaDataPlane: AddonDataPlaneHandle | null = null
   /** Tracking tapes (D681) — hub only; null on a node that does not own the
@@ -1976,10 +1977,31 @@ export default class PipelineAnalyticsAddon
   }
 
   /**
+   * Give the delivery index its durable half and re-read it, once, before any plane that looks a
+   * delivery up is served: a restart must not make every older push answer `unknown`. A failed
+   * attempt is logged and not cached, so the next plane to serve tries again.
+   */
+  private readonly hydrateNcDeliveryIndex = onceUnlessFailed(
+    async () => {
+      const logger = this.ctx.logger.child('nc-delivery-index')
+      this.ncDeliveryIndex.attach(
+        new NcDeliveryIndexStore({ records: this.requireRecords(), logger }),
+        logger,
+      )
+      await this.ncDeliveryIndex.hydrate()
+    },
+    (err) =>
+      this.ctx.logger.warn('delivery index hydrate failed — retried by the next plane', {
+        meta: { error: errMsg(err) },
+      }),
+  )
+
+  /**
    * The two routes a phone's device credential reaches (planning#1285 S3): the live view its push
    * named, and the rule buttons it carries as codes. Both answer through the delivery index.
    */
   private async serveNcDeviceCredentialPlanes(center: NotificationCenter): Promise<void> {
+    await this.hydrateNcDeliveryIndex()
     const serve = async (
       prefix: 'live' | 'controls' | 'action',
       handler: DataPlaneHandler,
@@ -2082,6 +2104,7 @@ export default class PipelineAnalyticsAddon
   }
 
   private async serveNcArtifactPlane(): Promise<void> {
+    await this.hydrateNcDeliveryIndex()
     try {
       const secretState = this.state<string>('ncArtifactSecret', NcArtifactSecretSchema, '')
       // Minted once per install and persisted: a secret that changed on every

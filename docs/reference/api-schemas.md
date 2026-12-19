@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1511 shared schemas.**
+**1514 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -10933,6 +10933,20 @@ Enum: `"auto" \| "manual"`
 ### `WidgetHostEnum`
 
 Enum: `"device-tab" \| "dashboard" \| "integration-detail"`
+
+### `WidgetLibraryListResultSchema`
+
+- `entries`: `({ id: string; design: { version: 1; id: string; name: string; families: ("small" \| "medium" \| "accessoryCircular" \| "accessoryRectangular" \| "accessoryInline" \| "accessoryCorner")[]; template: "device-state" \| "value" \| "gauge" \| "camera-snapshot" \| "multi"; bindings: ({ key: string; deviceId: number; cap?: string; path?: string; label?: string })[]; style?: { colorRole?: "motion" \| "audio" \| "recording" \| "live" \| "heatmapScrub" \| "person" \| "vehicle" \| "animal" \| "package" \| "sensor" \| "control" \| "face" \| "plate" \| "car" \| "truck" \| "bus" \| "motorcycle" \| "bicycle" \| "airplane" \| "boat" \| "train" \| "bird" \| "dog" \| "cat" \| "horse" \| "sheep" \| "cow" \| "elephant" \| "bear" \| "zebra" \| "giraffe" \| "package-delivered" \| "package-picked-up" \| "suitcase" \| "backpack" \| "handbag" \| "contact" \| "motion-sensor" \| "smoke" \| "flood" \| "gas" \| "carbon-monoxide" \| "vibration" \| "tamper" \| "presence" \| "enum-sensor" \| "device-event" \| "lock" \| "cover" \| "switch" \| "siren" \| "button" \| "doorbell" \| "appliance-cycle"; tone?: "success" \| "warning" \| "danger" \| "primary" \| "info" \| "muted"; category?: "light" \| "switch" \| "fan" \| "heater" \| "siren" \| "lock" \| "cover" \| "valve" \| "climate" \| "alarm" \| "action" \| "vacuum" \| "mower" \| "media" \| "sensor-binary" \| "sensor-measurement" \| "camera" \| "generic"; icon?: <custom> }; format?: { unit?: string; precision?: number }; range?: { min?: {…} \| {…}; max?: {…} \| {…} }; tap?: "open-device" \| "open-camera-live" \| "open-app" \| "primary-action" }; authorId: string; authorName: string; publishedAt: number })[]`
+- `max`: `number`
+
+### `WidgetLibraryRefusalSchema`
+
+Enum: `"limit" \| "not-found" \| "not-author" \| "unavailable"`
+
+### `WidgetLibraryResultSchema`
+
+- `{ status: "ok"; entry: { id: string; design: { version: 1; id: string; name: string; families: ("small" \| "medium" \| "accessoryCircular" \| "accessoryRectangular" \| "accessoryInline" \| "accessoryCorner")[]; template: "device-state" \| "value" \| "gauge" \| "camera-snapshot" \| "multi"; bindings: {…}[]; style?: {…}; format?: {…}; range?: {…}; tap?: "open-device" \| "open-camera-live" \| "open-app" \| "primary-action" }; authorId: string; authorName: string; publishedAt: number } }`
+- `{ status: "refused"; reason: WidgetLibraryRefusalSchema }`
 
 ### `WidgetLoginMethodSchema`
 
