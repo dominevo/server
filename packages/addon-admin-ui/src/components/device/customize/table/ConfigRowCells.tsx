@@ -5,9 +5,15 @@
  * unanswered or failed (D315, D393), never a bare "configured" badge.
  */
 import type { DeviceInfo } from '@dominevo/types'
-import { useFanPresetsGetPresets, useRemoteGetConfig, useTemplateList } from '@dominevo/ui-library'
+import {
+  useFanPresetsGetPresets,
+  useMediaPlayerCommandsDescribe,
+  useRemoteGetConfig,
+  useTemplateList,
+} from '@dominevo/ui-library'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { roleRows, statusCounts } from '../../../remote/media-commands-model'
 import { useStoredEditorConfig } from '../../../remote/use-remote-editor-config'
 import { useConfigDraft } from '../config/config-draft'
 import type { CustomizeRowSpec } from './customize-rows'
@@ -46,7 +52,9 @@ function Unread({ reason }: { readonly reason: string | null }): ReactNode {
 export function ConfigValueCell(props: ConfigRowProps): ReactNode {
   switch (props.spec.cap) {
     case 'remote':
-      return <RemoteValue device={props.device} />
+      return <RemoteSource device={props.device} />
+    case 'media-player-commands':
+      return <CommandsValue device={props.device} />
     case 'fan-presets':
       return <FanValue device={props.device} />
     default:
@@ -57,7 +65,8 @@ export function ConfigValueCell(props: ConfigRowProps): ReactNode {
 export function ConfigSourceCell(props: ConfigRowProps): ReactNode {
   switch (props.spec.cap) {
     case 'remote':
-      return <RemoteSource device={props.device} />
+    case 'media-player-commands':
+      return <Text muted>—</Text>
     case 'fan-presets':
       return <FanSource device={props.device} />
     default:
@@ -69,18 +78,17 @@ interface DeviceProps {
   readonly device: DeviceInfo
 }
 
-function RemoteValue({ device }: DeviceProps): ReactNode {
+/** What the player can send: native, bound and not-available roles, the draft laid over the server's answer. */
+function CommandsValue({ device }: DeviceProps): ReactNode {
   const { t } = useTranslation()
   const config = useStoredEditorConfig(device.id)
+  const described = useMediaPlayerCommandsDescribe({ deviceId: device.id })
   const kept = useConfigDraft()?.remote ?? null
   if (config.status === 'error') return <Unread reason={config.error?.message ?? null} />
-  if (config.data === undefined) return <Checking />
-  const shown = kept ?? config.data
-  const count = Object.keys(shown.bindings).length
-  if (count === 0 && shown.layoutTemplateId == null) {
-    return <Text muted>{t('customize.table.notConfigured')}</Text>
-  }
-  return <Text>{t('customize.table.commandsCount', { count })}</Text>
+  if (described.status === 'error') return <Unread reason={described.error?.message ?? null} />
+  if (config.data === undefined || described.data === undefined) return <Checking />
+  const counts = statusCounts(roleRows(described.data, kept ?? config.data))
+  return <Text>{t('customize.table.commandsSummary', counts)}</Text>
 }
 
 /** The layout template the remote is drawn from. */

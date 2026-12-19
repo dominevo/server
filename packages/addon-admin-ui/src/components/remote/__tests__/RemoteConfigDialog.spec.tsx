@@ -1,5 +1,4 @@
 import { type RemoteEditorConfig, EMPTY_REMOTE_EDITOR_CONFIG } from '../remote-editor-config'
-import { selectOption } from '@dominevo/ui-library/testing'
 import { type DeviceInfo, DeviceType } from '@dominevo/types'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -14,15 +13,8 @@ const onKeep = vi.fn((_config: RemoteEditorConfig): string | null => null)
 const updateTemplate = vi.fn(async (_input: { id: string; name: string; payload: unknown }) => ({
   status: 'saved' as const,
 }))
-const irSend = vi.fn(async (_input: unknown) => ({}))
-const sendCommand = vi.fn(async () => ({ status: 'sent' as const, sends: 1 }))
 let storedConfig: RemoteEditorConfig = EMPTY_REMOTE_EDITOR_CONFIG
 let savedCommands: readonly string[] = []
-const library: { sources: unknown; read: unknown; search: unknown } = {
-  sources: [],
-  read: undefined,
-  search: undefined,
-}
 
 const TEMPLATE = {
   id: 'tpl-tv',
@@ -62,19 +54,10 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
         sources: [],
       },
     }),
-    useRemoteSendCommand: () => ({ mutateAsync: sendCommand }),
     useTemplateList: () => ({ data: [TEMPLATE] }),
     useTemplateUpdate: () => ({ mutateAsync: updateTemplate, isPending: false }),
     useTemplateCreate: () => ({ mutateAsync: vi.fn(), isPending: false }),
     useDeviceManagerListDeviceIdsByCaps: () => ({ data: [BOARD] }),
-    // the IR library reads (suggestion, file in use, ways); the library flow itself is the last describe
-    useIrLibraryDescribe: () => ({ data: library.sources, status: 'success', refetch: vi.fn() }),
-    useIrLibraryReadFile: () => ({ data: library.read, status: 'success', refetch: vi.fn() }),
-    useIrLibrarySearch: () => ({ data: library.search, status: 'success', refetch: vi.fn() }),
-    useIrLibraryCoverage: () => ({ data: undefined, status: 'pending' }),
-    useIrTransmitterGetInfo: () => ({ data: undefined }),
-    useIrTransmitterLearn: () => ({ mutateAsync: vi.fn(), isPending: false }),
-    useIrTransmitterSend: () => ({ mutateAsync: irSend, isPending: false }),
   }
 })
 
@@ -89,21 +72,6 @@ vi.mock('../../../pages/build/automation/automation-data', () => ({
       parentName: 'Kitchen board',
     },
   ],
-}))
-
-// The command picker has its own specs; here it only hands back a finished action.
-vi.mock('../../../pages/build/flow/CommandStep', () => ({
-  CommandStep: ({ onChange }: { onChange: (step: unknown) => void }) => (
-    <button
-      type="button"
-      data-testid="pick-command"
-      onClick={() =>
-        onChange({ kind: 'command', target: { kind: 'devices', ids: [TV] }, actionId: 'switch.on' })
-      }
-    >
-      pick
-    </button>
-  ),
 }))
 
 import { RemoteConfigDialog } from '../RemoteConfigDialog'
@@ -124,22 +92,6 @@ const DEVICE: DeviceInfo = {
   integrationId: 'int_test',
 }
 
-const TRAIN = '[9000,-4500,560,-560,560,-1690]'
-const TRAIN_OFF = '[9000,-4500,560,-1690,560,-560]'
-const SMARTIR = JSON.stringify({
-  manufacturer: 'Acme',
-  supportedModels: ['TV-1'],
-  supportedController: 'Broadlink',
-  commandsEncoding: 'Raw',
-  delay: 0.4,
-  commands: { on: TRAIN, off: TRAIN_OFF, volumeUp: TRAIN },
-})
-
-/** Select a button of the preview grid (a = power, b = mute in the test template). */
-const pick = (id: string): void => {
-  fireEvent.click(screen.getByTestId(`remote-grid-button-${id}`))
-}
-
 function renderDialog(device: DeviceInfo = DEVICE): void {
   render(
     <MemoryRouter>
@@ -153,235 +105,38 @@ function renderDialog(device: DeviceInfo = DEVICE): void {
 beforeEach(() => {
   onKeep.mockClear()
   updateTemplate.mockClear()
-  sendCommand.mockClear()
-  irSend.mockClear()
   storedConfig = { ...EMPTY_REMOTE_EDITOR_CONFIG, layoutTemplateId: 'tpl-tv' }
   savedCommands = []
 })
 
 describe('RemoteConfigDialog', () => {
-  it('keeps a binding made with the command picker in the draft, writing nothing', async () => {
+  it('is the layout editor only: no command, transmitter, source or import controls', () => {
     renderDialog()
-    pick('a')
-    fireEvent.click(screen.getByTestId('way-other'))
-    fireEvent.click(screen.getByTestId('pick-command'))
+    expect(screen.getByTestId('remote-template')).toBeTruthy()
+    expect(screen.getByTestId('remote-preview')).toBeTruthy()
+    expect(screen.queryByTestId('remote-transmitter')).toBeNull()
+    expect(screen.queryByTestId('smartir-text')).toBeNull()
+    expect(screen.queryByTestId('binding-panel')).toBeNull()
+  })
+
+  it('keeps only the layout choice and leaves the command fields as stored', () => {
+    storedConfig = { ...storedConfig, stepDelayMs: 777 }
+    renderDialog()
     fireEvent.click(screen.getByTestId('remote-save'))
-    expect(onKeep).toHaveBeenCalledTimes(1)
     const sent = onKeep.mock.calls[0]?.[0]
     expect(sent?.layoutTemplateId).toBe('tpl-tv')
-    expect(sent?.bindings['power']?.action).toEqual({
-      kind: 'cap',
-      deviceId: TV,
-      cap: 'switch',
-      method: 'setState',
-      args: { on: true },
-    })
+    expect(sent?.stepDelayMs).toBe(777)
   })
 
-  it('blocks Save while a binding is unfinished', () => {
+  it('says which of the layout buttons the player cannot resolve yet', () => {
+    savedCommands = []
     renderDialog()
-    pick('b')
-    fireEvent.click(screen.getByTestId('way-other'))
-    expect(screen.getByTestId('remote-incomplete')).toBeTruthy()
-    expect((screen.getByTestId('remote-save') as HTMLButtonElement).disabled).toBe(true)
-  })
-
-  it('refuses a SmartIR import until a default transmitter is picked', () => {
-    renderDialog()
-    fireEvent.change(screen.getByTestId('smartir-text'), {
-      target: { value: SMARTIR },
-    })
-    fireEvent.click(screen.getByTestId('smartir-read'))
-    expect(screen.getByTestId('smartir-refused').textContent).toMatch(/default transmitter/i)
-  })
-
-  it('imports a SmartIR file through the default transmitter and saves only the bindings', async () => {
-    renderDialog()
-    selectOption(screen.getByTestId('remote-transmitter'), String(BOARD))
-    fireEvent.change(screen.getByTestId('smartir-text'), {
-      target: { value: SMARTIR },
-    })
-    fireEvent.click(screen.getByTestId('smartir-read'))
-    expect(screen.getByTestId('smartir-summary').textContent).toMatch(/fills 3 commands/)
-    fireEvent.click(screen.getByTestId('smartir-apply'))
-    // volume_up is not on the test layout: it is reached through the off-layout picker.
-    selectOption(screen.getByTestId('binding-other'), 'volume_up')
-    expect(screen.getByTestId('transmitter-volume_up')).toBeTruthy()
-    fireEvent.click(screen.getByTestId('remote-save'))
-    expect(onKeep).toHaveBeenCalledTimes(1)
-    const config = onKeep.mock.calls[0]?.[0]
-    expect(config?.defaultTransmitterId).toBe(BOARD)
-    expect(Object.keys(config?.bindings ?? {}).toSorted()).toEqual(
-      ['power_off', 'power_on', 'volume_up'].toSorted(),
-    )
-    for (const binding of Object.values(config?.bindings ?? {})) {
-      expect(binding.action).toMatchObject({
-        cap: 'ir-transmitter',
-        method: 'send',
-        deviceId: BOARD,
-      })
-    }
-    // The file itself is nowhere in what is sent.
-    expect(JSON.stringify(config)).not.toContain('Acme')
-  })
-
-  it('offers Test only for a role the device has saved, and shows the outcome', async () => {
-    storedConfig = {
-      ...storedConfig,
-      bindings: {
-        power: {
-          action: {
-            kind: 'cap',
-            deviceId: TV,
-            cap: 'switch',
-            method: 'turnOn',
-          },
-        },
-        mute: {
-          action: {
-            kind: 'cap',
-            deviceId: TV,
-            cap: 'switch',
-            method: 'turnOff',
-          },
-        },
-      },
-    }
-    savedCommands = ['power']
-    renderDialog()
-    pick('b')
-    expect((screen.getByTestId('test-mute') as HTMLButtonElement).disabled).toBe(true)
-    pick('a')
-    fireEvent.click(screen.getByTestId('test-power'))
-    await waitFor(() => expect(screen.getByTestId('result-power').textContent).toMatch(/Sent/))
-    expect(sendCommand).toHaveBeenCalledWith({
-      deviceId: TV,
-      role: 'power',
-      repeat: 1,
-    })
-  })
-
-  it('names an infrared target by device and parent board, with a summary of the code', () => {
-    storedConfig = {
-      ...storedConfig,
-      bindings: {
-        power: {
-          action: {
-            kind: 'cap',
-            deviceId: BOARD,
-            cap: 'ir-transmitter',
-            method: 'send',
-            args: { timings: [9000, -4500, 560, -560, 560, -1690] },
-          },
-        },
-      },
-    }
-    renderDialog()
-    pick('a')
-    const select = screen.getByTestId('transmitter-power') as HTMLButtonElement
-    expect(select.textContent).toContain('send_raw_command · Kitchen board')
-    expect(screen.getByTestId('summary-power').textContent).toBe(
-      'Sends an infrared code of 6 pulses through send_raw_command · Kitchen board.',
-    )
-    // The code itself is on screen the moment the button is selected (planning#464).
-    expect(screen.getByTestId('code-power').textContent).toBe('9000, -4500, 560, -560, 560, -1690')
-    expect(screen.getByTestId('binding-panel').textContent).toContain(
-      'Raw timings in µs · 6 pulses',
-    )
-  })
-
-  it('a capability binding shows the call it makes as its code', () => {
-    storedConfig = {
-      ...storedConfig,
-      bindings: {
-        power: {
-          action: { kind: 'cap', deviceId: TV, cap: 'switch', method: 'turnOn' },
-        },
-      },
-    }
-    renderDialog()
-    pick('a')
-    expect(screen.getByTestId('code-power').textContent).toBe('switch.turnOn()')
-  })
-
-  it('selecting a button shows its binding and sends nothing until Test is clicked', async () => {
-    storedConfig = {
-      ...storedConfig,
-      bindings: {
-        power: {
-          action: {
-            kind: 'cap',
-            deviceId: TV,
-            cap: 'switch',
-            method: 'turnOn',
-          },
-        },
-      },
-    }
-    savedCommands = ['power']
-    renderDialog()
-    expect(screen.queryByTestId('binding-panel')).toBeNull()
-    fireEvent.click(screen.getByTestId('remote-grid-button-a'))
-    const panel = screen.getByTestId('binding-panel')
-    expect(panel.textContent).toContain('Calls switch.turnOn on Living room TV.')
-    expect(sendCommand).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByTestId('test-power'))
-    await waitFor(() => expect(screen.getByTestId('result-power').textContent).toMatch(/Sent/))
-    expect(sendCommand).toHaveBeenCalledTimes(1)
-    expect(sendCommand).toHaveBeenCalledWith({
-      deviceId: TV,
-      role: 'power',
-      repeat: 1,
-    })
-  })
-
-  it("renders only the selected button's action, never the whole list", () => {
-    storedConfig = {
-      ...storedConfig,
-      bindings: {
-        power: {
-          action: {
-            kind: 'cap',
-            deviceId: TV,
-            cap: 'switch',
-            method: 'turnOn',
-          },
-        },
-        mute: {
-          action: {
-            kind: 'cap',
-            deviceId: TV,
-            cap: 'switch',
-            method: 'turnOff',
-          },
-        },
-      },
-    }
-    renderDialog()
-    expect(screen.queryByTestId('summary-power')).toBeNull()
-    expect(screen.queryByTestId('summary-mute')).toBeNull()
-    pick('a')
-    expect(screen.getAllByTestId('binding-panel')).toHaveLength(1)
-    expect(screen.getByTestId('summary-power')).toBeTruthy()
-    expect(screen.queryByTestId('summary-mute')).toBeNull()
-    pick('b')
-    expect(screen.getAllByTestId('binding-panel')).toHaveLength(1)
-    expect(screen.getByTestId('summary-mute').textContent).toContain('switch.turnOff')
-    expect(screen.queryByTestId('summary-power')).toBeNull()
-  })
-
-  it('reads an unbound button as unbound', () => {
-    renderDialog()
-    pick('b')
-    expect(screen.getByTestId('summary-mute').textContent).toMatch(/^None/)
-    expect(screen.getByTestId('way-other')).toBeTruthy()
-    expect(screen.queryByTestId('test-mute')).toBeNull()
+    expect(screen.getByTestId('remote-resolution-note')).toBeTruthy()
   })
 
   describe('the layout editor inside the same modal', () => {
-    it('swaps the body for the template editor, titled with the template, and back returns to the bindings', () => {
+    it('swaps the body for the template editor, titled with the template, and back returns to the preview', () => {
       renderDialog()
-      pick('b')
       fireEvent.click(screen.getByTestId('remote-edit-layout'))
       expect(screen.getByText('Layout: Television')).toBeTruthy()
       expect(screen.queryByTestId('remote-preview')).toBeNull()
@@ -393,11 +148,8 @@ describe('RemoteConfigDialog', () => {
       expect(screen.getByTestId('remote-preview')).toBeTruthy()
     })
 
-    it('Save writes the template and returns to the bindings, keeping the unsaved binding edits', async () => {
+    it('Save writes the template and returns to the preview, handing nothing to the tab', async () => {
       renderDialog()
-      pick('b')
-      fireEvent.click(screen.getByTestId('way-other'))
-      fireEvent.click(screen.getByTestId('pick-command'))
       fireEvent.click(screen.getByTestId('remote-edit-layout'))
       fireEvent.click(screen.getByTestId('template-save'))
       await waitFor(() => expect(screen.getByTestId('remote-preview')).toBeTruthy())
@@ -405,8 +157,6 @@ describe('RemoteConfigDialog', () => {
         expect.objectContaining({ id: 'tpl-tv', name: 'Television' }),
       )
       expect(onKeep).not.toHaveBeenCalled()
-      pick('b')
-      expect(screen.getByTestId('summary-mute').textContent).not.toMatch(/^None/)
     })
 
     it('Cancel discards the layout edits and goes back, not closing the modal', () => {
@@ -424,57 +174,6 @@ describe('RemoteConfigDialog', () => {
       expect(onClose).not.toHaveBeenCalled()
       expect(screen.getByTestId('remote-preview')).toBeTruthy()
     })
-  })
-
-  it('shows the draft configuration instead of the stored one, and Test follows what is stored', async () => {
-    storedConfig = {
-      ...storedConfig,
-      bindings: {
-        power: { action: { kind: 'cap', deviceId: TV, cap: 'switch', method: 'turnOn' } },
-      },
-    }
-    savedCommands = ['power']
-    const kept: RemoteEditorConfig = {
-      ...storedConfig,
-      bindings: {
-        power: { action: { kind: 'cap', deviceId: TV, cap: 'switch', method: 'turnOff' } },
-      },
-    }
-    render(
-      <MemoryRouter>
-        <QueryClientProvider client={new QueryClient()}>
-          <RemoteConfigDialog device={DEVICE} open kept={kept} onKeep={onKeep} onClose={vi.fn()} />
-        </QueryClientProvider>
-      </MemoryRouter>,
-    )
-    pick('a')
-    // The draft binds power differently from what is stored: the stored command is not the one tested.
-    expect((screen.getByTestId('test-power') as HTMLButtonElement).disabled).toBe(true)
-  })
-
-  it('Test stays on for a binding the draft leaves as stored', () => {
-    storedConfig = {
-      ...storedConfig,
-      bindings: {
-        power: { action: { kind: 'cap', deviceId: TV, cap: 'switch', method: 'turnOn' } },
-      },
-    }
-    savedCommands = ['power']
-    render(
-      <MemoryRouter>
-        <QueryClientProvider client={new QueryClient()}>
-          <RemoteConfigDialog
-            device={DEVICE}
-            open
-            kept={storedConfig}
-            onKeep={onKeep}
-            onClose={vi.fn()}
-          />
-        </QueryClientProvider>
-      </MemoryRouter>,
-    )
-    pick('a')
-    expect((screen.getByTestId('test-power') as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('a refused Keep leaves the modal open and shows why', () => {
@@ -503,105 +202,5 @@ describe('RemoteConfigDialog', () => {
     )
     fireEvent.click(screen.getByTestId('remote-save'))
     expect(onClose).toHaveBeenCalledTimes(1)
-  })
-})
-
-describe('RemoteConfigDialog: the IR library', () => {
-  const FLIPPER_SOURCE = {
-    id: 'flipper-irdb',
-    label: 'Flipper-IRDB',
-    format: 'flipper',
-    addonId: 'core-blocks',
-    status: 'ok',
-    categories: [],
-  }
-  const code = (timings: number[]) => ({ kind: 'raw', timings, settings: { carrierHz: 38000 } })
-
-  beforeEach(() => {
-    storedConfig = {
-      ...EMPTY_REMOTE_EDITOR_CONFIG,
-      layoutTemplateId: 'tpl-tv',
-      defaultTransmitterId: BOARD,
-    }
-    library.sources = [FLIPPER_SOURCE]
-    library.search = {
-      status: 'ok',
-      truncated: false,
-      files: [{ fileId: 'TVs/a.ir', name: 'a.ir', path: 'TVs/a.ir', commandCount: 3 }],
-    }
-    library.read = {
-      status: 'ok',
-      name: 'a.ir',
-      commands: [
-        { name: 'Power', group: 'command', code: code([4500, -4500, 560, -560]) },
-        { name: 'Mute', group: 'command', code: code([9000, -4500, 560, -1690]) },
-        { name: 'Netflix', group: 'command', code: code([8000, -4000, 500, -500]) },
-      ],
-      skipped: [],
-    }
-  })
-
-  const openFile = (key = 'a'): void => {
-    pick(key)
-    fireEvent.click(screen.getByTestId('way-library'))
-    fireEvent.click(screen.getByText('a.ir'))
-  }
-
-  it('Use takes the command into the draft and Keep hands it over with the file remembered', () => {
-    renderDialog()
-    openFile()
-    fireEvent.click(screen.getByTestId('library-use-Power'))
-    // back on the remote: nothing was written, the draft holds the code
-    expect(onKeep).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByTestId('remote-save'))
-    const sent = onKeep.mock.calls[0]?.[0]
-    expect(sent?.bindings['power']?.action.args?.['timings']).toEqual([4500, -4500, 560, -560])
-    expect(sent?.irLibraryFile).toEqual({ sourceId: 'flipper-irdb', fileId: 'TVs/a.ir' })
-  })
-
-  it('leaves irLibraryFile alone when "remember this file" is cleared', () => {
-    renderDialog()
-    openFile()
-    fireEvent.click(screen.getByTestId('library-remember'))
-    fireEvent.click(screen.getByTestId('library-use-Power'))
-    fireEvent.click(screen.getByTestId('remote-save'))
-    const sent = onKeep.mock.calls[0]?.[0]
-    expect(sent?.bindings['power']).toBeDefined()
-    expect(sent?.irLibraryFile).toBeNull()
-  })
-
-  it('Bind all keeps the keys that have a code, fills the free ones and adds a button for the rest', () => {
-    const bound = {
-      action: {
-        kind: 'cap',
-        deviceId: BOARD,
-        cap: 'ir-transmitter',
-        method: 'send',
-        args: { timings: [1, -1] },
-      },
-    } as const
-    storedConfig = { ...storedConfig, bindings: { power: bound } }
-    renderDialog()
-    openFile('b')
-    fireEvent.click(screen.getByTestId('library-bind-all'))
-    fireEvent.click(screen.getByTestId('remote-save'))
-    const sent = onKeep.mock.calls[0]?.[0]
-    expect(sent?.bindings['power']).toEqual(bound)
-    expect(sent?.bindings['mute']?.action.args?.['timings']).toEqual([9000, -4500, 560, -1690])
-    expect(sent?.customButtons.map((b) => b.name)).toEqual(['Netflix'])
-    expect(sent?.bindings['custom:netflix']).toBeDefined()
-  })
-
-  it('Test on a library code sends it through the transmitter and writes nothing', async () => {
-    renderDialog()
-    openFile()
-    fireEvent.click(screen.getByTestId('library-test-Mute'))
-    await waitFor(() => expect(irSend).toHaveBeenCalledTimes(1))
-    expect(irSend).toHaveBeenCalledWith({
-      deviceId: BOARD,
-      timings: [9000, -4500, 560, -1690],
-      settings: { carrierHz: 38000 },
-    })
-    expect(onKeep).not.toHaveBeenCalled()
   })
 })

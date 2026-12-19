@@ -8823,7 +8823,7 @@
       "props": [
         {
           "name": "width",
-          "type": "'sm' | 'md' | 'lg' | 'form' | 'xl' | 'full'",
+          "type": "'sm' | 'md' | 'lg' | 'form' | 'xl' | 'wide' | 'full'",
           "optional": true,
           "doc": ""
         },

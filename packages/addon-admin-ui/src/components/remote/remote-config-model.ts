@@ -17,7 +17,6 @@ import {
   type RemoteBindingAction,
   RemoteConfigSchema,
   type RemoteCustomButton,
-  type RemoteLayoutPayload,
   type MediaSourceKind,
   type RemoteSource,
   type SmartIrDraft,
@@ -36,39 +35,6 @@ export interface BindableRole {
   readonly custom: boolean
   /** The layout draws a button for it. */
   readonly inLayout: boolean
-}
-
-/**
- * Every role the editor lists: the ones the chosen layout draws first, then the
- * custom buttons the config knows, then any other bound role (a binding whose
- * button the layout no longer has is still reachable and still editable).
- */
-export function bindableRoles(
-  layout: RemoteLayoutPayload | null,
-  config: RemoteEditorConfig,
-): readonly BindableRole[] {
-  const names = new Map(config.customButtons.map((b) => [customRole(b.key), b.name]))
-  const labels = new Map<string, string>()
-  for (const b of layout?.buttons ?? []) {
-    if (b.label !== undefined && !labels.has(b.role)) labels.set(b.role, b.label)
-  }
-  const seen = new Set<string>()
-  const out: BindableRole[] = []
-  const push = (role: string, inLayout: boolean): void => {
-    if (seen.has(role) || isRemoteWidgetRole(role)) return
-    seen.add(role)
-    const custom = customKeyOfRole(role) !== null
-    out.push({
-      role,
-      custom,
-      inLayout,
-      name: custom ? (names.get(role) ?? labels.get(role) ?? humanRole(role)) : null,
-    })
-  }
-  for (const b of layout?.buttons ?? []) push(b.role, true)
-  for (const role of names.keys()) push(role, false)
-  for (const role of Object.keys(config.bindings)) push(role, false)
-  return out
 }
 
 /** A custom button the layout draws must have an entry in `customButtons` once it is bound. */
@@ -201,7 +167,7 @@ export function applyDraft(config: RemoteEditorConfig, draft: SmartIrDraft): Rem
 // schema's own issues next to the field they name.
 // ---------------------------------------------------------------------------
 
-/** What the add / edit dialog holds. The binding is edited with the key editor (`BindingPanel`). */
+/** What the add / edit dialog holds. The binding is edited with the key editor (`CommandPanel`). */
 export interface SourceDraft {
   readonly kind: MediaSourceKind
   readonly name: string
@@ -281,20 +247,27 @@ export function deleteSource(config: RemoteEditorConfig, id: string): RemoteEdit
   return { ...config, sources: config.sources.filter((s) => s.id !== id) }
 }
 
-/** Move a source one place up (`-1`) or down (`1`); the ends stay put. */
+/**
+ * Move a source one place up (`-1`) or down (`1`) among the sources of ITS KIND
+ * (the editor lists them grouped by kind); it trades places with that
+ * neighbour, so the order of the other kinds is untouched. The ends stay put.
+ */
 export function moveSource(
   config: RemoteEditorConfig,
   id: string,
   delta: -1 | 1,
 ): RemoteEditorConfig {
-  const from = config.sources.findIndex((s) => s.id === id)
-  const to = from + delta
-  if (from < 0 || to < 0 || to >= config.sources.length) return config
-  const next = [...config.sources]
-  const [moved] = next.splice(from, 1)
-  if (moved === undefined) return config
-  next.splice(to, 0, moved)
-  return { ...config, sources: next }
+  const moving = config.sources.find((s) => s.id === id)
+  if (moving === undefined) return config
+  const sameKind = config.sources.filter((s) => s.kind === moving.kind)
+  const neighbour = sameKind[sameKind.findIndex((s) => s.id === id) + delta]
+  if (neighbour === undefined) return config
+  return {
+    ...config,
+    sources: config.sources.map((s) =>
+      s.id === id ? neighbour : s.id === neighbour.id ? moving : s,
+    ),
+  }
 }
 
 export function setStepDelay(config: RemoteEditorConfig, stepDelayMs: number): RemoteEditorConfig {

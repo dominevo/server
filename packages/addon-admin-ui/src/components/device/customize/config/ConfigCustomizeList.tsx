@@ -3,13 +3,14 @@
  * editor is a modal of its own. The catalog says WHICH capability is offered on
  * this device type; the registries below say which component edits it — an
  * EDITOR is the modal itself and opens straight from the row (the remote:
- * planning#464), a CARD is shown inside the generic row dialog. A catalog
+ * planning#464, the commands: planning#1340), a CARD is shown inside the generic row dialog. A catalog
  * entry with neither renders nothing (it never invents one).
  */
 import { CAP_CUSTOMIZE_CATALOG, type DeviceInfo } from '@dominevo/types'
 import type { ComponentType, ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FanPresetsExtensionCard } from '../../../fan-presets/FanPresetsExtensionCard'
+import { CommandsDialog } from '../../../remote/CommandsDialog'
 import { RemoteConfigDialog } from '../../../remote/RemoteConfigDialog'
 import { sameEditorConfig } from '../../../remote/remote-editor-config'
 import { useStoredEditorConfig } from '../../../remote/use-remote-editor-config'
@@ -45,8 +46,29 @@ export function RemoteEditor({ device, onClose }: ConfigEditorProps): ReactNode 
   )
 }
 
+/** The commands modal: the same draft as the remote's, a different half of it. */
+export function CommandsEditor({ device, onClose }: ConfigEditorProps): ReactNode {
+  const { t } = useTranslation()
+  const draft = useConfigDraft()
+  const stored = useStoredEditorConfig(device.id)
+  return (
+    <CommandsDialog
+      device={device}
+      open
+      kept={draft?.remote ?? null}
+      onKeep={(config) => {
+        if (draft === null) return t('customize.table.keepUnavailable')
+        draft.setRemote(device, sameEditorConfig(config, stored.data) ? null : config)
+        return null
+      }}
+      onClose={onClose}
+    />
+  )
+}
+
 const CONFIG_EDITORS: Readonly<Record<string, ComponentType<ConfigEditorProps>>> = {
   remote: RemoteEditor,
+  'media-player-commands': CommandsEditor,
 }
 
 /** The modal that edits this cap on its own, or null when the cap is a card. */

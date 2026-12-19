@@ -20,6 +20,7 @@ import {
   type IconCategoryId,
   isRemoteCustomKey,
   customKeyOfRole,
+  type MediaRoleResolutionKind,
 } from '@dominevo/types'
 import {
   Button,
@@ -29,9 +30,10 @@ import {
   IconPicker,
   type IconPickerLabels,
   Input,
-  OptionSelect,
-  type OptionSelectOption,
+  Badge,
   Select,
+  Selector,
+  type SelectorGroup,
   Stepper,
 } from '@dominevo/ui-library'
 import {
@@ -71,6 +73,8 @@ import {
   RemoteGrid,
   roleName,
 } from '@dominevo/ui-library'
+import { STATUS_BADGE, statusOfResolution } from './media-commands-model'
+import { useRoleResolutions } from './remote-role-resolution-context'
 import { useDeclaredSources } from './remote-sources-context'
 import { useGridDrag } from './useGridDrag'
 
@@ -236,27 +240,40 @@ interface InspectorProps {
   readonly onRemove: () => void
 }
 
-function roleOptions(
+function roleGroups(
   t: (key: string, fallback?: string) => string,
   language: string,
-): readonly OptionSelectOption[] {
-  const known = ROLE_GROUP_ORDER.flatMap((group) =>
-    knownRolesOfGroup(group).map(
-      (role): OptionSelectOption => ({
+  resolutions: ReadonlyMap<string, MediaRoleResolutionKind>,
+): readonly SelectorGroup[] {
+  const groups = ROLE_GROUP_ORDER.map(
+    (group): SelectorGroup => ({
+      id: group,
+      title: t(`remote.roleGroup.${group}`),
+      options: knownRolesOfGroup(group).map((role) => ({
         value: role,
         label: roleName(role, language),
-        group: t(`remote.roleGroup.${group}`),
-      }),
-    ),
-  )
+        // Searched as well as shown: "not available" finds the roles this player cannot send.
+        ...(resolutions.has(role) ? { detail: resolutionText(t, resolutions.get(role)) } : {}),
+      })),
+    }),
+  ).filter((group) => group.options.length > 0)
   return [
-    ...known,
+    ...groups,
     {
-      value: CUSTOM_CHOICE,
-      label: t('remote.layout.customRole'),
-      group: t('remote.roleGroup.custom'),
+      id: 'custom',
+      title: t('remote.roleGroup.custom'),
+      options: [{ value: CUSTOM_CHOICE, label: t('remote.layout.customRole') }],
     },
   ]
+}
+
+function resolutionText(
+  t: (key: string, fallback?: string) => string,
+  resolution: MediaRoleResolutionKind | undefined,
+): string {
+  return t(
+    `remote.commands.status.${resolution === undefined ? 'missing' : statusOfResolution(resolution)}`,
+  )
 }
 
 function ButtonInspector({ grid, buttonId, apply, onRemove }: InspectorProps): ReactNode {
@@ -265,6 +282,8 @@ function ButtonInspector({ grid, buttonId, apply, onRemove }: InspectorProps): R
   const customKey = button === undefined ? null : customKeyOfRole(button.role)
   const [customDraft, setCustomDraft] = useState<string | null>(null)
   const sources = useDeclaredSources()
+  const resolutions = useRoleResolutions()
+  const text = (key: string, fallback?: string): string => t(key, fallback ?? key)
   if (button === undefined) return null
   const custom = isCustomRole(button.role) || customDraft !== null
   const keyText = customDraft ?? customKey ?? ''
@@ -287,21 +306,43 @@ function ButtonInspector({ grid, buttonId, apply, onRemove }: InspectorProps): R
       className="space-y-3 rounded-lg border border-border bg-surface p-3"
       data-testid="remote-inspector"
     >
-      <OptionSelect
-        mode="single"
-        singleDisplay="field"
-        label={t('remote.layout.role')}
-        options={roleOptions((key, fallback) => t(key, fallback ?? key), i18n.language)}
-        value={custom ? CUSTOM_CHOICE : button.role}
-        onChange={(next) => {
-          if (next === CUSTOM_CHOICE) {
-            setCustomDraft(customKey ?? '')
-            return
-          }
-          setCustomDraft(null)
-          apply(setButtonFace(grid, button.id, { role: next }))
-        }}
-      />
+      <FormField label={t('remote.layout.role')}>
+        <Selector
+          kind="single"
+          trigger="field"
+          searchable
+          label={t('remote.layout.role')}
+          groups={roleGroups(text, i18n.language, resolutions)}
+          value={custom ? CUSTOM_CHOICE : button.role}
+          placeholder={t('remote.commands.search')}
+          emptyMessage={t('remote.commands.noMatch')}
+          testId="remote-role"
+          renderOption={(option) => (
+            <span className="flex w-full items-center justify-between gap-2">
+              <span className="truncate">{option.label}</span>
+              {resolutions.has(option.value) && (
+                <Badge
+                  variant={STATUS_BADGE[statusOfResolution(resolutions.get(option.value))]}
+                  size="sm"
+                >
+                  {resolutionText(text, resolutions.get(option.value))}
+                </Badge>
+              )}
+            </span>
+          )}
+          onChange={(next) => {
+            if (next === CUSTOM_CHOICE) {
+              setCustomDraft(customKey ?? '')
+              return
+            }
+            setCustomDraft(null)
+            apply(setButtonFace(grid, button.id, { role: next }))
+          }}
+        />
+        {button !== undefined && resolutions.size > 0 && !custom && (
+          <span className="text-xs text-foreground-muted">{t('remote.layout.roleHint')}</span>
+        )}
+      </FormField>
       {custom && (
         <FormField
           label={t('remote.layout.customKey')}

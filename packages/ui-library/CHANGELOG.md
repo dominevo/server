@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Generated system hooks include the new calendars-read capability
 
+### Changed
+
+- The Dialog gains a wider size (wide) for editors with a list beside a detail panel
+
 ## [0.1.84] - 2026-12-19
 
 ### Changed

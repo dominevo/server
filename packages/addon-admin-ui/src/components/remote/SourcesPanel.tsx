@@ -20,6 +20,7 @@ import {
 import { ArrowDown, ArrowUp, ListVideo, Pencil, Plus, Trash2 } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { sourcesByKind } from './media-commands-model'
 import { deleteSource, moveSource, setStepDelay, sourceIssues } from './remote-config-model'
 import { SourceDialog } from './SourceDialog'
 import { issueText } from './source-text'
@@ -41,9 +42,8 @@ export function SourcesPanel({ config, onChange }: SourcesPanelProps): ReactNode
   const { t } = useTranslation()
   const [editing, setEditing] = useState<Editing>(null)
   const issues = useMemo(() => sourceIssues(config), [config])
-  const last = config.sources.length - 1
 
-  const columns: readonly DataColumn<RemoteSource>[] = [
+  const columnsOf = (group: readonly RemoteSource[]): readonly DataColumn<RemoteSource>[] => [
     {
       mobile: 'primary',
       key: 'name',
@@ -52,9 +52,6 @@ export function SourcesPanel({ config, onChange }: SourcesPanelProps): ReactNode
       render: (s) => (
         <div className="space-y-1">
           <span className="font-medium text-foreground">{s.name}</span>
-          <div>
-            <Badge variant="default">{t(`remote.sources.kind.${s.kind}`)}</Badge>
-          </div>
         </div>
       ),
     },
@@ -63,12 +60,12 @@ export function SourcesPanel({ config, onChange }: SourcesPanelProps): ReactNode
       key: 'detail',
       header: t('remote.sources.col.detail'),
       nowrap: false,
-      render: (s, index) => (
+      render: (s) => (
         <div className="space-y-0.5">
           <span className="text-foreground-muted">
             <SourceDetail source={s} />
           </span>
-          {(issues.bySource.get(index) ?? []).map((issue) => (
+          {(issues.bySource.get(config.sources.indexOf(s)) ?? []).map((issue) => (
             <p key={`${issue.field}:${issue.message}`} role="alert" className="text-xs text-danger">
               {issueText(issue, t)}
             </p>
@@ -96,7 +93,7 @@ export function SourcesPanel({ config, onChange }: SourcesPanelProps): ReactNode
             size="sm"
             variant="ghost"
             aria-label={t('remote.sources.moveDown')}
-            disabled={index === last}
+            disabled={index === group.length - 1}
             onClick={() => onChange((prev) => moveSource(prev, s.id, 1))}
           />
           <IconButton
@@ -139,7 +136,24 @@ export function SourcesPanel({ config, onChange }: SourcesPanelProps): ReactNode
       {config.sources.length === 0 ? (
         <EmptyState icon={ListVideo} title={t('remote.sources.empty')} />
       ) : (
-        <DataTable columns={columns} rows={config.sources} rowKey={(s) => s.id} minWidthPx={320} />
+        <div className="space-y-3">
+          {sourcesByKind(config.sources).map((group) => (
+            <div key={group.kind} className="space-y-1" data-testid={`sources-${group.kind}`}>
+              <h4 className="flex items-center gap-2 text-xs font-semibold uppercase text-foreground-muted">
+                {t(`remote.sources.kind.${group.kind}`)}
+                <Badge variant="neutral" size="sm">
+                  {group.sources.length}
+                </Badge>
+              </h4>
+              <DataTable
+                columns={columnsOf(group.sources)}
+                rows={group.sources}
+                rowKey={(s) => s.id}
+                minWidthPx={320}
+              />
+            </div>
+          ))}
+        </div>
       )}
       {(config.refusedSources ?? []).length > 0 && (
         <div role="alert" className="space-y-1" data-testid="remote-refused-sources">

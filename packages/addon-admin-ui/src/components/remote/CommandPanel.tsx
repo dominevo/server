@@ -1,10 +1,12 @@
 /**
- * The selected button, read top to bottom: what it does in plain words, the
- * transmitter it goes through, the code it sends (an infrared train in µs, or
- * the capability call) the moment the button is selected, then the actions —
- * Change, Test, Clear — and the device / command pickers while changing. Only
- * the selected button's binding is rendered; the grid is the list. Test sends
- * the SAVED command once.
+ * The selected role of the Commands modal (planning#1340), read top to bottom:
+ * how it resolves (a native key, an operator command, nothing), what the
+ * command does in plain words, the transmitter it goes through, the code it
+ * sends (an infrared train in µs, or the capability call), then the actions —
+ * Replace, Test, Restore native — and the device / command pickers while
+ * changing. A role with no command offers the three ways to give it one. Test
+ * sends the SAVED command once. A source's own binding uses it with `plain`
+ * (no resolution, no key icon).
  */
 import { type RemoteEditorConfig } from './remote-editor-config'
 import { type RemoteBinding, type RemoteBindingAction, remoteRoleIcon } from '@dominevo/types'
@@ -30,6 +32,7 @@ import {
   deviceLabel,
   describeBinding,
 } from './binding-summary'
+import { STATUS_BADGE, type RoleStatus } from './media-commands-model'
 import {
   type BindableRole,
   BLANK_ACTION,
@@ -38,10 +41,12 @@ import {
   withTransmitter,
 } from './remote-config-model'
 
-export interface BindingPanelProps {
+export interface CommandPanelProps {
   readonly role: BindableRole
   readonly roles: readonly BindableRole[]
   readonly name: string
+  /** How the role resolves now; absent for a source's own binding (`plain`). */
+  readonly status?: RoleStatus
   /** The draft: its remembered library file feeds the suggestion. */
   readonly config: RemoteEditorConfig
   readonly binding: RemoteBinding | undefined
@@ -142,10 +147,11 @@ function CodeBlock({
   )
 }
 
-export function BindingPanel({
+export function CommandPanel({
   role,
   roles,
   name,
+  status,
   config,
   binding,
   devices,
@@ -158,10 +164,12 @@ export function BindingPanel({
   onClear,
   plain = false,
   onTest,
-}: BindingPanelProps): ReactNode {
+}: CommandPanelProps): ReactNode {
   const { t } = useTranslation()
   const RoleIcon = useDisplayIconResolver()(remoteRoleIcon(role.role))
   const [editing, setEditing] = useState(false)
+  // A native role is only shown until the operator chooses to override it.
+  const [overriding, setOverriding] = useState(false)
   const complete = binding !== undefined && isCompleteAction(binding.action)
   const irTransmitter = binding === undefined ? null : transmitterOf(binding)
   const description = describeBinding(binding?.action, devices)
@@ -172,6 +180,8 @@ export function BindingPanel({
     irTransmitter === null &&
     binding.action.cap !== '' &&
     commandOfBinding(binding.action).actionId === ''
+  const nativeShown =
+    !plain && binding === undefined && !overriding && (status === 'native' || status === 'restored')
   const pickCommand =
     binding !== undefined && irTransmitter === null && (editing || (!complete && !unrepresentable))
   return (
@@ -186,48 +196,68 @@ export function BindingPanel({
         )}
         <h4 className="text-sm font-medium text-foreground">{name}</h4>
         {!plain && role.custom && <Badge variant="neutral">{t('remote.bindings.custom')}</Badge>}
-        {!plain && !role.inLayout && (
-          <Badge variant="warning">{t('remote.bindings.notInLayout')}</Badge>
-        )}
         {irTransmitter !== null && <Badge variant="info">{t('remote.bindings.infrared')}</Badge>}
-        {binding === undefined && (
-          <Badge variant="neutral" data-testid={`unlearned-${role.role}`}>
-            {t('remote.panel.unlearned')}
+        {status !== undefined && (
+          <Badge
+            variant={STATUS_BADGE[status]}
+            className="ml-auto"
+            data-testid={`status-${role.role}`}
+          >
+            {t(`remote.commands.status.${status}`)}
           </Badge>
         )}
       </div>
-      <dl className="space-y-2" data-testid="binding-description">
-        <Row label={t('remote.panel.does')}>
-          <span
-            className={binding === undefined ? 'text-foreground-subtle' : undefined}
-            data-testid={`summary-${role.role}`}
+      {nativeShown && (
+        <>
+          <p className="text-xs text-foreground-muted" data-testid={`native-${role.role}`}>
+            {t(
+              status === 'restored' ? 'remote.commands.restoredInfo' : 'remote.commands.nativeInfo',
+            )}
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setOverriding(true)}
+            data-testid={`override-${role.role}`}
           >
-            <DescriptionText description={description} />
-          </span>
-          {complete && (
-            <span className="block text-foreground-muted">{t('remote.panel.repeatValue')}</span>
+            {t('remote.commands.override')}
+          </Button>
+        </>
+      )}
+      {!nativeShown && (
+        <dl className="space-y-2" data-testid="binding-description">
+          <Row label={t('remote.panel.does')}>
+            <span
+              className={binding === undefined ? 'text-foreground-subtle' : undefined}
+              data-testid={`summary-${role.role}`}
+            >
+              <DescriptionText description={description} />
+            </span>
+            {complete && (
+              <span className="block text-foreground-muted">{t('remote.panel.repeatValue')}</span>
+            )}
+          </Row>
+          {irTransmitter !== null && binding !== undefined && (
+            <Row label={t('remote.panel.through')}>
+              <Select
+                aria-label={t('remote.bindings.transmitterFor', { name })}
+                value={String(irTransmitter)}
+                options={transmitters.map((d) => ({
+                  value: String(d.id),
+                  label: deviceLabel(d),
+                }))}
+                onChange={(e) => onBind(withTransmitter(binding, Number(e.target.value)).action)}
+                data-testid={`transmitter-${role.role}`}
+              />
+            </Row>
           )}
-        </Row>
-        {irTransmitter !== null && binding !== undefined && (
-          <Row label={t('remote.panel.through')}>
-            <Select
-              aria-label={t('remote.bindings.transmitterFor', { name })}
-              value={String(irTransmitter)}
-              options={transmitters.map((d) => ({
-                value: String(d.id),
-                label: deviceLabel(d),
-              }))}
-              onChange={(e) => onBind(withTransmitter(binding, Number(e.target.value)).action)}
-              data-testid={`transmitter-${role.role}`}
-            />
-          </Row>
-        )}
-        {code !== null && (
-          <Row label={t('remote.panel.code')}>
-            <CodeBlock code={code} role={role.role} />
-          </Row>
-        )}
-      </dl>
+          {code !== null && (
+            <Row label={t('remote.panel.code')}>
+              <CodeBlock code={code} role={role.role} />
+            </Row>
+          )}
+        </dl>
+      )}
       {pickCommand && binding !== undefined && (
         <FormField label={t('commands.change')}>
           <CommandStep
@@ -245,7 +275,7 @@ export function BindingPanel({
           />
         </FormField>
       )}
-      {binding === undefined && !editing && (
+      {binding === undefined && !editing && !nativeShown && (
         <>
           <LibrarySuggestion
             config={config}
@@ -274,7 +304,7 @@ export function BindingPanel({
                 onClick={onLibrary}
                 data-testid={`change-code-${role.role}`}
               >
-                {t('remote.panel.changeCode')}
+                {t('remote.commands.replace')}
               </Button>
             )}
             {irTransmitter === null && (complete || unrepresentable) && !editing && (
@@ -284,7 +314,7 @@ export function BindingPanel({
                 onClick={() => setEditing(true)}
                 data-testid={`edit-${role.role}`}
               >
-                {t('commands.change')}
+                {t('remote.commands.replace')}
               </Button>
             )}
             {onTest !== undefined && (
@@ -308,7 +338,7 @@ export function BindingPanel({
               }}
               data-testid={`clear-${role.role}`}
             >
-              {t('remote.bindings.clear')}
+              {t(plain ? 'remote.bindings.clear' : 'remote.commands.restore')}
             </Button>
           </>
         )}

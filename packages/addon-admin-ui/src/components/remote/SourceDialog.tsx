@@ -12,7 +12,7 @@ import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDeviceManagerListDeviceIdsByCaps } from '@dominevo/ui-library'
 import { useAutomationDevices } from '../../pages/build/automation/automation-data'
-import { BindingPanel } from './BindingPanel'
+import { CommandPanel } from './CommandPanel'
 import {
   BLANK_SOURCE_DRAFT,
   draftIssues,
@@ -136,7 +136,7 @@ export function SourceDialog({ config, source, onClose, onSave }: SourceDialogPr
             <Errors lines={lines('number')} />
           </>
         )}
-        <BindingPanel
+        <CommandPanel
           role={role}
           roles={[role]}
           name={draft.name === '' ? t('remote.sources.dialog.binding') : draft.name}

@@ -272,6 +272,26 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
             : { ...EMPTY_MEDIA_COMMANDS, roles: stored.bindings ?? {} },
       }
     },
+    useMediaPlayerCommandsDescribe: () => {
+      const { data, status } = remoteConfig.current
+      const stored = data as { bindings?: Record<string, unknown> } | undefined
+      return {
+        status,
+        error: null,
+        data:
+          stored === undefined
+            ? undefined
+            : {
+                roles: Object.keys(stored.bindings ?? {}).map((role) => ({
+                  role,
+                  resolution: 'override' as const,
+                  label: role,
+                })),
+                power: 'none' as const,
+                sources: [],
+              },
+      }
+    },
     useMediaPlayerCommandsSetCommands: mutation(vi.fn(async () => ({ status: 'saved' }))),
     useTemplateList: () => ({ ...remoteTemplates.current, error: null }),
     useFanPresetsGetPresets: () => ({
@@ -1339,9 +1359,12 @@ describe('CustomizeTab — event and extension rows carry a value and a source',
     }
     renderTab()
     const row = SPREAD_ROW('customize-manage-remote.remote')
-    expect(row.textContent).toMatch(/3 commands/)
     expect(row.textContent).toMatch(/Living room remote/)
     expect(row.textContent).not.toMatch(/Extension/)
+    // the commands live on their own row: what the player can send, by status
+    expect(SPREAD_ROW('customize-manage-media-player-commands.commands').textContent).toMatch(
+      /0 native · 3 bound · 0 not available/,
+    )
   })
   it("the remote row's pencil opens the remote editor itself, with no card in between", () => {
     device.current = { ...FEEDER, id: 55, type: 'media-player', name: 'TV' }
@@ -1464,7 +1487,7 @@ describe('CustomizeTab — lists, plurals, linked actions', () => {
     expect(row.textContent).not.toMatch(/\[object Object\]/)
     expect(row.textContent).not.toMatch(/Customized/)
   })
-  it('one command is singular and several are plural', () => {
+  it('the commands row counts the roles by status, bound ones from the draft', () => {
     device.current = { ...FEEDER, id: 55, type: 'media-player', name: 'TV' }
     composable.current = { status: 'success', data: { caps: [] } }
     bindings.current = { status: 'success', data: { entries: [] } }
@@ -1478,8 +1501,10 @@ describe('CustomizeTab — lists, plurals, linked actions', () => {
       refetch: vi.fn(async () => undefined),
     }
     renderTab()
-    expect(SPREAD_ROW('customize-manage-remote.remote').textContent).toMatch(/1 command/)
-    expect(SPREAD_ROW('customize-manage-remote.remote').textContent).not.toMatch(/1 commands/)
+    expect(SPREAD_ROW('customize-manage-media-player-commands.commands').textContent).toMatch(
+      /0 native · 1 bound · 0 not available/,
+    )
+    expect(SPREAD_ROW('customize-manage-remote.remote').textContent).toMatch(/No layout/)
   })
   it('linked actions are rows of the Customize table', () => {
     device.current = CAMERA

@@ -1,11 +1,11 @@
 /**
- * The Remote extension's modal (D963, D964) on a media player: pick the layout
- * template, bind each role to an action, set the default transmitter, import a
- * SmartIR file. Nothing is written here: "Keep" hands the edited configuration to
- * the Customize tab's draft (the tab's Save writes it, planning#675). Test sends
- * the SAVED command, so a role whose binding changed in the draft is not testable.
+ * The Remote extension's modal (D963, D964, planning#1340): the LAYOUT of a media
+ * player's remote — pick the template, see which of its keys this player can
+ * send, edit the layout. What a key does is the Commands modal's. Nothing is
+ * written here: "Keep" hands the edited configuration to the Customize tab's
+ * draft (the tab's Save writes it, planning#675).
  */
-import { type DeviceInfo, type RemoteBindingAction, type RemoteSendResult } from '@dominevo/types'
+import { type DeviceInfo } from '@dominevo/types'
 import {
   Button,
   Dialog,
@@ -16,38 +16,20 @@ import {
   DialogTitle,
   ErrorBox,
   FormField,
+  layoutOf,
+  RemoteGrid,
   Select,
-  useDeviceManagerListDeviceIdsByCaps,
   useMediaPlayerCommandsDescribe,
-  useRemoteSendCommand,
   useTemplateList,
 } from '@dominevo/ui-library'
 import { Pencil } from 'lucide-react'
-import type { TFunction } from 'i18next'
 import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useAutomationDevices } from '../../pages/build/automation/automation-data'
-import { BindingPanel } from './BindingPanel'
 import { type RemoteEditorConfig } from './remote-editor-config'
-import { useStoredEditorConfig } from './use-remote-editor-config'
-import { deviceLabel } from './binding-summary'
-import { IrLibraryPicker } from './IrLibraryPicker'
-import { withLibraryBindings, withLibraryDraft } from './ir-library-model'
-import { layoutOf, RemoteGrid } from '@dominevo/ui-library'
-import {
-  applyDraft,
-  type BindableRole,
-  bindableRoles,
-  checkForSave,
-  clearBinding,
-  IR_CAP,
-  setBinding,
-} from './remote-config-model'
-import { roleName as vocabRoleName } from '@dominevo/ui-library'
+import { RemoteRoleResolutionContext } from './remote-role-resolution-context'
 import { RemoteSourcesContext } from './remote-sources-context'
-import { SmartIrImportPanel } from './SmartIrImportPanel'
-import { SourcesPanel } from './SourcesPanel'
 import { type TemplateDraft, TemplateEditorBody } from './TemplateEditorDialog'
+import { useStoredEditorConfig } from './use-remote-editor-config'
 import { useTemplateSave } from './useTemplateSave'
 
 export interface RemoteConfigDialogProps {
@@ -94,7 +76,6 @@ export function RemoteConfigDialog({
         ) : (
           <DialogForm
             device={device}
-            saved={stored.data}
             initial={kept ?? stored.data}
             onKeep={onKeep}
             onClose={onClose}
@@ -107,152 +88,76 @@ export function RemoteConfigDialog({
 
 interface FormProps {
   readonly device: DeviceInfo
-  /** What the capability stores: Test sends this, so it decides which roles are testable. */
-  readonly saved: RemoteEditorConfig
   readonly initial: RemoteEditorConfig
   readonly onKeep: (config: RemoteEditorConfig) => string | null
   readonly onClose: () => void
 }
 
-function describeResult(result: RemoteSendResult, t: TFunction): string {
-  switch (result.status) {
-    case 'sent':
-      return t('remote.test.sent', { count: result.sends })
-    case 'skipped':
-      return t('remote.test.skipped')
-    case 'refused':
-      return t(`remote.test.refused.${result.reason}`, {
-        detail: result.detail ?? '',
-      })
-  }
-}
-
-function DialogForm({ device, saved, initial, onKeep, onClose }: FormProps): ReactNode {
+function DialogForm({ device, initial, onKeep, onClose }: FormProps): ReactNode {
   // Why the draft did not take the edit; the dialog stays open so nothing is lost.
   const [keepRefusal, setKeepRefusal] = useState<string | null>(null)
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const [config, setConfig] = useState<RemoteEditorConfig>(initial)
-  const [selectedRole, setSelectedRole] = useState<string | null>(null)
   // The layout editor takes the dialog body over without closing the dialog; the
-  // remote's own edits live in `config` and survive the round trip.
+  // chosen template lives in `config` and survives the round trip.
   const [editing, setEditing] = useState<TemplateDraft | null>(null)
-  // The IR library takes the body over the same way, for the key it was opened from.
-  const [libraryOpen, setLibraryOpen] = useState(false)
   const layoutSave = useTemplateSave()
-  const [results, setResults] = useState<Readonly<Record<string, string>>>({})
   const templates = useTemplateList({ kind: 'remote' })
   const described = useMediaPlayerCommandsDescribe({ deviceId: device.id })
-  const devices = useAutomationDevices()
-  const transmitterIds = useDeviceManagerListDeviceIdsByCaps({
-    capNames: [IR_CAP],
-  })
-  const send = useRemoteSendCommand()
 
-  const transmitters = useMemo(() => {
-    const ids = new Set(transmitterIds.data ?? [])
-    return devices.filter((d) => ids.has(d.id))
-  }, [devices, transmitterIds.data])
-  const template = (templates.data ?? []).find((r) => r.id === config.layoutTemplateId)
-  const layout = template === undefined ? null : layoutOf(template.payload)
-  const roles = useMemo(() => bindableRoles(layout, config), [layout, config])
-  // A role is testable when the capability stores its command AND the draft still binds it as stored.
-  const savedRoles = useMemo(
+  const resolutions = useMemo(
+    () => new Map((described.data?.roles ?? []).map((r) => [r.role, r.resolution] as const)),
+    [described.data],
+  )
+  // The keys of the layout this player can send; the others are drawn as not available.
+  const resolved = useMemo(
     () =>
       new Set(
-        (described.data?.roles ?? [])
-          .filter((c) => c.resolution === 'override')
-          .map((c) => c.role)
-          .filter(
-            (role) =>
-              JSON.stringify(config.bindings[role]) === JSON.stringify(saved.bindings[role]),
-          ),
+        (described.data?.roles ?? []).filter((r) => r.resolution !== 'absent').map((r) => r.role),
       ),
-    [described.data, config.bindings, saved.bindings],
+    [described.data],
   )
-  const roleName = (role: BindableRole): string =>
-    role.name ??
-    layout?.buttons.find((b) => b.role === role.role)?.label ??
-    vocabRoleName(role.role, i18n.language)
-  const selected = roles.find((r) => r.role === selectedRole)
-  const selectedKey = layout?.buttons.find((b) => b.role === selectedRole)?.id ?? null
-  const offLayout = roles.filter((r) => !r.inLayout)
-  const check = checkForSave(config)
-  const bound = useMemo(() => new Set(Object.keys(config.bindings)), [config.bindings])
-
-  const doTest = async (role: string): Promise<void> => {
-    try {
-      const result = await send.mutateAsync({
-        deviceId: device.id,
-        role,
-        repeat: 1,
-      })
-      setResults((prev) => ({ ...prev, [role]: describeResult(result, t) }))
-    } catch (err: unknown) {
-      setResults((prev) => ({
-        ...prev,
-        [role]: err instanceof Error ? err.message : String(err),
-      }))
-    }
-  }
-
-  const bind = (role: string, action: RemoteBindingAction): void =>
-    setConfig((prev) => setBinding(prev, role, action))
-
-  if (libraryOpen && selected !== undefined && config.defaultTransmitterId !== null) {
-    return (
-      <IrLibraryPicker
-        role={selected}
-        roleLabel={roleName(selected)}
-        roles={roles}
-        roleLabelOf={(role) =>
-          roles.find((r) => r.role === role)?.name ?? vocabRoleName(role, i18n.language)
-        }
-        config={config}
-        transmitterId={config.defaultTransmitterId}
-        onUse={(match, remember) => {
-          setConfig((prev) => withLibraryBindings(prev, [match], remember))
-          setLibraryOpen(false)
-        }}
-        onBindAll={(draft, remember) => {
-          setConfig((prev) => withLibraryDraft(prev, draft, remember))
-          setLibraryOpen(false)
-        }}
-        onBack={() => setLibraryOpen(false)}
-      />
-    )
-  }
+  const template = (templates.data ?? []).find((r) => r.id === config.layoutTemplateId)
+  const layout = template === undefined ? null : layoutOf(template.payload)
 
   if (editing !== null) {
     return (
-      <RemoteSourcesContext.Provider value={config.sources}>
-        <TemplateEditorBody
-          key={editing.id ?? 'new'}
-          draft={editing}
-          saving={layoutSave.saving}
-          error={layoutSave.error}
-          back={{
-            label: device.name,
-            title: t('remote.layout.editorTitle', { name: editing.name }),
-            onBack: () => setEditing(null),
-          }}
-          onSave={(next) =>
-            void layoutSave.save(next).then((saved) => {
-              if (saved) setEditing(null)
-            })
-          }
-          onClose={() => setEditing(null)}
-        />
-      </RemoteSourcesContext.Provider>
+      <RemoteRoleResolutionContext.Provider value={resolutions}>
+        <RemoteSourcesContext.Provider value={config.sources}>
+          <TemplateEditorBody
+            key={editing.id ?? 'new'}
+            draft={editing}
+            saving={layoutSave.saving}
+            error={layoutSave.error}
+            back={{
+              label: device.name,
+              title: t('remote.layout.editorTitle', { name: editing.name }),
+              onBack: () => setEditing(null),
+            }}
+            onSave={(next) =>
+              void layoutSave.save(next).then((saved) => {
+                if (saved) setEditing(null)
+              })
+            }
+            onClose={() => setEditing(null)}
+          />
+        </RemoteSourcesContext.Provider>
+      </RemoteRoleResolutionContext.Provider>
     )
   }
 
+  const unresolved =
+    layout === null || described.data === undefined
+      ? null
+      : new Set(layout.buttons.map((b) => b.role).filter((role) => !resolved.has(role))).size
   return (
     <>
       <DialogHeader>
         <DialogTitle>{t('remote.dialog.title', { name: device.name })}</DialogTitle>
       </DialogHeader>
-      <DialogBody className="space-y-5">
-        <div className="grid gap-3 sm:grid-cols-3">
+      <DialogBody className="space-y-4">
+        <p className="text-sm text-foreground-muted">{t('remote.dialog.layoutIntro')}</p>
+        <div className="max-w-sm">
           <FormField label={t('remote.dialog.template')}>
             <Select
               value={config.layoutTemplateId ?? ''}
@@ -272,92 +177,28 @@ function DialogForm({ device, saved, initial, onKeep, onClose }: FormProps): Rea
               data-testid="remote-template"
             />
           </FormField>
-          <FormField label={t('remote.dialog.transmitter')}>
-            <Select
-              value={
-                config.defaultTransmitterId === null ? '' : String(config.defaultTransmitterId)
-              }
-              options={[
-                { value: '', label: t('remote.dialog.noTransmitter') },
-                ...transmitters.map((d) => ({
-                  value: String(d.id),
-                  label: deviceLabel(d),
-                })),
-              ]}
-              onChange={(e) =>
-                setConfig((prev) => ({
-                  ...prev,
-                  defaultTransmitterId: e.target.value === '' ? null : Number(e.target.value),
-                }))
-              }
-              data-testid="remote-transmitter"
-            />
-          </FormField>
         </div>
         {templates.data !== undefined && templates.data.length === 0 && (
           <p className="text-xs text-foreground-muted">{t('remote.dialog.noTemplatesHint')}</p>
         )}
         {layout !== null && (
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,20rem)_1fr]">
-            <div className="mx-auto w-full max-w-xs" data-testid="remote-preview">
-              <RemoteGrid
-                grid={layout}
-                label={t('remote.dialog.preview')}
-                boundRoles={bound}
-                selectedId={selectedKey}
-                onSelect={(id) =>
-                  setSelectedRole(layout.buttons.find((b) => b.id === id)?.role ?? null)
-                }
-              />
-              <p className="mt-2 flex items-center justify-center gap-3 text-caption text-foreground-muted">
-                <span data-testid="legend-bound">{t('remote.dialog.legendBound')}</span>
-                <span data-testid="legend-unlearned">{t('remote.dialog.legendUnlearned')}</span>
-              </p>
-            </div>
-            <div className="min-w-0 space-y-2">
-              {selected === undefined ? (
-                <p className="text-xs text-foreground-muted" data-testid="binding-hint">
-                  {t('remote.panel.hint')}
-                </p>
-              ) : (
-                <BindingPanel
-                  key={selected.role}
-                  role={selected}
-                  roles={roles}
-                  name={roleName(selected)}
-                  config={config}
-                  binding={config.bindings[selected.role]}
-                  devices={devices}
-                  transmitters={transmitters}
-                  testable={savedRoles.has(selected.role)}
-                  testResult={results[selected.role] ?? null}
-                  onBind={(action) => bind(selected.role, action)}
-                  onUseBinding={(next) => bind(selected.role, next.action)}
-                  onLibrary={() => setLibraryOpen(true)}
-                  onClear={() => setConfig((prev) => clearBinding(prev, selected.role))}
-                  onTest={() => void doTest(selected.role)}
-                />
-              )}
-              {offLayout.length > 0 && (
-                <FormField
-                  label={t('remote.panel.otherCommands')}
-                  description={t('remote.panel.pickOtherHint')}
-                >
-                  <Select
-                    value={selected?.inLayout === false ? selected.role : ''}
-                    options={[
-                      { value: '', label: t('remote.panel.pickOther') },
-                      ...offLayout.map((r) => ({
-                        value: r.role,
-                        label: roleName(r),
-                      })),
-                    ]}
-                    onChange={(e) => setSelectedRole(e.target.value === '' ? null : e.target.value)}
-                    data-testid="binding-other"
-                  />
-                </FormField>
-              )}
-            </div>
+          <div className="mx-auto w-full max-w-xs" data-testid="remote-preview">
+            <RemoteGrid
+              grid={layout}
+              label={t('remote.dialog.preview')}
+              boundRoles={resolved}
+              selectedId={null}
+            />
+            <p
+              className="mt-2 text-center text-caption text-foreground-muted"
+              data-testid="remote-resolution-note"
+            >
+              {unresolved === null
+                ? t('remote.dialog.loading')
+                : unresolved === 0
+                  ? t('remote.dialog.allResolved')
+                  : t('remote.dialog.unresolved', { count: unresolved })}
+            </p>
           </div>
         )}
         {template !== undefined && (
@@ -381,22 +222,6 @@ function DialogForm({ device, saved, initial, onKeep, onClose }: FormProps): Rea
             </Button>
           </div>
         )}
-        <SourcesPanel config={config} onChange={setConfig} />
-        <section className="space-y-2">
-          <h3 className="text-sm font-medium text-foreground">{t('remote.import.title')}</h3>
-          <h4 className="text-xs font-medium text-foreground-muted">
-            {t('remote.import.smartirTitle')}
-          </h4>
-          <SmartIrImportPanel
-            transmitterId={config.defaultTransmitterId}
-            onApply={(draft) => setConfig((prev) => applyDraft(prev, draft))}
-          />
-        </section>
-        {check.incomplete.length > 0 && (
-          <p role="alert" className="text-xs text-warning" data-testid="remote-incomplete">
-            {t('remote.dialog.incomplete', { count: check.incomplete.length })}
-          </p>
-        )}
       </DialogBody>
       <DialogFooter>
         {keepRefusal !== null && (
@@ -408,10 +233,8 @@ function DialogForm({ device, saved, initial, onKeep, onClose }: FormProps): Rea
           {t('common.cancel')}
         </Button>
         <Button
-          disabled={check.config === null}
           onClick={() => {
-            if (check.config === null) return
-            const refusal = onKeep(check.config)
+            const refusal = onKeep(config)
             if (refusal === null) onClose()
             else setKeepRefusal(refusal)
           }}

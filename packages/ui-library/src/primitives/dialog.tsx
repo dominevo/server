@@ -118,6 +118,8 @@ const contentVariants = cva(
         form: 'max-w-2xl',
         /** Wide editors (scripts, long forms). */
         xl: 'max-w-4xl',
+        /** Editors with a list beside a detail panel: 30% wider than `xl` (72rem). */
+        wide: 'max-w-6xl',
         /** Full page: the dialog fills the viewport (picker modals over a long list). */
         full: 'max-w-none',
       },
@@ -194,6 +196,11 @@ const contentVariants = cva(
         width: 'xl',
         class: 'md:w-[calc(100vw-2rem)] md:max-w-4xl',
       },
+      {
+        placement: 'sheet-on-mobile',
+        width: 'wide',
+        class: 'md:w-[calc(100vw-2rem)] md:max-w-6xl',
+      },
       /*
        * A `scroll="body"` dialog needs a RESOLVED height below `md`, not just
        * a cap. This is the third time this repo has paid for it.
@@ -254,7 +261,7 @@ const contentVariants = cva(
 )
 
 export interface DialogContentProps extends DialogHTMLAttributes<HTMLDialogElement> {
-  width?: 'sm' | 'md' | 'lg' | 'form' | 'xl' | 'full'
+  width?: 'sm' | 'md' | 'lg' | 'form' | 'xl' | 'wide' | 'full'
   scroll?: 'content' | 'body'
   placement?: 'center' | 'sheet-on-mobile'
   /**

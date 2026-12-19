@@ -1,11 +1,10 @@
 import { type RemoteEditorConfig, EMPTY_REMOTE_EDITOR_CONFIG } from '../remote-editor-config'
-import { type RemoteBindingAction, type RemoteLayoutPayload } from '@dominevo/types'
+import { type RemoteBindingAction } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
   applyDraft,
   BLANK_ACTION,
   BLANK_SOURCE_DRAFT,
-  bindableRoles,
   checkForSave,
   clearBinding,
   deleteSource,
@@ -72,35 +71,6 @@ describe('remote-config-model: binding', () => {
     expect(transmitterOf(ir)).toBe(5)
     expect(withTransmitter(ir, 9).action.deviceId).toBe(9)
     expect(transmitterOf({ action: SWITCH_ACTION })).toBeNull()
-  })
-})
-
-describe('remote-config-model: roles', () => {
-  const layout: RemoteLayoutPayload = {
-    columns: 2,
-    rows: 2,
-    buttons: [
-      { id: 'a', row: 0, col: 0, rowSpan: 1, colSpan: 1, role: 'power' },
-      { id: 'b', row: 0, col: 1, rowSpan: 1, colSpan: 1, role: 'custom:hdmi_1', label: 'HDMI 1' },
-    ],
-  }
-
-  it('lists the layout roles first, then custom and other bound roles', () => {
-    const config: RemoteEditorConfig = setBinding(
-      setBinding(EMPTY_REMOTE_EDITOR_CONFIG, 'volume_up', SWITCH_ACTION),
-      'custom:game',
-      SWITCH_ACTION,
-      'Game',
-    )
-    const roles = bindableRoles(layout, config)
-    expect(roles.map((r) => r.role)).toEqual(['power', 'custom:hdmi_1', 'custom:game', 'volume_up'])
-    expect(roles[1]).toMatchObject({ custom: true, inLayout: true, name: 'HDMI 1' })
-    expect(roles[2]).toMatchObject({ custom: true, inLayout: false, name: 'Game' })
-    expect(roles[3]).toMatchObject({ custom: false, inLayout: false, name: null })
-  })
-
-  it('lists nothing but the bound roles when no template is chosen', () => {
-    expect(bindableRoles(null, EMPTY_REMOTE_EDITOR_CONFIG)).toEqual([])
   })
 })
 
@@ -239,6 +209,28 @@ describe('remote-config-model: sources', () => {
     expect(moveSource(c, 'zzz', 1)).toBe(c)
   })
 
+  it('moves a source among its own kind and leaves the other kinds in place', () => {
+    const app = (name: string) => ({
+      ...BLANK_SOURCE_DRAFT,
+      kind: 'app' as const,
+      name,
+      binding: { action: SWITCH_ACTION },
+    })
+    let c = EMPTY_REMOTE_EDITOR_CONFIG
+    c = upsertSource(c, channel('A', '1'), null)
+    c = upsertSource(c, app('Netflix'), null)
+    c = upsertSource(c, channel('B', '2'), null)
+    c = upsertSource(c, app('Prime'), null)
+    expect(moveSource(c, 'b', -1).sources.map((s) => s.id)).toEqual(['b', 'netflix', 'a', 'prime'])
+    expect(moveSource(c, 'netflix', 1).sources.map((s) => s.id)).toEqual([
+      'a',
+      'prime',
+      'b',
+      'netflix',
+    ])
+    expect(moveSource(c, 'netflix', -1)).toBe(c)
+  })
+
   it('maps the schema issues to the field they name', () => {
     const config = EMPTY_REMOTE_EDITOR_CONFIG
     expect(draftIssues(config, channel('Rai 1', '1'), null)).toEqual([])
@@ -257,9 +249,11 @@ describe('remote-config-model: sources', () => {
     expect(draftIssues(one, channel('Other', '1'), null).map((i) => i.field)).toEqual(['number'])
     // a name that is another source's channel number reaches two sources
     expect(
-      draftIssues(one, { ...BLANK_SOURCE_DRAFT, kind: 'channel', name: '1', number: '5' }, null).map(
-        (i) => i.field,
-      ),
+      draftIssues(
+        one,
+        { ...BLANK_SOURCE_DRAFT, kind: 'channel', name: '1', number: '5' },
+        null,
+      ).map((i) => i.field),
     ).toContain('name')
   })
 

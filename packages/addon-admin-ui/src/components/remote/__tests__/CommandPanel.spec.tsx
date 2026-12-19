@@ -28,7 +28,8 @@ vi.mock('../../device-do-action/ActionPicker', () => ({
   ActionPicker: () => <div />,
 }))
 
-import { BindingPanel } from '../BindingPanel'
+import { CommandPanel } from '../CommandPanel'
+import type { RoleStatus } from '../media-commands-model'
 import { BLANK_ACTION } from '../remote-config-model'
 
 const TV = 901
@@ -36,17 +37,28 @@ const DEVICES: readonly AutomationDevice[] = [
   { id: TV, name: 'Television', stableId: 'tv', type: 'switch' },
 ]
 
-const ROLE = { role: 'power', name: null, custom: false, inLayout: true } as const
+const ROLE = {
+  role: 'power',
+  name: null,
+  custom: false,
+  inLayout: true,
+} as const
 
 function mount(
   binding: RemoteBinding | undefined,
-  handlers: { onLibrary?: () => void; onBind?: () => void } = {},
+  handlers: {
+    onLibrary?: () => void
+    onBind?: () => void
+    onClear?: () => void
+    status?: RoleStatus
+  } = {},
 ) {
   render(
-    <BindingPanel
+    <CommandPanel
       role={ROLE}
       roles={[ROLE]}
       name="Power"
+      status={handlers.status ?? (binding === undefined ? 'missing' : 'bound')}
       config={{ ...EMPTY_REMOTE_EDITOR_CONFIG, defaultTransmitterId: 7 }}
       binding={binding}
       devices={DEVICES}
@@ -56,7 +68,7 @@ function mount(
       onBind={handlers.onBind ?? vi.fn()}
       onUseBinding={vi.fn()}
       onLibrary={handlers.onLibrary ?? vi.fn()}
-      onClear={vi.fn()}
+      onClear={handlers.onClear ?? vi.fn()}
       onTest={vi.fn()}
     />,
   )
@@ -64,7 +76,7 @@ function mount(
 
 const dialog = () => screen.queryByTestId('command-picker-dialog')
 
-describe('BindingPanel — the command modal opens only on a click', () => {
+describe('CommandPanel — the command modal opens only on a click', () => {
   it('an unfinished binding shows an empty Choose row, and opens the modal only on click', () => {
     mount({ action: BLANK_ACTION })
     expect(screen.getByTestId('command-step')).toBeTruthy()
@@ -75,7 +87,13 @@ describe('BindingPanel — the command modal opens only on a click', () => {
 
   it('a stored call the vocabulary cannot name stays read-only with Change, which opens the modal', () => {
     mount({
-      action: { kind: 'cap', deviceId: TV, cap: 'switch', method: 'frobnicate', args: { x: 1 } },
+      action: {
+        kind: 'cap',
+        deviceId: TV,
+        cap: 'switch',
+        method: 'frobnicate',
+        args: { x: 1 },
+      },
     })
     expect(screen.queryByTestId('command-step')).toBeNull()
     expect(dialog()).toBeNull()
@@ -86,7 +104,13 @@ describe('BindingPanel — the command modal opens only on a click', () => {
 
   it('a known command reads as its call, and Change shows the sentence without popping the modal', () => {
     mount({
-      action: { kind: 'cap', deviceId: TV, cap: 'switch', method: 'setState', args: { on: true } },
+      action: {
+        kind: 'cap',
+        deviceId: TV,
+        cap: 'switch',
+        method: 'setState',
+        args: { on: true },
+      },
     })
     expect(screen.queryByTestId('command-step')).toBeNull()
     fireEvent.click(screen.getByTestId('edit-power'))
@@ -95,11 +119,31 @@ describe('BindingPanel — the command modal opens only on a click', () => {
   })
 })
 
-describe('BindingPanel — a key with no code', () => {
-  it('says it is not learned and offers the ways to give it a code', () => {
+describe('CommandPanel — a role with no command', () => {
+  it('says it is not available and offers the ways to give it a command', () => {
     mount(undefined)
-    expect(screen.getByTestId('unlearned-power')).toBeTruthy()
+    expect(screen.getByTestId('status-power').textContent).toBe('Not available')
     expect(screen.getByTestId('code-ways')).toBeTruthy()
+  })
+
+  it('a native role shows no ways until Override is pressed', () => {
+    mount(undefined, { status: 'native' })
+    expect(screen.getByTestId('native-power')).toBeTruthy()
+    expect(screen.queryByTestId('code-ways')).toBeNull()
+    fireEvent.click(screen.getByTestId('override-power'))
+    expect(screen.getByTestId('code-ways')).toBeTruthy()
+  })
+
+  it('a bound role offers Restore native, which clears the command', () => {
+    const onClear = vi.fn()
+    mount(
+      {
+        action: { kind: 'cap', deviceId: TV, cap: 'switch', method: 'turnOn' },
+      },
+      { onClear },
+    )
+    fireEvent.click(screen.getByTestId('clear-power'))
+    expect(onClear).toHaveBeenCalledTimes(1)
   })
 
   it('the library way opens the library; Other command starts a blank command', () => {

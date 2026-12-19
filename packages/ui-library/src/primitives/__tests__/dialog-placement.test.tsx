@@ -187,6 +187,7 @@ describe('DialogContent placement', () => {
     ['sm', 'md:max-w-sm'],
     ['md', 'md:max-w-md'],
     ['lg', 'md:max-w-lg'],
+    ['wide', 'md:max-w-6xl'],
   ] as const)('placement="sheet-on-mobile" width="%s" reactivates the width cap at md:', (width, expectedMaxWidth) => {
     render(
       <Dialog open>

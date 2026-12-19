@@ -1,6 +1,6 @@
 /**
  * "Test" for a code that is not saved yet. A saved key is tested through
- * `remote.sendCommand` (the BindingPanel's Test); a library code has no saved
+ * `remote.sendCommand` (the CommandPanel's Test); a library code has no saved
  * role, so it goes out through the call a press of that key would make: the
  * transmitter's own `send`, with the binding's timings and settings.
  */

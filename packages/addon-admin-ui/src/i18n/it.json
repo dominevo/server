@@ -3309,10 +3309,7 @@
       "sourceOf": "{{name}} · {{field}}",
       "unknown": "Sconosciuto",
       "noSource": "Nessuna origine",
-      "notConfigured": "Non configurato",
       "noPresets": "Nessun preset",
-      "commandsCount_one": "{{count}} comando",
-      "commandsCount_other": "{{count}} comandi",
       "presetsCount_one": "{{count}} preset",
       "presetsCount_other": "{{count}} preset",
       "fieldsCount_one": "{{count}} campo",
@@ -3366,7 +3363,8 @@
       "entryTypeLabel": "Tipo di dispositivo",
       "entryClearFilters": "Azzera i filtri",
       "keepUnavailable": "Questo editor non ha una scheda Personalizza dove tenere la modifica, quindi non e stato tenuto nulla. Apri la scheda Personalizza del dispositivo e riprova.",
-      "fanPresetDeleteWarning": "{{name}} verra eliminato e Alexa, HomeKit e Home Assistant smettono di offrirlo."
+      "fanPresetDeleteWarning": "{{name}} verra eliminato e Alexa, HomeKit e Home Assistant smettono di offrirlo.",
+      "commandsSummary": "{{native}} nativi · {{bound}} associati · {{missing}} non disponibili"
     },
     "followSwitch": {
       "label": "Segui lo switch del dispositivo",
@@ -14613,7 +14611,8 @@
       "editorTitle": "Layout: {{name}}",
       "source": "Sorgente",
       "sourceHint": "Scegli una sorgente e il tasto la seleziona con un tocco. Lascia Tutte le sorgenti per il selettore.",
-      "sourceAll": "Tutte le sorgenti (selettore)"
+      "sourceAll": "Tutte le sorgenti (selettore)",
+      "roleHint": "I ruoli che questo player non può inviare sono segnati Non disponibile."
     },
     "roleGroup": {
       "power": "Alimentazione",
@@ -14637,14 +14636,15 @@
       "preview": "Anteprima del telecomando",
       "incomplete_other": "{{count}} comandi non sono completi: scegli un dispositivo e un comando, oppure rimuovili.",
       "incomplete_one": "{{count}} comando non è completo: scegli un dispositivo e un comando, oppure rimuovilo.",
-      "legendBound": "con codice",
-      "legendUnlearned": "non appreso"
+      "layoutIntro": "Scegli il layout del telecomando. I tasti che questo player non può inviare sono in grigio.",
+      "allResolved": "Ogni tasto è risolto",
+      "unresolved_one": "{{count}} tasto non è disponibile su questo player",
+      "unresolved_other": "{{count}} tasti non sono disponibili su questo player"
     },
     "bindings": {
       "title": "Comandi",
       "empty": "Scegli un layout o importa un file SmartIR per elencare i comandi.",
       "custom": "Personalizzato",
-      "notInLayout": "Non nel layout",
       "infrared": "Infrarossi",
       "native": "Usa il comando nativo del dispositivo",
       "bind": "Imposta comando",
@@ -14725,9 +14725,6 @@
       "call": "Chiama {{call}} su {{target}}.",
       "withArgs": "Con {{args}}.",
       "sendThrough": "Invia tramite",
-      "otherCommands": "Comandi fuori dal layout",
-      "pickOther": "Scegline uno da modificare",
-      "hint": "Scegli un tasto per vedere e modificare cosa fa.",
       "selected": "Tasto selezionato",
       "does": "Fa",
       "through": "Invia tramite",
@@ -14735,8 +14732,6 @@
       "codeCarrier": "portante {{khz}} kHz",
       "copyCode": "Copia il codice",
       "callCode": "Chiamata di capability",
-      "pickOtherHint": "Un comando senza tasto nel layout.",
-      "unlearned": "Non appreso",
       "noCode": "Nessuno: il tasto non fa niente finché non gli dai un codice",
       "suggested": "Suggerito dal file in uso",
       "suggestedLine": "«{{name}}» · {{file}}",
@@ -14877,6 +14872,50 @@
       "learning": "In attesa del telecomando…",
       "other": "Altro comando",
       "otherHint": "Un'azione di un dispositivo invece di un codice"
+    },
+    "commands": {
+      "title": "Comandi — {{name}}",
+      "status": {
+        "native": "Nativo",
+        "bound": "Associato",
+        "missing": "Non disponibile",
+        "restored": "Nativo dopo il salvataggio"
+      },
+      "nativeInfo": "Inviato dal player stesso. Niente da configurare.",
+      "restoredInfo": "Il tuo comando è rimosso. Dopo il salvataggio il player risponde da solo a questo tasto.",
+      "override": "Sostituisci",
+      "replace": "Cambia",
+      "restore": "Ripristina nativo",
+      "importLibrary": "Importa dalla libreria IR",
+      "unreadable": "Non riesco a leggere i comandi di questo player",
+      "search": "Cerca ruoli",
+      "filter": {
+        "label": "Mostra",
+        "all": "Tutti",
+        "native": "Nativi",
+        "bound": "Associati",
+        "missing": "Non disponibili"
+      },
+      "noMatch": "Nessun ruolo corrisponde.",
+      "clearSearch": "Azzera la ricerca",
+      "pick": "Scegli un ruolo per vedere cosa fa.",
+      "powerStyle": "Tipo di accensione",
+      "power": {
+        "auto": "Automatico",
+        "discrete": "Tasti acceso e spento",
+        "toggle": "Un solo tasto"
+      },
+      "powerHint": {
+        "auto": "Usa tasti acceso e spento separati se il player li ha entrambi, altrimenti un solo tasto.",
+        "discrete": "Preme sempre il tasto acceso per accendere e il tasto spento per spegnere.",
+        "toggle": "Preme lo stesso tasto per accendere e spegnere; lo stato è presunto."
+      },
+      "powerNow": "Ora: {{style}}.",
+      "powerResolved": {
+        "discrete": "tasti acceso e spento",
+        "toggle": "un solo tasto",
+        "none": "nessun tasto di accensione"
+      }
     }
   },
   "commands": {

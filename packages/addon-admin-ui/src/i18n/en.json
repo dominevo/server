@@ -3234,10 +3234,7 @@
       "sourceOf": "{{name}} · {{field}}",
       "unknown": "Unknown",
       "noSource": "No source",
-      "notConfigured": "Not configured",
       "noPresets": "No presets",
-      "commandsCount_one": "{{count}} command",
-      "commandsCount_other": "{{count}} commands",
       "presetsCount_one": "{{count}} preset",
       "presetsCount_other": "{{count}} presets",
       "fieldsCount_one": "{{count}} field",
@@ -3291,7 +3288,8 @@
       "entryTypeLabel": "Device type",
       "entryClearFilters": "Clear filters",
       "keepUnavailable": "This editor has no Customize tab to keep its change in, so nothing was kept. Open the device's Customize tab and try again.",
-      "fanPresetDeleteWarning": "{{name}} will be deleted, and Alexa, HomeKit and Home Assistant stop offering it."
+      "fanPresetDeleteWarning": "{{name}} will be deleted, and Alexa, HomeKit and Home Assistant stop offering it.",
+      "commandsSummary": "{{native}} native · {{bound}} bound · {{missing}} not available"
     },
     "followSwitch": {
       "label": "Follow the device's switch",
@@ -14591,7 +14589,8 @@
       "editorTitle": "Layout: {{name}}",
       "source": "Source",
       "sourceHint": "Pick one source and this key selects it with a tap. Leave on All sources for the picker.",
-      "sourceAll": "All sources (picker)"
+      "sourceAll": "All sources (picker)",
+      "roleHint": "Roles this player cannot send are marked Not available."
     },
     "roleGroup": {
       "power": "Power",
@@ -14615,14 +14614,15 @@
       "preview": "Remote preview",
       "incomplete_other": "{{count}} commands are not finished: pick a device and a command, or clear them.",
       "incomplete_one": "{{count}} command is not finished: pick a device and a command, or clear it.",
-      "legendBound": "has a code",
-      "legendUnlearned": "not learned"
+      "layoutIntro": "Pick the layout of the remote. Keys this player cannot send are drawn greyed out.",
+      "allResolved": "Every key resolves",
+      "unresolved_one": "{{count}} key is not available on this player",
+      "unresolved_other": "{{count}} keys are not available on this player"
     },
     "bindings": {
       "title": "Commands",
       "empty": "Pick a layout or import a SmartIR file to list the commands.",
       "custom": "Custom",
-      "notInLayout": "Not in the layout",
       "infrared": "Infrared",
       "native": "Uses the device's own command",
       "bind": "Set command",
@@ -14703,9 +14703,6 @@
       "call": "Calls {{call}} on {{target}}.",
       "withArgs": "With {{args}}.",
       "sendThrough": "Send through",
-      "otherCommands": "Commands not on the layout",
-      "pickOther": "Pick one to edit",
-      "hint": "Pick a button to see and edit what it does.",
       "selected": "Selected button",
       "does": "Does",
       "through": "Sends through",
@@ -14713,8 +14710,6 @@
       "codeCarrier": "{{khz}} kHz carrier",
       "copyCode": "Copy the code",
       "callCode": "Capability call",
-      "pickOtherHint": "A command the layout has no key for.",
-      "unlearned": "Not learned",
       "noCode": "None: the key does nothing until you give it a code",
       "suggested": "Suggested from the file in use",
       "suggestedLine": "“{{name}}” · {{file}}",
@@ -14855,6 +14850,50 @@
       "learning": "Waiting for the remote…",
       "other": "Other command",
       "otherHint": "An action of a device instead of a code"
+    },
+    "commands": {
+      "title": "Commands — {{name}}",
+      "status": {
+        "native": "Native",
+        "bound": "Bound",
+        "missing": "Not available",
+        "restored": "Native on save"
+      },
+      "nativeInfo": "Sent by the player itself. Nothing to configure.",
+      "restoredInfo": "Your command is removed. The player answers this key by itself once you save.",
+      "override": "Override",
+      "replace": "Replace",
+      "restore": "Restore native",
+      "importLibrary": "Import from IR library",
+      "unreadable": "The commands of this player could not be read",
+      "search": "Search roles",
+      "filter": {
+        "label": "Show",
+        "all": "All",
+        "native": "Native",
+        "bound": "Bound",
+        "missing": "Not available"
+      },
+      "noMatch": "No role matches.",
+      "clearSearch": "Clear search",
+      "pick": "Select a role to see what it does.",
+      "powerStyle": "Power type",
+      "power": {
+        "auto": "Automatic",
+        "discrete": "On and off keys",
+        "toggle": "One toggle key"
+      },
+      "powerHint": {
+        "auto": "Uses separate on and off keys when the player has both, else one toggle key.",
+        "discrete": "Always presses the on key to turn on and the off key to turn off.",
+        "toggle": "Presses the same key to turn on and off; the state is assumed."
+      },
+      "powerNow": "Right now: {{style}}.",
+      "powerResolved": {
+        "discrete": "on and off keys",
+        "toggle": "one toggle key",
+        "none": "no power key"
+      }
     }
   },
   "commands": {

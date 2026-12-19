@@ -94,6 +94,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     useRemoteGetConfig: () => pending,
     useRemoteSetConfig: mutation,
     useMediaPlayerCommandsGetCommands: () => pending,
+    useMediaPlayerCommandsDescribe: () => pending,
     useMediaPlayerCommandsSetCommands: mutation,
     useFanPresetsSetPresets: mutation,
     useTemplateList: () => pending,
