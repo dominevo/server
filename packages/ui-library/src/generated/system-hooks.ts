@@ -479,6 +479,12 @@ export const useCalendarsGetPreferences: typeof trpc.calendars.getPreferences.us
 /** Generated alias around `trpc.calendars.setCalendarPreference.useMutation`. */
 export const useCalendarsSetCalendarPreference: typeof trpc.calendars.setCalendarPreference.useMutation = /*#__PURE__*/ alias(() => trpc.calendars.setCalendarPreference.useMutation)
 
+/** Generated alias around `trpc.calendarsRead.listCalendars.useQuery`. */
+export const useCalendarsReadListCalendars: typeof trpc.calendarsRead.listCalendars.useQuery = /*#__PURE__*/ alias(() => trpc.calendarsRead.listCalendars.useQuery)
+
+/** Generated alias around `trpc.calendarsRead.listEvents.useQuery`. */
+export const useCalendarsReadListEvents: typeof trpc.calendarsRead.listEvents.useQuery = /*#__PURE__*/ alias(() => trpc.calendarsRead.listEvents.useQuery)
+
 /** Generated alias around `trpc.cameraControls.list.useQuery`. */
 export const useCameraControlsList: typeof trpc.cameraControls.list.useQuery = /*#__PURE__*/ alias(() => trpc.cameraControls.list.useQuery)
 

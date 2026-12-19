@@ -94,6 +94,16 @@ describe('the closed allowlist', () => {
     }
   })
 
+  it('mints calendars-read only for a person who holds calendars.view, with the shipped list (planning#1364)', () => {
+    const CALENDARS: GrantItem = { kind: 'feature', featureId: 'calendars.view', effect: 'grant' }
+    const lacking = within([cap('calendars-read', ['view'])], person(ALL))
+    expect(lacking.ok).toBe(false)
+    if (!lacking.ok) expect(lacking.reason).toContain('calendars.view')
+    expect(within([cap('calendars-read', ['view'])], person(ALL, CALENDARS)).ok).toBe(true)
+    // The aggregator itself stays administrators-only.
+    expect(within([cap('calendars', ['view'])], person(ALL, CALENDARS)).ok).toBe(false)
+  })
+
   it('mints notification-own-history, and not notification-rules, with the shipped list (planning#1344)', () => {
     expect(within([cap('notification-own-history', ['view'])], person(ALL)).ok).toBe(true)
     // Its sibling holds admin reads: a person never carries that cap.

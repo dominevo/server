@@ -4580,6 +4580,13 @@ export {
   PersonalDeviceSummarySchema,
 } from './personal-device-app.cap.js'
 export {
+  CALENDARS_READ_MAX_RANGE_DAYS,
+  CALENDARS_READ_RANGE_ERROR_CODE,
+  CALENDARS_VIEW_FEATURE,
+  type ICalendarsReadProvider,
+  calendarsReadCapability,
+} from './calendars-read.cap.js'
+export {
   type INotificationOwnHistoryProvider,
   type NotificationOwnHistoryInput,
   NotificationOwnHistoryInputSchema,
@@ -4835,6 +4842,7 @@ import type { calendarSourceCapability } from './calendar-source.cap.js'
 import type { retentionSourceCapability } from './retention-source.cap.js'
 import type { addressRoleSourceCapability } from './address-role-source.cap.js'
 import type { calendarsCapability } from './calendars.cap.js'
+import type { calendarsReadCapability } from './calendars-read.cap.js'
 import type { mediaLibraryCapability } from './media-library.cap.js'
 import type { mediaCastCapability } from './media-cast.cap.js'
 import type { cameraCredentialsCapability } from './camera-credentials.cap.js'
@@ -5104,6 +5112,7 @@ type AnyCapability =
   | typeof retentionSourceCapability
   | typeof addressRoleSourceCapability
   | typeof calendarsCapability
+  | typeof calendarsReadCapability
   | typeof mediaLibraryCapability
   | typeof mediaCastCapability
   | typeof motionDetectionCapability

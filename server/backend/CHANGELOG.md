@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A person holding the new Calendars (calendars.view) permission can read the hub's calendars from a phone widget, 62 days at most per call
+
 ## [0.1.181] - 2026-12-19
 
 ### Changed

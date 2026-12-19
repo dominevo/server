@@ -90,4 +90,38 @@ describe('a watch token reaches its owner devices', () => {
       expect(authorize(principal, { kind: 'admin-tier', path }).ok).toBe(false)
     }
   })
+
+  it('a phone credential holding calendars-read reads the two calendar methods and no other calendars method (planning#1364)', () => {
+    const scopes: readonly CredentialScope[] = [
+      DEVICE_EXTENSION_SCOPE,
+      { type: 'capability', target: 'calendars-read', access: ['view'] },
+    ]
+    const user: AuthenticatedAgent = { ...watch(undefined), scopes }
+    expect(authorizeProcedureFor(user, 'calendarsRead.listCalendars', undefined, lookup).ok).toBe(
+      true,
+    )
+    const window = { startMs: 0, endMs: 1 }
+    expect(authorizeProcedureFor(user, 'calendarsRead.listEvents', window, lookup).ok).toBe(true)
+    for (const path of ['calendars.listCalendars', 'calendars.listEvents']) {
+      expect(authorizeProcedureFor(user, path, window, lookup).ok).toBe(false)
+    }
+    // A credential without the grant (an owner who lacks the feature) reads nothing.
+    const bare: AuthenticatedAgent = { ...watch(undefined), scopes: [DEVICE_EXTENSION_SCOPE] }
+    expect(authorizeProcedureFor(bare, 'calendarsRead.listCalendars', undefined, lookup).ok).toBe(
+      false,
+    )
+  })
+
+  it('a share-view principal stays refused on the calendars read', () => {
+    const user: AuthenticatedAgent = {
+      ...watch(undefined),
+      scopes: [
+        { type: 'share-view', grant: { kind: 'grid-view', deviceIds: [5] } },
+        { type: 'capability', target: 'calendars-read', access: ['view'] },
+      ],
+    }
+    expect(authorizeProcedureFor(user, 'calendarsRead.listCalendars', undefined, lookup).ok).toBe(
+      false,
+    )
+  })
 })

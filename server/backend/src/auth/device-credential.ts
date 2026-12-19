@@ -18,33 +18,40 @@ import type {
   IScopedLogger,
   TokenScope,
   UserScope,
-} from '@dominevo/types'
-import { DEVICE_CREDENTIAL_ADDON_ID, DEVICE_EXTENSION_SCOPE } from '@dominevo/types'
-import type { CredentialTokenService } from '../core/auth/credential-token.service.js'
-import { intersectScopes } from './scope-escalation.js'
+} from "@dominevo/types";
+import {
+  DEVICE_CREDENTIAL_ADDON_ID,
+  DEVICE_EXTENSION_SCOPE,
+} from "@dominevo/types";
+import type { CredentialTokenService } from "../core/auth/credential-token.service.js";
+import { intersectScopes } from "./scope-escalation.js";
 
 /** How long one device credential lives. */
-export const DEVICE_TOKEN_TTL_MS = 30 * 86_400_000
+export const DEVICE_TOKEN_TTL_MS = 30 * 86_400_000;
 /** A registration pass mints the next credential when the live one has less than this fraction left. */
-export const DEVICE_TOKEN_ROTATE_BELOW = 0.5
+export const DEVICE_TOKEN_ROTATE_BELOW = 0.5;
 /** The credential a rotation replaced keeps working this long, for an extension mid-flight. */
-export const DEVICE_TOKEN_ROTATION_GRACE_MS = 60 * 60_000
+export const DEVICE_TOKEN_ROTATION_GRACE_MS = 60 * 60_000;
 
 /** `createdBy` of every row this mint writes: lets the tokens list tell them apart. */
-export const DEVICE_TOKEN_CREATOR = 'device-credential'
+export const DEVICE_TOKEN_CREATOR = "device-credential";
 
 /**
  * The tRPC grants an extension needs, before they are cut to the owner's: the camera controls
  * of a notification, a camera's still, the recent tracks. Never an admin method.
  */
 export const DEVICE_EXTENSION_GRANTS: readonly TokenScope[] = [
-  { type: 'capability', target: 'camera-controls', access: ['view', 'create'] },
-  { type: 'capability', target: 'device-tiles', access: ['view', 'create'] },
-  { type: 'capability', target: 'snapshot', access: ['view'] },
-  { type: 'capability', target: 'pipeline-analytics', access: ['view'] },
+  { type: "capability", target: "camera-controls", access: ["view", "create"] },
+  { type: "capability", target: "device-tiles", access: ["view", "create"] },
+  { type: "capability", target: "snapshot", access: ["view"] },
+  { type: "capability", target: "pipeline-analytics", access: ["view"] },
   // The person's own notification history (planning#1344): one method, a cap of its own.
-  { type: 'capability', target: 'notification-own-history', access: ['view'] },
-]
+  { type: "capability", target: "notification-own-history", access: ["view"] },
+  // The hub's calendars for the widget (planning#1364): both reads, and only for an owner who
+  // holds the `calendars.view` feature (the grant is cut to what the owner holds). Revoking the feature
+  // cuts it at the next verify (the verifier re-cuts a person's scopes, memoised for 30 s), with no wait for a rotation.
+  { type: "capability", target: "calendars-read", access: ["view"] },
+];
 
 /**
  * A paired watch's own grants (planning#1282): its tiles, a live session through the owner's
@@ -52,43 +59,47 @@ export const DEVICE_EXTENSION_GRANTS: readonly TokenScope[] = [
  * later audio. The camera controls of a notification are the phone's, never the watch's.
  */
 export const WATCH_EXTENSION_GRANTS: readonly TokenScope[] = [
-  { type: 'capability', target: 'device-tiles', access: ['view', 'create'] },
-  { type: 'capability', target: 'webrtc-session', access: ['create'] },
-  { type: 'capability', target: 'intercom', access: ['create'] },
+  { type: "capability", target: "device-tiles", access: ["view", "create"] },
+  { type: "capability", target: "webrtc-session", access: ["create"] },
+  { type: "capability", target: "intercom", access: ["create"] },
   // The owner's own notification history (planning#1344): the cap holds that one read and nothing else.
-  { type: 'capability', target: 'notification-own-history', access: ['view'] },
-]
+  { type: "capability", target: "notification-own-history", access: ["view"] },
+];
 
 /** The label of the row a credential of this surface writes. */
 function labelOf(surface: DeviceTokenSurface, deviceId: number): string {
-  return surface === 'watch' ? `watch device ${deviceId}` : `push device ${deviceId}`
+  return surface === "watch"
+    ? `watch device ${deviceId}`
+    : `push device ${deviceId}`;
 }
 
 /** What the mint reads of the owner: `null` when the user is gone or disabled. */
 export interface DeviceOwnerFacts {
-  readonly isAdmin: boolean
-  readonly scopes: readonly UserScope[]
+  readonly isAdmin: boolean;
+  readonly scopes: readonly UserScope[];
 }
 
 export interface DeviceCredentialDeps {
   readonly tokens: Pick<
     CredentialTokenService,
-    'mint' | 'listByDevice' | 'revokeForDevice' | 'supersede'
-  >
-  readonly owner: (userId: string) => Promise<DeviceOwnerFacts | null>
-  readonly now?: () => number
-  readonly logger?: IScopedLogger
+    "mint" | "listByDevice" | "revokeForDevice" | "supersede"
+  >;
+  readonly owner: (userId: string) => Promise<DeviceOwnerFacts | null>;
+  readonly now?: () => number;
+  readonly logger?: IScopedLogger;
 }
 
 export interface DeviceCredentialProvider {
-  mintDeviceToken(input: DeviceTokenMintInput): Promise<DeviceTokenMintResult>
-  revokeDeviceTokens(input: DeviceTokenRevokeInput): Promise<DeviceTokenRevokeResult>
+  mintDeviceToken(input: DeviceTokenMintInput): Promise<DeviceTokenMintResult>;
+  revokeDeviceTokens(
+    input: DeviceTokenRevokeInput,
+  ): Promise<DeviceTokenRevokeResult>;
 }
 
 /** The transport's stamp on a call, or `null` when it carries none. */
 function stampOf(input: object): string | null {
-  const raw: unknown = Reflect.get(input, 'callerAddonId')
-  return typeof raw === 'string' && raw.length > 0 ? raw : null
+  const raw: unknown = Reflect.get(input, "callerAddonId");
+  return typeof raw === "string" && raw.length > 0 ? raw : null;
 }
 
 /** Refuse anyone but the personal devices addon: the owner of a phone's registration. */
@@ -97,58 +108,70 @@ function requirePersonalDevices(
   what: string,
   logger: IScopedLogger | undefined,
 ): void {
-  const stamp = stampOf(input)
-  if (stamp === DEVICE_CREDENTIAL_ADDON_ID) return
-  logger?.warn(`${what} refused: only the personal devices addon may touch device credentials`, {
-    meta: { caller: stamp ?? 'unstamped' },
-  })
+  const stamp = stampOf(input);
+  if (stamp === DEVICE_CREDENTIAL_ADDON_ID) return;
+  logger?.warn(
+    `${what} refused: only the personal devices addon may touch device credentials`,
+    {
+      meta: { caller: stamp ?? "unstamped" },
+    },
+  );
   throw new Error(
-    `live-view-link: ${what} refused — caller ${stamp ?? '(unstamped)'} is not allowed`,
-  )
+    `live-view-link: ${what} refused — caller ${stamp ?? "(unstamped)"} is not allowed`,
+  );
 }
 
 /** The scopes of one credential for this owner: the extension scope plus the grants the owner holds. */
 export function deviceCredentialScopes(
   owner: DeviceOwnerFacts,
-  surface: DeviceTokenSurface = 'phone',
+  surface: DeviceTokenSurface = "phone",
 ): readonly CredentialScope[] {
-  const wanted = surface === 'watch' ? WATCH_EXTENSION_GRANTS : DEVICE_EXTENSION_GRANTS
-  const grants = owner.isAdmin ? [...wanted] : intersectScopes(wanted, owner.scopes)
-  return [DEVICE_EXTENSION_SCOPE, ...grants]
+  const wanted =
+    surface === "watch" ? WATCH_EXTENSION_GRANTS : DEVICE_EXTENSION_GRANTS;
+  const grants = owner.isAdmin
+    ? [...wanted]
+    : intersectScopes(wanted, owner.scopes);
+  return [DEVICE_EXTENSION_SCOPE, ...grants];
 }
 
 export function createDeviceCredentialProvider(
   deps: DeviceCredentialDeps,
 ): DeviceCredentialProvider {
-  const now = deps.now ?? Date.now
+  const now = deps.now ?? Date.now;
   return {
     async mintDeviceToken(input) {
-      requirePersonalDevices(input, 'mintDeviceToken', deps.logger)
-      const tags = { deviceId: input.deviceId }
-      const surface = input.surface ?? 'phone'
-      const owner = await deps.owner(input.ownerUserId)
+      requirePersonalDevices(input, "mintDeviceToken", deps.logger);
+      const tags = { deviceId: input.deviceId };
+      const surface = input.surface ?? "phone";
+      const owner = await deps.owner(input.ownerUserId);
       if (owner === null) {
-        deps.logger?.info('device credential refused: the owner is not an enabled user', { tags })
-        return { status: 'refused', reason: 'no-access' }
+        deps.logger?.info(
+          "device credential refused: the owner is not an enabled user",
+          { tags },
+        );
+        return { status: "refused", reason: "no-access" };
       }
-      const at = now()
+      const at = now();
       const live = (await deps.tokens.listByDevice(input.deviceId)).filter(
         (token) =>
           token.revokedAt === null &&
           token.supersededBy === null &&
           token.expiresAt !== null &&
           token.expiresAt > at,
-      )
-      const current = live.find((token) => token.subjectId === input.ownerUserId)
+      );
+      const current = live.find(
+        (token) => token.subjectId === input.ownerUserId,
+      );
       if (
         input.force !== true &&
         current !== undefined &&
         current.expiresAt !== null &&
-        current.expiresAt - at >= DEVICE_TOKEN_TTL_MS * DEVICE_TOKEN_ROTATE_BELOW
+        current.expiresAt - at >=
+          DEVICE_TOKEN_TTL_MS * DEVICE_TOKEN_ROTATE_BELOW
       ) {
-        return { status: 'fresh', expiresAt: current.expiresAt }
+        return { status: "fresh", expiresAt: current.expiresAt };
       }
-      const expiresAt = at + DEVICE_TOKEN_TTL_MS
+      const expiresAt = at + DEVICE_TOKEN_TTL_MS;
       try {
         const minted = await deps.tokens.mint({
           subjectId: input.ownerUserId,
@@ -157,32 +180,36 @@ export function createDeviceCredentialProvider(
           scopes: deviceCredentialScopes(owner, surface),
           expiresAt,
           deviceBinding: input.deviceId,
-        })
+        });
         for (const old of live) {
-          await deps.tokens.supersede(old.id, minted.record.id, at + DEVICE_TOKEN_ROTATION_GRACE_MS)
+          await deps.tokens.supersede(
+            old.id,
+            minted.record.id,
+            at + DEVICE_TOKEN_ROTATION_GRACE_MS,
+          );
         }
-        deps.logger?.info('device credential minted', {
+        deps.logger?.info("device credential minted", {
           tags,
           meta: { tokenId: minted.record.id, expiresAt, rotated: live.length },
-        })
-        return { status: 'ok', token: minted.token, expiresAt }
+        });
+        return { status: "ok", token: minted.token, expiresAt };
       } catch (err) {
-        deps.logger?.warn('device credential could not be minted', {
+        deps.logger?.warn("device credential could not be minted", {
           tags,
           meta: { error: err instanceof Error ? err.message : String(err) },
-        })
-        return { status: 'refused', reason: 'mint-failed' }
+        });
+        return { status: "refused", reason: "mint-failed" };
       }
     },
 
     async revokeDeviceTokens(input) {
-      requirePersonalDevices(input, 'revokeDeviceTokens', deps.logger)
-      const revoked = await deps.tokens.revokeForDevice(input.deviceId)
-      deps.logger?.info('device credentials revoked', {
+      requirePersonalDevices(input, "revokeDeviceTokens", deps.logger);
+      const revoked = await deps.tokens.revokeForDevice(input.deviceId);
+      deps.logger?.info("device credentials revoked", {
         tags: { deviceId: input.deviceId },
         meta: { revoked },
-      })
-      return { revoked }
+      });
+      return { revoked };
     },
-  }
+  };
 }

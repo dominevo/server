@@ -221,6 +221,84 @@ describe('mintDeviceToken', () => {
     }
   })
 
+  it("a phone credential carries the calendars read only for an owner who holds the calendars.view feature (planning#1364)", async () => {
+    await installPolicy()
+    try {
+      const withFeature: DeviceOwnerFacts = {
+        isAdmin: false,
+        scopes: [
+          {
+            type: 'grants',
+            items: [
+              { kind: 'all-devices' },
+              { kind: 'feature', featureId: 'calendars.view', effect: 'grant' },
+            ],
+          },
+        ] satisfies UserScope[],
+      }
+      const without: DeviceOwnerFacts = {
+        isAdmin: false,
+        scopes: [{ type: 'grants', items: [{ kind: 'all-devices' }] }] satisfies UserScope[],
+      }
+      const { tokens, provider } = await setup({ erin: withFeature, finn: without, root: ADMIN })
+      for (const [deviceId, owner] of [
+        [81, 'erin'],
+        [82, 'finn'],
+        [83, 'root'],
+      ] as const) {
+        await provider.mintDeviceToken({ ...STAMP, deviceId, ownerUserId: owner })
+      }
+      const grantsOf = async (owner: string): Promise<string[]> => {
+        const [row] = await tokens.list(owner)
+        return (row?.scopes ?? []).flatMap((s) =>
+          s !== '*' && s.type === 'capability' ? [`${s.target}:${s.access.join('+')}`] : [],
+        )
+      }
+      expect(await grantsOf('erin')).toContain('calendars-read:view')
+      expect(await grantsOf('finn')).not.toContain('calendars-read:view')
+      expect(await grantsOf('root')).toContain('calendars-read:view')
+      // Only the read: never the aggregator's own (admin) methods.
+      expect((await grantsOf('erin')).some((g) => g.startsWith('calendars:'))).toBe(false)
+    } finally {
+      await removePolicy()
+    }
+  })
+
+  it('revoking calendars.view from the owner refuses the calendars read on the next verify, no rotation needed (planning#1364)', async () => {
+    await installPolicy()
+    try {
+      const owner: DeviceOwnerFacts = {
+        isAdmin: false,
+        scopes: [
+          {
+            type: 'grants',
+            items: [
+              { kind: 'all-devices' },
+              { kind: 'feature', featureId: 'calendars.view', effect: 'grant' },
+            ],
+          },
+        ] satisfies UserScope[],
+      }
+      const owners: Record<string, DeviceOwnerFacts | null> = { gus: owner }
+      const { provider, verifier, clock } = await setup(owners)
+      const minted = await provider.mintDeviceToken({ ...STAMP, deviceId: 84, ownerUserId: 'gus' })
+      if (minted.status !== 'ok') throw new Error('expected a token')
+      const reads = async (): Promise<boolean> =>
+        ((await verifier.verify(minted.token))?.scopes ?? []).some(
+          (s) => s !== '*' && s.type === 'capability' && s.target === 'calendars-read',
+        )
+      expect(await reads()).toBe(true)
+      owners['gus'] = {
+        isAdmin: false,
+        scopes: [{ type: 'grants', items: [{ kind: 'all-devices' }] }] satisfies UserScope[],
+      }
+      clock.now += 31_000
+      expect(await reads()).toBe(false)
+    } finally {
+      await removePolicy()
+    }
+  })
+
   it('refuses any other caller, and an owner that is not an enabled user', async () => {
     const { provider } = await setup({ alice: ADMIN })
     await expect(

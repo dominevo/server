@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1841 of 1857 methods.
+ * Coverage: 1843 of 1859 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -173,6 +173,8 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "calendars.setCalendarPreference": "Change the calling user's preference for one calendar.",
   "calendarSource.listCalendars": "List the calendars this source provides.",
   "calendarSource.listEvents": "List events of this source's calendars in a time window.",
+  "calendarsRead.listCalendars": "Every calendar on the hub.",
+  "calendarsRead.listEvents": "The events of the chosen calendars (all when calendarIds is absent) in a window of at most 62 days. A wider or reversed window is refused with calendar-range-too-large.",
   "cameraControls.list": "The camera's linked actions and linked devices, each device with one quick control and its state.",
   "cameraControls.run": "Run one linked action or one linked device's control, as the caller. Refusals are typed.",
   "cameraCredentials.getCredentials": "Return the camera's full credential bundle for admin consumers. Each provider implementation returns a snapshot of its persisted config — no I/O to the camera. Returns null when the device is not owned by this addon (deviceId mismatch).",

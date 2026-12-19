@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**251 capabilities · 1857 methods.**
+**252 capabilities · 1859 methods.**
 
 ## Method index
 
@@ -180,6 +180,8 @@
 | `calendars.importCalendarEvents` | mutation | admin | calendars |
 | `calendars.getPreferences` | query | admin | calendars |
 | `calendars.setCalendarPreference` | mutation | admin | calendars |
+| `calendarsRead.listCalendars` | query | protected | calendars-read |
+| `calendarsRead.listEvents` | query | protected | calendars-read |
 | `cameraControls.list` | query | protected | camera-controls |
 | `cameraControls.run` | mutation | protected | camera-controls |
 | `cameraCredentials.getStatus` | query | protected | camera-credentials (auto) |
@@ -2424,6 +2426,18 @@
 | importCalendarEvents | `calendars.importCalendarEvents` | mutation | admin | `CalendarImportEventsInputSchema` | `CalendarImportEventsResultSchema` |
 | getPreferences | `calendars.getPreferences` | query | admin | `{}` | `CalendarPreferencesSchema` |
 | setCalendarPreference | `calendars.setCalendarPreference` | mutation | admin | `CalendarSetPreferenceInputSchema` | `CalendarPreferencesSchema` |
+
+### `calendars-read` → `calendarsRead.*`
+
+- **Source:** `packages/types/src/capabilities/calendars-read.cap.ts:28`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `ICalendarsReadProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| listCalendars | `calendarsRead.listCalendars` | query | protected | `void` | `CalendarEntrySchema[]` |
+| listEvents | `calendarsRead.listEvents` | query | protected | `CalendarListEventsInputSchema` | `CalendarEventSchema[]` |
 
 ### `camera-controls` → `cameraControls.*`
 

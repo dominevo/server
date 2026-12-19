@@ -60,6 +60,7 @@ export const CAP_NAMES: readonly string[] = Object.freeze([
   "button",
   "calendar-source",
   "calendars",
+  "calendars-read",
   "camera-controls",
   "camera-credentials",
   "camera-grid-layout",

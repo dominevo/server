@@ -22,6 +22,7 @@ import type { backupCapability } from '../capabilities/backup.cap.js'
 import type { boardKeySourceCapability } from '../capabilities/board-key-source.cap.js'
 import type { brokerCapability } from '../capabilities/broker.cap.js'
 import type { calendarsCapability } from '../capabilities/calendars.cap.js'
+import type { calendarsReadCapability } from '../capabilities/calendars-read.cap.js'
 import type { cameraControlsCapability } from '../capabilities/camera-controls.cap.js'
 import type { climateWindowCapability } from '../capabilities/climate-window.cap.js'
 import type { clusterUpdateCapability } from '../capabilities/cluster-update.cap.js'
@@ -122,6 +123,7 @@ export interface SystemProxy {
   readonly boardKeySource: Pick<InferProvider<typeof boardKeySourceCapability>, 'listSources' | 'listBoards' | 'getBoardKey'>
   readonly broker: Pick<InferProvider<typeof brokerCapability>, 'getBrokerConfig' | 'publish' | 'subscribe' | 'unsubscribe' | 'getState' | 'getStatus'>
   readonly calendars: Pick<InferProvider<typeof calendarsCapability>, 'listCalendars' | 'listEvents' | 'importCalendarEvents' | 'getPreferences' | 'setCalendarPreference'>
+  readonly calendarsRead: Pick<InferProvider<typeof calendarsReadCapability>, 'listCalendars' | 'listEvents'>
   readonly cameraControls: Pick<InferProvider<typeof cameraControlsCapability>, 'list' | 'run'>
   readonly climateWindow: Pick<InferProvider<typeof climateWindowCapability>, 'getWindowAlertMinutes' | 'setWindowAlertMinutes' | 'getWindowContacts' | 'setWindowContacts'>
   readonly clusterUpdate: Pick<InferProvider<typeof clusterUpdateCapability>, 'previewClusterUpdate' | 'startClusterUpdate' | 'getClusterUpdateJob'>
@@ -383,6 +385,11 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     importCalendarEvents: (input?: unknown) => dispatch('calendars', 'importCalendarEvents', 'mutation', input),
     getPreferences: (input?: unknown) => dispatch('calendars', 'getPreferences', 'query', input),
     setCalendarPreference: (input?: unknown) => dispatch('calendars', 'setCalendarPreference', 'mutation', input),
+  }
+
+  const calendarsReadInterface = {
+    listCalendars: (input?: unknown) => dispatch('calendarsRead', 'listCalendars', 'query', input),
+    listEvents: (input?: unknown) => dispatch('calendarsRead', 'listEvents', 'query', input),
   }
 
   const cameraControlsInterface = {
@@ -1478,6 +1485,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     boardKeySource: boardKeySourceInterface,
     broker: brokerInterface,
     calendars: calendarsInterface,
+    calendarsRead: calendarsReadInterface,
     cameraControls: cameraControlsInterface,
     climateWindow: climateWindowInterface,
     clusterUpdate: clusterUpdateInterface,

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Generated system hooks include the new calendars-read capability
+
 ## [0.1.84] - 2026-12-19
 
 ### Changed

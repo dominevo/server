@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue lists the new calendarsRead.listCalendars and calendarsRead.listEvents methods
+
 ## [0.1.59] - 2026-12-19
 
 ### Changed

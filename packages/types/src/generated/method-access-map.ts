@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1857 method paths across 251 capabilities.
+ * Coverage: 1859 method paths across 252 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -191,6 +191,8 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'calendars.setCalendarPreference': { capName: "calendars", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'calendarSource.listCalendars': { capName: "calendar-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'calendarSource.listEvents': { capName: "calendar-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'calendarsRead.listCalendars': { capName: "calendars-read", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "calendars.view" } as const,
+  'calendarsRead.listEvents': { capName: "calendars-read", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "calendars.view" } as const,
   'cameraControls.list': { capName: "camera-controls", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'cameraControls.run': { capName: "camera-controls", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'cameraCredentials.getCredentials': { capName: "camera-credentials", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
@@ -1922,6 +1924,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "button",
   "calendar-source",
   "calendars",
+  "calendars-read",
   "camera-controls",
   "camera-credentials",
   "camera-grid-layout",
@@ -2286,6 +2289,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "broker",
   "calendar-source",
   "calendars",
+  "calendars-read",
   "camera-controls",
   "climate-window",
   "cluster-update",

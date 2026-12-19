@@ -166,6 +166,8 @@
   "calendars.listCalendars": "admin",
   "calendars.listEvents": "admin",
   "calendars.setCalendarPreference": "admin",
+  "calendarsRead.listCalendars": "feature:calendars.view",
+  "calendarsRead.listEvents": "feature:calendars.view",
   "cameraControls.list": "baseline",
   "cameraControls.run": "baseline",
   "cameraCredentials.getCredentials": "admin",

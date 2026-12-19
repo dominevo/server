@@ -44,6 +44,9 @@ export const PERSON_MINTABLE_CAPABILITIES: ReadonlySet<string> = new Set([
   // the person the hub stamps on the call (a session or a credential minted for them), never an
   // input, and it is baseline: a token shows no more than the person's session does.
   'notification-own-history',
+  // `calendars-read` (planning#1364): the `calendars.view` feature decides it, and reaching its
+  // methods needs the feature, so `capabilityScopeReachableUnderGrants` mints it only for a holder.
+  'calendars-read',
 ])
 
 export type CapabilityScopeRow = Extract<UserScope, { readonly type: 'capability' }>

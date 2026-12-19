@@ -503,6 +503,9 @@
             "name": "calendars"
           },
           {
+            "name": "calendars-read"
+          },
+          {
             "name": "calendar-source"
           },
           {
