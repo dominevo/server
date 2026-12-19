@@ -53,6 +53,8 @@ export const WidgetBindingSchema = z.object({
   deviceId: z.number().int().nonnegative(),
   cap: DeviceValueOptionSchema.shape.cap.optional(),
   path: DeviceValueOptionSchema.shape.path.optional(),
+  /** The caption of this value: one row of a multi widget. */
+  label: z.string().min(1).max(64).optional(),
 })
 export type WidgetBinding = z.infer<typeof WidgetBindingSchema>
 

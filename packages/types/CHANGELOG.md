@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A widget design's value can carry a caption (the row label of a multi widget), which the app's schema no longer strips
+
 ## [0.1.118] - 2026-12-19
 
 ### Changed

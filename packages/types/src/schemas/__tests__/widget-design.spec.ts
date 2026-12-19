@@ -31,6 +31,18 @@ const gauge = {
 } as const
 
 describe('WidgetDesign', () => {
+  it('keeps the caption of a binding (one row of a multi widget)', () => {
+    const parsed = WidgetDesignSchema.parse({
+      ...gauge,
+      bindings: [{ key: 'a', deviceId: 1, label: 'Front door' }],
+    })
+    expect(parsed.bindings[0]?.label).toBe('Front door')
+    expect(
+      WidgetDesignSchema.safeParse({ ...gauge, bindings: [{ key: 'a', deviceId: 1, label: 'x'.repeat(65) }] })
+        .success,
+    ).toBe(false)
+  })
+
   it('round-trips a gauge whose max comes from a device', () => {
     const parsed = WidgetDesignSchema.parse(gauge)
     expect(parsed.range?.max).toEqual({ kind: 'device', binding: gauge.range.max.binding })
