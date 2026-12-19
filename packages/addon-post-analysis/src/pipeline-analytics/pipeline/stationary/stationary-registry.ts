@@ -383,11 +383,11 @@ export class StationaryObjectRegistry {
   /** The confirmation look asked for each entry's CURRENT strike: `pending`
    *  until the runner answers. Absent = no look was asked (nothing listening). */
   private readonly lookOutcomes = new Map<string, ConfirmationLookOutcome | 'pending'>()
-  /** Last logged reason a read was kept out of an absence run / a retirement
-   *  was held, per entry — so a 7 fps stream logs a change, not every frame. */
   /** Observed time of the last look asked per entry — a held retirement asks
    *  again no sooner than `confirmMinGapMs` after it. */
   private readonly lookAskedAt = new Map<string, number>()
+  /** Last logged reason a read was kept out of an absence run / a retirement
+   *  was held, per entry — so a 7 fps stream logs a change, not every frame. */
   private readonly absenceNoteAt = new Map<string, { key: string; at: number }>()
   /**
    * Latest gate-frame time per device, and when the current observation session

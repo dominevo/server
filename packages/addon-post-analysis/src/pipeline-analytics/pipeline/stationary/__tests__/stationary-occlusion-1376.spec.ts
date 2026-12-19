@@ -186,6 +186,36 @@ describe('an occluded parked car is not a departed one (planning#1376)', () => {
     expect(reg.count(DEV)).toBe(0)
   })
 
+  it('3d: nobody listening for a look (none registered): the retirement goes through as before', async () => {
+    const bare = new StationaryObjectRegistry({
+      records: makeAnalyticsRecordsNow().records,
+      logger: capturingLogger([]),
+      entryTtlMs: 300_000,
+    })
+    await bare.promote(entry)
+    const step = (at: number, reads: readonly Read[], moving: readonly number[] = []): void => {
+      bare.noteFrame(DEV, at)
+      const res = bare.filter({
+        deviceId: DEV,
+        detections: reads,
+        frameWidth: W,
+        frameHeight: H,
+        timestamp: at,
+        movingIndices: new Set(moving),
+      })
+      bare.applyFrameOutcome({
+        deviceId: DEV,
+        confirmed: res.confirmed,
+        woken: res.woken,
+        timestamp: at,
+      })
+    }
+    for (let t = 0; t <= 1_000; t += 1_000) step(T0 + t, [car(PARKED), car(OTHER)])
+    step(ARM_AT, [car(PARTIAL), car(OTHER)], [0])
+    for (let t = STEP; t <= 8_000; t += STEP) step(ARM_AT + t, [car(OTHER)])
+    expect(bare.count(DEV)).toBe(0)
+  })
+
   it('3b: a look that has not come back yet holds the retirement too', () => {
     arm([car(PARTIAL)])
     run([], STEP, 8_000)
