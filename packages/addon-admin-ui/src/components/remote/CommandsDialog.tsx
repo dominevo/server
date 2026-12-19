@@ -23,21 +23,22 @@ import {
   Input,
   SegmentedChoice,
   Select,
-  SettingRow,
   roleName as vocabRoleName,
   useDeviceManagerListDeviceIdsByCaps,
   humanRole,
   useMediaPlayerCommandsDescribe,
+  useIsPhone,
   useRemoteSendCommand,
 } from '@dominevo/ui-library'
-import { Library, Search } from 'lucide-react'
+import { Library, ListOrdered, Search } from 'lucide-react'
 import type { TFunction } from 'i18next'
-import { type ReactNode, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useAutomationDevices } from '../../pages/build/automation/automation-data'
 import { CommandPanel } from './CommandPanel'
 import { deviceLabel } from './binding-summary'
 import { IrLibraryPicker } from './IrLibraryPicker'
+import { LearnSequence } from './LearnSequence'
 import { withLibraryBindings, withLibraryDraft } from './ir-library-model'
 import {
   filterRoleRows,
@@ -190,6 +191,49 @@ function bindableOf(row: RoleRow): BindableRole {
   }
 }
 
+/** The power style, above the Power keys it decides: one toggle key, or an on and an off key. */
+function PowerStyle({
+  power,
+  resolved,
+  onChange,
+}: {
+  readonly power: RemoteEditorConfig['power']
+  readonly resolved: 'discrete' | 'toggle' | 'none' | undefined
+  readonly onChange: (power: RemoteEditorConfig['power']) => void
+}): ReactNode {
+  const { t } = useTranslation()
+  return (
+    <section className="space-y-2" data-testid="commands-power">
+      <div className="flex min-w-0 flex-col gap-1">
+        <span className="text-xs text-foreground-muted">{t('remote.commands.powerStyle')}</span>
+        <div className="min-w-0 overflow-x-auto">
+          {' '}
+          <SegmentedChoice
+            label={t('remote.commands.powerStyle')}
+            value={power}
+            onChange={onChange}
+            options={POWER_STYLES.map((value) => ({
+              value,
+              label: t(`remote.commands.power.${value}`),
+            }))}
+          />
+        </div>
+      </div>
+      <p className="text-xs text-foreground-muted">
+        {t(`remote.commands.powerHint.${power}`)}
+        {resolved !== undefined && (
+          <>
+            {' '}
+            {t('remote.commands.powerNow', {
+              style: t(`remote.commands.powerResolved.${resolved}`),
+            })}
+          </>
+        )}
+      </p>
+    </section>
+  )
+}
+
 function CommandsForm({ device, saved, initial, onKeep, onClose }: FormProps): ReactNode {
   const [keepRefusal, setKeepRefusal] = useState<string | null>(null)
   const { t, i18n } = useTranslation()
@@ -197,9 +241,11 @@ function CommandsForm({ device, saved, initial, onKeep, onClose }: FormProps): R
   const [selectedRole, setSelectedRole] = useState<string | null>(null)
   const [filter, setFilter] = useState<StatusFilter>('all')
   const [query, setQuery] = useState('')
-  const panelRef = useRef<HTMLDivElement>(null)
   // The IR library takes the body over, for the role it was opened from.
   const [libraryOpen, setLibraryOpen] = useState(false)
+  // Learn in sequence takes the body over too, one missing key at a time.
+  const [sequenceOpen, setSequenceOpen] = useState(false)
+  const isPhone = useIsPhone()
   const [results, setResults] = useState<Readonly<Record<string, string>>>({})
   const described = useMediaPlayerCommandsDescribe({ deviceId: device.id })
   const devices = useAutomationDevices()
@@ -258,6 +304,18 @@ function CommandsForm({ device, saved, initial, onKeep, onClose }: FormProps): R
   const bind = (role: string, action: RemoteBindingAction): void =>
     setConfig((prev) => setBinding(prev, role, action))
 
+  if (sequenceOpen && config.defaultTransmitterId !== null) {
+    return (
+      <LearnSequence
+        steps={rows
+          .filter((row) => row.status === 'missing')
+          .map((row) => ({ role: row.role, label: labelOf(row) }))}
+        transmitterId={config.defaultTransmitterId}
+        onBind={(role, binding) => bind(role, binding.action)}
+        onBack={() => setSequenceOpen(false)}
+      />
+    )
+  }
   if (libraryOpen && config.defaultTransmitterId !== null) {
     const target = selected ?? rows[0]
     if (target !== undefined) {
@@ -286,6 +344,44 @@ function CommandsForm({ device, saved, initial, onKeep, onClose }: FormProps): R
     }
   }
 
+  const powerRole = selected !== undefined && selected.group === 'power'
+  const rolePanel: ReactNode =
+    selected === undefined ? (
+      <div
+        className="rounded-lg border border-dashed border-border p-4 text-sm text-foreground-muted"
+        data-testid="binding-hint"
+      >
+        {t('remote.commands.pick')}
+      </div>
+    ) : (
+      <>
+        {powerRole && (
+          <PowerStyle
+            power={config.power}
+            resolved={described.data?.power}
+            onChange={(power) => setConfig((prev) => setPowerStyle(prev, power))}
+          />
+        )}
+        <CommandPanel
+          key={selected.role}
+          role={bindableOf(selected)}
+          roles={roles}
+          name={labelOf(selected)}
+          status={selected.status}
+          config={config}
+          binding={config.bindings[selected.role]}
+          devices={devices}
+          transmitters={transmitters}
+          testable={savedRoles.has(selected.role)}
+          testResult={results[selected.role] ?? null}
+          onBind={(action) => bind(selected.role, action)}
+          onUseBinding={(next) => bind(selected.role, next.action)}
+          onLibrary={() => setLibraryOpen(true)}
+          onClear={() => setConfig((prev) => clearBinding(prev, selected.role))}
+          onTest={() => void doTest(selected.role)}
+        />
+      </>
+    )
   const statusLabel = (status: StatusFilter): string => t(`remote.commands.filter.${status}`)
   const unanswered = described.data === undefined
   return (
@@ -306,6 +402,22 @@ function CommandsForm({ device, saved, initial, onKeep, onClose }: FormProps): R
           >
             <Library className="h-4 w-4" aria-hidden />
             {t('remote.commands.importLibrary')}
+          </Button>
+          <Button
+            variant="outline"
+            disabled={config.defaultTransmitterId === null || counts.missing === 0}
+            title={
+              config.defaultTransmitterId === null
+                ? t('remote.library.noTransmitter')
+                : counts.missing === 0
+                  ? t('remote.commands.learnSequenceNone')
+                  : undefined
+            }
+            onClick={() => setSequenceOpen(true)}
+            data-testid="commands-learn-sequence"
+          >
+            <ListOrdered className="h-4 w-4" aria-hidden />
+            {t('remote.commands.learnSequence')}
           </Button>
           <div className="w-full sm:ml-auto sm:w-64">
             <FormField label={t('remote.dialog.transmitter')}>
@@ -364,6 +476,12 @@ function CommandsForm({ device, saved, initial, onKeep, onClose }: FormProps): R
                   label: `${statusLabel(value)} ${String(counts[value])}`,
                 }))}
               />
+              <span
+                className="text-sm text-foreground-muted sm:ml-auto"
+                data-testid="commands-summary"
+              >
+                {t('remote.commands.summary', counts)}
+              </span>
             </div>
             <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_22rem]">
               <div className="flex min-w-0 flex-col gap-4" data-testid="commands-roles">
@@ -393,16 +511,7 @@ function CommandsForm({ device, saved, initial, onKeep, onClose }: FormProps): R
                             key={row.role}
                             row={row}
                             selected={row.role === selectedRole}
-                            onSelect={() => {
-                              setSelectedRole(row.role)
-                              // Below `md` the panel is under every role group: bring it into view.
-                              requestAnimationFrame(() =>
-                                panelRef.current?.scrollIntoView?.({
-                                  block: 'nearest',
-                                  behavior: 'smooth',
-                                }),
-                              )
-                            }}
+                            onSelect={() => setSelectedRole(row.role)}
                           />
                         ))}
                       </div>
@@ -410,60 +519,22 @@ function CommandsForm({ device, saved, initial, onKeep, onClose }: FormProps): R
                   ))
                 )}
               </div>
-              <div className="min-w-0 self-start" ref={panelRef}>
-                {selected === undefined ? (
-                  <div
-                    className="rounded-lg border border-dashed border-border p-4 text-sm text-foreground-muted"
-                    data-testid="binding-hint"
-                  >
-                    {t('remote.commands.pick')}
-                  </div>
-                ) : (
-                  <CommandPanel
-                    key={selected.role}
-                    role={bindableOf(selected)}
-                    roles={roles}
-                    name={labelOf(selected)}
-                    status={selected.status}
-                    config={config}
-                    binding={config.bindings[selected.role]}
-                    devices={devices}
-                    transmitters={transmitters}
-                    testable={savedRoles.has(selected.role)}
-                    testResult={results[selected.role] ?? null}
-                    onBind={(action) => bind(selected.role, action)}
-                    onUseBinding={(next) => bind(selected.role, next.action)}
-                    onLibrary={() => setLibraryOpen(true)}
-                    onClear={() => setConfig((prev) => clearBinding(prev, selected.role))}
-                    onTest={() => void doTest(selected.role)}
-                  />
-                )}
-              </div>
+              {isPhone ? (
+                <Dialog
+                  open={selected !== undefined}
+                  onOpenChange={(next) => !next && setSelectedRole(null)}
+                >
+                  <DialogContent width="md" placement="sheet-on-mobile" scroll="body">
+                    <DialogHeader>
+                      <DialogTitle>{selected === undefined ? '' : labelOf(selected)}</DialogTitle>
+                    </DialogHeader>
+                    <DialogBody className="space-y-4">{rolePanel}</DialogBody>
+                  </DialogContent>
+                </Dialog>
+              ) : (
+                <div className="flex min-w-0 flex-col gap-4 self-start">{rolePanel}</div>
+              )}
             </div>
-            <section className="space-y-2" data-testid="commands-power">
-              <SettingRow label={t('remote.commands.powerStyle')}>
-                <SegmentedChoice
-                  label={t('remote.commands.powerStyle')}
-                  value={config.power}
-                  onChange={(power) => setConfig((prev) => setPowerStyle(prev, power))}
-                  options={POWER_STYLES.map((value) => ({
-                    value,
-                    label: t(`remote.commands.power.${value}`),
-                  }))}
-                />
-              </SettingRow>
-              <p className="text-xs text-foreground-muted">
-                {t(`remote.commands.powerHint.${config.power}`)}
-                {described.data !== undefined && (
-                  <>
-                    {' '}
-                    {t('remote.commands.powerNow', {
-                      style: t(`remote.commands.powerResolved.${described.data.power}`),
-                    })}
-                  </>
-                )}
-              </p>
-            </section>
           </>
         )}
         <SourcesPanel config={config} onChange={setConfig} />

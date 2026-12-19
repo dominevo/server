@@ -42,7 +42,11 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     }),
     useMediaPlayerCommandsGetCommands: () => {
       const { layoutTemplateId: _layout, bindings, ...rest } = storedConfig
-      return { data: { ...rest, roles: bindings }, status: 'success', refetch: vi.fn() }
+      return {
+        data: { ...rest, roles: bindings },
+        status: 'success',
+        refetch: vi.fn(),
+      }
     },
     useMediaPlayerCommandsDescribe: () => ({
       data: {
@@ -56,7 +60,10 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
       },
     }),
     useTemplateList: () => ({ data: [TEMPLATE] }),
-    useTemplateUpdate: () => ({ mutateAsync: updateTemplate, isPending: false }),
+    useTemplateUpdate: () => ({
+      mutateAsync: updateTemplate,
+      isPending: false,
+    }),
     useTemplateCreate: () => ({ mutateAsync: vi.fn(), isPending: false }),
     useDeviceManagerListDeviceIdsByCaps: () => ({ data: [BOARD] }),
   }
@@ -113,11 +120,22 @@ beforeEach(() => {
 describe('RemoteConfigDialog', () => {
   it('is the layout editor only: no command, transmitter, source or import controls', () => {
     renderDialog()
-    expect(screen.getByTestId('remote-template')).toBeTruthy()
+    expect(screen.getByTestId('remote-templates')).toBeTruthy()
+    expect(screen.getByTestId('remote-template-derived')).toBeTruthy()
+    expect(screen.queryByTestId('remote-template')).toBeNull()
     expect(screen.getByTestId('remote-preview')).toBeTruthy()
     expect(screen.queryByTestId('remote-transmitter')).toBeNull()
     expect(screen.queryByTestId('smartir-text')).toBeNull()
     expect(screen.queryByTestId('binding-panel')).toBeNull()
+  })
+
+  it('picks a layout from the cards and keeps it in the draft', () => {
+    renderDialog()
+    expect(screen.getByTestId('remote-template-tpl-tv').getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByTestId('remote-template-derived'))
+    expect(screen.getByTestId('remote-template-derived').getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByTestId('remote-save'))
+    expect(onKeep.mock.calls[0]?.[0]?.layoutTemplateId).toBeNull()
   })
 
   it('keeps only the layout choice and leaves the command fields as stored', () => {

@@ -14604,21 +14604,21 @@
       "custom": "Custom"
     },
     "dialog": {
-      "title": "Remote control — {{name}}",
+      "title": "Remote layout — {{name}}",
       "loading": "Loading the remote configuration…",
       "unreadable": "The remote configuration could not be read",
       "template": "Layout template",
-      "noTemplate": "No layout",
+      "noTemplate": "Default (derived)",
       "noTemplatesHint": "There is no remote layout yet. Create one in System > Templates.",
       "transmitter": "Default transmitter",
       "noTransmitter": "None",
-      "preview": "Remote preview",
       "incomplete_other": "{{count}} commands are not finished: pick a device and a command, or clear them.",
       "incomplete_one": "{{count}} command is not finished: pick a device and a command, or clear it.",
-      "layoutIntro": "Pick the layout of the remote. Keys this player cannot send are drawn greyed out.",
+      "layoutIntro": "Pick a layout. Previews use this player: keys it cannot send are greyed out.",
       "allResolved": "Every key resolves",
-      "unresolved_one": "{{count}} key is not available on this player",
-      "unresolved_other": "{{count}} keys are not available on this player"
+      "derivedHint": "Built from the commands this player has.",
+      "unresolvedBadge_one": "{{count}} key unavailable",
+      "unresolvedBadge_other": "{{count}} keys unavailable"
     },
     "bindings": {
       "title": "Commands",
@@ -14894,7 +14894,23 @@
         "discrete": "on and off keys",
         "toggle": "one toggle key",
         "none": "no power key"
-      }
+      },
+      "learnSequence": "Learn in sequence",
+      "learnSequenceNone": "Every key is already available",
+      "summary": "{{native}} native · {{bound}} bound · {{missing}} not available"
+    },
+    "sequence": {
+      "title": "Learn in sequence",
+      "back": "Back to the commands",
+      "progress": "Key {{current}} of {{total}}",
+      "doneCount_one": "{{count}} key learned",
+      "doneCount_other": "{{count}} keys learned",
+      "finished_one": "{{count}} key learned. It is kept when you press Keep.",
+      "finished_other": "{{count}} keys learned. They are kept when you press Keep.",
+      "finish": "Back to the commands",
+      "hint": "Press Learn, then press {{name}} on the original remote while it points at the transmitter.",
+      "skip": "Skip",
+      "unsupported": "The default transmitter cannot learn a code."
     }
   },
   "commands": {

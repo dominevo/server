@@ -14626,21 +14626,21 @@
       "custom": "Personalizzato"
     },
     "dialog": {
-      "title": "Telecomando — {{name}}",
+      "title": "Layout del telecomando — {{name}}",
       "loading": "Caricamento della configurazione del telecomando…",
       "unreadable": "Impossibile leggere la configurazione del telecomando",
       "template": "Modello di layout",
-      "noTemplate": "Nessun layout",
+      "noTemplate": "Predefinito (derivato)",
       "noTemplatesHint": "Non c'è ancora nessun layout di telecomando. Creane uno in Sistema > Modelli.",
       "transmitter": "Trasmettitore predefinito",
       "noTransmitter": "Nessuno",
-      "preview": "Anteprima del telecomando",
       "incomplete_other": "{{count}} comandi non sono completi: scegli un dispositivo e un comando, oppure rimuovili.",
       "incomplete_one": "{{count}} comando non è completo: scegli un dispositivo e un comando, oppure rimuovilo.",
-      "layoutIntro": "Scegli il layout del telecomando. I tasti che questo player non può inviare sono in grigio.",
+      "layoutIntro": "Scegli un layout. Le anteprime usano questo player: i tasti che non può inviare sono in grigio.",
       "allResolved": "Ogni tasto è risolto",
-      "unresolved_one": "{{count}} tasto non è disponibile su questo player",
-      "unresolved_other": "{{count}} tasti non sono disponibili su questo player"
+      "derivedHint": "Costruito dai comandi che questo player ha.",
+      "unresolvedBadge_one": "{{count}} tasto non disponibile",
+      "unresolvedBadge_other": "{{count}} tasti non disponibili"
     },
     "bindings": {
       "title": "Comandi",
@@ -14916,7 +14916,23 @@
         "discrete": "tasti acceso e spento",
         "toggle": "un solo tasto",
         "none": "nessun tasto di accensione"
-      }
+      },
+      "learnSequence": "Impara in sequenza",
+      "learnSequenceNone": "Ogni tasto è già disponibile",
+      "summary": "{{native}} nativi · {{bound}} associati · {{missing}} non disponibili"
+    },
+    "sequence": {
+      "title": "Impara in sequenza",
+      "back": "Torna ai comandi",
+      "progress": "Tasto {{current}} di {{total}}",
+      "doneCount_one": "{{count}} tasto imparato",
+      "doneCount_other": "{{count}} tasti imparati",
+      "finished_one": "{{count}} tasto imparato. Viene mantenuto quando premi Mantieni.",
+      "finished_other": "{{count}} tasti imparati. Vengono mantenuti quando premi Mantieni.",
+      "finish": "Torna ai comandi",
+      "hint": "Premi Impara, poi premi {{name}} sul telecomando originale puntandolo verso il trasmettitore.",
+      "skip": "Salta",
+      "unsupported": "Il trasmettitore predefinito non può imparare un codice."
     }
   },
   "commands": {

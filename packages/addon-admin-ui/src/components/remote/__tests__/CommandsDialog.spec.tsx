@@ -6,6 +6,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../../i18n'
+import i18n from '../../../i18n'
+import { clearFrameworkStore, installFrameworkCatalog } from '@dominevo/types'
 
 const TV = 901
 const BOARD = 902
@@ -50,7 +52,11 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     }),
     useMediaPlayerCommandsGetCommands: () => {
       const { layoutTemplateId: _layout, bindings, ...rest } = storedConfig
-      return { data: { ...rest, roles: bindings }, status: 'success', refetch: vi.fn() }
+      return {
+        data: { ...rest, roles: bindings },
+        status: 'success',
+        refetch: vi.fn(),
+      }
     },
     useMediaPlayerCommandsDescribe: () => ({
       data: !describeAnswered
@@ -75,13 +81,28 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     }),
     useRemoteSendCommand: () => ({ mutateAsync: sendCommand }),
     useTemplateList: () => ({ data: [TEMPLATE] }),
-    useTemplateUpdate: () => ({ mutateAsync: updateTemplate, isPending: false }),
+    useTemplateUpdate: () => ({
+      mutateAsync: updateTemplate,
+      isPending: false,
+    }),
     useTemplateCreate: () => ({ mutateAsync: vi.fn(), isPending: false }),
     useDeviceManagerListDeviceIdsByCaps: () => ({ data: [BOARD] }),
     // the IR library reads (suggestion, file in use, ways); the library flow itself is the last describe
-    useIrLibraryDescribe: () => ({ data: library.sources, status: 'success', refetch: vi.fn() }),
-    useIrLibraryReadFile: () => ({ data: library.read, status: 'success', refetch: vi.fn() }),
-    useIrLibrarySearch: () => ({ data: library.search, status: 'success', refetch: vi.fn() }),
+    useIrLibraryDescribe: () => ({
+      data: library.sources,
+      status: 'success',
+      refetch: vi.fn(),
+    }),
+    useIrLibraryReadFile: () => ({
+      data: library.read,
+      status: 'success',
+      refetch: vi.fn(),
+    }),
+    useIrLibrarySearch: () => ({
+      data: library.search,
+      status: 'success',
+      refetch: vi.fn(),
+    }),
     useIrLibraryCoverage: () => ({ data: undefined, status: 'pending' }),
     useIrTransmitterGetInfo: () => ({ data: undefined }),
     useIrTransmitterLearn: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -109,7 +130,11 @@ vi.mock('../../../pages/build/flow/CommandStep', () => ({
       type="button"
       data-testid="pick-command"
       onClick={() =>
-        onChange({ kind: 'command', target: { kind: 'devices', ids: [TV] }, actionId: 'switch.on' })
+        onChange({
+          kind: 'command',
+          target: { kind: 'devices', ids: [TV] },
+          actionId: 'switch.on',
+        })
       }
     >
       pick
@@ -176,7 +201,14 @@ describe('CommandsDialog', () => {
     storedConfig = {
       ...storedConfig,
       bindings: {
-        power: { action: { kind: 'cap', deviceId: TV, cap: 'switch', method: 'turnOn' } },
+        power: {
+          action: {
+            kind: 'cap',
+            deviceId: TV,
+            cap: 'switch',
+            method: 'turnOn',
+          },
+        },
       },
     }
     savedCommands = ['power']
@@ -193,7 +225,9 @@ describe('CommandsDialog', () => {
     expect(screen.queryByTestId('role-power')).toBeNull()
     expect(screen.getByTestId('role-mute')).toBeTruthy()
     fireEvent.click(screen.getByRole('radio', { name: /^All/ }))
-    fireEvent.change(screen.getByTestId('commands-search'), { target: { value: 'zzzz' } })
+    fireEvent.change(screen.getByTestId('commands-search'), {
+      target: { value: 'zzzz' },
+    })
     expect(screen.queryByTestId('role-mute')).toBeNull()
     fireEvent.click(screen.getByText('Clear search'))
     expect(screen.getByTestId('role-mute')).toBeTruthy()
@@ -220,18 +254,65 @@ describe('CommandsDialog', () => {
     storedConfig = {
       ...storedConfig,
       bindings: {
-        zoom_in: { action: { kind: 'cap', deviceId: TV, cap: 'switch', method: 'turnOn' } },
+        zoom_in: {
+          action: {
+            kind: 'cap',
+            deviceId: TV,
+            cap: 'switch',
+            method: 'turnOn',
+          },
+        },
       },
     }
     renderDialog()
     expect(screen.getByTestId('role-zoom_in').textContent).toMatch(/Zoom in/)
   })
 
-  it('keeps the power style in the draft', () => {
+  it('shows the power style only above the Power keys, and keeps it in the draft', () => {
     renderDialog()
+    pick('mute')
+    expect(screen.queryByTestId('commands-power')).toBeNull()
+    pick('power')
     fireEvent.click(within(screen.getByTestId('commands-power')).getByText('One toggle key'))
     fireEvent.click(screen.getByTestId('remote-save'))
     expect(onKeep.mock.calls[0]?.[0]?.power).toBe('toggle')
+  })
+
+  it('names the roles in the operator language, from the shared vocabulary', async () => {
+    installFrameworkCatalog('vocab', 'it', {
+      'remoteRole.volume_up': 'Volume su',
+      'remoteRole.mute': 'Muto',
+    })
+    await i18n.changeLanguage('it')
+    try {
+      renderDialog()
+      expect(screen.getByTestId('role-volume_up').textContent).toMatch(/Volume su/)
+      expect(screen.getByTestId('role-mute').textContent).toMatch(/Muto/)
+    } finally {
+      await i18n.changeLanguage('en')
+      clearFrameworkStore()
+    }
+  })
+
+  it('offers Learn in sequence for the unresolved keys, once a transmitter is picked', () => {
+    storedConfig = { ...storedConfig, defaultTransmitterId: null }
+    const { unmount } = render(
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <CommandsDialog device={DEVICE} open onKeep={onKeep} onClose={vi.fn()} />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    )
+    expect((screen.getByTestId('commands-learn-sequence') as HTMLButtonElement).disabled).toBe(true)
+    unmount()
+    storedConfig = { ...storedConfig, defaultTransmitterId: BOARD }
+    renderDialog()
+    const button = screen.getByTestId('commands-learn-sequence') as HTMLButtonElement
+    expect(button.disabled).toBe(false)
+    fireEvent.click(button)
+    expect(screen.getByTestId('learn-sequence')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('sequence-back'))
+    expect(screen.getByTestId('commands-roles')).toBeTruthy()
   })
 
   it('keeps a binding made with the command picker in the draft, writing nothing', async () => {
@@ -368,7 +449,12 @@ describe('CommandsDialog', () => {
       ...storedConfig,
       bindings: {
         power: {
-          action: { kind: 'cap', deviceId: TV, cap: 'switch', method: 'turnOn' },
+          action: {
+            kind: 'cap',
+            deviceId: TV,
+            cap: 'switch',
+            method: 'turnOn',
+          },
         },
       },
     }
@@ -456,14 +542,28 @@ describe('CommandsDialog', () => {
     storedConfig = {
       ...storedConfig,
       bindings: {
-        power: { action: { kind: 'cap', deviceId: TV, cap: 'switch', method: 'turnOn' } },
+        power: {
+          action: {
+            kind: 'cap',
+            deviceId: TV,
+            cap: 'switch',
+            method: 'turnOn',
+          },
+        },
       },
     }
     savedCommands = ['power']
     const kept: RemoteEditorConfig = {
       ...storedConfig,
       bindings: {
-        power: { action: { kind: 'cap', deviceId: TV, cap: 'switch', method: 'turnOff' } },
+        power: {
+          action: {
+            kind: 'cap',
+            deviceId: TV,
+            cap: 'switch',
+            method: 'turnOff',
+          },
+        },
       },
     }
     render(
@@ -482,7 +582,14 @@ describe('CommandsDialog', () => {
     storedConfig = {
       ...storedConfig,
       bindings: {
-        power: { action: { kind: 'cap', deviceId: TV, cap: 'switch', method: 'turnOn' } },
+        power: {
+          action: {
+            kind: 'cap',
+            deviceId: TV,
+            cap: 'switch',
+            method: 'turnOn',
+          },
+        },
       },
     }
     savedCommands = ['power']
@@ -541,7 +648,11 @@ describe('CommandsDialog: the IR library', () => {
     status: 'ok',
     categories: [],
   }
-  const code = (timings: number[]) => ({ kind: 'raw', timings, settings: { carrierHz: 38000 } })
+  const code = (timings: number[]) => ({
+    kind: 'raw',
+    timings,
+    settings: { carrierHz: 38000 },
+  })
 
   beforeEach(() => {
     storedConfig = {
@@ -559,9 +670,21 @@ describe('CommandsDialog: the IR library', () => {
       status: 'ok',
       name: 'a.ir',
       commands: [
-        { name: 'Power', group: 'command', code: code([4500, -4500, 560, -560]) },
-        { name: 'Mute', group: 'command', code: code([9000, -4500, 560, -1690]) },
-        { name: 'Netflix', group: 'command', code: code([8000, -4000, 500, -500]) },
+        {
+          name: 'Power',
+          group: 'command',
+          code: code([4500, -4500, 560, -560]),
+        },
+        {
+          name: 'Mute',
+          group: 'command',
+          code: code([9000, -4500, 560, -1690]),
+        },
+        {
+          name: 'Netflix',
+          group: 'command',
+          code: code([8000, -4000, 500, -500]),
+        },
       ],
       skipped: [],
     }
@@ -582,7 +705,10 @@ describe('CommandsDialog: the IR library', () => {
     fireEvent.click(screen.getByTestId('remote-save'))
     const sent = onKeep.mock.calls[0]?.[0]
     expect(sent?.bindings['power']?.action.args?.['timings']).toEqual([4500, -4500, 560, -560])
-    expect(sent?.irLibraryFile).toEqual({ sourceId: 'flipper-irdb', fileId: 'TVs/a.ir' })
+    expect(sent?.irLibraryFile).toEqual({
+      sourceId: 'flipper-irdb',
+      fileId: 'TVs/a.ir',
+    })
   })
 
   it('leaves irLibraryFile alone when "remember this file" is cleared', () => {

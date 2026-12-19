@@ -5,8 +5,9 @@
  * written here: "Keep" hands the edited configuration to the Customize tab's
  * draft (the tab's Save writes it, planning#675).
  */
-import { type DeviceInfo } from '@dominevo/types'
+import { type DeviceInfo, type RemoteLayoutPayload } from '@dominevo/types'
 import {
+  Badge,
   Button,
   Dialog,
   DialogBody,
@@ -15,10 +16,8 @@ import {
   DialogHeader,
   DialogTitle,
   ErrorBox,
-  FormField,
   layoutOf,
   RemoteGrid,
-  Select,
   useMediaPlayerCommandsDescribe,
   useTemplateList,
 } from '@dominevo/ui-library'
@@ -87,6 +86,83 @@ export function RemoteConfigDialog({
   )
 }
 
+/** The number of distinct keys of `layout` this player cannot send. */
+function unresolvedKeys(layout: RemoteLayoutPayload, resolved: ReadonlySet<string>): number {
+  return new Set(layout.buttons.map((b) => b.role).filter((role) => !resolved.has(role))).size
+}
+
+interface LayoutCardProps {
+  readonly id: string
+  readonly name: string
+  /** Null: the layout the remote derives from the commands the player has. */
+  readonly layout: RemoteLayoutPayload | null
+  readonly note?: string
+  readonly selected: boolean
+  readonly resolved: ReadonlySet<string>
+  /** False until the player's commands answered: the resolution is not known yet. */
+  readonly loaded: boolean
+  readonly onSelect: () => void
+}
+
+/** One layout to pick: its preview drawn with this player's keys, and how many of them resolve. */
+function LayoutCard({
+  id,
+  name,
+  layout,
+  note,
+  selected,
+  resolved,
+  loaded,
+  onSelect,
+}: LayoutCardProps): ReactNode {
+  const { t } = useTranslation()
+  const unresolved = layout === null || !loaded ? null : unresolvedKeys(layout, resolved)
+  return (
+    <div
+      className={`relative flex flex-col gap-2 rounded-lg border p-3 transition-colors ${
+        selected
+          ? 'border-primary bg-primary/10'
+          : 'border-border bg-surface hover:bg-surface-hover'
+      }`}
+    >
+      {layout !== null && (
+        // The preview is a picture of the layout: its keys are not controls, the card's button is.
+        <div
+          className="pointer-events-none mx-auto w-full max-w-[9rem]"
+          data-testid="remote-preview"
+          inert
+        >
+          <RemoteGrid grid={layout} label={name} compact boundRoles={resolved} />
+        </div>
+      )}
+      <div className="flex flex-col items-start gap-1">
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-pressed={selected}
+          onClick={onSelect}
+          data-testid={`remote-template-${id}`}
+          className="h-auto p-0 text-sm font-medium text-foreground after:absolute after:inset-0 after:content-[''] hover:bg-transparent"
+        >
+          {name}
+        </Button>
+        {note !== undefined && <span className="text-xs text-foreground-muted">{note}</span>}
+        {unresolved !== null && (
+          <Badge
+            variant={unresolved === 0 ? 'success' : 'warning'}
+            size="sm"
+            data-testid="remote-resolution-note"
+          >
+            {unresolved === 0
+              ? t('remote.dialog.allResolved')
+              : t('remote.dialog.unresolvedBadge', { count: unresolved })}
+          </Badge>
+        )}
+      </div>
+    </div>
+  )
+}
+
 interface FormProps {
   readonly device: DeviceInfo
   readonly initial: RemoteEditorConfig
@@ -120,7 +196,6 @@ function DialogForm({ device, initial, onKeep, onClose }: FormProps): ReactNode 
   )
   const check = checkForSave(config)
   const template = (templates.data ?? []).find((r) => r.id === config.layoutTemplateId)
-  const layout = template === undefined ? null : layoutOf(template.payload)
 
   if (editing !== null) {
     return (
@@ -148,10 +223,6 @@ function DialogForm({ device, initial, onKeep, onClose }: FormProps): ReactNode 
     )
   }
 
-  const unresolved =
-    layout === null || described.data === undefined
-      ? null
-      : new Set(layout.buttons.map((b) => b.role).filter((role) => !resolved.has(role))).size
   return (
     <>
       <DialogHeader>
@@ -159,49 +230,37 @@ function DialogForm({ device, initial, onKeep, onClose }: FormProps): ReactNode 
       </DialogHeader>
       <DialogBody className="space-y-4">
         <p className="text-sm text-foreground-muted">{t('remote.dialog.layoutIntro')}</p>
-        <div className="max-w-sm">
-          <FormField label={t('remote.dialog.template')}>
-            <Select
-              value={config.layoutTemplateId ?? ''}
-              options={[
-                { value: '', label: t('remote.dialog.noTemplate') },
-                ...(templates.data ?? []).map((r) => ({
-                  value: r.id,
-                  label: r.name,
-                })),
-              ]}
-              onChange={(e) =>
-                setConfig((prev) => ({
-                  ...prev,
-                  layoutTemplateId: e.target.value === '' ? null : e.target.value,
-                }))
-              }
-              data-testid="remote-template"
+        <div
+          role="group"
+          aria-label={t('remote.dialog.template')}
+          className="grid grid-cols-2 gap-3 md:grid-cols-4"
+          data-testid="remote-templates"
+        >
+          <LayoutCard
+            id="derived"
+            name={t('remote.dialog.noTemplate')}
+            note={t('remote.dialog.derivedHint')}
+            layout={null}
+            selected={config.layoutTemplateId === null}
+            resolved={resolved}
+            loaded={described.data !== undefined}
+            onSelect={() => setConfig((prev) => ({ ...prev, layoutTemplateId: null }))}
+          />
+          {(templates.data ?? []).map((row) => (
+            <LayoutCard
+              key={row.id}
+              id={row.id}
+              name={row.name}
+              layout={layoutOf(row.payload)}
+              selected={config.layoutTemplateId === row.id}
+              resolved={resolved}
+              loaded={described.data !== undefined}
+              onSelect={() => setConfig((prev) => ({ ...prev, layoutTemplateId: row.id }))}
             />
-          </FormField>
+          ))}
         </div>
         {templates.data !== undefined && templates.data.length === 0 && (
           <p className="text-xs text-foreground-muted">{t('remote.dialog.noTemplatesHint')}</p>
-        )}
-        {layout !== null && (
-          <div className="mx-auto w-full max-w-xs" data-testid="remote-preview">
-            <RemoteGrid
-              grid={layout}
-              label={t('remote.dialog.preview')}
-              boundRoles={resolved}
-              selectedId={null}
-            />
-            <p
-              className="mt-2 text-center text-caption text-foreground-muted"
-              data-testid="remote-resolution-note"
-            >
-              {unresolved === null
-                ? t('remote.dialog.loading')
-                : unresolved === 0
-                  ? t('remote.dialog.allResolved')
-                  : t('remote.dialog.unresolved', { count: unresolved })}
-            </p>
-          </div>
         )}
         {template !== undefined && (
           <div className="flex justify-end">

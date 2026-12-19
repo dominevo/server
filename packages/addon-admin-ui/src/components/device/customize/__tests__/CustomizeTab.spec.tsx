@@ -1504,7 +1504,7 @@ describe('CustomizeTab — lists, plurals, linked actions', () => {
     expect(SPREAD_ROW('customize-manage-media-player-commands.commands').textContent).toMatch(
       /0 native · 1 bound · 0 not available/,
     )
-    expect(SPREAD_ROW('customize-manage-remote.remote').textContent).toMatch(/No layout/)
+    expect(SPREAD_ROW('customize-manage-remote.remote').textContent).toMatch(/Default \(derived\)/)
   })
   it('linked actions are rows of the Customize table', () => {
     device.current = CAMERA
