@@ -120,6 +120,7 @@ export class PickableEntitiesService implements IPickableEntitiesProvider {
           type: d.type,
           addonId: d.addonId,
           ...(d.location !== null ? { providerLabel: d.location } : {}),
+          ...(d.areaId != null ? { areaId: d.areaId } : {}),
           ...(phoneTarget !== undefined ? { appTargetId: phoneTarget } : {}),
         })
       }

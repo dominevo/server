@@ -34,6 +34,8 @@ export const PickableDeviceSchema = z.object({
   addonId: z.string(),
   /** The device's own location label, when set. */
   providerLabel: z.string().optional(),
+  /** The area the device sits in, when it has one (a picker groups by it); absent = none. */
+  areaId: z.string().optional(),
   /** Set when the device is a phone with a Dominevo app target: the target id to address a send. */
   appTargetId: z.string().optional(),
 })

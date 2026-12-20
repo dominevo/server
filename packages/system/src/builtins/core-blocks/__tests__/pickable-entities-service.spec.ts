@@ -13,6 +13,7 @@ function device(id: number, name: string): DeviceInfo {
     addonId: 'prov',
     type: DeviceType.Sensor,
     location: id === 7 ? 'Hall' : null,
+    areaId: id === 7 ? 'area-hall' : null,
   })
 }
 
@@ -74,10 +75,12 @@ describe('PickableEntitiesService.list', () => {
     expect(phone).toMatchObject({
       appTargetId: 'dominevo-app-7',
       providerLabel: 'Hall',
+      areaId: 'area-hall',
     })
-    expect(entries.find((e) => e.kind === 'device' && e.deviceId === 8)).not.toHaveProperty(
-      'appTargetId',
-    )
+    const lamp = entries.find((e) => e.kind === 'device' && e.deviceId === 8)
+    expect(lamp).not.toHaveProperty('appTargetId')
+    // A device in no area carries no `areaId` key (a picker reads absence as "no area").
+    expect(lamp).not.toHaveProperty('areaId')
     const notifierIds = entries.flatMap((e) => (e.kind === 'notifier' ? [e.targetId] : []))
     // The phone of a device that exists shows once; an orphan app target and a plain notifier stay.
     expect(notifierIds).toEqual(['dominevo-app-99', 'tg-1'])

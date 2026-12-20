@@ -19,6 +19,7 @@ import { areaIncludes, areaPath } from '@dominevo/types'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useSystem } from '../../contexts/system-context.js'
+import { readPickableDevices } from './pickable-devices.js'
 import {
   PICKER_DEFAULT_GROUP_BY,
   type PickerAreasRead,
@@ -114,8 +115,8 @@ export function usePickerDeviceAreas(enabled: boolean): PickerDeviceAreasRead {
     enabled,
     staleTime: PICKER_AREAS_STALE_MS,
     queryFn: async (): Promise<ReadonlyMap<number, string | null>> => {
-      const fleet = await trpcClient.deviceManager.listAll.query({ projection: 'slim' })
-      return new Map(fleet.map((device) => [device.id, device.areaId ?? null]))
+      const fleet = await readPickableDevices(trpcClient)
+      return new Map(fleet.map((device) => [device.deviceId, device.areaId ?? null]))
     },
   })
   return useMemo((): PickerDeviceAreasRead => {

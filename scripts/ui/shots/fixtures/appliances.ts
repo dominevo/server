@@ -618,6 +618,17 @@ export default defineFixtures({
   handlers: {
     'deviceManager.getDevice': (i: { deviceId: number }) => DEVICES[i.deviceId] ?? null,
     'deviceManager.listAll': Object.values(DEVICES),
+    // The picker source (planning#1348): the same fleet, typed, as the pickers read it.
+    'pickableEntities.list': {
+      entries: Object.values(DEVICES).map((d) => ({
+        kind: 'device',
+        deviceId: d.id,
+        name: d.name,
+        type: d.type,
+        addonId: d.addonId,
+      })),
+      unreadable: [],
+    },
     'deviceManager.getDeviceAggregate': (i: { deviceId: number }) => aggregateFor(i.deviceId),
     'deviceManager.getBindings': (i: { deviceId: number }) => ({
       deviceId: i.deviceId,

@@ -234,6 +234,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A trimmed app push's full-content path now spells an event id with a + or / so the phone's extension fetches it
 - Core blocks serve pickable-entities: devices, actions and notifiers in one read, a phone shown once, an unreadable source named.
 - The pickable-entities provider reports the step count of each action.
+- The picker source returns each device's area; the device pickers' provider and area reads no longer list the whole fleet separately
 
 ### Removed
 

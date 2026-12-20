@@ -5,13 +5,14 @@
  * Assistant provider)") and told the reader nothing.
  *
  * Derived from what the UI already reads: the device's providing `addonId`
- * (fleet listing) and the addon's manifest name (`addons.list`). Nothing here
+ * (the picker source, `pickable-entities`) and the addon's manifest name (`addons.list`). Nothing here
  * knows a kind or an addon; a row whose provider cannot be resolved shows no
  * line at all rather than a guess.
  */
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { type SystemTrpcClient, useSystem } from '../../contexts/system-context.js'
+import { readPickableDevices } from './pickable-devices.js'
 
 export interface ProviderFleetRow {
   readonly id: number
@@ -67,11 +68,11 @@ export function useDeviceProviderLabelsWith(
     staleTime: PROVIDER_LABELS_STALE_MS,
     queryFn: async (): Promise<ReadonlyMap<number, string>> => {
       const [fleet, addons] = await Promise.all([
-        trpcClient.deviceManager.listAll.query({ projection: 'slim' }),
+        readPickableDevices(trpcClient),
         trpcClient.addons.list.query(),
       ])
       return providerLabelsOf(
-        fleet,
+        fleet.map((d) => ({ id: d.deviceId, addonId: d.addonId })),
         addons.map((a) => ({ id: a.manifest.id, name: a.manifest.name })),
       )
     },

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The address line, the place picker and the device location map ask the hub for addresses and tiles; the browser no longer contacts a geocoder or a tile host.
 - Dialogs have a new, wider size (width="wider", 30% above wide) for tables shown whole.
 - The exporter devices dialog reads actions and notifiers from one source and says when one of them could not be read.
+- Device pickers read provider labels and areas from the one picker source; an unreadable device list shows no label and no area instead of an empty fleet
 
 ## [0.1.89] - 2026-12-20
 
