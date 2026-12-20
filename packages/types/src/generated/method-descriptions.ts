@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1853 of 1869 methods.
+ * Coverage: 1859 of 1875 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -171,8 +171,14 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "calendars.listCalendars": "List the calendars from every calendar source.",
   "calendars.listEvents": "List calendar events in a time window.",
   "calendars.setCalendarPreference": "Change the calling user's preference for one calendar.",
+  "calendarsEdit.createEvent": "Add an event to a calendar whose writes lists create.",
+  "calendarsEdit.deleteEvent": "Delete one event.",
+  "calendarsEdit.updateEvent": "Replace the fields of one event.",
+  "calendarSource.createEvent": "Add an event to a calendar that lists create in its writes. Optional: a source that never writes (waste collections) implements none of the three and lists writes: []. Answers a typed refusal, never throws for an expected one.",
+  "calendarSource.deleteEvent": "Remove one event. unsupported where the source has no such operation.",
   "calendarSource.listCalendars": "List the calendars this source provides.",
   "calendarSource.listEvents": "List events of this source's calendars in a time window.",
+  "calendarSource.updateEvent": "Replace the fields of one event. unsupported where the source has no such operation.",
   "calendarsRead.listCalendars": "Every calendar on the hub.",
   "calendarsRead.listEvents": "The events of the chosen calendars (all when calendarIds is absent) in a window of at most 62 days. A wider, reversed, negative or non-finite window is refused: an RPC caller sees an error whose message starts with calendar-range-too-large: .",
   "cameraControls.list": "The camera's linked actions and linked devices, each device with one quick control and its state.",

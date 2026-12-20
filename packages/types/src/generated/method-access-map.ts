@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1869 method paths across 253 capabilities.
+ * Coverage: 1875 method paths across 254 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -189,8 +189,14 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'calendars.listCalendars': { capName: "calendars", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'calendars.listEvents': { capName: "calendars", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'calendars.setCalendarPreference': { capName: "calendars", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'calendarsEdit.createEvent': { capName: "calendars-edit", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "calendars.edit" } as const,
+  'calendarsEdit.deleteEvent': { capName: "calendars-edit", capScope: "system", addonId: null, access: "delete", role: "feature", featureId: "calendars.edit" } as const,
+  'calendarsEdit.updateEvent': { capName: "calendars-edit", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "calendars.edit" } as const,
+  'calendarSource.createEvent': { capName: "calendar-source", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'calendarSource.deleteEvent': { capName: "calendar-source", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'calendarSource.listCalendars': { capName: "calendar-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'calendarSource.listEvents': { capName: "calendar-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'calendarSource.updateEvent': { capName: "calendar-source", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'calendarsRead.listCalendars': { capName: "calendars-read", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "calendars.view" } as const,
   'calendarsRead.listEvents': { capName: "calendars-read", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "calendars.view" } as const,
   'cameraControls.list': { capName: "camera-controls", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
@@ -1934,6 +1940,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "button",
   "calendar-source",
   "calendars",
+  "calendars-edit",
   "calendars-read",
   "camera-controls",
   "camera-credentials",
@@ -2300,6 +2307,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "broker",
   "calendar-source",
   "calendars",
+  "calendars-edit",
   "calendars-read",
   "camera-controls",
   "climate-window",

@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**253 capabilities · 1869 methods.**
+**254 capabilities · 1875 methods.**
 
 ## Method index
 
@@ -175,11 +175,17 @@
 | `button.press` | mutation | protected | button |
 | `calendarSource.listCalendars` | query | admin | calendar-source |
 | `calendarSource.listEvents` | query | admin | calendar-source |
+| `calendarSource.createEvent` | mutation | admin | calendar-source |
+| `calendarSource.updateEvent` | mutation | admin | calendar-source |
+| `calendarSource.deleteEvent` | mutation | admin | calendar-source |
 | `calendars.listCalendars` | query | admin | calendars |
 | `calendars.listEvents` | query | admin | calendars |
 | `calendars.importCalendarEvents` | mutation | admin | calendars |
 | `calendars.getPreferences` | query | admin | calendars |
 | `calendars.setCalendarPreference` | mutation | admin | calendars |
+| `calendarsEdit.createEvent` | mutation | protected | calendars-edit |
+| `calendarsEdit.updateEvent` | mutation | protected | calendars-edit |
+| `calendarsEdit.deleteEvent` | mutation | protected | calendars-edit |
 | `calendarsRead.listCalendars` | query | protected | calendars-read |
 | `calendarsRead.listEvents` | query | protected | calendars-read |
 | `cameraControls.list` | query | protected | camera-controls |
@@ -2412,7 +2418,7 @@
 
 ### `calendar-source` → `calendarSource.*`
 
-- **Source:** `packages/types/src/capabilities/calendar-source.cap.ts:65`
+- **Source:** `packages/types/src/capabilities/calendar-source.cap.ts:176`
 - **Meta:** scope: `system` · mode: `collection` · mount: `collection` · providerKind: `calendar`
 - **Archetypes:** internal
 - **Provider interface:** `ICalendarSourceProvider`
@@ -2421,6 +2427,9 @@
 |---|---|---|---|---|---|
 | listCalendars | `calendarSource.listCalendars` | query | admin | `void` | `CalendarInfoSchema[]` |
 | listEvents | `calendarSource.listEvents` | query | admin | `CalendarListEventsInputSchema` | `CalendarEventSchema[]` |
+| createEvent | `calendarSource.createEvent` | mutation | admin | `CalendarCreateEventInputSchema` | `CalendarWriteResultSchema` |
+| updateEvent | `calendarSource.updateEvent` | mutation | admin | `CalendarUpdateEventInputSchema` | `CalendarWriteResultSchema` |
+| deleteEvent | `calendarSource.deleteEvent` | mutation | admin | `CalendarDeleteEventInputSchema` | `CalendarWriteResultSchema` |
 
 ### `calendars` → `calendars.*`
 
@@ -2436,6 +2445,19 @@
 | importCalendarEvents | `calendars.importCalendarEvents` | mutation | admin | `CalendarImportEventsInputSchema` | `CalendarImportEventsResultSchema` |
 | getPreferences | `calendars.getPreferences` | query | admin | `{}` | `CalendarPreferencesSchema` |
 | setCalendarPreference | `calendars.setCalendarPreference` | mutation | admin | `CalendarSetPreferenceInputSchema` | `CalendarPreferencesSchema` |
+
+### `calendars-edit` → `calendarsEdit.*`
+
+- **Source:** `packages/types/src/capabilities/calendars-edit.cap.ts:26`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `ICalendarsEditProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| createEvent | `calendarsEdit.createEvent` | mutation | protected | `CalendarCreateEventInputSchema` | `CalendarWriteResultSchema` |
+| updateEvent | `calendarsEdit.updateEvent` | mutation | protected | `CalendarUpdateEventInputSchema` | `CalendarWriteResultSchema` |
+| deleteEvent | `calendarsEdit.deleteEvent` | mutation | protected | `CalendarDeleteEventInputSchema` | `CalendarWriteResultSchema` |
 
 ### `calendars-read` → `calendarsRead.*`
 
