@@ -52,6 +52,7 @@ import { RuleConditionsEditor } from '../NotificationRuleConditions'
 import { ruleScopeDraftOf } from '../rule-scope-model'
 import { SystemEventField } from '../notification-system-event-field'
 import { NodeScopePicker } from '../scope-pickers'
+import { fakePickableEntities } from '../../../test-setup/pickable-entities-fake'
 
 const FLEET = [
   { id: 1, name: 'Front door', type: 'camera', location: 'Fuori' },
@@ -72,6 +73,7 @@ function wrap(node: React.ReactNode) {
         listSiteZones: { query: () => Promise.resolve([]) },
         getBindings: { query: () => Promise.resolve({ entries: [] }) },
       },
+      pickableEntities: fakePickableEntities(),
     },
   } as unknown as System
   return render(

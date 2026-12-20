@@ -8,6 +8,8 @@
  * `<SystemProvider>` around it.
  */
 import type { System } from '@dominevo/sdk'
+import { fakePickableEntities } from '../../../test-setup/pickable-entities-fake'
+import { fakePickableEntities } from '../../../test-setup/pickable-entities-fake'
 
 export function pickerSystem(): System {
   // Documented type boundary: a spec fake carrying only the one tRPC read the
@@ -15,6 +17,8 @@ export function pickerSystem(): System {
   return {
     trpcClient: {
       deviceManager: { listSiteZones: { query: () => Promise.resolve([]) } },
+      pickableEntities: fakePickableEntities(),
+      addons: { list: { query: () => Promise.resolve([]) } },
     },
   } as unknown as System
 }

@@ -38,6 +38,7 @@ import { DigestCameraField } from '../notification-digest-fields'
 import type { NcRuleActionsFormState } from '../notification-rule-actions'
 import { SystemEventField } from '../notification-system-event-field'
 import { type RuleScopeDraft, ruleScopeDraftOf } from '../rule-scope-model'
+import { fakePickableEntities } from '../../../test-setup/pickable-entities-fake'
 
 const CAMERAS = [
   { id: 1, name: 'Front door' },
@@ -149,6 +150,8 @@ function mockSystem(): System {
         listAreas: { query: () => Promise.resolve([]) },
         getBindings: { query: () => Promise.resolve({ entries: [] }) },
       },
+      pickableEntities: fakePickableEntities(),
+      addons: { list: { query: () => Promise.resolve([]) } },
     },
   } as unknown as System
 }

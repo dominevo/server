@@ -15,6 +15,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { HUB_CONSUMABLE_KEYS_PROBE, hubConsumableKeysVerdictOf } from '../hub-rule-schema-probe'
 import { SystemEventField } from '../notification-system-event-field'
+import { fakePickableEntities } from '../../../test-setup/pickable-entities-fake'
 
 const mockPreviewSummary = vi.fn((): Promise<unknown> => Promise.resolve({}))
 const mockCarriers = vi.fn((): Promise<number[]> => Promise.resolve([]))
@@ -33,6 +34,7 @@ function renderField(): void {
         listDeviceIdsByCaps: { query: mockCarriers },
         getBindings: { query: () => Promise.resolve({ entries: [] }) },
       },
+      pickableEntities: fakePickableEntities(),
       deviceState: { getCapSlice: { query: () => Promise.resolve(null) } },
     },
   } as unknown as System
