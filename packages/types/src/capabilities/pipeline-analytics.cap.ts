@@ -143,7 +143,18 @@ export type TrackNotification = z.infer<typeof TrackNotificationSchema>
 
 /** `unavailable`: the notification centre could not answer; never an empty list. */
 export const TrackNotificationsResultSchema = z.discriminatedUnion('outcome', [
-  z.object({ outcome: z.literal('ok'), notifications: z.array(TrackNotificationSchema) }),
+  z.object({
+    outcome: z.literal('ok'),
+    notifications: z.array(TrackNotificationSchema),
+    /**
+     * Before this fire time a notification may have been removed by retention or not read:
+     * an empty list for a track that started earlier is "no longer held", not "nothing sent".
+     * `null`: nothing is ever pruned.
+     */
+    historyFrom: z.number().nullable(),
+    /** The history scan stopped at its ceiling: the list may be incomplete. */
+    truncated: z.boolean(),
+  }),
   z.object({ outcome: z.literal('unavailable'), reason: z.string() }),
 ])
 export type TrackNotificationsResult = z.infer<typeof TrackNotificationsResultSchema>

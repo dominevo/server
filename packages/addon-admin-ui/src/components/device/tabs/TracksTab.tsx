@@ -185,7 +185,11 @@ function HistoricalTrackRow({
 
       {expanded && (
         <div className="space-y-3 px-4 pb-3 pl-11">
-          <TrackNotifications deviceId={deviceId} trackId={track.trackId} />
+          <TrackNotifications
+            deviceId={deviceId}
+            trackId={track.trackId}
+            trackStartedAt={track.firstSeen}
+          />
           {track.zonesVisited.length > 0 && (
             <div className="flex flex-wrap gap-1 mb-2">
               <span className="text-caption text-foreground-subtle mr-1">

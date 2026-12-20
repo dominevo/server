@@ -20,6 +20,8 @@ export interface TrackNotificationsViewProps {
   readonly isLoading: boolean
   readonly isError: boolean
   readonly result: TrackNotificationsResult | undefined
+  /** When the track began (epoch ms), to tell "nothing sent" from "history no longer held". */
+  readonly trackStartedAt: number
 }
 
 function NotificationItem({ item }: { readonly item: TrackNotification }) {
@@ -84,6 +86,7 @@ export function TrackNotificationsView({
   isLoading,
   isError,
   result,
+  trackStartedAt,
 }: TrackNotificationsViewProps) {
   const { t } = useTranslation()
   return (
@@ -110,14 +113,29 @@ export function TrackNotificationsView({
         />
       ) : result.notifications.length === 0 ? (
         <p className="text-caption text-foreground-subtle">
-          {t('device.tracksTab.notifications.none', 'No notification was sent for this track')}
+          {result.truncated || (result.historyFrom !== null && trackStartedAt < result.historyFrom)
+            ? t(
+                'device.tracksTab.notifications.notHeld',
+                'Notification history is no longer held for this track',
+              )
+            : t('device.tracksTab.notifications.none', 'No notification was sent for this track')}
         </p>
       ) : (
-        <ul className="space-y-1.5">
-          {result.notifications.map((item) => (
-            <NotificationItem key={`${item.ruleId}:${item.sourceTrackId}`} item={item} />
-          ))}
-        </ul>
+        <>
+          {result.truncated && (
+            <p className="text-caption text-warning">
+              {t(
+                'device.tracksTab.notifications.incomplete',
+                'This list may be incomplete: older history was not read',
+              )}
+            </p>
+          )}
+          <ul className="space-y-1.5">
+            {result.notifications.map((item) => (
+              <NotificationItem key={`${item.ruleId}:${item.sourceTrackId}`} item={item} />
+            ))}
+          </ul>
+        </>
       )}
     </div>
   )
@@ -126,9 +144,11 @@ export function TrackNotificationsView({
 export function TrackNotifications({
   deviceId,
   trackId,
+  trackStartedAt,
 }: {
   readonly deviceId: number
   readonly trackId: string
+  readonly trackStartedAt: number
 }) {
   const system = useSystem()
   const dev = useDeviceProxy(system.trpcClient, deviceId)
@@ -138,5 +158,12 @@ export function TrackNotifications({
     enabled: !!dev,
     retry: false,
   })
-  return <TrackNotificationsView isLoading={isLoading} isError={isError} result={data} />
+  return (
+    <TrackNotificationsView
+      isLoading={isLoading}
+      isError={isError}
+      result={data}
+      trackStartedAt={trackStartedAt}
+    />
+  )
 }

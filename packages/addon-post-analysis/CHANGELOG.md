@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Track notifications: a track's detail can list the notifications it raised (rule, time, targets, images), including those of a fused piece; an unreadable notification centre and an expired image are said, not hidden
 
+### Changed
+
+- Track notifications: the answer says how far back the notification history is held and when the scan was cut
+
 ### Fixed
 
 - An app push whose delivery id held a character the phone extension refuses (a + from an audio label, a slash) now arrives with its picture and live view: the id travels as one path-safe segment

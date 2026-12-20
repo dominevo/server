@@ -33,6 +33,8 @@ function deps(over: {
   entries?: readonly NcHistoryEntry[]
   getHistoryError?: Error
   aliases?: readonly string[]
+  aliasError?: Error
+  trackHistory?: { historyFrom: number | null; truncated: boolean }
   urls?: Record<string, string | null>
   resolveError?: Error
 }): { deps: TrackNotificationsDeps; asked: string[][] } {
@@ -44,14 +46,20 @@ function deps(over: {
         getHistory: async ({ filter }) => {
           asked.push(filter.trackIds)
           if (over.getHistoryError) throw over.getHistoryError
-          return { entries: over.entries ?? [] }
+          return {
+            entries: over.entries ?? [],
+            ...(over.trackHistory ? { trackHistory: over.trackHistory } : {}),
+          }
         },
         resolveArtifactUrl: async ({ artifactId }) => {
           if (over.resolveError) throw over.resolveError
           return { url: over.urls?.[artifactId] ?? null }
         },
       }),
-      aliasesOf: async () => over.aliases ?? [],
+      aliasesOf: async () => {
+        if (over.aliasError) throw over.aliasError
+        return over.aliases ?? []
+      },
       warn: () => undefined,
     },
   }
@@ -113,5 +121,27 @@ describe('listTrackNotifications', () => {
     const out = await listTrackNotifications(d, { deviceId: 7, trackId: 'piece-a' })
     if (out.outcome !== 'ok') throw new Error('expected ok')
     expect(out.notifications[0]?.artifacts[0]).toMatchObject({ state: 'unknown' })
+  })
+
+  it('a fusion map that cannot be read is unavailable, not an answer for the asked id alone', async () => {
+    const { deps: d, asked } = deps({
+      aliasError: new Error('alias store down'),
+      entries: [entry({})],
+    })
+    expect(await listTrackNotifications(d, { deviceId: 7, trackId: 'final' })).toEqual({
+      outcome: 'unavailable',
+      reason: 'alias-read-failed',
+    })
+    expect(asked).toEqual([])
+  })
+
+  it('carries how far back the history is held and whether the scan was cut', async () => {
+    const { deps: d } = deps({ trackHistory: { historyFrom: 5_000, truncated: true } })
+    expect(await listTrackNotifications(d, { deviceId: 7, trackId: 'x' })).toEqual({
+      outcome: 'ok',
+      notifications: [],
+      historyFrom: 5_000,
+      truncated: true,
+    })
   })
 })

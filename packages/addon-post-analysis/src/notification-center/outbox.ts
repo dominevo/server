@@ -817,6 +817,16 @@ export function historyCombinations(
   return combos
 }
 
+/**
+ * What {@link NcOutbox.queryTrackHistory} read: the matching rows, whether the scan stopped at its
+ * ceiling (older rows were NOT read), and the fire time of the oldest row it did read.
+ */
+export interface TrackHistoryRead {
+  readonly entries: readonly NcOutboxEntry[]
+  readonly truncated: boolean
+  readonly oldestScanned: number | null
+}
+
 /** Filter for {@link NcOutbox.queryHistory} (already validated by the cap). */
 export interface NcHistoryQuery {
   /** One value, or several (any of them): each is pushed to the store as an equality or an IN. */
@@ -963,10 +973,7 @@ export class NcOutbox {
   /** Every id ever enqueued within the dedup horizon (incl. sent/dead). */
   private readonly knownIds = new Set<string>()
   /** Ids whose recipient-delete is in flight or done: a late send result writes nothing back. */
-  private readonly deleting = new Map<
-    string,
-    { id: string; deviceId: number; data: Record<string, unknown> }
-  >()
+  private readonly deleting = new Map<string, { id: string; deviceId: number; data: Record<string, unknown> }>()
   /** The `outbox` records kind (events.db) — every node reaches it through `ctx.records`. */
   private readonly rows: RecordKindHandle<DurableLedgerBody>
   /** The `meta` records kind (dominevo.db): the boot-reconcile watermark. */
@@ -1814,7 +1821,7 @@ export class NcOutbox {
   async queryTrackHistory(
     deviceId: number,
     trackIds: readonly string[],
-  ): Promise<readonly NcOutboxEntry[]> {
+  ): Promise<TrackHistoryRead> {
     const wanted = new Set(trackIds)
     try {
       const { rows, truncated } = await collectRecordPages(
@@ -1828,15 +1835,17 @@ export class NcOutbox {
           meta: { limit: NC_OUTBOX_RECENT_QUERY_LIMIT },
         })
       }
-      const out: NcOutboxEntry[] = []
+      const entries: NcOutboxEntry[] = []
+      let oldestScanned: number | null = null
       for (const row of rows) {
         if (row.data['status'] === NC_OUTBOX_TOMBSTONE_STATUS) continue
         const entry = rowToEntry(row.id, row.data)
-        if (entry !== null && entry.trackId !== undefined && wanted.has(entry.trackId)) {
-          out.push(entry)
-        }
+        if (entry === null) continue
+        if (oldestScanned === null || entry.createdAt < oldestScanned)
+          oldestScanned = entry.createdAt
+        if (entry.trackId !== undefined && wanted.has(entry.trackId)) entries.push(entry)
       }
-      return out
+      return { entries, truncated, oldestScanned }
     } catch (err) {
       this.logger.warn('outbox track history query failed', {
         tags: { deviceId },

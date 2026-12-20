@@ -5301,7 +5301,9 @@
         "targetSent": "{{target}}: sent",
         "imageExpired": "Image expired",
         "imageUnknown": "Image could not be checked",
-        "imageAlt": "Notification image"
+        "imageAlt": "Notification image",
+        "notHeld": "Notification history is no longer held for this track",
+        "incomplete": "This list may be incomplete: older history was not read"
       }
     },
     "floatingPanels": {

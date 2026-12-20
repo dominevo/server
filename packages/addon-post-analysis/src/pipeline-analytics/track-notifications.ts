@@ -20,7 +20,10 @@ const HISTORY_LIMIT = 500
 export interface TrackNotificationsApi {
   readonly getHistory: (input: {
     filter: { deviceId: number; trackIds: string[]; limit: number }
-  }) => Promise<{ entries: readonly NcHistoryEntry[] }>
+  }) => Promise<{
+    entries: readonly NcHistoryEntry[]
+    trackHistory?: { historyFrom: number | null; truncated: boolean }
+  }>
   readonly resolveArtifactUrl: (input: { artifactId: string }) => Promise<{ url: string | null }>
 }
 
@@ -66,20 +69,25 @@ export async function listTrackNotifications(
   input: { readonly deviceId: number; readonly trackId: string },
 ): Promise<TrackNotificationsResult> {
   const { deviceId, trackId } = input
-  let ids: string[] = [trackId]
+  let ids: string[]
   try {
     ids = [trackId, ...(await deps.aliasesOf([trackId]))]
   } catch (error) {
-    // Reading the fusion map failed: the asked id is still answered, and the failure is said.
-    deps.warn('track notifications: fusion map unreadable, asked id only', deviceId, error)
+    // Without the fusion map a notified piece fused into this track would be missing from the
+    // answer: say so rather than answer for the asked id alone (D315).
+    deps.warn('track notifications: fusion map unreadable', deviceId, error)
+    return { outcome: 'unavailable', reason: 'alias-read-failed' }
   }
   let entries: readonly NcHistoryEntry[]
+  let historyFrom: number | null = null
+  let truncated = false
   try {
-    entries = (
-      await deps.api().getHistory({
-        filter: { deviceId, trackIds: ids.slice(0, 200), limit: HISTORY_LIMIT },
-      })
-    ).entries
+    const answer = await deps.api().getHistory({
+      filter: { deviceId, trackIds: ids.slice(0, 200), limit: HISTORY_LIMIT },
+    })
+    entries = answer.entries
+    historyFrom = answer.trackHistory?.historyFrom ?? null
+    truncated = answer.trackHistory?.truncated ?? false
   } catch (error) {
     deps.warn('track notifications: the notification centre could not answer', deviceId, error)
     return {
@@ -111,5 +119,5 @@ export async function listTrackNotifications(
     })
   }
   notifications.sort((a, b) => b.sentAt - a.sentAt)
-  return { outcome: 'ok', notifications }
+  return { outcome: 'ok', notifications, historyFrom, truncated }
 }

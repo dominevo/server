@@ -4197,7 +4197,18 @@ export const notificationRulesCapability = {
           limit: NC_HISTORY_LIMIT_DEFAULT,
         }),
       }),
-      z.object({ entries: z.array(NcHistoryEntrySchema) }),
+      z.object({
+        entries: z.array(NcHistoryEntrySchema),
+        /**
+         * Present only on a `trackIds` read: how far back the answer can be trusted. `historyFrom`
+         * is the fire time before which a row may exist that this answer does not carry (the
+         * outbox's retention cutoff, or the oldest row read when the scan hit its ceiling);
+         * `null` when nothing is ever pruned. `truncated`: the scan stopped at its ceiling.
+         */
+        trackHistory: z
+          .object({ historyFrom: z.number().nullable(), truncated: z.boolean() })
+          .optional(),
+      }),
       { auth: 'admin' },
     ),
     /**

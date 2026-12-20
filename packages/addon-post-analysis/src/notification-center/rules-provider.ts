@@ -475,9 +475,9 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
     getHistory: async ({ filter }) => {
       if (filter.trackIds !== undefined) {
         if (filter.deviceId === undefined) throw new Error('getHistory: trackIds needs a deviceId')
-        const rows = await host.outbox.queryTrackHistory(filter.deviceId, filter.trackIds)
+        const read = await host.outbox.queryTrackHistory(filter.deviceId, filter.trackIds)
         const tracked: NcHistoryEntry[] = []
-        for (const entry of rows) {
+        for (const entry of read.entries) {
           try {
             const item = outboxEntryToHistory(host.texts, entry)
             if (
@@ -490,11 +490,23 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
             }
           } catch {
             host.logger.debug('getHistory: skipping malformed outbox row', {
+              tags: { deviceId: entry.deviceId },
               meta: { id: entry.id },
             })
           }
         }
-        return { entries: tracked.slice(0, filter.limit) }
+        const windowMs = (await host.deps.pruneWindows()).outboxMs
+        // A scan that stopped at its ceiling knows nothing older than the oldest row it read; a
+        // complete scan knows everything the retention sweep has not removed.
+        const historyFrom = read.truncated
+          ? read.oldestScanned
+          : windowMs !== null
+            ? host.now() - windowMs
+            : null
+        return {
+          entries: tracked.slice(0, filter.limit),
+          trackHistory: { historyFrom, truncated: read.truncated },
+        }
       }
       const entries = await host.outbox.queryHistory({
         ...(filter.ruleId !== undefined ? { ruleId: filter.ruleId } : {}),

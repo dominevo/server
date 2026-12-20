@@ -5376,7 +5376,9 @@
         "targetSent": "{{target}}: inviata",
         "imageExpired": "Immagine scaduta",
         "imageUnknown": "Impossibile verificare l'immagine",
-        "imageAlt": "Immagine della notifica"
+        "imageAlt": "Immagine della notifica",
+        "notHeld": "Lo storico delle notifiche non e' piu' conservato per questa traccia",
+        "incomplete": "Questo elenco potrebbe essere incompleto: lo storico piu' vecchio non e' stato letto"
       }
     },
     "floatingPanels": {

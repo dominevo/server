@@ -56,8 +56,13 @@ describe('NcOutbox.queryTrackHistory', () => {
       input('piece-b', 'r2'),
       input('piece-a', 'r1', 8),
     ])
-    const rows = await outbox.queryTrackHistory(7, ['piece-a', 'piece-b'])
-    expect(rows.map((r) => `${r.ruleId}:${r.trackId}`).sort()).toEqual(['r1:piece-a', 'r2:piece-b'])
+    const read = await outbox.queryTrackHistory(7, ['piece-a', 'piece-b'])
+    expect(read.truncated).toBe(false)
+    expect(read.oldestScanned).toBe(100_000)
+    expect(read.entries.map((r) => `${r.ruleId}:${r.trackId}`).sort()).toEqual([
+      'r1:piece-a',
+      'r2:piece-b',
+    ])
   })
 
   it('throws when the store fails, never an empty list', async () => {
