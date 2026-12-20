@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ConcurrencyLimiter } from '../state-reports/concurrency-limiter.js'
 import type { StateReport } from '../state-reports/state-change-map.js'
 import { StateChangeReporter } from '../state-reports/state-change-reporter.js'
+import { GENERIC_STATE_CAPS } from '../endpoints/adapters/index.js'
 import { StateReconciler } from '../state-reports/state-reconciler.js'
 import { quietLogger } from './helpers/fake-device-api.js'
 
@@ -128,6 +129,7 @@ describe('state reconcile', () => {
     return new StateReconciler({
       reporter,
       getExportedEndpoints: () => EXPORTED,
+      getBoundCaps: async () => GENERIC_STATE_CAPS,
       readSlice: async (deviceId, capName) => {
         const key = `${deviceId}|${capName}`
         if (failures.has(key)) throw new Error('read failed')
@@ -174,6 +176,7 @@ describe('state reconcile', () => {
     const reconciler = new StateReconciler({
       reporter: r,
       getExportedEndpoints: () => exported,
+      getBoundCaps: async () => GENERIC_STATE_CAPS,
       readSlice: async (_d, capName) => (capName === 'lock-control' ? lock('unlocked') : null),
       logger: quietLogger,
     })
@@ -197,6 +200,59 @@ describe('state reconcile', () => {
     })
     expect((await healthy.runOnce()).pushed).toBe(0)
     expect(posted).toHaveLength(1)
+  })
+
+  describe('reads only the caps a device is bound to', () => {
+    const warns: Array<{ msg: string; tags: unknown; meta: unknown }> = []
+    const logger = {
+      ...quietLogger,
+      warn: (msg: string, ctx?: { tags?: unknown; meta?: unknown }) => {
+        warns.push({ msg, tags: ctx?.tags, meta: ctx?.meta })
+      },
+    }
+    function bound(caps: readonly string[], readSlice: (d: number, c: string) => Promise<unknown>) {
+      const reads: string[] = []
+      const { reporter } = setup()
+      const reconciler = new StateReconciler({
+        reporter,
+        getExportedEndpoints: () => ({ 5: ['5__dev'] }),
+        getBoundCaps: async () => caps,
+        readSlice: async (d, c) => {
+          reads.push(c)
+          return readSlice(d, c)
+        },
+        logger,
+      })
+      return { reconciler, reads }
+    }
+
+    it('a device bound to one cap is read exactly once', async () => {
+      warns.length = 0
+      const { reconciler, reads } = bound(['temperature-sensor'], async () => null)
+      const summary = await reconciler.runOnce()
+      expect(reads).toEqual(['temperature-sensor'])
+      expect(summary.reads).toBe(1)
+    })
+
+    it('an absent slice for a bound cap is not a failed read and is not logged', async () => {
+      warns.length = 0
+      const { reconciler } = bound(['temperature-sensor'], async () => null)
+      const summary = await reconciler.runOnce()
+      expect(summary.failedReads).toBe(0)
+      expect(warns).toHaveLength(0)
+    })
+
+    it('a thrown read is counted and logged with the deviceId, the cap and the error', async () => {
+      warns.length = 0
+      const { reconciler } = bound(['temperature-sensor'], async () => {
+        throw new Error('boom')
+      })
+      const summary = await reconciler.runOnce()
+      expect(summary.failedReads).toBe(1)
+      expect(warns).toHaveLength(1)
+      expect(warns[0]?.tags).toEqual({ deviceId: 5 })
+      expect(warns[0]?.meta).toEqual({ capName: 'temperature-sensor', error: 'boom' })
+    })
   })
 
   it('a sub-deadband drift is not pushed', async () => {

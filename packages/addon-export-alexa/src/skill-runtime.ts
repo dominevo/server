@@ -526,6 +526,10 @@ export class SkillRuntime {
     this.stateReconciler = new StateReconciler({
       reporter: this.stateReporter,
       getExportedEndpoints: () => this.view.exportedEndpoints,
+      getBoundCaps: async (deviceId) =>
+        (await this.ctx.api.deviceManager.getBindings.query({ deviceId })).entries.map(
+          (e) => e.capName,
+        ),
       readSlice: (deviceId, capName) =>
         this.ctx.api.deviceState.getCapSlice.query({ deviceId, capName, confirmed: true }),
       logger: this.ctx.logger,
