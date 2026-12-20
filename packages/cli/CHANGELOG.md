@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue snapshot follows the widget design vocabulary: a place, new gauge and sparkline styles, zones and a trend window
+- The API catalogue lists the artifact media methods
 
 ## [0.1.65] - 2026-12-20
 

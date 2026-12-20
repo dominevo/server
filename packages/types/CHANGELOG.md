@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Widget designs now require a place (home, lock or watch) and gain the full and zones gauges, a colour scale, marker, sparkline styles, range zones and a trend window; device tiles carry a remote flag when the device has a remote
 - Widget designs gain a place (home, lock or watch; a stored design without one is a home design) and gain the full and zones gauges, a colour scale, marker, sparkline styles, range zones and a trend window; device tiles carry a remote flag when the device has a remote
 - Personal devices: stays derived from the position history, with geocoded addresses, places and the moving-from phrase data
+- Artifacts: the hub store carries GIF and MP4/M4A media, shared by expiring links
 
 ## [0.1.123] - 2026-12-20
 
