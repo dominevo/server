@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.83] - 2026-12-20
+
 ### Added
 
 - Track notifications: a track's detail can list the notifications it raised (rule, time, targets, images), including those of a fused piece; an unreadable notification centre and an expired image are said, not hidden

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.152] - 2026-12-20
+
 ### Added
 
 - Device Tracks tab: an expanded track shows the notifications it raised, with the image or an 'image expired' note
@@ -14,8 +16,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The device Tracks tab has a Show unconfirmed switch: tracks the confirmation gate retracted appear in the historical list with an Unconfirmed badge, and an administrator can label each one It was real or Correct discard
-### Changed
-
 - The API method groups follow the MCP tools that now sit on backend cap methods
 - The image field shows English and Italian text for the four new media refusals.
 

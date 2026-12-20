@@ -7,19 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.66] - 2026-12-20
+
 ### Added
 
 - The API catalogue lists the track notifications and discard-label census methods
+
 ### Changed
 
 - The API catalogue follows the mirrored schemas
-### Changed
-
 - MCP: hub tools now come from the hub's tool catalog; a hub that serves none leaves only the local tools, with the reason on one line
 - The API catalogue lists the personal-device stays methods
-
-### Changed
-
 - The API catalogue snapshot follows the widget design vocabulary: a place, new gauge and sparkline styles, zones and a trend window
 - The API catalogue lists the artifact media methods
 

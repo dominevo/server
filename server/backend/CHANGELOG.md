@@ -7,15 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.191] - 2026-12-20
+
 ### Added
 
 - Generated routers carry the geocoder and map-provider capabilities.
 - listTrackNotifications is served on the pipeline-analytics cap (admin)
+
 ### Changed
 
 - MCP tools are thin layers over backend cap methods
-### Changed
-
 - A personal device's position history now yields its stays (where it stayed, for how long, with an address) and whether it is moving on from the last one
 - Artifacts can now hold GIF and MP4/M4A media on the hub's artifacts storage, streamed with byte ranges, resized on request, and shared through short-lived public links that expire after use.
 

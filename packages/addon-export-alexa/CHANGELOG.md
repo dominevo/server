@@ -7,12 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-20
+
 ### Changed
 
 - Thermostats no longer send the same state to Alexa every few seconds.
-
-### Changed
-
 - The Alexa state check reads only the states each device has, and reports a read that really failed.
 
 ## [0.1.15] - 2026-12-19

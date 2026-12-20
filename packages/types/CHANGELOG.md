@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.124] - 2026-12-20
+
 ### Added
 
 - pipeline-analytics listTrackNotifications and a trackIds filter on notificationRules getHistory
@@ -14,11 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - pipelineAnalytics.getDiscardLabelCensus: per-camera counts of the discarded-track labels, for the retrain census
-### Changed
-
 - Widget designs gain the Devices widget words: list columns, conditional boxes, device buttons, a controls strip, and four Devices presets.
-### Changed
-
 - A cap method can declare mcp: to become an MCP tool; the hub serves the catalog
 - Widget designs now require a place (home, lock or watch) and gain the full and zones gauges, a colour scale, marker, sparkline styles, range zones and a trend window; device tiles carry a remote flag when the device has a remote
 - Widget designs gain a place (home, lock or watch; a stored design without one is a home design) and gain the full and zones gauges, a colour scale, marker, sparkline styles, range zones and a trend window; device tiles carry a remote flag when the device has a remote
