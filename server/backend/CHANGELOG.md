@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A personal device's position history now yields its stays (where it stayed, for how long, with an address) and whether it is moving on from the last one
+- Artifacts can now hold GIF and MP4/M4A media on the hub's artifacts storage, streamed with byte ranges, resized on request, and shared through short-lived public links that expire after use.
 
 ## [0.1.190] - 2026-12-20
 
@@ -29,7 +30,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Calendar events can be created, edited and deleted from Dominevo (calendars.edit feature, off by default); Google calendars need a new sign-in to become writable
 - A container can fold into its primary child: the provider declares it, deviceManager.applyContainerFold re-points references, then removes the child
 - Applying a container fold now requires the Matter broker to carry the endpoint's settings onto the node first.
-- Artifacts can now hold GIF and MP4/M4A media on the hub's artifacts storage, streamed with byte ranges, resized on request, and shared through short-lived public links that expire after use.
 
 ## [0.1.189] - 2026-12-20
 
