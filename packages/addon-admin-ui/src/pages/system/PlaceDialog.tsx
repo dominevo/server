@@ -13,7 +13,8 @@ import {
   Input,
   ItemFormDialog,
   Skeleton,
-  usePlacesGetMapSettings,
+  useGeocoderGetStatus,
+  useMapProviderGetMapConfig,
   usePlacesUpsert,
   type GeoMarker,
   type GeoPointValue,
@@ -21,6 +22,7 @@ import {
 import { MapPin } from 'lucide-react'
 import { Suspense, useMemo, useState, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
+import { hubPath } from '../../lib/mount'
 import { formatCoordinates, inputOfPlaceDraft, type PlaceDraft } from './places-model'
 
 export interface PlaceDialogProps {
@@ -39,7 +41,8 @@ export function PlaceDialog({
 }: PlaceDialogProps): ReactElement {
   const { t } = useTranslation()
   const [draft, setDraft] = useState<PlaceDraft>(initial)
-  const settings = usePlacesGetMapSettings({})
+  const mapConfig = useMapProviderGetMapConfig({})
+  const geocoder = useGeocoderGetStatus({})
   const upsert = usePlacesUpsert({ onSuccess: onSaved })
 
   const value: GeoPointValue | null =
@@ -114,7 +117,7 @@ export function PlaceDialog({
         }
       >
         <div>
-          {settings.data === undefined ? (
+          {mapConfig.data === undefined ? (
             <Skeleton className="h-72 w-full" />
           ) : (
             <Suspense fallback={<Skeleton className="h-72 w-full" />}>
@@ -122,16 +125,15 @@ export function PlaceDialog({
                 value={value}
                 onChange={pick}
                 markers={markers}
-                tileUrl={settings.data.tileUrl}
-                attribution={settings.data.attribution}
-                geocoderUrl={settings.data.geocoderUrl}
+                tileUrl={hubPath(mapConfig.data.tileUrlTemplate)}
+                attribution={mapConfig.data.attribution}
+                geocoderHost={geocoder.data?.host ?? null}
                 locate={draft.id === undefined}
               />
             </Suspense>
           )}
           <div className="mt-2">
             <GeoAddress
-              geocoderUrl={settings.data?.geocoderUrl}
               latitude={draft.latitude}
               longitude={draft.longitude}
             />

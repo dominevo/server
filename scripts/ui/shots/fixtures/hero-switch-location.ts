@@ -145,10 +145,16 @@ export default defineFixtures({
       lastFixAt: FIX_AT,
       presence: 'Office',
     },
-    'places.getMapSettings': {
-      tileUrl: 'https://tiles.example.com/{z}/{x}/{y}.png',
+    'mapProvider.getMapConfig': {
+      tileUrlTemplate: 'https://tiles.example.com/{z}/{x}/{y}.png',
       attribution: 'Example tiles',
-      geocoderUrl: 'https://geocoder.example.com/search',
+      maxZoom: 19,
+      tileSizePx: 256,
+    },
+    'geocoder.getStatus': { enabled: true, host: 'geocoder.example.com' },
+    'geocoder.reverse': {
+      state: 'found',
+      address: { displayName: 'Via Roma 1, Milano', locality: 'Milano', country: 'Italia' },
     },
   },
 })

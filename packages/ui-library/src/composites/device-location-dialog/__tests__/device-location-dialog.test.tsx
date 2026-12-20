@@ -25,7 +25,6 @@ let fix: Fix = {
 let inside: readonly string[] = ['pl_office']
 // `false`: the membership read has not answered (pending, refused for a non-admin, or failed).
 let membershipAnswered = true
-let geocoderUrl: string | null = 'https://geo.test/search'
 let ownerUserId: string | undefined = undefined
 // `false`: the user list is refused (a non-admin) or has not answered.
 let usersAnswered = true
@@ -59,11 +58,12 @@ vi.mock('../../../generated/system-hooks', () => ({
       : undefined,
     isPending: !membershipAnswered,
   }),
-  usePlacesGetMapSettings: () => ({
+  useMapProviderGetMapConfig: () => ({
     data: {
-      tileUrl: 'https://tiles.example.com/{z}/{x}/{y}.png',
+      tileUrlTemplate: '/addon/map-provider/tiles/{z}/{x}/{y}',
       attribution: 'x',
-      geocoderUrl,
+      maxZoom: 19,
+      tileSizePx: 256,
     },
     isPending: false,
   }),
@@ -89,13 +89,13 @@ vi.mock('../../../generated/system-hooks', () => ({
 // The address line is probed too: what matters here is WHICH position it is asked about.
 vi.mock('../../geo-point-picker/GeoAddress', () => ({
   GeoAddress: (props: {
-    geocoderUrl: string | null | undefined
+    deviceId?: number
     latitude: number | null
     longitude: number | null
   }) => (
     <div
       data-testid="address-probe"
-      data-geocoder={String(props.geocoderUrl)}
+      data-device={String(props.deviceId)}
       data-at={`${String(props.latitude)},${String(props.longitude)}`}
     />
   ),
@@ -152,7 +152,6 @@ describe('DeviceLocationDialog', () => {
     }
     inside = ['pl_office']
     membershipAnswered = true
-    geocoderUrl = 'https://geo.test/search'
     ownerUserId = undefined
     usersAnswered = true
     deviceAnswered = true
@@ -202,11 +201,11 @@ describe('DeviceLocationDialog', () => {
     expect(screen.queryByTestId('address-probe')).toBeNull()
   })
 
-  it('asks the address of the DEVICE fix, with the cluster geocoder', () => {
+  it('asks the address of the DEVICE fix, naming the device', () => {
     open()
     const probe = screen.getByTestId('address-probe')
     expect(probe.getAttribute('data-at')).toBe('45.46,9.19')
-    expect(probe.getAttribute('data-geocoder')).toBe('https://geo.test/search')
+    expect(probe.getAttribute('data-device')).toBe('7')
   })
 
   it('never offers the browser position on a device map', async () => {

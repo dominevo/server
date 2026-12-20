@@ -120,11 +120,7 @@ export type {
   GeoAddressLabels,
   GeoAddressProps,
 } from './composites/geo-point-picker/GeoAddress.js'
-export {
-  reverseGeocodeHost,
-  reverseGeocodeUrl,
-  useResolvedAddress,
-} from './composites/geo-point-picker/reverse-geocode.js'
+export { useResolvedAddress } from './composites/geo-point-picker/reverse-geocode.js'
 export type {
   GeoCoordinates,
   ResolvedAddress,

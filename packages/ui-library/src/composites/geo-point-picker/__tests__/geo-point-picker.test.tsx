@@ -3,6 +3,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GeoPointPicker } from '../GeoPointPicker'
 import { distanceM } from '../geo'
 
+// The hub's geocoder, as the generated hook gives it. The browser never contacts a geocoder.
+const geocoder = vi.hoisted(() => {
+  interface Answer {
+    data?: unknown
+    isError?: boolean
+    isFetching?: boolean
+  }
+  return {
+    calls: [] as { input: Record<string, unknown>; enabled: boolean }[],
+    answer: {} as Answer,
+  }
+})
+vi.mock('../../../generated/system-hooks', () => ({
+  useGeocoderSearch: (input: Record<string, unknown>, options: { enabled: boolean }) => {
+    geocoder.calls.push({ input, enabled: options.enabled })
+    return options.enabled
+      ? { data: undefined, isError: false, isFetching: false, ...geocoder.answer }
+      : { data: undefined, isError: false, isFetching: false }
+  },
+}))
+
 // A recording stand-in for Leaflet: jsdom has no layout, so the behaviours under test are the
 // calls the component makes and the handlers it registers, not tiles on a canvas.
 const fake = vi.hoisted(() => {
@@ -133,6 +154,8 @@ const tile = { tileUrl: 'https://tiles.test/{z}/{x}/{y}.png', attribution: 'Tile
 const kinds = (kind: string) => fake.state.group?.layers.filter((l) => l.kind === kind) ?? []
 
 beforeEach(() => {
+  geocoder.calls.length = 0
+  geocoder.answer = {}
   fake.state.map = null
   fake.state.group = null
   fake.state.tile = null
@@ -216,32 +239,30 @@ describe('GeoPointPicker', () => {
     expect(kinds('circle')).toHaveLength(1)
   })
 
-  it('shows no address search without a geocoder URL', () => {
-    render(<GeoPointPicker {...tile} value={null} geocoderUrl={null} />)
+  it('shows no address search while address lookup is off', () => {
+    render(<GeoPointPicker {...tile} value={null} geocoderHost={null} />)
     expect(screen.queryByRole('search')).toBeNull()
   })
 
-  it('searches the geocoder with q and format=json and sets the picked place', async () => {
-    const fetchMock = vi.fn(async (_url: string) =>
-      Response.json([{ display_name: 'Via Roma 1', lat: '45.5', lon: '9.5' }]),
-    )
+  it('searches through the hub, never the browser, and sets the picked place', async () => {
+    const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
+    geocoder.answer = {
+      data: {
+        state: 'ok',
+        results: [{ displayName: 'Via Roma 1', latitude: 45.5, longitude: 9.5 }],
+      },
+    }
     const onChange = vi.fn()
-    render(
-      <GeoPointPicker
-        {...tile}
-        value={null}
-        onChange={onChange}
-        geocoderUrl="https://geo.test/search"
-      />,
-    )
+    render(<GeoPointPicker {...tile} value={null} onChange={onChange} geocoderHost="geo.test" />)
+    expect(geocoder.calls.every((c) => !c.enabled)).toBe(true)
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'via roma' } })
+    expect(geocoder.calls.every((c) => !c.enabled)).toBe(true)
     fireEvent.submit(screen.getByRole('search'))
     const hit = await screen.findByText('Via Roma 1')
-    const url = new URL(String(fetchMock.mock.calls[0]?.[0]))
-    expect(url.origin + url.pathname).toBe('https://geo.test/search')
-    expect(url.searchParams.get('q')).toBe('via roma')
-    expect(url.searchParams.get('format')).toBe('json')
+    const asked = geocoder.calls.filter((c) => c.enabled)
+    expect(asked.at(-1)?.input).toMatchObject({ query: 'via roma', limit: 5 })
+    expect(fetchMock).not.toHaveBeenCalled()
     fireEvent.click(hit)
     await waitFor(() =>
       expect(onChange).toHaveBeenCalledWith({ latitude: 45.5, longitude: 9.5, radiusM: 150 }),
@@ -299,61 +320,41 @@ describe('GeoPointPicker', () => {
     expect(fake.state.map?.view?.center).toEqual([45, 9])
   })
 
-  it('says the search failed on a non-ok response', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response('no', { status: 500 })),
-    )
-    render(<GeoPointPicker {...tile} value={null} geocoderUrl="https://geo.test/search" />)
+  it('says the search failed when the hub answers failed', async () => {
+    geocoder.answer = { data: { state: 'failed', results: [] } }
+    render(<GeoPointPicker {...tile} value={null} geocoderHost="geo.test" />)
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'x' } })
     fireEvent.submit(screen.getByRole('search'))
     expect(await screen.findByText('Search failed')).toBeDefined()
   })
 
-  it('says the search failed on a malformed geocoder URL, without an unhandled rejection', async () => {
-    const fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
-    render(<GeoPointPicker {...tile} value={null} geocoderUrl="not a url" />)
+  it('says the search failed when the call itself fails', async () => {
+    geocoder.answer = { isError: true }
+    render(<GeoPointPicker {...tile} value={null} geocoderHost="geo.test" />)
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'x' } })
     fireEvent.submit(screen.getByRole('search'))
     expect(await screen.findByText('Search failed')).toBeDefined()
-    expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('says there are no results for an empty answer', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => Response.json([])),
-    )
-    render(<GeoPointPicker {...tile} value={null} geocoderUrl="https://geo.test/search" />)
+  it('says there are no results for an answered, empty search', async () => {
+    geocoder.answer = { data: { state: 'ok', results: [] } }
+    render(<GeoPointPicker {...tile} value={null} geocoderHost="geo.test" />)
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'x' } })
     fireEvent.submit(screen.getByRole('search'))
     expect(await screen.findByText('No results')).toBeDefined()
   })
 
-  it('disables the search button while a request is in flight and sends one request', async () => {
-    let release: (r: Response) => void = () => undefined
-    const fetchMock = vi.fn(
-      () =>
-        new Promise<Response>((resolve) => {
-          release = resolve
-        }),
-    )
-    vi.stubGlobal('fetch', fetchMock)
-    render(<GeoPointPicker {...tile} value={null} geocoderUrl="https://geo.test/search" />)
+  it('disables the search button while the hub is answering', async () => {
+    geocoder.answer = { isFetching: true }
+    render(<GeoPointPicker {...tile} value={null} geocoderHost="geo.test" />)
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'via roma' } })
     fireEvent.submit(screen.getByRole('search'))
     const button = await screen.findByRole('button', { name: 'Searching…' })
     expect((button as HTMLButtonElement).disabled).toBe(true)
-    fireEvent.submit(screen.getByRole('search'))
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    release(Response.json([]))
-    const again = await screen.findByRole('button', { name: 'Search' })
-    expect((again as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('names the geocoder host in a note under the search', () => {
-    render(<GeoPointPicker {...tile} value={null} geocoderUrl="https://geo.test/search" />)
+    render(<GeoPointPicker {...tile} value={null} geocoderHost="geo.test" />)
     expect(screen.getByText('The address you search for is sent to geo.test.')).toBeDefined()
   })
 

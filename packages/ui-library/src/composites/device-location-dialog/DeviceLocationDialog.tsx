@@ -13,11 +13,12 @@ import { useUiText } from '../../contexts/ui-text'
 import {
   useDeviceManagerGetDevice,
   useLocationGetStatus,
-  usePlacesGetMapSettings,
+  useMapProviderGetMapConfig,
   usePlacesGetMembership,
   usePlacesList,
 } from '../../generated/system-hooks'
 import { formatLastSeen } from '../../lib/format-last-seen'
+import { hubPath } from '../../lib/hub-mount'
 import { Skeleton } from '../../primitives'
 import { useDeviceLabelById } from '../device-name'
 import { useDeviceOwnerName } from '../device-owner'
@@ -50,7 +51,7 @@ export function DeviceLocationDialog({
   const status = useLocationGetStatus({ deviceId }, { enabled: open })
   const places = usePlacesList({}, { enabled: open })
   const membership = usePlacesGetMembership({ deviceId: String(deviceId) }, { enabled: open })
-  const settings = usePlacesGetMapSettings({}, { enabled: open })
+  const mapConfig = useMapProviderGetMapConfig({}, { enabled: open })
   const device = useDeviceManagerGetDevice({ deviceId }, { enabled: open })
   const ownerName = useDeviceOwnerName(open ? device.data?.ownerUserId : null)
   // The hero button passes no name: the title then names the device this dialog read. A bare
@@ -119,7 +120,7 @@ export function DeviceLocationDialog({
       ) : (
         <>
           <GeoAddress
-            geocoderUrl={settings.data?.geocoderUrl}
+            deviceId={deviceId}
             latitude={fix?.latitude ?? null}
             longitude={fix?.longitude ?? null}
           />
@@ -144,7 +145,7 @@ export function DeviceLocationDialog({
             </p>
           ) : null}
           <div>
-            {settings.data === undefined ? (
+            {mapConfig.data === undefined ? (
               <Skeleton className="h-72 w-full" />
             ) : (
               <Suspense fallback={<Skeleton className="h-72 w-full" />}>
@@ -152,9 +153,8 @@ export function DeviceLocationDialog({
                   value={value}
                   readOnly
                   markers={markers}
-                  tileUrl={settings.data.tileUrl}
-                  attribution={settings.data.attribution}
-                  geocoderUrl={null}
+                  tileUrl={hubPath(mapConfig.data.tileUrlTemplate)}
+                  attribution={mapConfig.data.attribution}
                 />
               </Suspense>
             )}

@@ -40,10 +40,16 @@ export default defineFixtures({
       { id: 'pl_gym', name: 'Gym', latitude: 45.4701, longitude: 9.1822, radiusM: 120 },
       { id: 'pl_school', name: 'School', latitude: 45.4583, longitude: 9.2011, radiusM: 150 },
     ],
-    'places.getMapSettings': {
-      tileUrl: 'https://tiles.example.com/{z}/{x}/{y}.png',
+    'mapProvider.getMapConfig': {
+      tileUrlTemplate: 'https://tiles.example.com/{z}/{x}/{y}.png',
       attribution: 'Example tiles',
-      geocoderUrl: 'https://geocoder.example.com/search',
+      maxZoom: 19,
+      tileSizePx: 256,
+    },
+    'geocoder.getStatus': { enabled: true, host: 'geocoder.example.com' },
+    'geocoder.reverse': {
+      state: 'found',
+      address: { displayName: 'Via Roma 1, Milano', locality: 'Milano', country: 'Italia' },
     },
     'userManagement.listUsers': USERS,
     'sharing.listGrants': [

@@ -26,13 +26,15 @@ vi.mock('@dominevo/ui-library', async () => {
       isError: false,
       error: null,
     }),
-    usePlacesGetMapSettings: () => ({
+    useMapProviderGetMapConfig: () => ({
       data: {
-        tileUrl: 'https://tiles.example.com/{z}/{x}/{y}.png',
+        tileUrlTemplate: '/addon/map-provider/tiles/{z}/{x}/{y}',
         attribution: 'Example',
-        geocoderUrl: null,
+        maxZoom: 19,
+        tileSizePx: 256,
       },
     }),
+    useGeocoderGetStatus: () => ({ data: { enabled: false, host: null } }),
     usePlacesUpsert: () => ({ mutate: upsertMutate, isPending: false, error: null }),
     usePlacesRemove: () => ({ mutateAsync: removeMutateAsync, isPending: false }),
     GeoPointPicker: (props: {

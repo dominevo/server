@@ -1,11 +1,13 @@
 import * as L from 'leaflet'
 import { Crosshair, LocateFixed } from 'lucide-react'
 import { type ReactElement, useEffect, useRef, useState } from 'react'
-import { z } from 'zod'
+import type { GeoSearchHit } from '@dominevo/types'
 import { useUiText, type UiTextFn } from '../../contexts/ui-text'
+import { useGeocoderSearch } from '../../generated/system-hooks'
 import { Button } from '../../primitives/button'
 import { IconButton } from '../../primitives/icon-button'
 import { Input } from '../../primitives/input'
+import { uiLocale } from './reverse-geocode'
 import { clampRadiusM, DEFAULT_RADIUS_M, distanceM, eastOf } from './geo'
 
 export interface GeoPointValue {
@@ -48,8 +50,11 @@ export interface GeoPointPickerProps {
   markers?: readonly GeoMarker[]
   tileUrl: string
   attribution: string
-  /** Nominatim-style endpoint; the address search is shown only when set. */
-  geocoderUrl?: string | null
+  /**
+   * The host the hub's geocoder sends searches to. The address search is offered only when set
+   * (address lookup on); the browser never contacts it, the hub does.
+   */
+  geocoderHost?: string | null
   /**
    * Offer "Use current position", which asks the BROWSER where it is. Off by default: it belongs
    * to placing something new, never to a position that is already stored (a device's own fix, a
@@ -94,23 +99,9 @@ function defaultLabels(t: UiTextFn): GeoPointPickerLabels {
 
 const LOCATE_TIMEOUT_MS = 10_000
 
-/** The host named in the privacy note; null when the URL does not parse (the search then fails on its own). */
-function hostOf(url: string): string | null {
-  try {
-    return new URL(url).host
-  } catch {
-    return null
-  }
-}
-
 function geolocationAvailable(): boolean {
   return typeof navigator !== 'undefined' && 'geolocation' in navigator
 }
-
-const GeocoderHits = z.array(
-  z.object({ display_name: z.string(), lat: z.coerce.number(), lon: z.coerce.number() }),
-)
-type GeocoderHit = z.infer<typeof GeocoderHits>[number]
 
 // One stable empty list: a fresh `[]` per render would redraw the layers and kill a handle drag.
 const NO_MARKERS: readonly GeoMarker[] = Object.freeze([])
@@ -140,35 +131,23 @@ function useThemeTick(): number {
 }
 
 function GeocoderSearch(props: {
-  url: string
+  host: string
   labels: GeoPointPickerLabels
-  onPick: (hit: GeocoderHit) => void
+  onPick: (hit: GeoSearchHit) => void
 }): ReactElement {
-  const { url, labels, onPick } = props
+  const { host, labels, onPick } = props
   const [query, setQuery] = useState('')
-  const [hits, setHits] = useState<GeocoderHit[] | null>(null)
-  const [failed, setFailed] = useState(false)
-  // One request at a time: the public geocoder allows one per second and no search-as-you-type.
-  const [pending, setPending] = useState(false)
-  const host = hostOf(url)
-
-  const search = async (): Promise<void> => {
-    setPending(true)
-    try {
-      const target = new URL(url)
-      target.searchParams.set('q', query.trim())
-      target.searchParams.set('format', 'json')
-      const res = await fetch(target.toString())
-      if (!res.ok) throw new Error(`geocoder ${res.status}`)
-      setHits(GeocoderHits.parse(await res.json()))
-      setFailed(false)
-    } catch {
-      setHits(null)
-      setFailed(true)
-    } finally {
-      setPending(false)
-    }
-  }
+  // The query that was SUBMITTED: typing asks nothing (one request per press, no search-as-you-type).
+  const [submitted, setSubmitted] = useState<string | null>(null)
+  const [dismissed, setDismissed] = useState(false)
+  const answer = useGeocoderSearch(
+    { query: submitted ?? '', locale: uiLocale(), limit: 5 },
+    { enabled: submitted !== null, staleTime: 5 * 60_000 },
+  )
+  const pending = submitted !== null && answer.isFetching
+  const failed = answer.isError || (answer.data !== undefined && answer.data.state !== 'ok')
+  const hits =
+    submitted !== null && !dismissed && answer.data?.state === 'ok' ? answer.data.results : null
 
   return (
     <div className="flex flex-col gap-1">
@@ -177,7 +156,10 @@ function GeocoderSearch(props: {
         className="flex gap-2"
         onSubmit={(e) => {
           e.preventDefault()
-          if (!pending && query.trim() !== '') void search()
+          if (!pending && query.trim() !== '') {
+            setDismissed(false)
+            setSubmitted(query.trim())
+          }
         }}
       >
         <Input
@@ -191,9 +173,7 @@ function GeocoderSearch(props: {
           {pending ? labels.searching : labels.search}
         </Button>
       </form>
-      {host !== null && (
-        <p className="text-xs text-foreground-muted">{labels.searchPrivacy(host)}</p>
-      )}
+      <p className="text-xs text-foreground-muted">{labels.searchPrivacy(host)}</p>
       {failed && <p className="text-xs text-danger">{labels.searchFailed}</p>}
       {hits !== null && hits.length === 0 && (
         <p className="text-xs text-foreground-muted">{labels.noResults}</p>
@@ -201,17 +181,17 @@ function GeocoderSearch(props: {
       {hits !== null && hits.length > 0 && (
         <ul className="rounded-md border border-border bg-surface">
           {hits.map((hit) => (
-            <li key={`${hit.lat},${hit.lon},${hit.display_name}`}>
+            <li key={`${hit.latitude},${hit.longitude},${hit.displayName}`}>
               <Button
                 type="button"
                 variant="ghost"
                 className="w-full justify-start"
                 onClick={() => {
-                  setHits(null)
+                  setDismissed(true)
                   onPick(hit)
                 }}
               >
-                {hit.display_name}
+                {hit.displayName}
               </Button>
             </li>
           ))}
@@ -286,7 +266,7 @@ export function GeoPointPicker(props: GeoPointPickerProps): ReactElement {
     markers = NO_MARKERS,
     tileUrl,
     attribution,
-    geocoderUrl,
+    geocoderHost,
     locate = false,
   } = props
   const t = useUiText()
@@ -430,7 +410,7 @@ export function GeoPointPicker(props: GeoPointPickerProps): ReactElement {
       props.onChange?.({ latitude, longitude, radiusM: value?.radiusM ?? DEFAULT_RADIUS_M })
     }
   }
-  const pick = (hit: GeocoderHit): void => goTo(hit.lat, hit.lon)
+  const pick = (hit: GeoSearchHit): void => goTo(hit.latitude, hit.longitude)
 
   // Back to what the map is about, after a pan or a zoom: the point (its whole ring when it has
   // one), else the markers. It moves the view only; the value is never touched.
@@ -457,8 +437,8 @@ export function GeoPointPicker(props: GeoPointPickerProps): ReactElement {
 
   return (
     <div className="flex flex-col gap-2">
-      {geocoderUrl !== undefined && geocoderUrl !== null && geocoderUrl !== '' && (
-        <GeocoderSearch url={geocoderUrl} labels={labels} onPick={pick} />
+      {geocoderHost !== undefined && geocoderHost !== null && geocoderHost !== '' && (
+        <GeocoderSearch host={geocoderHost} labels={labels} onPick={pick} />
       )}
       {locate && !readOnly && geolocationAvailable() && (
         <LocateButton labels={labels} onFix={goTo} />

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Generated system hooks include the calendarsEdit capability
+- The address line, the place picker and the device location map ask the hub for addresses and tiles; the browser no longer contacts a geocoder or a tile host.
 
 ## [0.1.89] - 2026-12-20
 
