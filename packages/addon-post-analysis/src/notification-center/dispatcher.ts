@@ -1173,6 +1173,22 @@ export interface NcTargetCatalogSnapshot {
 /** The variables that carry a finished cycle's run summary. */
 const CYCLE_SUMMARY_VARS = ['duration', 'energy', 'afterDuration', 'usedEnergy'] as const
 
+/**
+ * The system-event kinds whose catalog sentence reads `{{nodeName}}` (the ones
+ * `nodeName` is declared for in `template-vars.ts`). A row of one of them frozen
+ * before the param existed renders the node id instead of a blank.
+ */
+const NODE_NAME_KINDS: ReadonlySet<string> = new Set([
+  'node-online',
+  'node-offline',
+  'node-restarting',
+  'node-updating',
+  'server-updated',
+  'wrapper-update-available',
+  'addon-update-available',
+  'server-update-available',
+])
+
 export class NcDispatcher {
   private targetCache: ReadonlyMap<string, NcTargetRef> | null = null
   private targetCacheAt = 0
@@ -4641,8 +4657,7 @@ export function buildTemplateVars(
     ...(systemEvent?.deviceId !== undefined ? { deviceName } : {}),
     // Same rescue for a node sentence: rows frozen before `{{nodeName}}`
     // existed carry only the id, which is also the name of last resort.
-    ...(systemEvent?.nodeId !== undefined &&
-    (systemEvent.kind === 'node-online' || systemEvent.kind === 'node-offline')
+    ...(systemEvent?.nodeId !== undefined && NODE_NAME_KINDS.has(systemEvent.kind)
       ? { nodeName: systemEvent.nodeId }
       : {}),
     // FROZEN at intake, last word on the names it carries: a system event's
@@ -4966,7 +4981,9 @@ function attachedKinds(
   for (const a of attachments ?? []) {
     // The controls reference is a link, not something the rule "asked for" in the delivered line.
     if (a.mediaType === 'controls-grant') continue
-    kinds.push(a.mediaType === 'image' ? 'still' : a.mediaType === 'live-grant' ? 'live' : a.mediaType)
+    kinds.push(
+      a.mediaType === 'image' ? 'still' : a.mediaType === 'live-grant' ? 'live' : a.mediaType,
+    )
   }
   return kinds
 }

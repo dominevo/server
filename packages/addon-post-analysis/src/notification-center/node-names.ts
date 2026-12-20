@@ -44,7 +44,8 @@ export class NcNodeNames {
     void Promise.resolve()
       .then(read)
       .then((answer) => {
-        const next = new Map<string, string>()
+        // A partial answer (`complete: false`) must not drop names it did not list.
+        const next = new Map<string, string>(answer.complete ? [] : this.names)
         for (const node of answer.nodes) {
           if (node.name !== undefined && node.name.length > 0) next.set(node.id, node.name)
         }
