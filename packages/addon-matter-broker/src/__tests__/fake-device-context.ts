@@ -13,7 +13,10 @@ export interface FakeDeviceContextParts {
   readonly deviceMeta: Record<string, unknown>
   readonly persistedConfig: Record<string, unknown>
   readonly registerNativeCap: (
-    cap: { name: string; runtimeState?: Parameters<IDeviceRuntimeState['installCapSchema']>[1] },
+    cap: {
+      name: string
+      runtimeState?: Parameters<IDeviceRuntimeState['installCapSchema']>[1]
+    },
     provider: object,
   ) => void
   readonly bindRuntimeState: (state: IDeviceRuntimeState) => void
@@ -38,12 +41,19 @@ export function fakeDeviceContext(parts: FakeDeviceContextParts): DeviceContext 
     deviceMeta: parts.deviceMeta,
     persistedConfig: parts.persistedConfig,
     initialRuntimeState: {},
-    eventBus: { emit: () => {}, subscribe: () => () => {}, getRecent: () => [] },
+    eventBus: {
+      emit: () => {},
+      subscribe: () => () => {},
+      getRecent: () => [],
+    },
     persistConfig: async () => {},
     bindRuntimeState: parts.bindRuntimeState,
     registerNativeCap: parts.registerNativeCap,
     logger,
-    api: { deviceManager: {}, deviceState: { getCapSlice: { query: async () => null } } },
+    api: {
+      deviceManager: {},
+      deviceState: { getCapSlice: { query: async () => null } },
+    },
   }
   // Documented type boundary: a structural fake of the kernel-built context.
   return fake as unknown as DeviceContext

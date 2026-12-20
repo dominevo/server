@@ -206,8 +206,14 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
           capability: deviceAdoptionCapability,
           provider: this.buildAdoptionProvider(),
         },
-        { capability: addonPagesSourceCapability, provider: this.buildPagesProvider() },
-        { capability: deviceRemovalHookCapability, provider: this.buildRemovalHook() },
+        {
+          capability: addonPagesSourceCapability,
+          provider: this.buildPagesProvider(),
+        },
+        {
+          capability: deviceRemovalHookCapability,
+          provider: this.buildRemovalHook(),
+        },
       ],
       customActions: matterActions,
       actionHandlers: {
@@ -645,7 +651,9 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
       addonId: this.addonId,
       logger: this.ctx.logger,
       listRows: () =>
-        this.ctx.api.deviceManager.listPersistedByAddon.query({ addonId: this.addonId }),
+        this.ctx.api.deviceManager.listPersistedByAddon.query({
+          addonId: this.addonId,
+        }),
       readStore: (deviceId) => this.requireSettings().readDeviceStore(deviceId),
       writeStore: (deviceId, patch) => this.requireSettings().writeDeviceStore(deviceId, patch),
     })
@@ -657,14 +665,19 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
    * rows), and the in-process registry, empty until then, is never consulted.
    */
   private readonly listPersistedRows: ListPersistedRows = () =>
-    this.ctx.api.deviceManager.listPersistedByAddon.query({ addonId: this.addonId })
+    this.ctx.api.deviceManager.listPersistedByAddon.query({
+      addonId: this.addonId,
+    })
 
   /**
    * The boot sweep asks this for every node of the fabric. It throws when the persisted read
    * fails: not knowing is not "unadopted".
    */
   private isNodeAdopted(brokerId: string, nodeId: string): Promise<boolean> {
-    const stableId = this.generateStableId(DeviceType.Container, { brokerId, nodeId })
+    const stableId = this.generateStableId(DeviceType.Container, {
+      brokerId,
+      nodeId,
+    })
     return isStableIdPersisted(this.listPersistedRows, stableId)
   }
 

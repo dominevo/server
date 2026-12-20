@@ -96,7 +96,9 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
     // The type written at register is the instance's: once the operator applied the fold the
     // node is built as the Lock it declared, never as a Container again.
     const folded = ctx.deviceMeta.fold?.appliedAt !== undefined
-    super(ctx, matterNodeSchema, { type: folded ? DeviceType.Lock : DeviceType.Container })
+    super(ctx, matterNodeSchema, {
+      type: folded ? DeviceType.Lock : DeviceType.Container,
+    })
     // Re-sync with the source (#459, Q6): this binding is what makes Resyncable true.
     this.ctx.registerNativeCap(
       resyncCapability,
@@ -131,13 +133,19 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
    * the device keeps its type, says so on the record and reports itself unavailable: never a
    * silent cap-less Lock.
    */
-  private mountLock(cfg: MatterNodeConfig, primaryChildKey: string | undefined): MatterEndpointBehavior | null {
+  private mountLock(
+    cfg: MatterNodeConfig,
+    primaryChildKey: string | undefined,
+  ): MatterEndpointBehavior | null {
     const only = cfg.endpoints.find((e) => String(e.endpointId) === primaryChildKey)
     const facts = only === undefined ? null : endpointFacts(only)
     if (only === undefined || facts === null || !facts.capabilities.includes('lock-control')) {
       this.ctx.logger.warn('Matter node folded into a lock but the absorbed endpoint is gone', {
         tags: { deviceId: this.id },
-        meta: { primaryChildKey, endpoints: cfg.endpoints.map((e) => e.endpointId) },
+        meta: {
+          primaryChildKey,
+          endpoints: cfg.endpoints.map((e) => e.endpointId),
+        },
       })
       return null
     }

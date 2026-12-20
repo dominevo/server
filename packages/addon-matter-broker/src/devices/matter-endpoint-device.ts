@@ -47,7 +47,10 @@ export class MatterEndpointDevice extends BaseDevice<typeof matterEndpointSchema
   constructor(ctx: DeviceContext, derived?: MatterEndpointDerivedFacts) {
     const persisted = matterEndpointSchema.parse(ctx.persistedConfig ?? {})
     super(ctx, matterEndpointSchema, { type: ctx.deviceMeta.type })
-    this.behavior = new MatterEndpointBehavior(this, ctx, { persisted, derived })
+    this.behavior = new MatterEndpointBehavior(this, ctx, {
+      persisted,
+      derived,
+    })
     void this.updateSourceInfo({
       id: `${persisted.nodeId}:${persisted.endpointId}`,
       system: 'matter',

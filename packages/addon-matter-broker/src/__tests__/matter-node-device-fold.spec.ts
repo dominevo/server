@@ -84,7 +84,10 @@ describe('MatterNodeDevice.getContainerFold', () => {
   it('declares a Lock for a reconciled online node with exactly one lock endpoint', () => {
     live([LOCK_ENDPOINT])
     const { device } = build([LOCK_ENDPOINT], false)
-    expect(device.getContainerFold()).toEqual({ type: DeviceType.Lock, primaryChildKey: '1' })
+    expect(device.getContainerFold()).toEqual({
+      type: DeviceType.Lock,
+      primaryChildKey: '1',
+    })
   })
 
   it('stays a Container with more than one endpoint', () => {

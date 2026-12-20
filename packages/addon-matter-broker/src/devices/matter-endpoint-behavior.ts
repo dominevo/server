@@ -1,27 +1,5 @@
 import {
-  switchCapability,
-  brightnessCapability,
-  colorCapability,
-  lockControlCapability,
-  lockCredentialsCapability,
   deviceStateRefreshCapability,
-  coverCapability,
-  registerPowerSwitch,
-  climateControlCapability,
-  powerMeterCapability,
-  contactCapability,
-  motionCapability,
-  temperatureSensorCapability,
-  humiditySensorCapability,
-  pressureSensorCapability,
-  ambientLightSensorCapability,
-  batteryCapability,
-  buttonCapability,
-  floodCapability,
-  smokeCapability,
-  carbonMonoxideCapability,
-  airQualitySensorCapability,
-  valveCapability,
   eventEmitterCapability,
   EventCategory,
   createEvent,
@@ -30,22 +8,18 @@ import {
   type DevicePrincipal,
   type EventFire,
   type LockOperation,
-  type ValveStatus,
-  HvacModeSchema,
-  type BatteryStatus,
-  type ClimateControlStatus,
-  type ColorStatus,
-  type CoverStatus,
   DeviceFeature,
   type DeviceContext,
   type InferNativeProvider,
   type LockControlStatus,
-  type LockCredentialsStatus,
   type ConfigUISchemaWithValues,
   type IDeviceRuntimeState,
   hydrateSchema,
-  type PowerMeterStatus,
 } from '@dominevo/types'
+import { CAP_SLICE_NAME, isKnownCap } from './matter-endpoint-cap-names.js'
+import { MatterCapRegistrar } from './matter-endpoint-caps.js'
+import { MatterLockRegistrar } from './matter-endpoint-lock.js'
+import type { MatterBehaviorFacts, MatterBehaviorHost } from './matter-endpoint-types.js'
 import { matterCommands, matterNodes } from '../matter-gateway.js'
 import type { MatterAttributeReport, MatterEventReport } from '../matter-controller.js'
 import {
@@ -55,14 +29,12 @@ import {
   type LockPrincipalDraft,
 } from '../matter-event-decode.js'
 import { LockUserNameCache, userNameOfResponse } from '../matter-lock-user-names.js'
-import { COLD_LOCK_CREDENTIALS, LockCredentialsService } from '../matter-lock-credentials.js'
 import { decodeMatterAttribute, MatterAttributeId } from '../matter-attr-decode.js'
 import {
   isLeakEndpoint,
   MatterClusterId,
   type MatterEndpointCap,
 } from '../matter-cluster-mapping.js'
-import { planDoorLockCommand } from '../matter-lock-command.js'
 import {
   buildLockSettingsSchema,
   lockSettingValues,
@@ -80,56 +52,6 @@ const DOOR_FAULT_EVENT: ReadonlyMap<number, string> = new Map([
 /** The fastest the core re-reads a lock that has no LockState yet. */
 const LOCK_REFRESH_MIN_INTERVAL_MS = 15_000
 
-/** The cap set this device class knows how to register. */
-const KNOWN_CAPS: ReadonlySet<MatterEndpointCap> = new Set<MatterEndpointCap>([
-  'switch',
-  'brightness',
-  'color',
-  'lock-control',
-  'cover',
-  'climate-control',
-  'power-meter',
-  'contact',
-  'motion',
-  'temperature-sensor',
-  'humidity-sensor',
-  'pressure-sensor',
-  'ambient-light-sensor',
-  'battery',
-  'button',
-  'flood',
-  'smoke',
-  'carbon-monoxide',
-  'air-quality-sensor',
-  'valve',
-  'event-emitter',
-])
-
-/** Which Dominevo cap a decoded attribute patch updates → the cap's slice name. */
-const CAP_SLICE_NAME: Readonly<Record<MatterEndpointCap, string>> = {
-  switch: 'switch',
-  brightness: 'brightness',
-  color: 'color',
-  'lock-control': 'lock-control',
-  cover: 'cover',
-  'climate-control': 'climate-control',
-  'power-meter': 'power-meter',
-  contact: 'contact',
-  motion: 'motion',
-  'temperature-sensor': 'temperature-sensor',
-  'humidity-sensor': 'humidity-sensor',
-  'pressure-sensor': 'pressure-sensor',
-  'ambient-light-sensor': 'ambient-light-sensor',
-  battery: 'battery',
-  button: 'button',
-  flood: 'flood',
-  smoke: 'smoke',
-  'carbon-monoxide': 'carbon-monoxide',
-  'air-quality-sensor': 'air-quality-sensor',
-  valve: 'valve',
-  'event-emitter': 'event-emitter',
-}
-
 /** An event older than this on arrival is a resubscribe replay, not news. */
 const EVENT_MAX_AGE_MS = 10 * 60_000
 
@@ -139,43 +61,6 @@ const LOCK_OPERATION_OF_EVENT: ReadonlyMap<string, LockOperation['operation']> =
   ['unlocked', 'unlock'],
   ['unlatched', 'unlatch'],
 ])
-
-/** Cold-start climate-control slice (no readings yet). */
-const COLD_CLIMATE: ClimateControlStatus = {
-  mode: 'off',
-  availableModes: ['off', 'heat', 'cool', 'auto'],
-  fanMode: '',
-  availableFanModes: [],
-  preset: '',
-  availablePresets: [],
-  target: null,
-  targetHigh: null,
-  targetLow: null,
-  targetHumidity: null,
-  currentTemp: null,
-  currentHumidity: null,
-  swingVertical: null,
-  swingHorizontal: null,
-  lastFetchedAt: 0,
-}
-
-/** Cold-start power-meter slice (no readings yet). */
-const COLD_POWER: PowerMeterStatus = { lastFetchedAt: 0 }
-
-/** What the behaviour needs from the device that mounts it. */
-export interface MatterBehaviorHost {
-  readonly id: number
-  readonly stableId: string
-  readonly runtimeState: IDeviceRuntimeState
-  online: boolean
-  markOnline(online: boolean): void
-}
-
-/** The endpoint facts a mount hands the behaviour: persisted row and the parent's current derivation. */
-export interface MatterBehaviorFacts {
-  readonly persisted: MatterBehaviorPersisted
-  readonly derived?: MatterEndpointDerivedFacts | undefined
-}
 
 /**
  * One Matter endpoint's behaviour, mounted by `MatterEndpointDevice` for an
@@ -199,6 +84,8 @@ export class MatterEndpointBehavior {
   private readonly powerSourceEndpointId: number | undefined
   private readonly lockUnbolting: boolean
   private readonly caps: readonly MatterEndpointCap[]
+  private readonly capRegistrar: MatterCapRegistrar
+  private readonly lockRegistrar: MatterLockRegistrar
   private readonly registeredCaps: Set<MatterEndpointCap> = new Set()
   private reportUnsub: (() => void) | null = null
   private eventUnsub: (() => void) | null = null
@@ -224,6 +111,11 @@ export class MatterEndpointBehavior {
     this.brokerId = persisted.brokerId
     this.nodeId = persisted.nodeId
     this.endpointId = persisted.endpointId
+    this.capRegistrar = new MatterCapRegistrar({
+      ctx,
+      runtimeState: host.runtimeState,
+      invoke: (clusterId, commandName, args) => this.invoke(clusterId, commandName, args),
+    })
     // The parent node's CURRENT entry wins over this child's spawn-time config: a
     // restored child keeps the config row it was first spawned with, and the
     // endpoint facts (feature map, folded battery) arrived after that.
@@ -233,7 +125,22 @@ export class MatterEndpointBehavior {
     this.lockUnbolting = (derived ? derived.lockUnbolting : persisted.lockUnbolting) === true
     this.caps = (derived ? derived.capabilities : persisted.capabilities).filter(isKnownCap)
     this.lockUsers = this.caps.includes('lock-control') ? this.newLockUserNames() : null
-    this.booleanState = isLeakEndpoint({ deviceTypeIds: persisted.deviceTypeIds })
+    this.lockRegistrar = new MatterLockRegistrar({
+      ctx,
+      runtimeState: host.runtimeState,
+      deviceId: host.id,
+      brokerId: this.brokerId,
+      nodeId: this.nodeId,
+      endpointId: this.endpointId,
+      lockUnbolting: this.lockUnbolting,
+      lockUsers: this.lockUsers,
+      codeRequired: () => this.lockCodeRequired(),
+      registerStateRefresh: () => this.registerLockStateRefresh(),
+      invoke: (clusterId, commandName, args) => this.invoke(clusterId, commandName, args),
+    })
+    this.booleanState = isLeakEndpoint({
+      deviceTypeIds: persisted.deviceTypeIds,
+    })
       ? 'flood'
       : 'contact'
     // A lock keeps the base `device-status` PRESUMPTION (`unknown: true`) until
@@ -283,7 +190,11 @@ export class MatterEndpointBehavior {
       const detail = plan.refused.map((r) => `${r.key} (${r.reason})`).join(', ')
       this.ctx.logger.warn('Matter lock settings write refused', {
         tags: { deviceId: this.host.id },
-        meta: { nodeId: this.nodeId, endpointId: this.endpointId, refused: detail },
+        meta: {
+          nodeId: this.nodeId,
+          endpointId: this.endpointId,
+          refused: detail,
+        },
       })
       throw new Error(`matter-broker: lock settings refused: ${detail}`)
     }
@@ -298,7 +209,11 @@ export class MatterEndpointBehavior {
       })
       this.ctx.logger.info('Matter lock setting written', {
         tags: { deviceId: this.host.id },
-        meta: { nodeId: this.nodeId, attribute: write.attributeName, value: write.value },
+        meta: {
+          nodeId: this.nodeId,
+          attribute: write.attributeName,
+          value: write.value,
+        },
       })
     }
     const handled = new Set(plan?.handled ?? [])
@@ -426,7 +341,11 @@ export class MatterEndpointBehavior {
       if (next !== this.lockCodeRequired()) {
         this.ctx.logger[replay ? 'debug' : 'info']('Matter lock PIN requirement changed', {
           tags: { deviceId: this.host.id },
-          meta: { nodeId: this.nodeId, endpointId: this.endpointId, pinRequired: next },
+          meta: {
+            nodeId: this.nodeId,
+            endpointId: this.endpointId,
+            pinRequired: next,
+          },
         })
       }
     } else if (decoded.detail === 'not-fully-locked') {
@@ -440,7 +359,11 @@ export class MatterEndpointBehavior {
     } else if (decoded.detail !== undefined) {
       this.ctx.logger[replay ? 'debug' : 'info']('Matter lock detail', {
         tags: { deviceId: this.host.id },
-        meta: { nodeId: this.nodeId, endpointId: this.endpointId, detail: decoded.detail },
+        meta: {
+          nodeId: this.nodeId,
+          endpointId: this.endpointId,
+          detail: decoded.detail,
+        },
       })
     }
     if (report.attributeId === MatterAttributeId.LockState) {
@@ -544,7 +467,11 @@ export class MatterEndpointBehavior {
     if (brokerId !== this.brokerId) return
     if (event.nodeId !== this.nodeId || event.endpointId !== this.endpointId) return
     const tags = { deviceId: this.host.id }
-    const meta = { nodeId: this.nodeId, endpointId: this.endpointId, eventId: event.eventId }
+    const meta = {
+      nodeId: this.nodeId,
+      endpointId: this.endpointId,
+      eventId: event.eventId,
+    }
     if (event.timestampMs !== null && Date.now() - event.timestampMs > EVENT_MAX_AGE_MS) {
       this.ctx.logger.info('Matter event dropped: older than the replay window', {
         tags,
@@ -563,7 +490,10 @@ export class MatterEndpointBehavior {
       return
     }
     if (decoded.kind === 'dropped') {
-      this.ctx.logger.info('Matter event dropped: ' + decoded.reason, { tags, meta })
+      this.ctx.logger.info('Matter event dropped: ' + decoded.reason, {
+        tags,
+        meta,
+      })
       return
     }
     if (decoded.kind === 'user-change') {
@@ -661,13 +591,23 @@ export class MatterEndpointBehavior {
       onFailure: (userIndex, error) => {
         this.ctx.logger.warn('Matter lock user name lookup failed; not asked again for a while', {
           tags: { deviceId: this.host.id },
-          meta: { nodeId: this.nodeId, endpointId: this.endpointId, userIndex, error },
+          meta: {
+            nodeId: this.nodeId,
+            endpointId: this.endpointId,
+            userIndex,
+            error,
+          },
         })
       },
       onResolved: (userIndex, named) => {
         this.ctx.logger.debug('Matter lock user name looked up', {
           tags: { deviceId: this.host.id },
-          meta: { nodeId: this.nodeId, endpointId: this.endpointId, userIndex, named },
+          meta: {
+            nodeId: this.nodeId,
+            endpointId: this.endpointId,
+            userIndex,
+            named,
+          },
         })
       },
     })
@@ -706,347 +646,55 @@ export class MatterEndpointBehavior {
   private registerCap(cap: MatterEndpointCap): void {
     switch (cap) {
       case 'switch':
-        return this.registerSwitch()
+        return this.capRegistrar.registerSwitch()
       case 'brightness':
-        return this.registerBrightness()
+        return this.capRegistrar.registerBrightness()
       case 'color':
-        return this.registerColor()
+        return this.capRegistrar.registerColor()
       case 'lock-control':
-        return this.registerLock()
+        return this.lockRegistrar.registerLock()
       case 'cover':
-        return this.registerCover()
+        return this.capRegistrar.registerCover()
       case 'contact':
-        return this.registerContact()
+        return this.capRegistrar.registerContact()
       case 'motion':
-        return this.registerMotion()
+        return this.capRegistrar.registerMotion()
       case 'temperature-sensor':
-        return this.registerTemperatureSensor()
+        return this.capRegistrar.registerTemperatureSensor()
       case 'humidity-sensor':
-        return this.registerHumiditySensor()
+        return this.capRegistrar.registerHumiditySensor()
       case 'pressure-sensor':
-        return this.registerPressureSensor()
+        return this.capRegistrar.registerPressureSensor()
       case 'ambient-light-sensor':
-        return this.registerAmbientLightSensor()
+        return this.capRegistrar.registerAmbientLightSensor()
       case 'battery':
-        return this.registerBattery()
+        return this.capRegistrar.registerBattery()
       case 'button':
-        return this.registerButton()
+        return this.capRegistrar.registerButton()
       case 'flood':
-        return this.registerFlood()
+        return this.capRegistrar.registerFlood()
       case 'smoke':
-        return this.registerSmoke()
+        return this.capRegistrar.registerSmoke()
       case 'carbon-monoxide':
-        return this.registerCarbonMonoxide()
+        return this.capRegistrar.registerCarbonMonoxide()
       case 'air-quality-sensor':
-        return this.registerAirQuality()
+        return this.capRegistrar.registerAirQuality()
       case 'valve':
-        return this.registerValve()
+        return this.capRegistrar.registerValve()
       case 'event-emitter':
         return this.registerEventEmitter()
       case 'climate-control':
-        return this.registerClimateControl()
+        return this.capRegistrar.registerClimateControl()
       case 'power-meter':
-        return this.registerPowerMeter()
+        return this.capRegistrar.registerPowerMeter()
     }
   }
 
   // ── Actionable caps ────────────────────────────────────────────────────
 
-  private registerSwitch(): void {
-    const COLD = { on: false, lastChangedAt: 0 }
-    const provider: InferNativeProvider<typeof switchCapability> = {
-      getStatus: async () => this.runtimeState.getCapState<typeof COLD>('switch') ?? COLD,
-      setState: async ({ on }) => {
-        await this.invoke(MatterClusterId.OnOff, on ? 'on' : 'off')
-        this.runtimeState.setCapState('switch', { on, lastChangedAt: Date.now() })
-      },
-    }
-    this.ctx.registerNativeCap(switchCapability, provider)
-    this.runtimeState.setCapState('switch', COLD)
-  }
-
-  private registerBrightness(): void {
-    const COLD = { level: 0, lastChangedAt: 0 }
-    const provider: InferNativeProvider<typeof brightnessCapability> = {
-      getStatus: async () => this.runtimeState.getCapState<typeof COLD>('brightness') ?? COLD,
-      setBrightness: async ({ level: percentage }) => {
-        // Matter LevelControl level is 0..254; scale the 0..100 percentage.
-        const level = Math.round((Math.max(0, Math.min(100, percentage)) / 100) * 254)
-        await this.invoke(MatterClusterId.LevelControl, 'moveToLevel', { level })
-        this.runtimeState.setCapState('brightness', {
-          level: percentage,
-          lastChangedAt: Date.now(),
-        })
-      },
-    }
-    this.ctx.registerNativeCap(brightnessCapability, provider)
-    this.runtimeState.setCapState('brightness', COLD)
-  }
-
-  private registerColor(): void {
-    const COLD: ColorStatus = { mode: 'rgb', rgb: { r: 0, g: 0, b: 0 }, lastChangedAt: 0 }
-    const provider: InferNativeProvider<typeof colorCapability> = {
-      getStatus: async () => this.runtimeState.getCapState<ColorStatus>('color') ?? COLD,
-      setColor: async ({ color }) => {
-        // TODO(color): translate the cap's discriminated color union to the
-        // matter.js ColorControl command (moveToColor / moveToColorTemperature).
-        await this.invoke(MatterClusterId.ColorControl, 'moveToColor', { color })
-        this.runtimeState.setCapState('color', { ...COLD, lastChangedAt: Date.now() })
-      },
-    }
-    this.ctx.registerNativeCap(colorCapability, provider)
-    this.runtimeState.setCapState('color', COLD)
-  }
-
   /** The lock slice's `codeRequired` — what commands read; `null` until reported. */
   private lockCodeRequired(): boolean | null {
     return this.runtimeState.getCapState<LockControlStatus>('lock-control')?.codeRequired ?? null
-  }
-
-  private registerLock(): void {
-    // RequirePinForRemoteOperation as already cached for the node; unknown → null (D393).
-    const cachedPin = matterNodes.getAttribute(
-      this.brokerId,
-      this.nodeId,
-      this.endpointId,
-      MatterClusterId.DoorLock,
-      MatterAttributeId.RequirePinForRemoteOperation,
-    )
-    const COLD: LockControlStatus = {
-      state: 'unlocked',
-      codeRequired: typeof cachedPin === 'boolean' ? cachedPin : null,
-      lastChangedAt: 0,
-    }
-    const provider: InferNativeProvider<typeof lockControlCapability> = {
-      getStatus: async () =>
-        this.runtimeState.getCapState<LockControlStatus>('lock-control') ?? COLD,
-      lock: async ({ code }) => {
-        await this.invokeLock('lockDoor', 'locking', code)
-      },
-      unlock: async ({ code }) => {
-        // A lock with a separate unbolt command: unlock = unbolt only, open = unlatch.
-        await this.invokeLock(this.lockUnbolting ? 'unboltDoor' : 'unlockDoor', 'unlocking', code)
-      },
-      open: async () => {
-        await this.invokeLock('unlockDoor', 'unlocking', undefined)
-      },
-    }
-    this.ctx.registerNativeCap(lockControlCapability, provider)
-    this.registerLockCredentials()
-    this.registerLockStateRefresh()
-    this.runtimeState.setCapState('lock-control', COLD)
-  }
-
-  /**
-   * The lock's users and credentials (planning#1234). The slice is the cached table; the
-   * lock is read only when the operator asks. A PIN is forwarded on the command and
-   * nowhere else; the log line below names the user slot and the reason, never a value.
-   */
-  private registerLockCredentials(): void {
-    const service = new LockCredentialsService({
-      invoke: (commandName, args) => this.invoke(MatterClusterId.DoorLock, commandName, args),
-      attribute: (attributeId) =>
-        matterNodes.getAttribute(
-          this.brokerId,
-          this.nodeId,
-          this.endpointId,
-          MatterClusterId.DoorLock,
-          attributeId,
-        ),
-      read: () =>
-        this.runtimeState.getCapState<LockCredentialsStatus>('lock-credentials') ??
-        COLD_LOCK_CREDENTIALS,
-      write: (status) => this.runtimeState.setCapState('lock-credentials', status),
-      invalidateName: (userIndex) => this.lockUsers?.invalidate(userIndex),
-      onFault: (what, errorClass) => {
-        this.ctx.logger.warn('Matter lock user change failed', {
-          tags: { deviceId: this.host.id },
-          meta: { nodeId: this.nodeId, endpointId: this.endpointId, what, errorClass },
-        })
-      },
-      onRefused: (what, reason, code) => {
-        this.ctx.logger.warn('Matter lock user change refused', {
-          tags: { deviceId: this.host.id },
-          meta: { nodeId: this.nodeId, endpointId: this.endpointId, what, reason, code },
-        })
-      },
-    })
-    const cold = (): LockCredentialsStatus => ({
-      ...COLD_LOCK_CREDENTIALS,
-      supported: service.supported(),
-    })
-    const provider: InferNativeProvider<typeof lockCredentialsCapability> = {
-      getStatus: async () =>
-        this.runtimeState.getCapState<LockCredentialsStatus>('lock-credentials') ?? cold(),
-      refreshUsers: async () => service.refreshUsers(),
-      createUser: async ({ name, enabled }) => service.createUser({ name, enabled }),
-      renameUser: async ({ userIndex, name }) => service.renameUser(userIndex, name),
-      setUserEnabled: async ({ userIndex, enabled }) => service.setUserEnabled(userIndex, enabled),
-      deleteUser: async ({ userIndex }) => service.deleteUser(userIndex),
-      setCredential: async ({ userIndex, pin }) => service.setCredential(userIndex, pin),
-      clearCredential: async ({ userIndex, kind, index }) =>
-        service.clearCredential(userIndex, kind, index),
-    }
-    this.ctx.registerNativeCap(lockCredentialsCapability, provider)
-    this.runtimeState.setCapState('lock-credentials', cold())
-  }
-
-  /**
-   * Send lockDoor / unlockDoor. The final locked/unlocked state arrives on the
-   * attribute subscription — this method only records the in-flight transition.
-   * A PIN is forwarded on the command and nowhere else.
-   */
-  private async invokeLock(
-    commandName: 'lockDoor' | 'unlockDoor' | 'unboltDoor',
-    pending: 'locking' | 'unlocking',
-    code: string | undefined,
-  ): Promise<void> {
-    const plan = planDoorLockCommand({ pinRequired: this.lockCodeRequired(), code })
-    if (!plan.ok) {
-      this.ctx.logger.warn('Matter lock command refused: PIN required and none was provided', {
-        tags: { deviceId: this.host.id },
-        meta: { nodeId: this.nodeId, endpointId: this.endpointId, commandName },
-      })
-      throw new Error('matter-broker: this lock requires a PIN for remote operation')
-    }
-    const previous = this.runtimeState.getCapState<LockControlStatus>('lock-control')
-    this.runtimeState.patchCapState('lock-control', { state: pending, lastChangedAt: Date.now() })
-    try {
-      const args = 'pinCode' in plan.args ? plan.args : undefined
-      await this.invoke(MatterClusterId.DoorLock, commandName, args)
-    } catch (err) {
-      if (previous !== undefined) this.runtimeState.setCapState('lock-control', previous)
-      throw err
-    }
-  }
-
-  private registerCover(): void {
-    const COLD: CoverStatus = { state: 'closed', position: 0, tiltPosition: null, lastChangedAt: 0 }
-    const provider: InferNativeProvider<typeof coverCapability> = {
-      getStatus: async () => this.runtimeState.getCapState<CoverStatus>('cover') ?? COLD,
-      open: async () => {
-        await this.invoke(MatterClusterId.WindowCovering, 'upOrOpen')
-        this.runtimeState.setCapState('cover', {
-          ...COLD,
-          state: 'open',
-          position: 100,
-          lastChangedAt: Date.now(),
-        })
-      },
-      close: async () => {
-        await this.invoke(MatterClusterId.WindowCovering, 'downOrClose')
-        this.runtimeState.setCapState('cover', {
-          ...COLD,
-          state: 'closed',
-          position: 0,
-          lastChangedAt: Date.now(),
-        })
-      },
-      stop: async () => {
-        await this.invoke(MatterClusterId.WindowCovering, 'stopMotion')
-      },
-      setPosition: async ({ position }) => {
-        // Matter lift percentage is 0..10000 (hundredths of a percent).
-        const liftPercent100ths = Math.round(Math.max(0, Math.min(100, position)) * 100)
-        await this.invoke(MatterClusterId.WindowCovering, 'goToLiftPercentage', {
-          liftPercent100ths,
-        })
-        this.runtimeState.setCapState('cover', {
-          ...COLD,
-          state: 'open',
-          position,
-          lastChangedAt: Date.now(),
-        })
-      },
-      setTiltPosition: async ({ tiltPosition }) => {
-        const tiltPercent100ths = Math.round(Math.max(0, Math.min(100, tiltPosition)) * 100)
-        await this.invoke(MatterClusterId.WindowCovering, 'goToTiltPercentage', {
-          tiltPercent100ths,
-        })
-      },
-    }
-    this.ctx.registerNativeCap(coverCapability, provider)
-    this.runtimeState.setCapState('cover', COLD)
-  }
-
-  private registerClimateControl(): void {
-    const provider: InferNativeProvider<typeof climateControlCapability> = {
-      getStatus: async () =>
-        this.runtimeState.getCapState<ClimateControlStatus>('climate-control') ?? COLD_CLIMATE,
-      setMode: async ({ mode }) => {
-        // Thermostat.SystemMode is a writable ATTRIBUTE, not a cluster command;
-        // the v1 controller seam exposes commands only, so the write-back is
-        // deferred. Record the requested mode; the next inbound SystemMode report
-        // reconciles to the device's actual state.
-        this.runtimeState.patchCapState('climate-control', {
-          mode: HvacModeSchema.parse(mode),
-          lastFetchedAt: Date.now(),
-        })
-      },
-      setFanMode: async ({ fanMode }) => {
-        // Matter exposes fan via the separate FanControl cluster (not modelled in
-        // v1); record the requested mode so the UI reflects the intent.
-        this.runtimeState.patchCapState('climate-control', { fanMode, lastFetchedAt: Date.now() })
-      },
-      setPreset: async ({ preset }) => {
-        this.runtimeState.patchCapState('climate-control', { preset, lastFetchedAt: Date.now() })
-      },
-      setTarget: async ({ target }) => {
-        // Matter sets thermostat setpoints by WRITING the OccupiedHeating/Cooling
-        // Setpoint attribute (not a cluster command). The v1 controller seam
-        // exposes outbound *commands* only, so the write-back is deferred; we
-        // record the requested target so the UI reflects it and the next inbound
-        // report reconciles to the device's actual value.
-        this.runtimeState.patchCapState('climate-control', {
-          target,
-          lastFetchedAt: Date.now(),
-        })
-      },
-      setTargetRange: async ({ targetLow, targetHigh }) => {
-        this.runtimeState.patchCapState('climate-control', {
-          targetLow,
-          targetHigh,
-          lastFetchedAt: Date.now(),
-        })
-      },
-      setTargetHumidity: async ({ targetHumidity }) => {
-        this.runtimeState.patchCapState('climate-control', {
-          targetHumidity,
-          lastFetchedAt: Date.now(),
-        })
-      },
-      // Matter v1 seam does not model louver swing; the slice reports null on
-      // both axes (no DeviceFeature advertised), so these setters reject.
-      setSwingVertical: async () => {
-        throw new Error('Matter endpoint: vertical swing not supported')
-      },
-      setSwingHorizontal: async () => {
-        throw new Error('Matter endpoint: horizontal swing not supported')
-      },
-    }
-    this.ctx.registerNativeCap(climateControlCapability, provider)
-    registerPowerSwitch(this, climateControlCapability, provider)
-    this.runtimeState.setCapState('climate-control', COLD_CLIMATE)
-  }
-
-  private registerPowerMeter(): void {
-    const provider: InferNativeProvider<typeof powerMeterCapability> = {
-      getStatus: async () =>
-        this.runtimeState.getCapState<PowerMeterStatus>('power-meter') ?? COLD_POWER,
-    }
-    this.ctx.registerNativeCap(powerMeterCapability, provider)
-    this.runtimeState.setCapState('power-meter', COLD_POWER)
-  }
-
-  private registerButton(): void {
-    const provider: InferNativeProvider<typeof buttonCapability> = {
-      // A stateless Matter Switch endpoint has no command to invoke from the
-      // controller side — pressing maps to nothing outbound (the device pushes
-      // switch events inbound). TODO(button): forward inbound switch events to
-      // the button's onEvent once attribute decoding is wired.
-      press: async () => undefined,
-    }
-    this.ctx.registerNativeCap(buttonCapability, provider)
   }
 
   // ── Read-only sensor caps ──────────────────────────────────────────────
@@ -1060,180 +708,11 @@ export class MatterEndpointBehavior {
     this.ctx.registerNativeCap(eventEmitterCapability, provider)
     this.runtimeState.setCapState('event-emitter', this.eventStatus(null))
   }
-
-  private registerFlood(): void {
-    const COLD = { flooded: false, lastChangedAt: 0 }
-    const provider: InferNativeProvider<typeof floodCapability> = {
-      getStatus: async () => this.runtimeState.getCapState<typeof COLD>('flood') ?? COLD,
-    }
-    this.ctx.registerNativeCap(floodCapability, provider)
-    this.runtimeState.setCapState('flood', COLD)
-  }
-
-  private registerSmoke(): void {
-    const COLD = { detected: false, lastChangedAt: 0 }
-    const provider: InferNativeProvider<typeof smokeCapability> = {
-      getStatus: async () => this.runtimeState.getCapState<typeof COLD>('smoke') ?? COLD,
-    }
-    this.ctx.registerNativeCap(smokeCapability, provider)
-    this.runtimeState.setCapState('smoke', COLD)
-  }
-
-  private registerCarbonMonoxide(): void {
-    const COLD = { detected: false, lastChangedAt: 0 }
-    const provider: InferNativeProvider<typeof carbonMonoxideCapability> = {
-      getStatus: async () => this.runtimeState.getCapState<typeof COLD>('carbon-monoxide') ?? COLD,
-    }
-    this.ctx.registerNativeCap(carbonMonoxideCapability, provider)
-    this.runtimeState.setCapState('carbon-monoxide', COLD)
-  }
-
-  private registerAirQuality(): void {
-    const COLD = { lastFetchedAt: 0 }
-    const provider: InferNativeProvider<typeof airQualitySensorCapability> = {
-      getStatus: async () =>
-        this.runtimeState.getCapState<typeof COLD>('air-quality-sensor') ?? COLD,
-    }
-    this.ctx.registerNativeCap(airQualitySensorCapability, provider)
-    this.runtimeState.setCapState('air-quality-sensor', COLD)
-  }
-
-  private registerValve(): void {
-    const COLD: ValveStatus = { state: 'closed', position: null, lastChangedAt: 0 }
-    const move = async (
-      command: 'open' | 'close',
-      pending: 'opening' | 'closing',
-    ): Promise<void> => {
-      const previous = this.runtimeState.getCapState<ValveStatus>('valve') ?? COLD
-      this.runtimeState.setCapState('valve', {
-        ...previous,
-        state: pending,
-        lastChangedAt: Date.now(),
-      })
-      try {
-        await this.invoke(MatterClusterId.ValveConfigurationAndControl, command)
-      } catch (err) {
-        this.runtimeState.setCapState('valve', previous)
-        throw err
-      }
-    }
-    const provider: InferNativeProvider<typeof valveCapability> = {
-      getStatus: async () => this.runtimeState.getCapState<ValveStatus>('valve') ?? COLD,
-      open: async () => move('open', 'opening'),
-      close: async () => move('close', 'closing'),
-      // Matter's valve cluster has open and close only; there is nothing to stop.
-      stop: async () => {
-        throw new Error('matter-broker: a Matter valve cannot be stopped mid-travel')
-      },
-    }
-    this.ctx.registerNativeCap(valveCapability, provider)
-    this.runtimeState.setCapState('valve', COLD)
-  }
-
-  private registerContact(): void {
-    const COLD = { entryOpen: false, lastChangedAt: 0 }
-    const provider: InferNativeProvider<typeof contactCapability> = {
-      getStatus: async () => this.runtimeState.getCapState<typeof COLD>('contact') ?? COLD,
-    }
-    this.ctx.registerNativeCap(contactCapability, provider)
-    this.runtimeState.setCapState('contact', COLD)
-  }
-
-  private registerMotion(): void {
-    const COLD = { detected: false, lastDetectedAt: null, autoClearAfterMs: null }
-    const provider: InferNativeProvider<typeof motionCapability> = {
-      getStatus: async () => this.runtimeState.getCapState<typeof COLD>('motion') ?? COLD,
-      isDetected: async () =>
-        this.runtimeState.getCapState<typeof COLD>('motion')?.detected ?? false,
-    }
-    this.ctx.registerNativeCap(motionCapability, provider)
-    // The level is a placeholder until the first report, but a stored rise
-    // (hydrated from the persisted runtime state) is a fact: a restart must
-    // not turn "detected an hour ago" into "never detected".
-    const stored = this.runtimeState.getCapField('motion', 'lastDetectedAt')
-    this.runtimeState.setCapState('motion', {
-      ...COLD,
-      lastDetectedAt: typeof stored === 'number' && stored > 0 ? stored : null,
-    })
-  }
-
-  private registerTemperatureSensor(): void {
-    const COLD = { temperature: 0, lastFetchedAt: 0 }
-    const provider: InferNativeProvider<typeof temperatureSensorCapability> = {
-      getStatus: async () =>
-        this.runtimeState.getCapState<typeof COLD>('temperature-sensor') ?? COLD,
-    }
-    this.ctx.registerNativeCap(temperatureSensorCapability, provider)
-    this.runtimeState.setCapState('temperature-sensor', COLD)
-  }
-
-  private registerHumiditySensor(): void {
-    const COLD = { humidity: 0, lastFetchedAt: 0 }
-    const provider: InferNativeProvider<typeof humiditySensorCapability> = {
-      getStatus: async () => this.runtimeState.getCapState<typeof COLD>('humidity-sensor') ?? COLD,
-    }
-    this.ctx.registerNativeCap(humiditySensorCapability, provider)
-    this.runtimeState.setCapState('humidity-sensor', COLD)
-  }
-
-  private registerPressureSensor(): void {
-    const COLD = { pressure: 0, lastFetchedAt: 0 }
-    const provider: InferNativeProvider<typeof pressureSensorCapability> = {
-      getStatus: async () => this.runtimeState.getCapState<typeof COLD>('pressure-sensor') ?? COLD,
-    }
-    this.ctx.registerNativeCap(pressureSensorCapability, provider)
-    this.runtimeState.setCapState('pressure-sensor', COLD)
-  }
-
-  private registerAmbientLightSensor(): void {
-    const COLD = { illuminance: 0, lastFetchedAt: 0 }
-    const provider: InferNativeProvider<typeof ambientLightSensorCapability> = {
-      getStatus: async () =>
-        this.runtimeState.getCapState<typeof COLD>('ambient-light-sensor') ?? COLD,
-    }
-    this.ctx.registerNativeCap(ambientLightSensorCapability, provider)
-    this.runtimeState.setCapState('ambient-light-sensor', COLD)
-  }
-
-  private registerBattery(): void {
-    const COLD: BatteryStatus = {
-      // Unknown until the node reports — 0 would read as a flat battery (D315).
-      level: null,
-      charging: 'unknown',
-      sleeping: false,
-      lastUpdated: 0,
-    }
-    const provider: InferNativeProvider<typeof batteryCapability> = {
-      getStatus: async () => this.runtimeState.getCapState<BatteryStatus>('battery') ?? COLD,
-    }
-    this.ctx.registerNativeCap(batteryCapability, provider)
-    this.runtimeState.setCapState('battery', COLD)
-  }
 }
 
-/** Type guard: is a persisted cap string one this device class can register? */
-function isKnownCap(cap: string): cap is MatterEndpointCap {
-  return (KNOWN_CAPS as ReadonlySet<string>).has(cap)
-}
-
-/** The endpoint fields the behaviour reads from a persisted row. */
-export interface MatterBehaviorPersisted {
-  readonly brokerId: string
-  readonly nodeId: string
-  readonly endpointId: number
-  readonly deviceTypeIds: readonly number[]
-  readonly lockUnbolting?: boolean | undefined
-  readonly powerSourceEndpointId?: number | undefined
-  readonly capabilities: readonly string[]
-}
-
-/**
- * What the parent node derives for a child from its CURRENT endpoint entries,
- * handed to the constructor by the spec factory. Overrides the child's own
- * (possibly older) persisted config.
- */
-export interface MatterEndpointDerivedFacts {
-  readonly capabilities: readonly string[]
-  readonly lockUnbolting?: boolean | undefined
-  readonly powerSourceEndpointId?: number | undefined
-}
+export type {
+  MatterBehaviorFacts,
+  MatterBehaviorHost,
+  MatterBehaviorPersisted,
+  MatterEndpointDerivedFacts,
+} from './matter-endpoint-types.js'
