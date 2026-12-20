@@ -1,14 +1,18 @@
 /**
- * `WidgetDesign` v1 (planning#1353): a widget is DATA — a closed template, the values it
- * binds, a palette role, a unit override, a gauge range and a tap — drawn by one native host.
- * The hub sends no code. A user's list is stored as the `viewer.widgets` account preference
- * namespace (D894); the hub keeps the value opaque, this schema is the contract the viewer
- * validates against.
+ * `WidgetDesign` v2 (planning#1399): a widget is DATA — sources it reads and one TREE of primitives
+ * per size class. There are no templates: v1's closed templates were converted once, by the hub
+ * (`widget-design-v1.ts`), into the preset trees of `widget-presets.ts`. Every size, space and
+ * colour is a token or a catalog key; the hub sends no code. A user's list is stored as the
+ * `viewer.widgets` account preference namespace (D894), the hub keeps that value opaque, and this
+ * schema is the contract the viewer and the dashboard validate against. The shape is the one the
+ * native host decodes (`WidgetDesign.swift`, `WidgetTree.swift`): field names and tokens match it.
+ *
+ * Bounds (depth, nodes, list limit, grid columns) are checked by the hub on write through
+ * {@link widgetDesignBoundsViolation}, which answers a typed reason; they are NOT parse failures,
+ * so a publish over a bound is refused with its reason rather than with a generic input error.
  */
 import { z } from 'zod'
-import { DeviceValueOptionSchema } from '../capabilities/device-search.js'
 import { PALETTE_ENTRY_IDS } from '../catalogs/palette-entries.js'
-import { HERO_TONES } from '../device/hero/hero-state.js'
 import { IconKeySchema } from '../device/icon-catalog.js'
 import { TileKindSchema } from '../device/tile/tile-vocabulary.js'
 
@@ -18,26 +22,34 @@ export const WIDGETS_PREFERENCE_NAMESPACE = 'viewer.widgets'
 /** One `deviceTiles.readValues` call reads at most this many items; a design never binds more. */
 export const WIDGET_VALUE_BATCH_MAX = 32
 
-export const WIDGET_FAMILIES = [
+/** How many sources a design declares. */
+export const WIDGET_SOURCES_MAX = WIDGET_VALUE_BATCH_MAX
+
+/** The bounds of a tree; the node past one is a notice on the native side, a refusal on the hub. */
+export const WIDGET_MAX_DEPTH = 8
+export const WIDGET_MAX_NODES = 64
+export const WIDGET_MAX_LIST_LIMIT = 12
+export const WIDGET_MAX_GRID_COLS = 7
+/** The items a `timeline` lays out (a render bound: the items come from the source). */
+export const WIDGET_MAX_TIMELINE_ITEMS = 24
+/** The points of a `series` a metric read answers. */
+export const WIDGET_SERIES_MAX_POINTS = 48
+
+/** Size classes: generic `s|m|l` (dashboard), iPhone `small|medium|large`, lock screen / watch `accessory*`. */
+export const WIDGET_SIZE_CLASSES = [
+  's',
+  'm',
+  'l',
   'small',
   'medium',
+  'large',
   'accessoryCircular',
   'accessoryRectangular',
   'accessoryInline',
   'accessoryCorner',
 ] as const
-export const WidgetFamilySchema = z.enum(WIDGET_FAMILIES)
-export type WidgetFamily = z.infer<typeof WidgetFamilySchema>
-
-export const WIDGET_TEMPLATES = [
-  'device-state',
-  'value',
-  'gauge',
-  'camera-snapshot',
-  'multi',
-] as const
-export const WidgetTemplateSchema = z.enum(WIDGET_TEMPLATES)
-export type WidgetTemplate = z.infer<typeof WidgetTemplateSchema>
+export const WidgetSizeClassSchema = z.enum(WIDGET_SIZE_CLASSES)
+export type WidgetSizeClass = z.infer<typeof WidgetSizeClassSchema>
 
 export const WIDGET_TAPS = [
   'open-device',
@@ -48,64 +60,558 @@ export const WIDGET_TAPS = [
 export const WidgetTapSchema = z.enum(WIDGET_TAPS)
 export type WidgetTap = z.infer<typeof WidgetTapSchema>
 
-/** The picked value the source selector produces: a device, optionally one cap field of it. */
-export const WidgetBindingSchema = z.object({
-  key: z.string().min(1).max(64),
-  deviceId: z.number().int().nonnegative(),
-  cap: DeviceValueOptionSchema.shape.cap.optional(),
-  path: DeviceValueOptionSchema.shape.path.optional(),
-  /** The caption of this value: one row of a multi widget. */
-  label: z.string().min(1).max(64).optional(),
-})
-export type WidgetBinding = z.infer<typeof WidgetBindingSchema>
+// ── Tokens ───────────────────────────────────────────────────────────────────
 
-/** One end of a gauge: a number, or the live value of a device. */
+export const WIDGET_SPACES = ['none', 'xs', 's', 'm', 'l', 'xl'] as const
+export const WidgetSpaceSchema = z.enum(WIDGET_SPACES)
+export type WidgetSpace = z.infer<typeof WidgetSpaceSchema>
+
+export const WIDGET_SIZES = ['xs', 's', 'm', 'l', 'xl', 'xxl', 'display'] as const
+export const WidgetSizeSchema = z.enum(WIDGET_SIZES)
+export type WidgetSize = z.infer<typeof WidgetSizeSchema>
+
+export const WIDGET_WEIGHTS = ['regular', 'medium', 'semibold'] as const
+export const WidgetWeightSchema = z.enum(WIDGET_WEIGHTS)
+export type WidgetWeight = z.infer<typeof WidgetWeightSchema>
+
+/** Palette roles plus the three inks that come from the data. */
+export const WIDGET_INKS = [
+  'foreground',
+  'muted',
+  'subtle',
+  'primary',
+  'success',
+  'warning',
+  'danger',
+  'info',
+  'live',
+  'favourite',
+  'onPicture',
+  'accent',
+  'tone',
+  'data',
+] as const
+export const WidgetInkSchema = z.enum(WIDGET_INKS)
+export type WidgetInk = z.infer<typeof WidgetInkSchema>
+
+export const WIDGET_ALIGNS = ['start', 'center', 'end', 'baseline'] as const
+export const WidgetAlignSchema = z.enum(WIDGET_ALIGNS)
+export type WidgetAlign = z.infer<typeof WidgetAlignSchema>
+
+export const WIDGET_AXES = ['row', 'column'] as const
+export const WidgetAxisSchema = z.enum(WIDGET_AXES)
+export type WidgetAxis = z.infer<typeof WidgetAxisSchema>
+
+export const WIDGET_SHAPES = ['rect', 'circle', 'capsule'] as const
+export const WidgetShapeSchema = z.enum(WIDGET_SHAPES)
+export type WidgetShape = z.infer<typeof WidgetShapeSchema>
+
+export const WIDGET_GAUGE_STYLES = ['ring', 'bar'] as const
+export const WidgetGaugeStyleSchema = z.enum(WIDGET_GAUGE_STYLES)
+export type WidgetGaugeStyle = z.infer<typeof WidgetGaugeStyleSchema>
+
+export const WIDGET_BACKGROUNDS = ['surface', 'accent', 'picture', 'none'] as const
+export const WidgetBackgroundSchema = z.enum(WIDGET_BACKGROUNDS)
+export type WidgetBackground = z.infer<typeof WidgetBackgroundSchema>
+
+export const WIDGET_ACTIONS = ['calendar.previous', 'calendar.next', 'calendar.today'] as const
+export const WidgetActionSchema = z.enum(WIDGET_ACTIONS)
+export type WidgetAction = z.infer<typeof WidgetActionSchema>
+
+/** A bind path: `<sourceKey>.<field>`, `$.<field>` inside a list item, `design.name` / `design.icon`. */
+const BindSchema = z.string().min(1).max(128)
+
+// ── Nodes ────────────────────────────────────────────────────────────────────
+
+/** What every container shares. */
+interface WidgetBoxProps {
+  pad?: WidgetSpace
+  fill?: WidgetInk
+  fillBind?: string
+  /** The fill drawn at a quarter strength. */
+  soft?: boolean
+  outline?: WidgetInk
+  shape?: WidgetShape
+  /** Takes the remaining space. */
+  grow?: boolean
+  /** A flag field: the node is dimmed while it is false. */
+  dimUnless?: string
+  /** Meaningful on the ROOT of a size tree only. */
+  background?: WidgetBackground
+}
+
+export type WidgetRowNode = WidgetBoxProps & {
+  kind: 'row'
+  children: WidgetNode[]
+  space?: WidgetSpace
+  align?: WidgetAlign
+}
+export type WidgetColumnNode = WidgetBoxProps & {
+  kind: 'column'
+  children: WidgetNode[]
+  space?: WidgetSpace
+  align?: WidgetAlign
+}
+export type WidgetGridNode = WidgetBoxProps & {
+  kind: 'grid'
+  cols: number
+  children: WidgetNode[]
+  space?: WidgetSpace
+}
+export type WidgetListNode = WidgetBoxProps & {
+  kind: 'list'
+  of: string
+  axis?: WidgetAxis
+  space?: WidgetSpace
+  /** Required, at most {@link WIDGET_MAX_LIST_LIMIT}. */
+  limit: number
+  item: WidgetNode
+  overflow?: WidgetNode
+  empty?: WidgetNode
+}
+export interface WidgetSpacerNode {
+  kind: 'spacer'
+}
+export interface WidgetTextNode {
+  kind: 'text'
+  /** A literal, punctuation only. */
+  text?: string
+  bind?: string
+  format?: string
+  size?: WidgetSize
+  weight?: WidgetWeight
+  ink?: WidgetInk
+  /** The ink a bound field carries. */
+  inkBind?: string
+  lines?: number
+  shrink?: boolean
+  grow?: boolean
+}
+export interface WidgetIconNode {
+  kind: 'icon'
+  key?: string
+  bind?: string
+  size?: WidgetSize
+  ink?: WidgetInk
+}
+export interface WidgetValueNode {
+  kind: 'value'
+  bind: string
+  unit?: string
+  size?: WidgetSize
+  weight?: WidgetWeight
+  ink?: WidgetInk
+}
+export interface WidgetGaugeNode {
+  kind: 'gauge'
+  bind: string
+  style?: WidgetGaugeStyle
+  size?: WidgetSize
+  ink?: WidgetInk
+  center?: WidgetNode
+}
+export interface WidgetSparklineNode {
+  kind: 'sparkline'
+  bind: string
+  ink?: WidgetInk
+  size?: WidgetSize
+}
+export interface WidgetImageNode {
+  kind: 'image'
+  bind: string
+  fit?: 'fill'
+}
+export interface WidgetDeviceTileNode {
+  kind: 'device-tile'
+  bind: string
+}
+export interface WidgetTimelineNode {
+  kind: 'timeline'
+  of: string
+  from: string
+  to: string
+  ticks?: string
+  now?: string
+  size?: WidgetSize
+}
+export interface WidgetButtonNode {
+  kind: 'button'
+  action: WidgetAction
+  child: WidgetNode
+}
+export interface WidgetSwatchNode {
+  kind: 'swatch'
+  ink?: WidgetInk
+  size?: WidgetSize
+}
+
+export type WidgetNode =
+  | WidgetRowNode
+  | WidgetColumnNode
+  | WidgetGridNode
+  | WidgetListNode
+  | WidgetSpacerNode
+  | WidgetTextNode
+  | WidgetIconNode
+  | WidgetValueNode
+  | WidgetGaugeNode
+  | WidgetSparklineNode
+  | WidgetImageNode
+  | WidgetDeviceTileNode
+  | WidgetTimelineNode
+  | WidgetButtonNode
+  | WidgetSwatchNode
+
+const boxShape = {
+  pad: WidgetSpaceSchema.optional(),
+  fill: WidgetInkSchema.optional(),
+  fillBind: BindSchema.optional(),
+  soft: z.boolean().optional(),
+  outline: WidgetInkSchema.optional(),
+  shape: WidgetShapeSchema.optional(),
+  grow: z.boolean().optional(),
+  dimUnless: BindSchema.optional(),
+  background: WidgetBackgroundSchema.optional(),
+}
+
+export const WidgetNodeSchema: z.ZodType<WidgetNode> = z.lazy(() =>
+  z.discriminatedUnion('kind', [
+    z.object({
+      kind: z.literal('row'),
+      children: z.array(WidgetNodeSchema),
+      space: WidgetSpaceSchema.optional(),
+      align: WidgetAlignSchema.optional(),
+      ...boxShape,
+    }),
+    z.object({
+      kind: z.literal('column'),
+      children: z.array(WidgetNodeSchema),
+      space: WidgetSpaceSchema.optional(),
+      align: WidgetAlignSchema.optional(),
+      ...boxShape,
+    }),
+    z.object({
+      kind: z.literal('grid'),
+      cols: z.number().int().min(1),
+      children: z.array(WidgetNodeSchema),
+      space: WidgetSpaceSchema.optional(),
+      ...boxShape,
+    }),
+    z.object({
+      kind: z.literal('list'),
+      of: BindSchema,
+      axis: WidgetAxisSchema.optional(),
+      space: WidgetSpaceSchema.optional(),
+      limit: z.number().int().min(1),
+      item: WidgetNodeSchema,
+      overflow: WidgetNodeSchema.optional(),
+      empty: WidgetNodeSchema.optional(),
+      ...boxShape,
+    }),
+    z.object({ kind: z.literal('spacer') }),
+    z.object({
+      kind: z.literal('text'),
+      text: z.string().max(80).optional(),
+      bind: BindSchema.optional(),
+      format: z.string().max(64).optional(),
+      size: WidgetSizeSchema.optional(),
+      weight: WidgetWeightSchema.optional(),
+      ink: WidgetInkSchema.optional(),
+      inkBind: BindSchema.optional(),
+      lines: z.number().int().min(1).max(4).optional(),
+      shrink: z.boolean().optional(),
+      grow: z.boolean().optional(),
+    }),
+    z.object({
+      kind: z.literal('icon'),
+      key: z.string().min(1).max(64).optional(),
+      bind: BindSchema.optional(),
+      size: WidgetSizeSchema.optional(),
+      ink: WidgetInkSchema.optional(),
+    }),
+    z.object({
+      kind: z.literal('value'),
+      bind: BindSchema,
+      unit: BindSchema.optional(),
+      size: WidgetSizeSchema.optional(),
+      weight: WidgetWeightSchema.optional(),
+      ink: WidgetInkSchema.optional(),
+    }),
+    z.object({
+      kind: z.literal('gauge'),
+      bind: BindSchema,
+      style: WidgetGaugeStyleSchema.optional(),
+      size: WidgetSizeSchema.optional(),
+      ink: WidgetInkSchema.optional(),
+      center: WidgetNodeSchema.optional(),
+    }),
+    z.object({
+      kind: z.literal('sparkline'),
+      bind: BindSchema,
+      ink: WidgetInkSchema.optional(),
+      size: WidgetSizeSchema.optional(),
+    }),
+    z.object({ kind: z.literal('image'), bind: BindSchema, fit: z.literal('fill').optional() }),
+    z.object({ kind: z.literal('device-tile'), bind: BindSchema }),
+    z.object({
+      kind: z.literal('timeline'),
+      of: BindSchema,
+      from: BindSchema,
+      to: BindSchema,
+      ticks: BindSchema.optional(),
+      now: BindSchema.optional(),
+      size: WidgetSizeSchema.optional(),
+    }),
+    z.object({
+      kind: z.literal('button'),
+      action: WidgetActionSchema,
+      child: WidgetNodeSchema,
+    }),
+    z.object({
+      kind: z.literal('swatch'),
+      ink: WidgetInkSchema.optional(),
+      size: WidgetSizeSchema.optional(),
+    }),
+  ]),
+)
+
+// ── Sources ──────────────────────────────────────────────────────────────────
+
+/** The unit and precision a source's numbers are drawn with. */
+export const WidgetFormatSchema = z.object({
+  unit: z.string().min(1).optional(),
+  precision: z.number().int().min(0).max(10).optional(),
+})
+export type WidgetFormat = z.infer<typeof WidgetFormatSchema>
+
+/** One end of a gauge: a number, or the number of another source of the design. */
 export const WidgetRangeEndSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('fixed'), value: z.number() }),
-  z.object({ kind: z.literal('device'), binding: WidgetBindingSchema }),
+  z.object({ kind: z.literal('source'), key: z.string().min(1).max(64) }),
 ])
 export type WidgetRangeEnd = z.infer<typeof WidgetRangeEndSchema>
 
-export const WidgetDesignSchema = z.object({
-  version: z.literal(1),
-  id: z.string().min(1).max(64),
-  name: z.string().min(1).max(80),
-  families: z.array(WidgetFamilySchema).min(1).max(WIDGET_FAMILIES.length),
-  template: WidgetTemplateSchema,
-  bindings: z.array(WidgetBindingSchema).max(WIDGET_VALUE_BATCH_MAX),
-  style: z
-    .object({
-      colorRole: z.enum(PALETTE_ENTRY_IDS).optional(),
-      /** A state tone (danger, muted…), the hero vocabulary; separate from the palette entry above. */
-      tone: z.enum(HERO_TONES).optional(),
-      category: TileKindSchema.optional(),
-      icon: IconKeySchema.optional(),
-    })
-    .optional(),
-  /** Overrides; absent = the device display setting, else the role defaults. */
-  format: z
-    .object({
-      unit: z.string().min(1).optional(),
-      precision: z.number().int().min(0).max(10).optional(),
-    })
-    .optional(),
-  range: z
-    .object({ min: WidgetRangeEndSchema.optional(), max: WidgetRangeEndSchema.optional() })
-    .optional(),
-  tap: WidgetTapSchema.optional(),
+export const WidgetRangeSchema = z.object({
+  min: WidgetRangeEndSchema.optional(),
+  max: WidgetRangeEndSchema.optional(),
 })
+export type WidgetRange = z.infer<typeof WidgetRangeSchema>
+
+export const WIDGET_NODE_METRICS = [
+  'cpu',
+  'memory',
+  'load',
+  'disk',
+  'temperature',
+  'nodes-online',
+] as const
+export const WidgetNodeMetricSchema = z.enum(WIDGET_NODE_METRICS)
+export type WidgetNodeMetric = z.infer<typeof WidgetNodeMetricSchema>
+
+export const WIDGET_PIPELINE_METRICS = [
+  'fps',
+  'queue',
+  'latency',
+  'active-cameras',
+  'dropped',
+  'status',
+] as const
+export const WidgetPipelineMetricSchema = z.enum(WIDGET_PIPELINE_METRICS)
+export type WidgetPipelineMetric = z.infer<typeof WidgetPipelineMetricSchema>
+
+/** Source kinds only an administrator reads: their values answer `not-visible` to anyone else. */
+export const WIDGET_ADMIN_SOURCE_KINDS = ['node-metric', 'pipeline'] as const
+
+export const WidgetCalendarOptionsSchema = z.object({
+  view: z.enum(['agenda', 'day', 'week', 'month']).optional(),
+  firstWeekday: z.enum(['auto', 'monday', 'sunday', 'saturday']).optional(),
+  weekNumbers: z.boolean().optional(),
+  palette: z.enum(['calendar', 'mono']).optional(),
+  /** Calendar ids of the hub's calendars; absent or empty = all. */
+  hub: z.array(z.string()).max(64).optional(),
+  /** Calendar ids of the phone; absent or empty = all. */
+  phone: z.array(z.string()).max(64).optional(),
+})
+export type WidgetCalendarOptions = z.infer<typeof WidgetCalendarOptionsSchema>
+
+const SourceKeySchema = z.string().min(1).max(64)
+const DeviceIdSchema = z.number().int().nonnegative()
+const SourceLabelSchema = z.string().min(1).max(64)
+
+export const WidgetSourceSchema = z.discriminatedUnion('kind', [
+  z.object({
+    key: SourceKeySchema,
+    kind: z.literal('device'),
+    deviceId: DeviceIdSchema,
+    cap: z.string().min(1).max(128).optional(),
+    path: z.string().min(1).max(256).optional(),
+    label: SourceLabelSchema.optional(),
+    format: WidgetFormatSchema.optional(),
+    range: WidgetRangeSchema.optional(),
+  }),
+  z.object({
+    key: SourceKeySchema,
+    kind: z.literal('node-metric'),
+    /** Absent = the whole cluster. */
+    nodeId: z.string().min(1).max(128).optional(),
+    metric: WidgetNodeMetricSchema,
+    label: SourceLabelSchema.optional(),
+    format: WidgetFormatSchema.optional(),
+    range: WidgetRangeSchema.optional(),
+  }),
+  z.object({
+    key: SourceKeySchema,
+    kind: z.literal('pipeline'),
+    metric: WidgetPipelineMetricSchema,
+    label: SourceLabelSchema.optional(),
+    format: WidgetFormatSchema.optional(),
+    range: WidgetRangeSchema.optional(),
+  }),
+  z.object({ key: SourceKeySchema, kind: z.literal('camera'), deviceId: DeviceIdSchema }),
+  z.object({
+    key: SourceKeySchema,
+    kind: z.literal('device-tiles'),
+    deviceIds: z.array(DeviceIdSchema).max(64),
+    limit: z.number().int().min(1).max(64).optional(),
+  }),
+  z.object({
+    key: SourceKeySchema,
+    kind: z.literal('running'),
+    /** Absent = every running device. */
+    deviceIds: z.array(DeviceIdSchema).max(64).optional(),
+    limit: z.number().int().min(1).max(64).optional(),
+  }),
+  z.object({
+    key: SourceKeySchema,
+    kind: z.literal('calendar'),
+    calendar: WidgetCalendarOptionsSchema,
+  }),
+])
+export type WidgetSource = z.infer<typeof WidgetSourceSchema>
+
+// ── The design ───────────────────────────────────────────────────────────────
+
+export const WidgetStyleSchema = z.object({
+  /** A palette entry the `accent` ink takes. */
+  colorRole: z.enum(PALETTE_ENTRY_IDS).optional(),
+  category: TileKindSchema.optional(),
+  icon: IconKeySchema.optional(),
+})
+export type WidgetStyle = z.infer<typeof WidgetStyleSchema>
+
+export const WidgetDesignSchema = z
+  .object({
+    version: z.literal(2),
+    id: z.string().min(1).max(64),
+    name: z.string().min(1).max(80),
+    /** The size classes offered; each has a tree in `sizes`. */
+    families: z.array(WidgetSizeClassSchema).min(1).max(WIDGET_SIZE_CLASSES.length),
+    sources: z.array(WidgetSourceSchema).max(WIDGET_SOURCES_MAX),
+    style: WidgetStyleSchema.optional(),
+    sizes: z.partialRecord(WidgetSizeClassSchema, WidgetNodeSchema),
+    tap: WidgetTapSchema,
+    /** Set on a preset the hub serves (`deviceTiles.listPresets`); a copy made from it drops it. */
+    presetId: z.string().min(1).max(64).optional(),
+  })
+  .superRefine((design, ctx) => {
+    const keys = new Set<string>()
+    for (const [i, source] of design.sources.entries()) {
+      if (keys.has(source.key)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['sources', i, 'key'],
+          message: `duplicate source key "${source.key}"`,
+        })
+      }
+      keys.add(source.key)
+    }
+    for (const [i, source] of design.sources.entries()) {
+      if (!('range' in source) || source.range === undefined) continue
+      for (const end of ['min', 'max'] as const) {
+        const bound = source.range[end]
+        if (bound?.kind === 'source' && !keys.has(bound.key)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['sources', i, 'range', end, 'key'],
+            message: `range names the source "${bound.key}", which the design does not declare`,
+          })
+        }
+      }
+    }
+  })
 export type WidgetDesign = z.infer<typeof WidgetDesignSchema>
 
 /** The value of the `viewer.widgets` namespace. */
 export const WidgetDesignListSchema = z.object({ designs: z.array(WidgetDesignSchema).max(64) })
 export type WidgetDesignList = z.infer<typeof WidgetDesignListSchema>
 
+// ── Bounds ───────────────────────────────────────────────────────────────────
+
+/** Why a design is over the tree bounds. The hub refuses a write with it. */
+export const WIDGET_BOUNDS_VIOLATIONS = [
+  'too-deep',
+  'too-many-nodes',
+  'list-limit',
+  'grid-cols',
+] as const
+export const WidgetBoundsViolationSchema = z.enum(WIDGET_BOUNDS_VIOLATIONS)
+export type WidgetBoundsViolation = z.infer<typeof WidgetBoundsViolationSchema>
+
+/** The nodes a node holds directly: children, a list's item, overflow and empty, a gauge's centre, a button's child. */
+export function widgetNodeChildren(node: WidgetNode): readonly WidgetNode[] {
+  switch (node.kind) {
+    case 'row':
+    case 'column':
+    case 'grid':
+      return node.children
+    case 'list':
+      return [node.item, ...(node.overflow ? [node.overflow] : []), ...(node.empty ? [node.empty] : [])]
+    case 'gauge':
+      return node.center ? [node.center] : []
+    case 'button':
+      return [node.child]
+    default:
+      return []
+  }
+}
+
+/**
+ * The first bound `tree` is over, else `null`. Depth counts the root as 1 and every nesting
+ * (children, list item / overflow / empty, gauge centre, button child) as one more; the node count
+ * is per tree.
+ */
+export function widgetTreeBoundsViolation(tree: WidgetNode): WidgetBoundsViolation | null {
+  let nodes = 0
+  let found: WidgetBoundsViolation | null = null
+  const walk = (node: WidgetNode, depth: number): void => {
+    if (found !== null) return
+    nodes += 1
+    if (depth > WIDGET_MAX_DEPTH) found = 'too-deep'
+    else if (nodes > WIDGET_MAX_NODES) found = 'too-many-nodes'
+    else if (node.kind === 'list' && node.limit > WIDGET_MAX_LIST_LIMIT) found = 'list-limit'
+    else if (node.kind === 'grid' && node.cols > WIDGET_MAX_GRID_COLS) found = 'grid-cols'
+    if (found !== null) return
+    for (const child of widgetNodeChildren(node)) walk(child, depth + 1)
+  }
+  walk(tree, 1)
+  return found
+}
+
+/** The first bound any size tree of `design` is over, else `null`. */
+export function widgetDesignBoundsViolation(design: WidgetDesign): WidgetBoundsViolation | null {
+  for (const tree of Object.values(design.sizes)) {
+    const found = widgetTreeBoundsViolation(tree)
+    if (found !== null) return found
+  }
+  return null
+}
+
 /** How many designs the hub-wide library holds. A publish over it is refused `limit`. */
 export const WIDGET_LIBRARY_MAX = 200
 
 /**
  * A design a user shared with the system. Importing one makes a COPY in the importer's own
- * `viewer.widgets`: the entry is data only, never a live reference, and its bindings are read
+ * `viewer.widgets`: the entry is data only, never a live reference, and its sources are read
  * with the importer's credential like any other design.
  */
 export const SharedWidgetDesignSchema = z.object({
