@@ -7,19 +7,23 @@ import {
   WIDGET_MAX_GRID_COLS,
   WIDGET_MAX_LIST_LIMIT,
   WIDGET_MAX_NODES,
+  WIDGET_PALETTE_ROLES,
   WIDGET_VALUE_BATCH_MAX,
   WidgetDesignListSchema,
   WidgetDesignSchema,
+  WidgetPaletteRoleSchema,
   type WidgetNode,
   widgetDesignBoundsViolation,
   widgetTreeBoundsViolation,
 } from '../../index.js'
+import { WIDGET_INKS } from '../widget-design.js'
 import * as client from '../../client.js'
 
 const gauge = {
   version: 2,
   id: 'w-1',
   name: 'Battery',
+  place: 'home',
   families: ['small', 'accessoryCircular'],
   sources: [
     {
@@ -193,5 +197,102 @@ describe('tree bounds (a typed reason, not a parse failure)', () => {
     ]) {
       expect(WidgetDesignSchema.safeParse({ ...gauge, sizes: { large: bad } }).success).toBe(false)
     }
+  })
+})
+
+describe('widget vocabulary (planning#1412 e)', () => {
+  const withGauge = (node: object) => ({ ...gauge, sizes: { small: node } })
+  const sizeOne = (extra: object) => ({
+    ...gauge,
+    sources: [{ ...gauge.sources[0], ...extra }, gauge.sources[1]],
+  })
+
+  it('refuses a design without a place and an unknown place; accepts home, lock, watch', () => {
+    const { place: _place, ...placeless } = gauge
+    expect(WidgetDesignSchema.safeParse(placeless).success).toBe(false)
+    expect(WidgetDesignSchema.safeParse({ ...gauge, place: 'fridge' }).success).toBe(false)
+    for (const place of ['home', 'lock', 'watch']) {
+      expect(WidgetDesignSchema.parse({ ...gauge, place }).place).toBe(place)
+    }
+  })
+
+  it('round-trips the new gauge styles, marker, scale and sparkline styles', () => {
+    for (const style of ['ring', 'bar', 'full', 'zones']) {
+      const d = withGauge({ kind: 'gauge', bind: 'main', style, marker: true })
+      const parsed = WidgetDesignSchema.parse(d)
+      expect(WidgetDesignSchema.parse(JSON.parse(JSON.stringify(parsed)))).toEqual(parsed)
+    }
+    const scale = { mode: 'gradient', from: 'success', mid: 'warning', to: 'danger' }
+    expect(
+      WidgetDesignSchema.parse(withGauge({ kind: 'gauge', bind: 'main', scale })).sizes.small,
+    ).toMatchObject({ scale })
+    expect(
+      WidgetDesignSchema.safeParse(withGauge({ kind: 'gauge', bind: 'main', style: 'dial' }))
+        .success,
+    ).toBe(false)
+    for (const style of ['line', 'area', 'extremes', 'bars']) {
+      expect(
+        WidgetDesignSchema.parse(withGauge({ kind: 'sparkline', bind: 'main.trend', style })).sizes
+          .small,
+      ).toMatchObject({ style })
+    }
+    expect(
+      WidgetDesignSchema.safeParse(withGauge({ kind: 'sparkline', bind: 'main', style: 'pie' }))
+        .success,
+    ).toBe(false)
+  })
+
+  it('takes the scale roles from the semantic roles only', () => {
+    const scaleOf = (from: string) =>
+      withGauge({ kind: 'gauge', bind: 'main', scale: { mode: 'value', from, to: 'danger' } })
+    expect(WidgetDesignSchema.safeParse(scaleOf('success')).success).toBe(true)
+    expect(WidgetDesignSchema.safeParse(scaleOf('danger')).success).toBe(true)
+    expect(WidgetDesignSchema.safeParse(scaleOf('motion')).success).toBe(false)
+    expect(WidgetDesignSchema.safeParse(scaleOf('accent')).success).toBe(false)
+    expect(
+      WidgetDesignSchema.safeParse(
+        withGauge({
+          kind: 'gauge',
+          bind: 'main',
+          scale: { mode: 'step', from: 'success', to: 'danger' },
+        }),
+      ).success,
+    ).toBe(false)
+    expect(client.WIDGET_PALETTE_ROLES).toEqual(WIDGET_PALETTE_ROLES)
+    expect(client.WidgetPaletteRoleSchema).toBe(WidgetPaletteRoleSchema)
+    for (const role of WIDGET_PALETTE_ROLES) expect(WIDGET_INKS).toContain(role)
+  })
+
+  it('keeps ordered range zones, at most 8, and refuses a zone naming an undeclared source', () => {
+    const zones = [
+      { kind: 'fixed', value: 30 },
+      { kind: 'source', key: 'max' },
+    ]
+    const ok = WidgetDesignSchema.parse(sizeOne({ range: { zones } }))
+    expect(ok.sources[0]).toMatchObject({ range: { zones } })
+    expect(
+      WidgetDesignSchema.safeParse(
+        sizeOne({ range: { zones: [{ kind: 'source', key: 'nowhere' }] } }),
+      ).success,
+    ).toBe(false)
+    const nine = Array.from({ length: 9 }, (_, i) => ({ kind: 'fixed', value: i }))
+    expect(WidgetDesignSchema.safeParse(sizeOne({ range: { zones: nine } })).success).toBe(false)
+    expect(
+      WidgetDesignSchema.safeParse(sizeOne({ range: { zones: nine.slice(0, 8) } })).success,
+    ).toBe(true)
+  })
+
+  it('takes a trendWindow on device, node-metric and pipeline sources only from the vocabulary', () => {
+    for (const w of ['15m', '1h', '3h', '24h']) {
+      expect(WidgetDesignSchema.safeParse(sizeOne({ trendWindow: w })).success).toBe(true)
+      for (const source of [
+        { key: 'n', kind: 'node-metric', metric: 'cpu', trendWindow: w },
+        { key: 'p', kind: 'pipeline', metric: 'fps', trendWindow: w },
+      ]) {
+        const d = { ...gauge, sources: [source] }
+        expect(WidgetDesignSchema.parse(d).sources[0]).toMatchObject({ trendWindow: w })
+      }
+    }
+    expect(WidgetDesignSchema.safeParse(sizeOne({ trendWindow: '7d' })).success).toBe(false)
   })
 })

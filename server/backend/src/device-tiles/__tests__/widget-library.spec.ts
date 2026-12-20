@@ -43,6 +43,7 @@ const design = (id: string, name = 'Front door'): WidgetDesign => ({
   version: 2,
   id,
   name,
+  place: 'home',
   families: ['small'],
   sources: [],
   sizes: { small: { kind: 'text', text: name } },

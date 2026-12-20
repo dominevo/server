@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - MCP: hub tools now come from the hub's tool catalog; a hub that serves none leaves only the local tools, with the reason on one line
 
+### Changed
+
+- The API catalogue snapshot follows the widget design vocabulary: a place, new gauge and sparkline styles, zones and a trend window
+
 ## [0.1.65] - 2026-12-20
 
 ### Changed

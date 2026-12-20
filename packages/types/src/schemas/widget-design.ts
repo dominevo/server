@@ -4,7 +4,10 @@
  * `widget-presets.ts`. Every size, space and
  * colour is a token or a catalog key; the hub sends no code. A user's list is stored as the
  * `viewer.widgets` account preference namespace (D894), the hub keeps that value opaque, and this
- * schema is the contract the viewer and the dashboard validate against. The shape is the one the
+ * schema is the contract the viewer and the dashboard validate against.
+ *
+ * A bind is a free string, so a trend needs no schema field: `<key>.trend` is the bind path of a
+ * source's series over its `trendWindow` (filled by the hub; a sparkline binds it). The shape is the one the
  * native host decodes (`WidgetDesign.swift`, `WidgetTree.swift`): field names and tokens match it.
  *
  * Bounds (depth, nodes, list limit, grid columns) are checked by the hub on write through
@@ -98,6 +101,21 @@ export const WIDGET_INKS = [
 export const WidgetInkSchema = z.enum(WIDGET_INKS)
 export type WidgetInk = z.infer<typeof WidgetInkSchema>
 
+/**
+ * The semantic palette roles a colour SCALE (a gauge's `scale`) may name: the subset of
+ * {@link WIDGET_INKS} that carries a meaning, never a category colour of the tile palette.
+ */
+export const WIDGET_PALETTE_ROLES = [
+  'primary',
+  'success',
+  'warning',
+  'danger',
+  'info',
+  'live',
+] as const satisfies readonly WidgetInk[]
+export const WidgetPaletteRoleSchema = z.enum(WIDGET_PALETTE_ROLES)
+export type WidgetPaletteRole = z.infer<typeof WidgetPaletteRoleSchema>
+
 export const WIDGET_ALIGNS = ['start', 'center', 'end', 'baseline'] as const
 export const WidgetAlignSchema = z.enum(WIDGET_ALIGNS)
 export type WidgetAlign = z.infer<typeof WidgetAlignSchema>
@@ -118,9 +136,41 @@ export const WIDGET_SHAPES = ['rect', 'circle', 'capsule'] as const
 export const WidgetShapeSchema = z.enum(WIDGET_SHAPES)
 export type WidgetShape = z.infer<typeof WidgetShapeSchema>
 
-export const WIDGET_GAUGE_STYLES = ['ring', 'bar'] as const
+export const WIDGET_GAUGE_STYLES = ['ring', 'bar', 'full', 'zones'] as const
 export const WidgetGaugeStyleSchema = z.enum(WIDGET_GAUGE_STYLES)
 export type WidgetGaugeStyle = z.infer<typeof WidgetGaugeStyleSchema>
+
+/** How a gauge colours its fill: a gradient from `from` to `to`, or the colour of the zone the value is in. */
+export const WIDGET_SCALE_MODES = ['gradient', 'value'] as const
+export const WidgetScaleModeSchema = z.enum(WIDGET_SCALE_MODES)
+export type WidgetScaleMode = z.infer<typeof WidgetScaleModeSchema>
+
+export interface WidgetGaugeScale {
+  mode: WidgetScaleMode
+  from: WidgetPaletteRole
+  mid?: WidgetPaletteRole
+  to: WidgetPaletteRole
+}
+export const WidgetGaugeScaleSchema: z.ZodType<WidgetGaugeScale> = z.object({
+  mode: WidgetScaleModeSchema,
+  from: WidgetPaletteRoleSchema,
+  mid: WidgetPaletteRoleSchema.optional(),
+  to: WidgetPaletteRoleSchema,
+})
+
+export const WIDGET_SPARKLINE_STYLES = ['line', 'area', 'extremes', 'bars'] as const
+export const WidgetSparklineStyleSchema = z.enum(WIDGET_SPARKLINE_STYLES)
+export type WidgetSparklineStyle = z.infer<typeof WidgetSparklineStyleSchema>
+
+/** Where a design is drawn: the home screen, the lock screen, or the watch. */
+export const WIDGET_PLACES = ['home', 'lock', 'watch'] as const
+export const WidgetPlaceSchema = z.enum(WIDGET_PLACES)
+export type WidgetPlace = z.infer<typeof WidgetPlaceSchema>
+
+/** The window a source's `<key>.trend` series covers. */
+export const WIDGET_TREND_WINDOWS = ['15m', '1h', '3h', '24h'] as const
+export const WidgetTrendWindowSchema = z.enum(WIDGET_TREND_WINDOWS)
+export type WidgetTrendWindow = z.infer<typeof WidgetTrendWindowSchema>
 
 export const WIDGET_BACKGROUNDS = ['surface', 'accent', 'picture', 'none'] as const
 export const WidgetBackgroundSchema = z.enum(WIDGET_BACKGROUNDS)
@@ -251,6 +301,9 @@ export interface WidgetGaugeNode {
   kind: 'gauge'
   bind: string
   style?: WidgetGaugeStyle
+  /** A marker at the value on the track. */
+  marker?: boolean
+  scale?: WidgetGaugeScale
   size?: WidgetSize
   ink?: WidgetInk
   center?: WidgetNode
@@ -258,6 +311,7 @@ export interface WidgetGaugeNode {
 export interface WidgetSparklineNode {
   kind: 'sparkline'
   bind: string
+  style?: WidgetSparklineStyle
   ink?: WidgetInk
   size?: WidgetSize
 }
@@ -402,6 +456,8 @@ export const WidgetNodeSchema: z.ZodType<WidgetNode> = z.lazy(() =>
       kind: z.literal('gauge'),
       bind: BindSchema,
       style: WidgetGaugeStyleSchema.optional(),
+      marker: z.boolean().optional(),
+      scale: WidgetGaugeScaleSchema.optional(),
       size: WidgetSizeSchema.optional(),
       ink: WidgetInkSchema.optional(),
       center: WidgetNodeSchema.optional(),
@@ -409,6 +465,7 @@ export const WidgetNodeSchema: z.ZodType<WidgetNode> = z.lazy(() =>
     z.object({
       kind: z.literal('sparkline'),
       bind: BindSchema,
+      style: WidgetSparklineStyleSchema.optional(),
       ink: WidgetInkSchema.optional(),
       size: WidgetSizeSchema.optional(),
     }),
@@ -457,6 +514,9 @@ export const WidgetFormatSchema = z.object({
 })
 export type WidgetFormat = z.infer<typeof WidgetFormatSchema>
 
+/** The most zone boundaries a range carries. */
+export const WIDGET_RANGE_ZONES_MAX = 8
+
 /** One end of a gauge: a number, or the number of another source of the design. */
 export const WidgetRangeEndSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('fixed'), value: z.number() }),
@@ -467,6 +527,8 @@ export type WidgetRangeEnd = z.infer<typeof WidgetRangeEndSchema>
 export const WidgetRangeSchema = z.object({
   min: WidgetRangeEndSchema.optional(),
   max: WidgetRangeEndSchema.optional(),
+  /** Zone boundaries of a `zones` gauge, in order. */
+  zones: z.array(WidgetRangeEndSchema).max(WIDGET_RANGE_ZONES_MAX).optional(),
 })
 export type WidgetRange = z.infer<typeof WidgetRangeSchema>
 
@@ -522,6 +584,8 @@ export const WidgetSourceSchema = z.discriminatedUnion('kind', [
     label: SourceLabelSchema.optional(),
     format: WidgetFormatSchema.optional(),
     range: WidgetRangeSchema.optional(),
+    /** The window of `<key>.trend`. */
+    trendWindow: WidgetTrendWindowSchema.optional(),
   }),
   z.object({
     key: SourceKeySchema,
@@ -532,6 +596,8 @@ export const WidgetSourceSchema = z.discriminatedUnion('kind', [
     label: SourceLabelSchema.optional(),
     format: WidgetFormatSchema.optional(),
     range: WidgetRangeSchema.optional(),
+    /** The window of `<key>.trend`. */
+    trendWindow: WidgetTrendWindowSchema.optional(),
   }),
   z.object({
     key: SourceKeySchema,
@@ -540,6 +606,8 @@ export const WidgetSourceSchema = z.discriminatedUnion('kind', [
     label: SourceLabelSchema.optional(),
     format: WidgetFormatSchema.optional(),
     range: WidgetRangeSchema.optional(),
+    /** The window of `<key>.trend`. */
+    trendWindow: WidgetTrendWindowSchema.optional(),
   }),
   z.object({
     key: SourceKeySchema,
@@ -593,6 +661,8 @@ export const WidgetDesignSchema = z
     version: z.literal(2),
     id: z.string().min(1).max(64),
     name: z.string().min(1).max(80),
+    /** Where the design is drawn. Required: a stored design without it is dropped. */
+    place: WidgetPlaceSchema,
     /** The size classes offered; each has a tree in `sizes`. */
     families: z.array(WidgetSizeClassSchema).min(1).max(WIDGET_SIZE_CLASSES.length),
     sources: z.array(WidgetSourceSchema).max(WIDGET_SOURCES_MAX),
@@ -616,12 +686,16 @@ export const WidgetDesignSchema = z
     }
     for (const [i, source] of design.sources.entries()) {
       if (!('range' in source) || source.range === undefined) continue
-      for (const end of ['min', 'max'] as const) {
-        const bound = source.range[end]
+      const ends: { bound: WidgetRangeEnd | undefined; path: (string | number)[] }[] = [
+        { bound: source.range.min, path: ['min'] },
+        { bound: source.range.max, path: ['max'] },
+        ...(source.range.zones ?? []).map((bound, z) => ({ bound, path: ['zones', z] })),
+      ]
+      for (const { bound, path } of ends) {
         if (bound?.kind === 'source' && !keys.has(bound.key)) {
           ctx.addIssue({
             code: 'custom',
-            path: ['sources', i, 'range', end, 'key'],
+            path: ['sources', i, 'range', ...path, 'key'],
             message: `range names the source "${bound.key}", which the design does not declare`,
           })
         }

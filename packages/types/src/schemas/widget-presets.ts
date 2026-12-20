@@ -656,6 +656,7 @@ export function calendarPresetDesign(
     version: 2,
     id,
     name,
+    place: 'home',
     families: [
       'small',
       'medium',
@@ -696,11 +697,18 @@ export interface WidgetPresetEntry {
 const preset = (
   presetId: string,
   name: WidgetPresetName,
-  design: Omit<WidgetDesign, 'version' | 'id' | 'name' | 'presetId'>,
+  design: Omit<WidgetDesign, 'version' | 'id' | 'name' | 'presetId' | 'place'>,
 ): WidgetPresetEntry => ({
   presetId,
   name,
-  design: { version: 2, id: `preset-${presetId}`, name: name.en, presetId, ...design },
+  design: {
+    version: 2,
+    id: `preset-${presetId}`,
+    name: name.en,
+    place: 'home',
+    presetId,
+    ...design,
+  },
 })
 
 const FIXTURE_SOURCES = {

@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A cap method can declare mcp: to become an MCP tool; the hub serves the catalog
+- Widget designs now require a place (home, lock or watch) and gain the full and zones gauges, a colour scale, marker, sparkline styles, range zones and a trend window; device tiles carry a remote flag when the device has a remote
 
 ## [0.1.123] - 2026-12-20
 
