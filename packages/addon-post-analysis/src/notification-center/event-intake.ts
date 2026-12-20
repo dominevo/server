@@ -27,6 +27,7 @@
  * different branch is a test of the branch, not of the rule.
  */
 
+import type { NcNodeNameLookup } from './node-names.js'
 import {
   alertEpisodeKind,
   parseAlertEpisodePayload,
@@ -769,6 +770,14 @@ export interface NcSystemEventFacts {
   readonly timestamp: number
   readonly category: string
   readonly data: Readonly<Record<string, unknown>>
+  /** The node directory's mirrored names (D49): sync, never awaited. */
+  readonly nodeName?: NcNodeNameLookup
+}
+
+/** The name a sentence uses for a node: the operator's name, else the id. */
+function nodeLabel(facts: NcSystemEventFacts, nodeId: string): string {
+  const name = facts.nodeName?.(nodeId)
+  return name !== undefined && name.length > 0 ? name : nodeId
 }
 
 /** The bus envelope, as facts. */
@@ -1209,9 +1218,13 @@ export function incomingFromSystemEvent(
   event: SystemEvent,
   lookup: NcDeviceLookup,
   addonEvents?: AddonEventLookup,
+  nodeName?: NcNodeNameLookup,
 ): NcIncomingEvent | null {
   const data = event.data
-  const facts = systemEventFacts(event)
+  const facts: NcSystemEventFacts = {
+    ...systemEventFacts(event),
+    ...(nodeName !== undefined ? { nodeName } : {}),
+  }
   switch (event.category) {
     case 'device.state-changed': {
       const deviceId = numberField(data, 'deviceId')
@@ -1883,7 +1896,7 @@ function incomingFromWrapperUpdate(
     textParams: {
       currentVersion: head.currentVersion,
       latestVersion: head.latestVersion,
-      ...(nodeId !== undefined ? { nodeId } : {}),
+      ...(nodeId !== undefined ? { nodeId, nodeName: nodeLabel(facts, nodeId) } : {}),
     },
     textCount: 1,
     packageName: head.packageName,
@@ -1917,8 +1930,10 @@ function incomingFromUpdateAvailable(
   // carries it ("2 aggiornamenti addon disponibili su agent-a") and the
   // lines under it are just the packages; a list spanning nodes names each one
   // per line, because there is no single answer to put in the title.
-  const list = packages.map((pkg) => formatAvailableLine(pkg, oneNode !== undefined)).join('\n')
-  const nodes = nodeIds.join(', ')
+  const list = packages
+    .map((pkg) => formatAvailableLine(facts, pkg, oneNode !== undefined))
+    .join('\n')
+  const nodes = nodeIds.map((id) => nodeLabel(facts, id)).join(', ')
   return systemSubject({
     facts,
     kind,
@@ -1938,7 +1953,7 @@ function incomingFromUpdateAvailable(
       latestVersion: head.latestVersion,
       nodes,
       count: String(addon ? packages.length : nodeIds.length > 0 ? nodeIds.length : 1),
-      ...(oneNode !== undefined ? { nodeId: oneNode } : {}),
+      ...(oneNode !== undefined ? { nodeId: oneNode, nodeName: nodeLabel(facts, oneNode) } : {}),
     },
     textCount: addon ? packages.length : nodeIds.length > 0 ? nodeIds.length : 1,
     packageName: head.packageName,
@@ -1978,10 +1993,12 @@ export function parseAddonUpdateComplete(
 }
 
 export function incomingFromAddonUpdates(
-  facts: NcSystemEventFacts,
+  bare: NcSystemEventFacts,
   updates: readonly AddonUpdateComplete[],
+  nodeName?: NcNodeNameLookup,
 ): NcIncomingEvent | null {
   if (updates.length === 0) return null
+  const facts: NcSystemEventFacts = { ...bare, ...(nodeName !== undefined ? { nodeName } : {}) }
   const packageNames = unique(updates.map((update) => update.packageName))
   const nodeIds = unique(
     updates.map((update) => update.nodeId).filter((id): id is string => id !== undefined),
@@ -2002,7 +2019,7 @@ export function incomingFromAddonUpdates(
           ? `${update.fromVersion} → ${update.toVersion}`
           : `→ ${update.toVersion}`
       return update.nodeId !== undefined
-        ? `${update.packageName} ${transition} (${update.nodeId})`
+        ? `${update.packageName} ${transition} (${nodeLabel(facts, update.nodeId)})`
         : `${update.packageName} ${transition}`
     })
     .join('\n')
@@ -2052,6 +2069,7 @@ function incomingFromServerUpdated(
     textParams: {
       packageName,
       nodeId,
+      nodeName: nodeLabel(facts, nodeId),
       ...(fromVersion !== undefined ? { fromVersion } : {}),
       ...(toVersion !== undefined ? { toVersion } : {}),
     },
@@ -2117,7 +2135,7 @@ function incomingFromNodeRestarting(
       subject: `node-restart:${nodeId}:${numberField(data, 'requestedAt') ?? facts.timestamp}`,
       titleKey: 'system.node-restarting.title',
       bodyKey: 'system.node-restarting.body',
-      textParams: { nodeId },
+      textParams: { nodeId, nodeName: nodeLabel(facts, nodeId) },
       nodeId,
       nodeIds: [nodeId],
     })
@@ -2145,6 +2163,7 @@ function incomingFromNodeRestarting(
     textParams: {
       packageName,
       nodeId,
+      nodeName: nodeLabel(facts, nodeId),
       ...(fromVersion !== undefined ? { fromVersion } : {}),
       ...(toVersion !== undefined ? { toVersion } : {}),
     },
@@ -2330,9 +2349,15 @@ export function updatePackages(
  * frozen param, so any English in it ("current") is delivered verbatim to an
  * Italian household. An arrow is not a language.
  */
-function formatAvailableLine(pkg: UpdatePackageRow, nodeNamedInTitle: boolean): string {
+function formatAvailableLine(
+  facts: NcSystemEventFacts,
+  pkg: UpdatePackageRow,
+  nodeNamedInTitle: boolean,
+): string {
   const line = `${pkg.packageName} ${pkg.currentVersion} → ${pkg.latestVersion}`
-  return pkg.nodeId !== undefined && !nodeNamedInTitle ? `${line} (${pkg.nodeId})` : line
+  return pkg.nodeId !== undefined && !nodeNamedInTitle
+    ? `${line} (${nodeLabel(facts, pkg.nodeId)})`
+    : line
 }
 
 function versionFromRequestedBy(requestedBy: string | undefined): string | undefined {

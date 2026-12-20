@@ -811,9 +811,11 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
     ],
   },
   {
-    // Frozen at intake as the id, swapped for the node directory's display
-    // name after the node liveness hold-off (notification-center
-    // `withNodeLivenessFacts`). Never blank on a node liveness row.
+    // Frozen at intake as the node directory's display name (a mirror refreshed
+    // off the event path, D49), else the id; a node liveness row swaps in the
+    // directory's name after the hold-off (notification-center
+    // `withNodeLivenessFacts`). Never blank on a node row. The id stays in
+    // `nodeId`.
     name: 'nodeName',
     label: 'Node name',
     example: 'agent-a',
@@ -821,7 +823,16 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
     families: ['rule'],
     fields: [...RULE_TEXT],
     kinds: ['system'],
-    systemEventKinds: ['node-online', 'node-offline'],
+    systemEventKinds: [
+      'node-online',
+      'node-offline',
+      'node-restarting',
+      'node-updating',
+      'server-updated',
+      'wrapper-update-available',
+      'addon-update-available',
+      'server-update-available',
+    ],
   },
   {
     // Recovery only: how long the node was offline ("44 min"). Blank when the

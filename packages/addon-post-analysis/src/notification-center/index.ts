@@ -247,6 +247,7 @@ import {
 } from './grouped/nc-group-store.js'
 import { NcJudgedTracks, NcNotifiedTracks } from './grouped/notified-tracks.js'
 import { isLinkedStillId, NcLinkedStillShelf, type NcLinkedStills } from './linked-stills.js'
+import { NcNodeNames } from './node-names.js'
 import type { LiveIntakeHost, NcLinkedStillsRequest, NcSensorEventInput } from './live-intake.js'
 import {
   announceLiftAfterEvaluation as runAnnounceLiftAfterEvaluation,
@@ -603,6 +604,7 @@ export class NotificationCenter implements NcEventConsumer {
   /** WHO each device id is (name + type). The system-event intake reads it with
    *  no I/O; the reload tick refreshes it — see `device-directory.ts`. */
   private readonly deviceDirectory: NcDeviceDirectory
+  private readonly nodeNames: NcNodeNames
   /** The addon event kinds the registry declares now (planning#855), mirrored off the event path. */
   private readonly addonEventKinds: NcAddonEventKinds
   /** WHICH ZONES each camera owns, so a multi-camera rule scopes its `zones`
@@ -1170,6 +1172,12 @@ export class NotificationCenter implements NcEventConsumer {
       ...durableStore,
       logger: this.logger.child('alert-episodes'),
     })
+    this.nodeNames = new NcNodeNames({
+      ...(deps.readNodeDirectory !== undefined ? { read: deps.readNodeDirectory } : {}),
+      logger: this.logger.child('node-names'),
+      now: () => this.now(),
+    })
+    this.nodeNames.refresh()
     this.addonUpdates = new AddonUpdateCoalescer((updates) => {
       const incoming = incomingFromAddonUpdates(
         {
@@ -1179,6 +1187,7 @@ export class NotificationCenter implements NcEventConsumer {
           data: { packages: updates },
         },
         updates,
+        (nodeId) => this.nodeNames.name(nodeId),
       )
       if (incoming !== null) this.consumeEvent(incoming)
     })
@@ -2629,6 +2638,9 @@ export class NotificationCenter implements NcEventConsumer {
       },
       get deviceDirectory() {
         return self.deviceDirectory
+      },
+      get nodeNames() {
+        return self.nodeNames
       },
       get deviceStates() {
         return self.deviceStates

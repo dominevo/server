@@ -192,8 +192,8 @@
     "other": "{{count}} addon updates available"
   },
   "system.addon-update-available.title.onNode": {
-    "one": "{{count}} addon update available on {{nodeId}}",
-    "other": "{{count}} addon updates available on {{nodeId}}"
+    "one": "{{count}} addon update available on {{nodeName}}",
+    "other": "{{count}} addon updates available on {{nodeName}}"
   },
   "system.addon-update-available.body": "{{list}}",
   "system.server-update-available.title": {
@@ -201,28 +201,28 @@
     "other": "Server update available on {{count}} nodes"
   },
   "system.server-update-available.body": "{{packageName}} {{latestVersion}} is available (current {{currentVersion}})",
-  "system.server-update-available.body.onNode": "{{packageName}} {{latestVersion}} is available (current {{currentVersion}}) on node {{nodeId}}",
+  "system.server-update-available.body.onNode": "{{packageName}} {{latestVersion}} is available (current {{currentVersion}}) on node {{nodeName}}",
   "system.server-update-available.body.onNodes": "{{packageName}} {{latestVersion}} is available (current {{currentVersion}}) on {{nodes}}",
-  "system.wrapper-update-available.title": "The container or app on {{nodeId}} is out of date",
+  "system.wrapper-update-available.title": "The container or app on {{nodeName}} is out of date",
   "system.wrapper-update-available.body": "The shell this node runs inside carries {{currentVersion}}; the release contract delivers {{latestVersion}}. Updating the server keeps the code current but never replaces the shell.",
   "system.wrapper-update-available.body.docker": "This node's image carries seed {{currentVersion}}; the release contract delivers {{latestVersion}}. A container cannot replace its own image — recreate it from the contract image: docker compose pull && docker compose up -d",
-  "system.wrapper-update-available.body.electron": "The desktop app on {{nodeId}} carries {{currentVersion}}; the release contract delivers {{latestVersion}}. The app downloads the new build on its own and installs it the next time it quits.",
-  "system.wrapper-update-available.body.native": "The installed app on {{nodeId}} carries {{currentVersion}}; the release contract delivers {{latestVersion}}. Reinstall it from the current release to converge.",
+  "system.wrapper-update-available.body.electron": "The desktop app on {{nodeName}} carries {{currentVersion}}; the release contract delivers {{latestVersion}}. The app downloads the new build on its own and installs it the next time it quits.",
+  "system.wrapper-update-available.body.native": "The installed app on {{nodeName}} carries {{currentVersion}}; the release contract delivers {{latestVersion}}. Reinstall it from the current release to converge.",
   "system.addon-updated.title": {
     "one": "{{count}} addon updated",
     "other": "{{count}} addons updated"
   },
   "system.addon-updated.body": "{{list}}",
   "system.server-updated.title": "Server updated",
-  "system.server-updated.body": "{{packageName}} on {{nodeId}} is now {{toVersion}} (was {{fromVersion}})",
-  "system.server-updated.body.toOnly": "{{packageName}} on {{nodeId}} is now {{toVersion}}",
-  "system.server-updated.body.plain": "{{packageName}} on {{nodeId}} was updated",
-  "system.node-restarting.title": "Node restarting — {{nodeId}}",
-  "system.node-restarting.body": "{{nodeId}} is restarting and will be back shortly",
-  "system.node-updating.title": "Node updating — {{nodeId}}",
-  "system.node-updating.body": "{{packageName}} on {{nodeId}} is updating {{fromVersion}} → {{toVersion}} and restarts now",
-  "system.node-updating.body.toOnly": "{{packageName}} on {{nodeId}} is updating to {{toVersion}} and restarts now",
-  "system.node-updating.body.plain": "{{packageName}} on {{nodeId}} is updating and restarts now",
+  "system.server-updated.body": "{{packageName}} on {{nodeName}} is now {{toVersion}} (was {{fromVersion}})",
+  "system.server-updated.body.toOnly": "{{packageName}} on {{nodeName}} is now {{toVersion}}",
+  "system.server-updated.body.plain": "{{packageName}} on {{nodeName}} was updated",
+  "system.node-restarting.title": "Node restarting — {{nodeName}}",
+  "system.node-restarting.body": "{{nodeName}} is restarting and will be back shortly",
+  "system.node-updating.title": "Node updating — {{nodeName}}",
+  "system.node-updating.body": "{{packageName}} on {{nodeName}} is updating {{fromVersion}} → {{toVersion}} and restarts now",
+  "system.node-updating.body.toOnly": "{{packageName}} on {{nodeName}} is updating to {{toVersion}} and restarts now",
+  "system.node-updating.body.plain": "{{packageName}} on {{nodeName}} is updating and restarts now",
   "system.export-completed.title": "Export ready",
   "system.export-completed.body": "The footage export is ready",
   "system.export-completed.body.titled": "{{title}} is ready",

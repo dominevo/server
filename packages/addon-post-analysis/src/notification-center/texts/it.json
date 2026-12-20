@@ -192,8 +192,8 @@
     "other": "{{count}} aggiornamenti addon disponibili"
   },
   "system.addon-update-available.title.onNode": {
-    "one": "{{count}} aggiornamento addon disponibile su {{nodeId}}",
-    "other": "{{count}} aggiornamenti addon disponibili su {{nodeId}}"
+    "one": "{{count}} aggiornamento addon disponibile su {{nodeName}}",
+    "other": "{{count}} aggiornamenti addon disponibili su {{nodeName}}"
   },
   "system.addon-update-available.body": "{{list}}",
   "system.server-update-available.title": {
@@ -201,28 +201,28 @@
     "other": "Aggiornamento server disponibile su {{count}} nodi"
   },
   "system.server-update-available.body": "{{packageName}} {{latestVersion}} è disponibile (attuale {{currentVersion}})",
-  "system.server-update-available.body.onNode": "{{packageName}} {{latestVersion}} è disponibile (attuale {{currentVersion}}) sul nodo {{nodeId}}",
+  "system.server-update-available.body.onNode": "{{packageName}} {{latestVersion}} è disponibile (attuale {{currentVersion}}) sul nodo {{nodeName}}",
   "system.server-update-available.body.onNodes": "{{packageName}} {{latestVersion}} è disponibile (attuale {{currentVersion}}) su {{nodes}}",
-  "system.wrapper-update-available.title": "Il contenitore o l'app di {{nodeId}} è indietro",
+  "system.wrapper-update-available.title": "Il contenitore o l'app di {{nodeName}} è indietro",
   "system.wrapper-update-available.body": "Il guscio in cui gira questo nodo porta {{currentVersion}}; il contratto di rilascio consegna {{latestVersion}}. Aggiornare il server tiene il codice aggiornato ma non sostituisce mai il guscio.",
   "system.wrapper-update-available.body.docker": "L'immagine di questo nodo porta il seed {{currentVersion}}; il contratto di rilascio consegna {{latestVersion}}. Un container non può sostituire la propria immagine — ricrealo dall'immagine del contratto: docker compose pull && docker compose up -d",
-  "system.wrapper-update-available.body.electron": "L'app desktop su {{nodeId}} porta {{currentVersion}}; il contratto di rilascio consegna {{latestVersion}}. L'app scarica da sola la nuova build e la installa alla prossima chiusura.",
-  "system.wrapper-update-available.body.native": "L'app installata su {{nodeId}} porta {{currentVersion}}; il contratto di rilascio consegna {{latestVersion}}. Reinstallala dal rilascio corrente per allinearla.",
+  "system.wrapper-update-available.body.electron": "L'app desktop su {{nodeName}} porta {{currentVersion}}; il contratto di rilascio consegna {{latestVersion}}. L'app scarica da sola la nuova build e la installa alla prossima chiusura.",
+  "system.wrapper-update-available.body.native": "L'app installata su {{nodeName}} porta {{currentVersion}}; il contratto di rilascio consegna {{latestVersion}}. Reinstallala dal rilascio corrente per allinearla.",
   "system.addon-updated.title": {
     "one": "{{count}} addon aggiornato",
     "other": "{{count}} addon aggiornati"
   },
   "system.addon-updated.body": "{{list}}",
   "system.server-updated.title": "Server aggiornato",
-  "system.server-updated.body": "{{packageName}} sul nodo {{nodeId}} è ora {{toVersion}} (era {{fromVersion}})",
-  "system.server-updated.body.toOnly": "{{packageName}} sul nodo {{nodeId}} è ora {{toVersion}}",
-  "system.server-updated.body.plain": "{{packageName}} sul nodo {{nodeId}} è stato aggiornato",
-  "system.node-restarting.title": "Nodo in riavvio — {{nodeId}}",
-  "system.node-restarting.body": "{{nodeId}} si sta riavviando e tornerà a breve",
-  "system.node-updating.title": "Nodo in aggiornamento — {{nodeId}}",
-  "system.node-updating.body": "{{packageName}} sul nodo {{nodeId}} si aggiorna da {{fromVersion}} a {{toVersion}} e si riavvia ora",
-  "system.node-updating.body.toOnly": "{{packageName}} sul nodo {{nodeId}} si aggiorna a {{toVersion}} e si riavvia ora",
-  "system.node-updating.body.plain": "{{packageName}} sul nodo {{nodeId}} si sta aggiornando e si riavvia ora",
+  "system.server-updated.body": "{{packageName}} sul nodo {{nodeName}} è ora {{toVersion}} (era {{fromVersion}})",
+  "system.server-updated.body.toOnly": "{{packageName}} sul nodo {{nodeName}} è ora {{toVersion}}",
+  "system.server-updated.body.plain": "{{packageName}} sul nodo {{nodeName}} è stato aggiornato",
+  "system.node-restarting.title": "Nodo in riavvio — {{nodeName}}",
+  "system.node-restarting.body": "{{nodeName}} si sta riavviando e tornerà a breve",
+  "system.node-updating.title": "Nodo in aggiornamento — {{nodeName}}",
+  "system.node-updating.body": "{{packageName}} sul nodo {{nodeName}} si aggiorna da {{fromVersion}} a {{toVersion}} e si riavvia ora",
+  "system.node-updating.body.toOnly": "{{packageName}} sul nodo {{nodeName}} si aggiorna a {{toVersion}} e si riavvia ora",
+  "system.node-updating.body.plain": "{{packageName}} sul nodo {{nodeName}} si sta aggiornando e si riavvia ora",
   "system.export-completed.title": "Export pronto",
   "system.export-completed.body": "L'export del filmato è pronto",
   "system.export-completed.body.titled": "{{title}} è pronto",

@@ -14,6 +14,7 @@ import { NcCalendarEventsStore } from './calendar-events/calendar-events-store.j
 import type { NcDeviceReportProducer } from './device-report/device-report-producer.js'
 import type { NcDeviceReportStore } from './device-report/device-report-store.js'
 import { NcDeviceDirectory } from './device-directory.js'
+import type { NcNodeNames } from './node-names.js'
 import type { NcAddonEventKinds } from './addon-event-kinds-mirror.js'
 import { NcPruneLedger } from './device-prune-ledger.js'
 import { NcDeletedSubjectPruner } from './device-prune-runner.js'
@@ -111,6 +112,7 @@ export interface SystemEventsHost {
   deviceAlertSettings(): NcDeviceAlertSettings
   readonly deviceAlerts: NcDeviceAlerts
   readonly deviceDirectory: NcDeviceDirectory
+  readonly nodeNames: NcNodeNames
   readonly deviceStates: NcDeviceStateCache
   readonly evaluationActive: boolean
   readonly lastSystemLiveness: Map<string, string>
@@ -205,7 +207,14 @@ export function onSystemEvent(host: SystemEventsHost, event: SystemEvent): void 
     return
   }
   const lookup = host.deviceDirectory.lookup()
-  const incoming = incomingFromSystemEvent(event, lookup, host.addonEventKinds.lookup())
+  // D49: the names are mirrored off the event path; this only kicks a throttled refresh.
+  host.nodeNames.refresh()
+  const incoming = incomingFromSystemEvent(
+    event,
+    lookup,
+    host.addonEventKinds.lookup(),
+    (nodeId) => host.nodeNames.name(nodeId),
+  )
   if (incoming === null) {
     // A stream-health flip the gate deliberately refused (a lazy-dial
     // suspend, its resume, a first packet, a released broker). Stated out
