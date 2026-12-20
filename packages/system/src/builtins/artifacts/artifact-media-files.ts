@@ -156,10 +156,14 @@ export class ArtifactMediaFiles {
     } catch (err: unknown) {
       return await fail('ticket-refused', err instanceof Error ? err.message : String(err))
     }
-    await new Promise<void>((done, reject) => {
-      out.once('error', reject)
-      out.end(done)
-    })
+    try {
+      await new Promise<void>((done, reject) => {
+        out.once('error', reject)
+        out.end(done)
+      })
+    } catch (err: unknown) {
+      return await fail('ticket-refused', err instanceof Error ? err.message : String(err))
+    }
     if (mime === null) return await fail('empty')
     const sized = await this.sizeOf(tmpPath, mime, head)
     if (sized === null) return await fail('not-an-image')

@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, type ReadStream } from 'node:fs'
 import { readdir } from 'node:fs/promises'
 import { type Server, createServer } from 'node:http'
 import { join } from 'node:path'
@@ -121,16 +121,19 @@ interface PlaneFixture {
 
 async function startPlane(
   world: World,
-  options: { readonly stallMs?: number } = {},
+  options: {
+    readonly stallMs?: number
+    readonly openFile?: (path: string, range: { readonly start: number; readonly end: number }) => ReadStream
+  } = {},
 ): Promise<PlaneFixture> {
   const { createReadStream } = await import('node:fs')
-  const openFile = vi.fn(createReadStream)
+  const openFile = vi.fn(options.openFile ?? createReadStream)
   const plane = createArtifactPlane({
     service: world.service,
     tickets: new ArtifactUploadTickets(() => world.clock),
     logger: recordingLogger(world.lines),
     openFile,
-    ...options,
+    ...(options.stallMs !== undefined ? { stallMs: options.stallMs } : {}),
   })
   const listen = async (handler: typeof plane.handler): Promise<string> => {
     const server = createServer((req, res) => void handler(req, res))
@@ -224,12 +227,50 @@ describe('minted links', () => {
     expect((await fetch(url, { method: 'HEAD' })).status).toBe(200)
     expect((await fetch(url, { headers: { range: 'bytes=10-19' } })).status).toBe(206)
     expect((await fetch(url)).status).toBe(200)
-    expect((await fetch(url)).status).toBe(200)
     expect((await fetch(url)).status).toBe(404)
     const fresh = await world.service.mintLink({ id: row.id, actor: { userId: 'u1', isAdmin: false } })
     if (fresh === null) throw new Error('mint')
     world.clock += 2 * 60 * 60 * 1000
     expect((await fetch(`${fx.link}/${fresh.ticket}`)).status).toBe(404)
+  })
+
+  it('spends a use on EVERY GET that streams bytes, a Range from the middle too, and none on a HEAD', async () => {
+    const world = await makeWorld()
+    const row = await mediaRow(world, 12, mp4Of(3000))
+    const fx = await startPlane(world)
+    const mint = await world.service.mintLink({
+      id: row.id,
+      actor: { userId: 'u1', isAdmin: false },
+      maxUses: 1,
+    })
+    if (mint === null) throw new Error('mint')
+    const url = `${fx.link}/${mint.ticket}`
+    expect((await fetch(url, { method: 'HEAD' })).status).toBe(200)
+    expect((await fetch(url, { headers: { range: 'bytes=1-' } })).status).toBe(206)
+    expect((await fetch(url, { headers: { range: 'bytes=1-' } })).status).toBe(404)
+    expect((await fetch(url)).status).toBe(404)
+  })
+
+  it('leaves the use unspent when the body cannot be opened', async () => {
+    const world = await makeWorld()
+    const row = await mediaRow(world, 12, mp4Of(3000))
+    const { createReadStream } = await import('node:fs')
+    let failing = true
+    const fx = await startPlane(world, {
+      openFile: (path, range) => (failing ? createReadStream(`${path}.missing`, range) : createReadStream(path, range)),
+    })
+    const mint = await world.service.mintLink({
+      id: row.id,
+      actor: { userId: 'u1', isAdmin: false },
+      maxUses: 1,
+    })
+    if (mint === null) throw new Error('mint')
+    const url = `${fx.link}/${mint.ticket}`
+    expect((await fetch(url)).status).toBe(404)
+    expect((await world.service.listLinksOf(row.id))[0]?.usesLeft).toBe(1)
+    failing = false
+    expect((await fetch(url)).status).toBe(200)
+    expect((await world.service.listLinksOf(row.id))[0]?.usesLeft).toBe(0)
   })
 
   it('stores only the hash of the ticket, and dies with its artifact', async () => {
@@ -264,7 +305,12 @@ describe('minted links', () => {
   })
 })
 
-function providerOf(world: World, peerBytes: AddonPeerBytes | undefined, origin: string | null) {
+function providerOf(
+  world: World,
+  peerBytes: AddonPeerBytes | undefined,
+  origin: string | null,
+  isDeviceDeleted?: (deviceId: number) => Promise<boolean>,
+) {
   return createArtifactsProvider({
     service: world.service,
     tickets: new ArtifactUploadTickets(() => world.clock),
@@ -272,6 +318,7 @@ function providerOf(world: World, peerBytes: AddonPeerBytes | undefined, origin:
     peerBytes,
     media: world.media,
     publicOrigin: async () => origin,
+    ...(isDeviceDeleted !== undefined ? { isDeviceDeleted } : {}),
   })
 }
 
@@ -391,5 +438,48 @@ describe('device removal', () => {
     expect(existsSync(join(world.mediaRoot, '6', 'store', kept.id))).toBe(true)
     expect(await world.service.listLinksOf(kept.id)).toHaveLength(1)
     expect(await hook.onDeviceRemoved({ deviceId: 5, deletedAt: 1, providerAddonId: 'x' })).toEqual({ counts: {} })
+  })
+})
+
+describe('late writes', () => {
+  it('refuses an import for a device that was deleted, and creates no directory for it', async () => {
+    const world = await makeWorld()
+    const clip = mp4Of(4000)
+    const open = vi.fn(async () => ({
+      kind: 'body' as const,
+      body: {
+        status: 200,
+        contentType: 'video/mp4',
+        declaredBytes: clip.length,
+        stream: Readable.from([clip]),
+        writeToFile: async () => ({ kind: 'written' as const, bytes: 0 }),
+        cancel: () => undefined,
+      },
+    }))
+    const provider = providerOf(world, peerBytesWith(open), null, async (deviceId) => deviceId === 13)
+    const input = { owner, read: { kind: 'signed-in' as const }, createdBy: 'system', ticket, placement: 'media' as const }
+    expect(await provider.importTicket({ ...input, deviceId: 13, mime: 'video/mp4' })).toEqual({
+      ok: false,
+      reason: 'device-removed',
+    })
+    expect(open).not.toHaveBeenCalled()
+    expect(existsSync(join(world.mediaRoot, '13'))).toBe(false)
+  })
+
+  it('leaves no temp file when adopting the body into place fails', async () => {
+    const world = await makeWorld()
+    const received = await world.media.receive(12, Readable.from([mp4Of(2000)]), 'video/mp4')
+    if (!received.ok) throw new Error('receive')
+    vi.spyOn(world.media, 'adopt').mockRejectedValueOnce(new Error('rename failed'))
+    await expect(
+      world.service.storeMedia({
+        owner,
+        read: { kind: 'signed-in' },
+        actor: { userId: 'u1', isAdmin: false },
+        deviceId: 12,
+        body: received.body,
+      }),
+    ).rejects.toThrow('rename failed')
+    expect(await readdir(join(world.mediaRoot, '12', 'store'))).toEqual([])
   })
 })

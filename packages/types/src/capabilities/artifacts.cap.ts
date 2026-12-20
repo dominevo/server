@@ -162,8 +162,9 @@ export const artifactsCapability = {
     /**
      * Mint a link a third party can fetch with no session: `<publicEndpoint>/addon/artifacts/t/<ticket>`.
      * The ticket is 128 random bits shown once; only its SHA-256 is kept. It lives at most 24 h,
-     * serves at most 20 reads (a read is a GET that starts the body; a `Range` continuation and a
-     * HEAD are free) and dies with its artifact. `w` on the link is the same `?w=` width a reader
+     * serves at most 20 reads (a read is EVERY GET that streams body bytes, a `Range` too; a HEAD is
+     * free) and dies with its artifact. A player that seeks issues several GETs: mint with `maxUses`
+     * above 1 for one (a still or a download needs 1-2; a clip a player scrubs, 5-10). `w` on the link is the same `?w=` width a reader
      * may append. Only the artifact's creator or an administrator mints; the answer for a stranger
      * and an unknown id is the same `unknown`.
      */

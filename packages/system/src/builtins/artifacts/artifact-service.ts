@@ -255,7 +255,12 @@ export class ArtifactService {
         createdBy: input.actor.userId,
         createdAt: this.deps.now(),
       }
-      await media.adopt(input.body, input.deviceId, id)
+      try {
+        await media.adopt(input.body, input.deviceId, id)
+      } catch (err: unknown) {
+        await media.discard(input.body)
+        throw err
+      }
       try {
         await this.deps.rows.put({ id, data: row })
       } catch (err: unknown) {
@@ -344,6 +349,12 @@ export class ArtifactService {
         where: { placement: 'media', deviceId },
         limit: 1000,
       })
+      if (page.records.length >= 1000) {
+        this.deps.logger.warn('device artifacts: removal page full, a later removal finishes the rest', {
+          tags: { deviceId },
+          meta: { limit: 1000 },
+        })
+      }
       for (const record of page.records) await this.remove(record.id)
       const bodies = this.deps.media === undefined ? 0 : await this.deps.media.removeDevice(deviceId)
       if (page.records.length > 0 || bodies > 0) {
@@ -359,6 +370,11 @@ export class ArtifactService {
   /** The devices that hold `media` artifacts, with how many each. */
   async listDeviceHoldings(): Promise<ReadonlyMap<number, number>> {
     const page = await this.deps.rows.query({ where: { placement: 'media' }, limit: 1000 })
+    if (page.records.length >= 1000) {
+      this.deps.logger.warn('device artifacts: holdings listing hit its page limit, counts are partial', {
+        meta: { limit: 1000 },
+      })
+    }
     const held = new Map<number, number>()
     for (const record of page.records) {
       const deviceId = record.data.deviceId
@@ -453,6 +469,11 @@ export class ArtifactService {
         where: { state: 'staged', createdAt: { lt: cutoff } },
         limit: 200,
       })
+      if (page.records.length >= 200) {
+        this.deps.logger.warn('staged artifacts: sweep page full, the next sweep takes the rest', {
+          meta: { limit: 200 },
+        })
+      }
       for (const record of page.records) await this.remove(record.id)
       if (page.records.length > 0) {
         this.deps.logger.info('staged artifacts swept', { meta: { count: page.records.length } })
@@ -466,6 +487,11 @@ export class ArtifactService {
     await this.deps.rows.delete(id)
     this.cache.delete(id)
     const links = await this.deps.links.query({ where: { artifactId: id }, limit: 200 })
+    if (links.records.length >= 200) {
+      this.deps.logger.warn('artifact links: removal page full, older links expire by their ttl', {
+        meta: { id, limit: 200 },
+      })
+    }
     if (links.records.length > 0) {
       await this.deps.links.deleteMany(links.records.map((link) => link.id))
     }

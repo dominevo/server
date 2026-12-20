@@ -173,6 +173,7 @@ export const ArtifactRefusalSchema = z.enum([
   'ticket-refused',
   'mime-mismatch',
   'device-required',
+  'device-removed',
   'media-unavailable',
 ])
 export type ArtifactRefusal = z.infer<typeof ArtifactRefusalSchema>

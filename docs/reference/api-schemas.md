@@ -3784,7 +3784,7 @@ Enum: `"replace" \| "add"`
 
 ### `GroupImageRefusalSchema`
 
-Enum: `"too-large" \| "empty" \| "not-an-image" \| "unsupported-format" \| "too-many-for-owner" \| "unknown-source" \| "not-yours" \| "bad-crop" \| "result-too-large" \| "url-not-https" \| "url-invalid" \| "url-refused-target" \| "url-too-many-redirects" \| "url-unreachable" \| "url-not-an-image" \| "ticket-refused" \| "mime-mismatch" \| "device-required" \| "media-unavailable" \| "user-required" \| "no-image" \| "not-this-groups" \| "derived-not-original"`
+Enum: `"too-large" \| "empty" \| "not-an-image" \| "unsupported-format" \| "too-many-for-owner" \| "unknown-source" \| "not-yours" \| "bad-crop" \| "result-too-large" \| "url-not-https" \| "url-invalid" \| "url-refused-target" \| "url-too-many-redirects" \| "url-unreachable" \| "url-not-an-image" \| "ticket-refused" \| "mime-mismatch" \| "device-required" \| "device-removed" \| "media-unavailable" \| "user-required" \| "no-image" \| "not-this-groups" \| "derived-not-original"`
 
 ### `GroupImageSetResultSchema`
 

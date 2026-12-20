@@ -34,6 +34,35 @@ function stuckSink(): Writable {
 }
 
 describe('pumpBody', () => {
+  it('cuts the socket when the file stream fails after the headers went out', async () => {
+    const lines: Line[] = []
+    const sink = new Writable({ write: (_chunk, _enc, done) => done() })
+    const destroy = vi.spyOn(sink, 'destroy')
+    const failing = new Readable({
+      read() {
+        this.push(Buffer.alloc(1024, 1))
+        this.destroy(new Error('EIO'))
+      },
+    })
+    const outcome = await pumpBody({
+      stream: failing,
+      res: sink,
+      stallMs: 5_000,
+      now: () => Date.now(),
+      logger: loggerInto(lines),
+      label: 'artifact',
+      deviceId: 12,
+      declaredBytes: 4096,
+      source: 'file',
+    })
+    expect(outcome).toBe('cut')
+    expect(destroy).toHaveBeenCalled()
+    const cut = lines.filter((line) => line.message === 'peer-bytes: body cut before it was complete')
+    expect(cut.map((line) => line.meta?.['branch'])).toEqual(['stream-error'])
+    expect(cut[0]?.meta?.['error']).toBe('EIO')
+    expect(JSON.stringify(cut[0]?.tags)).toBe('{"deviceId":12}')
+  })
+
   it('cuts a reader that never drains, and says so with the device tag', async () => {
     const lines: Line[] = []
     const sink = stuckSink()

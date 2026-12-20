@@ -64,7 +64,7 @@ interface Delivery {
   readonly cacheControl: string
   /** The etag, or null when the reply must never be revalidated (a link spends uses). */
   readonly etag: string | null
-  /** Called once when a GET starts the body; false = refuse (the link was spent meanwhile). */
+  /** Called once per GET that streams body bytes (Range or not); false = refuse (the link is spent). */
   readonly begin?: () => Promise<boolean>
 }
 
@@ -219,9 +219,9 @@ export function createArtifactPlane(deps: ArtifactPlaneDeps): ArtifactPlane {
       'x-content-type-options': 'nosniff',
       'accept-ranges': 'bytes',
     }
-    const startsBody = (range: ByteRange | null): boolean => !head && (range === null || range.start === 0)
-    const refuseSpent = async (range: ByteRange | null): Promise<boolean> => {
-      if (delivery.begin === undefined || !startsBody(range)) return false
+    // Every GET that streams body bytes spends one use, a Range or not; a HEAD never does.
+    const refuseSpent = async (): Promise<boolean> => {
+      if (delivery.begin === undefined || head) return false
       return !(await delivery.begin())
     }
 
@@ -252,7 +252,7 @@ export function createArtifactPlane(deps: ArtifactPlaneDeps): ArtifactPlane {
         res.end()
         return
       }
-      if (await refuseSpent(range)) return unknown(req, res, 'link-spent', id)
+      if (await refuseSpent()) return unknown(req, res, 'link-spent', id)
       const headers = { ...base, 'content-type': mime }
       if (range === null) {
         res.writeHead(200, { ...headers, 'content-length': String(bytes.length) })
@@ -301,7 +301,6 @@ export function createArtifactPlane(deps: ArtifactPlaneDeps): ArtifactPlane {
       deps.logger.info('artifact served', { ...logTags(req, row), meta: { id, head: true, bytes: length } })
       return
     }
-    if (await refuseSpent(range)) return unknown(req, res, 'link-spent', id)
     const path = await deps.service.mediaPath(row)
     let stream: ReadStream
     try {
@@ -314,6 +313,11 @@ export function createArtifactPlane(deps: ArtifactPlaneDeps): ArtifactPlane {
         meta: { id, error: err instanceof Error ? err.message : String(err) },
       })
       return unknown(req, res, 'bytes-gone', id)
+    }
+    // The use is spent only once the file has opened: a body that cannot be read costs nothing.
+    if (await refuseSpent()) {
+      stream.destroy()
+      return unknown(req, res, 'link-spent', id)
     }
     res.writeHead(status, headers)
     await pumpBody({

@@ -66,6 +66,10 @@ export async function pumpBody(args: PumpBodyArgs): Promise<PumpOutcome> {
   stream.once('end', () => {
     streamEnded = true
   })
+  const failure: { error: Error | null } = { error: null }
+  stream.once('error', (err: Error) => {
+    failure.error = err
+  })
   await Promise.race([
     once(stream, 'end'),
     new Promise<void>((resolve) => {
@@ -83,6 +87,23 @@ export async function pumpBody(args: PumpBodyArgs): Promise<PumpOutcome> {
     return 'sent'
   }
   stream.destroy()
+  if (failure.error !== null) {
+    // The headers are out with a Content-Length that will never be met: cut the socket, or the
+    // client waits for bytes that cannot come.
+    res.destroy()
+    logger.warn('peer-bytes: body cut before it was complete', {
+      ...deviceTags,
+      meta: {
+        label,
+        branch: 'stream-error',
+        sent,
+        of: args.declaredBytes,
+        source,
+        error: failure.error.message,
+      },
+    })
+    return 'cut'
+  }
   logger.warn('peer-bytes: body cut before it was complete', {
     ...deviceTags,
     meta: { label, branch: 'peer-gone', sent, of: args.declaredBytes, source },

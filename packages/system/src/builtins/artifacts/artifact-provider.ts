@@ -36,6 +36,11 @@ export interface ArtifactProviderDeps {
    * none. A minted link is built on it and on nothing else, never on loopback.
    */
   readonly publicOrigin?: () => Promise<string | null>
+  /**
+   * Whether device-manager holds a tombstone for the device (D865). A failed read answers false and
+   * is logged by the reader: the import then proceeds, and the removal hook sweeps it later.
+   */
+  readonly isDeviceDeleted?: (deviceId: number) => Promise<boolean>
 }
 
 const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]', '::1', '0.0.0.0'])
@@ -110,6 +115,10 @@ export function createArtifactsProvider(deps: ArtifactProviderDeps): IArtifactsP
     const { deviceId } = input
     if (deviceId === undefined) return { ok: false, reason: 'device-required' }
     const tags = { tags: { deviceId } }
+    if (deps.isDeviceDeleted !== undefined && (await deps.isDeviceDeleted(deviceId))) {
+      deps.logger.info('artifact media import refused: device was deleted', { ...tags })
+      return { ok: false, reason: 'device-removed' }
+    }
     if (deps.media === undefined || deps.peerBytes === undefined) {
       return { ok: false, reason: 'media-unavailable' }
     }

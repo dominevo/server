@@ -96,6 +96,18 @@ export class ArtifactsAddon extends BaseAddon<Record<string, unknown>> {
       media,
       publicOrigin: async () =>
         (await api.localNetwork.getAddresses.query()).roles.publicEndpoint.resolved,
+      isDeviceDeleted: async (deviceId) => {
+        try {
+          const gone = await api.deviceManager.listDeletedSince.query({ sinceMs: 0 })
+          return gone.some((tombstone) => tombstone.deviceId === deviceId)
+        } catch (err: unknown) {
+          logger.warn('artifact media import: tombstones unreadable, the import proceeds', {
+            tags: { deviceId },
+            meta: { error: err instanceof Error ? err.message : String(err) },
+          })
+          return false
+        }
+      },
     })
     logger.info('artifacts started')
     return {
