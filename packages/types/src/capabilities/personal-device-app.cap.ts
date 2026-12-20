@@ -3,6 +3,7 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import { DOORBELL_CALL_RING_MS } from './doorbell-call.cap.js'
 import { NotificationFaceSchema, NotificationSchema } from './notification-output.cap.js'
 import { MuteInputSchema } from '../notification/mute.js'
+import { GeoAddressSchema } from './geocoder.cap.js'
 import {
   NC_TEST_MEDIA_KINDS_MAX,
   NcTestMediaKindSchema,
@@ -601,6 +602,71 @@ export const PERSONAL_DEVICE_ERROR_CODES = [
 ] as const
 export type PersonalDeviceErrorCode = (typeof PERSONAL_DEVICE_ERROR_CODES)[number]
 
+/** The longest window `listStays` reads: the raw tier of the position history keeps 7 days at least. */
+export const PERSONAL_DEVICE_STAYS_MAX_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
+
+/** How the address of a stay was answered: the geocoder's four states, kept apart (D393). */
+export const PERSONAL_DEVICE_STAY_ADDRESS_STATES = ['found', 'none', 'off', 'failed'] as const
+export const PersonalDeviceStayAddressStateSchema = z.enum(PERSONAL_DEVICE_STAY_ADDRESS_STATES)
+export type PersonalDeviceStayAddressState = z.infer<typeof PersonalDeviceStayAddressStateSchema>
+
+/**
+ * A time the device stayed in one place, computed from its position history: consecutive fixes
+ * within max(75 m, the fix accuracy) of the running centre, held at least five minutes.
+ */
+export const StaySchema = z.object({
+  /** Ms epoch of the first fix of the stay; the window start when the stay began before it. */
+  startMs: z.number(),
+  /** Ms epoch the device left; `null` = it is still there (the stay runs to now). */
+  endMs: z.number().nullable(),
+  /** The centre of the stay, WGS84 decimal degrees. */
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  fixCount: z.number().int().positive(),
+  /** The places whose circle contains the centre. */
+  placeIds: z.array(z.string()),
+  /** The address of the centre; present only when `addressState` is `found`. */
+  address: GeoAddressSchema.optional(),
+  addressState: PersonalDeviceStayAddressStateSchema,
+  /** The stay began before `sinceMs` and was clipped to it. */
+  startsBeforeWindow: z.boolean(),
+})
+export type Stay = z.infer<typeof StaySchema>
+
+export const PersonalDeviceListStaysInputSchema = z
+  .object({
+    deviceId: z.number().int().positive(),
+    sinceMs: z.number(),
+    untilMs: z.number(),
+    /** The language the addresses are written in (`en`, `it`). */
+    locale: z.string().min(2).max(16).default('en'),
+  })
+  .refine((input) => input.untilMs > input.sinceMs, {
+    message: 'untilMs must be after sinceMs',
+    path: ['untilMs'],
+  })
+  .refine((input) => input.untilMs - input.sinceMs <= PERSONAL_DEVICE_STAYS_MAX_WINDOW_MS, {
+    message: 'the window is at most 7 days',
+    path: ['untilMs'],
+  })
+export type PersonalDeviceListStaysInput = z.infer<typeof PersonalDeviceListStaysInputSchema>
+
+/**
+ * Where the device is, against its stays: `at-stay` (the current fix is inside the last stay),
+ * `moving` (it is outside it: `fromStay` is the last stay it left, `sinceMs` when it left, both
+ * `null` when it has none in the last 24 h) or `unknown` (no fix in the history).
+ */
+export const PersonalDeviceMovementSchema = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('at-stay'), stay: StaySchema }),
+  z.object({
+    state: z.literal('moving'),
+    fromStay: StaySchema.nullable(),
+    sinceMs: z.number().nullable(),
+  }),
+  z.object({ state: z.literal('unknown') }),
+])
+export type PersonalDeviceMovement = z.infer<typeof PersonalDeviceMovementSchema>
+
 export const personalDeviceAppCapability = {
   name: 'personal-device-app',
   scope: 'system',
@@ -769,6 +835,25 @@ export const personalDeviceAppCapability = {
         caller: 'required',
       },
     ),
+    /**
+     * The stays of the device in a window (at most 7 days), oldest first, with an address from the
+     * `geocoder` and the places they fall in. The device's owner or an admin.
+     */
+    listStays: method(PersonalDeviceListStaysInputSchema, z.array(StaySchema), {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'query',
+      caller: 'required',
+      timeoutMs: 60_000,
+    }),
+    /** Whether the device is at its last stay or moving on from it ("Moving, from X, N min ago"). */
+    getMovement: method(PersonalDeviceRefSchema, PersonalDeviceMovementSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'query',
+      caller: 'required',
+      timeoutMs: 60_000,
+    }),
     /** Remove the device. Its owner or an admin. */
     unregister: method(PersonalDeviceRefSchema, z.object({ removed: z.boolean() }), {
       role: 'baseline',

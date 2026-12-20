@@ -13034,6 +13034,24 @@ export function createCapRouter_personalDeviceApp(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.cancelWatchPairing(methodInput as any)
       }),
+    listStays: protectedProcedure
+      .input(personalDeviceAppCapability.methods.listStays.input.loose())
+      .output(personalDeviceAppCapability.methods.listStays.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('personal-device-app', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listStays(methodInput as any)
+      }),
+    getMovement: protectedProcedure
+      .input(personalDeviceAppCapability.methods.getMovement.input.loose())
+      .output(personalDeviceAppCapability.methods.getMovement.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('personal-device-app', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getMovement(methodInput as any)
+      }),
     unregister: protectedProcedure
       .input(personalDeviceAppCapability.methods.unregister.input.loose())
       .output(personalDeviceAppCapability.methods.unregister.output)

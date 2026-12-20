@@ -245,7 +245,7 @@ Singleton or collection providers, addressed without a device.
 | `oauth-integration` | 1 | — | — | — | ✓ | `export-alexa` `export-google` `homeassistant-export` |
 | `osd-manager` | 15 | — | — | — | — | `osd-manager` |
 | `permissions` | 3 | — | — | — | — | `local-auth` |
-| `personal-device-app` | 16 | — | — | — | — | `provider-personal-devices` |
+| `personal-device-app` | 18 | — | — | — | — | `provider-personal-devices` |
 | `personal-device-self` | 6 | — | — | — | — | `provider-personal-devices` |
 | `pickable-entities` | 1 | — | — | — | — | `core-blocks` |
 | `pipeline-executor` | 31 | — | — | — | — | `detection-pipeline` |

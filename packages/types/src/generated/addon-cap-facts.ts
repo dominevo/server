@@ -5,7 +5,7 @@
  * `ALL_CAPABILITY_DEFINITIONS` (the whole Zod schema graph, ~+100 MB heap per
  * runner). See docs/decisions/adr-0028.md.
  *
- * Coverage: 1 advance-derived caps, 92 caps with 532 state leaves, 21 caps with a declared method timeout.
+ * Coverage: 1 advance-derived caps, 92 caps with 532 state leaves, 22 caps with a declared method timeout.
  */
 
 /** A bindable scalar in a capability's runtime state. */
@@ -499,6 +499,7 @@ export const CAP_METHOD_TIMEOUTS_MS: Readonly<
   "map-provider": { "renderStaticMap": 30000 },
   "model-convert": { "convert": 600000 },
   "notification-groups": { "importImageUrl": 30000, "setImage": 30000, "setImageCrop": 30000 },
+  "personal-device-app": { "getMovement": 60000, "listStays": 60000 },
   "pipeline-analytics": { "addRetrainFrameFromRecording": 60000, "offerRetrainArchive": 120000, "proposeRetrainAnnotationsWithLlm": 180000, "resolveRetrainTrainingCorpus": 60000, "writeRetrainArchive": 3600000 },
   "server-management": { "applyServerUpdate": 960000 },
   "terminal-session": { "pullOutput": 15000 },

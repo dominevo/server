@@ -144,6 +144,7 @@ export const CAP_INPUT_DEFAULTS: Readonly<
     "upsertTemplate": {"template":{"__nested__":{"text":""}}},
   },
   "personal-device-app": {
+    "listStays": {"locale":"en"},
     "sendTestPush": {"notification":{"__nested__":{"format":"text","priority":3}}},
   },
   "pipeline-analytics": {

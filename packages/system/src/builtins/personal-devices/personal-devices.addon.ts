@@ -58,6 +58,7 @@ import { createIntercomAppSource } from './app-source.js'
 import { buildDoorbellCallProvider } from './call/doorbell-call-provider.js'
 import { type CallPhone, DoorbellCallService } from './call/doorbell-call-service.js'
 import { DoorbellCallSettingsStore } from './call/doorbell-call-settings.js'
+import { STAY_HISTORY_MAX_POINTS, StayService, type CoordinateRead } from './stays/stay-service.js'
 import { PhoneMuteService } from './notify/phone-mute-service.js'
 import { PhoneMuteStore } from './notify/phone-mutes.js'
 import { readDoorbellCallTexts } from './call/doorbell-call-texts.js'
@@ -249,6 +250,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       this.pairings,
       walkie.removal,
     )
+    const stays = this.buildStays()
     const app: IPersonalDeviceAppProvider = {
       register: (input) => service.register(input),
       listMine: (input) => service.listMine(input),
@@ -265,6 +267,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       sendSelfTestPush: (input) => push.sendSelfTest(input),
       sendSelfTestCall: (input) => selfTestCall.send(input),
       listMyGroups: (input) => muteService.listMyGroups(input),
+      listStays: (input) => stays.listStays(input),
+      getMovement: (input) => stays.getMovement(input),
       setGroupMute: (input) => muteService.setGroupMute(input),
     }
     const self: IPersonalDeviceSelfProvider = {
@@ -875,6 +879,45 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       },
       // The media of a test push is the notification centre's to make: links only (D613).
       testMedia: (input) => this.ctx.api.notificationRules.produceTestMedia.mutate(input),
+    })
+  }
+
+  /** Stays: the trail from the device history, the address from `geocoder`, the places from `places`. */
+  private buildStays(): StayService {
+    const api = this.ctx.api
+    return new StayService({
+      logger: this.ctx.logger,
+      now: () => Date.now(),
+      ownerOf: async (deviceId) =>
+        (await api.deviceManager.getDevice.query({ deviceId }))?.ownerUserId ?? null,
+      readCoordinate: async (deviceId, key, fromMs, toMs): Promise<CoordinateRead> => {
+        const result = await api.deviceHistory.query.query({
+          deviceId,
+          key,
+          from: fromMs,
+          to: toMs,
+          resolution: 'raw',
+          maxPoints: STAY_HISTORY_MAX_POINTS,
+        })
+        const series = result.series[0]
+        const held = series?.before?.value ?? null
+        const points = (series?.points ?? []).flatMap((point) =>
+          point.last === null ? [] : [{ atMs: point.t, value: point.last }],
+        )
+        return { held, points, truncated: result.truncated }
+      },
+      places: () => api.places.list.query({}),
+      reverse: async (deviceId, latitude, longitude, locale) => {
+        try {
+          return await api.geocoder.reverse.query({ latitude, longitude, locale, deviceId })
+        } catch (err: unknown) {
+          this.ctx.logger.warn('personal device stay address: the geocoder did not answer', {
+            tags: { deviceId },
+            meta: { error: err instanceof Error ? err.message : String(err) },
+          })
+          return { state: 'failed' }
+        }
+      },
     })
   }
 

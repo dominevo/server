@@ -3002,6 +3002,12 @@ export const usePersonalDeviceAppCreateWatchPairing: typeof trpc.personalDeviceA
 /** Generated alias around `trpc.personalDeviceApp.cancelWatchPairing.useMutation`. */
 export const usePersonalDeviceAppCancelWatchPairing: typeof trpc.personalDeviceApp.cancelWatchPairing.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.cancelWatchPairing.useMutation)
 
+/** Generated alias around `trpc.personalDeviceApp.listStays.useQuery`. */
+export const usePersonalDeviceAppListStays: typeof trpc.personalDeviceApp.listStays.useQuery = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.listStays.useQuery)
+
+/** Generated alias around `trpc.personalDeviceApp.getMovement.useQuery`. */
+export const usePersonalDeviceAppGetMovement: typeof trpc.personalDeviceApp.getMovement.useQuery = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.getMovement.useQuery)
+
 /** Generated alias around `trpc.personalDeviceApp.unregister.useMutation`. */
 export const usePersonalDeviceAppUnregister: typeof trpc.personalDeviceApp.unregister.useMutation = /*#__PURE__*/ alias(() => trpc.personalDeviceApp.unregister.useMutation)
 
