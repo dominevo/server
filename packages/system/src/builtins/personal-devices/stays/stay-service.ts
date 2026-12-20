@@ -164,16 +164,20 @@ export class StayService {
     const places = await this.ports.places()
     const decorated: Stay[] = []
     let timer: ReturnType<typeof setTimeout> | undefined
+    let over = false
     const expired = new Promise<'expired'>((resolve) => {
-      timer = setTimeout(() => resolve('expired'), this.addressDeadlineMs)
+      timer = setTimeout(() => {
+        over = true
+        resolve('expired')
+      }, this.addressDeadlineMs)
     })
     let pending = 0
     try {
       for (const stay of stays) {
-        const reply = await Promise.race([
-          this.ports.reverse(deviceId, stay.lat, stay.lon, locale),
-          expired,
-        ])
+        // Past the deadline no lookup is issued: a flood would trip the geocoder's busy cap.
+        const reply = over
+          ? 'expired'
+          : await Promise.race([this.ports.reverse(deviceId, stay.lat, stay.lon, locale), expired])
         if (reply === 'expired') {
           pending += 1
           decorated.push({

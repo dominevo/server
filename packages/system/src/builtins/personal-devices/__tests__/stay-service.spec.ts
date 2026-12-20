@@ -208,6 +208,25 @@ describe('StayService address deadline', () => {
     }
   })
 
+  it('issues no lookup for a stay reached after the deadline', async () => {
+    const trail: Trail[] = [0, 1, 2, 3, 4].map((i) => ({
+      at: NOW - (12 - 2 * i) * HOUR,
+      lat: HOME.lat + i * 0.05,
+      lon: HOME.lon,
+    }))
+    const { service, reverseCalls } = harness(trail, { deadlineMs: 40, reverseDelayMs: 120 })
+    const { stays } = await service.listStays({
+      deviceId: 7,
+      sinceMs: NOW - 13 * HOUR,
+      untilMs: NOW,
+      locale: 'en',
+      caller: owner,
+    })
+    expect(stays).toHaveLength(5)
+    expect(stays.every((stay) => stay.addressState === 'pending')).toBe(true)
+    expect(reverseCalls).toHaveLength(1)
+  })
+
   it('a stay answered before the deadline keeps its address', async () => {
     const { service } = harness(DAY_TRAIL, { deadlineMs: 200, reverseDelayMs: 0 })
     const { stays } = await service.listStays({
