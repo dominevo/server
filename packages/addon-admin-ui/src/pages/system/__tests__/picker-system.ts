@@ -9,7 +9,6 @@
  */
 import type { System } from '@dominevo/sdk'
 import { fakePickableEntities } from '../../../test-setup/pickable-entities-fake'
-import { fakePickableEntities } from '../../../test-setup/pickable-entities-fake'
 
 export function pickerSystem(): System {
   // Documented type boundary: a spec fake carrying only the one tRPC read the
