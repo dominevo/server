@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.90] - 2026-12-20
+
 ### Changed
 
 - Generated system hooks include the calendarsEdit capability
