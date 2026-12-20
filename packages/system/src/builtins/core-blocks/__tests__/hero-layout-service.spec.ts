@@ -454,3 +454,85 @@ describe('hero-layout tiles (planning#1282)', () => {
     )
   })
 })
+
+describe('hero Where row: the bounded movement read (planning#1383)', () => {
+  const MOVING = {
+    state: 'moving' as const,
+    fromStay: null,
+    sinceMs: 1_700_000_000_000 - 12 * 60_000,
+  }
+  const personal: Partial<HeroLayoutReader> = {
+    device: async () => ({
+      type: DeviceType.PersonalDevice,
+      role: DeviceRole.PersonalPhone,
+      name: 'Phone',
+      online: true,
+      features: [],
+    }),
+    caps: async () => ['location'],
+    slice: async () => ({ latitude: 45, longitude: 9, lastChangedAt: 1 }),
+  }
+  const whereOf = (model: { rows?: readonly { id: string }[] } | null): boolean =>
+    JSON.stringify(model).includes('"where"')
+
+  it('answers: the hero carries the Where row', async () => {
+    const movement = vi.fn(async () => MOVING)
+    const model = await service({ ...personal, movement }).getHeroModel({ deviceId: 5 })
+    expect(movement).toHaveBeenCalledWith(5, 'en')
+    expect(whereOf(model)).toBe(true)
+  })
+
+  it('never answers: after 3000 ms the hero is served without the row, with a tagged warning', async () => {
+    vi.useFakeTimers()
+    try {
+      const logs: Logged[] = []
+      const movement = vi.fn(() => new Promise<never>(() => undefined))
+      const pending = service({ ...personal, movement }, logs).getHeroModel({ deviceId: 5 })
+      await vi.advanceTimersByTimeAsync(3000)
+      const model = await pending
+      expect(model).not.toBeNull()
+      expect(whereOf(model)).toBe(false)
+      expect(logs.some((l) => JSON.stringify(l.tags) === '{"deviceId":5}')).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('throws: the hero is served without the row, with a tagged warning', async () => {
+    const logs: Logged[] = []
+    const movement = vi.fn(async () => Promise.reject(new Error('geocoder down')))
+    const model = await service({ ...personal, movement }, logs).getHeroModel({ deviceId: 5 })
+    expect(model).not.toBeNull()
+    expect(whereOf(model)).toBe(false)
+    expect(logs.some((l) => JSON.stringify(l.tags) === '{"deviceId":5}')).toBe(true)
+  })
+
+  it('a camera, and a personal device with no location binding, ask nothing', async () => {
+    const movement = vi.fn(async () => MOVING)
+    // A non-personal device that happens to bind `location` is not asked either.
+    await service({
+      ...personal,
+      device: async () => ({
+        type: DeviceType.Camera,
+        role: 'camera',
+        name: 'Cam',
+        online: true,
+        features: [],
+      }),
+      movement,
+    }).getHeroModel({ deviceId: 5 })
+    await service({ ...personal, caps: async () => ['battery'], movement }).getHeroModel({
+      deviceId: 5,
+    })
+    expect(movement).not.toHaveBeenCalled()
+  })
+
+  it('a tile or a row (no locale) asks nothing; the detail asks in the caller locale', async () => {
+    const movement = vi.fn(async () => MOVING)
+    const svc = service({ ...personal, movement })
+    await svc.getRowModels({ deviceIds: [5] })
+    expect(movement).not.toHaveBeenCalled()
+    await svc.getDetail({ deviceId: 5, locale: 'it' })
+    expect(movement).toHaveBeenCalledWith(5, 'it')
+  })
+})

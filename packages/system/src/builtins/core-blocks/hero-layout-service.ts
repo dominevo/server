@@ -139,6 +139,8 @@ export class HeroLayoutService implements IHeroLayoutProvider {
   })
 
   readonly getHeroModel: IHeroLayoutProvider['getHeroModel'] = async ({ deviceId, canActuate }) => {
+    // `getHeroModel` takes no locale, so its Where row is read in English; the UI reads the hero
+    // through `getDeviceDetail`, which carries the caller's locale.
     const draft = await this.draftOf(deviceId, canActuate, 'en')
     return draft === null ? null : resolveHeroModel(draft, this.deps.lookups)
   }
@@ -180,10 +182,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
           } catch (error) {
             logger.warn('hero model: a cap slice could not be read; drawn as not answered', {
               tags: { deviceId },
-              meta: {
-                cap,
-                error: error instanceof Error ? error.message : String(error),
-              },
+              meta: { cap, error: error instanceof Error ? error.message : String(error) },
             })
           }
         }),
@@ -223,11 +222,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       powerSupplySettable,
       ...(movement === undefined ? {} : { movement }),
     })
-    return {
-      draft,
-      changedAt: latestChange(slices),
-      talk: hasIntercomBinding(bound),
-    }
+    return { draft, changedAt: latestChange(slices), talk: hasIntercomBinding(bound) }
   }
 
   /** The whole hero of one device in the caller's language; `null` = unknown or unreadable (logged). */
@@ -253,9 +248,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     } catch (error) {
       this.deps.logger.warn('device detail: the device could not be read; its detail is absent', {
         tags: { deviceId },
-        meta: {
-          error: error instanceof Error ? error.message : String(error),
-        },
+        meta: { error: error instanceof Error ? error.message : String(error) },
       })
       return null
     }
@@ -308,9 +301,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     } catch (error) {
       this.deps.logger.warn('device tile: the device could not be read; its tile is absent', {
         tags: { deviceId: item.deviceId },
-        meta: {
-          error: error instanceof Error ? error.message : String(error),
-        },
+        meta: { error: error instanceof Error ? error.message : String(error) },
       })
       return null
     }
@@ -333,9 +324,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     } catch (error) {
       this.deps.logger.warn('device tile: the device could not be read for an action', {
         tags: { deviceId },
-        meta: {
-          error: error instanceof Error ? error.message : String(error),
-        },
+        meta: { error: error instanceof Error ? error.message : String(error) },
       })
       return { status: 'refused', reason: 'unavailable' }
     }
@@ -376,9 +365,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     } catch (error) {
       this.deps.logger.warn('device detail: the device could not be read for a control', {
         tags: { deviceId },
-        meta: {
-          error: error instanceof Error ? error.message : String(error),
-        },
+        meta: { error: error instanceof Error ? error.message : String(error) },
       })
       return { status: 'refused', reason: 'unavailable' }
     }
@@ -428,9 +415,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     } catch (error) {
       this.deps.logger.warn('hero row: the device could not be read; its row is absent', {
         tags: { deviceId },
-        meta: {
-          error: error instanceof Error ? error.message : String(error),
-        },
+        meta: { error: error instanceof Error ? error.message : String(error) },
       })
       return null
     }
@@ -455,7 +440,6 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     }
   }
 
-  /** Whether the supply's switch can be set; a failed read is unknown (on/off drawn), logged. */
   /**
    * The stays of a personal device, bounded: a slow address lookup must not hold the hero. A read
    * that did not answer is absent (the hero says nothing about where) and logged, never "unknown".
@@ -477,9 +461,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
         'hero model: the stays of a personal device did not answer; no Where row',
         {
           tags: { deviceId },
-          meta: {
-            error: error instanceof Error ? error.message : String(error),
-          },
+          meta: { error: error instanceof Error ? error.message : String(error) },
         },
       )
       return undefined
@@ -488,6 +470,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
     }
   }
 
+  /** Whether the supply's switch can be set; a failed read is unknown (on/off drawn), logged. */
   private async powerSupplySettable(deviceId: number): Promise<boolean | null> {
     try {
       return await this.deps.reader.powerSupplySettable(deviceId)
@@ -513,9 +496,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
         'hero model: the remote could not be asked; its button shows without a count',
         {
           tags: { deviceId },
-          meta: {
-            error: error instanceof Error ? error.message : String(error),
-          },
+          meta: { error: error instanceof Error ? error.message : String(error) },
         },
       )
       return null

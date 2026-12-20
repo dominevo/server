@@ -123,11 +123,13 @@ export function DeviceLocationDialog({
         latitude: selected.lat,
         longitude: selected.lon,
         accuracyM: null,
-        label: selected.address?.displayName ?? '',
+        label:
+          selected.address?.displayName ??
+          `${t('uiLibrary.deviceStays.unknownLocation', 'Unknown location')} (${selected.lat.toFixed(5)}, ${selected.lon.toFixed(5)})`,
         selected: true,
       },
     ]
-  }, [markers, stays.data, selectedStartMs])
+  }, [markers, stays.data, selectedStartMs, t])
 
   const age = formatLastSeen(fix?.fixAt, t)
 

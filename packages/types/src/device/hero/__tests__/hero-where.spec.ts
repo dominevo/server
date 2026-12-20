@@ -60,7 +60,7 @@ describe('the hero scene of a personal device is its role', () => {
     expect(HERO_SCENES).toContain(scene)
   })
 
-  it('a personal device with no known role keeps the terminal scene', () => {
+  it('a personal device with no known role falls back to the generic scene', () => {
     expect(resolveHeroSceneId(null, DeviceType.PersonalDevice)).toBe('generic')
   })
 
