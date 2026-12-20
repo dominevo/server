@@ -234,6 +234,26 @@ export interface CapabilityMethodSchema<
    * (`METHOD_DESCRIPTIONS`); an explicit value wins over the JSDoc.
    */
   readonly description?: string
+  /** Opt-in: this method is an MCP tool; codegen carries it into `METHOD_MCP_TOOLS`. */
+  readonly mcp?: McpToolDecl
+}
+
+/** What an MCP tool backed by a hub method does: `read` is a query, `write` a mutation behind the confirm gate (planning#1392). */
+export type McpToolEffect = 'read' | 'write'
+
+/** The toolset of the public CLI MCP a catalog tool belongs to. */
+export type McpToolset = 'ops' | 'configure' | 'support'
+
+/**
+ * A method offered as an MCP tool, declared beside the method (D4). The hub
+ * serves the catalog of these (`apiCatalog.listMcpTools`); MCP clients hold no
+ * hand-written tool for a method that carries one.
+ */
+export interface McpToolDecl {
+  /** The tool name an assistant sees: snake_case, unique across the hub. */
+  readonly tool: string
+  readonly effect: McpToolEffect
+  readonly toolset: McpToolset
 }
 
 export const CapabilityEventFromStateSchema = z.object({
@@ -1699,6 +1719,8 @@ export interface CapabilityMethodOptions<
   readonly notOperatorFacing?: string
   /** What the method does, plain text. Wins over the JSDoc codegen would otherwise take. */
   readonly description?: string
+  /** Opt-in: this method is an MCP tool (planning#1392); see {@link McpToolDecl}. */
+  readonly mcp?: McpToolDecl
 }
 
 /**
@@ -1765,6 +1787,7 @@ export function method<
       ? { notOperatorFacing: options.notOperatorFacing }
       : {}),
     ...(options?.description !== undefined ? { description: options.description } : {}),
+    ...(options?.mcp !== undefined ? { mcp: options.mcp } : {}),
     timeoutMs: options?.timeoutMs,
   }
 }

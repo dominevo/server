@@ -1,0 +1,126 @@
+/**
+ * `mcp.listTools` (planning#1392): the hub serves the MCP tool catalog — the cap
+ * methods that declare `mcp:` — filtered to what the CALLER may call.
+ *
+ * Disarm checks (each was run):
+ *   - skip the `callableBy` filter → the viewer is listed the admin-only tool and
+ *     the token without the grant is listed every tool;
+ *   - read the input schema with `io: 'output'` → the defaulted field turns required;
+ *   - drop the effect/kind agreement check → a `write` tool on a query is listed.
+ */
+import { z } from 'zod'
+import { describe, expect, it } from 'vitest'
+import type { McpToolDecl } from '@dominevo/types'
+import type { AuthenticatedAgent } from '../../trpc/trpc.context.js'
+import { adminProcedure, protectedProcedure, trpcRouter } from '../../trpc/trpc.middleware.js'
+import { createMcpToolsRouter } from '../mcp-tools.router.js'
+
+const admin: AuthenticatedAgent = {
+  id: 'u-admin',
+  username: 'admin',
+  isAdmin: true,
+  permissions: { isAdmin: true, allowedProviders: '*', allowedDevices: {} },
+  isApiKey: false,
+  interactive: true,
+  userDelegated: true,
+  scopes: ['*'],
+}
+
+/** A non-admin API token holding view grants on two capabilities. */
+const viewer: AuthenticatedAgent = {
+  ...admin,
+  id: 'u-viewer',
+  username: 'token:reader',
+  isApiKey: true,
+  interactive: false,
+  isAdmin: false,
+  permissions: { isAdmin: false, allowedProviders: '*', allowedDevices: {} },
+  scopes: [
+    { type: 'capability', target: 'actions', access: ['view'] },
+    { type: 'capability', target: 'addon-pages', access: ['view'] },
+  ],
+}
+
+/** An API token holding no grant at all. */
+const emptyToken: AuthenticatedAgent = {
+  ...viewer,
+  id: 'token:t',
+  username: 'token:t',
+  isApiKey: true,
+  interactive: false,
+  scopes: [],
+}
+
+const TOOLS: Readonly<Record<string, McpToolDecl>> = {
+  'actions.get': { tool: 'widget_list', effect: 'read', toolset: 'ops' },
+  'addons.uninstallPackage': { tool: 'widget_wipe', effect: 'write', toolset: 'configure' },
+  'addonPages.listPages': { tool: 'widget_ping', effect: 'read', toolset: 'ops' },
+  // The cap declares a write tool on a query: never listed.
+  'actions.listForCamera': { tool: 'widget_mismatch', effect: 'write', toolset: 'configure' },
+  // Declared, but the hub does not serve it.
+  'actions.nothing': { tool: 'widget_gone', effect: 'read', toolset: 'ops' },
+}
+
+function buildApp() {
+  const holder: { procedures: Readonly<Record<string, unknown>> } = { procedures: {} }
+  const app = trpcRouter({
+    actions: trpcRouter({
+      get: protectedProcedure
+        .input(z.object({ limit: z.number().int().default(10), label: z.string().optional() }))
+        .query(() => []),
+      listForCamera: protectedProcedure.query(() => 1),
+    }),
+    addonPages: trpcRouter({ listPages: protectedProcedure.query(() => 'pong') }),
+    addons: trpcRouter({
+      uninstallPackage: adminProcedure.input(z.object({ id: z.string() })).mutation(() => true),
+    }),
+    mcp: createMcpToolsRouter(() => holder.procedures, TOOLS),
+  })
+  holder.procedures = app._def.procedures
+  return app
+}
+
+describe('mcp.listTools', () => {
+  it('lists the declared tools with name, path, effect, toolset and the input JSON schema', async () => {
+    const { tools } = await buildApp().createCaller({ user: admin }).mcp.listTools()
+    const byTool = new Map(tools.map((t) => [t.tool, t]))
+    expect([...byTool.keys()].toSorted()).toEqual(['widget_list', 'widget_ping', 'widget_wipe'])
+    expect(byTool.get('widget_list')).toMatchObject({
+      path: 'actions.get',
+      effect: 'read',
+      toolset: 'ops',
+      inputSchema: { type: 'object', properties: { limit: { type: 'integer', default: 10 } } },
+    })
+    expect(byTool.get('widget_wipe')).toMatchObject({ effect: 'write', toolset: 'configure' })
+    expect(byTool.get('widget_ping')?.inputSchema).toBeNull()
+  })
+
+  it('a defaulted input field is optional in the schema (what the caller sends)', async () => {
+    const { tools } = await buildApp().createCaller({ user: admin }).mcp.listTools()
+    const schema = tools.find((t) => t.tool === 'widget_list')?.inputSchema
+    expect(schema?.['required'] ?? []).toEqual([])
+  })
+
+  it('never lists a tool the caller cannot call (the admin-only tool is absent for a viewer)', async () => {
+    const { tools } = await buildApp().createCaller({ user: viewer }).mcp.listTools()
+    expect(tools.map((t) => t.tool).toSorted()).toEqual(['widget_list', 'widget_ping'])
+  })
+
+  it('lists nothing for a token whose grants reach no method', async () => {
+    const { tools } = await buildApp().createCaller({ user: emptyToken }).mcp.listTools()
+    expect(tools).toEqual([])
+  })
+
+  it('omits a write tool that is a query, and a tool the hub does not serve', async () => {
+    const { tools } = await buildApp().createCaller({ user: admin }).mcp.listTools()
+    const names = tools.map((t) => t.tool)
+    expect(names).not.toContain('widget_mismatch')
+    expect(names).not.toContain('widget_gone')
+  })
+
+  it('is sorted by tool name', async () => {
+    const { tools } = await buildApp().createCaller({ user: admin }).mcp.listTools()
+    const names = tools.map((t) => t.tool)
+    expect(names).toEqual(names.toSorted((a, b) => a.localeCompare(b)))
+  })
+})

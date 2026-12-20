@@ -113,6 +113,13 @@ export const CORE_ROUTER_EXPECTATIONS: readonly CoreRouterExpectation[] = [
       'The API explorer (planning#595): lists every method the hub serves with its tier and input schema. Every procedure is `adminProcedure`; it describes the API, it never calls it.',
   },
   {
+    key: 'mcp',
+    file: 'server/backend/src/api/core/mcp-tools.router.ts',
+    classification: 'session-self',
+    rationale:
+      'The MCP tool catalog (planning#1392): one query, open to any authenticated session, that lists only the tools `callableBy` lets THAT caller call. It takes no user id, calls nothing, and carries no device payload.',
+  },
+  {
     key: 'preferences',
     file: 'server/backend/src/api/core/preferences.router.ts',
     classification: 'session-self',

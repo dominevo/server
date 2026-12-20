@@ -70,3 +70,25 @@ export const ApiCatalogInputSchemaOutputSchema = z.object({
   error: z.string().nullable(),
 })
 export type ApiCatalogInputSchemaOutput = z.infer<typeof ApiCatalogInputSchemaOutputSchema>
+
+/**
+ * One MCP tool the hub offers THIS caller (planning#1392). The tool is a cap
+ * method that declares `mcp:` beside itself; the hub lists only the ones the
+ * caller may call, so a client never shows a tool that would be refused.
+ */
+export const McpToolEntrySchema = z.object({
+  /** The tool name (snake_case), from the cap's `mcp.tool`. */
+  tool: z.string(),
+  /** The tRPC path the tool forwards to. */
+  path: z.string(),
+  description: z.string().nullable(),
+  /** `read` calls the query; `write` runs behind the client's preview and confirm gate. */
+  effect: z.enum(['read', 'write']),
+  toolset: z.enum(['ops', 'configure', 'support']),
+  /** The input as JSON Schema; `null` for a method without input or one whose schema cannot be produced. */
+  inputSchema: JsonSchemaDocumentSchema.nullable(),
+})
+export type McpToolEntry = z.infer<typeof McpToolEntrySchema>
+
+export const McpToolListOutputSchema = z.object({ tools: z.array(McpToolEntrySchema) })
+export type McpToolListOutput = z.infer<typeof McpToolListOutputSchema>

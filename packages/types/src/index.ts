@@ -796,6 +796,10 @@ export {
   ApiProcedureTierSchema,
   type JsonSchemaDocument,
   JsonSchemaDocumentSchema,
+  type McpToolEntry,
+  McpToolEntrySchema,
+  type McpToolListOutput,
+  McpToolListOutputSchema,
 } from './schemas/api-catalog.js'
 export {
   APP_AUTH_CALLBACK_MAX_LENGTH,
@@ -2207,6 +2211,7 @@ export {
 } from './generated/method-access-map.js'
 // ── Generated method descriptions (codegen) ──────────────────────────
 export { METHOD_DESCRIPTIONS } from './generated/method-descriptions.js'
+export { METHOD_MCP_TOOLS } from './generated/method-mcp-tools.js'
 // ── Generated method device selectors (codegen) ──────────────────────
 export type { DeviceRefField, DeviceRefForm } from './generated/method-device-selectors.js'
 export {

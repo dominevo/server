@@ -65,6 +65,7 @@ import {
   type ProcedureSource,
   type ServedProcedures,
 } from '../core/api-catalog.router.js'
+import { createMcpToolsRouter } from '../core/mcp-tools.router.js'
 import { createCertificatesRouter } from '../core/certificates.router.js'
 import { createNodeCertificatesClient } from '../../core/agent/node-certificates-client.js'
 import { createAuthRouter, type NativeLinkRouterDeps } from '../core/auth.router.js'
@@ -540,6 +541,8 @@ function buildCapabilityRouters(services: RouterServices, servedProcedures: Proc
     // The API explorer (planning#595): reads the procedures of the router this
     // object is mounted in, so it lists exactly what the hub serves.
     apiCatalog: createApiCatalogRouter(servedProcedures),
+    // The MCP tool catalog (planning#1392): the cap methods that declare `mcp:`, filtered to the caller.
+    mcp: createMcpToolsRouter(servedProcedures),
     preferences: createPreferencesRouter({
       preferences: preferencesFromRegistry(services.capabilityRegistry),
     }),

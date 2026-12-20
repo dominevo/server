@@ -22,6 +22,7 @@ const AUTHENTICATED_CORE_ROUTES: readonly string[] = [
   'live.recentSystemEvents',
   'live.onEvent',
   'live.onDeviceEvent',
+  'mcp.listTools',
   'preferences.get',
   'preferences.put',
   'preferences.delete',

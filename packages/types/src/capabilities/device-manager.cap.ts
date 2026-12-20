@@ -865,6 +865,7 @@ export const deviceManagerCapability = {
       {
         kind: 'mutation',
         auth: 'admin',
+        mcp: { tool: 'configure_rename_device', effect: 'write', toolset: 'configure' },
       },
     ),
 

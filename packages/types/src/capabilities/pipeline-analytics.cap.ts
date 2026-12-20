@@ -3067,7 +3067,9 @@ export const pipelineAnalyticsCapability = {
      * `snapshots[]` JSON (returned as empty arrays). Active in-RAM tracks
      * are not included (same contract as `listTracks`).
      */
-    listRecentTracks: method(RecentTracksQueryInput, RecentTracksPageSchema),
+    listRecentTracks: method(RecentTracksQueryInput, RecentTracksPageSchema, {
+      mcp: { tool: 'recent_tracks', effect: 'read', toolset: 'ops' },
+    }),
 
     // ── Discarded tracks (planning#1377) ─────────────────────────────
     // A parallel surface: the births the confirmation gate retracted and the
@@ -4428,7 +4430,7 @@ export const pipelineAnalyticsCapability = {
     getTrackMediaAudit: method(
       z.object({ deviceId: z.number(), trackId: z.string() }),
       TrackMediaAuditSchema,
-      { auth: 'admin' },
+      { auth: 'admin', mcp: { tool: 'track_media_audit', effect: 'read', toolset: 'ops' } },
     ),
     /**
      * The same audit over a window of cameras, in one round trip (no per-track
@@ -4437,7 +4439,10 @@ export const pipelineAnalyticsCapability = {
      * expected-but-missing face or plate. A camera whose tracks cannot be read
      * is a `DEVICE_AUDIT_ERROR` finding, never a clean camera.
      */
-    auditTracksMedia: method(AuditTracksMediaInput, AuditTracksMediaResult, { auth: 'admin' }),
+    auditTracksMedia: method(AuditTracksMediaInput, AuditTracksMediaResult, {
+      auth: 'admin',
+      mcp: { tool: 'audit_tracks_media', effect: 'read', toolset: 'ops' },
+    }),
     /**
      * What media an EVENT has, without any of it — the twin `getEventMedia`
      * never had.

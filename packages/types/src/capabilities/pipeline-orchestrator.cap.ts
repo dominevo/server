@@ -1432,6 +1432,7 @@ export const pipelineOrchestratorCapability = {
      */
     getHealthDigest: method(HealthDigestInputSchema, HealthDigestAnswerSchema, {
       auth: 'admin',
+      mcp: { tool: 'hub_health_digest', effect: 'read', toolset: 'ops' },
     }),
     /**
      * Load balancing (D748, D755) — shares proportional to each node's
