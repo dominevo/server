@@ -3086,6 +3086,9 @@ export const usePipelineAnalyticsListRecentDiscardedTracks: typeof trpc.pipeline
 /** Generated alias around `trpc.pipelineAnalytics.getDiscardedTrack.useQuery`. */
 export const usePipelineAnalyticsGetDiscardedTrack: typeof trpc.pipelineAnalytics.getDiscardedTrack.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.getDiscardedTrack.useQuery)
 
+/** Generated alias around `trpc.pipelineAnalytics.listTrackNotifications.useQuery`. */
+export const usePipelineAnalyticsListTrackNotifications: typeof trpc.pipelineAnalytics.listTrackNotifications.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.listTrackNotifications.useQuery)
+
 /** Generated alias around `trpc.pipelineAnalytics.listDiscardedTrackMedia.useQuery`. */
 export const usePipelineAnalyticsListDiscardedTrackMedia: typeof trpc.pipelineAnalytics.listDiscardedTrackMedia.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.listDiscardedTrackMedia.useQuery)
 

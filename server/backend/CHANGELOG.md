@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Generated routers carry the geocoder and map-provider capabilities.
+### Added
+
+- Generated routers carry the geocoder and map-provider capabilities.
+- listTrackNotifications is served on the pipeline-analytics cap (admin)
 
 ### Changed
 

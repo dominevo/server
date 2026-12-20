@@ -193,6 +193,18 @@ arm every camera on the hub, including the ones nobody named.
 is already a no-op for camera B, which can never visit it. Scoping a veto would
 also be the unsafe direction — a missing ownership answer would drop the veto.
 
+### A track's notifications are derived from the history, never copied (planning#1377)
+
+`pipelineAnalytics.listTrackNotifications({ deviceId, trackId })` answers the notifications
+raised about a track or a discarded track. It stores nothing: it asks
+`notificationRules.getHistory` for the camera's rows whose `trackId` is the asked id or an id
+absorbed into it by an L2 fusion (`getHistory`'s `trackIds` filter, served by the outbox's
+`queryTrackHistory`), and groups the deliveries of one rule into one notification with its
+targets. Three answers are kept apart: `ok` with a list (an empty list means nothing was sent),
+`unavailable` (the notification centre could not answer, so nothing is claimed), and per image
+`available` / `expired` / `unknown`. The image shelf is 14 days; a track kept longer reports
+"expired" for the image, never a missing one.
+
 ## One door in — and it does not know who knocked
 
 Every producer reaches the centre through **one** method,

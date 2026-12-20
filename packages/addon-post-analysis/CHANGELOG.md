@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - System notifications about a node (updating, updated, update available, addon update) now show the node's name instead of its id
 - The track media-contract audit now runs in the hub from the analytics stores (getTrackMediaAudit, auditTracksMedia), one answer for every client; a check a failed read kept from running is reported as UNVERIFIED, never as clean
+### Added
+
+- Track notifications: a track's detail can list the notifications it raised (rule, time, targets, images), including those of a fused piece; an unreadable notification centre and an expired image are said, not hidden
 
 ### Fixed
 

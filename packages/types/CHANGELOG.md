@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ## [0.1.123] - 2026-12-20
+### Added
+
+- pipeline-analytics listTrackNotifications and a trackIds filter on notificationRules getHistory
 
 ### Changed
 

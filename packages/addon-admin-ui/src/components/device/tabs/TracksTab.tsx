@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
+import { TrackNotifications } from './TrackNotifications'
 
 /**
  * TracksTab — replaces the legacy TrackTrailTab. Reads from the
@@ -142,7 +143,13 @@ function PositionCell({ children }: { readonly children: ReactNode }) {
   return <span className="font-mono text-caption text-foreground-subtle">{children}</span>
 }
 
-function HistoricalTrackRow({ track }: { readonly track: Track }) {
+function HistoricalTrackRow({
+  track,
+  deviceId,
+}: {
+  readonly track: Track
+  readonly deviceId: number
+}) {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
 
@@ -177,7 +184,8 @@ function HistoricalTrackRow({ track }: { readonly track: Track }) {
       </Button>
 
       {expanded && (
-        <div className="px-4 pb-3 pl-11">
+        <div className="space-y-3 px-4 pb-3 pl-11">
+          <TrackNotifications deviceId={deviceId} trackId={track.trackId} />
           {track.zonesVisited.length > 0 && (
             <div className="flex flex-wrap gap-1 mb-2">
               <span className="text-caption text-foreground-subtle mr-1">
@@ -349,7 +357,7 @@ export function TracksTab({ deviceId }: TracksTabProps) {
         ) : (
           <div className="divide-y divide-border">
             {historicalTracks.map((t) => (
-              <HistoricalTrackRow key={t.trackId} track={t} />
+              <HistoricalTrackRow key={t.trackId} track={t} deviceId={deviceId} />
             ))}
           </div>
         )}

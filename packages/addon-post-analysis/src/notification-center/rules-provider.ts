@@ -473,6 +473,29 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
       }),
     applyPushAction: async (input) => host.applyPushAction(input),
     getHistory: async ({ filter }) => {
+      if (filter.trackIds !== undefined) {
+        if (filter.deviceId === undefined) throw new Error('getHistory: trackIds needs a deviceId')
+        const rows = await host.outbox.queryTrackHistory(filter.deviceId, filter.trackIds)
+        const tracked: NcHistoryEntry[] = []
+        for (const entry of rows) {
+          try {
+            const item = outboxEntryToHistory(host.texts, entry)
+            if (
+              (filter.ruleId === undefined || item.ruleId === filter.ruleId) &&
+              (filter.status === undefined || item.status === filter.status) &&
+              (filter.since === undefined || item.createdAt >= filter.since) &&
+              (filter.until === undefined || item.createdAt <= filter.until)
+            ) {
+              tracked.push(item)
+            }
+          } catch {
+            host.logger.debug('getHistory: skipping malformed outbox row', {
+              meta: { id: entry.id },
+            })
+          }
+        }
+        return { entries: tracked.slice(0, filter.limit) }
+      }
       const entries = await host.outbox.queryHistory({
         ...(filter.ruleId !== undefined ? { ruleId: filter.ruleId } : {}),
         ...(filter.deviceId !== undefined ? { deviceId: filter.deviceId } : {}),

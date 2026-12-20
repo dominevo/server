@@ -2438,6 +2438,15 @@ historical feed, the vector index or a track cascade.
   record or no suppression decision to hand over, `discarded track not offered`
   is logged with the cause.
 
+### Notifications on a track (planning#1377)
+
+`listTrackNotifications({ deviceId, trackId })` on `pipeline-analytics` lists the notifications a
+track or a discarded track raised. They are read from the notification centre's history by
+`trackId` through `ctx.api` (see [notifications.md](notifications.md)), widened by the L2 fusion
+map so a notified piece fused into a final track shows under the final id. A centre that cannot
+answer is reported as `unavailable`, and an image past the 14 d shelf as `expired` per item. The
+admin track detail renders one item per notification.
+
 ## Disk-wins reconcile
 
 SQLite is an index, not proof a blob exists. After a recordings wipe — or any

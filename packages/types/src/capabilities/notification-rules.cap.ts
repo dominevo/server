@@ -3211,6 +3211,11 @@ export const NcHistoryFilterSchema = z.object({
   ruleId: z.string().optional(),
   deviceId: z.number().optional(),
   status: NcHistoryStatusSchema.optional(),
+  /**
+   * Only the deliveries about one of these tracks (a track-scoped row's `trackId`). Needs `deviceId`;
+   * bucket posts are not part of such an answer. A read that fails FAILS the call.
+   */
+  trackIds: z.array(z.string().min(1)).min(1).max(200).optional(),
   since: z.number().optional(),
   until: z.number().optional(),
   limit: z.number().int().min(1).max(NC_HISTORY_LIMIT_MAX).default(NC_HISTORY_LIMIT_DEFAULT),

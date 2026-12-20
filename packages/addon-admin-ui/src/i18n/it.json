@@ -5363,7 +5363,21 @@
       "points": "{{count}} pt",
       "liveCount": "{{count}} live",
       "trackCount_one": "{{count}} traccia",
-      "trackCount_other": "{{count}} tracce"
+      "trackCount_other": "{{count}} tracce",
+      "notifications": {
+        "title": "Notifiche",
+        "loading": "Caricamento notifiche...",
+        "none": "Nessuna notifica inviata per questa traccia",
+        "failed": "Impossibile leggere le notifiche",
+        "unavailable": "Il centro notifiche non ha risposto: {{reason}}",
+        "sentAt": "Inviata {{time}}",
+        "targetFailed": "{{target}}: non riuscita ({{error}})",
+        "targetPending": "{{target}}: in attesa",
+        "targetSent": "{{target}}: inviata",
+        "imageExpired": "Immagine scaduta",
+        "imageUnknown": "Impossibile verificare l'immagine",
+        "imageAlt": "Immagine della notifica"
+      }
     },
     "floatingPanels": {
       "repl": "REPL",

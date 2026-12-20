@@ -984,6 +984,7 @@ export function createDeviceProxy(
     listDiscardedTracks: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'listDiscardedTracks', 'query', input, undefined, options),
     listRecentDiscardedTracks: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'listRecentDiscardedTracks', 'query', input, undefined, options),
     getDiscardedTrack: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'getDiscardedTrack', 'query', input, undefined, options),
+    listTrackNotifications: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'listTrackNotifications', 'query', input, undefined, options),
     listDiscardedTrackMedia: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'listDiscardedTrackMedia', 'query', input, undefined, options),
     labelDiscardedTrack: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'labelDiscardedTrack', 'mutation', input, undefined, options),
     clearTracks: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'clearTracks', 'mutation', input, undefined, options),

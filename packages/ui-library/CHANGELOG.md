@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device page no longer crashes while its zones slice is partly answered; the Show zones switch waits instead.
 
 ## [0.1.90] - 2026-12-20
+### Added
+
+- A hook for the new pipeline-analytics listTrackNotifications method
 
 ### Changed
 

@@ -100,6 +100,54 @@ export type TrackZoneFilter = z.infer<typeof TrackZoneFilterSchema>
 // `getLinkedDevices` — device-tree children / same-location / manual list).
 
 /** Closed icon vocabulary so clients render a known glyph per kind. */
+// ── The notifications of one track (planning#1377) ───────────────────
+
+/** One notification image the delivery indexed: usable now, past its shelf, or not resolvable. */
+export const TrackNotificationArtifactSchema = z.object({
+  artifactId: z.string(),
+  /**
+   * `available`: `url` is a fresh signed link. `expired`: the shelf (14 d) no longer holds it, or
+   * this install has no externally reachable address; never rendered as a broken link. `unknown`:
+   * the resolve call itself failed, so nothing is claimed about the image.
+   */
+  state: z.enum(['available', 'expired', 'unknown']),
+  url: z.string().nullable(),
+})
+export type TrackNotificationArtifact = z.infer<typeof TrackNotificationArtifactSchema>
+
+/** One recipient of a notification and what became of the delivery to them. */
+export const TrackNotificationTargetSchema = z.object({
+  targetId: z.string(),
+  status: z.enum(['pending', 'sent', 'dead']),
+  error: z.string().optional(),
+})
+
+/**
+ * One notification a rule sent about a track: the deliveries of one rule for one track, grouped.
+ * Derived from the notification centre's history by `trackId`; nothing is stored a second time.
+ */
+export const TrackNotificationSchema = z.object({
+  ruleId: z.string(),
+  /** The rule name frozen when it fired. */
+  ruleName: z.string(),
+  /** Latest delivery time (epoch ms); the fire time while none was delivered. */
+  sentAt: z.number(),
+  /** The id the notification was raised under: a piece fused into the asked track keeps its own. */
+  sourceTrackId: z.string(),
+  title: z.string().optional(),
+  body: z.string().optional(),
+  targets: z.array(TrackNotificationTargetSchema),
+  artifacts: z.array(TrackNotificationArtifactSchema),
+})
+export type TrackNotification = z.infer<typeof TrackNotificationSchema>
+
+/** `unavailable`: the notification centre could not answer; never an empty list. */
+export const TrackNotificationsResultSchema = z.discriminatedUnion('outcome', [
+  z.object({ outcome: z.literal('ok'), notifications: z.array(TrackNotificationSchema) }),
+  z.object({ outcome: z.literal('unavailable'), reason: z.string() }),
+])
+export type TrackNotificationsResult = z.infer<typeof TrackNotificationsResultSchema>
+
 export const EventKindIconSchema = z.enum([
   'motion',
   'audio',
@@ -3017,6 +3065,18 @@ export const pipelineAnalyticsCapability = {
     getDiscardedTrack: method(
       z.object({ deviceId: z.number(), trackId: z.string() }),
       DiscardedTrackSchema.nullable(),
+    ),
+    /**
+     * The notifications sent about a track or a discarded track, newest first, derived from the
+     * notification centre's history by `trackId` (no second copy). A piece fused into the asked
+     * track is included under the final id. Each notification image says whether it is still
+     * available or past its shelf; a notification centre that cannot answer is `unavailable`,
+     * never an empty list.
+     */
+    listTrackNotifications: method(
+      z.object({ deviceId: z.number(), trackId: z.string() }),
+      TrackNotificationsResultSchema,
+      { auth: 'admin' },
     ),
     /** What media a discarded track HAS (`keyFrame`, `keyFrameSmall`), without any of it. */
     listDiscardedTrackMedia: method(

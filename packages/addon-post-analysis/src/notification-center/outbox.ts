@@ -963,7 +963,10 @@ export class NcOutbox {
   /** Every id ever enqueued within the dedup horizon (incl. sent/dead). */
   private readonly knownIds = new Set<string>()
   /** Ids whose recipient-delete is in flight or done: a late send result writes nothing back. */
-  private readonly deleting = new Map<string, { id: string; deviceId: number; data: Record<string, unknown> }>()
+  private readonly deleting = new Map<
+    string,
+    { id: string; deviceId: number; data: Record<string, unknown> }
+  >()
   /** The `outbox` records kind (events.db) — every node reaches it through `ctx.records`. */
   private readonly rows: RecordKindHandle<DurableLedgerBody>
   /** The `meta` records kind (dominevo.db): the boot-reconcile watermark. */
@@ -1798,6 +1801,47 @@ export class NcOutbox {
       return merged.slice(0, query.limit)
     } catch (err) {
       this.logger.warn('outbox history query failed', { meta: { error: String(err) } })
+      throw err
+    }
+  }
+
+  /**
+   * Every delivery row of ONE camera about one of `trackIds`, newest first, in every lifecycle
+   * state. Served by the `deviceId` + fire-time index and filtered on the row's `trackId`. A store
+   * error is logged and rethrown (an empty list would read as "never notified"); a scan that hits
+   * {@link NC_OUTBOX_RECENT_QUERY_LIMIT} says so.
+   */
+  async queryTrackHistory(
+    deviceId: number,
+    trackIds: readonly string[],
+  ): Promise<readonly NcOutboxEntry[]> {
+    const wanted = new Set(trackIds)
+    try {
+      const { rows, truncated } = await collectRecordPages(
+        this.rows,
+        { where: { deviceId, createdAt: { gte: RANGE_FLOOR } }, desc: true },
+        NC_OUTBOX_RECENT_QUERY_LIMIT,
+      )
+      if (truncated) {
+        this.logger.warn('track history scan hit its limit — older rows were not read', {
+          tags: { deviceId },
+          meta: { limit: NC_OUTBOX_RECENT_QUERY_LIMIT },
+        })
+      }
+      const out: NcOutboxEntry[] = []
+      for (const row of rows) {
+        if (row.data['status'] === NC_OUTBOX_TOMBSTONE_STATUS) continue
+        const entry = rowToEntry(row.id, row.data)
+        if (entry !== null && entry.trackId !== undefined && wanted.has(entry.trackId)) {
+          out.push(entry)
+        }
+      }
+      return out
+    } catch (err) {
+      this.logger.warn('outbox track history query failed', {
+        tags: { deviceId },
+        meta: { error: String(err) },
+      })
       throw err
     }
   }

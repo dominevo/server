@@ -109,6 +109,7 @@ import type {
   TrackSource,
   TrackZoneFilter,
   Unsubscribe,
+  TrackNotificationsResult,
 } from '@dominevo/types'
 import {
   addonWidgetsSourceCapability,
@@ -992,6 +993,7 @@ import type {
   TrackFusionMediaPort,
   TrackLeafStore,
 } from './pipeline/track-fusion-leaf.js'
+import { listTrackNotifications } from './track-notifications.js'
 import { TrackFusionService } from './pipeline/track-fusion-service.js'
 import {
   clearTrackRelation,
@@ -11482,6 +11484,25 @@ export default class PipelineAnalyticsAddon
     trackId: string
   }): Promise<DiscardedTrack | null> {
     return this.discardedFacade.getDiscardedTrack(input)
+  }
+
+  async listTrackNotifications(input: {
+    deviceId: number
+    trackId: string
+  }): Promise<TrackNotificationsResult> {
+    return listTrackNotifications(
+      {
+        api: () => ({
+          getHistory: (query) => this.ctx.api.notificationRules.getHistory.query(query),
+          resolveArtifactUrl: (query) =>
+            this.ctx.api.notificationRules.resolveArtifactUrl.query(query),
+        }),
+        aliasesOf: (ids) => this.trackAliasStore?.aliasesOf(ids) ?? Promise.resolve([]),
+        warn: (message, deviceId, error) =>
+          this.ctx.logger.warn(message, { tags: { deviceId }, meta: { error: String(error) } }),
+      },
+      input,
+    )
   }
 
   async listDiscardedTrackMedia(input: {

@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ## [0.1.151] - 2026-12-20
+### Added
+
+- Device Tracks tab: an expanded track shows the notifications it raised, with the image or an 'image expired' note
 
 ### Changed
 

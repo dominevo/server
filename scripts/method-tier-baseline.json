@@ -1133,6 +1133,7 @@
   "pipelineAnalytics.listRetrainFrames": "admin",
   "pipelineAnalytics.listRetrainStaging": "admin",
   "pipelineAnalytics.listTrackMedia": "protected",
+  "pipelineAnalytics.listTrackNotifications": "admin",
   "pipelineAnalytics.listTrackRelations": "protected",
   "pipelineAnalytics.listTracks": "protected",
   "pipelineAnalytics.offerRetrainArchive": "admin",
