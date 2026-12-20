@@ -27,7 +27,7 @@ import {
   timedRunRemaining,
   type TimedRunUnit,
 } from '../../capabilities/timed-run.cap.js'
-import { DeviceFeature } from '../device-type.js'
+import { DeviceFeature, DeviceType } from '../device-type.js'
 import type { VocabIcon } from './cap-vocabulary-icon.js'
 import {
   action,
@@ -285,7 +285,7 @@ function batteryTone(level: number | null): Draft<HeroBadge>['tone'] {
   return level <= 40 ? 'warning' : 'success'
 }
 
-const batteryContribution = contribution('battery', BatteryStatusSchema, (slice) => {
+const batteryContribution = contribution('battery', BatteryStatusSchema, (slice, ctx) => {
   const level = slice?.level ?? null
   const badge: Draft<HeroBadge> = {
     id: 'battery',
@@ -303,16 +303,21 @@ const batteryContribution = contribution('battery', BatteryStatusSchema, (slice)
       ? {}
       : {
           facts: [fact('battery', 'battery', badge.label, badge.tone)],
-          tilesFallback: true,
-          tiles: {
-            left: [
-              {
-                label: heroPhrase('core.battery.tiles.left.label.else', 'Battery'),
-                value: heroValue(`${level}%`),
-                tone: badge.tone,
-              },
-            ],
-          },
+          // A personal device's card already carries the battery chip: no second one in the scene.
+          ...(ctx.type === DeviceType.PersonalDevice
+            ? {}
+            : {
+                tilesFallback: true,
+                tiles: {
+                  left: [
+                    {
+                      label: heroPhrase('core.battery.tiles.left.label.else', 'Battery'),
+                      value: heroValue(`${level}%`),
+                      tone: badge.tone,
+                    },
+                  ],
+                },
+              }),
         }),
   }
 })

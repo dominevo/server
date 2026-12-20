@@ -171,6 +171,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The LL-HLS relay refusal vocabulary is the JPEG relay's: the interim not-implemented reason is gone
 - Widget designs accept the calendar presets' dense-grid tokens: text size xxs, box stretch and fillIf, text width, align and grow.
 - A personal device's hero card shows a Where row: moving or at a place, with how long ago it left
+- A personal device's card shows its battery once, as the chip; the scene no longer repeats it as a tile
 
 ## [0.1.122] - 2026-12-20
 

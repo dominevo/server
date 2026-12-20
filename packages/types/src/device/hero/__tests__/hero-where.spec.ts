@@ -123,3 +123,27 @@ describe('the Where row of a personal device', () => {
     expect(whereOf(undefined)).toBeUndefined()
   })
 })
+
+describe('a personal device says its battery once', () => {
+  function modelOf(type: DeviceType) {
+    return buildWire({
+      device: { id: 7, type, role: DeviceRole.PersonalPhone, name: 'Phone', online: true },
+      caps: ['battery'],
+      features: [],
+      slices: { battery: { level: 64, charging: 'none', sleeping: false, lastUpdated: 1 } },
+      now: NOW,
+      remoteCommands: null,
+      access: { canActuate: true },
+    })
+  }
+
+  it('keeps the chip and draws no battery tile in the scene', () => {
+    const model = modelOf(DeviceType.PersonalDevice)
+    expect(model.badges.some((b) => b.id === 'battery')).toBe(true)
+    expect(model.sideTiles.left).toEqual([])
+  })
+
+  it('another type still draws the tile', () => {
+    expect(modelOf(DeviceType.Camera).sideTiles.left).toHaveLength(1)
+  })
+})
