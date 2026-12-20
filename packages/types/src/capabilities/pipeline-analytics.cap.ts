@@ -2264,39 +2264,39 @@ const ObjectEventQueryInput = DeviceEventQueryInput.extend({
 
 /** The input of `listTracks`; `listDiscardedTracks` takes it plus `notifiedOnly`. */
 const ListTracksInputSchema = z.object({
-    deviceId: z.number(),
-    since: z.number().optional(),
-    until: z.number().optional(),
-    limit: z.number().optional(),
-    /** Spatial filter — only tracks whose trajectory intersects the zone
-     *  (normalized 0..1 rect or polygon). SQL-prefiltered on the persisted
-     *  envelope columns, then precisely tested per position. Tracks with
-     *  an unknown envelope (no frame dims at persist time) always match. */
-    zone: TrackZoneFilterSchema.optional(),
-    /** See {@link TrackProjectionSchema}. Default `full` (backward
-     *  compatible — omitting the field keeps today's exact behaviour). */
-    projection: TrackProjectionSchema.optional(),
-    /** Include stationary-promoted rows (parked objects handed to the
-     *  stationary registry). Default false: the timeline lists passages,
-     *  not parking records (operator decision, 2026-08-15). */
-    includeStationary: z.boolean().optional(),
-    /**
-     * Restrict to these track classes. ABSENT or EMPTY means no filter.
-     *
-     * Added 2026-09-03: the timeline's class chips filtered in the CLIENT,
-     * on a day of rows already downloaded. The zone filter had been moved
-     * here for exactly that reason — and it is also what lets the rows come
-     * back `slim` — but the class filter was left behind, so a narrow
-     * selection was still a wide read followed by a wide discard.
-     *
-     * Empty is "show all", not "nothing matches": a chip row with nothing
-     * selected is an operator who has not narrowed anything, and an empty
-     * timeline would read as a camera that saw nothing.
-     */
-    classes: z.array(z.string()).optional(),
-    /** See {@link ExcludeSourcesDoc}. */
-    excludeSources: z.array(TrackSourceSchema).optional(),
-  })
+  deviceId: z.number(),
+  since: z.number().optional(),
+  until: z.number().optional(),
+  limit: z.number().optional(),
+  /** Spatial filter — only tracks whose trajectory intersects the zone
+   *  (normalized 0..1 rect or polygon). SQL-prefiltered on the persisted
+   *  envelope columns, then precisely tested per position. Tracks with
+   *  an unknown envelope (no frame dims at persist time) always match. */
+  zone: TrackZoneFilterSchema.optional(),
+  /** See {@link TrackProjectionSchema}. Default `full` (backward
+   *  compatible — omitting the field keeps today's exact behaviour). */
+  projection: TrackProjectionSchema.optional(),
+  /** Include stationary-promoted rows (parked objects handed to the
+   *  stationary registry). Default false: the timeline lists passages,
+   *  not parking records (operator decision, 2026-08-15). */
+  includeStationary: z.boolean().optional(),
+  /**
+   * Restrict to these track classes. ABSENT or EMPTY means no filter.
+   *
+   * Added 2026-09-03: the timeline's class chips filtered in the CLIENT,
+   * on a day of rows already downloaded. The zone filter had been moved
+   * here for exactly that reason — and it is also what lets the rows come
+   * back `slim` — but the class filter was left behind, so a narrow
+   * selection was still a wide read followed by a wide discard.
+   *
+   * Empty is "show all", not "nothing matches": a chip row with nothing
+   * selected is an operator who has not narrowed anything, and an empty
+   * timeline would read as a camera that saw nothing.
+   */
+  classes: z.array(z.string()).optional(),
+  /** See {@link ExcludeSourcesDoc}. */
+  excludeSources: z.array(TrackSourceSchema).optional(),
+})
 
 const RECENT_TRACKS_DEFAULT_LIMIT = 200
 const RECENT_TRACKS_MAX_LIMIT = 1000
@@ -2376,6 +2376,20 @@ const RecentDiscardedTracksPageSchema = z.object({
 export type RecentDiscardedTracksPage = z.infer<typeof RecentDiscardedTracksPageSchema>
 export type ListDiscardedTracksInput = z.infer<typeof ListDiscardedTracksInputSchema>
 export type RecentDiscardedTracksQuery = z.infer<typeof RecentDiscardedTracksQueryInput>
+
+/**
+ * One camera's discard labels, for the retrain census and the per-camera threshold report.
+ * `wasReal` is the confirmation gate's false negatives; `wasRealMeanMargin` is how far below the
+ * bar the measured ones fell (`appliedMinConfidence - bestScore`), `null` when none was measured.
+ */
+const DiscardLabelCensusRowSchema = z.object({
+  deviceId: z.number(),
+  wasReal: z.number().int(),
+  correctDiscard: z.number().int(),
+  unlabelled: z.number().int(),
+  wasRealMeanMargin: z.number().nullable(),
+})
+export type DiscardLabelCensusRow = z.infer<typeof DiscardLabelCensusRowSchema>
 
 // ── Key events (importance-ranked highlights) ───────────────────────
 //
@@ -3039,10 +3053,7 @@ export const pipelineAnalyticsCapability = {
     /** Historical completed tracks for a device. Queried from the
      *  persisted `pipeline-analytics:tracks` collection; active tracks
      *  still in RAM are not included. */
-    listTracks: method(
-      ListTracksInputSchema,
-      z.array(TrackSchema).readonly(),
-    ),
+    listTracks: method(ListTracksInputSchema, z.array(TrackSchema).readonly()),
     /**
      * Batched cluster-wide track listing — ONE call for the events page /
      * reel first paint instead of a per-camera `listTracks` fan-out. Merges
@@ -3089,6 +3100,15 @@ export const pipelineAnalyticsCapability = {
       TrackNotificationsResultSchema,
       { auth: 'admin' },
     ),
+    /**
+     * Per camera: how many discarded tracks the operator labelled `was-real` (the gate's false
+     * negatives), `correct-discard`, or left unlabelled. Cluster-wide by design (no `deviceId`):
+     * the retrain census reads every camera in one call.
+     */
+    getDiscardLabelCensus: method(z.object({}), z.array(DiscardLabelCensusRowSchema).readonly(), {
+      role: { feature: 'analytics.retrain' },
+      auth: 'admin',
+    }),
     /** What media a discarded track HAS (`keyFrame`, `keyFrameSmall`), without any of it. */
     listDiscardedTrackMedia: method(
       z.object({ trackId: z.string(), deviceId: z.number() }),
@@ -4631,6 +4651,7 @@ export {
   DiscardedTrackSchema,
   DiscardInfoSchema,
   DiscardLabelSchema,
+  DiscardLabelCensusRowSchema,
   TrackSchema,
   TrackStateSchema,
   TrackZoneFilterSchema,

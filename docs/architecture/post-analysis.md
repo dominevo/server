@@ -2434,6 +2434,14 @@ historical feed, the vector index or a track cascade.
   trajectory must intersect it, an unknown frame size passes, as for tracks).
   A label records `labelledAt` but not who set it: there is no caller identity
   on the method, so `labelledBy` is not recorded.
+- **Labels reach the retrain census.** `getDiscardLabelCensus` (admin,
+  `analytics.retrain`, cluster-wide: no `deviceId`) answers, per camera, how
+  many discards are `was-real` (the gate's false negatives), `correct-discard`
+  and unlabelled, and `wasRealMeanMargin`: how far below the bar the measured
+  real ones fell (`appliedMinConfidence - bestScore`), `null` when none was
+  measured. A label never promotes a discard to a track. The admin Tracks tab
+  lists discards behind a "Show unconfirmed" switch (the ones that notified
+  are always listed) and offers the two labels to an administrator.
 - **A retraction nothing records says so.** When the verdict has no active
   record or no suppression decision to hand over, `discarded track not offered`
   is logged with the cause.

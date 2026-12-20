@@ -13382,6 +13382,15 @@ export function createCapRouter_pipelineAnalytics(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listTrackNotifications(methodInput as any)
       }),
+    getDiscardLabelCensus: adminProcedure
+      .input(pipelineAnalyticsCapability.methods.getDiscardLabelCensus.input.loose())
+      .output(pipelineAnalyticsCapability.methods.getDiscardLabelCensus.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('pipeline-analytics', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getDiscardLabelCensus(methodInput as any)
+      }),
     listDiscardedTrackMedia: protectedProcedure
       .input(pipelineAnalyticsCapability.methods.listDiscardedTrackMedia.input.loose())
       .output(pipelineAnalyticsCapability.methods.listDiscardedTrackMedia.output)

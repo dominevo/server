@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Track notifications: the answer says how far back the notification history is held and when the scan was cut
+- A discarded track labelled It was real or Correct discard is counted per camera by the new getDiscardLabelCensus, the false negatives the retrain census and the threshold report read
 
 ### Fixed
 

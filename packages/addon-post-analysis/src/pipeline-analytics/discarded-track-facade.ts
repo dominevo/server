@@ -10,6 +10,7 @@
 import type {
   DiscardedTrack,
   DiscardLabel,
+  DiscardLabelCensusRow,
   ListDiscardedTracksInput,
   MediaFileInfo,
   RecentDiscardedTracksPage,
@@ -156,5 +157,9 @@ export class DiscardedTrackFacade {
     const store = this.deps.store()
     if (store === null) return null
     return store.setLabel(input.deviceId, input.trackId, input.label, this.deps.now())
+  }
+
+  async getDiscardLabelCensus(): Promise<readonly DiscardLabelCensusRow[]> {
+    return (await this.deps.store()?.labelCensus()) ?? []
   }
 }

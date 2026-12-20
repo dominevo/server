@@ -2645,6 +2645,14 @@ Enum: `"request-census"`
 - `label?`: `DiscardLabelSchema`
 - `labelledAt?`: `number`
 
+### `DiscardLabelCensusRowSchema`
+
+- `deviceId`: `number`
+- `wasReal`: `number`
+- `correctDiscard`: `number`
+- `unlabelled`: `number`
+- `wasRealMeanMargin`: `number \| null`
+
 ### `DiscardLabelSchema`
 
 Enum: `"was-real" \| "correct-discard"`

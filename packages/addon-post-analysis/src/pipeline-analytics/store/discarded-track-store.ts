@@ -16,6 +16,7 @@
 import type {
   DiscardedTrack,
   DiscardLabel,
+  DiscardLabelCensusRow,
   RecordKindHandle,
   RecordsAccess,
   TrackZoneFilter,
@@ -183,6 +184,38 @@ export class DiscardedTrackStore {
       if (typeof group.group === 'number' && group.value !== null) out.set(group.group, group.value)
     }
     return out
+  }
+
+  /** Labels per camera, for the retrain census. Walks every camera that holds a record. */
+  async labelCensus(): Promise<readonly DiscardLabelCensusRow[]> {
+    const rows: DiscardLabelCensusRow[] = []
+    for (const deviceId of (await this.countByDevice()).keys()) {
+      let wasReal = 0
+      let correctDiscard = 0
+      let unlabelled = 0
+      let marginSum = 0
+      let measured = 0
+      await this.walk(deviceId, (track) => {
+        const { label, bestScore, appliedMinConfidence } = track.discard
+        if (label === 'correct-discard') correctDiscard += 1
+        else if (label === undefined) unlabelled += 1
+        else {
+          wasReal += 1
+          if (bestScore !== undefined && appliedMinConfidence !== undefined) {
+            marginSum += appliedMinConfidence - bestScore
+            measured += 1
+          }
+        }
+      })
+      rows.push({
+        deviceId,
+        wasReal,
+        correctDiscard,
+        unlabelled,
+        wasRealMeanMargin: measured === 0 ? null : marginSum / measured,
+      })
+    }
+    return rows
   }
 
   private async remove(tracks: readonly DiscardedTrack[]): Promise<readonly string[]> {

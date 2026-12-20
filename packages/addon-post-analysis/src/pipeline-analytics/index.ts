@@ -60,6 +60,7 @@ import type {
   ProviderRegistration,
   DiscardedTrack,
   DiscardLabel,
+  DiscardLabelCensusRow,
   ListDiscardedTracksInput,
   RecentDiscardedTracksPage,
   RecentDiscardedTracksQuery,
@@ -11518,6 +11519,10 @@ export default class PipelineAnalyticsAddon
     label: DiscardLabel | null
   }): Promise<DiscardedTrack | null> {
     return this.discardedFacade.labelDiscardedTrack(input)
+  }
+
+  async getDiscardLabelCensus(): Promise<readonly DiscardLabelCensusRow[]> {
+    return this.discardedFacade.getDiscardLabelCensus()
   }
 
   /**
