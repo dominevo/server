@@ -212,10 +212,12 @@ function lineKey(line: TableLine): string {
       return 'action-pending'
     case 'actionEmpty':
       return 'action-empty'
+    case 'actionUnreadable':
+      return 'action-unreadable'
     case 'actionError':
       return 'action-error'
     case 'actionEntry':
-      return `action:${line.entry.id}`
+      return `action:${line.entry.actionId}`
     case 'cameraSection':
       return 'camera-section'
     case 'cameraPending':

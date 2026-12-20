@@ -314,7 +314,25 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
       mutateAsync: vi.fn(),
       isPending: false,
     }),
-    useActionsList: () => actionList.current,
+    usePickableEntitiesList: () => {
+      const data = actionList.current.data
+      if (!Array.isArray(data)) return { data: undefined }
+      return {
+        data: {
+          unreadable: [],
+          entries: data.map(
+            (a: { id: string; name: string; readOnly: boolean; addonId: string }) => ({
+              kind: 'action',
+              actionId: a.id,
+              name: a.name,
+              source: a.readOnly ? 'addon' : 'internal',
+              stepCount: 1,
+              ...(a.readOnly ? { addonId: a.addonId } : {}),
+            }),
+          ),
+        },
+      }
+    },
     useActionsGetLinks: () => actionLinks.current,
     useActionsSetLinks: () => ({
       mutate: vi.fn(),

@@ -3252,7 +3252,8 @@
       "steps_one": "{{count}} passo",
       "steps_other": "{{count}} passi",
       "nothingToLink": "Ogni azione è già collegata.",
-      "notRead": "Le azioni collegate non sono ancora state lette."
+      "notRead": "Le azioni collegate non sono ancora state lette.",
+      "unreadable": "Impossibile leggere le azioni. Riprova tra poco."
     },
     "table": {
       "title": "Personalizzazioni",

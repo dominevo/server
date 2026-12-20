@@ -588,6 +588,17 @@ export default defineFixtures({
     'preferences.get': { rows: [] },
     'deviceManager.listLocations': [],
     'actions.list': ACTIONS,
+    'pickableEntities.list': {
+      entries: ACTIONS.map((a) => ({
+        kind: 'action',
+        actionId: a.id,
+        name: a.name,
+        source: a.readOnly ? 'addon' : 'internal',
+        stepCount: a.steps?.length ?? 0,
+        ...(a.readOnly ? { addonId: a.addonId } : {}),
+      })),
+      unreadable: [],
+    },
     'actions.getLinks': (i: { deviceId?: number }) => ({
       deviceId: i.deviceId ?? 0,
       actionIds: i.deviceId === 101 ? ['internal:feed-dog'] : [],

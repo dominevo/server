@@ -2,11 +2,11 @@
  * The linked-actions picker: nothing offered says why, and the hub's own
  * actions group under "Internal" while a provider's group under its addon id.
  */
-import type { ActionEntry } from '@dominevo/types'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import '../../../../../i18n'
 import { installDialogPolyfill } from '../../assignments/__tests__/dialog-polyfill'
+import type { LinkedAction } from '../../kinds/LinkedActionsCard'
 import { SourceSelectorActionsDialog } from '../SourceSelectorActionsDialog'
 
 beforeAll(() => {
@@ -23,13 +23,13 @@ beforeAll(() => {
 })
 afterEach(cleanup)
 
-const entry = (id: string, name: string, readOnly: boolean): ActionEntry => ({
-  id,
+const entry = (actionId: string, name: string, addon: boolean): LinkedAction => ({
+  kind: 'action',
+  actionId,
   name,
-  readOnly,
-  addonId: readOnly ? 'provider-homeassistant' : 'automation',
-  source: readOnly ? 'addon' : 'internal',
-  status: { isRunning: false, lastRunAt: null, lastError: null },
+  source: addon ? 'addon' : 'internal',
+  stepCount: addon ? 0 : 1,
+  ...(addon ? { addonId: 'provider-homeassistant' } : {}),
 })
 
 describe('SourceSelectorActionsDialog', () => {

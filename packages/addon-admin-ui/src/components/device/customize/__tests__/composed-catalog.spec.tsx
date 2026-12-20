@@ -105,7 +105,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
     }),
     useDeviceExtensionListCandidates: () => pending,
     useDeviceExtensionSetSlot: mutation,
-    useActionsList: () => ({ data: undefined }),
+    usePickableEntitiesList: () => ({ data: undefined }),
     useActionsGetLinks: () => ({ data: undefined }),
     useActionsSetLinks: () => ({
       mutate: vi.fn(),

@@ -3,14 +3,14 @@
  * on its own; the picker lists what exists and the operator ticks. Reads and
  * writes `actions.getLinks` / `actions.setLinks`.
  */
-import type { ActionEntry, DeviceInfo } from '@dominevo/types'
+import type { DeviceInfo, PickableEntity } from '@dominevo/types'
 import {
   Badge,
   IconButton,
   useActionsGetLinks,
-  useActionsList,
   useActionsRun,
   useActionsSetLinks,
+  usePickableEntitiesList,
   InfoHint,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
@@ -21,10 +21,15 @@ import { useDraftSection } from '../customize-draft'
 import { SourceSelectorActionsDialog } from '../source-selector/SourceSelectorActionsDialog'
 import { useConfirmRemove } from '../use-confirm-remove'
 
+/** An action as the picker source returns it (planning#1348). */
+export type LinkedAction = Extract<PickableEntity, { kind: 'action' }>
+
 export interface LinkedActionsState {
   readonly ready: boolean
-  readonly rows: readonly ActionEntry[]
-  readonly available: readonly ActionEntry[]
+  readonly rows: readonly LinkedAction[]
+  readonly available: readonly LinkedAction[]
+  /** The action list could not be read: an unanswered list, never "no actions" (D315). */
+  readonly unreadable: boolean
   readonly error: string | null
   readonly saving: boolean
   readonly running: boolean
@@ -39,14 +44,16 @@ export type LinkedActionTableLine =
   | { readonly kind: 'actionSection' }
   | { readonly kind: 'actionPending' }
   | { readonly kind: 'actionEmpty' }
+  | { readonly kind: 'actionUnreadable' }
   | { readonly kind: 'actionError'; readonly message: string }
-  | { readonly kind: 'actionEntry'; readonly entry: ActionEntry }
+  | { readonly kind: 'actionEntry'; readonly entry: LinkedAction }
 
 export function linkedActionTableLines(
-  state: Pick<LinkedActionsState, 'ready' | 'rows' | 'error'>,
+  state: Pick<LinkedActionsState, 'ready' | 'rows' | 'error' | 'unreadable'>,
 ): readonly LinkedActionTableLine[] {
   const error = state.error === null ? [] : [{ kind: 'actionError' as const, message: state.error }]
   if (!state.ready) return [{ kind: 'actionSection' }, { kind: 'actionPending' }, ...error]
+  if (state.unreadable) return [{ kind: 'actionSection' }, { kind: 'actionUnreadable' }, ...error]
   if (state.rows.length === 0) {
     return [{ kind: 'actionSection' }, { kind: 'actionEmpty' }, ...error]
   }
@@ -62,6 +69,7 @@ export function isLinkedActionLine(line: { readonly kind: string }): line is Lin
     line.kind === 'actionSection' ||
     line.kind === 'actionPending' ||
     line.kind === 'actionEmpty' ||
+    line.kind === 'actionUnreadable' ||
     line.kind === 'actionError' ||
     line.kind === 'actionEntry'
   )
@@ -76,20 +84,24 @@ export function sameIds(a: readonly string[], b: readonly string[]): boolean {
 export function useLinkedActions(device: DeviceInfo, enabled = true): LinkedActionsState {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const actions = useActionsList({}, { enabled })
+  const actions = usePickableEntitiesList({ kinds: ['action'] }, { enabled })
   const links = useActionsGetLinks({ deviceId: device.id }, { enabled })
   const [picking, setPicking] = useState(false)
   const refresh = (): void => void queryClient.invalidateQueries({ queryKey: [['actions']] })
   const save = useActionsSetLinks({ onSuccess: refresh })
   const run = useActionsRun({ onSuccess: refresh })
-  const entries: readonly ActionEntry[] = actions.data ?? []
+  const unreadable = actions.data?.unreadable.includes('action') === true
+  const entries: readonly LinkedAction[] = (actions.data?.entries ?? []).flatMap(
+    (entry: PickableEntity) => (entry.kind === 'action' ? [entry] : []),
+  )
   const storedIds: readonly string[] = links.data?.actionIds ?? []
   // The edited list, held until the tab's Save (planning#675); null = what the server holds.
   const [pending, setPending] = useState<readonly string[] | null>(null)
   const linkedIds: readonly string[] = pending ?? storedIds
   const confirmRemove = useConfirmRemove()
-  const rows = linkedIds.flatMap((id) => entries.filter((entry) => entry.id === id))
-  const available = entries.filter((entry) => !linkedIds.includes(entry.id))
+  const rows = linkedIds.flatMap((id) => entries.filter((entry) => entry.actionId === id))
+  // An unreadable list offers nothing to link: the picker would claim "nothing left".
+  const available = unreadable ? [] : entries.filter((entry) => !linkedIds.includes(entry.actionId))
   const ready = links.data !== undefined && actions.data !== undefined
   const stamp = links.data?.updatedAt
   // An edit that lands back on the stored list is no edit: the draft is dropped.
@@ -126,13 +138,14 @@ export function useLinkedActions(device: DeviceInfo, enabled = true): LinkedActi
     ready,
     rows,
     available,
+    unreadable,
     error,
     saving: save.isPending,
     running: run.isPending,
     deviceName: device.name,
     openPicker,
     unlink: (id) => {
-      const name = entries.find((entry) => entry.id === id)?.name ?? id
+      const name = entries.find((entry) => entry.actionId === id)?.name ?? id
       void confirmRemove(name, false).then((ok) => {
         if (ok) write(linkedIds.filter((linked) => linked !== id))
       })
@@ -154,10 +167,10 @@ export function useLinkedActions(device: DeviceInfo, enabled = true): LinkedActi
   }
 }
 
-function SourceBadge({ entry }: { readonly entry: ActionEntry }): ReactNode {
+function SourceBadge({ entry }: { readonly entry: LinkedAction }): ReactNode {
   const { t } = useTranslation()
-  return entry.readOnly ? (
-    <Badge variant="info">{entry.addonId}</Badge>
+  return entry.source === 'addon' ? (
+    <Badge variant="info">{entry.addonId ?? t('actions.source.addon', 'Addon')}</Badge>
   ) : (
     <Badge variant="primary">{t('actions.source.internal', 'Internal')}</Badge>
   )
@@ -181,6 +194,12 @@ export function LinkedActionItem({ line }: { readonly line: LinkedActionTableLin
       return <Muted>{t('customize.linkedActions.loading')}</Muted>
     case 'actionEmpty':
       return <Muted>{t('customize.linkedActions.none')}</Muted>
+    case 'actionUnreadable':
+      return (
+        <span role="alert" className="text-xs text-warning">
+          {t('customize.linkedActions.unreadable')}
+        </span>
+      )
     case 'actionError':
       return (
         <span role="alert" className="text-xs text-danger break-words">
@@ -195,11 +214,10 @@ export function LinkedActionItem({ line }: { readonly line: LinkedActionTableLin
 export function LinkedActionValue({ line }: { readonly line: LinkedActionTableLine }): ReactNode {
   const { t } = useTranslation()
   if (line.kind === 'actionEntry') {
-    const steps = line.entry.steps
-    if (steps === undefined) return <Muted>—</Muted>
+    if (line.entry.source === 'addon') return <Muted>—</Muted>
     return (
       <span className="text-xs text-foreground">
-        {t('customize.linkedActions.steps', { count: steps.length })}
+        {t('customize.linkedActions.steps', { count: line.entry.stepCount })}
       </span>
     )
   }
@@ -230,7 +248,7 @@ export function LinkedActionButtons({
         size="sm"
         aria-label={t('customize.linkedActions.run', { name: entry.name })}
         disabled={state.running}
-        onClick={() => state.run(entry.id)}
+        onClick={() => state.run(entry.actionId)}
       />
       <IconButton
         icon={X}
@@ -238,7 +256,7 @@ export function LinkedActionButtons({
         size="sm"
         aria-label={t('customize.linkedActions.unlink', { name: entry.name })}
         disabled={state.saving}
-        onClick={() => state.unlink(entry.id)}
+        onClick={() => state.unlink(entry.actionId)}
       />
     </span>
   )

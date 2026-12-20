@@ -26,8 +26,15 @@ const CAMERA = {
   config: {},
 }
 
-function entry(id: string, name: string, readOnly: boolean) {
-  return { id, name, readOnly, addonId: readOnly ? 'provider-homeassistant' : 'automation' }
+function entry(actionId: string, name: string, addon: boolean) {
+  return {
+    kind: 'action' as const,
+    actionId,
+    name,
+    source: addon ? ('addon' as const) : ('internal' as const),
+    stepCount: addon ? 0 : 2,
+    ...(addon ? { addonId: 'provider-homeassistant' } : {}),
+  }
 }
 const ENTRIES = [
   entry('internal:feed', 'Feed the dog', false),
@@ -36,6 +43,7 @@ const ENTRIES = [
 ]
 
 const linkedIds = vi.hoisted((): { current: readonly string[] } => ({ current: [] }))
+const unreadable = vi.hoisted((): { current: readonly string[] } => ({ current: [] }))
 const stamp = vi.hoisted((): { current: number } => ({ current: 321 }))
 const setLinks = vi.fn(async (_input: unknown) => ({}))
 const runAction = vi.fn()
@@ -44,7 +52,9 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@dominevo/ui-library')>()
   return {
     ...actual,
-    useActionsList: () => ({ data: ENTRIES }),
+    usePickableEntitiesList: () => ({
+      data: { entries: ENTRIES, unreadable: unreadable.current },
+    }),
     useActionsGetLinks: () => ({
       data: { deviceId: 103, actionIds: linkedIds.current, updatedAt: stamp.current },
       refetch: vi.fn(async () => undefined),
@@ -110,7 +120,7 @@ function Rows(): ReactElement {
       <DataTable
         columns={columns}
         rows={linkedActionTableLines(state)}
-        rowKey={(line) => (line.kind === 'actionEntry' ? line.entry.id : line.kind)}
+        rowKey={(line) => (line.kind === 'actionEntry' ? line.entry.actionId : line.kind)}
       />
       {state.dialog}
     </>
@@ -140,6 +150,7 @@ describe('LinkedActionsCard', () => {
     setLinks.mockClear()
     runAction.mockClear()
     linkedIds.current = []
+    unreadable.current = []
     stamp.current = 321
   })
 
@@ -147,6 +158,20 @@ describe('LinkedActionsCard', () => {
     renderCard()
     expect(screen.getByText('None linked.')).toBeTruthy()
     expect(setLinks).not.toHaveBeenCalled()
+  })
+
+  it('an internal action shows its step count, an addon action a dash', () => {
+    linkedIds.current = ['internal:feed', 'ha:movie']
+    renderCard()
+    expect(screen.getByText('2 steps')).toBeTruthy()
+  })
+
+  it('an unreadable action list is a state, not "None linked", and offers no picker', () => {
+    unreadable.current = ['action']
+    renderCard()
+    expect(screen.getByText(/could not be read/i)).toBeTruthy()
+    expect(screen.queryByText('None linked.')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Add$/ })).toBeNull()
   })
 
   it('links only the ticked actions, on top of the existing ones, written on Save', async () => {

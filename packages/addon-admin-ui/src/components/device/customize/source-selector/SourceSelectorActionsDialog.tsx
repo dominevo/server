@@ -4,7 +4,7 @@
  * Grouped by where the action comes from; an addon's own actions read by the
  * addon id, the operator's by "Internal".
  */
-import type { ActionEntry } from '@dominevo/types'
+import type { LinkedAction } from '../kinds/LinkedActionsCard'
 import { AddManyDialog, type AddManyItem } from '@dominevo/ui-library'
 import { type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -13,7 +13,7 @@ export interface SourceSelectorActionsDialogProps {
   readonly open: boolean
   readonly title: string
   /** The actions on offer: every one that is not linked yet. */
-  readonly entries: readonly ActionEntry[]
+  readonly entries: readonly LinkedAction[]
   readonly busy?: boolean
   readonly onConfirm: (ids: readonly string[]) => void
   readonly onClose: () => void
@@ -29,9 +29,12 @@ export function SourceSelectorActionsDialog({
 }: SourceSelectorActionsDialogProps): ReactNode {
   const { t } = useTranslation()
   const items: readonly AddManyItem<string>[] = entries.map((entry) => ({
-    id: entry.id,
+    id: entry.actionId,
     name: entry.name,
-    group: entry.readOnly ? entry.addonId : t('actions.source.internal', 'Internal'),
+    group:
+      entry.source === 'addon'
+        ? (entry.addonId ?? t('actions.source.addon', 'Addon'))
+        : t('actions.source.internal', 'Internal'),
   }))
   return (
     <AddManyDialog<string>

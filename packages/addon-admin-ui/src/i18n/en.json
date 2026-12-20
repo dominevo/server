@@ -3177,7 +3177,8 @@
       "steps_one": "{{count}} step",
       "steps_other": "{{count}} steps",
       "nothingToLink": "Every action is already linked.",
-      "notRead": "The linked actions have not been read yet."
+      "notRead": "The linked actions have not been read yet.",
+      "unreadable": "The actions could not be read. Try again in a moment."
     },
     "table": {
       "title": "Customizations",
