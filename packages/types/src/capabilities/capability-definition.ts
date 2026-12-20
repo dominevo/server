@@ -246,7 +246,7 @@ export type McpToolset = 'ops' | 'configure' | 'support'
 
 /**
  * A method offered as an MCP tool, declared beside the method (D4). The hub
- * serves the catalog of these (`apiCatalog.listMcpTools`); MCP clients hold no
+ * serves the catalog of these (`mcp.listTools`); MCP clients hold no
  * hand-written tool for a method that carries one.
  */
 export interface McpToolDecl {
@@ -254,6 +254,20 @@ export interface McpToolDecl {
   readonly tool: string
   readonly effect: McpToolEffect
   readonly toolset: McpToolset
+  /**
+   * A `write` tool's dry run reads this QUERY of the same cap with the same
+   * input and shows its answer beside the input; a throw or a `null` answer
+   * refuses the dry run (no token is minted). Codegen refuses a name that is not
+   * a query on the same cap.
+   */
+  readonly preview?: McpToolPreview
+  /** Input fields the tool does not expose: the catalog's schema drops them and a call carrying one is refused. */
+  readonly omit?: readonly string[]
+}
+
+/** The read a write tool previews with, by method name on the same cap. */
+export interface McpToolPreview {
+  readonly method: string
 }
 
 export const CapabilityEventFromStateSchema = z.object({

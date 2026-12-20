@@ -28,16 +28,20 @@ export const CATALOG_PATH = 'mcp.listTools'
 export const NO_CATALOG_REASON =
   'this hub does not serve a tool catalog (mcp.listTools): update the hub to a version that does — until then only the local tools are available'
 
+/** One line: the hub answered but this credential may not read the catalog. */
+export const UNAUTHORIZED_REASON =
+  'the hub refused this login the tool catalog (mcp.listTools): sign in again with `dominevo login` — until then only the local tools are available'
+
 export type CatalogLoad =
   | { readonly ok: true; readonly tools: readonly McpToolEntry[] }
   | {
       readonly ok: false
-      readonly reason: 'no-catalog' | 'unreachable'
+      readonly reason: 'no-catalog' | 'unauthorized' | 'unreachable'
       readonly message: string
     }
 
-function isMissingMethod(err: unknown): boolean {
-  return (err instanceof HubRpcError || err instanceof HubHttpError) && err.status === 404
+function statusOf(err: unknown): number | null {
+  return err instanceof HubRpcError || err instanceof HubHttpError ? err.status : null
 }
 
 /** Ask the hub which tools THIS credential may use. Never throws. */
@@ -46,7 +50,10 @@ export async function loadMcpCatalog(client: HubClient): Promise<CatalogLoad> {
   try {
     raw = await client.call('GET', CATALOG_PATH, undefined)
   } catch (err) {
-    if (isMissingMethod(err)) return { ok: false, reason: 'no-catalog', message: NO_CATALOG_REASON }
+    const status = statusOf(err)
+    if (status === 404) return { ok: false, reason: 'no-catalog', message: NO_CATALOG_REASON }
+    if (status === 401 || status === 403)
+      return { ok: false, reason: 'unauthorized', message: UNAUTHORIZED_REASON }
     const detail = err instanceof Error ? err.message : String(err)
     return {
       ok: false,
@@ -79,6 +86,19 @@ function inputOf(args: unknown): unknown {
   return args
 }
 
+/**
+ * What the write would act on, read with the tool's declared preview query and the same input.
+ * A throw, or an answer of `null` (the thing the input names is not there), refuses the dry run:
+ * no token is minted for a change to something that does not exist.
+ */
+async function previewOf(client: HubClient, path: string, input: unknown): Promise<unknown> {
+  const answer = await client.call('GET', path, input)
+  if (answer === null || answer === undefined) {
+    throw new Error(`${path} found nothing for this input — nothing to change`)
+  }
+  return toToolOutput(answer)
+}
+
 /** Forward one tool call to its method. `args` excludes `confirm_token`, passed beside it. */
 export async function runCatalogTool(
   gate: MutationGate,
@@ -94,6 +114,13 @@ export async function runCatalogTool(
     }
   }
   const input = inputOf(args)
+  const withheld = Object.keys(input ?? {}).filter((name) => tool.omit.includes(name))
+  if (withheld.length > 0) {
+    return {
+      status: 'refused',
+      reason: `${tool.tool} does not take ${withheld.join(', ')}: the hub withholds ${withheld.length === 1 ? 'that field' : 'those fields'} from this tool`,
+    }
+  }
   try {
     if (tool.effect === 'read') {
       return { status: 'ok', result: toToolOutput(await client.call('GET', tool.path, input)) }
@@ -104,7 +131,14 @@ export async function runCatalogTool(
         tool: tool.tool,
         dryRun: async () => ({
           confirmable: true,
-          describe: { tool: tool.tool, method: tool.path, input: toToolOutput(input) },
+          describe: {
+            tool: tool.tool,
+            method: tool.path,
+            input: toToolOutput(input),
+            ...(tool.preview === null
+              ? {}
+              : { current: await previewOf(client, tool.preview, input) }),
+          },
         }),
         execute: async () => toToolOutput(await client.call('POST', tool.path, input)),
       },

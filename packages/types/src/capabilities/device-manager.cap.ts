@@ -853,7 +853,8 @@ export const deviceManagerCapability = {
     setName: method(
       z.object({
         deviceId: z.number(),
-        name: z.string(),
+        /** The operator's display name: trimmed, never empty (a blank name is not a rename). */
+        name: z.string().trim().min(1),
         /**
          * Absent or true: an operator rename, which stamps `userNamed`.
          * False: the system copying a block name onto the device. That write
@@ -865,7 +866,15 @@ export const deviceManagerCapability = {
       {
         kind: 'mutation',
         auth: 'admin',
-        mcp: { tool: 'configure_rename_device', effect: 'write', toolset: 'configure' },
+        mcp: {
+          tool: 'configure_rename_device',
+          effect: 'write',
+          toolset: 'configure',
+          // The dry run shows the device as it is now, and refuses an unknown one.
+          preview: { method: 'getDevice' },
+          // The system's own block-name write is not an assistant's to make.
+          omit: ['stampUserNamed'],
+        },
       },
     ),
 

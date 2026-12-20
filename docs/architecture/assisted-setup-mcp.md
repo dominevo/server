@@ -55,8 +55,10 @@ that is a tool declares `mcp: { tool, effect, toolset }` beside itself in its
 `*.cap.ts`; the hub serves them from `mcp.listTools`, filtered to what the
 signed-in caller may use, and the CLI lists them at start and calls the backing
 method generically (a write is still two steps). `hub_tools` shows what was
-loaded. Against a hub that does not serve the catalog the CLI starts with only
-its local tools and prints one line saying why; update the hub to get the rest.
+loaded. A write tool's first call also reads the thing it would change (`current`),
+and is refused if that is not there. Against a hub that does not serve the catalog
+(or refuses this login, or cannot be reached) the CLI starts with only its local
+tools and prints one line saying which and why; update the hub or sign in again.
 
 ## The tools
 

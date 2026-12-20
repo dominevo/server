@@ -22,6 +22,7 @@ import {
 import type { McpToolEntry } from '@dominevo/types'
 import type { McpContext } from '../mcp/context.js'
 import { createPublicServerWithCatalog } from '../mcp/server.js'
+import { hubToolsLine } from '../mcp/catalog-tools.js'
 import type { Toolset } from '../mcp/toolsets.js'
 
 interface Call {
@@ -41,6 +42,8 @@ const RENAME: McpToolEntry = {
     properties: { deviceId: { type: 'number' }, name: { type: 'string' } },
     required: ['deviceId', 'name'],
   },
+  preview: 'deviceManager.getDevice',
+  omit: ['stampUserNamed'],
 }
 const RECENT: McpToolEntry = {
   tool: 'recent_tracks',
@@ -49,11 +52,16 @@ const RECENT: McpToolEntry = {
   effect: 'read',
   toolset: 'ops',
   inputSchema: { type: 'object', properties: { limit: { type: 'integer' } } },
+  preview: null,
+  omit: [],
 }
 /** Declares a name a local tool already owns. */
 const CLASH: McpToolEntry = { ...RECENT, tool: 'ops_whoami', path: 'x.y' }
 
-function hub(tools: readonly McpToolEntry[] | 'missing'): { client: HubClient; calls: Call[] } {
+function hub(tools: readonly McpToolEntry[] | 'missing' | number): {
+  client: HubClient
+  calls: Call[]
+} {
   const calls: Call[] = []
   return {
     calls,
@@ -64,9 +72,11 @@ function hub(tools: readonly McpToolEntry[] | 'missing'): { client: HubClient; c
           if (tools === 'missing') {
             throw new HubRpcError('No procedure found', 'NOT_FOUND', path, 404)
           }
+          if (typeof tools === 'number') throw new HubRpcError('refused', 'ERR', path, tools)
           return { tools }
         }
         if (path === 'pipelineAnalytics.listRecentTracks') return { tracks: [{ id: 't1' }] }
+        if (path === 'deviceManager.getDevice') return { id: 7, name: 'Old door' }
         return null
       },
     },
@@ -228,6 +238,32 @@ describe('local tools only, with the reason', () => {
     expect(await names(mcp)).toContain('ops_whoami')
     const asked = await mcp.callTool({ name: 'hub_tools', arguments: {} })
     expect(firstText(asked)).toContain(NO_CATALOG_REASON)
+  })
+
+  it.each([
+    [403, 'unauthorized', 'dominevo login'],
+    [500, 'unreachable', 'could not be read'],
+  ] as const)('a hub answering %i: reason %s, its own sentence, not "no catalog"', async (code, reason, hint) => {
+    const fake = hub(code)
+    const { mcp, catalog } = await open(['ops'], () => connected(fake.client))
+    const status = await catalog.refresh()
+    expect(status).toMatchObject({ status: 'local-only', reason })
+    const line = hubToolsLine(status)
+    expect(line).toContain(`local tools only (${reason})`)
+    expect(line).toContain(hint)
+    expect(line).not.toContain(NO_CATALOG_REASON)
+    expect(firstText(await mcp.callTool({ name: 'hub_tools', arguments: {} }))).toContain(hint)
+  })
+
+  it('the start line says how many hub tools loaded, or why none', async () => {
+    const ok = await open(['ops'], () => connected(hub([RECENT]).client))
+    expect(hubToolsLine(await ok.catalog.refresh())).toBe(
+      "dominevo mcp: 1 hub tool(s) from the hub's catalog",
+    )
+    const none = await open(['ops'], () => connected(hub('missing').client))
+    expect(hubToolsLine(await none.catalog.refresh())).toContain(
+      `local tools only (no-catalog) — ${NO_CATALOG_REASON}`,
+    )
   })
 
   it('no session: local tools only, and the login action is the reason', async () => {

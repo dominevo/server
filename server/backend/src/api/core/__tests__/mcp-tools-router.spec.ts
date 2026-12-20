@@ -6,7 +6,9 @@
  *   - skip the `callableBy` filter → the viewer is listed the admin-only tool and
  *     the token without the grant is listed every tool;
  *   - read the input schema with `io: 'output'` → the defaulted field turns required;
- *   - drop the effect/kind agreement check → a `write` tool on a query is listed.
+ *   - drop the effect/kind agreement check → a `write` tool on a query is listed;
+ *   - keep `omit` fields in the schema → the omitted field is offered to the assistant;
+ *   - skip the preview-served check → a write tool whose dry run cannot read is listed.
  */
 import { z } from 'zod'
 import { describe, expect, it } from 'vitest'
@@ -41,6 +43,14 @@ const viewer: AuthenticatedAgent = {
   ],
 }
 
+/** A token granted one device (view), not the capability: it reaches `switch.*` per device. */
+const plugToken: AuthenticatedAgent = {
+  ...viewer,
+  id: 'u-plug',
+  username: 'token:plug',
+  scopes: [{ type: 'device', selector: { kind: 'ids', ids: [7] }, access: ['view'] }],
+}
+
 /** An API token holding no grant at all. */
 const emptyToken: AuthenticatedAgent = {
   ...viewer,
@@ -53,7 +63,22 @@ const emptyToken: AuthenticatedAgent = {
 
 const TOOLS: Readonly<Record<string, McpToolDecl>> = {
   'actions.get': { tool: 'widget_list', effect: 'read', toolset: 'ops' },
-  'addons.uninstallPackage': { tool: 'widget_wipe', effect: 'write', toolset: 'configure' },
+  'addons.uninstallPackage': {
+    tool: 'widget_wipe',
+    effect: 'write',
+    toolset: 'configure',
+    preview: { method: 'getOne' },
+    omit: ['force'],
+  },
+  // A write tool whose preview the hub does not serve: its dry run could never read, never listed.
+  'addons.rename': {
+    tool: 'widget_rename',
+    effect: 'write',
+    toolset: 'configure',
+    preview: { method: 'vanished' },
+  },
+  // A device-scoped cap method: listed for a per-device grant (the device is named by the input).
+  'switch.getStatus': { tool: 'widget_switch', effect: 'read', toolset: 'ops' },
   'addonPages.listPages': { tool: 'widget_ping', effect: 'read', toolset: 'ops' },
   // The cap declares a write tool on a query: never listed.
   'actions.listForCamera': { tool: 'widget_mismatch', effect: 'write', toolset: 'configure' },
@@ -72,7 +97,14 @@ function buildApp() {
     }),
     addonPages: trpcRouter({ listPages: protectedProcedure.query(() => 'pong') }),
     addons: trpcRouter({
-      uninstallPackage: adminProcedure.input(z.object({ id: z.string() })).mutation(() => true),
+      uninstallPackage: adminProcedure
+        .input(z.object({ id: z.string(), force: z.boolean().optional() }))
+        .mutation(() => true),
+      getOne: adminProcedure.input(z.object({ id: z.string() })).query(() => ({ id: 'x' })),
+      rename: adminProcedure.input(z.object({ id: z.string() })).mutation(() => true),
+    }),
+    switch: trpcRouter({
+      getStatus: protectedProcedure.input(z.object({ deviceId: z.number() })).query(() => 1),
     }),
     mcp: createMcpToolsRouter(() => holder.procedures, TOOLS),
   })
@@ -84,7 +116,12 @@ describe('mcp.listTools', () => {
   it('lists the declared tools with name, path, effect, toolset and the input JSON schema', async () => {
     const { tools } = await buildApp().createCaller({ user: admin }).mcp.listTools()
     const byTool = new Map(tools.map((t) => [t.tool, t]))
-    expect([...byTool.keys()].toSorted()).toEqual(['widget_list', 'widget_ping', 'widget_wipe'])
+    expect([...byTool.keys()].toSorted()).toEqual([
+      'widget_list',
+      'widget_ping',
+      'widget_switch',
+      'widget_wipe',
+    ])
     expect(byTool.get('widget_list')).toMatchObject({
       path: 'actions.get',
       effect: 'read',
@@ -122,5 +159,29 @@ describe('mcp.listTools', () => {
     const { tools } = await buildApp().createCaller({ user: admin }).mcp.listTools()
     const names = tools.map((t) => t.tool)
     expect(names).toEqual(names.toSorted((a, b) => a.localeCompare(b)))
+  })
+
+  it('lists a device-scoped method for a per-device grant, and not for a caller with no grant', async () => {
+    const plug = await buildApp().createCaller({ user: plugToken }).mcp.listTools()
+    expect(plug.tools.map((t) => t.tool)).toEqual(['widget_switch'])
+    const none = await buildApp().createCaller({ user: emptyToken }).mcp.listTools()
+    expect(none.tools.map((t) => t.tool)).not.toContain('widget_switch')
+  })
+
+  it('serves the preview path and drops an omitted field from the schema', async () => {
+    const { tools } = await buildApp().createCaller({ user: admin }).mcp.listTools()
+    const wipe = tools.find((t) => t.tool === 'widget_wipe')
+    expect(wipe?.preview).toBe('addons.getOne')
+    expect(wipe?.omit).toEqual(['force'])
+    const { properties } = z
+      .object({ properties: z.record(z.string(), z.unknown()) })
+      .parse(wipe?.inputSchema)
+    expect(Object.keys(properties)).toEqual(['id'])
+    expect(tools.find((t) => t.tool === 'widget_list')).toMatchObject({ preview: null, omit: [] })
+  })
+
+  it('never lists a write tool whose preview the hub does not serve', async () => {
+    const { tools } = await buildApp().createCaller({ user: admin }).mcp.listTools()
+    expect(tools.map((t) => t.tool)).not.toContain('widget_rename')
   })
 })

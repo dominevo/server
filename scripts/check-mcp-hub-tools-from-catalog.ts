@@ -10,8 +10,9 @@
  *
  * The guard reads every tool name out of the generated `METHOD_MCP_TOOLS` map
  * and refuses a quoted occurrence of one in the client sources. The one file
- * allowed to NAME them is the `api_call` policy, which maps a method to the
- * tool that owns it so the generic call refuses to bypass the tool.
+ * allowed to NAME them is the `api_call` policy (`CURATED_OWNERS`), which maps a
+ * method to the tool that owns it so the generic call refuses to bypass the
+ * tool; deriving that table from `mcp:` is a later phase.
  *
  * Textual: a name assembled at runtime passes. Comment-only lines are skipped.
  */
@@ -90,7 +91,7 @@ function main(): void {
   const findings = findHandWrittenCatalogTools(tools, files)
   if (findings.length === 0) {
     console.log(
-      `check-mcp-hub-tools-from-catalog: ${tools.length} catalog tools, none hand-written in ${files.length} client files`,
+      `check-mcp-hub-tools-from-catalog: ${tools.length} catalog tools, none named in ${files.length} client files outside the api_call policy`,
     )
     return
   }

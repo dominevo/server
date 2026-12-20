@@ -209,6 +209,7 @@ export {
 export {
   CATALOG_PATH,
   NO_CATALOG_REASON,
+  UNAUTHORIZED_REASON,
   loadMcpCatalog,
   runCatalogTool,
   type CatalogCallResult,

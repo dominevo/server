@@ -2,13 +2,16 @@
 /**
  * Codegen: emit `METHOD_MCP_TOOLS` — the cap methods that declare `mcp:` beside
  * themselves (planning#1392, D4), keyed by tRPC path like `METHOD_DESCRIPTIONS`.
- * The hub serves them as the MCP tool catalog (`apiCatalog.listMcpTools`).
+ * The hub serves them as the MCP tool catalog (`mcp.listTools`).
  *
  * Refuses (exit 1): a tool name declared twice, a name that is not snake_case,
- * and a `write` tool on a query (or a `read` tool on a mutation).
+ * a `write` tool on a query (or a `read` tool on a mutation), a secret-bearing
+ * method, a `preview` that is not a query on the same cap, and an `omit` that
+ * names no input field.
  */
 import * as fs from 'node:fs'
 import * as path from 'node:path'
+import { z } from 'zod'
 import type {
   CapabilityDefinition,
   CapabilityMethodSchema,
@@ -20,6 +23,30 @@ import { mcpToolProblems, type McpToolRow } from './lib/mcp-tool-problems.ts'
 const ROOT = path.resolve(import.meta.dirname ?? __dirname, '..')
 const CAPS_DIR = path.join(ROOT, 'packages/types/src/capabilities')
 const OUTPUT_FILE = path.join(ROOT, 'packages/types/src/generated/method-mcp-tools.ts')
+function isCapabilityDefinition(value: unknown): value is CapabilityDefinition {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'name' in value &&
+    typeof value.name === 'string' &&
+    'methods' in value &&
+    typeof value.methods === 'object'
+  )
+}
+
+function inputKeysOf(m: CapabilityMethodSchema): readonly string[] | null {
+  return m.input instanceof z.ZodObject ? Object.keys(m.input.shape) : null
+}
+
+function previewKindOf(
+  m: CapabilityMethodSchema,
+  methods: Readonly<Record<string, CapabilityMethodSchema>>,
+): string | null {
+  if (m.mcp?.preview === undefined) return null
+  const target = methods[m.mcp.preview.method]
+  return target === undefined ? null : (target.kind ?? 'query')
+}
+
 function kebabToCamel(str: string): string {
   return str.replace(/-([a-z])/g, (_, c: string) => c.toUpperCase())
 }
@@ -34,12 +61,19 @@ async function main(): Promise<void> {
     const mod: Record<string, unknown> = await import(path.join(CAPS_DIR, file))
     const exportName = Object.keys(mod).find((k) => k.endsWith('Capability'))
     if (exportName === undefined) continue
-    const capDef = mod[exportName] as CapabilityDefinition
+    const capDef = mod[exportName]
+    if (!isCapabilityDefinition(capDef)) continue
     const routerKey = kebabToCamel(capDef.name)
-    const methods = expandCapMethods(capDef) as Record<string, CapabilityMethodSchema>
+    const methods = expandCapMethods(capDef)
     for (const [methodName, m] of Object.entries(methods)) {
       if (m.internal === true || m.mcp === undefined) continue
-      rows.push({ path: `${routerKey}.${methodName}`, decl: m.mcp, kind: m.kind ?? 'query' })
+      rows.push({
+        path: `${routerKey}.${methodName}`,
+        decl: m.mcp,
+        kind: m.kind ?? 'query',
+        inputKeys: inputKeysOf(m),
+        previewKind: previewKindOf(m, methods),
+      })
     }
   }
   rows.sort((a, b) => a.path.localeCompare(b.path))

@@ -12,7 +12,7 @@ import { createDocsIndexProvider } from '../docs-index/provider.js'
 import { createManifestProvider } from '../onboarding/manifest.js'
 import { SERVER_INSTRUCTIONS, registerGetStartedPrompt } from './get-started-prompt.js'
 import type { FetchFn, HubProvider, McpContext } from './context.js'
-import { registerCatalogTools, type CatalogRegistration } from './catalog-tools.js'
+import { hubToolsLine, registerCatalogTools, type CatalogRegistration } from './catalog-tools.js'
 import { registerConfigureTools } from './configure-tools.js'
 import { createPublicGate } from './public-gate.js'
 import { registerOpsTools } from './ops-tools.js'
@@ -170,10 +170,6 @@ export async function runPublicMcp(options: CliMcpOptions): Promise<void> {
   })
   const hubTools = await catalog.refresh()
   // Stdout is the protocol: the one line on what the hub contributed goes to stderr.
-  process.stderr.write(
-    hubTools.status === 'loaded'
-      ? `dominevo mcp: ${hubTools.tools.length} hub tool(s) from the hub's catalog\n`
-      : `dominevo mcp: local tools only — ${hubTools.message}\n`,
-  )
+  process.stderr.write(`${hubToolsLine(hubTools)}\n`)
   await server.connect(new StdioServerTransport())
 }

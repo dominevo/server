@@ -291,6 +291,7 @@ export type {
   CapabilityMethodOptions,
   McpToolDecl,
   McpToolEffect,
+  McpToolPreview,
   McpToolset,
   CapabilityMethodSchema,
   CapabilityMountHint,

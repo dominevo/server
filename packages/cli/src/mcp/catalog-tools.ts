@@ -44,13 +44,20 @@ export type CatalogStatus =
     }
   | {
       readonly status: 'local-only'
-      readonly reason: 'no-session' | 'no-catalog' | 'unreachable'
+      readonly reason: 'no-session' | 'no-catalog' | 'unauthorized' | 'unreachable'
       readonly message: string
     }
 
 export interface CatalogRegistration {
   /** Ask the hub again and make the registered hub tools match. Never throws. */
   refresh(): Promise<CatalogStatus>
+}
+
+/** The one stderr line at start: what the hub contributed, or why only the local tools are there. */
+export function hubToolsLine(status: CatalogStatus): string {
+  return status.status === 'loaded'
+    ? `dominevo mcp: ${status.tools.length} hub tool(s) from the hub's catalog`
+    : `dominevo mcp: local tools only (${status.reason}) — ${status.message}`
 }
 
 function noSessionStatus(outcome: NoSessionOutcome): CatalogStatus {

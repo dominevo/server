@@ -87,6 +87,10 @@ export const McpToolEntrySchema = z.object({
   toolset: z.enum(['ops', 'configure', 'support']),
   /** The input as JSON Schema; `null` for a method without input or one whose schema cannot be produced. */
   inputSchema: JsonSchemaDocumentSchema.nullable(),
+  /** A `write` tool's dry-run read (a query of the same cap, same input); `null` = none. */
+  preview: z.string().nullable(),
+  /** Input fields the tool does not expose; already dropped from `inputSchema`. */
+  omit: z.array(z.string()),
 })
 export type McpToolEntry = z.infer<typeof McpToolEntrySchema>
 

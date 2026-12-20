@@ -36,8 +36,21 @@ result generically; a write goes through the one dry run plus one-shot
 `confirm_token` of the generic dispatcher (D836). A tool that is local to the
 client's machine stays hand-written, and says so.
 
+Two optional fields keep behaviour a hand-written tool used to carry, generic and
+server-side. `mcp.preview: { method }` names a QUERY of the same cap: a write
+tool's dry run calls it with the same input and shows the answer (`current`) beside
+the input; a throw or a `null` answer (the device is not there) refuses the dry run,
+so no token is minted. `mcp.omit: [field]` names input fields the tool does not
+expose: the catalog's schema drops them and the client refuses a call that carries
+one (the rename omits `stampUserNamed`, the system's own block-name write). Input
+validation stays on the method (`setName.name` is trimmed and non-empty), so every
+caller gets it. A "same name, nothing to do" refusal is dropped: it does not fall
+out of a generic preview, and the old from-to line is replaced by `current`.
+
 There is no compatibility path: against a hub that serves no catalog the public
-CLI offers only its local tools and states why in one line.
+CLI offers only its local tools and states why in one line. The reason is distinct
+per cause: `no-catalog` (404), `unauthorized` (401/403: sign in again),
+`unreachable` (network or 5xx), `no-session`.
 
 ## Consequences
 
@@ -51,5 +64,9 @@ from/to preview.
 
 `scripts/check-mcp-hub-tools-from-catalog.ts` refuses a hand-written client tool
 whose name is a catalog tool. `generate-method-mcp-tools` refuses a duplicate
-name, a non snake_case name, or an effect that disagrees with the procedure kind.
+name, a non snake_case name, an effect that disagrees with the procedure kind, a
+secret-bearing method (the predicate the client also applies), a `preview` that is
+not a query of the same cap, and an `omit` naming no input field. The api_call
+policy still names the tools that own a method (`CURATED_OWNERS`); deriving it from
+`mcp:` is a later phase.
 `mcp-tools-router.spec.ts` pins the per-caller filter.

@@ -8,7 +8,7 @@
 import type { McpToolDecl } from '../capabilities/capability-definition.js'
 
 export const METHOD_MCP_TOOLS: Readonly<Record<string, McpToolDecl>> = Object.freeze({
-  "deviceManager.setName": {"tool":"configure_rename_device","effect":"write","toolset":"configure"},
+  "deviceManager.setName": {"tool":"configure_rename_device","effect":"write","toolset":"configure","preview":{"method":"getDevice"},"omit":["stampUserNamed"]},
   "pipelineAnalytics.auditTracksMedia": {"tool":"audit_tracks_media","effect":"read","toolset":"ops"},
   "pipelineAnalytics.getTrackMediaAudit": {"tool":"track_media_audit","effect":"read","toolset":"ops"},
   "pipelineAnalytics.listRecentTracks": {"tool":"recent_tracks","effect":"read","toolset":"ops"},

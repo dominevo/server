@@ -31,6 +31,8 @@ const RENAME_TOOL = {
     properties: { deviceId: { type: 'number' }, name: { type: 'string' } },
     required: ['deviceId', 'name'],
   },
+  preview: 'deviceManager.getDevice',
+  omit: ['stampUserNamed'],
 } as const
 
 /** A hub that serves the catalog to an admin and offers a protected credential nothing. */
@@ -45,6 +47,7 @@ function fakeHubClient(admin = true): {
       async call(method, path, input) {
         calls.push({ method, path, input })
         if (path === 'mcp.listTools') return { tools: admin ? [RENAME_TOOL] : [] }
+        if (path === 'deviceManager.getDevice') return { id: 7, name: 'Old' }
         return null
       },
     },
@@ -309,6 +312,7 @@ describe('dominevo mcp — configure writes are two-step through the gate', () =
     expect(body).toContain('"method": "deviceManager.setName"')
     expect(body).toContain('cfm_')
     expect(calls.filter((c) => c.method === 'POST')).toEqual([])
+    expect(body).toContain('"current"')
   })
 
   it('the token applies exactly the previewed arguments, once', async () => {
