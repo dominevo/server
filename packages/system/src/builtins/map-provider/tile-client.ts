@@ -100,13 +100,19 @@ export class TileClient {
         this.deps.fetchFn(url, {
           headers: { 'user-agent': TILE_USER_AGENT, accept: 'image/*' },
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+          redirect: 'error',
         }),
       )
       if (!res.ok) throw new Error(`tile service ${String(res.status)}`)
       const contentType = res.headers.get('content-type') ?? ''
       if (!contentType.startsWith('image/')) throw new Error('tile service answered a non-image')
-      const bytes = Buffer.from(await res.arrayBuffer())
-      if (bytes.length === 0 || bytes.length > MAX_TILE_BYTES) throw new Error('tile size out of range')
+      const declared = Number(res.headers.get('content-length'))
+      if (Number.isFinite(declared) && declared > MAX_TILE_BYTES) {
+        await res.body?.cancel()
+        throw new Error('tile size out of range')
+      }
+      const bytes = await readBounded(res, MAX_TILE_BYTES)
+      if (bytes.length === 0) throw new Error('tile size out of range')
       const ttl = ttlFromCacheControl(res.headers.get('cache-control'))
       if (ttl !== null) await this.deps.cache.put(key, bytes, contentType, ttl)
       return { kind: 'tile', tile: { bytes, contentType }, cache: 'miss' }
@@ -117,6 +123,25 @@ export class TileClient {
       return { kind: 'failed' }
     }
   }
+}
+
+/** The body, counted as it arrives: past `max` the stream is cancelled and nothing is buffered further. */
+async function readBounded(res: Response, max: number): Promise<Buffer> {
+  if (res.body === null) return Buffer.alloc(0)
+  const chunks: Uint8Array[] = []
+  let total = 0
+  const reader = res.body.getReader()
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.length
+    if (total > max) {
+      await reader.cancel()
+      throw new Error('tile size out of range')
+    }
+    chunks.push(value)
+  }
+  return Buffer.concat(chunks)
 }
 
 /** A short stable tag of a template, for the cache key (not a secret, only an identity). */

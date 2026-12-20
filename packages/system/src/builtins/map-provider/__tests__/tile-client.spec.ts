@@ -11,7 +11,8 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { BoundedDiskCache } from '../bounded-disk-cache.js'
 import { MIN_TILE_TTL_MS, TILE_USER_AGENT, ttlFromCacheControl } from '../tile-client.js'
-import { makeTileWorld } from './support.js'
+import { TEMPLATE, makeTileWorld, recordingLogger, tempDir } from './support.js'
+import { TileClient } from '../tile-client.js'
 
 const TILE = { z: 3, x: 2, y: 1 }
 
@@ -138,5 +139,70 @@ describe('BoundedDiskCache', () => {
     expect(await cache.get('../escape')).toBeNull()
     await cache.put('big', Buffer.alloc(11), 'image/png', 1_000)
     expect(await cache.get('big')).toBeNull()
+  })
+
+  describe('an upstream body is bounded before and while it is read', () => {
+    async function clientFor(respond: (init: RequestInit | undefined) => Response) {
+      const dir = await tempDir()
+      const inits: (RequestInit | undefined)[] = []
+      const cache = new BoundedDiskCache({ dir: join(dir, 'tile'), maxBytes: 10_000_000, now: () => 1 })
+      const client = new TileClient({
+        cache,
+        fetchFn: (_input, init) => {
+          inits.push(init)
+          return Promise.resolve(respond(init))
+        },
+        readTemplate: () => Promise.resolve(TEMPLATE),
+        logger: recordingLogger([]),
+      })
+      return { client, inits }
+    }
+    const CHUNK = 64 * 1024
+
+    it('refuses on a declared Content-Length over the cap without reading the body', async () => {
+      let pulled = 0
+      let cancelled = false
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          pulled += 1
+          controller.enqueue(new Uint8Array(CHUNK))
+          if (pulled > 200) controller.close()
+        },
+        cancel() {
+          cancelled = true
+        },
+      })
+      const { client } = await clientFor(
+        () => new Response(body, { headers: { 'content-type': 'image/png', 'content-length': String(10_000_000) } }),
+      )
+      expect((await client.getTile(TILE)).kind).toBe('failed')
+      expect(cancelled).toBe(true)
+      expect(pulled).toBeLessThanOrEqual(2)
+    })
+
+    it('aborts a body with no declared length once it passes the cap', async () => {
+      let pulled = 0
+      let cancelled = false
+      const body = new ReadableStream<Uint8Array>({
+        pull(controller) {
+          pulled += 1
+          controller.enqueue(new Uint8Array(CHUNK))
+          if (pulled > 200) controller.close()
+        },
+        cancel() {
+          cancelled = true
+        },
+      })
+      const { client } = await clientFor(() => new Response(body, { headers: { 'content-type': 'image/png' } }))
+      expect((await client.getTile(TILE)).kind).toBe('failed')
+      expect(cancelled).toBe(true)
+      expect(pulled).toBeLessThan(20)
+    })
+
+    it('does not follow a redirect', async () => {
+      const { client, inits } = await clientFor(() => new Response(new Uint8Array(10), { headers: { 'content-type': 'image/png' } }))
+      await client.getTile(TILE)
+      expect(inits[0]?.redirect).toBe('error')
+    })
   })
 })
