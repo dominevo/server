@@ -102,13 +102,17 @@ export function createLiveHlsRelaySource(deps: LiveHlsRelaySourceDeps): LiveHlsR
         })
         session.end('error')
       })
+      let corrupt = false
       session.stream.on('data', (chunk: Buffer) => {
+        // A corrupt record ends the relay once; chunks still in flight are ignored.
+        if (corrupt) return
         try {
           for (const unit of decoder.push(chunk)) {
             plane.publish(unit)
             units += 1
           }
         } catch (err) {
+          corrupt = true
           deps.logger.warn('hls relay: a corrupt record ended the relay', {
             tags: { deviceId },
             meta: { nodeId, error: errMsg(err) },

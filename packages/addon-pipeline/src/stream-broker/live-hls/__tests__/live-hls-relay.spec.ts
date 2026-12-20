@@ -369,6 +369,13 @@ describe('hls relay source + producers (the hub)', () => {
     // The producer's teardown then releases the (already ended) session: end() is idempotent.
     expect(h.fake.ends[0]).toBe('error')
     expect(lease.ring.ended).toContain('corrupt relay record')
+    // Chunks still in flight after the corrupt one are ignored, not re-judged.
+    h.fake.stream.write(Buffer.from([9, 0, 0, 0, 1, 0]))
+    await vi.advanceTimersByTimeAsync(20)
+    const corruptWarns = h.log.warn.mock.calls.filter(([msg]) =>
+      String(msg).includes('corrupt record'),
+    )
+    expect(corruptWarns).toHaveLength(1)
   })
 
   it('releasing the last lease stops the relay session after the idle window', async () => {
