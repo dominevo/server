@@ -3320,6 +3320,12 @@ export const usePipelineAnalyticsGetTrackMedia: typeof trpc.pipelineAnalytics.ge
 /** Generated alias around `trpc.pipelineAnalytics.listTrackMedia.useQuery`. */
 export const usePipelineAnalyticsListTrackMedia: typeof trpc.pipelineAnalytics.listTrackMedia.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.listTrackMedia.useQuery)
 
+/** Generated alias around `trpc.pipelineAnalytics.getTrackMediaAudit.useQuery`. */
+export const usePipelineAnalyticsGetTrackMediaAudit: typeof trpc.pipelineAnalytics.getTrackMediaAudit.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.getTrackMediaAudit.useQuery)
+
+/** Generated alias around `trpc.pipelineAnalytics.auditTracksMedia.useQuery`. */
+export const usePipelineAnalyticsAuditTracksMedia: typeof trpc.pipelineAnalytics.auditTracksMedia.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.auditTracksMedia.useQuery)
+
 /** Generated alias around `trpc.pipelineAnalytics.listEventMedia.useQuery`. */
 export const usePipelineAnalyticsListEventMedia: typeof trpc.pipelineAnalytics.listEventMedia.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.listEventMedia.useQuery)
 

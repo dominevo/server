@@ -11,7 +11,7 @@
  * Plain data, zero Zod: a forked runner must not import the schema barrel
  * (~144MB RSS per runner — D28).
  *
- * Coverage: 49 caps, 119 methods with defaults.
+ * Coverage: 49 caps, 120 methods with defaults.
  */
 export const CAP_INPUT_DEFAULTS: Readonly<
   Record<string, Readonly<Record<string, Readonly<Record<string, unknown>>>>>
@@ -144,6 +144,7 @@ export const CAP_INPUT_DEFAULTS: Readonly<
     "sendTestPush": {"notification":{"__nested__":{"format":"text","priority":3}}},
   },
   "pipeline-analytics": {
+    "auditTracksMedia": {"maxTracks":200},
     "getAudioEvents": {"limit":1000},
     "getKeyEvents": {"limit":50},
     "getKeyEventsBatch": {"limit":50},

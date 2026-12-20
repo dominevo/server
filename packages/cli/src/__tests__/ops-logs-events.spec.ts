@@ -222,6 +222,7 @@ describe('ops_track media audit', () => {
   const base = {
     'localNetwork.getAddresses': addresses,
     'pipelineAnalytics.getTrack': TRACK,
+    'pipelineAnalytics.getTrackMediaAudit': { found: true, findings: [] },
   }
 
   it('names the recorded reason for a missing keyFrame and the cascade after it', async () => {
@@ -251,6 +252,38 @@ describe('ops_track media audit', () => {
     if (out.status !== 'ok') throw new Error('expected ok')
     expect(out.media).toBeNull()
     expect(out.unavailable['media']).toContain('media store down')
+  })
+
+  it('forwards the findings the hub computed, asking for this track', async () => {
+    const finding = {
+      deviceId: 584,
+      trackId: 't1',
+      className: 'person',
+      code: 'LASTFRAME_STALE',
+      detail: 'lastFrame 3.0s before close',
+    }
+    const { ctx, calls } = fakeHub({
+      ...base,
+      'pipelineAnalytics.listTrackMedia': media(['firstFrame']),
+      'pipelineAnalytics.getTrackMediaAudit': { found: true, findings: [finding] },
+    })
+    const out = await opsTrack(ctx, { deviceId: 584, trackId: 't1' })
+    if (out.status !== 'ok') throw new Error('expected ok')
+    expect(out.media?.findings).toEqual([{ code: 'LASTFRAME_STALE', detail: finding.detail }])
+    const asked = calls.find((c) => c.path === 'pipelineAnalytics.getTrackMediaAudit')
+    expect(asked?.input).toEqual({ deviceId: 584, trackId: 't1' })
+  })
+
+  it('an unanswered audit is null findings and unavailable, never "no findings"', async () => {
+    const { ctx } = fakeHub({
+      ...base,
+      'pipelineAnalytics.listTrackMedia': media(['firstFrame']),
+      'pipelineAnalytics.getTrackMediaAudit': new Error('analytics down'),
+    })
+    const out = await opsTrack(ctx, { deviceId: 584, trackId: 't1' })
+    if (out.status !== 'ok') throw new Error('expected ok')
+    expect(out.media?.findings).toBeNull()
+    expect(out.unavailable['findings']).toContain('analytics down')
   })
 
   it('an unknown track is found:false and an active track expects nothing yet', async () => {

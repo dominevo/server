@@ -1368,6 +1368,85 @@ export type MediaFile = z.infer<typeof MediaFileSchema>
 const MediaFileInfoSchema = MediaFileSchema.omit({ base64: true })
 export type MediaFileInfo = z.infer<typeof MediaFileInfoSchema>
 
+// ── Track media-contract audit ────────────────────────────────────
+/**
+ * The finding codes of the track media-contract audit (`UNVERIFIED` names the
+ * checks a failed read kept from running). A closed set: a client
+ * that groups or sorts by code (the CLI, the operator MCP, an admin view) must
+ * not meet a code it has never heard of.
+ */
+export const TRACK_FINDING_CODES = [
+  'ZERO_MEDIA',
+  'MISSING_FIRSTFRAME',
+  'MISSING_LASTFRAME',
+  'MISSING_THUMBNAIL',
+  'FF_EQ_LF',
+  'LASTFRAME_STALE',
+  'MEDIA_STOPPED_EARLY',
+  'BEST_SHOT_STALE',
+  'BEST_AT_EDGE',
+  'ENDED_MID_FRAME',
+  'FRAGMENT_SUSPECT',
+  'FACE_EXPECTED_MISSING',
+  'PLATE_EXPECTED_MISSING',
+  'MEDIA_UNREADABLE',
+  'UNVERIFIED',
+  'DEVICE_AUDIT_ERROR',
+] as const
+const TrackFindingCodeSchema = z.enum(TRACK_FINDING_CODES)
+export type TrackFindingCode = z.infer<typeof TrackFindingCodeSchema>
+
+/** One defect found on one track (or `-` ids for a camera the audit could not read). */
+const TrackFindingSchema = z.object({
+  deviceId: z.number(),
+  trackId: z.string(),
+  className: z.string(),
+  code: TrackFindingCodeSchema,
+  detail: z.string(),
+})
+export type TrackFinding = z.infer<typeof TrackFindingSchema>
+
+/**
+ * The audit of ONE track. `found: false` = no such track on that camera (an
+ * empty `findings` then means nothing was audited, not that the track is
+ * clean). A media index that could not be read is the `MEDIA_UNREADABLE`
+ * finding — unknown, never "no findings".
+ */
+const TrackMediaAuditSchema = z.object({
+  deviceId: z.number(),
+  trackId: z.string(),
+  found: z.boolean(),
+  findings: z.array(TrackFindingSchema).readonly(),
+})
+export type TrackMediaAudit = z.infer<typeof TrackMediaAuditSchema>
+
+const AuditTracksMediaInput = z.object({
+  /** Cameras to audit. Required: the provider does not own the camera list. */
+  deviceIds: z.array(z.number()).min(1),
+  /** Window over `firstSeen`, epoch ms. */
+  since: z.number(),
+  until: z.number(),
+  /** Cameras where a face (resp. plate) is expected for long enough person (resp. vehicle) tracks. */
+  faceDevices: z.array(z.number()).optional(),
+  plateDevices: z.array(z.number()).optional(),
+  /** Hard bound on tracks inspected across all cameras. */
+  maxTracks: z.number().int().positive().max(5000).default(200),
+})
+
+const AuditTracksMediaResult = z.object({
+  window: z.object({ since: z.number(), until: z.number() }),
+  tracksAudited: z.number(),
+  /** The `maxTracks` bound stopped the audit before every camera was read. */
+  truncated: z.boolean(),
+  /** Findings per code. */
+  summary: z.record(z.string(), z.number()),
+  /** Ordered by code (the order of {@link TRACK_FINDING_CODES}). */
+  findings: z.array(TrackFindingSchema).readonly(),
+  /** Audited tracks with no finding. */
+  cleanTracks: z.number(),
+})
+export type AuditTracksMediaResult = z.infer<typeof AuditTracksMediaResult>
+
 // ── Retrain curation (the retrain page) ───────────────────────────
 /**
  * The MACRO tier of an annotation — a CLOSED set.
@@ -4241,6 +4320,30 @@ export const pipelineAnalyticsCapability = {
       z.object({ trackId: z.string(), deviceId: z.number() }),
       z.array(MediaFileInfoSchema).readonly(),
     ),
+    /**
+     * The media-contract audit of ONE track: which of the contract kinds it is
+     * missing, whether the thumbnail is the best shot, whether the captures
+     * stopped early, and so on (the finding codes are {@link TRACK_FINDING_CODES}).
+     *
+     * One copy of the rules, read from this addon's own stores — the CLI, the
+     * operator MCP and any admin view get the same answer. A media index that
+     * cannot be read is reported as `MEDIA_UNREADABLE`; an unknown track is
+     * `found: false`. Reading the findings, and the rule to LOOK at a flagged
+     * track's media before claiming a fix: `audit-debug-tracks`.
+     */
+    getTrackMediaAudit: method(
+      z.object({ deviceId: z.number(), trackId: z.string() }),
+      TrackMediaAuditSchema,
+      { auth: 'admin' },
+    ),
+    /**
+     * The same audit over a window of cameras, in one round trip (no per-track
+     * fan-out from the caller). Adds what a single track cannot know: sibling
+     * fragments, first==last byte identity, and — on the named cameras — an
+     * expected-but-missing face or plate. A camera whose tracks cannot be read
+     * is a `DEVICE_AUDIT_ERROR` finding, never a clean camera.
+     */
+    auditTracksMedia: method(AuditTracksMediaInput, AuditTracksMediaResult, { auth: 'admin' }),
     /**
      * What media an EVENT has, without any of it — the twin `getEventMedia`
      * never had.

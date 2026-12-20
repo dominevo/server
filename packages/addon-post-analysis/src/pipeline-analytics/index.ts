@@ -13,6 +13,7 @@ import type {
   AudioEvent,
   AudioEventDraft,
   AudioHeard,
+  AuditTracksMediaResult,
   ClearTrackRelationInput,
   ClearTrackRelationResult,
   ConfigSectionWithValues,
@@ -102,6 +103,7 @@ import type {
   SettingsStoreClient,
   Track,
   TrackedDetection,
+  TrackMediaAudit,
   TrackProjection,
   TrackRelation,
   TrackSource,
@@ -563,6 +565,7 @@ import {
   evaluateTrackLifecycleUpdate,
   resolveLifecycleUpdateLabel,
 } from './track-lifecycle.js'
+import { TrackMediaAuditor } from './track-media-audit.js'
 import { exportGroundTruth } from './tracking-bench/ground-truth.js'
 import { hubFacePseudonymizer } from './tracking-bench/recorder/frame-record.js'
 import { lightingFromCondition } from './tracking-bench/recorder/lighting.js'
@@ -2576,6 +2579,25 @@ export default class PipelineAnalyticsAddon
     eventMediaPathPrefix: () => this.eventMediaPathPrefix(),
     logger: () => this.ctx.logger,
     zoneCatalogue: () => this.zoneCatalogue,
+  })
+  /** The track media-contract audit: one copy of the rules, read from this addon's own stores. */
+  private readonly trackMediaAuditor = new TrackMediaAuditor({
+    trackStore: () => this.trackStore,
+    mediaBytes: () => this.mediaStore,
+    listTrackMedia: (input) => this.queryFacade.listTrackMedia(input),
+    hasFace: async (deviceId, trackId) => {
+      const store = this.faceStore
+      if (store === null) throw new Error('face store is not ready')
+      const face = await store.get(`face-${trackId}`)
+      return face !== null && face.deviceId === deviceId
+    },
+    hasPlate: async (deviceId, trackId) => {
+      const store = this.plateStore
+      if (store === null) throw new Error('plate store is not ready')
+      const plate = await store.get(`plate-${trackId}`)
+      return plate !== null && plate.deviceId === deviceId
+    },
+    logger: () => this.ctx.logger,
   })
   /** The shared crop extractor (native-res first, detection-frame fallback),
    *  captured in the constructor so `processFrame` can crop object thumbnails in
@@ -12455,6 +12477,21 @@ export default class PipelineAnalyticsAddon
     deviceId: number
   }): Promise<readonly MediaFileInfo[]> {
     return this.queryFacade.listTrackMedia(input)
+  }
+
+  async getTrackMediaAudit(input: { deviceId: number; trackId: string }): Promise<TrackMediaAudit> {
+    return this.trackMediaAuditor.auditTrack(input)
+  }
+
+  async auditTracksMedia(input: {
+    deviceIds: number[]
+    since: number
+    until: number
+    faceDevices?: number[]
+    plateDevices?: number[]
+    maxTracks: number
+  }): Promise<AuditTracksMediaResult> {
+    return this.trackMediaAuditor.auditWindow(input)
   }
 
   /** What media an EVENT has, without any of it — the same manifest, for the

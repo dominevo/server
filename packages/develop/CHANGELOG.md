@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - New skill dominevo-app (page vs native app vs both, host API, i18n, versioning, fake-host test, deploy, refusal screens); scaffold addon --kind native-app and --kind app-page --native
 - dominevo-app skill: a builtin's native app bundle lives under assets/<id>/ of the framework
+- Removed the client-side track audit rules (analyzeTrack, FINDING_CODES); the hub answers the audit
 
 ## [0.1.17] - 2026-12-18
 

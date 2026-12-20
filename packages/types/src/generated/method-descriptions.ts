@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1864 of 1880 methods.
+ * Coverage: 1866 of 1882 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1144,6 +1144,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineAnalytics.addRetrainFrameFromRecording": "Add the frame at a recording instant to a collection — the frame the model may have seen NOTHING in. The recorder re-decodes the native frame at epochMs; the dataset copies it (trackless, durable). The same moment twice is one copy. Every refusal is named.",
   "pipelineAnalytics.addRetrainFramesToCollection": "Add frames already in the dataset to a collection.",
   "pipelineAnalytics.applyDeviceSettingsPatch": "Apply a partial settings patch to one device through this capability's provider.",
+  "pipelineAnalytics.auditTracksMedia": "The same audit over a window of cameras, in one round trip (no per-track fan-out from the caller). Adds what a single track cannot know: sibling fragments, first==last byte identity, and — on the named cameras — an expected-but-missing face or plate. A camera whose tracks cannot be read is a DEVICE_AUDIT_ERROR finding, never a clean camera.",
   "pipelineAnalytics.backfillRetrainOrigins": "Give annotations saved BEFORE origins existed the origin a caller reconstructed for them (the MCP track_review_backfill_origin tool matches each row to the pipeline box it equals).",
   "pipelineAnalytics.cancelRelocateMedia": "Cancel a running or queued relocate job.",
   "pipelineAnalytics.cancelStorageMigrationMove": "Cancel a running analytics media move job.",
@@ -1181,6 +1182,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineAnalytics.getStorageMigrationMoveStatus": "Progress of an analytics media move job; null when the job is unknown.",
   "pipelineAnalytics.getTrack": "Fetch one track of a camera by its id; null when unknown.",
   "pipelineAnalytics.getTrackMedia": "All media rows owned by a track. kinds narrows to a kind subset so a client can fetch the SMALL display variants on open and pull the multi-MB native variants only on demand (mirrors getEventMedia.kind). Absent ⇒ every kind (back-compat).",
+  "pipelineAnalytics.getTrackMediaAudit": "The media-contract audit of ONE track: which of the contract kinds it is missing, whether the thumbnail is the best shot, whether the captures stopped early, and so on (the finding codes are {@link TRACK_FINDING_CODES}).",
   "pipelineAnalytics.getTrainingExportSummary": "The CHEAP QUESTION, asked before any media moves: how big is the dataset the marked (markForTrain) tracks would produce?",
   "pipelineAnalytics.getTrainingExportUrl": "Where to download the dataset archive.",
   "pipelineAnalytics.labelDiscardedTrack": "\"It was real\" / \"Correct discard\" on ONE discarded track; label: null clears it. A was-real record leaves with the track retention, not the discarded one. Never promotes the record to a track. Answers the updated record, null when the track is unknown.",

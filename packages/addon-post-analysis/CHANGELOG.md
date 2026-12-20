@@ -7,13 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
-
-- An app push whose delivery id held a character the phone extension refuses (a + from an audio label, a slash) now arrives with its picture and live view: the id travels as one path-safe segment
-
 ### Changed
 
 - System notifications about a node (updating, updated, update available, addon update) now show the node's name instead of its id
+- The track media-contract audit now runs in the hub from the analytics stores (getTrackMediaAudit, auditTracksMedia), one answer for every client
+
+### Fixed
+
+- An app push whose delivery id held a character the phone extension refuses (a + from an audio label, a slash) now arrives with its picture and live view: the id travels as one path-safe segment
 
 ## [0.1.81] - 2026-12-19
 

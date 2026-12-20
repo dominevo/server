@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**256 capabilities · 1880 methods.**
+**256 capabilities · 1882 methods.**
 
 ## Method index
 
@@ -1249,6 +1249,8 @@
 | `pipelineAnalytics.getEventMedia` | query | protected | pipeline-analytics |
 | `pipelineAnalytics.getTrackMedia` | query | protected | pipeline-analytics |
 | `pipelineAnalytics.listTrackMedia` | query | protected | pipeline-analytics |
+| `pipelineAnalytics.getTrackMediaAudit` | query | admin | pipeline-analytics |
+| `pipelineAnalytics.auditTracksMedia` | query | admin | pipeline-analytics |
 | `pipelineAnalytics.listEventMedia` | query | protected | pipeline-analytics |
 | `pipelineAnalytics.ownersWithMedia` | query | protected | pipeline-analytics |
 | `pipelineAnalytics.searchObjectEvents` | query | protected | pipeline-analytics |
@@ -4886,7 +4888,7 @@
 
 ### `pipeline-analytics` → `pipelineAnalytics.*`
 
-- **Source:** `packages/types/src/capabilities/pipeline-analytics.cap.ts:2872`
+- **Source:** `packages/types/src/capabilities/pipeline-analytics.cap.ts:2951`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped` · deviceTypes: `camera`
 - **Archetypes:** exposesDeviceSettings · wrapper(defaultActive)
 - **Provider interface:** `IPipelineAnalyticsProvider`
@@ -4983,6 +4985,8 @@
 | getEventMedia | `pipelineAnalytics.getEventMedia` | query | protected | `{ ownerType: "motion" \| "object" \| "audio"; eventId: number; kind?: MediaFileKindEnum; deviceId: number }` | `MediaFileSchema[]` |
 | getTrackMedia | `pipelineAnalytics.getTrackMedia` | query | protected | `{ trackId: string; kinds?: MediaFileKindEnum[]; deviceId: number }` | `MediaFileSchema[]` |
 | listTrackMedia | `pipelineAnalytics.listTrackMedia` | query | protected | `{ trackId: string; deviceId: number }` | `MediaFileInfoSchema[]` |
+| getTrackMediaAudit | `pipelineAnalytics.getTrackMediaAudit` | query | admin | `{ deviceId: number; trackId: string }` | `{ deviceId: number; trackId: string; found: boolean; findings: ({ deviceId: number; trackId: string; className: string; code: "ZERO_MEDIA" \| "MISSING_FIRSTFRAME" \| "MISSING_LASTFRAME" \| "MISSING_THUMBNAIL" \| "FF_EQ_LF" \| "LASTFRAME_STALE" \| "MEDIA_STOPPED_EARLY" \| "BEST_SHOT_STALE" \| "BEST_AT_EDGE" \| "ENDED_MID_FRAME" \| "FRAGMENT_SUSPECT" \| "FACE_EXPECTED_MISSING" \| "PLATE_EXPECTED_MISSING" \| "MEDIA_UNREADABLE" \| "UNVERIFIED" \| "DEVICE_AUDIT_ERROR"; detail: string })[] }` |
+| auditTracksMedia | `pipelineAnalytics.auditTracksMedia` | query | admin | `{ deviceIds: number[]; since: number; until: number; faceDevices?: number[]; plateDevices?: number[]; maxTracks?: number = 200 }` | `{ window: { since: number; until: number }; tracksAudited: number; truncated: boolean; summary: Record<string, number>; findings: ({ deviceId: number; trackId: string; className: string; code: "ZERO_MEDIA" \| "MISSING_FIRSTFRAME" \| "MISSING_LASTFRAME" \| "MISSING_THUMBNAIL" \| "FF_EQ_LF" \| "LASTFRAME_STALE" \| "MEDIA_STOPPED_EARLY" \| "BEST_SHOT_STALE" \| "BEST_AT_EDGE" \| "ENDED_MID_FRAME" \| "FRAGMENT_SUSPECT" \| "FACE_EXPECTED_MISSING" \| "PLATE_EXPECTED_MISSING" \| "MEDIA_UNREADABLE" \| "UNVERIFIED" \| "DEVICE_AUDIT_ERROR"; detail: string })[]; cleanTracks: number }` |
 | listEventMedia | `pipelineAnalytics.listEventMedia` | query | protected | `{ ownerType: "motion" \| "object" \| "audio"; eventId: number; deviceId: number }` | `MediaFileInfoSchema[]` |
 | ownersWithMedia | `pipelineAnalytics.ownersWithMedia` | query | protected | `{ deviceId: number; ownerKind: "motion" \| "object" \| "audio" \| "track"; ownerIds: string[] }` | `string[]` |
 | searchObjectEvents | `pipelineAnalytics.searchObjectEvents` | query | protected | `{ text: string; deviceId?: number; since?: number; until?: number; classFilter?: string; limit?: number = 50; minScore?: number; strictness?: "loose" \| "balanced" \| "strict"; modelId?: string }` | `ScoredObjectEventSchema[]` |

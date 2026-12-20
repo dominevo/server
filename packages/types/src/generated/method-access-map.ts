@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1880 method paths across 256 capabilities.
+ * Coverage: 1882 method paths across 256 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1174,6 +1174,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineAnalytics.addRetrainFrameFromRecording': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "feature", featureId: "analytics.retrain" } as const,
   'pipelineAnalytics.addRetrainFramesToCollection': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "feature", featureId: "analytics.retrain" } as const,
   'pipelineAnalytics.applyDeviceSettingsPatch': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'pipelineAnalytics.auditTracksMedia': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineAnalytics.backfillRetrainOrigins': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'pipelineAnalytics.cancelRelocateMedia': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'pipelineAnalytics.cancelStorageMigrationMove': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -1211,6 +1212,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineAnalytics.getStorageMigrationMoveStatus': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineAnalytics.getTrack': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.getTrackMedia': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
+  'pipelineAnalytics.getTrackMediaAudit': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineAnalytics.getTrainingExportSummary': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineAnalytics.getTrainingExportUrl': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineAnalytics.labelDiscardedTrack': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "feature", featureId: "analytics.retrain" } as const,

@@ -233,7 +233,6 @@ export {
 // Hub payload slices and the per-track audit rules, shared by `dominevo mcp`
 // (ops toolset) and the private operator MCP.
 export * from './mcp/ops/wire.js'
-export * from './mcp/ops/track-findings.js'
 export {
   createHubDownloader,
   DOWNLOAD_TIMEOUT_MS,

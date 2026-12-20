@@ -7,19 +7,18 @@
  * environment variable and never a loopback address. When no usable address
  * exists the links are `null` with the reason, not a guess.
  *
- * The media audit shares its rules with the private operator MCP
- * (`analyzeTrack`, in `@dominevo/develop`) and adds what D400 requires: every
- * missing media kind is named, with the reason the track recorded for it.
+ * The media-contract findings come from the hub (`pipelineAnalytics.getTrackMediaAudit`,
+ * one copy of the rules for every client); this file formats them and adds what
+ * D400 requires: every missing media kind is named, with the reason the track
+ * recorded for it.
  */
+import { TrackSchema, type HubClient, type MediaInfo, type Track } from '@dominevo/develop'
 import {
-  TrackSchema,
-  analyzeTrack,
-  type Finding,
-  type HubClient,
-  type MediaInfo,
-  type Track,
-} from '@dominevo/develop'
-import { buildViewerLink, devicePath } from '@dominevo/types'
+  buildViewerLink,
+  devicePath,
+  TRACK_FINDING_CODES,
+  type TrackFinding,
+} from '@dominevo/types'
 import { z } from 'zod'
 import type { McpContext } from './context.js'
 import { cap, readQuery, withHub, type NoSessionResult } from './ops-hub.js'
@@ -374,20 +373,37 @@ export interface TrackMediaAudit {
   }
   /** Empty for an active track (its media is still being written). */
   readonly missing: readonly MissingKind[]
-  readonly findings: readonly {
-    readonly code: string
-    readonly detail: string
-  }[]
+  /** `null` when the hub could not answer the audit: unknown, not "no findings". */
+  readonly findings:
+    | readonly {
+        readonly code: string
+        readonly detail: string
+      }[]
+    | null
   readonly findingsTruncated: number
 }
 
 export const FINDING_LIMIT = 15
 
-/** Pure: the media audit of one track from its index. */
+const TrackAuditAnswerSchema = z.object({
+  found: z.boolean(),
+  findings: z.array(
+    z.object({
+      deviceId: z.number(),
+      trackId: z.string(),
+      className: z.string(),
+      code: z.enum(TRACK_FINDING_CODES),
+      detail: z.string(),
+    }),
+  ),
+})
+
+/** Pure: the media audit of one track from its index and the hub's findings (`null` = unanswered). */
 export function auditMedia(
   track: Track,
   extras: z.infer<typeof TrackExtrasSchema>,
   media: readonly MediaInfo[],
+  hubFindings: readonly TrackFinding[] | null,
 ): TrackMediaAudit {
   const kinds: { [kind: string]: number } = {}
   for (const m of media) kinds[m.kind] = (kinds[m.kind] ?? 0) + 1
@@ -410,14 +426,7 @@ export function auditMedia(
       missing.push({ kind, reason })
     }
   }
-  const findings: Finding[] = analyzeTrack({
-    track,
-    siblings: [],
-    media,
-    ffEqualsLf: null,
-    enrichment: { face: null, plate: null },
-  })
-  const cappedFindings = cap(findings, FINDING_LIMIT)
+  const cappedFindings = hubFindings === null ? null : cap(hubFindings, FINDING_LIMIT)
   const at = (kind: string): number | null => media.find((m) => m.kind === kind)?.timestamp ?? null
   return {
     kinds,
@@ -431,11 +440,14 @@ export function auditMedia(
       keyFrameSmall: has('keyFrameSmall'),
     },
     missing,
-    findings: cappedFindings.items.map((f) => ({
-      code: f.code,
-      detail: f.detail,
-    })),
-    findingsTruncated: cappedFindings.truncated,
+    findings:
+      cappedFindings === null
+        ? null
+        : cappedFindings.items.map((f) => ({
+            code: f.code,
+            detail: f.detail,
+          })),
+    findingsTruncated: cappedFindings?.truncated ?? 0,
   }
 }
 
@@ -467,7 +479,7 @@ export async function opsTrack(
 ): Promise<OpsTrackResult | NoSessionResult> {
   return withHub(ctx, async ({ client }) => {
     const unavailable: { [part: string]: string } = {}
-    const [trackRead, mediaRead, link] = await Promise.all([
+    const [trackRead, mediaRead, auditRead, link] = await Promise.all([
       readQuery(
         client,
         'pipelineAnalytics.getTrack',
@@ -479,6 +491,12 @@ export async function opsTrack(
         'pipelineAnalytics.listTrackMedia',
         { deviceId: args.deviceId, trackId: args.trackId },
         MediaListSchema,
+      ),
+      readQuery(
+        client,
+        'pipelineAnalytics.getTrackMediaAudit',
+        { deviceId: args.deviceId, trackId: args.trackId },
+        TrackAuditAnswerSchema,
       ),
       resolveLinkBase(client),
     ])
@@ -500,8 +518,15 @@ export async function opsTrack(
     }
     const track = parsed.data
     let media: TrackMediaAudit | null = null
-    if (mediaRead.ok) media = auditMedia(track, extras.data, mediaRead.value)
-    else unavailable['media'] = mediaRead.reason
+    if (!auditRead.ok) unavailable['findings'] = auditRead.reason
+    if (mediaRead.ok) {
+      media = auditMedia(
+        track,
+        extras.data,
+        mediaRead.value,
+        auditRead.ok ? auditRead.value.findings : null,
+      )
+    } else unavailable['media'] = mediaRead.reason
     return {
       ...base,
       found: true,

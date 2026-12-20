@@ -1513,6 +1513,10 @@ shipped a field nothing read. If one appears, the cheap version is a top-N
 sampled from the DETAIL plane only (per track, not per frame) — never a
 per-frame emit.
 
+### The media-contract audit is a method, not a client script
+
+`pipelineAnalytics.getTrackMediaAudit({ deviceId, trackId })` and the windowed `auditTracksMedia({ deviceIds, since, until, faceDevices?, plateDevices?, maxTracks })` return the per-track findings (`TRACK_FINDING_CODES`: a missing contract kind, a stale lastFrame, a thumbnail that is not the best shot, first == last, an expected face or plate that is absent, ...). The rules live in `track-media-audit.ts` and read this addon's own stores (track, media index, face and plate galleries), so the CLI `ops_track`, the operator MCP and any view get one answer. An unreadable media index is the `MEDIA_UNREADABLE` finding and an unreadable camera is `DEVICE_AUDIT_ERROR`, and a check a failed read kept from running (first/last bytes, a face or plate probe) is `UNVERIFIED`, naming it: unknown is never reported as "no findings". `truncated` is true only when tracks were left unaudited (the `maxTracks` budget, or the listing's page bound, which is also logged per camera). Reading a finding, and the rule to look at the flagged media before claiming a fix: `audit-debug-tracks`.
+
 ## Track close
 
 **The `canClose` gate (D683).** A row's 30 s TTL is necessary but no longer

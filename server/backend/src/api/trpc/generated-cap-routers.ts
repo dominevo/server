@@ -14062,6 +14062,24 @@ export function createCapRouter_pipelineAnalytics(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.listTrackMedia(methodInput as any)
       }),
+    getTrackMediaAudit: adminProcedure
+      .input(pipelineAnalyticsCapability.methods.getTrackMediaAudit.input.loose())
+      .output(pipelineAnalyticsCapability.methods.getTrackMediaAudit.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('pipeline-analytics', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getTrackMediaAudit(methodInput as any)
+      }),
+    auditTracksMedia: adminProcedure
+      .input(pipelineAnalyticsCapability.methods.auditTracksMedia.input.loose())
+      .output(pipelineAnalyticsCapability.methods.auditTracksMedia.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('pipeline-analytics', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.auditTracksMedia(methodInput as any)
+      }),
     listEventMedia: protectedProcedure
       .input(pipelineAnalyticsCapability.methods.listEventMedia.input.loose())
       .output(pipelineAnalyticsCapability.methods.listEventMedia.output)
