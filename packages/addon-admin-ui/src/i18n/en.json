@@ -14261,7 +14261,8 @@
       "search": "Search actions"
     },
     "source": {
-      "internal": "Internal"
+      "internal": "Internal",
+      "addon": "Addon"
     },
     "status": {
       "failed": "Failed",

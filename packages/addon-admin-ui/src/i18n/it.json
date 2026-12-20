@@ -14283,7 +14283,8 @@
       "search": "Cerca azioni"
     },
     "source": {
-      "internal": "Interna"
+      "internal": "Interna",
+      "addon": "Addon"
     },
     "status": {
       "failed": "Fallita",
