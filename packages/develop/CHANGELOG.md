@@ -17,10 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A scaffolded native app's bundle spec loads the bundle from a factory file instead of evaluating it with new Function
 
-### Fixed
-
-- A scaffolded native app's bundle spec loads the bundle from a factory file instead of evaluating it with new Function
-
 ## [0.1.17] - 2026-12-18
 
 ### Changed
