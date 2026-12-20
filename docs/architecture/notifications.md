@@ -1685,6 +1685,21 @@ send to it answers `success: false` with `push-lost: <reason>`.
   own device credential (`deviceExtension` routes of post-analysis and personal-devices); the
   delivery index (24 h, persisted as the `delivery-index` records kind and re-read at boot) says whose each delivery is, and a
   miss is a typed refusal (`unknown`, `expired`, `not-owner`) logged with the device.
+- **The image of an app push is a relative path the phone's notification extension fetches**
+  (planning#1401). The `att` entry is exactly `IMAGE:media/<deliveryId>/still` (never an absolute
+  link: the extension refuses a scheme, a query, a fragment, `.`/`..`, more than 6 segments, more
+  than 256 characters, and any segment character outside `A-Za-z0-9-_.~:@`). It GETs
+  `<registered https endpoint>/addon/pipeline-analytics/` + the segments, each percent-encoded
+  (`:` and `@` too), with `Authorization: Bearer <device-extension credential>` (ADR 1186); the
+  route declares `deviceExtension`, so a token without it is `401 {reason:'scope'}`
+  (`revoked | rotated | expired` likewise), and the handler answers `200 image/jpeg` from the
+  stored artifact, `404` for an unknown, expired or not-yours delivery (the stranger is told
+  `unknown`, the log says `not-owner`). It never captures live. The delivery id is spelled by
+  `deliveryPathSegment` (`delivery-index.ts`): a character outside that set, and `~`, is written
+  `~` + the hex of its UTF-8 bytes, so an id built from an event label (`lcrying+scream`) or with a
+  `/` is still ONE valid segment; `deliveryIdOfSegment` reads it back in the media, live and
+  controls handlers. Before this an id with a `+` was refused by the extension and the push
+  arrived without its picture.
 - **What a watch needs before it opens anything** (planning#1282). The sealed payload also carries
   `media: [{t, bytes}]` (one entry per downloadable media, in `att` order; `t` is the `att` prefix
   `IMAGE`/`GIF`/`VIDEO`/`AUDIO`, `bytes` the size known at delivery time or `null`, never 0, so a

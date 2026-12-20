@@ -15,7 +15,7 @@ import {
   type DataPlaneHandler,
   type IScopedLogger,
 } from '@dominevo/types'
-import { NcDeliveryIndex } from './delivery-index.js'
+import { NcDeliveryIndex, deliveryIdOfSegment } from './delivery-index.js'
 import type { NcArtifactStore } from './artifact-store.js'
 import {
   isResizableKind,
@@ -90,7 +90,8 @@ export function createDeliveryMediaHandler(deps: DeliveryMediaPlaneDeps): DataPl
       if (req.method !== 'GET' && !head) {
         return answerJson(res, 405, { reason: 'method-not-allowed' })
       }
-      const [deliveryId, kind, n] = segmentsOf(req.url)
+      const [rawDelivery, kind, n] = segmentsOf(req.url)
+      const deliveryId = rawDelivery === undefined ? undefined : deliveryIdOfSegment(rawDelivery)
       if (deliveryId === undefined || kind === undefined) {
         return answerJson(res, 404, { reason: 'no-such-media' })
       }

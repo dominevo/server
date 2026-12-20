@@ -23,7 +23,7 @@ import {
   type LiveViewMintInput,
   type LiveViewMintResult,
 } from '@dominevo/types'
-import type { NcDeliveryIndex } from './delivery-index.js'
+import { type NcDeliveryIndex, deliveryIdOfSegment, deliveryPathSegment } from './delivery-index.js'
 import { answerJson, callerOfRequest, segmentsOf } from './delivery-media-plane.js'
 import { buildLiveEmbedUrl } from './live-view-embed.js'
 
@@ -41,7 +41,7 @@ export interface NcLiveExchangePorts {
 
 /** The path a live attachment travels as: `live/<cameraId>/<deliveryId>`. */
 export function livePathOf(cameraDeviceId: number, deliveryId: string): string {
-  return `${LIVE_EXCHANGE_PREFIX}/${cameraDeviceId}/${deliveryId}`
+  return `${LIVE_EXCHANGE_PREFIX}/${cameraDeviceId}/${deliveryPathSegment(deliveryId)}`
 }
 
 function messageOf(err: unknown): string {
@@ -52,7 +52,7 @@ export const CONTROLS_EXCHANGE_PREFIX = 'controls'
 
 /** The path a controls attachment travels as: `controls/<cameraId>/<deliveryId>`. */
 export function controlsPathOf(cameraDeviceId: number, deliveryId: string): string {
-  return `${CONTROLS_EXCHANGE_PREFIX}/${cameraDeviceId}/${deliveryId}`
+  return `${CONTROLS_EXCHANGE_PREFIX}/${cameraDeviceId}/${deliveryPathSegment(deliveryId)}`
 }
 
 export interface NcExchangeDeps {
@@ -82,7 +82,8 @@ function exchangeHandler(mode: 'live' | 'controls', deps: NcExchangeDeps): DataP
   return async (req, res) => {
     try {
       if (req.method !== 'POST') return answerJson(res, 405, { reason: 'method-not-allowed' })
-      const [rawCamera, deliveryId] = segmentsOf(req.url)
+      const [rawCamera, rawDelivery] = segmentsOf(req.url)
+      const deliveryId = rawDelivery === undefined ? undefined : deliveryIdOfSegment(rawDelivery)
       const cameraId = Number(rawCamera)
       if (!Number.isInteger(cameraId) || deliveryId === undefined) {
         return answerJson(res, 404, { reason: 'unknown' })

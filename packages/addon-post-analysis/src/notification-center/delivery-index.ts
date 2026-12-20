@@ -96,6 +96,44 @@ interface Held {
   readonly expiresAt: number
 }
 
+const PATH_SAFE = /^[A-Za-z0-9\-_.:@]$/
+
+/**
+ * A delivery id as ONE path segment of the phone's notification extension, which accepts only
+ * `A-Za-z0-9-_.~:@` and refuses a `+`, a `/`, a space or a `%` (planning#1401). A character
+ * outside that set (and `~` itself) is written `~` + the hex of each UTF-8 byte; a plain id is
+ * unchanged. {@link deliveryIdOfSegment} reads it back.
+ */
+export function deliveryPathSegment(deliveryId: string): string {
+  let out = ''
+  for (const ch of deliveryId) {
+    if (PATH_SAFE.test(ch)) {
+      out += ch
+      continue
+    }
+    for (const byte of Buffer.from(ch, 'utf8')) {
+      out += `~${byte.toString(16).toUpperCase().padStart(2, '0')}`
+    }
+  }
+  return out
+}
+
+/** The delivery id a {@link deliveryPathSegment} spells; a segment with no `~` escape is the id. */
+export function deliveryIdOfSegment(segment: string): string {
+  if (!segment.includes('~')) return segment
+  const bytes: number[] = []
+  for (let i = 0; i < segment.length; i += 1) {
+    const hex = segment[i] === '~' ? segment.slice(i + 1, i + 3) : ''
+    if (/^[0-9A-Fa-f]{2}$/.test(hex)) {
+      bytes.push(Number.parseInt(hex, 16))
+      i += 2
+    } else {
+      bytes.push(...Buffer.from(segment[i] ?? '', 'utf8'))
+    }
+  }
+  return Buffer.from(bytes).toString('utf8')
+}
+
 /** The path a delivery's media travels under: `media/<deliveryId>/<kind>` or `.../<kind>/<n>`. */
 export function deliveryMediaPaths(
   deliveryId: string,
@@ -104,12 +142,13 @@ export function deliveryMediaPaths(
   const totals = new Map<DeliveryMediaKind, number>()
   for (const kind of kinds) totals.set(kind, (totals.get(kind) ?? 0) + 1)
   const seen = new Map<DeliveryMediaKind, number>()
+  const segment = deliveryPathSegment(deliveryId)
   return kinds.map((kind) => {
     const n = seen.get(kind) ?? 0
     seen.set(kind, n + 1)
     return (totals.get(kind) ?? 0) > 1
-      ? `media/${deliveryId}/${kind}/${n}`
-      : `media/${deliveryId}/${kind}`
+      ? `media/${segment}/${kind}/${n}`
+      : `media/${segment}/${kind}`
   })
 }
 

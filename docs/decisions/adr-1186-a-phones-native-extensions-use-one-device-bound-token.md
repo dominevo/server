@@ -68,6 +68,8 @@ by the hub and refused by hand-minting (`scopesWithin`), an admin's included. Kn
 carry device-scoped reads beyond the intersected grants; bucket assets are not per-owner;
 an admin password reset does not yet end the device token.
 
+The notification extension's image fetch (`media/<deliveryId>/still`, one path-safe segment per id) is the first consumer of the extension scope in a payload: see `docs/architecture/notifications.md`, "The image of an app push" (planning#1401).
+
 ## Enforcement
 
 Specs: `device-credential.spec.ts`, `device-credential-route-gate.spec.ts`, `authorize.spec.ts`
