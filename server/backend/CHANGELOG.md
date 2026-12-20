@@ -7,14 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.190] - 2026-12-20
+
+### Added
+
+- Generated routers carry the geocoder and map-provider capabilities.
+
 ### Changed
 
 - Calendar events can be created, edited and deleted from Dominevo (calendars.edit feature, off by default); Google calendars need a new sign-in to become writable
 - A container can fold into its primary child: the provider declares it, deviceManager.applyContainerFold re-points references, then removes the child
 - Applying a container fold now requires the Matter broker to carry the endpoint's settings onto the node first.
-### Added
-
-- Generated routers carry the geocoder and map-provider capabilities.
 
 ## [0.1.189] - 2026-12-20
 

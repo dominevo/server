@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-20
+
 ### Changed
 
 - Google calendars can be edited from the hub: event create, update and delete on calendars you own or can write to. Accounts connected before this must Sign out and Sign in again to grant calendar edits (Test says so)

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.82] - 2026-12-20
+
 ### Changed
 
 - System notifications about a node (updating, updated, update available, addon update) now show the node's name instead of its id

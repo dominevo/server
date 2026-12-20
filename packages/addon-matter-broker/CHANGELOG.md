@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.19] - 2026-12-20
+
 ### Changed
 
 - A Matter node that exposes a single lock can now be folded into that lock (applied per device by the operator); the lock keeps its settings.

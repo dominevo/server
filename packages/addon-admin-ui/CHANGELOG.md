@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.151] - 2026-12-20
+
 ### Changed
 
 - The Calendars page says why a calendar is read-only (the source, or the account must sign in again)

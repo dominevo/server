@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.123] - 2026-12-20
+
 ### Changed
 
 - Calendar sources declare per calendar which event writes it takes (writes: create, update, delete; empty is read-only), and a new calendars-edit capability (feature calendars.edit, off for every role by default) creates, updates and deletes events, routed to the owning source with a typed refusal.
