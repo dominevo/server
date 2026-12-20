@@ -588,6 +588,20 @@ export async function registerDevice(
       features: settledFeatures,
       exportFingerprint: fingerprint,
     })
+    // The container fold the provider declares (planning#1204) is stored on every
+    // register so a changed declaration lands, but `appliedAt` is the apply's
+    // alone: a register that carries none keeps the one already there.
+    if (input.fold !== undefined) {
+      const prior = existingMeta?.fold
+      const declared = {
+        type: input.fold.type,
+        primaryChildKey: input.fold.primaryChildKey,
+        ...(prior?.appliedAt !== undefined ? { appliedAt: prior.appliedAt } : {}),
+      }
+      if (prior?.type !== declared.type || prior.primaryChildKey !== declared.primaryChildKey) {
+        await pctx.metaStore.rows.patch(id, { fold: declared })
+      }
+    }
     // The template alias (D1021) is stamped ONCE, from the name known at the
     // first registration, and never follows a rename. A row that already carries
     // one (operator-set, backfilled) is left exactly as it is.
@@ -1203,6 +1217,8 @@ export async function loadMeta(
     ...(m.role !== undefined ? { role: m.role } : {}),
     ...(m.identifiers !== undefined ? { identifiers: m.identifiers } : {}),
     ...(m.attachedIdentifiers !== undefined ? { attachedIdentifiers: m.attachedIdentifiers } : {}),
+    ...(m.fold !== undefined ? { fold: m.fold } : {}),
+    ...(m.foldedChildKeys !== undefined ? { foldedChildKeys: m.foldedChildKeys } : {}),
   }
 }
 

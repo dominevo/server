@@ -19,6 +19,7 @@
 // between the two sides readable in one place.
 
 import { randomUUID } from 'node:crypto'
+import { z } from 'zod'
 import { containerIdOf } from '@dominevo/types/addon'
 import { implementedMethodsOf } from '@dominevo/types/node'
 import { DoublePressDevice } from './double-press-settings.js'
@@ -593,6 +594,11 @@ function declaredSecretConfigPaths(device: { readonly config?: unknown }): strin
   return [...collectZodSecretPaths(schema as Parameters<typeof collectZodSecretPaths>[0])]
 }
 
+/** The one field of `loadMeta` the spawn filter reads. */
+const FoldedKeysSchema = z.object({
+  foldedChildKeys: z.array(z.string()).optional(),
+})
+
 function callDeviceManager(api: AddonApi, method: string, input: unknown): Promise<unknown> {
   const leaf = Reflect.get(Reflect.get(api, 'deviceManager'), method) as {
     mutate?: (i: unknown) => Promise<unknown>
@@ -1051,6 +1057,40 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       () => null,
     )) as import('@dominevo/types').DeviceMeta | null
     return parentMeta?.integrationId ?? undefined
+  }
+
+  /** The `fold` field of a register payload: present only for a device that declares one. */
+  const foldDeclarationOf = (
+    device: IDevice,
+  ):
+    | { readonly fold: import('@dominevo/types').ContainerFoldDeclaration }
+    | Record<string, never> => {
+    const declared = device.getContainerFold?.() ?? null
+    return declared === null ? {} : { fold: declared }
+  }
+
+  /**
+   * The accessory keys this device's container folded into itself (planning#1204),
+   * read from the hub because a provider restart must not bring the child back.
+   * Only a device that declares a fold pays the read; when the read fails the answer
+   * is `unknown` and the caller spawns nothing this round (D49): a later probe retries.
+   */
+  const foldedChildFilter = async (device: IDevice): Promise<ReadonlySet<string> | 'unknown'> => {
+    if (device.getContainerFold?.() == null) return new Set()
+    try {
+      const raw = await callDeviceManager(api, 'loadMeta', {
+        deviceId: device.id,
+      })
+      const meta = FoldedKeysSchema.safeParse(raw)
+      if (!meta.success) throw new Error('loadMeta answered an unreadable meta')
+      return new Set(meta.data.foldedChildKeys ?? [])
+    } catch (err: unknown) {
+      opts.logger.warn('accessory spawn skipped: the folded child keys could not be read', {
+        tags: { deviceId: device.id },
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+      return 'unknown'
+    }
   }
 
   const accessorySpawnRetry = new AccessorySpawnRetry({
@@ -1645,6 +1685,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
           // D783 — the paths this device's own schema declares secret, so
           // the hub can withhold them from non-admins at any depth.
           secretConfigPaths: declaredSecretConfigPaths(device),
+          ...foldDeclarationOf(device),
         })
       } catch (err) {
         registry.remove(device.id)
@@ -1697,6 +1738,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
             // D783 — the paths this device's own schema declares secret, so
             // the hub can withhold them from non-admins at any depth.
             secretConfigPaths: declaredSecretConfigPaths(device),
+            ...foldDeclarationOf(device),
           })
         } catch (err) {
           opts.logger.debug('post-probe features meta refresh failed (non-fatal)', {
@@ -1716,7 +1758,16 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
           online: device.online,
           probedAt,
         })
-        const specs = read.children
+        const foldFilter = await foldedChildFilter(device)
+        if (foldFilter === 'unknown') return
+        const specs = read.children.filter((spec) => {
+          if (!foldFilter.has(spec.stableIdSuffix)) return true
+          opts.logger.warn('accessory child skipped: its container folded it into itself', {
+            tags: { deviceId: device.id },
+            meta: { childKey: spec.stableIdSuffix },
+          })
+          return false
+        })
         const expected = new Set(specs.map((s) => `${device.stableId}-${s.stableIdSuffix}`))
 
         // Spawn missing children with bounded concurrency. spawnAccessoryChild

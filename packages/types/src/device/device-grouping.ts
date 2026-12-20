@@ -70,6 +70,24 @@ export function isStructuralContainer(meta: HasDeviceType | null | undefined): b
   return meta !== null && meta !== undefined && isStructuralContainerType(meta.type)
 }
 
+/** The slice of a device the room-passing rule reads. */
+export interface PassesRoomSource extends HasDeviceType {
+  readonly foldedChildKeys?: readonly string[] | null | undefined
+}
+
+/**
+ * The device hands its room to the devices it parents (D252/D329, D352): a
+ * structural container, or a device that absorbed a container's child through a
+ * fold (planning#1204) and so keeps the siblings it had as a container, such as
+ * the battery. Deliberately NOT "has children": a camera has children and must
+ * not pass its room to them (they are linked to it structurally, and the room
+ * on their own column would make them companions of every camera in the room).
+ */
+export function passesRoomToChildren(meta: PassesRoomSource | null | undefined): boolean {
+  if (meta === null || meta === undefined) return false
+  return isStructuralContainer(meta) || (meta.foldedChildKeys?.length ?? 0) > 0
+}
+
 /** Whether any of the caps is a function (not a diagnostic one). */
 export function hasFunctionCap(caps: readonly string[]): boolean {
   return caps.some((cap) => !DIAGNOSTIC_CAPS.has(cap))

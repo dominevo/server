@@ -5,6 +5,7 @@ import { DeviceRuntimeState } from './device-runtime-state.js'
 import type { IDeviceRuntimeState } from './device-runtime-state.js'
 import type { DeviceType, DeviceFeature, DeviceRole } from './device-type.js'
 import type { DeviceContext } from './device-context.js'
+import type { ContainerFoldDeclaration } from './container-primary-child.js'
 import type { IDevice } from './device.js'
 import type { ConfigUISchemaWithValues } from '../interfaces/config-ui.js'
 import { deviceStatusCapability, type DeviceStatus } from '../capabilities/device-status.cap.js'
@@ -1013,6 +1014,31 @@ export abstract class BaseDevice<
    */
   getAccessoryChildren(): AccessoryChildrenAnswer {
     return []
+  }
+
+  /**
+   * Declare that this container can become the device it wraps (planning#1204):
+   * the type to build and the accessory `childKey` the parent absorbs. Sent with
+   * every register. Declaring changes nothing: the operator applies the fold
+   * (`deviceManager.applyContainerFold`), and only after that does the provider
+   * build `type` with that type's caps (see {@link foldApplied}) — the type
+   * written at register is the instance's, so a provider that kept building a
+   * container would undo the fold on its next register.
+   *
+   * Default: no fold.
+   */
+  getContainerFold(): ContainerFoldDeclaration | null {
+    return null
+  }
+
+  /**
+   * True once the operator applied the fold this device declared: the device
+   * manager stamped `appliedAt` on the meta this instance was built from. A
+   * subclass reads it to decide which type and caps to build.
+   */
+  protected foldApplied(): boolean {
+    const fold = this.ctx.deviceMeta.fold
+    return fold?.appliedAt !== undefined
   }
 
   /**

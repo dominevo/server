@@ -53,12 +53,14 @@
 
 import {
   canonicalStoredDeviceType,
+  ContainerFoldRecordSchema,
   DeviceIdentifierKeySchema,
   DeviceIdentifiersSchema,
 } from '@dominevo/types'
 import type {
   ChildLayout,
   CollectionColumn,
+  ContainerFoldRecord,
   CollectionIndex,
   DeviceDisplayOverride,
   DeviceIdentifierKey,
@@ -155,6 +157,10 @@ export const DEVICE_ROWS_COLUMNS: readonly CollectionColumn[] = [
   { name: 'primaryChildEntityId', type: 'TEXT' },
   { name: 'childLayout', type: 'JSON' },
   { name: 'primaryChildPreference', type: 'JSON' },
+  // The container fold (planning#1204): the provider's declaration + `appliedAt`, and the child keys it absorbed.
+  // Nullable JSON: additive ALTERs.
+  { name: 'fold', type: 'JSON' },
+  { name: 'foldedChildKeys', type: 'JSON' },
   { name: 'role', type: 'TEXT' },
   { name: 'display', type: 'JSON' },
   { name: 'metadata', type: 'JSON' },
@@ -301,6 +307,8 @@ export interface DeviceRowPatch {
   readonly primaryChildEntityId?: string | null
   readonly childLayout?: ChildLayout | null
   readonly primaryChildPreference?: readonly string[] | null
+  readonly fold?: ContainerFoldRecord | null
+  readonly foldedChildKeys?: readonly string[] | null
   readonly role?: string | null
   readonly display?: DeviceDisplayOverride | null
   readonly identifiers?: DeviceIdentifiers | null
@@ -320,7 +328,7 @@ export interface DeviceRowPatch {
  * required here, and the type is what keeps it that way.
  *
  * Columns NOT listed — `integrationId`, `linkDeviceId`, `ownerUserId`, `primaryChildEntityId`,
- * `childLayout`, `primaryChildPreference`, `role`, `display`, `identifiers`, `attachedIdentifiers`, `metadata` — are not in the statement at
+ * `childLayout`, `primaryChildPreference`, `fold`, `foldedChildKeys`, `role`, `display`, `identifiers`, `attachedIdentifiers`, `metadata` — are not in the statement at
  * all, so re-registering preserves them. The blob shape had to re-state each
  * one to avoid clobbering it, and every field added since has been one more
  * spread somebody had to remember.
@@ -484,6 +492,8 @@ export function decodeDeviceRow(
   const alias = readString(data['alias'])
   const rawChildLayout = data['childLayout']
   const primaryChildPreference = readStringArray(data['primaryChildPreference'])
+  const fold = ContainerFoldRecordSchema.safeParse(data['fold'])
+  const foldedChildKeys = readStringArray(data['foldedChildKeys'])
   const rawDisplay = data['display']
   const rawMetadata = data['metadata']
   const identifiers = DeviceIdentifiersSchema.safeParse(data['identifiers'])
@@ -520,6 +530,8 @@ export function decodeDeviceRow(
     ...(primaryChildEntityId !== undefined ? { primaryChildEntityId } : {}),
     ...(isChildLayout(rawChildLayout) ? { childLayout: rawChildLayout } : {}),
     ...(primaryChildPreference !== undefined ? { primaryChildPreference } : {}),
+    ...(fold.success ? { fold: fold.data } : {}),
+    ...(foldedChildKeys !== undefined && foldedChildKeys.length > 0 ? { foldedChildKeys } : {}),
     ...(role !== undefined ? { role } : {}),
     ...(isPlainObject(rawDisplay) ? { display: toDisplayOverride(rawDisplay) } : {}),
     // The writer validated it; a value that no longer parses (a key the schema
@@ -584,6 +596,8 @@ export function encodeDeviceRow(
     childLayout: meta.childLayout ?? null,
     primaryChildPreference:
       meta.primaryChildPreference === undefined ? null : [...meta.primaryChildPreference],
+    fold: meta.fold ?? null,
+    foldedChildKeys: meta.foldedChildKeys === undefined ? null : [...meta.foldedChildKeys],
     role: meta.role ?? null,
     display: meta.display ?? null,
     identifiers: meta.identifiers ?? null,

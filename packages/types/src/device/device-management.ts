@@ -2,6 +2,7 @@ import type { DeviceIdentifiers } from './device-identifiers.js'
 import type { z } from 'zod'
 import type { IDevice } from './device.js'
 import type { DeviceType } from './device-type.js'
+import type { ContainerFoldRecord } from './container-primary-child.js'
 import type { SourceInfo } from './source-info.js'
 
 export interface DeviceManualCreation {
@@ -212,6 +213,13 @@ export interface DeviceMeta {
    *  the operator's `primaryChildEntityId` still wins. Same create/persist/
    *  project/restore lifecycle as `childLayout`. Absent ⇒ no declaration. */
   readonly primaryChildPreference?: readonly string[]
+  /** The fold the provider declared for this container (planning#1204), with
+   *  `appliedAt` once the operator applied it. Declared on every register, never
+   *  overwritten by one: `appliedAt` is the device-manager's. */
+  readonly fold?: ContainerFoldRecord
+  /** The accessory `childKey`s this device absorbed through a fold: the child is
+   *  gone and must not be spawned again, whatever the provider still lists. */
+  readonly foldedChildKeys?: readonly string[]
   /** Operator-authored per-device display override (icon/label/unit/precision/
    *  hidden). Same create/persist/project/restore lifecycle as `childLayout`.
    *  Absent ⇒ no override; the renderer falls back to role default → live slice

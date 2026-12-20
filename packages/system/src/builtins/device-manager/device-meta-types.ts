@@ -9,6 +9,7 @@
  */
 import type {
   ChildLayout,
+  ContainerFoldRecord,
   DeviceDisplayOverride,
   DeviceIdentifierKey,
   DeviceIdentifiers,
@@ -186,6 +187,11 @@ export interface PersistedDeviceMeta {
    *  `childKey`s, most preferred first. Set at create, preserved across
    *  re-register/restore — same lifecycle as `childLayout`. */
   primaryChildPreference?: readonly string[]
+  /** The fold the provider declared for this container (planning#1204); `appliedAt` is set only by
+   *  `applyContainerFold`, never by a register. */
+  fold?: ContainerFoldRecord
+  /** The accessory `childKey`s a fold absorbed: the child is removed and must not be spawned again. */
+  foldedChildKeys?: readonly string[]
   /** Semantic role string (`DeviceRole`), stamped at create via `setRole`.
    *  Optional: only present for accessory children that carry a known role
    *  (e.g. 'numeric-sensor', 'binary-sensor'). `null` clears a previous role. */

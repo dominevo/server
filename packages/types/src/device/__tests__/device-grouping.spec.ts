@@ -7,6 +7,7 @@ import {
   isNestedUnderParent,
   isPickable,
   isStructuralContainer,
+  passesRoomToChildren,
 } from '../device-grouping.js'
 
 const container = { type: DeviceType.Container }
@@ -140,5 +141,28 @@ describe('isNestedUnderParent', () => {
     expect(
       isNestedUnderParent({ id: 2, type: 'siren', role: 'siren', parentDeviceId: 1 }, nvr),
     ).toBe(true)
+  })
+})
+
+describe('passesRoomToChildren', () => {
+  it('is true for a structural container and for a device that absorbed a folded child', () => {
+    expect(passesRoomToChildren(container)).toBe(true)
+    expect(passesRoomToChildren({ type: DeviceType.Lock, foldedChildKeys: ['ep1'] })).toBe(true)
+  })
+
+  it('is false for a camera, a plain device, an empty fold list and an unknown device', () => {
+    expect(passesRoomToChildren(camera)).toBe(false)
+    expect(passesRoomToChildren({ type: DeviceType.Lock })).toBe(false)
+    expect(passesRoomToChildren({ type: DeviceType.Lock, foldedChildKeys: [] })).toBe(false)
+    expect(passesRoomToChildren(null)).toBe(false)
+  })
+
+  it('never follows "has children": a camera that folded nothing keeps its room', () => {
+    expect(
+      passesRoomToChildren({
+        type: DeviceType.Camera,
+        foldedChildKeys: undefined,
+      }),
+    ).toBe(false)
   })
 })

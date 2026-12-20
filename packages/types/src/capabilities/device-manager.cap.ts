@@ -136,6 +136,17 @@ export const RoleDisplayDefaultSchema = z.object({
  * Returned by listAll, getDevice, getChildren.
  * Live methods (getStreamSources, getConfigSchema) are separate calls.
  */
+/** What a provider declares for a container that can become the device it wraps (planning#1204). */
+export const ContainerFoldDeclarationSchema = z.object({
+  type: z.enum(DeviceType),
+  primaryChildKey: z.string().min(1),
+})
+
+/** The declaration as kept on the device: `appliedAt` is stamped by the apply only. */
+export const ContainerFoldRecordSchema = ContainerFoldDeclarationSchema.extend({
+  appliedAt: z.number().optional(),
+})
+
 export const DeviceInfoSchema = z.object({
   /** Progressive, system-wide unique number. Allocated synchronously by
    *  `device-manager.allocateDeviceId` BEFORE the owning `IDevice` is
@@ -473,6 +484,10 @@ export const DeviceMetaSchema = z.object({
   /** The children a container stands for, most preferred first, by accessory
    *  `childKey`. Provider-declared. See `DeviceMeta.primaryChildPreference`. */
   primaryChildPreference: z.array(z.string()).readonly().optional(),
+  /** The fold the provider declared (planning#1204); `appliedAt` once the operator applied it. */
+  fold: ContainerFoldRecordSchema.optional(),
+  /** The accessory `childKey`s this device absorbed through a fold: never spawned again. */
+  foldedChildKeys: z.array(z.string()).readonly().optional(),
   /** Semantic role string (`DeviceRole`) — propagated from the spawn pre-seed.
    *  Optional: only present for accessory children that carry a known role. */
   role: z.string().nullable().optional(),
@@ -525,6 +540,9 @@ export const DeviceRegisterPayloadSchema = z.object({
    *  redaction withholds them at any depth (D783). Optional: an older runner
    *  omits it and the keyword backstop applies. */
   secretConfigPaths: z.array(z.string()).optional(),
+  /** The fold this container declares (planning#1204), re-sent on every register.
+   *  The device manager keeps it on the meta; `appliedAt` is never taken from here. */
+  fold: ContainerFoldDeclarationSchema.optional(),
 })
 
 /** One deleted device, kept by device-manager so an addon that missed the
@@ -600,6 +618,37 @@ export const DeviceRepointReportSchema = z.object({
 })
 
 export type DeviceRepointReport = z.infer<typeof DeviceRepointReportSchema>
+
+export const CONTAINER_FOLD_STATUSES = [
+  'dry-run',
+  'refused',
+  'applied',
+  'reload-pending',
+  'already-applied',
+] as const
+
+/**
+ * What `applyContainerFold` did. `refused` carries every reason (a failed or
+ * missing required owner, a reference that cannot be re-pointed and was not
+ * accepted, no declaration, no such child). `reload-pending`: the child is
+ * folded and removed, but the provider still answered the old type, so it runs
+ * an older build — the type follows once it is updated and reloaded.
+ */
+export const ContainerFoldReportSchema = z.object({
+  deviceId: z.number().int().positive(),
+  status: z.enum(CONTAINER_FOLD_STATUSES),
+  /** The child the parent absorbs; `null` when it was already gone or never found. */
+  childDeviceId: z.number().int().positive().nullable(),
+  /** The type the provider declared it becomes; `null` without a declaration. */
+  declaredType: z.string().nullable(),
+  /** After the reload: does the parent carry the declared type? `null` before an apply. */
+  typeMatches: z.boolean().nullable(),
+  refusals: z.array(z.string()),
+  /** The dry-run or real re-point of the child's references; `null` when no child was resolved. */
+  repoint: DeviceRepointReportSchema.nullable(),
+})
+
+export type ContainerFoldReport = z.infer<typeof ContainerFoldReportSchema>
 
 export const DeviceRemovePayloadSchema = z.object({
   deviceId: z.number(),
@@ -1730,6 +1779,25 @@ export const deviceManagerCapability = {
         dryRun: z.boolean(),
       }),
       DeviceRepointReportSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+
+    /**
+     * Fold a container into the device it wraps (planning#1204), on the
+     * provider's declaration only. `dryRun` reports what would move and what
+     * would be lost, changing nothing. Applying re-points every reference of the
+     * child onto the parent, records the fold, removes the child through the
+     * normal tombstoned removal and reloads the parent so the provider builds the
+     * declared type. Every step can be run again after a crash. A reference no
+     * owner can re-point is refused unless its `refId` is in `acceptRefIds`.
+     */
+    applyContainerFold: method(
+      z.object({
+        deviceId: z.number().int().positive(),
+        dryRun: z.boolean(),
+        acceptRefIds: z.array(z.string()).optional(),
+      }),
+      ContainerFoldReportSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
 

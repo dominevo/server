@@ -231,6 +231,26 @@ describe('planNullLocationFills (pure)', () => {
     ).toBe(true)
   })
 
+  it('a located device that folded a container child passes its room to its other children; a camera still does not', () => {
+    const folded = [
+      meta({
+        id: 10,
+        location: 'hall',
+        type: DeviceType.Lock,
+        foldedChildKeys: ['ep1'],
+      }),
+      meta({ id: 11, parentDeviceId: 10 }),
+    ]
+    expect(planNullLocationFills(folded)).toEqual([
+      { id: 11, location: 'hall', locationId: 'room-hall', ancestorId: 10 },
+    ])
+    const camera = [
+      meta({ id: 20, location: 'hall', type: DeviceType.Camera }),
+      meta({ id: 21, parentDeviceId: 20 }),
+    ]
+    expect(planNullLocationFills(camera)).toEqual([])
+  })
+
   it('prefers the NEAREST located ancestor over a farther one', () => {
     const rows = [
       meta({ id: 1, location: 'casa', type: DeviceType.Container }),

@@ -2,6 +2,7 @@ import type { z } from 'zod'
 import type { DeviceType, DeviceFeature, DeviceRole } from './device-type.js'
 import type { DeviceConfig } from './device-config.js'
 import type { DeviceContext } from './device-context.js'
+import type { ContainerFoldDeclaration } from './container-primary-child.js'
 import type { ConfigUISchemaWithValues } from '../interfaces/config-ui.js'
 import type { RawStateResult } from '../capabilities/device-ops.cap.js'
 import type { IDeviceRuntimeState } from './device-runtime-state.js'
@@ -47,6 +48,9 @@ export interface IDevice {
    * icons, labels, and widgets. Undefined for top-level devices.
    */
   readonly role?: DeviceRole
+  /** The fold this container declares (planning#1204): sent with every register.
+   *  Absent or `null` ⇒ none. `BaseDevice` answers `null` by default. */
+  getContainerFold?(): ContainerFoldDeclaration | null
   /**
    * Device liveness flag. On `BaseDevice` this is a getter+setter pair
    * proxying through the `device-status` runtime-state slice — both

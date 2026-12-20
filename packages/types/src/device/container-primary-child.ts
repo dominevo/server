@@ -80,6 +80,25 @@ export interface ContainerPrimaryChildPreference {
   readonly childKeys: readonly string[]
 }
 
+/**
+ * What a PROVIDER declares when its container can become the device it wraps
+ * (planning#1204): a Matter node that exposes one lock endpoint is one lock, not
+ * a container holding one. The provider names the type it builds once the fold
+ * is applied and the accessory `childKey` that stands for the device. Declaring
+ * changes nothing by itself; the operator applies it (`applyContainerFold`).
+ */
+export interface ContainerFoldDeclaration {
+  readonly type: DeviceType
+  /** The accessory `childKey` (`stableIdSuffix`) of the child the parent absorbs. */
+  readonly primaryChildKey: string
+}
+
+/** The declaration as the device-manager keeps it: `appliedAt` is set once, by the apply, never by a register. */
+export interface ContainerFoldRecord extends ContainerFoldDeclaration {
+  /** Epoch ms the fold was applied; absent while only declared. */
+  readonly appliedAt?: number | undefined
+}
+
 /** The slice of a container's meta its declaration is read from. */
 export interface ContainerPreferenceSource {
   readonly stableId?: string | undefined

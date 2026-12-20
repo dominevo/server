@@ -109,6 +109,7 @@ import {
   type SettingsScopeAccess,
   settingsScopes,
 } from './device-removal-hooks.js'
+import { applyContainerFold } from './container-fold.js'
 import { repointDeviceReferences } from './device-repoint.js'
 import { DeviceRowStore, deviceRowBackendOf } from './device-row-store.js'
 import { searchDevices } from './device-search.js'
@@ -1139,7 +1140,28 @@ export class DeviceManagerAddon extends BaseAddon {
       repointDeviceReferences: (input) =>
         repointDeviceReferences(
           pctx,
-          { api: this.ctx.api, logger: this.ctx.logger, settings: deletedDeviceScopes },
+          {
+            api: this.ctx.api,
+            logger: this.ctx.logger,
+            settings: deletedDeviceScopes,
+          },
+          input,
+        ),
+      applyContainerFold: (input) =>
+        applyContainerFold(
+          pctx,
+          {
+            repoint: (repointInput) =>
+              repointDeviceReferences(
+                pctx,
+                {
+                  api: this.ctx.api,
+                  logger: this.ctx.logger,
+                  settings: deletedDeviceScopes,
+                },
+                repointInput,
+              ),
+          },
           input,
         ),
       cleanupDeletedDevicesData: (input) =>
