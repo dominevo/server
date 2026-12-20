@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Geocoding and map settings moved out of the orchestrator into the system Maps settings (geocoder and map-provider).
+
 ## [0.1.197] - 2026-12-20
 
 ### Changed
 
 - The web viewer ships 0.1.179.
-- Geocoding and map settings moved out of the orchestrator into the system Maps settings (geocoder and map-provider).
 
 ## [0.1.196] - 2026-12-20
 
