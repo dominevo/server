@@ -88,7 +88,8 @@ describe('the Devices presets match the documents the viewer engine ships', () =
       // The fixture is the document the viewer builds for a title and a device list; the preset is
       // the same document with the hub's identity and no devices picked yet.
       const { id: _i, name: _n, presetId: _p, sources: ps, ...preset } = entry.design
-      const { id: _fi, name: _fn, sources: fs2, ...rest } = fx
+      // Read through the schema, so a fixture written before `place` compares as the home design it is.
+      const { id: _fi, name: _fn, sources: fs2, ...rest } = parsed.success ? parsed.data : fx
       expect(preset).toEqual(rest)
       expect(ps.map((s) => ({ ...s, deviceIds: [] }))).toEqual(
         Array.isArray(fs2) ? fs2.map((s) => ({ ...s, deviceIds: [] })) : null,

@@ -697,7 +697,7 @@ export interface WidgetPresetEntry {
 const preset = (
   presetId: string,
   name: WidgetPresetName,
-  design: Omit<WidgetDesign, 'version' | 'id' | 'name' | 'presetId' | 'place'>,
+  design: Omit<WidgetDesign, 'version' | 'id' | 'name' | 'presetId'>,
 ): WidgetPresetEntry => ({
   presetId,
   name,
@@ -705,7 +705,6 @@ const preset = (
     version: 2,
     id: `preset-${presetId}`,
     name: name.en,
-    place: 'home',
     presetId,
     ...design,
   },
@@ -727,6 +726,7 @@ export const WIDGET_PRESETS: readonly WidgetPresetEntry[] = [
     'device-state',
     { en: 'Device state', it: 'Stato dispositivo' },
     {
+      place: 'home',
       families: ['small', 'accessoryCircular', 'accessoryRectangular', 'accessoryInline'],
       sources: [FIXTURE_SOURCES.state],
       style: { category: 'lock', icon: 'lock' },
@@ -738,6 +738,7 @@ export const WIDGET_PRESETS: readonly WidgetPresetEntry[] = [
     'value',
     { en: 'Value', it: 'Valore' },
     {
+      place: 'home',
       families: ['small', 'accessoryCircular', 'accessoryRectangular', 'accessoryInline'],
       sources: [FIXTURE_SOURCES.value],
       style: { category: 'climate', icon: 'thermometer' },
@@ -749,6 +750,7 @@ export const WIDGET_PRESETS: readonly WidgetPresetEntry[] = [
     'gauge',
     { en: 'Gauge', it: 'Indicatore' },
     {
+      place: 'home',
       families: ['small', 'accessoryCircular'],
       sources: [
         {
@@ -770,6 +772,7 @@ export const WIDGET_PRESETS: readonly WidgetPresetEntry[] = [
     'camera-snapshot',
     { en: 'Camera', it: 'Telecamera' },
     {
+      place: 'home',
       families: ['small', 'medium'],
       sources: [{ key: 'cam', kind: 'camera', deviceId: 0 }],
       style: { icon: 'camera' },
@@ -781,6 +784,7 @@ export const WIDGET_PRESETS: readonly WidgetPresetEntry[] = [
     'multi',
     { en: 'Several values', it: 'Più valori' },
     {
+      place: 'home',
       families: ['small', 'medium'],
       sources: [
         { key: 'a', kind: 'device', deviceId: 0, cap: 'lock', label: 'Door' },
@@ -803,6 +807,7 @@ export const WIDGET_PRESETS: readonly WidgetPresetEntry[] = [
     'running',
     { en: 'Running appliances', it: 'Elettrodomestici in funzione' },
     {
+      place: 'home',
       families: ['medium'],
       sources: [{ key: 'run', kind: 'running', limit: 3 }],
       style: { icon: 'washing-machine' },
@@ -814,6 +819,7 @@ export const WIDGET_PRESETS: readonly WidgetPresetEntry[] = [
     'device-tiles',
     { en: 'Favourites', it: 'Preferiti' },
     {
+      place: 'home',
       families: ['medium'],
       sources: [{ key: 't', kind: 'device-tiles', deviceIds: [], limit: 3 }],
       style: { icon: 'star' },
@@ -830,6 +836,7 @@ export const WIDGET_PRESETS: readonly WidgetPresetEntry[] = [
           it: `Dispositivi ${layout === 'grid' ? 'griglia' : 'elenco'} (${density === 'compact' ? 'compatto' : 'esteso'})`,
         },
         {
+          place: 'home',
           families: ['medium', 'large'],
           sources: [
             {
@@ -850,6 +857,7 @@ export const WIDGET_PRESETS: readonly WidgetPresetEntry[] = [
     'node-metric',
     { en: 'Node metric', it: 'Metrica del nodo' },
     {
+      place: 'home',
       families: ['medium'],
       sources: [
         { key: 'cpu', kind: 'node-metric', metric: 'cpu', format: { unit: '%', precision: 0 } },
@@ -863,6 +871,7 @@ export const WIDGET_PRESETS: readonly WidgetPresetEntry[] = [
     'pipeline',
     { en: 'Pipeline metric', it: 'Metrica della pipeline' },
     {
+      place: 'home',
       families: ['medium'],
       sources: [{ key: 'cpu', kind: 'pipeline', metric: 'fps', format: { precision: 0 } }],
       style: { icon: 'activity' },

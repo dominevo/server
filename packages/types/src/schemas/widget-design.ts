@@ -661,8 +661,8 @@ export const WidgetDesignSchema = z
     version: z.literal(2),
     id: z.string().min(1).max(64),
     name: z.string().min(1).max(80),
-    /** Where the design is drawn. Required: a stored design without it is dropped. */
-    place: WidgetPlaceSchema,
+    /** Where the design is drawn. A stored design without it (written before the field) is a home design. */
+    place: WidgetPlaceSchema.default('home'),
     /** The size classes offered; each has a tree in `sizes`. */
     families: z.array(WidgetSizeClassSchema).min(1).max(WIDGET_SIZE_CLASSES.length),
     sources: z.array(WidgetSourceSchema).max(WIDGET_SOURCES_MAX),

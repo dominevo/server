@@ -9,6 +9,7 @@ import {
   WIDGET_MAX_NODES,
   WIDGET_PALETTE_ROLES,
   WIDGET_VALUE_BATCH_MAX,
+  SharedWidgetDesignSchema,
   WidgetDesignListSchema,
   WidgetDesignSchema,
   WidgetPaletteRoleSchema,
@@ -207,9 +208,18 @@ describe('widget vocabulary (planning#1412 e)', () => {
     sources: [{ ...gauge.sources[0], ...extra }, gauge.sources[1]],
   })
 
-  it('refuses a design without a place and an unknown place; accepts home, lock, watch', () => {
+  it('reads a stored design without a place as a home design, refuses an unknown place', () => {
     const { place: _place, ...placeless } = gauge
-    expect(WidgetDesignSchema.safeParse(placeless).success).toBe(false)
+    expect(WidgetDesignSchema.parse(placeless).place).toBe('home')
+    expect(
+      SharedWidgetDesignSchema.parse({
+        id: 'l-1',
+        design: placeless,
+        authorId: 'u',
+        authorName: 'u',
+        publishedAt: 1,
+      }).design.place,
+    ).toBe('home')
     expect(WidgetDesignSchema.safeParse({ ...gauge, place: 'fridge' }).success).toBe(false)
     for (const place of ['home', 'lock', 'watch']) {
       expect(WidgetDesignSchema.parse({ ...gauge, place }).place).toBe(place)

@@ -5,7 +5,7 @@ import { DeviceFeature, DeviceType } from '../../device-type.js'
 import { buildHeroModel } from '../build-hero-model.js'
 import type { Draft } from '../hero-draft.js'
 import type { HeroControl, HeroModel } from '../hero-model.js'
-import { HeroRowModelSchema } from '../hero-row.js'
+import { HeroRowModelSchema, heroRemoteOpen } from '../hero-row.js'
 import { buildDraft as build, rowWire } from './hero-test-kit.js'
 
 const idOf = (c: HeroControl): string => (c.kind === 'action' ? c.action.id : c.id)
@@ -126,6 +126,8 @@ describe('row extras', () => {
     expect(ids(withRemote.extras)).toEqual(['volume.level', 'remote.open'])
     expect(ids(withRemote.primary === null ? [] : [withRemote.primary])).toEqual(['playback.pause'])
     expect(ids(rowWire(media(0, ['media-player', 'remote'])).extras)).toEqual(['volume.level'])
+    expect(heroRemoteOpen(media(null, ['media-player', 'remote']))?.id).toBe('remote.open')
+    expect(heroRemoteOpen(media(0, ['media-player', 'remote']))).toBeNull()
     expect(ids(rowWire(media(null, ['media-player'])).extras)).toEqual(['volume.level'])
   })
 

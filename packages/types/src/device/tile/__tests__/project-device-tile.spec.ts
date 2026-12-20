@@ -340,6 +340,8 @@ describe('tile remote flag (planning#1416)', () => {
 
   it('is absent without commands, when the part is gated, and for a device with no remote', () => {
     expect('remote' in tvTile(0)).toBe(false)
+    // null = the commands count is unknown: the hero offers the remote, so the tile does too
+    expect(tvTile(null).remote).toBe(true)
     expect('remote' in tvTile(3, ['remote'])).toBe(false)
     expect('remote' in project('light on').tile).toBe(false)
   })

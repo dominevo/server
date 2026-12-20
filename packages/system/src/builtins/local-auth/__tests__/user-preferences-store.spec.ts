@@ -19,6 +19,7 @@ import {
 import { describe, expect, it } from 'vitest'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
 import { localAuthPreferencesRecordKinds } from '../preferences-record-kinds.js'
+import { validateWidgetsPreference } from '../preference-validators.js'
 import { preferencesLimitReasonOf, UserPreferencesStore } from '../user-preferences-store.js'
 
 async function storeWorld(): Promise<UserPreferencesStore> {
@@ -221,6 +222,10 @@ describe('UserPreferencesStore — viewer.widgets is validated, every other name
     for (let i = 0; i < levels; i += 1) tree = { kind: 'row', children: [tree] }
     return tree
   }
+
+  it('accepts a list holding a design with no place (written before the field existed)', () => {
+    expect(validateWidgetsPreference({ designs: [design('old', small)] })).toBeNull()
+  })
 
   it('stores a v2 design inside the bounds, with the slot beside it', async () => {
     const store = await storeWorld()
