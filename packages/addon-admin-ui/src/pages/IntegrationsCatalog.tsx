@@ -414,29 +414,23 @@ export function IntegrationsCatalogPage({ nav }: IntegrationsCatalogPageProps = 
             testId="integrations-view"
           />
           <Button
-            variant="unstyled"
+            variant="outline"
             onClick={handleRefresh}
             disabled={awaiting}
-            className="flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground-subtle hover:text-foreground hover:bg-surface-hover transition-colors disabled:opacity-50"
             title={t('common.refresh', 'Refresh')}
           >
             <RefreshCw className={cn('h-3.5 w-3.5', awaiting && 'animate-spin')} />
           </Button>
           <Button
-            variant="unstyled"
+            variant="outline"
             onClick={handleOpenScan}
-            className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground-subtle hover:text-foreground hover:bg-surface-hover transition-colors"
             title={t('integrations.scanTheLocalNetworkFor', 'Scan the local network for devices')}
           >
             <Radar className="h-3.5 w-3.5" />
             {t('integrations.scanNetwork', 'Scan network')}
             <DiscoveryProposalPill count={proposalCount} />
           </Button>
-          <Button
-            variant="unstyled"
-            onClick={handleOpenWizard}
-            className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground shadow-sm"
-          >
+          <Button variant="primary" onClick={handleOpenWizard}>
             <Plus className="h-3.5 w-3.5" />
             {t('integrations.newIntegration', 'New Integration')}
           </Button>

@@ -49,7 +49,7 @@ function ExportedDevicesCell({ row }: { readonly row: PanelRow }): ReactElement 
       </Button>
       {open && (
         <Dialog open onOpenChange={setOpen}>
-          <DialogContent width="xl" placement="sheet-on-mobile" scroll="body">
+          <DialogContent width="wider" placement="sheet-on-mobile" scroll="body">
             <DialogHeader>
               <DialogTitle>
                 {t('system.connectivity.devicesDialogTitle', 'Devices of {{name}}', {
