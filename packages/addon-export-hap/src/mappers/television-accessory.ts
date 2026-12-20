@@ -24,6 +24,14 @@ export interface TelevisionAccessoryInput {
   readonly options: CameraMapperOptions
 }
 
+/** The device has no media-player binding YET (a composed device grafts it after boot); the reconcile attaches it when it arrives. */
+export class MediaPlayerNotBoundError extends Error {
+  constructor(deviceId: number) {
+    super(`export-hap: device ${deviceId} has no media-player binding to export`)
+    this.name = 'MediaPlayerNotBoundError'
+  }
+}
+
 export async function buildTelevisionAccessory(
   input: TelevisionAccessoryInput,
 ): Promise<DeviceMapper> {
@@ -35,7 +43,7 @@ export async function buildTelevisionAccessory(
   const proxy = await ctx.fetchDevice(numericId)
   const capNames = (proxy.binding?.entries ?? []).map((entry) => entry.capName)
   if (proxy.mediaPlayer === undefined) {
-    throw new Error(`export-hap: device ${numericId} has no media-player binding to export`)
+    throw new MediaPlayerNotBoundError(numericId)
   }
 
   const accessory = new Accessory(

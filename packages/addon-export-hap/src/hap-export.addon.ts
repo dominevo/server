@@ -145,6 +145,7 @@ import {
   SUPPORTED_MAPPER_KINDS,
 } from './mappers/index.js'
 import { accessoryUuidFor } from './mappers/kind.js'
+import { MediaPlayerNotBoundError } from './mappers/television-accessory.js'
 import {
   type AccessoryShape,
   accessoryShapeKey,
@@ -837,6 +838,31 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
     return inst
   }
 
+  /**
+   * Re-attach one exposed device at boot. A device whose caps a composer grafts
+   * later has nothing to build yet: that is not a failure, the reconcile
+   * attaches it when the binding arrives (`reconcileDevice`, exposed-but-unbuilt).
+   */
+  protected async reattachOnBoot(inst: BridgeInstance, entry: ExposedConfigEntry): Promise<void> {
+    const log = this.ctx.logger.withTags({
+      deviceId: Number.parseInt(entry.deviceId, 10),
+    })
+    try {
+      // `attachMapper` records and persists the shape the accessory was built from.
+      await this.attachMapper(inst, entry)
+    } catch (err) {
+      if (err instanceof MediaPlayerNotBoundError) {
+        log.info(
+          'export-hap: not attached at boot — no media-player binding yet, the reconcile attaches it when the caps arrive',
+        )
+        return
+      }
+      log.warn('export-hap: failed to re-attach mapper on boot', {
+        meta: { error: errMsg(err) },
+      })
+    }
+  }
+
   /** Bring a record's runtime up from the record: (re)publish its bridge and every exposed device. */
   private async startInstance(id: string): Promise<void> {
     await this.stopInstance(id)
@@ -890,17 +916,7 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
 
     // Re-attach mappers for the surviving entries.
     for (const entry of cleaned) {
-      const log = this.ctx.logger.withTags({
-        deviceId: Number.parseInt(entry.deviceId, 10),
-      })
-      try {
-        // `attachMapper` records and persists the shape the accessory was built from.
-        await this.attachMapper(inst, entry)
-      } catch (err) {
-        log.warn('export-hap: failed to re-attach mapper on boot', {
-          meta: { error: errMsg(err) },
-        })
-      }
+      await this.reattachOnBoot(inst, entry)
     }
 
     inst.actionExports = new ActionExports(
@@ -1802,6 +1818,12 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       // No bindings at all is "not answered yet", never "every cap is gone":
       // rebuilding on it would strip a live accessory to nothing (D49, D315).
       if (bound.length === 0) return null
+      // A television is built from the media-player binding AND the features the
+      // composer writes after it (inputs, speaker). Bound with no features is the
+      // gap between those two writes: the registry's `features` is the one field
+      // that is empty by construction until then (`probed` is already true), and
+      // publishing on it built a featureless television (D49).
+      if (kind === 'television' && device.features.length === 0) return null
       const log = this.ctx.logger.withTags({ deviceId })
       const caps =
         kind === 'camera' || kind === 'television'
@@ -2188,6 +2210,21 @@ export class ExportHapAddon extends BaseAddon<ExportHapConfig> {
       } else {
         log.debug('export-hap: reconcile — shape unchanged, no rebuild', {
           meta: { hashPrefix: current.key.slice(0, 12) },
+        })
+      }
+      return
+    }
+
+    if (!inst.exposed.has(deviceId) && built === undefined) {
+      // Exposed in config, never built (the boot attach had nothing to build
+      // from): there is no live accessory to preserve, so this is a first
+      // publish from the current shape, not a rebuild in place.
+      try {
+        await this.attachMapper(inst, entry)
+        await this.dropIfUnexposed(inst, deviceId)
+      } catch (err) {
+        log.warn('export-hap: reconcile attach failed', {
+          meta: { error: errMsg(err) },
         })
       }
       return
