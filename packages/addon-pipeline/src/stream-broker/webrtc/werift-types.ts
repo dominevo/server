@@ -126,6 +126,8 @@ export interface WeriftRtpSender {
    *  remote peer sends RTCP feedback packets. Not all werift versions
    *  expose this — callers must null-check. */
   onPictureLossIndication?: { subscribe(cb: () => void): void }
+  /** A generic NACK from the receiver; `lost` lists the sequence numbers it asks for. */
+  onGenericNack?: { subscribe(cb: (nack: { lost: readonly number[] }) => void): void }
   onRtcpFeedback?: { subscribe(cb: (feedback: { type: string; parameter?: string }) => void): void }
   /** All received RTCP packets. Receiver Reports (and Sender Reports) carry a
    *  `reports[]` array with the remote receiver's fractionLost / packetsLost /
@@ -133,7 +135,14 @@ export interface WeriftRtpSender {
    *  never populated upstream), so we subscribe here and stash the latest RR
    *  for the media diagnostics. Optional — null-check. */
   onRtcp?: {
-    subscribe(cb: (rtcp: { reports?: ReadonlyArray<WeriftReceiverReport> }) => void): void
+    subscribe(
+      cb: (rtcp: {
+        reports?: ReadonlyArray<WeriftReceiverReport>
+        /** RTCP packet type (206 = payload-specific feedback). */
+        type?: number
+        feedback?: { count?: number }
+      }) => void,
+    ): void
   }
   /**
    * The peer's own estimate of how much we may send it, in bits per second —

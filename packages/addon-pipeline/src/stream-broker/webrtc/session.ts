@@ -109,6 +109,12 @@ import { ADAPTIVE_DELIVERY_CONFIG } from './adaptive-config.js'
 import type { PliReading } from '../recorded/recorded-feeder.js'
 import { RembWatch } from './climb-capacity.js'
 import { InboundStunProbe } from './inbound-stun-probe.js'
+import {
+  EgressDiagnostics,
+  defaultEgressTimers,
+  nalsContainKeyframe,
+  videoRtcpFbLines,
+} from './egress-diagnostics.js'
 
 /** A REMB unchanged this long is no estimate (`RembWatch`). */
 const REMB_STALE_MS = 30_000
@@ -933,6 +939,8 @@ export class AdaptiveSession {
   private audioTrack: WeriftMediaStreamTrack | null = null
   /** Transceiver senders for direct sendRtp (more reliable than track.writeRtp) */
   private videoSender: WeriftRtpSender | null = null
+  /** Alexa-consumer sessions only (planning#1346): keyframe / feedback timeline. */
+  private egressDiag: EgressDiagnostics | null = null
   private audioSender: WeriftRtpSender | null = null
   private feedAbort: AbortController | null = null
   private closed = false
@@ -1265,6 +1273,16 @@ export class AdaptiveSession {
     this.iceConfig = options.iceConfig
     this.onStats = options.onStats
     this.consumerKind = options.consumerKind ?? 'unknown'
+    if (this.consumerKind === 'alexa') {
+      this.egressDiag = new EgressDiagnostics({
+        timers: defaultEgressTimers,
+        log: (message, meta) =>
+          this.logger.info(message, {
+            tags: { deviceId: this.deviceId },
+            meta: { phase: 'session', sessionId: this.sessionId, ...meta },
+          }),
+      })
+    }
     this.debug = options.debug ?? false
     this.sourceCodec = options.sourceCodec ?? 'H264'
     this.transcodeToBaseline = options.transcodeToBaseline ?? false
@@ -1852,6 +1870,7 @@ export class AdaptiveSession {
     )
     const desc = new werift.RTCSessionDescription(resolvedSdp, answer.type)
     await this.pc.setRemoteDescription(desc)
+    this.logRemoteRtcpFb('answer', resolvedSdp)
 
     // Detect which video codec the browser selected from the answer SDP.
     // If source is H.265 but browser only supports H.264, needsTranscode
@@ -2045,6 +2064,7 @@ export class AdaptiveSession {
     const remoteDesc = new werift.RTCSessionDescription(resolvedOfferSdp, clientOffer.type)
     const setRemoteStart = Date.now()
     await this.pc.setRemoteDescription(remoteDesc)
+    this.logRemoteRtcpFb('offer', resolvedOfferSdp)
     const setRemoteMs = Date.now() - setRemoteStart
 
     // Find the transceivers werift created from the offer and attach our
@@ -2506,6 +2526,7 @@ export class AdaptiveSession {
     if (this.closed) return
     this.closed = true
     this.recordedPliFollowUp.dispose()
+    this.egressDiag?.close()
     this.state = 'closed'
     this.logger.info('Closing', {
       tags: { deviceId: this.deviceId },
@@ -2895,6 +2916,20 @@ export class AdaptiveSession {
   // PLI handling — resend cached keyframe on picture loss
   // -----------------------------------------------------------------------
 
+  /** Alexa only (planning#1346): the remote SDP's video `a=rtcp-fb` lines, verbatim. */
+  private logRemoteRtcpFb(role: 'offer' | 'answer', sdp: string): void {
+    if (this.consumerKind !== 'alexa') return
+    this.logger.info('remote SDP video rtcp-fb', {
+      tags: { deviceId: this.deviceId },
+      meta: {
+        phase: 'session',
+        sessionId: this.sessionId,
+        remoteSdpRole: role,
+        rtcpFb: videoRtcpFbLines(sdp),
+      },
+    })
+  }
+
   private setupPliListener(): void {
     const sender = this.videoSender
     if (!sender) return
@@ -2917,6 +2952,10 @@ export class AdaptiveSession {
         if (mine) {
           this.lastRr = mine
           this.logReceiverReport(mine)
+          this.egressDiag?.onReceiverReport(
+            mine.fractionLost ?? 0,
+            mine.packetsLost ?? mine.cumulativeLost ?? 0,
+          )
         }
         if (this.rrSink && mine) {
           this.rrSink({
@@ -2924,6 +2963,19 @@ export class AdaptiveSession {
             highestSequence: mine.highestSequence ?? 0,
           })
         }
+      })
+    }
+
+    // Egress diagnostics hooks (Alexa only). NACK and PLI use werift's own
+    // sender events (`onGenericNack`, `onPictureLossIndication`); FIR has no
+    // dedicated event, so it is read off `onRtcp` (payload-specific feedback,
+    // FMT 4).
+    const diag = this.egressDiag
+    if (diag) {
+      sender.onGenericNack?.subscribe((nack) => diag.onGenericNack(nack.lost.length))
+      sender.onPictureLossIndication?.subscribe(() => diag.onPli())
+      sender.onRtcp?.subscribe((rtcp) => {
+        if (rtcp.type === 206 && rtcp.feedback?.count === 4) diag.onFir()
       })
     }
 
@@ -4204,6 +4256,7 @@ export class AdaptiveSession {
    * access units never interleave.
    */
   private dispatchVideoNals(nals: Buffer[], rtpTs: number, codec: VideoCodec): void {
+    if (this.egressDiag && nalsContainKeyframe(nals, codec)) this.egressDiag.markKeyframe(rtpTs)
     for (const item of this.packetizeNals(nals, codec)) {
       const packet: PendingVideoPacket = { ...item, rtpTs }
       if (this.activeKeyframeResend?.active) {
@@ -4225,6 +4278,7 @@ export class AdaptiveSession {
   private startPacedKeyframeResend(nals: Buffer[], rtpTs: number, codec: VideoCodec): number {
     this.sourceMediaSeen = true
     this.lastVideoRtpTs = rtpTs >>> 0
+    this.egressDiag?.markKeyframe(rtpTs)
     this.maybeRebaseRtp((this.videoSeqNum + 1) & 0xffff, rtpTs)
     const packets: PendingVideoPacket[] = this.packetizeNals(nals, codec).map((item) => ({
       ...item,
@@ -4365,6 +4419,7 @@ export class AdaptiveSession {
         })
       }
       this.videoSender!.sendRtp(pkt)
+      this.egressDiag?.onVideoPacket(rtpTs, payload.length, marker)
       // werift's sender adds its timestamp offset to the header IN PLACE,
       // synchronously, before its first await: this is the wire value.
       this.lastWireVideoRtpTs = header.timestamp >>> 0

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Alexa sessions log per-keyframe send stats, NACK/PLI/FIR/receiver-report timelines and the remote rtcp-fb lines (diagnostics only)
+
 ## [0.1.29] - 2026-12-19
 
 ### Changed
