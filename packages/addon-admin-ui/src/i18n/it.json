@@ -12777,6 +12777,20 @@
       "replace": "Sostituisci",
       "remove": "Rimuovi",
       "replaceTitle": "Sostituisci il dispositivo #{{id}}"
+    },
+    "deviceStays": {
+      "title": "Ultime 24 ore",
+      "where": "Dove",
+      "when": "Quando",
+      "whereNotSortable": "Gli indirizzi non hanno un ordine; la lista parte dal più recente.",
+      "now": "Adesso",
+      "since": "Da {{when}}",
+      "until": "Fino a {{when}}",
+      "wholeWindow": "Tutto il periodo",
+      "unknownLocation": "Posizione sconosciuta",
+      "empty": "Nessuna sosta nelle ultime 24 ore.",
+      "truncated": "Lo storico delle posizioni è lungo: potrebbero mancare le soste più vecchie di questo periodo.",
+      "failed": "Non è stato possibile caricare le soste."
     }
   },
   "helpers": {

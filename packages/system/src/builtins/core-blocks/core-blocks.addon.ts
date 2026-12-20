@@ -450,6 +450,11 @@ export class CoreBlocksAddon extends BaseAddon {
         switchOptions: (deviceId) => switchOptionsOf(requireApi(), deviceId),
         powerSupplySettable: async (deviceId) =>
           (await requireApi().powerSource.getStatus.query({ deviceId })).switchSettable ?? null,
+        movement: (deviceId, locale) =>
+          requireApi().personalDeviceApp.getMovement.query({
+            deviceId,
+            locale,
+          }),
       },
     })
   }
@@ -673,7 +678,12 @@ export class CoreBlocksAddon extends BaseAddon {
     const refusal = staleBlockRefusal(this.requireStore().get(blockId), expectedUpdatedAt)
     if (refusal === null) return
     this.ctx.logger.warn('core block write refused — changed since read', {
-      meta: { method, blockId, stored: refusal.stored, expected: refusal.expected },
+      meta: {
+        method,
+        blockId,
+        stored: refusal.stored,
+        expected: refusal.expected,
+      },
     })
     throw refusal
   }
@@ -1279,7 +1289,9 @@ export class CoreBlocksAddon extends BaseAddon {
 
       setEnabled: ({ blockId, enabled, expectedUpdatedAt }) =>
         this.guardedBlockWrite('setEnabled', blockId, expectedUpdatedAt, undefined, async () => {
-          const updated = await this.requireStore().update(blockId, { enabled })
+          const updated = await this.requireStore().update(blockId, {
+            enabled,
+          })
           this.convergeSoon()
           return { block: updated }
         }),
@@ -1557,7 +1569,9 @@ export class CoreBlocksAddon extends BaseAddon {
       retireClaims: (blockId) => this.retireClaimsOf(blockId),
       saveCode: (blockId, code) => this.saveGeneratedCode(blockId, code),
       refOfDevice: async (deviceId) => {
-        const found = await requireRemovalApi().deviceManager.getDevice.query({ deviceId })
+        const found = await requireRemovalApi().deviceManager.getDevice.query({
+          deviceId,
+        })
         return found === null ? null : { addonId: found.addonId, stableId: found.stableId }
       },
       rewriteComposition: async (block, composition, postFold) => {

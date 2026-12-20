@@ -23,6 +23,8 @@ export interface GeoMarker {
   /** Unknown accuracy draws the dot only, never a circle. */
   accuracyM: number | null
   label: string
+  /** The marker the surrounding list has picked: drawn larger and in the warning tone, above the others. */
+  selected?: boolean
 }
 
 export interface GeoPointPickerLabels {
@@ -48,6 +50,8 @@ export interface GeoPointPickerProps {
   onChange?: (value: GeoPointValue) => void
   readOnly?: boolean
   markers?: readonly GeoMarker[]
+  /** The id of a marker to bring into view; the map recentres on it each time this changes. Never moves `value`. */
+  focusMarkerId?: string | null
   tileUrl: string
   attribution: string
   /**
@@ -264,6 +268,7 @@ export function GeoPointPicker(props: GeoPointPickerProps): ReactElement {
     value,
     readOnly = false,
     markers = NO_MARKERS,
+    focusMarkerId = null,
     tileUrl,
     attribution,
     geocoderHost,
@@ -359,7 +364,9 @@ export function GeoPointPicker(props: GeoPointPickerProps): ReactElement {
           })
         }
       }
-      if (!map.getBounds().contains(center)) map.panTo(center)
+      // A picked marker holds the view: the redraw that marks it must not pull the map back to the point.
+      if (latest.current.focusMarkerId == null && !map.getBounds().contains(center))
+        map.panTo(center)
     }
 
     for (const m of markers) {
@@ -374,15 +381,18 @@ export function GeoPointPicker(props: GeoPointPickerProps): ReactElement {
           interactive: false,
         }).addTo(overlay)
       }
-      L.circleMarker(at, {
-        radius: 6,
+      const picked = m.selected === true
+      const tone = picked ? token('warning') : info
+      const dot = L.circleMarker(at, {
+        radius: picked ? 9 : 6,
         color: token('background'),
         weight: 2,
-        fillColor: info,
+        fillColor: tone,
         fillOpacity: 1,
       })
         .bindTooltip(m.label)
         .addTo(overlay)
+      if (picked) dot.bringToFront()
     }
   }, [value, markers, readOnly, themeTick, tileUrl, attribution])
 
@@ -401,6 +411,16 @@ export function GeoPointPicker(props: GeoPointPickerProps): ReactElement {
       framed.current = true
     }
   }, [value, markers, tileUrl, attribution])
+
+  // A marker the list picked comes into view; the current position and the zoom the operator chose stay.
+  useEffect(() => {
+    const map = mapRef.current
+    if (map === null || focusMarkerId === null) return
+    const target = latest.current.markers?.find((m) => m.id === focusMarkerId)
+    if (target === undefined) return
+    map.setView([target.latitude, target.longitude], Math.max(map.getZoom(), POINT_ZOOM))
+    framed.current = true
+  }, [focusMarkerId, tileUrl, attribution])
 
   // Centre the map; a read-only map only moves, an editable one also takes the point.
   const goTo = (latitude: number, longitude: number): void => {

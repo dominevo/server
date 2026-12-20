@@ -7823,6 +7823,45 @@
       ]
     },
     {
+      "name": "DeviceStaysTable",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-location-dialog/DeviceStaysTable.tsx",
+      "summary": "The stays of a personal device in a window (`personal-device-app.listStays`), one row per place it held still: where (the address, or \"Unknown location\" with the coordinates beneath), and when (\"Yesterday 22:10 – 07:4…",
+      "props": [
+        {
+          "name": "stays",
+          "type": "readonly Stay[]",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "truncated",
+          "type": "boolean",
+          "optional": false,
+          "doc": "The older stays of the window may be missing (the history was cut to its newest points)."
+        },
+        {
+          "name": "selectedStartMs",
+          "type": "number | null",
+          "optional": false,
+          "doc": "`startMs` of the selected stay; null = none."
+        },
+        {
+          "name": "onSelect",
+          "type": "(stay: Stay) => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "now",
+          "type": "number",
+          "optional": true,
+          "doc": "The clock the day words (\"Today\") are read against; defaults to the current time."
+        }
+      ]
+    },
+    {
       "name": "DeviceStepMatrix",
       "kind": "component",
       "area": "composites",
@@ -10970,6 +11009,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/charts/chart-data.ts",
       "summary": "`2h 14m`, `3d 4h`, `45s` — two units at most, for a legend."
+    },
+    {
+      "name": "formatStayWhen",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-location-dialog/stay-when.ts",
+      "summary": "The time range of a stay as the list prints it."
     },
     {
       "name": "formatSuccess",
@@ -22287,6 +22333,20 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/cap-settings/scene-monitor-copy.ts",
       "summary": "The one line under a scene's name. It answers, in order: can it judge, what does it say, and how long has it said it."
+    },
+    {
+      "name": "stayDayWord",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-location-dialog/stay-when.ts",
+      "summary": "\"Today\", \"Yesterday\", or the short date, in the locale."
+    },
+    {
+      "name": "stayInstant",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-location-dialog/stay-when.ts",
+      "summary": "The day and clock time of one instant: \"Yesterday 22:10\"."
     },
     {
       "name": "STEP_DOCK_WIDTH_PX",

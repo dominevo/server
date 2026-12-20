@@ -59,6 +59,7 @@ import { GROUPS_FAMILY_CONTRIBUTIONS } from './hero-contributions-groups.js'
 import { SENSORS_FAMILY_CONTRIBUTIONS } from './hero-contributions-sensors.js'
 import { CLIMATE_FAMILY_CONTRIBUTIONS } from './hero-contributions-climate.js'
 import { HEAT_PUMP_FAMILY_CONTRIBUTIONS } from './hero-contributions-heat-pump.js'
+import { LOCATION_CONTRIBUTION } from './hero-contributions-location.js'
 import {
   deriveMediaPlayerView,
   projectedPositionMs,
@@ -1152,4 +1153,5 @@ export const HERO_CAP_CONTRIBUTIONS: readonly HeroContribution[] = [
   ...Object.values(SENSORS_FAMILY_CONTRIBUTIONS),
   ...Object.values(CLIMATE_FAMILY_CONTRIBUTIONS),
   ...Object.values(HEAT_PUMP_FAMILY_CONTRIBUTIONS),
+  LOCATION_CONTRIBUTION,
 ]

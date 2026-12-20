@@ -46,6 +46,10 @@ export const HERO_SCENES = [
   'control-dial',
   'event-stream',
   'gateway',
+  'phone',
+  'tablet',
+  'watch',
+  'e-reader',
   'generic',
 ] as const
 export type HeroSceneId = (typeof HERO_SCENES)[number]
@@ -198,11 +202,11 @@ export const HERO_SCENE_BY_ROLE = {
   [DeviceRole.App]: 'inherit',
   [DeviceRole.Host]: 'inherit',
   [DeviceRole.Ups]: 'inherit',
-  [DeviceRole.PersonalPhone]: 'inherit',
-  [DeviceRole.PersonalTablet]: 'inherit',
-  [DeviceRole.PersonalEReader]: 'inherit',
-  [DeviceRole.PersonalWatch]: 'inherit',
-  [DeviceRole.PersonalOther]: 'inherit',
+  [DeviceRole.PersonalPhone]: 'phone',
+  [DeviceRole.PersonalTablet]: 'tablet',
+  [DeviceRole.PersonalEReader]: 'e-reader',
+  [DeviceRole.PersonalWatch]: 'watch',
+  [DeviceRole.PersonalOther]: 'generic',
 } as const satisfies Record<DeviceRole, HeroSceneId | 'inherit'>
 
 function isDeviceType(type: string): type is DeviceType {

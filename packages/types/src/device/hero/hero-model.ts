@@ -75,6 +75,7 @@ export const HERO_ROW_IDS = [
   'circuit',
   'heat-pump-power',
   'system-mode',
+  'where',
 ] as const
 export const HeroRowIdSchema = z.enum(HERO_ROW_IDS)
 export type HeroRowId = z.infer<typeof HeroRowIdSchema>
@@ -122,6 +123,7 @@ export const HERO_ROW_LABELS: Readonly<Record<HeroRowId, HeroPhrase>> = {
   circuit: heroPhrase('model.heroRowLabels.circuit', 'Circuit'),
   'heat-pump-power': heroPhrase('model.heroRowLabels.heatPumpPower', 'Power'),
   'system-mode': heroPhrase('model.heroRowLabels.systemMode', 'Mode'),
+  where: heroPhrase('model.heroRowLabels.where', 'Where'),
 }
 
 /** Argument values an action carries; the device id is added by the renderer. */

@@ -126,6 +126,10 @@ function resolveByScene(scene: HeroSceneId, state: string, on: boolean): SceneVi
       return on ? visual('stream', 'info') : DIM
     case 'gateway':
       return state === 'offline' ? DIM : visual('orbit', 'info', 'slow')
+    case 'phone':
+    case 'tablet':
+    case 'watch':
+    case 'e-reader':
     case 'generic':
       return on ? visual('breathe', 'muted', 'slow') : DIM
   }

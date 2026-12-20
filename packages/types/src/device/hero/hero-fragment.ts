@@ -2,6 +2,7 @@
  * What ONE capability adds to a hero (D1023), and the context it reads.
  * Contributions return a fragment; `buildHeroModel` merges the fragments.
  */
+import type { PersonalDeviceMovement } from '../../capabilities/personal-device-app.cap.js'
 import type { SwitchOptions } from '../../capabilities/switch.cap.js'
 import type { ReadingQuantity } from '../../units/quantity.js'
 import type {
@@ -99,6 +100,11 @@ export interface HeroContext {
    * Absent or `null` = not known, on / off stay; `false` withdraws power on / off (D1058).
    */
   readonly powerSupplySettable?: boolean | null
+  /**
+   * Where a personal device is against its stays (`personal-device-app.getMovement`). Absent = not
+   * asked or not answered: the hero then says nothing about where, never "unknown location".
+   */
+  readonly movement?: PersonalDeviceMovement
 }
 
 export interface HeroFragment {

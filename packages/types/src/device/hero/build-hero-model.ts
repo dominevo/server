@@ -8,6 +8,7 @@
  * slice that is missing or does not parse is "not answered": unknown is never
  * off (D315/D393), a heater whose switch has not reported renders `unknown`.
  */
+import type { PersonalDeviceMovement } from '../../capabilities/personal-device-app.cap.js'
 import type { SwitchOptions } from '../../capabilities/switch.cap.js'
 import { RunningStateStatusSchema } from '../../capabilities/running-state.cap.js'
 import type { ReadingQuantity } from '../../units/quantity.js'
@@ -76,6 +77,8 @@ export interface HeroModelInput {
   readonly switchOptions?: SwitchOptions
   /** `power-source.getStatus().switchSettable`; absent or `null` = not known (on / off stay). */
   readonly powerSupplySettable?: boolean | null
+  /** Where a personal device is against its stays; absent = not asked or not answered. */
+  readonly movement?: PersonalDeviceMovement
 }
 
 /** The first source with a known answer wins. */
@@ -314,6 +317,7 @@ export function buildHeroModel(input: HeroModelInput): Draft<HeroModel> {
     ...(input.powerSupplySettable !== undefined
       ? { powerSupplySettable: input.powerSupplySettable }
       : {}),
+    ...(input.movement !== undefined ? { movement: input.movement } : {}),
   }
   const contributed = HERO_CAP_CONTRIBUTIONS.filter((c) => input.caps.includes(c.cap)).map((c) => ({
     cap: c.cap,

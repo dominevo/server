@@ -8,16 +8,18 @@
  */
 import { LocationStatusSchema } from '@dominevo/types'
 import { MapPin } from 'lucide-react'
-import { lazy, Suspense, useMemo, type JSX } from 'react'
+import { lazy, Suspense, useMemo, useState, type JSX } from 'react'
 import { useUiText } from '../../contexts/ui-text'
 import {
   useDeviceManagerGetDevice,
   useLocationGetStatus,
   useMapProviderGetMapConfig,
+  usePersonalDeviceAppListStays,
   usePlacesGetMembership,
   usePlacesList,
 } from '../../generated/system-hooks'
 import { formatLastSeen } from '../../lib/format-last-seen'
+import { pageLocale } from '../../lib/format-locale'
 import { hubPath } from '../../lib/hub-mount'
 import { Skeleton } from '../../primitives'
 import { useDeviceLabelById } from '../device-name'
@@ -25,6 +27,12 @@ import { useDeviceOwnerName } from '../device-owner'
 import { GeoAddress } from '../geo-point-picker/GeoAddress'
 import { ItemFormDialog } from '../item-form-dialog'
 import type { GeoMarker, GeoPointValue } from '../geo-point-picker'
+import { DeviceStaysTable } from './DeviceStaysTable'
+
+/** The stays list reads the last day. */
+const STAYS_WINDOW_MS = 24 * 60 * 60 * 1000
+/** Marker ids of the stays, apart from the ids of the places. */
+const STAY_MARKER_PREFIX = 'stay:'
 
 // Leaflet stays off the first-paint chunk, like the library's lazy `GeoPointPicker`.
 const GeoMap = lazy(() =>
@@ -89,14 +97,48 @@ export function DeviceLocationDialog({
     [inside],
   )
 
+  // The stays of a personal device (a phone's trail); other devices have none, so nothing is asked.
+  const isPersonal = device.data?.type === 'personal-device'
+  const [windowEnd] = useState(() => Date.now())
+  const stays = usePersonalDeviceAppListStays(
+    {
+      deviceId,
+      sinceMs: windowEnd - STAYS_WINDOW_MS,
+      untilMs: windowEnd,
+      locale: pageLocale(),
+    },
+    { enabled: open && isPersonal },
+  )
+  const [selectedStartMs, setSelectedStartMs] = useState<number | null>(null)
+  const selectedMarkerId =
+    selectedStartMs === null ? null : `${STAY_MARKER_PREFIX}${String(selectedStartMs)}`
+  // The pin of the current position is always drawn (the picker's value); a selected stay adds one.
+  const allMarkers = useMemo((): readonly GeoMarker[] => {
+    const selected = (stays.data?.stays ?? []).find((s) => s.startMs === selectedStartMs)
+    if (selected === undefined) return markers
+    return [
+      ...markers,
+      {
+        id: `${STAY_MARKER_PREFIX}${String(selected.startMs)}`,
+        latitude: selected.lat,
+        longitude: selected.lon,
+        accuracyM: null,
+        label: selected.address?.displayName ?? '',
+        selected: true,
+      },
+    ]
+  }, [markers, stays.data, selectedStartMs])
+
   const age = formatLastSeen(fix?.fixAt, t)
 
+  const staysTitle = t('uiLibrary.deviceStays.title', 'Last 24 hours')
   if (!open) return null
   return (
     <ItemFormDialog
       open
       onClose={onClose}
       icon={MapPin}
+      width={isPersonal ? 'xl' : undefined}
       testId="device-location-dialog"
       title={
         titleName === ''
@@ -152,13 +194,34 @@ export function DeviceLocationDialog({
                 <GeoMap
                   value={value}
                   readOnly
-                  markers={markers}
+                  markers={allMarkers}
+                  focusMarkerId={selectedMarkerId}
                   tileUrl={hubPath(mapConfig.data.tileUrlTemplate)}
                   attribution={mapConfig.data.attribution}
                 />
               </Suspense>
             )}
           </div>
+          {isPersonal ? (
+            <section className="flex flex-col gap-2" aria-label={staysTitle}>
+              <h3 className="text-sm font-medium text-foreground">{staysTitle}</h3>
+              {stays.isPending ? (
+                <Skeleton className="h-24 w-full" />
+              ) : stays.isError ? (
+                <p role="alert" className="text-sm text-danger">
+                  {t('uiLibrary.deviceStays.failed', 'The stays could not be loaded.')}
+                </p>
+              ) : (
+                <DeviceStaysTable
+                  stays={stays.data?.stays ?? []}
+                  truncated={stays.data?.truncated ?? false}
+                  selectedStartMs={selectedStartMs}
+                  onSelect={(s) => setSelectedStartMs(s.startMs)}
+                  now={windowEnd}
+                />
+              )}
+            </section>
+          ) : null}
         </>
       )}
     </ItemFormDialog>

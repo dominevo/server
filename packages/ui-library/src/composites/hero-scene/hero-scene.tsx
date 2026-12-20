@@ -2,6 +2,7 @@ import {
   Activity,
   AirVent,
   Blinds,
+  BookOpen,
   Camera,
   CircleDot,
   CloudSun,
@@ -30,6 +31,9 @@ import {
   Dot,
   Power,
   Siren,
+  Smartphone,
+  Tablet,
+  Watch,
   WashingMachine,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -75,6 +79,10 @@ export const HERO_SCENE_ICON: Readonly<Record<HeroSceneId, LucideIcon>> = {
   'control-dial': SlidersHorizontal,
   'event-stream': Radio,
   gateway: Network,
+  phone: Smartphone,
+  tablet: Tablet,
+  watch: Watch,
+  'e-reader': BookOpen,
   generic: Dot,
 }
 

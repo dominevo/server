@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { HOME_SCENES_WITH_ART, HomeSceneArt } from './scene-art-home'
+import { PERSONAL_SCENES_WITH_ART, PersonalSceneArt } from './scene-art-personal'
 import type { HeroSceneId } from './types'
 
 /**
@@ -287,6 +288,7 @@ export const SCENES_WITH_ART: ReadonlySet<HeroSceneId> = new Set<HeroSceneId>([
   'pet-feeder',
   'heat-pump',
   ...HOME_SCENES_WITH_ART,
+  ...PERSONAL_SCENES_WITH_ART,
 ])
 
 export function SceneArt({ scene, running, level = 0.7, mode = null }: SceneArtProps): ReactNode {
@@ -303,6 +305,11 @@ export function SceneArt({ scene, running, level = 0.7, mode = null }: SceneArtP
       return <Feeder running={running} level={level} />
     case 'heat-pump':
       return <HeatPump running={running} />
+    case 'phone':
+    case 'tablet':
+    case 'watch':
+    case 'e-reader':
+      return <PersonalSceneArt scene={scene} running={running} />
     default:
       return <HomeSceneArt scene={scene} running={running} level={level} mode={mode} />
   }

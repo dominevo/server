@@ -54,6 +54,8 @@ const HUMIDIFIER_LAYOUT: HeroLayout = { rows: ['humidifier'] }
 const UPDATE_LAYOUT: HeroLayout = { rows: ['update'] }
 const CONTROL_LAYOUT: HeroLayout = { rows: ['control'] }
 const BUTTON_LAYOUT: HeroLayout = { rows: ['button'] }
+/** A personal device says where it is: its address, or the stay it is moving on from. */
+const PERSONAL_LAYOUT: HeroLayout = { rows: ['where'] }
 
 export const HERO_LAYOUT_BY_TYPE = {
   [DeviceType.Camera]: HERO_LAYOUT_DEFAULT,
@@ -77,7 +79,7 @@ export const HERO_LAYOUT_BY_TYPE = {
   [DeviceType.HeatPump]: HEAT_PUMP_LAYOUT,
   [DeviceType.EnergySystem]: HERO_LAYOUT_DEFAULT,
   [DeviceType.Vehicle]: HERO_LAYOUT_DEFAULT,
-  [DeviceType.PersonalDevice]: HERO_LAYOUT_DEFAULT,
+  [DeviceType.PersonalDevice]: PERSONAL_LAYOUT,
   [DeviceType.Workload]: HERO_LAYOUT_DEFAULT,
   [DeviceType.Fan]: FAN_LAYOUT,
   [DeviceType.MediaPlayer]: MEDIA_PLAYER_LAYOUT,

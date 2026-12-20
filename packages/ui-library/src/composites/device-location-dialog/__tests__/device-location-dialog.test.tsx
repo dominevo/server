@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // A whole `location` status, as the cap pushes it.
@@ -30,6 +30,21 @@ let ownerUserId: string | undefined = undefined
 let usersAnswered = true
 // `false`: the device read has not answered.
 let deviceAnswered = true
+// `personal-device` asks for the stays; any other type asks for nothing.
+let deviceType = 'camera'
+const STAY = {
+  startMs: NOW - 3_600_000,
+  endMs: null,
+  lat: 45.5,
+  lon: 9.2,
+  fixCount: 4,
+  placeIds: [],
+  addressState: 'found',
+  address: { displayName: 'Via Roma 1, Milano' },
+  startsBeforeWindow: false,
+  endsAfterWindow: false,
+}
+let staysEnabled: boolean | undefined
 
 vi.mock('../../../generated/system-hooks', () => ({
   useLocationGetStatus: () => ({ data: fix, isPending: false }),
@@ -72,10 +87,19 @@ vi.mock('../../../generated/system-hooks', () => ({
       ? {
           id: 7,
           name: 'Car',
+          type: deviceType,
           ...(ownerUserId === undefined ? {} : { ownerUserId }),
         }
       : undefined,
   }),
+  usePersonalDeviceAppListStays: (_input: unknown, opts?: { enabled?: boolean }) => {
+    staysEnabled = opts?.enabled
+    return {
+      data: { stays: [STAY], truncated: false },
+      isPending: false,
+      isError: false,
+    }
+  },
   useUserManagementListUsers: () => ({
     data: usersAnswered
       ? [
@@ -88,11 +112,7 @@ vi.mock('../../../generated/system-hooks', () => ({
 
 // The address line is probed too: what matters here is WHICH position it is asked about.
 vi.mock('../../geo-point-picker/GeoAddress', () => ({
-  GeoAddress: (props: {
-    deviceId?: number
-    latitude: number | null
-    longitude: number | null
-  }) => (
+  GeoAddress: (props: { deviceId?: number; latitude: number | null; longitude: number | null }) => (
     <div
       data-testid="address-probe"
       data-device={String(props.deviceId)}
@@ -107,12 +127,18 @@ vi.mock('../../geo-point-picker/GeoPointPicker', () => ({
     value: { latitude: number } | null
     readOnly?: boolean
     locate?: boolean
+    markers?: readonly { id: string; selected?: boolean }[]
+    focusMarkerId?: string | null
   }) => (
     <div
       data-testid="geo-probe"
       data-locate={String(props.locate === true)}
       data-readonly={String(props.readOnly === true)}
       data-has-value={String(props.value !== null)}
+      data-markers={(props.markers ?? [])
+        .map((m) => `${m.id}${m.selected === true ? '*' : ''}`)
+        .join('|')}
+      data-focus={String(props.focusMarkerId ?? '')}
     />
   ),
 }))
@@ -155,6 +181,8 @@ describe('DeviceLocationDialog', () => {
     ownerUserId = undefined
     usersAnswered = true
     deviceAnswered = true
+    deviceType = 'camera'
+    staysEnabled = undefined
   })
   afterEach(() => {
     cleanup()
@@ -252,5 +280,25 @@ describe('DeviceLocationDialog', () => {
     open(null)
     expect(screen.getByText('Location')).toBeTruthy()
     expect(screen.queryByText(/Location of/)).toBeNull()
+  })
+
+  it('a personal device lists its stays and keeps the current-position pin; a row click selects the stay on the map', async () => {
+    deviceType = 'personal-device'
+    open()
+    expect(staysEnabled).toBe(true)
+    expect(screen.getByText('Via Roma 1, Milano')).toBeTruthy()
+    const probe = await screen.findByTestId('geo-probe')
+    expect(probe.getAttribute('data-has-value')).toBe('true')
+    expect(probe.getAttribute('data-markers')).toBe('pl_office')
+    fireEvent.click(screen.getByText('Via Roma 1, Milano'))
+    const after = await screen.findByTestId('geo-probe')
+    expect(after.getAttribute('data-markers')).toBe(`pl_office|stay:${String(STAY.startMs)}*`)
+    expect(after.getAttribute('data-focus')).toBe(`stay:${String(STAY.startMs)}`)
+  })
+
+  it('any other device asks for no stays and shows no table', () => {
+    open()
+    expect(staysEnabled).toBe(false)
+    expect(screen.queryByTestId('device-stays')).toBeNull()
   })
 })
