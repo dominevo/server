@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1867 of 1883 methods.
+ * Coverage: 1869 of 1885 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1164,6 +1164,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineAnalytics.getDeviceLiveContribution": "The live controls and readouts this capability contributes to a device's detail page; null when none.",
   "pipelineAnalytics.getDeviceSettingsContribution": "The settings form this capability contributes to a device's Config tab, with current values; null when none.",
   "pipelineAnalytics.getDiscardedTrack": "One discarded track; null when unknown or when it belongs to another camera.",
+  "pipelineAnalytics.getDiscardLabelCensus": "Per camera: how many discarded tracks the operator labelled was-real (the gate's false negatives), correct-discard, or left unlabelled. Cluster-wide by design (no deviceId): the retrain census reads every camera in one call.",
   "pipelineAnalytics.getEventDensity": "Event counts per time bucket for a camera between two timestamps, for activity charts.",
   "pipelineAnalytics.getEventDensityBatch": "The same histogram, for a SET of cameras, in one round trip.",
   "pipelineAnalytics.getEventMedia": "The media an EVENT owns.",
@@ -1206,6 +1207,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineAnalytics.listRetrainFrames": "What a track can contribute, and what it already has.",
   "pipelineAnalytics.listRetrainStaging": "The staging worklist for one camera, or for every camera that has one.",
   "pipelineAnalytics.listTrackMedia": "What media a track HAS, without any of it.",
+  "pipelineAnalytics.listTrackNotifications": "The notifications sent about a track or a discarded track, newest first, derived from the notification centre's history by trackId (no second copy). A piece fused into the asked track is included under the final id. Each notification image says whether it is still available or past its shelf; a notification centre that cannot answer is unavailable, never an empty list.",
   "pipelineAnalytics.listTrackRelations": "A camera's marks, optionally one track's, windowed by track start.",
   "pipelineAnalytics.listTracks": "Historical completed tracks for a device. Queried from the persisted pipeline-analytics:tracks collection; active tracks still in RAM are not included.",
   "pipelineAnalytics.offerRetrainArchive": "OFFER the annotated archive instead of pushing it (D805): the same tar writeRetrainArchive streams, behind a one-shot ctx.peerBytes ticket the caller dials at once (same host). For a consumer that cannot expose an upload URL — a training provider streaming straight into its cloud. The answer is the plan; the bytes and their sha256 are the consumer's to measure as they arrive.",

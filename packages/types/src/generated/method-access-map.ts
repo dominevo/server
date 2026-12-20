@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1883 method paths across 257 capabilities.
+ * Coverage: 1885 method paths across 257 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1194,6 +1194,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineAnalytics.getDeviceLiveContribution': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.getDeviceSettingsContribution': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.getDiscardedTrack': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
+  'pipelineAnalytics.getDiscardLabelCensus': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "feature", featureId: "analytics.retrain" } as const,
   'pipelineAnalytics.getEventDensity': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.getEventDensityBatch': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.getEventMedia': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
@@ -1236,6 +1237,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineAnalytics.listRetrainFrames': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "feature", featureId: "analytics.retrain" } as const,
   'pipelineAnalytics.listRetrainStaging': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "feature", featureId: "analytics.retrain" } as const,
   'pipelineAnalytics.listTrackMedia': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
+  'pipelineAnalytics.listTrackNotifications': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineAnalytics.listTrackRelations': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.listTracks': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.offerRetrainArchive': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,

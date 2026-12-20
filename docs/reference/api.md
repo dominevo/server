@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**257 capabilities · 1883 methods.**
+**257 capabilities · 1885 methods.**
 
 ## Method index
 
@@ -1171,6 +1171,8 @@
 | `pipelineAnalytics.listDiscardedTracks` | query | protected | pipeline-analytics |
 | `pipelineAnalytics.listRecentDiscardedTracks` | query | protected | pipeline-analytics |
 | `pipelineAnalytics.getDiscardedTrack` | query | protected | pipeline-analytics |
+| `pipelineAnalytics.listTrackNotifications` | query | admin | pipeline-analytics |
+| `pipelineAnalytics.getDiscardLabelCensus` | query | admin | pipeline-analytics |
 | `pipelineAnalytics.listDiscardedTrackMedia` | query | protected | pipeline-analytics |
 | `pipelineAnalytics.labelDiscardedTrack` | mutation | admin | pipeline-analytics |
 | `pipelineAnalytics.clearTracks` | mutation | admin | pipeline-analytics |
@@ -4681,7 +4683,7 @@
 
 ### `notification-rules` → `notificationRules.*`
 
-- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:4004`
+- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:4009`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationRulesProvider`
@@ -4704,7 +4706,7 @@
 | getConditionCatalog | `notificationRules.getConditionCatalog` | query | protected | `{}` | `{ catalog: NcConditionDescriptorSchema[]; taxonomy?: { videoClasses: ({ kind: string; label: string; parentKind: string \| null })[]; audioKinds: ({ kind: string; label: string; parentKind: string \| null })[]; labels: ({ kind: string; label: string; parentKind: string \| null })[] } }` |
 | getTemplateCatalog | `notificationRules.getTemplateCatalog` | query | protected | `{}` | `{ vars: NcTemplateVarDescriptorSchema[]; defaults: NcTemplateDefaultSchema[] }` |
 | previewTemplate | `notificationRules.previewTemplate` | mutation | protected | `NcTemplatePreviewInputSchema` | `NcTemplatePreviewSchema` |
-| getHistory | `notificationRules.getHistory` | query | admin | `{ filter?: NcHistoryFilterSchema = {"limit":100} }` | `{ entries: NcHistoryEntrySchema[] }` |
+| getHistory | `notificationRules.getHistory` | query | admin | `{ filter?: NcHistoryFilterSchema = {"limit":100} }` | `{ entries: NcHistoryEntrySchema[]; trackHistory?: { historyFrom: number \| null; truncated: boolean } }` |
 | getRuleLastRuns | `notificationRules.getRuleLastRuns` | query | admin | `{}` | `NcRuleLastRunsSchema` |
 | resolveArtifactUrl | `notificationRules.resolveArtifactUrl` | query | admin | `{ artifactId: string }` | `{ url: string \| null }` |
 | mintDeviceCommandButtons | `notificationRules.mintDeviceCommandButtons` | mutation | admin | `NcMintDeviceCommandButtonsInputSchema` | `NcMintDeviceCommandButtonsResultSchema` |
@@ -4900,7 +4902,7 @@
 
 ### `pipeline-analytics` → `pipelineAnalytics.*`
 
-- **Source:** `packages/types/src/capabilities/pipeline-analytics.cap.ts:2951`
+- **Source:** `packages/types/src/capabilities/pipeline-analytics.cap.ts:3024`
 - **Meta:** scope: `device` · mode: `singleton` · mount: `device-scoped` · deviceTypes: `camera`
 - **Archetypes:** exposesDeviceSettings · wrapper(defaultActive)
 - **Provider interface:** `IPipelineAnalyticsProvider`
@@ -4918,6 +4920,8 @@
 | listDiscardedTracks | `pipelineAnalytics.listDiscardedTracks` | query | protected | `{ deviceId: number; since?: number; until?: number; limit?: number; zone?: TrackZoneFilterSchema; classes?: string[]; notifiedOnly?: boolean }` | `DiscardedTrackSchema[]` |
 | listRecentDiscardedTracks | `pipelineAnalytics.listRecentDiscardedTracks` | query | protected | `{ deviceIds: number[]; since?: number; until?: number; limit?: number = 200; cursor?: string; classes?: string[]; zone?: TrackZoneFilterSchema; notifiedOnly?: boolean }` | `{ tracks: DiscardedTrackSchema[]; nextCursor: string \| null }` |
 | getDiscardedTrack | `pipelineAnalytics.getDiscardedTrack` | query | protected | `{ deviceId: number; trackId: string }` | `DiscardedTrackSchema \| null` |
+| listTrackNotifications | `pipelineAnalytics.listTrackNotifications` | query | admin | `{ deviceId: number; trackId: string }` | `TrackNotificationsResultSchema` |
+| getDiscardLabelCensus | `pipelineAnalytics.getDiscardLabelCensus` | query | admin | `{}` | `DiscardLabelCensusRowSchema[]` |
 | listDiscardedTrackMedia | `pipelineAnalytics.listDiscardedTrackMedia` | query | protected | `{ trackId: string; deviceId: number }` | `MediaFileInfoSchema[]` |
 | labelDiscardedTrack | `pipelineAnalytics.labelDiscardedTrack` | mutation | admin | `{ deviceId: number; trackId: string; label: DiscardLabelSchema \| null }` | `DiscardedTrackSchema \| null` |
 | clearTracks | `pipelineAnalytics.clearTracks` | mutation | admin | `{ deviceId: number }` | `void` |

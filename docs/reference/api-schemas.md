@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1539 shared schemas.**
+**1543 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6239,6 +6239,7 @@ Enum: `"gt" \| "gte" \| "lt" \| "lte" \| "between" \| "outside"`
 - `ruleId?`: `string`
 - `deviceId?`: `number`
 - `status?`: `NcHistoryStatusSchema`
+- `trackIds?`: `string[]`
 - `since?`: `number`
 - `until?`: `number`
 - `limit?`: `number = 100`
@@ -10384,6 +10385,28 @@ Enum: `"s" \| "min"`
 - `debugNote`: `string`
 - `favourited`: `boolean`
 - `retrainStatus`: `RetrainStatusSchema`
+
+### `TrackNotificationArtifactSchema`
+
+- `artifactId`: `string`
+- `state`: `"available" \| "expired" \| "unknown"`
+- `url`: `string \| null`
+
+### `TrackNotificationSchema`
+
+- `ruleId`: `string`
+- `ruleName`: `string`
+- `sentAt`: `number`
+- `sourceTrackId`: `string`
+- `title?`: `string`
+- `body?`: `string`
+- `targets`: `({ targetId: string; status: "pending" \| "sent" \| "dead"; error?: string })[]`
+- `artifacts`: `TrackNotificationArtifactSchema[]`
+
+### `TrackNotificationsResultSchema`
+
+- `{ outcome: "ok"; notifications: TrackNotificationSchema[]; historyFrom: number \| null; truncated: boolean }`
+- `{ outcome: "unavailable"; reason: string }`
 
 ### `TrackPlacementSchema`
 
