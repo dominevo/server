@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1866 of 1882 methods.
+ * Coverage: 1867 of 1883 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1141,6 +1141,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "petFeeder.setVolume": "Set the speaker / prompt volume level.",
   "petFountain.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "petFountain.setPump": "Start or stop the pump.",
+  "pickableEntities.list": "Devices, actions and notification targets, typed, with the unreadable sources named. Admin.",
   "pipelineAnalytics.addRetrainFrameFromRecording": "Add the frame at a recording instant to a collection — the frame the model may have seen NOTHING in. The recorder re-decodes the native frame at epochMs; the dataset copies it (trackless, durable). The same moment twice is one copy. Every refusal is named.",
   "pipelineAnalytics.addRetrainFramesToCollection": "Add frames already in the dataset to a collection.",
   "pipelineAnalytics.applyDeviceSettingsPatch": "Apply a partial settings patch to one device through this capability's provider.",

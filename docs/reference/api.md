@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**256 capabilities · 1882 methods.**
+**257 capabilities · 1883 methods.**
 
 ## Method index
 
@@ -1160,6 +1160,7 @@
 | `petFeeder.setVolume` | mutation | protected | pet-feeder |
 | `petFountain.getStatus` | query | protected | pet-fountain (auto) |
 | `petFountain.setPump` | mutation | protected | pet-fountain |
+| `pickableEntities.list` | query | admin | pickable-entities |
 | `pipelineAnalytics.getDeviceSettingsContribution` | query | protected | pipeline-analytics (auto) |
 | `pipelineAnalytics.getDeviceLiveContribution` | query | protected | pipeline-analytics (auto) |
 | `pipelineAnalytics.applyDeviceSettingsPatch` | mutation | admin | pipeline-analytics (auto) |
@@ -4885,6 +4886,17 @@
 |---|---|---|---|---|---|
 | getStatus _(auto)_ | `petFountain.getStatus` | query | protected | `{ deviceId: number }` | `PetFountainStatusSchema` |
 | setPump | `petFountain.setPump` | mutation | protected | `{ deviceId: number; on: boolean }` | `void` |
+
+### `pickable-entities` → `pickableEntities.*`
+
+- **Source:** `packages/types/src/capabilities/pickable-entities.cap.ts:82`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IPickableEntitiesProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| list | `pickableEntities.list` | query | admin | `PickableEntitiesListInputSchema` | `PickableEntitiesListOutputSchema` |
 
 ### `pipeline-analytics` → `pipelineAnalytics.*`
 

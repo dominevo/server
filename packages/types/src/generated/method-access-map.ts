@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1882 method paths across 256 capabilities.
+ * Coverage: 1883 method paths across 257 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1171,6 +1171,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'petFeeder.setVolume': { capName: "pet-feeder", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'petFountain.getStatus': { capName: "pet-fountain", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'petFountain.setPump': { capName: "pet-fountain", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
+  'pickableEntities.list': { capName: "pickable-entities", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineAnalytics.addRetrainFrameFromRecording': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "feature", featureId: "analytics.retrain" } as const,
   'pipelineAnalytics.addRetrainFramesToCollection': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "feature", featureId: "analytics.retrain" } as const,
   'pipelineAnalytics.applyDeviceSettingsPatch': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -2086,6 +2087,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "personal-device-self",
   "pet-feeder",
   "pet-fountain",
+  "pickable-entities",
   "pipeline-analytics",
   "pipeline-executor",
   "pipeline-orchestrator",
@@ -2391,6 +2393,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "permissions",
   "personal-device-app",
   "personal-device-self",
+  "pickable-entities",
   "pipeline-executor",
   "pipeline-orchestrator",
   "pipeline-runner",
