@@ -46,6 +46,14 @@ export const TileRunRefusalSchema = z.enum([
   'invalid-value',
   /** The device or the action could not be read or run now. */
   'unavailable',
+  /** The tree is deeper than `WIDGET_MAX_DEPTH`. */
+  'too-deep',
+  /** The tree holds more than `WIDGET_MAX_NODES` nodes. */
+  'too-many-nodes',
+  /** A list asks for more than `WIDGET_MAX_LIST_LIMIT` rows. */
+  'list-limit',
+  /** A grid asks for more than `WIDGET_MAX_GRID_COLS` columns. */
+  'grid-cols',
 ])
 export type TileRunRefusal = z.infer<typeof TileRunRefusalSchema>
 

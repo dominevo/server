@@ -5,6 +5,7 @@
  */
 import {
   WIDGET_LIBRARY_MAX,
+  widgetDesignBoundsViolation,
   type IScopedLogger,
   type RecordKindHandle,
   type SharedWidgetDesign,
@@ -74,6 +75,14 @@ export function createWidgetLibrary(deps: WidgetLibraryDeps): WidgetLibrary {
       serialised(async () => {
         const kind = deps.kind()
         if (kind === null) return refused('unavailable')
+        const violation = widgetDesignBoundsViolation(design)
+        if (violation !== null) {
+          log('widget library publish refused — the design is over a bound', {
+            userId: actor.userId,
+            reason: violation,
+          })
+          return refused(violation)
+        }
         if (replaceId !== undefined) {
           const existing = await kind.get(replaceId)
           if (existing === null) return refused('not-found')

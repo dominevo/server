@@ -13,6 +13,8 @@ import {
   type CapCaller,
   type IScopedLogger,
   type WidgetDesign,
+  type WidgetNode,
+  WIDGET_MAX_DEPTH,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { createDeviceTilesProvider } from '../device-tiles-provider.js'
@@ -38,13 +40,20 @@ const USERS: Readonly<Record<string, { username: string; isAdmin: boolean }>> = 
 }
 
 const design = (id: string, name = 'Front door'): WidgetDesign => ({
-  version: 1,
+  version: 2,
   id,
   name,
   families: ['small'],
-  template: 'value',
-  bindings: [],
+  sources: [],
+  sizes: { small: { kind: 'text', text: name } },
+  tap: 'open-app',
 })
+
+const deepDesign = (depth: number): WidgetDesign => {
+  let tree: WidgetNode = { kind: 'text', text: 'x' }
+  for (let i = 0; i < depth; i += 1) tree = { kind: 'row', children: [tree] }
+  return { ...design('deep'), sizes: { small: tree } }
+}
 
 async function setup() {
   const world = makeInMemoryRecords('device-tiles')
@@ -70,6 +79,14 @@ async function setup() {
 }
 
 describe('widget library', () => {
+  it('refuses a design over a bound with its typed reason, and stores nothing', async () => {
+    const { provider } = await setup()
+    expect(
+      await provider.publishDesign({ design: deepDesign(WIDGET_MAX_DEPTH + 2), caller: ALICE }),
+    ).toEqual({ status: 'refused', reason: 'too-deep' })
+    expect((await provider.listSharedDesigns({ caller: ALICE })).entries).toHaveLength(0)
+  })
+
   it('lists what was published, with the author and the time', async () => {
     const { provider } = await setup()
     const first = await provider.publishDesign({ design: design('d1'), caller: ALICE })
@@ -166,7 +183,7 @@ describe('widget library', () => {
     const publish = deviceTilesCapability.methods.publishDesign
     expect(publish.input.safeParse({ design: design('d1') }).success).toBe(true)
     expect(publish.input.safeParse({ design: { ...design('d1'), name: '' } }).success).toBe(false)
-    expect(publish.input.safeParse({ design: { ...design('d1'), template: 'nope' } }).success).toBe(
+    expect(publish.input.safeParse({ design: { ...design('d1'), tap: 'nope' } }).success).toBe(
       false,
     )
     expect(publish.input.safeParse({ design: { id: 'd1' } }).success).toBe(false)
