@@ -7,14 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Generated system hooks include the calendarsEdit capability
+
 ## [0.1.89] - 2026-12-20
 
 ### Changed
 
 - Generated hooks for deviceTiles.listPresets and the extended readValues.
-### Changed
-
-- Generated system hooks include the calendarsEdit capability
 
 ## [0.1.88] - 2026-12-19
 

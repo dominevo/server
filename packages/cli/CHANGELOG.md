@@ -7,14 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue snapshot follows the calendar write path (calendarsEdit, calendar sources declare their writes)
+
 ## [0.1.64] - 2026-12-20
 
 ### Changed
 
 - The API catalogue lists deviceTiles.listPresets and the new readValues sources (node metrics, pipeline).
-### Changed
-
-- The API catalogue snapshot follows the calendar write path (calendarsEdit, calendar sources declare their writes)
 
 ## [0.1.63] - 2026-12-19
 
@@ -226,7 +227,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - API catalogue lists the camera-controls capability
 
 ### Changed
-
 
 ## [0.1.30] - 2026-12-12
 

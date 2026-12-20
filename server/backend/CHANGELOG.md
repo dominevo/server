@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Calendar events can be created, edited and deleted from Dominevo (calendars.edit feature, off by default); Google calendars need a new sign-in to become writable
+
 ## [0.1.189] - 2026-12-20
 
 ### Changed
