@@ -9,8 +9,8 @@
 import { join } from 'node:path'
 import {
   type AddonInitResult,
-  ARTIFACT_PLANE_PREFIX,
   ARTIFACT_LINK_PLANE_PREFIX,
+  ARTIFACT_PLANE_PREFIX,
   artifactsCapability,
   BaseAddon,
   deviceRemovalHookCapability,
@@ -18,9 +18,9 @@ import {
 } from '@dominevo/types'
 import { ArtifactMediaFiles } from './artifact-media-files.js'
 import { createArtifactPlane } from './artifact-plane.js'
-import { createArtifactRemovalHook } from './artifact-removal-hook.js'
 import { createArtifactsProvider } from './artifact-provider.js'
 import { artifactRecordKinds } from './artifact-records.js'
+import { armArtifactRemovalReconcile, createArtifactRemovalHook } from './artifact-removal-hook.js'
 import { ArtifactService } from './artifact-service.js'
 import { ArtifactFiles } from './artifact-store.js'
 import { ArtifactUploadTickets } from './artifact-tickets.js'
@@ -109,11 +109,13 @@ export class ArtifactsAddon extends BaseAddon<Record<string, unknown>> {
         }
       },
     })
+    const removalHook = createArtifactRemovalHook(service)
+    this.ctx.addDisposer(armArtifactRemovalReconcile(api, logger, removalHook))
     logger.info('artifacts started')
     return {
       providers: [
         { capability: artifactsCapability, provider },
-        { capability: deviceRemovalHookCapability, provider: createArtifactRemovalHook(service) },
+        { capability: deviceRemovalHookCapability, provider: removalHook },
       ],
     }
   }

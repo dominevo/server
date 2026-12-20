@@ -1,22 +1,22 @@
 import { existsSync, type ReadStream } from 'node:fs'
 import { readdir } from 'node:fs/promises'
-import { type Server, createServer } from 'node:http'
+import { createServer, type Server } from 'node:http'
 import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import {
-  CALLER_IS_ADMIN_HEADER,
-  CALLER_USER_ID_HEADER,
   type AddonPeerBytes,
   type ArtifactOwner,
   type ArtifactRow,
   type ArtifactStoreResult,
+  CALLER_IS_ADMIN_HEADER,
+  CALLER_USER_ID_HEADER,
   type PeerBytesTicket,
 } from '@dominevo/types'
 import sharp from 'sharp'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createArtifactPlane } from '../artifact-plane.js'
 import { createArtifactsProvider } from '../artifact-provider.js'
-import { createArtifactRemovalHook } from '../artifact-removal-hook.js'
+import { armArtifactRemovalReconcile, createArtifactRemovalHook } from '../artifact-removal-hook.js'
 import { ArtifactUploadTickets } from '../artifact-tickets.js'
 import { imageOf, makeWorld, recordingLogger, type World } from './support.js'
 
@@ -123,7 +123,10 @@ async function startPlane(
   world: World,
   options: {
     readonly stallMs?: number
-    readonly openFile?: (path: string, range: { readonly start: number; readonly end: number }) => ReadStream
+    readonly openFile?: (
+      path: string,
+      range: { readonly start: number; readonly end: number },
+    ) => ReadStream
   } = {},
 ): Promise<PlaneFixture> {
   const { createReadStream } = await import('node:fs')
@@ -159,14 +162,18 @@ describe('GET /<id> of a media artifact', () => {
     const source = mp4Of(5000)
     const row = await mediaRow(world, 12, source)
     const fx = await startPlane(world)
-    const res = await fetch(`${fx.base}/${row.id}`, { headers: { ...reader, range: 'bytes=100-199' } })
+    const res = await fetch(`${fx.base}/${row.id}`, {
+      headers: { ...reader, range: 'bytes=100-199' },
+    })
     expect(res.status).toBe(206)
     expect(res.headers.get('content-range')).toBe('bytes 100-199/5000')
     expect(res.headers.get('content-type')).toBe('video/mp4')
     const body = Buffer.from(await res.arrayBuffer())
     expect(body.length).toBe(100)
     expect(body.equals(source.subarray(100, 200))).toBe(true)
-    const past = await fetch(`${fx.base}/${row.id}`, { headers: { ...reader, range: 'bytes=9000-' } })
+    const past = await fetch(`${fx.base}/${row.id}`, {
+      headers: { ...reader, range: 'bytes=9000-' },
+    })
     expect(past.status).toBe(416)
   })
 
@@ -228,7 +235,10 @@ describe('minted links', () => {
     expect((await fetch(url, { headers: { range: 'bytes=10-19' } })).status).toBe(206)
     expect((await fetch(url)).status).toBe(200)
     expect((await fetch(url)).status).toBe(404)
-    const fresh = await world.service.mintLink({ id: row.id, actor: { userId: 'u1', isAdmin: false } })
+    const fresh = await world.service.mintLink({
+      id: row.id,
+      actor: { userId: 'u1', isAdmin: false },
+    })
     if (fresh === null) throw new Error('mint')
     world.clock += 2 * 60 * 60 * 1000
     expect((await fetch(`${fx.link}/${fresh.ticket}`)).status).toBe(404)
@@ -257,7 +267,8 @@ describe('minted links', () => {
     const { createReadStream } = await import('node:fs')
     let failing = true
     const fx = await startPlane(world, {
-      openFile: (path, range) => (failing ? createReadStream(`${path}.missing`, range) : createReadStream(path, range)),
+      openFile: (path, range) =>
+        failing ? createReadStream(`${path}.missing`, range) : createReadStream(path, range),
     })
     const mint = await world.service.mintLink({
       id: row.id,
@@ -277,7 +288,10 @@ describe('minted links', () => {
     const world = await makeWorld()
     const row = await mediaRow(world, 12, mp4Of(3000))
     const fx = await startPlane(world)
-    const mint = await world.service.mintLink({ id: row.id, actor: { userId: 'u1', isAdmin: false } })
+    const mint = await world.service.mintLink({
+      id: row.id,
+      actor: { userId: 'u1', isAdmin: false },
+    })
     if (mint === null) throw new Error('mint')
     const rows = await world.service.listLinksOf(row.id)
     expect(rows).toHaveLength(1)
@@ -293,7 +307,9 @@ describe('minted links', () => {
   it('is not minted for a stranger, and never longer than 24 h or for more than 20 reads', async () => {
     const world = await makeWorld()
     const row = await mediaRow(world, 12, mp4Of(800))
-    expect(await world.service.mintLink({ id: row.id, actor: { userId: 'u2', isAdmin: false } })).toBeNull()
+    expect(
+      await world.service.mintLink({ id: row.id, actor: { userId: 'u2', isAdmin: false } }),
+    ).toBeNull()
     const greedy = await world.service.mintLink({
       id: row.id,
       actor: { userId: 'u1', isAdmin: false },
@@ -409,7 +425,9 @@ describe('the provider', () => {
       caller,
     })
     if (!minted.ok) throw new Error(minted.reason)
-    expect(minted.url).toMatch(/^https:\/\/hub\.example\.com:4443\/addon\/artifacts\/t\/[A-Za-z0-9_-]{22}$/)
+    expect(minted.url).toMatch(
+      /^https:\/\/hub\.example\.com:4443\/addon\/artifacts\/t\/[A-Za-z0-9_-]{22}$/,
+    )
     expect(await world.service.listLinksOf(row.id)).toHaveLength(1)
   })
 })
@@ -419,8 +437,14 @@ describe('device removal', () => {
     const world = await makeWorld()
     const doomed = await mediaRow(world, 5, mp4Of(800), undefined, 'n1')
     const kept = await mediaRow(world, 6, mp4Of(800), undefined, 'n2')
-    const doomedLink = await world.service.mintLink({ id: doomed.id, actor: { userId: 'u1', isAdmin: false } })
-    const keptLink = await world.service.mintLink({ id: kept.id, actor: { userId: 'u1', isAdmin: false } })
+    const doomedLink = await world.service.mintLink({
+      id: doomed.id,
+      actor: { userId: 'u1', isAdmin: false },
+    })
+    const keptLink = await world.service.mintLink({
+      id: kept.id,
+      actor: { userId: 'u1', isAdmin: false },
+    })
     expect(doomedLink).not.toBeNull()
     expect(keptLink).not.toBeNull()
     const hook = createArtifactRemovalHook(world.service)
@@ -437,7 +461,9 @@ describe('device removal', () => {
     expect(await world.service.describe(kept.id)).not.toBeNull()
     expect(existsSync(join(world.mediaRoot, '6', 'store', kept.id))).toBe(true)
     expect(await world.service.listLinksOf(kept.id)).toHaveLength(1)
-    expect(await hook.onDeviceRemoved({ deviceId: 5, deletedAt: 1, providerAddonId: 'x' })).toEqual({ counts: {} })
+    expect(await hook.onDeviceRemoved({ deviceId: 5, deletedAt: 1, providerAddonId: 'x' })).toEqual(
+      { counts: {} },
+    )
   })
 })
 
@@ -456,8 +482,19 @@ describe('late writes', () => {
         cancel: () => undefined,
       },
     }))
-    const provider = providerOf(world, peerBytesWith(open), null, async (deviceId) => deviceId === 13)
-    const input = { owner, read: { kind: 'signed-in' as const }, createdBy: 'system', ticket, placement: 'media' as const }
+    const provider = providerOf(
+      world,
+      peerBytesWith(open),
+      null,
+      async (deviceId) => deviceId === 13,
+    )
+    const input = {
+      owner,
+      read: { kind: 'signed-in' as const },
+      createdBy: 'system',
+      ticket,
+      placement: 'media' as const,
+    }
     expect(await provider.importTicket({ ...input, deviceId: 13, mime: 'video/mp4' })).toEqual({
       ok: false,
       reason: 'device-removed',
@@ -481,5 +518,29 @@ describe('late writes', () => {
       }),
     ).rejects.toThrow('rename failed')
     expect(await readdir(join(world.mediaRoot, '12', 'store'))).toEqual([])
+  })
+})
+
+describe('the removal catch-up', () => {
+  it('sweeps the store of a device whose tombstone predates the boot, and only that device', async () => {
+    const world = await makeWorld()
+    const gone = await mediaRow(world, 12, mp4Of(1000), undefined, 'n1')
+    const kept = await mediaRow(world, 13, mp4Of(1000), undefined, 'n2')
+    const query = vi.fn(async () => [
+      { deviceId: 12, deletedAt: Date.now() - 86_400_000, providerAddonId: 'x' },
+    ])
+    const disarm = armArtifactRemovalReconcile(
+      { deviceManager: { listDeletedSince: { query } } },
+      recordingLogger(world.lines),
+      createArtifactRemovalHook(world.service),
+    )
+    try {
+      await vi.waitFor(() => {
+        expect(existsSync(join(world.mediaRoot, '12', 'store', gone.id))).toBe(false)
+      })
+      expect(existsSync(join(world.mediaRoot, '13', 'store', kept.id))).toBe(true)
+    } finally {
+      disarm()
+    }
   })
 })

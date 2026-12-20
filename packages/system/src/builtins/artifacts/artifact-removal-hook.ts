@@ -4,7 +4,13 @@
  * their minted links — driven by the tombstone. Another device's artifacts are never touched.
  * Idempotent.
  */
-import type { DeviceDataEntry, IDeviceRemovalHookProvider } from '@dominevo/types'
+import {
+  armRemovalReconcile,
+  type DeviceDataEntry,
+  type IDeviceRemovalHookProvider,
+  type IScopedLogger,
+  type TombstoneSource,
+} from '@dominevo/types'
 
 export const ARTIFACT_MEDIA_STORE_LABEL = 'artifactMedia'
 
@@ -25,9 +31,23 @@ export function createArtifactRemovalHook(ops: DeviceArtifactOps): IDeviceRemova
     listDeviceData: async () => {
       const out: DeviceDataEntry[] = []
       for (const [deviceId, count] of await ops.listDeviceHoldings()) {
-        if (deviceId > 0 && count > 0) out.push({ store: ARTIFACT_MEDIA_STORE_LABEL, deviceId, count })
+        if (deviceId > 0 && count > 0)
+          out.push({ store: ARTIFACT_MEDIA_STORE_LABEL, deviceId, count })
       }
       return out
     },
   }
+}
+
+/**
+ * The catch-up every `device-removal-hook` implementer runs (D865): a deletion missed while this
+ * addon was down is swept from device-manager's tombstones, at start and every few hours.
+ * Returns the disposer.
+ */
+export function armArtifactRemovalReconcile(
+  api: TombstoneSource,
+  logger: IScopedLogger,
+  hook: IDeviceRemovalHookProvider,
+): () => void {
+  return armRemovalReconcile({ api, logger, remove: (input) => hook.onDeviceRemoved(input) })
 }
