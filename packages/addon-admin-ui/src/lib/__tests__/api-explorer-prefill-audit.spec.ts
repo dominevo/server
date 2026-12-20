@@ -63,6 +63,8 @@ const REFINED: ReadonlySet<string> = new Set([
   'tags.setStyle',
   'ir-transmitter.send',
   'media-library.follow',
+  // The window must be ordered and at most the raw history tier, checked by refines.
+  'personal-device-app.listStays',
   'pipeline-orchestrator.setAgentReachableHost',
   // The PIN is a 4-10 digit pattern; an empty string does not pass it.
   'lock-credentials.setCredential',
