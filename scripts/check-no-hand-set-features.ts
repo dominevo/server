@@ -57,7 +57,10 @@ const SKIPPED: readonly string[] = [
 
 /** Lines still hand-setting features, per file. Lower a number in the commit that removes the hit. */
 export const PINS: Readonly<Record<string, number>> = {
+  // Moved from matter-endpoint-device.ts by the endpoint split; the endpoint and the folded node both delegate to it (planning#1204).
+  'packages/addon-matter-broker/src/devices/matter-endpoint-behavior.ts': 1,
   'packages/addon-matter-broker/src/devices/matter-endpoint-device.ts': 1,
+  'packages/addon-matter-broker/src/devices/matter-node-device.ts': 1,
   'packages/addon-pipeline-orchestrator/src/device-features-mirror.ts': 2,
   'packages/addon-provider-amcrest/src/amcrest-camera.ts': 1,
   'packages/addon-provider-bosch/src/home-connect/devices/home-connect-appliance-device.ts': 1,
