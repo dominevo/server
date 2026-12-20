@@ -35,7 +35,12 @@ const gauge = {
   ],
   style: { colorRole: 'sensor', icon: 'battery' },
   sizes: {
-    small: { kind: 'gauge', bind: 'main', style: 'ring', center: { kind: 'text', bind: 'main.number' } },
+    small: {
+      kind: 'gauge',
+      bind: 'main',
+      style: 'ring',
+      center: { kind: 'text', bind: 'main.number' },
+    },
   },
   tap: 'open-device',
 }
@@ -118,7 +123,12 @@ describe('tree bounds (a typed reason, not a parse failure)', () => {
       widgetTreeBoundsViolation({ kind: 'list', of: 'x.items', limit: 1, item: deep }),
     ).toBeNull()
     expect(
-      widgetTreeBoundsViolation({ kind: 'list', of: 'x.items', limit: 1, item: chain(WIDGET_MAX_DEPTH) }),
+      widgetTreeBoundsViolation({
+        kind: 'list',
+        of: 'x.items',
+        limit: 1,
+        item: chain(WIDGET_MAX_DEPTH),
+      }),
     ).toBe('too-deep')
     expect(
       widgetTreeBoundsViolation({

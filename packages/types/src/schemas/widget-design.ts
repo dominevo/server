@@ -565,7 +565,11 @@ export function widgetNodeChildren(node: WidgetNode): readonly WidgetNode[] {
     case 'grid':
       return node.children
     case 'list':
-      return [node.item, ...(node.overflow ? [node.overflow] : []), ...(node.empty ? [node.empty] : [])]
+      return [
+        node.item,
+        ...(node.overflow ? [node.overflow] : []),
+        ...(node.empty ? [node.empty] : []),
+      ]
     case 'gauge':
       return node.center ? [node.center] : []
     case 'button':

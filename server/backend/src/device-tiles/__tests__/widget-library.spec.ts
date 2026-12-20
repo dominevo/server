@@ -63,10 +63,18 @@ async function setup() {
   /** A provider over the same records: calling it twice is a restart of the hub's process. */
   const boot = () =>
     createDeviceTilesProvider({
-      widgetLibrary: createWidgetLibrary({ kind: () => kind, logger, now: () => (clock += 1) }),
+      widgetLibrary: createWidgetLibrary({
+        kind: () => kind,
+        logger,
+        now: () => (clock += 1),
+      }),
       deviceManager: () => null,
       actions: () => null,
       heroLayout: () => null,
+      clusterMetrics: {
+        nodeMetric: async () => ({ status: 'failed', reason: 'no-value' }),
+        pipelineMetric: async () => ({ status: 'failed', reason: 'no-value' }),
+      },
       deviceList: () => null,
       deviceProvider: () => null,
       subject: async (userId) => {
@@ -82,16 +90,25 @@ describe('widget library', () => {
   it('refuses a design over a bound with its typed reason, and stores nothing', async () => {
     const { provider } = await setup()
     expect(
-      await provider.publishDesign({ design: deepDesign(WIDGET_MAX_DEPTH + 2), caller: ALICE }),
+      await provider.publishDesign({
+        design: deepDesign(WIDGET_MAX_DEPTH + 2),
+        caller: ALICE,
+      }),
     ).toEqual({ status: 'refused', reason: 'too-deep' })
     expect((await provider.listSharedDesigns({ caller: ALICE })).entries).toHaveLength(0)
   })
 
   it('lists what was published, with the author and the time', async () => {
     const { provider } = await setup()
-    const first = await provider.publishDesign({ design: design('d1'), caller: ALICE })
+    const first = await provider.publishDesign({
+      design: design('d1'),
+      caller: ALICE,
+    })
     if (first.status !== 'ok') throw new Error('expected ok')
-    await provider.publishDesign({ design: design('d2', 'Garage'), caller: BOB })
+    await provider.publishDesign({
+      design: design('d2', 'Garage'),
+      caller: BOB,
+    })
     const list = await provider.listSharedDesigns({ caller: BOB })
     expect(list.max).toBe(WIDGET_LIBRARY_MAX)
     expect(list.entries.map((e) => e.design.name)).toEqual(['Garage', 'Front door'])
@@ -105,8 +122,14 @@ describe('widget library', () => {
 
   it('refuses an unpublish by a non-author, allows the author and an administrator', async () => {
     const { provider } = await setup()
-    const a = await provider.publishDesign({ design: design('d1'), caller: ALICE })
-    const b = await provider.publishDesign({ design: design('d2'), caller: ALICE })
+    const a = await provider.publishDesign({
+      design: design('d1'),
+      caller: ALICE,
+    })
+    const b = await provider.publishDesign({
+      design: design('d2'),
+      caller: ALICE,
+    })
     if (a.status !== 'ok' || b.status !== 'ok') throw new Error('expected ok')
     expect(await provider.unpublishDesign({ id: a.entry.id, caller: BOB })).toEqual({
       status: 'refused',
@@ -124,11 +147,18 @@ describe('widget library', () => {
 
   it('replaces only for the author or an administrator, keeping the entry and its author', async () => {
     const { provider } = await setup()
-    const a = await provider.publishDesign({ design: design('d1'), caller: ALICE })
+    const a = await provider.publishDesign({
+      design: design('d1'),
+      caller: ALICE,
+    })
     if (a.status !== 'ok') throw new Error('expected ok')
     const next = design('d1', 'Renamed')
     expect(
-      await provider.publishDesign({ design: next, replaceId: a.entry.id, caller: BOB }),
+      await provider.publishDesign({
+        design: next,
+        replaceId: a.entry.id,
+        caller: BOB,
+      }),
     ).toEqual({ status: 'refused', reason: 'not-author' })
     const byAdmin = await provider.publishDesign({
       design: next,
@@ -136,14 +166,20 @@ describe('widget library', () => {
       caller: ROOT,
     })
     if (byAdmin.status !== 'ok') throw new Error('expected ok')
-    expect(byAdmin.entry).toMatchObject({ id: a.entry.id, authorId: 'u-alice' })
+    expect(byAdmin.entry).toMatchObject({
+      id: a.entry.id,
+      authorId: 'u-alice',
+    })
     const list = await provider.listSharedDesigns({ caller: BOB })
     expect(list.entries.map((e) => e.design.name)).toEqual(['Renamed'])
   })
 
   it('refuses a publish over the bound, and a replace is still allowed at the bound', async () => {
     const { provider, kind } = await setup()
-    const first = await provider.publishDesign({ design: design('d0'), caller: ALICE })
+    const first = await provider.publishDesign({
+      design: design('d0'),
+      caller: ALICE,
+    })
     if (first.status !== 'ok') throw new Error('expected ok')
     for (let i = 1; i < WIDGET_LIBRARY_MAX; i += 1) {
       await kind.put({
@@ -166,7 +202,10 @@ describe('widget library', () => {
 
   it('does not let two concurrent publishes pass the bound together', async () => {
     const { provider, kind } = await setup()
-    const seed = await provider.publishDesign({ design: design('d0'), caller: ALICE })
+    const seed = await provider.publishDesign({
+      design: design('d0'),
+      caller: ALICE,
+    })
     if (seed.status !== 'ok') throw new Error('expected ok')
     for (let i = 1; i < WIDGET_LIBRARY_MAX - 1; i += 1) {
       await kind.put({ id: `e${i}`, data: { ...seed.entry, id: `e${i}` } })
@@ -201,7 +240,10 @@ describe('widget library', () => {
 
   it('keeps an entry across a restart of the provider', async () => {
     const { provider, boot } = await setup()
-    const a = await provider.publishDesign({ design: design('d1'), caller: ALICE })
+    const a = await provider.publishDesign({
+      design: design('d1'),
+      caller: ALICE,
+    })
     if (a.status !== 'ok') throw new Error('expected ok')
     const restarted = boot()
     const list = await restarted.listSharedDesigns({ caller: BOB })

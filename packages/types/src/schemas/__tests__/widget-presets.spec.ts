@@ -32,7 +32,9 @@ describe('widget presets', () => {
 
   it('offers the node and pipeline metrics as admin-only presets and nothing else', () => {
     const admin = WIDGET_PRESETS.filter((p) =>
-      p.design.sources.some((s) => (WIDGET_ADMIN_SOURCE_KINDS as readonly string[]).includes(s.kind)),
+      p.design.sources.some((s) =>
+        (WIDGET_ADMIN_SOURCE_KINDS as readonly string[]).includes(s.kind),
+      ),
     ).map((p) => p.presetId)
     expect(admin.toSorted()).toEqual(['node-metric', 'pipeline'])
   })
@@ -41,7 +43,12 @@ describe('widget presets', () => {
     const value = WIDGET_PRESETS.find((p) => p.presetId === 'value')?.design
     expect(value?.sizes.small).toMatchObject({
       kind: 'column',
-      children: [{ kind: 'icon', bind: 'design.icon', size: 'l', ink: 'accent' }, { kind: 'spacer' }, {}, { kind: 'value', bind: 'main', size: 'xxl' }],
+      children: [
+        { kind: 'icon', bind: 'design.icon', size: 'l', ink: 'accent' },
+        { kind: 'spacer' },
+        {},
+        { kind: 'value', bind: 'main', size: 'xxl' },
+      ],
     })
     const running = WIDGET_PRESETS.find((p) => p.presetId === 'running')?.design
     expect(running?.sources[0]).toMatchObject({ kind: 'running', limit: 3 })
@@ -56,7 +63,11 @@ describe('widget presets', () => {
     const week = WIDGET_PRESETS.find((p) => p.presetId === 'calendar-week')?.design
     expect(month?.sizes.large).toMatchObject({ kind: 'column', pad: 's' })
     expect(month?.sizes.medium).toEqual(week?.sizes.medium)
-    expect(month?.sizes.accessoryInline).toMatchObject({ kind: 'list', of: 'cal.upcoming', limit: 1 })
+    expect(month?.sizes.accessoryInline).toMatchObject({
+      kind: 'list',
+      of: 'cal.upcoming',
+      limit: 1,
+    })
     const day = WIDGET_PRESETS.find((p) => p.presetId === 'calendar-day')?.design
     const timeline = JSON.stringify(day?.sizes.medium)
     expect(timeline).toContain('"kind":"timeline"')

@@ -73,7 +73,9 @@ export const LegacyWidgetDesignV1Schema = z.object({
       precision: z.number().int().min(0).max(10).optional(),
     })
     .optional(),
-  range: z.object({ min: V1RangeEndSchema.optional(), max: V1RangeEndSchema.optional() }).optional(),
+  range: z
+    .object({ min: V1RangeEndSchema.optional(), max: V1RangeEndSchema.optional() })
+    .optional(),
   tap: WidgetTapSchema.optional(),
 })
 export type LegacyWidgetDesignV1 = z.infer<typeof LegacyWidgetDesignV1Schema>
@@ -106,7 +108,11 @@ function sourceOf(binding: V1Binding, format: WidgetFormat | undefined): WidgetS
 }
 
 /** A gauge end: a device-bound end names a source of the design, adding it when the bindings lack it. */
-function rangeEndOf(end: V1RangeEnd | undefined, extra: WidgetSource[], known: Set<string>): WidgetRangeEnd | undefined {
+function rangeEndOf(
+  end: V1RangeEnd | undefined,
+  extra: WidgetSource[],
+  known: Set<string>,
+): WidgetRangeEnd | undefined {
   if (end === undefined) return undefined
   if (end.kind === 'fixed') return { kind: 'fixed', value: end.value }
   if (!known.has(end.binding.key)) {
@@ -131,7 +137,8 @@ function treesFor(template: LegacyWidgetTemplate, keys: readonly string[]): Widg
 /** Convert one stored value. `raw` is whatever the store held; anything that is not a v1 design is `not-v1`. */
 export function convertWidgetDesignV1(raw: unknown): WidgetConversion {
   const parsed = LegacyWidgetDesignV1Schema.safeParse(raw)
-  if (!parsed.success) return fail({ reason: 'not-v1', detail: parsed.error.issues[0]?.message ?? 'unreadable' })
+  if (!parsed.success)
+    return fail({ reason: 'not-v1', detail: parsed.error.issues[0]?.message ?? 'unreadable' })
   const v1 = parsed.data
   if (v1.bindings.length === 0) {
     return fail({ reason: 'no-binding', detail: `a ${v1.template} design with no binding` })
@@ -143,7 +150,9 @@ export function convertWidgetDesignV1(raw: unknown): WidgetConversion {
   const min = rangeEndOf(v1.range?.min, extra, known)
   const max = rangeEndOf(v1.range?.max, extra, known)
   const range: WidgetRange | undefined =
-    min === undefined && max === undefined ? undefined : { ...(min ? { min } : {}), ...(max ? { max } : {}) }
+    min === undefined && max === undefined
+      ? undefined
+      : { ...(min ? { min } : {}), ...(max ? { max } : {}) }
 
   const sources: WidgetSource[] = camera
     ? [{ key: CAMERA_SOURCE_KEY, kind: 'camera', deviceId: v1.bindings[0]?.deviceId ?? 0 }]
@@ -152,14 +161,12 @@ export function convertWidgetDesignV1(raw: unknown): WidgetConversion {
         return i === 0 && range !== undefined && base.kind === 'device' ? { ...base, range } : base
       })
   const allSources = [...sources, ...extra]
-  const trees = treesFor(
-    v1.template,
-    camera ? [CAMERA_SOURCE_KEY] : v1.bindings.map((b) => b.key),
-  )
+  const trees = treesFor(v1.template, camera ? [CAMERA_SOURCE_KEY] : v1.bindings.map((b) => b.key))
   const sizes: WidgetTrees = {}
   const families: WidgetSizeClass[] = []
   for (const family of v1.families) {
-    const tree = trees[family] ?? (family === 'accessoryCorner' ? trees.accessoryCircular : undefined)
+    const tree =
+      trees[family] ?? (family === 'accessoryCorner' ? trees.accessoryCircular : undefined)
     if (tree === undefined || families.includes(family)) continue
     sizes[family] = tree
     families.push(family)
@@ -189,7 +196,10 @@ export interface WidgetListConversion {
   /** How many designs were v1 and became v2. */
   readonly converted: number
   /** Designs that could not be converted, by id (`null` = the element had no readable id). */
-  readonly dropped: readonly { readonly id: string | null; readonly failure: WidgetConversionFailure }[]
+  readonly dropped: readonly {
+    readonly id: string | null
+    readonly failure: WidgetConversionFailure
+  }[]
   /** False when the value was not a `{ designs: [...] }` list: nothing to write. */
   readonly isList: boolean
 }
@@ -202,7 +212,8 @@ function idOf(raw: unknown): string | null {
 
 /** Convert every element of a stored list; a v2 design passes through untouched (idempotent). */
 export function convertWidgetDesignList(value: unknown): WidgetListConversion {
-  const list: unknown = typeof value === 'object' && value !== null ? Reflect.get(value, 'designs') : undefined
+  const list: unknown =
+    typeof value === 'object' && value !== null ? Reflect.get(value, 'designs') : undefined
   if (!Array.isArray(list)) return { designs: [], converted: 0, dropped: [], isList: false }
   const designs: WidgetDesign[] = []
   const dropped: { id: string | null; failure: WidgetConversionFailure }[] = []

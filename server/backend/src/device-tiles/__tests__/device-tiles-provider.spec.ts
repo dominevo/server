@@ -4,6 +4,7 @@
  */
 import type {
   CapCaller,
+  ReadValueItem,
   DeviceTile,
   IScopedLogger,
   LinkedDevice,
@@ -609,12 +610,25 @@ function world(opts: Opts = {}) {
     child: () => logger,
     withTags: () => logger,
   }
+  const clusterCalls: string[] = []
   const provider = createDeviceTilesProvider({
     widgetLibrary: createWidgetLibrary({ kind: () => null, logger }),
     deviceManager: () => deviceManager,
     actions: () => actions,
     heroLayout: () => hero,
     deviceList: () => deviceList,
+    clusterMetrics: {
+      nodeMetric: async (nodeId, metric) => {
+        clusterCalls.push(`node:${nodeId ?? 'cluster'}:${metric}`)
+        return metric === 'temperature'
+          ? { status: 'failed', reason: 'no-value' }
+          : { status: 'ok', value: 42, unit: '%', precision: 0 }
+      },
+      pipelineMetric: async (metric) => {
+        clusterCalls.push(`pipeline:${metric}`)
+        return { status: 'ok', value: 7, unit: 'fps', precision: 1 }
+      },
+    },
     deviceProvider: (cap) => ({
       lock: async (input: unknown) => {
         ran.push({ cap, method: 'lock', input })
@@ -643,7 +657,16 @@ function world(opts: Opts = {}) {
     lookup: OWNERSHIP,
     logger,
   })
-  return { provider, ran, actionRuns, heroItems, heroActuate, logs, state }
+  return {
+    provider,
+    ran,
+    actionRuns,
+    heroItems,
+    heroActuate,
+    logs,
+    state,
+    clusterCalls,
+  }
 }
 
 const idsOf = (tiles: readonly DeviceTile[]): (number | string)[] =>
@@ -1380,9 +1403,59 @@ describe('the notification default of a tile', () => {
 describe('readValues', () => {
   const read = (
     provider: ReturnType<typeof world>['provider'],
-    items: { deviceId: number; cap?: string; path?: string }[],
+    items: ReadValueItem[],
     caller: CapCaller = CALLER,
   ) => provider.readValues({ items, caller })
+  const ADMIN: CapCaller = { userId: 'u-root', isAdmin: true }
+
+  it('answers node-metric and pipeline for an administrator, in item order, beside a device item', async () => {
+    const { provider, state, clusterCalls } = world({
+      subject: { isAdmin: true, scopes: [] },
+    })
+    state.status[SENSOR] = { battery: { level: 57 } }
+    const r = await read(
+      provider,
+      [
+        { source: 'node-metric', nodeId: 'n1', metric: 'cpu' },
+        { deviceId: SENSOR, cap: 'battery', path: 'level' },
+        { source: 'pipeline', metric: 'fps' },
+        { source: 'node-metric', metric: 'temperature' },
+      ],
+      ADMIN,
+    )
+    expect(r.items.map((i) => i.value)).toEqual([42, 57, 7, null])
+    expect(r.items[0]).toMatchObject({
+      display: { unit: '%', precision: 0 },
+      quantity: null,
+    })
+    expect(r.items[0]?.series).toBeUndefined()
+    // A failed measurement is null with its reason, never 0.
+    expect(r.items[3]).toMatchObject({ value: null, reason: 'no-value' })
+    expect(clusterCalls).toEqual(['node:n1:cpu', 'pipeline:fps', 'node:cluster:temperature'])
+  })
+
+  it('answers not-visible to a non-administrator and never reads the cluster', async () => {
+    const { provider, clusterCalls } = world()
+    const r = await read(provider, [
+      { source: 'node-metric', metric: 'cpu' },
+      { source: 'pipeline', metric: 'queue' },
+    ])
+    expect(r.items.map((i) => [i.value, i.reason])).toEqual([
+      [null, 'not-visible'],
+      [null, 'not-visible'],
+    ])
+    expect(clusterCalls).toEqual([])
+  })
+
+  it('a cluster item without a metric, or a device item without a device, is no-binding', async () => {
+    const { provider } = world({ subject: { isAdmin: true, scopes: [] } })
+    const r = await read(
+      provider,
+      [{ source: 'pipeline' }, { cap: 'battery', path: 'level' }],
+      ADMIN,
+    )
+    expect(r.items.map((i) => i.reason)).toEqual(['no-binding', 'no-binding'])
+  })
 
   it('answers the base-unit value with the quantity and the device display override', async () => {
     const { provider, state } = world()

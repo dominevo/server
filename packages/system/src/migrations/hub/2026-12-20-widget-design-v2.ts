@@ -22,125 +22,107 @@ import {
   convertWidgetDesignList,
   convertWidgetDesignV1,
   type MigrationMeta,
-} from "@dominevo/types";
+} from '@dominevo/types'
 import type {
   HubSqlMigration,
   MigrationDatabase,
   MigrationNote,
-} from "../../builtins/sqlite-storage/migrations/migration-types.js";
+} from '../../builtins/sqlite-storage/migrations/migration-types.js'
 
-export const WIDGET_DESIGN_V2_MIGRATION_ID = "hub/2026-12-20-widget-design-v2";
+export const WIDGET_DESIGN_V2_MIGRATION_ID = 'hub/2026-12-20-widget-design-v2'
 
 const META: MigrationMeta = {
   id: WIDGET_DESIGN_V2_MIGRATION_ID,
-  owner: "hub",
-  level: "hub-store",
+  owner: 'hub',
+  level: 'hub-store',
   seq: 18,
   dependsOn: [],
-  store: "settings",
-  scope: "cluster",
-  onFailure: "tolerate",
-  bodyKind: "sql",
-  description:
-    "Convert every stored widget design (library and per-user) to the v2 tree",
-  fixtureMark: "marker",
-};
+  store: 'settings',
+  scope: 'cluster',
+  onFailure: 'tolerate',
+  bodyKind: 'sql',
+  description: 'Convert every stored widget design (library and per-user) to the v2 tree',
+  fixtureMark: 'marker',
+}
 
-const LIBRARY_OWNER = "device-tiles";
-const LIBRARY_KIND = "widget-library";
-const PREFERENCES_OWNER = "local-auth";
-const PREFERENCES_KIND = "user-preferences";
-const WIDGETS_NAMESPACE = "viewer.widgets";
+const LIBRARY_OWNER = 'device-tiles'
+const LIBRARY_KIND = 'widget-library'
+const PREFERENCES_OWNER = 'local-auth'
+const PREFERENCES_KIND = 'user-preferences'
+const WIDGETS_NAMESPACE = 'viewer.widgets'
 
 function isRecord(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
+  return typeof v === 'object' && v !== null && !Array.isArray(v)
 }
 
 function hasTables(db: MigrationDatabase): boolean {
   const has = (name: string): boolean =>
-    db
-      .prepare("SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?")
-      .get("table", name) !== undefined;
-  return has("records") && has("_record_kinds");
+    db.prepare('SELECT 1 FROM sqlite_master WHERE type = ? AND name = ?').get('table', name) !==
+    undefined
+  return has('records') && has('_record_kinds')
 }
 
 interface StoredRow {
-  readonly rid: number;
-  readonly id: string;
-  readonly body: Record<string, unknown>;
+  readonly rid: number
+  readonly id: string
+  readonly body: Record<string, unknown>
 }
 
-function rowsOf(
-  db: MigrationDatabase,
-  owner: string,
-  kind: string,
-): StoredRow[] {
-  const found: StoredRow[] = [];
+function rowsOf(db: MigrationDatabase, owner: string, kind: string): StoredRow[] {
+  const found: StoredRow[] = []
   const rows = db
     .prepare(
       `SELECT r.rid AS rid, r.id AS id, json(r.data) AS body
        FROM records r JOIN _record_kinds k ON k.kind_id = r.kind_id
        WHERE k.owner = ? AND k.kind = ? ORDER BY r.rid`,
     )
-    .all(owner, kind);
+    .all(owner, kind)
   for (const row of rows) {
-    if (
-      !isRecord(row) ||
-      typeof row["body"] !== "string" ||
-      typeof row["rid"] !== "number"
-    ) {
-      continue;
+    if (!isRecord(row) || typeof row['body'] !== 'string' || typeof row['rid'] !== 'number') {
+      continue
     }
-    const body: unknown = JSON.parse(row["body"]);
-    if (isRecord(body))
-      found.push({ rid: row["rid"], id: String(row["id"]), body });
+    const body: unknown = JSON.parse(row['body'])
+    if (isRecord(body)) found.push({ rid: row['rid'], id: String(row['id']), body })
   }
-  return found;
+  return found
 }
 
-export function migrateWidgetDesignV2(
-  db: MigrationDatabase,
-): MigrationNote | undefined {
-  if (!hasTables(db)) return undefined;
+export function migrateWidgetDesignV2(db: MigrationDatabase): MigrationNote | undefined {
+  if (!hasTables(db)) return undefined
   const write = db.prepare(
-    "UPDATE records SET data = jsonb(?), rev = rev + 1, updated_at = ? WHERE rid = ?",
-  );
-  const remove = db.prepare("DELETE FROM records WHERE rid = ?");
-  const now = Date.now();
-  const targets: string[] = [];
-  const errors: string[] = [];
+    'UPDATE records SET data = jsonb(?), rev = rev + 1, updated_at = ? WHERE rid = ?',
+  )
+  const remove = db.prepare('DELETE FROM records WHERE rid = ?')
+  const now = Date.now()
+  const targets: string[] = []
+  const errors: string[] = []
 
   for (const row of rowsOf(db, LIBRARY_OWNER, LIBRARY_KIND)) {
-    if (WidgetDesignSchema.safeParse(row.body["design"]).success) continue;
-    const result = convertWidgetDesignV1(row.body["design"]);
-    if (result.status === "unconvertible") {
+    if (WidgetDesignSchema.safeParse(row.body['design']).success) continue
+    const result = convertWidgetDesignV1(row.body['design'])
+    if (result.status === 'unconvertible') {
       errors.push(
         `${LIBRARY_OWNER}/${LIBRARY_KIND}/${row.id}: ${result.failure.reason} (${result.failure.detail}), deleted`,
-      );
-      remove.run(row.rid);
-      continue;
+      )
+      remove.run(row.rid)
+      continue
     }
-    write.run(
-      JSON.stringify({ ...row.body, design: result.design }),
-      now,
-      row.rid,
-    );
-    targets.push(`${LIBRARY_OWNER}/${LIBRARY_KIND}/${row.id}: converted`);
+    write.run(JSON.stringify({ ...row.body, design: result.design }), now, row.rid)
+    targets.push(`${LIBRARY_OWNER}/${LIBRARY_KIND}/${row.id}: converted`)
   }
 
   for (const row of rowsOf(db, PREFERENCES_OWNER, PREFERENCES_KIND)) {
-    if (row.body["namespace"] !== WIDGETS_NAMESPACE) continue;
-    const value = row.body["value"];
-    const list = convertWidgetDesignList(value);
-    if (!list.isList) continue;
+    if (row.body['namespace'] !== WIDGETS_NAMESPACE) continue
+    const value = row.body['value']
+    const list = convertWidgetDesignList(value)
+    if (!list.isList) continue
     for (const gone of list.dropped) {
       errors.push(
-        `${PREFERENCES_KIND}/${row.id}: design ${gone.id ?? "(no id)"} dropped, ${gone.failure.reason} (${gone.failure.detail})`,
-      );
+        `${PREFERENCES_KIND}/${row.id}: design ${gone.id ?? '(no id)'} dropped, ${gone.failure.reason} (${gone.failure.detail})`,
+      )
     }
-    if (list.converted === 0 && list.dropped.length === 0) continue;
-    const revision =
-      typeof row.body["revision"] === "number" ? row.body["revision"] : 0;
+    if (list.converted === 0 && list.dropped.length === 0) continue
+    const revision = typeof row.body['revision'] === 'number' ? row.body['revision'] : 0
     write.run(
       JSON.stringify({
         ...row.body,
@@ -149,17 +131,17 @@ export function migrateWidgetDesignV2(
       }),
       now,
       row.rid,
-    );
+    )
     targets.push(
       `${PREFERENCES_KIND}/${row.id}: ${list.converted} converted, ${list.dropped.length} dropped`,
-    );
+    )
   }
 
-  if (targets.length === 0 && errors.length === 0) return undefined;
-  return { targets, errors, warning: [] };
+  if (targets.length === 0 && errors.length === 0) return undefined
+  return { targets, errors, warning: [] }
 }
 
 export const WIDGET_DESIGN_V2_MIGRATION: HubSqlMigration = {
   meta: META,
   run: (db) => migrateWidgetDesignV2(db),
-};
+}

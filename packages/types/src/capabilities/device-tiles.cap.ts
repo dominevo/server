@@ -6,7 +6,10 @@ import { DeviceValueOptionSchema } from './device-search.js'
 import { ReadingQuantitySchema } from '../units/quantity.js'
 import {
   SharedWidgetDesignSchema,
+  WIDGET_SERIES_MAX_POINTS,
   WIDGET_VALUE_BATCH_MAX,
+  WidgetNodeMetricSchema,
+  WidgetPipelineMetricSchema,
   WidgetDesignSchema,
 } from '../schemas/widget-design.js'
 import { DeviceTileSchema, TileRefSchema } from '../device/tile/tile-schema.js'
@@ -46,14 +49,6 @@ export const TileRunRefusalSchema = z.enum([
   'invalid-value',
   /** The device or the action could not be read or run now. */
   'unavailable',
-  /** The tree is deeper than `WIDGET_MAX_DEPTH`. */
-  'too-deep',
-  /** The tree holds more than `WIDGET_MAX_NODES` nodes. */
-  'too-many-nodes',
-  /** A list asks for more than `WIDGET_MAX_LIST_LIMIT` rows. */
-  'list-limit',
-  /** A grid asks for more than `WIDGET_MAX_GRID_COLS` columns. */
-  'grid-cols',
 ])
 export type TileRunRefusal = z.infer<typeof TileRunRefusalSchema>
 
@@ -150,7 +145,14 @@ export type TileRunResult = z.infer<typeof TileRunResultSchema>
 
 /** One value a widget reads: a device, optionally one field (`cap` + `path`) of it. */
 export const ReadValueItemSchema = z.object({
-  deviceId: DeviceIdSchema,
+  /** Absent only for the cluster kinds (`node-metric`, `pipeline`). */
+  deviceId: DeviceIdSchema.optional(),
+  /** Which reader answers; absent = `device`. `node-metric` and `pipeline` are administrator-only. */
+  source: z.enum(['device', 'node-metric', 'pipeline']).optional(),
+  /** `node-metric`: the node asked about; absent = the whole cluster. */
+  nodeId: z.string().min(1).optional(),
+  /** `node-metric` / `pipeline`: the measurement. */
+  metric: z.union([WidgetNodeMetricSchema, WidgetPipelineMetricSchema]).optional(),
   cap: DeviceValueOptionSchema.shape.cap.optional(),
   path: DeviceValueOptionSchema.shape.path.optional(),
 })
@@ -176,6 +178,8 @@ export const ReadValueResultSchema = z.object({
   /** The unit (`''` = none) and precision (`null` = auto) to draw `value` in; `null` when unread. */
   display: z.object({ unit: z.string(), precision: z.number().int().nullable() }).nullable(),
   reason: ReadValueReasonSchema.optional(),
+  /** Oldest first, base unit; ABSENT when unknown, never zero-filled. */
+  series: z.array(z.number()).max(WIDGET_SERIES_MAX_POINTS).optional(),
 })
 export type ReadValueResult = z.infer<typeof ReadValueResultSchema>
 
@@ -189,6 +193,14 @@ export const WidgetLibraryRefusalSchema = z.enum([
   'not-author',
   /** The caller is not an enabled user, or the library could not be read or written now. */
   'unavailable',
+  /** The tree is deeper than `WIDGET_MAX_DEPTH`. */
+  'too-deep',
+  /** The tree holds more than `WIDGET_MAX_NODES` nodes. */
+  'too-many-nodes',
+  /** A list asks for more than `WIDGET_MAX_LIST_LIMIT` rows. */
+  'list-limit',
+  /** A grid asks for more than `WIDGET_MAX_GRID_COLS` columns. */
+  'grid-cols',
 ])
 export type WidgetLibraryRefusal = z.infer<typeof WidgetLibraryRefusalSchema>
 

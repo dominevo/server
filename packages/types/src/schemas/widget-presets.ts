@@ -319,10 +319,7 @@ const CAMERA_EXTRA: WidgetTrees = {
 export type LegacyWidgetTemplate = 'device-state' | 'value' | 'gauge' | 'camera-snapshot' | 'multi'
 
 /** Per v1 template, the tree of every size class it drew, with its source key `main` (`cam` for a camera). */
-export const TEMPLATE_TREES: Record<
-  Exclude<LegacyWidgetTemplate, 'multi'>,
-  WidgetTrees
-> = {
+export const TEMPLATE_TREES: Record<Exclude<LegacyWidgetTemplate, 'multi'>, WidgetTrees> = {
   'device-state': { ...DEVICE_STATE_EXTRA, ...DEVICE_STATE },
   value: { ...VALUE_EXTRA, ...VALUE },
   gauge: { ...GAUGE_EXTRA, ...GAUGE },
@@ -640,7 +637,10 @@ const CAL_INLINE: WidgetNode = {
   item: {
     kind: 'row',
     space: 's',
-    children: [calText('$.when'), calText('$.title', 's', 'regular', 'foreground', { shrink: true })],
+    children: [
+      calText('$.when'),
+      calText('$.title', 's', 'regular', 'foreground', { shrink: true }),
+    ],
   },
   empty: calText('cal.emptyText'),
 }

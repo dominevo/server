@@ -50,6 +50,7 @@ import {
   type TileRunResult,
   type TileSections,
 } from '@dominevo/types'
+import type { ClusterMetricsReader } from './cluster-metrics.js'
 import { readValues as readWidgetValues } from './read-values.js'
 import { isShownInNotification, quickFamilyOf } from '../camera-controls/quick-control.js'
 import {
@@ -143,6 +144,8 @@ export interface DeviceTilesDeps extends LinkedSetDeps {
   readonly heroLayout: () => HeroTilesPort | null
   /** The device list the sections are built from. */
   readonly deviceList: () => DeviceListPort | null
+  /** The readers behind the `node-metric` and `pipeline` value kinds (administrators only). */
+  readonly clusterMetrics: ClusterMetricsReader
 }
 
 /**
@@ -453,6 +456,8 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         deviceManager: deviceManager(),
         mayView: (deviceId) => mayView(subject, userId, deviceId),
         logger: deps.logger,
+        isAdmin: subject.isAdmin,
+        cluster: deps.clusterMetrics,
       },
       input.items,
     )
@@ -982,7 +987,11 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     try {
       const subject = await deps.subject(caller.userId)
       if (subject === null) return null
-      return { userId: caller.userId, name: subject.username, isAdmin: subject.isAdmin }
+      return {
+        userId: caller.userId,
+        name: subject.username,
+        isAdmin: subject.isAdmin,
+      }
     } catch (err) {
       deps.logger.warn('widget library refused — the subject could not be read', {
         meta: { userId: caller.userId, error: errorText(err) },
@@ -990,7 +999,10 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       return null
     }
   }
-  const UNAVAILABLE_ENTRY: WidgetLibraryResult = { status: 'refused', reason: 'unavailable' }
+  const UNAVAILABLE_ENTRY: WidgetLibraryResult = {
+    status: 'refused',
+    reason: 'unavailable',
+  }
 
   const listSharedDesigns: IDeviceTilesProvider['listSharedDesigns'] = async (input) => {
     if ((await libraryActor(input.caller)) === null) throw new Error(UNAVAILABLE)

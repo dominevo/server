@@ -16,9 +16,11 @@ import {
   type ReadValueReason,
   type ReadValueResult,
   type RoleDisplayDefault,
+  WIDGET_SERIES_MAX_POINTS,
 } from '@dominevo/types'
 import type { DeviceManagerPort, ShownDeviceInfo } from '../camera-controls/linked-set.js'
 import { errorText } from '../camera-controls/linked-set.js'
+import type { ClusterMetricsReader } from './cluster-metrics.js'
 import { maskUrlCredentialsDeep } from '../api/trpc/device-config-secret-redaction.js'
 
 type ReadScalar = number | string | boolean
@@ -28,6 +30,10 @@ export interface ReadValuesDeps {
   /** Whether the caller may see the device (the one gate every tile read is judged by). */
   readonly mayView: (deviceId: number) => boolean
   readonly logger: IScopedLogger
+  /** Whether the caller is an administrator: the cluster kinds answer no one else. */
+  readonly isAdmin: boolean
+  /** The cluster readers behind `node-metric` and `pipeline` (existing providers, no second copy). */
+  readonly cluster: ClusterMetricsReader
 }
 
 const unread = (reason: ReadValueReason): ReadValueResult => ({
@@ -57,9 +63,76 @@ interface DeviceFacts {
   readonly info: ShownDeviceInfo | null
 }
 
+/** An item the device reader answers: it names a device. */
+type DeviceReadItem = ReadValueItem & { readonly deviceId: number }
+
+const isClusterItem = (item: ReadValueItem): boolean =>
+  item.source === 'node-metric' || item.source === 'pipeline'
+
+/**
+ * Every item answered in order. The cluster kinds (`node-metric`, `pipeline`) go to the cluster
+ * reader, an administrator only; the rest are device reads.
+ */
 export async function readValues(
   deps: ReadValuesDeps,
   items: readonly ReadValueItem[],
+): Promise<ReadValueResult[]> {
+  const out: ReadValueResult[] = new Array<ReadValueResult>(items.length)
+  const deviceSlots: number[] = []
+  const deviceItems: DeviceReadItem[] = []
+  const clusterSlots: number[] = []
+  items.forEach((item, i) => {
+    if (isClusterItem(item)) {
+      clusterSlots.push(i)
+    } else if (item.deviceId === undefined) {
+      out[i] = unread('no-binding')
+    } else {
+      deviceSlots.push(i)
+      deviceItems.push({ ...item, deviceId: item.deviceId })
+    }
+  })
+  if (clusterSlots.length > 0) {
+    const answered = await Promise.all(
+      clusterSlots.map((slot) => readClusterItem(deps, items[slot])),
+    )
+    clusterSlots.forEach((slot, n) => {
+      out[slot] = answered[n] ?? unread('read-failed')
+    })
+  }
+  if (deviceItems.length > 0) {
+    const answered = await readDeviceValues(deps, deviceItems)
+    deviceSlots.forEach((slot, n) => {
+      out[slot] = answered[n] ?? unread('read-failed')
+    })
+  }
+  return out
+}
+
+async function readClusterItem(
+  deps: ReadValuesDeps,
+  item: ReadValueItem | undefined,
+): Promise<ReadValueResult> {
+  if (item === undefined || item.metric === undefined) return unread('no-binding')
+  // The cluster is the operator's: anyone else gets the same answer as an unknown device.
+  if (!deps.isAdmin) return unread('not-visible')
+  const answer =
+    item.source === 'node-metric'
+      ? await deps.cluster.nodeMetric(item.nodeId, item.metric)
+      : await deps.cluster.pipelineMetric(item.metric)
+  if (answer.status === 'failed') return unread(answer.reason)
+  return {
+    value: answer.value,
+    quantity: null,
+    display: { unit: answer.unit, precision: answer.precision },
+    ...(answer.series === undefined
+      ? {}
+      : { series: answer.series.slice(-WIDGET_SERIES_MAX_POINTS) }),
+  }
+}
+
+async function readDeviceValues(
+  deps: ReadValuesDeps,
+  items: readonly DeviceReadItem[],
 ): Promise<ReadValueResult[]> {
   const { deviceManager, logger } = deps
   const out: (ReadValueResult | null)[] = items.map(() => null)
@@ -88,7 +161,9 @@ export async function readValues(
   const boundOf = new Map<number, ReadonlySet<string>>()
   if (wanted.length > 0) {
     try {
-      for (const row of await deviceManager.getBindingsBatch({ deviceIds: wanted })) {
+      for (const row of await deviceManager.getBindingsBatch({
+        deviceIds: wanted,
+      })) {
         boundOf.set(row.deviceId, new Set(row.entries.map((e) => e.capName)))
       }
     } catch (err) {
@@ -170,7 +245,10 @@ export async function readValues(
       try {
         statuses.set(
           cap,
-          await deviceManager.getDeviceStatusAggregateBatch({ deviceIds, caps: [cap] }),
+          await deviceManager.getDeviceStatusAggregateBatch({
+            deviceIds,
+            caps: [cap],
+          }),
         )
       } catch (err) {
         statuses.set(cap, null)

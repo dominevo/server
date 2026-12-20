@@ -93,9 +93,16 @@ export function createWidgetLibrary(deps: WidgetLibraryDeps): WidgetLibrary {
             })
             return refused('not-author')
           }
-          const entry: SharedWidgetDesign = { ...existing.data, design, publishedAt: now() }
+          const entry: SharedWidgetDesign = {
+            ...existing.data,
+            design,
+            publishedAt: now(),
+          }
           await kind.put({ id: entry.id, data: entry })
-          log('widget library entry replaced', { userId: actor.userId, entryId: entry.id })
+          log('widget library entry replaced', {
+            userId: actor.userId,
+            entryId: entry.id,
+          })
           return { status: 'ok', entry }
         }
         if ((await kind.count({})) >= WIDGET_LIBRARY_MAX) {
@@ -113,7 +120,10 @@ export function createWidgetLibrary(deps: WidgetLibraryDeps): WidgetLibrary {
           publishedAt: now(),
         }
         await kind.put({ id: entry.id, data: entry })
-        log('widget library entry published', { userId: actor.userId, entryId: entry.id })
+        log('widget library entry published', {
+          userId: actor.userId,
+          entryId: entry.id,
+        })
         return { status: 'ok', entry }
       }),
 
@@ -131,7 +141,10 @@ export function createWidgetLibrary(deps: WidgetLibraryDeps): WidgetLibrary {
           return refused('not-author')
         }
         await kind.delete(id)
-        log('widget library entry unpublished', { userId: actor.userId, entryId: id })
+        log('widget library entry unpublished', {
+          userId: actor.userId,
+          entryId: id,
+        })
         return { status: 'ok', entry: existing.data }
       }),
   }

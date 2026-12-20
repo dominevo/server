@@ -81,12 +81,20 @@ describe('v1 -> v2, per template', () => {
       bindings: [{ key: 'c', deviceId: 99 }],
     })
     expect(d.sources).toEqual([{ key: 'cam', kind: 'camera', deviceId: 99 }])
-    expect(d.sizes.small).toMatchObject({ kind: 'column', children: [{ kind: 'image', bind: 'cam' }] })
+    expect(d.sizes.small).toMatchObject({
+      kind: 'column',
+      children: [{ kind: 'image', bind: 'cam' }],
+    })
     expect(d.sizes.accessoryInline).toMatchObject({ kind: 'text' })
   })
 
   it('multi: one row per binding, at most 4 at medium; the format reaches every source', () => {
-    const bindings = ['a', 'b', 'c', 'd', 'e'].map((key, i) => ({ key, deviceId: i + 1, path: 'x', label: key }))
+    const bindings = ['a', 'b', 'c', 'd', 'e'].map((key, i) => ({
+      key,
+      deviceId: i + 1,
+      path: 'x',
+      label: key,
+    }))
     const d = converted({
       ...base,
       families: ['small', 'medium'],
@@ -116,7 +124,9 @@ describe('v1 -> v2, per template', () => {
       status: 'unconvertible',
       failure: { reason: 'no-binding' },
     })
-    expect(convertWidgetDesignV1({ ...base, template: 'clock', bindings: [bindingA] })).toMatchObject({
+    expect(
+      convertWidgetDesignV1({ ...base, template: 'clock', bindings: [bindingA] }),
+    ).toMatchObject({
       status: 'unconvertible',
       failure: { reason: 'not-v1' },
     })
@@ -126,7 +136,12 @@ describe('v1 -> v2, per template', () => {
 
 describe('a stored list', () => {
   it('converts v1, passes v2 untouched, names what it drops, and is idempotent', () => {
-    const v2 = converted({ ...base, id: 'already', template: 'value', bindings: [{ key: 'v', deviceId: 5, path: 'x' }] })
+    const v2 = converted({
+      ...base,
+      id: 'already',
+      template: 'value',
+      bindings: [{ key: 'v', deviceId: 5, path: 'x' }],
+    })
     const first = convertWidgetDesignList({
       designs: [
         { ...base, id: 'old', template: 'device-state', bindings: [bindingA] },

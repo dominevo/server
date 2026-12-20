@@ -53,6 +53,9 @@ import {
 import {
   type IActionsProvider,
   type IHeroLayoutProvider,
+  type IMetricsProvider,
+  type INodesProvider,
+  type IPipelineOrchestratorProvider,
   type IDeviceManagerProvider,
   type ILocalNetworkProvider,
   type INotificationGroupsProvider,
@@ -108,6 +111,7 @@ import { createLiveViewLinkProvider } from './auth/live-view-link.js'
 import { createLiveViewTalkPorts } from './auth/live-view-talk-ports.js'
 import { createCameraControlsProvider } from './camera-controls/camera-controls-provider.js'
 import { subjectLookup, type LinkedSubject } from './camera-controls/linked-set.js'
+import { createClusterMetrics } from './device-tiles/cluster-metrics.js'
 import { createDeviceTilesProvider } from './device-tiles/device-tiles-provider.js'
 import { createWidgetLibrary } from './device-tiles/widget-library.js'
 import { registerServerUploadRoute } from './api/server-upload'
@@ -887,6 +891,15 @@ async function bootstrap() {
         capabilityRegistry.getSingleton<IDeviceManagerProvider>('device-manager') ?? null,
       actions: () => capabilityRegistry.getSingleton<IActionsProvider>('actions') ?? null,
       heroLayout: () => capabilityRegistry.getSingleton<IHeroLayoutProvider>('hero-layout') ?? null,
+      clusterMetrics: createClusterMetrics({
+        nodes: () => capabilityRegistry.getSingleton<INodesProvider>('nodes') ?? null,
+        metricsOf: (nodeId) =>
+          capabilityRegistry.getSingletonForNode<IMetricsProvider>('metrics-provider', nodeId),
+        orchestrator: () =>
+          capabilityRegistry.getSingleton<IPipelineOrchestratorProvider>('pipeline-orchestrator') ??
+          null,
+        logger: loggingService.createLogger('device-tiles'),
+      }),
       deviceList: () =>
         capabilityRegistry.getSingleton<IDeviceManagerProvider>('device-manager') ?? null,
       deviceProvider: (cap, deviceId) =>
