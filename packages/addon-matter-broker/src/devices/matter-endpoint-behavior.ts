@@ -1018,10 +1018,10 @@ export class MatterEndpointBehavior {
       // Matter v1 seam does not model louver swing; the slice reports null on
       // both axes (no DeviceFeature advertised), so these setters reject.
       setSwingVertical: async () => {
-        throw new Error('MatterEndpointDevice: vertical swing not supported')
+        throw new Error('Matter endpoint: vertical swing not supported')
       },
       setSwingHorizontal: async () => {
-        throw new Error('MatterEndpointDevice: horizontal swing not supported')
+        throw new Error('Matter endpoint: horizontal swing not supported')
       },
     }
     this.ctx.registerNativeCap(climateControlCapability, provider)

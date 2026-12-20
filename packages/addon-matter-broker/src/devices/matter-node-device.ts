@@ -88,6 +88,8 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
    * behaviour the endpoint child served, mounted here. `null` while the node is a Container.
    */
   private readonly lock: MatterEndpointBehavior | null
+  /** The fold was applied but the endpoint it absorbed is no longer in the persisted list. */
+  private readonly absorbedGone: boolean
 
   constructor(ctx: DeviceContext) {
     const cfg = matterNodeSchema.parse(ctx.persistedConfig ?? {})
@@ -111,23 +113,31 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
     this.ctx.registerNativeCap(networkLinkCapability, networkLink)
     // Boot presence is the base `device-status` PRESUMPTION (`unknown: true`) until the first
     // contact attempt ended: a node the controller has not tried yet is not offline (D393).
-    this.lock = folded ? this.mountLock(cfg) : null
+    this.lock = folded ? this.mountLock(cfg, ctx.deviceMeta.fold?.primaryChildKey) : null
     // A folded lock keeps the lock presumption until its first LockState (the behaviour set it).
+    // A fold whose absorbed endpoint is gone is unavailable, never a presence-driven Lock.
+    this.absorbedGone = folded && this.lock === null
+    if (this.absorbedGone) this.online = false
     const bootOnline = matterNodes.getNode(this.brokerId, this.nodeId)?.online
-    if (this.lock === null && typeof bootOnline === 'boolean') this.online = bootOnline
+    if (!folded && typeof bootOnline === 'boolean') this.online = bootOnline
     matterNodes.bindDevice(this.nodeId, this.id)
     this.refreshNetworkLink()
     void this.updateSourceInfo({ id: this.nodeId, system: 'matter' })
   }
 
-  /** The node's single lock endpoint as a behaviour, or null when the fold has nothing to mount. */
-  private mountLock(cfg: MatterNodeConfig): MatterEndpointBehavior | null {
-    const only = cfg.endpoints.length === 1 ? cfg.endpoints[0] : undefined
+  /**
+   * The lock behaviour of the endpoint the STORED fold absorbed (`primaryChildKey`), however many
+   * endpoints the node has now; the others keep spawning as children. When that endpoint is gone
+   * the device keeps its type, says so on the record and reports itself unavailable: never a
+   * silent cap-less Lock.
+   */
+  private mountLock(cfg: MatterNodeConfig, primaryChildKey: string | undefined): MatterEndpointBehavior | null {
+    const only = cfg.endpoints.find((e) => String(e.endpointId) === primaryChildKey)
     const facts = only === undefined ? null : endpointFacts(only)
     if (only === undefined || facts === null || !facts.capabilities.includes('lock-control')) {
-      this.ctx.logger.warn('Matter node folded into a lock but has no single lock endpoint', {
+      this.ctx.logger.warn('Matter node folded into a lock but the absorbed endpoint is gone', {
         tags: { deviceId: this.id },
-        meta: { endpoints: cfg.endpoints.length },
+        meta: { primaryChildKey, endpoints: cfg.endpoints.map((e) => e.endpointId) },
       })
       return null
     }
@@ -194,9 +204,9 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
       if (report.endpointId !== 0 || report.clusterId !== MatterClusterId.BasicInformation) return
       void this.publishDeviceInfo()
     })
-    if (this.lock !== null) {
+    if (this.lock !== null || this.absorbedGone) {
       // A folded lock's presence is the lock's: it ends its presumption on the first LockState.
-      this.lock.activate()
+      this.lock?.activate()
       return
     }
     this.presenceUnsub = matterNodes.onNodePresence((brokerId, nodeId, online) => {
