@@ -29,6 +29,7 @@ import {
 import {
   Characteristic,
   type CharacteristicValue,
+  encode as tlvEncode,
   HAPStatus,
   HapStatusError,
   Perms,
@@ -41,6 +42,7 @@ import { applyServiceLabel } from '../service-label.js'
 import { hapServiceName } from '../service-names.js'
 import { roleForRemoteKey } from './remote-key-map.js'
 import {
+  inputDeviceTypeOf,
   inputSourcesOf,
   inputTypesOf,
   type PlannedInput,
@@ -51,6 +53,9 @@ import {
 } from './television-inputs.js'
 
 const TV_SUBTYPE = 'television'
+
+/** The TLV type of one identifier inside the Television `DisplayOrder` list. */
+const DISPLAY_ORDER_IDENTIFIER_TYPE = 0x01
 
 /** The states that mean powered down, and the ones that mean on; any other word holds the last value. */
 const OFF_STATES: ReadonlySet<string> = new Set(['off', 'standby'])
@@ -148,6 +153,19 @@ export async function buildTelevision(
     await saving
   }
 
+  /** The Home app orders the input list by this TLV: every identifier, in published order. */
+  const publishDisplayOrder = (): void => {
+    const order = tlvEncode(
+      DISPLAY_ORDER_IDENTIFIER_TYPE,
+      published.map((input) => {
+        const id = Buffer.alloc(4)
+        id.writeUInt32LE(input.identifier)
+        return id
+      }),
+    )
+    tv.updateCharacteristic(Characteristic.DisplayOrder, order.toString('base64'))
+  }
+
   const addInput = (input: PlannedInput, type: TelevisionInputType): void => {
     published.push(input)
     const service = accessory.addService(
@@ -163,6 +181,10 @@ export async function buildTelevision(
       .setCharacteristic(Characteristic.ConfiguredName, input.configuredName)
       .setCharacteristic(Characteristic.IsConfigured, Characteristic.IsConfigured.CONFIGURED)
       .setCharacteristic(Characteristic.InputSourceType, Characteristic.InputSourceType[type])
+      .setCharacteristic(
+        Characteristic.InputDeviceType,
+        Characteristic.InputDeviceType[inputDeviceTypeOf(type)],
+      )
       .setCharacteristic(Characteristic.CurrentVisibilityState, visibility)
       .setCharacteristic(Characteristic.TargetVisibilityState, visibility)
     // After the initial values: a handler registered before them would persist the build itself.
@@ -183,6 +205,7 @@ export async function buildTelevision(
         persist(withInputChoice(settings, input.name, { hidden }))
       })
     tv.addLinkedService(service)
+    publishDisplayOrder()
   }
   const initialTypes =
     status === null ? new Map<string, TelevisionInputType>() : inputTypesOf(status)

@@ -43,9 +43,9 @@ export const TELEVISION_SHAPE_CAPS: ReadonlySet<string> = new Set(['media-player
 /**
  * The structure of a television accessory beyond its inputs. Raise it when a build
  * change must reach a TV that is already paired: it moves the key, so the TV rebuilds
- * once and the HAP config number bumps (v2: the Television service is primary).
+ * once and the HAP config number bumps (v2: the Television service is primary; v3: DisplayOrder and InputDeviceType).
  */
-export const TELEVISION_STRUCTURE_VERSION = 2
+export const TELEVISION_STRUCTURE_VERSION = 3
 
 /** What a mapper reports about the accessory it built — the inputs only the build saw. */
 export interface MapperShapeReport {

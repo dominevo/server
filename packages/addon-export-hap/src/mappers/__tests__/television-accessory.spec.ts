@@ -5,7 +5,7 @@
  * through `boundaryFake`.
  */
 import type { AddonContext, DeviceProxy, LogExtras, LogTags } from '@dominevo/types'
-import { Categories, Characteristic, Perms, Service } from '@homebridge/hap-nodejs'
+import { Categories, Characteristic, decode, Perms, Service } from '@homebridge/hap-nodejs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { boundaryFake } from '../../__tests__/boundary-fake.js'
@@ -472,6 +472,52 @@ describe('the television mapper', () => {
     ])
     await tvOf(accessory)?.getCharacteristic(Characteristic.ActiveIdentifier).handleSetRequest(2)
     expect(world.calls).toEqual([{ method: 'selectSource', args: { source: 'Rai 1' } }])
+  })
+
+  it('publishes DisplayOrder as the TLV of the input identifiers in order, and InputDeviceType per kind', async () => {
+    const world = setup({
+      status: statusOf({
+        sources: [
+          { name: 'HDMI 1', kind: 'input' },
+          { name: 'Rai 1', kind: 'channel' },
+          { name: 'Netflix', kind: 'app' },
+        ],
+      }),
+    })
+    const { accessory } = await world.build({
+      inputs: { 'HDMI 1': { identifier: 7 }, 'Rai 1': { identifier: 300 }, Netflix: { identifier: 2 } },
+    })
+    const raw = tvOf(accessory)?.getCharacteristic(Characteristic.DisplayOrder).value
+    expect(typeof raw).toBe('string')
+    const buf = Buffer.from(String(raw), 'base64')
+    const ids: number[] = []
+    for (let at = 0; at < buf.length; ) {
+      const type = buf[at]
+      const len = buf[at + 1] ?? 0
+      if (type === 0x01) ids.push(buf.readUInt32LE(at + 2))
+      else expect(len).toBe(0)
+      at += 2 + len
+    }
+    expect(ids).toEqual([7, 300, 2])
+    expect(decode(buf)[0x01]).toBeDefined()
+    const inputs = accessory.services.filter((s) => s.UUID === Service.InputSource.UUID)
+    expect(inputs.map((s) => s.getCharacteristic(Characteristic.InputDeviceType).value)).toEqual([
+      Characteristic.InputDeviceType.OTHER,
+      Characteristic.InputDeviceType.TUNER,
+      Characteristic.InputDeviceType.OTHER,
+    ])
+  })
+
+  it('DisplayOrder follows an input gained in place', async () => {
+    const failing = setup({ status: statusOf({ sources: inputsOf('A') }) })
+    const { accessory } = await failing.build()
+    failing.push(statusOf({ sources: inputsOf('A', 'B') }))
+    await Promise.resolve()
+    const buf = Buffer.from(
+      String(tvOf(accessory)?.getCharacteristic(Characteristic.DisplayOrder).value),
+      'base64',
+    )
+    expect(buf.length).toBe(6 + 2 + 6)
   })
 
   it('a 34-source TV (30 channels, 1 HDMI, 3 apps) publishes 34 inputs; a channel selects by name', async () => {

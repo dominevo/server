@@ -47,6 +47,22 @@ export function inputTypeOf(kind: MediaSourceKind): TelevisionInputType {
   return INPUT_TYPE_BY_KIND[kind]
 }
 
+/** The `InputDeviceType` characteristic key each input type is published as. */
+export type TelevisionInputDeviceType = 'TUNER' | 'OTHER'
+
+const DEVICE_TYPE_BY_INPUT_TYPE: Readonly<
+  Record<TelevisionInputType, TelevisionInputDeviceType>
+> = {
+  TUNER: 'TUNER',
+  APPLICATION: 'OTHER',
+  HDMI: 'OTHER',
+}
+
+/** The device an input stands for: a tuner for a channel, otherwise unspecified. */
+export function inputDeviceTypeOf(type: TelevisionInputType): TelevisionInputDeviceType {
+  return DEVICE_TYPE_BY_INPUT_TYPE[type]
+}
+
 /** One input as the accessory publishes it. */
 export interface PlannedInput {
   readonly name: string
