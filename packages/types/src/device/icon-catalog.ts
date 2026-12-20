@@ -27,7 +27,13 @@
  * the caller adds, and lucide's English tags — in that order of weight.
  */
 import { z } from 'zod'
-import { ICON_ALIASES, ICON_CATEGORY_IDS, ICON_KEYS, ICON_META } from './icon-catalog.generated.js'
+import {
+  ICON_ALIASES,
+  ICON_CATEGORY_IDS,
+  ICON_KEYS,
+  ICON_LABELS,
+  ICON_META,
+} from './icon-catalog.generated.js'
 import { ICON_SYNONYMS, LEGACY_ICON_ALIASES } from './icon-synonyms.js'
 
 export { ICON_CATALOG_SOURCE, ICON_KEYS, ICON_VIEWER_MODULES } from './icon-catalog.generated.js'
@@ -38,9 +44,17 @@ export type IconKey = (typeof ICON_KEYS)[number]
 /** One lucide category id. */
 export type IconCategoryId = (typeof ICON_CATEGORY_IDS)[number]
 
+/** The display name of one icon, per language. */
+export interface IconLabel {
+  readonly en: string
+  readonly it: string
+}
+
 /** One icon of the catalog. */
 export interface IconEntry {
   readonly key: IconKey
+  /** The display name a picker shows instead of the key. */
+  readonly label: IconLabel
   /** Lucide categories; the first is the primary one a picker files it under. */
   readonly categories: readonly IconCategoryId[]
   readonly primaryCategory: IconCategoryId
@@ -117,6 +131,7 @@ const ENTRIES: readonly IconEntry[] = ICON_KEYS.map((key, index) => {
   })
   return {
     key,
+    label: ICON_LABELS[index] ?? { en: key, it: key },
     categories,
     primaryCategory: categories[0] ?? ICON_CATEGORY_IDS[0],
     tags,

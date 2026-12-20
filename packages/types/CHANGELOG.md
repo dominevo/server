@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Device search results now carry the device role, and every icon of the catalog has an English and an Italian display name
+
 ## [0.1.120] - 2026-12-19
 
 ### Changed

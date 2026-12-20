@@ -1842,6 +1842,7 @@ export {
 export type {
   IconCategoryId,
   IconEntry,
+  IconLabel,
   IconHit,
   IconKey,
 } from './device/icon-catalog.js'

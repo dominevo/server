@@ -7,7 +7,7 @@
  * the "a failed read is a null reading, not a missing device" rule.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { DeviceType } from '@dominevo/types'
+import { DeviceRole, DeviceSearchItemSchema, DeviceType } from '@dominevo/types'
 import type { Area, DeviceInfo } from '@dominevo/types'
 import { searchDevices, type DeviceSearchDeps } from '../device-search.js'
 
@@ -342,6 +342,18 @@ describe('searchDevices', () => {
       await searchDevices(deps, { requires: { caps: ['temperature'] }, limit: 5 })
       const ids = readStatus.mock.calls[0]?.[0] ?? []
       expect(ids.length).toBeLessThanOrEqual(5)
+    })
+  })
+
+  describe('role', () => {
+    it('carries a gate cover role and omits it for a device without one', async () => {
+      const gate = device(1, { name: 'Cancello', type: DeviceType.Cover, role: DeviceRole.CoverGate })
+      const plain = device(2, { name: 'Sensore', type: DeviceType.Sensor })
+      const res = await searchDevices(makeDeps({ fleet: [gate, plain] }), { limit: 20 })
+      const byId = new Map(res.items.map((item) => [item.id, item]))
+      expect(byId.get(1)?.role).toBe(DeviceRole.CoverGate)
+      expect(byId.get(2)?.role).toBeUndefined()
+      for (const item of res.items) expect(DeviceSearchItemSchema.safeParse(item).success).toBe(true)
     })
   })
 

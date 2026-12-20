@@ -497,6 +497,7 @@ async function withValues(
       id: d.id,
       name: d.name,
       type: d.type,
+      ...(d.role !== undefined ? { role: d.role } : {}),
       location: d.location,
       integrationId: c.integrationId,
       integrationLabel: c.integrationLabel,

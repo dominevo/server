@@ -9,7 +9,7 @@
  * are `z.infer` of them.
  */
 import { z } from 'zod'
-import { DeviceType } from '../device/device-type.js'
+import { DeviceRole, DeviceType } from '../device/device-type.js'
 import { ReadingQuantitySchema } from '../units/quantity.js'
 
 /** Page size when the caller names none, and the ceiling it may ask for. */
@@ -77,6 +77,8 @@ export const DeviceSearchItemSchema = z.object({
   id: z.number(),
   name: z.string(),
   type: z.enum(DeviceType),
+  /** The device's role (its KIND within its type, e.g. a gate cover); absent when the device has none. */
+  role: z.enum(DeviceRole).optional(),
   location: z.string().nullable(),
   integrationId: z.string().nullable(),
   integrationLabel: z.string().nullable(),

@@ -209,3 +209,17 @@ describe('search', () => {
     expect(tied).toEqual(ICON_KEYS.filter((k) => tied.includes(k)))
   })
 })
+
+describe('icon labels', () => {
+  it('every key has a non-empty English and Italian name', () => {
+    for (const entry of ICON_ENTRIES) {
+      expect(entry.label.en, entry.key).not.toBe('')
+      expect(entry.label.it, entry.key).not.toBe('')
+    }
+  })
+
+  it('names a known icon in both languages', () => {
+    expect(iconEntry('blinds')?.label).toEqual({ en: 'Blinds', it: 'Tapparella' })
+    expect(iconEntry('door-closed')?.label).toEqual({ en: 'Door closed', it: 'Porta chiusa' })
+  })
+})
