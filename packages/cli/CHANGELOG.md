@@ -13,6 +13,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue follows the mirrored schemas
+### Changed
+
+- MCP: hub tools now come from the hub's tool catalog; a hub that serves none leaves only the local tools, with the reason on one line
 
 ## [0.1.65] - 2026-12-20
 
@@ -20,7 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The API catalogue snapshot follows the calendar write path (calendarsEdit, calendar sources declare their writes)
 - ops_track takes its media findings from the hub (pipelineAnalytics.getTrackMediaAudit) and says so when the hub does not answer
-- MCP: hub tools now come from the hub's tool catalog; a hub that serves none leaves only the local tools, with the reason on one line
 
 ## [0.1.64] - 2026-12-20
 

@@ -17,6 +17,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Widget designs gain the Devices widget words: list columns, conditional boxes, device buttons, a controls strip, and four Devices presets.
+### Changed
+
+- A cap method can declare mcp: to become an MCP tool; the hub serves the catalog
 
 ## [0.1.123] - 2026-12-20
 
@@ -34,7 +37,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The fMP4 sink can cut a part every N ms (LL-HLS producer groundwork)
 - The LL-HLS relay refusal vocabulary is the JPEG relay's: the interim not-implemented reason is gone
 - Widget designs accept the calendar presets' dense-grid tokens: text size xxs, box stretch and fillIf, text width, align and grow.
-- A cap method can declare mcp: to become an MCP tool; the hub serves the catalog
 
 ## [0.1.122] - 2026-12-20
 
