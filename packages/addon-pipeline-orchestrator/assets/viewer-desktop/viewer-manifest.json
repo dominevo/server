@@ -1,5 +1,5 @@
 {
-  "version": "0.1.181",
+  "version": "0.1.182",
   "bridgeContract": 1,
   "files": [
     {
@@ -78,9 +78,9 @@
       "sha256": "bc50e6e0a8c143b187d1d0c376c9875ce68982841d2faded4583b73b0db558a3"
     },
     {
-      "path": "_expo/static/js/web/__common-cb37d0f1a522d0026b296f5d29e5c85c.js",
-      "size": 17079137,
-      "sha256": "a9407593d54e1ee58e286ce2152765a9ef79fa56f77dff98dd3fa5f34407b18d"
+      "path": "_expo/static/js/web/__common-cb9af2bdd0f2cb17d7cca86229913a46.js",
+      "size": 17081058,
+      "sha256": "1cea1afae39d914a5c1470bf247467dbbc13684136833f6ec9fa14d1e7e5224c"
     },
     {
       "path": "_expo/static/js/web/__expo-metro-runtime-ed4c1cfa6193d76fc294130e42bd1916.js",
@@ -218,14 +218,14 @@
       "sha256": "cf87f59cad9fb35ee639e1e6f31b13d4c749478e6e77d7d895c354109c698c9f"
     },
     {
+      "path": "_expo/static/js/web/index-622c8bb0a15aefcdb744b59756fe299a.js",
+      "size": 1262915,
+      "sha256": "4ae72e0e82571f34e944cdce105fc17c1fc735f6990a3d9d20d8c5035bc9782d"
+    },
+    {
       "path": "_expo/static/js/web/index-6a6ea1b602fed119e964760abf9b4634.js",
       "size": 7790,
       "sha256": "9a939270106331166c10625b7142d8bb7f36916e7c3483ec8c5c48c72e49765d"
-    },
-    {
-      "path": "_expo/static/js/web/index-71d141fdd379ba85131606248bcdcbbe.js",
-      "size": 1262915,
-      "sha256": "0544b35abb1b5ea30dd791bf7c81ccef43c9e15fa4b86778e455eece7f6e3830"
     },
     {
       "path": "_expo/static/js/web/index-79b4c387cf900207975e5cfd4c13da9f.js",
@@ -670,7 +670,7 @@
     {
       "path": "index.html",
       "size": 4426,
-      "sha256": "ce890382eba426e4bcf53821ac600476cb88ab4fa02c1e6a63e79dbfa2176ca7"
+      "sha256": "3f684194215dfde0206da90424882c8c9dc43a4bc79429e2d8dc50151b12bad8"
     },
     {
       "path": "index.template.html",
@@ -695,7 +695,7 @@
     {
       "path": "native-release.json",
       "size": 181,
-      "sha256": "5f7fd473f934ee29910363bd92f3c50d4258c1a53d531e7fb19ce696cb044b43"
+      "sha256": "5e24ca9814c148e108f01e52afee82c08d64de4ef943c9f1f5c2d28d4052df5d"
     }
   ]
 }
