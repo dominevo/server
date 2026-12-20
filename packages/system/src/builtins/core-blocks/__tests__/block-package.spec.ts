@@ -80,6 +80,14 @@ describe('materializeBlock', () => {
     expect(wrapper).toContain('super({})')
   })
 
+  it('loads BaseAddon from the lean addon entry, never the schema barrel', () => {
+    // The root barrel builds every capability's Zod graph (~230 MB RSS) in each
+    // block runner, and a block runs one process per block (planning#1413).
+    const wrapper = renderBlockWrapper('b1', 'A')
+    expect(wrapper).toContain("import { BaseAddon } from '@dominevo/types/addon'")
+    expect(wrapper).not.toMatch(/from\s+'@dominevo\/types'/)
+  })
+
   it('imports the author module defensively', () => {
     // A DEFAULT import of a module with no default export is a link-time
     // SyntaxError — the wrapper never executes, so its friendly "no default

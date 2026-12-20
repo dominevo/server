@@ -235,6 +235,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Core blocks serve pickable-entities: devices, actions and notifiers in one read, a phone shown once, an unreadable source named.
 - The pickable-entities provider reports the step count of each action.
 - The picker source returns each device's area; the device pickers' provider and area reads no longer list the whole fleet separately
+- Core block processes no longer load every capability schema at start, cutting each block's memory by roughly 230 MB
 
 ### Removed
 

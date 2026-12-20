@@ -165,6 +165,34 @@ export function findBarrelViolations(
   return { files: seen.size, violations }
 }
 
+/**
+ * Source files that EMIT a runner entry as a string. The closure walk above reads
+ * imports, so a wrapper written into a block package at deploy time is invisible
+ * to it: the core-block wrapper imported `BaseAddon` from the root barrel and every
+ * block runner paid ~230 MB RSS for schemas it never used (planning#1413).
+ */
+export const GENERATED_RUNNER_SOURCES: readonly string[] = [
+  'packages/system/src/builtins/core-blocks/block-package.ts',
+]
+
+/** Barrel value-imports inside the template strings of the generated runner entries. */
+export function findGeneratedSourceViolations(root: string): readonly Violation[] {
+  const out: Violation[] = []
+  for (const rel of GENERATED_RUNNER_SOURCES) {
+    const full = fs.readFileSync(path.join(root, rel), 'utf-8')
+    // Only the template: the module's own imports run on the hub, not in the block runner.
+    const start = full.indexOf('WRAPPER_SOURCE = `')
+    if (start < 0) throw new Error(`${rel}: WRAPPER_SOURCE template not found`)
+    const offset = full.slice(0, start).split('\n').length - 1
+    for (const { stmt, line } of importStatements(full.slice(start))) {
+      if (specifierOf(stmt) === '@dominevo/types' && !isTypeOnly(stmt)) {
+        out.push({ file: rel, line: line + offset, text: stmt.replace(/\s+/g, ' ').trim() })
+      }
+    }
+  }
+  return out
+}
+
 /** Directories of addon source that are UI (browser bundles), not server code. */
 const ADDON_UI_DIRS: ReadonlySet<string> = new Set([
   'ui',
@@ -227,6 +255,7 @@ function main(): void {
     files += found.files
     violations.push(...found.violations)
   }
+  violations.push(...findGeneratedSourceViolations(ROOT))
 
   const definitionUses = findAddonDefinitionUses(ROOT)
   if (definitionUses.length > 0) {
