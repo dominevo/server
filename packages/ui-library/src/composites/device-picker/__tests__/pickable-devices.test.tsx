@@ -7,7 +7,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import type { SystemTrpcClient } from '../../../contexts/system-context.js'
 import { useDeviceProviderLabelsWith } from '../device-provider-label.js'
 import { usePickerDeviceAreas } from '../device-picker-grouping.js'
 import { PickableDevicesUnreadableError, readPickableDevices } from '../pickable-devices.js'
@@ -20,22 +19,42 @@ const DEVICE_A = {
   addonId: 'prov-a',
   areaId: 'area-hall',
 } as const
-const DEVICE_B = { kind: 'device', deviceId: 8, name: 'Lamp', type: 'light', addonId: 'prov-b' } as const
-const ACTION = { kind: 'action', actionId: 'x', name: 'X', source: 'internal', stepCount: 0 } as const
+const DEVICE_B = {
+  kind: 'device',
+  deviceId: 8,
+  name: 'Lamp',
+  type: 'light',
+  addonId: 'prov-b',
+} as const
+const ACTION = {
+  kind: 'action',
+  actionId: 'x',
+  name: 'X',
+  source: 'internal',
+  stepCount: 0,
+} as const
 
 interface Answer {
   readonly entries: readonly unknown[]
   readonly unreadable: readonly string[]
 }
 
+// The fake carries only what these hooks call; the mocked useSystem hands it
+// over untyped, as the other ui-library specs do, so no cast is needed.
+type FakeClient = {
+  pickableEntities: { list: { query: ReturnType<typeof vi.fn> } }
+  deviceManager: { listAll: { query: ReturnType<typeof vi.fn> } }
+  addons: { list: { query: () => Promise<{ manifest: { id: string; name: string } }[]> } }
+}
+
 function fakeClient(answer: Answer): {
-  client: SystemTrpcClient
+  client: FakeClient
   list: ReturnType<typeof vi.fn>
   listAll: ReturnType<typeof vi.fn>
 } {
   const list = vi.fn(async () => answer)
   const listAll = vi.fn(async () => [])
-  const client = {
+  const client: FakeClient = {
     pickableEntities: { list: { query: list } },
     deviceManager: { listAll: { query: listAll } },
     addons: {
@@ -47,11 +66,10 @@ function fakeClient(answer: Answer): {
       },
     },
   }
-  // The fake carries only what these hooks call.
-  return { client: client as unknown as SystemTrpcClient, list, listAll }
+  return { client, list, listAll }
 }
 
-let current: SystemTrpcClient
+let current: FakeClient
 vi.mock('../../../contexts/system-context.js', () => ({
   useSystem: () => ({ trpcClient: current }),
 }))
