@@ -632,11 +632,6 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
     })
   }
 
-  /**
-   * The owner's durable device rows, through the same device-manager read the kernel's restore
-   * pass uses. It does not depend on that pass having run (the kernel skips an owner with zero
-   * rows), and the in-process registry, empty until then, is never consulted.
-   */
   /** A carry-over that cannot reach the store must fail, never report a copy it did not make. */
   private requireSettings(): NonNullable<AddonContext['settings']> {
     const settings = this.ctx.settings
@@ -644,16 +639,23 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
     return settings
   }
 
+  /** The `device-removal-hook` provider: it carries a folded child's settings onto its node. */
   private buildRemovalHook(): IDeviceRemovalHookProvider {
     return createMatterRemovalHook({
       addonId: this.addonId,
       logger: this.ctx.logger,
-      listRows: () => this.ctx.api.deviceManager.listPersistedByAddon.query({ addonId: this.addonId }),
+      listRows: () =>
+        this.ctx.api.deviceManager.listPersistedByAddon.query({ addonId: this.addonId }),
       readStore: (deviceId) => this.requireSettings().readDeviceStore(deviceId),
       writeStore: (deviceId, patch) => this.requireSettings().writeDeviceStore(deviceId, patch),
     })
   }
 
+  /**
+   * The owner's durable device rows, through the same device-manager read the kernel's restore
+   * pass uses. It does not depend on that pass having run (the kernel skips an owner with zero
+   * rows), and the in-process registry, empty until then, is never consulted.
+   */
   private readonly listPersistedRows: ListPersistedRows = () =>
     this.ctx.api.deviceManager.listPersistedByAddon.query({ addonId: this.addonId })
 
