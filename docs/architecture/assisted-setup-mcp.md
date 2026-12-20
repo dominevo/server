@@ -48,7 +48,7 @@ is refused before any read or write.
 A read that failed is `null` (or `lines: null`) with its reason in `unavailable`,
 never `0` or an empty list (D393).
 
-## Hub tools come from the hub's catalog (D1186)
+## Hub tools come from the hub's catalog (D1206)
 
 The tools that read or change a hub are not written into the CLI. A hub method
 that is a tool declares `mcp: { tool, effect, toolset }` beside itself in its
