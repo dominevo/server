@@ -4,12 +4,12 @@
 
 # Guards
 
-290 repository guards: 285 in `scripts/`,
+291 repository guards: 286 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (276)
+## Enforced by CI checks (277)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -133,6 +133,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-log-channel-gated.ts` | Log-channel gating guard (D62) — every channel an addon DECLARES must be CONSULTED by a real gate, or be listed as a dated, reasoned exception. |
 | `scripts/check-log-channel-single-declaration.ts` | A built addon entry must declare each log channel EXACTLY ONCE. |
 | `scripts/check-manifest-text-keyed.ts` | An addon's name and description travel with a catalog key (D863, D1111). |
+| `scripts/check-mcp-hub-tools-from-catalog.ts` | A hub-backed MCP tool comes from the hub's catalog, never from a hand-written client. |
 | `scripts/check-mem-heartbeat-has-a-destination.ts` | A `[mem]` heartbeat that nobody can read is not telemetry. |
 | `scripts/check-method-access-map-coverage.ts` | Every tRPC cap path the routers expose must be IN `METHOD_ACCESS_MAP`. |
 | `scripts/check-method-roles.ts` | Method roles (D1130): what each cap method is for a PERSON. |

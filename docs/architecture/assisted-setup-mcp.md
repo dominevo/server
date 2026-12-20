@@ -9,6 +9,8 @@ applies-to:
   - packages/cli/src/mcp/report-environment.ts
   - packages/cli/src/mcp/report-recipes.ts
   - packages/cli/src/mcp/api-tools.ts
+  - packages/cli/src/mcp/catalog-tools.ts
+  - server/backend/src/api/core/mcp-tools.router.ts
 covers:
   - packages/cli/src/mcp/setup-*.ts
   - packages/cli/src/mcp/get-started-prompt.ts
@@ -45,6 +47,16 @@ is refused before any read or write.
 
 A read that failed is `null` (or `lines: null`) with its reason in `unavailable`,
 never `0` or an empty list (D393).
+
+## Hub tools come from the hub's catalog (D1186)
+
+The tools that read or change a hub are not written into the CLI. A hub method
+that is a tool declares `mcp: { tool, effect, toolset }` beside itself in its
+`*.cap.ts`; the hub serves them from `mcp.listTools`, filtered to what the
+signed-in caller may use, and the CLI lists them at start and calls the backing
+method generically (a write is still two steps). `hub_tools` shows what was
+loaded. Against a hub that does not serve the catalog the CLI starts with only
+its local tools and prints one line saying why; update the hub to get the rest.
 
 ## The tools
 

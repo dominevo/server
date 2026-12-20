@@ -377,6 +377,7 @@ jobs:
             scripts/check-migration-ports-surface.ts \
             scripts/check-no-camera-model-layer.ts \
             scripts/check-no-hub-address-env.ts \
+            scripts/check-mcp-hub-tools-from-catalog.ts \
             scripts/check-no-raw-container-type.ts \
             scripts/check-auth-single-verifier.ts \
             scripts/check-no-provider-poll-loops.ts \
