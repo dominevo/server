@@ -10,7 +10,7 @@ import {
   type HubHttpMethod,
 } from '@dominevo/develop'
 import type { McpContext } from '../mcp/context.js'
-import { createPublicServer } from '../mcp/server.js'
+import { createPublicServerWithCatalog } from '../mcp/server.js'
 import type { Toolset } from '../mcp/toolsets.js'
 
 interface Call {
@@ -19,7 +19,22 @@ interface Call {
   readonly input: unknown
 }
 
-function fakeHubClient(deviceName: string | null): {
+/** The hub's catalog entry of the rename tool: a cap method that declares `mcp:` (planning#1392). */
+const RENAME_TOOL = {
+  tool: 'configure_rename_device',
+  path: 'deviceManager.setName',
+  description: 'Rename a device.',
+  effect: 'write',
+  toolset: 'configure',
+  inputSchema: {
+    type: 'object',
+    properties: { deviceId: { type: 'number' }, name: { type: 'string' } },
+    required: ['deviceId', 'name'],
+  },
+} as const
+
+/** A hub that serves the catalog to an admin and offers a protected credential nothing. */
+function fakeHubClient(admin = true): {
   client: HubClient
   calls: Call[]
 } {
@@ -29,9 +44,7 @@ function fakeHubClient(deviceName: string | null): {
     client: {
       async call(method, path, input) {
         calls.push({ method, path, input })
-        if (path === 'deviceManager.getDevice') {
-          return deviceName === null ? null : { id: 7, name: deviceName }
-        }
+        if (path === 'mcp.listTools') return { tools: admin ? [RENAME_TOOL] : [] }
         return null
       },
     },
@@ -79,12 +92,13 @@ async function connect(
   ctx: McpContext,
   registerDevelop?: (server: McpServer) => void,
 ): Promise<Client> {
-  const server = createPublicServer({
+  const { server, catalog } = createPublicServerWithCatalog({
     toolsets,
     context: ctx,
     versionPreflight: false,
     ...(registerDevelop ? { registerDevelop } : {}),
   })
+  await catalog.refresh()
   const [a, b] = InMemoryTransport.createLinkedPair()
   await server.connect(a)
   const client = new Client({ name: 'test', version: '0.0.0' })
@@ -109,6 +123,7 @@ const OPS_TOOLS = [
   'capability_describe',
   'client_logs',
   'debug_report',
+  'hub_tools',
   'ops_accelerators',
   'ops_device',
   'ops_events',
@@ -129,7 +144,7 @@ const OPS_TOOLS = [
 ]
 
 describe('dominevo mcp — toolset selection', () => {
-  const ctx = context(NO_SESSION)
+  const ctx = context(connected(fakeHubClient().client))
 
   it('serves setup, ops, configure and support by default, and no develop tools', async () => {
     const client = await connect(['setup', 'ops', 'configure', 'support'], ctx, () => {
@@ -261,16 +276,16 @@ describe('dominevo mcp — hub-less and session behaviour', () => {
     expect(who.isError).toBe(true)
     expect(firstText(who)).toContain('"status": "no-session"')
     expect(firstText(who)).toContain('dominevo login')
-    const rename = await client.callTool({
-      name: 'configure_rename_device',
-      arguments: { deviceId: 7, name: 'Porch' },
-    })
-    expect(rename.isError).toBe(true)
-    expect(firstText(rename)).toContain('dominevo login')
+    // The hub's own tools come from its catalog: no session, no hub tool, and the
+    // `hub_tools` answer says why.
+    expect(await toolNames(client)).not.toContain('configure_rename_device')
+    const why = await client.callTool({ name: 'hub_tools', arguments: {} })
+    expect(firstText(why)).toContain('local-only')
+    expect(firstText(why)).toContain('dominevo login')
   })
 
   it('ops_whoami names the hub and never prints the credential', async () => {
-    const { client } = fakeHubClient('Old')
+    const { client } = fakeHubClient()
     const mcp = await connect(['ops'], context(connected(client)))
     const body = firstText(await mcp.callTool({ name: 'ops_whoami', arguments: {} }))
     expect(body).toContain('https://hub.example.test')
@@ -287,17 +302,17 @@ describe('dominevo mcp — configure writes are two-step through the gate', () =
   }
 
   it('a call without a token previews and writes nothing', async () => {
-    const { client, calls } = fakeHubClient('Old')
+    const { client, calls } = fakeHubClient()
     const mcp = await connect(['configure'], context(connected(client)))
     const body = await rename(mcp, { deviceId: 7, name: 'Porch' })
     expect(body).toContain('"status": "dry-run"')
-    expect(body).toContain('"from": "Old"')
+    expect(body).toContain('"method": "deviceManager.setName"')
     expect(body).toContain('cfm_')
-    expect(calls.map((c) => c.method)).toEqual(['GET'])
+    expect(calls.filter((c) => c.method === 'POST')).toEqual([])
   })
 
   it('the token applies exactly the previewed arguments, once', async () => {
-    const { client, calls } = fakeHubClient('Old')
+    const { client, calls } = fakeHubClient()
     const mcp = await connect(['configure'], context(connected(client)))
     const preview = await rename(mcp, { deviceId: 7, name: 'Porch' })
     const token = /cfm_[0-9a-f]+/.exec(preview)?.[0] ?? ''
@@ -320,7 +335,7 @@ describe('dominevo mcp — configure writes are two-step through the gate', () =
   })
 
   it('a token does not apply different arguments', async () => {
-    const { client, calls } = fakeHubClient('Old')
+    const { client, calls } = fakeHubClient()
     const mcp = await connect(['configure'], context(connected(client)))
     const preview = await rename(mcp, { deviceId: 7, name: 'Porch' })
     const token = /cfm_[0-9a-f]+/.exec(preview)?.[0] ?? ''
@@ -333,10 +348,10 @@ describe('dominevo mcp — configure writes are two-step through the gate', () =
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0)
   })
 
-  it('a non-admin credential is refused before any hub call', async () => {
-    const { client, calls } = fakeHubClient('Old')
+  it('a credential the hub offers no tool is not given the tool at all', async () => {
+    const { client, calls } = fakeHubClient(false)
     const mcp = await connect(['configure'], context(connected(client, 'protected')))
-    expect(await rename(mcp, { deviceId: 7, name: 'Porch' })).toContain('"status": "refused"')
-    expect(calls).toHaveLength(0)
+    expect(await toolNames(mcp)).not.toContain('configure_rename_device')
+    expect(calls.map((c) => c.path)).toEqual(['mcp.listTools'])
   })
 })

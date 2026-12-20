@@ -12,6 +12,7 @@ import { createDocsIndexProvider } from '../docs-index/provider.js'
 import { createManifestProvider } from '../onboarding/manifest.js'
 import { SERVER_INSTRUCTIONS, registerGetStartedPrompt } from './get-started-prompt.js'
 import type { FetchFn, HubProvider, McpContext } from './context.js'
+import { registerCatalogTools, type CatalogRegistration } from './catalog-tools.js'
 import { registerConfigureTools } from './configure-tools.js'
 import { createPublicGate } from './public-gate.js'
 import { registerOpsTools } from './ops-tools.js'
@@ -81,8 +82,18 @@ function servedToolNames(
   return () => (cached ??= list())
 }
 
-/** Pure assembly: which toolsets register which tools. */
+export interface PublicServerAssembly {
+  readonly server: McpServer
+  /** The hub's tool catalog: `refresh()` registers the hub tools it lists. */
+  readonly catalog: CatalogRegistration
+}
+
+/** Pure assembly: which toolsets register which tools (the hub's own tools wait for `catalog.refresh()`). */
 export function createPublicServer(options: PublicServerOptions): McpServer {
+  return createPublicServerWithCatalog(options).server
+}
+
+export function createPublicServerWithCatalog(options: PublicServerOptions): PublicServerAssembly {
   const { toolsets } = options
   const context: McpContext = {
     ...options.context,
@@ -101,9 +112,10 @@ export function createPublicServer(options: PublicServerOptions): McpServer {
     ? new PreflightMcpServer(info, preflight, serverOptions)
     : new McpServer(info, serverOptions)
   registerToolsets(server, toolsets, context, preflight ? () => preflight.refresh() : undefined)
+  const catalog = registerCatalogTools(server, context, toolsets)
   if (toolsets.includes('setup')) registerGetStartedPrompt(server, context)
   if (toolsets.includes('develop') && options.registerDevelop) options.registerDevelop(server)
-  return server
+  return { server, catalog }
 }
 
 export interface CliMcpOptions {
@@ -151,10 +163,17 @@ export async function runPublicMcp(options: CliMcpOptions): Promise<void> {
   const registerDevelop = options.toolsets.includes('develop')
     ? (await import('@dominevo/mcp-develop')).registerDevelopTools
     : undefined
-  const server = createPublicServer({
+  const { server, catalog } = createPublicServerWithCatalog({
     toolsets: options.toolsets,
     context,
     ...(registerDevelop ? { registerDevelop } : {}),
   })
+  const hubTools = await catalog.refresh()
+  // Stdout is the protocol: the one line on what the hub contributed goes to stderr.
+  process.stderr.write(
+    hubTools.status === 'loaded'
+      ? `dominevo mcp: ${hubTools.tools.length} hub tool(s) from the hub's catalog\n`
+      : `dominevo mcp: local tools only — ${hubTools.message}\n`,
+  )
   await server.connect(new StdioServerTransport())
 }

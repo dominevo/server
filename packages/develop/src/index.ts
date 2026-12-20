@@ -207,6 +207,14 @@ export {
   VALUE_PATTERNS,
 } from './mcp/secret-heuristics.js'
 export {
+  CATALOG_PATH,
+  NO_CATALOG_REASON,
+  loadMcpCatalog,
+  runCatalogTool,
+  type CatalogCallResult,
+  type CatalogLoad,
+} from './mcp/catalog.js'
+export {
   gateQuery,
   isSecretBearing,
   type GateDecision,
