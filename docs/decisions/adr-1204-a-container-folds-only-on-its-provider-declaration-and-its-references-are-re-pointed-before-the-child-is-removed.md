@@ -20,3 +20,10 @@ The provider declares the fold (`getContainerFold`); the kernel never infers one
 ## Consequences
 
 A provider must re-declare on every register and build the folded type when `fold.appliedAt` is set. A new addon that keeps references to a device joins `REPOINT_REQUIRED` or the fold refuses. A fold is never applied by a boot or a timer, only by the operator's call.
+
+## P1 — the Matter broker folds a single-lock node
+
+- `MatterNodeDevice.getContainerFold()` declares `{ type: Lock, primaryChildKey }` only when certain: the node is online, its persisted endpoint list agrees with the live snapshot, and that list is exactly one endpoint mapping to a lock. Anything else keeps the Container (the operator's rule: the Container type stays unless the provider is certain).
+- After `appliedAt` the node is built as a Lock. The endpoint's behaviour (caps, report decode, events, presence, lock settings) was extracted from `MatterEndpointDevice` into `MatterEndpointBehavior`, mounted by the endpoint child unchanged and by the folded node. Node duties (network-link, BasicInformation, resync) stay on the node.
+- The child's per-device settings are cleared with it (D865), so `matter-broker` implements `repointDeviceReferences`: for its own endpoint child and that child's parent node it copies the settings the node does not already hold, reporting each key; a dry run writes nothing. `matter-broker` is in `REPOINT_REQUIRED`, so a fold cannot run without it.
+- The child's history is lost by design (operator decision). No automatic apply: the operator applies per lock, dry run first.

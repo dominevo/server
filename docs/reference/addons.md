@@ -64,7 +64,7 @@ this column exists to stop.
 | `local-network` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `egress-routes` `local-network` |
 | `lock-guest-access` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `device-removal-hook` `lock-guest-access` |
 | `loki-logging` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `integration-instances` `log-destination` |
-| `matter-broker` | `@dominevo/addon-matter-broker` | providers | own runner | `hub-only` | — | multiple | `addon-pages-source` `broker` `device-adoption` `device-provider` `integration-instances` |
+| `matter-broker` | `@dominevo/addon-matter-broker` | providers | own runner | `hub-only` | — | multiple | `addon-pages-source` `broker` `device-adoption` `device-provider` `device-removal-hook` `integration-instances` |
 | `media-library` | `@dominevo/addon-media-library` | system | own runner | `hub-only` | — | — | `address-role-source` `app-source` `audit-source` `media-cast` `media-library` |
 | `metrics-native` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `metrics-provider` |
 | `model-studio` | `@dominevo/addon-model-studio` | system | own runner | `any-node` | `ml` | — | `addon-pages-source` `custom-model-registry` `model-convert` `node-removal-hook` |
