@@ -1421,13 +1421,13 @@ describe('listPresets', () => {
     expect(ids(user)).not.toContain('pipeline')
   })
 
-  it('names the preset in the caller language, English when it has none', async () => {
+  it('names the preset in the caller language, English when the caller states none', async () => {
     const { provider } = world()
     const it = await provider.listPresets({ caller: CALLER, locale: 'it' })
-    const de = await provider.listPresets({ caller: CALLER, locale: 'de' })
+    const explicitEn = await provider.listPresets({ caller: CALLER, locale: 'en' })
     const en = await provider.listPresets({ caller: CALLER })
     expect(it.presets.find((p) => p.presetId === 'device-state')?.name).toBe('Stato dispositivo')
-    expect(de.presets.map((p) => p.name)).toEqual(en.presets.map((p) => p.name))
+    expect(explicitEn.presets.map((p) => p.name)).toEqual(en.presets.map((p) => p.name))
   })
 
   it('refuses a caller that is not an enabled user', async () => {

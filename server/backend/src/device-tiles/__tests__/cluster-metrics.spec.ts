@@ -6,7 +6,7 @@
  */
 import type { IScopedLogger } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { createClusterMetrics, type ClusterMetricsDeps } from '../cluster-metrics.js'
+import { createClusterMetrics } from '../cluster-metrics.js'
 
 const logger: IScopedLogger = {
   debug: () => undefined,

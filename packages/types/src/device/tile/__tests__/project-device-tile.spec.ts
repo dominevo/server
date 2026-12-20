@@ -37,8 +37,8 @@ describe('tile activity (planning#1399)', () => {
         left: [],
         right: [
           {
-            label: { key: 'k', fallback: 'Ends' },
-            value: { key: 'v', fallback: '15 min' },
+            label: { key: 'k', en: 'Ends' },
+            value: { key: 'v', en: '15 min' },
             at: END,
           },
         ],
