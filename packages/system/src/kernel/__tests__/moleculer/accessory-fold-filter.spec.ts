@@ -170,8 +170,24 @@ describe('a folded child is not spawned again', () => {
     expect(calls.spawned.filter((id) => id.startsWith(`${PARENT_STABLE}-`))).toEqual([])
   })
 
-  it('a device that declares no fold spawns every child and sends no declaration', async () => {
+  it('a provider rolled back to a build with no declaration still does not spawn the folded child', async () => {
     const calls = await run(false, () => ({ foldedChildKeys: ['ep1'] }))
+
+    expect(calls.spawned).toContain(`${PARENT_STABLE}-battery`)
+    expect(calls.spawned).not.toContain(`${PARENT_STABLE}-ep1`)
+    expect(calls.registers.every((r) => r['fold'] === undefined)).toBe(true)
+  })
+
+  it('a rolled-back provider spawns nothing when the stored keys cannot be read', async () => {
+    const calls = await run(false, () => {
+      throw new Error('hub busy')
+    })
+
+    expect(calls.spawned.filter((id) => id.startsWith(`${PARENT_STABLE}-`))).toEqual([])
+  })
+
+  it('a device that never folded spawns every child and sends no declaration', async () => {
+    const calls = await run(false, () => ({}))
 
     expect(calls.spawned).toEqual(
       expect.arrayContaining([`${PARENT_STABLE}-ep1`, `${PARENT_STABLE}-battery`]),

@@ -109,10 +109,13 @@ function failingWorld(
     deviceManager: new Proxy({} as Record<string, unknown>, {
       get(_t, method) {
         if (typeof method !== 'string') return undefined
-        const handler = vi.fn(async () => {
+        const handler = vi.fn(async (input?: unknown) => {
           calls[method] = (calls[method] ?? 0) + 1
           if (method === 'allocateDeviceId') return { id: KEEP_ID }
-          if (method === failing && fail > 0) {
+          // The parent's own `loadMeta` (the folded-keys read) is not the step under test.
+          const parentRead =
+            method === 'loadMeta' && Reflect.get(Object(input), 'deviceId') === PARENT_ID
+          if (method === failing && fail > 0 && !parentRead) {
             fail -= 1
             throw new Error('dial timed out')
           }
@@ -191,7 +194,9 @@ describe('accessory spawn retry (D347 shape)', () => {
     expect(w.calls['persistConfig'] ?? 0).toBe(0)
     expect(w.log.warn).toHaveBeenCalledWith(
       expect.stringContaining('loadMeta failed'),
-      expect.objectContaining({ tags: expect.objectContaining({ deviceId: KEEP_ID }) }),
+      expect.objectContaining({
+        tags: expect.objectContaining({ deviceId: KEEP_ID }),
+      }),
     )
     expect(w.registry.getById(KEEP_ID)).toBeNull()
   })
@@ -202,7 +207,9 @@ describe('accessory spawn retry (D347 shape)', () => {
     await until(() => gaveUp(w.log))
     expect(w.log.error).toHaveBeenCalledWith(
       'Accessory child spawn gave up after the bounded retries',
-      expect.objectContaining({ tags: expect.objectContaining({ deviceId: KEEP_ID }) }),
+      expect.objectContaining({
+        tags: expect.objectContaining({ deviceId: KEEP_ID }),
+      }),
     )
     expect(w.registry.getById(KEEP_ID)).toBeNull()
   })

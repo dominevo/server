@@ -9,6 +9,8 @@
  *  1. Read the parent and its declaration; resolve the child it absorbs.
  *  2. Dry-run the re-point of the child's references (the C1 helper). A dry run
  *     stops here and reports.
+ *     A child that has children of its own is refused first (`CHILD_HAS_CHILDREN`):
+ *     removing it would cascade to them and nothing re-points them.
  *  3. Refuse when a required owner could not answer, or a reference cannot be
  *     re-pointed and the operator did not accept it.
  *  4. Re-point for real, BEFORE the child goes: its removal hooks delete the
@@ -87,6 +89,9 @@ async function resolveChild(
   }
   return null
 }
+
+/** The refusal prefix for a child that owns children: removal would cascade to them. */
+export const CHILD_HAS_CHILDREN = 'child-has-children'
 
 /** Why an apply must not go ahead, from one re-point report. Empty means it may. */
 export function refusalsOf(
@@ -228,6 +233,20 @@ export async function applyContainerFold(
       })
     }
     return await reloadAndCheck(pctx, parent, fold, null, null)
+  }
+
+  const grandChildren = await pctx.metaStore.directChildIds(child.id)
+  if (grandChildren.length > 0) {
+    const why = `${CHILD_HAS_CHILDREN}: "${fold.primaryChildKey}" has ${grandChildren.length} child device(s) of its own, and removing it would remove them`
+    logger.warn('container fold refused', {
+      tags: { deviceId: parent.id },
+      meta: { childDeviceId: child.id, refusals: [why] },
+    })
+    return report(parent, fold, {
+      status: input.dryRun ? 'dry-run' : 'refused',
+      childDeviceId: child.id,
+      refusals: [why],
+    })
   }
 
   const accepted = input.acceptRefIds ?? []

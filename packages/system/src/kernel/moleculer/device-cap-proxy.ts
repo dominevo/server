@@ -29,6 +29,7 @@ import type {
   AddonApi,
   CapabilityDefinition,
   CommandHoldOptions,
+  ContainerFoldDeclaration,
   DeviceConstructor,
   DeviceContext,
   DeviceManagerApi,
@@ -1062,9 +1063,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
   /** The `fold` field of a register payload: present only for a device that declares one. */
   const foldDeclarationOf = (
     device: IDevice,
-  ):
-    | { readonly fold: import('@dominevo/types').ContainerFoldDeclaration }
-    | Record<string, never> => {
+  ): { readonly fold: ContainerFoldDeclaration } | Record<string, never> => {
     const declared = device.getContainerFold?.() ?? null
     return declared === null ? {} : { fold: declared }
   }
@@ -1072,15 +1071,22 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
   /**
    * The accessory keys this device's container folded into itself (planning#1204),
    * read from the hub because a provider restart must not bring the child back.
-   * Only a device that declares a fold pays the read; when the read fails the answer
-   * is `unknown` and the caller spawns nothing this round (D49): a later probe retries.
+   * The stored list decides, never the current declaration: a provider rolled back
+   * to a build that declares no fold must not bring the folded child back. A parent
+   * with no accessory spec to spawn pays no read. When the read fails the answer is
+   * `unknown` and the caller spawns nothing this round (D49): a later probe retries.
    */
-  const foldedChildFilter = async (device: IDevice): Promise<ReadonlySet<string> | 'unknown'> => {
-    if (device.getContainerFold?.() == null) return new Set()
+  const foldedChildFilter = async (
+    device: IDevice,
+    specCount: number,
+  ): Promise<ReadonlySet<string> | 'unknown'> => {
+    if (specCount === 0) return new Set()
     try {
       const raw = await callDeviceManager(api, 'loadMeta', {
         deviceId: device.id,
       })
+      // An answered "no row" holds no keys; only an unreadable answer is unknown.
+      if (raw === null || raw === undefined) return new Set()
       const meta = FoldedKeysSchema.safeParse(raw)
       if (!meta.success) throw new Error('loadMeta answered an unreadable meta')
       return new Set(meta.data.foldedChildKeys ?? [])
@@ -1758,7 +1764,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
           online: device.online,
           probedAt,
         })
-        const foldFilter = await foldedChildFilter(device)
+        const foldFilter = await foldedChildFilter(device, read.children.length)
         if (foldFilter === 'unknown') return
         const specs = read.children.filter((spec) => {
           if (!foldFilter.has(spec.stableIdSuffix)) return true

@@ -214,6 +214,40 @@ describe('applyContainerFold', () => {
     })
   })
 
+  it.each([
+    true,
+    false,
+  ])('refuses, dry run %s, when the child has children of its own', async (dryRun) => {
+    const { h, parent, child } = await fixture()
+    const grand = new FakeDevice('node-1-ep1-sub')
+    grand.parentDeviceId = child
+    h.registry.register(ADDON, asDevice(grand))
+    await h.provider.allocateDeviceId({
+      addonId: ADDON,
+      stableId: 'node-1-ep1-sub',
+    })
+    await h.provider.registerDevice({
+      addonId: ADDON,
+      stableId: 'node-1-ep1-sub',
+      id: grand.id,
+      type: 'sensor',
+      name: 'Sub',
+      parentDeviceId: child,
+      config: {},
+    })
+
+    const report = await h.provider.applyContainerFold({
+      deviceId: parent,
+      dryRun,
+    })
+
+    expect(report.status).toBe(dryRun ? 'dry-run' : 'refused')
+    expect(report.refusals.join(' ')).toContain('child-has-children')
+    expect(await metaOf(h, child)).not.toBeNull()
+    expect(await metaOf(h, grand.id)).not.toBeNull()
+    expect((await metaOf(h, parent))?.foldedChildKeys).toBeUndefined()
+  })
+
   it('refuses and keeps the child when a required owner cannot re-point', async () => {
     const owner = fakeHook('core-blocks') // no repoint method: not-implemented
     const { h, parent, child } = await fixture(owner)
