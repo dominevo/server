@@ -62,6 +62,9 @@
             "name": "device-adoption"
           },
           {
+            "name": "device-removal-hook"
+          },
+          {
             "name": "addon-pages-source"
           }
         ],

@@ -49,6 +49,8 @@ export const REPOINT_REQUIRED: ReadonlySet<string> = new Set([
   'export-google',
   'export-onvif',
   'homeassistant-export',
+  // Carries an endpoint child's per-device settings onto the node that folds into it.
+  'matter-broker',
 ])
 
 export interface ContainerFoldDeps {

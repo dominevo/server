@@ -1,0 +1,83 @@
+import type {
+  DeviceDataEntry,
+  DeviceRemovedResult,
+  DeviceRepointedReference,
+  DeviceRepointInput,
+  DeviceRepointResult,
+  IDeviceRemovalHookProvider,
+  IScopedLogger,
+} from '@dominevo/types'
+
+/** The part of a persisted device row a re-point needs. */
+export interface MatterDeviceRow {
+  readonly id: number
+  readonly parentDeviceId: number | null
+}
+
+export interface MatterRemovalHookDeps {
+  readonly addonId: string
+  readonly logger: IScopedLogger
+  /** The owner's durable device rows. REJECTS when the read fails (unknown is not "none"). */
+  readonly listRows: () => Promise<readonly MatterDeviceRow[]>
+  /** The addon's per-device store (`<addonId>:addon-devices`). */
+  readonly readStore: (deviceId: number) => Promise<Record<string, unknown>>
+  readonly writeStore: (deviceId: number, patch: Record<string, unknown>) => Promise<void>
+}
+
+/**
+ * The `device-removal-hook` of the Matter broker. It keeps no per-device DATA of its own,
+ * so removal is a no-op; what it owns is the carry-over of an endpoint child's per-device
+ * settings onto its node when the node folds into the device (planning#1204): those are
+ * cleared with the removed child (D865), so the fold moves them first.
+ */
+export function createMatterRemovalHook(deps: MatterRemovalHookDeps): IDeviceRemovalHookProvider {
+  const reference = (
+    key: string,
+    outcome: DeviceRepointedReference['outcome'],
+    detail: string,
+  ): DeviceRepointedReference => ({
+    kind: 'device-link',
+    owner: deps.addonId,
+    refId: key,
+    label: `Setting ${key}`,
+    outcome,
+    detail,
+  })
+
+  return {
+    onDeviceRemoved: async (): Promise<DeviceRemovedResult> => ({ counts: {} }),
+    listDeviceData: async (): Promise<readonly DeviceDataEntry[]> => [],
+    repointDeviceReferences: async (input: DeviceRepointInput): Promise<DeviceRepointResult> => {
+      const { fromDeviceId: from, toDeviceId: to, dryRun } = input
+      const rows = await deps.listRows()
+      const child = rows.find((r) => r.id === from)
+      const parent = rows.find((r) => r.id === to)
+      // Only an endpoint child of its own node: any other pair holds nothing of ours.
+      if (child === undefined || parent === undefined || child.parentDeviceId !== to) {
+        return { read: 'ok', error: null, references: [] }
+      }
+      const source = await deps.readStore(from)
+      const target = await deps.readStore(to)
+      const references: DeviceRepointedReference[] = []
+      const carry: Record<string, unknown> = {}
+      for (const [key, value] of Object.entries(source)) {
+        if (key in target) {
+          references.push(reference(key, 'merged', 'the node already had a value; it was kept'))
+          continue
+        }
+        carry[key] = value
+        references.push(
+          reference(key, dryRun ? 'would-repoint' : 'repointed', 'copied onto the node'),
+        )
+      }
+      if (!dryRun && Object.keys(carry).length > 0) {
+        await deps.writeStore(to, carry)
+        deps.logger.info('Matter fold: per-device settings carried onto the node', {
+          tags: { deviceId: from },
+          meta: { to, keys: Object.keys(carry) },
+        })
+      }
+      return { read: 'ok', error: null, references }
+    },
+  }
+}

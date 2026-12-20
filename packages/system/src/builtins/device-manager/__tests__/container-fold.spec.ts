@@ -264,6 +264,17 @@ describe('applyContainerFold', () => {
     expect(owner.repointCalls.every((c) => c.dryRun)).toBe(true)
   })
 
+  it('refuses and keeps the child when the matter-broker cannot re-point its settings', async () => {
+    const owner = fakeHook('matter-broker') // no repoint method: not-implemented
+    const { h, parent, child } = await fixture(owner)
+
+    const report = await h.provider.applyContainerFold({ deviceId: parent, dryRun: false })
+
+    expect(report.status).toBe('refused')
+    expect(report.refusals.join(' ')).toContain('matter-broker')
+    expect(await metaOf(h, child)).not.toBeNull()
+  })
+
   it('refuses a reference that cannot be re-pointed until the operator accepts it', async () => {
     const owner = fakeHook('core-blocks')
     owner.repoint = HAND_EDITED

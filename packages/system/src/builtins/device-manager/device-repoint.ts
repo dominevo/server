@@ -10,8 +10,10 @@
  * one (D315, D393). device-manager adds its OWN stores through the same report:
  * the cameras' linked-device lists and the parent's primary child.
  *
- * A re-point never copies per-device settings: they are cleared with the removed
- * device (D865), so the report names the scopes that will be lost.
+ * device-manager copies no per-device settings itself: they are cleared with the removed
+ * device (D865), so the report names the scopes that will be lost — unless the owner
+ * carries them through its own `repointDeviceReferences` (the Matter broker does, for
+ * a node that folds into its lock).
  */
 import {
   type DeviceRepointedReference,

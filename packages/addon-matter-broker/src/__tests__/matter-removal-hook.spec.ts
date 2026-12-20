@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest'
+import type { IScopedLogger } from '@dominevo/types'
+import { createMatterRemovalHook } from '../matter-removal-hook.js'
+
+const logger: IScopedLogger = {
+  debug: () => {},
+  info: () => {},
+  warn: () => {},
+  error: () => {},
+  child: () => logger,
+  withTags: () => logger,
+}
+
+function build(stores: Map<number, Record<string, unknown>>) {
+  const writes: Array<{ id: number; patch: Record<string, unknown> }> = []
+  const hook = createMatterRemovalHook({
+    addonId: 'matter-broker',
+    logger,
+    listRows: async () => [
+      { id: 1, parentDeviceId: null },
+      { id: 2, parentDeviceId: 1 },
+      { id: 3, parentDeviceId: null },
+    ],
+    readStore: async (id) => ({ ...(stores.get(id) ?? {}) }),
+    writeStore: async (id, patch) => {
+      writes.push({ id, patch })
+      stores.set(id, { ...(stores.get(id) ?? {}), ...patch })
+    },
+  })
+  return { hook, writes, stores }
+}
+
+describe('matter-broker removal hook re-point', () => {
+  it('copies the child settings onto its parent node and reports each', async () => {
+    const { hook, stores } = build(new Map([[2, { userNames: { 1: 'Anna' }, label: 'Front' }]]))
+    const result = await hook.repointDeviceReferences?.({
+      fromDeviceId: 2,
+      toDeviceId: 1,
+      dryRun: false,
+    })
+    expect(result?.read).toBe('ok')
+    expect(result?.references.map((r) => [r.refId, r.outcome])).toEqual([
+      ['userNames', 'repointed'],
+      ['label', 'repointed'],
+    ])
+    expect(stores.get(1)).toEqual({ userNames: { 1: 'Anna' }, label: 'Front' })
+  })
+
+  it('a dry run reports without writing', async () => {
+    const { hook, writes } = build(new Map([[2, { label: 'Front' }]]))
+    const result = await hook.repointDeviceReferences?.({
+      fromDeviceId: 2,
+      toDeviceId: 1,
+      dryRun: true,
+    })
+    expect(result?.references[0]?.outcome).toBe('would-repoint')
+    expect(writes).toEqual([])
+  })
+
+  it('keeps a value the node already has', async () => {
+    const { hook, stores } = build(
+      new Map([
+        [2, { label: 'Child' }],
+        [1, { label: 'Node' }],
+      ]),
+    )
+    const result = await hook.repointDeviceReferences?.({
+      fromDeviceId: 2,
+      toDeviceId: 1,
+      dryRun: false,
+    })
+    expect(result?.references[0]?.outcome).toBe('merged')
+    expect(stores.get(1)).toEqual({ label: 'Node' })
+  })
+
+  it('any other pair holds nothing', async () => {
+    const { hook, writes } = build(new Map([[2, { label: 'x' }]]))
+    for (const [from, to] of [
+      [2, 3],
+      [1, 2],
+      [2, 99],
+    ] as const) {
+      const result = await hook.repointDeviceReferences?.({
+        fromDeviceId: from,
+        toDeviceId: to,
+        dryRun: false,
+      })
+      expect(result).toEqual({ read: 'ok', error: null, references: [] })
+    }
+    expect(writes).toEqual([])
+  })
+})

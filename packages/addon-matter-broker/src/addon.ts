@@ -1,5 +1,8 @@
 import {
   addonPagesSourceCapability,
+  deviceRemovalHookCapability,
+  type AddonContext,
+  type IDeviceRemovalHookProvider,
   BaseDeviceProvider,
   brokerCapability,
   MeshScanTracker,
@@ -29,6 +32,7 @@ import {
 } from '@dominevo/types'
 import type { MatterAddonConfig } from './config.js'
 import { CommissionFailureCode, MatterAdoptionRefusal } from './matter-commission-progress.js'
+import { createMatterRemovalHook } from './matter-removal-hook.js'
 import { MatterBrokerRegistry } from './matter-broker-registry.js'
 import { sameConnection } from './matter-integration-manager.js'
 import { logFabricLeave, type AdoptedNodeRef } from './matter-fabric-leave-log.js'
@@ -203,6 +207,7 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
           provider: this.buildAdoptionProvider(),
         },
         { capability: addonPagesSourceCapability, provider: this.buildPagesProvider() },
+        { capability: deviceRemovalHookCapability, provider: this.buildRemovalHook() },
       ],
       customActions: matterActions,
       actionHandlers: {
@@ -632,6 +637,23 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
    * pass uses. It does not depend on that pass having run (the kernel skips an owner with zero
    * rows), and the in-process registry, empty until then, is never consulted.
    */
+  /** A carry-over that cannot reach the store must fail, never report a copy it did not make. */
+  private requireSettings(): NonNullable<AddonContext['settings']> {
+    const settings = this.ctx.settings
+    if (settings === undefined) throw new Error('matter-broker: no settings store on this context')
+    return settings
+  }
+
+  private buildRemovalHook(): IDeviceRemovalHookProvider {
+    return createMatterRemovalHook({
+      addonId: this.addonId,
+      logger: this.ctx.logger,
+      listRows: () => this.ctx.api.deviceManager.listPersistedByAddon.query({ addonId: this.addonId }),
+      readStore: (deviceId) => this.requireSettings().readDeviceStore(deviceId),
+      writeStore: (deviceId, patch) => this.requireSettings().writeDeviceStore(deviceId, patch),
+    })
+  }
+
   private readonly listPersistedRows: ListPersistedRows = () =>
     this.ctx.api.deviceManager.listPersistedByAddon.query({ addonId: this.addonId })
 
