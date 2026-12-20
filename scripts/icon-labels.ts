@@ -1,53 +1,68 @@
 /**
- * Build the localized label of every icon-catalog key (see `icon-label-data.ts`).
- * Pure: the generator calls it and the spec drives it, so a key without an
- * Italian word fails the generation instead of shipping an English fallback.
+ * Build the localized label of every icon-catalog key from the hand-written
+ * table in `icon-label-table.json` (one Italian name per key, written as a
+ * person would say it in a picker; `en` only where capitalising the key's
+ * words reads wrong). Pure: the generator calls it and the spec drives it.
+ * Generation FAILS for a key without an Italian entry and for a table entry
+ * whose key is no longer in the catalog.
  */
-import { EN_OVERRIDES, IT_OVERRIDES, IT_SAME_WORDS, IT_WORDS } from './icon-label-data.js'
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type { IconLabel } from "../packages/types/src/device/icon-catalog.generated.js";
 
-export interface IconLabel {
-  readonly en: string
-  readonly it: string
+export interface IconLabelEntry {
+  readonly it: string;
+  readonly en?: string;
 }
 
-const SAME: ReadonlySet<string> = new Set(IT_SAME_WORDS)
+export type IconLabelTable = Readonly<Record<string, IconLabelEntry>>;
+
+export const ICON_LABEL_TABLE: IconLabelTable = JSON.parse(
+  readFileSync(join(import.meta.dirname, "icon-label-table.json"), "utf8"),
+);
 
 function capitalise(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1)
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-function wordsOf(key: string): string[] {
-  return key.split('-').filter((w) => w !== '')
-}
-
-/** The label of one key; `missing` collects the words that have no Italian name. */
-export function labelOf(key: string, missing: Set<string>): IconLabel {
-  const words = wordsOf(key)
-  const en = EN_OVERRIDES[key] ?? capitalise(words.join(' '))
-  const override = IT_OVERRIDES[key]
-  if (override !== undefined) return { en, it: override }
-  const it = words.map((w) => {
-    const word = IT_WORDS[w]
-    if (word !== undefined) return word
-    if (SAME.has(w)) return w
-    missing.add(w)
-    return w
-  })
-  return { en, it: capitalise(it.join(' ')) }
-}
-
-/** Labels parallel to `keys`. Throws, naming the words, when any key lacks an Italian name. */
-export function buildIconLabels(keys: readonly string[]): IconLabel[] {
-  const missing = new Set<string>()
-  const labels = keys.map((k) => labelOf(k, missing))
-  if (missing.size > 0) {
+/** Labels parallel to `keys`. Throws, naming them, on a key without an entry or an entry without a key. */
+export function buildIconLabels(
+  keys: readonly string[],
+  table: IconLabelTable = ICON_LABEL_TABLE,
+): IconLabel[] {
+  const known = new Set(keys);
+  const missing = keys.filter(
+    (k) => table[k] === undefined || table[k].it.trim() === "",
+  );
+  const stale = Object.keys(table).filter((k) => !known.has(k));
+  if (missing.length > 0 || stale.length > 0) {
+    const parts: string[] = [];
+    if (missing.length > 0) {
+      parts.push(
+        `${missing.length} icon key(s) have no Italian name: ${missing.join(", ")}`,
+      );
+    }
+    if (stale.length > 0) {
+      parts.push(
+        `${stale.length} table entr${stale.length === 1 ? "y" : "ies"} name no catalog key: ${stale.join(", ")}`,
+      );
+    }
     throw new Error(
-      `icon labels: ${missing.size} word(s) have no Italian name — add them to scripts/icon-label-data.ts ` +
-        `(IT_WORDS, or IT_SAME_WORDS when they read the same): ${[...missing].toSorted().join(', ')}`,
-    )
+      `icon labels: ${parts.join("; ")} — fix scripts/icon-label-table.json`,
+    );
   }
-  for (const [i, label] of labels.entries()) {
-    if (label.en === '' || label.it === '') throw new Error(`icon labels: empty label for ${keys[i]}`)
-  }
-  return labels
+  return keys.map((key) => {
+    const entry = table[key];
+    return {
+      en:
+        entry?.en ??
+        capitalise(
+          key
+            .split("-")
+            .filter((w) => w !== "")
+            .join(" "),
+        ),
+      it: entry?.it ?? "",
+    };
+  });
 }
