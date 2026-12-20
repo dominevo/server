@@ -22,23 +22,19 @@
  *
  * Usage: npx tsx scripts/check-icon-catalog.ts
  */
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join, relative } from "node:path";
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { join, relative } from 'node:path'
 import {
   ICON_ALIASES,
   ICON_CATALOG_SOURCE,
   ICON_KEYS,
   ICON_LABELS,
   type IconLabel,
-} from "../packages/types/src/device/icon-catalog.generated.js";
-import { readWebIcons, toPascal } from "./generate-icon-catalog.js";
-import {
-  buildIconLabels,
-  ICON_LABEL_TABLE,
-  type IconLabelTable,
-} from "./icon-labels.js";
+} from '../packages/types/src/device/icon-catalog.generated.js'
+import { readWebIcons, toPascal } from './generate-icon-catalog.js'
+import { buildIconLabels, ICON_LABEL_TABLE, type IconLabelTable } from './icon-labels.js'
 
-const ROOT = join(import.meta.dirname, "..");
+const ROOT = join(import.meta.dirname, '..')
 
 /**
  * Problems of `labels` against `keys` and the hand-written table: a length
@@ -51,93 +47,85 @@ export function labelProblems(
   table: IconLabelTable = ICON_LABEL_TABLE,
 ): string[] {
   if (labels.length !== keys.length) {
-    return [
-      `ICON_LABELS has ${labels.length} entries, ICON_KEYS has ${keys.length}`,
-    ];
+    return [`ICON_LABELS has ${labels.length} entries, ICON_KEYS has ${keys.length}`]
   }
-  let expected: IconLabel[];
+  let expected: IconLabel[]
   try {
-    expected = buildIconLabels(keys, table);
+    expected = buildIconLabels(keys, table)
   } catch (e) {
-    return [e instanceof Error ? e.message : String(e)];
+    return [e instanceof Error ? e.message : String(e)]
   }
   const bad = keys.filter((_, i) => {
-    const want = expected[i];
-    const got = labels[i];
-    return want?.en !== got?.en || want?.it !== got?.it;
-  });
+    const want = expected[i]
+    const got = labels[i]
+    return want?.en !== got?.en || want?.it !== got?.it
+  })
   return bad.length === 0
     ? []
     : [
-        `ICON_LABELS differs from the label table at: ${bad.slice(0, 12).join(", ")}${bad.length > 12 ? ", …" : ""}`,
-      ];
+        `ICON_LABELS differs from the label table at: ${bad.slice(0, 12).join(', ')}${bad.length > 12 ? ', …' : ''}`,
+      ]
 }
 
 /** The files that ARE the catalog; they may declare the key list. */
 const CATALOG_FILES: ReadonlySet<string> = new Set([
-  "packages/types/src/device/icon-catalog.generated.ts",
-  "packages/types/src/device/icon-catalog.ts",
-]);
+  'packages/types/src/device/icon-catalog.generated.ts',
+  'packages/types/src/device/icon-catalog.ts',
+])
 
 const SKIP_DIRS: ReadonlySet<string> = new Set([
-  "node_modules",
-  "dist",
-  "assets",
-  "coverage",
-  ".nx",
-  "generated",
-]);
+  'node_modules',
+  'dist',
+  'assets',
+  'coverage',
+  '.nx',
+  'generated',
+])
 
 /** `FOO_ICON_IDS = …`, `ICON_KEYS = …`, `*_ICON_VOCABULARY = …` — a list of icon names. */
 const VOCABULARY_DECLARATION =
-  /\b(?:const|let|var)\s+(?:[A-Z0-9_]*_)?ICON_(?:IDS|KEYS|NAMES|VOCABULARY|REGISTRY)\b/;
+  /\b(?:const|let|var)\s+(?:[A-Z0-9_]*_)?ICON_(?:IDS|KEYS|NAMES|VOCABULARY|REGISTRY)\b/
 /** `type FooIconId = 'a' | 'b'` — a union of icon-name literals. */
-const VOCABULARY_UNION = /\btype\s+\w*Icon\w*\s*=\s*\|?\s*'[a-z0-9-]+'\s*\|/;
+const VOCABULARY_UNION = /\btype\s+\w*Icon\w*\s*=\s*\|?\s*'[a-z0-9-]+'\s*\|/
 
 export interface SecondVocabulary {
-  readonly file: string;
-  readonly line: number;
-  readonly text: string;
+  readonly file: string
+  readonly line: number
+  readonly text: string
 }
 
 /** Pure: the lines of `source` that declare an icon vocabulary. */
-export function findVocabularyDeclarations(
-  file: string,
-  source: string,
-): SecondVocabulary[] {
-  if (CATALOG_FILES.has(file)) return [];
-  const found: SecondVocabulary[] = [];
-  source.split("\n").forEach((text, index) => {
-    const trimmed = text.trim();
-    if (trimmed.startsWith("//") || trimmed.startsWith("*")) return;
+export function findVocabularyDeclarations(file: string, source: string): SecondVocabulary[] {
+  if (CATALOG_FILES.has(file)) return []
+  const found: SecondVocabulary[] = []
+  source.split('\n').forEach((text, index) => {
+    const trimmed = text.trim()
+    if (trimmed.startsWith('//') || trimmed.startsWith('*')) return
     if (VOCABULARY_DECLARATION.test(text) || VOCABULARY_UNION.test(text)) {
-      found.push({ file, line: index + 1, text: trimmed });
+      found.push({ file, line: index + 1, text: trimmed })
     }
-  });
-  return found;
+  })
+  return found
 }
 
 function* sourceFiles(dir: string): Generator<string> {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (SKIP_DIRS.has(entry.name)) continue;
-      yield* sourceFiles(join(dir, entry.name));
-    } else if (
-      /\.(ts|tsx)$/.test(entry.name) &&
-      !entry.name.endsWith(".d.ts")
-    ) {
-      yield join(dir, entry.name);
+      if (SKIP_DIRS.has(entry.name)) continue
+      yield* sourceFiles(join(dir, entry.name))
+    } else if (/\.(ts|tsx)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
+      yield join(dir, entry.name)
     }
   }
 }
 
 function secondVocabularies(): SecondVocabulary[] {
-  const out: SecondVocabulary[] = [];
-  for (const abs of sourceFiles(join(ROOT, "packages"))) {
-    const file = relative(ROOT, abs);
-    out.push(...findVocabularyDeclarations(file, readFileSync(abs, "utf8")));
+  const out: SecondVocabulary[] = []
+  for (const abs of sourceFiles(join(ROOT, 'packages'))) {
+    const file = relative(ROOT, abs)
+    out.push(...findVocabularyDeclarations(file, readFileSync(abs, 'utf8')))
   }
-  return out;
+  return out
 }
 
 /** Pure: why the committed catalog cannot be drawn by a package at `version`. */
@@ -146,114 +134,108 @@ export function undrawableKeys(
   aliases: Readonly<Record<string, string>>,
   accepted: (id: string) => boolean,
 ): string[] {
-  const problems: string[] = [];
-  for (const key of keys) if (!accepted(key)) problems.push(key);
-  for (const alias of Object.keys(aliases))
-    if (!accepted(alias)) problems.push(`alias ${alias}`);
-  return problems;
+  const problems: string[] = []
+  for (const key of keys) if (!accepted(key)) problems.push(key)
+  for (const alias of Object.keys(aliases)) if (!accepted(alias)) problems.push(`alias ${alias}`)
+  return problems
 }
 
 /** An id the viewer's lucide-react-native draws: a module, or a barrel export of its PascalCase name. */
 function readViewerAccepted(viewerDir: string): (id: string) => boolean {
   const modules = new Set(
-    readdirSync(join(viewerDir, "dist/esm/icons"))
-      .filter((f) => f.endsWith(".mjs") && f !== "index.mjs")
-      .map((f) => f.slice(0, -".mjs".length)),
-  );
-  const barrel = readFileSync(
-    join(viewerDir, "dist/esm/lucide-react-native.mjs"),
-    "utf8",
-  );
+    readdirSync(join(viewerDir, 'dist/esm/icons'))
+      .filter((f) => f.endsWith('.mjs') && f !== 'index.mjs')
+      .map((f) => f.slice(0, -'.mjs'.length)),
+  )
+  const barrel = readFileSync(join(viewerDir, 'dist/esm/lucide-react-native.mjs'), 'utf8')
   return (id) =>
     modules.has(id) ||
     barrel.includes(`default as ${toPascal(id)},`) ||
-    barrel.includes(`default as ${toPascal(id)} }`);
+    barrel.includes(`default as ${toPascal(id)} }`)
 }
 
 function installedVersion(dir: string): string | undefined {
-  const file = join(dir, "package.json");
-  if (!existsSync(file)) return undefined;
-  const parsed: { version: string } = JSON.parse(readFileSync(file, "utf8"));
-  return parsed.version;
+  const file = join(dir, 'package.json')
+  if (!existsSync(file)) return undefined
+  const parsed: { version: string } = JSON.parse(readFileSync(file, 'utf8'))
+  return parsed.version
 }
 
 function main(): void {
-  const failures: string[] = [];
+  const failures: string[] = []
   const regenerate =
-    "Regenerate it locally with `npm run icons:catalog` (needs the viewer installed) and commit it.";
+    'Regenerate it locally with `npm run icons:catalog` (needs the viewer installed) and commit it.'
 
   // 1a. lucide-react (the admin surface) — always installed.
-  const webDir = join(ROOT, "node_modules/lucide-react");
-  const webVersion = installedVersion(webDir);
+  const webDir = join(ROOT, 'node_modules/lucide-react')
+  const webVersion = installedVersion(webDir)
   if (webVersion === undefined) {
-    failures.push("node_modules/lucide-react is missing — run npm ci.");
+    failures.push('node_modules/lucide-react is missing — run npm ci.')
   } else {
     if (webVersion !== ICON_CATALOG_SOURCE.lucideReact) {
       failures.push(
         `icon-catalog.generated.ts was generated against lucide-react ${ICON_CATALOG_SOURCE.lucideReact}, ` +
           `${webVersion} is installed. ${regenerate}`,
-      );
+      )
     }
-    const web = readWebIcons(webDir);
-    const accepted = (id: string): boolean =>
-      web.canonical.has(id) || web.aliases.has(id);
-    const bad = undrawableKeys(ICON_KEYS, ICON_ALIASES, accepted);
+    const web = readWebIcons(webDir)
+    const accepted = (id: string): boolean => web.canonical.has(id) || web.aliases.has(id)
+    const bad = undrawableKeys(ICON_KEYS, ICON_ALIASES, accepted)
     if (bad.length > 0) {
       failures.push(
-        `${bad.length} catalog entr${bad.length === 1 ? "y" : "ies"} lucide-react ${webVersion} cannot draw: ` +
-          `${bad.slice(0, 12).join(", ")}${bad.length > 12 ? ", …" : ""}. ${regenerate}`,
-      );
+        `${bad.length} catalog entr${bad.length === 1 ? 'y' : 'ies'} lucide-react ${webVersion} cannot draw: ` +
+          `${bad.slice(0, 12).join(', ')}${bad.length > 12 ? ', …' : ''}. ${regenerate}`,
+      )
     }
   }
 
   // 1b. lucide-react-native (the viewer surface) — only when the submodule is installed.
-  const viewerRoot =
-    process.env["DOMINEVO_VIEWER_ROOT"] ?? join(ROOT, "viewer");
-  const viewerDir = join(viewerRoot, "node_modules/lucide-react-native");
-  const viewerVersion = installedVersion(viewerDir);
+  const viewerRoot = process.env['DOMINEVO_VIEWER_ROOT'] ?? join(ROOT, 'viewer')
+  const viewerDir = join(viewerRoot, 'node_modules/lucide-react-native')
+  const viewerVersion = installedVersion(viewerDir)
   if (viewerVersion === undefined) {
     process.stdout.write(
-      "check-icon-catalog: SKIPPED the viewer half — viewer/node_modules/lucide-react-native is not on disk " +
-        "(the submodule is absent in CI). The web half ran.\n",
-    );
+      'check-icon-catalog: SKIPPED the viewer half — viewer/node_modules/lucide-react-native is not on disk ' +
+        '(the submodule is absent in CI). The web half ran.\n',
+    )
   } else {
     if (viewerVersion !== ICON_CATALOG_SOURCE.lucideReactNative) {
       failures.push(
         `icon-catalog.generated.ts was generated against lucide-react-native ${ICON_CATALOG_SOURCE.lucideReactNative}, ` +
           `${viewerVersion} is installed. ${regenerate}`,
-      );
+      )
     }
-    const viewer = readViewerAccepted(viewerDir);
-    const bad = undrawableKeys(ICON_KEYS, ICON_ALIASES, viewer);
+    const viewer = readViewerAccepted(viewerDir)
+    const bad = undrawableKeys(ICON_KEYS, ICON_ALIASES, viewer)
     if (bad.length > 0) {
       failures.push(
-        `${bad.length} catalog entr${bad.length === 1 ? "y" : "ies"} lucide-react-native ${viewerVersion} cannot draw: ` +
-          `${bad.slice(0, 12).join(", ")}${bad.length > 12 ? ", …" : ""}. ${regenerate}`,
-      );
+        `${bad.length} catalog entr${bad.length === 1 ? 'y' : 'ies'} lucide-react-native ${viewerVersion} cannot draw: ` +
+          `${bad.slice(0, 12).join(', ')}${bad.length > 12 ? ', …' : ''}. ${regenerate}`,
+      )
     }
   }
 
   // 1c. Labels parallel to the keys, in the same order, matching the hand-written table.
   for (const problem of labelProblems(ICON_KEYS, ICON_LABELS)) {
-    failures.push(`${problem}. ${regenerate}`);
+    failures.push(`${problem}. ${regenerate}`)
   }
 
   // 2. No second vocabulary.
   for (const v of secondVocabularies()) {
     failures.push(
       `${v.file}:${v.line} declares a second icon vocabulary (\`${v.text}\`). The only list of icons is ` +
-        "ICON_KEYS in packages/types/src/device/icon-catalog.ts (D854); type a glyph table `Partial<Record<IconKey, …>>` instead.",
-    );
+        'ICON_KEYS in packages/types/src/device/icon-catalog.ts (D854); type a glyph table `Partial<Record<IconKey, …>>` instead.',
+    )
   }
 
   if (failures.length > 0) {
-    process.stderr.write(`check-icon-catalog: ${failures.length} problem(s)\n`);
-    for (const f of failures) process.stderr.write(`  - ${f}\n`);
-    process.exit(1);
+    process.stderr.write(`check-icon-catalog: ${failures.length} problem(s)\n`)
+    for (const f of failures) process.stderr.write(`  - ${f}\n`)
+    process.exit(1)
   }
   process.stdout.write(
     `check-icon-catalog: OK (${ICON_KEYS.length} keys, lucide-react ${webVersion})\n`,
-  );
+  )
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (import.meta.url === `file://${process.argv[1]}`) main()
