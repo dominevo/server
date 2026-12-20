@@ -239,9 +239,12 @@ export function scaffoldAddon(options: ScaffoldAddonOptions): ScaffoldAddonResul
     cssNote: page ? ' + dist/page.utilities.css' : '',
     hostApi: String(NATIVE_APP_HOST_API),
     appImports: native
-      ? "import { join } from 'node:path'\nimport { readPluginVersion } from './rn-app/plugin-version.js'\n"
+      ? "import { fileURLToPath } from 'node:url'\n"
       : '',
-    appCall: native ? "buildApp(readPluginVersion(join(__dirname, '..')))" : 'buildApp()',
+    appImport: native ? 'declareApps' : 'buildApp',
+    appCall: native
+      ? "declareApps(fileURLToPath(new URL('..', import.meta.url)), (message) =>\n        this.ctx.logger.warn(message),\n      )"
+      : '[buildApp()]',
   }
 
   const plan = integrationPlan(kind, fileName)

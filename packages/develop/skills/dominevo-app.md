@@ -28,6 +28,10 @@ dominevo develop scaffold addon my-app --kind app-page             # the page al
 dominevo develop find-example native-app
 ```
 
+Worked example: `packages/example-native-app` in `dominevo/addon-examples`
+(`dominevo develop find-example native-app`). The whole mechanism, step by step, is
+`docs/architecture/native-apps.md` in the server repository.
+
 Rules of thumb: a page is the right form when the audience is the operator at a
 desk and the UI is tables and forms from `@dominevo/ui-library`; a native app
 when the person is on a phone, wants the viewer's navigation, gestures and

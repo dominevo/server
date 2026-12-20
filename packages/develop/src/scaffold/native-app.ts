@@ -15,15 +15,14 @@ export const NATIVE_APP_ADDON_TS = `/**
  * addon's own React Native plugin (\`src/rn-app/\`), built into \`dist/rn-app/\` and
  * downloaded by the viewer from \`/api/addon-assets/<%= fileName %>/\`.
  */
-import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import {
   BaseAddon,
   appSourceCapability,
   type IAppSourceProvider,
   type ProviderRegistration,
 } from '@dominevo/types'
-import { buildApp } from './app-source.js'
-import { readPluginVersion } from './rn-app/plugin-version.js'
+import { declareApps } from './app-source.js'
 
 export class <%= className %>Addon extends BaseAddon<Record<string, never>> {
   constructor() {
@@ -32,9 +31,13 @@ export class <%= className %>Addon extends BaseAddon<Record<string, never>> {
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
     const apps: IAppSourceProvider = {
-      // dist/<%= fileName %>.addon.js: the package root is one level up. Asked on every
-      // listing, so a rebuild + deploy reaches the viewer without a restart of this code.
-      listApps: async () => buildApp(readPluginVersion(join(__dirname, '..'))),
+      // dist/<%= fileName %>.addon.js: the package root is one level up (the package is an
+      // ES module, so no __dirname). Asked on every listing, so a rebuild + deploy reaches
+      // the viewer without a restart of this code.
+      listApps: async () =>
+        declareApps(fileURLToPath(new URL('..', import.meta.url)), (message) =>
+          this.ctx.logger.warn(message),
+        ),
     }
     this.ctx.logger.info('<%= displayNameTs %> addon initialized')
     return [{ capability: appSourceCapability, provider: apps }]
@@ -50,11 +53,27 @@ export const NATIVE_APP_SOURCE_TS = `/**
  * cache key (\`readPluginVersion\`); \`null\` (bundles not built) declares no app.
  */
 import type { AppDeclaration } from '@dominevo/types'
-import { PLUGIN_NATIVE_ASSET, PLUGIN_WEB_ASSET } from './rn-app/plugin-version.js'
+import {
+  PLUGIN_NATIVE_ASSET,
+  PLUGIN_WEB_ASSET,
+  readPluginVersion,
+} from './rn-app/plugin-version.js'
 
 export const APP_ID = '<%= fileName %>'
 /** The host API the bundle is built against: the \`hostApi\` export of \`rn-app/index.tsx\`. */
 export const PLUGIN_HOST_API = <%= hostApi %>
+
+/** The apps of the package at \`packageDir\`; says why when the bundle is missing. */
+export function declareApps(
+  packageDir: string,
+  warn: (message: string) => void,
+): readonly AppDeclaration[] {
+  const version = readPluginVersion(packageDir)
+  if (version === null) {
+    warn('<%= displayNameTs %>: the app bundle is not built (dist/rn-app), so no app is declared; run the build and deploy')
+  }
+  return buildApp(version)
+}
 
 export function buildApp(version: string | null): readonly AppDeclaration[] {
   if (version === null) return []
@@ -87,11 +106,27 @@ export const APP_PAGE_NATIVE_SOURCE_TS = `/**
  * The page stays reachable at \`/addon/<%= fileName %>\` either way (\`pages[]\`).
  */
 import type { AppDeclaration } from '@dominevo/types'
-import { PLUGIN_NATIVE_ASSET, PLUGIN_WEB_ASSET } from './rn-app/plugin-version.js'
+import {
+  PLUGIN_NATIVE_ASSET,
+  PLUGIN_WEB_ASSET,
+  readPluginVersion,
+} from './rn-app/plugin-version.js'
 
 export const APP_ID = '<%= fileName %>'
 /** The host API the bundle is built against: the \`hostApi\` export of \`rn-app/index.tsx\`. */
 export const PLUGIN_HOST_API = <%= hostApi %>
+
+/** The apps of the package at \`packageDir\`; says why the page stands in when the bundle is missing. */
+export function declareApps(
+  packageDir: string,
+  warn: (message: string) => void,
+): readonly AppDeclaration[] {
+  const version = readPluginVersion(packageDir)
+  if (version === null) {
+    warn('<%= displayNameTs %>: the app bundle is not built (dist/rn-app), so the page is the app; run the build and deploy')
+  }
+  return [buildApp(version)]
+}
 
 export function buildApp(version: string | null): AppDeclaration {
   return {

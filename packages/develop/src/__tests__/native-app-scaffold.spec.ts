@@ -1,7 +1,10 @@
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { build } from 'esbuild'
 import { afterEach, describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { buildRnPlugin, RN_PLUGIN_HOST_MODULES } from '../rn-plugin/build.js'
 import { scaffoldAddon } from '../scaffold/addon.js'
 
@@ -36,20 +39,72 @@ function read(dir: string, relative: string): string {
   return fs.readFileSync(path.join(dir, relative), 'utf8')
 }
 
-interface PackageShape {
-  readonly dominevo: {
-    readonly addons: readonly {
-      readonly capabilities: readonly { readonly name: string }[]
-      readonly pages?: readonly unknown[]
-    }[]
-  }
-  readonly files: readonly string[]
-  readonly scripts: Readonly<Record<string, string>>
-  readonly devDependencies: Readonly<Record<string, string>>
+const PackageSchema = z.object({
+  dominevo: z.object({
+    addons: z.array(
+      z.object({
+        capabilities: z.array(z.object({ name: z.string() })),
+        pages: z.array(z.unknown()).optional(),
+      }),
+    ),
+  }),
+  files: z.array(z.string()),
+  scripts: z.record(z.string(), z.string()),
+  devDependencies: z.record(z.string(), z.string()),
+})
+
+function pkgOf(dir: string): z.infer<typeof PackageSchema> {
+  return PackageSchema.parse(JSON.parse(read(dir, 'package.json')))
 }
 
-function pkgOf(dir: string): PackageShape {
-  return JSON.parse(read(dir, 'package.json')) as PackageShape
+/** Stands in for `@dominevo/types` at run time: just what a generated addon touches. */
+const TYPES_STUB = `
+export class BaseAddon { constructor(config) { this.config = config } }
+export const appSourceCapability = { name: 'app-source' }
+export const addonPagesSourceCapability = { name: 'addon-pages-source' }
+`
+
+interface AppsProvider {
+  readonly listApps: () => Promise<readonly { readonly id: string; readonly entry: { readonly kind: string } }[]>
+}
+
+/**
+ * Bundle the GENERATED addon as an ES module at `<pkg>/dist/`, as the hub loads it, run its
+ * `onInitialize` and hand back the `app-source` provider and the warn lines it logged.
+ */
+async function loadAddon(
+  packageDir: string,
+  name: string,
+): Promise<{ provider: AppsProvider; warns: string[] }> {
+  const stub = path.join(tmp('dominevo-stub-'), 'types.mjs')
+  fs.writeFileSync(stub, TYPES_STUB)
+  const outfile = path.join(packageDir, 'dist', `${name}.addon.mjs`)
+  await build({
+    entryPoints: [path.join(packageDir, 'src', `${name}.addon.ts`)],
+    outfile,
+    bundle: true,
+    format: 'esm',
+    platform: 'node',
+    alias: { '@dominevo/types': stub },
+    logLevel: 'silent',
+  })
+  const mod: { default: new () => { ctx: unknown; onInitialize: () => Promise<readonly { capability: { name: string }; provider: unknown }[]> } } =
+    await import(/* @vite-ignore */ pathToFileURL(outfile).href)
+  const addon = new mod.default()
+  const warns: string[] = []
+  addon.ctx = { logger: { info: () => undefined, warn: (m: string) => warns.push(m) } }
+  const registrations = await addon.onInitialize()
+  const entry = registrations.find((r) => r.capability.name === 'app-source')
+  if (entry === undefined) throw new Error('no app-source registration')
+  return { provider: z.custom<AppsProvider>((v) => typeof v === 'object' && v !== null && 'listApps' in v).parse(entry.provider), warns }
+}
+
+function fakeBundles(packageDir: string): void {
+  fs.writeFileSync(path.join(packageDir, 'package.json'), JSON.stringify({ version: '1.2.3' }))
+  fs.mkdirSync(path.join(packageDir, 'dist', 'rn-app'), { recursive: true })
+  for (const f of ['index.native.js', 'index.web.js']) {
+    fs.writeFileSync(path.join(packageDir, 'dist', 'rn-app', f), 'x')
+  }
 }
 
 interface Evaluated {
@@ -101,7 +156,7 @@ describe('scaffold_addon kind native-app', () => {
       ]),
     )
     expect(read(packageDir, 'src/app-source.ts')).toContain("kind: 'rn-plugin'")
-    expect(read(packageDir, 'src/probe-app.addon.ts')).toContain('readPluginVersion')
+    expect(read(packageDir, 'src/probe-app.addon.ts')).toContain('import.meta.url')
     expect(read(packageDir, 'src/rn-app/index.tsx')).toContain('export const hostApi = 4')
   })
 
@@ -162,7 +217,7 @@ describe('scaffold_addon kind app-page with native', () => {
     const source = read(packageDir, 'src/app-source.ts')
     expect(source).toContain("kind: 'rn-plugin'")
     expect(source).toContain("kind: 'addon-page'")
-    expect(read(packageDir, 'src/probe-both.addon.ts')).toContain('readPluginVersion')
+    expect(read(packageDir, 'src/probe-both.addon.ts')).toContain('import.meta.url')
     expect(read(packageDir, 'tsconfig.json')).toContain('viewer-kit')
   })
 
@@ -186,5 +241,63 @@ describe('scaffold_addon kind app-page with native', () => {
         native: true,
       }),
     ).toThrow(/native/)
+  })
+})
+
+describe('the generated addon, evaluated as the hub loads it (an ES module)', () => {
+  it('native-app: no bundle declares no app and warns; a built bundle is the rn-plugin entry', async () => {
+    const { packageDir } = scaffoldAddon({
+      workspaceRoot: makeWorkspace(),
+      name: 'probe-app',
+      kind: 'native-app',
+    })
+    const unbuilt = await loadAddon(packageDir, 'probe-app')
+    expect(await unbuilt.provider.listApps()).toEqual([])
+    expect(unbuilt.warns).toHaveLength(1)
+    expect(unbuilt.warns[0]).toMatch(/not built/)
+
+    fakeBundles(packageDir)
+    const built = await loadAddon(packageDir, 'probe-app')
+    const apps = await built.provider.listApps()
+    expect(apps.map((a) => a.entry.kind)).toEqual(['rn-plugin'])
+    expect(built.warns).toEqual([])
+  })
+
+  it('app-page --native: no bundle falls back to the page and warns', async () => {
+    const { packageDir } = scaffoldAddon({
+      workspaceRoot: makeWorkspace(),
+      name: 'probe-both',
+      kind: 'app-page',
+      native: true,
+    })
+    const unbuilt = await loadAddon(packageDir, 'probe-both')
+    expect((await unbuilt.provider.listApps()).map((a) => a.entry.kind)).toEqual(['addon-page'])
+    expect(unbuilt.warns).toHaveLength(1)
+    fakeBundles(packageDir)
+    const built = await loadAddon(packageDir, 'probe-both')
+    expect((await built.provider.listApps()).map((a) => a.entry.kind)).toEqual(['rn-plugin'])
+  })
+
+  it('readPluginVersion is null without bundles and <version>+<hash> when built', async () => {
+    const { packageDir } = scaffoldAddon({
+      workspaceRoot: makeWorkspace(),
+      name: 'probe-app',
+      kind: 'native-app',
+    })
+    const out = path.join(tmp('dominevo-pv-'), 'pv.mjs')
+    await build({
+      entryPoints: [path.join(packageDir, 'src/rn-app/plugin-version.ts')],
+      outfile: out,
+      bundle: true,
+      format: 'esm',
+      platform: 'node',
+      logLevel: 'silent',
+    })
+    const mod: { readPluginVersion: (dir: string) => string | null } = await import(
+      /* @vite-ignore */ pathToFileURL(out).href
+    )
+    expect(mod.readPluginVersion(packageDir)).toBeNull()
+    fakeBundles(packageDir)
+    expect(mod.readPluginVersion(packageDir)).toMatch(/^1\.2\.3\+[0-9a-f]{12}$/)
   })
 })
