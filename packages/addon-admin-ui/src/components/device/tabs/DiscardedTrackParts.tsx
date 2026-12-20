@@ -46,13 +46,13 @@ export function DiscardBadge({ discard }: { readonly discard: DiscardInfo }) {
 /** What the gate measured, or that it measured nothing (absent is not zero). */
 export function DiscardScoreLine({ discard }: { readonly discard: DiscardInfo }) {
   const { t } = useTranslation()
-  const measured = discard.bestScore !== undefined && discard.appliedMinConfidence !== undefined
+  const { bestScore, appliedMinConfidence } = discard
   return (
     <p className="text-caption text-foreground-subtle">
-      {measured
+      {bestScore !== undefined && appliedMinConfidence !== undefined
         ? t('device.tracksTab.discarded.score', {
-            score: (discard.bestScore ?? 0).toFixed(2),
-            bar: (discard.appliedMinConfidence ?? 0).toFixed(2),
+            score: bestScore.toFixed(2),
+            bar: appliedMinConfidence.toFixed(2),
           })
         : t('device.tracksTab.discarded.scoreUnmeasured', 'No score was measured')}
     </p>

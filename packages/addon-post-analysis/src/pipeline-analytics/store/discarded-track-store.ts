@@ -186,7 +186,12 @@ export class DiscardedTrackStore {
     return out
   }
 
-  /** Labels per camera, for the retrain census. Walks every camera that holds a record. */
+  /**
+   * Labels per camera, for the retrain census. Walks EVERY record of every camera that holds one
+   * (O(all discards)), so it is for the census and report, never a per-frame or per-render read.
+   * A collapsed record counts once, whatever its `collapsedCount`: the census counts records the
+   * operator can label, not the repeats folded into them.
+   */
   async labelCensus(): Promise<readonly DiscardLabelCensusRow[]> {
     const rows: DiscardLabelCensusRow[] = []
     for (const deviceId of (await this.countByDevice()).keys()) {

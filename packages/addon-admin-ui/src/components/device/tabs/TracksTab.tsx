@@ -6,6 +6,7 @@ import {
   formatLocaleDateTime,
   formatLocaleFixed,
   formatNumeric,
+  Skeleton,
   Switch,
   useDeviceProxy,
   useSystem,
@@ -334,7 +335,11 @@ export function TracksTab({
     retry: false,
   })
 
-  const { data: historicalTracks, isError: historicalErr } = useQuery({
+  const {
+    data: historicalTracks,
+    isError: historicalErr,
+    isPending: historicalPending,
+  } = useQuery({
     queryKey: ['device', deviceId, 'pipelineAnalytics.listTracks', 20],
     queryFn: () => dev?.pipelineAnalytics?.listTracks({ limit: HISTORICAL_LIMIT }) ?? [],
     enabled: !!dev && !!deviceId,
@@ -342,7 +347,11 @@ export function TracksTab({
   })
 
   // Filter off still lists the discards that notified; on lists every kept one.
-  const { data: discardedTracks, isError: discardedErr } = useQuery({
+  const {
+    data: discardedTracks,
+    isError: discardedErr,
+    isPending: discardedPending,
+  } = useQuery({
     queryKey: ['device', deviceId, 'pipelineAnalytics.listDiscardedTracks', showUnconfirmed],
     queryFn: () =>
       dev?.pipelineAnalytics?.listDiscardedTracks(discardedQuery(showUnconfirmed)) ?? [],
@@ -350,12 +359,14 @@ export function TracksTab({
     retry: false,
   })
 
+  // Not yet answered is not empty (D315): the list says "no tracks" only once both reads answered.
+  const listPending = historicalPending || discardedPending
   const rows = mergeHistoricalRows(historicalTracks ?? [], discardedTracks ?? [])
 
   return (
     <div className="space-y-4">
       {/* Hint — tuning knobs moved to device settings aggregator */}
-      <div className="rounded border border-border/60 bg-surface-hover px-3 py-2 text-caption text-foreground-subtle">
+      <div className="rounded border border-border/60 bg-surface-muted px-3 py-2 text-caption text-foreground-subtle">
         <Trans
           i18nKey="device.tracksTab.trackingHint"
           components={{
@@ -422,10 +433,15 @@ export function TracksTab({
               onCheckedChange={setShowUnconfirmed}
               label={t('device.tracksTab.discarded.toggle', 'Show unconfirmed')}
             />
-            {!historicalErr && rows.length > 0 && (
-              <span className="text-caption text-foreground-subtle">
-                {t('device.tracksTab.trackCount', { count: rows.length })}
-              </span>
+            {listPending && !historicalErr ? (
+              <Skeleton className="h-4 w-12" />
+            ) : (
+              !historicalErr &&
+              rows.length > 0 && (
+                <span className="text-caption text-foreground-subtle">
+                  {t('device.tracksTab.trackCount', { count: rows.length })}
+                </span>
+              )
             )}
           </div>
         </div>
@@ -446,7 +462,12 @@ export function TracksTab({
               'pipelineAnalytics.listTracks',
             )}
           />
-        ) : rows.length === 0 ? (
+        ) : listPending ? (
+          <div className="space-y-2 px-4 py-3" aria-busy="true">
+            <Skeleton className="h-6 w-full" />
+            <Skeleton className="h-6 w-full" />
+          </div>
+        ) : rows.length === 0 && discardedErr ? null : rows.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-foreground-subtle">
             <MapPin className="h-8 w-8 mb-3 opacity-30" />
             <p className="text-sm">
