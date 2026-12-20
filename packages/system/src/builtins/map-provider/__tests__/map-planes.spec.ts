@@ -153,6 +153,15 @@ describe('picture route and the cap', () => {
     expect(other.body.toString()).toBe(anon.body.toString())
   })
 
+  it('a wrong-person request does not burn the ticket: its owner still reads the picture', async () => {
+    const r = await rig()
+    const out = await r.provider.renderStaticMap({ ...REQUEST, caller: { userId: 'u1', isAdmin: false } })
+    if (out.state !== 'ok') throw new Error('expected ok')
+    const ticket = out.path.split('/').pop() ?? ''
+    expect((await call(r.handler, `/${ticket}`, asUser('u2'))).status).toBe(404)
+    expect((await call(r.handler, `/${ticket}`, asUser('u1'))).status).toBe(200)
+  })
+
   it('renders a picture once for equal requests', async () => {
     const r = await rig()
     await r.provider.renderStaticMap({ ...REQUEST, caller: SYSTEM })

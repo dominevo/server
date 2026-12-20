@@ -113,9 +113,12 @@ export function createStaticPlaneHandler(deps: StaticPlaneDeps): DataPlaneHandle
       if (ticketId === undefined || parts.length !== 1) return refuse('bad-path')
       const caller = userOf(req)
       if (caller === null) return refuse('no-caller')
+      // The owner is checked BEFORE the ticket is spent: a wrong-person request must not burn it.
+      const seen = deps.tickets.peek(ticketId)
+      if (seen === null) return refuse('unknown-or-spent')
+      if (seen.userId !== null && seen.userId !== caller) return refuse('not-yours')
       const ticket = deps.tickets.take(ticketId)
       if (ticket === null) return refuse('unknown-or-spent')
-      if (ticket.userId !== null && ticket.userId !== caller) return refuse('not-yours')
       const picture = await deps.pictures.get(ticket.pictureKey)
       if (picture === null) return refuse('picture-gone')
       res.writeHead(200, {

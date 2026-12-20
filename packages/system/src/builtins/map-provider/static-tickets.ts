@@ -29,6 +29,13 @@ export class StaticTickets {
     return { id, expiresAt }
   }
 
+  /** The ticket without spending it, or null when unknown or expired: lets a route check the owner first. */
+  peek(id: string): StaticTicket | null {
+    const found = this.open.get(id)
+    if (found === undefined || found.expiresAt <= this.now()) return null
+    return { pictureKey: found.pictureKey, userId: found.userId }
+  }
+
   /** The ticket, or null when unknown, spent or expired. It is gone after this call either way. */
   take(id: string): StaticTicket | null {
     const found = this.open.get(id)
