@@ -7,6 +7,8 @@ import {
   accessoryChildrenUnknown,
   type AccessoryChildrenAnswer,
   type AccessoryChildSpec,
+  type ConfigUISchemaWithValues,
+  type ContainerFoldDeclaration,
   type DeviceContext,
   type FeatureProbeStatus,
   networkLinkCapability,
@@ -23,6 +25,10 @@ import { matterMesh } from '../matter-mesh.js'
 import { endpointsEqual, mappableEndpoints } from '../matter-node-reconcile.js'
 import { endpointLabel, mapMatterEndpointToDominevo } from '../matter-cluster-mapping.js'
 import { MatterEndpointDevice } from './matter-endpoint-device.js'
+import {
+  MatterEndpointBehavior,
+  type MatterEndpointDerivedFacts,
+} from './matter-endpoint-behavior.js'
 import { basicInformationMetadata } from '../matter-basic-information.js'
 import { MatterClusterId } from '../matter-cluster-mapping.js'
 
@@ -69,8 +75,6 @@ export type MatterNodeConfig = z.infer<typeof matterNodeSchema>
  * via `applyDerivedSpec`. Mirrors `EcowittContainerDevice`.
  */
 export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
-  readonly features: readonly DeviceFeature[] = [DeviceFeature.Resyncable]
-
   private readonly brokerId: string
   private readonly nodeId: string
   private readonly integrationId: string | undefined
@@ -79,10 +83,18 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
   private infoUnsub: (() => void) | null = null
   /** The metadata patch last written, so an unchanged report writes nothing. */
   private lastInfoKey = ''
+  /**
+   * The lock this node became once its fold was applied (planning#1204): the same
+   * behaviour the endpoint child served, mounted here. `null` while the node is a Container.
+   */
+  private readonly lock: MatterEndpointBehavior | null
 
   constructor(ctx: DeviceContext) {
     const cfg = matterNodeSchema.parse(ctx.persistedConfig ?? {})
-    super(ctx, matterNodeSchema, { type: DeviceType.Container })
+    // The type written at register is the instance's: once the operator applied the fold the
+    // node is built as the Lock it declared, never as a Container again.
+    const folded = ctx.deviceMeta.fold?.appliedAt !== undefined
+    super(ctx, matterNodeSchema, { type: folded ? DeviceType.Lock : DeviceType.Container })
     // Re-sync with the source (#459, Q6): this binding is what makes Resyncable true.
     this.ctx.registerNativeCap(
       resyncCapability,
@@ -99,11 +111,72 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
     this.ctx.registerNativeCap(networkLinkCapability, networkLink)
     // Boot presence is the base `device-status` PRESUMPTION (`unknown: true`) until the first
     // contact attempt ended: a node the controller has not tried yet is not offline (D393).
+    this.lock = folded ? this.mountLock(cfg) : null
+    // A folded lock keeps the lock presumption until its first LockState (the behaviour set it).
     const bootOnline = matterNodes.getNode(this.brokerId, this.nodeId)?.online
-    if (typeof bootOnline === 'boolean') this.online = bootOnline
+    if (this.lock === null && typeof bootOnline === 'boolean') this.online = bootOnline
     matterNodes.bindDevice(this.nodeId, this.id)
     this.refreshNetworkLink()
     void this.updateSourceInfo({ id: this.nodeId, system: 'matter' })
+  }
+
+  /** The node's single lock endpoint as a behaviour, or null when the fold has nothing to mount. */
+  private mountLock(cfg: MatterNodeConfig): MatterEndpointBehavior | null {
+    const only = cfg.endpoints.length === 1 ? cfg.endpoints[0] : undefined
+    const facts = only === undefined ? null : endpointFacts(only)
+    if (only === undefined || facts === null || !facts.capabilities.includes('lock-control')) {
+      this.ctx.logger.warn('Matter node folded into a lock but has no single lock endpoint', {
+        tags: { deviceId: this.id },
+        meta: { endpoints: cfg.endpoints.length },
+      })
+      return null
+    }
+    return new MatterEndpointBehavior(this, this.ctx, {
+      persisted: {
+        brokerId: cfg.brokerId,
+        nodeId: cfg.nodeId,
+        endpointId: only.endpointId,
+        deviceTypeIds: only.deviceTypeIds,
+        capabilities: facts.capabilities,
+        lockUnbolting: facts.lockUnbolting,
+        powerSourceEndpointId: facts.powerSourceEndpointId,
+      },
+      derived: facts,
+    })
+  }
+
+  override get features(): readonly DeviceFeature[] {
+    return [...NODE_FEATURES, ...(this.lock?.features ?? [])]
+  }
+
+  override getSettingsUISchema(): ConfigUISchemaWithValues {
+    return this.lock?.settingsSchema() ?? super.getSettingsUISchema()
+  }
+
+  override async applySettingsPatch(patch: Record<string, unknown>): Promise<void> {
+    const rest = this.lock === null ? patch : await this.lock.applySettingsPatch(patch)
+    if (Object.keys(rest).length > 0) await super.applySettingsPatch(rest)
+  }
+
+  /**
+   * Declare the fold only when it is CERTAIN (planning#1204): the persisted endpoint list
+   * agrees with the snapshot read from the online node, and it is exactly one endpoint that
+   * maps to a lock. Anything else (more endpoints, offline, unread, not reconciled) keeps the
+   * Container.
+   */
+  override getContainerFold(): ContainerFoldDeclaration | null {
+    const live = matterNodes.getNode(this.brokerId, this.nodeId)
+    if (live === null || live.online !== true || live.endpoints.length === 0) return null
+    const persisted = this.config.values.endpoints
+    if (!endpointsEqual(persisted, mappableEndpoints(live))) return null
+    const only = persisted.length === 1 ? persisted[0] : undefined
+    if (only === undefined) return null
+    const mapping = mapMatterEndpointToDominevo(only.clusterIds, {
+      deviceTypeIds: only.deviceTypeIds,
+      attributes: only.attributes,
+    })
+    if (mapping.deviceType !== DeviceType.Lock) return null
+    return { type: DeviceType.Lock, primaryChildKey: String(only.endpointId) }
   }
 
   override async onActivate(): Promise<void> {
@@ -121,6 +194,11 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
       if (report.endpointId !== 0 || report.clusterId !== MatterClusterId.BasicInformation) return
       void this.publishDeviceInfo()
     })
+    if (this.lock !== null) {
+      // A folded lock's presence is the lock's: it ends its presumption on the first LockState.
+      this.lock.activate()
+      return
+    }
     this.presenceUnsub = matterNodes.onNodePresence((brokerId, nodeId, online) => {
       if (brokerId !== this.brokerId || nodeId !== this.nodeId) return
       this.applyPresence(online)
@@ -145,6 +223,7 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
   }
 
   override async removeDevice(): Promise<void> {
+    this.lock?.deactivate()
     this.presenceUnsub?.()
     this.presenceUnsub = null
     this.linkSinkUnsub?.()
@@ -253,10 +332,7 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
         attributes: endpoint.attributes,
       })
       if (mapping.capabilities.length === 0) continue
-      const capabilities =
-        endpoint.powerSourceEndpointId !== undefined && !mapping.capabilities.includes('battery')
-          ? [...mapping.capabilities, 'battery']
-          : [...mapping.capabilities]
+      const capabilities = withFoldedBattery(mapping.capabilities, endpoint)
       const meta: AccessoryChildSpec['meta'] = {
         type: mapping.deviceType,
         name: endpointLabel(endpoint.endpointId, mapping.deviceType),
@@ -291,5 +367,28 @@ export class MatterNodeDevice extends BaseDevice<typeof matterNodeSchema> {
       })
     }
     return specs
+  }
+}
+
+const NODE_FEATURES: readonly DeviceFeature[] = [DeviceFeature.Resyncable]
+
+/** The mapped caps plus `battery` when a PowerSource-only endpoint folded into this entry. */
+function withFoldedBattery(mapped: readonly string[], endpoint: MatterEndpointEntry): string[] {
+  return endpoint.powerSourceEndpointId !== undefined && !mapped.includes('battery')
+    ? [...mapped, 'battery']
+    : [...mapped]
+}
+
+/** What the node derives for one endpoint entry; null when the endpoint maps to no cap. */
+function endpointFacts(endpoint: MatterEndpointEntry): MatterEndpointDerivedFacts | null {
+  const mapping = mapMatterEndpointToDominevo(endpoint.clusterIds, {
+    deviceTypeIds: endpoint.deviceTypeIds,
+    attributes: endpoint.attributes,
+  })
+  if (mapping.capabilities.length === 0) return null
+  return {
+    capabilities: withFoldedBattery(mapping.capabilities, endpoint),
+    lockUnbolting: endpoint.lockUnbolting,
+    powerSourceEndpointId: endpoint.powerSourceEndpointId,
   }
 }
