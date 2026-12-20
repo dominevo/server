@@ -12,8 +12,14 @@
  * store, a lookup answers `unknown`. Entries live 24 h, because a notification is re-opened from
  * the Notification Center hours later, and the oldest goes first past {@link DELIVERY_INDEX_MAX}.
  */
-import { createHash } from 'node:crypto'
-import type { CamProfile, IScopedLogger, NcLiveTransport } from '@dominevo/types'
+import {
+  deliveryAlias,
+  deliveryIdOfSegment,
+  deliveryPathSegment,
+  type CamProfile,
+  type IScopedLogger,
+  type NcLiveTransport,
+} from '@dominevo/types'
 import type { DeliveryIndexStore, PersistedDelivery } from './delivery-index-store.js'
 
 /**
@@ -97,61 +103,7 @@ interface Held {
   readonly expiresAt: number
 }
 
-const PATH_SAFE = /^[A-Za-z0-9\-_.:@]$/
-
-/**
- * A delivery id as ONE path segment of the phone's notification extension, which accepts only
- * `A-Za-z0-9-_.~:@` and refuses a `+`, a `/`, a space or a `%` (planning#1401). A character
- * outside that set (and `~` itself) is written `~` + the hex of each UTF-8 byte; a plain id is
- * unchanged. {@link deliveryIdOfSegment} reads it back.
- */
-export function deliveryPathSegment(deliveryId: string): string {
-  const spelled = spellSegment(deliveryId)
-  return spelled.length <= PATH_SEGMENT_MAX ? spelled : deliveryAlias(deliveryId)
-}
-
-/**
- * The extension refuses a whole path over 256 characters (counted on the path it was handed, not
- * on the percent-encoded request). `controls/<camera>/<segment>` is the longest, so a segment
- * past this bound is replaced by {@link deliveryAlias}.
- */
-export const PATH_SEGMENT_MAX = 200
-
-/** `~h` + 32 hex of the id's SHA-256: stable, 34 characters, and no escape spells it (`h` is not hex). */
-export function deliveryAlias(deliveryId: string): string {
-  return `~h${createHash('sha256').update(deliveryId).digest('hex').slice(0, 32)}`
-}
-
-function spellSegment(deliveryId: string): string {
-  let out = ''
-  for (const ch of deliveryId) {
-    if (PATH_SAFE.test(ch)) {
-      out += ch
-      continue
-    }
-    for (const byte of Buffer.from(ch, 'utf8')) {
-      out += `~${byte.toString(16).toUpperCase().padStart(2, '0')}`
-    }
-  }
-  return out
-}
-
-/** The delivery id a {@link deliveryPathSegment} spells; a segment with no `~` escape is the id. */
-export function deliveryIdOfSegment(segment: string): string {
-  if (segment.startsWith('~h')) return segment
-  if (!segment.includes('~')) return segment
-  const bytes: number[] = []
-  for (let i = 0; i < segment.length; i += 1) {
-    const hex = segment[i] === '~' ? segment.slice(i + 1, i + 3) : ''
-    if (/^[0-9A-Fa-f]{2}$/.test(hex)) {
-      bytes.push(Number.parseInt(hex, 16))
-      i += 2
-    } else {
-      bytes.push(...Buffer.from(segment[i] ?? '', 'utf8'))
-    }
-  }
-  return Buffer.from(bytes).toString('utf8')
-}
+export { deliveryAlias, deliveryIdOfSegment, deliveryPathSegment, PATH_SEGMENT_MAX } from '@dominevo/types'
 
 /** The path a delivery's media travels under: `media/<deliveryId>/<kind>` or `.../<kind>/<n>`. */
 export function deliveryMediaPaths(

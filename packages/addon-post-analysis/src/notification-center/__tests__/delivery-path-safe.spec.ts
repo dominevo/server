@@ -63,6 +63,15 @@ describe('a delivery id in a phone path', () => {
     }
   })
 
+  it('keeps an indexed media path within 256 characters for the worst id', () => {
+    const paths = deliveryMediaPaths(WORST_ID, ['audio', 'audio', 'still'])
+    for (const path of paths) {
+      expect(path.length).toBeLessThanOrEqual(256)
+      expect(path).not.toContain('?')
+    }
+    expect(paths[1]).toMatch(/\/audio\/1$/)
+  })
+
   it('leaves a plain id readable', () => {
     expect(deliveryPathSegment('rule-1:trk-1:tgt-1')).toBe('rule-1:trk-1:tgt-1')
   })

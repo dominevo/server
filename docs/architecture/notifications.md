@@ -1695,12 +1695,14 @@ send to it answers `success: false` with `push-lost: <reason>`.
   (`revoked | rotated | expired` likewise), and the handler answers `200 image/jpeg` from the
   stored artifact, `404` for an unknown, expired or not-yours delivery (the stranger is told
   `unknown`, the log says `not-owner`). It never captures live. The delivery id is spelled by
-  `deliveryPathSegment` (`delivery-index.ts`): a character outside that set, and `~`, is written
+  `deliveryPathSegment` (`@dominevo/types`, shared with the personal-devices push): a character outside that set, and `~`, is written
   `~` + the hex of its UTF-8 bytes, so an id built from an event label (`lcrying+scream`) or with a
   `/` is still ONE valid segment; `deliveryIdOfSegment` reads it back in the media, live and
   controls handlers. The extension's 256 limit counts the relative path as handed over, so a
-  segment longer than 200 characters is replaced by the alias `~h` + 32 hex of the id's SHA-256
-  (`NcDeliveryIndex.idOfSegment` resolves it against the held ids). A rule button is the exception:
+  segment longer than 200 characters is replaced by the alias `~h` + 32 hex of a 128-bit hash of the id
+  (`NcDeliveryIndex.idOfSegment` resolves it against the held ids). The trimmed push's `more` path
+  `push/delivery/<segment>` is spelled the same way, and `PushDeliveryStore.idOfSegment` resolves it
+  against the deliveries parked for that device. A rule button is the exception:
   the phone builds `action/<notificationId>/<code>` from the push's RAW `n` and percent-encodes it,
   so the action route reads the raw id and never unescapes `~`. Before this an id with a `+` was
   refused by the extension and the push arrived without its picture.

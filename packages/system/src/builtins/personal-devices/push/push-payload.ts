@@ -3,6 +3,7 @@ import {
   type AttachmentMediaType,
   type BucketGlyph,
   type FaceImage,
+  deliveryPathSegment,
   faceImagePushRef,
   NOTIFICATION_CATEGORY_SPECS,
   type NotificationCategory,
@@ -528,7 +529,7 @@ export interface MoreTarget {
 
 /** The hub path of a delivery's full payload: the phone prepends the addon's route prefix. */
 export function deliveryPathOf(deliveryId: string): string {
-  return `${PUSH_DELIVERY_PREFIX}/${PUSH_DELIVERY_SEGMENT}/${deliveryId}`
+  return `${PUSH_DELIVERY_PREFIX}/${PUSH_DELIVERY_SEGMENT}/${deliveryPathSegment(deliveryId)}`
 }
 
 /**

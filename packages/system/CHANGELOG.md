@@ -230,6 +230,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device search results now carry the device role
 - A one-time migration converts stored widget designs (library and per-user) to the new tree format
 - The calendars aggregator routes event writes to the calendar's owning source; imported calendars are editable event by event.
+- A trimmed app push's full-content path now spells an event id with a + or / so the phone's extension fetches it
 
 ### Removed
 

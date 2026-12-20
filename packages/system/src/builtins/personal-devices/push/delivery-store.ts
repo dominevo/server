@@ -8,6 +8,8 @@
  * without the media. Entries live 24 h; past {@link DELIVERY_STORE_MAX} the oldest goes first.
  * A read does NOT consume it: the notification is re-opened.
  */
+import { deliveryPathSegment } from "@dominevo/types";
+
 export const DELIVERY_STORE_TTL_MS: number = 24 * 3600_000;
 export const DELIVERY_STORE_MAX = 2000;
 
@@ -78,6 +80,21 @@ export class PushDeliveryStore {
     if (held.ownerUserId !== input.userId)
       return { kind: "miss", reason: "not-owner" };
     return { kind: "hit", sealed: held.sealed };
+  }
+
+  /**
+   * The delivery id a request segment names: the id itself, or the path-safe spelling the push
+   * carried (`deliveryPathSegment`, alias included). A segment that names no held id is returned
+   * as is, so the read answers its own `unknown`.
+   */
+  idOfSegment(segment: string, deviceId: number): string {
+    const suffix = `\u0000${deviceId}`;
+    for (const key of [...this.entries.keys(), ...this.gone]) {
+      if (!key.endsWith(suffix)) continue;
+      const id = key.slice(0, key.length - suffix.length);
+      if (id === segment || deliveryPathSegment(id) === segment) return id;
+    }
+    return segment;
   }
 
   size(): number {

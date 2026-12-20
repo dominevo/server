@@ -72,7 +72,11 @@ export function createPushDeliveryHandler(deps: {
         })
         return answer(res, 403, { reason: 'scope' })
       }
-      const taken = deps.store.take({ deliveryId, deviceId, userId })
+      const taken = deps.store.take({
+        deliveryId: deps.store.idOfSegment(deliveryId, deviceId),
+        deviceId,
+        userId,
+      })
       if (taken.kind === 'miss') {
         deps.logger.info('push delivery refused', {
           tags: { deviceId },
