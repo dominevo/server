@@ -43,15 +43,6 @@ export const PlaceMembershipSchema = z.object({
 })
 export type PlaceMembership = z.infer<typeof PlaceMembershipSchema>
 
-export const PlacesMapSettingsSchema = z.object({
-  /** Raster tile URL template with `{z}`, `{x}`, `{y}`. The tile host sees the viewed area. */
-  tileUrl: z.string(),
-  attribution: z.string(),
-  /** Address search endpoint; `null` = search off. */
-  geocoderUrl: z.string().nullable(),
-})
-export type PlacesMapSettings = z.infer<typeof PlacesMapSettingsSchema>
-
 export const placesCapability = {
   name: 'places',
   scope: 'system',
@@ -84,12 +75,6 @@ export const placesCapability = {
     getMembership: method(z.object({ deviceId: z.string().min(1) }), PlaceMembershipSchema, {
       role: 'admin',
       auth: 'admin',
-      kind: 'query',
-    }),
-    /** The map tile source, attribution and optional address search of the cluster. */
-    getMapSettings: method(z.object({}), PlacesMapSettingsSchema, {
-      role: 'baseline',
-      auth: 'protected',
       kind: 'query',
     }),
   },

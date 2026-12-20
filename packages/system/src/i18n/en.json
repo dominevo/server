@@ -689,5 +689,15 @@
   "terminalAddon.nodeSettings.s_terminal-glances.glancesArgs.description": "Exact arguments passed to Glances. One tag per argv entry. Empty is the measured-best default: at the camera grid Glances costs ~1% of one core, and the cheapest tuning found (`-t 5 --disable-plugin processlist,containers,sensors`) saves only ~0.4% of one core while removing the panels most people open it for. `-t` also makes the camera show stale numbers — it renders at 2 FPS and Glances already repaints every 2s.",
   "manifest.terminal.name": "Terminal",
   "manifest.terminal.description": "Interactive terminal sessions on any cluster node. Operators explicitly create virtual-camera instances from administrator-configured profile templates.",
-  "apps.intercom": "Intercom"
+  "apps.intercom": "Intercom",
+  "globalSettings.s_geocoder.title": "Address lookup",
+  "globalSettings.s_geocoder.description": "Turns a position into an address and an address into a position. Positions are sent to the service named here, rounded to about 11 metres.",
+  "globalSettings.s_geocoder.url.label": "Search service address",
+  "globalSettings.s_geocoder.url.description": "Address of a Nominatim-compatible search endpoint (ending in /search). Leave empty to switch address lookup off: nothing is sent anywhere.",
+  "globalSettings.s_map-provider.title": "Map",
+  "globalSettings.s_map-provider.description": "The map tiles the hub serves to its apps and the pictures it renders from them.",
+  "globalSettings.s_map-provider.tileUrl.label": "Tile address",
+  "globalSettings.s_map-provider.tileUrl.description": "Tile service address with {z}, {x} and {y} placeholders. Leave empty for the default. Tiles are fetched by the hub and cached; apps never contact the service.",
+  "globalSettings.s_map-provider.attribution.label": "Credit line",
+  "globalSettings.s_map-provider.attribution.description": "Text shown on every map and drawn on rendered pictures, as the tile service requires."
 }

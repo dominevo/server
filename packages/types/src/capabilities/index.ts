@@ -4679,9 +4679,46 @@ export {
   PlaceMembershipSchema,
   PlaceSchema,
   placesCapability,
-  type PlacesMapSettings,
-  PlacesMapSettingsSchema,
 } from './places.cap.js'
+// ── Geocoder / map provider (planning#1383) ─────────────────────────
+export {
+  type GeoAddress,
+  GeoAddressSchema,
+  GEOCODER_QUERY_MAX_LENGTH,
+  GEOCODER_SEARCH_MAX_LIMIT,
+  geocoderCapability,
+  type GeocoderReverseResult,
+  GeocoderReverseResultSchema,
+  type GeocoderSearchResult,
+  GeocoderSearchResultSchema,
+  type GeocoderStatus,
+  GeocoderStatusSchema,
+  type GeoSearchHit,
+  GeoSearchHitSchema,
+  type IGeocoderProvider,
+} from './geocoder.cap.js'
+export {
+  type IMapProviderProvider,
+  MAP_MARKER_KINDS,
+  MAP_PROVIDER_STATIC_PATH,
+  MAP_PROVIDER_TILE_PATH,
+  type MapConfig,
+  MapConfigSchema,
+  type MapMarker,
+  MapMarkerSchema,
+  mapProviderCapability,
+  type MapPoint,
+  MapPointSchema,
+  STATIC_MAP_MAX_MARKERS,
+  STATIC_MAP_MAX_SIDE_PX,
+  STATIC_MAP_MIN_SIDE_PX,
+  type StaticMapRequest,
+  StaticMapRequestSchema,
+  type StaticMapResult,
+  StaticMapResultSchema,
+  type StaticMapView,
+  StaticMapViewSchema,
+} from './map-provider.cap.js'
 // ── User Management ─────────────────────────────────────────────────
 export {
   CreateUserInputSchema,
@@ -5068,6 +5105,8 @@ import type { toastCapability } from './toast.cap.js'
 import type { turnProviderCapability } from './turn-provider.cap.js'
 import type { updateCapability } from './update.cap.js'
 import type { placesCapability } from './places.cap.js'
+import type { geocoderCapability } from './geocoder.cap.js'
+import type { mapProviderCapability } from './map-provider.cap.js'
 import type { sharingCapability } from './sharing.cap.js'
 import type { personalDeviceAppCapability } from './personal-device-app.cap.js'
 import type { personalDeviceSelfCapability } from './personal-device-self.cap.js'
@@ -5288,6 +5327,8 @@ type AnyCapability =
   | typeof localNetworkCapability
   | typeof meshNetworkCapability
   | typeof placesCapability
+  | typeof geocoderCapability
+  | typeof mapProviderCapability
   | typeof sharingCapability
   | typeof auditCapability
   | typeof auditSourceCapability

@@ -390,6 +390,47 @@
         ]
       },
       {
+        "id": "geocoder",
+        "category": "system",
+        "name": "Address search",
+        "icon": "assets/geocoder/icon.svg",
+        "color": "#0e7490",
+        "description": "The hub's one client of the address service: the address of a position and the position of an address, one request at a time with a gap between them, answers kept so a position is looked up once. Hub-only, in its own process.",
+        "entry": "./dist/builtins/geocoder/index.js",
+        "protected": true,
+        "execution": {
+          "placement": "hub-only",
+          "isolate": true
+        },
+        "capabilities": [
+          {
+            "name": "geocoder"
+          }
+        ]
+      },
+      {
+        "id": "map-provider",
+        "category": "system",
+        "name": "Map",
+        "icon": "assets/map-provider/icon.svg",
+        "color": "#0e7490",
+        "description": "The hub's one client of the map tile service: it proxies and caches tiles for every map in the app and renders static map pictures for surfaces that cannot run a map. Hub-only, in its own process.",
+        "entry": "./dist/builtins/map-provider/index.js",
+        "dataFolders": [
+          { "path": "tiles", "policy": "never", "label": "Cached map tiles and rendered map pictures (fetched again on demand)" }
+        ],
+        "protected": true,
+        "execution": {
+          "placement": "hub-only",
+          "isolate": true
+        },
+        "capabilities": [
+          {
+            "name": "map-provider"
+          }
+        ]
+      },
+      {
         "id": "provider-personal-devices",
         "integrationRole": "devices",
         "category": "providers",

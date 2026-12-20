@@ -689,5 +689,15 @@
   "terminalAddon.nodeSettings.s_terminal-glances.glancesArgs.description": "Argomenti esatti passati a Glances. Un tag per ogni argomento di argv. Vuoto è il valore predefinito migliore misurato: nella griglia delle telecamere Glances costa ~1% di un core, e la regolazione più economica trovata (`-t 5 --disable-plugin processlist,containers,sensors`) fa risparmiare solo ~0,4% di un core rimuovendo i pannelli per cui la maggior parte delle persone lo apre. `-t` fa anche mostrare alla telecamera numeri non aggiornati: viene renderizzata a 2 FPS e Glances si ridisegna già ogni 2 s.",
   "manifest.terminal.name": "Terminale",
   "manifest.terminal.description": "Sessioni di terminale interattive su qualsiasi nodo del cluster. Gli operatori creano esplicitamente istanze di telecamera virtuale a partire dai profili configurati dall'amministratore.",
-  "apps.intercom": "Interfono"
+  "apps.intercom": "Interfono",
+  "globalSettings.s_geocoder.title": "Ricerca indirizzi",
+  "globalSettings.s_geocoder.description": "Trasforma una posizione in un indirizzo e un indirizzo in una posizione. Le posizioni sono inviate al servizio indicato, arrotondate a circa 11 metri.",
+  "globalSettings.s_geocoder.url.label": "Indirizzo del servizio di ricerca",
+  "globalSettings.s_geocoder.url.description": "Indirizzo di un endpoint di ricerca compatibile con Nominatim (che termina con /search). Lascia vuoto per disattivare la ricerca indirizzi: non viene inviato nulla.",
+  "globalSettings.s_map-provider.title": "Mappa",
+  "globalSettings.s_map-provider.description": "Le tessere di mappa che l'hub serve alle sue app e le immagini che ne ricava.",
+  "globalSettings.s_map-provider.tileUrl.label": "Indirizzo delle tessere",
+  "globalSettings.s_map-provider.tileUrl.description": "Indirizzo del servizio di tessere con i segnaposto {z}, {x} e {y}. Lascia vuoto per il valore predefinito. Le tessere sono scaricate dall'hub e salvate in cache; le app non contattano mai il servizio.",
+  "globalSettings.s_map-provider.attribution.label": "Riga di attribuzione",
+  "globalSettings.s_map-provider.attribution.description": "Testo mostrato su ogni mappa e disegnato sulle immagini, come richiede il servizio di tessere."
 }

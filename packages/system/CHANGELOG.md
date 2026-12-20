@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Lights and fans without their own relative action get one from the kernel: brightness step (clamped 0 to 100) and oscillation toggle, refused with a logged reason when the state is unknown
 - Button and knob presses are recorded: each press is a row of the device's Interactions list, and a fast run of the same event (a knob turn) is one row with a count
 - deviceManager.discoverDevices passes the multi-lens hint through
+- New builtins: geocoder (queued, cached address lookup that can be switched off) and map-provider (hub tile proxy with a bounded cache and rendered map pictures); the place map settings move here from the orchestrator on first boot.
 
 ### Changed
 

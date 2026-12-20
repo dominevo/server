@@ -42,6 +42,7 @@ import type { displayPaletteCapability } from '../capabilities/display-palette.c
 import type { egressRoutesCapability } from '../capabilities/egress-routes.cap.js'
 import type { faceGalleryCapability } from '../capabilities/face-gallery.cap.js'
 import type { fanPresetsCapability } from '../capabilities/fan-presets.cap.js'
+import type { geocoderCapability } from '../capabilities/geocoder.cap.js'
 import type { heroLayoutCapability } from '../capabilities/hero-layout.cap.js'
 import type { integrationInstancesCapability } from '../capabilities/integration-instances.cap.js'
 import type { integrationsCapability } from '../capabilities/integrations.cap.js'
@@ -51,6 +52,7 @@ import type { keychainAdminCapability } from '../capabilities/keychain-admin.cap
 import type { llmCapability } from '../capabilities/llm.cap.js'
 import type { localNetworkCapability } from '../capabilities/local-network.cap.js'
 import type { lockGuestAccessCapability } from '../capabilities/lock-guest-access.cap.js'
+import type { mapProviderCapability } from '../capabilities/map-provider.cap.js'
 import type { mediaCastCapability } from '../capabilities/media-cast.cap.js'
 import type { mediaLibraryCapability } from '../capabilities/media-library.cap.js'
 import type { mediaPlayerCommandsCapability } from '../capabilities/media-player-commands.cap.js'
@@ -145,6 +147,7 @@ export interface SystemProxy {
   readonly egressRoutes: Pick<InferProvider<typeof egressRoutesCapability>, 'listRoutes' | 'upsertRoute' | 'deleteRoute' | 'resolveNordPreset' | 'getRuntime' | 'listRuntimes' | 'refreshRoutes' | 'testRoute' | 'restartRoute' | 'acquire' | 'importRoute'>
   readonly faceGallery: Pick<InferProvider<typeof faceGalleryCapability>, 'listIdentities' | 'createIdentity' | 'renameIdentity' | 'deleteIdentity' | 'listIdentitySamples' | 'auditIdentitySamples' | 'removeSample' | 'moveIdentitySample' | 'getFaceMedia' | 'assignFace' | 'unassignFace' | 'deleteFace' | 'assignFaces' | 'unassignFaces' | 'suggestFaceClusters'>
   readonly fanPresets: Pick<InferProvider<typeof fanPresetsCapability>, 'getPresets' | 'setPresets' | 'applyPreset' | 'capturePreset'>
+  readonly geocoder: Pick<InferProvider<typeof geocoderCapability>, 'getStatus' | 'search'>
   readonly heroLayout: Pick<InferProvider<typeof heroLayoutCapability>, 'getHeroModel' | 'getRowModels' | 'getTiles' | 'resolveTileCall' | 'getLayout'>
   readonly integrationInstances: Pick<InferProvider<typeof integrationInstancesCapability>, 'describe' | 'instanceFormSchema' | 'listInstances' | 'getInstance' | 'createInstance' | 'redirectInstance' | 'updateInstance' | 'setInstanceEnabled' | 'deleteInstance' | 'testInstance'>
   readonly integrations: Pick<InferProvider<typeof integrationsCapability>, 'list' | 'get' | 'getByAddonId' | 'listByAddon' | 'adoptInstanceRows' | 'update' | 'delete' | 'getAvailableTypes'>
@@ -154,6 +157,7 @@ export interface SystemProxy {
   readonly llm: Pick<InferProvider<typeof llmCapability>, 'generate' | 'generateVision' | 'cancel' | 'listModels' | 'listProviderCatalog' | 'listProviders' | 'saveProvider' | 'deleteProvider' | 'testProvider' | 'getDefaults' | 'setDefault' | 'getUsage' | 'listModelCatalog' | 'listRuntimeNodes' | 'listNodeModels' | 'resolveModelRef' | 'installModel' | 'deleteModel' | 'getRuntimeStatus' | 'startRuntime' | 'stopRuntime'>
   readonly localNetwork: Pick<InferProvider<typeof localNetworkCapability>, 'list' | 'getPreferred' | 'getConnectionEndpoints' | 'getNotificationEndpoint' | 'setNotificationEndpoint' | 'getViewerEndpoints' | 'setViewerEndpoints' | 'getAddresses' | 'addCustomAddress' | 'removeCustomAddress' | 'setAddressRole' | 'setDeclaredAddressRole' | 'getRoleEndpoints' | 'getHubAddresses' | 'getAllowedAddresses' | 'setAllowedAddresses' | 'resetAllowlistToBestMatch' | 'getTlsStatus' | 'regenerateCertificate' | 'rotateLocalCa' | 'uploadCertificate' | 'downloadCa' | 'useStoredUploadedCertificate' | 'scanNetwork' | 'getScanSubnets' | 'setScanSubnets' | 'revertToGeneratedCertificate'>
   readonly lockGuestAccess: Pick<InferProvider<typeof lockGuestAccessCapability>, 'revokeGuestAccess'>
+  readonly mapProvider: Pick<InferProvider<typeof mapProviderCapability>, 'getMapConfig' | 'renderStaticMap'>
   readonly mediaCast: Pick<InferProvider<typeof mediaCastCapability>, 'listTargets' | 'get' | 'list' | 'control' | 'stop'>
   readonly mediaLibrary: Pick<InferProvider<typeof mediaLibraryCapability>, 'listSeries' | 'listMovies' | 'listVideos' | 'listAlbumVideos' | 'listSeasons' | 'listEpisodes' | 'getItem' | 'getPlaybackLinks' | 'search' | 'searchElsewhere' | 'listRecentlyAdded' | 'listWatchlist' | 'setWatchlisted' | 'getItemDetails' | 'getProgress' | 'setProgress' | 'markWatched' | 'listContinue' | 'searchSubtitles' | 'fetchSubtitle' | 'subtitleQuota' | 'rescan' | 'follow' | 'lookupSeries' | 'unfollow' | 'listFollowed' | 'wanted' | 'followEpisodes' | 'calendar' | 'destination' | 'movieDestination' | 'lookupMovies' | 'searchSeries' | 'rescanPath' | 'getScanStatus'>
   readonly mediaPlayerCommands: Pick<InferProvider<typeof mediaPlayerCommandsCapability>, 'getCommands' | 'setCommands' | 'describe'>
@@ -177,7 +181,7 @@ export interface SystemProxy {
   readonly pipelineExecutor: Pick<InferProvider<typeof pipelineExecutorCapability>, 'getAvailableEngines' | 'getSelectedEngine' | 'getEngineProvisioning' | 'getActiveModelDownloads' | 'getVideoPipelineSteps' | 'setVideoPipelineSteps' | 'getInferenceDeviceHealth' | 'rearmInferenceDevice' | 'getSchema' | 'getOrchestratorConfigSchema' | 'validatePipeline' | 'getCapabilities' | 'getAddonModels' | 'downloadModel' | 'deleteModel' | 'cacheFrameInPool' | 'inferCached' | 'uncacheFrame' | 'getEffectiveTuning' | 'listLoadedEngines' | 'spinEngine' | 'killEngine' | 'listReferenceImages' | 'getReferenceImage' | 'getReferenceAudioFiles' | 'getReferenceAudio' | 'getAudioCapabilities' | 'runAudioTest' | 'getDetectionConfigSchema'>
   readonly pipelineOrchestrator: Pick<InferProvider<typeof pipelineOrchestratorCapability>, 'requestOccupancyLook' | 'pauseForStorageMigration' | 'resumeForStorageMigration' | 'rebalance' | 'getPipelineAssignments' | 'getAgentLoad' | 'getClusterModelChoice' | 'getGlobalMetrics' | 'getCapabilityBindings' | 'setCapabilityBinding' | 'getIngestOwner' | 'getAudioNodeLoad' | 'getAudioAssignments' | 'getAgentSettings' | 'listAgentSettings' | 'removeAgentSettings' | 'setAgentMaxCameras' | 'setAgentCapabilities' | 'setAgentDecodeLimits' | 'setAgentReachableHost' | 'setAgentInferenceDevices' | 'setNodeStepSettings' | 'setClusterStepMode' | 'setNodeStepEnabled' | 'setDeviceStepEnabled' | 'getStepSwitches' | 'getNodeInferenceDevices' | 'forgetInferenceDevice' | 'resetNodePipelineDefaults' | 'planAutoTune' | 'applyAutoTune' | 'setLoadBalancingShares' | 'getPlacementStats' | 'getHealthDigest' | 'suggestShares' | 'getEffectiveShares' | 'setShareSource' | 'getNodeBenchmarkPreflight' | 'startNodeBenchmark' | 'getNodeBenchmarkStatus' | 'abortNodeBenchmark' | 'getNodeBenchmarkCandidates' | 'listNodeBenchmarkResults' | 'getNodeCapacityVerdict' | 'planDetectionDefaults' | 'applyDetectionDefaults' | 'setClusterDetectionDefaults' | 'deleteNodeBenchmarkResult' | 'getCameraStatuses' | 'setCameraSensors' | 'reconcileFromDisk' | 'getReconcileFromDiskStatus'>
   readonly pipelineRunner: Pick<InferProvider<typeof pipelineRunnerCapability>, 'attachCamera' | 'reportMotion' | 'getLocalLoad' | 'getLocalMetrics' | 'getAllCameraMetrics' | 'getLocalCameras' | 'getNativeCrop' | 'runStatelessStep' | 'startNodeBench' | 'getNodeBenchStatus' | 'abortNodeBench'>
-  readonly places: Pick<InferProvider<typeof placesCapability>, 'list' | 'upsert' | 'remove' | 'getMembership' | 'getMapSettings'>
+  readonly places: Pick<InferProvider<typeof placesCapability>, 'list' | 'upsert' | 'remove' | 'getMembership'>
   readonly plateGallery: Pick<InferProvider<typeof plateGalleryCapability>, 'getPlateMedia' | 'searchPlates' | 'suggestPlateClusters' | 'correctPlateText' | 'deletePlate' | 'listVehicles' | 'createVehicle' | 'renameVehicle' | 'deleteVehicle' | 'listVehicleSamples' | 'removeVehicleSample' | 'moveVehicleSample' | 'assignPlate' | 'unassignPlate' | 'assignPlates' | 'unassignPlates'>
   readonly platformProbe: Pick<InferProvider<typeof platformProbeCapability>, 'getCapabilities' | 'getHardware' | 'resolveInferenceConfig' | 'resolveHwAccel' | 'rescanAccelerators'>
   readonly recordEntries: Pick<InferProvider<typeof recordEntriesCapability>, 'listEntryKinds' | 'listEntries' | 'putEntry' | 'deleteEntry'>
@@ -671,6 +675,11 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     capturePreset: (input?: unknown) => dispatch('fanPresets', 'capturePreset', 'query', input),
   }
 
+  const geocoderInterface = {
+    getStatus: (input?: unknown) => dispatch('geocoder', 'getStatus', 'query', input),
+    search: (input?: unknown) => dispatch('geocoder', 'search', 'query', input),
+  }
+
   const heroLayoutInterface = {
     getHeroModel: (input?: unknown) => dispatch('heroLayout', 'getHeroModel', 'query', input),
     getRowModels: (input?: unknown) => dispatch('heroLayout', 'getRowModels', 'query', input),
@@ -794,6 +803,11 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
 
   const lockGuestAccessInterface = {
     revokeGuestAccess: (input?: unknown) => dispatch('lockGuestAccess', 'revokeGuestAccess', 'mutation', input),
+  }
+
+  const mapProviderInterface = {
+    getMapConfig: (input?: unknown) => dispatch('mapProvider', 'getMapConfig', 'query', input),
+    renderStaticMap: (input?: unknown) => dispatch('mapProvider', 'renderStaticMap', 'mutation', input),
   }
 
   const mediaCastInterface = {
@@ -1171,7 +1185,6 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     upsert: (input?: unknown) => dispatch('places', 'upsert', 'mutation', input),
     remove: (input?: unknown) => dispatch('places', 'remove', 'mutation', input),
     getMembership: (input?: unknown) => dispatch('places', 'getMembership', 'query', input),
-    getMapSettings: (input?: unknown) => dispatch('places', 'getMapSettings', 'query', input),
   }
 
   const plateGalleryInterface = {
@@ -1522,6 +1535,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     egressRoutes: egressRoutesInterface,
     faceGallery: faceGalleryInterface,
     fanPresets: fanPresetsInterface,
+    geocoder: geocoderInterface,
     heroLayout: heroLayoutInterface,
     integrationInstances: integrationInstancesInterface,
     integrations: integrationsInterface,
@@ -1531,6 +1545,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     llm: llmInterface,
     localNetwork: localNetworkInterface,
     lockGuestAccess: lockGuestAccessInterface,
+    mapProvider: mapProviderInterface,
     mediaCast: mediaCastInterface,
     mediaLibrary: mediaLibraryInterface,
     mediaPlayerCommands: mediaPlayerCommandsInterface,

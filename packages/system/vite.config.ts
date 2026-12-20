@@ -53,6 +53,10 @@ const base = buildLibPreset({
       'src/builtins/liveness-monitor/liveness-monitor.addon.ts',
     'builtins/artifacts/index': 'src/builtins/artifacts/index.ts',
     'builtins/artifacts/artifacts.addon': 'src/builtins/artifacts/artifacts.addon.ts',
+    'builtins/geocoder/index': 'src/builtins/geocoder/index.ts',
+    'builtins/geocoder/geocoder.addon': 'src/builtins/geocoder/geocoder.addon.ts',
+    'builtins/map-provider/index': 'src/builtins/map-provider/index.ts',
+    'builtins/map-provider/map-provider.addon': 'src/builtins/map-provider/map-provider.addon.ts',
     'builtins/lock-guest-access/index': 'src/builtins/lock-guest-access/index.ts',
     'builtins/lock-guest-access/lock-guest-access.addon':
       'src/builtins/lock-guest-access/lock-guest-access.addon.ts',
