@@ -244,7 +244,8 @@ export const RN_APP_HOST_AMBIENT_TS = `/**
 export {}
 `
 
-export const BUNDLE_SPEC_TS = `import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+export const BUNDLE_SPEC_TS = `import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { buildRnPlugin, RN_PLUGIN_HOST_MODULES } from '@dominevo/develop'
@@ -262,7 +263,14 @@ interface Loaded {
   readonly exports: { default?: unknown; hostApi?: unknown }
 }
 
-/** Evaluate the bundle the way the viewer does, against a require that only knows the host modules. */
+const nodeRequire = createRequire(import.meta.url)
+let loads = 0
+
+/**
+ * Evaluate the bundle the way the viewer does, against a require that only knows the host
+ * modules. The bundle is wrapped in a CommonJS factory file and loaded by Node, so no
+ * dynamic code evaluation is needed; each load gets its own file (no module cache hit).
+ */
 function load(withheld: readonly string[] = []): Loaded {
   const source = readFileSync(join(out, 'index.native.js'), 'utf8')
   const required: string[] = []
@@ -279,7 +287,12 @@ function load(withheld: readonly string[] = []): Loaded {
     }
   }
   const module: { exports: Loaded['exports'] } = { exports: {} }
-  new Function('require', 'module', 'exports', source)(hostRequire, module, module.exports)
+  loads += 1
+  const factoryPath = join(out, \`host-eval-\${loads}.cjs\`)
+  writeFileSync(factoryPath, \`module.exports = function (require, module, exports) {\\n\${source}\\n}\\n\`)
+  const factory: unknown = nodeRequire(factoryPath)
+  if (typeof factory !== 'function') throw new Error('the bundle factory did not load')
+  factory(hostRequire, module, module.exports)
   return { required, exports: module.exports }
 }
 
