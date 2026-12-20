@@ -232,6 +232,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A one-time migration converts stored widget designs (library and per-user) to the new tree format
 - The calendars aggregator routes event writes to the calendar's owning source; imported calendars are editable event by event.
 - A trimmed app push's full-content path now spells an event id with a + or / so the phone's extension fetches it
+- Core blocks serve pickable-entities: devices, actions and notifiers in one read, a phone shown once, an unreadable source named.
 
 ### Removed
 

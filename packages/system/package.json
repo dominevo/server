@@ -759,6 +759,9 @@
             "name": "actions"
           },
           {
+            "name": "pickable-entities"
+          },
+          {
             "name": "schedulers"
           },
           {

@@ -9536,7 +9536,8 @@
       "exportNotSortable": "Un interruttore non è un valore per cui ordinare.",
       "colPairing": "Associazione",
       "pairingNotSortable": "Un codice QR non è un valore per ordinare.",
-      "pairingOf": "Associazione di {{name}}"
+      "pairingOf": "Associazione di {{name}}",
+      "entitiesUnreadable": "Alcune azioni o notificatori non si sono potuti leggere ora, quindi l'elenco qui sotto potrebbe essere incompleto."
     },
     "motionZones": {
       "title": "Zone di movimento",

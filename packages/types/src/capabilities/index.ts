@@ -2800,6 +2800,19 @@ export {
   type IActionsProvider,
 } from './actions.cap.js'
 export {
+  type IPickableEntitiesProvider,
+  type PickableEntitiesListInput,
+  PickableEntitiesListInputSchema,
+  type PickableEntitiesListOutput,
+  PickableEntitiesListOutputSchema,
+  type PickableEntity,
+  PickableEntitySchema,
+  type PickableKind,
+  PickableKindSchema,
+  pickableEntitiesCapability,
+  type PickableSource,
+} from './pickable-entities.cap.js'
+export {
   type AutomationControlStatus,
   AutomationControlStatusSchema,
   automationControlCapability,
@@ -4905,6 +4918,7 @@ import type { authProviderCapability } from './auth-provider.cap.js'
 import type { actionSourceCapability } from './action-source.cap.js'
 import type { aiActionsCapability } from './ai-actions.cap.js'
 import type { actionsCapability } from './actions.cap.js'
+import type { pickableEntitiesCapability } from './pickable-entities.cap.js'
 import type { schedulersCapability } from './schedulers.cap.js'
 import type { daylightPhaseCapability } from './daylight-phase.cap.js'
 import type { siteModesCapability } from './site-modes.cap.js'
@@ -5283,6 +5297,7 @@ type AnyCapability =
   | typeof actionSourceCapability
   | typeof aiActionsCapability
   | typeof actionsCapability
+  | typeof pickableEntitiesCapability
   | typeof schedulersCapability
   | typeof daylightPhaseCapability
   | typeof siteModesCapability

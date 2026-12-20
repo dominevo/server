@@ -17,7 +17,11 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 interface EntityMutationInput {
-  readonly entity: { readonly kind: string; readonly actionId?: string; readonly targetId?: string }
+  readonly entity: {
+    readonly kind: string
+    readonly actionId?: string
+    readonly targetId?: string
+  }
   readonly nodeId: string
   readonly addonId: string
 }
@@ -25,8 +29,9 @@ interface EntityMutationInput {
 const exposeEntityCalls: EntityMutationInput[] = []
 const unexposeEntityCalls: EntityMutationInput[] = []
 const deviceExposeCalls: unknown[] = []
-const actionsListEnabled: boolean[] = []
-const targetsListEnabled: boolean[] = []
+const pickableAsked: { kinds: readonly string[]; enabled: boolean }[] = []
+let pickableUnreadable: readonly string[] = []
+let pickableFailure = false
 let entityKinds: readonly string[] | undefined = ['device', 'action', 'notifier']
 let exposedEntities: readonly unknown[] = []
 let exposeEntityFailure: string | null = null
@@ -54,16 +59,50 @@ vi.mock('../../generated/system-hooks', () => ({
     data: [{ instanceId: 'export-x', name: 'X', enabled: true }],
     isLoading: false,
   }),
-  useDeviceExportListSupportedDeviceKinds: () => ({ data: ['camera'], isLoading: false }),
-  useDeviceExportListSupportedEntityKinds: () => ({ data: entityKinds, isLoading: false }),
-  useDeviceExportListExposedEntities: () => ({ data: exposedEntities, isLoading: false }),
+  useDeviceExportListSupportedDeviceKinds: () => ({
+    data: ['camera'],
+    isLoading: false,
+  }),
+  useDeviceExportListSupportedEntityKinds: () => ({
+    data: entityKinds,
+    isLoading: false,
+  }),
+  useDeviceExportListExposedEntities: () => ({
+    data: exposedEntities,
+    isLoading: false,
+  }),
   useDeviceManagerListAll: () => ({ data: DEVICES, isLoading: false }),
   useIntegrationsList: () => ({ data: undefined, isLoading: false }),
-  useActionsList: (_input: unknown, options?: { enabled?: boolean }) => {
-    actionsListEnabled.push(options?.enabled !== false)
+  usePickableEntitiesList: (
+    input: { kinds: readonly string[] },
+    options?: { enabled?: boolean },
+  ) => {
+    pickableAsked.push({
+      kinds: input.kinds,
+      enabled: options?.enabled !== false,
+    })
+    if (options?.enabled === false) return { data: undefined, isLoading: false, isError: false }
+    if (pickableFailure) return { data: undefined, isLoading: false, isError: true }
+    const entries = [
+      {
+        kind: 'action',
+        actionId: 'internal:a',
+        name: 'Open gate',
+        source: 'internal',
+      },
+      {
+        kind: 'notifier',
+        targetId: 'tg:1',
+        name: 'Phone',
+        targetKind: 'ntfy',
+        addonId: 'n',
+        enabled: true,
+      },
+    ].filter((e) => input.kinds.includes(e.kind))
     return {
-      data: options?.enabled === false ? undefined : [{ id: 'internal:a', name: 'Open gate' }],
+      data: { entries, unreadable: pickableUnreadable },
       isLoading: false,
+      isError: false,
     }
   },
   useDeviceExportExposeDevice: () => ({
@@ -95,20 +134,12 @@ vi.mock('../../generated/system-hooks', () => ({
   }),
 }))
 
-vi.mock('../../hooks/use-instances-of-cap', () => ({
-  useInstancesOfCap: (_filter: unknown, options?: { enabled?: boolean }) => {
-    targetsListEnabled.push(options?.enabled !== false)
-    return {
-      data: options?.enabled === false ? undefined : [{ id: 'tg:1', name: 'Phone' }],
-      isLoading: false,
-    }
-  },
-}))
-
 const { DeviceExportPanel } = await import('../device-export-panel')
 
 function renderPanel() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
   return render(
     <QueryClientProvider client={client}>
       <DeviceExportPanel addonId="export-hap" />
@@ -131,8 +162,9 @@ beforeEach(() => {
   exposeEntityCalls.length = 0
   unexposeEntityCalls.length = 0
   deviceExposeCalls.length = 0
-  actionsListEnabled.length = 0
-  targetsListEnabled.length = 0
+  pickableAsked.length = 0
+  pickableUnreadable = []
+  pickableFailure = false
   entityKinds = ['device', 'action', 'notifier']
   exposedEntities = []
   exposeEntityFailure = null
@@ -164,17 +196,26 @@ describe('actions and notification targets in the export table', () => {
     renderPanel()
     fireEvent.click(screen.getByLabelText('Expose Phone'))
     await waitFor(() => expect(exposeEntityCalls).toHaveLength(1))
-    expect(exposeEntityCalls[0]?.entity).toEqual({ kind: 'notifier', targetId: 'tg:1' })
+    expect(exposeEntityCalls[0]?.entity).toEqual({
+      kind: 'notifier',
+      targetId: 'tg:1',
+    })
   })
 
   it('an exposed action shows Unexpose and flips through unexposeEntity', async () => {
     exposedEntities = [
-      { entity: { kind: 'action', actionId: 'internal:a' }, exposedAs: 'Open gate' },
+      {
+        entity: { kind: 'action', actionId: 'internal:a' },
+        exposedAs: 'Open gate',
+      },
     ]
     renderPanel()
     fireEvent.click(screen.getByLabelText('Unexpose Open gate'))
     await waitFor(() => expect(unexposeEntityCalls).toHaveLength(1))
-    expect(unexposeEntityCalls[0]?.entity).toEqual({ kind: 'action', actionId: 'internal:a' })
+    expect(unexposeEntityCalls[0]?.entity).toEqual({
+      kind: 'action',
+      actionId: 'internal:a',
+    })
   })
 
   it('names a refused entity on screen', async () => {
@@ -198,7 +239,7 @@ describe('only the kinds the exporter answered', () => {
     expect(screen.getByText('Open gate')).toBeTruthy()
     expect(screen.queryByText('Phone')).toBeNull()
     expect(entityTypeLabels()).toEqual(['Action'])
-    expect(targetsListEnabled.every((enabled) => !enabled)).toBe(true)
+    expect(pickableAsked.every((a) => !a.enabled || !a.kinds.includes('notifier'))).toBe(true)
   })
 
   it('an UNANSWERED kinds list is unknown: devices only, nothing asked', () => {
@@ -208,7 +249,26 @@ describe('only the kinds the exporter answered', () => {
     expect(screen.queryByText('Open gate')).toBeNull()
     expect(screen.queryByText('Phone')).toBeNull()
     expect(entityTypeLabels()).toEqual([])
-    expect(actionsListEnabled.every((enabled) => !enabled)).toBe(true)
-    expect(targetsListEnabled.every((enabled) => !enabled)).toBe(true)
+    expect(pickableAsked.every((a) => !a.enabled)).toBe(true)
+  })
+})
+
+describe('a source the single read could not answer', () => {
+  it('names an unreadable notifier source instead of showing none', () => {
+    pickableUnreadable = ['notifier']
+    renderPanel()
+    expect(screen.getByText(/could not be read right now/)).toBeTruthy()
+  })
+
+  it('names a failed read of the whole source', () => {
+    pickableFailure = true
+    renderPanel()
+    expect(screen.getByText(/could not be read right now/)).toBeTruthy()
+    expect(screen.getByText('Garden cam')).toBeTruthy()
+  })
+
+  it('says nothing when every source answered', () => {
+    renderPanel()
+    expect(screen.queryByText(/could not be read right now/)).toBeNull()
   })
 })

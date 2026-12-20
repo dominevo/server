@@ -3062,6 +3062,9 @@ export const usePetFountainSetPump: typeof trpc.petFountain.setPump.useMutation 
 /** Generated alias around `trpc.petFountain.getStatus.useQuery`. */
 export const usePetFountainGetStatus: typeof trpc.petFountain.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.petFountain.getStatus.useQuery)
 
+/** Generated alias around `trpc.pickableEntities.list.useQuery`. */
+export const usePickableEntitiesList: typeof trpc.pickableEntities.list.useQuery = /*#__PURE__*/ alias(() => trpc.pickableEntities.list.useQuery)
+
 /** Generated alias around `trpc.pipelineAnalytics.getActiveTracks.useQuery`. */
 export const usePipelineAnalyticsGetActiveTracks: typeof trpc.pipelineAnalytics.getActiveTracks.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.getActiveTracks.useQuery)
 

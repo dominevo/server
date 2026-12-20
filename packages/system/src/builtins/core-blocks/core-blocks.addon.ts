@@ -16,6 +16,7 @@ import {
   ALL_CAPABILITY_DEFINITIONS,
   actionSourceCapability,
   actionsCapability,
+  pickableEntitiesCapability,
   aiActionsCapability,
   armRemovalReconcile,
   BaseAddon,
@@ -67,6 +68,7 @@ import { isRecord, parseConfirmedStateChanged } from '../shared/device-state-cha
 import { KeyedSerialiser } from '../shared/serialise-per-key.js'
 import { type ActionsRuntime, buildActionsRuntime } from './actions-wiring.js'
 import { buildAutomationAiActions } from './ai-actions-wiring.js'
+import { PickableEntitiesService, pickableSourcesOver } from './pickable-entities-service.js'
 import { requestAutomationRun } from './automation-run-now.js'
 import {
   automationTemplateInstancesOver,
@@ -333,6 +335,13 @@ export class CoreBlocksAddon extends BaseAddon {
       {
         capability: actionsCapability,
         provider: this.requireActions().service,
+      },
+      {
+        capability: pickableEntitiesCapability,
+        provider: new PickableEntitiesService(
+          pickableSourcesOver(() => this.ctx.api),
+          this.ctx.logger.child('pickable-entities'),
+        ),
       },
       { capability: schedulersCapability, provider: schedulers.service },
       ...this.tagsRegistrations(),

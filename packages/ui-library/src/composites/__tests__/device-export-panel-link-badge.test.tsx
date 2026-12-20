@@ -25,15 +25,11 @@ vi.mock('../../generated/system-hooks', () => ({
   useDeviceExportListExposedEntities: () => ({ data: undefined, isLoading: false }),
   useDeviceExportExposeEntity: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDeviceExportUnexposeEntity: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useActionsList: () => ({ data: undefined, isLoading: false }),
+  usePickableEntitiesList: () => ({ data: undefined, isLoading: false }),
   useDeviceManagerListAll: () => ({ data: [], isLoading: false }),
   useIntegrationsList: () => ({ data: [], isLoading: false }),
   useDeviceExportExposeDevice: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useDeviceExportUnexposeDevice: () => ({ mutateAsync: vi.fn(), isPending: false }),
-}))
-
-vi.mock('../../hooks/use-instances-of-cap', () => ({
-  useInstancesOfCap: () => ({ data: undefined, isLoading: false }),
 }))
 
 const { DeviceExportPanel } = await import('../device-export-panel')

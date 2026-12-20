@@ -1071,6 +1071,7 @@
   "petFeeder.setIndicatorLight": "protected",
   "petFeeder.setVolume": "protected",
   "petFountain.setPump": "protected",
+  "pickableEntities.list": "admin",
   "pipelineAnalytics.addRetrainFrameFromRecording": "admin",
   "pipelineAnalytics.addRetrainFramesToCollection": "admin",
   "pipelineAnalytics.auditTracksMedia": "admin",

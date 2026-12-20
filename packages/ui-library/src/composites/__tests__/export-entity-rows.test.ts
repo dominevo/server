@@ -10,14 +10,40 @@ import {
   ENTITY_FILTER_IDS,
   entityFilterOptionIds,
   supportedEntityKinds,
+  unreadableEntityKinds,
 } from '../export-entity-rows'
 
-const ACTIONS = [
-  { id: 'internal:a', name: 'Open gate' },
-  { id: 'internal:b', name: 'Arm night mode' },
+const PICKABLE = {
+  entries: [
+    {
+      kind: 'action',
+      actionId: 'internal:a',
+      name: 'Open gate',
+      source: 'internal',
+    },
+    {
+      kind: 'action',
+      actionId: 'internal:b',
+      name: 'Arm night mode',
+      source: 'internal',
+    },
+    {
+      kind: 'notifier',
+      targetId: 'tg:1',
+      name: 'Phone',
+      targetKind: 'ntfy',
+      addonId: 'n',
+      enabled: true,
+    },
+  ],
+  unreadable: [],
+}
+const EXPOSED = [
+  {
+    entity: { kind: 'action', actionId: 'internal:a' },
+    exposedAs: 'Open gate',
+  },
 ]
-const TARGETS = [{ id: 'tg:1', name: 'Phone' }]
-const EXPOSED = [{ entity: { kind: 'action', actionId: 'internal:a' }, exposedAs: 'Open gate' }]
 
 describe('supportedEntityKinds', () => {
   it('keeps the non-device kinds the exporter answered', () => {
@@ -39,8 +65,7 @@ describe('buildEntityRows', () => {
   it('lists actions with their exposed state, only when actions are supported', () => {
     const rows = buildEntityRows({
       kinds: new Set(['action']),
-      actions: ACTIONS,
-      targets: TARGETS,
+      pickable: PICKABLE,
       exposed: EXPOSED,
     })
     expect(rows.map((r) => [r.kind, r.name, r.exposed])).toEqual([
@@ -53,8 +78,7 @@ describe('buildEntityRows', () => {
   it('lists notification targets only when notifiers are supported', () => {
     const rows = buildEntityRows({
       kinds: new Set(['notifier']),
-      actions: ACTIONS,
-      targets: TARGETS,
+      pickable: PICKABLE,
       exposed: [],
     })
     expect(rows.map((r) => [r.kind, r.name])).toEqual([['notifier', 'Phone']])
@@ -62,16 +86,13 @@ describe('buildEntityRows', () => {
   })
 
   it('builds no row at all while the kinds are unanswered', () => {
-    expect(
-      buildEntityRows({ kinds: null, actions: ACTIONS, targets: TARGETS, exposed: EXPOSED }),
-    ).toEqual([])
+    expect(buildEntityRows({ kinds: null, pickable: PICKABLE, exposed: EXPOSED })).toEqual([])
   })
 
   it('gives every row a key that cannot collide with a device id', () => {
     const rows = buildEntityRows({
       kinds: new Set(['action', 'notifier']),
-      actions: ACTIONS,
-      targets: TARGETS,
+      pickable: PICKABLE,
       exposed: [],
     })
     expect(new Set(rows.map((r) => r.key)).size).toBe(rows.length)
@@ -82,8 +103,7 @@ describe('buildEntityRows', () => {
     expect(
       buildEntityRows({
         kinds: new Set(['action', 'notifier']),
-        actions: undefined,
-        targets: undefined,
+        pickable: undefined,
         exposed: undefined,
       }),
     ).toEqual([])
@@ -98,5 +118,31 @@ describe('entityFilterOptionIds', () => {
       ENTITY_FILTER_IDS.notifier,
     ])
     expect(entityFilterOptionIds(null)).toEqual([])
+  })
+})
+
+describe('unreadableEntityKinds', () => {
+  const both = new Set<'action' | 'notifier'>(['action', 'notifier'])
+  it('names the asked kinds the single read could not answer', () => {
+    expect(
+      unreadableEntityKinds({
+        kinds: both,
+        pickable: { entries: [], unreadable: ['notifier', 'device'] },
+        failed: false,
+      }),
+    ).toEqual(new Set(['notifier']))
+  })
+  it('a failed query makes every asked kind unreadable', () => {
+    expect(unreadableEntityKinds({ kinds: both, pickable: undefined, failed: true })).toEqual(both)
+  })
+  it('an unanswered, not failed read says nothing and an unasked kind is ignored', () => {
+    expect(unreadableEntityKinds({ kinds: both, pickable: undefined, failed: false }).size).toBe(0)
+    expect(
+      unreadableEntityKinds({
+        kinds: new Set(['action']),
+        pickable: { entries: [], unreadable: ['notifier'] },
+        failed: false,
+      }).size,
+    ).toBe(0)
   })
 })

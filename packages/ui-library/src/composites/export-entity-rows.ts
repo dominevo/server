@@ -9,7 +9,12 @@
  *
  * Pure functions, so the rules are pinned without a DOM.
  */
-import { ExportEntityKindSchema, ExposedEntitySchema } from '@dominevo/types'
+import {
+  ExportEntityKindSchema,
+  ExposedEntitySchema,
+  PickableEntitiesListOutputSchema,
+  type PickableEntitiesListOutput,
+} from '@dominevo/types'
 import { z } from 'zod'
 
 /** The kinds this module builds rows for. A device is the table's own row. */
@@ -35,7 +40,6 @@ export const ENTITY_FILTER_IDS: Readonly<Record<ExportEntityRowKind, string>> = 
 }
 
 const KindsSchema = z.array(ExportEntityKindSchema)
-const NamedSchema = z.array(z.object({ id: z.string(), name: z.string() }))
 const ExposedSchema = z.array(ExposedEntitySchema)
 
 /**
@@ -54,9 +58,36 @@ export function supportedEntityKinds(data: unknown): ReadonlySet<ExportEntityRow
 
 export interface BuildEntityRowsInput {
   readonly kinds: ReadonlySet<ExportEntityRowKind> | null
-  readonly actions: unknown
-  readonly targets: unknown
+  /** The `pickable-entities.list` answer (planning#1348); unanswered is `undefined`. */
+  readonly pickable: unknown
   readonly exposed: unknown
+}
+
+/** The pickable answer, or null when it did not answer or is malformed (unknown, never "none"). */
+export function parsePickable(data: unknown): PickableEntitiesListOutput | null {
+  const parsed = PickableEntitiesListOutputSchema.safeParse(data)
+  return parsed.success ? parsed.data : null
+}
+
+/**
+ * The entity kinds whose list could NOT be read, so the table says so instead of showing none (D315).
+ * `failed` is the query itself erroring: every asked kind is then unreadable.
+ */
+export function unreadableEntityKinds(input: {
+  readonly kinds: ReadonlySet<ExportEntityRowKind> | null
+  readonly pickable: unknown
+  readonly failed: boolean
+}): ReadonlySet<ExportEntityRowKind> {
+  const out = new Set<ExportEntityRowKind>()
+  if (input.kinds === null) return out
+  if (input.failed) {
+    for (const kind of input.kinds) out.add(kind)
+    return out
+  }
+  for (const source of parsePickable(input.pickable)?.unreadable ?? []) {
+    if ((source === 'action' || source === 'notifier') && input.kinds.has(source)) out.add(source)
+  }
+  return out
 }
 
 export function buildEntityRows(input: BuildEntityRowsInput): readonly ExportEntityRow[] {
@@ -72,27 +103,22 @@ export function buildEntityRows(input: BuildEntityRowsInput): readonly ExportEnt
     }
   }
   const rows: ExportEntityRow[] = []
-  if (kinds.has('action')) {
-    const actions = NamedSchema.safeParse(input.actions)
-    for (const a of actions.success ? actions.data : []) {
+  for (const entry of parsePickable(input.pickable)?.entries ?? []) {
+    if (entry.kind === 'action' && kinds.has('action')) {
       rows.push({
         kind: 'action',
-        key: `action:${a.id}`,
-        ref: { kind: 'action', actionId: a.id },
-        name: a.name,
-        exposed: exposedActions.has(a.id),
+        key: `action:${entry.actionId}`,
+        ref: { kind: 'action', actionId: entry.actionId },
+        name: entry.name,
+        exposed: exposedActions.has(entry.actionId),
       })
-    }
-  }
-  if (kinds.has('notifier')) {
-    const targets = NamedSchema.safeParse(input.targets)
-    for (const t of targets.success ? targets.data : []) {
+    } else if (entry.kind === 'notifier' && kinds.has('notifier')) {
       rows.push({
         kind: 'notifier',
-        key: `notifier:${t.id}`,
-        ref: { kind: 'notifier', targetId: t.id },
-        name: t.name,
-        exposed: exposedTargets.has(t.id),
+        key: `notifier:${entry.targetId}`,
+        ref: { kind: 'notifier', targetId: entry.targetId },
+        name: entry.name,
+        exposed: exposedTargets.has(entry.targetId),
       })
     }
   }

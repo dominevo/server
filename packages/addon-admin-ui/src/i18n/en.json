@@ -9514,7 +9514,8 @@
       "exportNotSortable": "A toggle is not a value to order by.",
       "colPairing": "Pairing",
       "pairingNotSortable": "A QR code is not a value to order by.",
-      "pairingOf": "Pairing for {{name}}"
+      "pairingOf": "Pairing for {{name}}",
+      "entitiesUnreadable": "Some actions or notifiers could not be read right now, so the list below may be incomplete."
     },
     "motionZones": {
       "title": "Motion Zones",

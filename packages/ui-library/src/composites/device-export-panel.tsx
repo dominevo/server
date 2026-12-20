@@ -56,13 +56,13 @@ import {
   ExportInstanceSchema,
   ExposedDeviceSchema,
   type ExportInstance,
+  type PickableKind,
 } from '@dominevo/types'
 import { useQueryClient } from '@tanstack/react-query'
 import { Eye, EyeOff, Loader2, QrCode as QrCodeIcon, Share2, Unlink2 } from 'lucide-react'
 import { type MouseEvent, type ReactElement, useCallback, useMemo, useState } from 'react'
 import { z } from 'zod'
 import {
-  useActionsList,
   useDeviceExportExposeDevice,
   useDeviceExportExposeEntity,
   useDeviceExportGetStatus,
@@ -74,6 +74,7 @@ import {
   useDeviceExportUnexposeDevice,
   useDeviceExportUnexposeEntity,
   useDeviceManagerListAll,
+  usePickableEntitiesList,
   useIntegrationsList,
 } from '../generated/system-hooks'
 import { Badge } from '../primitives/badge'
@@ -86,11 +87,15 @@ import { DataTable, type DataColumn } from './data-table'
 import { DeviceTable, type DeviceTableColumnSpec } from './device-table/device-table'
 import type { DeviceTableIntegration } from './device-table/device-table-cells'
 import { PAGE_SIZE_ALL, type PersistedPageSizeConfig } from '../hooks/use-persisted-page-size'
-import { useInstancesOfCap } from '../hooks/use-instances-of-cap'
 import { providerFilterId, providerFilterOptions } from './export-bulk-selection'
 import { EmptyState } from './empty-state'
 import { ErrorBox } from './error-box'
-import { buildEntityRows, type ExportEntityRow, supportedEntityKinds } from './export-entity-rows'
+import {
+  buildEntityRows,
+  type ExportEntityRow,
+  supportedEntityKinds,
+  unreadableEntityKinds,
+} from './export-entity-rows'
 import { QrCode } from './qr-code'
 import { SettingRow } from './setting-row'
 
@@ -701,16 +706,16 @@ export function DeviceExportInstancePanel({
       enabled: entityKinds !== null,
     },
   )
-  const actionsQuery = useActionsList(
-    {},
-    {
-      refetchInterval: FLEET_POLL_INTERVAL_MS,
-      enabled: entityKinds?.has('action') === true,
-    },
-  )
-  const targetsQuery = useInstancesOfCap(
-    { functionCap: 'notification-output' },
-    { enabled: entityKinds?.has('notifier') === true },
+  // Actions and notifiers come from ONE source (planning#1348); a source it could not read is named.
+  const askedEntityKinds = useMemo<readonly PickableKind[]>(() => {
+    const asked: PickableKind[] = []
+    if (entityKinds?.has('action') === true) asked.push('action')
+    if (entityKinds?.has('notifier') === true) asked.push('notifier')
+    return asked
+  }, [entityKinds])
+  const pickableQuery = usePickableEntitiesList(
+    { kinds: [...askedEntityKinds] },
+    { refetchInterval: FLEET_POLL_INTERVAL_MS, enabled: askedEntityKinds.length > 0 },
   )
 
   const invalidate = useCallback((): void => {
@@ -781,11 +786,19 @@ export function DeviceExportInstancePanel({
     () =>
       buildEntityRows({
         kinds: entityKinds,
-        actions: actionsQuery.data,
-        targets: targetsQuery.data,
+        pickable: pickableQuery.data,
         exposed: exposedEntitiesQuery.data,
       }),
-    [entityKinds, actionsQuery.data, targetsQuery.data, exposedEntitiesQuery.data],
+    [entityKinds, pickableQuery.data, exposedEntitiesQuery.data],
+  )
+  const unreadableEntities = useMemo(
+    () =>
+      unreadableEntityKinds({
+        kinds: entityKinds,
+        pickable: pickableQuery.data,
+        failed: pickableQuery.isError,
+      }),
+    [entityKinds, pickableQuery.data, pickableQuery.isError],
   )
 
   // No status (unanswered or malformed) is `unknown`, never `unlinked` (D315).
@@ -1127,6 +1140,14 @@ export function DeviceExportInstancePanel({
                 searchLabel={t('uiLibrary.deviceExport.search', 'Search by name or stableId')}
                 emptyMessage={t('uiLibrary.deviceExport.noMatch', 'No device matches this search.')}
                 testId="export-devices-table"
+              />
+            )}
+            {unreadableEntities.size > 0 && (
+              <ErrorBox
+                message={t(
+                  'uiLibrary.deviceExport.entitiesUnreadable',
+                  'Some actions or notifiers could not be read right now, so the list below may be incomplete.',
+                )}
               />
             )}
             {entityRows.length > 0 && (
