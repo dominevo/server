@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1543 shared schemas.**
+**1549 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -7718,6 +7718,11 @@ Enum: `"foreground" \| "background"`
 - `token`: `string`
 - `expiresAt`: `number`
 
+### `PersonalDeviceGetMovementInputSchema`
+
+- `deviceId`: `number`
+- `locale?`: `string = "en"`
+
 ### `PersonalDeviceKindSchema`
 
 Enum: `"phone" \| "tablet" \| "e-reader" \| "watch" \| "other"`
@@ -7725,6 +7730,18 @@ Enum: `"phone" \| "tablet" \| "e-reader" \| "watch" \| "other"`
 ### `PersonalDeviceLinkTypeSchema`
 
 Enum: `"wifi" \| "cellular" \| "none"`
+
+### `PersonalDeviceListStaysInputSchema`
+
+- `deviceId`: `number`
+- `sinceMs`: `number`
+- `untilMs`: `number`
+- `locale?`: `string = "en"`
+
+### `PersonalDeviceListStaysResultSchema`
+
+- `stays`: `StaySchema[]`
+- `truncated`: `boolean`
 
 ### `PersonalDeviceLocationReportSchema`
 
@@ -7734,6 +7751,12 @@ Enum: `"wifi" \| "cellular" \| "none"`
 - `heading?`: `number`
 - `speed?`: `number`
 - `fixAt`: `number`
+
+### `PersonalDeviceMovementSchema`
+
+- `{ state: "at-stay"; stay: StaySchema }`
+- `{ state: "moving"; fromStay: StaySchema \| null; sinceMs: number \| null }`
+- `{ state: "unknown" }`
 
 ### `PersonalDeviceMuteScopeKindSchema`
 
@@ -7864,6 +7887,10 @@ Enum: `"group" \| "category"`
 - `deviceId`: `number`
 - `scopeId`: `string`
 - `mute`: `MuteInputSchema`
+
+### `PersonalDeviceStayAddressStateSchema`
+
+Enum: `"found" \| "none" \| "off" \| "failed" \| "pending"`
 
 ### `PersonalDeviceSummarySchema`
 
@@ -9810,6 +9837,19 @@ Enum: `"operator-set" \| "derived-from-ip"`
 - `lastConfirmedAt`: `number`
 - `label?`: `string`
 - `keyFrameMediaId?`: `number`
+
+### `StaySchema`
+
+- `startMs`: `number`
+- `endMs`: `number \| null`
+- `lat`: `number`
+- `lon`: `number`
+- `fixCount`: `number`
+- `placeIds`: `string[]`
+- `address?`: `GeoAddressSchema`
+- `addressState`: `PersonalDeviceStayAddressStateSchema`
+- `startsBeforeWindow`: `boolean`
+- `endsAfterWindow`: `boolean`
 
 ### `StepClusterModeSchema`
 
