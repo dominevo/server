@@ -17,9 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - readValues answers node and pipeline metrics to administrators; a widget presets list is served
 - Saving the viewer.widgets preference now refuses a widget design that is not valid or is over the size limits, and a pipeline fps/dropped read fails instead of showing a partial total
+
 ### Fixed
 
 - A builtin addon's asset URL now serves only files under its own assets folder; package.json and dist files of the closure are no longer readable without a session
+- An installed addon's asset URL serves only assets/, dist/rn-app/ and its manifest icon; package.json and server code answer 403
 
 ## [0.1.188] - 2026-12-20
 

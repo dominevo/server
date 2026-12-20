@@ -95,9 +95,8 @@ describe('resolveAddonAssetFile', () => {
     'package.json',
     '../dist/x.js',
     'dist/x.js',
-    '%2e%2e/dist/x.js',
     'assets/calendars/../../package.json',
-    'assets/calendars/%2e%2e/%2e%2e/package.json',
+    'assets/calendars/../../package.json\0',
     '/etc/passwd',
     'assets/other/icon.svg',
     'assets/calendars/icon.svg\0.png',
@@ -113,9 +112,36 @@ describe('resolveAddonAssetFile', () => {
     expect(resolveAddonAssetFile(builtin(), 'assets/calendars/leak.json').ok).toBe(false)
   })
 
-  it('an installed addon keeps the whole package directory', () => {
-    const root: AddonAssetRoot = { baseDir: pkg, confineDir: pkg }
-    expect(resolveAddonAssetFile(root, 'dist/x.js').ok).toBe(true)
-    expect(resolveAddonAssetFile(root, '../x').ok).toBe(false)
+  it('an installed addon serves only its public paths', () => {
+    fs.mkdirSync(path.join(pkg, 'dist', 'rn-app'), { recursive: true })
+    fs.writeFileSync(path.join(pkg, 'dist', 'rn-app', 'index.native.js'), 'app')
+    fs.writeFileSync(path.join(pkg, 'dist', 'index.js'), 'server code')
+    fs.writeFileSync(path.join(pkg, 'logo.png'), 'png')
+    const root: AddonAssetRoot = {
+      baseDir: pkg,
+      confineDir: pkg,
+      publicPaths: ['assets/', 'dist/rn-app/', 'logo.png'],
+    }
+    expect(resolveAddonAssetFile(root, 'assets/calendars/icon.svg').ok).toBe(true)
+    expect(resolveAddonAssetFile(root, 'dist/rn-app/index.native.js').ok).toBe(true)
+    expect(resolveAddonAssetFile(root, 'logo.png').ok).toBe(true)
+    for (const p of [
+      'package.json',
+      'dist/index.js',
+      'dist/x.js',
+      'dist/rn-app/../index.js',
+      '../x',
+    ]) {
+      expect(resolveAddonAssetFile(root, p).ok, p).toBe(false)
+    }
+  })
+
+  it('a file name with a literal percent is served: the path is decoded once, by the router', () => {
+    fs.writeFileSync(path.join(pkg, 'assets', 'calendars', '100%25.svg'), '<svg/>')
+    expect(resolveAddonAssetFile(builtin(), 'assets/calendars/100%25.svg').ok).toBe(true)
+  })
+
+  it('an encoded traversal that reached the resolver undecoded is just a missing file', () => {
+    expect(resolveAddonAssetFile(builtin(), '%2e%2e/dist/x.js').ok).toBe(false)
   })
 })

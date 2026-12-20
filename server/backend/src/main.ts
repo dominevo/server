@@ -1322,6 +1322,7 @@ async function bootstrap() {
     // (`getAddonAssetRoot`): the package dir, or `assets/<id>/` for a builtin.
     const assetLogger = loggingService.createLogger('addon-assets')
     const refusedAssetKeys = new Set<string>()
+    let refusedAssetKeysFullLogged = false
     fastify.get<{ Params: { addonId: string; '*': string } }>(
       '/api/addon-assets/:addonId/*',
       async (request, reply) => {
@@ -1339,12 +1340,22 @@ async function bootstrap() {
             return reply.code(404).send({ error: 'Asset not found' })
           }
           const refusedKey = `${addonId}|${resolved.reason}|${assetPath}`
-          if (refusedAssetKeys.size < 256 && !refusedAssetKeys.has(refusedKey)) {
+          if (refusedAssetKeys.has(refusedKey)) {
+            // already logged
+          } else if (refusedAssetKeys.size < 256) {
             refusedAssetKeys.add(refusedKey)
             assetLogger.debug('addon asset path refused', {
               tags: { addonId },
               meta: { reason: resolved.reason, path: assetPath },
             })
+          } else if (!refusedAssetKeysFullLogged) {
+            refusedAssetKeysFullLogged = true
+            assetLogger.debug(
+              'addon asset refusals: dedupe table full, further refusals are not logged',
+              {
+                tags: { addonId },
+              },
+            )
           }
           return reply.code(403).send({ error: 'Access denied' })
         }

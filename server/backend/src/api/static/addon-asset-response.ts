@@ -85,6 +85,12 @@ export function readAddonAssetResponse(
 export interface AddonAssetRoot {
   baseDir: string
   confineDir: string
+  /**
+   * Relative to `confineDir`: a prefix ending in `/` or an exact file. Absent means
+   * the whole confinement root. An installed addon lists only what a consumer
+   * fetches (its icon, `assets/`, `dist/rn-app/`), never `package.json` or server code.
+   */
+  publicPaths?: readonly string[]
 }
 
 export type AddonAssetResolution =
@@ -100,18 +106,18 @@ export function resolveAddonAssetFile(
   root: AddonAssetRoot,
   assetPath: string,
 ): AddonAssetResolution {
-  let decoded = assetPath
-  try {
-    decoded = decodeURIComponent(assetPath)
-  } catch {
-    return { ok: false, reason: 'invalid-path' }
-  }
-  if (decoded.includes('\0') || path.isAbsolute(decoded)) {
+  // `assetPath` is already decoded once by the router (find-my-way): never decode again.
+  if (assetPath.includes('\0') || path.isAbsolute(assetPath)) {
     return { ok: false, reason: 'invalid-path' }
   }
   const confine = path.resolve(root.confineDir)
-  const file = path.resolve(root.baseDir, decoded)
+  const file = path.resolve(root.baseDir, assetPath)
   if (!isInside(confine, file)) return { ok: false, reason: 'outside-root' }
+  if (root.publicPaths) {
+    const rel = path.relative(confine, file).split(path.sep).join('/')
+    const allowed = root.publicPaths.some((p) => (p.endsWith('/') ? rel.startsWith(p) : rel === p))
+    if (!allowed) return { ok: false, reason: 'outside-root' }
+  }
   let real: string
   try {
     real = fs.realpathSync(file)

@@ -19,8 +19,9 @@ directory. For a builtin that directory is the whole framework closure, so
 ## Decision
 
 `addonRegistry.getAddonAssetRoot(id)` is the one resolver. A builtin is served
-only from `<systemDir>/assets/<addonId>/`; an installed addon keeps its package
-directory. The route resolves paths against the package dir (a manifest icon
+only from `<systemDir>/assets/<addonId>/`; an installed addon only from `assets/`,
+`dist/rn-app/` and the file its manifest names as `icon` (pages and widgets have their
+own routes), so `package.json` and server code are never served. The route resolves paths against the package dir (a manifest icon
 `assets/<id>/icon.svg` keeps its URL) and `resolveAddonAssetFile` refuses
 anything whose real path leaves the confinement root: traversal (also encoded),
 absolute paths, NUL, symlink escape. A refusal is 403 and one debug line per

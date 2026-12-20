@@ -2807,7 +2807,19 @@ export class AddonRegistryService {
     if (entry?.packageName === '@dominevo/server') {
       return { baseDir, confineDir: path.join(baseDir, 'assets', id) }
     }
-    return { baseDir, confineDir: baseDir }
+    // An installed addon is NOT its whole package: `package.json` and server code stay
+    // private. Public = `assets/`, the rn-app bundles, and the file its manifest names as
+    // its icon (every other consumer has its own route: pages, widgets, bundles).
+    const icon = entry?.declaration?.icon
+    return {
+      baseDir,
+      confineDir: baseDir,
+      publicPaths: [
+        'assets/',
+        'dist/rn-app/',
+        ...(typeof icon === 'string' && icon.length > 0 ? [path.posix.normalize(icon)] : []),
+      ],
+    }
   }
 
   private findAddonDirOnDisk(addonId: string): string | null {
