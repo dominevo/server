@@ -172,4 +172,26 @@ describe('tree bounds (a typed reason, not a parse failure)', () => {
     expect(widgetDesignBoundsViolation(over)).toBe('too-deep')
     expect(widgetDesignBoundsViolation(WidgetDesignSchema.parse(gauge))).toBeNull()
   })
+
+  it('keeps the dense-grid tokens of the calendar presets (xxs, stretch, fillIf, text width / align / grow)', () => {
+    const cell = {
+      kind: 'column',
+      stretch: true,
+      fillIf: 'cal.today',
+      children: [
+        { kind: 'text', bind: 'cal.weekNumber', size: 'xxs', width: 2, align: 'end', grow: true },
+        { kind: 'icon', key: 'calendar', size: 'xxs' },
+      ],
+    }
+    const parsed = WidgetDesignSchema.parse({ ...gauge, sizes: { large: cell } })
+    expect(parsed.sizes.large).toEqual(cell)
+    for (const bad of [
+      { kind: 'text', width: 13 },
+      { kind: 'text', width: -1 },
+      { kind: 'text', align: 'baseline' },
+      { kind: 'text', align: 'middle' },
+    ]) {
+      expect(WidgetDesignSchema.safeParse({ ...gauge, sizes: { large: bad } }).success).toBe(false)
+    }
+  })
 })

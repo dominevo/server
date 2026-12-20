@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A picker device entry also carries its area, so the device pickers read areas from the one picker source
 - The fMP4 sink can cut a part every N ms (LL-HLS producer groundwork)
 - The LL-HLS relay refusal vocabulary is the JPEG relay's: the interim not-implemented reason is gone
+- Widget designs accept the calendar presets' dense-grid tokens: text size xxs, box stretch and fillIf, text width, align and grow.
 
 ## [0.1.122] - 2026-12-20
 

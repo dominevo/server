@@ -66,7 +66,8 @@ export const WIDGET_SPACES = ['none', 'xs', 's', 'm', 'l', 'xl'] as const
 export const WidgetSpaceSchema = z.enum(WIDGET_SPACES)
 export type WidgetSpace = z.infer<typeof WidgetSpaceSchema>
 
-export const WIDGET_SIZES = ['xs', 's', 'm', 'l', 'xl', 'xxl', 'display'] as const
+/** `xxs` is the smallest text: the lines inside a dense grid cell (a month day). */
+export const WIDGET_SIZES = ['xxs', 'xs', 's', 'm', 'l', 'xl', 'xxl', 'display'] as const
 export const WidgetSizeSchema = z.enum(WIDGET_SIZES)
 export type WidgetSize = z.infer<typeof WidgetSizeSchema>
 
@@ -97,6 +98,14 @@ export type WidgetInk = z.infer<typeof WidgetInkSchema>
 export const WIDGET_ALIGNS = ['start', 'center', 'end', 'baseline'] as const
 export const WidgetAlignSchema = z.enum(WIDGET_ALIGNS)
 export type WidgetAlign = z.infer<typeof WidgetAlignSchema>
+
+/** Where a text sits inside the room it takes (`grow` / `width`); a text has no baseline of its own. */
+export const WIDGET_TEXT_ALIGNS = ['start', 'center', 'end'] as const
+export const WidgetTextAlignSchema = z.enum(WIDGET_TEXT_ALIGNS)
+export type WidgetTextAlign = z.infer<typeof WidgetTextAlignSchema>
+
+/** The most characters a text reserves with `width`. */
+export const WIDGET_TEXT_WIDTH_MAX = 12
 
 export const WIDGET_AXES = ['row', 'column'] as const
 export const WidgetAxisSchema = z.enum(WIDGET_AXES)
@@ -134,6 +143,10 @@ interface WidgetBoxProps {
   shape?: WidgetShape
   /** Takes the remaining space. */
   grow?: boolean
+  /** Takes the remaining HEIGHT of the parent, as `grow` takes the width. */
+  stretch?: boolean
+  /** A flag field: the fill is drawn only while it is true (today's circle). */
+  fillIf?: string
   /** A flag field: the node is dimmed while it is false. */
   dimUnless?: string
   /** Meaningful on the ROOT of a size tree only. */
@@ -185,7 +198,11 @@ export interface WidgetTextNode {
   inkBind?: string
   lines?: number
   shrink?: boolean
+  /** Takes the rest of its row and sits at `align` inside it. */
   grow?: boolean
+  align?: WidgetTextAlign
+  /** A reserved width in characters of the text's own size, 1..{@link WIDGET_TEXT_WIDTH_MAX}. */
+  width?: number
 }
 export interface WidgetIconNode {
   kind: 'icon'
@@ -270,6 +287,8 @@ const boxShape = {
   outline: WidgetInkSchema.optional(),
   shape: WidgetShapeSchema.optional(),
   grow: z.boolean().optional(),
+  stretch: z.boolean().optional(),
+  fillIf: BindSchema.optional(),
   dimUnless: BindSchema.optional(),
   background: WidgetBackgroundSchema.optional(),
 }
@@ -321,6 +340,8 @@ export const WidgetNodeSchema: z.ZodType<WidgetNode> = z.lazy(() =>
       lines: z.number().int().min(1).max(4).optional(),
       shrink: z.boolean().optional(),
       grow: z.boolean().optional(),
+      align: WidgetTextAlignSchema.optional(),
+      width: z.number().int().min(1).max(WIDGET_TEXT_WIDTH_MAX).optional(),
     }),
     z.object({
       kind: z.literal('icon'),
