@@ -3010,14 +3010,26 @@ export {
   retentionSourceCapability,
 } from './retention-source.cap.js'
 export type {
+  CalendarCreateEventInput,
+  CalendarDeleteEventInput,
   CalendarEvent,
+  CalendarEventDraft,
   CalendarInfo,
   CalendarListEventsInput,
   CalendarLocalSpan,
   CalendarSourceKind,
+  CalendarUpdateEventInput,
+  CalendarWriteRefusalReason,
+  CalendarWriteResult,
   ICalendarSourceProvider,
 } from './calendar-source.cap.js'
 export {
+  CalendarCreateEventInputSchema,
+  CalendarDeleteEventInputSchema,
+  CalendarEventDraftSchema,
+  CalendarUpdateEventInputSchema,
+  CalendarWriteRefusalReasonSchema,
+  CalendarWriteResultSchema,
   CalendarEventSchema,
   CalendarInfoSchema,
   CalendarListEventsInputSchema,
@@ -4601,6 +4613,11 @@ export {
   type IPersonalDeviceSelfProvider,
 } from './personal-device-self.cap.js'
 export {
+  CALENDARS_EDIT_FEATURE,
+  type ICalendarsEditProvider,
+  calendarsEditCapability,
+} from './calendars-edit.cap.js'
+export {
   CALENDARS_READ_MAX_RANGE_DAYS,
   CALENDARS_READ_RANGE_ERROR_CODE,
   CALENDARS_VIEW_FEATURE,
@@ -4863,6 +4880,7 @@ import type { calendarSourceCapability } from './calendar-source.cap.js'
 import type { retentionSourceCapability } from './retention-source.cap.js'
 import type { addressRoleSourceCapability } from './address-role-source.cap.js'
 import type { calendarsCapability } from './calendars.cap.js'
+import type { calendarsEditCapability } from './calendars-edit.cap.js'
 import type { calendarsReadCapability } from './calendars-read.cap.js'
 import type { mediaLibraryCapability } from './media-library.cap.js'
 import type { mediaCastCapability } from './media-cast.cap.js'
@@ -5134,6 +5152,7 @@ type AnyCapability =
   | typeof retentionSourceCapability
   | typeof addressRoleSourceCapability
   | typeof calendarsCapability
+  | typeof calendarsEditCapability
   | typeof calendarsReadCapability
   | typeof mediaLibraryCapability
   | typeof mediaCastCapability

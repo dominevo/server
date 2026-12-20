@@ -479,6 +479,15 @@ export const useCalendarsGetPreferences: typeof trpc.calendars.getPreferences.us
 /** Generated alias around `trpc.calendars.setCalendarPreference.useMutation`. */
 export const useCalendarsSetCalendarPreference: typeof trpc.calendars.setCalendarPreference.useMutation = /*#__PURE__*/ alias(() => trpc.calendars.setCalendarPreference.useMutation)
 
+/** Generated alias around `trpc.calendarsEdit.createEvent.useMutation`. */
+export const useCalendarsEditCreateEvent: typeof trpc.calendarsEdit.createEvent.useMutation = /*#__PURE__*/ alias(() => trpc.calendarsEdit.createEvent.useMutation)
+
+/** Generated alias around `trpc.calendarsEdit.updateEvent.useMutation`. */
+export const useCalendarsEditUpdateEvent: typeof trpc.calendarsEdit.updateEvent.useMutation = /*#__PURE__*/ alias(() => trpc.calendarsEdit.updateEvent.useMutation)
+
+/** Generated alias around `trpc.calendarsEdit.deleteEvent.useMutation`. */
+export const useCalendarsEditDeleteEvent: typeof trpc.calendarsEdit.deleteEvent.useMutation = /*#__PURE__*/ alias(() => trpc.calendarsEdit.deleteEvent.useMutation)
+
 /** Generated alias around `trpc.calendarsRead.listCalendars.useQuery`. */
 export const useCalendarsReadListCalendars: typeof trpc.calendarsRead.listCalendars.useQuery = /*#__PURE__*/ alias(() => trpc.calendarsRead.listCalendars.useQuery)
 

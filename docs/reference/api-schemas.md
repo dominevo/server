@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1514 shared schemas.**
+**1520 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -1032,17 +1032,37 @@ Array of `BucketGrantSchema`
 - `id?`: `string`
 - `data`: `Record<string, unknown>`
 
+### `CalendarCreateEventInputSchema`
+
+- `calendarId`: `string`
+- `event`: `CalendarEventDraftSchema`
+
+### `CalendarDeleteEventInputSchema`
+
+- `calendarId`: `string`
+- `eventId`: `string`
+
 ### `CalendarEntrySchema`
 
 - `id`: `string`
 - `name`: `string`
 - `source`: `CalendarSourceKindSchema`
 - `enabled`: `boolean`
+- `writable`: `boolean`
 - `instanceId?`: `string`
 - `providerAddonId?`: `string`
 - `defaultColor`: `string`
 - `color`: `string`
 - `visible`: `boolean`
+
+### `CalendarEventDraftSchema`
+
+- `title`: `string`
+- `startMs`: `number`
+- `endMs`: `number`
+- `allDay?`: `boolean`
+- `description?`: `string`
+- `location?`: `string`
 
 ### `CalendarEventSchema`
 
@@ -1071,6 +1091,7 @@ Array of `BucketGrantSchema`
 - `name`: `string`
 - `source`: `CalendarSourceKindSchema`
 - `enabled`: `boolean`
+- `writable`: `boolean`
 - `instanceId?`: `string`
 
 ### `CalendarListEventsInputSchema`
@@ -1097,6 +1118,21 @@ Array of `BucketGrantSchema`
 ### `CalendarSourceKindSchema`
 
 Enum: `"ha" \| "addon" \| "imported"`
+
+### `CalendarUpdateEventInputSchema`
+
+- `calendarId`: `string`
+- `eventId`: `string`
+- `event`: `CalendarEventDraftSchema`
+
+### `CalendarWriteRefusalReasonSchema`
+
+Enum: `"read-only" \| "not-found" \| "unsupported" \| "invalid" \| "source-unavailable" \| "source-failed"`
+
+### `CalendarWriteResultSchema`
+
+- `{ ok: true; event?: CalendarEventSchema }`
+- `{ ok: false; reason: CalendarWriteRefusalReasonSchema; detail?: string }`
 
 ### `CameraAssignmentStatusSchema`
 

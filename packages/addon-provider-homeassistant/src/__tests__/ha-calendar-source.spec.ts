@@ -236,3 +236,114 @@ describe('createHaCalendarSource: every calendar names the record that owns it',
     expect((await source.listCalendars()).map((c) => c.instanceId)).toEqual(['cal_a', 'cal_b'])
   })
 })
+
+describe('createHaCalendarSource writes (planning#1393)', () => {
+  const state = (id: string, supportedFeatures?: number) => ({
+    entity_id: id,
+    state: 'off',
+    attributes: supportedFeatures === undefined ? {} : { supported_features: supportedFeatures },
+    last_changed: '',
+    last_updated: '',
+    context: { id: 'x', parent_id: null, user_id: null },
+  })
+
+  function sourceOf(publish: ReturnType<typeof vi.fn>) {
+    return createHaCalendarSource({
+      brokers: {
+        listManagers: () => [
+          {
+            brokerId: 'ha_a',
+            manager: {
+              snapshotAllStates: () => ({
+                'calendar.family': state('calendar.family', 7),
+                'calendar.holidays': state('calendar.holidays', 0),
+                'calendar.unsaid': state('calendar.unsaid'),
+              }),
+              publish,
+            },
+          },
+        ],
+      } as never,
+      selectedCalendarIds: () =>
+        new Map([
+          ['calendar.family', 'i1'],
+          ['calendar.holidays', 'i2'],
+          ['calendar.unsaid', 'i3'],
+        ]),
+      logger: { warn: vi.fn(), child: vi.fn() } as never,
+    })
+  }
+
+  it('lists writable only for an entity that declares CREATE_EVENT', async () => {
+    const list = await sourceOf(vi.fn()).listCalendars()
+    expect(list.map((c) => [c.id, c.writable])).toEqual([
+      ['calendar.family', true],
+      ['calendar.holidays', false],
+      ['calendar.unsaid', false],
+    ])
+  })
+
+  it('creates a timed event through calendar.create_event on that entity', async () => {
+    const publish = vi.fn(async () => ({}))
+    const start = Date.parse('2026-12-07T09:00:00Z')
+    const r = await sourceOf(publish).createEvent?.({
+      calendarId: 'calendar.family',
+      event: { title: 'Dentist', startMs: start, endMs: start + 3_600_000, location: 'Roma' },
+    })
+    expect(r).toEqual({ ok: true })
+    expect(publish).toHaveBeenCalledWith(
+      { domain: 'calendar', service: 'create_event', entityId: 'calendar.family' },
+      {
+        summary: 'Dentist',
+        start_date_time: '2026-12-07T09:00:00.000Z',
+        end_date_time: '2026-12-07T10:00:00.000Z',
+        location: 'Roma',
+      },
+    )
+  })
+
+  it('creates an all-day event with dates, end exclusive', async () => {
+    const publish = vi.fn(async (_target: PublishTargetHa, _payload: unknown) => ({}))
+    const start = Date.UTC(2026, 11, 8)
+    await sourceOf(publish).createEvent?.({
+      calendarId: 'calendar.family',
+      event: { title: 'Holiday', startMs: start, endMs: start + 86_400_000, allDay: true },
+    })
+    expect(publish.mock.calls[0]?.[1]).toEqual({
+      summary: 'Holiday',
+      start_date: '2026-12-08',
+      end_date: '2026-12-09',
+    })
+  })
+
+  it('refuses read-only on an entity without CREATE_EVENT, and does not call HA', async () => {
+    const publish = vi.fn(async () => ({}))
+    const r = await sourceOf(publish).createEvent?.({
+      calendarId: 'calendar.holidays',
+      event: { title: 'x', startMs: 1, endMs: 2 },
+    })
+    expect(r).toMatchObject({ ok: false, reason: 'read-only' })
+    expect(publish).not.toHaveBeenCalled()
+  })
+
+  it('answers source-failed with the HA message when the service rejects', async () => {
+    const publish = vi.fn(async () => {
+      throw { code: 'service_validation_error', message: 'bad dates' }
+    })
+    const r = await sourceOf(publish).createEvent?.({
+      calendarId: 'calendar.family',
+      event: { title: 'x', startMs: 1, endMs: 2 },
+    })
+    expect(r).toMatchObject({
+      ok: false,
+      reason: 'source-failed',
+      detail: 'service_validation_error: bad dates',
+    })
+  })
+
+  it('has no update or delete: Home Assistant offers no service for them', () => {
+    const source = sourceOf(vi.fn())
+    expect(source.updateEvent).toBeUndefined()
+    expect(source.deleteEvent).toBeUndefined()
+  })
+})

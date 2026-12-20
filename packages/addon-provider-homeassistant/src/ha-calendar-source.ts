@@ -8,9 +8,11 @@
  */
 
 import type {
+  CalendarCreateEventInput,
   CalendarEvent,
   CalendarInfo,
   CalendarListEventsInput,
+  CalendarWriteResult,
   ICalendarSourceProvider,
   IScopedLogger,
 } from '@dominevo/types'
@@ -31,6 +33,47 @@ export interface HaCalendarSourceDeps {
 
 function isCalendarEntity(entityId: string): boolean {
   return entityId.startsWith('calendar.')
+}
+
+/** HA `CalendarEntityFeature.CREATE_EVENT`: the entity accepts `calendar.create_event`. */
+const HA_CALENDAR_CREATE_EVENT = 1
+
+/**
+ * Whether the entity can take a new event. HA publishes the capability as the `supported_features`
+ * bit mask; an entity that does not say is treated as read-only rather than guessed writable.
+ */
+function canCreateEvents(state: HaEntityState): boolean {
+  const features = state.attributes['supported_features']
+  return typeof features === 'number' && (features & HA_CALENDAR_CREATE_EVENT) !== 0
+}
+
+function isoDate(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10)
+}
+
+/** The `calendar.create_event` service data of a draft (all-day: dates, `end_date` exclusive). */
+export function haCreateEventData(
+  event: CalendarCreateEventInput['event'],
+): Record<string, string> {
+  const optional: Record<string, string> = {
+    ...(event.description !== undefined && event.description !== ''
+      ? { description: event.description }
+      : {}),
+    ...(event.location !== undefined && event.location !== '' ? { location: event.location } : {}),
+  }
+  return event.allDay === true
+    ? {
+        summary: event.title,
+        start_date: isoDate(event.startMs),
+        end_date: isoDate(event.endMs),
+        ...optional,
+      }
+    : {
+        summary: event.title,
+        start_date_time: new Date(event.startMs).toISOString(),
+        end_date_time: new Date(event.endMs).toISOString(),
+        ...optional,
+      }
 }
 
 function calendarName(state: HaEntityState): string {
@@ -187,6 +230,37 @@ async function fetchEventsForEntities(
 
 export function createHaCalendarSource(deps: HaCalendarSourceDeps): ICalendarSourceProvider {
   return {
+    /**
+     * `calendar.create_event`. Home Assistant exposes no update or delete SERVICE (only its
+     * websocket UI commands), so this source implements neither: the aggregator answers
+     * `unsupported` for them, and `writable` here means "can create".
+     */
+    createEvent: async (input: CalendarCreateEventInput): Promise<CalendarWriteResult> => {
+      for (const { brokerId, manager } of deps.brokers.listManagers()) {
+        if (!deps.selectedCalendarIds(brokerId).has(input.calendarId)) continue
+        const raw = manager.snapshotAllStates()[input.calendarId]
+        const state = raw === undefined ? null : asEntityState(raw)
+        if (state === null) continue
+        if (!canCreateEvents(state)) {
+          return { ok: false, reason: 'read-only', detail: 'this calendar cannot create events' }
+        }
+        try {
+          await manager.publish(
+            { domain: 'calendar', service: 'create_event', entityId: input.calendarId },
+            haCreateEventData(input.event),
+          )
+          return { ok: true }
+        } catch (err) {
+          const detail = formatHaError(err)
+          deps.logger.warn('HA calendar.create_event failed', {
+            meta: { entityId: input.calendarId, brokerId, error: detail },
+          })
+          return { ok: false, reason: 'source-failed', detail }
+        }
+      }
+      return { ok: false, reason: 'not-found', detail: `no calendar '${input.calendarId}'` }
+    },
+
     listCalendars: async (): Promise<readonly CalendarInfo[]> => {
       const out: CalendarInfo[] = []
       for (const { brokerId, manager } of deps.brokers.listManagers()) {
@@ -204,6 +278,7 @@ export function createHaCalendarSource(deps: HaCalendarSourceDeps): ICalendarSou
             name: calendarName(state),
             source: 'ha',
             enabled: state.state !== 'unavailable',
+            writable: canCreateEvents(state),
           })
         }
       }

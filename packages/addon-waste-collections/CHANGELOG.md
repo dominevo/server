@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Waste collection calendars are listed as read-only.
+
 ## [0.1.4] - 2026-12-04
 
 ### Removed

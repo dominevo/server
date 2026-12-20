@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Home Assistant calendars that support it accept new events from the hub (calendar.create_event); update and delete are refused as unsupported.
+
 ## [0.1.12] - 2026-12-19
 
 ### Changed

@@ -1,5 +1,10 @@
 import { z } from 'zod'
-import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
+import {
+  method,
+  optionalMethod,
+  type CapabilityDefinition,
+  type InferProvider,
+} from './capability-definition.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 
 /**
@@ -21,6 +26,13 @@ export const CalendarInfoSchema = z.object({
   name: z.string().min(1),
   source: CalendarSourceKindSchema,
   enabled: z.boolean(),
+  /**
+   * Whether the SOURCE accepts event writes (`createEvent` / `updateEvent` / `deleteEvent`) for
+   * this calendar. Declared by the source per calendar: a waste-collection schedule is `false`,
+   * an imported table `true`, a Home Assistant calendar only when the entity can create events.
+   * The aggregator refuses a write to a `false` calendar with the typed reason `read-only`.
+   */
+  writable: z.boolean(),
   /**
    * The `integration-instances` record that owns this calendar (the record the switch writes).
    * Every source stamps it from the record it read the calendar from, so a consumer joins on
@@ -62,6 +74,74 @@ export const CalendarListEventsInputSchema = z.object({
 })
 export type CalendarListEventsInput = z.infer<typeof CalendarListEventsInputSchema>
 
+/**
+ * The fields of an event an author supplies: everything of {@link CalendarEventSchema} but the
+ * ids, which the source mints. The time contract above applies unchanged (all-day events are
+ * UTC-midnight dates, `endMs` exclusive).
+ */
+export const CalendarEventDraftSchema = CalendarEventSchema.omit({
+  id: true,
+  calendarId: true,
+})
+export type CalendarEventDraft = z.infer<typeof CalendarEventDraftSchema>
+
+/**
+ * Why a write was refused. A refusal is an ANSWER, never a thrown error:
+ * - `read-only`: the calendar is not writable (`CalendarInfo.writable` is false).
+ * - `not-found`: no such calendar, or no such event in it.
+ * - `unsupported`: the source cannot do THIS operation (e.g. Home Assistant has no update service).
+ * - `invalid`: the event cannot be stored as given (reversed times, a span the store cannot hold).
+ * - `source-unavailable`: the owning source did not answer in time or is not running.
+ * - `source-failed`: the source answered with an error; `detail` carries its message.
+ */
+export const CalendarWriteRefusalReasonSchema = z.enum([
+  'read-only',
+  'not-found',
+  'unsupported',
+  'invalid',
+  'source-unavailable',
+  'source-failed',
+])
+export type CalendarWriteRefusalReason = z.infer<typeof CalendarWriteRefusalReasonSchema>
+
+export const CalendarWriteResultSchema = z.discriminatedUnion('ok', [
+  z.object({
+    ok: z.literal(true),
+    /** The event as stored (create, update); absent for a delete and when the source cannot read it back. */
+    event: CalendarEventSchema.optional(),
+  }),
+  z.object({
+    ok: z.literal(false),
+    reason: CalendarWriteRefusalReasonSchema,
+    /** A sentence for the log or the form; never the only carrier of the reason. */
+    detail: z.string().optional(),
+  }),
+])
+export type CalendarWriteResult = z.infer<typeof CalendarWriteResultSchema>
+
+/**
+ * `calendarId` / `eventId` are PROVIDER-LOCAL on `calendar-source` and cluster-stamped
+ * (`<providerAddonId>:<localId>`) on the `calendars-edit` aggregator; the aggregator strips the stamp.
+ */
+export const CalendarCreateEventInputSchema = z.object({
+  calendarId: z.string().min(1),
+  event: CalendarEventDraftSchema,
+})
+export type CalendarCreateEventInput = z.infer<typeof CalendarCreateEventInputSchema>
+
+export const CalendarUpdateEventInputSchema = z.object({
+  calendarId: z.string().min(1),
+  eventId: z.string().min(1),
+  event: CalendarEventDraftSchema,
+})
+export type CalendarUpdateEventInput = z.infer<typeof CalendarUpdateEventInputSchema>
+
+export const CalendarDeleteEventInputSchema = z.object({
+  calendarId: z.string().min(1),
+  eventId: z.string().min(1),
+})
+export type CalendarDeleteEventInput = z.infer<typeof CalendarDeleteEventInputSchema>
+
 export const calendarSourceCapability = {
   name: 'calendar-source',
   scope: 'system',
@@ -76,6 +156,25 @@ export const calendarSourceCapability = {
     /** List events of this source's calendars in a time window. */
     listEvents: method(CalendarListEventsInputSchema, z.array(CalendarEventSchema).readonly(), {
       auth: 'admin',
+    }),
+    /**
+     * Add an event to one of this source's `writable` calendars. Optional: a source that never
+     * writes (waste collections) implements none of the three and lists `writable: false`.
+     * Answers a typed refusal, never throws for an expected one.
+     */
+    createEvent: optionalMethod(CalendarCreateEventInputSchema, CalendarWriteResultSchema, {
+      auth: 'admin',
+      kind: 'mutation',
+    }),
+    /** Replace the fields of one event. `unsupported` where the source has no such operation. */
+    updateEvent: optionalMethod(CalendarUpdateEventInputSchema, CalendarWriteResultSchema, {
+      auth: 'admin',
+      kind: 'mutation',
+    }),
+    /** Remove one event. `unsupported` where the source has no such operation. */
+    deleteEvent: optionalMethod(CalendarDeleteEventInputSchema, CalendarWriteResultSchema, {
+      auth: 'admin',
+      kind: 'mutation',
     }),
   },
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.INTERNAL },

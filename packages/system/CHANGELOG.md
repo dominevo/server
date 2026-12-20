@@ -229,6 +229,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A phone that registers again with the same installation while its owner cannot be read yet is refused to retry instead of becoming a second personal device
 - Device search results now carry the device role
 - A one-time migration converts stored widget designs (library and per-user) to the new tree format
+- The calendars aggregator routes event writes to the calendar's owning source; imported calendars are editable event by event.
 
 ### Removed
 

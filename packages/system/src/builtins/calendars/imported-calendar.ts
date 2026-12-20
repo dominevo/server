@@ -5,9 +5,14 @@
  * The rows REPLACE on every import; deleting the instance deletes its events.
  */
 import {
+  type CalendarCreateEventInput,
+  type CalendarDeleteEventInput,
   type CalendarEvent,
+  type CalendarEventDraft,
   type CalendarInfo,
   type CalendarListEventsInput,
+  type CalendarUpdateEventInput,
+  type CalendarWriteResult,
   type DefinedRecordKind,
   defineEntryKind,
   defineRecordKinds,
@@ -48,13 +53,23 @@ export const importedCalendarEntryKind: ImportedCalendarEntryKind = defineEntryK
   },
 )
 
+/**
+ * A stored row. `uid` names the event for edits: a row written by an edit carries one, a row that
+ * came from an import gets one the first time the calendar is edited (until then its id is
+ * positional, which a delete would shift).
+ */
+export type StoredCalendarRow = ImportedCalendarRow & { readonly uid?: string | undefined }
+const StoredCalendarRowSchema: z.ZodType<StoredCalendarRow> = ImportedCalendarRowSchema.extend({
+  uid: z.string().min(1).optional(),
+})
+
 export type ImportedEventsBody = {
   readonly instanceId: string
-  readonly rows: readonly ImportedCalendarRow[]
+  readonly rows: readonly StoredCalendarRow[]
 }
 const ImportedEventsBodySchema: z.ZodType<ImportedEventsBody> = z.object({
   instanceId: z.string().min(1),
-  rows: z.array(ImportedCalendarRowSchema),
+  rows: z.array(StoredCalendarRowSchema),
 })
 
 const _importedEventsKinds = defineRecordKinds({
@@ -105,15 +120,19 @@ function clock(time: string): { h: number; min: number } {
  * hour after the start when there is none or it does not come after the start. Null when the date
  * does not exist (2026-02-31).
  */
+export function importedEventId(instanceId: string, index: number, row: StoredCalendarRow): string {
+  return row.uid !== undefined ? `${instanceId}:${row.uid}` : `${instanceId}:${row.date}:${index}`
+}
+
 export function importedRowToEvent(
   instanceId: string,
   index: number,
-  row: ImportedCalendarRow,
+  row: StoredCalendarRow,
 ): CalendarEvent | null {
   const date = parseDate(row.date)
   if (date === null) return null
   const base = {
-    id: `${instanceId}:${row.date}:${index}`,
+    id: importedEventId(instanceId, index, row),
     calendarId: instanceId,
     title: row.title,
     ...(row.description !== undefined ? { description: row.description } : {}),
@@ -142,7 +161,7 @@ export interface ImportedCalendarListing {
 export interface ImportedCalendarSourceDeps {
   /** The ENABLED imported calendars. */
   readonly listCalendars: () => Promise<readonly ImportedCalendarListing[]>
-  readonly rowsOf: (instanceId: string) => Promise<readonly ImportedCalendarRow[]>
+  readonly rowsOf: (instanceId: string) => Promise<readonly StoredCalendarRow[]>
 }
 
 /** The `calendar-source` provider of the imported calendars. */
@@ -158,6 +177,7 @@ export function createImportedCalendarSource(
           name: c.name,
           source: 'imported',
           enabled: true,
+          writable: true,
         }),
       ),
     listEvents: async (input: CalendarListEventsInput): Promise<readonly CalendarEvent[]> => {
@@ -176,6 +196,56 @@ export function createImportedCalendarSource(
       return out
     },
   }
+}
+
+const pad2 = (n: number): string => String(n).padStart(2, '0')
+
+/**
+ * The stored row an event draft becomes, or the reason it cannot be one. A row holds one date and
+ * an optional `HH:MM` pair (hub local time), so an all-day event must be exactly one UTC date and a
+ * timed event must start and end on the same local day.
+ */
+export function draftToImportedRow(
+  draft: CalendarEventDraft,
+): { readonly row: ImportedCalendarRow } | { readonly invalid: string } {
+  const base = {
+    title: draft.title,
+    ...(draft.description !== undefined && draft.description !== ''
+      ? { description: draft.description }
+      : {}),
+    ...(draft.location !== undefined && draft.location !== '' ? { location: draft.location } : {}),
+  }
+  let row: ImportedCalendarRow
+  if (draft.allDay === true) {
+    const d = new Date(draft.startMs)
+    const midnight = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())
+    if (draft.startMs !== midnight || draft.endMs !== midnight + DAY_MS) {
+      return { invalid: 'an imported all-day event is exactly one date' }
+    }
+    row = {
+      ...base,
+      date: `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`,
+    }
+  } else {
+    const start = new Date(draft.startMs)
+    const end = new Date(draft.endMs)
+    const sameDay =
+      start.getFullYear() === end.getFullYear() &&
+      start.getMonth() === end.getMonth() &&
+      start.getDate() === end.getDate()
+    if (!sameDay) return { invalid: 'an imported timed event must end the day it starts' }
+    const hhmm = (d: Date): string => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`
+    row = {
+      ...base,
+      date: `${start.getFullYear()}-${pad2(start.getMonth() + 1)}-${pad2(start.getDate())}`,
+      time: hhmm(start),
+      endTime: hhmm(end),
+    }
+  }
+  const parsed = ImportedCalendarRowSchema.safeParse(row)
+  return parsed.success
+    ? { row: parsed.data }
+    : { invalid: parsed.error.issues[0]?.message ?? 'invalid' }
 }
 
 function slugOf(name: string): string {
@@ -200,6 +270,26 @@ export interface ImportedCalendarsLogger {
 }
 
 const REJECT_REASONS_LOGGED = 5
+
+interface RowsChange {
+  readonly rows: readonly StoredCalendarRow[]
+  /** The row an answer reads the event from; null for a delete. */
+  readonly index: number | null
+}
+
+function notFound(eventId: string): CalendarWriteResult {
+  return { ok: false, reason: 'not-found', detail: `no event '${eventId}'` }
+}
+
+function eventResult(
+  instanceId: string,
+  rows: readonly StoredCalendarRow[],
+  index: number,
+): CalendarWriteResult {
+  const row = rows[index]
+  const event = row === undefined ? null : importedRowToEvent(instanceId, index, row)
+  return event === null ? { ok: true } : { ok: true, event }
+}
 
 export class ImportedCalendars {
   private readonly calendars: RecordKindHandle<ImportedCalendarBody>
@@ -252,7 +342,7 @@ export class ImportedCalendars {
       .map((record) => ({ id: record.id, name: record.data.name }))
   }
 
-  async rowsOf(instanceId: string): Promise<readonly ImportedCalendarRow[]> {
+  async rowsOf(instanceId: string): Promise<readonly StoredCalendarRow[]> {
     return (await this.events.get(instanceId))?.data.rows ?? []
   }
 
@@ -291,13 +381,103 @@ export class ImportedCalendars {
       })
     }
     await this.events.put({ id: instanceId, data })
-    return { imported: accepted.length, rejected: rows.length - accepted.length }
+    return {
+      imported: accepted.length,
+      rejected: rows.length - accepted.length,
+    }
+  }
+
+  /** Writes read-modify-write one record; they run one at a time. */
+  private writing: Promise<unknown> = Promise.resolve()
+
+  private serialized<T>(job: () => Promise<T>): Promise<T> {
+    const run = this.writing.then(job, job)
+    this.writing = run.catch(() => undefined)
+    return run
+  }
+
+  /**
+   * One edit of a calendar's rows. `change` sees the rows as stored (to locate an event by the id
+   * its listing carried) and the same rows with a `uid` each (what is written back).
+   */
+  private async writeRows(
+    instanceId: string,
+    change: (
+      stored: readonly StoredCalendarRow[],
+      withUids: readonly StoredCalendarRow[],
+    ) => CalendarWriteResult | RowsChange,
+  ): Promise<CalendarWriteResult> {
+    return this.serialized(async () => {
+      if (!(await this.listEnabled()).some((c) => c.id === instanceId)) {
+        return { ok: false, reason: 'not-found', detail: `no imported calendar '${instanceId}'` }
+      }
+      const stored = await this.rowsOf(instanceId)
+      const withUids = stored.map((row) =>
+        row.uid === undefined ? { ...row, uid: crypto.randomUUID() } : row,
+      )
+      const next = change(stored, withUids)
+      if ('ok' in next) return next
+      const data: ImportedEventsBody = { instanceId, rows: next.rows }
+      if (Buffer.byteLength(JSON.stringify(data)) > RECORD_MAX_DATA_BYTES) {
+        return { ok: false, reason: 'invalid', detail: 'this calendar is full' }
+      }
+      await this.events.put({ id: instanceId, data })
+      return next.index === null ? { ok: true } : eventResult(instanceId, next.rows, next.index)
+    })
+  }
+
+  private locate(
+    instanceId: string,
+    stored: readonly StoredCalendarRow[],
+    eventId: string,
+  ): number {
+    return stored.findIndex((row, i) => importedEventId(instanceId, i, row) === eventId)
+  }
+
+  createEvent(input: CalendarCreateEventInput): Promise<CalendarWriteResult> {
+    const built = draftToImportedRow(input.event)
+    if ('invalid' in built) {
+      return Promise.resolve({ ok: false, reason: 'invalid', detail: built.invalid })
+    }
+    return this.writeRows(input.calendarId, (_, withUids) => {
+      const rows = [...withUids, { ...built.row, uid: crypto.randomUUID() }]
+      return { rows, index: rows.length - 1 }
+    })
+  }
+
+  updateEvent(input: CalendarUpdateEventInput): Promise<CalendarWriteResult> {
+    const built = draftToImportedRow(input.event)
+    if ('invalid' in built) {
+      return Promise.resolve({ ok: false, reason: 'invalid', detail: built.invalid })
+    }
+    return this.writeRows(input.calendarId, (stored, withUids) => {
+      const index = this.locate(input.calendarId, stored, input.eventId)
+      const current = withUids[index]
+      if (current === undefined) return notFound(input.eventId)
+      return {
+        rows: withUids.map((row, i) => (i === index ? { ...built.row, uid: current.uid } : row)),
+        index,
+      }
+    })
+  }
+
+  deleteEvent(input: CalendarDeleteEventInput): Promise<CalendarWriteResult> {
+    return this.writeRows(input.calendarId, (stored, withUids) => {
+      const index = this.locate(input.calendarId, stored, input.eventId)
+      if (index < 0) return notFound(input.eventId)
+      return { rows: withUids.filter((_, i) => i !== index), index: null }
+    })
   }
 
   source(): ICalendarSourceProvider {
-    return createImportedCalendarSource({
-      listCalendars: () => this.listEnabled(),
-      rowsOf: (id) => this.rowsOf(id),
-    })
+    return {
+      ...createImportedCalendarSource({
+        listCalendars: () => this.listEnabled(),
+        rowsOf: (id) => this.rowsOf(id),
+      }),
+      createEvent: (input) => this.createEvent(input),
+      updateEvent: (input) => this.updateEvent(input),
+      deleteEvent: (input) => this.deleteEvent(input),
+    }
   }
 }

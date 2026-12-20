@@ -98,8 +98,11 @@ describe('createGoogleCalendarSource', () => {
         name: 'Personal',
         source: 'addon',
         enabled: true,
+        // The connection holds `calendar.readonly` only (planning#1393): never writable.
+        writable: false,
       },
     ])
+    expect(provider.createEvent).toBeUndefined()
   })
 
   it('aggregates two brokers under one stamped selection', async () => {

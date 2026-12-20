@@ -1748,5 +1748,11 @@
   "zones.addZone": "admin",
   "zones.listZones": "protected",
   "zones.removeZone": "admin",
-  "zones.updateZone": "admin"
+  "zones.updateZone": "admin",
+  "calendarSource.createEvent": "admin",
+  "calendarSource.updateEvent": "admin",
+  "calendarSource.deleteEvent": "admin",
+  "calendarsEdit.createEvent": "protected",
+  "calendarsEdit.updateEvent": "protected",
+  "calendarsEdit.deleteEvent": "protected"
 }

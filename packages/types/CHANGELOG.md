@@ -20,6 +20,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Device search results now carry the device role, and every icon of the catalog has an English and an Italian display name
+### Changed
+
+- Calendar sources declare per calendar whether it is writable, and a new calendars-edit capability (feature calendars.edit, off for every role by default) creates, updates and deletes events, routed to the owning source with a typed refusal.
 
 ## [0.1.120] - 2026-12-19
 

@@ -520,3 +520,35 @@ addon, and `GET /api/oauth2/integrations` reports `complete: false`
 An addon that is installed but **disabled** stays outstanding forever. That is
 deliberate — it is the diagnosis — but a caller must not present it as a
 condition that resolves on its own.
+
+## Calendar events are written through the aggregator, to the owning source
+
+Reads of the hub's calendars are `calendars-read` (feature `calendars.view`, on by
+default for every role). Writes are a cap of their own, **`calendars-edit`**
+(`createEvent`, `updateEvent`, `deleteEvent`, router key `calendarsEdit`), gated by the
+feature `calendars.edit`, which no role holds by default: an administrator grants it per
+person. It is a separate cap, not three more methods on `calendars-read`, because a
+capability scope reaches every method of its cap, and the phone-widget credential that
+carries the read cap must never reach a write.
+
+- **The calendar says whether it can be written.** `CalendarInfo.writable` is declared by
+  the source per calendar (Home Assistant: the entity's `CREATE_EVENT` feature bit; an
+  imported table: always; waste collections and Google, whose connection holds
+  `calendar.readonly` only: never). It travels unchanged on `calendars` and `calendars-read`.
+- **One owner, no copy.** The aggregator (`calendars` builtin, `calendars-write.ts`) strips
+  the `<providerAddonId>:` stamp, asks the owning `calendar-source` provider whether the
+  calendar is `writable`, and calls that provider's optional `createEvent` / `updateEvent`
+  / `deleteEvent`. The hub stores nothing.
+- **A refusal is an answer.** The result is `{ ok: true, event? }` or
+  `{ ok: false, reason, detail? }` with `reason` one of `read-only`, `not-found`,
+  `unsupported` (the source has no such operation: Home Assistant offers a create service
+  only), `invalid` (reversed times, a span the store cannot hold), `source-unavailable`
+  (timeout) or `source-failed` (the source's own error, in `detail`). A form branches on
+  `reason`; nothing parses a message.
+- **The input is structured fields**, `CalendarEventDraftSchema` (title, `startMs`,
+  `endMs`, `allDay?`, `location?`, `description?`) under the time contract of
+  `CalendarEventSchema` (all-day = UTC-midnight dates, end exclusive).
+- **An imported calendar's event ids.** A row written by an edit carries a `uid` and an id
+  that never moves. A row that came from an import has the positional id
+  `<instance>:<date>:<index>` until the calendar is first edited, when every row gets a
+  `uid` (its id changes once; the write's answer carries the new one).

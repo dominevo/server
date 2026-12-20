@@ -26,7 +26,10 @@ const WINDOW = { startMs: Date.UTC(2020, 0, 1), endMs: Date.UTC(2030, 0, 1) }
 
 describe('importedRowToEvent', () => {
   it('turns a row without a time into an all-day UTC-midnight event of 24 h', () => {
-    const ev = importedRowToEvent('cal', 3, { date: '2026-12-07', title: 'Plastica' })
+    const ev = importedRowToEvent('cal', 3, {
+      date: '2026-12-07',
+      title: 'Plastica',
+    })
     expect(ev).toMatchObject({
       id: 'cal:2026-12-07:3',
       calendarId: 'cal',
@@ -38,7 +41,11 @@ describe('importedRowToEvent', () => {
 
   it('reads a timed row in the local timezone; end defaults to +1h and never precedes the start', () => {
     const start = new Date(2026, 11, 7, 8, 30).getTime()
-    const timed = importedRowToEvent('c', 0, { date: '2026-12-07', title: 't', time: '08:30' })
+    const timed = importedRowToEvent('c', 0, {
+      date: '2026-12-07',
+      title: 't',
+      time: '08:30',
+    })
     expect(timed).toMatchObject({ startMs: start, endMs: start + 3_600_000 })
     expect(timed?.allDay).toBeUndefined()
     const ended = importedRowToEvent('c', 0, {
@@ -71,10 +78,20 @@ describe('ImportedCalendars', () => {
   it('serves an imported calendar and its events through calendar-source, filtered by window', async () => {
     const cals = await setup()
     const { id } = await cals.instances.createInstance({ name: 'Rifiuti' })
-    expect(await cals.replaceEvents(id, rows)).toEqual({ imported: 2, rejected: 0 })
+    expect(await cals.replaceEvents(id, rows)).toEqual({
+      imported: 2,
+      rejected: 0,
+    })
     const source = cals.source()
     expect(await source.listCalendars()).toEqual([
-      { id, instanceId: id, name: 'Rifiuti', source: 'imported', enabled: true },
+      {
+        id,
+        instanceId: id,
+        name: 'Rifiuti',
+        source: 'imported',
+        enabled: true,
+        writable: true,
+      },
     ])
     const dec = await source.listEvents({
       startMs: Date.UTC(2026, 11, 1),
@@ -128,7 +145,10 @@ describe('ImportedCalendars', () => {
   })
 
   it('logs the rejected rows with the instance id, the count and the first reasons', async () => {
-    const lines: { message: string; meta: Record<string, unknown> | undefined }[] = []
+    const lines: {
+      message: string
+      meta: Record<string, unknown> | undefined
+    }[] = []
     const cals = await setup({
       info: (message, extra) => lines.push({ message, meta: extra?.meta }),
     })
@@ -143,5 +163,151 @@ describe('ImportedCalendars', () => {
     lines.length = 0
     await cals.replaceEvents(id, [{ date: '2026-05-05', title: 'ok' }])
     expect(lines).toEqual([])
+  })
+})
+
+describe('ImportedCalendars writes (planning#1393)', () => {
+  const NOON = new Date(2026, 11, 7, 12, 0).getTime()
+  const timed = {
+    title: 'Dentist',
+    startMs: NOON,
+    endMs: NOON + 3_600_000,
+    location: 'Via Roma 1',
+  }
+
+  async function calendar() {
+    const cals = await setup()
+    const { id } = await cals.instances.createInstance({ name: 'Family' })
+    return { cals, id, source: cals.source() }
+  }
+
+  it('creates a timed event that listEvents then returns, with the id the answer carries', async () => {
+    const { id, source } = await calendar()
+    const r = await source.createEvent?.({ calendarId: id, event: timed })
+    expect(r).toMatchObject({
+      ok: true,
+      event: { calendarId: id, title: 'Dentist', startMs: NOON },
+    })
+    const listed = await source.listEvents(WINDOW)
+    expect(listed).toHaveLength(1)
+    expect(listed[0]).toMatchObject({
+      title: 'Dentist',
+      startMs: NOON,
+      endMs: NOON + 3_600_000,
+    })
+    expect(listed[0]?.location).toBe('Via Roma 1')
+    expect(r?.ok && r.event?.id).toBe(listed[0]?.id)
+  })
+
+  it('creates an all-day event as one UTC-midnight date', async () => {
+    const { id, source } = await calendar()
+    const start = Date.UTC(2026, 11, 8)
+    await source.createEvent?.({
+      calendarId: id,
+      event: {
+        title: 'Holiday',
+        startMs: start,
+        endMs: start + 86_400_000,
+        allDay: true,
+      },
+    })
+    expect(await source.listEvents(WINDOW)).toMatchObject([
+      {
+        title: 'Holiday',
+        allDay: true,
+        startMs: start,
+        endMs: start + 86_400_000,
+      },
+    ])
+  })
+
+  it('updates in place and answers the new event; unknown event is not-found', async () => {
+    const { id, source } = await calendar()
+    const made = await source.createEvent?.({ calendarId: id, event: timed })
+    const eventId = made?.ok === true ? (made.event?.id ?? '') : ''
+    const r = await source.updateEvent?.({
+      calendarId: id,
+      eventId,
+      event: { ...timed, title: 'Dentist (moved)' },
+    })
+    expect(r).toMatchObject({ ok: true, event: { title: 'Dentist (moved)' } })
+    expect((await source.listEvents(WINDOW)).map((e) => e.title)).toEqual(['Dentist (moved)'])
+    expect(
+      await source.updateEvent?.({
+        calendarId: id,
+        eventId: `${id}:2026-12-07:99`,
+        event: timed,
+      }),
+    ).toMatchObject({ ok: false, reason: 'not-found' })
+  })
+
+  it('deletes one event and leaves the others', async () => {
+    const { id, source } = await calendar()
+    const a = await source.createEvent?.({ calendarId: id, event: timed })
+    await source.createEvent?.({
+      calendarId: id,
+      event: { ...timed, title: 'Second' },
+    })
+    const eventId = a?.ok === true ? (a.event?.id ?? '') : ''
+    expect(await source.deleteEvent?.({ calendarId: id, eventId })).toEqual({
+      ok: true,
+    })
+    expect((await source.listEvents(WINDOW)).map((e) => e.title)).toEqual(['Second'])
+    expect(await source.deleteEvent?.({ calendarId: id, eventId })).toMatchObject({
+      ok: false,
+      reason: 'not-found',
+    })
+  })
+
+  it('refuses typed: unknown calendar, a timed event that crosses midnight, an empty title', async () => {
+    const { id, source } = await calendar()
+    expect(await source.createEvent?.({ calendarId: 'nope', event: timed })).toMatchObject({
+      ok: false,
+      reason: 'not-found',
+    })
+    expect(
+      await source.createEvent?.({
+        calendarId: id,
+        event: { ...timed, endMs: NOON + 2 * 86_400_000 },
+      }),
+    ).toMatchObject({ ok: false, reason: 'invalid' })
+    expect(
+      await source.createEvent?.({
+        calendarId: id,
+        event: { ...timed, title: '' },
+      }),
+    ).toMatchObject({ ok: false, reason: 'invalid' })
+    expect(await source.listEvents(WINDOW)).toEqual([])
+  })
+
+  it('edits and deletes an IMPORTED row by the id its listing carried; a delete does not renumber the others', async () => {
+    const { cals, id, source } = await calendar()
+    await cals.replaceEvents(id, [
+      { date: '2026-12-07', title: 'First' },
+      { date: '2026-12-08', title: 'Second' },
+      { date: '2026-12-09', title: 'Third' },
+    ])
+    const [first, second, third] = await source.listEvents(WINDOW)
+    expect(await source.deleteEvent?.({ calendarId: id, eventId: first?.id ?? '' })).toEqual({
+      ok: true,
+    })
+    // The id the listing gave for the third row (before the delete) is gone, but the survivors
+    // keep ONE stable id from now on: update by the new listing never hits a neighbour.
+    const after = await source.listEvents(WINDOW)
+    expect(after.map((e) => e.title)).toEqual(['Second', 'Third'])
+    const moved = await source.updateEvent?.({
+      calendarId: id,
+      eventId: after[0]?.id ?? '',
+      event: {
+        title: 'Second!',
+        startMs: Date.UTC(2026, 11, 8),
+        endMs: Date.UTC(2026, 11, 9),
+        allDay: true,
+      },
+    })
+    expect(moved).toMatchObject({ ok: true, event: { title: 'Second!' } })
+    expect((await source.listEvents(WINDOW)).map((e) => e.title)).toEqual(['Second!', 'Third'])
+    expect(second?.title).toBe('Second')
+    expect(third?.title).toBe('Third')
   })
 })

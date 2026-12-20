@@ -7,7 +7,7 @@
  * share-link minting and the enumeration projection all ask, so the matrix is
  * asserted there.
  */
-import type { GrantItem, UserScope } from '@dominevo/types'
+import { FEATURE_CATALOG, type GrantItem, type UserScope } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { checkScopeAccess, type DeviceScopeLookup } from '@dominevo/server/system'
 import {
@@ -80,6 +80,38 @@ describe('person: method role', () => {
     if (!r.ok) expect(r.reason).toContain("'analytics.faces' feature")
     expect(ok(grants(ALL, feat('analytics.faces')), path, input)).toBe(true)
     expect(ok(grants(ALL, feat('media.library')), path, input)).toBe(false)
+  })
+})
+
+describe('person: calendar writes follow the opt-in calendars.edit feature (planning#1393)', () => {
+  const EVENT = { title: 'Dentist', startMs: 1, endMs: 2 }
+  const WRITES = [
+    'calendarsEdit.createEvent',
+    'calendarsEdit.updateEvent',
+    'calendarsEdit.deleteEvent',
+  ]
+  const input = { calendarId: 'calendars:c', eventId: 'calendars:e', event: EVENT }
+
+  it('refuses every write without the feature, naming it; allows it with the feature', () => {
+    for (const path of WRITES) {
+      const r = checkScopeAccess(grants(ALL), path, input, lookup)
+      expect(r.ok).toBe(false)
+      if (!r.ok) expect(r.reason).toContain("'calendars.edit' feature")
+      expect(ok(grants(ALL, feat('calendars.edit')), path, input)).toBe(true)
+      // calendars.view is not enough to write
+      expect(ok(grants(ALL, feat('calendars.view')), path, input)).toBe(false)
+    }
+  })
+
+  it('the read stays open without the edit feature', () => {
+    expect(ok(grants(ALL), 'calendarsRead.listCalendars')).toBe(true)
+  })
+
+  it('no role holds calendars.edit by default; calendars.view is on for every role', () => {
+    const edit = FEATURE_CATALOG.find((f) => f.id === 'calendars.edit')
+    const view = FEATURE_CATALOG.find((f) => f.id === 'calendars.view')
+    expect(edit?.defaultRoles).toEqual([])
+    expect(view?.defaultRoles).toEqual(['admin', 'viewer'])
   })
 })
 
