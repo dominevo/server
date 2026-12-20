@@ -1,5 +1,5 @@
 {
-  "version": "0.1.178",
+  "version": "0.1.179",
   "bridgeContract": 1,
   "files": [
     {
@@ -78,9 +78,9 @@
       "sha256": "bc50e6e0a8c143b187d1d0c376c9875ce68982841d2faded4583b73b0db558a3"
     },
     {
-      "path": "_expo/static/js/web/__common-3acadea5e3bd582c7367f5b94e6879a0.js",
-      "size": 17063008,
-      "sha256": "c5b933a1cc50395b63c28d42b39b6e504dafab6115ee501e3f975d599c78806c"
+      "path": "_expo/static/js/web/__common-792aee11c6395ef6406c0611900b8c56.js",
+      "size": 17064882,
+      "sha256": "52e8c28c6b74b9db4549acb23bf2b8d18f200711dfe4bb817316bb1d10bec3ed"
     },
     {
       "path": "_expo/static/js/web/__expo-metro-runtime-ed4c1cfa6193d76fc294130e42bd1916.js",
@@ -213,14 +213,14 @@
       "sha256": "b9e94c17ac992ce9c2aeb363c6d481e9ead24697872c03af4c6cea1e4400cc2e"
     },
     {
+      "path": "_expo/static/js/web/index-1a213df888cae1d75d163fb3044c8f81.js",
+      "size": 1262915,
+      "sha256": "e72b34c567a916ac907f890324613024bb17eb9e17bf9c4a801694599e26ff47"
+    },
+    {
       "path": "_expo/static/js/web/index-39c5cd85c8d28a45458916211e2dfb75.js",
       "size": 7790,
       "sha256": "f656328cd7de2bc811107468feac79544677ebb6e10ed8a3ac6590aedcb3e9e1"
-    },
-    {
-      "path": "_expo/static/js/web/index-48f45b168f81628f48ca71963672faa5.js",
-      "size": 1262915,
-      "sha256": "2c107dd5e28d57634b46caa0ceba664b00a6feec26b4dac13e94537689917087"
     },
     {
       "path": "_expo/static/js/web/index-5a5c7f841286d6b1d69059bd0d1b995c.js",
@@ -670,7 +670,7 @@
     {
       "path": "index.html",
       "size": 4426,
-      "sha256": "0cba00d3894ed4a28f93ca0d67330b875275718bdba79174682a2664296b04b0"
+      "sha256": "52d2afec81532ced6d72cebe92b87f5802c68f3dd72e6aa4d9dbb1c72dbde96a"
     },
     {
       "path": "index.template.html",
@@ -695,7 +695,7 @@
     {
       "path": "native-release.json",
       "size": 181,
-      "sha256": "8a2249439bd2863cf17224cd5e6d144c4c1f598a4f1bba2954014290ac281fd3"
+      "sha256": "625f87719dd53923bbb43c92a47b811e739606a6130f9bdb1c26d30abbb51d25"
     }
   ]
 }
