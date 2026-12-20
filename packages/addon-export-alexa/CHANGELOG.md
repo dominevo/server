@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Thermostats no longer send the same state to Alexa every few seconds.
+
 ## [0.1.15] - 2026-12-19
 
 ### Changed

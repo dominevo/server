@@ -7,7 +7,7 @@
  * stayed stale in the Alexa app until it happened to poll.
  *
  * A slice re-announced with the same values (a poll, a `lastFetchedAt` tick)
- * is not a change for Alexa: each endpoint/interface/instance remembers what
+ * is not a change for Alexa: each endpoint/interface/instance/property remembers what
  * it last reported and reports only a difference.
  *
  * Two additions (D869):
@@ -65,9 +65,15 @@ export interface StateChangeReporterDeps {
   readonly clock?: ShaperClock
 }
 
-/** What the last reported value of one endpoint/interface/instance was. */
+/**
+ * What the last reported value of one endpoint/interface/instance/property was.
+ * The property names are part of the key: a thermostat sends its setpoint and
+ * its mode under ONE interface, and sharing a key made each overwrite the
+ * other's remembered value, so neither ever matched again.
+ */
 function reportKey(report: StateReport): string {
-  return `${report.endpointId}|${report.interfaceName}|${report.instance ?? ''}`
+  const names = report.properties.map((p) => p.name).join(',')
+  return `${report.endpointId}|${report.interfaceName}|${report.instance ?? ''}|${names}`
 }
 
 /** The number a shaped report is compared by, or null. */
