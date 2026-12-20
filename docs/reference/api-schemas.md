@@ -1049,6 +1049,7 @@ Array of `BucketGrantSchema`
 - `source`: `CalendarSourceKindSchema`
 - `enabled`: `boolean`
 - `writes`: `CalendarWriteOpSchema[]`
+- `writesBlocked?`: `{ reason: "source-read-only" \| "reconnect-required"; detail?: string }`
 - `instanceId?`: `string`
 - `providerAddonId?`: `string`
 - `defaultColor`: `string`
@@ -1092,6 +1093,7 @@ Array of `BucketGrantSchema`
 - `source`: `CalendarSourceKindSchema`
 - `enabled`: `boolean`
 - `writes`: `CalendarWriteOpSchema[]`
+- `writesBlocked?`: `{ reason: "source-read-only" \| "reconnect-required"; detail?: string }`
 - `instanceId?`: `string`
 
 ### `CalendarListEventsInputSchema`

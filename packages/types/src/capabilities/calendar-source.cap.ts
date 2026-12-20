@@ -24,6 +24,22 @@ export type CalendarSourceKind = z.infer<typeof CalendarSourceKindSchema>
 export const CalendarWriteOpSchema = z.enum(['create', 'update', 'delete'])
 export type CalendarWriteOp = z.infer<typeof CalendarWriteOpSchema>
 
+/**
+ * Why a calendar declares no writes, so a page can say it instead of showing a bare lock:
+ * - `source-read-only`: the source or the calendar itself is read-only (a shared calendar the
+ *   account may only read, a schedule).
+ * - `reconnect-required`: the calendar would be writable but the stored grant lacks the write
+ *   scope; the account must sign out and sign in again. `detail` carries the sentence.
+ */
+export const CalendarWritesBlockedReasonSchema = z.enum(['source-read-only', 'reconnect-required'])
+export type CalendarWritesBlockedReason = z.infer<typeof CalendarWritesBlockedReasonSchema>
+
+export const CalendarWritesBlockedSchema = z.object({
+  reason: CalendarWritesBlockedReasonSchema,
+  detail: z.string().optional(),
+})
+export type CalendarWritesBlocked = z.infer<typeof CalendarWritesBlockedSchema>
+
 export const CalendarInfoSchema = z.object({
   /** Provider-local id (e.g. HA `calendar.family`). The aggregator prefixes. */
   id: z.string().min(1),
@@ -38,6 +54,8 @@ export const CalendarInfoSchema = z.object({
    * list and `unsupported` for an op missing from it, before it calls the source.
    */
   writes: z.array(CalendarWriteOpSchema),
+  /** Why `writes` is empty, when the source knows; absent for a calendar that is writable or unexplained. */
+  writesBlocked: CalendarWritesBlockedSchema.optional(),
   /**
    * The `integration-instances` record that owns this calendar (the record the switch writes).
    * Every source stamps it from the record it read the calendar from, so a consumer joins on
@@ -64,8 +82,16 @@ export const CalendarEventSchema = z.object({
   id: z.string().min(1),
   calendarId: z.string().min(1),
   title: z.string(),
-  startMs: z.number().int(),
-  endMs: z.number().int(),
+  startMs: z
+    .number()
+    .int()
+    .describe('Timed: the instant. All-day: UTC midnight of the first date.'),
+  endMs: z
+    .number()
+    .int()
+    .describe(
+      'Timed: the exclusive end instant. All-day: UTC midnight of the day AFTER the last date (exclusive).',
+    ),
   allDay: z.boolean().optional(),
   description: z.string().optional(),
   location: z.string().optional(),

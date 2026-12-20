@@ -14,6 +14,7 @@ import type {
   ICalendarSourceProvider,
   IScopedLogger,
 } from '@dominevo/types'
+import { z } from 'zod'
 import { parseStampedCalendarId, stampCalendarId } from './google-broker-registry.js'
 import { GOOGLE_CALENDAR_API } from './google-types.js'
 
@@ -67,20 +68,36 @@ export interface GoogleEventBody {
   readonly end: GoogleEventTime
 }
 
-export interface GoogleCalendarListEntry {
-  readonly id: string
-  readonly summary: string
-  readonly selected?: boolean
-  readonly accessRole?: string
-}
+const GoogleCalendarListEntrySchema = z.object({
+  id: z.string(),
+  summary: z.string(),
+  selected: z.boolean().optional(),
+  accessRole: z.string().optional(),
+})
+export type GoogleCalendarListEntry = z.infer<typeof GoogleCalendarListEntrySchema>
 
-export interface GoogleEventEntry {
-  readonly id: string
-  readonly summary?: string
-  readonly description?: string
-  readonly location?: string
-  readonly start?: { readonly date?: string; readonly dateTime?: string }
-  readonly end?: { readonly date?: string; readonly dateTime?: string }
+const GoogleEventInstantSchema = z.object({
+  date: z.string().optional(),
+  dateTime: z.string().optional(),
+})
+
+const GoogleEventEntrySchema = z.object({
+  id: z.string(),
+  summary: z.string().optional(),
+  description: z.string().optional(),
+  location: z.string().optional(),
+  start: GoogleEventInstantSchema.optional(),
+  end: GoogleEventInstantSchema.optional(),
+})
+export type GoogleEventEntry = z.infer<typeof GoogleEventEntrySchema>
+
+/** `{ items: [...] }` of a Google list answer; an item that does not parse is dropped. */
+function parseItems<T>(raw: unknown, schema: z.ZodType<T>): readonly T[] {
+  const items = z.object({ items: z.array(z.unknown()).optional() }).parse(raw).items ?? []
+  return items.flatMap((item) => {
+    const parsed = schema.safeParse(item)
+    return parsed.success ? [parsed.data] : []
+  })
 }
 
 export interface GoogleCalendarAccountView {
@@ -108,6 +125,7 @@ export interface GoogleCalendarSourceDeps {
   readonly timeZone?: () => string
 }
 
+const RECONNECT_HINT = 'Sign out and Sign in again'
 const WRITE_ROLES: ReadonlySet<string> = new Set(['writer', 'owner'])
 const ALL_WRITES: readonly CalendarWriteOp[] = ['create', 'update', 'delete']
 
@@ -204,10 +222,8 @@ export function createGoogleCalendarApi(
 
   return {
     listCalendars: async () => {
-      const raw = (await authedGet(
-        `${GOOGLE_CALENDAR_API}/users/me/calendarList?maxResults=250`,
-      )) as { items?: GoogleCalendarListEntry[] }
-      return raw.items ?? []
+      const raw = await authedGet(`${GOOGLE_CALENDAR_API}/users/me/calendarList?maxResults=250`)
+      return parseItems(raw, GoogleCalendarListEntrySchema)
     },
     listEvents: async ({ calendarId, timeMin, timeMax }) => {
       const u = new URL(`${GOOGLE_CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events`)
@@ -216,24 +232,47 @@ export function createGoogleCalendarApi(
       u.searchParams.set('timeMin', timeMin)
       u.searchParams.set('timeMax', timeMax)
       u.searchParams.set('maxResults', '2500')
-      const raw = (await authedGet(u.toString())) as { items?: GoogleEventEntry[] }
-      return raw.items ?? []
+      return parseItems(await authedGet(u.toString()), GoogleEventEntrySchema)
     },
     insertEvent: async ({ calendarId, body }) =>
-      (await (
-        await authed(eventsUrl(calendarId), { method: 'POST', body: JSON.stringify(body) })
-      ).json()) as GoogleEventEntry,
+      GoogleEventEntrySchema.parse(
+        await (
+          await authed(eventsUrl(calendarId), { method: 'POST', body: JSON.stringify(body) })
+        ).json(),
+      ),
     patchEvent: async ({ calendarId, eventId, body }) =>
-      (await (
-        await authed(`${eventsUrl(calendarId)}/${encodeURIComponent(eventId)}`, {
-          method: 'PATCH',
-          body: JSON.stringify(body),
-        })
-      ).json()) as GoogleEventEntry,
+      GoogleEventEntrySchema.parse(
+        await (
+          await authed(`${eventsUrl(calendarId)}/${encodeURIComponent(eventId)}`, {
+            method: 'PATCH',
+            body: JSON.stringify(body),
+          })
+        ).json(),
+      ),
     deleteEvent: async ({ calendarId, eventId }) => {
       await authed(`${eventsUrl(calendarId)}/${encodeURIComponent(eventId)}`, { method: 'DELETE' })
     },
   }
+}
+
+/** The write ops a calendar declares, and why when it declares none. */
+function writesOf(
+  canWriteEvents: boolean,
+  accessRole: string | undefined,
+): Pick<CalendarInfo, 'writes' | 'writesBlocked'> {
+  if (!WRITE_ROLES.has(accessRole ?? '')) {
+    return { writes: [], writesBlocked: { reason: 'source-read-only' } }
+  }
+  if (!canWriteEvents) {
+    return {
+      writes: [],
+      writesBlocked: {
+        reason: 'reconnect-required',
+        detail: `connected without calendar edits: ${RECONNECT_HINT}`,
+      },
+    }
+  }
+  return { writes: [...ALL_WRITES] }
 }
 
 export function createGoogleCalendarSource(
@@ -260,14 +299,17 @@ export function createGoogleCalendarSource(
       return {
         ok: false,
         reason: 'read-only',
-        detail:
-          'this Google account was connected without calendar edits: Sign out and Sign in again',
+        detail: `this Google account was connected without calendar edits: ${RECONNECT_HINT}`,
       }
     }
     return { account, googleCalendarId: parsed.googleCalendarId }
   }
 
-  /** Run one Calendar API write; 404 / 410 answer `not-found`, any other failure propagates. */
+  /**
+   * Run one Calendar API write. Google's refusals answer typed: 401 / 403 `read-only` (the grant
+   * or the role does not allow it), 400 `invalid`, 404 / 410 `not-found`; any other failure
+   * propagates.
+   */
   async function write(
     calendarId: string,
     call: (o: {
@@ -285,8 +327,14 @@ export function createGoogleCalendarSource(
         stamped: calendarId,
       })
     } catch (err) {
-      if (err instanceof GoogleApiError && (err.status === 404 || err.status === 410)) {
-        return { ok: false, reason: 'not-found', detail: err.message }
+      if (err instanceof GoogleApiError) {
+        if (err.status === 404 || err.status === 410) {
+          return { ok: false, reason: 'not-found', detail: err.message }
+        }
+        if (err.status === 401 || err.status === 403) {
+          return { ok: false, reason: 'read-only', detail: `${err.message}. ${RECONNECT_HINT}` }
+        }
+        if (err.status === 400) return { ok: false, reason: 'invalid', detail: err.message }
       }
       throw err
     }
@@ -343,10 +391,7 @@ export function createGoogleCalendarSource(
               source: 'addon',
               enabled: true,
               // Writes only where the account's grant allows them AND the calendar's role does.
-              writes:
-                account.canWriteEvents && WRITE_ROLES.has(c.accessRole ?? '')
-                  ? [...ALL_WRITES]
-                  : [],
+              ...writesOf(account.canWriteEvents, c.accessRole),
             })
           }
         } catch (err) {

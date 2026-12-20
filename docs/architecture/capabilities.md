@@ -552,7 +552,14 @@ carries the read cap must never reach a write.
   `reason`; nothing parses a message.
 - **The input is structured fields**, `CalendarEventDraftSchema` (title, `startMs`,
   `endMs`, `allDay?`, `location?`, `description?`) under the time contract of
-  `CalendarEventSchema` (all-day = UTC-midnight dates, end exclusive).
+  `CalendarEventSchema` (all-day = UTC-midnight dates, `endMs` the UTC midnight of the day AFTER the last date,
+  exclusive; a timed event is real instants).
+- **A calendar with no writes can say why.** `CalendarInfo.writesBlocked` (`source-read-only` or
+  `reconnect-required`, plus an optional `detail`) is set by the source next to an empty `writes`;
+  the Calendars page renders the reason from that field and holds no per-provider logic. Google
+  sets `reconnect-required` when the role would allow writes but the stored grant lacks
+  `calendar.events`; its API refusals answer typed (401 / 403 `read-only`, 400 `invalid`,
+  404 / 410 `not-found`).
 - **An imported calendar's event ids never move.** Every row carries a `uid`, minted when the row
   is imported or created; a row stored before the field existed is given one once, the first
   time the calendar is loaded, and written back. The event id is `<instance>:<uid>`.

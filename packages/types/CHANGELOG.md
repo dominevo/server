@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Calendar sources declare per calendar which event writes it takes (writes: create, update, delete; empty is read-only), and a new calendars-edit capability (feature calendars.edit, off for every role by default) creates, updates and deletes events, routed to the owning source with a typed refusal.
+- calendar-source: CalendarInfo.writesBlocked says why a calendar has no writes; all-day startMs/endMs described as UTC midnights, end exclusive
 
 ## [0.1.121] - 2026-12-20
 

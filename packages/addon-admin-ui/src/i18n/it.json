@@ -8283,7 +8283,9 @@
       "switchedOff": "Disattivato",
       "switchesUnavailable": "Impossibile caricare gli interruttori dei calendari, quindi sono nascosti. I calendari disattivati non sono elencati finche' non vengono caricati.",
       "manageSources": "Gestisci le sorgenti",
-      "sourceImported": "File importato"
+      "sourceImported": "File importato",
+      "readOnlySource": "sola lettura",
+      "readOnlyReconnect": "sola lettura: esci e accedi di nuovo per consentire le modifiche"
     },
     "terminal": {
       "executable": "Eseguibile",

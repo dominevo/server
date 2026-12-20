@@ -8208,7 +8208,9 @@
       "switchedOff": "Switched off",
       "switchesUnavailable": "The calendar switches could not be loaded, so they are hidden. Calendars switched off are not listed until they load.",
       "manageSources": "Manage sources",
-      "sourceImported": "Imported file"
+      "sourceImported": "Imported file",
+      "readOnlySource": "read-only",
+      "readOnlyReconnect": "read-only: sign out and sign in again to allow edits"
     },
     "terminal": {
       "executable": "Executable",

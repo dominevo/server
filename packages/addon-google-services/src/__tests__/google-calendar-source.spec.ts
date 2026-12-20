@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  createGoogleCalendarApi,
   createGoogleCalendarSource,
   mapGoogleEvent,
   googleEventBody,
@@ -111,6 +112,7 @@ describe('createGoogleCalendarSource', () => {
         enabled: true,
         // An account without the event-write grant is never writable.
         writes: [],
+        writesBlocked: { reason: 'source-read-only' },
       },
     ])
   })
@@ -368,6 +370,79 @@ describe('createGoogleCalendarSource: event writes (planning#1393)', () => {
     expect(calls[1]?.input).toMatchObject({ eventId: 'e9' })
   })
 
+  it.each([
+    [403, 'read-only', 'Sign out and Sign in again'],
+    [401, 'read-only', 'Sign out and Sign in again'],
+    [400, 'invalid', 'Bad Request'],
+    [404, 'not-found', undefined],
+    [410, 'not-found', undefined],
+  ] as const)('Google %i on a write answers %s', async (status, reason, detail) => {
+    const { provider } = setup({
+      canWrite: true,
+      api: {
+        insertEvent: async () => {
+          throw new GoogleApiError(status, `Google Calendar API ${status}: Bad Request`)
+        },
+      },
+    })
+    const res = await provider.createEvent?.({ calendarId: 'google_001:a@g', event: timed })
+    expect(res).toMatchObject({ ok: false, reason })
+    if (detail !== undefined) {
+      expect(res).toMatchObject({ detail: expect.stringContaining(detail) })
+    }
+  })
+
+  it('an all-day span of several days round-trips through the Google body and back', () => {
+    const multi = {
+      title: 'Trip',
+      startMs: Date.UTC(2026, 11, 30),
+      endMs: Date.UTC(2027, 0, 3),
+      allDay: true,
+    }
+    const body = googleEventBody(multi, 'Europe/Rome')
+    expect(body.start.date).toBe('2026-12-30')
+    expect(body.end.date).toBe('2027-01-03')
+    const back = mapGoogleEvent('cal', {
+      id: 'e',
+      summary: body.summary,
+      start: { date: body.start.date ?? undefined },
+      end: { date: body.end.date ?? undefined },
+    })
+    expect(back).toMatchObject({ allDay: true, startMs: multi.startMs, endMs: multi.endMs })
+  })
+
+  it('a timed event across a DST change keeps its instants', () => {
+    // Europe/Rome leaves DST on 2026-10-25 03:00 local: 22:00Z -> 02:00Z next day is 4 h of wall clock.
+    const draft = {
+      title: 'Night shift',
+      startMs: Date.parse('2026-10-24T22:00:00Z'),
+      endMs: Date.parse('2026-10-25T02:00:00Z'),
+    }
+    const body = googleEventBody(draft, 'Europe/Rome')
+    expect(body.start).toMatchObject({
+      dateTime: '2026-10-24T22:00:00.000Z',
+      timeZone: 'Europe/Rome',
+    })
+    const back = mapGoogleEvent('cal', {
+      id: 'e',
+      summary: body.summary,
+      start: { dateTime: body.start.dateTime ?? undefined },
+      end: { dateTime: body.end.dateTime ?? undefined },
+    })
+    expect(back).toMatchObject({ startMs: draft.startMs, endMs: draft.endMs })
+    expect(back?.allDay).not.toBe(true)
+  })
+
+  it('an owner calendar on an account without calendar.events says why it is read-only', async () => {
+    const blocked = (await setup({ canWrite: false }).provider.listCalendars())[0]
+    expect(blocked?.writes).toEqual([])
+    expect(blocked?.writesBlocked).toMatchObject({ reason: 'reconnect-required' })
+    const reader = (await setup({ canWrite: true, role: 'reader' }).provider.listCalendars())[0]
+    expect(reader?.writesBlocked).toMatchObject({ reason: 'source-read-only' })
+    const writable = (await setup({ canWrite: true }).provider.listCalendars())[0]
+    expect(writable?.writesBlocked).toBeUndefined()
+  })
+
   it('a 404 / 410 from Google is not-found; another failure propagates', async () => {
     const gone = setup({
       canWrite: true,
@@ -391,5 +466,29 @@ describe('createGoogleCalendarSource: event writes (planning#1393)', () => {
     await expect(
       broken.provider.deleteEvent?.({ calendarId: 'google_001:a@g', eventId: 'e' }),
     ).rejects.toThrow(/boom/)
+  })
+})
+
+describe('createGoogleCalendarApi: answers are parsed, not cast', () => {
+  const answering = (body: unknown) =>
+    createGoogleCalendarApi(async () => 'tok', {
+      fetch: (async () => new Response(JSON.stringify(body), { status: 200 })) as typeof fetch,
+    })
+
+  it('drops a list item that is not an event and keeps the rest', async () => {
+    const api = answering({ items: [{ id: 'ok', summary: 'A' }, { summary: 'no id' }, 7] })
+    expect(
+      (await api.listEvents({ calendarId: 'c', timeMin: 'a', timeMax: 'b' })).map((e) => e.id),
+    ).toEqual(['ok'])
+  })
+
+  it('refuses a write answer that carries no event id', async () => {
+    const api = answering({ unexpected: true })
+    await expect(
+      api.insertEvent({
+        calendarId: 'c',
+        body: { summary: 'x', description: null, location: null, start: {}, end: {} },
+      }),
+    ).rejects.toThrow()
   })
 })

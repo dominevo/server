@@ -31,6 +31,7 @@ import {
 import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
 import { GoogleBrokerRegistry, brokerEntryToSettings } from './google-broker-registry.js'
+import { buildGoogleCalendarAccounts } from './google-calendar-accounts.js'
 import { createGoogleCalendarApi, createGoogleCalendarSource } from './google-calendar-source.js'
 import { createGmailSmtpProvider } from './google-gmail-smtp.js'
 import {
@@ -54,7 +55,6 @@ import {
   type GoogleOauthAccount,
   type GoogleOauthState,
   type GoogleServicesConfig,
-  grantsCalendarWrite,
 } from './google-types.js'
 import { probeGoogleAccount } from './google-connection-probe.js'
 import { pickOauthRedirectOrigin } from './oauth-redirect-origin.js'
@@ -150,12 +150,9 @@ export class GoogleServicesAddon extends BaseAddon<GoogleServicesConfig> {
     const calendarProvider: ICalendarSourceProvider = createGoogleCalendarSource({
       logger: this.ctx.logger,
       accounts: () =>
-        this.registry.listEntries().map((entry) => ({
-          brokerId: entry.id,
-          connected: this.registry.isConnected(entry.id),
-          canWriteEvents: grantsCalendarWrite(this.registry.getOauth(entry.id)?.scopes ?? ''),
-          api: createGoogleCalendarApi(() => this.ensureAccessToken(entry.id)),
-        })),
+        buildGoogleCalendarAccounts(this.registry, (brokerId) =>
+          createGoogleCalendarApi(() => this.ensureAccessToken(brokerId)),
+        ),
       selectedCalendarIds: (brokerId) => this.calendarSelection.get(brokerId) ?? new Map(),
     })
 

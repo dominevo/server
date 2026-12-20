@@ -419,6 +419,18 @@ function CalendarLegend({
                   {cal !== null && !cal.enabled
                     ? ` · ${t('systemPage.calendars.unavailableAtSource')}`
                     : ''}
+                  {cal?.writesBlocked !== undefined ? (
+                    <span
+                      title={cal.writesBlocked.detail}
+                      data-testid={`calendars-readonly-${cal.id}`}
+                    >
+                      {` · ${t(
+                        cal.writesBlocked.reason === 'reconnect-required'
+                          ? 'systemPage.calendars.readOnlyReconnect'
+                          : 'systemPage.calendars.readOnlySource',
+                      )}`}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             </li>
