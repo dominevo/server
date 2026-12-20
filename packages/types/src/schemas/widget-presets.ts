@@ -133,7 +133,8 @@ const CAMERA: WidgetTrees = {
   medium: { kind: 'column', children: [{ kind: 'image', bind: 'cam' }] },
 }
 
-const METRIC_SPARKLINE: WidgetTrees = {
+/** A metric reads one value: the hub keeps no metric history, so no `sparkline` is offered over it. */
+const METRIC_VALUE: WidgetTrees = {
   medium: {
     kind: 'column',
     pad: 'm',
@@ -141,7 +142,6 @@ const METRIC_SPARKLINE: WidgetTrees = {
     children: [
       text(DESIGN_NAME, { size: 's', ink: 'muted' }),
       { kind: 'value', bind: 'cpu', size: 'xl', weight: 'semibold' },
-      { kind: 'sparkline', bind: 'cpu', ink: 'accent', size: 'l' },
     ],
   },
 }
@@ -835,7 +835,7 @@ export const WIDGET_PRESETS: readonly WidgetPresetEntry[] = [
         { key: 'cpu', kind: 'node-metric', metric: 'cpu', format: { unit: '%', precision: 0 } },
       ],
       style: { icon: 'cpu' },
-      sizes: METRIC_SPARKLINE,
+      sizes: METRIC_VALUE,
       tap: 'open-app',
     },
   ),
@@ -846,7 +846,7 @@ export const WIDGET_PRESETS: readonly WidgetPresetEntry[] = [
       families: ['medium'],
       sources: [{ key: 'cpu', kind: 'pipeline', metric: 'fps', format: { precision: 0 } }],
       style: { icon: 'activity' },
-      sizes: METRIC_SPARKLINE,
+      sizes: METRIC_VALUE,
       tap: 'open-app',
     },
   ),

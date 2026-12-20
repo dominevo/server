@@ -92,4 +92,27 @@ describe('widget presets', () => {
     expect(timeline).toContain('"kind":"timeline"')
     expect(timeline).toContain('"now":"cal.axisNow"')
   })
+
+  it('no listed preset binds a sparkline to a source that keeps no history (node-metric, pipeline)', () => {
+    const noHistory = new Set(['node-metric', 'pipeline'])
+    const sparklineBinds = (node: unknown, out: string[]): string[] => {
+      if (Array.isArray(node)) {
+        for (const child of node) sparklineBinds(child, out)
+      } else if (node !== null && typeof node === 'object') {
+        if ('kind' in node && node.kind === 'sparkline' && 'bind' in node) {
+          out.push(String(node.bind))
+        }
+        for (const value of Object.values(node)) sparklineBinds(value, out)
+      }
+      return out
+    }
+    for (const entry of WIDGET_PRESETS) {
+      const kinds = new Map(entry.design.sources.map((source) => [source.key, source.kind]))
+      for (const bind of sparklineBinds(entry.design.sizes, [])) {
+        expect(noHistory.has(kinds.get(bind) ?? ''), `${entry.presetId} sparkline on ${bind}`).toBe(
+          false,
+        )
+      }
+    }
+  })
 })

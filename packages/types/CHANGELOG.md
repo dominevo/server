@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device search results now carry the device role, and every icon of the catalog has an English and an Italian display name
 - Widget designs are now a tree of primitives (design version 2); node and pipeline metrics, a running-activity block on tiles and hub-served presets back the new widget engine
 - A widget design may leave a device or camera source unbound, a tile's running activity always carries its end time, and an unknown colour role in an old design no longer loses the design
+- The Node metric and Pipeline metric widget presets show the value alone, without a sparkline, until the hub keeps metric history
 
 ## [0.1.120] - 2026-12-19
 
