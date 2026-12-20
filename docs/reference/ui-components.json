@@ -5462,7 +5462,7 @@
       "kind": "function",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-table/group.ts",
-      "summary": "countableDevices — the subset of `devices` that should be counted in the device-list footer \"Showing N of **M** devices\"."
+      "summary": "countableDevices — the subset of `devices` counted in the device-list footer \"Showing N of **M** devices\": the rows the server lists top-level, plus orphans (the parent is not in the input list), so a container's chil…"
     },
     {
       "name": "CountdownRing",
@@ -11251,10 +11251,10 @@
       "summary": "The address of a position, in words. It asks the configured geocoder for the address of the coordinates it is given (a device's last reported fix, a place's centre) and says, apart, that it is still asking, the addres…",
       "props": [
         {
-          "name": "geocoderUrl",
-          "type": "string | null | undefined",
-          "optional": false,
-          "doc": "Nominatim-style search endpoint (`places.getMapSettings().geocoderUrl`); null = lookups off."
+          "name": "deviceId",
+          "type": "number",
+          "optional": true,
+          "doc": "The device the position belongs to, for the hub's log line."
         },
         {
           "name": "latitude",
@@ -18577,20 +18577,6 @@
       "summary": "The badge look for a verdict. Pure."
     },
     {
-      "name": "reverseGeocodeHost",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/geo-point-picker/reverse-geocode.ts",
-      "summary": "The host a reverse lookup is sent to, for the privacy note; null when there is no lookup."
-    },
-    {
-      "name": "reverseGeocodeUrl",
-      "kind": "function",
-      "area": "composites",
-      "file": "packages/ui-library/src/composites/geo-point-picker/reverse-geocode.ts",
-      "summary": "The reverse-lookup URL for a point, or null when this geocoder URL has no reverse sibling."
-    },
-    {
       "name": "rgbCss",
       "kind": "function",
       "area": "composites",
@@ -25308,7 +25294,7 @@
       "kind": "hook",
       "area": "composites",
       "file": "packages/ui-library/src/composites/geo-point-picker/reverse-geocode.ts",
-      "summary": "The address of `point`. While a moved point is being asked, the address of the previous point stays: a phone that reports a new fix does not flash \"looking up\"."
+      "summary": "The address of `point`. `enabled` is false while the hub's geocoder status is unknown or off: nothing is asked then."
     },
     {
       "name": "useRoleDisplayDefaults",

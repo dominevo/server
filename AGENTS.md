@@ -47,6 +47,7 @@ Read the page for what you are touching:
 | What happens AFTER the pipeline emits a frame; every tuning knob | `docs/architecture/post-analysis.md` |
 | Publishing, deploying, "why isn't my change running" | `docs/architecture/update-and-release.md` |
 | Hub addresses, the public endpoint, tunnels, mesh, the Network page | `docs/architecture/network.md` |
+| A map, an address lookup, map tiles, a rendered map picture | `docs/architecture/maps.md` |
 | Admin UI architecture (mounting, data flow, where a schema lands) | `docs/architecture/ui.md` |
 | A native app the viewer shell runs: the `app-source` rn-plugin entry, the bundle, host modules, host API versions | `docs/architecture/native-apps.md` |
 | Casting library media to a TV: media-cast sessions, the Chromecast provider, the LAN origin rule | `docs/architecture/media-cast.md` |

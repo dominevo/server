@@ -31,7 +31,8 @@ A capability is a named, typed contract. It is the **only** way one part of
 Dominevo talks to another.
 
 Current inventory: [reference/capabilities.md](../reference/capabilities.md)
-(generated).
+(generated). A cap that reaches an external service is a hub singleton with ONE
+client and a queue, never a call from a browser: see [maps](maps.md) (D1205).
 
 ## Naming a provider, and the four places that must agree
 
