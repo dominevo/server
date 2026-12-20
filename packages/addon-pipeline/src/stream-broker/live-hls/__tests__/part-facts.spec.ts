@@ -37,7 +37,12 @@ describe('readPartFacts', () => {
 
   it('takes durations from the tfhd default when the trun carries none', () => {
     const facts = readPartFacts(
-      fragment({ videoTrackId: 2, durations: [0, 0, 0, 0], firstFlags: SYNC, durationInTfhd: 9000 }),
+      fragment({
+        videoTrackId: 2,
+        durations: [0, 0, 0, 0],
+        firstFlags: SYNC,
+        durationInTfhd: 9000,
+      }),
       init,
     )
     expect(facts?.durationMs).toBe(400)

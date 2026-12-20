@@ -239,11 +239,7 @@ export interface JpegAdmissionInput {
 
 export type JpegAdmission =
   | { readonly admit: true }
-  | {
-      readonly admit: false
-      readonly reason: JpegLiveRefusalReason
-      readonly detail: string
-    }
+  | { readonly admit: false; readonly reason: JpegLiveRefusalReason; readonly detail: string }
 
 /** Everything a JPEG child needs, resolved. */
 export interface JpegChildSpec {
