@@ -70,7 +70,8 @@ export class PickableEntitiesService implements IPickableEntitiesProvider {
       wanted.has('action') ? this.read('action', this.sources.actions) : undefined,
       wanted.has('notifier') ? this.read('notifier', this.sources.targets) : undefined,
     ])
-    if (wanted.has('device') && devices?.ok === false) unreadable.push('device')
+    // Also when the devices were read only for the phone fold: the fold was then skipped (D315).
+    if (devices?.ok === false) unreadable.push('device')
     if (actions?.ok === false) unreadable.push('action')
     if (targets?.ok === false) unreadable.push('notifier')
     // A notifier read that named an unreadable holder is partial: its absences prove nothing.

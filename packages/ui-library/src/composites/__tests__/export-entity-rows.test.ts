@@ -146,3 +146,48 @@ describe('unreadableEntityKinds', () => {
     ).toBe(0)
   })
 })
+
+describe('a phone folded into its device entry', () => {
+  const PHONE = {
+    entries: [
+      {
+        kind: 'device',
+        deviceId: 5,
+        name: 'My phone',
+        type: 'sensor',
+        addonId: 'pd',
+        appTargetId: 'dominevo-app-5',
+      },
+      { kind: 'device', deviceId: 6, name: 'Lamp', type: 'sensor', addonId: 'x' },
+    ],
+    unreadable: [],
+  }
+  it('is one notifier row named after the device, exposed by its target id', () => {
+    const rows = buildEntityRows({
+      kinds: new Set(['notifier']),
+      pickable: PHONE,
+      exposed: [{ entity: { kind: 'notifier', targetId: 'dominevo-app-5' } }],
+    })
+    expect(rows.map((r) => [r.name, r.exposed, r.ref])).toEqual([
+      ['My phone', true, { kind: 'notifier', targetId: 'dominevo-app-5' }],
+    ])
+  })
+  it('never appears twice and is absent when notifiers are not supported', () => {
+    const both = { ...PHONE, entries: [...PHONE.entries, ...PHONE.entries] }
+    expect(
+      buildEntityRows({ kinds: new Set(['notifier']), pickable: both, exposed: [] }).length,
+    ).toBe(2)
+    expect(buildEntityRows({ kinds: new Set(['action']), pickable: PHONE, exposed: [] })).toEqual(
+      [],
+    )
+  })
+  it('an unread device source means the fold was skipped: the notifier list is unreadable', () => {
+    expect(
+      unreadableEntityKinds({
+        kinds: new Set(['notifier']),
+        pickable: { entries: [], unreadable: ['device'] },
+        failed: false,
+      }),
+    ).toEqual(new Set(['notifier']))
+  })
+})

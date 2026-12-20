@@ -710,7 +710,8 @@ export function DeviceExportInstancePanel({
   const askedEntityKinds = useMemo<readonly PickableKind[]>(() => {
     const asked: PickableKind[] = []
     if (entityKinds?.has('action') === true) asked.push('action')
-    if (entityKinds?.has('notifier') === true) asked.push('notifier')
+    // A phone's notifier is folded into its device entry: the devices are read for `appTargetId`.
+    if (entityKinds?.has('notifier') === true) asked.push('notifier', 'device')
     return asked
   }, [entityKinds])
   const pickableQuery = usePickableEntitiesList(

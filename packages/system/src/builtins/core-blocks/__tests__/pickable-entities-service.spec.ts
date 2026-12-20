@@ -138,4 +138,15 @@ describe('PickableEntitiesService.list', () => {
     }).list({ kinds: ['action'] })
     expect(out.unreadable).toEqual([])
   })
+
+  it('reports the device source when it was read only for the phone fold and failed', async () => {
+    const out = await service({
+      devices: async () => {
+        throw new Error('down')
+      },
+    }).list({ kinds: ['notifier'] })
+    expect(out.unreadable).toEqual(['device'])
+    // Nothing was folded, so the phone target stays a notifier rather than vanishing.
+    expect(out.entries.map((e) => e.kind === 'notifier' && e.targetId)).toContain('dominevo-app-7')
+  })
 })

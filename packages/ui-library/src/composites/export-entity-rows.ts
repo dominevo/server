@@ -85,7 +85,9 @@ export function unreadableEntityKinds(input: {
     return out
   }
   for (const source of parsePickable(input.pickable)?.unreadable ?? []) {
-    if ((source === 'action' || source === 'notifier') && input.kinds.has(source)) out.add(source)
+    // The devices are read only to fold a phone into its notifier: unread, that fold was skipped.
+    const kind = source === 'device' ? 'notifier' : source
+    if ((kind === 'action' || kind === 'notifier') && input.kinds.has(kind)) out.add(kind)
   }
   return out
 }
@@ -111,6 +113,19 @@ export function buildEntityRows(input: BuildEntityRowsInput): readonly ExportEnt
         ref: { kind: 'action', actionId: entry.actionId },
         name: entry.name,
         exposed: exposedActions.has(entry.actionId),
+      })
+    } else if (
+      entry.kind === 'device' &&
+      entry.appTargetId !== undefined &&
+      kinds.has('notifier')
+    ) {
+      // The phone is ONE notifier entity, named after its device (its own row is not a notifier row).
+      rows.push({
+        kind: 'notifier',
+        key: `notifier:${entry.appTargetId}`,
+        ref: { kind: 'notifier', targetId: entry.appTargetId },
+        name: entry.name,
+        exposed: exposedTargets.has(entry.appTargetId),
       })
     } else if (entry.kind === 'notifier' && kinds.has('notifier')) {
       rows.push({

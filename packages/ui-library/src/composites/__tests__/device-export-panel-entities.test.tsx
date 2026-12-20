@@ -32,6 +32,7 @@ const deviceExposeCalls: unknown[] = []
 const pickableAsked: { kinds: readonly string[]; enabled: boolean }[] = []
 let pickableUnreadable: readonly string[] = []
 let pickableFailure = false
+let pickablePhone = false
 let entityKinds: readonly string[] | undefined = ['device', 'action', 'notifier']
 let exposedEntities: readonly unknown[] = []
 let exposeEntityFailure: string | null = null
@@ -98,6 +99,18 @@ vi.mock('../../generated/system-hooks', () => ({
         addonId: 'n',
         enabled: true,
       },
+      ...(pickablePhone
+        ? [
+            {
+              kind: 'device',
+              deviceId: 5,
+              name: 'My phone',
+              type: 'sensor',
+              addonId: 'pd',
+              appTargetId: 'dominevo-app-5',
+            },
+          ]
+        : []),
     ].filter((e) => input.kinds.includes(e.kind))
     return {
       data: { entries, unreadable: pickableUnreadable },
@@ -270,5 +283,27 @@ describe('a source the single read could not answer', () => {
   it('says nothing when every source answered', () => {
     renderPanel()
     expect(screen.queryByText(/could not be read right now/)).toBeNull()
+  })
+})
+
+describe('a phone folded into its device entry', () => {
+  it('shows ONE notifier row for the phone, named after its device, asked with the devices', () => {
+    pickablePhone = true
+    renderPanel()
+    expect(screen.getAllByText('My phone')).toHaveLength(1)
+    expect(screen.getByLabelText('Expose My phone')).toBeTruthy()
+    expect(pickableAsked.some((a) => a.kinds.includes('device'))).toBe(true)
+  })
+
+  it('an exposed phone target shows exposed and unexposes with its own ref', async () => {
+    pickablePhone = true
+    exposedEntities = [{ entity: { kind: 'notifier', targetId: 'dominevo-app-5' } }]
+    renderPanel()
+    fireEvent.click(screen.getByLabelText('Unexpose My phone'))
+    await waitFor(() => expect(unexposeEntityCalls).toHaveLength(1))
+    expect(unexposeEntityCalls[0]?.entity).toEqual({
+      kind: 'notifier',
+      targetId: 'dominevo-app-5',
+    })
   })
 })
