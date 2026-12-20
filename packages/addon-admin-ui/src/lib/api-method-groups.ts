@@ -294,6 +294,7 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'nodes',
     'nodeStreams',
     'permissions',
+    'pickableEntities',
     'places',
     'platformProbe',
     'preferences',

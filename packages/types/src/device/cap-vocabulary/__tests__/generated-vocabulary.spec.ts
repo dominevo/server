@@ -101,6 +101,8 @@ const ADDED_ACTIONS: Readonly<Record<string, Readonly<Record<string, string>>>> 
  * comparisons against the fixture leave them out.
  */
 const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
+  // planning#1348: one typed picker source for devices, actions and notifiers.
+  'pickable-entities',
   // planning#1383 (D1205): geocoding and the map provider as system singletons.
   'geocoder',
   'map-provider',
