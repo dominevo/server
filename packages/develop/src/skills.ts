@@ -20,6 +20,11 @@ const SKILL_FILES: readonly { id: string; file: string; title: string }[] = [
     file: 'dominevo-capability.md',
     title: 'Add or change a capability',
   },
+  {
+    id: 'dominevo-app',
+    file: 'dominevo-app.md',
+    title: 'Offer an app: web page, native app, or both',
+  },
   { id: 'dominevo-secrets', file: 'dominevo-secrets.md', title: 'Secrets in an addon' },
   { id: 'dominevo-docs', file: 'dominevo-docs.md', title: 'Keep documentation true' },
   {

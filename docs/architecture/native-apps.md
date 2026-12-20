@@ -24,6 +24,10 @@ and test one. The shell rules the app's screens follow are in
 owns the drawer and an app is a capability entry is D1096. The viewer's own contract page is
 `viewer/docs/plugin-host-api.md` (the viewer is a submodule).
 
+The developer-facing procedure (choosing page vs native vs both, scaffold, host API, testing) is the public skill
+`packages/develop/skills/dominevo-app.md` (`dominevo develop skill dominevo-app`); scaffold with
+`dominevo develop scaffold addon <name> --kind native-app` (or `--kind app-page --native`).
+
 A runnable minimal example lives in the public examples repository:
 `packages/example-native-app` of `dominevo/addon-examples`. The real apps to read are <!-- drift-ok: lives in the examples repository -->
 `packages/addon-net-tools/src/rn-app` (sections, tables, forms, hub reads) and
@@ -309,7 +313,7 @@ runs that source. There is no second copy. Why each step exists:
 
 ## Host API versioning
 
-- `HOST_API` (`viewer/src/plugins/host-registry.ts`) is the contract this viewer implements: today 8.
+- `HOST_API` (`viewer/src/plugins/host-registry.ts`) is the contract this viewer implements (the current number is `HOST_API` in `packages/viewer-kit/index.d.ts`).
   A bundle declares the number it was built for, in the entry (`entry.hostApi`, checked before any
   download) and in the bundle (`exports.hostApi`, checked after evaluation). Above the viewer's:
   `host-mismatch`.

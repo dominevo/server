@@ -35,12 +35,28 @@ import {
   WORKSPACE_PAGE_TSCONFIG,
   TYPES_FLOOR,
   UI_LIBRARY_FLOOR,
+  VIEWER_KIT_FLOOR,
+  DEVELOP_FLOOR,
   atLeast,
   packageJsonParts,
   readVitePreset,
   remoteNameOf,
   workspacePackageVersion,
 } from './standalone.js'
+import {
+  APP_PAGE_NATIVE_SOURCE_TS,
+  BUNDLE_SPEC_TS,
+  NATIVE_APP_ADDON_TS,
+  NATIVE_APP_HOST_API,
+  NATIVE_APP_README_SECTION,
+  NATIVE_APP_SOURCE_TS,
+  NATIVE_APP_WORKSPACE_TSCONFIG,
+  PLUGIN_VERSION_TS,
+  RN_APP_COMPONENT_TSX,
+  RN_APP_HOST_AMBIENT_TS,
+  RN_APP_I18N_TS,
+  RN_APP_INDEX_TSX,
+} from './native-app.js'
 import { htmlText, jsonText, plainText, renderTemplate, tsText } from './templates.js'
 
 const KIND_EXAMPLE: Record<NonNullable<ScaffoldAddonOptions['kind']>, string | null> = {
@@ -55,6 +71,7 @@ const KIND_EXAMPLE: Record<NonNullable<ScaffoldAddonOptions['kind']>, string | n
   'service-integration': 'integration-service',
   exporter: 'ha-export',
   'app-page': 'model-studio',
+  'native-app': 'native-app-net-tools',
 }
 
 export const INTEGRATION_NOTES: readonly string[] = [
@@ -167,6 +184,11 @@ export function scaffoldAddon(options: ScaffoldAddonOptions): ScaffoldAddonResul
   const target = options.target ?? 'workspace'
   const standalone = target === 'standalone'
   const page = kind === 'app-page'
+  const nativeOnly = kind === 'native-app'
+  if (options.native === true && !page && !nativeOnly) {
+    throw new Error('`native` applies to kind `app-page` (or use kind `native-app`)')
+  }
+  const native = nativeOnly || options.native === true
 
   if (fs.existsSync(projectRoot) && !options.dryRun) {
     throw new Error(`Target already exists: ${projectRoot}`)
@@ -178,12 +200,15 @@ export function scaffoldAddon(options: ScaffoldAddonOptions): ScaffoldAddonResul
       workspacePackageVersion(options.workspaceRoot, 'ui-library'),
       UI_LIBRARY_FLOOR,
     ),
+    viewerKit: atLeast(workspacePackageVersion(options.workspaceRoot, 'viewer-kit'), VIEWER_KIT_FLOOR),
+    develop: atLeast(workspacePackageVersion(options.workspaceRoot, 'develop'), DEVELOP_FLOOR),
   }
   const parts = packageJsonParts({
     fileName,
     displayName,
     target,
     kind,
+    native,
     versions,
   })
   const remoteName = remoteNameOf(fileName)
@@ -212,12 +237,21 @@ export function scaffoldAddon(options: ScaffoldAddonOptions): ScaffoldAddonResul
     tailwindImport: standalone ? '' : "import tailwindcss from '@tailwindcss/vite'\n",
     tailwindPlugin: standalone ? '' : '    tailwindcss(),\n',
     cssNote: page ? ' + dist/page.utilities.css' : '',
+    hostApi: String(NATIVE_APP_HOST_API),
+    appImports: native
+      ? "import { join } from 'node:path'\nimport { readPluginVersion } from './rn-app/plugin-version.js'\n"
+      : '',
+    appCall: native ? "buildApp(readPluginVersion(join(__dirname, '..')))" : 'buildApp()',
   }
 
   const plan = integrationPlan(kind, fileName)
   vars['extraFields'] = (plan?.manifestFields ?? []).map((f) => `\n        ${f},`).join('')
   vars['categoryField'] = plan ? `\n        "category": "${plan.category}",` : ''
-  const capabilityNames = page ? ['addon-pages-source', 'app-source'] : (plan?.capabilities ?? [])
+  const capabilityNames = page
+    ? ['addon-pages-source', 'app-source']
+    : nativeOnly
+      ? ['app-source']
+      : (plan?.capabilities ?? [])
   vars['capabilities'] = JSON.stringify(
     capabilityNames.map((name) => ({ name })),
     null,
@@ -230,10 +264,12 @@ export function scaffoldAddon(options: ScaffoldAddonOptions): ScaffoldAddonResul
     { relative: 'package.json', content: renderTemplate(PACKAGE_JSON, vars) },
     {
       relative: 'README.md',
-      content: renderTemplate(standalone ? STANDALONE_README : README_MD, vars),
+      content:
+        renderTemplate(standalone ? STANDALONE_README : README_MD, vars) +
+        (native ? NATIVE_APP_README_SECTION : ''),
     },
     { relative: 'CHANGELOG.md', content: CHANGELOG_MD },
-    { relative: 'tsconfig.json', content: tsconfigFor(target, page) },
+    { relative: 'tsconfig.json', content: tsconfigFor(target, page, native) },
     {
       relative: 'vite.config.ts',
       content: renderTemplate(standalone ? STANDALONE_VITE_CONFIG : VITE_CONFIG, vars),
@@ -245,7 +281,8 @@ export function scaffoldAddon(options: ScaffoldAddonOptions): ScaffoldAddonResul
           { relative: 'tools/vite-lib.preset.ts', content: readVitePreset() },
         ]
       : []),
-    ...(page ? appPageFiles(fileName, vars, standalone) : []),
+    ...(page ? appPageFiles(fileName, vars, standalone, native) : []),
+    ...(native ? nativeAppFiles(vars, nativeOnly) : []),
     ...(plan
       ? plan.files.map((f) => ({
           relative: f.relative,
@@ -254,7 +291,10 @@ export function scaffoldAddon(options: ScaffoldAddonOptions): ScaffoldAddonResul
       : [
           {
             relative: `src/${fileName}.addon.ts`,
-            content: renderTemplate(page ? APP_PAGE_ADDON_TS : ADDON_TS, vars),
+            content: renderTemplate(
+              page ? APP_PAGE_ADDON_TS : nativeOnly ? NATIVE_APP_ADDON_TS : ADDON_TS,
+              vars,
+            ),
           },
         ]),
   ]
@@ -330,8 +370,11 @@ export function scaffoldAddon(options: ScaffoldAddonOptions): ScaffoldAddonResul
 }
 
 /** The tsconfig for each target: a standalone one extends nothing outside the package. */
-function tsconfigFor(target: ScaffoldTarget, page: boolean): string {
-  if (target === 'standalone') return page ? STANDALONE_PAGE_TSCONFIG : STANDALONE_TSCONFIG
+function tsconfigFor(target: ScaffoldTarget, page: boolean, native: boolean): string {
+  if (target === 'standalone') {
+    return page || native ? STANDALONE_PAGE_TSCONFIG : STANDALONE_TSCONFIG
+  }
+  if (native) return NATIVE_APP_WORKSPACE_TSCONFIG
   return page ? WORKSPACE_PAGE_TSCONFIG : TSCONFIG
 }
 
@@ -345,6 +388,7 @@ function appPageFiles(
   fileName: string,
   vars: Readonly<Record<string, string>>,
   standalone: boolean,
+  native: boolean,
 ): readonly ScaffoldFile[] {
   return [
     {
@@ -353,7 +397,7 @@ function appPageFiles(
     },
     {
       relative: 'src/app-source.ts',
-      content: renderTemplate(APP_SOURCE_TS, vars),
+      content: renderTemplate(native ? APP_PAGE_NATIVE_SOURCE_TS : APP_SOURCE_TS, vars),
     },
     { relative: 'src/page.tsx', content: renderTemplate(APP_PAGE_TSX, vars) },
     { relative: 'src/vite-env.d.ts', content: VITE_ENV_D_TS },
@@ -385,6 +429,31 @@ function appPageFiles(
     standalone
       ? { relative: 'src/page.utilities.css', content: UTILITIES_CSS_ENTRY }
       : { relative: 'src/index.css', content: WORKSPACE_INDEX_CSS },
+  ]
+}
+
+/** The React Native app, its version key, the catalogs of a native-only addon and the bundle test. */
+function nativeAppFiles(
+  vars: Readonly<Record<string, string>>,
+  nativeOnly: boolean,
+): readonly ScaffoldFile[] {
+  return [
+    ...(nativeOnly
+      ? [
+          { relative: 'src/app-source.ts', content: renderTemplate(NATIVE_APP_SOURCE_TS, vars) },
+          { relative: 'i18n/en.json', content: renderTemplate(MANIFEST_EN_JSON, vars) },
+          { relative: 'i18n/it.json', content: renderTemplate(MANIFEST_IT_JSON, vars) },
+        ]
+      : []),
+    { relative: 'src/rn-app/plugin-version.ts', content: PLUGIN_VERSION_TS },
+    { relative: 'src/rn-app/index.tsx', content: renderTemplate(RN_APP_INDEX_TSX, vars) },
+    {
+      relative: `src/rn-app/${vars['className']}App.tsx`,
+      content: renderTemplate(RN_APP_COMPONENT_TSX, vars),
+    },
+    { relative: 'src/rn-app/i18n.ts', content: renderTemplate(RN_APP_I18N_TS, vars) },
+    { relative: 'src/rn-app/host-modules-ambient.ts', content: RN_APP_HOST_AMBIENT_TS },
+    { relative: 'src/__tests__/bundle.spec.ts', content: renderTemplate(BUNDLE_SPEC_TS, vars) },
   ]
 }
 

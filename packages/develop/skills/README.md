@@ -7,6 +7,7 @@ third-party use (no private hostnames, no hub-specific ops).
 | Skill | File | Job |
 | --- | --- | --- |
 | `dominevo-addon` | [dominevo-addon.md](./dominevo-addon.md) | New or extended addon |
+| `dominevo-app` | [dominevo-app.md](./dominevo-app.md) | An app in the shell: web page, native app, or both |
 | `dominevo-capability` | [dominevo-capability.md](./dominevo-capability.md) | New or changed `*.cap.ts` |
 | `dominevo-secrets` | [dominevo-secrets.md](./dominevo-secrets.md) | Password / token / key fields |
 | `hub-access` | [hub-access.md](./hub-access.md) | Reach a hub: `dominevo login`, the one credential |

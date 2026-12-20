@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- scaffold_addon takes kind native-app and native: true; list_skills / get_skill serve dominevo-app
+
 ## [0.1.4] - 2026-12-19
 
 ### Changed

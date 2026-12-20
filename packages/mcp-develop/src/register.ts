@@ -175,13 +175,14 @@ export function registerDevelopTools(
 
   reg(
     'scaffold_addon',
-    'Create addon-<name>/ with BaseAddon stub + vite entries map. kind `app-page` adds a page remote (Module Federation), pages[] + app-source, an en/it i18n catalog and a ctx.dataPlane.proxy stub. target `workspace` (default) lives under packages/ and extends the workspace tsconfig and vite preset; target `standalone` emits a self-contained repository (own tsconfig, vite preset copied, @dominevo/types + ui-library peers, deploy script, and for app-page the utilities-only CSS entry + utilitiesCss). An absolute `directory` is used as given (the package lands in <directory>/addon-<name>); a relative one is under the workspace.',
+    'Create addon-<name>/ with BaseAddon stub + vite entries map. kind `app-page` adds a page remote (Module Federation), pages[] + app-source, an en/it i18n catalog and a ctx.dataPlane.proxy stub; with `native: true` it also ships the React Native app (both forms from one addon). kind `native-app` is the React Native app alone: an app-source rn-plugin entry, src/rn-app, the build:app script and a bundle test against a fake host (skill `dominevo-app`). target `workspace` (default) lives under packages/ and extends the workspace tsconfig and vite preset; target `standalone` emits a self-contained repository (own tsconfig, vite preset copied, @dominevo/types + ui-library peers, deploy script, and for app-page the utilities-only CSS entry + utilitiesCss). An absolute `directory` is used as given (the package lands in <directory>/addon-<name>); a relative one is under the workspace.',
     {
       name: z.string(),
       displayName: z.string().optional(),
       description: z.string().optional(),
       kind: z.enum(SCAFFOLD_KINDS).optional(),
       target: z.enum(SCAFFOLD_TARGETS).optional(),
+      native: z.boolean().optional(),
       directory: z.string().optional(),
       dryRun: z.boolean().optional(),
     },
@@ -194,6 +195,7 @@ export function registerDevelopTools(
           ...(args.description !== undefined ? { description: args.description } : {}),
           ...(args.kind !== undefined ? { kind: args.kind } : {}),
           ...(args.target !== undefined ? { target: args.target } : {}),
+          ...(args.native === true ? { native: true } : {}),
           ...(args.directory !== undefined ? { directory: args.directory } : {}),
           dryRun: args.dryRun === true,
         }),
@@ -250,7 +252,7 @@ export function registerDevelopTools(
 
   reg(
     'get_skill',
-    'Read one skill markdown file (dominevo-addon | dominevo-capability | dominevo-secrets | dominevo-docs | architecture | track-review; the old ids add-addon / add-capability / sync-docs still resolve)',
+    'Read one skill markdown file (dominevo-addon | dominevo-capability | dominevo-secrets | dominevo-docs | dominevo-app | architecture | track-review; the old ids add-addon / add-capability / sync-docs still resolve)',
     { id: z.string() },
     async ({ id }) => {
       const skill = readSkill(id)

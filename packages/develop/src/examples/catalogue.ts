@@ -176,7 +176,7 @@ export const CORE_EXAMPLES: readonly ExampleEntry[] = [
     packageDir: 'packages/addon-net-tools',
     kind: 'native-app',
     demonstrates:
-      'A full native app in the viewer shell: app-source with an rn-plugin entry, AppSections, kit components, an own i18n catalog, caps read through the kit (docs/architecture/native-apps.md).',
+      'A full native app in the viewer shell: app-source with an rn-plugin entry, AppSections, kit components, an own i18n catalog, caps read through the kit (docs/architecture/native-apps.md). Start a new one with `dominevo develop scaffold addon <name> --kind native-app` (skill dominevo-app).',
     tags: [
       'app',
       'native',
@@ -187,6 +187,8 @@ export const CORE_EXAMPLES: readonly ExampleEntry[] = [
       'app-source',
       'plugin',
       'mobile',
+      'scaffold',
+      'dominevo-app',
     ],
   },
   {

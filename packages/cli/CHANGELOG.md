@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue lists deviceTiles.listPresets and the new readValues sources (node metrics, pipeline).
+- develop scaffold addon accepts --kind native-app and --native (an app-page with its React Native app)
 
 ## [0.1.63] - 2026-12-19
 

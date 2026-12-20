@@ -17,7 +17,7 @@ crashes) and `docs/architecture/addon-custom-actions.md`.
 ## Tooling (prefer this over hand-copying)
 
 ```bash
-dominevo develop scaffold addon <name> [--kind empty|provider|notifier|osd|post-analysis|device-integration|service-integration|exporter|app-page] [--target workspace|standalone] [--directory <dir>]
+dominevo develop scaffold addon <name> [--kind empty|provider|notifier|osd|post-analysis|device-integration|service-integration|exporter|app-page|native-app] [--native] [--target workspace|standalone] [--directory <dir>]
 dominevo develop extend <existing-addon> --entry <new-id>
 dominevo develop find-example <topic>
 dominevo develop validate <name-or-path>
@@ -44,6 +44,10 @@ checkout that scaffolded it, a `deploy` script (`dominevo deploy .`), a
 given: the package lands in `<directory>/addon-<name>`; a relative one is under the
 workspace (default `packages`). Validate it from a checkout with
 `dominevo develop validate <absolute path>`: for a page it requires `utilitiesCss` and checks it.
+
+**`--kind native-app`** is the React Native app alone (`rn-plugin` app-source entry,
+`src/rn-app/`, a `build:app` script, a bundle test against a fake host);
+`--kind app-page --native` emits both forms in one addon. See `dominevo-app`.
 
 **`--kind app-page`** (both targets) is a server entry that offers a page and an
 app, plus the page remote: `vite.page.config.ts` (Module Federation),
@@ -310,24 +314,13 @@ row, **and** vite `entries` key. Prefer:
 dominevo develop extend <package> --entry <new-id>
 ```
 
-## A native app in the viewer shell
+## An app in the shell (page, native app, or both)
 
-An addon can ship a React Native app that the viewer downloads from the hub and runs
-(`app-source` entry `{ kind: 'rn-plugin', native, web, hostApi, version }`). The short version:
-
-- The bundle is built with `dominevo-develop build-rn-plugin <entry> <outDir>` (also
-  `dominevo develop build-rn-plugin`); it writes identical `index.native.js` and `index.web.js`.
-- The app may `require` only the host modules: `react`, `react-native`, `react-native-video`,
-  `expo-image`, `react-native-safe-area-context`, `expo-linear-gradient`, `@tanstack/react-query`,
-  `@react-navigation/native`, `@react-navigation/native-stack`, `@dominevo/viewer-kit`, and (host API 2+)
-  `@react-native-async-storage/async-storage`, `expo-screen-orientation`, `react-native-volume-manager`.
-  Pure-JS dependencies are bundled into it.
-- Export `hostApi` (the lowest number that has what you use; the viewer refuses a higher one than its own)
-  and a default root component. `version` must change on every rebuild: it is the viewer's cache key.
-- Reach the hub only through `@dominevo/viewer-kit` (`useCapQuery`, `useHubUrl` + `useAuthHeaders`).
-- Worked example: `packages/example-native-app` in `dominevo/addon-examples`
-  (`dominevo develop find-example native-app`). Full mechanism, refusal paths and testing:
-  `docs/architecture/native-apps.md` in the server repository.
+A page in the admin shell, a React Native app the viewer runs, or both from one
+addon, are `app-source` entries. Choosing the form, the host API number, the
+i18n, the cache-key `version`, the fake-host bundle test, deploy and the refusal
+screens are one skill: `dominevo-app` (`dominevo develop skill dominevo-app`).
+Scaffold with `--kind native-app`, `--kind app-page`, or `--kind app-page --native`.
 
 ## Integration traps
 

@@ -26,6 +26,8 @@ export function workspacePackageVersion(workspaceRoot: string, packageDir: strin
 export interface PackageVersions {
   readonly types: string
   readonly uiLibrary: string
+  readonly viewerKit: string
+  readonly develop: string
 }
 
 /**
@@ -35,6 +37,8 @@ export interface PackageVersions {
  */
 export const TYPES_FLOOR = '0.1.20'
 export const UI_LIBRARY_FLOOR = '0.1.14'
+export const VIEWER_KIT_FLOOR = '0.1.12'
+export const DEVELOP_FLOOR = '0.1.0'
 
 function parts3(version: string): readonly number[] {
   return version.split('.').map((part) => Number.parseInt(part, 10) || 0)
@@ -76,19 +80,26 @@ export function packageJsonParts(options: {
   readonly displayName: string
   readonly target: ScaffoldTarget
   readonly kind: ScaffoldKind
+  /** The addon also ships a React Native app (`native-app`, or `app-page` with `native`). */
+  readonly native?: boolean
   readonly versions: PackageVersions
 }): PackageJsonParts {
   const { fileName, displayName, target, kind, versions } = options
   const standalone = target === 'standalone'
   const page = kind === 'app-page'
+  const native = kind === 'native-app' || options.native === true
   const typesRange = standalone ? caret(versions.types) : '*'
   const uiRange = standalone ? caret(versions.uiLibrary) : '*'
 
-  const build = page
+  const pageBuild = page
     ? standalone
       ? 'vite build && vite build -c vite.page.config.ts && npm run build:css'
       : 'vite build && vite build -c vite.page.config.ts'
     : 'vite build'
+  const appBuild = standalone
+    ? 'dominevo-develop build-rn-plugin src/rn-app/index.tsx dist/rn-app'
+    : 'tsx ../../scripts/build-rn-plugin.ts src/rn-app/index.tsx dist/rn-app'
+  const build = native ? `${pageBuild} && npm run build:app` : pageBuild
 
   const scripts: Record<string, string> = {
     build,
@@ -104,6 +115,7 @@ export function packageJsonParts(options: {
         }
       : {}),
     ...(page ? { 'dev:page': 'vite -c vite.page.config.ts' } : {}),
+    ...(native ? { 'build:app': appBuild } : {}),
     typecheck: 'tsc --noEmit',
     test: 'vitest run',
     ...(standalone ? { deploy: 'dominevo deploy .' } : {}),
@@ -115,6 +127,15 @@ export function packageJsonParts(options: {
   }
   const devDeps: Record<string, string> = {
     '@dominevo/types': typesRange,
+    ...(native
+      ? {
+          '@dominevo/viewer-kit': standalone ? caret(versions.viewerKit) : '*',
+          '@dominevo/develop': standalone ? caret(versions.develop) : '*',
+          '@types/node': '^24.0.0',
+          '@types/react': '^19.0.0',
+          react: '^19.0.0',
+        }
+      : {}),
     typescript: '~6.0.3',
     vite: '^8.0.11',
     vitest: '^3.0.0',
@@ -134,7 +155,7 @@ export function packageJsonParts(options: {
       : {}),
   }
 
-  const files = ['dist', ...(page ? ['i18n'] : []), 'README.md', 'CHANGELOG.md']
+  const files = ['dist', ...(page || native ? ['i18n'] : []), 'README.md', 'CHANGELOG.md']
 
   return {
     packageName: standalone ? `dominevo-addon-${fileName}` : `@dominevo/addon-${fileName}`,

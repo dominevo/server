@@ -23,7 +23,7 @@ import {
   type IAppSourceProvider,
   type ProviderRegistration,
 } from '@dominevo/types'
-import { buildApp } from './app-source.js'
+<%= appImports %>import { buildApp } from './app-source.js'
 
 /** URL namespace of the proxy: \`/addon/<%= fileName %>/backend/*\`. */
 export const BACKEND_PREFIX = 'backend'
@@ -54,7 +54,7 @@ export class <%= className %>Addon extends BaseAddon<<%= className %>Config> {
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
     const pages: IAddonPageProvider = { id: '<%= fileName %>', listPages: () => PAGES }
-    const apps: IAppSourceProvider = { listApps: async () => [buildApp()] }
+    const apps: IAppSourceProvider = { listApps: async () => [<%= appCall %>] }
 
     await this.ctx.dataPlane?.proxy({
       prefix: BACKEND_PREFIX,

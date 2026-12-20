@@ -40,7 +40,8 @@ Scaffold / extend:
   scaffold addon <name> [options]   New packages/addon-<name>/
     --display-name <str>
     --description <str>
-    --kind empty|provider|notifier|osd|post-analysis|app-page|...
+    --kind empty|provider|notifier|osd|post-analysis|app-page|native-app|...
+    --native                        With --kind app-page: also ship the React Native app (both forms)
     --target workspace|standalone   Default: workspace (standalone = own repo)
     --directory <dir>               Default: packages; absolute = used as given
     --dry-run
@@ -221,6 +222,7 @@ function cmdScaffoldAddon(args: readonly string[]): void {
       kind: { type: 'string' },
       target: { type: 'string' },
       directory: { type: 'string' },
+      native: { type: 'boolean' },
       'dry-run': { type: 'boolean' },
     },
     allowPositionals: true,
@@ -247,6 +249,7 @@ function cmdScaffoldAddon(args: readonly string[]): void {
     ...(typeof values.description === 'string' ? { description: values.description } : {}),
     kind: kindRaw,
     target: targetRaw,
+    ...(values.native === true ? { native: true } : {}),
     ...(typeof values.directory === 'string' ? { directory: values.directory } : {}),
     dryRun: values['dry-run'] === true,
   })

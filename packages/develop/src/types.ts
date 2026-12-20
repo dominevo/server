@@ -93,6 +93,7 @@ export const SCAFFOLD_KINDS = [
   'service-integration',
   'exporter',
   'app-page',
+  'native-app',
 ] as const
 
 export type ScaffoldKind = (typeof SCAFFOLD_KINDS)[number]
@@ -129,6 +130,11 @@ export interface ScaffoldAddonOptions {
   readonly target?: ScaffoldTarget
   /** Template flavour — empty skeleton, or a stub pointing at a core example. */
   readonly kind?: ScaffoldKind
+  /**
+   * `app-page` only: also ship the addon's React Native app (`rn-plugin` app-source entry,
+   * build script, bundle test), so one addon offers both forms. `native-app` always has it.
+   */
+  readonly native?: boolean
   readonly dryRun?: boolean
 }
 
