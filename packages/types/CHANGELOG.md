@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - calendar-source: CalendarInfo.writesBlocked says why a calendar has no writes; all-day startMs/endMs described as UTC midnights, end exclusive
 - A container can fold into its primary child: the provider declares it, deviceManager.applyContainerFold re-points references, then removes the child
 - Address lookup and map tiles are two hub capabilities (geocoder, map-provider); places.getMapSettings is removed.
+- The node update notification template variables carry the node's name beside its id
 
 ## [0.1.122] - 2026-12-20
 
