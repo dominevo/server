@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The web viewer ships 0.1.178.
+### Removed
+
+- The Places map settings (tile address, credit line, address search) are gone from the orchestrator; they now live in the Address lookup and Map settings.
 
 ## [0.1.195] - 2026-12-20
 

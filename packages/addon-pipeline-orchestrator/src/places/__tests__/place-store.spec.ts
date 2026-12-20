@@ -7,13 +7,7 @@ import {
 import { describe, expect, it } from 'vitest'
 import { makeFakeRecords } from '../../__tests__/fake-records.js'
 import { orchestratorRecordKinds } from '../../record-kinds.js'
-import {
-  DEFAULT_GEOCODER_URL,
-  DEFAULT_MAP_ATTRIBUTION,
-  DEFAULT_MAP_TILE_URL,
-  PlaceStore,
-  type MapSettingsValues,
-} from '../place-store.js'
+import { PlaceStore } from '../place-store.js'
 
 interface LogLine {
   readonly message: string
@@ -45,20 +39,19 @@ async function codeOf(p: Promise<unknown>): Promise<string | null> {
   }
 }
 
-async function makeWorld(values: MapSettingsValues = {}) {
+async function makeWorld() {
   const fake = makeFakeRecords()
   await fake.records.declare(orchestratorRecordKinds)
   const lines: LogLine[] = []
   const store = new PlaceStore({
     records: fake.records,
     logger: capturingLogger(lines),
-    readMapSettings: async () => values,
   })
   return { fake, lines, store }
 }
 
-async function makeStore(values: MapSettingsValues = {}): Promise<PlaceStore> {
-  return (await makeWorld(values)).store
+async function makeStore(): Promise<PlaceStore> {
+  return (await makeWorld()).store
 }
 
 const office = { name: 'Office', latitude: 45.1, longitude: 9.2 }
@@ -128,7 +121,6 @@ describe('PlaceStore', () => {
     const store = new PlaceStore({
       records: fake.records,
       logger: capturingLogger([]),
-      readMapSettings: async () => ({}),
       readMembership: async (deviceId) => ({
         placeIds: [`p${deviceId}`],
         lastFixAt: 5,
@@ -146,36 +138,5 @@ describe('PlaceStore', () => {
     const place = await store.upsert({ name: 'Home', latitude: 45, longitude: 9 })
     await store.remove({ id: place.id })
     expect(changes).toBe(2)
-  })
-
-  it('getMapSettings defaults to the Nominatim search when the setting is absent', async () => {
-    const store = await makeStore()
-    expect(await store.getMapSettings()).toEqual({
-      tileUrl: DEFAULT_MAP_TILE_URL,
-      attribution: DEFAULT_MAP_ATTRIBUTION,
-      geocoderUrl: 'https://nominatim.openstreetmap.org/search',
-    })
-    expect(DEFAULT_MAP_TILE_URL).toBe('https://tile.openstreetmap.org/{z}/{x}/{y}.png')
-    expect(DEFAULT_GEOCODER_URL).toBe('https://nominatim.openstreetmap.org/search')
-  })
-
-  it('getMapSettings: a geocoder the operator cleared stays off, blank spaces too', async () => {
-    for (const cleared of ['', '   ']) {
-      const store = await makeStore({ geocoderUrl: cleared })
-      expect((await store.getMapSettings()).geocoderUrl).toBeNull()
-    }
-  })
-
-  it('getMapSettings serves operator values; blanks fall back', async () => {
-    const store = await makeStore({
-      mapTileUrl: 'https://t.example.com/{z}/{x}/{y}.png',
-      mapAttribution: '',
-      geocoderUrl: 'https://geo.example.com/search',
-    })
-    expect(await store.getMapSettings()).toEqual({
-      tileUrl: 'https://t.example.com/{z}/{x}/{y}.png',
-      attribution: DEFAULT_MAP_ATTRIBUTION,
-      geocoderUrl: 'https://geo.example.com/search',
-    })
   })
 })

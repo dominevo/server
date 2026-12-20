@@ -44,9 +44,6 @@ import {
 } from '@dominevo/types'
 import { ACTIVITY_DETECTION_FPS_DEFAULT } from './device-detection-settings.js'
 import {
-  DEFAULT_GEOCODER_URL,
-  DEFAULT_MAP_ATTRIBUTION,
-  DEFAULT_MAP_TILE_URL,
 } from './places/place-store.js'
 import {
   type ClusterRoles,
@@ -468,51 +465,6 @@ export function buildGlobalSettingsSections(options: GlobalSettingsSchemaOptions
             'pipeline-orchestrator:globalSettingsSections.s_native-lease.nativeLeaseAdmission.description',
           options: NATIVE_LEASE_ADMISSION_FIELD.options,
           default: NATIVE_LEASE_ADMISSION_FIELD.default,
-        },
-      ],
-    },
-    // ── Places map ────────────────────────────────────────────────
-    {
-      id: 'places-map',
-      title: 'Places map',
-      titleKey: 'pipeline-orchestrator:globalSettingsSections.s_places-map.title',
-      tab: 'pipeline',
-      description:
-        'Where the map behind Places gets its tiles and its address search. Every viewer loads tiles straight from the tile host.',
-      descriptionKey: 'pipeline-orchestrator:globalSettingsSections.s_places-map.description',
-      fields: [
-        {
-          key: 'mapTileUrl',
-          type: 'text' as const,
-          label: 'Map tile URL',
-          labelKey: 'pipeline-orchestrator:globalSettingsSections.s_places-map.mapTileUrl.label',
-          description:
-            'Raster tile URL with {z}, {x} and {y}. The tile host sees the area each viewer looks at, and the viewer address.',
-          descriptionKey:
-            'pipeline-orchestrator:globalSettingsSections.s_places-map.mapTileUrl.description',
-          default: DEFAULT_MAP_TILE_URL,
-        },
-        {
-          key: 'mapAttribution',
-          type: 'text' as const,
-          label: 'Map attribution',
-          labelKey:
-            'pipeline-orchestrator:globalSettingsSections.s_places-map.mapAttribution.label',
-          description: 'Credit shown on the map. Keep what your tile provider requires.',
-          descriptionKey:
-            'pipeline-orchestrator:globalSettingsSections.s_places-map.mapAttribution.description',
-          default: DEFAULT_MAP_ATTRIBUTION,
-        },
-        {
-          key: 'geocoderUrl',
-          type: 'text' as const,
-          label: 'Address search URL',
-          labelKey: 'pipeline-orchestrator:globalSettingsSections.s_places-map.geocoderUrl.label',
-          description:
-            'Service that finds an address on the map and names the address of a position. Defaults to OpenStreetMap Nominatim (max one request per second). Clear the field to turn both off. The service at this address receives each address you search for, and the position of a place or device whose location you open.',
-          descriptionKey:
-            'pipeline-orchestrator:globalSettingsSections.s_places-map.geocoderUrl.description',
-          default: DEFAULT_GEOCODER_URL,
         },
       ],
     },

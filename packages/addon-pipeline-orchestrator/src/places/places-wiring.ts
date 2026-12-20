@@ -11,14 +11,13 @@ import {
 } from '@dominevo/types'
 import { MembershipStore } from './membership-store.js'
 import { placeEvents } from './place-events.js'
-import { PlaceStore, type MapSettingsValues } from './place-store.js'
+import { PlaceStore } from './place-store.js'
 import { PlacesEngine, locationUpdateOf } from './places-engine.js'
 
 export interface PlacesWiringDeps {
   readonly records: RecordsAccess
   readonly logger: IScopedLogger
   readonly eventBus: IEventBus
-  readonly readMapSettings: () => Promise<MapSettingsValues>
   readonly isPersonalDevice: (deviceId: number) => Promise<boolean | null>
   /** Write the `presence` slice of a device. */
   readonly writePresenceSlice: (
@@ -40,7 +39,6 @@ export function startPlaces(deps: PlacesWiringDeps): PlacesWiring {
   const store = new PlaceStore({
     records: deps.records,
     logger,
-    readMapSettings: deps.readMapSettings,
     readMembership: (deviceId) =>
       engineRef.current === null
         ? Promise.resolve({ placeIds: [], lastFixAt: null, presence: null })

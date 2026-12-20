@@ -90,7 +90,6 @@ async function makeWiring(bus: FakeBus) {
     records: fake.records,
     logger: silentLogger(),
     eventBus: bus.bus,
-    readMapSettings: async () => ({}),
     isPersonalDevice: async () => false,
     writePresenceSlice: async () => {},
   })
