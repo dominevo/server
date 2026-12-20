@@ -4,7 +4,7 @@
 
 # Addons
 
-106 addon manifests across 56 packages.
+108 addon manifests across 56 packages.
 
 One addon = one `addon-runner` process by default. A shared `execution.group`
 collapses its members into ONE process so their cap calls resolve in-process
@@ -54,6 +54,7 @@ this column exists to stop.
 | `export-hap` | `@dominevo/addon-export-hap` | exports | own runner | `hub-only` | — | — | `device-export` `device-removal-hook` `integration-instances` `videoclips` |
 | `export-onvif` | `@dominevo/addon-export-onvif` | exports | own runner | `hub-only` | — | multiple | `device-export` `device-removal-hook` `integration-instances` |
 | `filesystem-storage` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `filesystem-browse` `storage-provider` |
+| `geocoder` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `geocoder` |
 | `google-services` | `@dominevo/addon-google-services` | messaging | own runner | `hub-only` | — | — | `addon-routes` `broker` `calendar-source` `integration-instances` `smtp-provider` |
 | `homeassistant-export` | `@dominevo/addon-provider-homeassistant` | exports | own runner | `hub-only` | `integrations` | — | `addon-routes` `device-export` `device-removal-hook` `integration-instances` `oauth-integration` |
 | `hub-forwarder` | `@dominevo/server-framework` | system | own runner | `agent-only` | — | — | `log-destination` |
@@ -64,6 +65,7 @@ this column exists to stop.
 | `local-network` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `egress-routes` `local-network` |
 | `lock-guest-access` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `device-removal-hook` `lock-guest-access` |
 | `loki-logging` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `integration-instances` `log-destination` |
+| `map-provider` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `map-provider` |
 | `matter-broker` | `@dominevo/addon-matter-broker` | providers | own runner | `hub-only` | — | multiple | `addon-pages-source` `broker` `device-adoption` `device-provider` `device-removal-hook` `integration-instances` |
 | `media-library` | `@dominevo/addon-media-library` | system | own runner | `hub-only` | — | — | `address-role-source` `app-source` `audit-source` `media-cast` `media-library` |
 | `metrics-native` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `metrics-provider` |
@@ -133,4 +135,4 @@ this column exists to stop.
 - `networking` — 5
 - `pipeline` — 8
 - `providers` — 30
-- `system` — 49
+- `system` — 51

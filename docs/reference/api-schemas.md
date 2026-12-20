@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1525 shared schemas.**
+**1535 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -3679,6 +3679,35 @@ Enum: `"replace" \| "add"`
 - `detected`: `boolean`
 - `lastChangedAt`: `number`
 
+### `GeoAddressSchema`
+
+- `displayName`: `string`
+- `locality?`: `string`
+- `country?`: `string`
+
+### `GeocoderReverseResultSchema`
+
+- `{ state: "found"; address: GeoAddressSchema }`
+- `{ state: "none" }`
+- `{ state: "off" }`
+- `{ state: "failed" }`
+
+### `GeocoderSearchResultSchema`
+
+- `state`: `"ok" \| "off" \| "failed"`
+- `results`: `GeoSearchHitSchema[]`
+
+### `GeocoderStatusSchema`
+
+- `enabled`: `boolean`
+- `host`: `string \| null`
+
+### `GeoSearchHitSchema`
+
+- `displayName`: `string`
+- `latitude`: `number`
+- `longitude`: `number`
+
 ### `GetLoggingSettingsInputSchema`
 
 - `scopeNodeId?`: `string`
@@ -5211,6 +5240,24 @@ Enum: `"debug" \| "info" \| "warn" \| "error"`
 - `extraArgs?`: `string[] = []`
 - `autoStart?`: `boolean = false`
 - `idleStopMinutes?`: `number = 30`
+
+### `MapConfigSchema`
+
+- `tileUrlTemplate`: `string`
+- `attribution`: `string`
+- `maxZoom`: `number`
+- `tileSizePx`: `number`
+
+### `MapMarkerSchema`
+
+- `latitude`: `number`
+- `longitude`: `number`
+- `kind`: `"current" \| "stay" \| "selected"`
+
+### `MapPointSchema`
+
+- `latitude`: `number`
+- `longitude`: `number`
 
 ### `MaskGridDimsSchema`
 
@@ -7963,12 +8010,6 @@ Enum: `"no-access" \| "camera-not-found" \| "not-a-camera" \| "no-snapshot" \| "
 - `icon?`: `string`
 - `id`: `string`
 
-### `PlacesMapSettingsSchema`
-
-- `tileUrl`: `string`
-- `attribution`: `string`
-- `geocoderUrl`: `string \| null`
-
 ### `PolygonPointSchema`
 
 - `x`: `number`
@@ -9708,6 +9749,26 @@ Enum: `"operator-set" \| "derived-from-ip"`
 - `allowAnonymous?`: `boolean = false`
 - `username?`: `string`
 - `password?`: `string`
+
+### `StaticMapRequestSchema`
+
+- `view`: `StaticMapViewSchema`
+- `widthPx`: `number`
+- `heightPx`: `number`
+- `scale?`: `1 \| 2 = 1`
+- `theme?`: `"light" \| "dark" = "light"`
+- `markers?`: `MapMarkerSchema[] = []`
+
+### `StaticMapResultSchema`
+
+- `{ state: "ok"; path: string; expiresAt: number; width: number; height: number }`
+- `{ state: "invalid" }`
+- `{ state: "failed" }`
+
+### `StaticMapViewSchema`
+
+- `{ kind: "center"; center: MapPointSchema; zoom: number }`
+- `{ kind: "fit-markers" }`
 
 ### `StationaryObjectSchema`
 

@@ -4,7 +4,7 @@
 
 # Decisions
 
-1167 architecture decision records. One file per decision, never
+1168 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1182,6 +1182,7 @@ that rots.
 | D1202 | [A folded addon keeps its id, and its installed npm copy is a leftover every node removes](adr-1202-a-folded-addon-keeps-its-id-and-its-installed-copy-is-a-leftover-every-node-removes.md) | ✅ accepted | 2026-12-18 |
 | D1203 | [A builtin addon serves assets only from assets/<addonId>/ of the closure](adr-1203-builtin-addon-asset-root.md) | ✅ accepted | 2026-12-20 |
 | D1204 | [A container folds only on its provider's declaration, and its references are re-pointed before the child is removed](adr-1204-a-container-folds-only-on-its-provider-declaration-and-its-references-are-re-pointed-before-the-child-is-removed.md) | ✅ accepted | 2026-12-20 |
+| D1205 | [The hub owns address lookup and map tiles through two singleton caps; a client never contacts a geocoder or a tile host](adr-1205-the-hub-owns-address-lookup-and-map-tiles-through-two-singleton-caps.md) | ✅ accepted | 2026-12-20 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

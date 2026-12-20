@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**254 capabilities · 1876 methods.**
+**256 capabilities · 1880 methods.**
 
 ## Method index
 
@@ -619,6 +619,9 @@
 | `filesystemBrowse.createDir` | mutation | admin | filesystem-browse |
 | `flood.getStatus` | query | protected | flood (auto) |
 | `gas.getStatus` | query | protected | gas (auto) |
+| `geocoder.getStatus` | query | protected | geocoder |
+| `geocoder.reverse` | query | protected | geocoder |
+| `geocoder.search` | query | protected | geocoder |
 | `groupActive.getStatus` | query | protected | group-active (auto) |
 | `groupCommands.getStatus` | query | protected | group-commands (auto) |
 | `groupStatus.getStatus` | query | protected | group-status (auto) |
@@ -813,6 +816,8 @@
 | `loginMethod.getLoginMethods` | query | admin | login-method |
 | `lowPowerSleep.getStatus` | query | protected | low-power-sleep (auto) |
 | `lowPowerSleep.wakeUp` | mutation | protected | low-power-sleep |
+| `mapProvider.getMapConfig` | query | protected | map-provider |
+| `mapProvider.renderStaticMap` | mutation | protected | map-provider |
 | `mediaCast.listTargets` | query | protected | media-cast |
 | `mediaCast.start` | mutation | protected | media-cast |
 | `mediaCast.get` | query | protected | media-cast |
@@ -1376,7 +1381,6 @@
 | `places.upsert` | mutation | admin | places |
 | `places.remove` | mutation | admin | places |
 | `places.getMembership` | query | admin | places |
-| `places.getMapSettings` | query | protected | places |
 | `plateGallery.listPlates` | query | protected | plate-gallery |
 | `plateGallery.getPlateByTrack` | query | protected | plate-gallery |
 | `plateGallery.getPlateMedia` | query | protected | plate-gallery |
@@ -3522,6 +3526,19 @@
 |---|---|---|---|---|---|
 | getStatus _(auto)_ | `gas.getStatus` | query | protected | `{ deviceId: number }` | `GasStatusSchema` |
 
+### `geocoder` → `geocoder.*`
+
+- **Source:** `packages/types/src/capabilities/geocoder.cap.ts:63`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IGeocoderProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| getStatus | `geocoder.getStatus` | query | protected | `{}` | `GeocoderStatusSchema` |
+| reverse | `geocoder.reverse` | query | protected | `{ latitude: number; longitude: number; locale?: string = "en"; deviceId?: number }` | `GeocoderReverseResultSchema` |
+| search | `geocoder.search` | query | protected | `{ query: string; locale?: string = "en"; limit?: number = 5 }` | `GeocoderSearchResultSchema` |
+
 ### `group-active` → `groupActive.*`
 
 - **Source:** `packages/types/src/capabilities/group-active.cap.ts:23`
@@ -4072,6 +4089,18 @@
 |---|---|---|---|---|---|
 | getStatus _(auto)_ | `lowPowerSleep.getStatus` | query | protected | `{ deviceId: number }` | `LowPowerSleepStatusSchema` |
 | wakeUp | `lowPowerSleep.wakeUp` | mutation | protected | `{ deviceId: number; timeoutMs?: number = 8000 }` | `{ awoke: boolean; durationMs: number }` |
+
+### `map-provider` → `mapProvider.*`
+
+- **Source:** `packages/types/src/capabilities/map-provider.cap.ts:84`
+- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
+- **Archetypes:** —
+- **Provider interface:** `IMapProviderProvider`
+
+| Method | tRPC path | Kind | Auth | Input | Output |
+|---|---|---|---|---|---|
+| getMapConfig | `mapProvider.getMapConfig` | query | protected | `{}` | `MapConfigSchema` |
+| renderStaticMap | `mapProvider.renderStaticMap` | mutation | protected | `StaticMapRequestSchema` | `StaticMapResultSchema` |
 
 ### `media-cast` → `mediaCast.*`
 
@@ -5115,7 +5144,7 @@
 
 ### `places` → `places.*`
 
-- **Source:** `packages/types/src/capabilities/places.cap.ts:55`
+- **Source:** `packages/types/src/capabilities/places.cap.ts:46`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPlacesProvider`
@@ -5126,7 +5155,6 @@
 | upsert | `places.upsert` | mutation | admin | `PlaceInputSchema` | `PlaceSchema` |
 | remove | `places.remove` | mutation | admin | `{ id: string }` | `{ removed: boolean }` |
 | getMembership | `places.getMembership` | query | admin | `{ deviceId: string }` | `PlaceMembershipSchema` |
-| getMapSettings | `places.getMapSettings` | query | protected | `{}` | `PlacesMapSettingsSchema` |
 
 ### `plate-gallery` → `plateGallery.*`
 

@@ -4,7 +4,7 @@
 
 # Capabilities
 
-254 capability definitions in `packages/types/src/capabilities/`.
+256 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -140,7 +140,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `zone-rules` | 2 | — | ✓ | none | — | `pipeline-orchestrator` |
 | `zones` | 4 | — | ✓ | none | — | `pipeline-orchestrator` |
 
-## System-scoped (138)
+## System-scoped (140)
 
 Singleton or collection providers, addressed without a device.
 
@@ -200,6 +200,7 @@ Singleton or collection providers, addressed without a device.
 | `failure-contribution` | 1 | — | — | — | ✓ | `pipeline-runner` `pipeline-analytics` `provider-hikvision` `provider-reolink` |
 | `fan-presets` | 4 | — | — | — | — | `core-blocks` |
 | `filesystem-browse` | 3 | — | — | — | ✓ | `filesystem-storage` |
+| `geocoder` | 3 | — | — | — | — | `geocoder` |
 | `hero-layout` | 7 | — | — | — | — | `core-blocks` |
 | `integration-instances` | 10 | — | — | — | — | `ai` `auth-oidc` `cloudflare-tunnel` `cloudflare-turn` `export-alexa` `export-google` `export-hap` `export-onvif` `google-services` `import-alexa` `matter-broker` `mqtt-broker` `notifiers` `pipeline-analytics` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-chromecast` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homeassistant` `homeassistant-export` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `smtp-nodemailer` `static-turn` `tailscale-client` `training-modal` `waste-collections` `loki-logging` `storage-orchestrator` `provider-personal-devices` `terminal` `calendars` `core-notifier` `core-blocks` |
 | `integrations` | 8 | — | — | — | — | — |
@@ -217,6 +218,7 @@ Singleton or collection providers, addressed without a device.
 | `log-channels` | 2 | — | — | — | ✓ | `stream-broker` `provider-reolink` |
 | `log-destination` | 4 | — | — | — | ✓ | `winston-logging` `console-logging` `loki-logging` `hub-forwarder` |
 | `login-method` | 1 | — | — | — | ✓ | `auth-oidc` `auth-webauthn` |
+| `map-provider` | 2 | — | — | — | — | `map-provider` |
 | `media-cast` | 6 | — | — | — | — | `media-library` |
 | `media-library` | 35 | — | — | — | — | `media-library` |
 | `media-player-commands` | 3 | — | — | — | — | `core-blocks` |
@@ -248,7 +250,7 @@ Singleton or collection providers, addressed without a device.
 | `pipeline-executor` | 31 | — | — | — | — | `detection-pipeline` |
 | `pipeline-orchestrator` | 73 | — | — | — | — | `pipeline-orchestrator` |
 | `pipeline-runner` | 18 | — | — | — | — | `pipeline-runner` |
-| `places` | 5 | — | — | — | — | `pipeline-orchestrator` |
+| `places` | 4 | — | — | — | — | `pipeline-orchestrator` |
 | `plate-gallery` | 18 | — | — | — | — | `pipeline-analytics` |
 | `platform-probe` | 5 | — | — | — | — | `platform-probe` |
 | `record-entries` | 4 | — | — | — | — | `record-entries` |

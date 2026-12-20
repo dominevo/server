@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1876 method paths across 254 capabilities.
+ * Coverage: 1880 method paths across 256 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -630,6 +630,9 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'filesystemBrowse.listAllowedRoots': { capName: "filesystem-browse", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'flood.getStatus': { capName: "flood", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'gas.getStatus': { capName: "gas", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
+  'geocoder.getStatus': { capName: "geocoder", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'geocoder.reverse': { capName: "geocoder", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'geocoder.search': { capName: "geocoder", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'groupActive.getStatus': { capName: "group-active", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'groupCommands.getStatus': { capName: "group-commands", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'groupStatus.getStatus': { capName: "group-status", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
@@ -824,6 +827,8 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'loginMethod.getLoginMethods': { capName: "login-method", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'lowPowerSleep.getStatus': { capName: "low-power-sleep", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'lowPowerSleep.wakeUp': { capName: "low-power-sleep", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
+  'mapProvider.getMapConfig': { capName: "map-provider", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'mapProvider.renderStaticMap': { capName: "map-provider", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'mediaCast.control': { capName: "media-cast", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "media.library" } as const,
   'mediaCast.get': { capName: "media-cast", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
   'mediaCast.list': { capName: "media-cast", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "media.library" } as const,
@@ -1383,7 +1388,6 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineRunner.runDetailSubtree': { capName: "pipeline-runner", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'pipelineRunner.runStatelessStep': { capName: "pipeline-runner", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'pipelineRunner.startNodeBench': { capName: "pipeline-runner", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
-  'places.getMapSettings': { capName: "places", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'places.getMembership': { capName: "places", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'places.list': { capName: "places", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'places.remove': { capName: "places", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
@@ -2002,6 +2006,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "filesystem-browse",
   "flood",
   "gas",
+  "geocoder",
   "group-active",
   "group-commands",
   "group-status",
@@ -2036,6 +2041,7 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "log-destination",
   "login-method",
   "low-power-sleep",
+  "map-provider",
   "media-cast",
   "media-library",
   "media-player",
@@ -2336,6 +2342,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "failure-contribution",
   "fan-presets",
   "filesystem-browse",
+  "geocoder",
   "hero-layout",
   "integration-instances",
   "integrations",
@@ -2353,6 +2360,7 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "log-channels",
   "log-destination",
   "login-method",
+  "map-provider",
   "media-cast",
   "media-library",
   "media-player-commands",

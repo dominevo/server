@@ -1679,15 +1679,6 @@ export const useFloodGetStatus: typeof trpc.flood.getStatus.useQuery = /*#__PURE
 /** Generated alias around `trpc.gas.getStatus.useQuery`. */
 export const useGasGetStatus: typeof trpc.gas.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.gas.getStatus.useQuery)
 
-/** Generated alias around `trpc.geocoder.getStatus.useQuery`. */
-export const useGeocoderGetStatus: typeof trpc.geocoder.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.geocoder.getStatus.useQuery)
-
-/** Generated alias around `trpc.geocoder.reverse.useQuery`. */
-export const useGeocoderReverse: typeof trpc.geocoder.reverse.useQuery = /*#__PURE__*/ alias(() => trpc.geocoder.reverse.useQuery)
-
-/** Generated alias around `trpc.geocoder.search.useQuery`. */
-export const useGeocoderSearch: typeof trpc.geocoder.search.useQuery = /*#__PURE__*/ alias(() => trpc.geocoder.search.useQuery)
-
 /** Generated alias around `trpc.groupActive.getStatus.useQuery`. */
 export const useGroupActiveGetStatus: typeof trpc.groupActive.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.groupActive.getStatus.useQuery)
 
@@ -2173,12 +2164,6 @@ export const useLowPowerSleepWakeUp: typeof trpc.lowPowerSleep.wakeUp.useMutatio
 
 /** Generated alias around `trpc.lowPowerSleep.getStatus.useQuery`. */
 export const useLowPowerSleepGetStatus: typeof trpc.lowPowerSleep.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.lowPowerSleep.getStatus.useQuery)
-
-/** Generated alias around `trpc.mapProvider.getMapConfig.useQuery`. */
-export const useMapProviderGetMapConfig: typeof trpc.mapProvider.getMapConfig.useQuery = /*#__PURE__*/ alias(() => trpc.mapProvider.getMapConfig.useQuery)
-
-/** Generated alias around `trpc.mapProvider.renderStaticMap.useMutation`. */
-export const useMapProviderRenderStaticMap: typeof trpc.mapProvider.renderStaticMap.useMutation = /*#__PURE__*/ alias(() => trpc.mapProvider.renderStaticMap.useMutation)
 
 /** Generated alias around `trpc.mediaCast.listTargets.useQuery`. */
 export const useMediaCastListTargets: typeof trpc.mediaCast.listTargets.useQuery = /*#__PURE__*/ alias(() => trpc.mediaCast.listTargets.useQuery)

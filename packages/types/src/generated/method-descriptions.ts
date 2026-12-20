@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1860 of 1876 methods.
+ * Coverage: 1864 of 1880 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -611,6 +611,9 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "filesystemBrowse.listAllowedRoots": "The roots createDir is sandboxed to on this node. Browsing is not confined to them.",
   "flood.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "gas.getStatus": "The device's current status as reported by this capability; null when unknown.",
+  "geocoder.getStatus": "Whether address lookups are on, and the host they go to.",
+  "geocoder.reverse": "The address of a position. Asked through the hub's single queue and cache, so many askers of one position cost one upstream request. deviceId names the device the position belongs to, only for the log line and the device access check.",
+  "geocoder.search": "Find an address on the map: the matches of a free-text query.",
   "groupActive.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "groupCommands.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "groupStatus.getStatus": "The device's current status as reported by this capability; null when unknown.",
@@ -795,6 +798,8 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "loginMethod.getLoginMethods": "List the sign-in methods this provider offers on the login page.",
   "lowPowerSleep.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "lowPowerSleep.wakeUp": "Explicitly wake the device from low-power sleep ahead of a streaming session start. Consumers that initiate a stream against a sleeping camera (wake-on-play, the recorder, HomeKit, Alexa, snapshot wrappers) call this with a short timeout before establishing the media pipeline — the broker's own passive wake-on-dial works but adds 5–7 seconds to first-frame. Pre-waking compresses that gap.",
+  "mapProvider.getMapConfig": "The tile path a map draws from, its credit line and the deepest zoom.",
+  "mapProvider.renderStaticMap": "A picture of the map for a surface that cannot run Leaflet: tiles, markers and the credit line, rendered by the hub and cached by request. Answers a one-shot path of the gated image route, never bytes. The ticket is bound to the person who asked.",
   "mediaCast.control": "Play, pause or seek the receiver of a live session; seek needs positionMs.",
   "mediaCast.get": "One session: a live one, or one that ended a moment ago (its endedReason says why).",
   "mediaCast.list": "The live sessions of the caller (an admin: of everyone).",
@@ -1353,7 +1358,6 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineRunner.runDetailSubtree": "Two-plane design: run the DETAIL subtree (crop children — embedding, classifier, refiner steps whose inputClasses ≠ null) for a single tracked detection. The per-frame plane (runPipeline with plane: 'frame') skips crop children entirely; a track-level caller invokes this per-track, on its own cadence, instead of on every frame. steps narrows which configured children to run (default: all configured children for parent.className).",
   "pipelineRunner.runStatelessStep": "Run ONE enrichment step against caller-supplied pixels, with NO camera session — no attach, no frame handle, no device affinity.",
   "pipelineRunner.startNodeBench": "Start measuring THIS node for the orchestrator's node benchmark: the bench clip decoded once into RAM, each device × candidate detector on an open-loop ramp (device), then the chosen pipeline with the requested detail steps (pipeline). Everything runs in-process with the executor — no frame crosses a node (D9) — and writes nothing: no track, event, media or notification. Reached by nodePin(nodeId). Answers at once; one run per node; the run stops itself at deadlineAtMs.",
-  "places.getMapSettings": "The map tile source, attribution and optional address search of the cluster.",
   "places.getMembership": "Which places a device is in, from its latest fix. Per-device presence is personal data: admin only here; viewers get the presence verdict through the presence cap under device access.",
   "places.list": "Every place, in name order.",
   "places.remove": "Delete a place; removed is false when there was none.",

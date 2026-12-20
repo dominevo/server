@@ -8,7 +8,7 @@ import { EventCategory } from '../enums/event-category.js'
 
 /**
  * THE cap vocabulary (D920), projected from the declarations of every
- * `*.cap.ts` (D1050): 254 caps (116 device, 138 system).
+ * `*.cap.ts` (D1050): 256 caps (116 device, 140 system).
  * Device caps in their declared picker order, then system caps by name.
  */
 export const CAP_VOCABULARY: CapVocabularyMap = {
@@ -7934,6 +7934,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     scope: 'system',
     notOperatorFacing: 'internal plumbing between addons — never operator-facing',
   },
+  'geocoder': {
+    scope: 'system',
+    notOperatorFacing: 'cluster administration — nodes, server package, metrics',
+  },
   'hero-layout': {
     scope: 'system',
     notOperatorFacing: 'the device hero model — read-only data the UI draws, never actuated',
@@ -7998,6 +8002,10 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
   'login-method': {
     scope: 'system',
     notOperatorFacing: 'identity and access administration — users, sign-in and secrets',
+  },
+  'map-provider': {
+    scope: 'system',
+    notOperatorFacing: 'cluster administration — nodes, server package, metrics',
   },
   'media-cast': {
     scope: 'system',
