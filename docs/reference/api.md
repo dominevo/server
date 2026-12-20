@@ -1140,6 +1140,8 @@
 | `personalDeviceApp.setGroupMute` | mutation | protected | personal-device-app |
 | `personalDeviceApp.createWatchPairing` | mutation | protected | personal-device-app |
 | `personalDeviceApp.cancelWatchPairing` | mutation | protected | personal-device-app |
+| `personalDeviceApp.listStays` | query | protected | personal-device-app |
+| `personalDeviceApp.getMovement` | query | protected | personal-device-app |
 | `personalDeviceApp.unregister` | mutation | protected | personal-device-app |
 | `personalDeviceSelf.walkieTargets` | query | protected | personal-device-self |
 | `personalDeviceSelf.walkieStart` | mutation | protected | personal-device-self |
@@ -4814,7 +4816,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:604`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:696`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`
@@ -4836,6 +4838,8 @@
 | setGroupMute | `personalDeviceApp.setGroupMute` | mutation | protected | `PersonalDeviceSetGroupMuteInputSchema` | `{ muted: boolean; mutedUntil: number \| null }` |
 | createWatchPairing | `personalDeviceApp.createWatchPairing` | mutation | protected | `PersonalDeviceCreateWatchPairingInputSchema` | `PersonalDeviceWatchPairingSchema` |
 | cancelWatchPairing | `personalDeviceApp.cancelWatchPairing` | mutation | protected | `PersonalDeviceCancelWatchPairingInputSchema` | `{ cancelled: boolean }` |
+| listStays | `personalDeviceApp.listStays` | query | protected | `PersonalDeviceListStaysInputSchema` | `PersonalDeviceListStaysResultSchema` |
+| getMovement | `personalDeviceApp.getMovement` | query | protected | `PersonalDeviceGetMovementInputSchema` | `PersonalDeviceMovementSchema` |
 | unregister | `personalDeviceApp.unregister` | mutation | protected | `PersonalDeviceRefSchema` | `{ removed: boolean }` |
 
 ### `personal-device-self` → `personalDeviceSelf.*`
