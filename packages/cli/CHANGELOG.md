@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The API catalogue lists the track notifications and discard-label census methods
+
 ## [0.1.65] - 2026-12-20
 
 ### Changed
