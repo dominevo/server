@@ -1,5 +1,5 @@
 ---
-id: D1186
+id: D1204
 title: A container folds only on its provider's declaration, and its references are re-pointed before the child is removed
 status: accepted
 date: 2026-12-20

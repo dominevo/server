@@ -1261,7 +1261,7 @@ In Customize, the off-switch for a stamped feature is `enabled: false` only: the
 
 A pass runs on an identity-link change, when the reconciler is armed, and after any other writer's create or update through the composition API — no timer. A stale `expectedUpdatedAt` re-reads and retries, three attempts per host, then a warn tagged `deviceId`. Because `identity-link.*` events may be dropped, `power-source` also checks the link when it acts: a feature stamped by a link that is not `linked`, is flagged `evidenceGone`, or names another port, is refused as `link-lost` (and a pass of that host is requested); a links read that fails or is `not-loaded` is refused as `link-unknown`.
 
-## Folding a container into its primary child ([D1186](../decisions/adr-1186-a-container-folds-only-on-its-provider-declaration-and-its-references-are-re-pointed-before-the-child-is-removed.md))
+## Folding a container into its primary child ([D1204](../decisions/adr-1204-a-container-folds-only-on-its-provider-declaration-and-its-references-are-re-pointed-before-the-child-is-removed.md))
 
 A container with one meaningful child (a lock whose only useful endpoint is the lock) can collapse into a single device of the child's type. The provider declares it, the kernel never infers it: `BaseDevice.getContainerFold()` returns `{ type, primaryChildKey }`, re-sent on every `registerDevice` and stored in `DeviceMeta.fold`. Until the operator applies it, nothing changes.
 
