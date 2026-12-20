@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New pickable-entities capability: one typed list of devices, actions and notification targets for admin pickers.
 - The pickable-entities action entry carries its step count.
 - A picker device entry also carries its area, so the device pickers read areas from the one picker source
+- The fMP4 sink can cut a part every N ms (LL-HLS producer groundwork)
 
 ## [0.1.122] - 2026-12-20
 

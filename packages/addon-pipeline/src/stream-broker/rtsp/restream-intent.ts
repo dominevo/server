@@ -58,6 +58,20 @@ export const DETECTION_MUTED_PATH_SUFFIX = '/muted-detection'
 export const RECORDING_PATH_SUFFIX = '/recording'
 
 /**
+ * Path suffix for the LL-HLS producer's dial (planning#1359): ONE ffmpeg copy remux per camera
+ * and stream, shared by every HLS viewer.
+ *
+ * NOT muted (the remux carries the camera's audio) and it asks for NO history: an unstated
+ * amount is zero (D382), which is the ordinary current-GOP join burst, so the first segment
+ * starts at the newest buffered key frame. What the intent buys is the exemption from D57's
+ * span bound, for the reason detection has it: the remux is `-c copy`, it drains the burst as
+ * fast as it arrives instead of re-clocking it, and a 4 s GOP against a 2 s bound would
+ * otherwise withhold the burst on about half of the joins and make the viewer wait a full
+ * GOP for its first frame.
+ */
+export const LIVE_HLS_PATH_SUFFIX = '/live-hls'
+
+/**
  * The SENTRY counterpart of a profile's restream.
  *
  * Every profile gets one, exactly as every profile gets a `/muted`: a consumer
@@ -94,7 +108,7 @@ export const PRE_ROLL_REQUEST_PREFIX = '/preroll-'
  * ASK for the pre-roll window. They differ in mute: detection is a video-only
  * decoder loopback, recording carries audio.
  */
-export type RestreamIntent = 'detection' | 'recording' | 'sentry'
+export type RestreamIntent = 'detection' | 'recording' | 'sentry' | 'live-hls'
 
 /**
  * What a dial DECLARED about itself: what it is, and how much history it wants.
@@ -244,6 +258,14 @@ export function parseRestreamPath(streamPath: string): ParsedRestreamPath {
       declaration: declare('sentry'),
     }
   }
+  if (rest.endsWith(LIVE_HLS_PATH_SUFFIX)) {
+    return {
+      lookupPath: rest.slice(0, -LIVE_HLS_PATH_SUFFIX.length),
+      muted: false,
+      // The amount is dropped on purpose: this intent asks for the current GOP and nothing more.
+      declaration: { intent: 'live-hls', preRollRequestMs: 0 },
+    }
+  }
   if (rest.endsWith(RECORDING_PATH_SUFFIX)) {
     return {
       lookupPath: rest.slice(0, -RECORDING_PATH_SUFFIX.length),
@@ -367,6 +389,24 @@ export function withRecordingIntent(restreamUrl: string, requestMs: number): str
   }
   if (rest.endsWith(RECORDING_PATH_SUFFIX)) return `${rest}${requestSegment(requestMs)}`
   return `${rest}${RECORDING_PATH_SUFFIX}${requestSegment(requestMs)}`
+}
+
+/**
+ * Rewrite an acquired restream URL to declare the LL-HLS producer's dial. Only a NON-muted url
+ * is rewritten (the remux carries audio, and a muted token would not parse back), and the
+ * rewrite replaces any other declared purpose rather than stacking a second suffix on it.
+ * Idempotent.
+ */
+export function withLiveHlsIntent(restreamUrl: string): string {
+  const { rest } = splitRequest(restreamUrl)
+  if (rest.endsWith(LIVE_HLS_PATH_SUFFIX)) return rest
+  if (rest.endsWith(MUTED_PATH_SUFFIX) || rest.endsWith(DETECTION_MUTED_PATH_SUFFIX)) {
+    return restreamUrl
+  }
+  for (const suffix of [SENTRY_PATH_SUFFIX, RECORDING_PATH_SUFFIX]) {
+    if (rest.endsWith(suffix)) return `${rest.slice(0, -suffix.length)}${LIVE_HLS_PATH_SUFFIX}`
+  }
+  return `${rest}${LIVE_HLS_PATH_SUFFIX}`
 }
 
 /**

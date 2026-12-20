@@ -38,7 +38,7 @@
 
 import type { IScopedLogger } from '../interfaces/logging.js'
 import { errMsg } from '../utils/err-msg.js'
-import type { FfmpegInvocation } from './invocation.js'
+import type { FfmpegInvocation, Fmp4Cut } from './invocation.js'
 import { buildFfmpegArgs, isSoftwareDecode } from './invocation.js'
 import type { FfmpegSpawnFn, SpawnedFfmpegProcess } from './process.js'
 
@@ -61,6 +61,8 @@ export interface Fmp4FragmentChildArgs {
   readonly deviceId: number
   /** The negotiated fragment length — argv only; the splitter never reads it. */
   readonly fragmentMs: number
+  /** Where a fragment ends. Absent = `keyframe`, the HKSV / clip cadence. */
+  readonly cut?: Fmp4Cut
   /** The invocation minus the sink, which this child owns. */
   readonly invocation: Omit<FfmpegInvocation, 'sink' | 'audioSidecar'>
   /** Where the units go. Owned by the caller, ended by this child. */
@@ -138,6 +140,7 @@ export class Fmp4FragmentChild {
         kind: 'stdout',
         container: 'mp4',
         fragmentMs: this.args.fragmentMs,
+        ...(this.args.cut === undefined ? {} : { cut: this.args.cut }),
       },
     })
     this.deps.logger.info('fmp4 fragment child: spawning ffmpeg', {

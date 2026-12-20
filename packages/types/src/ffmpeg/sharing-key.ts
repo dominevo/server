@@ -18,6 +18,7 @@
  * an omitted field and its explicit default land on the same key.
  */
 import type { EgressTranscodeRequest } from '../capabilities/stream-broker.cap.js'
+import type { Fmp4Cut } from './invocation.js'
 
 /**
  * The fields that describe WHAT IS ENCODED. Everything outside this shape is
@@ -70,6 +71,12 @@ export interface EgressTransportPlan {
    * media out of differently-configured muxers, so they cannot share a child.
    */
   readonly fragmentMs?: number
+  /**
+   * Where a fragment ends, `fragments` only (absent = `keyframe`). In the key: a part cut and a
+   * key-frame cut are differently-muxed children, and a part child is the only one asked to
+   * dial the restream under the live-hls intent.
+   */
+  readonly cut?: Fmp4Cut
 }
 
 /**
@@ -90,6 +97,8 @@ interface CanonicalEgressPlan {
   readonly transport: EgressTransport
   /** The negotiated fragment length, or `-1` for a transport without one. */
   readonly fragmentMs: number
+  /** `keyframe` for every transport but a part-cut `fragments` one. */
+  readonly cut: Fmp4Cut
   readonly video: Readonly<Record<string, string | number>>
   readonly audio: Readonly<Record<string, string | number>>
   readonly rateControl: string
@@ -153,6 +162,7 @@ export function canonicalEgressPlan(
         : `cam-stream:${request.source.camStreamId}`,
     transport: delivery.transport,
     fragmentMs: delivery.fragmentMs ?? -1,
+    cut: delivery.cut ?? 'keyframe',
     video: canonicalVideo(request.encode.video),
     audio: canonicalAudio(request.encode.audio),
     // Defaults applied HERE, before hashing — an omitted `rateControl` and an

@@ -484,3 +484,76 @@ describe('acquireFragments — failure behaviour', () => {
     )
   })
 })
+
+// ── the LL-HLS part cut (planning#1359) ──────────────────────────────────
+
+/** What the LL-HLS producer asks for: the source codec, nothing constrained, AAC audio. */
+function copyRequest(): Parameters<EgressTranscodeManager['acquire']>[0] {
+  return {
+    deviceId: 101,
+    source: { kind: 'profile', profile: 'low' },
+    encode: { video: { codec: 'source' }, audio: { codec: 'aac' } },
+  }
+}
+
+describe('acquireFragments — the part cut', () => {
+  it('cuts a part every fragmentMs, copies the video, and forces NO key-frame grid', async () => {
+    const h = harness()
+    const acquiring = h.manager.acquireFragments({
+      encode: copyRequest(),
+      fragmentMs: 250,
+      cut: 'part',
+    })
+    feed(await childAt(h, 0), INIT_BYTES, FRAGMENT_BYTES)
+    const handle = await acquiring
+
+    const argv = h.argvs[0]!.join(' ')
+    expect(argv).toContain('-c:v copy')
+    expect(argv).toContain('-movflags +frag_keyframe+empty_moov+default_base_moof')
+    expect(argv).toContain('-frag_duration 250000')
+    expect(argv).toContain('-flush_packets 1')
+    // The key-frame cut's flag is the opposite of a part: it only ever delays a cut.
+    expect(argv).not.toContain('-min_frag_duration')
+    expect(argv).not.toContain('-force_key_frames')
+    expect(handle.fragmentLengthEnforced).toBe(false)
+  })
+
+  it('dials the restream under the live-hls intent, and a key-frame cut does not', async () => {
+    const h = harness()
+    const part = h.manager.acquireFragments({
+      encode: copyRequest(),
+      fragmentMs: 250,
+      cut: 'part',
+    })
+    feed(await childAt(h, 0), INIT_BYTES, FRAGMENT_BYTES)
+    await part
+    const keyframe = h.manager.acquireFragments({ encode: copyRequest(), fragmentMs: 250 })
+    feed(await childAt(h, 1), INIT_BYTES, FRAGMENT_BYTES)
+    await keyframe
+
+    const inputOf = (argv: readonly string[]): string => argv[argv.indexOf('-i') + 1] ?? ''
+    expect(inputOf(h.argvs[0]!)).toMatch(/\/live-hls$/)
+    expect(inputOf(h.argvs[1]!)).not.toContain('live-hls')
+  })
+
+  it('keeps a part child and a key-frame child of one length apart in the sharing key', async () => {
+    const h = harness()
+    const a = h.manager.acquireFragments({ encode: copyRequest(), fragmentMs: 250, cut: 'part' })
+    feed(await childAt(h, 0), INIT_BYTES, FRAGMENT_BYTES)
+    const partHandle = await a
+    const b = h.manager.acquireFragments({ encode: copyRequest(), fragmentMs: 250 })
+    feed(await childAt(h, 1), INIT_BYTES, FRAGMENT_BYTES)
+    const keyframeHandle = await b
+
+    expect(partHandle.pipelineKey).not.toBe(keyframeHandle.pipelineKey)
+    expect(h.children).toHaveLength(2)
+
+    const again = await h.manager.acquireFragments({
+      encode: copyRequest(),
+      fragmentMs: 250,
+      cut: 'part',
+    })
+    expect(again.pipelineKey).toBe(partHandle.pipelineKey)
+    expect(h.children).toHaveLength(2)
+  })
+})

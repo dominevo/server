@@ -1230,6 +1230,7 @@ export class RtspRestreamer {
         // `isLiveEdgeOnlyDial`. Every older population's verdict is unchanged.
         liveEdgeOnly: session.isLiveEdgeOnly(),
         detectionIntent,
+        liveHlsIntent: session.isLiveHlsIntent(),
         fromRing,
         spanMs,
         packets: primePackets.length,

@@ -76,6 +76,8 @@ export interface JoinBurstAdmissionInput {
   readonly liveEdgeOnly: boolean
   /** `isDetectionIntent()` — declared on the dial path, never inferred from mute. */
   readonly detectionIntent: boolean
+  /** `isLiveHlsIntent()` — the LL-HLS copy remux drains the burst like a decoder does. */
+  readonly liveHlsIntent: boolean
   /** Whether the prime came from the current-GOP ring (vs the lone cached keyframe AU). */
   readonly fromRing: boolean
   /** Media span of the burst, from its first and last RTP timestamps. */
@@ -114,7 +116,9 @@ export function admitJoinBurst(input: JoinBurstAdmissionInput): JoinBurstWithhol
   // Span before packets, preserving the original precedence: a burst that
   // breaches both was counted as a SPAN withhold, and that counter is read per
   // camera to decide whether a stream's bound needs raising.
-  if (!input.detectionIntent && input.spanMs > input.bound.maxSpanMs) return 'span'
+  if (!input.detectionIntent && !input.liveHlsIntent && input.spanMs > input.bound.maxSpanMs) {
+    return 'span'
+  }
 
   // The backstop, for everyone. See the module docblock: this is the one bound
   // a detection session does NOT escape.

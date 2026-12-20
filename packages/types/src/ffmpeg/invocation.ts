@@ -396,7 +396,18 @@ export interface FfmpegFmp4Sink {
    * twice the requested length.
    */
   readonly fragmentMs: number
+  /**
+   * Where a fragment boundary falls. `keyframe` (the default, and every consumer before LL-HLS)
+   * cuts at key frames with `fragmentMs` as a FLOOR. `part` cuts every `fragmentMs` whether or
+   * not a key frame has arrived, AND at every key frame: the units are LL-HLS parts, which need
+   * not start on a sync sample (only the first part of a segment does), so a 250 ms part cadence
+   * does not wait for a 4 s GOP. The consumer learns which parts start a segment from the part
+   * itself, never from this flag.
+   */
+  readonly cut?: Fmp4Cut
 }
+
+export type Fmp4Cut = 'keyframe' | 'part'
 
 export type FfmpegSink =
   | { readonly kind: 'rtsp-listen'; readonly url: string }
@@ -915,6 +926,23 @@ const FMP4_MIN_FRAG_MARGIN = 0.9
 
 /** `-movflags … -min_frag_duration <us> -f mp4 pipe:1`. */
 function buildFmp4SinkArgs(sink: FfmpegFmp4Sink): string[] {
+  if (sink.cut === 'part') {
+    return [
+      '-movflags',
+      FMP4_MOVFLAGS,
+      // A cut every `fragmentMs` (microseconds), plus the key-frame cut `frag_keyframe` already
+      // asks for. NO `-min_frag_duration`: that flag only ever delays a cut, which is the
+      // opposite of a part.
+      '-frag_duration',
+      String(Math.max(1, Math.round(sink.fragmentMs * 1000))),
+      // A part must leave ffmpeg when it is cut, not when the pipe buffer fills.
+      '-flush_packets',
+      '1',
+      '-f',
+      'mp4',
+      'pipe:1',
+    ]
+  }
   return [
     '-movflags',
     FMP4_MOVFLAGS,

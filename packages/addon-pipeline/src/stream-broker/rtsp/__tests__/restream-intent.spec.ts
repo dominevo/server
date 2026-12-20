@@ -25,10 +25,12 @@ import { PREBUFFER_MAX_MS } from '../../prebuffer.js'
 import {
   DETECTION_MUTED_PATH_SUFFIX,
   DETECTION_PRE_ROLL_REQUEST_MS,
+  isLiveEdgeOnlyDial,
   MUTED_PATH_SUFFIX,
   parseRestreamPath,
   RECORDING_PRE_ROLL_REQUEST_MS,
   withDetectionIntent,
+  withLiveHlsIntent,
   withRecordingIntent,
 } from '../restream-intent.js'
 
@@ -191,5 +193,29 @@ describe('the RECORDING intent (audit 2026-08-20)', () => {
       intent: 'detection',
       preRollRequestMs: DETECTION_PRE_ROLL_REQUEST_MS,
     })
+  })
+})
+
+describe('the LL-HLS dial (planning#1359)', () => {
+  it('writes and parses back to the same token, unmuted, asking for no history', () => {
+    const url = withLiveHlsIntent('tok-abc')
+    expect(url).toBe('tok-abc/live-hls')
+    const parsed = parseRestreamPath(url)
+    expect(parsed.lookupPath).toBe('tok-abc')
+    expect(parsed.muted).toBe(false)
+    expect(parsed.declaration).toEqual({ intent: 'live-hls', preRollRequestMs: 0 })
+  })
+
+  it('is idempotent and replaces a recording suffix instead of stacking one', () => {
+    expect(withLiveHlsIntent('tok-abc/live-hls')).toBe('tok-abc/live-hls')
+    expect(withLiveHlsIntent('tok-abc/recording/preroll-4000')).toBe('tok-abc/live-hls')
+  })
+
+  it('leaves a muted url alone: it carries no audio and its token would not parse back', () => {
+    expect(withLiveHlsIntent('tok-abc/muted')).toBe('tok-abc/muted')
+  })
+
+  it('is not a live-edge-only dial', () => {
+    expect(isLiveEdgeOnlyDial(parseRestreamPath('tok-abc/live-hls'))).toBe(false)
   })
 })

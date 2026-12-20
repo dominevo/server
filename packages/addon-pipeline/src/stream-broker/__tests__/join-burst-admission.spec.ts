@@ -28,6 +28,7 @@ describe('admitJoinBurst — who may take the burst', () => {
       admitJoinBurst({
         liveEdgeOnly: false,
         detectionIntent: true,
+        liveHlsIntent: false,
         fromRing: true,
         spanMs: OVER_SPAN_MS,
         packets: 400,
@@ -45,6 +46,7 @@ describe('admitJoinBurst — who may take the burst', () => {
       admitJoinBurst({
         liveEdgeOnly: true,
         detectionIntent: false,
+        liveHlsIntent: false,
         fromRing: true,
         spanMs: OVER_SPAN_MS,
         packets: 400,
@@ -64,6 +66,7 @@ describe('admitJoinBurst — who may take the burst', () => {
       admitJoinBurst({
         liveEdgeOnly: true,
         detectionIntent: false,
+        liveHlsIntent: false,
         fromRing: true,
         spanMs: OVER_SPAN_MS,
         packets: 400,
@@ -78,6 +81,7 @@ describe('admitJoinBurst — who may take the burst', () => {
       admitJoinBurst({
         liveEdgeOnly: false,
         detectionIntent: false,
+        liveHlsIntent: false,
         fromRing: true,
         spanMs: OVER_SPAN_MS,
         packets: 400,
@@ -96,6 +100,7 @@ describe('admitJoinBurst — who may take the burst', () => {
       admitJoinBurst({
         liveEdgeOnly: false,
         detectionIntent: true,
+        liveHlsIntent: false,
         fromRing: true,
         spanMs: 10,
         packets: BOUND.maxPackets + 1,
@@ -111,6 +116,7 @@ describe('admitJoinBurst — who may take the burst', () => {
       fromRing: false,
       spanMs: 0,
       packets: 12,
+      liveHlsIntent: false,
       bound: BOUND,
       liveEdgeMaxSpanMs: LIVE_EDGE_MS,
     }
@@ -125,6 +131,7 @@ describe('admitJoinBurst — who may take the burst', () => {
       admitJoinBurst({
         liveEdgeOnly: true,
         detectionIntent: false,
+        liveHlsIntent: false,
         fromRing: true,
         spanMs: LIVE_EDGE_MS - 1,
         packets: 20,
@@ -143,6 +150,7 @@ describe('admitJoinBurst — who may take the burst', () => {
       admitJoinBurst({
         liveEdgeOnly: false,
         detectionIntent: false,
+        liveHlsIntent: false,
         fromRing: true,
         spanMs: OVER_SPAN_MS,
         packets: BOUND.maxPackets + 1,
@@ -150,5 +158,32 @@ describe('admitJoinBurst — who may take the burst', () => {
         liveEdgeMaxSpanMs: LIVE_EDGE_MS,
       }),
     ).toBe('span')
+  })
+  it('SERVES the LL-HLS copy remux a burst wider than the span bound (planning#1359)', () => {
+    expect(
+      admitJoinBurst({
+        liveEdgeOnly: false,
+        detectionIntent: false,
+        liveHlsIntent: true,
+        fromRing: true,
+        spanMs: OVER_SPAN_MS,
+        packets: 400,
+        bound: BOUND,
+        liveEdgeMaxSpanMs: LIVE_EDGE_MS,
+      }),
+    ).toBe('none')
+  })
+
+  it('still withholds a plain dial at that span, and the remux past the packet ceiling', () => {
+    const base = {
+      liveEdgeOnly: false,
+      detectionIntent: false,
+      fromRing: true,
+      spanMs: OVER_SPAN_MS,
+      bound: BOUND,
+      liveEdgeMaxSpanMs: LIVE_EDGE_MS,
+    }
+    expect(admitJoinBurst({ ...base, liveHlsIntent: false, packets: 400 })).toBe('span')
+    expect(admitJoinBurst({ ...base, liveHlsIntent: true, packets: 2001 })).toBe('packets')
   })
 })

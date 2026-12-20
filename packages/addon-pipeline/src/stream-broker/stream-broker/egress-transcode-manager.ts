@@ -115,7 +115,8 @@ import {
   RATE_CONTROL_TIGHT,
 } from '@dominevo/types'
 import { egressTranscodeSharingKey } from '@dominevo/types/node'
-import type { AudioEncode } from '@dominevo/types'
+import type { AudioEncode, Fmp4Cut } from '@dominevo/types'
+import { withLiveHlsIntent } from '../rtsp/restream-intent.js'
 import { NO_COST_CLAIM, type ChildCostRegistry } from '@dominevo/types/node'
 import type { AudioSidecarCodec, FfmpegSystemConfig } from './ffmpeg-invocation.js'
 import {
@@ -217,6 +218,7 @@ export interface EgressChildSpec {
    */
   readonly fragments?: {
     readonly fragmentMs: number
+    readonly cut?: Fmp4Cut
     readonly plane: Fmp4FragmentPlane
   }
   /**
@@ -465,6 +467,13 @@ export interface EgressFragmentRequest {
    * asking for differently-cut media.
    */
   readonly fragmentMs: number
+  /**
+   * Where a fragment ends. Absent = `keyframe`. `part` is the LL-HLS producer's cut (planning#1359):
+   * a fragment every `fragmentMs`, the restream dialled under the `live-hls` intent, and NO
+   * key-frame grid forced on an encode (there is no encode leg on this path: the caller refuses a
+   * child that came back transcoded).
+   */
+  readonly cut?: Fmp4Cut
 }
 
 /**
@@ -612,6 +621,7 @@ export class EgressTranscodeManager {
     const delivery: EgressTransportPlan = {
       transport: 'fragments',
       fragmentMs: request.fragmentMs,
+      ...(request.cut === undefined ? {} : { cut: request.cut }),
     }
     const encode = this.withConcreteCodec(request.encode)
     const key = egressTranscodeSharingKey(encode, delivery)
@@ -1022,7 +1032,8 @@ export class EgressTranscodeManager {
     // The key-frame grid the fragment length rides on. Absent on the copy
     // branch by construction — there is no encoder to instruct — which is what
     // `fragmentLengthEnforced` reports back to the consumer.
-    const fragmentSeconds = fragments ? (delivery.fragmentMs ?? 0) / 1000 : undefined
+    const partCut = fragments && delivery.cut === 'part'
+    const fragmentSeconds = fragments && !partCut ? (delivery.fragmentMs ?? 0) / 1000 : undefined
 
     const full: FfmpegInvocation = invocationFromEncodeProfile({
       // The DELIVERED geometry, not the asked one: `min(<asked>,iw)` already
@@ -1033,7 +1044,9 @@ export class EgressTranscodeManager {
         audio: audio.profileAudio,
       },
       sourceCodec: source.codec,
-      sourceUrl: source.url,
+      // A part-cut child is the LL-HLS producer: it declares so on its dial, which exempts its
+      // copy remux from the join-burst span bound (`restream-intent.ts`).
+      sourceUrl: partCut ? withLiveHlsIntent(source.url) : source.url,
       decodeHwAccel,
       // Not the derived stream's unconditional re-encode: a request is a set of
       // CONSTRAINTS, and re-encoding a source that already satisfies every one
@@ -1081,7 +1094,15 @@ export class EgressTranscodeManager {
       ...(channel === null ? {} : { channel }),
       ...(audio.sidecarCodec === null ? {} : { audio: { codec: audio.sidecarCodec } }),
       ...(pushSink === null ? {} : { pushSink, publishedCamStreamId }),
-      ...(plane === null ? {} : { fragments: { fragmentMs: delivery.fragmentMs ?? 0, plane } }),
+      ...(plane === null
+        ? {}
+        : {
+            fragments: {
+              fragmentMs: delivery.fragmentMs ?? 0,
+              ...(delivery.cut === undefined ? {} : { cut: delivery.cut }),
+              plane,
+            },
+          }),
       onDied: (error) => this.onChildDied(key, error),
     })
 
@@ -1418,6 +1439,7 @@ export class EgressTranscodeManager {
     spec: EgressChildSpec,
     fragments: {
       readonly fragmentMs: number
+      readonly cut?: Fmp4Cut
       readonly plane: Fmp4FragmentPlane
     },
     ffmpegBinaryPath: string,
@@ -1436,6 +1458,7 @@ export class EgressTranscodeManager {
         sourceId: spec.brokerId,
         deviceId: spec.deviceId,
         fragmentMs: fragments.fragmentMs,
+        ...(fragments.cut === undefined ? {} : { cut: fragments.cut }),
         invocation: spec.invocation,
         plane: fragments.plane,
       },

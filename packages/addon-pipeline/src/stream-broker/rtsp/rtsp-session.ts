@@ -229,6 +229,15 @@ export class RtspSession {
   }
 
   /**
+   * Whether this dial is the LL-HLS producer's copy remux. Like detection it drains the join
+   * burst rather than re-clocking it, so it is exempt from D57's span bound; it is NOT exempt
+   * from the packet ceiling, and it is not a pre-roll consumer (it asks for no history).
+   */
+  isLiveHlsIntent(): boolean {
+    return this.declaration.intent === 'live-hls'
+  }
+
+  /**
    * Whether this dial asked for the STREAM without asking for the CAMERA.
    *
    * The one question the demand split turns on: a sentry session is FED but
