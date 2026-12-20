@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 745 methods carry a device reference, of which
- * 265 are on SYSTEM-scope caps.
+ * Coverage: 746 methods carry a device reference, of which
+ * 266 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -45,6 +45,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'alarmPanel.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'alarmPanel.trigger': [{ name: "deviceId", form: "single", optional: false }] as const,
   'ambientLightSensor.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'artifacts.importTicket': [{ name: "deviceId", form: "single", optional: true }] as const,
   'audioAnalysis.applyDeviceSettingsPatch': [{ name: "deviceId", form: "single", optional: false }] as const,
   'audioAnalysis.getDeviceLiveContribution': [{ name: "deviceId", form: "single", optional: false }] as const,
   'audioAnalysis.getDeviceSettingsContribution': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -787,6 +788,7 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "actions.setLinks",
   "addonSettings.getDeviceSettings",
   "addonSettings.updateDeviceSettings",
+  "artifacts.importTicket",
   "audioAnalyzer.attachDevice",
   "audioAnalyzer.classify",
   "audioAnalyzer.detachDevice",
