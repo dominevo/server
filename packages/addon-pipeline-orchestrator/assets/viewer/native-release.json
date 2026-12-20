@@ -1,8 +1,8 @@
 {
-  "version": "0.1.183",
-  "buildNumber": 84,
-  "runtimeVersion": "0.1.183",
+  "version": "0.1.184",
+  "buildNumber": 85,
+  "runtimeVersion": "0.1.184",
   "channel": "testflight",
-  "publishedAt": "2026-12-20T16:41:04.231Z",
+  "publishedAt": "2026-12-20T17:16:08.842Z",
   "storeAppId": "6840207755"
 }
