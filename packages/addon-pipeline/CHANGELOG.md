@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Alexa sessions log per-keyframe send stats, NACK/PLI/FIR/receiver-report timelines and the remote rtcp-fb lines (diagnostics only)
 - Live WebRTC sessions log the first video RTP packet and the audio track state with the time since session start, without debug mode
+- A WebRTC session whose client decodes a lower H.264 level than the source now logs the declared level next to the level in the stream's own SPS, with a mismatch flag
 
 ## [0.1.29] - 2026-12-19
 

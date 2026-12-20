@@ -12,25 +12,24 @@
 
 import crypto from 'node:crypto'
 import type {
-  EncodedPacket,
-  EgressTranscode,
-  EgressTranscodeRequest,
-  IStreamBroker,
-  IScopedLogger,
-  Unsubscribe,
-  EncodeProfile,
   BrokerConsumerAttribution,
   BrokerConsumerKind,
-  WebrtcStreamTarget,
   CamProfile,
-  WebrtcLadderDecision,
-  WebrtcSessionDebug,
+  EgressTranscode,
+  EgressTranscodeRequest,
+  EncodedPacket,
+  EncodeProfile,
+  IScopedLogger,
+  IStreamBroker,
+  RecentWebrtcConnectFailure,
+  Unsubscribe,
   WebrtcClientHints,
   WebrtcClientNetwork,
   WebrtcConnectFailure,
-  RecentWebrtcConnectFailure,
+  WebrtcLadderDecision,
+  WebrtcSessionDebug,
+  WebrtcStreamTarget,
 } from '@dominevo/types'
-import { isViewerConsumerKind, type ViewerCounts } from '../live-viewers.js'
 import {
   CAM_PROFILE_ORDER,
   errMsg,
@@ -38,100 +37,100 @@ import {
   TRANSCODE_DOWN_MAX_BITRATE_KBPS,
   TRANSCODE_DOWN_MAX_HEIGHT,
 } from '@dominevo/types'
-import { ConnectFailureMemory } from './connect-diagnosis.js'
-import { AdaptiveSession, type IceServerEntry, type IceCandidatePayload } from './session.js'
-import { BrokerLingerRegistry } from './broker-linger-registry.js'
+import { isViewerConsumerKind, type ViewerCounts } from '../live-viewers.js'
+import type { ClipDialArgs, ClipReadArgs } from '../recorded/clip-cap-input.js'
+import { createClipFileSource } from '../recorded/clip-file-source.js'
+import { chooseClipPath, createRefusedClipFeeder } from '../recorded/clip-path-choice.js'
 import {
-  gateClipCodec,
-  isClipIntent,
-  sameStreamTarget,
-  type ClipReoffer,
-  type ClipVideoCodec,
-  type PushVideoAccessUnit,
-} from './clip-intent.js'
+  type ClipStreamDialAnswer,
+  createClipStreamFeeder,
+} from '../recorded/clip-stream-feeder.js'
+import { createHttpClipStreamOpener } from '../recorded/clip-stream-http.js'
+import { parseControlMessage } from '../recorded/control-protocol.js'
+import {
+  demuxSegmentPreferJsOffThread,
+  setDemuxWorkerLogger,
+} from '../recorded/demux-off-thread.js'
+import { DemuxPathTally } from '../recorded/demux-path-tally.js'
+import type { Fmp4AudioCodec } from '../recorded/fmp4-stream-demux.js'
+import type { FeederStateTransition } from '../recorded/recorded-feeder.js'
+import {
+  type FeederSink,
+  type LocateResult,
+  type ReadGopFn,
+  RecordedFeeder,
+} from '../recorded/recorded-feeder.js'
+import { ScrubFragmentCache } from '../recorded/scrub-fragment-cache.js'
+import { demuxSegmentToPcmu } from '../recorded/segment-audio.js'
+import { demuxSegmentAudioOpusPreferJs } from '../recorded/segment-audio-js.js'
+import { type AccessUnit, FfmpegFallbackRefusedError } from '../recorded/segment-demux.js'
+import {
+  type ClipPlaybackHandle,
+  type MakeClipFeederArgs,
+  TimelineSession,
+  type TimelineSessionClipFeeder,
+} from '../recorded/timeline-session.js'
+import { warmFragment } from '../recorded/warm-fragment.js'
+import { reportConsumerEvent } from '../stream-broker/broker-mem-probe.js'
+import {
+  BackingTally,
+  type SessionMemReading,
+  sessionMemMeta,
+} from '../stream-broker/session-mem.js'
+import type { TalkLeasePort } from '../talk/talk-lease.js'
+import { ADAPTIVE_CONFIG, ADAPTIVE_DELIVERY_CONFIG, ADAPTIVE_TICK_MS } from './adaptive-config.js'
 import {
   AdaptiveController,
-  wireLadderCause,
   type LadderDecision,
   type Tier,
+  wireLadderCause,
 } from './adaptive-controller.js'
-import { ADAPTIVE_CONFIG, ADAPTIVE_DELIVERY_CONFIG, ADAPTIVE_TICK_MS } from './adaptive-config.js'
-import { DeliveryMeter, deliveryMeterStart, deliveryWindowMs } from './delivery-meter.js'
-import { describeClimbHold, toWireClimbHold } from './climb-hold.js'
-import { expectedRungKbps } from './rung-bitrate.js'
-import { DeviceTryMemory, type TryClimbCarry } from './try-climb.js'
+import { type AdaptivePickReason, pickAdaptiveTier } from './adaptive-tier.js'
+import { BrokerLingerRegistry } from './broker-linger-registry.js'
+import { describeClimbHold, HoldLogGate, toWireClimbHold } from './climb-hold.js'
 import {
-  DeviceProbeMemory,
-  PROBE_MEMORY_TTL_MS,
-  isProbeFresh,
-  probeFromHints,
-  probeFromReport,
-  type ProbeEvidence,
-} from './probe-evidence.js'
-import { buildStallSample } from './stall-tracker.js'
-import { HoldLogGate } from './climb-hold.js'
-import { projectSessionDebug, type SessionDebugLadder } from './session-debug.js'
-import type { FrameSource, MediaFrame } from './types.js'
+  type ClipReoffer,
+  type ClipVideoCodec,
+  gateClipCodec,
+  isClipIntent,
+  type PushVideoAccessUnit,
+  sameStreamTarget,
+} from './clip-intent.js'
+import { ConnectFailureMemory } from './connect-diagnosis.js'
+import { DeliveryMeter, deliveryMeterStart, deliveryWindowMs } from './delivery-meter.js'
 import {
   convertH264ToAnnexB,
   extractH264ParamSets,
   isBaselineProfileLevelId,
 } from './h264-utils.js'
 import { convertH265ToAnnexB } from './h265-utils.js'
-import { WEBRTC_FALLBACK_PROFILE } from './webrtc-fallback-profile.js'
-import { buildTranscodeEgressRequest, type TranscodeEgressLeg } from './transcode-egress-leg.js'
 import {
-  RecordedFeeder,
-  type LocateResult,
-  type FeederSink,
-  type ReadGopFn,
-} from '../recorded/recorded-feeder.js'
-import {
-  TimelineSession,
-  type ClipPlaybackHandle,
-  type MakeClipFeederArgs,
-  type TimelineSessionClipFeeder,
-} from '../recorded/timeline-session.js'
-import { createClipFileSource } from '../recorded/clip-file-source.js'
-import type { ClipDialArgs, ClipReadArgs } from '../recorded/clip-cap-input.js'
-import { chooseClipPath, createRefusedClipFeeder } from '../recorded/clip-path-choice.js'
-import {
-  createClipStreamFeeder,
-  type ClipStreamDialAnswer,
-} from '../recorded/clip-stream-feeder.js'
-import type { Fmp4AudioCodec } from '../recorded/fmp4-stream-demux.js'
-import { createHttpClipStreamOpener } from '../recorded/clip-stream-http.js'
-import {
-  demuxSegmentPreferJsOffThread,
-  setDemuxWorkerLogger,
-} from '../recorded/demux-off-thread.js'
-import { FfmpegFallbackRefusedError, type AccessUnit } from '../recorded/segment-demux.js'
-import type { FeederStateTransition } from '../recorded/recorded-feeder.js'
-import { ScrubFragmentCache } from '../recorded/scrub-fragment-cache.js'
-import {
-  BackingTally,
-  type SessionMemReading,
-  sessionMemMeta,
-} from '../stream-broker/session-mem.js'
-import { DemuxPathTally } from '../recorded/demux-path-tally.js'
-import { warmFragment } from '../recorded/warm-fragment.js'
-import { demuxSegmentToPcmu } from '../recorded/segment-audio.js'
-import { demuxSegmentAudioOpusPreferJs } from '../recorded/segment-audio-js.js'
-import { parseControlMessage } from '../recorded/control-protocol.js'
-import { preferLiveAdaptiveCandidates } from './prefer-live-adaptive-candidates.js'
-import {
-  IN_PLACE_SWITCH_KEYFRAME_WAIT_MS,
   bindPendingSource,
-  judgeInPlaceSwitch,
-  sessionCodecOf,
+  IN_PLACE_SWITCH_KEYFRAME_WAIT_MS,
   type InPlaceRefusal,
   type InPlaceSessionShape,
   type InPlaceTargetShape,
+  judgeInPlaceSwitch,
+  sessionCodecOf,
 } from './in-place-tier-switch.js'
+import { preferLiveAdaptiveCandidates } from './prefer-live-adaptive-candidates.js'
+import {
+  DeviceProbeMemory,
+  isProbeFresh,
+  PROBE_MEMORY_TTL_MS,
+  type ProbeEvidence,
+  probeFromHints,
+  probeFromReport,
+} from './probe-evidence.js'
+import { expectedRungKbps } from './rung-bitrate.js'
+import { AdaptiveSession, type IceCandidatePayload, type IceServerEntry } from './session.js'
+import { projectSessionDebug, type SessionDebugLadder } from './session-debug.js'
+import { buildStallSample } from './stall-tracker.js'
 import { TalkbackBridge, type TalkbackIntercomPort } from './talkback-bridge.js'
-import type { TalkLeasePort } from '../talk/talk-lease.js'
-import { reportConsumerEvent } from '../stream-broker/broker-mem-probe.js'
-import { pickAdaptiveTier, type AdaptivePickReason } from './adaptive-tier.js'
+import { buildTranscodeEgressRequest, type TranscodeEgressLeg } from './transcode-egress-leg.js'
+import { DeviceTryMemory, type TryClimbCarry } from './try-climb.js'
+import type { FrameSource, MediaFrame } from './types.js'
+import { WEBRTC_FALLBACK_PROFILE } from './webrtc-fallback-profile.js'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -693,6 +692,57 @@ export function deriveH264ProfileLevelId(
     if (profileLevelId) return profileLevelId
   }
   return undefined
+}
+
+/** The H.264 source level as the decision sees it next to the level the
+ *  stream's own SPS carries (planning#1290). */
+export interface H264LevelEvidence {
+  /** What the decision used: the SDP-declared parameter set first, else the in-stream SPS. */
+  readonly declaredProfileLevelId: string | null
+  readonly spsAvailable: boolean
+  /** The in-stream SPS bytes (profile_idc, constraint flags, level_idc), null when none yet. */
+  readonly spsProfileIdc: number | null
+  readonly spsConstraintFlags: number | null
+  readonly spsLevelIdc: number | null
+  readonly spsProfileLevelId: string | null
+  /** Declared and SPS-parsed levels differ; null when either is unknown. */
+  readonly levelMismatch: boolean | null
+}
+
+/**
+ * Declared (SDP) versus in-stream (pre-buffer SPS) profile-level-id of a
+ * source. Reuses `deriveH264ProfileLevelId` and `extractH264ParamSets`; it
+ * never decides anything.
+ */
+export function describeH264LevelEvidence(
+  sdpParameterSets: ReadonlyArray<Buffer> | null,
+  preBuffer: readonly EncodedPacket[],
+): H264LevelEvidence {
+  const declared = deriveH264ProfileLevelId(sdpParameterSets, []) ?? null
+  const inStream = deriveH264ProfileLevelId(null, preBuffer) ?? null
+  const bytes = inStream === null ? null : Buffer.from(inStream, 'hex')
+  return {
+    declaredProfileLevelId: declared ?? inStream,
+    spsAvailable: inStream !== null,
+    spsProfileIdc: bytes?.[0] ?? null,
+    spsConstraintFlags: bytes?.[1] ?? null,
+    spsLevelIdc: bytes?.[2] ?? null,
+    spsProfileLevelId: inStream,
+    levelMismatch:
+      declared !== null && inStream !== null
+        ? h264LevelIdc(declared) !== h264LevelIdc(inStream)
+        : null,
+  }
+}
+
+/** Human name of an H.264 profile_idc for log lines. */
+function h264ProfileName(profileLevelId: string): string {
+  const idc = profileLevelId.slice(0, 2).toLowerCase()
+  if (idc === '42') return 'Baseline'
+  if (idc === '4d') return 'Main'
+  if (idc === '58') return 'Extended'
+  if (idc === '64') return 'High'
+  return `profile_idc 0x${idc}`
 }
 
 // ---------------------------------------------------------------------------
@@ -1636,6 +1686,27 @@ export class BrokerWebrtcServer {
         broker.getPreBuffer(),
       )
       if (mainProfile !== undefined && isClientOfferLevelCapped('H264', mainProfile, offered)) {
+        // Once per session: is the declared level the stream's real one?
+        const evidence = describeH264LevelEvidence(
+          broker.getSdpParameterSets(),
+          broker.getPreBuffer(),
+        )
+        sessionLogger.info('WebRTC: source H.264 level, declared versus the in-stream SPS', {
+          tags: { deviceId },
+          meta: {
+            sessionId: opts.sessionId ?? null,
+            brokerId,
+            sourceProfileName: h264ProfileName(mainProfile),
+            declaredProfileLevelId: evidence.declaredProfileLevelId,
+            spsAvailable: evidence.spsAvailable,
+            spsProfileIdc: evidence.spsProfileIdc,
+            spsConstraintFlags: evidence.spsConstraintFlags,
+            spsLevelIdc: evidence.spsLevelIdc,
+            spsProfileLevelId: evidence.spsProfileLevelId,
+            levelMismatch: evidence.levelMismatch,
+            offeredProfileLevelIds: offered,
+          },
+        })
         const pick = await this.pickLevelFittingBroker({
           deviceId,
           currentBrokerId: brokerId,
@@ -3613,12 +3684,19 @@ export class BrokerWebrtcServer {
     // Where the receiver already cannot take the rung it has, or just stepped
     // down from the one the probe asks for, the burst does not raise it.
     const ceiling = controller.rembCeiling(now)
-    if (ceiling !== null && CAM_PROFILE_ORDER.indexOf(pick.tier) <= CAM_PROFILE_ORDER.indexOf(ceiling)) {
+    if (
+      ceiling !== null &&
+      CAM_PROFILE_ORDER.indexOf(pick.tier) <= CAM_PROFILE_ORDER.indexOf(ceiling)
+    ) {
       return held('receiver-estimate-ceiling')
     }
     const remb = entry.session.receiverEstimateKbps(now)
     const currentKbps = controller.sendRateKbps
-    if (remb !== null && currentKbps !== null && remb < currentKbps * ADAPTIVE_CONFIG.rembStepDownRatio) {
+    if (
+      remb !== null &&
+      currentKbps !== null &&
+      remb < currentKbps * ADAPTIVE_CONFIG.rembStepDownRatio
+    ) {
       return held('receiver-estimate-below-send')
     }
     controller.settleOn(pick.tier, now)

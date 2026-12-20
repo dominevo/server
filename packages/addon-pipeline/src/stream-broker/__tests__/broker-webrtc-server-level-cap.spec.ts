@@ -8,7 +8,7 @@
  * without one does it fall back to the Baseline re-encode. A Chrome-style offer
  * (a high level for Main/High) is untouched: the main stream, passthrough.
  */
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+
 import type {
   BrokerStats,
   CamProfile,
@@ -17,6 +17,7 @@ import type {
   IStreamBroker,
   Unsubscribe,
 } from '@dominevo/types'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BrokerWebrtcServer } from '../webrtc/broker-webrtc-server.js'
 
 const captured: Array<{ transcodeToBaseline: boolean }> = []
@@ -110,7 +111,10 @@ function sps(profileLevelId: string): Buffer {
 }
 
 /** `cold`: a broker that has not dialled yet and never delivers its SPS. */
-function makeMockBroker(profileLevelId: string, opts: { cold?: boolean } = {}): MockBroker {
+function makeMockBroker(
+  profileLevelId: string,
+  opts: { cold?: boolean; inStreamProfileLevelId?: string } = {},
+): MockBroker {
   const stats: BrokerStats = {
     status: 'streaming',
     inputFps: 30,
@@ -132,7 +136,15 @@ function makeMockBroker(profileLevelId: string, opts: { cold?: boolean } = {}): 
   const noop = (): Unsubscribe => () => undefined
   const broker = {
     getStats: () => stats,
-    getPreBuffer: () => [],
+    getPreBuffer: () =>
+      opts.inStreamProfileLevelId === undefined
+        ? []
+        : [
+            {
+              type: 'video',
+              data: Buffer.concat([Buffer.from([0, 0, 0, 1]), sps(opts.inStreamProfileLevelId)]),
+            } as unknown as EncodedPacket, // test boundary: only type and data are read
+          ],
     getRtpPreBuffer: () => [],
     onEncodedData: (
       _cb: (packet: EncodedPacket) => void,
@@ -221,6 +233,63 @@ describe('level-capped client offer', () => {
     expect(decision?.[1]).toMatchObject({
       tags: { deviceId: 101 },
       meta: { reason: 'client-level-below-source-no-substream' },
+    })
+  })
+
+  it('logs the declared level next to the in-stream SPS level and flags a mismatch', async () => {
+    const liar = makeMockBroker(MAIN_4K, { inStreamProfileLevelId: '4d001f' }) // declares 5.1, SPS says 3.1
+    server.unregisterBroker('101/high')
+    server.registerBroker('101/high', liar.broker)
+    await server.handleOffer(
+      '101/high',
+      offerWithLevels(...STRICT_SAFARI),
+      {},
+      {
+        sessionId: 'sess-1',
+      },
+    )
+    const evidence = log.info.mock.calls.find((c) =>
+      String(c[0]).includes('declared versus the in-stream SPS'),
+    )
+    expect(evidence?.[1]).toMatchObject({
+      tags: { deviceId: 101 },
+      meta: {
+        sessionId: 'sess-1',
+        sourceProfileName: 'Main',
+        declaredProfileLevelId: MAIN_4K,
+        spsAvailable: true,
+        spsProfileIdc: 0x4d,
+        spsConstraintFlags: 0x00,
+        spsLevelIdc: 0x1f,
+        levelMismatch: true,
+      },
+    })
+  })
+
+  it('logs levelMismatch false when the SPS agrees, and spsAvailable false without one', async () => {
+    const honest = makeMockBroker(MAIN_4K, { inStreamProfileLevelId: MAIN_4K })
+    server.unregisterBroker('101/high')
+    server.registerBroker('101/high', honest.broker)
+    await server.handleOffer('101/high', offerWithLevels(...STRICT_SAFARI))
+    const calls = log.info.mock.calls.filter((c) =>
+      String(c[0]).includes('declared versus the in-stream SPS'),
+    )
+    expect(calls[0]?.[1]).toMatchObject({ meta: { spsAvailable: true, levelMismatch: false } })
+
+    log.info.mockClear()
+    server.unregisterBroker('101/high')
+    server.registerBroker('101/high', makeMockBroker(MAIN_4K).broker)
+    await server.handleOffer('101/high', offerWithLevels(...STRICT_SAFARI))
+    const none = log.info.mock.calls.find((c) =>
+      String(c[0]).includes('declared versus the in-stream SPS'),
+    )
+    expect(none?.[1]).toMatchObject({
+      meta: {
+        declaredProfileLevelId: MAIN_4K,
+        spsAvailable: false,
+        spsLevelIdc: null,
+        levelMismatch: null,
+      },
     })
   })
 
