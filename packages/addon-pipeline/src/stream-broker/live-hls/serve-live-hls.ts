@@ -13,18 +13,21 @@
  */
 import {
   type AddonDataPlane,
+  type AddonNodeStreams,
   errMsg,
+  type HlsRelayOfferInput,
+  type HlsRelayOfferReply,
   type IScopedLogger,
   LIVE_HLS_MEDIA_PLANE_PREFIX,
   LIVE_HLS_PART_TARGET_MS,
   LIVE_HLS_PLANE_PREFIX,
 } from '@dominevo/types'
-
+import type { JpegAdmission } from '../stream-broker/egress-transcode-manager.js'
 import { createEgressLiveHlsSource, type LiveHlsEgressPort } from './egress-live-hls-source.js'
 import { createLiveHlsPlanes, type LiveHlsAdmitInput } from './live-hls-plane.js'
 import { createLiveHlsProducers } from './live-hls-producers.js'
+import { createLiveHlsRelaySource, createRoutedLiveHlsSource } from './live-hls-relay-source.js'
 import { createLiveHlsSessions } from './live-hls-sessions.js'
-import type { JpegAdmission } from '../stream-broker/egress-transcode-manager.js'
 
 /** The producer outlives its last session by this long, so a reconnect joins the running remux. */
 export const LIVE_HLS_IDLE_STOP_MS = 10_000
@@ -39,6 +42,12 @@ export interface LiveHlsManagerPort {
   liveHlsEgress(): LiveHlsEgressPort
   /** May a remux start for this camera now? (disabled, remote, sleeping battery camera + intent) */
   admitLiveHls(input: LiveHlsAdmitInput): Promise<JpegAdmission>
+  /** The node that must remux this camera when it is not this one (cluster ingest owner), else `null`. */
+  remoteLiveHlsOwner(): Promise<string | null>
+  /** Ask a node for a relay offer of its remux (a pinned `offerHlsRelay`). */
+  offerHlsRelayAt(nodeId: string, input: HlsRelayOfferInput): Promise<HlsRelayOfferReply>
+  /** `ctx.nodeStreams` of this process (D1172), read when a relay opens. */
+  liveHlsNodeStreams(): AddonNodeStreams | undefined
 }
 
 export interface ServeLiveHlsInput {
@@ -62,10 +71,19 @@ export async function serveLiveHls(input: ServeLiveHlsInput): Promise<LiveHlsSer
   }
   const producers = createLiveHlsProducers({
     logger: logger.child('live-hls'),
-    source: createEgressLiveHlsSource({
-      logger: logger.child('live-hls'),
-      egress: manager.liveHlsEgress(),
-      partTargetMs: LIVE_HLS_PART_TARGET_MS,
+    // A camera on another node is relayed from its remux there (D1172); every other one is remuxed here.
+    source: createRoutedLiveHlsSource({
+      local: createEgressLiveHlsSource({
+        logger: logger.child('live-hls'),
+        egress: manager.liveHlsEgress(),
+        partTargetMs: LIVE_HLS_PART_TARGET_MS,
+      }),
+      relay: createLiveHlsRelaySource({
+        logger: logger.child('live-hls'),
+        nodeStreams: () => manager.liveHlsNodeStreams(),
+        offerRelay: (nodeId, offer) => manager.offerHlsRelayAt(nodeId, offer),
+      }),
+      remoteOwner: () => manager.remoteLiveHlsOwner(),
     }),
     ring: {
       maxSegments: LIVE_HLS_RING_MAX_SEGMENTS,

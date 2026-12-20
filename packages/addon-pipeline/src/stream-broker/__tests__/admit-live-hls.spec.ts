@@ -1,7 +1,8 @@
 /**
- * `StreamBrokerManager.admitLiveHls` (planning#1359 P3): a camera whose source lives on another
- * node is refused by name — cross-node LL-HLS is P4 — and a camera with no profile slot has no
- * source. Both refusals are logged with the camera tag (D391).
+ * `StreamBrokerManager.admitLiveHls` (planning#1359 P3/P4): a camera whose source lives on another
+ * node is admitted here and judged by that node when the relay is offered (it has the slots, the
+ * sleeping-battery facts and the ffmpeg budget; this hub has none of them), and a camera with no
+ * profile slot on THIS node has no source, logged with the camera tag (D391).
  */
 import type { AddonApi } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
@@ -24,13 +25,13 @@ function rig(ownerNodeId: string) {
 const INPUT = { deviceId: 7, profile: 'low', intent: 'play' } as const
 
 describe('StreamBrokerManager.admitLiveHls', () => {
-  it('refuses a camera held by another node as source-unavailable, by name and logged', async () => {
+  it('admits a camera held by another node: the owning node decides when the relay is offered', async () => {
     const r = rig('agent-1')
+    // This hub has no slot for the camera: a local lookup would say `no-source`.
     const admission = await r.manager.admitLiveHls(INPUT)
-    expect(admission).toMatchObject({ admit: false, reason: 'source-unavailable' })
-    expect(admission.admit ? '' : admission.detail).toContain('agent-1')
-    expect(r.log.info).toHaveBeenCalledWith(
-      'live hls: refused — the camera is served by another node',
+    expect(admission).toEqual({ admit: true })
+    expect(r.log.debug).toHaveBeenCalledWith(
+      expect.stringContaining('admission is the owning node'),
       expect.objectContaining({ tags: { deviceId: 7 } }),
     )
   })

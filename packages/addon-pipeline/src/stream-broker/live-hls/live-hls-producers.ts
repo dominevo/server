@@ -15,23 +15,31 @@
  * released, and the entry is removed: the next `acquire` starts a fresh remux instead of sharing a
  * corpse. Leases already held keep a ring that answers `ended`, which the plane maps to a refusal.
  */
-import type { CamProfile, IScopedLogger } from '@dominevo/types'
-import type { Fmp4FragmentPlane } from '@dominevo/types/node'
+import type { CamProfile, IScopedLogger, LiveHlsIntent } from '@dominevo/types'
 import { errMsg } from '@dominevo/types'
+import type { Fmp4FragmentPlane } from '@dominevo/types/node'
 
 import { LiveHlsRing, type LiveHlsRingOptions } from './live-hls-ring.js'
-import { readInitFacts, readPartFacts, type HlsInitFacts } from './part-facts.js'
+import { type HlsInitFacts, readInitFacts, readPartFacts } from './part-facts.js'
 
 /** The media a producer reads: a part-cut fragment plane and the way to give it back. */
 export interface LiveHlsSource {
   readonly plane: Fmp4FragmentPlane
   stop(): Promise<void>
+  /**
+   * Why the media stopped, when the source knows more than the plane's `ended` (a relay names the
+   * node and the link's end reason). `null` while it runs; absent for a local remux.
+   */
+  readonly endReason?: () => string | null
 }
 
 /** Where the producers get their media. The real one is the egress manager (`egress-live-hls-source.ts`). */
 export interface LiveHlsSourcePort {
-  /** Rejects when the camera cannot be remuxed by COPY or has no such stream: the caller refuses. */
-  open(deviceId: number, profile: CamProfile): Promise<LiveHlsSource>
+  /**
+   * Rejects when the camera cannot be remuxed by COPY or has no such stream: the caller refuses.
+   * `intent` is the first session's: a node that holds the camera wakes a sleeper only for `play`.
+   */
+  open(deviceId: number, profile: CamProfile, intent: LiveHlsIntent): Promise<LiveHlsSource>
 }
 
 export interface LiveHlsProducersDeps {
@@ -55,7 +63,7 @@ export interface LiveHlsLease {
 }
 
 export interface LiveHlsProducers {
-  acquire(deviceId: number, profile: CamProfile): Promise<LiveHlsLease>
+  acquire(deviceId: number, profile: CamProfile, intent: LiveHlsIntent): Promise<LiveHlsLease>
   /** Producers running or idling. */
   size(): number
   dispose(): Promise<void>
@@ -183,22 +191,29 @@ export function createLiveHlsProducers(deps: LiveHlsProducersDeps): LiveHlsProdu
       subscription.release()
     }
     if (!entry.stopping) {
+      // A relayed source names why its link ended; the viewer is told that, not a bare 'ended'.
+      const sourceReason = entry.source.endReason?.() ?? null
       deps.logger.warn('live hls: the remux ended on its own', {
         tags: { deviceId: entry.deviceId },
         meta: {
           profile: entry.profile,
           reason: subscription.closedReason ?? 'ended',
+          ...(sourceReason === null ? {} : { sourceReason }),
         },
       })
-      void teardown(entry, 'remux-ended')
+      void teardown(entry, sourceReason === null ? 'remux-ended' : `remux-ended: ${sourceReason}`)
     }
   }
 
-  const open = async (deviceId: number, profile: CamProfile): Promise<Entry> => {
+  const open = async (
+    deviceId: number,
+    profile: CamProfile,
+    intent: LiveHlsIntent,
+  ): Promise<Entry> => {
     const key = keyOf(deviceId, profile)
     let source: LiveHlsSource
     try {
-      source = await deps.source.open(deviceId, profile)
+      source = await deps.source.open(deviceId, profile, intent)
     } catch (err) {
       deps.logger.warn('live hls: the remux could not start', {
         tags: { deviceId },
@@ -256,13 +271,13 @@ export function createLiveHlsProducers(deps: LiveHlsProducersDeps): LiveHlsProdu
   }
 
   return {
-    async acquire(deviceId, profile) {
+    async acquire(deviceId, profile, intent) {
       const key = keyOf(deviceId, profile)
       const existing = entries.get(key)
       if (existing !== undefined && !existing.stopping) return lease(existing)
       let starting = opening.get(key)
       if (starting === undefined) {
-        starting = open(deviceId, profile).finally(() => opening.delete(key))
+        starting = open(deviceId, profile, intent).finally(() => opening.delete(key))
         opening.set(key, starting)
       }
       return lease(await starting)

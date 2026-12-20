@@ -4021,7 +4021,7 @@ Enum: `"minute" \| "5min" \| "hour"`
 
 ### `HlsRelayRefusalReasonSchema`
 
-Enum: `"battery-asleep" \| "battery-unavailable" \| "no-source" \| "source-unavailable" \| "producer-failed" \| "capacity" \| "not-implemented"`
+Enum: `"battery-asleep" \| "battery-unavailable" \| "no-source" \| "source-unavailable" \| "producer-failed" \| "capacity"`
 
 ### `HttpsLeafInfoSchema`
 

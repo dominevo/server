@@ -59,6 +59,7 @@ import {
   errMsg,
   type HwAccelCache,
   isEvent,
+  LIVE_HLS_PART_TARGET_MS,
   type JpegRelayOfferInput,
   type HlsRelayOfferInput,
   type HlsRelayOfferReply,
@@ -75,6 +76,8 @@ import { z } from 'zod'
 import { mergeViewerCounts, type ViewerCounts } from '../live-viewers.js'
 import { createJpegRelayClient, type JpegRelayClient } from '../jpeg-live/jpeg-relay-client.js'
 import { createJpegRelayOfferer, type JpegRelayOfferer } from '../jpeg-live/jpeg-relay-offerer.js'
+import { createEgressLiveHlsSource } from '../live-hls/egress-live-hls-source.js'
+import { createHlsRelayOfferer, type HlsRelayOfferer } from '../live-hls/live-hls-relay-offerer.js'
 import { deviceIdFromBrokerId } from '../rtsp/broker-device-id.js'
 import { rankDecodeHwAccels } from '../../shared/ffmpeg-decode-args.js'
 import { sourceWaitState } from './egress-source-readiness.js'
@@ -1251,6 +1254,7 @@ export class StreamBrokerManager {
   private nodeStreams: AddonNodeStreams | undefined
   private jpegRelayClient: JpegRelayClient | null = null
   private jpegRelayOfferer: JpegRelayOfferer | null = null
+  private hlsRelayOfferer: HlsRelayOfferer | null = null
   /** Per-camera count of open watch live-image sessions, read live (never a stored counter). */
   private watchViewerCounts: (() => ViewerCounts) | null = null
   private readonly sessionConsumerSources = new Map<string, SessionConsumerSource>()
@@ -1884,15 +1888,40 @@ export class StreamBrokerManager {
   }
 
   /**
-   * Cap method: offer the hub this node's LL-HLS remux of a camera as a node stream. The producer
-   * lands in planning#1359 P4; until then the refusal is typed, never an absent method.
+   * Cap method: offer the hub this node's LL-HLS remux of a camera as a node stream (D1172). The
+   * remux is LOCAL: this node's egress manager, this node's ffmpeg budget, this node's admission.
    */
   async offerHlsRelay(input: HlsRelayOfferInput): Promise<HlsRelayOfferReply> {
-    this.logger.info('hls relay refused: not implemented', {
-      tags: { deviceId: input.deviceId },
-      meta: { profile: input.profile },
+    this.hlsRelayOfferer ??= createHlsRelayOfferer({
+      logger: this.logger.child('hls-relay'),
+      nodeStreams: this.nodeStreams,
+      admit: (admit) => this.admitLiveHls(admit),
+      source: createEgressLiveHlsSource({
+        logger: this.logger.child('live-hls'),
+        egress: this.liveHlsEgress(),
+        partTargetMs: LIVE_HLS_PART_TARGET_MS,
+      }),
     })
-    return { status: 'refused', reason: 'not-implemented', detail: 'hls relay producer pending' }
+    return this.hlsRelayOfferer.offer(input)
+  }
+
+  /** The node that must remux a camera when it is not this one (see {@link remoteJpegOwner}). */
+  remoteLiveHlsOwner(): Promise<string | null> {
+    return this.remoteJpegOwner()
+  }
+
+  /** Ask `nodeId` for an LL-HLS relay offer through the pinned cap method. */
+  async offerHlsRelayAt(nodeId: string, input: HlsRelayOfferInput): Promise<HlsRelayOfferReply> {
+    const api = this.api
+    if (api === null) {
+      return { status: 'refused', reason: 'source-unavailable', detail: 'no api access' }
+    }
+    return api.streamBroker.offerHlsRelay.mutate(input, nodePin(nodeId))
+  }
+
+  /** `ctx.nodeStreams` of this process, for the hub side of a relay. */
+  liveHlsNodeStreams(): AddonNodeStreams | undefined {
+    return this.nodeStreams
   }
 
   /**
@@ -1910,23 +1939,22 @@ export class StreamBrokerManager {
 
   /**
    * May an LL-HLS remux start for this camera now. The same admission as the JPEG plane (a
-   * switched-off device, a sleeping battery camera woken only by `play`), plus the cross-node case:
-   * a camera whose source lives on another node is refused BY NAME, never answered `remote` and
-   * never half-served (the relay lands in planning#1359 P4).
+   * switched-off device, a sleeping battery camera woken only by `play`). A camera whose source
+   * lives on another node is admitted here and judged by THAT node when the hub asks it for the
+   * relay (`offerHlsRelay`): never answered `remote`, never half-served.
    */
   async admitLiveHls(input: LiveHlsAdmitInput): Promise<JpegAdmission> {
     const { deviceId, profile, intent } = input
     const owner = await this.remoteJpegOwner()
     if (owner !== null) {
-      this.logger.info('live hls: refused — the camera is served by another node', {
+      // The node that holds the camera decides (its slots, its sleeping battery cameras, its
+      // ffmpeg budget) when the relay is offered; this node has none of those facts, and its
+      // refusal comes back by name through the offer.
+      this.logger.debug("live hls: admission is the owning node's", {
         tags: { deviceId },
-        meta: { profile, owner },
+        meta: { profile, intent, owner },
       })
-      return {
-        admit: false,
-        reason: 'source-unavailable',
-        detail: `the camera is served by node ${owner}; cross-node LL-HLS is not available yet`,
-      }
+      return { admit: true }
     }
     const hit = resolveTierSlot(this.snapshotProfileSlots(deviceId), deviceId, profile)
     if (hit === null) {

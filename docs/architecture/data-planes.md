@@ -177,6 +177,27 @@ plane, skipping any frame the link has not drained.
 
 A phone's push credential (the `device-extension` token of D1186) is asked the live-view question as its OWNER, as the owner stands now (`Principal.liveViewOwner`, set by the verifier): it serves the cameras the user may watch and no others, with no grant stored on the credential. The same owner reach decides the tRPC calls that name devices (`deviceTiles.getTiles` of a paired watch, planning#1334): when the credential's own scopes refuse a call, the owner is asked it as their own session would be (an admin owner covers every device, a regular owner their shares), and a yes proves the devices only; the credential's capability grants still decide the method, so a watch stays refused outside `WATCH_EXTENSION_GRANTS`.
 
+## A camera on another node, over LL-HLS: `offerHlsRelay` (planning#1359)
+
+The LL-HLS planes (`live-hls`, `live-hls-media`) live on the hub; a camera whose source is on an
+agent is NOT answered `remote`. The hub asks the owning node for a relay (`offerHlsRelay`, pinned
+to it); that node admits the camera itself (its slots, its sleeping battery cameras, `play` wakes
+and `glance` never does), starts the copy remux LOCALLY (its egress manager, counted in ITS ffmpeg
+budget; the remux never leaves the node) and offers the units as a node stream
+(`ctx.nodeStreams`, D1172). Wire: `[u8 kind][u32 BE length][bytes]` records, `init` once, then one
+`fragment` per part, nothing re-encoded or renumbered. The hub publishes them into a local fMP4
+plane and the producer pump fills the SAME ring a local remux would: the hub **mirrors, it does not
+forward**. Blocking reload parks on the local ring, so a wait ends when the part is in RAM, not when a
+mesh round trip returns, and N viewers cost one relay. The hub's own admission for a remote camera is
+`admit: true`; the node's refusal comes back by name through the offer (`battery-asleep`,
+`capacity`, `source-unavailable` for a source that cannot be copied, ...).
+
+Nothing is dropped on a relay (a missing part corrupts a segment): a link that does not drain within
+10 s, or a subscriber the plane closed as slow, ends the session on the node. A relay that ends
+for any reason ends the hub's plane; the producer logs the link's end reason, ends the ring as
+`remux-ended: the relay from <node> ended (<reason>)`, waiters are released and every viewer is
+answered `503 producer-failed` with that reason. The next session starts a fresh relay.
+
 ## Audio for a watch: stream-broker `live-audio` (D1192)
 
 A watch plays a camera's sound with AVPlayer, which cannot send a Bearer header. The `live`

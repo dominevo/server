@@ -12,7 +12,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { JpegAdmission } from '../../stream-broker/egress-transcode-manager.js'
 import type { LiveHlsEgressPort } from '../egress-live-hls-source.js'
-import { serveLiveHls, type LiveHlsManagerPort } from '../serve-live-hls.js'
+import { type LiveHlsManagerPort, serveLiveHls } from '../serve-live-hls.js'
 import { FakeLogger } from './fake-logger.js'
 
 interface Rig {
@@ -66,6 +66,13 @@ function rig(over: { failServe?: boolean } = {}): Rig {
         admissions.push({ deviceId, intent })
         return { admit: true }
       },
+      remoteLiveHlsOwner: async () => null,
+      offerHlsRelayAt: async () => ({
+        status: 'refused',
+        reason: 'source-unavailable',
+        detail: 'no relay in this rig',
+      }),
+      liveHlsNodeStreams: () => undefined,
     },
   }
 }

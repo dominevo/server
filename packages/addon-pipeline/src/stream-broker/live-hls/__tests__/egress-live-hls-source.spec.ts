@@ -1,13 +1,12 @@
 import { Fmp4FragmentPlane } from '@dominevo/types/node'
 import { describe, expect, it } from 'vitest'
-
-import { FakeLogger } from './fake-logger.js'
+import type { EgressCopyPreview } from '../../stream-broker/egress-transcode-manager.js'
 import {
   createEgressLiveHlsSource,
-  LiveHlsTranscodeRequiredError,
   type LiveHlsEgressPort,
+  LiveHlsTranscodeRequiredError,
 } from '../egress-live-hls-source.js'
-import type { EgressCopyPreview } from '../../stream-broker/egress-transcode-manager.js'
+import { FakeLogger } from './fake-logger.js'
 
 const COPYABLE: EgressCopyPreview = {
   copy: true,
@@ -60,7 +59,7 @@ describe('createEgressLiveHlsSource', () => {
       logger: new FakeLogger(),
       egress: port,
       partTargetMs: 250,
-    }).open(101, 'low')
+    }).open(101, 'low', 'play')
 
     expect(port.requests).toHaveLength(1)
     const request = port.requests[0]!
@@ -84,7 +83,7 @@ describe('createEgressLiveHlsSource', () => {
         logger: log,
         egress: port,
         partTargetMs: 250,
-      }).open(101, 'low'),
+      }).open(101, 'low', 'play'),
     ).rejects.toBeInstanceOf(LiveHlsTranscodeRequiredError)
     expect(port.requests).toEqual([])
     expect(port.released).toEqual([])
@@ -102,7 +101,7 @@ describe('createEgressLiveHlsSource', () => {
         logger: log,
         egress: port,
         partTargetMs: 250,
-      }).open(101, 'low'),
+      }).open(101, 'low', 'play'),
     ).rejects.toBeInstanceOf(LiveHlsTranscodeRequiredError)
     expect(port.requests).toHaveLength(1)
     expect(port.released).toEqual(['egress:k1'])

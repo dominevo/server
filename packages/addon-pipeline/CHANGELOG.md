@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A WebRTC session whose client decodes a lower H.264 level than the source now logs the declared level next to the level in the stream's own SPS, with a mismatch flag
 - Live video as low-latency HLS: the broker can now remux a camera by copy into partial segments (groundwork, not yet reachable from a viewer)
 - LL-HLS live transport: gated live-hls session plane and public live-hls-media plane (token dies with the session, blocking playlist reload, drain-safe writes); remuxes count against the per-node live ffmpeg limit
+- Live LL-HLS now also serves cameras held by another node: the node that owns the camera remuxes locally and relays the parts to the hub over a node stream, and a relay that breaks ends the session with a named reason
 
 ## [0.1.29] - 2026-12-19
 

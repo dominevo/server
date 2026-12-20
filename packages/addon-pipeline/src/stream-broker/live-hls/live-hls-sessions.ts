@@ -19,13 +19,13 @@
  * before the producer is awaited, so parallel opens cannot overshoot a bound.
  */
 import { randomBytes } from 'node:crypto'
-import { errMsg, LIVE_HLS_DEFAULT_PROFILE, LIVE_HLS_KEEPALIVE_MS } from '@dominevo/types'
 import type {
   CamProfile,
   IScopedLogger,
   LiveHlsIntent,
   LiveHlsSessionRequest,
 } from '@dominevo/types'
+import { errMsg, LIVE_HLS_DEFAULT_PROFILE, LIVE_HLS_KEEPALIVE_MS } from '@dominevo/types'
 
 import { JpegLiveRefusedError } from '../jpeg-live/jpeg-live-errors.js'
 import {
@@ -167,7 +167,7 @@ export function createLiveHlsSessions(deps: LiveHlsSessionsDeps): LiveHlsSession
       try {
         // Acquire BEFORE closing the older session of the same client, so a reconnect lands on
         // the running remux instead of restarting it.
-        lease = await deps.producers.acquire(deviceId, profile)
+        lease = await deps.producers.acquire(deviceId, profile, request.intent)
       } finally {
         reserved.delete(slot)
       }

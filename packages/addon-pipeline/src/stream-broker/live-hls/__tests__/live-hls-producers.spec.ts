@@ -1,13 +1,12 @@
 import { Fmp4FragmentPlane } from '@dominevo/types/node'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { OPEN_SEGMENT_OVERFLOW } from '../live-hls-ring.js'
 import {
   createLiveHlsProducers,
-  UNREADABLE_FRAGMENT_LOG_INTERVAL_MS,
   type LiveHlsSource,
   type LiveHlsSourcePort,
+  UNREADABLE_FRAGMENT_LOG_INTERVAL_MS,
 } from '../live-hls-producers.js'
+import { OPEN_SEGMENT_OVERFLOW } from '../live-hls-ring.js'
 import { FakeLogger } from './fake-logger.js'
 import { fragment, initSegment, NON_SYNC, SYNC } from './fmp4-fixtures.js'
 
@@ -75,11 +74,11 @@ describe('live hls producers', () => {
 
   it('starts ONE remux per camera x profile and feeds the ring with numbered parts', async () => {
     const h = rig()
-    const a = await h.producers.acquire(101, 'low')
-    const b = await h.producers.acquire(101, 'low')
+    const a = await h.producers.acquire(101, 'low', 'play')
+    const b = await h.producers.acquire(101, 'low', 'play')
     expect(h.opened).toEqual([{ deviceId: 101, profile: 'low' }])
     expect(a.ring).toBe(b.ring)
-    await h.producers.acquire(101, 'high')
+    await h.producers.acquire(101, 'high', 'play')
     expect(h.opened).toHaveLength(2)
 
     publish(h.planes[0]!, 1, SYNC_PART)
@@ -97,8 +96,8 @@ describe('live hls producers', () => {
 
   it('stops the remux idleStopMs after the LAST session leaves, not before', async () => {
     const h = rig()
-    const a = await h.producers.acquire(101, 'low')
-    const b = await h.producers.acquire(101, 'low')
+    const a = await h.producers.acquire(101, 'low', 'play')
+    const b = await h.producers.acquire(101, 'low', 'play')
 
     a.release()
     await vi.advanceTimersByTimeAsync(60_000)
@@ -114,10 +113,10 @@ describe('live hls producers', () => {
 
   it('a session that returns inside the idle window keeps the same remux alive', async () => {
     const h = rig()
-    const a = await h.producers.acquire(101, 'low')
+    const a = await h.producers.acquire(101, 'low', 'play')
     a.release()
     await vi.advanceTimersByTimeAsync(9_000)
-    const b = await h.producers.acquire(101, 'low')
+    const b = await h.producers.acquire(101, 'low', 'play')
     await vi.advanceTimersByTimeAsync(60_000)
     expect(h.stopped).toEqual([])
     expect(h.opened).toHaveLength(1)
@@ -126,8 +125,8 @@ describe('live hls producers', () => {
 
   it('release is idempotent: a double release does not arm the stop under another session', async () => {
     const h = rig()
-    const a = await h.producers.acquire(101, 'low')
-    await h.producers.acquire(101, 'low')
+    const a = await h.producers.acquire(101, 'low', 'play')
+    await h.producers.acquire(101, 'low', 'play')
     a.release()
     a.release()
     await vi.advanceTimersByTimeAsync(60_000)
@@ -136,7 +135,7 @@ describe('live hls producers', () => {
 
   it('a remux that ends on its own is removed: ring ended, waiters released, next acquire starts fresh', async () => {
     const h = rig()
-    const lease = await h.producers.acquire(101, 'low')
+    const lease = await h.producers.acquire(101, 'low', 'play')
     publish(h.planes[0]!, 1, SYNC_PART)
     const waiting = lease.ring.waitForPart(0, 4, 60_000)
     h.planes[0]!.end('the fragment child exited')
@@ -148,13 +147,13 @@ describe('live hls producers', () => {
       'live hls: the remux ended on its own',
       expect.objectContaining({ tags: { deviceId: 101 } }),
     )
-    await h.producers.acquire(101, 'low')
+    await h.producers.acquire(101, 'low', 'play')
     expect(h.opened).toHaveLength(2)
   })
 
   it('drops a fragment it cannot read a duration from, loudly, and keeps going', async () => {
     const h = rig()
-    const lease = await h.producers.acquire(101, 'low')
+    const lease = await h.producers.acquire(101, 'low', 'play')
     publish(h.planes[0]!, 1, fragment({ videoTrackId: 9, durations: [100], firstFlags: SYNC }))
     publish(h.planes[0]!, 2, SYNC_PART)
     await vi.advanceTimersByTimeAsync(0)
@@ -167,21 +166,21 @@ describe('live hls producers', () => {
 
   it('a source that cannot open rejects the acquire and leaves nothing behind', async () => {
     const h = rig({ fail: new Error('no copy') })
-    await expect(h.producers.acquire(101, 'low')).rejects.toThrow('no copy')
+    await expect(h.producers.acquire(101, 'low', 'play')).rejects.toThrow('no copy')
     expect(h.producers.size()).toBe(0)
   })
 
   it('dispose stops every producer', async () => {
     const h = rig()
-    await h.producers.acquire(101, 'low')
-    await h.producers.acquire(102, 'low')
+    await h.producers.acquire(101, 'low', 'play')
+    await h.producers.acquire(102, 'low', 'play')
     await h.producers.dispose()
     expect(h.stopped.sort()).toEqual([101, 102])
   })
 
   it('logs unreadable fragments once per interval with the count, not one line each', async () => {
     const h = rig()
-    await h.producers.acquire(101, 'low')
+    await h.producers.acquire(101, 'low', 'play')
     const bad = fragment({
       videoTrackId: 9,
       durations: [100],
@@ -206,7 +205,7 @@ describe('live hls producers', () => {
 
   it('says once that parts arrived before the first independent part were dropped', async () => {
     const h = rig()
-    await h.producers.acquire(101, 'low')
+    await h.producers.acquire(101, 'low', 'play')
     publish(h.planes[0]!, 1, DELTA_PART)
     publish(h.planes[0]!, 2, DELTA_PART)
     publish(h.planes[0]!, 3, SYNC_PART)
@@ -231,7 +230,7 @@ describe('live hls producers', () => {
       firstFlags: NON_SYNC,
     })
     const h = rig({ maxOpenSegmentBytes: SYNC_PART.length + big.length - 1 })
-    const lease = await h.producers.acquire(101, 'low')
+    const lease = await h.producers.acquire(101, 'low', 'play')
     publish(h.planes[0]!, 1, SYNC_PART)
     publish(h.planes[0]!, 2, big)
     await vi.advanceTimersByTimeAsync(0)
