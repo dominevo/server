@@ -7,10 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.151] - 2026-12-20
 ### Added
 
 - Device Tracks tab: an expanded track shows the notifications it raised, with the image or an 'image expired' note
+
+### Changed
+
+- The device Tracks tab has a Show unconfirmed switch: tracks the confirmation gate retracted appear in the historical list with an Unconfirmed badge, and an administrator can label each one It was real or Correct discard
+
+## [0.1.151] - 2026-12-20
 
 ### Changed
 
@@ -18,7 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The place dialog takes its map and address search from the hub's geocoder and map capabilities.
 - Integrations: the header buttons now match the Services tab, and the exporter devices dialog is wider.
 - A camera's Customize linked actions read the one picker source, and say so when the action list could not be read instead of showing no actions.
-- The device Tracks tab has a Show unconfirmed switch: tracks the confirmation gate retracted appear in the historical list with an Unconfirmed badge, and an administrator can label each one It was real or Correct discard
 
 ## [0.1.150] - 2026-12-20
 
