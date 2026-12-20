@@ -103,7 +103,7 @@ describe('WidgetDesign v2', () => {
     expect(client.WidgetDesignSchema).toBe(WidgetDesignSchema)
     expect(client.WIDGET_MAX_DEPTH).toBe(8)
     expect(client.WIDGET_MAX_NODES).toBe(64)
-    expect(client.WIDGET_MAX_LIST_LIMIT).toBe(12)
+    expect(client.WIDGET_MAX_LIST_LIMIT).toBe(16)
     expect(client.WIDGET_MAX_GRID_COLS).toBe(7)
     expect(client.WIDGET_MAX_TIMELINE_ITEMS).toBe(24)
     expect(client.WIDGET_SERIES_MAX_POINTS).toBe(48)
@@ -148,7 +148,7 @@ describe('tree bounds (a typed reason, not a parse failure)', () => {
     expect(widgetTreeBoundsViolation(wide(WIDGET_MAX_NODES + 1))).toBe('too-many-nodes')
   })
 
-  it('refuses a list limit over 12 and a grid over 7 columns', () => {
+  it('refuses a list limit over 16 and a grid over 7 columns', () => {
     const item: WidgetNode = { kind: 'spacer' }
     expect(
       widgetTreeBoundsViolation({ kind: 'list', of: 'x', limit: WIDGET_MAX_LIST_LIMIT, item }),

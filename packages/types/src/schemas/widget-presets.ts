@@ -11,7 +11,9 @@ import type {
   WidgetCalendarOptions,
   WidgetDesign,
   WidgetNode,
+  WidgetSize,
   WidgetSizeClass,
+  WidgetSpace,
   WidgetSource,
 } from './widget-design.js'
 import { WIDGET_ADMIN_SOURCE_KINDS, widgetNodeChildren } from './widget-design.js'
@@ -187,6 +189,148 @@ const TILES: WidgetTrees = {
       },
     ],
   },
+}
+
+// ── The Devices widgets (grid / list × compact / extended) ───────────────────
+
+type DevicesLayout = 'grid' | 'list'
+type DevicesDensity = 'compact' | 'extended'
+
+const devicesTitle: WidgetNode = {
+  kind: 'text',
+  bind: 'design.name',
+  size: 'm',
+  weight: 'semibold',
+  ink: 'accent',
+}
+
+/** The button every device cell wraps: it runs the item's primary command. */
+const devicesPrimary = (child: WidgetNode): WidgetNode => ({
+  kind: 'button',
+  action: 'device.run',
+  bind: '$.primary',
+  child,
+})
+
+const devicesNameState = (name: WidgetSize, state: WidgetSize, grow: boolean): WidgetNode => ({
+  kind: 'column',
+  space: 'none',
+  ...(grow ? { grow: true } : {}),
+  children: [
+    text('$.name', { size: name, weight: 'semibold', shrink: true }),
+    text('$.stateText', { size: state, ink: 'muted', shrink: true }),
+  ],
+})
+
+const devicesList = (cols: number, limit: number, item: WidgetNode): WidgetNode => ({
+  kind: 'list',
+  of: 'd.items',
+  axis: 'column',
+  cols,
+  even: true,
+  space: 'xs',
+  grow: true,
+  stretch: true,
+  limit,
+  item,
+  empty: text('hint.empty', { size: 's', ink: 'muted', lines: 2 }),
+})
+
+const devicesTree = (list: WidgetNode): WidgetNode => ({
+  kind: 'column',
+  space: 'xs',
+  grow: true,
+  stretch: true,
+  children: [devicesTitle, list],
+})
+
+const devicesCell = (
+  kind: 'row' | 'column',
+  children: WidgetNode[],
+  align: 'start' | 'center',
+  space: WidgetSpace,
+): WidgetNode => ({
+  kind,
+  space,
+  align,
+  pad: 'xs',
+  fill: 'tone',
+  soft: true,
+  shape: 'rect',
+  grow: true,
+  stretch: true,
+  children,
+})
+
+const CONTROLS: WidgetNode = { kind: 'controls', bind: '$.controls', size: 's' }
+
+/** A grid cell: icon beside name and state, the controls strip under them when extended. */
+function devicesGridTree(density: DevicesDensity, size: 'medium' | 'large'): WidgetNode {
+  if (density === 'compact') {
+    const cell = devicesCell(
+      'column',
+      [
+        devicesPrimary({
+          kind: 'column',
+          space: 'none',
+          align: 'center',
+          children: [
+            { kind: 'icon', bind: '$.icon', size: 'm', ink: 'tone' },
+            text('$.name', { size: 'xs', weight: 'semibold', lines: 1 }),
+            text('$.stateText', { size: 'xxs', ink: 'muted', lines: 1 }),
+          ],
+        }),
+      ],
+      'center',
+      'xs',
+    )
+    return devicesTree(devicesList(4, size === 'large' ? 16 : 8, cell))
+  }
+  const large = size === 'large'
+  const cell = devicesCell(
+    'column',
+    [
+      devicesPrimary({
+        kind: 'row',
+        space: 's',
+        align: 'center',
+        children: [
+          { kind: 'icon', bind: '$.icon', size: large ? 'l' : 'xl', ink: 'tone' },
+          devicesNameState(large ? 's' : 'm', large ? 'xs' : 's', true),
+        ],
+      }),
+      { kind: 'spacer' },
+      CONTROLS,
+    ],
+    'start',
+    'xs',
+  )
+  return devicesTree(devicesList(2, large ? 8 : 2, cell))
+}
+
+/** A list row: icon beside name and state, the controls strip at the end when extended. */
+function devicesListTree(density: DevicesDensity, size: 'medium' | 'large'): WidgetNode {
+  const primary = devicesPrimary({
+    kind: 'row',
+    space: 's',
+    align: 'center',
+    children: [
+      { kind: 'icon', bind: '$.icon', size: 'l', ink: 'tone' },
+      devicesNameState('s', 'xs', false),
+    ],
+  })
+  const row = devicesCell(
+    'row',
+    density === 'extended' ? [primary, CONTROLS] : [primary],
+    'center',
+    's',
+  )
+  return devicesTree(devicesList(1, size === 'large' ? 6 : 2, row))
+}
+
+const devicesTrees = (layout: DevicesLayout, density: DevicesDensity): WidgetTrees => {
+  const build = layout === 'grid' ? devicesGridTree : devicesListTree
+  return { medium: build(density, 'medium'), large: build(density, 'large') }
 }
 
 /** One `row[caption muted, spacer, value]` of a multi tree. */
@@ -668,6 +812,31 @@ export const WIDGET_PRESETS: readonly WidgetPresetEntry[] = [
       sizes: TILES,
       tap: 'open-app',
     },
+  ),
+  ...(['grid', 'list'] as const).flatMap((layout) =>
+    (['compact', 'extended'] as const).map((density) =>
+      preset(
+        `devices-${layout}-${density}`,
+        {
+          en: `Devices ${layout} (${density})`,
+          it: `Dispositivi ${layout === 'grid' ? 'griglia' : 'elenco'} (${density === 'compact' ? 'compatto' : 'esteso'})`,
+        },
+        {
+          families: ['medium', 'large'],
+          sources: [
+            {
+              key: 'd',
+              kind: 'device-tiles',
+              deviceIds: [],
+              limit: layout === 'list' ? 6 : density === 'compact' ? 16 : 8,
+            },
+          ],
+          style: { colorRole: 'primary' },
+          sizes: devicesTrees(layout, density),
+          tap: 'open-app',
+        },
+      ),
+    ),
   ),
   preset(
     'node-metric',

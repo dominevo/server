@@ -353,6 +353,11 @@ export {
   TileSecondarySchema,
   TileTextSchema,
   TileValueActionIdSchema,
+  WidgetCommandRefSchema,
+  WidgetCommandSchema,
+  WidgetControlButtonSchema,
+  WidgetControlSchema,
+  WidgetOperandSchema,
   tileLookOf,
   tileLookRows,
 } from './device/tile/index.js'
@@ -368,6 +373,11 @@ export type {
   TileSecondary,
   TileText,
   TileValueActionId,
+  WidgetCommand,
+  WidgetCommandRef,
+  WidgetControl,
+  WidgetControlButton,
+  WidgetOperand,
 } from './device/tile/index.js'
 export {
   WIDGETS_PREFERENCE_NAMESPACE,
@@ -376,6 +386,7 @@ export {
   WIDGET_SOURCES_MAX,
   WIDGET_MAX_DEPTH,
   WIDGET_MAX_NODES,
+  WIDGET_INKS,
   WIDGET_MAX_LIST_LIMIT,
   WIDGET_MAX_GRID_COLS,
   WIDGET_MAX_TIMELINE_ITEMS,

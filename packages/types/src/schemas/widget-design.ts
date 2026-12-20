@@ -28,7 +28,7 @@ export const WIDGET_SOURCES_MAX = WIDGET_VALUE_BATCH_MAX
 /** The bounds of a tree; the node past one is a notice on the native side, a refusal on the hub. */
 export const WIDGET_MAX_DEPTH = 8
 export const WIDGET_MAX_NODES = 64
-export const WIDGET_MAX_LIST_LIMIT = 12
+export const WIDGET_MAX_LIST_LIMIT = 16
 export const WIDGET_MAX_GRID_COLS = 7
 /** The items a `timeline` lays out (a render bound: the items come from the source). */
 export const WIDGET_MAX_TIMELINE_ITEMS = 24
@@ -91,6 +91,9 @@ export const WIDGET_INKS = [
   'accent',
   'tone',
   'data',
+  /** The ink drawn ON a `tone` / `accent` fill (the item's own contrast ink). */
+  'toneOn',
+  'accentOn',
 ] as const
 export const WidgetInkSchema = z.enum(WIDGET_INKS)
 export type WidgetInk = z.infer<typeof WidgetInkSchema>
@@ -123,9 +126,28 @@ export const WIDGET_BACKGROUNDS = ['surface', 'accent', 'picture', 'none'] as co
 export const WidgetBackgroundSchema = z.enum(WIDGET_BACKGROUNDS)
 export type WidgetBackground = z.infer<typeof WidgetBackgroundSchema>
 
-export const WIDGET_ACTIONS = ['calendar.previous', 'calendar.next', 'calendar.today'] as const
+/** `calendar.*` takes no `bind`; `device.*` runs / opens the command the `bind` names (data, never the design). */
+export const WIDGET_ACTIONS = [
+  'calendar.previous',
+  'calendar.next',
+  'calendar.today',
+  'device.run',
+  'device.open',
+] as const
 export const WidgetActionSchema = z.enum(WIDGET_ACTIONS)
 export type WidgetAction = z.infer<typeof WidgetActionSchema>
+
+/** A device action acts on a command, so it needs a `bind`; a calendar action takes none. */
+export function widgetActionNeedsBind(action: WidgetAction): boolean {
+  return action === 'device.run' || action === 'device.open'
+}
+
+/** The sizes a `controls` leaf draws at. */
+export const WIDGET_CONTROLS_SIZES = ['s', 'm', 'l'] as const
+export const WidgetControlsSizeSchema = WidgetSizeSchema.refine(
+  (size) => WIDGET_CONTROLS_SIZES.some((allowed) => allowed === size),
+  { message: 'a controls leaf is s, m or l' },
+)
 
 /** A bind path: `<sourceKey>.<field>`, `$.<field>` inside a list item, `design.name` / `design.icon`. */
 const BindSchema = z.string().min(1).max(128)
@@ -151,6 +173,8 @@ interface WidgetBoxProps {
   dimUnless?: string
   /** Meaningful on the ROOT of a size tree only. */
   background?: WidgetBackground
+  /** A flag field: the node is drawn only while it is true. */
+  showIf?: string
 }
 
 export type WidgetRowNode = WidgetBoxProps & {
@@ -178,6 +202,10 @@ export type WidgetListNode = WidgetBoxProps & {
   space?: WidgetSpace
   /** Required, at most {@link WIDGET_MAX_LIST_LIMIT}. */
   limit: number
+  /** More than 1 lays the items out in that many columns (a grid of cells); default 1. */
+  cols?: number
+  /** The rows (or cells) share the height. */
+  even?: boolean
   item: WidgetNode
   overflow?: WidgetNode
   empty?: WidgetNode
@@ -251,10 +279,18 @@ export interface WidgetTimelineNode {
   now?: string
   size?: WidgetSize
 }
-export interface WidgetButtonNode {
+export type WidgetButtonNode = WidgetBoxProps & {
   kind: 'button'
   action: WidgetAction
+  /** The item path of a command: required by `device.*`, refused by `calendar.*`. */
+  bind?: string
   child: WidgetNode
+}
+/** The control strip of a device row; `bind` names the item's `controls` field. */
+export interface WidgetControlsNode {
+  kind: 'controls'
+  bind: string
+  size?: WidgetSize
 }
 export interface WidgetSwatchNode {
   kind: 'swatch'
@@ -277,6 +313,7 @@ export type WidgetNode =
   | WidgetDeviceTileNode
   | WidgetTimelineNode
   | WidgetButtonNode
+  | WidgetControlsNode
   | WidgetSwatchNode
 
 const boxShape = {
@@ -291,6 +328,7 @@ const boxShape = {
   fillIf: BindSchema.optional(),
   dimUnless: BindSchema.optional(),
   background: WidgetBackgroundSchema.optional(),
+  showIf: BindSchema.optional(),
 }
 
 export const WidgetNodeSchema: z.ZodType<WidgetNode> = z.lazy(() =>
@@ -322,6 +360,8 @@ export const WidgetNodeSchema: z.ZodType<WidgetNode> = z.lazy(() =>
       axis: WidgetAxisSchema.optional(),
       space: WidgetSpaceSchema.optional(),
       limit: z.number().int().min(1),
+      cols: z.number().int().min(1).max(WIDGET_MAX_GRID_COLS).optional(),
+      even: z.boolean().optional(),
       item: WidgetNodeSchema,
       overflow: WidgetNodeSchema.optional(),
       empty: WidgetNodeSchema.optional(),
@@ -383,10 +423,22 @@ export const WidgetNodeSchema: z.ZodType<WidgetNode> = z.lazy(() =>
       now: BindSchema.optional(),
       size: WidgetSizeSchema.optional(),
     }),
+    z
+      .object({
+        kind: z.literal('button'),
+        action: WidgetActionSchema,
+        bind: BindSchema.optional(),
+        child: WidgetNodeSchema,
+        ...boxShape,
+      })
+      .refine((node) => widgetActionNeedsBind(node.action) === (node.bind !== undefined), {
+        message: 'a device.* button needs a bind, a calendar.* button takes none',
+        path: ['bind'],
+      }),
     z.object({
-      kind: z.literal('button'),
-      action: WidgetActionSchema,
-      child: WidgetNodeSchema,
+      kind: z.literal('controls'),
+      bind: BindSchema,
+      size: WidgetControlsSizeSchema.optional(),
     }),
     z.object({
       kind: z.literal('swatch'),
@@ -517,9 +569,20 @@ export type WidgetSource = z.infer<typeof WidgetSourceSchema>
 
 // ── The design ───────────────────────────────────────────────────────────────
 
+/** The palette roles the viewer names as an accent (`PaletteRole.swift`), besides a palette entry. */
+export const WIDGET_ACCENT_ROLES = [
+  'primary',
+  'success',
+  'warning',
+  'danger',
+  'info',
+  'live',
+  'favourite',
+] as const
+
 export const WidgetStyleSchema = z.object({
-  /** A palette entry the `accent` ink takes. */
-  colorRole: z.enum(PALETTE_ENTRY_IDS).optional(),
+  /** A palette entry or a palette role the `accent` ink takes. */
+  colorRole: z.union([z.enum(PALETTE_ENTRY_IDS), z.enum(WIDGET_ACCENT_ROLES)]).optional(),
   category: TileKindSchema.optional(),
   icon: IconKeySchema.optional(),
 })
