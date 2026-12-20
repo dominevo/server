@@ -90,6 +90,7 @@ vi.mock('../../generated/system-hooks', () => ({
         actionId: 'internal:a',
         name: 'Open gate',
         source: 'internal',
+        stepCount: 1,
       },
       {
         kind: 'notifier',

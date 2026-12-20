@@ -132,6 +132,7 @@ export class PickableEntitiesService implements IPickableEntitiesProvider {
           name: a.name,
           source: a.source,
           addonId: a.addonId,
+          stepCount: a.steps?.length ?? 0,
         })
       }
     }

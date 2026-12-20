@@ -22,6 +22,7 @@ function action(id: string, source: 'internal' | 'addon'): ActionEntry {
     name: `Action ${id}`,
     addonId: source === 'internal' ? 'core-blocks' : 'other',
     source,
+    ...(source === 'internal' ? { steps: [{}, {}] } : {}),
   })
 }
 
@@ -128,6 +129,11 @@ describe('PickableEntitiesService.list', () => {
     expect(actionReads + targetReads).toBe(0)
     const actionsOnly = await service().list({ kinds: ['action'] })
     expect(actionsOnly.entries.map((e) => e.kind)).toEqual(['action', 'action'])
+  })
+
+  it('carries the step count of an internal action and 0 for an addon one', async () => {
+    const out = await service().list({ kinds: ['action'] })
+    expect(out.entries.map((e) => (e.kind === 'action' ? e.stepCount : null))).toEqual([2, 0])
   })
 
   it('does not report an unasked source as unreadable', async () => {

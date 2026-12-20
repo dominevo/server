@@ -20,12 +20,14 @@ const PICKABLE = {
       actionId: 'internal:a',
       name: 'Open gate',
       source: 'internal',
+      stepCount: 1,
     },
     {
       kind: 'action',
       actionId: 'internal:b',
       name: 'Arm night mode',
       source: 'internal',
+      stepCount: 1,
     },
     {
       kind: 'notifier',

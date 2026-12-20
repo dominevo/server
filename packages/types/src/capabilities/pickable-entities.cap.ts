@@ -44,6 +44,8 @@ export const PickableActionSchema = z.object({
   name: z.string(),
   source: z.enum(['internal', 'addon']),
   addonId: z.string().optional(),
+  /** Cap and wait steps of an internal action; 0 for an addon-declared one (its steps are not held here). */
+  stepCount: z.number().int().nonnegative(),
 })
 
 export const PickableNotifierSchema = z.object({

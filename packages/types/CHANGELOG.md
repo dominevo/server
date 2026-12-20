@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The node update notification template variables carry the node's name beside its id
 - Track media-contract audit is a hub method: pipelineAnalytics.getTrackMediaAudit and auditTracksMedia (finding codes TRACK_FINDING_CODES)
 - New pickable-entities capability: one typed list of devices, actions and notification targets for admin pickers.
+- The pickable-entities action entry carries its step count.
 
 ## [0.1.122] - 2026-12-20
 
