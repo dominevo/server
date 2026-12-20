@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The device Tracks tab has a Show unconfirmed switch: tracks the confirmation gate retracted appear in the historical list with an Unconfirmed badge, and an administrator can label each one It was real or Correct discard
+### Changed
+
+- The API method groups follow the MCP tools that now sit on backend cap methods
 
 ## [0.1.151] - 2026-12-20
 
