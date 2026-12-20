@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A device page no longer crashes while its zones slice is partly answered; the Show zones switch waits instead.
+- The image field names the four new media refusals (content type mismatch, device required, device removed, media unavailable).
 
 ## [0.1.90] - 2026-12-20
 ### Added

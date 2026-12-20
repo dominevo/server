@@ -133,6 +133,22 @@ const REFUSAL_TEXT: Readonly<Record<ImageRefusal, { readonly key: string; readon
       key: 'uiLibrary.imageField.refusal.ticketRefused',
       en: 'The upload was refused. Try again.',
     },
+    'mime-mismatch': {
+      key: 'uiLibrary.imageField.refusal.mimeMismatch',
+      en: 'The file content does not match its type.',
+    },
+    'device-required': {
+      key: 'uiLibrary.imageField.refusal.deviceRequired',
+      en: 'This media must belong to a device.',
+    },
+    'device-removed': {
+      key: 'uiLibrary.imageField.refusal.deviceRemoved',
+      en: 'The device this media belonged to was removed.',
+    },
+    'media-unavailable': {
+      key: 'uiLibrary.imageField.refusal.mediaUnavailable',
+      en: 'The media is no longer available.',
+    },
     'user-required': {
       key: 'uiLibrary.imageField.refusal.userRequired',
       en: 'Sign in with a user account to add an image.',

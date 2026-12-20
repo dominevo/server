@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API method groups follow the MCP tools that now sit on backend cap methods
+- The image field shows English and Italian text for the four new media refusals.
 
 ## [0.1.151] - 2026-12-20
 
