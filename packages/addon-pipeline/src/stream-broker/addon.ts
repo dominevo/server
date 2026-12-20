@@ -77,6 +77,7 @@ import { TalkLeases } from './talk/talk-lease.js'
 import { serveTalk } from './talk/serve-talk.js'
 import type { TalkSessions } from './talk/talk-sessions.js'
 import { serveWatchLive } from './jpeg-live/serve-watch-live.js'
+import { type LiveHlsServed, serveLiveHls } from './live-hls/serve-live-hls.js'
 import type { WatchLiveSessions } from './jpeg-live/watch-live-sessions.js'
 import { ChildCostRegistry } from '@dominevo/types/node'
 
@@ -249,6 +250,7 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
    *  (DTLS never connects until a full hub restart). */
   private webrtcServer: BrokerWebrtcServer | null = null
   private watchLive: WatchLiveSessions | null = null
+  private liveHls: LiveHlsServed | null = null
   /** One talker per camera speaker: the watch talk plane and the WebRTC talk-back share it. */
   private readonly talkLeases = new TalkLeases()
   private watchTalk: TalkSessions | null = null
@@ -1067,6 +1069,15 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       talkSupported: hasIntercom,
     })
 
+    // LL-HLS: a parallel live transport (planning#1359). The session plane is gated like the
+    // watch plane; the media plane is public and its token dies with the session.
+    this.liveHls = await serveLiveHls({
+      logger: this.ctx.logger,
+      dataPlane: this.ctx.dataPlane,
+      addonId: bareAddonId(this.ctx.id),
+      manager: this.brokerManager,
+    })
+
     // The watch talk plane: half-duplex push-to-talk onto a camera's speaker through the
     // intercom cap. The hub asks `intercom` create for the camera on every request.
     this.watchTalk = await serveTalk({
@@ -1256,6 +1267,14 @@ export class StreamBrokerAddon extends BaseAddon<StreamBrokerConfig> {
       })
     }
     this.watchLive = null
+    try {
+      await this.liveHls?.dispose()
+    } catch (err) {
+      this.ctx?.logger?.warn?.('live hls: releasing remuxes failed during shutdown', {
+        meta: { error: errMsg(err) },
+      })
+    }
+    this.liveHls = null
     this.brokerManager?.setSessionConsumerSource('talk', null)
     try {
       await this.watchTalk?.dispose()

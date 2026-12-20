@@ -309,6 +309,8 @@ export type PushReaderFactory = (input: {
 
 export interface EgressTranscodeManagerOptions {
   readonly logger: IScopedLogger
+  /** The node's budget of live ffmpeg children (JPEG pictures and LL-HLS remuxes). Defaults to the shared constant. */
+  readonly maxChildrenPerNode?: number
   readonly cameraStreamLookup: CameraStreamLookup
   readonly resolveProfileSource: ProfileSourceLookup
   readonly rtspEntryLookup: RtspEntryLookup
@@ -434,6 +436,8 @@ interface EgressEntry {
   readonly fragments: Fmp4FragmentPlane | null
   /** Non-null for the JPEG live transport — the newest frame and its sequence. */
   readonly jpeg?: JpegFramePlane | null
+  /** The child is an LL-HLS remux (a part-cut fragment child): it counts against the node's ffmpeg budget. */
+  readonly liveHls?: boolean
   refcount: number
   releaseTimer: NodeJS.Timeout | null
 }
@@ -593,6 +597,8 @@ export class EgressTranscodeManager {
   private readonly pending = new Map<string, Promise<EgressEntry>>()
   /** JPEG children being STARTED, key -> device: counted by the budget before they are entries. */
   private readonly jpegStarting = new Map<string, number>()
+  /** LL-HLS remuxes being STARTED, key -> device: counted by the node budget before they are entries. */
+  private readonly hlsStarting = new Map<string, number>()
   private readonly releaseGraceMs: number
 
   /** Live egress transcodes (ffmpeg children), for the `[broker-mem]` probe. */
@@ -651,7 +657,7 @@ export class EgressTranscodeManager {
     }
     const encode = this.withConcreteCodec(request.encode)
     const key = egressTranscodeSharingKey(encode, delivery)
-    const entry = this.share(await this.entryFor(key, encode, delivery))
+    const entry = this.share(await this.entryForFragments(key, encode, delivery))
     if (entry.fragments === null) {
       // Unreachable by construction — the transport is in the sharing key, so a
       // `fragments` key can only reach a child built with a plane — and stated
@@ -727,13 +733,57 @@ export class EgressTranscodeManager {
     }
   }
 
+  /**
+   * A fragment acquisition. An LL-HLS remux (`cut: 'part'`) is a long-lived ffmpeg child like a
+   * JPEG one, so a NEW one counts against the same per-node budget (operator, planning#1359): the
+   * key is reserved while it starts, and one that joins a running child costs nothing.
+   */
+  private async entryForFragments(
+    key: string,
+    request: EgressTranscodeRequest,
+    delivery: EgressTransportPlan,
+  ): Promise<EgressEntry> {
+    const isHls = delivery.transport === 'fragments' && delivery.cut === 'part'
+    if (!isHls || this.entries.has(key) || this.pending.has(key)) {
+      return this.entryFor(key, request, delivery)
+    }
+    const deviceId = request.deviceId
+    const node = this.nodeChildCount(key)
+    const limit = this.opts.maxChildrenPerNode ?? JPEG_LIVE_MAX_CHILDREN_PER_NODE
+    if (node >= limit) {
+      const detail = `this node already runs ${String(node)} live children (max ${String(limit)})`
+      this.opts.logger.warn('live hls: refused — capacity', {
+        tags: { deviceId },
+        meta: { pipelineKey: key, detail },
+      })
+      throw new JpegLiveRefusedError(deviceId, 'capacity', detail)
+    }
+    this.hlsStarting.set(key, deviceId)
+    try {
+      return await this.entryFor(key, request, delivery)
+    } finally {
+      this.hlsStarting.delete(key)
+    }
+  }
+
+  /** Long-lived live ffmpeg children on this node (JPEG and LL-HLS), running or starting, bar `key`. */
+  private nodeChildCount(key: string): number {
+    let node = 0
+    for (const [entryKey, entry] of this.entries) {
+      if (entryKey === key) continue
+      if ((entry.jpeg !== undefined && entry.jpeg !== null) || entry.liveHls === true) node += 1
+    }
+    for (const startingKey of this.jpegStarting.keys()) if (startingKey !== key) node += 1
+    for (const startingKey of this.hlsStarting.keys()) if (startingKey !== key) node += 1
+    return node
+  }
+
   /** Why a NEW jpeg child may not start, or null. Counts running and starting children. */
   private jpegCapacityRefusal(key: string, deviceId: number): string | null {
-    let node = 0
+    const node = this.nodeChildCount(key)
     let device = 0
     const count = (otherKey: string, otherDevice: number): void => {
       if (otherKey === key) return
-      node += 1
       if (otherDevice === deviceId) device += 1
     }
     for (const [entryKey, entry] of this.entries) {
@@ -745,8 +795,9 @@ export class EgressTranscodeManager {
     if (device >= JPEG_LIVE_MAX_CHILDREN_PER_DEVICE) {
       return `this camera already has ${String(device)} jpeg children (max ${String(JPEG_LIVE_MAX_CHILDREN_PER_DEVICE)})`
     }
-    if (node >= JPEG_LIVE_MAX_CHILDREN_PER_NODE) {
-      return `this node already runs ${String(node)} jpeg children (max ${String(JPEG_LIVE_MAX_CHILDREN_PER_NODE)})`
+    const nodeLimit = this.opts.maxChildrenPerNode ?? JPEG_LIVE_MAX_CHILDREN_PER_NODE
+    if (node >= nodeLimit) {
+      return `this node already runs ${String(node)} live children (max ${String(nodeLimit)})`
     }
     return null
   }
@@ -1191,6 +1242,7 @@ export class EgressTranscodeManager {
       localUrl,
       dialable: pushSink === null && plane === null,
       fragments: plane,
+      liveHls: delivery.transport === 'fragments' && delivery.cut === 'part',
       handle: {
         url: localUrl,
         pipelineKey: key,

@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Live WebRTC sessions log the first video RTP packet and the audio track state with the time since session start, without debug mode
 - A WebRTC session whose client decodes a lower H.264 level than the source now logs the declared level next to the level in the stream's own SPS, with a mismatch flag
 - Live video as low-latency HLS: the broker can now remux a camera by copy into partial segments (groundwork, not yet reachable from a viewer)
+- LL-HLS live transport: gated live-hls session plane and public live-hls-media plane (token dies with the session, blocking playlist reload, drain-safe writes); remuxes count against the per-node live ffmpeg limit
 
 ## [0.1.29] - 2026-12-19
 

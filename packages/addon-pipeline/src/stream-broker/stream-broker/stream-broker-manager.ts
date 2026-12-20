@@ -142,6 +142,8 @@ import {
 } from '../webrtc/remote-encoded-source-broker.js'
 import type { WatchAudioSourcePort } from '../watch-audio/watch-audio-encoder.js'
 import { resolveTierSlot } from '../webrtc/resolve-tier-slot.js'
+import type { LiveHlsEgressPort } from '../live-hls/egress-live-hls-source.js'
+import type { LiveHlsAdmitInput } from '../live-hls/live-hls-plane.js'
 import { resolveWebrtcSourceMode } from '../webrtc/webrtc-source-mode.js'
 import { buildAudioCodecCapApi } from './audio-codec-proxy.js'
 import type { CatalogPullFailureState, CatalogReconcileTrigger } from './catalog-pull-backoff.js'
@@ -1891,6 +1893,62 @@ export class StreamBrokerManager {
       meta: { profile: input.profile },
     })
     return { status: 'refused', reason: 'not-implemented', detail: 'hls relay producer pending' }
+  }
+
+  /**
+   * The egress manager's fragment surface for the LL-HLS source: every remux is one of its
+   * children, counted against the node's live ffmpeg budget and released through its refcount.
+   */
+  liveHlsEgress(): LiveHlsEgressPort {
+    const egress = this.getEgressTranscodeManager()
+    return {
+      acquireFragments: (request) => egress.acquireFragments(request),
+      release: (input) => egress.release(input),
+      previewCopy: (request) => egress.previewCopy(request),
+    }
+  }
+
+  /**
+   * May an LL-HLS remux start for this camera now. The same admission as the JPEG plane (a
+   * switched-off device, a sleeping battery camera woken only by `play`), plus the cross-node case:
+   * a camera whose source lives on another node is refused BY NAME, never answered `remote` and
+   * never half-served (the relay lands in planning#1359 P4).
+   */
+  async admitLiveHls(input: LiveHlsAdmitInput): Promise<JpegAdmission> {
+    const { deviceId, profile, intent } = input
+    const owner = await this.remoteJpegOwner()
+    if (owner !== null) {
+      this.logger.info('live hls: refused — the camera is served by another node', {
+        tags: { deviceId },
+        meta: { profile, owner },
+      })
+      return {
+        admit: false,
+        reason: 'source-unavailable',
+        detail: `the camera is served by node ${owner}; cross-node LL-HLS is not available yet`,
+      }
+    }
+    const hit = resolveTierSlot(this.snapshotProfileSlots(deviceId), deviceId, profile)
+    if (hit === null) {
+      return {
+        admit: false,
+        reason: 'no-source',
+        detail: `no profile slot is assigned (asked ${profile})`,
+      }
+    }
+    const admission = await this.admitJpegLive({
+      deviceId,
+      camStreamId: hit.camStreamId,
+      liveIntent: intent === 'play',
+    })
+    if (!admission.admit) return admission
+    // The remux dials the camera's restream: make sure its broker exists (an on-demand camera has none until asked).
+    await this.ensureBrokerForWebrtcSession(
+      deviceId,
+      makeSourceBrokerId(deviceId, hit.camStreamId),
+      hit.camStreamId,
+    )
+    return admission
   }
 
   /** In-process: the `jpeg` data plane's lease takes a reference here. */

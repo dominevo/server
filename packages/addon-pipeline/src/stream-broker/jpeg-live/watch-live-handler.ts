@@ -59,7 +59,7 @@ export interface WatchLiveHandlerDeps {
 }
 
 /** Seconds a client should wait before it asks again, per reason. */
-const RETRY_AFTER_S: Readonly<Partial<Record<WatchLiveRefusalReason, number>>> = {
+export const RETRY_AFTER_S: Readonly<Partial<Record<WatchLiveRefusalReason, number>>> = {
   'battery-asleep': 30,
   'battery-unavailable': 20,
   'source-unavailable': 10,
@@ -68,7 +68,7 @@ const RETRY_AFTER_S: Readonly<Partial<Record<WatchLiveRefusalReason, number>>> =
   'rate-limited': 5,
 }
 
-function statusOf(reason: WatchLiveRefusalReason): number {
+export function statusOf(reason: WatchLiveRefusalReason): number {
   switch (reason) {
     case 'not-found':
       return 404
@@ -99,13 +99,13 @@ function header(req: IncomingMessage, name: string): string | undefined {
 }
 
 /** Who the hub says is calling: the user, and the personal device a device credential is bound to. */
-function ownerOf(req: IncomingMessage): string | null {
+export function ownerOf(req: IncomingMessage): string | null {
   const userId = header(req, CALLER_USER_ID_HEADER)
   if (userId === undefined || userId === '') return null
   return `${userId}|${header(req, CALLER_DEVICE_BINDING_HEADER) ?? ''}`
 }
 
-function readJsonBody(req: IncomingMessage): Promise<unknown> {
+export function readJsonBody(req: IncomingMessage): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = []
     let size = 0

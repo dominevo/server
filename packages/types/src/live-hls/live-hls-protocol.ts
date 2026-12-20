@@ -2,7 +2,8 @@
  * The LL-HLS live protocol (planning#1359): a camera's live video as low-latency HLS, a transport
  * parallel to WebRTC. One remux per camera and stream is shared by every viewer.
  *
- * P1 is the CONTRACT only: no handler serves these routes yet (the plane lands in P2 to P4).
+ * The planes are served by the stream-broker addon (`stream-broker/live-hls/live-hls-plane.ts`);
+ * a camera held by another node is refused by name until the cross-node relay lands.
  *
  * ```
  * POST   /addon/stream-broker/live-hls/<deviceId>/session   {profile?, intent, client}   -> LiveHlsSession

@@ -22,6 +22,7 @@ import {
   type EgressTranscodeManagerOptions,
 } from '../egress-transcode-manager.js'
 import type { Fmp4Packet } from '@dominevo/types/node'
+import { JpegLiveRefusedError } from '../../jpeg-live/jpeg-live-errors.js'
 
 // ── fakes ────────────────────────────────────────────────────────────────
 
@@ -605,5 +606,79 @@ describe('previewCopy and the muted live-hls dial', () => {
       'egress transcode: the live-hls intent could not be declared on this dial',
       expect.objectContaining({ tags: { deviceId: 101 } }),
     )
+  })
+})
+
+describe('acquireFragments — an LL-HLS remux counts against the node ffmpeg budget', () => {
+  const profileRequest = (profile: 'low' | 'mid' | 'high'): ReturnType<typeof copyRequest> => ({
+    ...copyRequest(),
+    source: { kind: 'profile', profile },
+  })
+
+  it('refuses a NEW remux past the per-node limit by name, lets a joiner in, and never counts a key-frame cut', async () => {
+    const h = harness({ maxChildrenPerNode: 2 })
+    const start = async (profile: 'low' | 'mid' | 'high', index: number) => {
+      const acquiring = h.manager.acquireFragments({
+        encode: profileRequest(profile),
+        fragmentMs: 250,
+        cut: 'part',
+      })
+      feed(await childAt(h, index), INIT_BYTES, FRAGMENT_BYTES)
+      return acquiring
+    }
+    const low = await start('low', 0)
+    await start('mid', 1)
+
+    await expect(
+      h.manager.acquireFragments({ encode: profileRequest('high'), fragmentMs: 250, cut: 'part' }),
+    ).rejects.toMatchObject({ reason: 'capacity' })
+    await expect(
+      h.manager.acquireFragments({ encode: profileRequest('high'), fragmentMs: 250, cut: 'part' }),
+    ).rejects.toBeInstanceOf(JpegLiveRefusedError)
+    expect(h.children).toHaveLength(2)
+    expect(h.log.warn).toHaveBeenCalledWith(
+      'live hls: refused — capacity',
+      expect.objectContaining({ tags: { deviceId: 101 } }),
+    )
+
+    // A second viewer of a running remux costs no child.
+    const joined = await h.manager.acquireFragments({
+      encode: profileRequest('low'),
+      fragmentMs: 250,
+      cut: 'part',
+    })
+    expect(joined.pipelineKey).toBe(low.pipelineKey)
+
+    // HKSV's key-frame cut is not an LL-HLS remux and is not counted.
+    const keyframe = h.manager.acquireFragments({
+      encode: profileRequest('high'),
+      fragmentMs: 250,
+    })
+    feed(await childAt(h, 2), INIT_BYTES, FRAGMENT_BYTES)
+    await expect(keyframe).resolves.toBeDefined()
+  })
+
+  it('a released remux frees its slot for the next one', async () => {
+    const h = harness({ maxChildrenPerNode: 1 })
+    const first = h.manager.acquireFragments({
+      encode: profileRequest('low'),
+      fragmentMs: 250,
+      cut: 'part',
+    })
+    feed(await childAt(h, 0), INIT_BYTES, FRAGMENT_BYTES)
+    const handle = await first
+    await expect(
+      h.manager.acquireFragments({ encode: profileRequest('mid'), fragmentMs: 250, cut: 'part' }),
+    ).rejects.toMatchObject({ reason: 'capacity' })
+    await h.manager.release({ pipelineKey: handle.pipelineKey })
+    // The release grace is 0 but the teardown is a timer: let it run.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    const next = h.manager.acquireFragments({
+      encode: profileRequest('mid'),
+      fragmentMs: 250,
+      cut: 'part',
+    })
+    feed(await childAt(h, 1), INIT_BYTES, FRAGMENT_BYTES)
+    await expect(next).resolves.toBeDefined()
   })
 })
