@@ -15,7 +15,7 @@ const entry = (
   name,
   source: 'addon',
   enabled: true,
-  writable: false,
+  writes: [],
   visible: true,
   defaultColor: '#3B82F6',
   color: '#3B82F6',

@@ -5,6 +5,7 @@ import {
   ImportedCalendars,
   type ImportedCalendarsLogger,
   importedCalendarRecordKinds,
+  importedEventsKind,
   importedRowToEvent,
 } from '../imported-calendar.js'
 
@@ -26,12 +27,13 @@ const WINDOW = { startMs: Date.UTC(2020, 0, 1), endMs: Date.UTC(2030, 0, 1) }
 
 describe('importedRowToEvent', () => {
   it('turns a row without a time into an all-day UTC-midnight event of 24 h', () => {
-    const ev = importedRowToEvent('cal', 3, {
+    const ev = importedRowToEvent('cal', {
+      uid: 'u1',
       date: '2026-12-07',
       title: 'Plastica',
     })
     expect(ev).toMatchObject({
-      id: 'cal:2026-12-07:3',
+      id: 'cal:u1',
       calendarId: 'cal',
       allDay: true,
       startMs: Date.UTC(2026, 11, 7),
@@ -41,21 +43,24 @@ describe('importedRowToEvent', () => {
 
   it('reads a timed row in the local timezone; end defaults to +1h and never precedes the start', () => {
     const start = new Date(2026, 11, 7, 8, 30).getTime()
-    const timed = importedRowToEvent('c', 0, {
+    const timed = importedRowToEvent('c', {
+      uid: 'u',
       date: '2026-12-07',
       title: 't',
       time: '08:30',
     })
     expect(timed).toMatchObject({ startMs: start, endMs: start + 3_600_000 })
     expect(timed?.allDay).toBeUndefined()
-    const ended = importedRowToEvent('c', 0, {
+    const ended = importedRowToEvent('c', {
+      uid: 'u',
       date: '2026-12-07',
       title: 't',
       time: '08:30',
       endTime: '10:00',
     })
     expect(ended?.endMs).toBe(new Date(2026, 11, 7, 10, 0).getTime())
-    const backwards = importedRowToEvent('c', 0, {
+    const backwards = importedRowToEvent('c', {
+      uid: 'u',
       date: '2026-12-07',
       title: 't',
       time: '08:30',
@@ -65,7 +70,13 @@ describe('importedRowToEvent', () => {
   })
 
   it('refuses a date that does not exist', () => {
-    expect(importedRowToEvent('c', 0, { date: '2026-02-31', title: 't' })).toBeNull()
+    expect(
+      importedRowToEvent('c', {
+        uid: 'u',
+        date: '2026-02-31',
+        title: 't',
+      }),
+    ).toBeNull()
   })
 })
 
@@ -90,7 +101,7 @@ describe('ImportedCalendars', () => {
         name: 'Rifiuti',
         source: 'imported',
         enabled: true,
-        writable: true,
+        writes: ['create', 'update', 'delete'],
       },
     ])
     const dec = await source.listEvents({
@@ -141,7 +152,7 @@ describe('ImportedCalendars', () => {
     await expect(cals.replaceEvents(id, huge)).rejects.toThrow(
       /too large to import: \d+ KB of events, the limit is 1024 KB\. Split the file/,
     )
-    expect(await cals.rowsOf(id)).toEqual(rows)
+    expect((await cals.rowsOf(id)).map(({ uid: _uid, ...row }) => row)).toEqual(rows)
   })
 
   it('logs the rejected rows with the instance id, the count and the first reasons', async () => {
@@ -309,5 +320,39 @@ describe('ImportedCalendars writes (planning#1393)', () => {
     expect((await source.listEvents(WINDOW)).map((e) => e.title)).toEqual(['Second!', 'Third'])
     expect(second?.title).toBe('Second')
     expect(third?.title).toBe('Third')
+  })
+
+  it('mints the uid at import: ids are the same before and after the first edit', async () => {
+    const { cals, id, source } = await calendar()
+    await cals.replaceEvents(id, [
+      { date: '2026-12-07', title: 'First' },
+      { date: '2026-12-08', title: 'Second' },
+    ])
+    const before = (await source.listEvents(WINDOW)).map((e) => e.id)
+    expect(before.every((eventId) => !/:\d{4}-\d{2}-\d{2}:\d+$/.test(eventId))).toBe(true)
+    await source.createEvent?.({ calendarId: id, event: timed })
+    const after = (await source.listEvents(WINDOW)).map((e) => e.id)
+    expect(after.slice(0, 2)).toEqual(before)
+  })
+
+  it('a row stored without a uid is given one once on load and keeps it', async () => {
+    const world = makeRecordsWorld()
+    await world.provider.init()
+    const records = createRecordsAccess({
+      owner: 'calendars',
+      transport: world.transportFor('calendars'),
+      secrets: null,
+    })
+    await records.declare(importedCalendarRecordKinds)
+    const cals = new ImportedCalendars(records)
+    const { id } = await cals.instances.createInstance({ name: 'Old' })
+    await records
+      .kind(importedEventsKind)
+      .put({ id, data: { instanceId: id, rows: [{ date: '2026-12-07', title: 'Legacy' }] } })
+    const first = (await cals.source().listEvents(WINDOW)).map((e) => e.id)
+    const second = (await cals.source().listEvents(WINDOW)).map((e) => e.id)
+    expect(first).toHaveLength(1)
+    expect(second).toEqual(first)
+    expect((await cals.rowsOf(id))[0]?.uid).toBeDefined()
   })
 })

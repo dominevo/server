@@ -98,8 +98,8 @@ describe('createGoogleCalendarSource', () => {
         name: 'Personal',
         source: 'addon',
         enabled: true,
-        // The connection holds `calendar.readonly` only (planning#1393): never writable.
-        writable: false,
+        // The connection holds `calendar.readonly` only (planning#1393): no writes.
+        writes: [],
       },
     ])
     expect(provider.createEvent).toBeUndefined()

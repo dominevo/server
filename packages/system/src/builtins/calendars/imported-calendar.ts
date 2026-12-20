@@ -54,11 +54,14 @@ export const importedCalendarEntryKind: ImportedCalendarEntryKind = defineEntryK
 )
 
 /**
- * A stored row. `uid` names the event for edits: a row written by an edit carries one, a row that
- * came from an import gets one the first time the calendar is edited (until then its id is
- * positional, which a delete would shift).
+ * A stored row. `uid` names the event for ever: it is minted when the row is imported or created
+ * (`replaceEvents`, `createEvent`), and a row stored before the field existed gets one the first
+ * time the calendar is loaded (`rowsOf`), so an event id never changes on a later edit. The
+ * stored shape keeps `uid` optional only to read those older rows; {@link MintedCalendarRow} is
+ * what the rest of the code sees.
  */
 export type StoredCalendarRow = ImportedCalendarRow & { readonly uid?: string | undefined }
+export type MintedCalendarRow = ImportedCalendarRow & { readonly uid: string }
 const StoredCalendarRowSchema: z.ZodType<StoredCalendarRow> = ImportedCalendarRowSchema.extend({
   uid: z.string().min(1).optional(),
 })
@@ -120,19 +123,18 @@ function clock(time: string): { h: number; min: number } {
  * hour after the start when there is none or it does not come after the start. Null when the date
  * does not exist (2026-02-31).
  */
-export function importedEventId(instanceId: string, index: number, row: StoredCalendarRow): string {
-  return row.uid !== undefined ? `${instanceId}:${row.uid}` : `${instanceId}:${row.date}:${index}`
+export function importedEventId(instanceId: string, row: MintedCalendarRow): string {
+  return `${instanceId}:${row.uid}`
 }
 
 export function importedRowToEvent(
   instanceId: string,
-  index: number,
-  row: StoredCalendarRow,
+  row: MintedCalendarRow,
 ): CalendarEvent | null {
   const date = parseDate(row.date)
   if (date === null) return null
   const base = {
-    id: importedEventId(instanceId, index, row),
+    id: importedEventId(instanceId, row),
     calendarId: instanceId,
     title: row.title,
     ...(row.description !== undefined ? { description: row.description } : {}),
@@ -161,7 +163,7 @@ export interface ImportedCalendarListing {
 export interface ImportedCalendarSourceDeps {
   /** The ENABLED imported calendars. */
   readonly listCalendars: () => Promise<readonly ImportedCalendarListing[]>
-  readonly rowsOf: (instanceId: string) => Promise<readonly StoredCalendarRow[]>
+  readonly rowsOf: (instanceId: string) => Promise<readonly MintedCalendarRow[]>
 }
 
 /** The `calendar-source` provider of the imported calendars. */
@@ -177,7 +179,7 @@ export function createImportedCalendarSource(
           name: c.name,
           source: 'imported',
           enabled: true,
-          writable: true,
+          writes: ['create', 'update', 'delete'],
         }),
       ),
     listEvents: async (input: CalendarListEventsInput): Promise<readonly CalendarEvent[]> => {
@@ -186,8 +188,8 @@ export function createImportedCalendarSource(
       for (const calendar of await deps.listCalendars()) {
         if (wanted !== null && !wanted.has(calendar.id)) continue
         const rows = await deps.rowsOf(calendar.id)
-        rows.forEach((row, index) => {
-          const event = importedRowToEvent(calendar.id, index, row)
+        rows.forEach((row) => {
+          const event = importedRowToEvent(calendar.id, row)
           if (event === null) return
           if (event.endMs <= input.startMs || event.startMs >= input.endMs) return
           out.push(event)
@@ -272,9 +274,13 @@ export interface ImportedCalendarsLogger {
 const REJECT_REASONS_LOGGED = 5
 
 interface RowsChange {
-  readonly rows: readonly StoredCalendarRow[]
+  readonly rows: readonly MintedCalendarRow[]
   /** The row an answer reads the event from; null for a delete. */
   readonly index: number | null
+}
+
+function withUid(row: StoredCalendarRow): MintedCalendarRow {
+  return { ...row, uid: row.uid ?? crypto.randomUUID() }
 }
 
 function notFound(eventId: string): CalendarWriteResult {
@@ -283,11 +289,11 @@ function notFound(eventId: string): CalendarWriteResult {
 
 function eventResult(
   instanceId: string,
-  rows: readonly StoredCalendarRow[],
+  rows: readonly MintedCalendarRow[],
   index: number,
 ): CalendarWriteResult {
   const row = rows[index]
-  const event = row === undefined ? null : importedRowToEvent(instanceId, index, row)
+  const event = row === undefined ? null : importedRowToEvent(instanceId, row)
   return event === null ? { ok: true } : { ok: true, event }
 }
 
@@ -342,8 +348,21 @@ export class ImportedCalendars {
       .map((record) => ({ id: record.id, name: record.data.name }))
   }
 
-  async rowsOf(instanceId: string): Promise<readonly StoredCalendarRow[]> {
-    return (await this.events.get(instanceId))?.data.rows ?? []
+  /**
+   * The rows of a calendar, each with its `uid`. A row stored before the field existed is given one
+   * here, once, and the calendar is written back, so the id a listing shows never changes. Runs in
+   * the write queue: a load never races an edit.
+   */
+  rowsOf(instanceId: string): Promise<readonly MintedCalendarRow[]> {
+    return this.serialized(() => this.loadMinted(instanceId))
+  }
+
+  private async loadMinted(instanceId: string): Promise<readonly MintedCalendarRow[]> {
+    const stored = (await this.events.get(instanceId))?.data.rows ?? []
+    if (stored.every((row) => row.uid !== undefined)) return stored.map(withUid)
+    const minted = stored.map(withUid)
+    await this.events.put({ id: instanceId, data: { instanceId, rows: minted } })
+    return minted
   }
 
   /** Make the calendar hold exactly `rows`; a row that cannot become an event is rejected. */
@@ -354,12 +373,13 @@ export class ImportedCalendars {
     if ((await this.calendars.get(instanceId)) === null) {
       throw new Error(`imported calendar '${instanceId}' not found`)
     }
-    const accepted: ImportedCalendarRow[] = []
+    const accepted: MintedCalendarRow[] = []
     const reasons: string[] = []
     rows.forEach((row, index) => {
       const parsed = ImportedCalendarRowSchema.safeParse(row)
-      if (parsed.success && parseDate(parsed.data.date) !== null) accepted.push(parsed.data)
-      else {
+      if (parsed.success && parseDate(parsed.data.date) !== null) {
+        accepted.push({ ...parsed.data, uid: crypto.randomUUID() })
+      } else {
         const why = parsed.success ? 'the date does not exist' : parsed.error.issues[0]?.message
         reasons.push(`row ${index + 1} (${row.date}): ${why ?? 'invalid'}`)
       }
@@ -396,26 +416,16 @@ export class ImportedCalendars {
     return run
   }
 
-  /**
-   * One edit of a calendar's rows. `change` sees the rows as stored (to locate an event by the id
-   * its listing carried) and the same rows with a `uid` each (what is written back).
-   */
+  /** One edit of a calendar's rows, located by the id its listing carried. */
   private async writeRows(
     instanceId: string,
-    change: (
-      stored: readonly StoredCalendarRow[],
-      withUids: readonly StoredCalendarRow[],
-    ) => CalendarWriteResult | RowsChange,
+    change: (rows: readonly MintedCalendarRow[]) => CalendarWriteResult | RowsChange,
   ): Promise<CalendarWriteResult> {
     return this.serialized(async () => {
       if (!(await this.listEnabled()).some((c) => c.id === instanceId)) {
         return { ok: false, reason: 'not-found', detail: `no imported calendar '${instanceId}'` }
       }
-      const stored = await this.rowsOf(instanceId)
-      const withUids = stored.map((row) =>
-        row.uid === undefined ? { ...row, uid: crypto.randomUUID() } : row,
-      )
-      const next = change(stored, withUids)
+      const next = change(await this.loadMinted(instanceId))
       if ('ok' in next) return next
       const data: ImportedEventsBody = { instanceId, rows: next.rows }
       if (Buffer.byteLength(JSON.stringify(data)) > RECORD_MAX_DATA_BYTES) {
@@ -426,12 +436,8 @@ export class ImportedCalendars {
     })
   }
 
-  private locate(
-    instanceId: string,
-    stored: readonly StoredCalendarRow[],
-    eventId: string,
-  ): number {
-    return stored.findIndex((row, i) => importedEventId(instanceId, i, row) === eventId)
+  private locate(instanceId: string, rows: readonly MintedCalendarRow[], eventId: string): number {
+    return rows.findIndex((row) => importedEventId(instanceId, row) === eventId)
   }
 
   createEvent(input: CalendarCreateEventInput): Promise<CalendarWriteResult> {
@@ -439,9 +445,9 @@ export class ImportedCalendars {
     if ('invalid' in built) {
       return Promise.resolve({ ok: false, reason: 'invalid', detail: built.invalid })
     }
-    return this.writeRows(input.calendarId, (_, withUids) => {
-      const rows = [...withUids, { ...built.row, uid: crypto.randomUUID() }]
-      return { rows, index: rows.length - 1 }
+    return this.writeRows(input.calendarId, (rows) => {
+      const next = [...rows, { ...built.row, uid: crypto.randomUUID() }]
+      return { rows: next, index: next.length - 1 }
     })
   }
 
@@ -450,22 +456,22 @@ export class ImportedCalendars {
     if ('invalid' in built) {
       return Promise.resolve({ ok: false, reason: 'invalid', detail: built.invalid })
     }
-    return this.writeRows(input.calendarId, (stored, withUids) => {
-      const index = this.locate(input.calendarId, stored, input.eventId)
-      const current = withUids[index]
+    return this.writeRows(input.calendarId, (rows) => {
+      const index = this.locate(input.calendarId, rows, input.eventId)
+      const current = rows[index]
       if (current === undefined) return notFound(input.eventId)
       return {
-        rows: withUids.map((row, i) => (i === index ? { ...built.row, uid: current.uid } : row)),
+        rows: rows.map((row, i) => (i === index ? { ...built.row, uid: current.uid } : row)),
         index,
       }
     })
   }
 
   deleteEvent(input: CalendarDeleteEventInput): Promise<CalendarWriteResult> {
-    return this.writeRows(input.calendarId, (stored, withUids) => {
-      const index = this.locate(input.calendarId, stored, input.eventId)
+    return this.writeRows(input.calendarId, (rows) => {
+      const index = this.locate(input.calendarId, rows, input.eventId)
       if (index < 0) return notFound(input.eventId)
-      return { rows: withUids.filter((_, i) => i !== index), index: null }
+      return { rows: rows.filter((_, i) => i !== index), index: null }
     })
   }
 

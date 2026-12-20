@@ -274,12 +274,12 @@ describe('createHaCalendarSource writes (planning#1393)', () => {
     })
   }
 
-  it('lists writable only for an entity that declares CREATE_EVENT', async () => {
+  it('lists `create` writes only for an entity that declares CREATE_EVENT', async () => {
     const list = await sourceOf(vi.fn()).listCalendars()
-    expect(list.map((c) => [c.id, c.writable])).toEqual([
-      ['calendar.family', true],
-      ['calendar.holidays', false],
-      ['calendar.unsaid', false],
+    expect(list.map((c) => [c.id, c.writes])).toEqual([
+      ['calendar.family', ['create']],
+      ['calendar.holidays', []],
+      ['calendar.unsaid', []],
     ])
   })
 

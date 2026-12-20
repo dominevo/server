@@ -2,7 +2,7 @@
  * The aggregator's write path (planning#1393): each call goes to the calendar's OWNING source,
  * a refusal is a typed answer, and nothing is written on the hub.
  *
- * Disarm: skip the `writable` check in `createCalendarsWriter` and the read-only rows fail; route
+ * Disarm: skip the `writes` check in `createCalendarsWriter` and the read-only rows fail; route
  * to the first source instead of the stamp's owner and the routing row fails.
  */
 import type {
@@ -11,6 +11,7 @@ import type {
   CalendarEventDraft,
   CalendarInfo,
   CalendarUpdateEventInput,
+  CalendarWriteOp,
   CalendarWriteResult,
   ICalendarSourceProvider,
   IScopedLogger,
@@ -71,26 +72,31 @@ function source(
   return { provider, created, updated, deleted }
 }
 
-const cal = (id: string, writable: boolean): CalendarInfo => ({
+const ALL: readonly CalendarWriteOp[] = ['create', 'update', 'delete']
+const cal = (id: string, writes: readonly CalendarWriteOp[]): CalendarInfo => ({
   id,
   name: id,
   source: 'imported',
   enabled: true,
-  writable,
+  writes: [...writes],
 })
 
-function writerOf(entries: Readonly<Record<string, ICalendarSourceProvider>>, timeoutMs = 200) {
+function writerOf(
+  entries: Readonly<Record<string, ICalendarSourceProvider>>,
+  timeoutMs = 200,
+  log: IScopedLogger = logger(),
+) {
   return createCalendarsWriter({
     sources: () => Object.entries(entries).map(([id, provider]) => ({ id, provider })),
-    logger: logger(),
+    logger: log,
     timeoutMs,
   })
 }
 
 describe('calendars write routing', () => {
   it('routes create / update / delete to the owning source with the stamp stripped', async () => {
-    const a = source([cal('c1', true)])
-    const b = source([cal('c2', true)])
+    const a = source([cal('c1', ALL)])
+    const b = source([cal('c2', ALL)])
     const w = writerOf({ alpha: a.provider, beta: b.provider })
     expect(await w.createEvent({ calendarId: 'beta:c2', event: DRAFT })).toEqual(OK)
     expect(
@@ -108,7 +114,7 @@ describe('calendars write routing', () => {
   })
 
   it('stamps the ids of the event a source answers with', async () => {
-    const s = source([cal('c1', true)], {
+    const s = source([cal('c1', ALL)], {
       createEvent: async () => ({
         ok: true,
         event: {
@@ -132,8 +138,8 @@ describe('calendars write routing', () => {
 })
 
 describe('calendars write refusals are typed answers', () => {
-  it('read-only: a calendar the source lists writable:false is refused and the source is not called', async () => {
-    const s = source([cal('waste', false)])
+  it('read-only: a calendar the source lists writes: [] is refused and the source is not called', async () => {
+    const s = source([cal('waste', [])])
     const r = await writerOf({ alpha: s.provider }).createEvent({
       calendarId: 'alpha:waste',
       event: DRAFT,
@@ -149,7 +155,7 @@ describe('calendars write refusals are typed answers', () => {
   })
 
   it('not-found: an unknown source, an unknown calendar, an unstamped id', async () => {
-    const s = source([cal('c1', true)])
+    const s = source([cal('c1', ALL)])
     const w = writerOf({ alpha: s.provider })
     for (const calendarId of ['nobody:c1', 'alpha:missing', 'c1']) {
       expect(await w.createEvent({ calendarId, event: DRAFT })).toMatchObject({
@@ -160,8 +166,8 @@ describe('calendars write refusals are typed answers', () => {
     expect(s.created).toHaveLength(0)
   })
 
-  it('unsupported: a writable calendar whose source implements no such method', async () => {
-    const s = source([cal('c1', true)], { updateEvent: undefined })
+  it('unsupported: a calendar that lists the op but whose source implements no such method', async () => {
+    const s = source([cal('c1', ALL)], { updateEvent: undefined })
     const r = await writerOf({ alpha: s.provider }).updateEvent({
       calendarId: 'alpha:c1',
       eventId: 'alpha:e',
@@ -171,7 +177,7 @@ describe('calendars write refusals are typed answers', () => {
   })
 
   it('invalid: reversed or empty time range is refused before any source is called', async () => {
-    const s = source([cal('c1', true)])
+    const s = source([cal('c1', ALL)])
     const r = await writerOf({ alpha: s.provider }).createEvent({
       calendarId: 'alpha:c1',
       event: { ...DRAFT, startMs: 5_000, endMs: 5_000 },
@@ -181,7 +187,7 @@ describe('calendars write refusals are typed answers', () => {
   })
 
   it('source-failed: a throwing source becomes a refusal carrying its message', async () => {
-    const s = source([cal('c1', true)], {
+    const s = source([cal('c1', ALL)], {
       createEvent: async () => {
         throw new Error('HA said no')
       },
@@ -198,7 +204,7 @@ describe('calendars write refusals are typed answers', () => {
   })
 
   it('source-unavailable: a source that never answers is cut at the timeout', async () => {
-    const s = source([cal('c1', true)], {
+    const s = source([cal('c1', ALL)], {
       listCalendars: () => new Promise(() => undefined),
     })
     const r = await writerOf({ alpha: s.provider }, 20).createEvent({
@@ -209,7 +215,7 @@ describe('calendars write refusals are typed answers', () => {
   })
 
   it('passes a source-declared refusal through untouched', async () => {
-    const s = source([cal('c1', true)], {
+    const s = source([cal('c1', ALL)], {
       updateEvent: async () => ({
         ok: false,
         reason: 'unsupported',
@@ -225,6 +231,68 @@ describe('calendars write refusals are typed answers', () => {
       ok: false,
       reason: 'unsupported',
       detail: 'no update service',
+    })
+  })
+})
+
+describe('calendars write: op declarations, stamps, logging', () => {
+  it('unsupported: a calendar whose writes lack the op is refused before the source is called', async () => {
+    const s = source([cal('c1', ['create'])])
+    const w = writerOf({ alpha: s.provider })
+    expect(
+      await w.updateEvent({ calendarId: 'alpha:c1', eventId: 'alpha:e', event: DRAFT }),
+    ).toMatchObject({ ok: false, reason: 'unsupported' })
+    expect(await w.deleteEvent({ calendarId: 'alpha:c1', eventId: 'alpha:e' })).toMatchObject({
+      ok: false,
+      reason: 'unsupported',
+    })
+    expect(s.updated).toHaveLength(0)
+    expect(s.deleted).toHaveLength(0)
+    expect(await w.createEvent({ calendarId: 'alpha:c1', event: DRAFT })).toEqual(OK)
+  })
+
+  it('not-found: an event id without this source stamp is never passed through', async () => {
+    const s = source([cal('c1', ALL)])
+    const w = writerOf({ alpha: s.provider })
+    expect(
+      await w.updateEvent({ calendarId: 'alpha:c1', eventId: 'beta:e', event: DRAFT }),
+    ).toMatchObject({ ok: false, reason: 'not-found' })
+    expect(await w.deleteEvent({ calendarId: 'alpha:c1', eventId: 'e' })).toMatchObject({
+      ok: false,
+      reason: 'not-found',
+    })
+    expect(s.updated).toHaveLength(0)
+    expect(s.deleted).toHaveLength(0)
+  })
+
+  it('a source id that prefixes another (a, a:b) resolves to the longest owner', async () => {
+    const a = source([cal('b:c1', ALL)])
+    const ab = source([cal('c1', ALL)])
+    const w = writerOf({ a: a.provider, 'a:b': ab.provider })
+    expect(await w.createEvent({ calendarId: 'a:b:c1', event: DRAFT })).toEqual(OK)
+    expect(ab.created).toEqual([{ calendarId: 'c1', event: DRAFT }])
+    expect(a.created).toHaveLength(0)
+  })
+
+  it('logs one info line per typed refusal, with op, calendarId and reason', async () => {
+    const log = logger()
+    const s = source([cal('waste', [])])
+    const w = writerOf({ alpha: s.provider }, 200, log)
+    await w.deleteEvent({ calendarId: 'alpha:waste', eventId: 'alpha:x' })
+    await w.createEvent({ calendarId: 'alpha:missing', event: DRAFT })
+    expect(log.info).toHaveBeenCalledWith('calendar write refused', {
+      meta: expect.objectContaining({
+        op: 'delete',
+        calendarId: 'alpha:waste',
+        reason: 'read-only',
+      }),
+    })
+    expect(log.info).toHaveBeenCalledWith('calendar write refused', {
+      meta: expect.objectContaining({
+        op: 'create',
+        calendarId: 'alpha:missing',
+        reason: 'not-found',
+      }),
     })
   })
 })

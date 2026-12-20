@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue lists deviceTiles.listPresets and the new readValues sources (node metrics, pipeline).
+### Changed
+
+- The API catalogue snapshot follows the calendar write path (calendarsEdit, calendar sources declare their writes)
 
 ## [0.1.63] - 2026-12-19
 

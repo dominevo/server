@@ -64,7 +64,7 @@ export function createWasteCalendarSource(deps: WasteCalendarSourceDeps): ICalen
             source: 'addon',
             enabled: true,
             // A collection schedule is read from its provider; the hub never edits it.
-            writable: false,
+            writes: [],
           }),
         )
     },

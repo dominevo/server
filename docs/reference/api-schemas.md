@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1520 shared schemas.**
+**1521 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -1048,7 +1048,7 @@ Array of `BucketGrantSchema`
 - `name`: `string`
 - `source`: `CalendarSourceKindSchema`
 - `enabled`: `boolean`
-- `writable`: `boolean`
+- `writes`: `CalendarWriteOpSchema[]`
 - `instanceId?`: `string`
 - `providerAddonId?`: `string`
 - `defaultColor`: `string`
@@ -1091,7 +1091,7 @@ Array of `BucketGrantSchema`
 - `name`: `string`
 - `source`: `CalendarSourceKindSchema`
 - `enabled`: `boolean`
-- `writable`: `boolean`
+- `writes`: `CalendarWriteOpSchema[]`
 - `instanceId?`: `string`
 
 ### `CalendarListEventsInputSchema`
@@ -1124,6 +1124,10 @@ Enum: `"ha" \| "addon" \| "imported"`
 - `calendarId`: `string`
 - `eventId`: `string`
 - `event`: `CalendarEventDraftSchema`
+
+### `CalendarWriteOpSchema`
+
+Enum: `"create" \| "update" \| "delete"`
 
 ### `CalendarWriteRefusalReasonSchema`
 

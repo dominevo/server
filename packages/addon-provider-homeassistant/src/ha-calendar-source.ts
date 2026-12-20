@@ -233,7 +233,7 @@ export function createHaCalendarSource(deps: HaCalendarSourceDeps): ICalendarSou
     /**
      * `calendar.create_event`. Home Assistant exposes no update or delete SERVICE (only its
      * websocket UI commands), so this source implements neither: the aggregator answers
-     * `unsupported` for them, and `writable` here means "can create".
+     * `unsupported` for them, and `writes` here lists only `create`.
      */
     createEvent: async (input: CalendarCreateEventInput): Promise<CalendarWriteResult> => {
       for (const { brokerId, manager } of deps.brokers.listManagers()) {
@@ -278,7 +278,7 @@ export function createHaCalendarSource(deps: HaCalendarSourceDeps): ICalendarSou
             name: calendarName(state),
             source: 'ha',
             enabled: state.state !== 'unavailable',
-            writable: canCreateEvents(state),
+            writes: canCreateEvents(state) ? ['create'] : [],
           })
         }
       }

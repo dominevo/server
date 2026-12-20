@@ -36,7 +36,7 @@ const ENTRY: CalendarEntry = {
   name: 'Family',
   source: 'ha',
   enabled: true,
-  writable: true,
+  writes: ['create', 'update', 'delete'],
   defaultColor: '#112233',
   color: '#112233',
   visible: true,

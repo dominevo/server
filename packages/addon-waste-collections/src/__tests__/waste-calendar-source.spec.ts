@@ -67,11 +67,11 @@ describe('createWasteCalendarSource', () => {
     })
     const list = await provider.listCalendars()
     expect(list).toEqual([
-      { id: 'a', instanceId: 'a', name: 'Home', source: 'addon', enabled: true, writable: false },
+      { id: 'a', instanceId: 'a', name: 'Home', source: 'addon', enabled: true, writes: [] },
     ])
   })
 
-  it('is read-only: writable false and no write methods (planning#1393)', () => {
+  it('is read-only: writes empty and no write methods (planning#1393)', () => {
     const provider = createWasteCalendarSource({
       logger,
       listConfigured: () => sources,

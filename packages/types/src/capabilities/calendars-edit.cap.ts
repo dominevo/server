@@ -20,7 +20,7 @@ export const CALENDARS_EDIT_FEATURE = 'calendars.edit'
  *
  * Ids are the aggregator's (`<providerAddonId>:<localId>`, as `calendars-read` lists them). Each
  * call is routed to the calendar's OWNING `calendar-source` provider; the hub keeps no copy. An
- * expected refusal (the calendar is `writable: false`, the source cannot update, an unknown
+ * expected refusal (the calendar lists no writes, the source cannot update, an unknown
  * calendar) is an ANSWER with a typed `reason`, never a thrown error.
  */
 export const calendarsEditCapability = {
@@ -41,7 +41,7 @@ export const calendarsEditCapability = {
     },
   ],
   methods: {
-    /** Add an event to a writable calendar. */
+    /** Add an event to a calendar whose `writes` lists `create`. */
     createEvent: method(CalendarCreateEventInputSchema, CalendarWriteResultSchema, {
       kind: 'mutation',
     }),

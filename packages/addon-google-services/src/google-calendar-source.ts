@@ -149,7 +149,7 @@ export function createGoogleCalendarSource(
               source: 'addon',
               enabled: true,
               // The connection requests `calendar.readonly` only (GOOGLE_CALENDAR_SCOPE): no write is possible.
-              writable: false,
+              writes: [],
             })
           }
         } catch (err) {

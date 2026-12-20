@@ -14,15 +14,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Widget designs are now a tree of primitives (design version 2); node and pipeline metrics, a running-activity block on tiles and hub-served presets back the new widget engine
 - A widget design may leave a device or camera source unbound, a tile's running activity always carries its end time, and an unknown colour role in a design no longer loses the design
 - The Node metric and Pipeline metric widget presets show the value alone, without a sparkline, until the hub keeps metric history
+### Changed
+
+- Calendar sources declare per calendar which event writes it takes (writes: create, update, delete; empty is read-only), and a new calendars-edit capability (feature calendars.edit, off for every role by default) creates, updates and deletes events, routed to the owning source with a typed refusal.
 
 ## [0.1.121] - 2026-12-20
 
 ### Changed
 
 - Device search results now carry the device role, and every icon of the catalog has an English and an Italian display name
-### Changed
-
-- Calendar sources declare per calendar whether it is writable, and a new calendars-edit capability (feature calendars.edit, off for every role by default) creates, updates and deletes events, routed to the owning source with a typed refusal.
 
 ## [0.1.120] - 2026-12-19
 

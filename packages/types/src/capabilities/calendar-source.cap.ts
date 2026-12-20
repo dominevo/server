@@ -20,6 +20,10 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 export const CalendarSourceKindSchema = z.enum(['ha', 'addon', 'imported'])
 export type CalendarSourceKind = z.infer<typeof CalendarSourceKindSchema>
 
+/** One write operation on a calendar's events. */
+export const CalendarWriteOpSchema = z.enum(['create', 'update', 'delete'])
+export type CalendarWriteOp = z.infer<typeof CalendarWriteOpSchema>
+
 export const CalendarInfoSchema = z.object({
   /** Provider-local id (e.g. HA `calendar.family`). The aggregator prefixes. */
   id: z.string().min(1),
@@ -27,12 +31,13 @@ export const CalendarInfoSchema = z.object({
   source: CalendarSourceKindSchema,
   enabled: z.boolean(),
   /**
-   * Whether the SOURCE accepts event writes (`createEvent` / `updateEvent` / `deleteEvent`) for
-   * this calendar. Declared by the source per calendar: a waste-collection schedule is `false`,
-   * an imported table `true`, a Home Assistant calendar only when the entity can create events.
-   * The aggregator refuses a write to a `false` calendar with the typed reason `read-only`.
+   * The write operations the SOURCE supports on this calendar, declared per calendar. Empty means
+   * read-only (a waste-collection schedule, a Google calendar under the read-only scope). A
+   * non-empty list names exactly the ops the source implements for it: Home Assistant lists
+   * `create` only, an imported table all three. The aggregator refuses `read-only` on an empty
+   * list and `unsupported` for an op missing from it, before it calls the source.
    */
-  writable: z.boolean(),
+  writes: z.array(CalendarWriteOpSchema),
   /**
    * The `integration-instances` record that owns this calendar (the record the switch writes).
    * Every source stamps it from the record it read the calendar from, so a consumer joins on
@@ -87,9 +92,9 @@ export type CalendarEventDraft = z.infer<typeof CalendarEventDraftSchema>
 
 /**
  * Why a write was refused. A refusal is an ANSWER, never a thrown error:
- * - `read-only`: the calendar is not writable (`CalendarInfo.writable` is false).
+ * - `read-only`: the calendar declares no writes (`CalendarInfo.writes` is empty).
  * - `not-found`: no such calendar, or no such event in it.
- * - `unsupported`: the source cannot do THIS operation (e.g. Home Assistant has no update service).
+ * - `unsupported`: the calendar's `writes` lacks THIS operation (e.g. Home Assistant has no update service).
  * - `invalid`: the event cannot be stored as given (reversed times, a span the store cannot hold).
  * - `source-unavailable`: the owning source did not answer in time or is not running.
  * - `source-failed`: the source answered with an error; `detail` carries its message.
@@ -158,8 +163,8 @@ export const calendarSourceCapability = {
       auth: 'admin',
     }),
     /**
-     * Add an event to one of this source's `writable` calendars. Optional: a source that never
-     * writes (waste collections) implements none of the three and lists `writable: false`.
+     * Add an event to a calendar that lists `create` in its `writes`. Optional: a source that never
+     * writes (waste collections) implements none of the three and lists `writes: []`.
      * Answers a typed refusal, never throws for an expected one.
      */
     createEvent: optionalMethod(CalendarCreateEventInputSchema, CalendarWriteResultSchema, {
