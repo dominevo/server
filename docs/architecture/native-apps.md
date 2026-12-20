@@ -357,8 +357,8 @@ runs that source. There is no second copy. Why each step exists:
 ## How to test
 
 - **The bundle against a fake host (no viewer needed).** Build into a temp directory with
-  `buildRnPlugin`, evaluate with `new Function('require', 'module', 'exports', source)`, hand it a
-  `require` that provides only the ids in `RN_PLUGIN_HOST_MODULES` and throws the viewer's
+  `buildRnPlugin`, wrap the bundle in a CommonJS factory file and load it (no dynamic eval in the
+  repo, `check-no-dynamic-eval`), hand the factory a `require` that provides only the ids in `RN_PLUGIN_HOST_MODULES` and throws the viewer's
   error for anything else, and assert: the ids it asked for, `typeof exports.default === 'function'`,
   `exports.hostApi <= HOST_API`. A render of the root against a fake React and a fake kit shows the
   sections and settings it passes to `AppSections`. The example does exactly this

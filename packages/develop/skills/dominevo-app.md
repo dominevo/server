@@ -124,8 +124,9 @@ injected `React`, `import()` lowered, `let`/`const` lowered, host ids left as
 `require`. Native and web are the same bytes.
 
 **Test against a fake host, no viewer needed.** Build into a temp directory with
-`buildRnPlugin`, evaluate `new Function('require', 'module', 'exports', source)`
-with a `require` that answers only `RN_PLUGIN_HOST_MODULES` and throws the
+`buildRnPlugin`, wrap the bundle in a CommonJS factory file
+(`module.exports = function (require, module, exports) { … }`), load it with
+`createRequire` and call it with a `require` that answers only `RN_PLUGIN_HOST_MODULES` and throws the
 viewer's `module <id> is not provided by this app` for anything else; assert the
 ids it asked for, `typeof exports.default === 'function'` and
 `exports.hostApi <= HOST_API`. Withhold a lazy module to see the message a binary
