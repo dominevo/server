@@ -1,14 +1,16 @@
-import type { Track } from '@dominevo/types'
+import type { DiscardLabel, Track } from '@dominevo/types'
 import {
   Button,
   DataTable,
+  ErrorBox,
   formatLocaleDateTime,
   formatLocaleFixed,
   formatNumeric,
+  Switch,
   useDeviceProxy,
   useSystem,
 } from '@dominevo/ui-library'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Activity,
   AlertCircle,
@@ -20,7 +22,14 @@ import {
 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
+import { DiscardBadge, DiscardLabelActions, DiscardScoreLine } from './DiscardedTrackParts'
 import { TrackNotifications } from './TrackNotifications'
+import {
+  discardedQuery,
+  HISTORICAL_LIMIT,
+  type HistoricalRowModel,
+  mergeHistoricalRows,
+} from './track-rows'
 
 /**
  * TracksTab — replaces the legacy TrackTrailTab. Reads from the
@@ -34,6 +43,10 @@ import { TrackNotifications } from './TrackNotifications'
 
 interface TracksTabProps {
   readonly deviceId: number
+  /** The caller holds the labelling permission: discarded tracks then offer "It was real" / "Correct discard". */
+  readonly canLabel?: boolean
+  /** Start with the unconfirmed tracks shown. */
+  readonly initialShowUnconfirmed?: boolean
 }
 
 // ---------------------------------------------------------------------------
@@ -143,18 +156,69 @@ function PositionCell({ children }: { readonly children: ReactNode }) {
   return <span className="font-mono text-caption text-foreground-subtle">{children}</span>
 }
 
-function HistoricalTrackRow({
-  track,
+function useLabelDiscard(deviceId: number, trackId: string) {
+  const system = useSystem()
+  const dev = useDeviceProxy(system.trpcClient, deviceId)
+  const queryClient = useQueryClient()
+  return useMutation({
+    // save-discard: one-shot verdict on one record (the retrain label), not a settings edit
+    mutationFn: async (label: DiscardLabel | null) => {
+      const analytics = dev?.pipelineAnalytics
+      if (analytics === undefined) throw new Error('the pipeline-analytics proxy is not ready')
+      return analytics.labelDiscardedTrack({ trackId, label })
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({
+        queryKey: ['device', deviceId, 'pipelineAnalytics.listDiscardedTracks'],
+      }),
+  })
+}
+
+function DiscardedTrackDetail({
+  model,
   deviceId,
+  canLabel,
 }: {
-  readonly track: Track
+  readonly model: Extract<HistoricalRowModel, { kind: 'discarded' }>
   readonly deviceId: number
+  readonly canLabel: boolean
+}) {
+  const { t } = useTranslation()
+  const { discard } = model.track
+  const label = useLabelDiscard(deviceId, model.track.trackId)
+  return (
+    <div className="space-y-2">
+      <DiscardScoreLine discard={discard} />
+      <DiscardLabelActions
+        discard={discard}
+        canLabel={canLabel}
+        busy={label.isPending}
+        onLabel={(next) => label.mutate(next)}
+      />
+      {label.isError && (
+        <ErrorBox
+          message={t('device.tracksTab.discarded.labelFailed', 'The label was not saved')}
+        />
+      )}
+    </div>
+  )
+}
+
+function HistoricalTrackRow({
+  model,
+  deviceId,
+  canLabel,
+}: {
+  readonly model: HistoricalRowModel
+  readonly deviceId: number
+  readonly canLabel: boolean
 }) {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
+  const track = model.track
 
   return (
-    <div>
+    <div className={model.kind === 'discarded' ? 'opacity-80' : undefined}>
       <Button
         variant="unstyled"
         onClick={() => setExpanded((v) => !v)}
@@ -172,7 +236,8 @@ function HistoricalTrackRow({
         >
           {track.className}
         </span>
-        <div className="flex-1 min-w-0 flex items-center gap-3 text-caption text-foreground-subtle">
+        <div className="flex-1 min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-foreground-subtle">
+          {model.kind === 'discarded' && <DiscardBadge discard={model.track.discard} />}
           <span>{formatTimestamp(track.firstSeen)}</span>
           <span className="opacity-50">—</span>
           <span>{formatTimestamp(track.lastSeen)}</span>
@@ -185,6 +250,9 @@ function HistoricalTrackRow({
 
       {expanded && (
         <div className="space-y-3 px-4 pb-3 pl-11">
+          {model.kind === 'discarded' && (
+            <DiscardedTrackDetail model={model} deviceId={deviceId} canLabel={canLabel} />
+          )}
           <TrackNotifications
             deviceId={deviceId}
             trackId={track.trackId}
@@ -247,8 +315,13 @@ function HistoricalTrackRow({
 // TracksTab
 // ---------------------------------------------------------------------------
 
-export function TracksTab({ deviceId }: TracksTabProps) {
+export function TracksTab({
+  deviceId,
+  canLabel = false,
+  initialShowUnconfirmed = false,
+}: TracksTabProps) {
   const { t } = useTranslation()
+  const [showUnconfirmed, setShowUnconfirmed] = useState(initialShowUnconfirmed)
   // pipeline-analytics is device-scoped — go through the proxy so the
   // call routes through the wrapper chain with deviceId injected.
   const system = useSystem()
@@ -263,15 +336,26 @@ export function TracksTab({ deviceId }: TracksTabProps) {
 
   const { data: historicalTracks, isError: historicalErr } = useQuery({
     queryKey: ['device', deviceId, 'pipelineAnalytics.listTracks', 20],
-    queryFn: () => dev?.pipelineAnalytics?.listTracks({ limit: 20 }) ?? [],
+    queryFn: () => dev?.pipelineAnalytics?.listTracks({ limit: HISTORICAL_LIMIT }) ?? [],
     enabled: !!dev && !!deviceId,
     retry: false,
   })
 
+  // Filter off still lists the discards that notified; on lists every kept one.
+  const { data: discardedTracks, isError: discardedErr } = useQuery({
+    queryKey: ['device', deviceId, 'pipelineAnalytics.listDiscardedTracks', showUnconfirmed],
+    queryFn: () =>
+      dev?.pipelineAnalytics?.listDiscardedTracks(discardedQuery(showUnconfirmed)) ?? [],
+    enabled: !!dev && !!deviceId,
+    retry: false,
+  })
+
+  const rows = mergeHistoricalRows(historicalTracks ?? [], discardedTracks ?? [])
+
   return (
     <div className="space-y-4">
       {/* Hint — tuning knobs moved to device settings aggregator */}
-      <div className="rounded border border-border/60 bg-surface-muted px-3 py-2 text-caption text-foreground-subtle">
+      <div className="rounded border border-border/60 bg-surface-hover px-3 py-2 text-caption text-foreground-subtle">
         <Trans
           i18nKey="device.tracksTab.trackingHint"
           components={{
@@ -325,19 +409,36 @@ export function TracksTab({ deviceId }: TracksTabProps) {
 
       {/* Historical tracks */}
       <div className="rounded-lg border border-border bg-surface overflow-hidden">
-        <div className="border-b border-border px-4 py-2.5 flex items-center justify-between">
+        <div className="border-b border-border px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Clock className="h-3.5 w-3.5 text-foreground-subtle" />
             <h2 className="text-xs font-semibold text-foreground uppercase tracking-wider">
               {t('device.tracksTab.historicalTracks', 'Historical tracks')}
             </h2>
           </div>
-          {!historicalErr && historicalTracks && historicalTracks.length > 0 && (
-            <span className="text-caption text-foreground-subtle">
-              {t('device.tracksTab.trackCount', { count: historicalTracks.length })}
-            </span>
-          )}
+          <div className="flex items-center gap-3">
+            <Switch
+              checked={showUnconfirmed}
+              onCheckedChange={setShowUnconfirmed}
+              label={t('device.tracksTab.discarded.toggle', 'Show unconfirmed')}
+            />
+            {!historicalErr && rows.length > 0 && (
+              <span className="text-caption text-foreground-subtle">
+                {t('device.tracksTab.trackCount', { count: rows.length })}
+              </span>
+            )}
+          </div>
         </div>
+        {discardedErr && (
+          <div className="border-b border-border px-4 py-2">
+            <ErrorBox
+              message={t(
+                'device.tracksTab.discarded.failed',
+                'Unconfirmed tracks could not be read',
+              )}
+            />
+          </div>
+        )}
         {historicalErr ? (
           <BackendPendingState
             label={t(
@@ -345,7 +446,7 @@ export function TracksTab({ deviceId }: TracksTabProps) {
               'pipelineAnalytics.listTracks',
             )}
           />
-        ) : !historicalTracks || historicalTracks.length === 0 ? (
+        ) : rows.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-foreground-subtle">
             <MapPin className="h-8 w-8 mb-3 opacity-30" />
             <p className="text-sm">
@@ -360,8 +461,13 @@ export function TracksTab({ deviceId }: TracksTabProps) {
           </div>
         ) : (
           <div className="divide-y divide-border">
-            {historicalTracks.map((t) => (
-              <HistoricalTrackRow key={t.trackId} track={t} deviceId={deviceId} />
+            {rows.map((row) => (
+              <HistoricalTrackRow
+                key={`${row.kind}:${row.track.trackId}`}
+                model={row}
+                deviceId={deviceId}
+                canLabel={canLabel}
+              />
             ))}
           </div>
         )}

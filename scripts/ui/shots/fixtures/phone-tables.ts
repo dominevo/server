@@ -32,6 +32,33 @@ function track(trackId: string, className: string, offsetMs: number) {
   }
 }
 
+function discarded(
+  trackId: string,
+  className: string,
+  offsetMs: number,
+  discard: Record<string, unknown>,
+) {
+  return {
+    ...track(trackId, className, offsetMs),
+    discard: {
+      reason: 'scored-below-threshold',
+      bestScore: 0.31,
+      appliedMinConfidence: 0.45,
+      decidedAt: NOW - offsetMs,
+      notified: false,
+      collapsedCount: 1,
+      cell: '3:4',
+      ...discard,
+    },
+  }
+}
+
+const DISCARDED = [
+  discarded('d-3001', 'person', 300_000, { notified: true, label: 'was-real', labelledAt: NOW }),
+  discarded('d-3002', 'animal', 900_000, { collapsedCount: 4 }),
+  discarded('d-3003', 'person', 1_500_000, { reason: 'no-detection', bestScore: undefined }),
+]
+
 const TAPE_STATUS = {
   cameras: [
     {
@@ -132,6 +159,9 @@ export default defineFixtures({
       { deviceId: 103, phase: 'active', actualFps: 9.6, queueDepth: 1, avgInferenceTimeMs: 31 },
     ],
     'pipelineAnalytics.getActiveTracks': [],
+    // The filter off still lists the discards that notified; on lists every kept one.
+    'pipelineAnalytics.listDiscardedTracks': (input: { notifiedOnly?: boolean }) =>
+      input.notifiedOnly === true ? DISCARDED.filter((d) => d.discard.notified) : DISCARDED,
     'pipelineAnalytics.listTracks': [
       track('t-1001', 'person', 120_000),
       track('t-1002', 'vehicle', 600_000),

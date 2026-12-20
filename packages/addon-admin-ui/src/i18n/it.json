@@ -5379,6 +5379,28 @@
         "imageAlt": "Immagine della notifica",
         "notHeld": "Lo storico delle notifiche non e' piu' conservato per questa traccia",
         "incomplete": "Questo elenco potrebbe essere incompleto: lo storico piu' vecchio non e' stato letto"
+      },
+      "discarded": {
+        "toggle": "Mostra non confermate",
+        "badge": "Non confermata · {{reason}}",
+        "collapsed": "×{{count}}",
+        "reason": {
+          "scored-below-threshold": "punteggio sotto la soglia",
+          "below-detector-floor": "sotto la soglia del detector",
+          "no-detection": "nessun rilevamento",
+          "incompatible-class": "classe diversa",
+          "no-crop": "nessuna immagine da valutare"
+        },
+        "score": "Miglior punteggio {{score}} su una soglia di {{bar}}",
+        "scoreUnmeasured": "Nessun punteggio misurato",
+        "failed": "Impossibile leggere le tracce non confermate",
+        "labelTitle": "Il filtro ha deciso bene?",
+        "wasReal": "Era vero",
+        "correctDiscard": "Scarto corretto",
+        "clearLabel": "Rimuovi etichetta",
+        "labelledWasReal": "Etichetta: era vero",
+        "labelledCorrect": "Etichetta: scarto corretto",
+        "labelFailed": "Etichetta non salvata"
       }
     },
     "floatingPanels": {

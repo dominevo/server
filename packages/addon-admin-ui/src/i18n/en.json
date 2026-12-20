@@ -5304,6 +5304,28 @@
         "imageAlt": "Notification image",
         "notHeld": "Notification history is no longer held for this track",
         "incomplete": "This list may be incomplete: older history was not read"
+      },
+      "discarded": {
+        "toggle": "Show unconfirmed",
+        "badge": "Unconfirmed · {{reason}}",
+        "collapsed": "×{{count}}",
+        "reason": {
+          "scored-below-threshold": "scored below the bar",
+          "below-detector-floor": "below the detector floor",
+          "no-detection": "nothing detected",
+          "incompatible-class": "a different class",
+          "no-crop": "no picture to judge"
+        },
+        "score": "Best score {{score}} against a bar of {{bar}}",
+        "scoreUnmeasured": "No score was measured",
+        "failed": "Unconfirmed tracks could not be read",
+        "labelTitle": "Was the gate right?",
+        "wasReal": "It was real",
+        "correctDiscard": "Correct discard",
+        "clearLabel": "Clear label",
+        "labelledWasReal": "Labelled: it was real",
+        "labelledCorrect": "Labelled: correct discard",
+        "labelFailed": "The label was not saved"
       }
     },
     "floatingPanels": {

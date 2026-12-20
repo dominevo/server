@@ -4,6 +4,11 @@
  * comes from the `phone-tables` fixture area.
  */
 
+import {
+  DiscardBadge,
+  DiscardLabelActions,
+  DiscardScoreLine,
+} from '@admin/components/device/tabs/DiscardedTrackParts'
 import { TracksTab } from '@admin/components/device/tabs/TracksTab'
 import { NodeLiveTab } from '@admin/components/pipeline/tabs/NodeLiveTab'
 import i18n from '@admin/i18n'
@@ -93,6 +98,32 @@ function PagedList(): ReactElement {
   )
 }
 
+const UNCONFIRMED = {
+  reason: 'scored-below-threshold',
+  bestScore: 0.31,
+  appliedMinConfidence: 0.45,
+  decidedAt: 1,
+  notified: false,
+  collapsedCount: 4,
+  cell: '3:4',
+} as const
+
+/** The parts of an expanded discarded track, drawn open (the real row opens on a click). */
+function DiscardedDetailPreview(): ReactElement {
+  return (
+    <div className="space-y-2 rounded-lg border border-border bg-surface p-4">
+      <DiscardBadge discard={UNCONFIRMED} />
+      <DiscardScoreLine discard={UNCONFIRMED} />
+      <DiscardLabelActions
+        discard={{ ...UNCONFIRMED, label: 'was-real', labelledAt: 2 }}
+        canLabel
+        busy={false}
+        onLabel={() => undefined}
+      />
+    </div>
+  )
+}
+
 export function PhoneTablesPreview(): ReactElement {
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
@@ -107,8 +138,10 @@ export function PhoneTablesPreview(): ReactElement {
               <ThemeProvider>
                 <ConfirmDialogProvider>
                   <main className={`${theme} min-h-screen space-y-6 bg-background p-2 sm:p-4`}>
+                    <DiscardedDetailPreview />
+                    <TracksTab deviceId={101} canLabel initialShowUnconfirmed />
                     <NodeLiveTab nodeId="hub" refreshToken={0} />
-                    <TracksTab deviceId={101} />
+                    <TracksTab deviceId={101} canLabel />
                     <EventsDebugTapes />
                     <TrainingParts />
                     <PagedList />

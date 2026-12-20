@@ -4,6 +4,7 @@ import { Bell, Footprints } from 'lucide-react'
 import { CameraEventsTab } from '../../cameras/tabs/CameraEventsTab'
 import { TracksTab } from './TracksTab'
 import { Button } from '@dominevo/ui-library'
+import { useAuth } from '../../../contexts/auth-context'
 
 interface EventsAndTrailsTabProps {
   /** Numeric device handle — passed verbatim to every downstream tab. */
@@ -20,6 +21,7 @@ type ViewId = (typeof VIEWS)[number]['id']
 export function EventsAndTrailsTab({ deviceId }: EventsAndTrailsTabProps) {
   const { t } = useTranslation()
   const [activeView, setActiveView] = useState<ViewId>('events')
+  const { user } = useAuth()
   const deviceIdReady = Number.isFinite(deviceId)
 
   return (
@@ -54,7 +56,9 @@ export function EventsAndTrailsTab({ deviceId }: EventsAndTrailsTabProps) {
           </div>
         )}
         {deviceIdReady && activeView === 'events' && <CameraEventsTab deviceId={deviceId} />}
-        {deviceIdReady && activeView === 'tracks' && <TracksTab deviceId={deviceId} />}
+        {deviceIdReady && activeView === 'tracks' && (
+          <TracksTab deviceId={deviceId} canLabel={user?.isAdmin === true} />
+        )}
       </div>
     </div>
   )
