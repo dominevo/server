@@ -1,7 +1,7 @@
 /**
  * `WidgetDesign` v2 (planning#1399): a widget is DATA — sources it reads and one TREE of primitives
- * per size class. There are no templates: v1's closed templates were converted once, by the hub
- * (`widget-design-v1.ts`), into the preset trees of `widget-presets.ts`. Every size, space and
+ * per size class. There are no templates: the starting points are the preset trees of
+ * `widget-presets.ts`. Every size, space and
  * colour is a token or a catalog key; the hub sends no code. A user's list is stored as the
  * `viewer.widgets` account preference namespace (D894), the hub keeps that value opaque, and this
  * schema is the contract the viewer and the dashboard validate against. The shape is the one the

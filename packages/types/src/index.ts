@@ -777,12 +777,6 @@ export {
   type WidgetPresetEntry,
 } from './schemas/widget-presets.js'
 export {
-  convertWidgetDesignList,
-  convertWidgetDesignV1,
-  type WidgetConversion,
-  type WidgetListConversion,
-} from './schemas/widget-design-v1.js'
-export {
   type ApiCallable,
   ApiCallableSchema,
   type ApiCatalogEntry,
