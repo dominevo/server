@@ -131,8 +131,16 @@ export function createLiveHlsSessions(deps: LiveHlsSessionsDeps): LiveHlsSession
     return new JpegLiveRefusedError(deviceId, 'capacity', detail)
   }
 
+  let disposed = false
+
+  const refuseShuttingDown = (deviceId: number): JpegLiveRefusedError => {
+    deps.logger.warn('live hls: refused — shutting down', { tags: { deviceId } })
+    return new JpegLiveRefusedError(deviceId, 'source-unavailable', 'live hls is shutting down')
+  }
+
   return {
     async open({ deviceId, owner, request }) {
+      if (disposed) throw refuseShuttingDown(deviceId)
       const profile = request.profile ?? LIVE_HLS_DEFAULT_PROFILE
       const live = [...bySid.values()]
       const sameClient = live.filter(
@@ -162,6 +170,11 @@ export function createLiveHlsSessions(deps: LiveHlsSessionsDeps): LiveHlsSession
         lease = await deps.producers.acquire(deviceId, profile)
       } finally {
         reserved.delete(slot)
+      }
+      if (disposed) {
+        // dispose() ran while the producer was starting: nothing owns this lease any more.
+        lease.release()
+        throw refuseShuttingDown(deviceId)
       }
       const session: LiveHlsViewerSession = {
         sid: randomBytes(16).toString('hex'),
@@ -218,6 +231,7 @@ export function createLiveHlsSessions(deps: LiveHlsSessionsDeps): LiveHlsSession
     size: () => bySid.size,
 
     async dispose() {
+      disposed = true
       clearInterval(timer)
       await Promise.all([...bySid.keys()].map((sid) => close(sid, 'shutdown')))
     },

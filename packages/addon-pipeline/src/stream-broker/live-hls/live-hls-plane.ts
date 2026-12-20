@@ -455,6 +455,7 @@ export function createLiveHlsPlanes(deps: LiveHlsPlanesDeps): LiveHlsPlanes {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405, { Allow: 'GET, HEAD', 'Cache-Control': 'no-store' })
       res.end()
+      logExit(path?.deviceId ?? null, '405', { method: req.method ?? '' })
       return
     }
     const live = path === null ? null : deps.sessions.byToken(path.token, path.deviceId)

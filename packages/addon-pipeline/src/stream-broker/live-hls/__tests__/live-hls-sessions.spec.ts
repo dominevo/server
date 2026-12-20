@@ -12,6 +12,8 @@ const RING = { maxSegments: 3, maxBytes: 1 << 20, maxOpenSegmentBytes: 1 << 20 }
 interface RigState {
   clock: number
   failNext: Error | null
+  /** When set, `acquire` waits for it before handing the lease out. */
+  hold: Promise<void> | null
 }
 
 interface Rig {
@@ -24,9 +26,10 @@ interface Rig {
 function rig(limits: { device?: number; owner?: number; node?: number } = {}): Rig {
   const leases: Rig['leases'] = []
   const log = new FakeLogger()
-  const state: RigState = { clock: 1_000_000, failNext: null }
+  const state: RigState = { clock: 1_000_000, failNext: null, hold: null }
   const producers: Pick<LiveHlsProducers, 'acquire'> = {
     acquire: async (deviceId, profile): Promise<LiveHlsLease> => {
+      if (state.hold !== null) await state.hold
       if (state.failNext !== null) throw state.failNext
       const record = { deviceId, profile, released: false }
       leases.push(record)
@@ -149,5 +152,24 @@ describe('live hls sessions', () => {
     await h.sessions.dispose()
     expect(h.leases.every((l) => l.released)).toBe(true)
     expect(h.sessions.size()).toBe(0)
+  })
+
+  it('an open that is still acquiring when dispose runs releases its lease and refuses', async () => {
+    let letGo: () => void = () => undefined
+    h.state.hold = new Promise<void>((resolve) => {
+      letGo = resolve
+    })
+    const pending = h.sessions.open({ deviceId: 7, owner: 'u1', request: request() })
+    const refused = expect(pending).rejects.toMatchObject({ reason: 'source-unavailable' })
+    await h.sessions.dispose()
+    letGo()
+    await refused
+    expect(h.leases).toHaveLength(1)
+    expect(h.leases[0]?.released).toBe(true)
+    expect(h.sessions.size()).toBe(0)
+    expect(h.log.warn).toHaveBeenCalledWith(
+      'live hls: refused — shutting down',
+      expect.objectContaining({ tags: { deviceId: 7 } }),
+    )
   })
 })

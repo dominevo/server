@@ -38,6 +38,18 @@ interface Rig {
 }
 
 let server: Server
+
+/** Sums the bytes a response handed to its socket, so a spec can see backpressure hold them back. */
+function countWritten(res: ServerResponse): () => number {
+  let total = 0
+  const original = res.write.bind(res)
+  vi.spyOn(res, 'write').mockImplementation((...args: Parameters<ServerResponse['write']>) => {
+    const chunk = args[0]
+    total += typeof chunk === 'string' ? Buffer.byteLength(chunk) : chunk.byteLength
+    return original(...args)
+  })
+  return () => total
+}
 let h: Rig
 
 const as = (user: string): Record<string, string> => ({
@@ -223,6 +235,26 @@ describe('live hls session plane', () => {
     expect(h.released).toEqual([7])
     expect((await del()).status).toBe(204)
   })
+
+  it('logs every bodyless answer with the camera tag: 401, 204, and both 405s', async () => {
+    const answered = (outcome: string) =>
+      h.log.debug.mock.calls.some(
+        ([message, extras]) =>
+          message === 'live hls: request answered' &&
+          extras?.tags?.deviceId === 7 &&
+          extras.meta?.['outcome'] === outcome,
+      )
+    await fetch(`${h.base}/session/7/session`, { method: 'POST', body: '{}' })
+    expect(answered('refusal')).toBe(true)
+    await fetch(`${h.base}/session/7/session?sid=nope`, { method: 'DELETE', headers: as('u1') })
+    expect(answered('delete-absent')).toBe(true)
+    await fetch(`${h.base}/session/7/session`, { method: 'PUT', headers: as('u1') })
+    expect(answered('405')).toBe(true)
+    h.log.debug.mockClear()
+    const { mediaBase } = await opened()
+    await fetch(`${mediaBase}/index.m3u8`, { method: 'POST' })
+    expect(answered('405')).toBe(true)
+  })
 })
 
 describe('live hls media plane: the token', () => {
@@ -393,6 +425,10 @@ describe('live hls media plane: write with drain (D447)', () => {
     h.ring.addPart(new Uint8Array(96 * 1024 * 1024), SYNC)
     h.ring.addPart(Uint8Array.from([1]), SYNC)
     const path = new URL(`${mediaBase}/seg-0.m4s`).pathname.replace('/media', '/media')
+    let written: () => number = () => 0
+    server.prependListener('request', (_req, res) => {
+      written = countWritten(res)
+    })
     const socket = net.connect(h.port, '127.0.0.1')
     socket.write(`GET ${path} HTTP/1.1\r\nHost: x\r\n\r\n`)
     socket.pause()
@@ -402,6 +438,9 @@ describe('live hls media plane: write with drain (D447)', () => {
         expect.objectContaining({ tags: { deviceId: 7 } }),
       ),
     )
+    // The drain wait is what stops the writes: without it all 96 MiB would have been handed over.
+    expect(written()).toBeLessThan(24 * 1024 * 1024)
+    expect(written()).toBeGreaterThan(0)
     socket.destroy()
   })
 })
