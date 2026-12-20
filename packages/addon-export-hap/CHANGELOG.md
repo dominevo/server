@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A television is published to Home once at start, with its inputs and speaker, instead of a short-lived empty version first.
+
 ## [0.1.15] - 2026-12-20
 
 ### Changed
 
 - HomeKit televisions now publish their input order and input device types, so the Home app shows the input list; paired TVs rebuild once to pick it up
-- A television is published to Home once at start, with its inputs and speaker, instead of a short-lived empty version first.
 
 ## [0.1.14] - 2026-12-19
 
