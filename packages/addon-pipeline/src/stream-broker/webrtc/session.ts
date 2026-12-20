@@ -18,6 +18,7 @@ import { networkInterfaces } from 'node:os'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 import { join } from 'node:path'
+import { FirstRtpMarks, type FirstVideoRtpPath } from './first-rtp-marks.js'
 import { H265Repacketizer, type H265CodecInfo } from './h265-repacketizer.js'
 import { H264Repacketizer } from './h264-repacketizer.js'
 import { RecordedPliFollowUp, type RecordedFeederProbe } from './recorded-pli-followup.js'
@@ -1290,6 +1291,12 @@ export class AdaptiveSession {
     this.acquireTranscodeEgress = options.acquireTranscodeEgress ?? null
     this.rtpBootstrap = options.rtpBootstrap
     this.createdAt = Date.now()
+    this.firstRtpMarks = new FirstRtpMarks({
+      logger: this.logger,
+      sessionId: this.sessionId,
+      deviceId: this.deviceId,
+      createdAt: this.createdAt,
+    })
   }
 
   /**
@@ -3896,7 +3903,7 @@ export class AdaptiveSession {
   private readonly rembWatch = new RembWatch(REMB_STALE_MS)
   private rtpLogCounter = 0
   /** One-shot guards for the "first video/audio RTP" debug markers. */
-  private firstVideoRtpLogged = false
+  private readonly firstRtpMarks: FirstRtpMarks
   private firstAudioRtpLogged = false
   /**
    * One-shot guard for the audio-silence pre-stream. When the source audio
@@ -3922,23 +3929,21 @@ export class AdaptiveSession {
   private static readonly AUDIO_SILENCE_MAX_PAD_MS = 2_000
 
   /**
-   * Emit the one-shot "first video RTP sent" debug marker. Both egress
-   * paths (`writeVideoNals` synthesis + `sendSourceRtpPacket` repacketizer
-   * forward) funnel here so the marker fires exactly once regardless of
-   * which path the session took. Gated on `debug`.
+   * Emit the one-shot "first video RTP sent" marker and the audio track state
+   * next to it. Both egress paths (`writeVideoNals` synthesis +
+   * `sendSourceRtpPacket` repacketizer forward) funnel here so the marker
+   * fires exactly once regardless of which path the session took. NOT gated
+   * on `debug`: see `FirstRtpMarks`.
    */
-  private logFirstVideoRtp(path: 'writeVideoNals' | 'source-rtp', codec: string): void {
-    if (!this.debug || this.firstVideoRtpLogged) return
-    this.firstVideoRtpLogged = true
-    this.logger.info('first video RTP sent', {
-      meta: {
-        phase: 'session',
-        sessionId: this.sessionId,
-        deviceId: this.deviceId,
-        path,
-        codec,
-        negotiated: this.negotiatedCodec,
-        sinceCreatedMs: Date.now() - this.createdAt,
+  private logFirstVideoRtp(path: FirstVideoRtpPath, codec: string): void {
+    this.firstRtpMarks.onVideoRtp({
+      path,
+      codec,
+      negotiated: this.negotiatedCodec,
+      audio: {
+        negotiated: this.audioSender?.codec !== undefined,
+        senderMime: this.audioSender?.codec?.mimeType ?? null,
+        audioRtpSent: this.firstAudioRtpTs !== null,
       },
     })
   }
@@ -3960,6 +3965,7 @@ export class AdaptiveSession {
     this.firstAudioRtpLogged = true
     const senderCodec = this.audioSender?.codec
     this.logger.info('first audio RTP sent', {
+      tags: { deviceId: this.deviceId },
       meta: {
         phase: 'session',
         sessionId: this.sessionId,
