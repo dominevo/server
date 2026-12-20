@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue lists deviceTiles.listPresets and the new readValues sources (node metrics, pipeline).
+
 ## [0.1.63] - 2026-12-19
 
 ### Changed
