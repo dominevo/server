@@ -1,5 +1,5 @@
 ---
-id: D1186
+id: D1206
 title: The hub serves the MCP tool catalog, and MCP clients are generic
 status: accepted
 date: 2026-12-20
