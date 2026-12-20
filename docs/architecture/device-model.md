@@ -1261,6 +1261,19 @@ In Customize, the off-switch for a stamped feature is `enabled: false` only: the
 
 A pass runs on an identity-link change, when the reconciler is armed, and after any other writer's create or update through the composition API — no timer. A stale `expectedUpdatedAt` re-reads and retries, three attempts per host, then a warn tagged `deviceId`. Because `identity-link.*` events may be dropped, `power-source` also checks the link when it acts: a feature stamped by a link that is not `linked`, is flagged `evidenceGone`, or names another port, is refused as `link-lost` (and a pass of that host is requested); a links read that fails or is `not-loaded` is refused as `link-unknown`.
 
+## Folding a container into its primary child ([D1186](../decisions/adr-1186-a-container-folds-only-on-its-provider-declaration-and-its-references-are-re-pointed-before-the-child-is-removed.md))
+
+A container with one meaningful child (a lock whose only useful endpoint is the lock) can collapse into a single device of the child's type. The provider declares it, the kernel never infers it: `BaseDevice.getContainerFold()` returns `{ type, primaryChildKey }`, re-sent on every `registerDevice` and stored in `DeviceMeta.fold`. Until the operator applies it, nothing changes.
+
+`deviceManager.applyContainerFold({ deviceId, dryRun, acceptRefIds? })` (admin) does the apply. A dry run reports what would move and what refuses (`ContainerFoldReport`). The apply goes in this order, and every step is re-runnable after a crash:
+
+1. Re-point the child's references to the parent (`repointDeviceReferences`). Every addon in `REPOINT_REQUIRED` must answer `ok`; one that cannot is a refusal until the operator accepts its ref ids.
+2. Under the meta write lock, stamp `fold.appliedAt` and add the child's key to the durable `foldedChildKeys`.
+3. Remove the child through the normal removal path (tombstone, removal hooks). The re-point comes first because the hooks delete automations and exports.
+4. Reload the parent through its provider; `typeMatches` says the provider now builds the declared type. A provider that does not change type yet reports `reload-pending`.
+
+The provider reads `foldApplied()` and builds the parent as the declared type with the child's caps. The spawn path drops any child spec whose key is in `foldedChildKeys` (a warning, not an error), so a folded child is not respawned by a provider restart; a failed read of the keys spawns nothing that round. A folded parent passes its room to its descendants (`passesRoomToChildren`): a structural container or a parent with folded keys, never merely "has children", so a camera stays out.
+
 ## Matter and the device mesh: adding and removing nodes
 
 Matter lives in `packages/addon-matter-broker`; the Zigbee mesh in `packages/addon-provider-zigbee-z2m`.
