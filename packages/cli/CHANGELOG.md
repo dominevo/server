@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - MCP: hub tools now come from the hub's tool catalog; a hub that serves none leaves only the local tools, with the reason on one line
+- The API catalogue lists the personal-device stays methods
 
 ### Changed
 
