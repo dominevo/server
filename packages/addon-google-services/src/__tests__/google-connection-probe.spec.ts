@@ -90,4 +90,21 @@ describe('probeGoogleAccount — the real Test behind a signed-in Google account
       error: expect.stringMatching(/Google Calendar probe failed \(403\)/),
     })
   })
+
+  it('says when the grant lacks calendar edits, and when it has them', async () => {
+    const old = await probeGoogleAccount({
+      ensureAccessToken: async () => 'token',
+      grantedScopes: () => 'https://www.googleapis.com/auth/calendar.readonly',
+      fetch: calendarOkFetch(),
+    })
+    if (old.ok)
+      expect(old.detail).toMatch(/Calendar edits NOT allowed — Sign out and Sign in again/)
+    const fresh = await probeGoogleAccount({
+      ensureAccessToken: async () => 'token',
+      grantedScopes: () => 'https://www.googleapis.com/auth/calendar.events',
+      fetch: calendarOkFetch(),
+    })
+    if (fresh.ok) expect(fresh.detail).toMatch(/Calendar edits allowed/)
+    expect(old.ok && fresh.ok).toBe(true)
+  })
 })

@@ -71,7 +71,7 @@ export function connectHtml(cap: GoogleSettingsCap, publicOrigin: string | null)
   if (cap === 'smtp-provider') {
     return [
       `After Save, open <a href="${OAUTH_START_PATH}">Connect Google</a> in this hub (admin session required). `,
-      'Connect requests <code>gmail.send</code> (and Calendar read for the Calendars page). ',
+      'Connect requests <code>gmail.send</code> (and Calendar events for the Calendars page). ',
       `Google must list exactly: <code>${redirect}</code>. `,
       'If an older Connect predates Gmail send, revoke Dominevo in Google Account → Security and Connect again. ',
       `Console: ${consoleLinksHtml()}.`,
@@ -80,7 +80,8 @@ export function connectHtml(cap: GoogleSettingsCap, publicOrigin: string | null)
   if (cap === 'calendar-source') {
     return [
       `After Save, open <a href="${OAUTH_START_PATH}">Connect Google</a> in this hub (admin session required). `,
-      'Connect requests <code>calendar.readonly</code> (and Gmail send for the Email page). ',
+      'Connect requests <code>calendar.events</code> and <code>calendar.calendarlist.readonly</code> (and Gmail send for the Email page). ',
+      'If an older Connect granted Calendar read only, Test says so: Sign out and Sign in again to allow calendar edits. ',
       `Google must list exactly: <code>${redirect}</code>. `,
       `Console: ${consoleLinksHtml()}.`,
     ].join('')

@@ -78,18 +78,24 @@ export type GoogleOauthAccountInput = z.input<typeof GoogleOauthAccountSchema>
 export const GOOGLE_BROKER_KIND = 'google'
 export const GOOGLE_BROKER_KIND_LABEL = 'Google'
 
-export const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly'
+/** Events read and write: the narrowest scope that lets the hub create, edit and delete events. */
+export const GOOGLE_CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events'
+/** `calendar.events` does not list calendars; this does, read-only. */
+export const GOOGLE_CALENDARLIST_SCOPE =
+  'https://www.googleapis.com/auth/calendar.calendarlist.readonly'
+/** The full calendar scope an older or hand-made grant may hold; it also covers event writes. */
+export const GOOGLE_CALENDAR_FULL_SCOPE = 'https://www.googleapis.com/auth/calendar'
 export const GOOGLE_GMAIL_SEND_SCOPE = 'https://www.googleapis.com/auth/gmail.send'
 /** Needed for account email on Connect / Test (userinfo). */
 export const GOOGLE_USERINFO_EMAIL_SCOPE = 'https://www.googleapis.com/auth/userinfo.email'
-/** Space-separated scopes on Connect (Calendar + Gmail + email). */
-export const GOOGLE_OAUTH_SCOPES = `${GOOGLE_CALENDAR_SCOPE} ${GOOGLE_GMAIL_SEND_SCOPE} ${GOOGLE_USERINFO_EMAIL_SCOPE}`
+/** Space-separated scopes on Connect (Calendar events + calendar list + Gmail + email). */
+export const GOOGLE_OAUTH_SCOPES = `${GOOGLE_CALENDAR_SCOPE} ${GOOGLE_CALENDARLIST_SCOPE} ${GOOGLE_GMAIL_SEND_SCOPE} ${GOOGLE_USERINFO_EMAIL_SCOPE}`
 export const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
 export const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 export const GOOGLE_CALENDAR_API = 'https://www.googleapis.com/calendar/v3'
 export const GOOGLE_GMAIL_API = 'https://gmail.googleapis.com/gmail/v1'
 export const GOOGLE_USERINFO_URL = 'https://www.googleapis.com/oauth2/v2/userinfo'
-/** Lightweight Calendar probe for Test — works with calendar.readonly alone. */
+/** Lightweight Calendar probe for Test — works with the calendar list scope alone. */
 export const GOOGLE_CALENDAR_LIST_URL = `${GOOGLE_CALENDAR_API}/users/me/calendarList?maxResults=1`
 
 export const OAUTH_START_PATH = `/addon/google-services/oauth/start`
@@ -99,4 +105,10 @@ export const OAUTH_CALLBACK_SUFFIX = `/addon/google-services/oauth/callback`
  *  `{{brokerId}}` is filled by BrokerForm on the edit dialog. */
 export function oauthStartPathForBroker(brokerId: string): string {
   return `${OAUTH_START_PATH}?brokerId=${encodeURIComponent(brokerId)}`
+}
+
+/** Whether a granted-scopes string (Google's own `scope` field) allows event writes. */
+export function grantsCalendarWrite(scopes: string): boolean {
+  const granted = scopes.split(/\s+/)
+  return granted.includes(GOOGLE_CALENDAR_SCOPE) || granted.includes(GOOGLE_CALENDAR_FULL_SCOPE)
 }

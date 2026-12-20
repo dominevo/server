@@ -113,7 +113,11 @@ describe('Google calendars as integration instances', () => {
         {
           brokerId: 'google_001',
           connected: true,
+          canWriteEvents: false,
           api: {
+            insertEvent: async () => ({ id: 'unused' }),
+            patchEvent: async () => ({ id: 'unused' }),
+            deleteEvent: async () => undefined,
             listCalendars: async () => [{ id: 'work@g', summary: 'Work' }],
             listEvents: async ({ calendarId }) => {
               listed.push(calendarId)

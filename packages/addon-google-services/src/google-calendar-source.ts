@@ -2,9 +2,15 @@
  * Google Calendar API → calendar-source mapping (aggregates N Google brokers).
  */
 import type {
+  CalendarCreateEventInput,
+  CalendarDeleteEventInput,
   CalendarEvent,
+  CalendarEventDraft,
   CalendarInfo,
   CalendarListEventsInput,
+  CalendarUpdateEventInput,
+  CalendarWriteOp,
+  CalendarWriteResult,
   ICalendarSourceProvider,
   IScopedLogger,
 } from '@dominevo/types'
@@ -18,6 +24,47 @@ export interface GoogleCalendarApi {
     readonly timeMin: string
     readonly timeMax: string
   }) => Promise<readonly GoogleEventEntry[]>
+  /** `events.insert`. */
+  readonly insertEvent: (input: {
+    readonly calendarId: string
+    readonly body: GoogleEventBody
+  }) => Promise<GoogleEventEntry>
+  /** `events.patch`: a `null` field is cleared. */
+  readonly patchEvent: (input: {
+    readonly calendarId: string
+    readonly eventId: string
+    readonly body: GoogleEventBody
+  }) => Promise<GoogleEventEntry>
+  /** `events.delete`. */
+  readonly deleteEvent: (input: {
+    readonly calendarId: string
+    readonly eventId: string
+  }) => Promise<void>
+}
+
+/** The Calendar API's own failure, with the HTTP status a caller maps to a typed refusal. */
+export class GoogleApiError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message)
+  }
+}
+
+/** A `null` member clears it, so a patch can turn a timed event into an all-day one and back. */
+export interface GoogleEventTime {
+  readonly date?: string | null
+  readonly dateTime?: string | null
+  readonly timeZone?: string
+}
+
+export interface GoogleEventBody {
+  readonly summary: string
+  readonly description: string | null
+  readonly location: string | null
+  readonly start: GoogleEventTime
+  readonly end: GoogleEventTime
 }
 
 export interface GoogleCalendarListEntry {
@@ -39,6 +86,12 @@ export interface GoogleEventEntry {
 export interface GoogleCalendarAccountView {
   readonly brokerId: string
   readonly connected: boolean
+  /**
+   * Whether the grant on this account allows event writes (`grantsCalendarWrite` of the scopes
+   * Google granted). An account connected with the read-only scope is false until it is
+   * reconnected, so it never looks writable.
+   */
+  readonly canWriteEvents: boolean
   readonly api: GoogleCalendarApi
 }
 
@@ -51,6 +104,35 @@ export interface GoogleCalendarSourceDeps {
    * import none.
    */
   readonly selectedCalendarIds: (brokerId: string) => ReadonlyMap<string, string>
+  /** The IANA zone timed events are written in (the hub's); injectable for a spec. */
+  readonly timeZone?: () => string
+}
+
+const WRITE_ROLES: ReadonlySet<string> = new Set(['writer', 'owner'])
+const ALL_WRITES: readonly CalendarWriteOp[] = ['create', 'update', 'delete']
+
+function isoDate(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10)
+}
+
+/** A draft as the Calendar API body: all-day = `date` (end exclusive), timed = `dateTime` + zone. */
+export function googleEventBody(draft: CalendarEventDraft, timeZone: string): GoogleEventBody {
+  const times =
+    draft.allDay === true
+      ? {
+          start: { date: isoDate(draft.startMs), dateTime: null },
+          end: { date: isoDate(draft.endMs), dateTime: null },
+        }
+      : {
+          start: { dateTime: new Date(draft.startMs).toISOString(), timeZone, date: null },
+          end: { dateTime: new Date(draft.endMs).toISOString(), timeZone, date: null },
+        }
+  return {
+    summary: draft.title,
+    description: draft.description ?? null,
+    location: draft.location ?? null,
+    ...times,
+  }
 }
 
 export function parseGoogleInstant(value: string): number | null {
@@ -94,17 +176,31 @@ export function createGoogleCalendarApi(
   getAccessToken: () => Promise<string>,
   http: { fetch: typeof fetch } = { fetch },
 ): GoogleCalendarApi {
-  async function authedGet(url: string): Promise<unknown> {
+  async function authed(url: string, init: RequestInit = {}): Promise<Response> {
     const token = await getAccessToken()
     const res = await http.fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
+      ...init,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+      },
     })
     if (!res.ok) {
       const text = await res.text()
-      throw new Error(`Google Calendar API ${res.status}: ${text.slice(0, 400)}`)
+      throw new GoogleApiError(
+        res.status,
+        `Google Calendar API ${res.status}: ${text.slice(0, 400)}`,
+      )
     }
-    return res.json()
+    return res
   }
+
+  async function authedGet(url: string): Promise<unknown> {
+    return (await authed(url)).json()
+  }
+
+  const eventsUrl = (calendarId: string): string =>
+    `${GOOGLE_CALENDAR_API}/calendars/${encodeURIComponent(calendarId)}/events`
 
   return {
     listCalendars: async () => {
@@ -123,13 +219,111 @@ export function createGoogleCalendarApi(
       const raw = (await authedGet(u.toString())) as { items?: GoogleEventEntry[] }
       return raw.items ?? []
     },
+    insertEvent: async ({ calendarId, body }) =>
+      (await (
+        await authed(eventsUrl(calendarId), { method: 'POST', body: JSON.stringify(body) })
+      ).json()) as GoogleEventEntry,
+    patchEvent: async ({ calendarId, eventId, body }) =>
+      (await (
+        await authed(`${eventsUrl(calendarId)}/${encodeURIComponent(eventId)}`, {
+          method: 'PATCH',
+          body: JSON.stringify(body),
+        })
+      ).json()) as GoogleEventEntry,
+    deleteEvent: async ({ calendarId, eventId }) => {
+      await authed(`${eventsUrl(calendarId)}/${encodeURIComponent(eventId)}`, { method: 'DELETE' })
+    },
   }
 }
 
 export function createGoogleCalendarSource(
   deps: GoogleCalendarSourceDeps,
 ): ICalendarSourceProvider {
+  const zone = (): string => deps.timeZone?.() ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+
+  /** The connected, selected account that owns a stamped calendar, or the typed refusal. */
+  function owner(
+    stamped: string,
+  ):
+    | { readonly account: GoogleCalendarAccountView; readonly googleCalendarId: string }
+    | CalendarWriteResult {
+    const parsed = parseStampedCalendarId(stamped)
+    const account =
+      parsed === null ? undefined : deps.accounts().find((a) => a.brokerId === parsed.brokerId)
+    if (parsed === null || account === undefined || !account.connected) {
+      return { ok: false, reason: 'not-found', detail: `no connected account for '${stamped}'` }
+    }
+    if (!deps.selectedCalendarIds(parsed.brokerId).has(stamped)) {
+      return { ok: false, reason: 'not-found', detail: `calendar '${stamped}' is not imported` }
+    }
+    if (!account.canWriteEvents) {
+      return {
+        ok: false,
+        reason: 'read-only',
+        detail:
+          'this Google account was connected without calendar edits: Sign out and Sign in again',
+      }
+    }
+    return { account, googleCalendarId: parsed.googleCalendarId }
+  }
+
+  /** Run one Calendar API write; 404 / 410 answer `not-found`, any other failure propagates. */
+  async function write(
+    calendarId: string,
+    call: (o: {
+      readonly api: GoogleCalendarApi
+      readonly googleCalendarId: string
+      readonly stamped: string
+    }) => Promise<CalendarWriteResult>,
+  ): Promise<CalendarWriteResult> {
+    const found = owner(calendarId)
+    if ('ok' in found) return found
+    try {
+      return await call({
+        api: found.account.api,
+        googleCalendarId: found.googleCalendarId,
+        stamped: calendarId,
+      })
+    } catch (err) {
+      if (err instanceof GoogleApiError && (err.status === 404 || err.status === 410)) {
+        return { ok: false, reason: 'not-found', detail: err.message }
+      }
+      throw err
+    }
+  }
+
+  const answer = (stamped: string, entry: GoogleEventEntry): CalendarWriteResult => {
+    const event = mapGoogleEvent(stamped, entry)
+    return event === null ? { ok: true } : { ok: true, event }
+  }
+
   return {
+    createEvent: (input: CalendarCreateEventInput) =>
+      write(input.calendarId, async ({ api, googleCalendarId, stamped }) =>
+        answer(
+          stamped,
+          await api.insertEvent({
+            calendarId: googleCalendarId,
+            body: googleEventBody(input.event, zone()),
+          }),
+        ),
+      ),
+    updateEvent: (input: CalendarUpdateEventInput) =>
+      write(input.calendarId, async ({ api, googleCalendarId, stamped }) =>
+        answer(
+          stamped,
+          await api.patchEvent({
+            calendarId: googleCalendarId,
+            eventId: input.eventId,
+            body: googleEventBody(input.event, zone()),
+          }),
+        ),
+      ),
+    deleteEvent: (input: CalendarDeleteEventInput) =>
+      write(input.calendarId, async ({ api, googleCalendarId }) => {
+        await api.deleteEvent({ calendarId: googleCalendarId, eventId: input.eventId })
+        return { ok: true }
+      }),
     listCalendars: async (): Promise<readonly CalendarInfo[]> => {
       const out: CalendarInfo[] = []
       for (const account of deps.accounts()) {
@@ -148,8 +342,11 @@ export function createGoogleCalendarSource(
               name: c.summary,
               source: 'addon',
               enabled: true,
-              // The connection requests `calendar.readonly` only (GOOGLE_CALENDAR_SCOPE): no write is possible.
-              writes: [],
+              // Writes only where the account's grant allows them AND the calendar's role does.
+              writes:
+                account.canWriteEvents && WRITE_ROLES.has(c.accessRole ?? '')
+                  ? [...ALL_WRITES]
+                  : [],
             })
           }
         } catch (err) {

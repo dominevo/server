@@ -6,7 +6,11 @@
  * lacks it; Calendar alone looked "validated" while Gmail sending 403'd, which is exactly what
  * this probe now surfaces.
  */
-import { GOOGLE_CALENDAR_LIST_URL, GOOGLE_GMAIL_SEND_SCOPE } from './google-types.js'
+import {
+  GOOGLE_CALENDAR_LIST_URL,
+  GOOGLE_GMAIL_SEND_SCOPE,
+  grantsCalendarWrite,
+} from './google-types.js'
 import type { GoogleClientProbeResult } from './google-oauth.js'
 
 export interface GoogleAccountProbeDeps {
@@ -47,8 +51,15 @@ export async function probeGoogleAccount(
     }
   }
   const gmailGranted = hasScope(deps.grantedScopes(), GOOGLE_GMAIL_SEND_SCOPE)
-  const detail = gmailGranted
-    ? 'Calendar reachable · Gmail send scope granted'
-    : 'Calendar reachable · Gmail send scope NOT granted — Sign out and Sign in again to enable email sending'
+  const calendarWrite = grantsCalendarWrite(deps.grantedScopes())
+  const detail = [
+    'Calendar reachable',
+    gmailGranted
+      ? 'Gmail send scope granted'
+      : 'Gmail send scope NOT granted — Sign out and Sign in again to enable email sending',
+    calendarWrite
+      ? 'Calendar edits allowed'
+      : 'Calendar edits NOT allowed — Sign out and Sign in again to allow calendar edits',
+  ].join(' · ')
   return { ok: true, latencyMs: Math.max(0, Date.now() - started), detail }
 }

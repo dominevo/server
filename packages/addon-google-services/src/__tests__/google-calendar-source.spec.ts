@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   createGoogleCalendarSource,
   mapGoogleEvent,
+  googleEventBody,
+  GoogleApiError,
   type GoogleCalendarApi,
 } from '../google-calendar-source.js'
 
@@ -11,6 +13,12 @@ const logger = {
   warn: vi.fn(),
   error: () => undefined,
 } as never
+
+const NO_WRITES = {
+  insertEvent: async () => ({ id: 'unused' }),
+  patchEvent: async () => ({ id: 'unused' }),
+  deleteEvent: async () => undefined,
+}
 
 describe('mapGoogleEvent', () => {
   it('maps all-day events with exclusive end date', () => {
@@ -45,6 +53,7 @@ describe('mapGoogleEvent', () => {
 describe('createGoogleCalendarSource', () => {
   function apiFor(calendars: { id: string; summary: string }[]): GoogleCalendarApi {
     return {
+      ...NO_WRITES,
       listCalendars: async () => calendars,
       listEvents: async ({ calendarId }) => [
         {
@@ -65,6 +74,7 @@ describe('createGoogleCalendarSource', () => {
         {
           brokerId: 'google_001',
           connected: true,
+          canWriteEvents: false,
           api: apiFor([
             { id: 'a@g', summary: 'Personal' },
             { id: 'b@g', summary: 'Work' },
@@ -83,6 +93,7 @@ describe('createGoogleCalendarSource', () => {
         {
           brokerId: 'google_001',
           connected: true,
+          canWriteEvents: false,
           api: apiFor([
             { id: 'a@g', summary: 'Personal' },
             { id: 'b@g', summary: 'Work' },
@@ -98,11 +109,10 @@ describe('createGoogleCalendarSource', () => {
         name: 'Personal',
         source: 'addon',
         enabled: true,
-        // The connection holds `calendar.readonly` only (planning#1393): no writes.
+        // An account without the event-write grant is never writable.
         writes: [],
       },
     ])
-    expect(provider.createEvent).toBeUndefined()
   })
 
   it('aggregates two brokers under one stamped selection', async () => {
@@ -118,6 +128,7 @@ describe('createGoogleCalendarSource', () => {
         {
           brokerId: 'google_001',
           connected: true,
+          canWriteEvents: false,
           api: apiFor([
             { id: 'a@g', summary: 'A' },
             { id: 'shared@g', summary: 'Shared-1' },
@@ -126,6 +137,7 @@ describe('createGoogleCalendarSource', () => {
         {
           brokerId: 'google_002',
           connected: true,
+          canWriteEvents: false,
           api: apiFor([
             { id: 'c@g', summary: 'C' },
             { id: 'shared@g', summary: 'Shared-2' },
@@ -153,6 +165,7 @@ describe('createGoogleCalendarSource', () => {
         {
           brokerId: 'google_001',
           connected: true,
+          canWriteEvents: false,
           api: apiFor([
             { id: 'a@g', summary: 'A' },
             { id: 'b@g', summary: 'B' },
@@ -177,6 +190,7 @@ describe('createGoogleCalendarSource', () => {
         {
           brokerId: 'google_001',
           connected: false,
+          canWriteEvents: false,
           api: apiFor([{ id: 'a@g', summary: 'A' }]),
         },
       ],
@@ -202,6 +216,7 @@ describe('createGoogleCalendarSource', () => {
         ['google_001', 'google_002'].map((brokerId) => ({
           brokerId,
           connected: true,
+          canWriteEvents: false,
           api: apiFor([
             { id: 'a@g', summary: 'A' },
             { id: 'b@g', summary: 'B' },
@@ -224,7 +239,9 @@ describe('createGoogleCalendarSource: every calendar names the record that owns 
         {
           brokerId: 'google_001',
           connected: true,
+          canWriteEvents: false,
           api: {
+            ...NO_WRITES,
             listCalendars: async () => [{ id: 'a@g', summary: 'A' }],
             listEvents: async () => [],
           },
@@ -232,5 +249,147 @@ describe('createGoogleCalendarSource: every calendar names the record that owns 
       ],
     })
     expect((await provider.listCalendars()).map((c) => c.instanceId)).toEqual(['cal_xyz'])
+  })
+})
+
+describe('createGoogleCalendarSource: event writes (planning#1393)', () => {
+  const START = Date.parse('2026-12-07T10:00:00Z')
+  const timed = { title: 'Dentist', startMs: START, endMs: START + 3_600_000, location: 'Via Roma' }
+  const allDay = {
+    title: 'Holiday',
+    startMs: Date.UTC(2026, 11, 25),
+    endMs: Date.UTC(2026, 11, 26),
+    allDay: true,
+  }
+
+  function setup(opts: { canWrite: boolean; role?: string; api?: Partial<GoogleCalendarApi> }) {
+    const calls: { op: string; input: unknown }[] = []
+    const api: GoogleCalendarApi = {
+      listCalendars: async () => [{ id: 'a@g', summary: 'A', accessRole: opts.role ?? 'owner' }],
+      listEvents: async () => [],
+      insertEvent: async (input) => {
+        calls.push({ op: 'insert', input })
+        return {
+          id: 'new1',
+          summary: input.body.summary,
+          start: { dateTime: input.body.start.dateTime ?? undefined },
+          end: { dateTime: input.body.end.dateTime ?? undefined },
+        }
+      },
+      patchEvent: async (input) => {
+        calls.push({ op: 'patch', input })
+        return {
+          id: input.eventId,
+          summary: input.body.summary,
+          start: { date: '2026-12-25' },
+          end: { date: '2026-12-26' },
+        }
+      },
+      deleteEvent: async (input) => {
+        calls.push({ op: 'delete', input })
+      },
+      ...opts.api,
+    }
+    const provider = createGoogleCalendarSource({
+      logger,
+      timeZone: () => 'Europe/Rome',
+      selectedCalendarIds: () => new Map([['google_001:a@g', 'cal_a']]),
+      accounts: () => [
+        { brokerId: 'google_001', connected: true, canWriteEvents: opts.canWrite, api },
+      ],
+    })
+    return { provider, calls }
+  }
+
+  it('maps a timed draft to dateTime + the hub zone, and an all-day draft to exclusive dates', () => {
+    expect(googleEventBody(timed, 'Europe/Rome')).toEqual({
+      summary: 'Dentist',
+      description: null,
+      location: 'Via Roma',
+      start: { dateTime: '2026-12-07T10:00:00.000Z', timeZone: 'Europe/Rome', date: null },
+      end: { dateTime: '2026-12-07T11:00:00.000Z', timeZone: 'Europe/Rome', date: null },
+    })
+    expect(googleEventBody(allDay, 'Europe/Rome')).toMatchObject({
+      start: { date: '2026-12-25', dateTime: null },
+      end: { date: '2026-12-26', dateTime: null },
+    })
+  })
+
+  it('declares all three writes only for an owner/writer calendar on a write-capable account', async () => {
+    expect((await setup({ canWrite: true }).provider.listCalendars())[0]?.writes).toEqual([
+      'create',
+      'update',
+      'delete',
+    ])
+    expect(
+      (await setup({ canWrite: true, role: 'writer' }).provider.listCalendars())[0]?.writes,
+    ).toHaveLength(3)
+    for (const role of ['reader', 'freeBusyReader']) {
+      expect((await setup({ canWrite: true, role }).provider.listCalendars())[0]?.writes).toEqual(
+        [],
+      )
+    }
+  })
+
+  it('an account connected with the old read-only scope declares no writes and refuses to write', async () => {
+    const { provider, calls } = setup({ canWrite: false })
+    expect((await provider.listCalendars())[0]?.writes).toEqual([])
+    expect(
+      await provider.createEvent?.({ calendarId: 'google_001:a@g', event: timed }),
+    ).toMatchObject({
+      ok: false,
+      reason: 'read-only',
+      detail: expect.stringContaining('Sign in again'),
+    })
+    expect(calls).toEqual([])
+  })
+
+  it('create inserts and answers the stamped event; update patches; delete deletes', async () => {
+    const { provider, calls } = setup({ canWrite: true })
+    const created = await provider.createEvent?.({ calendarId: 'google_001:a@g', event: timed })
+    expect(created).toMatchObject({
+      ok: true,
+      event: { id: 'new1', calendarId: 'google_001:a@g', title: 'Dentist' },
+    })
+    const updated = await provider.updateEvent?.({
+      calendarId: 'google_001:a@g',
+      eventId: 'e9',
+      event: allDay,
+    })
+    expect(updated).toMatchObject({ ok: true, event: { id: 'e9', allDay: true } })
+    expect(await provider.deleteEvent?.({ calendarId: 'google_001:a@g', eventId: 'e9' })).toEqual({
+      ok: true,
+    })
+    expect(calls.map((c) => [c.op, (c.input as { calendarId: string }).calendarId])).toEqual([
+      ['insert', 'a@g'],
+      ['patch', 'a@g'],
+      ['delete', 'a@g'],
+    ])
+    expect(calls[1]?.input).toMatchObject({ eventId: 'e9' })
+  })
+
+  it('a 404 / 410 from Google is not-found; another failure propagates', async () => {
+    const gone = setup({
+      canWrite: true,
+      api: {
+        deleteEvent: async () => {
+          throw new GoogleApiError(410, 'Resource has been deleted')
+        },
+      },
+    })
+    expect(
+      await gone.provider.deleteEvent?.({ calendarId: 'google_001:a@g', eventId: 'e' }),
+    ).toMatchObject({ ok: false, reason: 'not-found' })
+    const broken = setup({
+      canWrite: true,
+      api: {
+        deleteEvent: async () => {
+          throw new GoogleApiError(500, 'boom')
+        },
+      },
+    })
+    await expect(
+      broken.provider.deleteEvent?.({ calendarId: 'google_001:a@g', eventId: 'e' }),
+    ).rejects.toThrow(/boom/)
   })
 })

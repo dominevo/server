@@ -54,6 +54,7 @@ import {
   type GoogleOauthAccount,
   type GoogleOauthState,
   type GoogleServicesConfig,
+  grantsCalendarWrite,
 } from './google-types.js'
 import { probeGoogleAccount } from './google-connection-probe.js'
 import { pickOauthRedirectOrigin } from './oauth-redirect-origin.js'
@@ -152,6 +153,7 @@ export class GoogleServicesAddon extends BaseAddon<GoogleServicesConfig> {
         this.registry.listEntries().map((entry) => ({
           brokerId: entry.id,
           connected: this.registry.isConnected(entry.id),
+          canWriteEvents: grantsCalendarWrite(this.registry.getOauth(entry.id)?.scopes ?? ''),
           api: createGoogleCalendarApi(() => this.ensureAccessToken(entry.id)),
         })),
       selectedCalendarIds: (brokerId) => this.calendarSelection.get(brokerId) ?? new Map(),

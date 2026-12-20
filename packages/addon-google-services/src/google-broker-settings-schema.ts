@@ -38,7 +38,7 @@ export function googleBrokerConnectHtml(publicOrigin: string | null): string {
   const redirect = escapeHtml(redirectUriDisplay(publicOrigin))
   return [
     'After Save, use <strong>Sign in</strong> on the broker row (or Add opens the popup). ',
-    'Scopes: <code>calendar.readonly</code> + <code>gmail.send</code>. ',
+    'Scopes: <code>calendar.events</code> + <code>calendar.calendarlist.readonly</code> + <code>gmail.send</code>. ',
     `Redirect URI must be exactly <code>${redirect}</code>. `,
     `Console: ${consoleLinksHtml()}.`,
   ].join('')

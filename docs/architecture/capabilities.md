@@ -534,8 +534,9 @@ carries the read cap must never reach a write.
 - **The calendar says which writes it takes.** `CalendarInfo.writes` is declared by the source
   per calendar, a list of `create` / `update` / `delete`; empty means read-only (Home Assistant:
   `['create']` when the entity has the `CREATE_EVENT` feature bit, else `[]`; an imported
-  table: all three; waste collections and Google, whose connection holds `calendar.readonly`
-  only: `[]`). It travels unchanged on `calendars` and `calendars-read`.
+  table: all three; waste collections: `[]`; Google: all three on an owner or writer calendar of an account whose
+  grant holds `calendar.events`, else `[]` — an account connected with the old read-only
+  scope reads as `[]` until it Signs out and Signs in again, and its Test says so). It travels unchanged on `calendars` and `calendars-read`.
 - **One owner, no copy.** The aggregator (`calendars` builtin, `calendars-write.ts`) matches the
   `<providerAddonId>:` stamp exactly (the longest source id wins, so `a` and `a:b` never
   collide), reads the calendar's `writes` from the owning `calendar-source` provider, refuses

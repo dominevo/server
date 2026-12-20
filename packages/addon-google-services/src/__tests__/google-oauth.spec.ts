@@ -23,13 +23,15 @@ describe('google oauth', () => {
     redirectUri: 'https://hub.example/addon/google-services/oauth/callback',
   }
 
-  it('buildAuthorizeUrl requests offline calendar.readonly and gmail.send', () => {
+  it('buildAuthorizeUrl requests offline calendar.events, the calendar list and gmail.send', () => {
     const url = buildAuthorizeUrl(cfg, 'state-1')
     const u = new URL(url)
     expect(u.searchParams.get('access_type')).toBe('offline')
     expect(u.searchParams.get('prompt')).toBe('consent')
     const scope = u.searchParams.get('scope') ?? ''
-    expect(scope).toContain('calendar.readonly')
+    expect(scope.split(' ')).toContain('https://www.googleapis.com/auth/calendar.events')
+    expect(scope).toContain('calendar.calendarlist.readonly')
+    expect(scope).not.toContain('calendar.readonly')
     expect(scope).toContain('gmail.send')
     expect(u.searchParams.get('state')).toBe('state-1')
   })
