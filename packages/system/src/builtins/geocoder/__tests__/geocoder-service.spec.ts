@@ -13,7 +13,7 @@
  * and the failed rows go red; remove the rounding and the jitter row asks twice.
  */
 import { describe, expect, it } from 'vitest'
-import { GEOCODER_USER_AGENT } from '../nominatim.js'
+import { GEOCODER_MAX_PENDING, GEOCODER_USER_AGENT } from '../nominatim.js'
 import { ANSWER_ROME, makeRig, NOMINATIM } from './support.js'
 
 const rome = { locale: 'it' as const }
@@ -165,5 +165,25 @@ describe('geocoder search', () => {
 
     const off = await makeRig({ serviceUrl: '', reply: () => ({ status: 200, body: HITS }) })
     expect(await off.build('').search({ query: 'x', locale: 'en', limit: 5 })).toEqual({ state: 'off', results: [] })
+  })
+
+  it('past the queue bound a lookup is `failed` (busy), never `none`, never cached, logged once per burst', async () => {
+    const rig = await makeRig({ serviceUrl: NOMINATIM, reply: () => ({ status: 200, body: ANSWER_ROME }) })
+    const geocoder = rig.build()
+    const total = GEOCODER_MAX_PENDING + 5
+    const results = await Promise.all(
+      Array.from({ length: total }, (_, i) => geocoder.reverse({ latitude: 10 + i, longitude: 20, ...rome })),
+    )
+    expect(results.filter((r) => r.state === 'found')).toHaveLength(GEOCODER_MAX_PENDING)
+    expect(results.filter((r) => r.state === 'failed')).toHaveLength(5)
+    expect(results.some((r) => r.state === 'none')).toBe(false)
+    expect(rig.calls).toHaveLength(GEOCODER_MAX_PENDING)
+    const busyLines = rig.lines.filter((l) => l.message.includes('too many lookups'))
+    expect(busyLines).toHaveLength(1)
+    // not cached: once the lane has drained, a refused position is asked and found
+    const refusedIndex = results.findIndex((r) => r.state === 'failed')
+    expect(
+      (await geocoder.reverse({ latitude: 10 + refusedIndex, longitude: 20, ...rome })).state,
+    ).toBe('found')
   })
 })

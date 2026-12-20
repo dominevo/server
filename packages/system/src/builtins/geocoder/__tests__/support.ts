@@ -1,7 +1,7 @@
 import { type IScopedLogger, makeInMemoryRecords } from '@dominevo/types'
 import { geocoderRecordKinds } from '../geocoder-records.js'
 import { createGeocoderService } from '../geocoder-service.js'
-import { GEOCODER_MIN_SPACING_MS } from '../nominatim.js'
+import { GEOCODER_MAX_PENDING, GEOCODER_MIN_SPACING_MS } from '../nominatim.js'
 import { SpacedQueue } from '../spaced-queue.js'
 
 export interface LoggedLine {
@@ -63,6 +63,7 @@ export async function makeRig(options: {
   }
   const queue = new SpacedQueue({
     minSpacingMs: GEOCODER_MIN_SPACING_MS,
+    maxPending: GEOCODER_MAX_PENDING,
     now: () => clock.now,
     sleep: (ms) => {
       clock.now += ms

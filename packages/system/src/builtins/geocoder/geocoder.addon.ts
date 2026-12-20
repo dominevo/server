@@ -15,6 +15,7 @@ import { geocoderRecordKinds } from './geocoder-records.js'
 import { createGeocoderService } from './geocoder-service.js'
 import {
   DEFAULT_GEOCODER_URL,
+  GEOCODER_MAX_PENDING,
   GEOCODER_MIN_SPACING_MS,
 } from './nominatim.js'
 import { SpacedQueue } from './spaced-queue.js'
@@ -74,6 +75,7 @@ export class GeocoderAddon extends BaseAddon<Record<string, unknown>> {
       lookups: records.kind(geocoderRecordKinds.lookups),
       queue: new SpacedQueue({
         minSpacingMs: GEOCODER_MIN_SPACING_MS,
+        maxPending: GEOCODER_MAX_PENDING,
         now: () => Date.now(),
         sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
       }),

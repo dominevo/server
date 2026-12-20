@@ -20,6 +20,8 @@ export const DEFAULT_GEOCODER_URL = 'https://nominatim.openstreetmap.org/search'
 export const GEOCODER_USER_AGENT = 'Dominevo-Geocoder/1'
 /** The public service allows one request per second; this leaves headroom. */
 export const GEOCODER_MIN_SPACING_MS = 1_100
+/** Lookups waiting on the one lane at most; past it a lookup is refused as busy, not queued. */
+export const GEOCODER_MAX_PENDING = 20
 /** ~11 m: a phone's fix jitters by metres, and a finer key would ask again for one address. */
 export const GEOCODER_COORDINATE_DECIMALS = 4
 const REQUEST_TIMEOUT_MS = 10_000

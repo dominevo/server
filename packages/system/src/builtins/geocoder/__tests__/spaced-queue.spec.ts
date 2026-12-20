@@ -6,12 +6,13 @@
  * result and the rejected-task row breaks the next task.
  */
 import { describe, expect, it } from 'vitest'
-import { SpacedQueue } from '../spaced-queue.js'
+import { QueueFullError, SpacedQueue } from '../spaced-queue.js'
 
-function rig(spacing = 1_100) {
+function rig(spacing = 1_100, maxPending = 20) {
   const clock = { now: 5_000 }
   const queue = new SpacedQueue({
     minSpacingMs: spacing,
+    maxPending,
     now: () => clock.now,
     sleep: (ms) => {
       clock.now += ms
@@ -51,5 +52,15 @@ describe('SpacedQueue', () => {
     const started = clock.now
     await queue.run(() => Promise.resolve(null))
     expect(clock.now - started).toBeGreaterThanOrEqual(60_000)
+  })
+
+  it('refuses a task past the bound with the typed busy reason, and accepts again once drained', async () => {
+    const { queue } = rig(1_100, 2)
+    const ran: number[] = []
+    const accepted = [1, 2].map((n) => queue.run(() => Promise.resolve(ran.push(n))))
+    await expect(queue.run(() => Promise.resolve(3))).rejects.toBeInstanceOf(QueueFullError)
+    await Promise.all(accepted)
+    await queue.run(() => Promise.resolve(ran.push(4)))
+    expect(ran).toEqual([1, 2, 4])
   })
 })

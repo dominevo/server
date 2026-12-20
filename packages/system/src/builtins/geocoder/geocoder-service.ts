@@ -29,7 +29,7 @@ import {
   reverseUrl,
   searchUrl,
 } from './nominatim.js'
-import type { SpacedQueue } from './spaced-queue.js'
+import { QueueFullError, type SpacedQueue } from './spaced-queue.js'
 
 /** How long an answered "no address here" is remembered, so a screen re-render does not re-ask. */
 export const GEOCODER_NONE_MEMORY_MS: number = 60 * 60 * 1_000
@@ -66,6 +66,17 @@ export function createGeocoderService(deps: GeocoderServiceDeps): IGeocoderProvi
     noneUntil.set(key, deps.now() + GEOCODER_NONE_MEMORY_MS)
   }
 
+  /** One line per burst of refusals: re-armed when a lookup is accepted again. */
+  let busyLogged = false
+  const noteBusy = (serviceUrl: string, deviceId: number | undefined): void => {
+    if (busyLogged) return
+    busyLogged = true
+    deps.logger.warn('geocoder: too many lookups waiting, new ones are refused as failed', {
+      ...tagsOf(deviceId),
+      meta: { host: hostOf(serviceUrl), reason: 'busy' },
+    })
+  }
+
   const guard = async <T>(run: () => Promise<T>): Promise<T> => {
     try {
       return await run()
@@ -94,12 +105,18 @@ export function createGeocoderService(deps: GeocoderServiceDeps): IGeocoderProvi
     try {
       answer = await guard(() => deps.queue.run(() => fetchReverse(deps.fetchFn, url)))
     } catch (err: unknown) {
+      if (err instanceof QueueFullError) {
+        noteBusy(serviceUrl, deviceId)
+        return { state: 'failed' }
+      }
+      busyLogged = false
       deps.logger.warn('geocoder: reverse lookup failed', {
         ...tagsOf(deviceId),
         meta: { host: hostOf(serviceUrl), error: errMsg(err) },
       })
       return { state: 'failed' }
     }
+    busyLogged = false
     const key = cacheKey(locale, latitude, longitude)
     if (answer.kind === 'none') {
       remember(key)
@@ -165,8 +182,13 @@ export function createGeocoderService(deps: GeocoderServiceDeps): IGeocoderProvi
       }
       try {
         const results = await guard(() => deps.queue.run(() => fetchSearch(deps.fetchFn, url)))
+        busyLogged = false
         return { state: 'ok', results: [...results] }
       } catch (err: unknown) {
+        if (err instanceof QueueFullError) {
+          noteBusy(serviceUrl, undefined)
+          return { state: 'failed', results: [] }
+        }
         deps.logger.warn('geocoder: search failed', {
           meta: { host: hostOf(serviceUrl), error: errMsg(err) },
         })
