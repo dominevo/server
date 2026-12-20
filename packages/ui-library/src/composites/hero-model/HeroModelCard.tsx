@@ -7,6 +7,7 @@ import {
   type HeroRow,
   type HeroTimedRunSlot,
   heroArgsWithValue,
+  isNotReported,
 } from '@dominevo/types'
 import { Minus, Plus } from 'lucide-react'
 import { Fragment, type ReactNode, useEffect, useState } from 'react'
@@ -806,10 +807,14 @@ function SceneCard({
   const tone = resolveSceneVisual(scene).tone
   const utilities = useHeroUtilities(model, host)
   const power = powerOf(model, host)
-  const captionText = pickText(model.caption ?? model.title, lang)
+  const captionSource = model.caption ?? model.title
+  // A state not known yet has no words: the scene draws no caption, never a bare dash.
+  const captionText = isNotReported(captionSource) ? undefined : pickText(captionSource, lang)
   // "ON" already leads the caption: a state title that only says it again is dropped.
   const captionRepeatsPower =
-    power !== undefined && captionText.toLowerCase() === power.value.toLowerCase()
+    power !== undefined &&
+    captionText !== undefined &&
+    captionText.toLowerCase() === power.value.toLowerCase()
   const dial = dialOf(model)
   const sceneRows = model.rows.filter((r) => r.placement === 'scene' && !gated.has(r.id))
   const hasSceneControls = sceneRows.some((r) => r.controls.some(isSceneControl))
@@ -826,7 +831,9 @@ function SceneCard({
       scene={
         <HeroScene
           {...scene}
-          {...(dial?.kind === 'speed' || captionRepeatsPower ? {} : { caption: captionText })}
+          {...(dial?.kind === 'speed' || captionRepeatsPower || captionText === undefined
+            ? {}
+            : { caption: captionText })}
           {...(power === undefined ? {} : { power })}
           {...(hasSceneControls
             ? { controls: <SceneControls rows={sceneRows} host={host} /> }

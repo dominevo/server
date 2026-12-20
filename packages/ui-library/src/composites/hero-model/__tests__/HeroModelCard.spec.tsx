@@ -21,6 +21,13 @@ describe('HeroModelCard', () => {
     expect(screen.getByText('Running')).toBeTruthy()
   })
 
+  it('draws no caption at all while the state is not known, never a bare dash', () => {
+    const model = buildModel('washer', ['running-state', 'power-meter'], {})
+    const { container } = render(<HeroModelCard model={model} host={host()} />)
+    expect(container.querySelector('[data-scene="washer"]')).not.toBeNull()
+    expect(screen.queryByTestId('scene-caption')).toBeNull()
+  })
+
   it('runs the cap call the model names when the own-power toggle is flipped', () => {
     const run = vi.fn()
     const model = buildModel('switch', ['switch', 'power-meter'], PLUG_SLICES)
