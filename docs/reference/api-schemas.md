@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1535 shared schemas.**
+**1539 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -7944,6 +7944,25 @@ Enum: `"no-access" \| "camera-not-found" \| "not-a-camera" \| "no-snapshot" \| "
 - `pumpRunning`: `boolean \| null`
 - `error`: `string \| null`
 - `lastFetchedAt`: `number`
+
+### `PickableEntitiesListInputSchema`
+
+- `kinds?`: `PickableKindSchema[]`
+
+### `PickableEntitiesListOutputSchema`
+
+- `entries`: `PickableEntitySchema[]`
+- `unreadable`: `PickableKindSchema[]`
+
+### `PickableEntitySchema`
+
+- `{ kind: "device"; deviceId: number; name: string; type: "camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"; addonId: string; providerLabel?: string; areaId?: string; appTargetId?: string }`
+- `{ kind: "action"; actionId: string; name: string; source: "internal" \| "addon"; addonId?: string; stepCount: number }`
+- `{ kind: "notifier"; targetId: string; name: string; targetKind: string; addonId: string; enabled: boolean }`
+
+### `PickableKindSchema`
+
+Enum: `"device" \| "action" \| "notifier"`
 
 ### `PickedCamStreamSchema`
 
