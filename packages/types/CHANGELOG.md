@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.122] - 2026-12-20
+
 ### Changed
 
 - Widget designs are now a tree of primitives (design version 2); node and pipeline metrics, a running-activity block on tiles and hub-served presets back the new widget engine

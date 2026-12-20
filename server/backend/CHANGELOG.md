@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.189] - 2026-12-20
+
 ### Changed
 
 - readValues answers node and pipeline metrics to administrators; a widget presets list is served
