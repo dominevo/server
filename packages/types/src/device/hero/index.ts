@@ -81,6 +81,7 @@ export {
 } from './hero-scene.js'
 export {
   HeroRowModelSchema,
+  heroRemoteOpen,
   projectDeviceRow,
   type HeroRowModel,
 } from './hero-row.js'

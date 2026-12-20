@@ -199,6 +199,11 @@ export interface DeviceTileOf<T> {
   readonly guarded: boolean
   /** The device can be talked to (an `intercom` binding): a surface draws a mic only when true. */
   readonly talk: boolean
+  /**
+   * The hero of the same device offers its remote (`remote.open`). A flag, not a tile action: opening
+   * the remote changes no state and is a client navigation, so `run` has nothing to run for it.
+   */
+  readonly remote?: true
   readonly notification?: TileNotification
   /** Present only while the device is running something. */
   readonly activity?: TileActivity
@@ -229,6 +234,7 @@ export const DeviceTileSchema: z.ZodType<DeviceTile> = z.object({
   secondary: z.array(TileSecondarySchema).max(2),
   guarded: z.boolean(),
   talk: z.boolean(),
+  remote: z.literal(true).optional(),
   notification: TileNotificationSchema.optional(),
   activity: TileActivitySchema.optional(),
   at: z.number(),

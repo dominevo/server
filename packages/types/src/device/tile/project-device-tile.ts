@@ -10,6 +10,7 @@
  */
 import { heroEnglish, heroPhrase, heroValue, type Draft } from '../hero/hero-draft.js'
 import type { HeroControl, HeroModel } from '../hero/hero-model.js'
+import { heroRemoteOpen } from '../hero/hero-row.js'
 import { phraseText, type Phrase } from '../../i18n/phrase.js'
 import type { CatalogLookup } from '../../i18n/translation.js'
 import { tileIdentityOf, tileStateOf, type TileIdentity } from './tile-identity.js'
@@ -298,6 +299,7 @@ export function projectDeviceTile(
     : []
   const glyph = glyphOf(identity)
   const activity = activityOf(model)
+  const remote = heroRemoteOpen(model) !== null
   return {
     v: DEVICE_TILE_VERSION,
     ref: ctx.ref,
@@ -319,6 +321,7 @@ export function projectDeviceTile(
     secondary,
     guarded: tileGuarded(identity),
     talk: ctx.talk,
+    ...(remote ? { remote: true as const } : {}),
     ...(ctx.notification === undefined ? {} : { notification: ctx.notification }),
     ...(activity === undefined ? {} : { activity }),
     at: ctx.at,

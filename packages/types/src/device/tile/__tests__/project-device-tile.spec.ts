@@ -1,6 +1,8 @@
 import * as fs from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { frameworkCatalogLookup } from '../../../i18n/framework-catalogs-node.js'
+import { DeviceFeature, DeviceType } from '../../device-type.js'
+import { buildHeroModel } from '../../hero/build-hero-model.js'
 import { tileIdentityOf } from '../tile-identity.js'
 import {
   projectDeviceTile,
@@ -298,5 +300,47 @@ describe('projectLinkedActionTile', () => {
     expect(DeviceTileSchema.safeParse(wire).success).toBe(true)
     expect(wire.stateText.text).toBe('Pronto')
     expect(wire.primary?.label.text).toBe('Esegui')
+  })
+})
+
+describe('tile remote flag (planning#1416)', () => {
+  const mediaStatus = {
+    state: 'idle',
+    volume: 30,
+    muted: false,
+    currentMedia: null,
+    position: null,
+    duration: null,
+    shuffle: null,
+    repeat: null,
+    positionUpdatedAt: null,
+    contentId: null,
+    idleReason: null,
+    lastChangedAt: 0,
+  }
+  const tvTile = (remoteCommands: number | null, gated: readonly string[] = []) => {
+    const model = buildHeroModel({
+      device: { id: 7, type: DeviceType.MediaPlayer, role: null, name: 'TV', online: true },
+      caps: ['media-player', 'remote'],
+      features: [DeviceFeature.MediaPlayerVolume],
+      slices: { 'media-player': mediaStatus },
+      now: 1_700_000_000_000,
+      remoteCommands,
+      access: { canActuate: true },
+    })
+    return projectDeviceTile({ ...model, gated: [...model.gated, ...gated] }, ctx)
+  }
+
+  it('is true when the hero carries remote.open, and survives resolve and the schema', () => {
+    const tile = tvTile(3)
+    expect(tile.remote).toBe(true)
+    const wire = resolveDeviceTile(tile, frameworkCatalogLookup('en'))
+    expect(DeviceTileSchema.parse(JSON.parse(JSON.stringify(wire))).remote).toBe(true)
+  })
+
+  it('is absent without commands, when the part is gated, and for a device with no remote', () => {
+    expect('remote' in tvTile(0)).toBe(false)
+    expect('remote' in tvTile(3, ['remote'])).toBe(false)
+    expect('remote' in project('light on').tile).toBe(false)
   })
 })

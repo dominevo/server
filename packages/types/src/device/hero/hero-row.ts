@@ -38,6 +38,7 @@ import {
   REMOTE_OPEN_ACTION_ID,
   HeroControlSchema,
   HeroFactSchema,
+  type HeroAction,
   type HeroControl,
   type HeroFact,
   type HeroModel,
@@ -193,11 +194,20 @@ export const ROW_EXTRAS_BY_TYPE: Readonly<Record<string, readonly string[]>> = {
 
 const controlId = (c: Draft<HeroControl>): string => (c.kind === 'action' ? c.action.id : c.id)
 
+/**
+ * The `remote.open` action the hero offers, or `null`: the model carries the remote slot and does
+ * not gate it. The ONE derivation: the row's extras and the tile's `remote` flag both read it.
+ */
+export function heroRemoteOpen(model: Draft<HeroModel>): Draft<HeroAction> | null {
+  const open = model.remote?.open
+  if (open === undefined || model.gated.includes('remote')) return null
+  return open
+}
+
 function extraOf(model: Draft<HeroModel>, id: string): Draft<HeroControl> | null {
   if (id === REMOTE_OPEN_ACTION_ID) {
-    const open = model.remote?.open
-    if (open === undefined || model.gated.includes('remote')) return null
-    return { kind: 'action', action: open }
+    const open = heroRemoteOpen(model)
+    return open === null ? null : { kind: 'action', action: open }
   }
   for (const row of model.rows) {
     if (model.gated.includes(row.id)) continue
