@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1521 shared schemas.**
+**1525 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -1843,6 +1843,27 @@ Enum: `"ok" \| "low" \| "empty" \| "full" \| "replace"`
 - `entryOpen`: `boolean`
 - `lastChangedAt`: `number`
 
+### `ContainerFoldDeclarationSchema`
+
+- `type`: `"camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"`
+- `primaryChildKey`: `string`
+
+### `ContainerFoldRecordSchema`
+
+- `type`: `"camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"`
+- `primaryChildKey`: `string`
+- `appliedAt?`: `number`
+
+### `ContainerFoldReportSchema`
+
+- `deviceId`: `number`
+- `status`: `"dry-run" \| "refused" \| "applied" \| "reload-pending" \| "already-applied"`
+- `childDeviceId`: `number \| null`
+- `declaredType`: `string \| null`
+- `typeMatches`: `boolean \| null`
+- `refusals`: `string[]`
+- `repoint`: `{ from: number; to: number; dryRun: boolean; providers: ({ addonId: string; read: "ok" \| "failed" \| "not-implemented"; error: string \| null })[]; references: DeviceRepointedReferenceSchema[]; settingsLost: string[]; externalIdentityChange: string[] } \| null`
+
 ### `ControlKindSchema`
 
 Enum: `"numeric" \| "select" \| "text" \| "datetime"`
@@ -2282,6 +2303,35 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `primaryChildEntityId?`: `string \| null`
 - `childLayout?`: `({ childKey: string; section: string; order?: number; collapsed?: boolean })[]`
 - `primaryChildPreference?`: `string[]`
+- `display?`: `{ icon?: string; label?: string; unit?: string; precision?: number; hidden?: boolean; perCap?: Record<string, { unit?: string; precision?: number }> }`
+
+### `DeviceMetaSchema`
+
+- `id`: `number`
+- `stableId`: `string`
+- `addonId`: `string`
+- `type`: `string`
+- `name`: `string`
+- `userNamed?`: `boolean`
+- `location`: `string \| null`
+- `locationId?`: `string \| null`
+- `tags?`: `string[]`
+- `tagIds?`: `string[]`
+- `disabled`: `boolean`
+- `parentDeviceId`: `number \| null`
+- `metadata?`: `Record<string, unknown> \| null`
+- `identifiers?`: `{ mac?: ({ value: string; origin: "read" \| "derived"; readAt: number })[]; serial?: { value: string; origin: "read" \| "derived"; readAt: number }; machine-uuid?: { value: string; origin: "read" \| "derived"; readAt: number }; vendor-uid?: { value: string; origin: "read" \| "derived"; readAt: number }; hostname?: { value: string; origin: "read" \| "derived"; readAt: number }; ip?: { value: string(ipv4) \| string(ipv6); origin: "read" \| "derived"; readAt: number } }`
+- `attachedIdentifiers?`: `{ mac?: ({ value: string; origin: "read" \| "derived"; readAt: number })[]; serial?: { value: string; origin: "read" \| "derived"; readAt: number }; machine-uuid?: { value: string; origin: "read" \| "derived"; readAt: number }; vendor-uid?: { value: string; origin: "read" \| "derived"; readAt: number }; hostname?: { value: string; origin: "read" \| "derived"; readAt: number }; ip?: { value: string(ipv4) \| string(ipv6); origin: "read" \| "derived"; readAt: number } }`
+- `sourceInfo?`: `{ id: string; system: string; uniqueId?: string; quantity?: "temperature" \| "pressure" \| "speed" \| "precipitation" \| "precipitation-rate" \| "length" \| "area" \| "illuminance" \| "irradiance" \| "power" \| "energy" \| "voltage" \| "current" \| "apparent-power" \| "humidity" \| "percentage" \| "concentration-volume" \| "concentration-mass" \| "concentration-ppb" \| "volume" \| "price-per-volume" \| "duration" \| "duration-ms" \| "information" \| "sound-level" \| "signal-level" \| "signal-ratio" \| "frequency" \| "colour-temperature" \| "angle" \| "bitrate" \| "rate" \| "mass" \| "index" \| "ratio" \| "count" \| "none" \| "device"; dateTimeShape?: "date" \| "time" \| "datetime"; raw?: Record<string, unknown> }`
+- `integrationId?`: `string`
+- `linkDeviceId?`: `number \| null`
+- `ownerUserId?`: `string`
+- `primaryChildEntityId?`: `string \| null`
+- `childLayout?`: `({ childKey: string; section: string; order?: number; collapsed?: boolean })[]`
+- `primaryChildPreference?`: `string[]`
+- `fold?`: `ContainerFoldRecordSchema`
+- `foldedChildKeys?`: `string[]`
+- `role?`: `string \| null`
 - `display?`: `{ icon?: string; label?: string; unit?: string; precision?: number; hidden?: boolean; perCap?: Record<string, { unit?: string; precision?: number }> }`
 
 ### `DeviceNetworkStatsSchema`

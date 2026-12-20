@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**254 capabilities · 1875 methods.**
+**254 capabilities · 1876 methods.**
 
 ## Method index
 
@@ -432,6 +432,7 @@
 | `deviceManager.cleanupDeletedDevicesData` | mutation | admin | device-manager |
 | `deviceManager.getDeviceUse` | query | admin | device-manager |
 | `deviceManager.repointDeviceReferences` | mutation | admin | device-manager |
+| `deviceManager.applyContainerFold` | mutation | admin | device-manager |
 | `deviceManager.removeByIntegration` | mutation | admin | device-manager |
 | `deviceManager.getStreamProfileMap` | query | protected | device-manager |
 | `deviceManager.setStreamProfileMap` | mutation | admin | device-manager |
@@ -2950,7 +2951,7 @@
 
 ### `device-manager` → `deviceManager.*`
 
-- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:667`
+- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:716`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceManagerProvider`
@@ -2960,12 +2961,12 @@
 | allocateDeviceId | `deviceManager.allocateDeviceId` | mutation | protected | `{ addonId: string; stableId: string }` | `{ id: number }` |
 | migrateDevice | `deviceManager.migrateDevice` | mutation | admin | `{ sourceId: number; targetId: number }` | `MigrateDeviceResultSchema` |
 | repairMigrationSecrets | `deviceManager.repairMigrationSecrets` | mutation | admin | `{ deviceA: number; deviceB: number; apply?: boolean = false }` | `{ outcome: "repaired" \| "would-repair" \| "nothing-to-repair"; markersRepointedAtA: number; markersRepointedAtB: number; refsNowAtA: string[]; refsNowAtB: string[] }` |
-| registerDevice | `deviceManager.registerDevice` | mutation | protected | `{ addonId: string; stableId: string; id: number; type: string; name: string; location?: string \| null; disabled?: boolean; parentDeviceId: number \| null; role?: string \| null; features?: string[]; config: Record<string, unknown>; secretConfigPaths?: string[] }` | `void` |
+| registerDevice | `deviceManager.registerDevice` | mutation | protected | `{ addonId: string; stableId: string; id: number; type: string; name: string; location?: string \| null; disabled?: boolean; parentDeviceId: number \| null; role?: string \| null; features?: string[]; config: Record<string, unknown>; secretConfigPaths?: string[]; fold?: ContainerFoldDeclarationSchema }` | `void` |
 | removeDevice | `deviceManager.removeDevice` | mutation | protected | `{ deviceId: number }` | `void` |
 | persistConfig | `deviceManager.persistConfig` | mutation | admin | `{ deviceId: number; data: Record<string, unknown>; secretConfigPaths?: string[] }` | `void` |
 | loadConfig | `deviceManager.loadConfig` | query | admin | `{ deviceId: number }` | `Record<string, unknown>` |
 | loadRuntimeState | `deviceManager.loadRuntimeState` | query | admin | `{ deviceId: number }` | `Record<string, unknown>` |
-| loadMeta | `deviceManager.loadMeta` | query | protected | `{ deviceId: number }` | `{ id: number; stableId: string; addonId: string; type: string; name: string; userNamed?: boolean; location: string \| null; locationId?: string \| null; tags?: string[]; tagIds?: string[]; disabled: boolean; parentDeviceId: number \| null; metadata?: Record<string, unknown> \| null; identifiers?: { mac?: ({ value: string; origin: "read" \| "derived"; readAt: number })[]; serial?: { value: string; origin: "read" \| "derived"; readAt: number }; machine-uuid?: { value: string; origin: "read" \| "derived"; readAt: number }; vendor-uid?: { value: string; origin: "read" \| "derived"; readAt: number }; hostname?: { value: string; origin: "read" \| "derived"; readAt: number }; ip?: { value: string(ipv4) \| string(ipv6); origin: "read" \| "derived"; readAt: number } }; attachedIdentifiers?: { mac?: ({ value: string; origin: "read" \| "derived"; readAt: number })[]; serial?: { value: string; origin: "read" \| "derived"; readAt: number }; machine-uuid?: { value: string; origin: "read" \| "derived"; readAt: number }; vendor-uid?: { value: string; origin: "read" \| "derived"; readAt: number }; hostname?: { value: string; origin: "read" \| "derived"; readAt: number }; ip?: { value: string(ipv4) \| string(ipv6); origin: "read" \| "derived"; readAt: number } }; sourceInfo?: { id: string; system: string; uniqueId?: string; quantity?: "temperature" \| "pressure" \| "speed" \| "precipitation" \| "precipitation-rate" \| "length" \| "area" \| "illuminance" \| "irradiance" \| "power" \| "energy" \| "voltage" \| "current" \| "apparent-power" \| "humidity" \| "percentage" \| "concentration-volume" \| "concentration-mass" \| "concentration-ppb" \| "volume" \| "price-per-volume" \| "duration" \| "duration-ms" \| "information" \| "sound-level" \| "signal-level" \| "signal-ratio" \| "frequency" \| "colour-temperature" \| "angle" \| "bitrate" \| "rate" \| "mass" \| "index" \| "ratio" \| "count" \| "none" \| "device"; dateTimeShape?: "date" \| "time" \| "datetime"; raw?: Record<string, unknown> }; integrationId?: string; linkDeviceId?: number \| null; ownerUserId?: string; primaryChildEntityId?: string \| null; childLayout?: ({ childKey: string; section: string; order?: number; collapsed?: boolean })[]; primaryChildPreference?: string[]; role?: string \| null; display?: { icon?: string; label?: string; unit?: string; precision?: number; hidden?: boolean; perCap?: Record<string, { unit?: string; precision?: number }> } } \| null` |
+| loadMeta | `deviceManager.loadMeta` | query | protected | `{ deviceId: number }` | `DeviceMetaSchema \| null` |
 | setName | `deviceManager.setName` | mutation | admin | `{ deviceId: number; name: string; stampUserNamed?: boolean }` | `void` |
 | setAlias | `deviceManager.setAlias` | mutation | admin | `{ deviceId: number; alias: string }` | `{ ok: true; alias: string } \| { ok: false; reason: "empty" \| "too-long" \| "grammar" \| "reserved" \| "taken"; takenBy?: number }` |
 | renderDeviceTemplates | `deviceManager.renderDeviceTemplates` | query | admin | `{ templates: string[]; allowedDeviceIds?: number[]; thisDevice?: { deviceId: number; values?: Record<string, string \| number \| boolean> } }` | `{ results: ({ ok: true; text: string; trace: ({ ref: string; reason: "unknown-alias" \| "unknown-field" \| "no-field" \| "unavailable" })[] } \| { ok: false; refusal: { reason: "too-long" \| "syntax" \| "forbidden-syntax" \| "forbidden-member" \| "unknown-filter" \| "ambiguous-field" \| "busy" \| "budget-exceeded" \| "timeout" \| "output-too-large" \| "render-failed" \| "out-of-scope" \| "unavailable"; message: string }; trace: ({ ref: string; reason: "unknown-alias" \| "unknown-field" \| "no-field" \| "unavailable" })[] })[] }` |
@@ -3036,6 +3037,7 @@
 | cleanupDeletedDevicesData | `deviceManager.cleanupDeletedDevicesData` | mutation | admin | `{ confirm: boolean }` | `CleanupDeletedDevicesResultSchema` |
 | getDeviceUse | `deviceManager.getDeviceUse` | query | admin | `{ deviceId: number }` | `{ references: DeviceReferenceSchema[]; providers: ({ addonId: string; read: "ok" \| "failed" \| "not-implemented"; error: string \| null })[] }` |
 | repointDeviceReferences | `deviceManager.repointDeviceReferences` | mutation | admin | `{ fromDeviceId: number; toDeviceId: number; dryRun: boolean }` | `{ from: number; to: number; dryRun: boolean; providers: ({ addonId: string; read: "ok" \| "failed" \| "not-implemented"; error: string \| null })[]; references: DeviceRepointedReferenceSchema[]; settingsLost: string[]; externalIdentityChange: string[] }` |
+| applyContainerFold | `deviceManager.applyContainerFold` | mutation | admin | `{ deviceId: number; dryRun: boolean; acceptRefIds?: string[] }` | `ContainerFoldReportSchema` |
 | removeByIntegration | `deviceManager.removeByIntegration` | mutation | admin | `{ integrationId: string }` | `{ removed: number }` |
 | getStreamProfileMap | `deviceManager.getStreamProfileMap` | query | protected | `{ deviceId: number }` | `Record<string, string \| null>` |
 | setStreamProfileMap | `deviceManager.setStreamProfileMap` | mutation | admin | `{ deviceId: number; profileMap: Record<string, string \| null> }` | `{ success: true }` |
