@@ -410,6 +410,11 @@ export default defineFixtures({
     'alerts.list': [],
     'deviceManager.listAll': FLEET,
     'deviceManager.listSiteZones': [],
+    'webrtcSession.listStreams': [],
+    'turnProvider.getTurnServers': [],
+    'deviceManager.listAreas': [],
+    'coreBlocks.listTemplateInstances': [],
+    'deviceManager.listBindableCapsForDeviceType': [],
     'coreBlocks.getCustomization': (input: { stableId?: string }) =>
       input.stableId === FRONT_DOOR.stableId
         ? FRONT_DOOR_CUSTOMIZATION

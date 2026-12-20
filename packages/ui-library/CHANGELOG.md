@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dialogs have a new, wider size (width="wider", 30% above wide) for tables shown whole.
 - The exporter devices dialog reads actions and notifiers from one source and says when one of them could not be read.
 - Device pickers read provider labels and areas from the one picker source; an unreadable device list shows no label and no area instead of an empty fleet
+- A device page no longer crashes while its zones slice is partly answered; the Show zones switch waits instead.
 
 ## [0.1.89] - 2026-12-20
 

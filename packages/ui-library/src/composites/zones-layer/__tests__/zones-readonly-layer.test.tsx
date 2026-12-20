@@ -3,7 +3,7 @@ import { cleanup, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { MaskShapeCanvasProps } from '../../cap-settings/MaskShapeCanvas'
 
-const slice = vi.hoisted(() => ({ value: undefined as { zones: unknown[] } | undefined }))
+const slice = vi.hoisted(() => ({ value: undefined as { zones?: unknown[] } | undefined }))
 
 vi.mock('../../../contexts/system-context', () => ({ useSystem: () => ({ trpcClient: {} }) }))
 vi.mock('../../../hooks/use-device-proxy', () => ({
@@ -67,8 +67,10 @@ describe('ZonesReadOnlyLayer', () => {
 })
 
 describe('useDeviceZonesPresence', () => {
-  it('is pending for no slice, absent for an empty one, present once a zone exists', () => {
+  it('is pending for no slice or a partial one without zones, absent for an empty one, present once a zone exists', () => {
     slice.value = undefined
+    expect(renderHook(() => useDeviceZonesPresence(7)).result.current).toBe('pending')
+    slice.value = {}
     expect(renderHook(() => useDeviceZonesPresence(7)).result.current).toBe('pending')
     slice.value = { zones: [] }
     expect(renderHook(() => useDeviceZonesPresence(7)).result.current).toBe('absent')

@@ -37,7 +37,7 @@ export function useDeviceZonesPresence(deviceId: number | null): DeviceZonesPres
   const system = useSystem()
   const dev = useDeviceProxy(system.trpcClient, deviceId)
   const slice = useDeviceStateSlice(dev?.state.zones)
-  if (slice === undefined) return 'pending'
+  if (slice?.zones === undefined) return 'pending'
   return slice.zones.length > 0 ? 'present' : 'absent'
 }
 
