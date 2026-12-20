@@ -1,43 +1,41 @@
-import type { IScopedLogger } from '@dominevo/types'
 import { Fmp4FragmentPlane } from '@dominevo/types/node'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { OPEN_SEGMENT_OVERFLOW } from '../live-hls-ring.js'
 import {
   createLiveHlsProducers,
+  UNREADABLE_FRAGMENT_LOG_INTERVAL_MS,
   type LiveHlsSource,
   type LiveHlsSourcePort,
 } from '../live-hls-producers.js'
+import { FakeLogger } from './fake-logger.js'
 import { fragment, initSegment, NON_SYNC, SYNC } from './fmp4-fixtures.js'
 
 const INIT = initSegment({ videoTrackId: 2, timescale: 90_000 })
-const SYNC_PART = fragment({ videoTrackId: 2, durations: [22_500], firstFlags: SYNC })
-const DELTA_PART = fragment({ videoTrackId: 2, durations: [22_500], firstFlags: NON_SYNC })
-
-function logger(): IScopedLogger & { warn: ReturnType<typeof vi.fn> } {
-  const log = {
-    debug: vi.fn(),
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    child: () => log,
-    withTags: () => log,
-  }
-  return log as unknown as IScopedLogger & { warn: ReturnType<typeof vi.fn> }
-}
+const SYNC_PART = fragment({
+  videoTrackId: 2,
+  durations: [22_500],
+  firstFlags: SYNC,
+})
+const DELTA_PART = fragment({
+  videoTrackId: 2,
+  durations: [22_500],
+  firstFlags: NON_SYNC,
+})
 
 interface Rig {
   readonly producers: ReturnType<typeof createLiveHlsProducers>
   readonly planes: Fmp4FragmentPlane[]
   readonly opened: { deviceId: number; profile: string }[]
   readonly stopped: number[]
-  readonly log: ReturnType<typeof logger>
+  readonly log: FakeLogger
 }
 
-function rig(over: { fail?: Error } = {}): Rig {
+function rig(over: { fail?: Error; maxOpenSegmentBytes?: number } = {}): Rig {
   const planes: Fmp4FragmentPlane[] = []
   const opened: { deviceId: number; profile: string }[] = []
   const stopped: number[] = []
-  const log = logger()
+  const log = new FakeLogger()
   const source: LiveHlsSourcePort = {
     open: async (deviceId, profile): Promise<LiveHlsSource> => {
       if (over.fail !== undefined) throw over.fail
@@ -56,7 +54,11 @@ function rig(over: { fail?: Error } = {}): Rig {
   const producers = createLiveHlsProducers({
     logger: log,
     source,
-    ring: { maxSegments: 3, maxBytes: 24 * 1024 * 1024 },
+    ring: {
+      maxSegments: 3,
+      maxBytes: 24 * 1024 * 1024,
+      maxOpenSegmentBytes: over.maxOpenSegmentBytes ?? 12 * 1024 * 1024,
+    },
     partTargetMs: 250,
     idleStopMs: 10_000,
   })
@@ -158,7 +160,7 @@ describe('live hls producers', () => {
     await vi.advanceTimersByTimeAsync(0)
     expect(lease.ring.snapshot()).toHaveLength(1)
     expect(h.log.warn).toHaveBeenCalledWith(
-      'live hls: a fragment carries no readable video duration — dropped',
+      'live hls: fragments carry no readable video duration — dropped',
       expect.objectContaining({ tags: { deviceId: 101 } }),
     )
   })
@@ -175,5 +177,71 @@ describe('live hls producers', () => {
     await h.producers.acquire(102, 'low')
     await h.producers.dispose()
     expect(h.stopped.sort()).toEqual([101, 102])
+  })
+
+  it('logs unreadable fragments once per interval with the count, not one line each', async () => {
+    const h = rig()
+    await h.producers.acquire(101, 'low')
+    const bad = fragment({
+      videoTrackId: 9,
+      durations: [100],
+      firstFlags: SYNC,
+    })
+    for (let i = 1; i <= 5; i++) publish(h.planes[0]!, i, bad)
+    await vi.advanceTimersByTimeAsync(0)
+    const dropLines = (): unknown[][] =>
+      h.log.warn.mock.calls.filter((c) => String(c[0]).includes('no readable video duration'))
+    expect(dropLines()).toHaveLength(1)
+
+    await vi.advanceTimersByTimeAsync(UNREADABLE_FRAGMENT_LOG_INTERVAL_MS)
+    publish(h.planes[0]!, 6, bad)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(dropLines()).toHaveLength(2)
+    expect(dropLines()[1]?.[1]).toEqual(
+      expect.objectContaining({
+        meta: expect.objectContaining({ dropped: 5 }),
+      }),
+    )
+  })
+
+  it('says once that parts arrived before the first independent part were dropped', async () => {
+    const h = rig()
+    await h.producers.acquire(101, 'low')
+    publish(h.planes[0]!, 1, DELTA_PART)
+    publish(h.planes[0]!, 2, DELTA_PART)
+    publish(h.planes[0]!, 3, SYNC_PART)
+    publish(h.planes[0]!, 4, SYNC_PART)
+    await vi.advanceTimersByTimeAsync(0)
+    const lines = h.log.info.mock.calls.filter((c) =>
+      String(c[0]).includes('before first independent part'),
+    )
+    expect(lines).toHaveLength(1)
+    expect(lines[0]?.[1]).toEqual(
+      expect.objectContaining({
+        tags: { deviceId: 101 },
+        meta: expect.objectContaining({ dropped: 2 }),
+      }),
+    )
+  })
+
+  it('stops the producer when the open segment outgrows its cap, with a warn naming the device', async () => {
+    const big = fragment({
+      videoTrackId: 2,
+      durations: [22_500],
+      firstFlags: NON_SYNC,
+    })
+    const h = rig({ maxOpenSegmentBytes: SYNC_PART.length + big.length - 1 })
+    const lease = await h.producers.acquire(101, 'low')
+    publish(h.planes[0]!, 1, SYNC_PART)
+    publish(h.planes[0]!, 2, big)
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(lease.ring.ended).toBe(OPEN_SEGMENT_OVERFLOW)
+    expect(h.stopped).toEqual([101])
+    expect(h.producers.size()).toBe(0)
+    expect(h.log.warn).toHaveBeenCalledWith(
+      'live hls: the ring refused a part and ended — stopping the producer',
+      expect.objectContaining({ tags: { deviceId: 101 } }),
+    )
   })
 })

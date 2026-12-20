@@ -39,6 +39,15 @@
  * be served on ~100 % of joins were the three fastest in the fleet — first
  * frame at 1 487 / 1 655 / 1 946 ms against 4 531-10 807 ms for the rest.
  *
+ * ## Why the LL-HLS producer is the third
+ *
+ * The `/live-hls` dial (planning#1359) is an ffmpeg COPY remux into fMP4 parts, which looks like
+ * the re-emitting shape, but it re-emits nothing on a real-time clock: it cuts parts as packets
+ * arrive and ships them to a ring. A withheld burst there costs the first segment a whole
+ * key-frame interval of blind start, and a burst that fast-forwards to the newest buffered
+ * keyframe costs nothing. It declares itself on its dial path and is exempt from the SPAN bound
+ * only (`liveHlsIntent`), asks for zero history (D382), and keeps the packet ceiling below.
+ *
  * ## What the exemption does NOT remove
  *
  * `maxPackets`. That ceiling is not a tuning knob, it is a defensive backstop

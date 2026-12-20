@@ -18,6 +18,8 @@ export interface LiveHlsPlaylistInput {
   readonly segments: readonly HlsSegment[]
   /** The configured part target; raised to the longest part actually written (the spec's rule). */
   readonly partTargetMs: number
+  /** `LiveHlsRing.longestSegmentMs`: the longest complete segment ever held, eviction included. */
+  readonly longestSegmentMs: number
 }
 
 function seconds(ms: number, digits = 3): string {
@@ -40,10 +42,12 @@ export function buildLiveHlsPlaylist(input: LiveHlsPlaylistInput): string | null
     0,
   )
   const partTargetMs = Math.max(input.partTargetMs, Math.ceil(longestPartMs))
-  // TARGETDURATION is the integer ceiling of the longest COMPLETE segment, never less than one.
+  // TARGETDURATION is the integer ceiling of the longest COMPLETE segment, never less than one,
+  // and it never shrinks for a stream (RFC 8216: a client may not see it change): the ring keeps
+  // the longest it ever held, so evicting that segment does not lower it.
   const longestSegmentMs = segments
     .filter((s) => s.complete)
-    .reduce((max, s) => Math.max(max, s.durationMs), 0)
+    .reduce((max, s) => Math.max(max, s.durationMs), input.longestSegmentMs)
   const targetDuration = Math.max(1, Math.ceil(longestSegmentMs / 1000))
 
   const lines = [

@@ -64,6 +64,9 @@ export interface LiveHlsProducers {
 /** A pump that falls this far behind is closed by the plane; sized for a long GC pause. */
 const SUBSCRIBER_QUEUE_CAPACITY = 128
 
+/** An unreadable fragment is logged at most once per this interval, with the count since. */
+export const UNREADABLE_FRAGMENT_LOG_INTERVAL_MS = 10_000
+
 interface Entry {
   readonly key: string
   readonly deviceId: number
@@ -109,7 +112,28 @@ export function createLiveHlsProducers(deps: LiveHlsProducersDeps): LiveHlsProdu
       queueCapacity: SUBSCRIBER_QUEUE_CAPACITY,
     })
     let init: HlsInitFacts | null = null
-    let dropped = 0
+    let droppedSinceLog = 0
+    let lastDropLogAt: number | null = null
+    let leadingReported = false
+    const reportDropped = (): void => {
+      if (droppedSinceLog === 0) return
+      deps.logger.warn('live hls: fragments carry no readable video duration — dropped', {
+        tags: { deviceId: entry.deviceId },
+        meta: { profile: entry.profile, dropped: droppedSinceLog },
+      })
+      droppedSinceLog = 0
+      lastDropLogAt = Date.now()
+    }
+    // D391: parts the ring refused because no sync part had opened a segment yet are work thrown
+    // away; say so once per producer start, however the start ends.
+    const reportLeading = (): void => {
+      if (leadingReported || entry.ring.leadingDropped === 0) return
+      leadingReported = true
+      deps.logger.info('live hls: parts dropped before first independent part', {
+        tags: { deviceId: entry.deviceId },
+        meta: { profile: entry.profile, dropped: entry.ring.leadingDropped },
+      })
+    }
     try {
       for await (const packet of subscription.packets()) {
         if (entry.stopping) return
@@ -128,22 +152,43 @@ export function createLiveHlsProducers(deps: LiveHlsProducersDeps): LiveHlsProdu
         }
         const facts = init === null ? null : readPartFacts(packet.data, init)
         if (facts === null) {
-          dropped += 1
-          deps.logger.warn('live hls: a fragment carries no readable video duration — dropped', {
-            tags: { deviceId: entry.deviceId },
-            meta: { profile: entry.profile, bytes: packet.data.length, dropped },
-          })
+          droppedSinceLog += 1
+          if (
+            lastDropLogAt === null ||
+            Date.now() - lastDropLogAt >= UNREADABLE_FRAGMENT_LOG_INTERVAL_MS
+          ) {
+            reportDropped()
+          }
           continue
         }
-        entry.ring.addPart(packet.data, facts)
+        const placed = entry.ring.addPart(packet.data, facts)
+        if (placed !== null) {
+          reportLeading()
+        } else if (entry.ring.ended !== null && !entry.stopping) {
+          deps.logger.warn('live hls: the ring refused a part and ended — stopping the producer', {
+            tags: { deviceId: entry.deviceId },
+            meta: {
+              profile: entry.profile,
+              reason: entry.ring.ended,
+              bytes: packet.data.length,
+            },
+          })
+          void teardown(entry, entry.ring.ended)
+          return
+        }
       }
     } finally {
+      reportDropped()
+      reportLeading()
       subscription.release()
     }
     if (!entry.stopping) {
       deps.logger.warn('live hls: the remux ended on its own', {
         tags: { deviceId: entry.deviceId },
-        meta: { profile: entry.profile, reason: subscription.closedReason ?? 'ended' },
+        meta: {
+          profile: entry.profile,
+          reason: subscription.closedReason ?? 'ended',
+        },
       })
       void teardown(entry, 'remux-ended')
     }

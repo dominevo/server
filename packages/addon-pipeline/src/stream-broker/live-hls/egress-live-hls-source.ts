@@ -11,9 +11,10 @@
  * could not be proven, so the manager chose to encode) is released and refused: an LL-HLS viewer
  * must not silently become an encode on the hub.
  */
-import type { CamProfile, IScopedLogger } from '@dominevo/types'
+import type { CamProfile, EgressTranscodeRequest, IScopedLogger } from '@dominevo/types'
 
 import type {
+  EgressCopyPreview,
   EgressFragmentHandle,
   EgressFragmentRequest,
 } from '../stream-broker/egress-transcode-manager.js'
@@ -23,6 +24,8 @@ import type { LiveHlsSource, LiveHlsSourcePort } from './live-hls-producers.js'
 export interface LiveHlsEgressPort {
   acquireFragments(request: EgressFragmentRequest): Promise<EgressFragmentHandle>
   release(input: { pipelineKey: string }): Promise<unknown>
+  /** What the manager WOULD decide for this request, before it spawns anything. */
+  previewCopy(request: EgressTranscodeRequest): EgressCopyPreview
 }
 
 /** The source was reachable but would have to be re-encoded. */
@@ -41,13 +44,34 @@ export function createEgressLiveHlsSource(deps: {
 }): LiveHlsSourcePort {
   return {
     async open(deviceId: number, profile: CamProfile): Promise<LiveHlsSource> {
+      const encode: EgressTranscodeRequest = {
+        deviceId,
+        source: { kind: 'profile', profile },
+        encode: { video: { codec: 'source' }, audio: { codec: 'aac' } },
+        tag: 'live-hls',
+      }
+      // Ask BEFORE the manager spawns: a source whose facts prove it cannot be copied is refused
+      // without ever starting an encode child. Where a fact is unknown the manager's own decision
+      // stays the judge (it encodes on any unknown), and the check after the acquire catches it.
+      const preview = deps.egress.previewCopy(encode)
+      if (!preview.copy && preview.factsKnown) {
+        deps.logger.warn('live hls: the source cannot be copied — refused before any encode', {
+          tags: { deviceId },
+          meta: { profile, unsatisfied: preview.unsatisfied },
+        })
+        throw new LiveHlsTranscodeRequiredError(deviceId)
+      }
+      if (!preview.copy) {
+        deps.logger.info(
+          'live hls: the source facts are unknown — trying, will refuse if it encodes',
+          {
+            tags: { deviceId },
+            meta: { profile, unsatisfied: preview.unsatisfied },
+          },
+        )
+      }
       const handle = await deps.egress.acquireFragments({
-        encode: {
-          deviceId,
-          source: { kind: 'profile', profile },
-          encode: { video: { codec: 'source' }, audio: { codec: 'aac' } },
-          tag: 'live-hls',
-        },
+        encode,
         fragmentMs: deps.partTargetMs,
         cut: 'part',
       })

@@ -527,7 +527,10 @@ describe('acquireFragments — the part cut', () => {
     })
     feed(await childAt(h, 0), INIT_BYTES, FRAGMENT_BYTES)
     await part
-    const keyframe = h.manager.acquireFragments({ encode: copyRequest(), fragmentMs: 250 })
+    const keyframe = h.manager.acquireFragments({
+      encode: copyRequest(),
+      fragmentMs: 250,
+    })
     feed(await childAt(h, 1), INIT_BYTES, FRAGMENT_BYTES)
     await keyframe
 
@@ -538,10 +541,17 @@ describe('acquireFragments — the part cut', () => {
 
   it('keeps a part child and a key-frame child of one length apart in the sharing key', async () => {
     const h = harness()
-    const a = h.manager.acquireFragments({ encode: copyRequest(), fragmentMs: 250, cut: 'part' })
+    const a = h.manager.acquireFragments({
+      encode: copyRequest(),
+      fragmentMs: 250,
+      cut: 'part',
+    })
     feed(await childAt(h, 0), INIT_BYTES, FRAGMENT_BYTES)
     const partHandle = await a
-    const b = h.manager.acquireFragments({ encode: copyRequest(), fragmentMs: 250 })
+    const b = h.manager.acquireFragments({
+      encode: copyRequest(),
+      fragmentMs: 250,
+    })
     feed(await childAt(h, 1), INIT_BYTES, FRAGMENT_BYTES)
     const keyframeHandle = await b
 
@@ -555,5 +565,45 @@ describe('acquireFragments — the part cut', () => {
     })
     expect(again.pipelineKey).toBe(partHandle.pipelineKey)
     expect(h.children).toHaveLength(2)
+  })
+})
+
+describe('previewCopy and the muted live-hls dial', () => {
+  it('says COPY with known facts for a source-codec request, and names the unproven case', () => {
+    const known = harness().manager.previewCopy(copyRequest())
+    expect(known).toEqual({ copy: true, unsatisfied: [], factsKnown: true })
+
+    const undeclared = harness({
+      cameraStreamLookup: () =>
+        [
+          {
+            camStreamId: 'native:main',
+            deviceId: 101,
+            kind: 'rtsp',
+            url: 'rtsp://cam/main',
+          },
+        ] as never,
+    }).manager.previewCopy(copyRequest())
+    expect(undeclared.copy).toBe(false)
+    expect(undeclared.factsKnown).toBe(false)
+  })
+
+  it('says the live-hls exemption is missing when the source dial is muted', async () => {
+    const h = harness({
+      rtspEntryLookup: (brokerId) => ({
+        url: `rtsp://127.0.0.1:8554/tok-${brokerId}/muted`,
+      }),
+    })
+    const acquiring = h.manager.acquireFragments({
+      encode: copyRequest(),
+      fragmentMs: 250,
+      cut: 'part',
+    })
+    feed(await childAt(h, 0), INIT_BYTES, FRAGMENT_BYTES)
+    await acquiring
+    expect(h.log.warn).toHaveBeenCalledWith(
+      'egress transcode: the live-hls intent could not be declared on this dial',
+      expect.objectContaining({ tags: { deviceId: 101 } }),
+    )
   })
 })

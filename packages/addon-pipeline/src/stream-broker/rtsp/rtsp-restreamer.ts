@@ -1148,6 +1148,11 @@ export class RtspRestreamer {
       // behaviour byte-for-byte. Falling through to the `else if` below is
       // deliberate — the exemption removes the live-edge rule, not the D57
       // join-burst bound, which still applies to this session.
+      //
+      // The LL-HLS producer (`/live-hls`, `session.isLiveHlsIntent()`, planning#1359) is the
+      // OTHER named exemption, passed to `admitJoinBurst` below: a copy remux that starts its
+      // first segment at the newest buffered keyframe instead of waiting a full GOP for the
+      // span-withheld burst. It lifts the D57 SPAN bound only, never the packet ceiling.
       const detectionIntent = session.isDetectionIntent()
       // A dial that DECLARED it needs the history — detection or recording —
       // is bounded by the pre-roll bound instead of D57's, and by nothing else.

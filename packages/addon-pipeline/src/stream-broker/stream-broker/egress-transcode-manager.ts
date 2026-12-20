@@ -116,7 +116,7 @@ import {
 } from '@dominevo/types'
 import { egressTranscodeSharingKey } from '@dominevo/types/node'
 import type { AudioEncode, Fmp4Cut } from '@dominevo/types'
-import { withLiveHlsIntent } from '../rtsp/restream-intent.js'
+import { parseRestreamPath, withLiveHlsIntent } from '../rtsp/restream-intent.js'
 import { NO_COST_CLAIM, type ChildCostRegistry } from '@dominevo/types/node'
 import type { AudioSidecarCodec, FfmpegSystemConfig } from './ffmpeg-invocation.js'
 import {
@@ -239,7 +239,11 @@ export interface JpegAdmissionInput {
 
 export type JpegAdmission =
   | { readonly admit: true }
-  | { readonly admit: false; readonly reason: JpegLiveRefusalReason; readonly detail: string }
+  | {
+      readonly admit: false
+      readonly reason: JpegLiveRefusalReason
+      readonly detail: string
+    }
 
 /** Everything a JPEG child needs, resolved. */
 export interface JpegChildSpec {
@@ -438,6 +442,14 @@ interface EgressEntry {
   releaseTimer: NodeJS.Timeout | null
 }
 
+/** What {@link EgressTranscodeManager.previewCopy} answers. */
+export interface EgressCopyPreview {
+  readonly copy: boolean
+  readonly unsatisfied: EgressCopyDecision['unsatisfied']
+  /** False when the source declares no codec: "encode" then means "unproven", not "measured". */
+  readonly factsKnown: boolean
+}
+
 /** What {@link EgressTranscodeManager.acquireFragments} hands back. */
 export interface EgressFragmentHandle {
   /** The release handle — the SAME `releaseEgressTranscode` refcount. */
@@ -597,6 +609,23 @@ export class EgressTranscodeManager {
   }
 
   /**
+   * What {@link acquire}/{@link acquireFragments} would decide for `raw`, without spawning or
+   * sharing anything. `factsKnown` is false when the source declares no codec: the decision is
+   * then "encode" because nothing can be proven, not because the source was measured.
+   * Throws as `acquire` does when the source is not dialed.
+   */
+  previewCopy(raw: EgressTranscodeRequest): EgressCopyPreview {
+    const request = this.withConcreteCodec(raw)
+    const source = this.resolveSource(request)
+    const decision = decideEgressCopy(request.encode.video, source.facts)
+    return {
+      copy: decision.copy,
+      unsatisfied: decision.unsatisfied,
+      factsKnown: source.facts.codec !== undefined,
+    }
+  }
+
+  /**
    * Acquire an encoded stream matching `request`, sharing an existing child on
    * an EXACT match. The returned `pipelineKey` is the release handle.
    */
@@ -615,7 +644,8 @@ export class EgressTranscodeManager {
    * {@link release}.
    *
    * In-process only, by construction: a plane is a live object and cannot cross
-   * the cap boundary. Nothing calls this yet — phases 3-4 do.
+   * the cap boundary. Callers: the HKSV recording delegate and the LL-HLS producer
+   * (`live-hls/egress-live-hls-source.ts`, `cut: 'part'`).
    */
   async acquireFragments(request: EgressFragmentRequest): Promise<EgressFragmentHandle> {
     const delivery: EgressTransportPlan = {
@@ -1033,6 +1063,18 @@ export class EgressTranscodeManager {
     // branch by construction — there is no encoder to instruct — which is what
     // `fragmentLengthEnforced` reports back to the consumer.
     const partCut = fragments && delivery.cut === 'part'
+    const liveHlsUrl = partCut ? withLiveHlsIntent(source.url) : source.url
+    if (partCut && parseRestreamPath(liveHlsUrl).declaration.intent !== 'live-hls') {
+      // A muted dial carries no live-hls exemption: the join-burst span bound still applies, so
+      // the first segment may start a whole key-frame interval late. Visible, not silent.
+      this.opts.logger.warn(
+        'egress transcode: the live-hls intent could not be declared on this dial',
+        {
+          tags: { deviceId: request.deviceId },
+          meta: { pipelineKey: key },
+        },
+      )
+    }
     const fragmentSeconds = fragments && !partCut ? (delivery.fragmentMs ?? 0) / 1000 : undefined
 
     const full: FfmpegInvocation = invocationFromEncodeProfile({
@@ -1046,7 +1088,7 @@ export class EgressTranscodeManager {
       sourceCodec: source.codec,
       // A part-cut child is the LL-HLS producer: it declares so on its dial, which exempts its
       // copy remux from the join-burst span bound (`restream-intent.ts`).
-      sourceUrl: partCut ? withLiveHlsIntent(source.url) : source.url,
+      sourceUrl: liveHlsUrl,
       decodeHwAccel,
       // Not the derived stream's unconditional re-encode: a request is a set of
       // CONSTRAINTS, and re-encoding a source that already satisfies every one

@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { LiveHlsRing } from '../live-hls-ring.js'
+import { LiveHlsRing, OPEN_SEGMENT_OVERFLOW } from '../live-hls-ring.js'
 
-const OPTIONS = { maxSegments: 3, maxBytes: 24 * 1024 * 1024 }
+const OPTIONS = {
+  maxSegments: 3,
+  maxBytes: 24 * 1024 * 1024,
+  maxOpenSegmentBytes: 12 * 1024 * 1024,
+}
 
 function bytes(n: number): Uint8Array {
   return new Uint8Array(n)
@@ -63,7 +67,11 @@ describe('LiveHlsRing eviction', () => {
   })
 
   it('evicts oldest-first to honour the byte ceiling but keeps one complete segment', () => {
-    const ring = new LiveHlsRing({ maxSegments: 10, maxBytes: 100 })
+    const ring = new LiveHlsRing({
+      maxSegments: 10,
+      maxBytes: 100,
+      maxOpenSegmentBytes: 100,
+    })
     for (let i = 0; i < 5; i++) addSegment(ring, 1, 30)
     // 4 complete segments and an open one, 60 B each, would be 300 B; the ceiling is 100 B.
     const snapshot = ring.snapshot()
@@ -158,5 +166,33 @@ describe('LiveHlsRing blocking reload', () => {
     const pending = other.waitForPart(0, 5, 10_000)
     other.dispose()
     await expect(pending).resolves.toBe('disposed')
+  })
+})
+
+describe('LiveHlsRing open segment cap', () => {
+  it('ends the ring when the in-progress segment would outgrow its cap, and holds nothing past it', async () => {
+    const ring = new LiveHlsRing({ ...OPTIONS, maxOpenSegmentBytes: 100 })
+    expect(ring.addPart(bytes(60), SYNC_PART)).toEqual({ msn: 0, index: 0 })
+    expect(ring.addPart(bytes(60), DELTA_PART)).toBeNull()
+    expect(ring.ended).toBe(OPEN_SEGMENT_OVERFLOW)
+    expect(ring.retainedBytes).toBe(60)
+    await expect(ring.waitForPart(0, 5, 1_000)).resolves.toBe('ended')
+    expect(ring.addPart(bytes(1), SYNC_PART)).toBeNull()
+  })
+
+  it('counts the cap per segment: a new sync part starts again from zero', () => {
+    const ring = new LiveHlsRing({ ...OPTIONS, maxOpenSegmentBytes: 100 })
+    ring.addPart(bytes(60), SYNC_PART)
+    expect(ring.addPart(bytes(60), SYNC_PART)).toEqual({ msn: 1, index: 0 })
+    expect(ring.ended).toBeNull()
+    expect(ring.snapshot().map((s) => s.complete)).toEqual([true, false])
+  })
+
+  it('remembers the longest complete segment across its eviction', () => {
+    const ring = new LiveHlsRing({ ...OPTIONS, maxSegments: 1 })
+    ring.addPart(bytes(1), { durationMs: 4000, independent: true })
+    for (let i = 0; i < 4; i++) ring.addPart(bytes(1), { durationMs: 1000, independent: true })
+    expect(ring.snapshot().some((s) => s.msn === 0)).toBe(false)
+    expect(ring.longestSegmentMs).toBe(4000)
   })
 })

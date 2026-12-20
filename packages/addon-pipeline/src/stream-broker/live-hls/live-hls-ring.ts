@@ -11,7 +11,10 @@
  *
  * ## Eviction
  *
- * The in-progress segment is never evicted. Complete segments are evicted oldest first until at
+ * The in-progress segment is never evicted, so it has its OWN byte cap (`maxOpenSegmentBytes`): a
+ * source with a very long or absent GOP would otherwise grow RAM without bound. A part that would
+ * overflow it ENDS the ring (`OPEN_SEGMENT_OVERFLOW`) instead of being held: the stream is not
+ * servable as LL-HLS, and the producer tears down on the `ended` ring. Complete segments are evicted oldest first until at
  * most `maxSegments` remain and the bytes (init included) fit `maxBytes`; one complete segment
  * always survives a byte overrun, because a ring that dropped it would advertise a window it
  * cannot serve. An evicted segment's parts and bytes go with it.
@@ -47,7 +50,12 @@ export interface LiveHlsRingOptions {
   readonly maxSegments: number
   /** The byte ceiling for init + every retained part. */
   readonly maxBytes: number
+  /** The byte cap of the in-progress segment alone; exceeding it ends the ring. */
+  readonly maxOpenSegmentBytes: number
 }
+
+/** The ring's `ended` reason when the in-progress segment outgrew `maxOpenSegmentBytes`. */
+export const OPEN_SEGMENT_OVERFLOW = 'open-segment-over-cap'
 
 /** Why a wait ended without the part. */
 export type HlsWaitOutcome =
@@ -91,6 +99,7 @@ export class LiveHlsRing {
   private disposed = false
   private leadingDroppedCount = 0
   private evictedSegments = 0
+  private longestCompleteMs = 0
 
   constructor(private readonly options: LiveHlsRingOptions) {}
 
@@ -106,6 +115,14 @@ export class LiveHlsRing {
   /** Segments evicted over the ring's life. */
   get evicted(): number {
     return this.evictedSegments
+  }
+
+  /**
+   * The longest complete segment the ring ever held, in ms — it survives eviction, so a playlist's
+   * TARGETDURATION (which must never shrink for a stream) can be derived from it.
+   */
+  get longestSegmentMs(): number {
+    return this.longestCompleteMs
   }
 
   /** Non-null once the producer ended. */
@@ -132,13 +149,19 @@ export class LiveHlsRing {
     facts: { readonly durationMs: number; readonly independent: boolean },
   ): { readonly msn: number; readonly index: number } | null {
     if (this.endedReason !== null || this.disposed) return null
+    const open = this.segments[this.segments.length - 1]
+    const openBytes = open !== undefined && !facts.independent ? open.bytes : 0
+    if (open !== undefined && openBytes + data.length > this.options.maxOpenSegmentBytes) {
+      this.end(OPEN_SEGMENT_OVERFLOW)
+      return null
+    }
     let current = this.segments[this.segments.length - 1]
     if (current === undefined || facts.independent) {
       if (!facts.independent) {
         this.leadingDroppedCount += 1
         return null
       }
-      if (current !== undefined) current.complete = true
+      if (current !== undefined) this.close(current)
       current = {
         msn: this.nextMsn,
         parts: [],
@@ -170,7 +193,7 @@ export class LiveHlsRing {
     if (this.endedReason !== null) return
     this.endedReason = reason
     const current = this.segments[this.segments.length - 1]
-    if (current !== undefined) current.complete = true
+    if (current !== undefined) this.close(current)
     this.releaseWaiters()
   }
 
@@ -277,6 +300,11 @@ export class LiveHlsRing {
     waiter.timer = null
     if (remove) this.waiters = this.waiters.filter((w) => w !== waiter)
     waiter.settle(outcome)
+  }
+
+  private close(segment: MutableSegment): void {
+    segment.complete = true
+    this.longestCompleteMs = Math.max(this.longestCompleteMs, segment.durationMs)
   }
 
   private evict(): void {
