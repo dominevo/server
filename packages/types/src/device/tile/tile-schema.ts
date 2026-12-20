@@ -154,6 +154,24 @@ export const TileNotificationSchema: z.ZodType<TileNotification> = z.object({
   byDefault: z.boolean(),
 })
 
+/**
+ * What a running device is doing now (a program, a cycle, a job): present only while the device
+ * runs, so a surface listing "what is running" filters on its presence. Not text: a countdown is
+ * drawn from `endsAt`, in the viewer's own clock.
+ */
+export interface TileActivity {
+  readonly running: true
+  /** Ms epoch the run ends, when the device says; `null` = open-ended or unknown. */
+  readonly endsAt: number | null
+  /** 0..1, when the device reports progress; `null` = unknown (never 0). */
+  readonly progress: number | null
+}
+export const TileActivitySchema: z.ZodType<TileActivity> = z.object({
+  running: z.literal(true),
+  endsAt: z.number().nullable(),
+  progress: z.number().min(0).max(1).nullable(),
+})
+
 export interface DeviceTileOf<T> {
   readonly v: typeof DEVICE_TILE_VERSION
   readonly ref: TileRef
@@ -182,6 +200,8 @@ export interface DeviceTileOf<T> {
   /** The device can be talked to (an `intercom` binding): a surface draws a mic only when true. */
   readonly talk: boolean
   readonly notification?: TileNotification
+  /** Present only while the device is running something. */
+  readonly activity?: TileActivity
   /** Ms epoch of the last state change, not of the read. */
   readonly at: number
 }
@@ -210,6 +230,7 @@ export const DeviceTileSchema: z.ZodType<DeviceTile> = z.object({
   guarded: z.boolean(),
   talk: z.boolean(),
   notification: TileNotificationSchema.optional(),
+  activity: TileActivitySchema.optional(),
   at: z.number(),
 })
 

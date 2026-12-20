@@ -49,6 +49,7 @@ import {
   type TileRunRefusal,
   type TileRunResult,
   type TileSections,
+  widgetPresetsFor,
 } from '@dominevo/types'
 import type { ClusterMetricsReader } from './cluster-metrics.js'
 import { readValues as readWidgetValues } from './read-values.js'
@@ -1009,6 +1010,12 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     return deps.widgetLibrary.list()
   }
 
+  const listPresets: IDeviceTilesProvider['listPresets'] = async (input) => {
+    const actor = await libraryActor(input.caller)
+    if (actor === null) throw new Error(UNAVAILABLE)
+    return { presets: widgetPresetsFor({ locale: input.locale, isAdmin: actor.isAdmin }) }
+  }
+
   const publishDesign: IDeviceTilesProvider['publishDesign'] = async (input) => {
     const actor = await libraryActor(input.caller)
     if (actor === null) return UNAVAILABLE_ENTRY
@@ -1023,6 +1030,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
 
   return {
     listSharedDesigns,
+    listPresets,
     publishDesign,
     unpublishDesign,
     getTiles,

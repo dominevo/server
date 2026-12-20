@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Rebuilt against updated dependencies.
 
+### Changed
+
+- Stored widget designs are converted once to the new tree format; readValues answers node and pipeline metrics to administrators; a widget presets list is served
+
 ## [0.1.187] - 2026-12-19
 
 ### Changed

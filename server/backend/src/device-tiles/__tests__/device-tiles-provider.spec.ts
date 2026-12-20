@@ -11,6 +11,7 @@ import type {
   TileRequest,
   UserScope,
 } from '@dominevo/types'
+import { WidgetDesignSchema, widgetDesignBoundsViolation } from '@dominevo/types'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
 import { describe, expect, it } from 'vitest'
 import type {
@@ -1397,6 +1398,41 @@ describe('the notification default of a tile', () => {
     expect(tileShownByDefault(lock)).toBe(true)
     expect(tileShownByDefault(sensor)).toBe(false)
     expect(tileShownByDefault(ownSwitch)).toBe(false)
+  })
+})
+
+describe('listPresets', () => {
+  const ADMIN: CapCaller = { userId: 'u-root', isAdmin: true }
+
+  it('serves every preset as a v2 design with its presetId; the cluster ones only to an administrator', async () => {
+    const admin = await world({ subject: { isAdmin: true, scopes: [] } }).provider.listPresets({
+      caller: ADMIN,
+    })
+    const user = await world().provider.listPresets({ caller: CALLER })
+    for (const design of admin.presets) {
+      expect(WidgetDesignSchema.safeParse(design).success).toBe(true)
+      expect(design.presetId).toBeDefined()
+      expect(widgetDesignBoundsViolation(design)).toBeNull()
+    }
+    const ids = (r: typeof admin) => r.presets.map((p) => p.presetId)
+    expect(ids(admin)).toEqual(expect.arrayContaining(['node-metric', 'pipeline', 'running']))
+    expect(ids(user)).toContain('running')
+    expect(ids(user)).not.toContain('node-metric')
+    expect(ids(user)).not.toContain('pipeline')
+  })
+
+  it('names the preset in the caller language, English when it has none', async () => {
+    const { provider } = world()
+    const it = await provider.listPresets({ caller: CALLER, locale: 'it' })
+    const de = await provider.listPresets({ caller: CALLER, locale: 'de' })
+    const en = await provider.listPresets({ caller: CALLER })
+    expect(it.presets.find((p) => p.presetId === 'device-state')?.name).toBe('Stato dispositivo')
+    expect(de.presets.map((p) => p.name)).toEqual(en.presets.map((p) => p.name))
+  })
+
+  it('refuses a caller that is not an enabled user', async () => {
+    const { provider } = world({ subject: null })
+    await expect(provider.listPresets({ caller: CALLER })).rejects.toThrow()
   })
 })
 

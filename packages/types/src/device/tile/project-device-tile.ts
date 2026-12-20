@@ -17,6 +17,7 @@ import { tileLookOf, TILE_SECONDARY, type TileSecondarySpec } from './tile-look.
 import {
   DEVICE_TILE_VERSION,
   type DeviceTile,
+  type TileActivity,
   type DeviceTileDraft,
   type TileActionDraft,
   type TileNotification,
@@ -257,6 +258,19 @@ function glyphOf(identity: TileIdentity): TileGlyphKey {
   return TILE_GLYPH_KEYS.find((key) => key === name) ?? 'generic.generic'
 }
 
+/**
+ * What a device is RUNNING, as a job: an appliance program, where the hero says `running` AND a
+ * side tile gives its end clock time (`at`), with the scene's level as progress. A cover that is
+ * moving is `running` to the hero too, and is not a job: with no end clock it carries no activity.
+ * Nothing is guessed: progress the model does not give is `null`.
+ */
+export function activityOf(model: Draft<HeroModel>): TileActivity | undefined {
+  if (model.state !== 'running') return undefined
+  const ends = [...model.sideTiles.left, ...model.sideTiles.right].find((t) => t.at !== undefined)
+  if (ends?.at === undefined) return undefined
+  return { running: true, endsAt: ends.at, progress: model.scene.level }
+}
+
 export function projectDeviceTile(
   model: Draft<HeroModel>,
   ctx: TileProjectionContext,
@@ -277,6 +291,7 @@ export function projectDeviceTile(
         .slice(0, 2)
     : []
   const glyph = glyphOf(identity)
+  const activity = activityOf(model)
   return {
     v: DEVICE_TILE_VERSION,
     ref: ctx.ref,
@@ -299,6 +314,7 @@ export function projectDeviceTile(
     guarded: tileGuarded(identity),
     talk: ctx.talk,
     ...(ctx.notification === undefined ? {} : { notification: ctx.notification }),
+    ...(activity === undefined ? {} : { activity }),
     at: ctx.at,
   }
 }

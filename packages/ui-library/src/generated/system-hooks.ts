@@ -1421,6 +1421,9 @@ export const useDeviceTilesRunControl: typeof trpc.deviceTiles.runControl.useMut
 /** Generated alias around `trpc.deviceTiles.listSharedDesigns.useQuery`. */
 export const useDeviceTilesListSharedDesigns: typeof trpc.deviceTiles.listSharedDesigns.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.listSharedDesigns.useQuery)
 
+/** Generated alias around `trpc.deviceTiles.listPresets.useQuery`. */
+export const useDeviceTilesListPresets: typeof trpc.deviceTiles.listPresets.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.listPresets.useQuery)
+
 /** Generated alias around `trpc.deviceTiles.publishDesign.useMutation`. */
 export const useDeviceTilesPublishDesign: typeof trpc.deviceTiles.publishDesign.useMutation = /*#__PURE__*/ alias(() => trpc.deviceTiles.publishDesign.useMutation)
 

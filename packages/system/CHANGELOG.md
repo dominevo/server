@@ -228,6 +228,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device discovery on a provider whose discovery is driven by the network engine (Chromecast and similar) now finds its devices instead of answering an empty list, and a failed scan is reported
 - A phone that registers again with the same installation while its owner cannot be read yet is refused to retry instead of becoming a second personal device
 - Device search results now carry the device role
+- A one-time migration converts stored widget designs (library and per-user) to the new tree format
 
 ### Removed
 

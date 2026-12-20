@@ -771,6 +771,8 @@ export {
 } from './schemas/widget-design.js'
 export {
   WIDGET_PRESETS,
+  widgetPresetIsAdminOnly,
+  widgetPresetsFor,
   calendarPresetDesign,
   type WidgetPresetEntry,
 } from './schemas/widget-presets.js'

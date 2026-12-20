@@ -326,6 +326,17 @@ export const deviceTilesCapability = {
       caller: 'required',
     }),
     /**
+     * The hub's built-in designs a user starts a widget from (planning#1399): ordinary v2
+     * designs, each stamped with its `presetId` and named in `locale` (English when the language
+     * has none). Presets that read the cluster (`node-metric`, `pipeline`) are offered to
+     * administrators only. Placeholder devices (id 0) are for the editor to fill.
+     */
+    listPresets: method(
+      z.object({ locale: localeField }),
+      z.object({ presets: z.array(WidgetDesignSchema) }),
+      { role: 'baseline', auth: 'protected', kind: 'query', caller: 'required' },
+    ),
+    /**
      * Share a design with the system. With `replaceId` the entry of that id takes the design
      * instead (author or administrator only); without it a new entry is added, refused `limit`
      * when the library is full.

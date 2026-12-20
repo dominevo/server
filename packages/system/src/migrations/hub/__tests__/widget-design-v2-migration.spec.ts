@@ -143,7 +143,7 @@ async function migrated(): Promise<MigrationWorld> {
 
 function bodyOf(world: MigrationWorld, id: string): Record<string, unknown> | null {
   const row = world.db.prepare('SELECT json(data) AS data FROM records WHERE id = ?').get(id)
-  return row === undefined ? null : JSON.parse(String(Reflect.get(row, 'data')))
+  return row === undefined || row === null ? null : JSON.parse(String(Reflect.get(row, 'data')))
 }
 
 describe('widget design v2 migration', () => {

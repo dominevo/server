@@ -17,7 +17,7 @@ import type {
   WidgetSizeClass,
   WidgetSource,
 } from './widget-design.js'
-import { widgetNodeChildren } from './widget-design.js'
+import { WIDGET_ADMIN_SOURCE_KINDS, widgetNodeChildren } from './widget-design.js'
 
 export type WidgetTrees = Partial<Record<WidgetSizeClass, WidgetNode>>
 
@@ -874,3 +874,27 @@ export const WIDGET_PRESETS: readonly WidgetPresetEntry[] = [
     }
   }),
 ]
+
+/** Whether a preset reads a cluster source: only an administrator is offered it. */
+export function widgetPresetIsAdminOnly(entry: WidgetPresetEntry): boolean {
+  return entry.design.sources.some((source) =>
+    WIDGET_ADMIN_SOURCE_KINDS.some((kind) => kind === source.kind),
+  )
+}
+
+/**
+ * The presets a caller is offered, each a v2 design stamped with its `presetId` and the name in
+ * the caller's language (the English name when the language has none). The administrator-only ones
+ * are left out for anyone else.
+ */
+export function widgetPresetsFor(options: {
+  readonly locale: string | undefined
+  readonly isAdmin: boolean
+}): WidgetDesign[] {
+  return WIDGET_PRESETS.filter((entry) => options.isAdmin || !widgetPresetIsAdminOnly(entry)).map(
+    (entry) => ({
+      ...entry.design,
+      name: options.locale === 'it' ? entry.name.it : entry.name.en,
+    }),
+  )
+}

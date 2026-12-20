@@ -342,6 +342,7 @@ export {
   TILE_VALUE_ACTION_IDS,
   TileActionIdSchema,
   TileActionSchema,
+  TileActivitySchema,
   TileGlyphKeySchema,
   TileKindSchema,
   TileRefSchema,

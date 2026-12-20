@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Device search results now carry the device role, and every icon of the catalog has an English and an Italian display name
+- Widget designs are now a tree of primitives (design version 2); node and pipeline metrics, a running-activity block on tiles and hub-served presets back the new widget engine
 
 ## [0.1.120] - 2026-12-19
 

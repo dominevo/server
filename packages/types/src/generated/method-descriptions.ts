@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1852 of 1868 methods.
+ * Coverage: 1853 of 1869 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -510,6 +510,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceTiles.getCameraTiles": "The tiles a camera shows in its notification: the linked actions then the linked devices, in stored order. notification is on each tile only with includeHidden.",
   "deviceTiles.getDetail": "The whole hero of one device — facts, badges, every row and its controls — for a detail screen of a small surface. Same visibility and view-only rules as getTiles.",
   "deviceTiles.getTiles": "The tiles of many devices in one call, in request order.",
+  "deviceTiles.listPresets": "The hub's built-in designs a user starts a widget from (planning#1399): ordinary v2 designs, each stamped with its presetId and named in locale (English when the language has none). Presets that read the cluster (node-metric, pipeline) are offered to administrators only. Placeholder devices (id 0) are for the editor to fill.",
   "deviceTiles.listSections": "The cameras, the other devices and the rooms the caller may see, as ids.",
   "deviceTiles.listSharedDesigns": "The designs users shared with the system (a hub-wide library, planning#1388): data only, newest first. Importing one is a COPY the recipient saves into its own viewer.widgets; the bindings are then read with the recipient's credential, as for any design.",
   "deviceTiles.publishDesign": "Share a design with the system. With replaceId the entry of that id takes the design instead (author or administrator only); without it a new entry is added, refused limit when the library is full.",

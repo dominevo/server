@@ -24,6 +24,61 @@ const project = (label: string) => {
   return { model, tile: projectDeviceTile(model, ctx) }
 }
 
+describe('tile activity (planning#1399)', () => {
+  const END = 1_700_000_900_000
+  const running = (patch: object = {}) => {
+    const f = TILE_FIXTURES.find((x) => x.label === 'light on')
+    if (f === undefined) throw new Error('fixture')
+    const base = buildFixture(f)
+    const model = {
+      ...base,
+      state: 'running' as const,
+      sideTiles: {
+        left: [],
+        right: [
+          {
+            label: { key: 'k', fallback: 'Ends' },
+            value: { key: 'v', fallback: '15 min' },
+            at: END,
+          },
+        ],
+      },
+      scene: { ...base.scene, level: 0.4 },
+      ...patch,
+    }
+    return projectDeviceTile(model, ctx)
+  }
+
+  it('a running device carries when it ends and how far it is, and survives the wire schema', () => {
+    const tile = running()
+    expect(tile.activity).toEqual({ running: true, endsAt: END, progress: 0.4 })
+    const wire = resolveDeviceTile(tile, frameworkCatalogLookup('en'))
+    expect(DeviceTileSchema.parse(wire).activity).toEqual({
+      running: true,
+      endsAt: END,
+      progress: 0.4,
+    })
+  })
+
+  it('a hero that says running with no end clock (a moving cover) is no job', () => {
+    const base = running()
+    const f = TILE_FIXTURES.find((x) => x.label === 'light on')
+    if (f === undefined) throw new Error('fixture')
+    const model = buildFixture(f)
+    const tile = projectDeviceTile(
+      { ...model, state: 'running', sideTiles: { left: [], right: [] } },
+      ctx,
+    )
+    expect(base.activity).toBeDefined()
+    expect(tile.activity).toBeUndefined()
+  })
+
+  it('a device that is not running has no activity at all', () => {
+    expect(project('light on').tile.activity).toBeUndefined()
+    expect('activity' in project('light on').tile).toBe(false)
+  })
+})
+
 describe('projectDeviceTile', () => {
   it('a light is on with a turn-off primary and a level', () => {
     const { tile } = project('light on')
