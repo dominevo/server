@@ -28,16 +28,67 @@ export function artifactIdFromPushRef(ref: string): string | null {
   return ARTIFACT_ID_PATTERN.test(id) ? id : null
 }
 
-/** What the store accepts and keeps. */
+/** What the store accepts and keeps: stills, and (media placement) a GIF, a clip, an audio track. */
 export const ARTIFACT_IMAGE_MIMES = ['image/png', 'image/jpeg', 'image/webp'] as const
-export const ArtifactMimeSchema = z.enum(ARTIFACT_IMAGE_MIMES)
+export const ARTIFACT_MEDIA_MIMES = [
+  ...ARTIFACT_IMAGE_MIMES,
+  'image/gif',
+  'video/mp4',
+  'audio/mp4',
+] as const
+export const ArtifactMimeSchema = z.enum(ARTIFACT_MEDIA_MIMES)
 export type ArtifactMime = z.infer<typeof ArtifactMimeSchema>
 
-/** The largest body the store accepts, uploaded, imported or shipped. */
+/** The largest still the store accepts, uploaded, imported or shipped. */
 export const ARTIFACT_MAX_BYTES = 5 * 1024 * 1024
 
+/** The largest animated GIF. */
+export const ARTIFACT_GIF_MAX_BYTES = 20 * 1024 * 1024
+
+/**
+ * The largest clip (`video/mp4`) and audio track (`audio/mp4`). NOT measured: these two bounds
+ * are estimates and MUST be checked against the sizes the production timelapses and mosaics
+ * actually reach before a consumer writes them (planning#1404).
+ */
+export const ARTIFACT_VIDEO_MAX_BYTES = 128 * 1024 * 1024
+export const ARTIFACT_AUDIO_MAX_BYTES = 32 * 1024 * 1024
+
+/** The byte bound of one mime. */
+export function artifactMaxBytes(mime: ArtifactMime): number {
+  switch (mime) {
+    case 'image/gif':
+      return ARTIFACT_GIF_MAX_BYTES
+    case 'video/mp4':
+      return ARTIFACT_VIDEO_MAX_BYTES
+    case 'audio/mp4':
+      return ARTIFACT_AUDIO_MAX_BYTES
+    default:
+      return ARTIFACT_MAX_BYTES
+  }
+}
+
+/** The mimes a `?w=` width applies to; a clip and an audio track ignore it. */
+export function isResizableArtifactMime(mime: ArtifactMime): boolean {
+  return mime === 'image/gif' || (ARTIFACT_IMAGE_MIMES as readonly string[]).includes(mime)
+}
+
 /** At most this many artifacts per owner record. */
-export const ARTIFACT_MAX_PER_OWNER = 8
+export const ARTIFACT_MAX_PER_OWNER = 16
+
+/** A minted link lives at most this long and serves at most this many reads. */
+export const ARTIFACT_LINK_MAX_TTL_MS = 24 * 60 * 60 * 1000
+export const ARTIFACT_LINK_MAX_USES = 20
+
+/** The data-plane prefix a link ticket is read under, `/addon/artifacts/t/<ticket>`, no session. */
+export const ARTIFACT_LINK_PLANE_PREFIX = 't'
+
+/**
+ * Where a body lives. `config`: an image kept with the addon's own data (a notifier's icon).
+ * `media`: a body of one device kept on the hub's `artifacts` storage class, at
+ * `<root>/<deviceId>/store/<id>`, with the device (removed with it).
+ */
+export const ArtifactPlacementSchema = z.enum(['config', 'media'])
+export type ArtifactPlacement = z.infer<typeof ArtifactPlacementSchema>
 
 /** The side of a derived square, and the largest derived body, when the caller names neither. */
 export const ARTIFACT_DERIVE_SIZE = 256
@@ -66,6 +117,19 @@ export const ArtifactReadPolicySchema = z.discriminatedUnion('kind', [
 ])
 export type ArtifactReadPolicy = z.infer<typeof ArtifactReadPolicySchema>
 
+/**
+ * One minted link. The row id is the SHA-256 (hex) of the ticket: the ticket itself is shown once
+ * to the minter and never stored, so a read of this table cannot be turned into a working URL.
+ */
+export const ArtifactLinkRowSchema = z.object({
+  id: z.string().regex(/^[0-9a-f]{64}$/),
+  artifactId: ArtifactIdSchema,
+  expiresAt: z.number(),
+  usesLeft: z.number().int().nonnegative(),
+  createdBy: z.string().min(1),
+})
+export type ArtifactLinkRow = z.infer<typeof ArtifactLinkRowSchema>
+
 export const ArtifactStateSchema = z.enum(['staged', 'committed'])
 export type ArtifactState = z.infer<typeof ArtifactStateSchema>
 
@@ -73,6 +137,10 @@ export const ArtifactRowSchema = z.object({
   id: ArtifactIdSchema,
   owner: ArtifactOwnerSchema,
   mime: ArtifactMimeSchema,
+  /** Absent means `config` (a row written before placement existed). */
+  placement: ArtifactPlacementSchema.optional(),
+  /** The device a `media` body belongs to (0 = no camera); absent on `config`. */
+  deviceId: z.number().int().nonnegative().optional(),
   sizeBytes: z.number().int().positive(),
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
   width: z.number().int().positive().optional(),
@@ -103,6 +171,9 @@ export const ArtifactRefusalSchema = z.enum([
   'url-unreachable',
   'url-not-an-image',
   'ticket-refused',
+  'mime-mismatch',
+  'device-required',
+  'media-unavailable',
 ])
 export type ArtifactRefusal = z.infer<typeof ArtifactRefusalSchema>
 

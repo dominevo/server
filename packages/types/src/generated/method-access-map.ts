@@ -113,6 +113,8 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'artifacts.importTicket': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'artifacts.importUrl': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'artifacts.listOwned': { capName: "artifacts", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'artifacts.mintLink': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'artifacts.openRead': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'artifacts.openUpload': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'artifacts.setOwned': { capName: "artifacts", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'audioAnalysis.applyDeviceSettingsPatch': { capName: "audio-analysis", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,

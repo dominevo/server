@@ -5,6 +5,7 @@ import { type IScopedLogger, makeInMemoryRecords } from '@dominevo/types'
 import sharp from 'sharp'
 import { afterEach } from 'vitest'
 import { artifactRecordKinds } from '../artifact-records.js'
+import { ArtifactMediaFiles } from '../artifact-media-files.js'
 import { ArtifactService } from '../artifact-service.js'
 import { ArtifactFiles } from '../artifact-store.js'
 
@@ -43,6 +44,9 @@ afterEach(async () => {
 export interface World {
   readonly dir: string
   readonly files: ArtifactFiles
+  readonly media: ArtifactMediaFiles
+  /** The resolved `artifacts` storage root media bodies go under (never `dir/bytes`). */
+  readonly mediaRoot: string
   readonly service: ArtifactService
   readonly lines: LoggedLine[]
   clock: number
@@ -56,14 +60,20 @@ export async function makeWorld(): Promise<World> {
   await mem.records.declare(artifactRecordKinds)
   const files = new ArtifactFiles(join(dir, 'bytes'))
   const lines: LoggedLine[] = []
+  const mediaRoot = join(dir, 'artifacts-root')
+  const media = new ArtifactMediaFiles({ resolveRoot: async () => mediaRoot })
   const world: World = {
     dir,
     files,
+    media,
+    mediaRoot,
     lines,
     clock: 1_000_000,
     service: new ArtifactService({
       files,
+      media,
       rows: mem.records.kind(artifactRecordKinds.artifacts),
+      links: mem.records.kind(artifactRecordKinds['artifact-links']),
       now: () => world.clock,
       logger: recordingLogger(lines),
     }),

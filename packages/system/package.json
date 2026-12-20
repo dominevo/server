@@ -386,6 +386,9 @@
         "capabilities": [
           {
             "name": "artifacts"
+          },
+          {
+            "name": "device-removal-hook"
           }
         ]
       },

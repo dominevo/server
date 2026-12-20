@@ -127,6 +127,7 @@ import type { zoneRulesCapability } from '../capabilities/zone-rules.cap.js'
 import type { zonesCapability } from '../capabilities/zones.cap.js'
 import type { actionsCapability } from '../capabilities/actions.cap.js'
 import type { addonSettingsCapability } from '../capabilities/addon-settings.cap.js'
+import type { artifactsCapability } from '../capabilities/artifacts.cap.js'
 import type { audioAnalyzerCapability } from '../capabilities/audio-analyzer.cap.js'
 import type { coreBlocksCapability } from '../capabilities/core-blocks.cap.js'
 import type { deviceAdoptionCapability } from '../capabilities/device-adoption.cap.js'
@@ -385,6 +386,7 @@ export interface DeviceProxy {
   readonly zones?: InferDeviceProxyCap<typeof zonesCapability>
   readonly actions: Pick<InferDeviceProxyCap<typeof actionsCapability>, 'get' | 'run' | 'listForCamera' | 'getLinks'>
   readonly addonSettings: Pick<InferDeviceProxyCap<typeof addonSettingsCapability>, 'getDeviceSettings' | 'updateDeviceSettings'>
+  readonly artifacts: Pick<InferDeviceProxyCap<typeof artifactsCapability>, 'importTicket'>
   readonly audioAnalyzer: Pick<InferDeviceProxyCap<typeof audioAnalyzerCapability>, 'detachDevice'>
   readonly coreBlocks: Pick<InferDeviceProxyCap<typeof coreBlocksCapability>, 'getCapLinks' | 'proposeRunningThreshold'>
   readonly deviceAdoption: Pick<InferDeviceProxyCap<typeof deviceAdoptionCapability>, 'getStatus'>
@@ -1364,6 +1366,10 @@ export function createDeviceProxy(
     updateDeviceSettings: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('addonSettings', 'updateDeviceSettings', 'mutation', input, undefined, options),
   }
 
+  const artifactsInterface = {
+    importTicket: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('artifacts', 'importTicket', 'mutation', input, undefined, options),
+  }
+
   const audioAnalyzerInterface = {
     detachDevice: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('audioAnalyzer', 'detachDevice', 'mutation', input, undefined, options),
   }
@@ -1798,6 +1804,7 @@ export function createDeviceProxy(
     ...(bound('zones') ? { zones: zonesInterface } : {}),
     actions: actionsInterface,
     addonSettings: addonSettingsInterface,
+    artifacts: artifactsInterface,
     audioAnalyzer: audioAnalyzerInterface,
     coreBlocks: coreBlocksInterface,
     deviceAdoption: deviceAdoptionInterface,

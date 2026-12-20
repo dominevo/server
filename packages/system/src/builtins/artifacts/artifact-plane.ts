@@ -4,6 +4,9 @@
  *   GET|HEAD /<id>        the bytes, to an administrator, to any signed-in principal when the row
  *                         says `signed-in` (a device credential included), to the listed users when
  *                         it says `users`. Immutable cache, etag = the id, one `Range`.
+ *                         A `media` body is STREAMED from the hub's artifacts storage class (never held
+ *                         whole), with a single `Range` (206 / 416); HEAD answers from `stat` and never
+ *                         opens the file. `?w=<px>` serves a still or a GIF no wider than the ask.
  *   PUT /upload/<ticket>  the raw image of a ticket `openUpload` handed out, by the person it was
  *                         handed to (never a device credential); answers the staged row's summary.
  *
@@ -11,6 +14,8 @@
  * malformed and one the caller may not read look alike from outside. The real reason goes to the
  * log, with `tags: { deviceId }` when the request carried a device binding.
  */
+import { createReadStream, type ReadStream } from 'node:fs'
+import { once } from 'node:events'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
   ARTIFACT_ID_PATTERN,
@@ -22,7 +27,11 @@ import {
   type CapCaller,
   type DataPlaneHandler,
   type IScopedLogger,
+  PEER_BYTES_STALL_MS,
+  isResizableArtifactMime,
 } from '@dominevo/types'
+import { pumpBody } from '../../kernel/moleculer/stream-file-body.js'
+import { MediaResizer, parseWidth } from './artifact-resize.js'
 import { readCapped } from './artifact-read-capped.js'
 import { normalizeImage } from './artifact-image.js'
 import type { ArtifactService } from './artifact-service.js'
@@ -40,6 +49,23 @@ export interface ArtifactPlaneDeps {
   readonly service: ArtifactService
   readonly tickets: ArtifactUploadTickets
   readonly logger: IScopedLogger
+  /** One per plane: the derived widths it remembers. */
+  readonly resizer?: MediaResizer
+  /** How long a reader may take nothing before it is cut (D447). */
+  readonly stallMs?: number
+  /** How often the stall check runs. */
+  readonly checkEveryMs?: number
+  /** Test seam: opens a body file for a ranged read. Never called for a HEAD. */
+  readonly openFile?: (path: string, range: { readonly start: number; readonly end: number }) => ReadStream
+}
+
+/** What differs between the signed-in read and a link read of the same row. */
+interface Delivery {
+  readonly cacheControl: string
+  /** The etag, or null when the reply must never be revalidated (a link spends uses). */
+  readonly etag: string | null
+  /** Called once when a GET starts the body; false = refuse (the link was spent meanwhile). */
+  readonly begin?: () => Promise<boolean>
 }
 
 export interface ByteRange {
@@ -128,7 +154,20 @@ function segmentsOf(url: string | undefined): readonly string[] {
   return path.split('/').filter((part) => part.length > 0)
 }
 
+export interface ArtifactPlane {
+  /** `/addon/artifacts/a/…`: ids, for a signed-in reader, and the upload route. */
+  readonly handler: DataPlaneHandler
+  /** `/addon/artifacts/t/<ticket>`: a minted link, no session. */
+  readonly linkHandler: DataPlaneHandler
+}
+
 export function createArtifactPlaneHandler(deps: ArtifactPlaneDeps): DataPlaneHandler {
+  return createArtifactPlane(deps).handler
+}
+
+export function createArtifactPlane(deps: ArtifactPlaneDeps): ArtifactPlane {
+  const resizer = deps.resizer ?? new MediaResizer()
+  const stallMs = deps.stallMs ?? PEER_BYTES_STALL_MS
   const unknown = (req: IncomingMessage, res: ServerResponse, why: string, id: string): void => {
     deps.logger.info('artifact read refused', {
       ...deviceTagsOf(req),
@@ -144,43 +183,151 @@ export function createArtifactPlaneHandler(deps: ArtifactPlaneDeps): DataPlaneHa
     const row = await deps.service.describe(id)
     if (row === null) return unknown(req, res, 'no-such-artifact', id)
     if (!mayRead(row, caller)) return unknown(req, res, 'not-allowed', id)
-    const etag = `"${id}"`
-    if (header(req, 'if-none-match') === etag) {
-      res.writeHead(304, { etag, 'cache-control': ARTIFACT_CACHE_CONTROL })
-      res.end()
-      return
+    return deliver(req, res, row, {
+      cacheControl: ARTIFACT_CACHE_CONTROL,
+      etag: `"${id}"`,
+    })
+  }
+
+  const logTags = (req: IncomingMessage, row: ArtifactRow): { readonly tags?: { readonly deviceId: number } } =>
+    row.deviceId !== undefined ? { tags: { deviceId: row.deviceId } } : deviceTagsOf(req)
+
+  const deliver = async (
+    req: IncomingMessage,
+    res: ServerResponse,
+    row: ArtifactRow,
+    delivery: Delivery,
+  ): Promise<void> => {
+    const id = row.id
+    const width = parseWidth(req.url)
+    if (width.kind === 'invalid') {
+      deps.logger.info('artifact read refused', { ...logTags(req, row), meta: { why: 'invalid-width', id } })
+      return answer(res, 400, { reason: 'invalid-width' })
     }
-    const bytes = await deps.service.readBytes(id)
-    if (bytes === null) {
-      deps.logger.warn('artifact bytes gone: the row outlived its body', { meta: { id } })
-      return unknown(req, res, 'bytes-gone', id)
-    }
-    const base = {
-      'content-type': row.mime,
-      etag,
-      'cache-control': ARTIFACT_CACHE_CONTROL,
-      'x-content-type-options': 'nosniff',
-      'accept-ranges': 'bytes',
-    }
-    const range = parseByteRange(header(req, 'range') ?? undefined, bytes.length)
-    if (range === 'unsatisfiable') {
-      res.writeHead(416, { 'content-range': `bytes */${String(bytes.length)}` })
+    const resized = width.kind === 'width' && isResizableArtifactMime(row.mime) ? width.px : null
+    const etag = delivery.etag === null ? null : resized === null ? delivery.etag : `"${id}@${String(resized)}"`
+    if (etag !== null && header(req, 'if-none-match') === etag) {
+      res.writeHead(304, { etag, 'cache-control': delivery.cacheControl })
       res.end()
       return
     }
     const head = req.method === 'HEAD'
-    if (range === null) {
-      res.writeHead(200, { ...base, 'content-length': String(bytes.length) })
-      res.end(head ? undefined : bytes)
+    const base = {
+      'content-type': row.mime,
+      ...(etag !== null ? { etag } : {}),
+      'cache-control': delivery.cacheControl,
+      'x-content-type-options': 'nosniff',
+      'accept-ranges': 'bytes',
+    }
+    const startsBody = (range: ByteRange | null): boolean => !head && (range === null || range.start === 0)
+    const refuseSpent = async (range: ByteRange | null): Promise<boolean> => {
+      if (delivery.begin === undefined || !startsBody(range)) return false
+      return !(await delivery.begin())
+    }
+
+    // A still or a GIF at a width, and any `config` body: held in memory (bounded by its mime).
+    if (resized !== null || row.placement !== 'media') {
+      const whole = row.placement === 'media' ? await deps.service.readRowBytes(row) : await deps.service.readBytes(id)
+      if (whole === null) {
+        deps.logger.warn('artifact bytes gone: the row outlived its body', { ...logTags(req, row), meta: { id } })
+        return unknown(req, res, 'bytes-gone', id)
+      }
+      let bytes = whole
+      let mime: string = row.mime
+      if (resized !== null) {
+        const derived = await resizer.derive(id, whole, row.mime, resized)
+        if (derived.kind === 'resized') {
+          bytes = derived.media.bytes
+          mime = derived.media.mime
+        } else if (derived.kind === 'failed') {
+          deps.logger.warn('artifact resize failed, the original is served', {
+            ...logTags(req, row),
+            meta: { id, width: resized, error: derived.error },
+          })
+        }
+      }
+      const range = parseByteRange(header(req, 'range') ?? undefined, bytes.length)
+      if (range === 'unsatisfiable') {
+        res.writeHead(416, { 'content-range': `bytes */${String(bytes.length)}` })
+        res.end()
+        return
+      }
+      if (await refuseSpent(range)) return unknown(req, res, 'link-spent', id)
+      const headers = { ...base, 'content-type': mime }
+      if (range === null) {
+        res.writeHead(200, { ...headers, 'content-length': String(bytes.length) })
+        res.end(head ? undefined : bytes)
+      } else {
+        const slice = bytes.subarray(range.start, range.end + 1)
+        res.writeHead(206, {
+          ...headers,
+          'content-length': String(slice.length),
+          'content-range': `bytes ${String(range.start)}-${String(range.end)}/${String(bytes.length)}`,
+        })
+        res.end(head ? undefined : slice)
+      }
+      deps.logger.info('artifact served', {
+        ...logTags(req, row),
+        meta: { id, bytes: bytes.length, ...(resized !== null ? { width: resized } : {}), head },
+      })
       return
     }
-    const slice = bytes.subarray(range.start, range.end + 1)
-    res.writeHead(206, {
+
+    // A `media` body: streamed from the file, at the pace the reader takes it.
+    const size = await deps.service.mediaSize(row)
+    if (size === null) {
+      deps.logger.warn('artifact bytes gone: the row outlived its body', { ...logTags(req, row), meta: { id } })
+      return unknown(req, res, 'bytes-gone', id)
+    }
+    const range = parseByteRange(header(req, 'range') ?? undefined, size)
+    if (range === 'unsatisfiable') {
+      deps.logger.info('artifact read refused', { ...logTags(req, row), meta: { why: 'range-unsatisfiable', id, size } })
+      res.writeHead(416, { 'content-range': `bytes */${String(size)}` })
+      res.end()
+      return
+    }
+    const first = range?.start ?? 0
+    const last = range?.end ?? size - 1
+    const length = last - first + 1
+    const status = range === null ? 200 : 206
+    const headers = {
       ...base,
-      'content-length': String(slice.length),
-      'content-range': `bytes ${String(range.start)}-${String(range.end)}/${String(bytes.length)}`,
+      'content-length': String(length),
+      ...(range === null ? {} : { 'content-range': `bytes ${String(first)}-${String(last)}/${String(size)}` }),
+    }
+    if (head) {
+      res.writeHead(status, headers)
+      res.end()
+      deps.logger.info('artifact served', { ...logTags(req, row), meta: { id, head: true, bytes: length } })
+      return
+    }
+    if (await refuseSpent(range)) return unknown(req, res, 'link-spent', id)
+    const path = await deps.service.mediaPath(row)
+    let stream: ReadStream
+    try {
+      if (path === null) throw new Error('no path')
+      stream = (deps.openFile ?? createReadStream)(path, { start: first, end: last })
+      await once(stream, 'open')
+    } catch (err: unknown) {
+      deps.logger.warn('artifact bytes unreadable', {
+        ...logTags(req, row),
+        meta: { id, error: err instanceof Error ? err.message : String(err) },
+      })
+      return unknown(req, res, 'bytes-gone', id)
+    }
+    res.writeHead(status, headers)
+    await pumpBody({
+      stream,
+      res,
+      stallMs,
+      now: () => Date.now(),
+      logger: deps.logger,
+      label: 'artifact',
+      ...(row.deviceId !== undefined ? { deviceId: row.deviceId } : {}),
+      declaredBytes: length,
+      source: 'file',
+      ...(deps.checkEveryMs !== undefined ? { checkEveryMs: deps.checkEveryMs } : {}),
     })
-    res.end(head ? undefined : slice)
   }
 
   const upload = async (
@@ -243,7 +390,33 @@ export function createArtifactPlaneHandler(deps: ArtifactPlaneDeps): DataPlaneHa
     })
   }
 
-  return async (req, res) => {
+  const link = async (req: IncomingMessage, res: ServerResponse, ticket: string): Promise<void> => {
+    const row = await deps.service.resolveLink(ticket, false)
+    if (row === null) return unknown(req, res, 'unknown-link', '(link)')
+    return deliver(req, res, row, {
+      cacheControl: 'private, no-store',
+      etag: null,
+      begin: async () => (await deps.service.resolveLink(ticket, true)) !== null,
+    })
+  }
+
+  const linkHandler: DataPlaneHandler = async (req, res) => {
+    try {
+      const parts = segmentsOf(req.url)
+      const [first] = parts
+      if ((req.method === 'GET' || req.method === 'HEAD') && first !== undefined && parts.length === 1) {
+        return await link(req, res, first)
+      }
+      return unknown(req, res, 'bad-path', '(link)')
+    } catch (err: unknown) {
+      deps.logger.warn('artifact link plane failed', {
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+      if (!res.headersSent) answer(res, 503, { reason: 'unavailable' })
+    }
+  }
+
+  const handler: DataPlaneHandler = async (req, res) => {
     try {
       const parts = segmentsOf(req.url)
       const [first, second] = parts
@@ -273,4 +446,5 @@ export function createArtifactPlaneHandler(deps: ArtifactPlaneDeps): DataPlaneHa
       if (!res.headersSent) answer(res, 503, { reason: 'unavailable' })
     }
   }
+  return { handler, linkHandler }
 }

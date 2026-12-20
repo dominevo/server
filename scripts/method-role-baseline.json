@@ -88,6 +88,8 @@
   "artifacts.importTicket": "admin",
   "artifacts.importUrl": "admin",
   "artifacts.listOwned": "admin",
+  "artifacts.mintLink": "admin",
+  "artifacts.openRead": "admin",
   "artifacts.openUpload": "admin",
   "artifacts.setOwned": "admin",
   "audioAnalysis.applyDeviceSettingsPatch": "admin",

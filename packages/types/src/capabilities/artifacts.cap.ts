@@ -1,8 +1,12 @@
 import { z } from 'zod'
 import { PeerBytesTicketSchema } from '../interfaces/addon-peer-bytes.js'
 import {
+  ARTIFACT_LINK_MAX_TTL_MS,
+  ARTIFACT_LINK_MAX_USES,
   ArtifactIdSchema,
+  ArtifactMimeSchema,
   ArtifactOwnerSchema,
+  ArtifactPlacementSchema,
   ArtifactReadPolicySchema,
   ArtifactRowSchema,
   ArtifactStoreResultSchema,
@@ -13,7 +17,7 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
 /**
  * artifacts — the protected ARTIFACT store (planning#1259).
  *
- * The hub keeps immutable bodies (images) and one row per body: its owner record, mime, size,
+ * The hub keeps immutable bodies (stills; in `media` placement also GIFs, clips and audio) and one row per body: its owner record, mime, size,
  * sha256, read policy and a `staged | committed` state. Bytes are read through ONE route,
  * `GET /addon/artifacts/a/<id>`, by an administrator, by anyone the row's read policy admits
  * (`signed-in`: any authenticated principal holding the id, a phone's device credential
@@ -45,7 +49,16 @@ import { method, type CapabilityDefinition, type InferProvider } from './capabil
  *
  * A body enters `staged`. {@link setOwned} commits the ids it lists and deletes every OTHER
  * artifact of that owner record; a staged body nobody commits is swept after an hour. An owner
- * record holds at most eight artifacts.
+ * record holds at most sixteen artifacts.
+ *
+ * ## Placement (planning#1404)
+ *
+ * A row is `config` (the addon's own data dir, an image kept with a configuration) or `media`: a
+ * body of one device on the hub's `artifacts` storage class at `<root>/<deviceId>/store/<id>`,
+ * removed with the device. A media body is streamed in (never held whole), its mime is decided
+ * from its first bytes, and it is served with `Range`. Nothing outside the hub ever sees a path:
+ * an addon reads by id ({@link openRead}), a person by `/addon/artifacts/a/<id>`, and a third
+ * party through a minted {@link mintLink}, a short-lived unguessable ticket on the public endpoint.
  */
 export const artifactsCapability = {
   name: 'artifacts',
@@ -115,9 +128,63 @@ export const artifactsCapability = {
         read: ArtifactReadPolicySchema,
         createdBy: z.string().min(1),
         ticket: PeerBytesTicketSchema,
+        /** `config` when absent. */
+        placement: ArtifactPlacementSchema.optional(),
+        /** The device a `media` body belongs to (0 = no camera). Required with `media`. */
+        deviceId: z.number().int().nonnegative().optional(),
+        /**
+         * What the producer says the body is. When present the body's first bytes must agree
+         * (`mime-mismatch` otherwise); a clip and an audio track both open with `ftyp`, so for
+         * those this decides which of the two the row is.
+         */
+        mime: ArtifactMimeSchema.optional(),
       }),
       ArtifactStoreResultSchema,
       { kind: 'mutation', auth: 'admin', timeoutMs: 30_000 },
+    ),
+    /**
+     * Hand an ADDON one stored body as a peer-bytes ticket (D613): the bytes never travel on a cap
+     * method and no path is revealed. A ticket is same-host and one-shot. Unknown id: `unknown`.
+     */
+    openRead: method(
+      z.object({ id: z.string().min(1).max(64) }),
+      z.discriminatedUnion('ok', [
+        z.object({
+          ok: z.literal(true),
+          ticket: PeerBytesTicketSchema,
+          mime: ArtifactMimeSchema,
+          sizeBytes: z.number().int().positive(),
+        }),
+        z.object({ ok: z.literal(false), reason: z.enum(['unknown', 'unavailable']) }),
+      ]),
+      { kind: 'mutation', auth: 'admin' },
+    ),
+    /**
+     * Mint a link a third party can fetch with no session: `<publicEndpoint>/addon/artifacts/t/<ticket>`.
+     * The ticket is 128 random bits shown once; only its SHA-256 is kept. It lives at most 24 h,
+     * serves at most 20 reads (a read is a GET that starts the body; a `Range` continuation and a
+     * HEAD are free) and dies with its artifact. `w` on the link is the same `?w=` width a reader
+     * may append. Only the artifact's creator or an administrator mints; the answer for a stranger
+     * and an unknown id is the same `unknown`.
+     */
+    mintLink: method(
+      z.object({
+        id: z.string().min(1).max(64),
+        /** Defaults to one hour; at most 24 h. */
+        ttlMs: z.number().int().positive().max(ARTIFACT_LINK_MAX_TTL_MS).optional(),
+        /** Defaults to one; at most 20. */
+        maxUses: z.number().int().positive().max(ARTIFACT_LINK_MAX_USES).optional(),
+      }),
+      z.discriminatedUnion('ok', [
+        z.object({
+          ok: z.literal(true),
+          url: z.string(),
+          expiresAt: z.number(),
+          maxUses: z.number().int().positive(),
+        }),
+        z.object({ ok: z.literal(false), reason: z.enum(['unknown', 'no-public-endpoint']) }),
+      ]),
+      { kind: 'mutation', auth: 'protected', caller: 'required', systemCaller: true },
     ),
     /**
      * Cut a NEW artifact from a stored one (a square PNG of a crop). The source is untouched; the

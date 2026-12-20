@@ -3779,12 +3779,12 @@ Enum: `"replace" \| "add"`
 
 ### `GroupImageImportResultSchema`
 
-- `{ ok: true; artifact: { id: string; owner: { addonId: string; kind: string; recordId: string }; mime: "image/png" \| "image/jpeg" \| "image/webp"; sizeBytes: number; sha256: string; width?: number; height?: number; read: { kind: "signed-in" } \| { kind: "users"; userIds: string[] }; state: "staged" \| "committed"; createdBy: string; createdAt: number } }`
+- `{ ok: true; artifact: { id: string; owner: { addonId: string; kind: string; recordId: string }; mime: "image/png" \| "image/jpeg" \| "image/webp" \| "image/gif" \| "video/mp4" \| "audio/mp4"; placement?: "config" \| "media"; deviceId?: number; sizeBytes: number; sha256: string; width?: number; height?: number; read: { kind: "signed-in" } \| { kind: "users"; userIds: string[] }; state: "staged" \| "committed"; createdBy: string; createdAt: number } }`
 - `{ ok: false; reason: GroupImageRefusalSchema; detail?: string }`
 
 ### `GroupImageRefusalSchema`
 
-Enum: `"too-large" \| "empty" \| "not-an-image" \| "unsupported-format" \| "too-many-for-owner" \| "unknown-source" \| "not-yours" \| "bad-crop" \| "result-too-large" \| "url-not-https" \| "url-invalid" \| "url-refused-target" \| "url-too-many-redirects" \| "url-unreachable" \| "url-not-an-image" \| "ticket-refused" \| "user-required" \| "no-image" \| "not-this-groups" \| "derived-not-original"`
+Enum: `"too-large" \| "empty" \| "not-an-image" \| "unsupported-format" \| "too-many-for-owner" \| "unknown-source" \| "not-yours" \| "bad-crop" \| "result-too-large" \| "url-not-https" \| "url-invalid" \| "url-refused-target" \| "url-too-many-redirects" \| "url-unreachable" \| "url-not-an-image" \| "ticket-refused" \| "mime-mismatch" \| "device-required" \| "media-unavailable" \| "user-required" \| "no-image" \| "not-this-groups" \| "derived-not-original"`
 
 ### `GroupImageSetResultSchema`
 

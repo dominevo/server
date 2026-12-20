@@ -260,6 +260,12 @@ export const useArtifactsImportUrl: typeof trpc.artifacts.importUrl.useMutation 
 /** Generated alias around `trpc.artifacts.importTicket.useMutation`. */
 export const useArtifactsImportTicket: typeof trpc.artifacts.importTicket.useMutation = /*#__PURE__*/ alias(() => trpc.artifacts.importTicket.useMutation)
 
+/** Generated alias around `trpc.artifacts.openRead.useMutation`. */
+export const useArtifactsOpenRead: typeof trpc.artifacts.openRead.useMutation = /*#__PURE__*/ alias(() => trpc.artifacts.openRead.useMutation)
+
+/** Generated alias around `trpc.artifacts.mintLink.useMutation`. */
+export const useArtifactsMintLink: typeof trpc.artifacts.mintLink.useMutation = /*#__PURE__*/ alias(() => trpc.artifacts.mintLink.useMutation)
+
 /** Generated alias around `trpc.artifacts.derive.useMutation`. */
 export const useArtifactsDerive: typeof trpc.artifacts.derive.useMutation = /*#__PURE__*/ alias(() => trpc.artifacts.derive.useMutation)
 

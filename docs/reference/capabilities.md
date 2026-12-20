@@ -161,7 +161,7 @@ Singleton or collection providers, addressed without a device.
 | `alerts` | 7 | — | — | — | — | `alert-center` |
 | `app-source` | 1 | — | — | — | ✓ | `admin-ui` `media-library` `net-tools` `pipeline-orchestrator` `pipeline-analytics` `provider-esphome` `provider-homematic` `provider-zigbee-z2m` `provider-personal-devices` |
 | `apps` | 2 | — | — | — | — | `apps-aggregator` |
-| `artifacts` | 7 | — | — | — | — | `artifacts` |
+| `artifacts` | 9 | — | — | — | — | `artifacts` |
 | `audio-analyzer` | 7 | — | — | — | — | `audio-analyzer` |
 | `audio-codec` | 11 | — | — | — | — | `decoder-nodeav` |
 | `audit` | 1 | — | — | — | — | `local-auth` |
@@ -190,7 +190,7 @@ Singleton or collection providers, addressed without a device.
 | `device-history` | 15 | — | — | — | — | `device-history` |
 | `device-manager` | 127 | — | — | — | — | `device-manager` |
 | `device-provider` | 16 | — | — | — | — | `import-alexa` `matter-broker` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-chromecast` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `provider-personal-devices` |
-| `device-removal-hook` | 4 | — | — | — | ✓ | `export-alexa` `export-google` `export-hap` `export-onvif` `matter-broker` `stream-broker` `recorder` `pipeline-analytics` `homeassistant-export` `provider-reolink` `provider-zigbee-z2m` `device-history` `climate-window-watch` `provider-personal-devices` `lock-guest-access` `core-blocks` |
+| `device-removal-hook` | 4 | — | — | — | ✓ | `export-alexa` `export-google` `export-hap` `export-onvif` `matter-broker` `stream-broker` `recorder` `pipeline-analytics` `homeassistant-export` `provider-reolink` `provider-zigbee-z2m` `device-history` `climate-window-watch` `artifacts` `provider-personal-devices` `lock-guest-access` `core-blocks` |
 | `device-state` | 9 | — | — | — | — | `device-manager` |
 | `device-tiles` | 11 | — | — | — | — | — |
 | `display-palette` | 3 | — | — | — | — | `pipeline-orchestrator` |

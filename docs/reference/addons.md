@@ -25,7 +25,7 @@ this column exists to stop.
 | `ai` | `@dominevo/addon-ai` | analytics | own runner | `any-node` | `ml` | — | `integration-instances` `llm` `llm-runtime` `node-removal-hook` |
 | `alert-center` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `alerts` `jobs` `retention-source` |
 | `apps-aggregator` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `apps` |
-| `artifacts` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `artifacts` |
+| `artifacts` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `artifacts` `device-removal-hook` |
 | `audio-analyzer` | `@dominevo/addon-pipeline` | pipeline | own runner | `any-node` | — | — | `audio-analysis` `audio-analyzer` |
 | `auth-oidc` | `@dominevo/addon-auth` | system | own runner | `hub-only` | `auth` | — | `addon-routes` `auth-provider` `integration-instances` `login-method` |
 | `auth-webauthn` | `@dominevo/addon-auth` | system | own runner | `hub-only` | `auth` | — | `addon-widgets-source` `login-method` `user-passkeys` |

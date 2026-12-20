@@ -84,6 +84,8 @@
   "artifacts.importTicket": "admin",
   "artifacts.importUrl": "protected",
   "artifacts.listOwned": "admin",
+  "artifacts.mintLink": "protected",
+  "artifacts.openRead": "admin",
   "artifacts.openUpload": "protected",
   "artifacts.setOwned": "protected",
   "audioAnalysis.resolveDeviceSettings": "protected",

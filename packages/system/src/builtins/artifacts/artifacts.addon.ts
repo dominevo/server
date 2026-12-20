@@ -1,19 +1,24 @@
 /**
  * Artifacts — the protected artifact store (planning#1259, `docs/architecture/artifacts.md`).
  *
- * Hub-only, in its own runner. Keeps immutable image bodies under its data dir
- * (`<addon data dir>/bytes/<id>`) and one row per body in the settings database
+ * Hub-only, in its own runner. Keeps immutable `config` image bodies under its data dir
+ * (`<addon data dir>/bytes/<id>`), `media` bodies on the `artifacts` storage class
+ * (`<root>/<deviceId>/store/<id>`), and one row per body in the settings database
  * through `ctx.records`; serves the one read route and the upload route on the hub's data plane.
  */
 import { join } from 'node:path'
 import {
   type AddonInitResult,
   ARTIFACT_PLANE_PREFIX,
+  ARTIFACT_LINK_PLANE_PREFIX,
   artifactsCapability,
   BaseAddon,
+  deviceRemovalHookCapability,
   errMsg,
 } from '@dominevo/types'
-import { createArtifactPlaneHandler } from './artifact-plane.js'
+import { ArtifactMediaFiles } from './artifact-media-files.js'
+import { createArtifactPlane } from './artifact-plane.js'
+import { createArtifactRemovalHook } from './artifact-removal-hook.js'
 import { createArtifactsProvider } from './artifact-provider.js'
 import { artifactRecordKinds } from './artifact-records.js'
 import { ArtifactService } from './artifact-service.js'
@@ -36,9 +41,17 @@ export class ArtifactsAddon extends BaseAddon<Record<string, unknown>> {
     const { records, logger, dataPlane } = this.ctx
     if (records === undefined) throw new Error('artifacts needs ctx.records on the hub')
     await records.declare(artifactRecordKinds)
+    // The `media` bodies live on the hub's `artifacts` storage class, resolved through the storage
+    // capability on every use (the root differs per node and may be repointed); never the data dir.
+    const api = this.ctx.api
+    const media = new ArtifactMediaFiles({
+      resolveRoot: () => api.storage.resolve.query({ location: 'artifacts', relativePath: '' }),
+    })
     const service = new ArtifactService({
       files: new ArtifactFiles(join(this.ctx.dataDir, 'bytes')),
+      media,
       rows: records.kind(artifactRecordKinds.artifacts),
+      links: records.kind(artifactRecordKinds['artifact-links']),
       now: () => Date.now(),
       logger: logger.child('artifacts'),
     })
@@ -59,13 +72,20 @@ export class ArtifactsAddon extends BaseAddon<Record<string, unknown>> {
     if (dataPlane === undefined) {
       logger.warn('artifacts: no data plane, artifacts cannot be read or uploaded over HTTP')
     } else {
+      const plane = createArtifactPlane({ service, tickets, logger: logger.child('plane') })
       await dataPlane.serve({
         prefix: ARTIFACT_PLANE_PREFIX,
         access: 'viewer',
         // A phone's notification extension fetches an artifact with its device credential
         // (planning#1285); the plane reads for it and refuses its upload.
         deviceExtension: true,
-        handler: createArtifactPlaneHandler({ service, tickets, logger: logger.child('plane') }),
+        handler: plane.handler,
+      })
+      // A minted link: the ticket is the credential, there is no session (planning#1404).
+      await dataPlane.serve({
+        prefix: ARTIFACT_LINK_PLANE_PREFIX,
+        access: 'public',
+        handler: plane.linkHandler,
       })
     }
     const provider = createArtifactsProvider({
@@ -73,9 +93,17 @@ export class ArtifactsAddon extends BaseAddon<Record<string, unknown>> {
       tickets,
       logger: logger.child('artifacts'),
       peerBytes: this.ctx.peerBytes,
+      media,
+      publicOrigin: async () =>
+        (await api.localNetwork.getAddresses.query()).roles.publicEndpoint.resolved,
     })
     logger.info('artifacts started')
-    return { providers: [{ capability: artifactsCapability, provider }] }
+    return {
+      providers: [
+        { capability: artifactsCapability, provider },
+        { capability: deviceRemovalHookCapability, provider: createArtifactRemovalHook(service) },
+      ],
+    }
   }
 }
 

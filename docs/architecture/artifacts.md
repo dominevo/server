@@ -106,6 +106,16 @@ decided by the row's read policy alone.
 | `importTicket({ owner, read, createdBy, ticket })` | Takes a body another addon offered over `ctx.peerBytes`. The ticket is a bearer for one body on this host; a ticket from another node is refused by name (`cross-node`). |
 | `derive({ sourceId, transform })` | A square PNG (`outputSize` 256, at most 512 KB) cut from a stored image by a normalised crop: `x`, `y` are fractions of the width and height, `size` a fraction of the shorter side. A NEW id; the source is untouched. |
 
+## Media placement (GIF, MP4, M4A)
+
+A row has a `placement`: `config` (absent means this; a still of at most 5 MB, bytes in the data dir, served from memory) or `media` (a GIF, an MP4 clip or an M4A track, bytes on the hub `artifacts` storage class, one `deviceId` per row). A media body lives at `<root>/<deviceId>/store/<id>`, with the root asked of the storage cap (`storage.resolve`, location `artifacts`) and never derived from the data dir. The class is a shared singleton (the recorder's `<deviceId>/exports/`, the gallery and the retrain bundles live under the same root), so `store/` is deliberately NOT a registered subtree of the class: registering it would turn every other tenant "foreign" on a repoint or drain. `location-class-paths.spec.ts` pins that.
+
+- **Bounds per mime**: GIF 20 MiB, MP4 and M4A the named constants in `@dominevo/types` (`ARTIFACT_VIDEO_MAX_BYTES`, `ARTIFACT_AUDIO_MAX_BYTES`; estimates, to be checked against production timelapse sizes). At most 16 artifacts per owner.
+- **Writing**: `importTicket({ placement: 'media', deviceId })` streams the offered body to a temp file in the store dir, hashes it, sniffs the first 16 bytes (a GIF declared with PNG bytes is `mime-mismatch`), applies the bound as the bytes arrive and renames into place. A ticket from another node is refused by name (`ticket-refused`, detail `cross-node`); there is no cross-node stream import in this slice.
+- **Reading**: `GET`/`HEAD /addon/artifacts/a/<id>` streams a media body with one `Range` (206, 416 past the end); HEAD answers from `stat` and never opens the file. The pump is `pumpBody` (shared with `peerBytes.offerFile`): it honours `write()`'s return, cuts a reader that never drains and logs every exit. `?w=<px>` serves a ladder width of a still or a GIF and is ignored for a clip. Every refusal is the same 404 `unknown`. `openRead({ id })` (administrator) returns a `peerBytes` ticket for the body instead.
+- **Links**: `mintLink({ id, ttlMs?, maxUses? })` returns `<publicEndpoint>/addon/artifacts/t/<ticket>` (the `local-network` `publicEndpoint` role, never loopback). The ticket is 128 random bits; only its sha256 is stored (record kind `artifact-links`). At most 24 h and 20 uses; a use is a GET that starts the body (a Range continuation and a HEAD are free); the links die with their artifact. The plane `t` is public and answers `private, no-store`.
+- **Removal**: the addon provides `device-removal-hook`: a removed device loses its media rows, bodies and links, and no other device's.
+
 ## Backups
 
 The store's data dir is `addons-data/artifacts`, inside the `addons-data` backup location with the

@@ -120,7 +120,7 @@ export interface SystemProxy {
   readonly aiActions: Pick<InferProvider<typeof aiActionsCapability>, 'listActions' | 'runAction'>
   readonly alerts: Pick<InferProvider<typeof alertsCapability>, 'emit' | 'update' | 'list' | 'getUnreadCount' | 'markRead' | 'markAllRead' | 'dismiss'>
   readonly apps: Pick<InferProvider<typeof appsCapability>, 'listApps' | 'getNavBadges'>
-  readonly artifacts: Pick<InferProvider<typeof artifactsCapability>, 'openUpload' | 'importUrl' | 'importTicket' | 'derive' | 'describe' | 'setOwned' | 'listOwned'>
+  readonly artifacts: Pick<InferProvider<typeof artifactsCapability>, 'openUpload' | 'importUrl' | 'openRead' | 'mintLink' | 'derive' | 'describe' | 'setOwned' | 'listOwned'>
   readonly audioAnalyzer: Pick<InferProvider<typeof audioAnalyzerCapability>, 'analyseChunk' | 'classify' | 'attachDevice' | 'isReady' | 'dispose' | 'reprobeAudioEngine'>
   readonly audioCodec: Pick<InferProvider<typeof audioCodecCapability>, 'listSupportedCodecs' | 'canHandle' | 'createDecodeSession' | 'createEncodeSession' | 'closeSession' | 'pushEncodedFrame' | 'pullPcm' | 'pushPcm' | 'pullEncoded' | 'flushEncode' | 'listActiveSessions'>
   readonly audit: Pick<InferProvider<typeof auditCapability>, 'list'>
@@ -317,7 +317,8 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
   const artifactsInterface = {
     openUpload: (input?: unknown) => dispatch('artifacts', 'openUpload', 'mutation', input),
     importUrl: (input?: unknown) => dispatch('artifacts', 'importUrl', 'mutation', input),
-    importTicket: (input?: unknown) => dispatch('artifacts', 'importTicket', 'mutation', input),
+    openRead: (input?: unknown) => dispatch('artifacts', 'openRead', 'mutation', input),
+    mintLink: (input?: unknown) => dispatch('artifacts', 'mintLink', 'mutation', input),
     derive: (input?: unknown) => dispatch('artifacts', 'derive', 'mutation', input),
     describe: (input?: unknown) => dispatch('artifacts', 'describe', 'query', input),
     setOwned: (input?: unknown) => dispatch('artifacts', 'setOwned', 'mutation', input),

@@ -31,6 +31,7 @@ import type { AddressInfo } from 'node:net'
 import { dirname } from 'node:path'
 import { once } from 'node:events'
 import type { Readable } from 'node:stream'
+import { pumpBody } from './stream-file-body.js'
 
 import {
   PEER_BYTES_CHUNK_BYTES,
@@ -388,7 +389,6 @@ export function createAddonPeerBytesFacility(
           res.writeHead(200, headers).end()
           return
         }
-        const startedAt = now()
         let stream: ReadStream
         try {
           stream = createReadStream(options.path)
@@ -404,66 +404,16 @@ export function createAddonPeerBytesFacility(
           return
         }
         res.writeHead(200, headers)
-        // `pipe` honours `write()`'s return natively; the stall timer is what
-        // decides a peer that has taken nothing at all.
-        let sent = 0
-        let lastProgressAt = now()
-        // `pipe` FIRST, and the counter after it, both synchronously. Attaching
-        // a `data` listener puts the stream in flowing mode from the next tick,
-        // so a counter attached in a LATER tick than the pipe would be counting
-        // a stream that had already started — and one attached before a pipe
-        // that landed in a later tick would have lost the head, which is the
-        // shape of the bug this whole facility is built around (D597).
-        stream.pipe(res as ServerResponse)
-        stream.on('data', (chunk: string | Buffer) => {
-          sent += typeof chunk === 'string' ? Buffer.byteLength(chunk) : chunk.byteLength
-          lastProgressAt = now()
-        })
-        const stallTimer = setInterval(
-          () => {
-            if (now() - lastProgressAt < stallMs) return
-            clearInterval(stallTimer)
-            args.logger.warn('peer-bytes: body cut before it was complete', {
-              ...deviceTags,
-              meta: { label: options.label, branch: 'stalled', sent, stallMs, source: 'file' },
-            })
-            stream.destroy()
-            res.destroy()
-          },
-          Math.max(1_000, Math.floor(stallMs / 4)),
-        )
-        stallTimer.unref()
-        const ended = await Promise.race([
-          once(stream, 'end').then(() => true),
-          new Promise<boolean>((resolve) => {
-            res.once('close', () => {
-              resolve(false)
-            })
-          }),
-        ]).catch(() => false)
-        clearInterval(stallTimer)
-        if (ended) {
-          args.logger.info('peer-bytes: body sent', {
-            ...deviceTags,
-            meta: {
-              label: options.label,
-              bytes: sent,
-              tookMs: now() - startedAt,
-              source: 'file',
-            },
-          })
-          return
-        }
-        stream.destroy()
-        args.logger.warn('peer-bytes: body cut before it was complete', {
-          ...deviceTags,
-          meta: {
-            label: options.label,
-            branch: 'peer-gone',
-            sent,
-            of: declaredBytes,
-            source: 'file',
-          },
+        await pumpBody({
+          stream,
+          res: res as ServerResponse,
+          stallMs,
+          now,
+          logger: args.logger,
+          label: options.label,
+          ...(options.deviceId !== undefined ? { deviceId: options.deviceId } : {}),
+          declaredBytes,
+          source: 'file',
         })
       }
       return await mint({
