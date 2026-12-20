@@ -168,3 +168,35 @@ describe('a stored list', () => {
     expect(convertWidgetDesignList(null).isList).toBe(false)
   })
 })
+
+describe('a colour role the palette no longer has', () => {
+  const stale = { ...base, template: 'device-state', bindings: [bindingA] }
+
+  it('drops only the colorRole, keeps the design and notes it', () => {
+    const result = convertWidgetDesignV1({
+      ...stale,
+      style: { colorRole: 'gone', icon: 'battery' },
+    })
+    if (result.status !== 'converted') throw new Error(JSON.stringify(result))
+    expect(result.design.style).toEqual({ icon: 'battery' })
+    expect(result.notes).toHaveLength(1)
+    expect(result.notes[0]).toContain('colorRole')
+  })
+
+  it('a known colorRole is kept and noted nowhere', () => {
+    const result = convertWidgetDesignV1(stale)
+    if (result.status !== 'converted') throw new Error(JSON.stringify(result))
+    expect(result.design.style?.colorRole).toBe('sensor')
+    expect(result.notes).toEqual([])
+  })
+})
+
+describe('a stored list keeps v2 designs as stored', () => {
+  it('writes the raw object, not the schema-stripped copy', () => {
+    const v2 = converted({ ...base, template: 'device-state', bindings: [bindingA] })
+    const withExtra = { ...v2, futureField: { kept: true } }
+    const list = convertWidgetDesignList({ designs: [withExtra] })
+    expect(list.converted).toBe(0)
+    expect(list.designs[0]).toBe(withExtra)
+  })
+})

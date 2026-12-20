@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Stored widget designs are converted once to the new tree format; readValues answers node and pipeline metrics to administrators; a widget presets list is served
+- Saving the viewer.widgets preference now refuses a widget design that is not valid or is over the size limits, and a pipeline fps/dropped read fails instead of showing a partial total
 
 ## [0.1.187] - 2026-12-19
 

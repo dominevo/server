@@ -161,15 +161,15 @@ export const TileNotificationSchema: z.ZodType<TileNotification> = z.object({
  */
 export interface TileActivity {
   readonly running: true
-  /** Ms epoch the run ends, when the device says; `null` = open-ended or unknown. */
-  readonly endsAt: number | null
-  /** 0..1, when the device reports progress; `null` = unknown (never 0). */
-  readonly progress: number | null
+  /** Ms epoch the run ends. A run with no end clock carries no activity at all. */
+  readonly endsAt: number
+  /** 0..1 when the device reports progress; absent = unknown (a level of 0 reads as unknown). */
+  readonly progress?: number
 }
 export const TileActivitySchema: z.ZodType<TileActivity> = z.object({
   running: z.literal(true),
-  endsAt: z.number().nullable(),
-  progress: z.number().min(0).max(1).nullable(),
+  endsAt: z.number(),
+  progress: z.number().gt(0).max(1).optional(),
 })
 
 export interface DeviceTileOf<T> {

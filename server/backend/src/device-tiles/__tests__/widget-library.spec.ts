@@ -98,6 +98,18 @@ describe('widget library', () => {
     expect((await provider.listSharedDesigns({ caller: ALICE })).entries).toHaveLength(0)
   })
 
+  it('publishes a design whose device and camera sources omit the device id (unbound)', async () => {
+    const { provider } = await setup()
+    const unbound: WidgetDesign = {
+      ...design('unbound'),
+      sources: [
+        { key: 'a', kind: 'device', cap: 'lock' },
+        { key: 'cam', kind: 'camera' },
+      ],
+    }
+    expect((await provider.publishDesign({ design: unbound, caller: ALICE })).status).toBe('ok')
+  })
+
   it('lists what was published, with the author and the time', async () => {
     const { provider } = await setup()
     const first = await provider.publishDesign({

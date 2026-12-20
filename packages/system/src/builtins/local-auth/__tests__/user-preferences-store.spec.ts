@@ -8,7 +8,8 @@
  *     isolation and wipe cases fail;
  *   - drop the `baseRevision` comparison in `put` → the conflict cases write;
  *   - drop the namespace-count check → the 33rd namespace is stored;
- *   - make `changedSince` return every row → the "nothing changed" case fails.
+ *   - make `changedSince` return every row → the "nothing changed" case fails;
+ *   - drop the `preferenceViolationOf` call in `put` → the oversize `viewer.widgets` design is stored.
  */
 import {
   createRecordsAccess,
@@ -201,5 +202,66 @@ describe('UserPreferencesStore — wipes', () => {
     expect(await store.wipeOrphans(new Set(['alive']))).toBe(1)
     expect(await store.get('ghost')).toEqual([])
     expect(await store.get('alive')).toHaveLength(1)
+  })
+})
+
+describe('UserPreferencesStore — viewer.widgets is validated, every other namespace is opaque', () => {
+  const small = { kind: 'text', text: 'x' }
+  const design = (id: string, tree: unknown) => ({
+    version: 2,
+    id,
+    name: id,
+    families: ['small'],
+    sources: [],
+    sizes: { small: tree },
+    tap: 'open-app',
+  })
+  const deep = (levels: number): unknown => {
+    let tree: unknown = small
+    for (let i = 0; i < levels; i += 1) tree = { kind: 'row', children: [tree] }
+    return tree
+  }
+
+  it('stores a v2 design inside the bounds, with the slot beside it', async () => {
+    const store = await storeWorld()
+    const out = await store.put('u', {
+      namespace: 'viewer.widgets',
+      value: { designs: [design('ok', deep(2))], slot: 'mk-slot' },
+    })
+    expect(out.status).toBe('saved')
+  })
+
+  it('refuses an oversize design with a typed reason and stores nothing', async () => {
+    const store = await storeWorld()
+    expect(
+      await limitOf(
+        store.put('u', {
+          namespace: 'viewer.widgets',
+          value: { designs: [design('deep', deep(20))] },
+        }),
+      ),
+    ).toBe('widget-design-bounds')
+    expect(await store.get('u')).toEqual([])
+  })
+
+  it('refuses a design that is not v2', async () => {
+    const store = await storeWorld()
+    expect(
+      await limitOf(
+        store.put('u', {
+          namespace: 'viewer.widgets',
+          value: { designs: [{ version: 1, id: 'old', name: 'old' }] },
+        }),
+      ),
+    ).toBe('invalid-widget-design')
+  })
+
+  it('leaves another namespace opaque: the same oversize value is stored there', async () => {
+    const store = await storeWorld()
+    const out = await store.put('u', {
+      namespace: 'viewer.other',
+      value: { designs: [design('deep', deep(20))] },
+    })
+    expect(out.status).toBe('saved')
   })
 })

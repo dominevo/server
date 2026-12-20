@@ -68,23 +68,45 @@ interface StoredRow {
   readonly body: Record<string, unknown>
 }
 
-function rowsOf(db: MigrationDatabase, owner: string, kind: string): StoredRow[] {
+/** A row whose stored body is not readable JSON (or not an object): named, never thrown. */
+interface UnreadableRow {
+  readonly rid: number
+  readonly id: string
+}
+
+interface RowsOf {
+  readonly rows: StoredRow[]
+  readonly unreadable: UnreadableRow[]
+}
+
+function rowsOf(db: MigrationDatabase, owner: string, kind: string): RowsOf {
   const found: StoredRow[] = []
+  const unreadable: UnreadableRow[] = []
   const rows = db
     .prepare(
-      `SELECT r.rid AS rid, r.id AS id, json(r.data) AS body
+      `SELECT r.rid AS rid, r.id AS id, CASE WHEN json_valid(r.data, 8) THEN json(r.data) END AS body
        FROM records r JOIN _record_kinds k ON k.kind_id = r.kind_id
        WHERE k.owner = ? AND k.kind = ? ORDER BY r.rid`,
     )
     .all(owner, kind)
   for (const row of rows) {
-    if (!isRecord(row) || typeof row['body'] !== 'string' || typeof row['rid'] !== 'number') {
+    if (!isRecord(row) || typeof row['rid'] !== 'number') continue
+    const id = String(row['id'])
+    if (typeof row['body'] !== 'string') {
+      unreadable.push({ rid: row['rid'], id })
       continue
     }
-    const body: unknown = JSON.parse(row['body'])
-    if (isRecord(body)) found.push({ rid: row['rid'], id: String(row['id']), body })
+    let body: unknown
+    try {
+      body = JSON.parse(row['body'])
+    } catch {
+      unreadable.push({ rid: row['rid'], id })
+      continue
+    }
+    if (isRecord(body)) found.push({ rid: row['rid'], id, body })
+    else unreadable.push({ rid: row['rid'], id })
   }
-  return found
+  return { rows: found, unreadable }
 }
 
 export function migrateWidgetDesignV2(db: MigrationDatabase): MigrationNote | undefined {
@@ -96,8 +118,14 @@ export function migrateWidgetDesignV2(db: MigrationDatabase): MigrationNote | un
   const now = Date.now()
   const targets: string[] = []
   const errors: string[] = []
+  const warning: string[] = []
 
-  for (const row of rowsOf(db, LIBRARY_OWNER, LIBRARY_KIND)) {
+  const library = rowsOf(db, LIBRARY_OWNER, LIBRARY_KIND)
+  for (const row of library.unreadable) {
+    errors.push(`${LIBRARY_OWNER}/${LIBRARY_KIND}/${row.id}: unreadable body, deleted`)
+    remove.run(row.rid)
+  }
+  for (const row of library.rows) {
     if (WidgetDesignSchema.safeParse(row.body['design']).success) continue
     const result = convertWidgetDesignV1(row.body['design'])
     if (result.status === 'unconvertible') {
@@ -109,9 +137,15 @@ export function migrateWidgetDesignV2(db: MigrationDatabase): MigrationNote | un
     }
     write.run(JSON.stringify({ ...row.body, design: result.design }), now, row.rid)
     targets.push(`${LIBRARY_OWNER}/${LIBRARY_KIND}/${row.id}: converted`)
+    for (const note of result.notes) warning.push(`${LIBRARY_KIND}/${row.id}: ${note}`)
   }
 
-  for (const row of rowsOf(db, PREFERENCES_OWNER, PREFERENCES_KIND)) {
+  const preferences = rowsOf(db, PREFERENCES_OWNER, PREFERENCES_KIND)
+  // A user's preference row is theirs: an unreadable one is named, never deleted.
+  for (const row of preferences.unreadable) {
+    errors.push(`${PREFERENCES_KIND}/${row.id}: unreadable body, left as it is`)
+  }
+  for (const row of preferences.rows) {
     if (row.body['namespace'] !== WIDGETS_NAMESPACE) continue
     const value = row.body['value']
     const list = convertWidgetDesignList(value)
@@ -121,6 +155,7 @@ export function migrateWidgetDesignV2(db: MigrationDatabase): MigrationNote | un
         `${PREFERENCES_KIND}/${row.id}: design ${gone.id ?? '(no id)'} dropped, ${gone.failure.reason} (${gone.failure.detail})`,
       )
     }
+    for (const note of list.notes) warning.push(`${PREFERENCES_KIND}/${row.id}: ${note}`)
     if (list.converted === 0 && list.dropped.length === 0) continue
     const revision = typeof row.body['revision'] === 'number' ? row.body['revision'] : 0
     write.run(
@@ -137,8 +172,8 @@ export function migrateWidgetDesignV2(db: MigrationDatabase): MigrationNote | un
     )
   }
 
-  if (targets.length === 0 && errors.length === 0) return undefined
-  return { targets, errors, warning: [] }
+  if (targets.length === 0 && errors.length === 0 && warning.length === 0) return undefined
+  return { targets, errors, warning }
 }
 
 export const WIDGET_DESIGN_V2_MIGRATION: HubSqlMigration = {

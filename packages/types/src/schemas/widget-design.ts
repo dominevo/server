@@ -442,7 +442,8 @@ export const WidgetSourceSchema = z.discriminatedUnion('kind', [
   z.object({
     key: SourceKeySchema,
     kind: z.literal('device'),
-    deviceId: DeviceIdSchema,
+    /** Absent = unbound (the viewer omits a zero id); a read answers `no-binding`. */
+    deviceId: DeviceIdSchema.optional(),
     cap: z.string().min(1).max(128).optional(),
     path: z.string().min(1).max(256).optional(),
     label: SourceLabelSchema.optional(),
@@ -467,7 +468,11 @@ export const WidgetSourceSchema = z.discriminatedUnion('kind', [
     format: WidgetFormatSchema.optional(),
     range: WidgetRangeSchema.optional(),
   }),
-  z.object({ key: SourceKeySchema, kind: z.literal('camera'), deviceId: DeviceIdSchema }),
+  z.object({
+    key: SourceKeySchema,
+    kind: z.literal('camera'),
+    deviceId: DeviceIdSchema.optional(),
+  }),
   z.object({
     key: SourceKeySchema,
     kind: z.literal('device-tiles'),

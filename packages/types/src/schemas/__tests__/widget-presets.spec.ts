@@ -23,6 +23,25 @@ describe('widget presets', () => {
     }
   })
 
+  it('a preset whose zero device ids are omitted (as the viewer encodes it) still decodes, unbound', () => {
+    let stripped = 0
+    for (const entry of WIDGET_PRESETS) {
+      const sources = entry.design.sources.map((source) => {
+        if ((source.kind !== 'device' && source.kind !== 'camera') || source.deviceId !== 0) {
+          return source
+        }
+        stripped += 1
+        const { deviceId: _zero, ...unbound } = source
+        return unbound
+      })
+      const reparsed = WidgetDesignSchema.safeParse(
+        JSON.parse(JSON.stringify({ ...entry.design, sources })),
+      )
+      expect(reparsed.success, entry.presetId).toBe(true)
+    }
+    expect(stripped).toBeGreaterThan(0)
+  })
+
   it('preset ids and design ids are unique', () => {
     const ids = WIDGET_PRESETS.map((p) => p.presetId)
     expect(new Set(ids).size).toBe(ids.length)

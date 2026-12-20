@@ -11,6 +11,7 @@
  * `unconvertible` with the reason, never converted into a half design.
  */
 import { z } from 'zod'
+import { isPaletteEntryId } from '../catalogs/palette-entries.js'
 import {
   CAMERA_SOURCE_KEY,
   type LegacyWidgetTemplate,
@@ -87,7 +88,12 @@ export type WidgetConversionFailure =
   | { readonly reason: 'invalid-result'; readonly detail: string }
 
 export type WidgetConversion =
-  | { readonly status: 'converted'; readonly design: WidgetDesign }
+  | {
+      readonly status: 'converted'
+      readonly design: WidgetDesign
+      /** What the conversion changed beyond the shape (a colour role that no longer exists). */
+      readonly notes: readonly string[]
+    }
   | { readonly status: 'unconvertible'; readonly failure: WidgetConversionFailure }
 
 const fail = (failure: WidgetConversionFailure): WidgetConversion => ({
@@ -135,7 +141,29 @@ function treesFor(template: LegacyWidgetTemplate, keys: readonly string[]): Widg
 }
 
 /** Convert one stored value. `raw` is whatever the store held; anything that is not a v1 design is `not-v1`. */
-export function convertWidgetDesignV1(raw: unknown): WidgetConversion {
+/**
+ * A stored `style.colorRole` the palette no longer has drops that one field, not the design:
+ * the widget falls back to its tone. Returns the design to read and what was dropped.
+ */
+function withoutUnknownColorRole(raw: unknown): {
+  readonly raw: unknown
+  readonly note: string | null
+} {
+  if (typeof raw !== 'object' || raw === null) return { raw, note: null }
+  const style: unknown = Reflect.get(raw, 'style')
+  if (typeof style !== 'object' || style === null) return { raw, note: null }
+  const role: unknown = Reflect.get(style, 'colorRole')
+  if (role === undefined || (typeof role === 'string' && isPaletteEntryId(role)))
+    return { raw, note: null }
+  const { colorRole: _dropped, ...kept } = Object.fromEntries(Object.entries(style))
+  return {
+    raw: { ...Object.fromEntries(Object.entries(raw)), style: kept },
+    note: `style.colorRole ${JSON.stringify(role)} is not a palette entry, dropped`,
+  }
+}
+
+export function convertWidgetDesignV1(input: unknown): WidgetConversion {
+  const { raw, note } = withoutUnknownColorRole(input)
   const parsed = LegacyWidgetDesignV1Schema.safeParse(raw)
   if (!parsed.success)
     return fail({ reason: 'not-v1', detail: parsed.error.issues[0]?.message ?? 'unreadable' })
@@ -187,12 +215,15 @@ export function convertWidgetDesignV1(raw: unknown): WidgetConversion {
   }
   const violation = widgetDesignBoundsViolation(design.data)
   if (violation !== null) return fail({ reason: 'invalid-result', detail: violation })
-  return { status: 'converted', design: design.data }
+  return { status: 'converted', design: design.data, notes: note === null ? [] : [note] }
 }
 
 /** The designs of a stored `viewer.widgets` value: v2 ones kept, v1 ones converted, the rest named. */
 export interface WidgetListConversion {
-  readonly designs: readonly WidgetDesign[]
+  /** v2 designs exactly as stored (never the schema-stripped copy), converted ones as converted. */
+  readonly designs: readonly unknown[]
+  /** What conversions changed beyond the shape, by design id. */
+  readonly notes: readonly string[]
   /** How many designs were v1 and became v2. */
   readonly converted: number
   /** Designs that could not be converted, by id (`null` = the element had no readable id). */
@@ -214,23 +245,27 @@ function idOf(raw: unknown): string | null {
 export function convertWidgetDesignList(value: unknown): WidgetListConversion {
   const list: unknown =
     typeof value === 'object' && value !== null ? Reflect.get(value, 'designs') : undefined
-  if (!Array.isArray(list)) return { designs: [], converted: 0, dropped: [], isList: false }
-  const designs: WidgetDesign[] = []
+  if (!Array.isArray(list)) {
+    return { designs: [], notes: [], converted: 0, dropped: [], isList: false }
+  }
+  const designs: unknown[] = []
+  const notes: string[] = []
   const dropped: { id: string | null; failure: WidgetConversionFailure }[] = []
   let converted = 0
   for (const element of list) {
     const kept = WidgetDesignSchema.safeParse(element)
     if (kept.success) {
-      designs.push(kept.data)
+      designs.push(element)
       continue
     }
     const result = convertWidgetDesignV1(element)
     if (result.status === 'converted') {
       designs.push(result.design)
+      notes.push(...result.notes.map((n) => `${idOf(element) ?? '(no id)'}: ${n}`))
       converted += 1
     } else {
       dropped.push({ id: idOf(element), failure: result.failure })
     }
   }
-  return { designs, converted, dropped, isList: true }
+  return { designs, notes, converted, dropped, isList: true }
 }

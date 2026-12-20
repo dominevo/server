@@ -119,6 +119,24 @@ function seed(db: Database.Database): void {
       updatedAt: 1,
     }),
   )
+  // A body SQLite cannot read as JSONB, and a style colour the palette lost.
+  db.prepare(
+    `INSERT INTO records(kind_id, id, updated_at, data) VALUES (1, 'lib-garbage', 1, ?)`,
+  ).run(Buffer.from('garbage{'))
+  db.prepare(
+    `INSERT INTO records(kind_id, id, updated_at, data) VALUES (2, 'u2:viewer.widgets', 1, ?)`,
+  ).run(Buffer.from('garbage{'))
+  put.run(
+    1,
+    'lib-stale-role',
+    JSON.stringify({
+      id: 'lib-stale-role',
+      design: { ...V1['device-state'], style: { colorRole: 'gone-role' } },
+      authorId: 'u1',
+      authorName: 'a',
+      publishedAt: 9,
+    }),
+  )
   put.run(
     2,
     'u1:other',
@@ -182,6 +200,24 @@ describe('widget design v2 migration', () => {
     expect(JSON.stringify(w.lines.filter((l) => l.level === 'error'))).toContain('broken')
   })
 
+  it('an unreadable row is named by id and never throws: a library row is deleted, a preference row is left', async () => {
+    const w = await migrated()
+    const errors = JSON.stringify(w.lines.filter((l) => l.level === 'error'))
+    expect(errors).toContain('lib-garbage')
+    expect(errors).toContain('u2:viewer.widgets')
+    expect(bodyOf(w, 'lib-garbage')).toBeNull()
+    const kept = w.db.prepare('SELECT 1 AS k FROM records WHERE id = ?').get('u2:viewer.widgets')
+    expect(kept).toBeDefined()
+    expect(bodyOf(w, 'lib-device-state')).not.toBeNull()
+  })
+
+  it('a stale colour role drops only that field; the design stays', async () => {
+    const w = await migrated()
+    const design = WidgetDesignSchema.parse(bodyOf(w, 'lib-stale-role')?.['design'])
+    expect(design.name).toBe('mk-name')
+    expect(design.style?.colorRole).toBeUndefined()
+  })
+
   it('touches no other namespace', async () => {
     const w = await migrated()
     expect(bodyOf(w, 'u1:other')?.['revision']).toBe(1)
@@ -192,7 +228,10 @@ describe('widget design v2 migration', () => {
     const snapshot = (): string =>
       JSON.stringify(w.db.prepare('SELECT rid, rev FROM records ORDER BY rid').all())
     const before = snapshot()
-    expect(migrateWidgetDesignV2(w.db)).toBeUndefined()
+    // Only the preference row nobody can read is named again; nothing is converted or written.
+    const again = migrateWidgetDesignV2(w.db)
+    expect(again?.targets ?? []).toEqual([])
+    expect(again?.errors).toEqual([expect.stringContaining('u2:viewer.widgets')])
     expect(snapshot()).toBe(before)
   })
 })

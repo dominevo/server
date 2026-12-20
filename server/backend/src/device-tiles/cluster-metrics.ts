@@ -208,8 +208,9 @@ export function createClusterMetrics(deps: ClusterMetricsDeps): ClusterMetricsRe
           }
         }),
       )
+      // One camera that could not be read makes the sum a partial one: answer failed, never a total.
       const rows = per.flatMap((m) => (m === null ? [] : [m]))
-      if (assignments.length > 0 && rows.length === 0) return failed('read-failed')
+      if (rows.length !== per.length) return failed('read-failed')
       return metric === 'fps'
         ? ok(
             rows.reduce((sum, m) => sum + m.actualFps, 0),

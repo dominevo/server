@@ -21,9 +21,13 @@ import {
   type RecordKindHandle,
   type RecordRow,
 } from '@dominevo/types'
+import { type PreferenceViolationReason, preferenceViolationOf } from './preference-validators.js'
 import { type UserPreferenceBody, userPreferenceRecordId } from './preferences-record-kinds.js'
 
-export type PreferencesLimitReason = 'value-too-large' | 'too-many-namespaces'
+export type PreferencesLimitReason =
+  | 'value-too-large'
+  | 'too-many-namespaces'
+  | PreferenceViolationReason
 
 /** A write the limits refuse; nothing was stored. */
 export class PreferencesLimitError extends Error {
@@ -44,7 +48,12 @@ export class PreferencesLimitError extends Error {
 export function preferencesLimitReasonOf(error: unknown): PreferencesLimitReason | null {
   if (!(error instanceof Error) || error.name !== 'PreferencesLimitError') return null
   const reason: unknown = Reflect.get(error, 'reason')
-  return reason === 'value-too-large' || reason === 'too-many-namespaces' ? reason : null
+  return reason === 'value-too-large' ||
+    reason === 'too-many-namespaces' ||
+    reason === 'invalid-widget-design' ||
+    reason === 'widget-design-bounds'
+    ? reason
+    : null
 }
 
 export interface UserPreferencesStoreOptions {
@@ -107,6 +116,8 @@ export class UserPreferencesStore {
         `preferences: ${input.namespace} is ${bytes} bytes, the limit is ${PREFERENCES_MAX_VALUE_BYTES}`,
       )
     }
+    const violation = preferenceViolationOf(input.namespace, input.value)
+    if (violation !== null) throw new PreferencesLimitError(violation.reason, violation.message)
     return this.serialized(userId, async () => {
       const mirror = await this.mirrorOf(userId)
       const id = userPreferenceRecordId(userId, input.namespace)

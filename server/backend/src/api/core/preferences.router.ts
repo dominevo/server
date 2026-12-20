@@ -107,6 +107,22 @@ function limitRefusal(error: unknown): never {
       'Too many preference namespaces for this account',
     )
   }
+  if (reason === 'widget-design-bounds') {
+    throw trpcUserError(
+      'BAD_REQUEST',
+      'preferences.widget-design-bounds',
+      undefined,
+      'A widget design is over the size limits',
+    )
+  }
+  if (reason === 'invalid-widget-design') {
+    throw trpcUserError(
+      'BAD_REQUEST',
+      'preferences.invalid-widget-design',
+      undefined,
+      'A widget design is not valid',
+    )
+  }
   throw error
 }
 

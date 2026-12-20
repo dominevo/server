@@ -27,6 +27,8 @@
   "preferences.unavailable": "Le preferenze dell’account non sono disponibili",
   "preferences.value-too-large": "Il valore di questa preferenza è troppo grande",
   "preferences.too-many-namespaces": "Troppi gruppi di preferenze per questo account",
+  "preferences.widget-design-bounds": "Un design di widget supera i limiti di dimensione",
+  "preferences.invalid-widget-design": "Un design di widget non è valido",
   "recording.export-unknown": "Esportazione \"{id}\" sconosciuta",
   "recording.export-invalid-range": "Intervallo di tempo non valido {fromMs}..{toMs}",
   "recording.export-no-profiles": "L'esportazione richiede almeno un profilo di flusso",

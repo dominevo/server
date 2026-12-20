@@ -262,13 +262,19 @@ function glyphOf(identity: TileIdentity): TileGlyphKey {
  * What a device is RUNNING, as a job: an appliance program, where the hero says `running` AND a
  * side tile gives its end clock time (`at`), with the scene's level as progress. A cover that is
  * moving is `running` to the hero too, and is not a job: with no end clock it carries no activity.
- * Nothing is guessed: progress the model does not give is `null`.
+ * Nothing is guessed: a level the model does not give, or gives as 0 (a fan with no reported
+ * speed is 0), leaves `progress` absent.
  */
 export function activityOf(model: Draft<HeroModel>): TileActivity | undefined {
   if (model.state !== 'running') return undefined
   const ends = [...model.sideTiles.left, ...model.sideTiles.right].find((t) => t.at !== undefined)
   if (ends?.at === undefined) return undefined
-  return { running: true, endsAt: ends.at, progress: model.scene.level }
+  const level = model.scene.level
+  return {
+    running: true,
+    endsAt: ends.at,
+    ...(level !== null && level > 0 ? { progress: level } : {}),
+  }
 }
 
 export function projectDeviceTile(

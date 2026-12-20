@@ -190,13 +190,17 @@ describe('pipeline', () => {
     ).toMatchObject({ value: 'offline' })
   })
 
-  it('sums fps and dropped over the assigned cameras; one camera failing does not zero the rest', async () => {
-    const r = make({ ...WORLD, cams: { ...WORLD.cams, 3: 'throws' } })
-    expect(await r.pipelineMetric('fps')).toMatchObject({
-      value: 15.5,
-      unit: 'fps',
-    })
+  it('sums fps and dropped over the assigned cameras when every read answered', async () => {
+    const r = make(WORLD)
+    expect(await r.pipelineMetric('fps')).toMatchObject({ value: 15.5, unit: 'fps' })
     expect(await r.pipelineMetric('dropped')).toMatchObject({ value: 3 })
+  })
+
+  it('one camera failing is read-failed, never a partial sum shown as the total', async () => {
+    const r = make({ ...WORLD, cams: { ...WORLD.cams, 3: 'throws' } })
+    const failed = { status: 'failed', reason: 'read-failed' }
+    expect(await r.pipelineMetric('fps')).toEqual(failed)
+    expect(await r.pipelineMetric('dropped')).toEqual(failed)
   })
 
   it('every camera failing is read-failed, not 0', async () => {

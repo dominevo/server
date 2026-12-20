@@ -26,7 +26,7 @@ const project = (label: string) => {
 
 describe('tile activity (planning#1399)', () => {
   const END = 1_700_000_900_000
-  const running = (patch: object = {}) => {
+  const running = (patch: object = {}, level: number | null = 0.4) => {
     const f = TILE_FIXTURES.find((x) => x.label === 'light on')
     if (f === undefined) throw new Error('fixture')
     const base = buildFixture(f)
@@ -43,7 +43,7 @@ describe('tile activity (planning#1399)', () => {
           },
         ],
       },
-      scene: { ...base.scene, level: 0.4 },
+      scene: { ...base.scene, level },
       ...patch,
     }
     return projectDeviceTile(model, ctx)
@@ -58,6 +58,16 @@ describe('tile activity (planning#1399)', () => {
       endsAt: END,
       progress: 0.4,
     })
+  })
+
+  it('a level of 0 or an unknown level leaves progress absent', () => {
+    for (const level of [0, null]) {
+      const base = running()
+      const tile = running({}, level)
+      expect(base.activity?.progress).toBe(0.4)
+      expect(tile.activity).toEqual({ running: true, endsAt: END })
+      expect('progress' in (tile.activity ?? {})).toBe(false)
+    }
   })
 
   it('a hero that says running with no end clock (a moving cover) is no job', () => {
