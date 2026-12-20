@@ -189,10 +189,10 @@ describe('applyContainerFold', () => {
     expect(await metaOf(h, child)).toBeNull()
   })
 
-  it('a register keeps appliedAt, and a changed declaration lands without clearing it', async () => {
+  it('a register keeps appliedAt and the absorbed child: an applied fold is frozen', async () => {
     const { h, parent } = await fixture()
     await h.provider.applyContainerFold({ deviceId: parent, dryRun: false })
-    const appliedAt = (await metaOf(h, parent))?.fold?.appliedAt
+    const applied = (await metaOf(h, parent))?.fold
 
     await h.provider.registerDevice({
       addonId: ADDON,
@@ -205,13 +205,8 @@ describe('applyContainerFold', () => {
       fold: { type: DeviceType.Lock, primaryChildKey: 'ep2' },
     })
 
-    const fold = (await metaOf(h, parent))?.fold
-    expect(appliedAt).toEqual(expect.any(Number))
-    expect(fold).toEqual({
-      type: DeviceType.Lock,
-      primaryChildKey: 'ep2',
-      appliedAt,
-    })
+    expect(applied?.appliedAt).toEqual(expect.any(Number))
+    expect((await metaOf(h, parent))?.fold).toEqual(applied)
   })
 
   it.each([

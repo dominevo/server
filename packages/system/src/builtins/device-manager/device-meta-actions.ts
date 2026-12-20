@@ -590,14 +590,16 @@ export async function registerDevice(
     })
     // The container fold the provider declares (planning#1204) is stored on every
     // register so a changed declaration lands, but `appliedAt` is the apply's
-    // alone: a register that carries none keeps the one already there.
+    // alone: a register that carries none keeps the one already there. Once applied
+    // the record is frozen: the type and the absorbed child key are what the apply
+    // recorded, so a later declaration (another endpoint now qualifies) cannot
+    // re-aim the fold at a different child.
     if (input.fold !== undefined) {
       const prior = existingMeta?.fold
-      const declared = {
-        type: input.fold.type,
-        primaryChildKey: input.fold.primaryChildKey,
-        ...(prior?.appliedAt !== undefined ? { appliedAt: prior.appliedAt } : {}),
-      }
+      const declared =
+        prior?.appliedAt !== undefined
+          ? prior
+          : { type: input.fold.type, primaryChildKey: input.fold.primaryChildKey }
       if (prior?.type !== declared.type || prior.primaryChildKey !== declared.primaryChildKey) {
         await pctx.metaStore.rows.patch(id, { fold: declared })
       }
