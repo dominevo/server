@@ -30,6 +30,7 @@ import {
   areaIncludes,
   DEVICE_SEARCH_DEFAULT_LIMIT,
   DEVICE_SEARCH_MAX_LIMIT,
+  DeviceSearchItemSchema,
   deviceOffersActions,
   errMsg,
   searchRank,
@@ -493,11 +494,13 @@ async function withValues(
       }
     }
     const d = c.device
+    // A stored role outside today's enum is not a role the item can carry.
+    const role = DeviceSearchItemSchema.shape.role.safeParse(d.role ?? undefined)
     return {
       id: d.id,
       name: d.name,
       type: d.type,
-      ...(d.role !== undefined ? { role: d.role } : {}),
+      ...(role.success && role.data !== undefined ? { role: role.data } : {}),
       location: d.location,
       integrationId: c.integrationId,
       integrationLabel: c.integrationLabel,
