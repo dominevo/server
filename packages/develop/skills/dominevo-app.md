@@ -157,8 +157,8 @@ needs its remote built and, for a standalone package, the utilities stylesheet
 | no app in the drawer | `listApps` returned `[]` (bundles not built), the caller lacks the role or feature, or the cap is not in the manifest `capabilities` | `apps.listApps` as that caller |
 | a rebuilt app is not picked up | `version` did not change | `readPluginVersion`; the version in the listing |
 
-Not for system builtins today: `/api/addon-assets/<id>/` serves a file under an
-installed addon's package directory, so a native app belongs to an addon package.
+A system builtin's app bundle lives under `packages/system/assets/<id>/` and its
+entry paths read `assets/<id>/...`: the hub serves a builtin only from there (D1203).
 
 ## Done-gate
 

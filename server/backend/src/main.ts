@@ -118,7 +118,7 @@ import { registerServerUploadRoute } from './api/server-upload'
 import type { AgentDeliveryBroker } from './api/agent-addon-delivery'
 import { registerServerUploadPropagateRoute } from './api/server-upload-propagate'
 import { markSseRequestNoCompression } from './api/sse-no-compression.js'
-import { readAddonAssetResponse } from './api/static/addon-asset-response'
+import { readAddonAssetResponse, resolveAddonAssetFile } from './api/static/addon-asset-response'
 import { registerFramePolicy } from './api/static/frame-policy'
 import {
   resolvePrecompressedAsset,
@@ -1318,32 +1318,37 @@ async function bootstrap() {
       },
     )
 
-    // Serve static assets (e.g. SVG icons) from an addon's package directory
+    // Serve static assets (icons, native app bundles) from an addon's asset root
+    // (`getAddonAssetRoot`): the package dir, or `assets/<id>/` for a builtin.
+    const assetLogger = loggingService.createLogger('addon-assets')
+    const refusedAssetKeys = new Set<string>()
     fastify.get<{ Params: { addonId: string; '*': string } }>(
       '/api/addon-assets/:addonId/*',
       async (request, reply) => {
         const { addonId } = request.params
         const assetPath = request.params['*'] ?? ''
 
-        const packageDir = addonRegistry.getAddonPackageDir(addonId)
-        if (!packageDir) {
+        const root = addonRegistry.getAddonAssetRoot(addonId)
+        if (!root) {
           return reply.code(404).send({ error: 'Addon not found' })
         }
 
-        const resolvedPackageDir = path.resolve(packageDir)
-        const filePath = path.resolve(resolvedPackageDir, assetPath)
-
-        // Security: prevent path traversal attacks
-        if (
-          !filePath.startsWith(resolvedPackageDir + path.sep) &&
-          filePath !== resolvedPackageDir
-        ) {
+        const resolved = resolveAddonAssetFile(root, assetPath)
+        if (!resolved.ok) {
+          if (resolved.reason === 'not-found') {
+            return reply.code(404).send({ error: 'Asset not found' })
+          }
+          const refusedKey = `${addonId}|${resolved.reason}|${assetPath}`
+          if (refusedAssetKeys.size < 256 && !refusedAssetKeys.has(refusedKey)) {
+            refusedAssetKeys.add(refusedKey)
+            assetLogger.debug('addon asset path refused', {
+              tags: { addonId },
+              meta: { reason: resolved.reason, path: assetPath },
+            })
+          }
           return reply.code(403).send({ error: 'Access denied' })
         }
-
-        if (!fs.existsSync(filePath)) {
-          return reply.code(404).send({ error: 'Asset not found' })
-        }
+        const filePath = resolved.file
 
         const asset = readAddonAssetResponse(filePath, request.headers['if-none-match'])
         for (const [name, value] of Object.entries(asset.headers)) reply.header(name, value)

@@ -127,6 +127,7 @@ import { WIDGET_LIBRARY_OWNER, deviceTilesRecordKinds } from '../../device-tiles
 import { startDailyReap, type CredentialTokenService } from '../auth/credential-token.service.js'
 import { materializeRoutePath } from './materialize-route-path.js'
 import { resolveBuiltinsDir } from './package-dir-utils'
+import type { AddonAssetRoot } from '../../api/static/addon-asset-response'
 import { LEGACY_SYSTEM_PACKAGE_NAME } from '../../legacy-package-names'
 import { decidePrune, prunePlacementLeftovers } from './prune-misplaced-addons.js'
 import {
@@ -2792,6 +2793,21 @@ export class AddonRegistryService {
     const entry = this.addonEntries.get(id)
     if (entry?.addonDir) return entry.addonDir
     return this.findAddonDirOnDisk(id)
+  }
+
+  /**
+   * The ONE resolver of what `/api/addon-assets/<id>/...` may serve. A builtin's
+   * package is the whole framework closure, so it is confined to
+   * `<systemDir>/assets/<addonId>/`; an installed addon keeps its package dir.
+   */
+  getAddonAssetRoot(id: string): AddonAssetRoot | null {
+    const baseDir = this.getAddonPackageDir(id)
+    if (!baseDir) return null
+    const entry = this.addonEntries.get(id)
+    if (entry?.packageName === '@dominevo/server') {
+      return { baseDir, confineDir: path.join(baseDir, 'assets', id) }
+    }
+    return { baseDir, confineDir: baseDir }
   }
 
   private findAddonDirOnDisk(addonId: string): string | null {

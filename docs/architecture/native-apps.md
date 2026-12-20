@@ -40,7 +40,7 @@ A runnable minimal example lives in the public examples repository:
 | `app-source` capability | `packages/types/src/capabilities/app-source.cap.ts` | the declaration: id, label, icon, `entry`, reach, role, required feature |
 | `apps` capability (hub) | `packages/types/src/capabilities/apps.cap.ts` | aggregates every provider's apps, filtered by the caller's role and features; stamps `addonId` |
 | The bundle | the addon's `dist/rn-app/index.{native,web}.js` | the app: one CommonJS function body that sets `exports.default` and `exports.hostApi` |
-| `/api/addon-assets/<addonId>/<path>` | `server/backend/src/main.ts`, policy in `server/backend/src/api/static/addon-asset-response.ts` | serves any file under the addon's package directory; refuses paths that leave it |
+| `/api/addon-assets/<addonId>/<path>` | `server/backend/src/main.ts`, policy in `server/backend/src/api/static/addon-asset-response.ts` | serves a file under the addon's asset root (an installed addon: its package directory; a builtin: `assets/<addonId>/` of the closure, D1203); refuses paths that leave it, traversal and symlink escape |
 | The viewer's plugin host | `viewer/src/plugins/` | download, cache, host API check, evaluation, mount |
 | `@dominevo/viewer-kit` | host module, types in `packages/viewer-kit` | everything an app draws or asks of the hub |
 | `dominevo-develop build-rn-plugin` | `packages/develop/src/rn-plugin` | turns the app's TSX into the two bundles |

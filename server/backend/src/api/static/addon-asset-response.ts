@@ -63,10 +63,67 @@ export function readAddonAssetResponse(
   const body = fs.readFileSync(filePath)
   const base = { 'content-type': addonAssetContentType(ext) }
   if (!REVALIDATED_EXTENSIONS.has(ext)) {
-    return { status: 200, headers: { ...base, 'cache-control': DAY_CACHE_CONTROL }, body }
+    return {
+      status: 200,
+      headers: { ...base, 'cache-control': DAY_CACHE_CONTROL },
+      body,
+    }
   }
   const etag = strongEtag(body)
   const headers = { ...base, 'cache-control': REVALIDATE_CACHE_CONTROL, etag }
   if (matchesEtag(ifNoneMatch, etag)) return { status: 304, headers }
   return { status: 200, headers, body }
+}
+
+/**
+ * Where an addon's served assets live. Requests are resolved against `baseDir`
+ * (the package directory, so a manifest icon `assets/<id>/icon.svg` keeps its
+ * URL) but a file is served only when it sits under `confineDir`: the whole
+ * package for an installed addon, `<systemDir>/assets/<addonId>/` for a builtin
+ * (whose package is the entire framework closure).
+ */
+export interface AddonAssetRoot {
+  baseDir: string
+  confineDir: string
+}
+
+export type AddonAssetResolution =
+  | { ok: true; file: string }
+  | { ok: false; reason: 'invalid-path' | 'outside-root' | 'not-found' }
+
+function isInside(root: string, file: string): boolean {
+  return file === root || file.startsWith(root + path.sep)
+}
+
+/** Normalise and confine a request path; refuses traversal, absolute paths and symlink escape. */
+export function resolveAddonAssetFile(
+  root: AddonAssetRoot,
+  assetPath: string,
+): AddonAssetResolution {
+  let decoded = assetPath
+  try {
+    decoded = decodeURIComponent(assetPath)
+  } catch {
+    return { ok: false, reason: 'invalid-path' }
+  }
+  if (decoded.includes('\0') || path.isAbsolute(decoded)) {
+    return { ok: false, reason: 'invalid-path' }
+  }
+  const confine = path.resolve(root.confineDir)
+  const file = path.resolve(root.baseDir, decoded)
+  if (!isInside(confine, file)) return { ok: false, reason: 'outside-root' }
+  let real: string
+  try {
+    real = fs.realpathSync(file)
+  } catch {
+    return { ok: false, reason: 'not-found' }
+  }
+  let realConfine = confine
+  try {
+    realConfine = fs.realpathSync(confine)
+  } catch {
+    return { ok: false, reason: 'not-found' }
+  }
+  if (!isInside(realConfine, real)) return { ok: false, reason: 'outside-root' }
+  return { ok: true, file: real }
 }
