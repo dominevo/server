@@ -2,9 +2,10 @@ import {
   type CapCaller,
   type GeocoderReverseResult,
   type IScopedLogger,
+  type PersonalDeviceGetMovementInput,
   type PersonalDeviceListStaysInput,
+  type PersonalDeviceListStaysResult,
   type PersonalDeviceMovement,
-  type PersonalDeviceRef,
   type Place,
   type Stay,
 } from '@dominevo/types'
@@ -24,6 +25,9 @@ export const STAY_LONGITUDE_KEY: string = 'cap:location.longitude'
 
 /** The most points one coordinate read asks of the history (its own ceiling). */
 export const STAY_HISTORY_MAX_POINTS: number = 5000
+
+/** How long the address pass of one call may take; stays not reached are `pending`. */
+export const STAY_ADDRESS_DEADLINE_MS: number = 15_000
 
 /** How far back the movement of a device is judged. */
 export const MOVEMENT_LOOKBACK_MS: number = 24 * 60 * 60 * 1000
@@ -78,27 +82,34 @@ export function placeIdsAt(places: readonly Place[], lat: number, lon: number): 
  * stay list cannot disagree.
  */
 export class StayService {
-  constructor(private readonly ports: StayPorts) {}
+  constructor(
+    private readonly ports: StayPorts,
+    private readonly addressDeadlineMs: number = STAY_ADDRESS_DEADLINE_MS,
+  ) {}
 
-  async listStays(input: PersonalDeviceListStaysInput & Called): Promise<Stay[]> {
+  async listStays(
+    input: PersonalDeviceListStaysInput & Called,
+  ): Promise<PersonalDeviceListStaysResult> {
     await this.gate(input.deviceId, input.caller)
-    const { stays } = await this.compute(input.deviceId, input.sinceMs, input.untilMs)
-    return this.decorate(input.deviceId, stays, input.locale)
+    const { stays, truncated } = await this.compute(input.deviceId, input.sinceMs, input.untilMs)
+    return { stays: await this.decorate(input.deviceId, stays, input.locale), truncated }
   }
 
-  async getMovement(input: PersonalDeviceRef & Called): Promise<PersonalDeviceMovement> {
+  async getMovement(
+    input: PersonalDeviceGetMovementInput & Called,
+  ): Promise<PersonalDeviceMovement> {
     await this.gate(input.deviceId, input.caller)
     const now = this.ports.now()
     const { stays, last } = await this.compute(input.deviceId, now - MOVEMENT_LOOKBACK_MS, now)
     if (last === null) return { state: 'unknown' }
     const latest = stays[stays.length - 1]
     if (latest !== undefined && latest.endMs === null) {
-      const [stay] = await this.decorate(input.deviceId, [latest], 'en')
+      const [stay] = await this.decorate(input.deviceId, [latest], input.locale)
       return stay === undefined ? { state: 'unknown' } : { state: 'at-stay', stay }
     }
     const left = [...stays].reverse().find((stay) => stay.endMs !== null)
     if (left === undefined) return { state: 'moving', fromStay: null, sinceMs: null }
-    const [fromStay] = await this.decorate(input.deviceId, [left], 'en')
+    const [fromStay] = await this.decorate(input.deviceId, [left], input.locale)
     return {
       state: 'moving',
       fromStay: fromStay ?? null,
@@ -116,7 +127,11 @@ export class StayService {
     deviceId: number,
     sinceMs: number,
     untilMs: number,
-  ): Promise<{ readonly stays: RawStay[]; readonly last: TrailFix | null }> {
+  ): Promise<{
+    readonly stays: RawStay[]
+    readonly last: TrailFix | null
+    readonly truncated: boolean
+  }> {
     const [lat, lon] = await Promise.all([
       this.ports.readCoordinate(deviceId, STAY_LATITUDE_KEY, sinceMs, untilMs),
       this.ports.readCoordinate(deviceId, STAY_LONGITUDE_KEY, sinceMs, untilMs),
@@ -137,7 +152,7 @@ export class StayService {
         : { atMs: sinceMs, lat: lat.held, lon: lon.held, accuracyM: null }
     const stays = clusterStays(fixes, held, { sinceMs, untilMs, nowMs: this.ports.now() })
     const last = fixes[fixes.length - 1] ?? held
-    return { stays, last }
+    return { stays, last, truncated: lat.truncated || lon.truncated }
   }
 
   private async decorate(
@@ -148,19 +163,46 @@ export class StayService {
     if (stays.length === 0) return []
     const places = await this.ports.places()
     const decorated: Stay[] = []
-    for (const stay of stays) {
-      const reply = await this.ports.reverse(deviceId, stay.lat, stay.lon, locale)
-      if (reply.state === 'failed') {
-        this.ports.logger.warn('personal device stay address lookup failed', {
-          tags: { deviceId },
-          meta: { startMs: stay.startMs },
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const expired = new Promise<'expired'>((resolve) => {
+      timer = setTimeout(() => resolve('expired'), this.addressDeadlineMs)
+    })
+    let pending = 0
+    try {
+      for (const stay of stays) {
+        const reply = await Promise.race([
+          this.ports.reverse(deviceId, stay.lat, stay.lon, locale),
+          expired,
+        ])
+        if (reply === 'expired') {
+          pending += 1
+          decorated.push({
+            ...stay,
+            placeIds: placeIdsAt(places, stay.lat, stay.lon),
+            addressState: 'pending',
+          })
+          continue
+        }
+        if (reply.state === 'failed') {
+          this.ports.logger.warn('personal device stay address lookup failed', {
+            tags: { deviceId },
+            meta: { startMs: stay.startMs },
+          })
+        }
+        decorated.push({
+          ...stay,
+          placeIds: placeIdsAt(places, stay.lat, stay.lon),
+          addressState: reply.state,
+          ...(reply.state === 'found' ? { address: reply.address } : {}),
         })
       }
-      decorated.push({
-        ...stay,
-        placeIds: placeIdsAt(places, stay.lat, stay.lon),
-        addressState: reply.state,
-        ...(reply.state === 'found' ? { address: reply.address } : {}),
+    } finally {
+      clearTimeout(timer)
+    }
+    if (pending > 0) {
+      this.ports.logger.info('personal device stay addresses still pending after the deadline', {
+        tags: { deviceId },
+        meta: { pending, of: stays.length },
       })
     }
     return decorated

@@ -6,6 +6,9 @@
  * history records a coordinate only when it moved (a step-held series), so a stay can be ONE fix
  * followed by hours of silence: the device is taken to be there until the next fix that is not.
  * A gap in fixes therefore never ends a stay when the next fix is still inside it.
+ *
+ * The history records no fix accuracy yet, so in production the radius is a flat
+ * {@link STAY_MIN_RADIUS_M}; the accuracy term is kept (and specced) for when it does.
  */
 
 /** Smallest radius of a stay, metres. */
@@ -13,7 +16,11 @@ export const STAY_MIN_RADIUS_M: number = 75
 /** Shortest time a stay is held, ms. */
 export const STAY_MIN_HOLD_MS: number = 5 * 60 * 1000
 
-/** One position of the trail. `accuracyM` is null when the source does not say. */
+/**
+ * One position of the trail. `accuracyM` is null when the source does not say: the location
+ * history records no accuracy yet, so every fix read from it carries null and the radius is a flat
+ * {@link STAY_MIN_RADIUS_M} until it does. The parameter stays so the rule is ready for it.
+ */
 export interface TrailFix {
   readonly atMs: number
   readonly lat: number
@@ -36,6 +43,8 @@ export interface RawStay {
   readonly lon: number
   readonly fixCount: number
   readonly startsBeforeWindow: boolean
+  /** The window ended while the device was still there: `endMs` is the window end. */
+  readonly endsAfterWindow: boolean
 }
 
 interface Cluster {
@@ -83,7 +92,7 @@ function opened(fix: TrailFix, seededBeforeWindow: boolean): Cluster {
   }
 }
 
-function rawStayOf(cluster: Cluster, endMs: number | null): RawStay {
+function rawStayOf(cluster: Cluster, endMs: number | null, endsAfterWindow: boolean): RawStay {
   return {
     startMs: cluster.startMs,
     endMs,
@@ -91,6 +100,7 @@ function rawStayOf(cluster: Cluster, endMs: number | null): RawStay {
     lon: cluster.lon,
     fixCount: cluster.count,
     startsBeforeWindow: cluster.seededBeforeWindow,
+    endsAfterWindow,
   }
 }
 
@@ -116,6 +126,7 @@ function mergeBlips(stays: readonly RawStay[]): RawStay[] {
         lon: (previous.lon * previous.fixCount + stay.lon * stay.fixCount) / count,
         fixCount: count,
         startsBeforeWindow: previous.startsBeforeWindow,
+        endsAfterWindow: stay.endsAfterWindow,
       }
       continue
     }
@@ -144,20 +155,22 @@ export function clusterStays(
   if (first === undefined) return []
   const stays: RawStay[] = []
   let cluster = opened(first.fix, first.seeded)
-  const close = (endMs: number | null, heldUntilMs: number): void => {
-    if (heldUntilMs - cluster.startMs >= STAY_MIN_HOLD_MS) stays.push(rawStayOf(cluster, endMs))
+  const close = (endMs: number | null, heldUntilMs: number, endsAfterWindow: boolean): void => {
+    if (heldUntilMs - cluster.startMs >= STAY_MIN_HOLD_MS) {
+      stays.push(rawStayOf(cluster, endMs, endsAfterWindow))
+    }
   }
   for (const { fix } of trail.slice(1)) {
     if (joins(cluster, fix)) {
       absorb(cluster, fix)
       continue
     }
-    close(fix.atMs, fix.atMs)
+    close(fix.atMs, fix.atMs, false)
     cluster = opened(fix, false)
   }
   const ongoing = window.untilMs >= window.nowMs
   const runsUntilMs = Math.min(window.untilMs, window.nowMs)
-  close(ongoing ? null : window.untilMs, runsUntilMs)
+  close(ongoing ? null : window.untilMs, runsUntilMs, !ongoing)
   return mergeBlips(stays)
 }
 

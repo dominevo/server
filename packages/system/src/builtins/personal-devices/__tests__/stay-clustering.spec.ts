@@ -95,8 +95,10 @@ describe('clusterStays', () => {
     const arrive = [fix(T0, HOME.lat, HOME.lon)]
     const now = clusterStays(arrive, null, window(T0 - HOUR, T0 + 2 * HOUR, T0 + 2 * HOUR))
     expect(now[0]?.endMs).toBeNull()
+    expect(now[0]?.endsAfterWindow).toBe(false)
     const past = clusterStays(arrive, null, window(T0 - HOUR, T0 + 2 * HOUR, T0 + 9 * HOUR))
     expect(past[0]?.endMs).toBe(T0 + 2 * HOUR)
+    expect(past[0]?.endsAfterWindow).toBe(true)
   })
 
   it('a poor fix accuracy widens the radius, and a good one does not narrow it', () => {

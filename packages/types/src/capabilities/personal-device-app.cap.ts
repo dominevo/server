@@ -605,14 +605,25 @@ export type PersonalDeviceErrorCode = (typeof PERSONAL_DEVICE_ERROR_CODES)[numbe
 /** The longest window `listStays` reads: the raw tier of the position history keeps 7 days at least. */
 export const PERSONAL_DEVICE_STAYS_MAX_WINDOW_MS = 7 * 24 * 60 * 60 * 1000
 
-/** How the address of a stay was answered: the geocoder's four states, kept apart (D393). */
-export const PERSONAL_DEVICE_STAY_ADDRESS_STATES = ['found', 'none', 'off', 'failed'] as const
+/**
+ * How the address of a stay was answered: the geocoder's four states, kept apart (D393), plus
+ * `pending` (the address pass ran out of time before this stay; the lookup continues and a later
+ * call finds it in the geocoder cache).
+ */
+export const PERSONAL_DEVICE_STAY_ADDRESS_STATES = [
+  'found',
+  'none',
+  'off',
+  'failed',
+  'pending',
+] as const
 export const PersonalDeviceStayAddressStateSchema = z.enum(PERSONAL_DEVICE_STAY_ADDRESS_STATES)
 export type PersonalDeviceStayAddressState = z.infer<typeof PersonalDeviceStayAddressStateSchema>
 
 /**
  * A time the device stayed in one place, computed from its position history: consecutive fixes
- * within max(75 m, the fix accuracy) of the running centre, held at least five minutes.
+ * within max(75 m, the fix accuracy) of the running centre, held at least five minutes. The
+ * location history records no accuracy yet, so the radius is a flat 75 m until it does.
  */
 export const StaySchema = z.object({
   /** Ms epoch of the first fix of the stay; the window start when the stay began before it. */
@@ -630,6 +641,8 @@ export const StaySchema = z.object({
   addressState: PersonalDeviceStayAddressStateSchema,
   /** The stay began before `sinceMs` and was clipped to it. */
   startsBeforeWindow: z.boolean(),
+  /** The window ended while the device was still there: `endMs` is the window end, not a departure. */
+  endsAfterWindow: z.boolean(),
 })
 export type Stay = z.infer<typeof StaySchema>
 
@@ -650,6 +663,19 @@ export const PersonalDeviceListStaysInputSchema = z
     path: ['untilMs'],
   })
 export type PersonalDeviceListStaysInput = z.infer<typeof PersonalDeviceListStaysInputSchema>
+
+export const PersonalDeviceListStaysResultSchema = z.object({
+  stays: z.array(StaySchema),
+  /** The history cut the position trail to its newest points: older stays of the window may be missing. */
+  truncated: z.boolean(),
+})
+export type PersonalDeviceListStaysResult = z.infer<typeof PersonalDeviceListStaysResultSchema>
+
+export const PersonalDeviceGetMovementInputSchema = PersonalDeviceRefSchema.extend({
+  /** The language the address of the last stay is written in (`en`, `it`). */
+  locale: z.string().min(2).max(16).default('en'),
+})
+export type PersonalDeviceGetMovementInput = z.infer<typeof PersonalDeviceGetMovementInputSchema>
 
 /**
  * Where the device is, against its stays: `at-stay` (the current fix is inside the last stay),
@@ -839,7 +865,7 @@ export const personalDeviceAppCapability = {
      * The stays of the device in a window (at most 7 days), oldest first, with an address from the
      * `geocoder` and the places they fall in. The device's owner or an admin.
      */
-    listStays: method(PersonalDeviceListStaysInputSchema, z.array(StaySchema), {
+    listStays: method(PersonalDeviceListStaysInputSchema, PersonalDeviceListStaysResultSchema, {
       role: 'baseline',
       auth: 'protected',
       kind: 'query',
@@ -847,7 +873,7 @@ export const personalDeviceAppCapability = {
       timeoutMs: 60_000,
     }),
     /** Whether the device is at its last stay or moving on from it ("Moving, from X, N min ago"). */
-    getMovement: method(PersonalDeviceRefSchema, PersonalDeviceMovementSchema, {
+    getMovement: method(PersonalDeviceGetMovementInputSchema, PersonalDeviceMovementSchema, {
       role: 'baseline',
       auth: 'protected',
       kind: 'query',

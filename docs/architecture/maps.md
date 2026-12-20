@@ -46,8 +46,8 @@ Settings: `map-provider.tileUrl` and `map-provider.attribution`. They were the o
 
 ## Stays of a personal device
 
-`personal-device-app.listStays({ deviceId, sinceMs, untilMs, locale })` returns the stays of a
-device in a window of at most 7 days, and `getMovement({ deviceId })` says whether it is at its
+`personal-device-app.listStays({ deviceId, sinceMs, untilMs, locale })` returns `{ stays, truncated }` for a
+device in a window of at most 7 days (`truncated`: the history cut the trail to its newest points), and `getMovement({ deviceId, locale })` says whether it is at its
 last stay or moving on from it. Both read the device-history position series
 (`cap:location.latitude` / `.longitude`, step-held and change-only) and run one pure function,
 `clusterStays` (`personal-devices/stays/stay-clustering.ts`): consecutive fixes within
@@ -55,9 +55,9 @@ max(75 m, the fix accuracy) of the running centre, held at least five minutes. B
 records only a change, a stay can be a single fix followed by hours of silence: the device is
 there until the next fix that is not, and a gap never ends a stay whose next fix is inside it. The
 last stay before the window start is clipped to it (`startsBeforeWindow`), and one that runs to now
-has `endMs: null`. The accuracy is not part of the recorded series, so the radius is 75 m until the
+has `endMs: null`; one the window cut short has `endsAfterWindow`. The accuracy is not part of the recorded series, so the radius is 75 m until the
 history keeps it. The address of each stay comes from `geocoder.reverse` (`addressState` is the
-geocoder's `found | none | off | failed`, never an empty string) and `placeIds` from the places
+geocoder's `found | none | off | failed`, never an empty string, plus `pending` for stays the 15 s address pass did not reach: the lookups continue and a later call reads them from the geocoder cache) and `placeIds` from the places
 whose circle holds the centre. The owner of the device or an admin may ask.
 
 ## In the UI
