@@ -23,7 +23,7 @@ import {
   type LiveViewMintInput,
   type LiveViewMintResult,
 } from '@dominevo/types'
-import { type NcDeliveryIndex, deliveryIdOfSegment, deliveryPathSegment } from './delivery-index.js'
+import { type NcDeliveryIndex, deliveryPathSegment } from './delivery-index.js'
 import { answerJson, callerOfRequest, segmentsOf } from './delivery-media-plane.js'
 import { buildLiveEmbedUrl } from './live-view-embed.js'
 
@@ -83,7 +83,7 @@ function exchangeHandler(mode: 'live' | 'controls', deps: NcExchangeDeps): DataP
     try {
       if (req.method !== 'POST') return answerJson(res, 405, { reason: 'method-not-allowed' })
       const [rawCamera, rawDelivery] = segmentsOf(req.url)
-      const deliveryId = rawDelivery === undefined ? undefined : deliveryIdOfSegment(rawDelivery)
+      const deliveryId = rawDelivery === undefined ? undefined : deps.index.idOfSegment(rawDelivery)
       const cameraId = Number(rawCamera)
       if (!Number.isInteger(cameraId) || deliveryId === undefined) {
         return answerJson(res, 404, { reason: 'unknown' })

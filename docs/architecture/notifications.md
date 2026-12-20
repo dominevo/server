@@ -1698,8 +1698,12 @@ send to it answers `success: false` with `push-lost: <reason>`.
   `deliveryPathSegment` (`delivery-index.ts`): a character outside that set, and `~`, is written
   `~` + the hex of its UTF-8 bytes, so an id built from an event label (`lcrying+scream`) or with a
   `/` is still ONE valid segment; `deliveryIdOfSegment` reads it back in the media, live and
-  controls handlers. Before this an id with a `+` was refused by the extension and the push
-  arrived without its picture.
+  controls handlers. The extension's 256 limit counts the relative path as handed over, so a
+  segment longer than 200 characters is replaced by the alias `~h` + 32 hex of the id's SHA-256
+  (`NcDeliveryIndex.idOfSegment` resolves it against the held ids). A rule button is the exception:
+  the phone builds `action/<notificationId>/<code>` from the push's RAW `n` and percent-encodes it,
+  so the action route reads the raw id and never unescapes `~`. Before this an id with a `+` was
+  refused by the extension and the push arrived without its picture.
 - **What a watch needs before it opens anything** (planning#1282). The sealed payload also carries
   `media: [{t, bytes}]` (one entry per downloadable media, in `att` order; `t` is the `att` prefix
   `IMAGE`/`GIF`/`VIDEO`/`AUDIO`, `bytes` the size known at delivery time or `null`, never 0, so a
