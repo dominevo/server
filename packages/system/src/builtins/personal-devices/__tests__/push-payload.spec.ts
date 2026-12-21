@@ -139,6 +139,21 @@ describe('buildRelayPush', () => {
     expect(await build('not a url')).toEqual(['IMAGE:https://hub.test/snap.jpg'])
   })
 
+  it('names a hub artifact as IMAGE:artifact:<id>, with no URL on the wire (planning#1404)', async () => {
+    const id = `art_${'B'.repeat(22)}`
+    const built = await buildRelayPush({
+      notification: notification({
+        attachments: [{ mediaType: 'image', artifactId: id, sizeBytes: 321 }],
+      }),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-test',
+      threadId: 'device-7',
+    })
+    const opened = openEnvelope(built.payload.e, key.privateKey)
+    expect(opened.att).toEqual([`IMAGE:artifact:${id}`])
+    expect(JSON.stringify(opened)).not.toContain('http')
+  })
+
   it('carries the live reference as LIVE_GRANT:live/<camera>/<delivery>, unchanged', async () => {
     const built = await buildRelayPush({
       notification: notification({

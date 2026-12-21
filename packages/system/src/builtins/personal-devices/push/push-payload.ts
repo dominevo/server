@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import {
+  artifactPushRef,
   type AttachmentMediaType,
   type BucketGlyph,
   type FaceImage,
@@ -222,6 +223,12 @@ function isLiveEntry(item: string): boolean {
 function attachmentsOf(notification: CanonicalNotification): string[] {
   const items: string[] = []
   for (const attachment of notification.attachments ?? []) {
+    // A hub artifact travels as `<TYPE>:artifact:<id>`: an opaque id the phone resolves with its
+    // own credential, never a path (planning#1404).
+    if (attachment.artifactId !== undefined) {
+      items.push(`${attPrefix(attachment.mediaType)}:${artifactPushRef(attachment.artifactId)}`)
+      continue
+    }
     if (attachment.url === undefined) continue
     // A live PAGE is loaded by the phone as is: https only. A live reference and the media are
     // hub paths the phone resolves with its device credential, so they are forwarded unchanged.
@@ -235,7 +242,7 @@ function attachmentsOf(notification: CanonicalNotification): string[] {
 function mediaEntriesOf(notification: CanonicalNotification): PushMediaEntry[] {
   const entries: PushMediaEntry[] = []
   for (const attachment of notification.attachments ?? []) {
-    if (attachment.url === undefined) continue
+    if (attachment.url === undefined && attachment.artifactId === undefined) continue
     if (
       attachment.mediaType === 'live' ||
       attachment.mediaType === 'live-grant' ||
