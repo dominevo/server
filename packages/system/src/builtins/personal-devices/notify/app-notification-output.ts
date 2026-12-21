@@ -1,4 +1,5 @@
 import {
+  type Attachment,
   audienceOfTarget,
   bucketIdOfTarget,
   type INotificationOutputProvider,
@@ -8,6 +9,7 @@ import {
   NOTIFICATION_META_GROUP_ID,
   type Notification,
   type NotificationBucket,
+  type PreparedAttachment,
   prepareNotification,
   type RecipientTarget,
   type SendResult,
@@ -78,6 +80,21 @@ export function sendResultOf(result: PushSendResult): SendResult {
 }
 
 /** The `notification-output` provider of the `dominevo-app` kind: the owner of the credential also sends. */
+/**
+ * What the push builder gets of one prepared attachment: its kind and how the phone reaches it.
+ * A media the notification centre stored travels by `artifactId` alone, with no url (planning#1404),
+ * so dropping the id here sent the phone only the live entries: every still and GIF vanished.
+ * The bytes stay behind; the phone fetches the body with its own credential.
+ */
+function forwardedAttachment(a: PreparedAttachment): Attachment {
+  return {
+    mediaType: a.mediaType,
+    ...(a.url === undefined ? {} : { url: a.url }),
+    ...(a.artifactId === undefined ? {} : { artifactId: a.artifactId }),
+    ...(a.sizeBytes === undefined ? {} : { sizeBytes: a.sizeBytes }),
+  }
+}
+
 export function buildAppNotificationOutput(
   ports: AppNotificationOutputPorts,
 ): INotificationOutputProvider {
@@ -101,7 +118,7 @@ export function buildAppNotificationOutput(
     const notification: Notification = {
       ...raw,
       ...(resolved.category === undefined ? {} : { category: resolved.category }),
-      attachments: prepared.attachments.map((a) => ({ mediaType: a.mediaType, url: a.url })),
+      attachments: prepared.attachments.map(forwardedAttachment),
     }
     const report = await buckets.deliver(resolved.target, notification)
     return {
@@ -146,7 +163,7 @@ export function buildAppNotificationOutput(
     // What the kind does not declare (gif, video, live) was dropped by `prepare`; the rest is kept.
     const notification: Notification = {
       ...raw,
-      attachments: prepared.attachments.map((a) => ({ mediaType: a.mediaType, url: a.url })),
+      attachments: prepared.attachments.map(forwardedAttachment),
     }
     if (prepared.renderedAs.dropped.length > 0) {
       ports.logger.info('dominevo-app push: the kind does not carry some of the notification', {

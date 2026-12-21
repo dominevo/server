@@ -24,6 +24,9 @@ const NOTIFICATION: Notification = {
   ],
 }
 
+const STILL_ARTIFACT = 'art_aaaaaaaaaaaaaaaaaaaaaa'
+const GIF_ARTIFACT = 'art_bbbbbbbbbbbbbbbbbbbbbb'
+
 function setup(result: PushSendResult = { status: 'sent', trimmed: false }) {
   const logger = spyLogger()
   const send = vi.fn(
@@ -71,6 +74,23 @@ describe('dominevo-app notification output', () => {
     expect(deviceId).toBe(31)
     expect(sent?.attachments?.map((a) => a.mediaType)).toEqual(['image', 'gif', 'video'])
     expect(sent?.title).toBe('Front door')
+  })
+
+  it('keeps a stored media by artifact id: the still and gif with no url reach the push with their id and size (planning#1404)', async () => {
+    const { provider, send } = setup()
+    const stored: Notification = {
+      ...NOTIFICATION,
+      attachments: [
+        { mediaType: 'image', artifactId: STILL_ARTIFACT, sizeBytes: 48_213 },
+        { mediaType: 'gif', artifactId: GIF_ARTIFACT, sizeBytes: 512_004 },
+      ],
+    }
+    await provider.send({ targetId: appTargetId(31), notification: stored })
+    const [, sent] = send.mock.calls[0] ?? []
+    expect(sent?.attachments).toEqual([
+      { mediaType: 'image', artifactId: STILL_ARTIFACT, sizeBytes: 48_213 },
+      { mediaType: 'gif', artifactId: GIF_ARTIFACT, sizeBytes: 512_004 },
+    ])
   })
 
   it.each<[PushSendResult, string]>([

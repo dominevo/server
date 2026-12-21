@@ -177,6 +177,20 @@ describe('dominevo-bucket output', () => {
     expect(result).toMatchObject({ success: true, members: report.members })
   })
 
+  it('fans out a stored media by artifact id, with no url, keeping its id and size (planning#1404)', async () => {
+    const { provider, deliver } = output(BUCKET)
+    const still = {
+      mediaType: 'image',
+      artifactId: 'art_aaaaaaaaaaaaaaaaaaaaaa',
+      sizeBytes: 48_213,
+    } as const
+    await provider.send({
+      targetId: bucketTargetId(BUCKET.id),
+      notification: { ...NOTIFICATION, attachments: [still] },
+    })
+    expect(deliver.mock.calls[0]?.[1].attachments).toEqual([still])
+  })
+
   it('sends an audience target to its audience, with no stored bucket involved', async () => {
     const { provider, deliver } = output(null)
     await provider.send({

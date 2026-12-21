@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Phone notifications show their picture and GIF again: the app push had kept only the live links since media moved to the hub store
+
 ## [0.1.193] - 2026-12-21
 
 ### Changed
