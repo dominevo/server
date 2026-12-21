@@ -1,6 +1,8 @@
 import type {
   CredentialTokenClaims,
   IScopedLogger,
+  LiveViewTokenClaims,
+  LiveViewTokenPayload,
   TokenPayload,
   TokenScope,
 } from '@dominevo/types'
@@ -8,6 +10,9 @@ import {
   CREDENTIAL_TOKEN_AUDIENCE,
   CredentialTokenClaimsSchema,
   isCredentialTokenPayload,
+  LIVE_VIEW_TOKEN_AUDIENCE,
+  LiveViewTokenClaimsSchema,
+  LiveViewTokenPayloadSchema,
   SsoBridgeClaimsSchema,
 } from '@dominevo/types'
 import * as bcrypt from 'bcryptjs'
@@ -143,6 +148,26 @@ export class AuthManager {
     return jwt.sign(CredentialTokenClaimsSchema.parse(claims), this.jwtSecret, {
       audience: CREDENTIAL_TOKEN_AUDIENCE,
     })
+  }
+
+  /**
+   * Sign a live-view token (planning#1439): STATELESS, one camera, `ttlSec` long. The `exp` is
+   * the JWT's own and the only clock — no row backs it, so nothing can extend it and the only
+   * early end is the subject's (the verifier re-reads the user). Claims are parsed before signing.
+   */
+  signLiveViewToken(claims: LiveViewTokenPayload, ttlSec: number): string {
+    return jwt.sign(LiveViewTokenPayloadSchema.parse(claims), this.jwtSecret, {
+      audience: LIVE_VIEW_TOKEN_AUDIENCE,
+      expiresIn: ttlSec,
+    })
+  }
+
+  /** Verify a live-view token: signature, audience AND expiry. Throws when invalid. */
+  verifyLiveViewToken(token: string): LiveViewTokenClaims {
+    const payload = jwt.verify(token, this.jwtSecret, { audience: LIVE_VIEW_TOKEN_AUDIENCE })
+    const claims = LiveViewTokenClaimsSchema.safeParse(payload)
+    if (!claims.success) throw new Error('Not a live-view token')
+    return claims.data
   }
 
   /**

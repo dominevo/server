@@ -723,6 +723,12 @@ export interface NcDispatcherDeps {
    * keeps its media links.
    */
   readonly deliveryIndex?: NcDeliveryIndex
+  /**
+   * The state-free version of a camera's controls list for one recipient (`cameraControls.listFor`,
+   * planning#1438): the `#<version>` of `controls/<dlv>#<version>`. A rejected read goes without the
+   * suffix (the reference is still good; the phone just has nothing to compare), and is logged.
+   */
+  readonly controlsVersion?: (cameraDeviceId: number, ownerUserId: string) => Promise<string | null>
   /** `notification-output.send`, routed by `addonId`. */
   readonly send: (
     input: NcSendInput,
@@ -2291,7 +2297,7 @@ export class NcDispatcher {
       entry.payload.mediaLive === true
         ? await this.liveGrantOf(entry, target)
         : ({ attachments: [] } satisfies LiveGrantResult)
-    const controls = this.controlsGrantOf(entry, target)
+    const controls = await this.controlsGrantOf(entry, target)
     return {
       attachments: [...live.attachments, ...controls],
       ...(live.omitted !== undefined ? { omitted: live.omitted } : {}),
@@ -2304,10 +2310,10 @@ export class NcDispatcher {
    * merges a second one) so the exchange knows whose it is. A target that cannot show it
    * (kind, no owner) simply goes without; the kind miss is the norm and is not logged.
    */
-  private controlsGrantOf(
+  private async controlsGrantOf(
     entry: NcOutboxEntry,
     target: NcTargetRef,
-  ): readonly NcNotificationAttachment[] {
+  ): Promise<readonly NcNotificationAttachment[]> {
     if (entry.payload.mediaDevices === false) return []
     if (target.controlsGrant !== true) return []
     const tags = { deviceId: entry.deviceId }
@@ -2332,11 +2338,32 @@ export class NcDispatcher {
       cameraDeviceId: entry.deviceId,
       media: [],
     })
+    const version = await this.controlsVersionOf(entry, target.ownerUserId)
     this.deps.logger.debug('notification carries a controls reference', {
       tags,
-      meta: { ruleId: entry.ruleId, targetId: target.id },
+      meta: { ruleId: entry.ruleId, targetId: target.id, version },
     })
-    return [{ mediaType: 'controls-grant', url: controlsPathOf(ref) }]
+    return [
+      {
+        mediaType: 'controls-grant',
+        url: controlsPathOf(ref, version === null ? undefined : version),
+      },
+    ]
+  }
+
+  /** The `#<version>` of a controls reference, or null (named in the log) when it cannot be read. */
+  private async controlsVersionOf(entry: NcOutboxEntry, ownerUserId: string): Promise<string | null> {
+    const read = this.deps.controlsVersion
+    if (read === undefined) return null
+    try {
+      return await read(entry.deviceId, ownerUserId)
+    } catch (err: unknown) {
+      this.deps.logger.warn('controls version unreadable — the reference goes without one', {
+        tags: { deviceId: entry.deviceId },
+        meta: { ruleId: entry.ruleId, error: err instanceof Error ? err.message : String(err) },
+      })
+      return null
+    }
   }
 
   /**

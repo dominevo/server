@@ -111,7 +111,7 @@ export type DataPlaneHandler = (req: IncomingMessage, res: ServerResponse) => vo
  * and validates them (`ShareViewGrantSchema` builds its
  * enum from this list); a data plane names the kinds it ACCEPTS in `share`.
  */
-export const SHARE_VIEW_KINDS = ['grid-view', 'events-view', 'controls-view'] as const
+export const SHARE_VIEW_KINDS = ['grid-view', 'events-view'] as const
 export type ShareViewKind = (typeof SHARE_VIEW_KINDS)[number]
 
 /**

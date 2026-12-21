@@ -131,7 +131,7 @@ export function linkedAppRow(s: LinkedAppSource, scope: string): CredentialRow {
 
 /** A token's one share-view grant, as `auth.listTokens` lists it. */
 export interface ShareGrantSource {
-  readonly kind: 'grid-view' | 'events-view' | 'controls-view'
+  readonly kind: 'grid-view' | 'events-view'
   readonly deviceIds: readonly number[]
   readonly talk?: boolean
   readonly control?: boolean
@@ -176,7 +176,6 @@ export const TOKEN_REACH_SCOPED = 'Scoped'
 const SHARE_KIND: Readonly<Record<ShareGrantSource['kind'], string>> = {
   'grid-view': 'Grid',
   'events-view': 'Events',
-  'controls-view': 'Linked devices',
 }
 
 /** A device id the roster does not know stays visible as its id. */

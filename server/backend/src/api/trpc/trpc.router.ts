@@ -58,6 +58,8 @@ import { createAddonSettingsRouter } from '../core/addon-settings.router.js'
 import type { AuthNetworkPolicy } from '../../auth/auth-network-policy.js'
 import type { SessionBacking } from '../../auth/session-mint.js'
 import { getSessionConnections } from '../../auth/session-connections.js'
+import { getLiveViewSessions } from '../../auth/live-view-sessions.js'
+import { TRPCError } from '@trpc/server'
 import type { ExternalLinkIntents } from '../../auth/external-link-intents.js'
 import { createAgentPairingRouter } from '../core/agent-pairing.router.js'
 import {
@@ -326,7 +328,11 @@ export function wrapWebrtcSessionProviderWithRelay(
     userAgent,
     deviceCredential: ctx.user?.deviceBinding !== undefined,
   }
+  // A stateless live-view token has no login session: the media it opens is remembered under the
+  // token, so its ladder may probe those sessions and no other (planning#1439).
+  const liveViewTokenId = ctx.user?.liveViewTokenId
   const hold = (deviceId: number, mediaSessionId: string): void => {
+    if (liveViewTokenId !== undefined) getLiveViewSessions().record(liveViewTokenId, mediaSessionId)
     if (authSessionId === undefined) return
     getSessionConnections().trackMedia(authSessionId, {
       deviceId,
@@ -367,6 +373,18 @@ export function wrapWebrtcSessionProviderWithRelay(
       )
       hold(input.deviceId, answered.sessionId)
       return answered
+    },
+    applyDownlinkProbe: async (input) => {
+      if (
+        liveViewTokenId !== undefined &&
+        !getLiveViewSessions().owns(liveViewTokenId, input.sessionId)
+      ) {
+        throw new TRPCError({
+          code: 'FORBIDDEN',
+          message: 'This live view did not open that session',
+        })
+      }
+      return provider.applyDownlinkProbe(input)
     },
     closeSession: (input: { readonly deviceId: number; readonly sessionId: string }) => {
       if (authSessionId !== undefined) {

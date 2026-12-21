@@ -821,10 +821,10 @@ async function bootstrap() {
   )
   addonRegistry.setCredentialTokenService(credentialTokenService)
   // Hub-internal `live-view-link` provider (planning#971): the system-side mint of the
-  // watch-only token a notification's live view exchanges its one-shot grant for.
+  // watch-only, stateless token a phone's `live/<dlv>` exchange hands to the embed page.
   capabilityRegistry.registerProvider('live-view-link', '$hub', {
     ...createLiveViewLinkProvider({
-      tokens: credentialTokenService,
+      signer: app.get(AuthService),
       liveUser: liveUserCheck(capabilityRegistry),
       ...createLiveViewTalkPorts({
         deviceManager: () =>

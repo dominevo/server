@@ -83,10 +83,11 @@ describe('live view exchange', () => {
     publicBase: async () => 'https://hub.example.com',
     mint: async () => ({
       status: 'ok',
-      shareToken: 'tok',
+      token: 'tok',
       expiresAt: clock.now + 1000,
       talk: true,
     }),
+    listControls: async () => ({ status: 'ok', entries: [], version: 'v1v1v1v1v1v' }),
     ...over,
   })
   const handler = (index: NcDeliveryIndex, p = ports(), log = logger()) =>
@@ -100,10 +101,10 @@ describe('live view exchange', () => {
 
   it('opens the owner their own view, and answers what the signed exchange did', async () => {
     clock.now = 1_800_000_000_000
-    const out = await call(handler(seeded()), 'POST', `/${REF}`, as('ann'))
+    const out = await call(handler(seeded()), 'GET', `/${REF}`, as('ann'))
     expect(out.status).toBe(200)
     expect(out.body).toMatchObject({
-      shareToken: 'tok',
+      token: 'tok',
       hubBase: 'https://hub.example.com',
       deviceId: 12,
       talk: true,
@@ -113,7 +114,7 @@ describe('live view exchange', () => {
 
   it('refuses another person not-owner, logged with the camera', async () => {
     const log = logger()
-    const out = await call(handler(seeded(), ports(), log), 'POST', `/${REF}`, as('bob'))
+    const out = await call(handler(seeded(), ports(), log), 'GET', `/${REF}`, as('bob'))
     expect(out).toEqual({ status: 404, body: { reason: 'unknown' } })
     expect(log.info).toHaveBeenCalledWith(
       'live view exchange refused',
@@ -123,26 +124,26 @@ describe('live view exchange', () => {
 
   it('refuses an old path form, an unknown reference, a missing caller', async () => {
     const h = handler(seeded())
-    expect((await call(h, 'POST', '/12/d1', as('ann'))).body).toEqual({ reason: 'unknown' })
-    expect((await call(h, 'POST', '/d1', as('ann'))).body).toEqual({ reason: 'unknown' })
-    expect((await call(h, 'POST', `/${REF.slice(0, -1)}x`, as('ann'))).body).toEqual({
+    expect((await call(h, 'GET', '/12/d1', as('ann'))).body).toEqual({ reason: 'unknown' })
+    expect((await call(h, 'GET', '/d1', as('ann'))).body).toEqual({ reason: 'unknown' })
+    expect((await call(h, 'GET', `/${REF.slice(0, -1)}x`, as('ann'))).body).toEqual({
       reason: 'unknown',
     })
-    expect((await call(h, 'POST', `/${REF}`, {})).status).toBe(401)
-    expect((await call(h, 'GET', `/${REF}`, as('ann'))).status).toBe(405)
+    expect((await call(h, 'GET', `/${REF}`, {})).status).toBe(401)
+    expect((await call(h, 'POST', `/${REF}`, as('ann'))).status).toBe(405)
   })
 
   it('refuses a stale delivery expired, and an unavailable camera by name', async () => {
     clock.now = 1_800_000_000_000
     const index = seeded()
     clock.now += DELIVERY_INDEX_TTL_MS + 1
-    expect(await call(handler(index), 'POST', `/${REF}`, as('ann'))).toEqual({
+    expect(await call(handler(index), 'GET', `/${REF}`, as('ann'))).toEqual({
       status: 404,
       body: { reason: 'expired' },
     })
     clock.now = 1_800_000_000_000
     const gone = handler(seeded(), ports({ camera: async () => 'camera-disabled' }))
-    expect(await call(gone, 'POST', `/${REF}`, as('ann'))).toEqual({
+    expect(await call(gone, 'GET', `/${REF}`, as('ann'))).toEqual({
       status: 409,
       body: { reason: 'camera-disabled' },
     })
@@ -150,7 +151,7 @@ describe('live view exchange', () => {
       seeded(),
       ports({ mint: async () => ({ status: 'refused', reason: 'no-access' }) }),
     )
-    expect((await call(noAccess, 'POST', `/${REF}`, as('ann'))).status).toBe(403)
+    expect((await call(noAccess, 'GET', `/${REF}`, as('ann'))).status).toBe(403)
   })
 })
 

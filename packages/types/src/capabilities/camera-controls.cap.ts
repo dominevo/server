@@ -131,6 +131,23 @@ export const CameraControlsListResultSchema = z.object({
 })
 export type CameraControlsListResult = z.infer<typeof CameraControlsListResultSchema>
 
+/**
+ * The list a RECIPIENT sees, with the version a notification carries (planning#1438). `version`
+ * hashes the STATE-FREE shape of the list (names, icons, families, guards, confirms, inputs and
+ * every target id, the camera's own id included) — never a state, never which way a control
+ * flips — so it moves only when the structure the phone drew moves.
+ */
+export const CameraControlsListForResultSchema = z.discriminatedUnion('status', [
+  z.object({
+    status: z.literal('ok'),
+    entries: z.array(CameraControlEntrySchema),
+    version: z.string().min(1),
+  }),
+  /** The recipient no longer exists or is disabled: they may control nothing. */
+  z.object({ status: z.literal('refused'), reason: z.literal('no-access') }),
+])
+export type CameraControlsListForResult = z.infer<typeof CameraControlsListForResultSchema>
+
 export const CameraControlsRunResultSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('ok') }),
   z.object({
@@ -162,6 +179,17 @@ export const cameraControlsCapability = {
         kind: 'query',
         caller: 'required',
       },
+    ),
+    /**
+     * The same list for a named RECIPIENT, plus its state-free `version`. Hub-internal: the
+     * notification centre asks it for the user a push is addressed to (the version the push
+     * carries) and for the phone's `controls/<dlv>` exchange. Admin-only: the caller names the
+     * subject, so only an in-hub addon may.
+     */
+    listFor: method(
+      z.object({ deviceId: CameraIdSchema, userId: z.string().min(1) }),
+      CameraControlsListForResultSchema,
+      { role: 'baseline', auth: 'admin', kind: 'query' },
     ),
     /** Run one linked action or one linked device's control, as the caller. Refusals are typed. */
     run: method(

@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The API catalogue no longer lists deviceManager.applyContainerFold
+- API catalogue: cameraControls.listFor added, liveViewLink.mint returns token instead of shareToken.
 
 ## [0.1.67] - 2026-12-21
 

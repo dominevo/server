@@ -130,7 +130,7 @@ export interface SystemProxy {
   readonly calendars: Pick<InferProvider<typeof calendarsCapability>, 'listCalendars' | 'listEvents' | 'importCalendarEvents' | 'getPreferences' | 'setCalendarPreference'>
   readonly calendarsEdit: Pick<InferProvider<typeof calendarsEditCapability>, 'createEvent' | 'updateEvent' | 'deleteEvent'>
   readonly calendarsRead: Pick<InferProvider<typeof calendarsReadCapability>, 'listCalendars' | 'listEvents'>
-  readonly cameraControls: Pick<InferProvider<typeof cameraControlsCapability>, 'list' | 'run'>
+  readonly cameraControls: Pick<InferProvider<typeof cameraControlsCapability>, 'list' | 'listFor' | 'run'>
   readonly climateWindow: Pick<InferProvider<typeof climateWindowCapability>, 'getWindowAlertMinutes' | 'setWindowAlertMinutes' | 'getWindowContacts' | 'setWindowContacts'>
   readonly clusterUpdate: Pick<InferProvider<typeof clusterUpdateCapability>, 'previewClusterUpdate' | 'startClusterUpdate' | 'getClusterUpdateJob'>
   readonly coreBlocks: Pick<InferProvider<typeof coreBlocksCapability>, 'list' | 'get' | 'create' | 'update' | 'delete' | 'setEnabled' | 'restart' | 'compile' | 'getBlockSettings' | 'updateBlockSettings' | 'migrateRawSecrets' | 'getTypeDefs' | 'createComposition' | 'updateComposition' | 'getComposition' | 'listTemplateInstances' | 'listCompositions' | 'getCustomization' | 'migrateCapLinks' | 'listComposableCaps' | 'validateComposition' | 'reportAutomationRun' | 'getAutomationRunState' | 'runNow' | 'claimManualRuns' | 'getTraces'>
@@ -411,6 +411,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
 
   const cameraControlsInterface = {
     list: (input?: unknown) => dispatch('cameraControls', 'list', 'query', input),
+    listFor: (input?: unknown) => dispatch('cameraControls', 'listFor', 'query', input),
     run: (input?: unknown) => dispatch('cameraControls', 'run', 'mutation', input),
   }
 

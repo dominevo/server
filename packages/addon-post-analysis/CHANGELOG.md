@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Notification live and linked-devices references answer GET with the phone's credential; the linked-devices reference carries a state-free version.
+
 ## [0.1.84] - 2026-12-21
 
 ### Changed

@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Removed deviceManager.applyContainerFold: a declared container fold now applies by itself
+- Add stateless live-view token claims, the adaptive share-view grant flag and cameraControls.listFor; remove the controls-view share kind.
 
 ## [0.1.125] - 2026-12-21
 

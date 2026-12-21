@@ -2364,6 +2364,7 @@ export type {
   CameraControlState,
   CameraControlTarget,
   CameraControlsListResult,
+  CameraControlsListForResult,
   CameraControlsRunResult,
   ICameraControlsProvider,
 } from './camera-controls.cap.js'
@@ -2374,6 +2375,7 @@ export {
   CameraControlRefusalSchema,
   CameraControlTargetSchema,
   CameraControlsListResultSchema,
+  CameraControlsListForResultSchema,
   CameraControlsRunResultSchema,
   cameraControlsCapability,
 } from './camera-controls.cap.js'

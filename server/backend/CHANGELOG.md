@@ -32,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A container the provider declares foldable (a single-lock Matter node) is folded automatically once its references can all be re-pointed; the manual deviceManager.applyContainerFold method is removed
 - Automations triggered by a remote button (any action beyond on/off/toggle) are no longer reported as unreadable when a device is re-pointed or removed
+- A notification's live view and linked devices are now read with the phone's own credential (GET live/<ref>, GET controls/<ref>); the live view token is stateless and the linked-devices pass is gone.
 
 ## [0.1.192] - 2026-12-21
 

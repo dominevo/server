@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1877 of 1893 methods.
+ * Coverage: 1878 of 1894 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -184,6 +184,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "calendarsRead.listCalendars": "Every calendar on the hub.",
   "calendarsRead.listEvents": "The events of the chosen calendars (all when calendarIds is absent) in a window of at most 62 days. A wider, reversed, negative or non-finite window is refused: an RPC caller sees an error whose message starts with calendar-range-too-large: .",
   "cameraControls.list": "The camera's linked actions and linked devices, each device with one quick control and its state.",
+  "cameraControls.listFor": "The same list for a named RECIPIENT, plus its state-free version. Hub-internal: the notification centre asks it for the user a push is addressed to (the version the push carries) and for the phone's controls/<dlv> exchange. Admin-only: the caller names the subject, so only an in-hub addon may.",
   "cameraControls.run": "Run one linked action or one linked device's control, as the caller. Refusals are typed.",
   "cameraCredentials.getCredentials": "Return the camera's full credential bundle for admin consumers. Each provider implementation returns a snapshot of its persisted config — no I/O to the camera. Returns null when the device is not owned by this addon (deviceId mismatch).",
   "cameraCredentials.getStatus": "The device's current status as reported by this capability; null when unknown.",

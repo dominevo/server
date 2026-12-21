@@ -4,6 +4,7 @@ import type {
   CatalogLang,
   CredentialScope,
   CredentialTokenClaims,
+  LiveViewTokenClaims,
   DeviceMetaLike,
 } from '@dominevo/types'
 import { getUserManagementInternal, MAX_USAGE_CLIENT } from '@dominevo/server/system'
@@ -66,6 +67,8 @@ export interface AuthenticatedAgent extends AuthenticatedUser {
   sessionId?: string
   /** The personal device a device credential is bound to; absent for every other principal. */
   deviceBinding?: number
+  /** The stateless live-view token behind this call (planning#1439); absent for every other principal. */
+  liveViewTokenId?: string
   /** What a device credential's OWNER holds now: its device reach is the owner's (planning#1334). */
   liveViewOwner?: LiveViewOwner
 }
@@ -85,6 +88,9 @@ export function agentFromPrincipal(principal: Principal): AuthenticatedAgent {
     userDelegated: principal.userDelegated,
     ...(principal.deviceBinding !== undefined ? { deviceBinding: principal.deviceBinding } : {}),
     ...(principal.liveViewOwner !== undefined ? { liveViewOwner: principal.liveViewOwner } : {}),
+    ...(principal.liveViewTokenId !== undefined
+      ? { liveViewTokenId: principal.liveViewTokenId }
+      : {}),
     ...(principal.sessionId !== undefined ? { sessionId: principal.sessionId } : {}),
     ...(principal.oauthSessionId !== undefined ? { oauthSessionId: principal.oauthSessionId } : {}),
     ...(principal.credential !== undefined ? { credential: principal.credential } : {}),
@@ -118,6 +124,7 @@ export interface HubCredentialVerifierDeps {
   readonly authService: {
     verifyToken(token: string): VerifiedJwtClaims
     verifyCredentialToken(token: string): CredentialTokenClaims
+    verifyLiveViewToken?(token: string): LiveViewTokenClaims
   }
   readonly addonRegistry: {
     getCapabilityRegistry(): { getSingleton(capability: string): unknown }
@@ -137,9 +144,16 @@ export interface HubCredentialVerifierDeps {
 export function hubCredentialVerifier(deps: HubCredentialVerifierDeps): CredentialVerifier {
   const provider = (): unknown =>
     deps.addonRegistry.getCapabilityRegistry().getSingleton('user-management')
+  const liveViewVerify = (token: string): LiveViewTokenClaims => {
+    if (deps.authService.verifyLiveViewToken === undefined) throw new Error('No live-view door')
+    return deps.authService.verifyLiveViewToken(token)
+  }
   return createCredentialVerifier({
     verifyJwt: (token) => deps.authService.verifyToken(token),
     verifyCredentialJwt: (token) => deps.authService.verifyCredentialToken(token),
+    ...(deps.authService.verifyLiveViewToken !== undefined
+      ? { verifyLiveViewJwt: (token: string) => liveViewVerify(token) }
+      : {}),
     users: () => (provider() as VerifierUserDirectory | undefined) ?? null,
     internal: () => getUserManagementInternal(provider()),
     tokenRows: () => deps.tokenRows ?? hubStores.tokenRows,

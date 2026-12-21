@@ -741,6 +741,15 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
             req,
           ),
         deliveryIndex: this.ncDeliveryIndex,
+        // The state-free version the controls reference carries (planning#1438): the hub's own
+        // function, the one `controls/<dlv>` answers with.
+        controlsVersion: async (cameraDeviceId, ownerUserId) => {
+          const listed = await this.ctx.api.cameraControls.listFor.query({
+            deviceId: cameraDeviceId,
+            userId: ownerUserId,
+          })
+          return listed.status === 'ok' ? listed.version : null
+        },
         // The public endpoint: the SAME resolver the artifact and action
         // planes use — one ladder, or the planes mint links on different
         // hosts for the same notification. A system event's admin tap uses it.

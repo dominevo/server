@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**257 capabilities · 1893 methods.**
+**257 capabilities · 1894 methods.**
 
 ## Method index
 
@@ -191,6 +191,7 @@
 | `calendarsRead.listCalendars` | query | protected | calendars-read |
 | `calendarsRead.listEvents` | query | protected | calendars-read |
 | `cameraControls.list` | query | protected | camera-controls |
+| `cameraControls.listFor` | query | admin | camera-controls |
 | `cameraControls.run` | mutation | protected | camera-controls |
 | `cameraCredentials.getStatus` | query | protected | camera-credentials (auto) |
 | `cameraCredentials.getCredentials` | query | admin | camera-credentials |
@@ -2493,7 +2494,7 @@
 
 ### `camera-controls` → `cameraControls.*`
 
-- **Source:** `packages/types/src/capabilities/camera-controls.cap.ts:143`
+- **Source:** `packages/types/src/capabilities/camera-controls.cap.ts:160`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `ICameraControlsProvider`
@@ -2501,6 +2502,7 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | list | `cameraControls.list` | query | protected | `{ deviceId: number; includeHidden?: boolean }` | `CameraControlsListResultSchema` |
+| listFor | `cameraControls.listFor` | query | admin | `{ deviceId: number; userId: string }` | `CameraControlsListForResultSchema` |
 | run | `cameraControls.run` | mutation | protected | `{ deviceId: number; target: CameraControlTargetSchema; unlocked?: boolean }` | `CameraControlsRunResultSchema` |
 
 ### `camera-credentials` → `cameraCredentials.*`
@@ -3889,7 +3891,7 @@
 
 ### `live-view-link` → `liveViewLink.*`
 
-- **Source:** `packages/types/src/capabilities/live-view-link.cap.ts:108`
+- **Source:** `packages/types/src/capabilities/live-view-link.cap.ts:104`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** internal
 - **Provider interface:** `ILiveViewLinkProvider`

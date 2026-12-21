@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Rebuilt against updated dependencies.
+### Removed
+
+- The Linked devices pass kind is no longer listed on the Access page.
 
 ## [0.1.153] - 2026-12-21
 

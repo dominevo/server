@@ -2386,6 +2386,15 @@ export function createCapRouter_cameraControls(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.list(methodInput as any)
       }),
+    listFor: adminProcedure
+      .input(cameraControlsCapability.methods.listFor.input.loose())
+      .output(cameraControlsCapability.methods.listFor.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('camera-controls', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listFor(methodInput as any)
+      }),
     run: protectedProcedure
       .input(cameraControlsCapability.methods.run.input.loose())
       .output(cameraControlsCapability.methods.run.output)

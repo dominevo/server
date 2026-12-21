@@ -1,31 +1,32 @@
 /**
- * The system-side mint of a notification's live-view token (planning#971, slice B).
+ * The system-side mint of a notification's live-view token (planning#971, slice B; stateless
+ * since planning#1439).
  *
- * `auth.mintToken` needs a login session; the exchange route of a notification
- * holds none, only a one-shot grant. This is the one place that turns that
- * grant into a credential, and it can only make ONE shape: a `share-view` /
- * `grid-view` scope over one device, ten minutes. `talk` is set only when the caller
- * asked for it, the camera has two-way audio and the user may talk on it. The subject is
- * the notification's recipient, so the verifier cuts the token to what that
- * user may see and ends it with the user.
+ * The phone's device credential reaches `live/<dlv>`; this turns that into the token the embed
+ * page loads with. It is STATELESS: a signed claim set over ONE camera for the recipient, ten
+ * minutes, no stored row (so no row to sweep and no list entry), carrying `talk` only when the
+ * camera has two-way audio and the user may talk on it. The subject is the notification's
+ * recipient, so the verifier cuts the token to what that user may see and ends it with the user.
  */
+import { randomUUID } from 'node:crypto'
 import type {
   ILiveViewLinkProvider,
   LiveViewMintInput,
   LiveViewMintResult,
-  CredentialScope,
+  LiveViewTokenPayload,
 } from '@dominevo/types'
 import type { IScopedLogger } from '@dominevo/types'
-import type { CredentialTokenService } from '../core/auth/credential-token.service.js'
 
-/** How long a live-view token lives. The bound on a live session, with one exchange per grant. */
+/** How long a live-view token lives. The bound on a live session, with one exchange per open. */
 export const LIVE_VIEW_TOKEN_TTL_SEC = 600
 
-/** `createdBy` of every row this mint writes: lets the tokens list tell them apart. */
-export const LIVE_VIEW_TOKEN_CREATOR = 'live-view'
+/** The one thing the mint needs of the signer: sign a payload for `ttlSec`. */
+export interface LiveViewTokenSigner {
+  signLiveViewToken(claims: LiveViewTokenPayload, ttlSec: number): string
+}
 
 export interface LiveViewLinkDeps {
-  readonly tokens: Pick<CredentialTokenService, 'mint'>
+  readonly signer: LiveViewTokenSigner
   /** Is this user id an enabled user right now (fail closed). */
   readonly liveUser: (userId: string) => Promise<boolean>
   /** Does the camera support two-way audio: an `intercom` binding, the talk plane's own rule (`hasIntercomBinding`). */
@@ -78,33 +79,21 @@ export function createLiveViewLinkProvider(
         })
         return { status: 'refused', reason: 'no-access' }
       }
-      const controlsOnly = input.controlsOnly === true
-      const talk = !controlsOnly && input.talk && (await talkDecision(input))
-      const scopes: readonly CredentialScope[] = [
-        {
-          type: 'share-view',
-          grant: {
-            kind: controlsOnly ? 'controls-view' : 'grid-view',
-            deviceIds: [input.cameraDeviceId],
-            control: true,
-            ...(talk ? { talk: true } : {}),
-          },
-        },
-      ]
+      const talk = input.talk && (await talkDecision(input))
       const expiresAt = now() + LIVE_VIEW_TOKEN_TTL_SEC * 1000
       try {
-        const minted = await deps.tokens.mint({
-          subjectId: input.subjectUserId,
-          createdBy: LIVE_VIEW_TOKEN_CREATOR,
-          label: `${controlsOnly ? 'Linked devices' : 'Live view'} · device ${input.cameraDeviceId}`,
-          scopes,
-          expiresAt,
-        })
-        deps.logger?.info('live view token minted', {
-          tags,
-          meta: { tokenId: minted.record.id, expiresAt },
-        })
-        return { status: 'ok', shareToken: minted.token, expiresAt, talk }
+        const token = deps.signer.signLiveViewToken(
+          {
+            kind: 'live-view',
+            sub: input.subjectUserId,
+            jti: randomUUID(),
+            deviceId: input.cameraDeviceId,
+            talk,
+          },
+          LIVE_VIEW_TOKEN_TTL_SEC,
+        )
+        deps.logger?.info('live view token minted', { tags, meta: { expiresAt } })
+        return { status: 'ok', token, expiresAt, talk }
       } catch (err) {
         deps.logger?.warn('live view token could not be minted', {
           tags,

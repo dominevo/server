@@ -578,30 +578,36 @@ describe('camera controls (planning#1173)', () => {
   })
 })
 
-describe("controls-view: a notification's linked devices, nothing else", () => {
-  const grant: ShareViewGrant = { kind: 'controls-view', deviceIds: [5], control: true }
+describe('adaptive: the quality ladder of a live view (planning#1439)', () => {
+  const grant: ShareViewGrant = { kind: 'grid-view', deviceIds: [5], adaptive: true }
+  const LADDER = ['webrtcSession.applyDownlinkProbe', 'networkQuality.reportClientStats']
 
-  it.each(['cameraControls.list', 'cameraControls.run'])('allows %s on its own camera', (path) => {
+  it.each(LADDER)('allows %s on its own camera', (path) => {
     expect(checkShareViewAccess(grant, path, { deviceId: 5 })).toEqual({ ok: true })
   })
 
-  it.each(['cameraControls.list', 'cameraControls.run'])('refuses %s on another camera', (path) => {
+  it.each(LADDER)('refuses %s on another camera', (path) => {
     expect(checkShareViewAccess(grant, path, { deviceId: 6 }).ok).toBe(false)
   })
 
-  it.each([
-    'webrtcSession.createSession',
-    'snapshot.getSnapshot',
-    'intercom.startSession',
-    'deviceTiles.run',
-    'auth.me',
-    'live.onEvent',
-  ])('does not open %s: no stream, no talk, no tiles', (path) => {
-    expect(checkShareViewAccess(grant, path, { deviceId: 5 }).ok).toBe(false)
+  it.each(LADDER)('refuses %s with no deviceId (fail closed)', (path) => {
+    expect(checkShareViewAccess(grant, path, {}).ok).toBe(false)
   })
 
-  it('refuses the controls of a grant minted without control', () => {
-    const bare: ShareViewGrant = { kind: 'controls-view', deviceIds: [5] }
-    expect(checkShareViewAccess(bare, 'cameraControls.list', { deviceId: 5 }).ok).toBe(false)
+  it.each(LADDER)('refuses %s on a grant minted without the ladder', (path) => {
+    const bare: ShareViewGrant = { kind: 'grid-view', deviceIds: [5] }
+    expect(checkShareViewAccess(bare, path, { deviceId: 5 }).ok).toBe(false)
+  })
+
+  it.each(['webrtcSession.getSessionDebug', 'getLiveViewerCounts', 'networkQuality.getAllStats'])(
+    'does not open %s: an operator overlay is not a viewer ladder',
+    (path) => {
+      expect(checkShareViewAccess(grant, path, { deviceId: 5 }).ok).toBe(false)
+    },
+  )
+
+  it('never reaches an events-view token', () => {
+    const events: ShareViewGrant = { kind: 'events-view', deviceIds: [5], adaptive: true }
+    expect(checkShareViewAccess(events, 'webrtcSession.applyDownlinkProbe', { deviceId: 5 }).ok).toBe(false)
   })
 })

@@ -24,6 +24,7 @@
  * linked" (D315). What the phone is told of a failure is generic; the cause is
  * in the log.
  */
+import { controlsVersionOf } from './controls-version.js'
 import {
   kebabToCamel,
   resolveDeviceIconKey,
@@ -334,6 +335,24 @@ export function createCameraControlsProvider(deps: LinkedSetDeps): ICameraContro
 
   return {
     list,
+    listFor: async (input) => {
+      let enabled: boolean
+      try {
+        enabled = (await deps.subject(input.userId)) !== null
+      } catch (err) {
+        log('warn', input.deviceId, 'camera controls list failed — the subject could not be read', {
+          userId: input.userId,
+          error: errorText(err),
+        })
+        throw new Error(LIST_UNAVAILABLE)
+      }
+      if (!enabled) return { status: 'refused', reason: 'no-access' }
+      const { entries } = await list({
+        deviceId: input.deviceId,
+        caller: { userId: input.userId, isAdmin: false },
+      })
+      return { status: 'ok', entries, version: controlsVersionOf(input.deviceId, entries) }
+    },
     run: async (input) =>
       input.target.kind === 'action'
         ? runAction(input.deviceId, input.target.actionId, input.caller)

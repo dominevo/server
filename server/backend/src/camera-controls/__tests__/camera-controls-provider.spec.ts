@@ -15,6 +15,7 @@ import type {
 } from '@dominevo/types'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
 import { describe, expect, it } from 'vitest'
+import { controlsVersionOf } from '../controls-version.js'
 import { createCameraControlsProvider } from '../camera-controls-provider.js'
 import {
   subjectLookup,
@@ -392,6 +393,50 @@ describe('camera-controls list', () => {
     const { provider, logs } = world({ devicesThrow: true })
     await expect(provider.list({ deviceId: CAMERA, caller: CALLER })).rejects.toThrow()
     expect(logs.at(-1)?.tags).toEqual({ deviceId: CAMERA })
+  })
+})
+
+describe('camera-controls listFor (planning#1438)', () => {
+  it('answers the recipient\'s list with the state-free version of exactly those entries', async () => {
+    const { provider } = world()
+    const out = await provider.listFor({ deviceId: CAMERA, userId: CALLER.userId })
+    const listed = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    expect(out).toEqual({
+      status: 'ok',
+      entries: listed.entries,
+      version: controlsVersionOf(CAMERA, listed.entries),
+    })
+  })
+
+  it('the version does not move when a lock changes state, and moves with the camera', async () => {
+    const locked = await world({ lockState: 'locked' }).provider.listFor({
+      deviceId: CAMERA,
+      userId: CALLER.userId,
+    })
+    const unlocked = await world({ lockState: 'unlocked' }).provider.listFor({
+      deviceId: CAMERA,
+      userId: CALLER.userId,
+    })
+    const other = await world().provider.listFor({ deviceId: OTHER_CAMERA, userId: CALLER.userId })
+    if (locked.status !== 'ok' || unlocked.status !== 'ok' || other.status !== 'ok') {
+      throw new Error('not ok')
+    }
+    expect(unlocked.version).toBe(locked.version)
+    expect(other.version).not.toBe(locked.version)
+  })
+
+  it('refuses a recipient that is gone, naming no-access, and does not list for them', async () => {
+    const out = await world({ subject: null }).provider.listFor({
+      deviceId: CAMERA,
+      userId: 'u-gone',
+    })
+    expect(out).toEqual({ status: 'refused', reason: 'no-access' })
+  })
+
+  it('a failed read throws, it is not an empty list', async () => {
+    const w = world({ devicesThrow: true })
+    await expect(w.provider.listFor({ deviceId: CAMERA, userId: CALLER.userId })).rejects.toThrow()
+    expect(w.logs.at(-1)?.tags).toEqual({ deviceId: CAMERA })
   })
 })
 

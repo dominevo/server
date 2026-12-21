@@ -205,6 +205,8 @@ function narrowShareGrant(
     deviceIds,
     ...(grant.talk !== undefined ? { talk } : {}),
     ...(grant.control !== undefined ? { control } : {}),
+    // The ladder flag widens nothing a user holds: it is the live-view token's own, kept as minted.
+    ...(grant.adaptive !== undefined ? { adaptive: grant.adaptive } : {}),
   }
 }
 

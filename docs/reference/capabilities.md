@@ -174,7 +174,7 @@ Singleton or collection providers, addressed without a device.
 | `calendars` | 5 | — | — | — | — | `calendars` |
 | `calendars-edit` | 3 | — | — | — | — | — |
 | `calendars-read` | 2 | — | — | — | — | `calendars` |
-| `camera-controls` | 2 | — | — | — | — | — |
+| `camera-controls` | 3 | — | — | — | — | — |
 | `climate-window` | 4 | — | — | — | — | — |
 | `cluster-update` | 3 | — | — | — | — | — |
 | `composer` | 2 | — | — | — | ✓ | `composer` |

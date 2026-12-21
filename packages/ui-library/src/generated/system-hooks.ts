@@ -503,6 +503,9 @@ export const useCalendarsReadListEvents: typeof trpc.calendarsRead.listEvents.us
 /** Generated alias around `trpc.cameraControls.list.useQuery`. */
 export const useCameraControlsList: typeof trpc.cameraControls.list.useQuery = /*#__PURE__*/ alias(() => trpc.cameraControls.list.useQuery)
 
+/** Generated alias around `trpc.cameraControls.listFor.useQuery`. */
+export const useCameraControlsListFor: typeof trpc.cameraControls.listFor.useQuery = /*#__PURE__*/ alias(() => trpc.cameraControls.listFor.useQuery)
+
 /** Generated alias around `trpc.cameraControls.run.useMutation`. */
 export const useCameraControlsRun: typeof trpc.cameraControls.run.useMutation = /*#__PURE__*/ alias(() => trpc.cameraControls.run.useMutation)
 

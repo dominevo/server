@@ -5435,9 +5435,9 @@ pump, battery charged/discharged and the current state of charge.
 A rule with `media.live` attaches a `live-grant` attachment to each target whose kind
 declares it (the Dominevo app). It is never fetched and takes no media slot; the push
 carries `LIVE_GRANT:<url>` (https only). The url is a one-shot grant minted at send
-(`mintLiveViewGrant`, id prefixed `live-`). The phone POSTs it to the nc-action plane
-and gets `{embedUrl, shareToken, expiresAt}` (single-camera `share-view` token, no talk,
-600 s, minted by the internal `live-view-link` cap). When nothing is attached the history
+(`mintLiveViewGrant`, id prefixed `live-`). The phone GETs `live/<dlv>` with its device credential
+and gets `{deviceId, talk, token, expiresAt, embedUrl, hubBase}`: `token` is a STATELESS signed live-view
+token (no credential row, 600 s, one camera) minted by the internal `live-view-link` cap. When nothing is attached the history
 entry says why (`liveOmitted`).
 
 ## Season and holiday on a schedule ([D1163](../decisions/adr-1163-season-and-holiday-are-site-modes-judged-by-date-and-opted-into-per-consumer.md))
@@ -5492,13 +5492,25 @@ An app push (a target kind declaring `live-grant` / `controls-grant`) names two 
 independent of the other, both answered with the phone's device credential against the delivery index
 (24 h, `DELIVERY_INDEX_TTL_MS`):
 
-- `POST live/<dlv>` — the live view; only when the rule asked (`media.live`). It lives as
-  long as the delivery index holds the delivery, like the attachments and the controls pass, so one
-  rule (24 h) covers all three and a hub restart does not shorten it (planning#1384).
-- `POST controls/<dlv>` — the camera's linked devices; attached to EVERY app delivery
-  unless the rule says `media.devices: false` (absent = on). It mints a `controls-view` pass
-  (`cameraControls.list` / `run` for that camera, no stream, no talk) and is valid for the whole
-  index lifetime. The recipient's own permissions still apply at the mint.
+- `GET live/<dlv>` — the live view; only when the rule asked (`media.live`). It lives as
+  long as the delivery index holds the delivery, like the attachments and the controls list, so one
+  rule (24 h) covers all three and a hub restart does not shorten it (planning#1384). The `token` is
+  signed with the hub's keychain signing key (its own kind and audience, an `exp`, no row); the verifier
+  re-reads the recipient at every use and cuts a non-admin to the camera it still sees. Its grant is the
+  share-view live perimeter for ONE camera, `talk` only where the camera has two-way audio and the
+  recipient may talk, and the adaptive ladder (`webrtcSession.applyDownlinkProbe`, scoped to the
+  sessions that token opened, and `networkQuality.reportClientStats`). The debug and counter methods are
+  not in it.
+- `GET controls/<dlv>` — the camera's linked devices; attached to EVERY app delivery
+  unless the rule says `media.devices: false` (absent = on). It answers `{deviceId, items, listedAt,
+  version}` (`Cache-Control: no-store`) for the recipient, with no pass and no second credential: the
+  phone's own device credential runs a control through `cameraControls.run` (a guarded control needs
+  `unlocked: true`, otherwise `phone-locked`). The push carries the reference as
+  `CONTROLS_GRANT:controls/<dlv>#<version>`; `version` is a short hash of the STATE-FREE list (names,
+  icons, families, guards, inputs and every target id, the camera's included), one function
+  (`controlsVersionOf`) behind the answer and the push, so the phone redraws only when the structure
+  moved. Valid for the whole index lifetime; the recipient's own permissions apply on every read.
+- Every other method on these two paths answers `405 method-not-allowed`.
 
 Both refuse with the same vocabulary (`unknown`, `not-owner` answered as `unknown`, `camera-gone`,
 `camera-disabled`); each reference is logged with the camera as `deviceId`.

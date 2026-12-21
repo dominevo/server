@@ -56,10 +56,11 @@ async function exchange(
     publicBase: async () => 'https://hub.example.com',
     mint: async () => ({
       status: 'ok',
-      shareToken: 'tok',
+      token: 'tok',
       expiresAt: T0 + 600_000,
       talk: false,
     }),
+    listControls: async () => ({ status: 'ok', entries: [], version: 'v1v1v1v1v1v' }),
   }
   const handler: DataPlaneHandler = create({
     index,
@@ -76,7 +77,7 @@ async function exchange(
   }
   return new Promise((ok, fail) => {
     const req = request(
-      { host: '127.0.0.1', port, path: `/${ref}`, method: 'POST', headers },
+      { host: '127.0.0.1', port, path: `/${ref}`, method: 'GET', headers },
       (res) => {
         let text = ''
         res.on('data', (c) => {

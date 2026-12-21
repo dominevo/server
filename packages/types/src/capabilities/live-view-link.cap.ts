@@ -8,11 +8,11 @@ import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
  * (planning#971, slice B).
  *
  * It exists because `auth.mintToken` needs a login session and the exchange
- * route holds none: the grant in the notification's link is the authority, and
- * this is the one place that turns it into a credential. The token is a
- * `share-view` / `grid-view` scope over ONE device with `talk` absent, issued
- * for the recipient (`subjectUserId`), so the verifier already cuts it to what
- * that user may see and ends it with the user.
+ * route holds none: the phone's device credential is the authority, and this is
+ * the one place that turns it into a live-view token (planning#1439). The token is
+ * STATELESS: a signed claim set over ONE camera for the recipient (`subjectUserId`), ten
+ * minutes, no stored row; the verifier cuts it to what that user may see and ends it with
+ * the user.
  *
  * It is also the hub's one door for the DEVICE credential of a phone's native extensions
  * (planning#1285): `mintDeviceToken` / `revokeDeviceTokens`, callable only by the personal
@@ -84,18 +84,14 @@ export const LiveViewMintInputSchema = z.object({
    * (the view still works), never refused.
    */
   talk: z.boolean(),
-  /**
-   * The pass opens ONLY the camera's linked devices (`cameraControls.list` / `run`): a
-   * `controls-view` grant, no stream, no talk-back (`talk` is ignored). Absent = a live view.
-   */
-  controlsOnly: z.boolean().optional(),
 })
 export type LiveViewMintInput = z.infer<typeof LiveViewMintInputSchema>
 
 export const LiveViewMintResultSchema = z.discriminatedUnion('status', [
   z.object({
     status: z.literal('ok'),
-    shareToken: z.string(),
+    /** A stateless signed live-view token (planning#1439): one camera, ten minutes, no stored row. */
+    token: z.string(),
     /** Epoch ms. */
     expiresAt: z.number().int(),
     /** The token carries talk-back: the camera has an intercom AND the user may talk. A client draws a mic only when true. */

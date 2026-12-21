@@ -223,6 +223,27 @@ describe('buildRelayPush', () => {
     expect(built.trimmed).toBe(true)
   })
 
+  it('keeps a versioned controls reference (controls/<dlv>#<v>) through the media drops, and drops it only with the live ones', async () => {
+    const pad = 'p'.repeat(680)
+    const versioned = 'controls/dlv_abc#abcdefghijk'
+    const built = await buildRelayPush({
+      notification: notification({
+        attachments: [
+          { mediaType: 'image', url: `https://hub.test/${pad}.jpg` },
+          { mediaType: 'gif', url: `https://hub.test/${pad}.gif` },
+          { mediaType: 'video', url: `https://hub.test/${pad}.mp4` },
+          { mediaType: 'controls-grant', url: versioned },
+        ],
+      }),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-test',
+      threadId: 'device-7',
+    })
+    const opened = openEnvelope(built.payload.e, key.privateKey)
+    expect(opened.att).toEqual(expect.arrayContaining([`CONTROLS_GRANT:${versioned}`]))
+    expect(built.trimmed).toBe(true)
+  })
+
   it('carries still, gif and video under the prefixes the phone parses (IMAGE, GIF, VIDEO), live last', async () => {
     const built = await buildRelayPush({
       notification: notification({

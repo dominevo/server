@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 746 methods carry a device reference, of which
- * 266 are on SYSTEM-scope caps.
+ * Coverage: 747 methods carry a device reference, of which
+ * 267 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -66,6 +66,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'brightness.stepBrightness': [{ name: "deviceId", form: "single", optional: false }] as const,
   'button.press': [{ name: "deviceId", form: "single", optional: false }] as const,
   'cameraControls.list': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'cameraControls.listFor': [{ name: "deviceId", form: "single", optional: false }] as const,
   'cameraControls.run': [{ name: "deviceId", form: "single", optional: false }] as const,
   'cameraCredentials.getCredentials': [{ name: "deviceId", form: "single", optional: false }] as const,
   'cameraCredentials.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -793,6 +794,7 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "audioAnalyzer.classify",
   "audioAnalyzer.detachDevice",
   "cameraControls.list",
+  "cameraControls.listFor",
   "cameraControls.run",
   "climateWindow.getWindowAlertMinutes",
   "climateWindow.getWindowContacts",

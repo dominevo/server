@@ -80,10 +80,11 @@ const ports: NcLiveExchangePorts = {
   publicBase: async () => 'https://hub.example.com',
   mint: async () => ({
     status: 'ok',
-    shareToken: 'tok',
+    token: 'tok',
     expiresAt: clock.now + 600_000,
     talk: false,
   }),
+  listControls: async () => ({ status: 'ok', entries: [], version: 'v1v1v1v1v1v' }),
 }
 
 function live(index: NcDeliveryIndex, log = logger()): DataPlaneHandler {
@@ -108,9 +109,9 @@ describe('a delivery opened later', () => {
     const index = await bootIndex(world)
     const ref = index.register(RECORD)
     clock.now = T0 + 2 * 3600_000
-    const out = await call(live(index), 'POST', `/${ref}`, 'ann')
+    const out = await call(live(index), 'GET', `/${ref}`, 'ann')
     expect(out.status).toBe(200)
-    expect(JSON.parse(out.body)).toHaveProperty('shareToken', 'tok')
+    expect(JSON.parse(out.body)).toHaveProperty('token', 'tok')
   })
 
   it('refuses one older than 24 h by name for the live view, logged with the camera', async () => {
@@ -120,7 +121,7 @@ describe('a delivery opened later', () => {
     const ref = index.register(RECORD)
     clock.now = T0 + DELIVERY_INDEX_TTL_MS + 1
     const liveLog = logger()
-    expect(await call(live(index, liveLog), 'POST', `/${ref}`, 'ann')).toMatchObject({
+    expect(await call(live(index, liveLog), 'GET', `/${ref}`, 'ann')).toMatchObject({
       status: 404,
     })
     expect(liveLog.info).toHaveBeenCalledWith(
@@ -149,7 +150,7 @@ describe('the index survives a restart', () => {
 
     clock.now = T0 + 2 * 3600_000
     const after = await bootIndex(world)
-    expect((await call(live(after), 'POST', `/${ref}`, 'ann')).status).toBe(200)
+    expect((await call(live(after), 'GET', `/${ref}`, 'ann')).status).toBe(200)
     expect(after.lookup(ref, 'ann')).toMatchObject({
       ok: true,
       record: { ref, actionCodes: ['code-1'], liveTransport: 'hls', liveProfile: 'low' },

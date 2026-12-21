@@ -8,6 +8,8 @@ applies-to:
   - server/backend/src/auth/device-credential.ts
   - server/backend/src/auth/addon-route-auth.ts
   - packages/system/src/builtins/personal-devices/push/personal-push-service.ts
+  - server/backend/src/auth/live-view-link.ts
+  - server/backend/src/camera-controls/controls-version.ts
 ---
 
 ## Context
@@ -55,6 +57,26 @@ The credential is a credential-token with the `device-extension` scope, a `devic
   a client copy is dropped before the hub stamps the verified one.
 - **Never logged.** The token is returned once and never written to a log line.
 
+### Amendment (planning#1438, #1439): the credential asks, no second token is minted
+
+The extension no longer exchanges its credential for a second, short-lived pass.
+
+- **Controls.** `GET controls/<dlv>` answers with the credential itself: `{deviceId, items,
+  listedAt, version}` (`Cache-Control: no-store`), the recipient's `cameraControls` list read
+  hub-side (`cameraControls.listFor`). The `controls-view` pass and its share-view kind are gone;
+  running a control stays `cameraControls.run` under the credential (a guarded one needs
+  `unlocked: true`). `version` hashes the STATE-FREE list (`controlsVersionOf`, one function for
+  the answer and the push, which carries `CONTROLS_GRANT:controls/<dlv>#<version>`).
+- **Live.** `GET live/<dlv>` answers `{deviceId, talk, token, expiresAt, embedUrl, hubBase}`.
+  `token` is a stateless live-view token (own kind and audience, an `exp`, signed with the hub's
+  keychain signing key, no credential row, 600 s, one camera). The verifier re-reads the subject
+  on each use. Its grant is the grid-view live perimeter for that camera, `talk` only where the
+  camera has two-way audio and the user may talk, and the adaptive ladder
+  (`webrtcSession.applyDownlinkProbe` limited to sessions that token opened,
+  `networkQuality.reportClientStats`, both called by the embed player). Debug and counter methods
+  are not granted.
+- A `POST` on either path answers 405.
+
 ### Step 8, designed not built: the Watch child credential
 
 The Watch gets the same mint with `deviceId` set to the watch's own personal device, asked
@@ -74,4 +96,4 @@ The notification extension's image fetch (`media/<deliveryId>/still`, one path-s
 
 Specs: `device-credential.spec.ts`, `device-credential-route-gate.spec.ts`, `authorize.spec.ts`
 (device credential block), `camera-controls-provider.spec.ts` (phone-locked),
-`cap-router-caller-injection.spec.ts`, `caller-headers.spec.ts`, `device-extension-mint.spec.ts`, `auth-router-sessions.spec.ts`, `personal-push-service.spec.ts`, `bucket-image.spec.ts`.
+`cap-router-caller-injection.spec.ts`, `caller-headers.spec.ts`, `device-extension-mint.spec.ts`, `auth-router-sessions.spec.ts`, `personal-push-service.spec.ts`, `bucket-image.spec.ts`, `live-view-link.spec.ts` (stateless token: forged, expired, wrong camera, subject ended), `controls-version.spec.ts`, `controls-exchange.spec.ts`, `webrtc-live-view-session-scope.spec.ts`.

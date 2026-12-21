@@ -2018,8 +2018,8 @@ export default class PipelineAnalyticsAddon
   )
 
   /**
-   * The two routes a phone's device credential reaches (planning#1285 S3): the live view its push
-   * named, and the rule buttons it carries as codes. Both answer through the delivery index.
+   * The routes a phone's device credential reaches (planning#1285 S3): the live view and the linked
+   * devices its push named (both `GET`), and the rule buttons it carries as codes. Both answer through the delivery index.
    */
   private async serveNcDeviceCredentialPlanes(center: NotificationCenter): Promise<void> {
     await this.hydrateNcDeliveryIndex()
@@ -2041,6 +2041,8 @@ export default class PipelineAnalyticsAddon
       },
       publicBase: async () => pickArtifactBaseUrl(await this.ncEndpoints()),
       mint: (input) => this.ctx.api.liveViewLink.mint.mutate(input),
+      listControls: (deviceId, userId) =>
+        this.ctx.api.cameraControls.listFor.query({ deviceId, userId }),
     }
     const live = await serve(
       LIVE_EXCHANGE_PREFIX,

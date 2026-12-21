@@ -56,7 +56,16 @@ const app: NcTargetRef = {
   controlsGrant: true,
 }
 
-async function deliver(row: NcOutboxEntry, target: NcTargetRef = app, logs: LogLine[] = []) {
+type ControlsVersionPort = NonNullable<
+  ConstructorParameters<typeof NcDispatcher>[0]['controlsVersion']
+>
+
+async function deliver(
+  row: NcOutboxEntry,
+  target: NcTargetRef = app,
+  logs: LogLine[] = [],
+  controlsVersion?: ControlsVersionPort,
+) {
   const sends: NcSendInput[] = []
   const index = new NcDeliveryIndex(() => T0)
   const dispatcher = new NcDispatcher({
@@ -71,6 +80,7 @@ async function deliver(row: NcOutboxEntry, target: NcTargetRef = app, logs: LogL
     deliveryIndex: index,
     now: () => T0,
     sleep: async () => undefined,
+    ...(controlsVersion === undefined ? {} : { controlsVersion }),
   })
   await dispatcher.deliver(row)
   const attachments = sends[0]?.notification.attachments ?? []
@@ -93,9 +103,43 @@ describe('controls reference at send', () => {
       ok: true,
       record: { cameraDeviceId: 101 },
     })
-    expect(index.lookup(index.refOf(entry.id) ?? '', 'u-bob')).toMatchObject({ ok: false, reason: 'not-owner' })
+    expect(index.lookup(index.refOf(entry.id) ?? '', 'u-bob')).toMatchObject({
+      ok: false,
+      reason: 'not-owner',
+    })
     const line = logs.find((l) => l.message === 'notification carries a controls reference')
     expect(line?.extras).toMatchObject({ tags: { deviceId: 101 } })
+  })
+
+  it('carries the controls version as #<v>, read for the camera and the OWNER', async () => {
+    const asked: [number, string][] = []
+    const { attachments, index } = await deliver(entry, app, [], async (camera, owner) => {
+      asked.push([camera, owner])
+      return 'abcdefghijk'
+    })
+    expect(attachments).toEqual([
+      { mediaType: 'controls-grant', url: `controls/${index.refOf(entry.id)}#abcdefghijk` },
+    ])
+    expect(asked).toEqual([[101, 'u-alice']])
+  })
+
+  it('a version that cannot be read still sends the reference, without #, and says so on the camera', async () => {
+    const logs: LogLine[] = []
+    const { attachments, index } = await deliver(entry, app, logs, async () => {
+      throw new Error('cap down')
+    })
+    expect(attachments).toEqual([
+      { mediaType: 'controls-grant', url: `controls/${index.refOf(entry.id)}` },
+    ])
+    const line = logs.find((l) => l.message.includes('controls version unreadable'))
+    expect(line?.extras).toMatchObject({ tags: { deviceId: 101 } })
+  })
+
+  it('a recipient the read refuses (null) sends the reference without a version', async () => {
+    const { attachments, index } = await deliver(entry, app, [], async () => null)
+    expect(attachments).toEqual([
+      { mediaType: 'controls-grant', url: `controls/${index.refOf(entry.id)}` },
+    ])
   })
 
   it('devices: false attaches no controls reference', async () => {

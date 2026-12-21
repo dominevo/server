@@ -49,6 +49,12 @@ export const ShareViewGrantSchema = z.object({
    * of this grant — the perimeter stays closed to everything else.
    */
   control: z.boolean().optional(),
+  /**
+   * The quality ladder of a live view, opt-in at mint time; absent means off. Opens ONLY
+   * `webrtcSession.applyDownlinkProbe` and `networkQuality.reportClientStats` — the two calls the
+   * embed's adaptive ladder makes — for the devices of this grant, on a `grid-view` grant.
+   */
+  adaptive: z.boolean().optional(),
 })
 export type ShareViewGrant = z.infer<typeof ShareViewGrantSchema>
 
@@ -198,17 +204,46 @@ export const CREDENTIAL_TOKEN_KIND = 'credential'
  */
 export const CREDENTIAL_TOKEN_AUDIENCE = 'dominevo:credential'
 
-/** Does a verified JWT payload belong to the minted-token family? */
+/**
+ * The `kind` and audience of a LIVE-VIEW token (planning#1439): the stateless, signed, ten-minute
+ * pass of ONE camera a phone's `live/<dlv>` exchange hands out. It has no row to look up, so its
+ * claims are its whole authority; like a minted token it is refused by every raw session verify.
+ */
+export const LIVE_VIEW_TOKEN_KIND = 'live-view'
+export const LIVE_VIEW_TOKEN_AUDIENCE = 'dominevo:live-view'
+
+/** Does a verified JWT payload belong to the minted-token family (a unified token or a live-view token)? */
 export function isCredentialTokenPayload(payload: unknown): boolean {
   if (payload === null || typeof payload !== 'object') return false
   const kind: unknown = Reflect.get(payload, 'kind')
   const aud: unknown = Reflect.get(payload, 'aud')
+  const audiences = [CREDENTIAL_TOKEN_AUDIENCE, LIVE_VIEW_TOKEN_AUDIENCE]
   return (
     kind === CREDENTIAL_TOKEN_KIND ||
-    aud === CREDENTIAL_TOKEN_AUDIENCE ||
-    (Array.isArray(aud) && aud.includes(CREDENTIAL_TOKEN_AUDIENCE))
+    kind === LIVE_VIEW_TOKEN_KIND ||
+    (typeof aud === 'string' && audiences.includes(aud)) ||
+    (Array.isArray(aud) && aud.some((a) => audiences.includes(a)))
   )
 }
+
+/**
+ * The claims of a live-view token. `sub` is the recipient user, `deviceId` the one camera, `talk`
+ * whether talk-back was granted at mint (the owner may talk AND the camera has an intercom), `jti`
+ * the id of this view (the hub scopes the ladder's session calls to the sessions it opened).
+ * `exp` is the JWT's own: the ONLY clock.
+ */
+export const LiveViewTokenClaimsSchema = z.object({
+  kind: z.literal(LIVE_VIEW_TOKEN_KIND),
+  sub: z.string().min(1),
+  jti: z.string().min(16),
+  deviceId: z.number().int().nonnegative(),
+  talk: z.boolean(),
+  exp: z.number().int().positive(),
+})
+export type LiveViewTokenClaims = z.infer<typeof LiveViewTokenClaimsSchema>
+/** What is signed: the claims without the clock, which the signer adds. */
+export const LiveViewTokenPayloadSchema = LiveViewTokenClaimsSchema.omit({ exp: true })
+export type LiveViewTokenPayload = z.infer<typeof LiveViewTokenPayloadSchema>
 
 /**
  * The claims of a unified token (`auth.mintToken`). It carries no `exp`: its

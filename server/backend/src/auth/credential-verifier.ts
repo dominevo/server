@@ -25,6 +25,7 @@ import type {
   CredentialRefusalReason,
   CredentialScope,
   CredentialTokenClaims,
+  LiveViewTokenClaims,
   UserScope,
 } from '@dominevo/types'
 import {
@@ -94,6 +95,11 @@ export interface Principal {
    * needs no stored grant and an existing credential has it without a re-pair.
    */
   readonly liveViewOwner?: LiveViewOwner
+  /**
+   * Only on a stateless LIVE-VIEW token (planning#1439): the id of that view. The hub scopes the
+   * ladder's session calls to the media sessions this view opened; no row backs it.
+   */
+  readonly liveViewTokenId?: string
 }
 
 /** What a device credential's owner holds right now: an admin, or the scopes the user row has. */
@@ -200,6 +206,11 @@ export interface CredentialVerifierDeps {
   readonly verifyJwt: (token: string) => VerifiedJwtClaims
   /** Verify a minted token (`auth.mintToken`): signature + its audience. Throws when invalid. */
   readonly verifyCredentialJwt: (token: string) => CredentialTokenClaims
+  /**
+   * Verify a stateless live-view token (planning#1439): signature, audience AND expiry. Throws
+   * when invalid. Absent = a door that does not serve live views refuses them.
+   */
+  readonly verifyLiveViewJwt?: (token: string) => LiveViewTokenClaims
   readonly users: () => VerifierUserDirectory | null
   readonly internal: () => UserManagementInternal | null
   readonly tokenRows: () => VerifierTokenRows | null
@@ -407,7 +418,7 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
 
   /** `row`'s scopes cut down to what its (non-admin) subject holds now; `null` when unreadable. */
   const narrowedToSubject = async (
-    row: VerifiedTokenRow,
+    row: Pick<VerifiedTokenRow, 'subjectId' | 'scopes'>,
   ): Promise<readonly CredentialScope[] | null> => {
     const live = await liveScopes(row.subjectId)
     if (live === null) return null
@@ -461,6 +472,42 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
     return principal
   }
 
+  /**
+   * A stateless live-view token (planning#1439): its claims are the whole authority, so only
+   * the SUBJECT is read — it must still exist and be enabled, and a non-admin's reach is cut to
+   * what the user holds now (a camera the user lost stops serving within the memo window).
+   */
+  const liveViewToken = async (claims: LiveViewTokenClaims): Promise<Principal | null> => {
+    const subject = await subjectFacts(claims.sub)
+    if (subject === null || !subject.exists || subject.disabled) return null
+    const granted: readonly CredentialScope[] = [
+      {
+        type: 'share-view',
+        grant: {
+          kind: 'grid-view',
+          deviceIds: [claims.deviceId],
+          adaptive: true,
+          ...(claims.talk ? { talk: true } : {}),
+        },
+      },
+    ]
+    const scopes = subject.isAdmin
+      ? granted
+      : await narrowedToSubject({ subjectId: claims.sub, scopes: granted })
+    if (scopes === null || scopes.length === 0) return null
+    return {
+      subjectId: claims.sub,
+      username: `live-view:${claims.deviceId}`,
+      scopes,
+      isAdmin: false,
+      credentialId: `live-view:${claims.jti}`,
+      auditTag: 'token',
+      interactive: false,
+      userDelegated: false,
+      liveViewTokenId: claims.jti,
+    }
+  }
+
   // ── Session and account-link JWTs ────────────────────────────────────
 
   /** A minted token's claims, or `null` when `token` is not one (D895: its own audience). */
@@ -482,6 +529,20 @@ export function createCredentialVerifier(deps: CredentialVerifierDeps): Credenti
       // Not a session-family JWT. A minted token is refused by `verifyJwt` by
       // construction (its audience), and verifies only through its own door.
       const credential = credentialClaims(token)
+      if ('error' in credential && deps.verifyLiveViewJwt !== undefined) {
+        try {
+          const principal = await liveViewToken(deps.verifyLiveViewJwt(token))
+          if (principal === null) reportRefusal(token, 'token-not-live', facts)
+          return principal
+        } catch (liveError) {
+          // A live-view token that EXPIRED is told as such; any other miss is the credential
+          // verifier's own verdict (the audience refusal is not an answer about this token).
+          if (refusalReasonOf(liveError) === 'expired') {
+            reportRefusal(token, 'expired', facts)
+            return null
+          }
+        }
+      }
       if ('error' in credential) {
         // A session that ended is named as such; anything else is the minted-token
         // verifier's own verdict (expired, bad signature), not the audience refusal

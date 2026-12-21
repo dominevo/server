@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1548 shared schemas.**
+**1549 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -1189,6 +1189,11 @@ Enum: `"switch" \| "lock" \| "cover" \| "siren" \| "button"`
 ### `CameraControlRefusalSchema`
 
 Enum: `"not-linked" \| "no-access" \| "unavailable" \| "phone-locked"`
+
+### `CameraControlsListForResultSchema`
+
+- `{ status: "ok"; entries: CameraControlEntrySchema[]; version: string }`
+- `{ status: "refused"; reason: "no-access" }`
 
 ### `CameraControlsListResultSchema`
 
@@ -4673,7 +4678,6 @@ Enum: `"manual"`
 - `cameraDeviceId`: `number`
 - `subjectUserId`: `string`
 - `talk`: `boolean`
-- `controlsOnly?`: `boolean`
 
 ### `LiveViewMintRefusalSchema`
 
@@ -4681,7 +4685,7 @@ Enum: `"no-access" \| "mint-failed"`
 
 ### `LiveViewMintResultSchema`
 
-- `{ status: "ok"; shareToken: string; expiresAt: number; talk: boolean }`
+- `{ status: "ok"; token: string; expiresAt: number; talk: boolean }`
 - `{ status: "refused"; reason: LiveViewMintRefusalSchema }`
 
 ### `LlmDefaultSchema`
