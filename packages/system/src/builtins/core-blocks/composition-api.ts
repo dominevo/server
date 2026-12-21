@@ -407,8 +407,7 @@ async function validateAgainstStore(
     ],
     compositionUnionReads(composition, deps.lookupCap),
   )
-  const readTarget =
-    target === null ? undefined : read.targets.get(compositionSourceKey(target))
+  const readTarget = target === null ? undefined : read.targets.get(compositionSourceKey(target))
   const judgedTarget =
     postFold === undefined
       ? readTarget

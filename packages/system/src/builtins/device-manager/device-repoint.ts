@@ -324,7 +324,9 @@ export async function repointDeviceReferences(
   const timeoutMs = deps.timeoutMs ?? DEVICE_REPOINT_TIMEOUT_MS
   const [own, ...answers] = await Promise.all([
     ownStores(pctx, from, to, dryRun),
-    ...listed.map((p) => ask(api, p.addonId, { from, to, dryRun, targetBecomes }, timeoutMs, deps.logger)),
+    ...listed.map((p) =>
+      ask(api, p.addonId, { from, to, dryRun, targetBecomes }, timeoutMs, deps.logger),
+    ),
   ])
   const all = own === undefined ? answers : [own, ...answers]
   const references = all.flatMap((a) => a.references)
