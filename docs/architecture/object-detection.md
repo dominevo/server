@@ -555,6 +555,7 @@ the pipeline watchdog all stay green throughout.
 | `detection-blind` | the camera MOVED — at least 10 min of detection-session time over at least 3 sessions since the detector last produced anything — a fresh frame was analysed, and no frame carried a detection **or a below-floor candidate** ([D907](../decisions/adr-0907-a-camera-is-blind-only-when-it-moved-and-the-detector-produced-nothing.md)) | wall time. The first version counted 60 idle minutes and raised 122 alerts in 3 days, none of them blindness: quiet cameras, constant motion, and floor-filtered candidates. No known motion source (a standing camera) classifies nothing. |
 | `motion-noisy` / `motion-calm` | over a rolling hour with zero detections, session time covers at least 25% of it or at least 40 sessions opened; calm when both fall to 80% of the bar or a detection arrives | blind. The detector is fine, the motion zones or sensitivity want tuning. |
 | `node-inference-unavailable` | every accelerator the operator ENABLED on a node is unavailable, so the node is dropped from placement | "zero eligible devices" — a CPU-only node has zero and is healthy |
+| `node-decode-failed` | two cameras on one node ended a session without a first frame (`no-first-frame`), none between; the node is excluded from placement 2/4/8/16/20 min (D1207) | a single camera's stream trouble — one camera never excludes a node |
 
 `DetectionBlindMonitor` is fed from `handleInferenceResult` on EVERY frame
 (detections AND the `discarded` tally, empty ones included), from the session

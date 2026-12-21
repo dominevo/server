@@ -1194,6 +1194,16 @@ the family's allowed set (`NC_SYSTEM_EVENT_FAMILY_FILTERS`) intersected with
 predicate. The admin's twin is `systemEventFilterVisibilityFor` in
 `notification-system-events.ts`.
 
+## `node-decode-failed`: a node that decodes nothing ([D1207](../decisions/adr-1207-a-node-whose-decode-produces-no-frames-is-reported-and-excluded-never-masked-by-a-software-fallback.md), 2026-12-21)
+
+An authorable, unpaired system kind in the `system` family (Nodes group). The
+pipeline orchestrator emits `pipeline.node-decode-failed` once per episode, when
+two distinct cameras on one node end a session `no-first-frame` and the node is
+excluded from placement. The body names the node, the cameras, the decode
+backend and the exclusion window; its subject is `node-decode:<nodeId>`, so it
+never shares a dedup slot with `node-offline`. There is no recovery kind: the
+recovery is an `info` log on the orchestrator.
+
 ## System rules come in three families ([D637](../decisions/adr-0637-a-system-rule-answers-one-family.md), 2026-09-25)
 
 A `system-event` rule's kind is not one thing — it splits by the FAMILY its
