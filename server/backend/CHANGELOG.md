@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A container the provider declares foldable (a single-lock Matter node) is folded automatically once its references can all be re-pointed; the manual deviceManager.applyContainerFold method is removed
+- Automations triggered by a remote button (any action beyond on/off/toggle) are no longer reported as unreadable when a device is re-pointed or removed
+
 ## [0.1.192] - 2026-12-21
 
 ### Changed
@@ -18,8 +23,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Saving a grid preset refuses a newly added cell naming a device the caller cannot view; a store failure is an error
 - The grid-preset removal reconcile is armed once the hub is ready, so its first pass reads device-manager's tombstones instead of failing at boot
 - The doorbell call list is shown again on a doorbell camera's device page when its provider runs forked, and a failing device-config section is logged once per episode instead of on every poll.
-- A container the provider declares foldable (a single-lock Matter node) is folded automatically once its references can all be re-pointed; the manual deviceManager.applyContainerFold method is removed
-- Automations triggered by a remote button (any action beyond on/off/toggle) are no longer reported as unreadable when a device is re-pointed or removed
 
 ## [0.1.191] - 2026-12-20
 

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Removed deviceManager.applyContainerFold: a declared container fold now applies by itself
+
 ## [0.1.125] - 2026-12-21
 
 ### Changed
@@ -22,7 +26,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Per-user grid presets: a preset arranges devices in the slots of a medium or large widget grid, with a span and a label per cell.
 - A device design never binds detail.*: a detail-row control with no readValues path carries no value bind and is drawn as a placeholder
 - Saving a grid preset refuses a newly added cell naming a device the caller cannot view (device-not-visible, with its slot); a store failure is an error, not a refusal
-- Removed deviceManager.applyContainerFold: a declared container fold now applies by itself
 
 ## [0.1.124] - 2026-12-20
 
