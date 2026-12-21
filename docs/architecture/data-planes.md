@@ -1261,7 +1261,10 @@ only what THIS process has observed.
 
 ### A node whose decode yields no frames (D1207)
 
-The runner journals each session's cold start (`first-frame` / `no-first-frame`)
-on `getLocalLoad().decodeOutcomes`; the orchestrator folds it on the census,
+The runner journals each session's cold start (`first-frame` / `no-first-frame` /
+`no-source-data`, the last when no packet ever arrived and the node is not to
+blame) on `getLocalLoad().decodeOutcomes`, under a per-boot `epoch`; the orchestrator folds it on the census,
 excludes a node after two distinct cameras fail (2/4/8/16/20 min, capped) and
-emits `node-decode-failed` once per episode. There is no software fallback.
+emits `node-decode-failed` once per episode. The exclusion lives in
+`detectionEligibleNodes`, so every placement path respects it; the only runner
+is never excluded (cameras stay, the event says so). There is no software fallback.

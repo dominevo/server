@@ -1201,8 +1201,10 @@ pipeline orchestrator emits `pipeline.node-decode-failed` once per episode, when
 two distinct cameras on one node end a session `no-first-frame` and the node is
 excluded from placement. The body names the node, the cameras, the decode
 backend and the exclusion window; its subject is `node-decode:<nodeId>`, so it
-never shares a dedup slot with `node-offline`. There is no recovery kind: the
-recovery is an `info` log on the orchestrator.
+never shares a dedup slot with `node-offline`. When the node is the only
+usable runner it cannot be excluded and its cameras stay: the event carries
+`couldNotExclude` and the body (`system.node-decode-failed.body-kept`) says so.
+There is no recovery kind: the recovery is an `info` log on the orchestrator.
 
 ## System rules come in three families ([D637](../decisions/adr-0637-a-system-rule-answers-one-family.md), 2026-09-25)
 

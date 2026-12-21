@@ -9300,7 +9300,7 @@ Enum: `"ok" \| "leak" \| "home" \| "unknown"`
 - `devices?`: `({ deviceKey: string; backend: string; attachedCameras: number })[] = []`
 - `hardware`: `{ hasGpu: boolean; inferenceBackend?: string; cpuCores?: number }`
 - `motionSliceWriter?`: `"orchestrator"`
-- `decodeOutcomes?`: `{ headSeq: number; recent: ({ seq: number; deviceId: number; outcome: "first-frame" \| "no-first-frame"; backend: string \| null })[] }`
+- `decodeOutcomes?`: `{ epoch: string; headSeq: number; recent: ({ seq: number; deviceId: number; outcome: "first-frame" \| "no-first-frame" \| "no-source-data"; backend: string \| null })[] }`
 
 ### `RunnerLocalMetricsSchema`
 
