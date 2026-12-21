@@ -15,7 +15,6 @@
 import {
   deliveryAlias,
   deliveryIdOfSegment,
-  deliveryPathSegment,
   type CamProfile,
   type IScopedLogger,
   type NcLiveTransport,
@@ -103,25 +102,12 @@ interface Held {
   readonly expiresAt: number
 }
 
-export { deliveryAlias, deliveryIdOfSegment, deliveryPathSegment, PATH_SEGMENT_MAX } from '@dominevo/types'
-
-/** The path a delivery's media travels under: `media/<deliveryId>/<kind>` or `.../<kind>/<n>`. */
-export function deliveryMediaPaths(
-  deliveryId: string,
-  kinds: readonly DeliveryMediaKind[],
-): readonly string[] {
-  const totals = new Map<DeliveryMediaKind, number>()
-  for (const kind of kinds) totals.set(kind, (totals.get(kind) ?? 0) + 1)
-  const seen = new Map<DeliveryMediaKind, number>()
-  const segment = deliveryPathSegment(deliveryId)
-  return kinds.map((kind) => {
-    const n = seen.get(kind) ?? 0
-    seen.set(kind, n + 1)
-    return (totals.get(kind) ?? 0) > 1
-      ? `media/${segment}/${kind}/${n}`
-      : `media/${segment}/${kind}`
-  })
-}
+export {
+  deliveryAlias,
+  deliveryIdOfSegment,
+  deliveryPathSegment,
+  PATH_SEGMENT_MAX,
+} from '@dominevo/types'
 
 function liveFieldsOf(
   record: DeliveryRecord,
@@ -283,18 +269,6 @@ export class NcDeliveryIndex {
       }
     }
     return { ok: true, record: held.record, ageMs: this.now() - held.registeredAt }
-  }
-
-  /** The artifact behind `<kind>` or `<kind>/<n>` of a record, or null. */
-  static mediaOf(
-    record: DeliveryRecord,
-    kind: string,
-    n: string | undefined,
-  ): DeliveryMediaItem | null {
-    const ofKind = record.media.filter((item) => item.kind === kind)
-    if (n === undefined) return ofKind.length === 1 ? (ofKind[0] ?? null) : null
-    const index = Number(n)
-    return Number.isInteger(index) && ofKind.length > 1 ? (ofKind[index] ?? null) : null
   }
 
   size(): number {

@@ -37,12 +37,12 @@ export class BuildNotificationPorts extends BuildNotificationPortsBase {
    *
    * TWO links, two audiences, and they are not interchangeable:
    *
-   *  - `publishArtifact` produces the one a notifier BACKEND fetches. It reads
+   *  - `publishArtifact` produces the one a notifier BACKEND reads. It reads
    *    the finished mp4 once through `recordingExport.readExportBytes` and
-   *    republishes it on the NC artifact plane — the same signed, expiring,
-   *    public surface a detection rule's still and clip already ride. Bounded
-   *    at `RECORDING_EXPORT_MAX_READ_BYTES`; above it there is no attachment
-   *    and a log line saying so.
+   *    files it in the hub artifact store, named by id — the same store a
+   *    detection rule's still and clip ride. Bounded at
+   *    `RECORDING_EXPORT_MAX_READ_BYTES`; above it there is no attachment and
+   *    a log line saying so.
    *  - `resolveDownloadUrl` produces the one the RECIPIENT taps. The export's
    *    own download route is served `access: 'authenticated'`, so it is a
    *    perfectly good `clickUrl` and a useless attachment URL — a backend

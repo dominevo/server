@@ -1023,6 +1023,7 @@ export class NcSummaryProducer {
       ruleId: rule.id,
       ruleName: rule.name,
       ...(rule.ownerUserId !== undefined ? { ownerUserId: rule.ownerUserId } : {}),
+      targetIds: rule.targets.map((t) => t.targetId),
     })
     if (artifactId === null) {
       this.deps.logger.warn('summary mosaic not published: the hub store did not take it', {

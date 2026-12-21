@@ -1,7 +1,11 @@
 import type { ArtifactOwner, PeerBytesOfferResult, PeerBytesTicket } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { NcArtifactIndex, type NcArtifactPublishMeta } from '../artifact-index.js'
-import { type HubArtifactsApi, NcHubArtifactPlane } from '../hub-artifact-plane.js'
+import {
+  type HubArtifactsApi,
+  NcHubArtifactPlane,
+  type NcHubArtifactPlaneDeps,
+} from '../hub-artifact-plane.js'
 import { NC_ADMIN_ONLY_READER } from '../media-read-policy.js'
 import { makeNcRecords } from './support/nc-test-deps.js'
 
@@ -50,6 +54,7 @@ function harness(over: {
   readonly imported?: Awaited<ReturnType<HubArtifactsApi['importTicket']['mutate']>>
   readonly recorded?: boolean
   readonly committed?: readonly string[]
+  readonly readersOfTargets?: NcHubArtifactPlaneDeps['readersOfTargets']
 }): Harness {
   const calls: string[] = []
   const imports: Harness['imports'] = []
@@ -96,9 +101,39 @@ function harness(over: {
     ownerAddonId: 'post-analysis',
     logger,
     listEndpoints: async () => [],
+    ...(over.readersOfTargets !== undefined ? { readersOfTargets: over.readersOfTargets } : {}),
   })
   return { plane, calls, imports, owners, logger }
 }
+
+describe('a producer names its rule targets, not the readers', () => {
+  const PRODUCER_META: NcArtifactPublishMeta = {
+    kind: 'timelapse',
+    deviceId: 12,
+    deviceIds: [12],
+    capturedAt: 1,
+    ruleId: 'r1',
+    ruleName: 'Rule',
+    ownerUserId: 'bob',
+    targetIds: ['t-alice', 't-carol'],
+  }
+
+  it('files the body readable by the owners of the rule targets, and by the rule owner', async () => {
+    const h = harness({ readersOfTargets: async () => ['alice', 'carol'] })
+    await h.plane.publishIndexed(new Uint8Array([1, 2, 3]), 'image/jpeg', PRODUCER_META)
+    const read = h.imports[0]!.read
+    expect(read).toEqual({ kind: 'users', userIds: ['alice', 'carol', 'bob'] })
+  })
+
+  it('without a target catalog the body is readable by the rule owner only, and says so', async () => {
+    const h = harness({})
+    await h.plane.publishIndexed(new Uint8Array([1, 2, 3]), 'image/jpeg', PRODUCER_META)
+    expect(h.imports[0]!.read).toEqual({ kind: 'users', userIds: ['bob'] })
+    expect(
+      h.logger.warnSpy.mock.calls.some((c) => String(c[0]).includes('no target catalog')),
+    ).toBe(true)
+  })
+})
 
 describe('NcHubArtifactPlane.publishIndexed', () => {
   it('imports, records in the index, then commits — in that order', async () => {

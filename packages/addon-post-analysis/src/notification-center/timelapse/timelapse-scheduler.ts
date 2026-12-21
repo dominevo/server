@@ -426,6 +426,7 @@ export class TimelapseScheduler {
         // Carried so the artefact inherits the RULE's visibility: a personal
         // rule's timelapse must not appear in another user's library.
         ...(rule.ownerUserId !== undefined ? { ownerUserId: rule.ownerUserId } : {}),
+        targetIds: rule.targets.map((t) => t.targetId),
       })
       const rows = buildTimelapseOutboxInputs({
         // Frozen HERE, language included — see `TimelapseDeliveryInput.texts`.

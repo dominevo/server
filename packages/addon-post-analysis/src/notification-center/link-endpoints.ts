@@ -8,7 +8,7 @@
  * .publicEndpoint`). The **Notification taps** role
  * (`getNotificationEndpoint`) is deliberately not read here: it decides only
  * where a tap opens, and its default — the Dominevo app link — is no hub
- * address a signed link could resolve on. Before D734 these links followed the
+ * address a minted link could resolve on. Before D734 these links followed the
  * notifications address first, so flagging a LAN address for taps quietly
  * moved every button and attachment onto the LAN.
  *
@@ -37,8 +37,6 @@ export function pickArtifactBaseUrl(endpoints: readonly ArtifactEndpoint[]): str
     .toSorted((a, b) => a.priority - b.priority)
   return usable[0]?.baseUrl ?? null
 }
-
-/** The query params a signed artifact URL carries. */
 
 /**
  * The hub's default HTTPS API port — the same constant `derive-hub-url.ts`
@@ -89,7 +87,7 @@ export async function collectArtifactEndpoints(sources: {
   const out: ArtifactEndpoint[] = []
   const publicEndpoint = sources.publicEndpoint
   // The hub refuses the app link for this role; refused here too, because a
-  // signed media link or an action button minted on it would 404 at the
+  // media link or an action button minted on it would 404 at the
   // central domain. Only taps take the app form (`default-tap-url.ts`).
   if (publicEndpoint !== undefined && publicEndpoint !== '' && !isAppLinkBase(publicEndpoint)) {
     out.push({ baseUrl: publicEndpoint, kind: 'public', priority: PRIORITY_PUBLIC_ENDPOINT })

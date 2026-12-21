@@ -102,6 +102,8 @@ export interface TimelapseArtifactPublishRequest {
   readonly ruleName?: string
   /** The rule's owner. Absent ⇒ a global artefact every caller may browse. */
   readonly ownerUserId?: string
+  /** The rule's target ids: the body is filed readable by the owners of those targets. */
+  readonly targetIds?: readonly string[]
 }
 
 /**
@@ -164,6 +166,7 @@ export function buildTimelapseArtifactPublisher(
       ...(request.ruleId !== undefined ? { ruleId: request.ruleId } : {}),
       ...(request.ruleName !== undefined ? { ruleName: request.ruleName } : {}),
       ...(request.ownerUserId !== undefined ? { ownerUserId: request.ownerUserId } : {}),
+      ...(request.targetIds !== undefined ? { targetIds: request.targetIds } : {}),
     }
     // The PREVIEW is published first because the video row names it as its
     // poster: a list of timelapses is a wall of video thumbnails, and the only

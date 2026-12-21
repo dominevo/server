@@ -1,38 +1,19 @@
 /**
- * May THIS node keep the notification-artefact shelf?
+ * May THIS node touch the `artifacts` location's directory?
  *
- * ## What this stops
+ * Notification media lives in the hub artifact store now (planning#1404); this decision is what
+ * is left of the old per-camera shelf, and it guards the one-shot cleanup that deletes it. The
+ * `artifacts` location is configured once, cluster-wide, and it names the node whose disk it is
+ * (on this hub `artifacts:default` is `/media-fast/artifacts` on `hub`). A path of the same name
+ * on another machine is not the same directory: removing or creating it there is the mistake D296
+ * refuses for remote providers.
  *
- * The shelf is a directory: `start()` does `mkdir -p` on the path
- * `storage.resolve` hands back for the `artifacts` location. That location is
- * configured once, cluster-wide, and it names the node whose disk it is — on
- * this hub `artifacts:default` is `/media-fast/artifacts` on `hub`.
+ * `ctx.kernel.localNodeId` is `"hub/pipeline-analytics"` (node AND runner) while a location's
+ * `nodeId` is the bare `"hub"`; the comparison normalises the first (`split('/')[0]`).
  *
- * Every node runs this addon, so every node resolved that path and tried to
- * create it. On the Mac agent `/media-fast` does not exist (`ENOENT`); on
- * `agent-a` it exists and is not ours (`EACCES`). Both logged
- * `nc-artifact data-plane failed to serve` on a loop, and the EACCES one is the
- * worse of the two: a path of the same name on another machine is not the same
- * directory, and `mkdir -p` of somebody else's mount point is precisely the
- * mistake D296 refuses for remote providers. This is its sibling — the provider
- * IS node-local, just not to THIS node.
- *
- * ## The id the kernel answers is not the id the location carries
- *
- * `ctx.kernel.localNodeId` is `"hub/pipeline-analytics"` — node AND runner —
- * while a location's `nodeId` is the bare `"hub"`. Compared raw, the HUB
- * refuses its own shelf: no bytes are written anywhere, and the summary
- * notifications lose their mosaics. That shipped, for forty minutes, on
- * 2026-09-13. The normalisation (`split('/')[0]`) already existed ten lines
- * above the call site, applied to the same value for the ops log; I wrote a new
- * comparison instead of looking for the one the file already used.
- *
- * ## Why a positive mismatch only
- *
- * A location with no `nodeId` is not somebody else's; it is unclassified, and a
- * refusal drawn from a read that was never made is how a doorbell rang 0/3
- * (D49). Likewise a node that cannot name itself refuses nothing — that would
- * disable the shelf on the hub, the one node where it must run.
+ * A location with no `nodeId` is unclassified, not somebody else's, and a node that cannot name
+ * itself refuses nothing: a refusal drawn from a read that was never made is how a doorbell rang
+ * 0/3 (D49).
  */
 
 /** The `artifacts` location id, as the recorder declares it. */

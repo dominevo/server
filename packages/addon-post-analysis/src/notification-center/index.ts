@@ -174,6 +174,7 @@ import {
   NcDispatcher,
   type NcMintButtonsInput,
   type NcSnoozeGateInput,
+  type NcTargetRef,
 } from './dispatcher.js'
 import type { DrainSnoozeHost } from './drain-snooze.js'
 import {
@@ -970,6 +971,11 @@ export class NotificationCenter implements NcEventConsumer {
    * (the confirm page of a button). `undefined` when the directory has no name:
    * the caller decides what to show, never a placeholder from here.
    */
+  /** The target catalog, for a producer that files media before any delivery exists. */
+  listTargets(): Promise<readonly NcTargetRef[]> {
+    return this.deps.dispatcher.listTargets()
+  }
+
   deviceNameOf(deviceId: number): string | undefined {
     const identity = this.deviceDirectory.get(deviceId)
     return identity !== undefined && identity.name.trim().length > 0

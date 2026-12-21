@@ -283,6 +283,7 @@ describe('timelapse artifact publisher', () => {
       ruleId: 'rule-9',
       ruleName: 'Vialetto notte',
       ownerUserId: 'alice',
+      targetIds: ['t-1'],
     })
     // The preview goes FIRST — the video row cannot name a poster that does
     // not exist yet.
@@ -294,9 +295,11 @@ describe('timelapse artifact publisher', () => {
       ruleId: 'rule-9',
       ruleName: 'Vialetto notte',
       ownerUserId: 'alice',
+      targetIds: ['t-1'],
     })
     expect(metas[1]).toMatchObject({
       kind: 'timelapse',
+      targetIds: ['t-1'],
       capturedAt: 1_700_000_000_000,
       // A list of timelapses is a wall of video thumbnails; the still rendered
       // from the window is the only one that will ever exist for it.

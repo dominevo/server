@@ -302,7 +302,7 @@ describe('produceTestMedia', () => {
     const lanOnly = world({ publishArtifact: async () => null })
     expect(
       (await produce(lanOnly.deps, { cameraDeviceId: CAMERA, kinds: ['image'] })).media,
-    ).toEqual([{ kind: 'image', status: 'refused', reason: 'no-public-url' }])
+    ).toEqual([{ kind: 'image', status: 'refused', reason: 'store-refused' }])
   })
 
   it('refuses every kind for an unknown device or one that is not a camera', async () => {

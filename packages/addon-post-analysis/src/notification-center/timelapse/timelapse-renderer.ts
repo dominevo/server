@@ -199,6 +199,8 @@ export interface TimelapseRenderPorts {
     readonly ruleId?: string
     readonly ruleName?: string
     readonly ownerUserId?: string
+    /** The rule's targets: the publisher files the body readable by their owners. */
+    readonly targetIds?: readonly string[]
   }) => Promise<TimelapseArtifactSet>
   /**
    * The export's own download link, absolute and openable by a HUMAN.
@@ -268,6 +270,8 @@ export interface TimelapseRenderRequest {
    * rule the rule itself has. Absent ⇒ a global rule, browsable by everyone.
    */
   readonly ownerUserId?: string
+  /** The rule's target ids, so the artefact is readable by the users it is delivered to. */
+  readonly targetIds?: readonly string[]
   /**
    * The rule's IANA zone (`NcSchedule.timezone`) — what the export TITLE is
    * clocked in. Absent ⇒ the host zone, the same fallback `isScheduleActive`
@@ -1125,6 +1129,7 @@ export class TimelapseRenderer {
         ruleId: request.ruleId,
         ruleName: request.ruleName,
         ...(request.ownerUserId !== undefined ? { ownerUserId: request.ownerUserId } : {}),
+        ...(request.targetIds !== undefined ? { targetIds: request.targetIds } : {}),
       })
       if (set.video === null) {
         this.ports.logger.warn('timelapse artifact could not be published — link-less delivery', {

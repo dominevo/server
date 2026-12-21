@@ -101,7 +101,7 @@
   "generalSections.s_cluster-post-processing.title": "Post-elaborazione del cluster",
   "generalSections.s_cluster-post-processing.description": "Quale nodo esegue la post-elaborazione dei rilevamenti (eventi, media, eventi audio/movimento). UN SOLO nodo — nessun bilanciamento tra nodi; ogni altro nodo resta del tutto inattivo. Predefinito: hub.",
   "generalSections.s_cluster-post-processing.postProcessingNodeId.label": "Nodo di post-elaborazione",
-  "generalSections.s_cluster-post-processing.postProcessingNodeId.description": "Id del nodo che salva eventi e media (es. \"hub\"). Lascia \"hub\" a meno che tu non voglia spostare la post-elaborazione su un agent. Ha effetto al riavvio dell'addon.",
+  "generalSections.s_cluster-post-processing.postProcessingNodeId.description": "Id del nodo che salva eventi e media (es. \"hub\"). Lascia \"hub\" a meno che tu non voglia spostare la post-elaborazione su un agent: immagini e clip delle notifiche sono salvate nell'hub e un nodo su un'altra macchina non può consegnarle, quindi le sue notifiche partono senza media. Ha effetto al riavvio dell'addon.",
   "generalSections.s_cluster-post-processing.embeddingEnabled.label": "Dispatcher di embedding oggetti/volti",
   "generalSections.s_cluster-post-processing.embeddingEnabled.description": "ATTIVO per impostazione predefinita, e in esecuzione su un cluster mai toccato. Il dispatcher prende il fotogramma chiave nativo di una traccia chiusa, ritaglia ogni rilevamento idoneo e lo codifica tramite la capability embedding-encoder, solo sul nodo di post-elaborazione. Disattivarlo elimina quel costo di CPU e non cambia nulla di ciò che è già indicizzato. Ha effetto al riavvio dell'addon.",
   "generalSections.s_embedding-index.title": "Indice di ricerca semantica",

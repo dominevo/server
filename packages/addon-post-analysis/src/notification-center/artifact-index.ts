@@ -184,6 +184,12 @@ export type NcArtifactPublishMeta = Omit<
    * means administrators only.
    */
   readonly readerUserIds?: readonly string[]
+  /**
+   * The rule's target ids, for a producer that publishes before any delivery exists (a timelapse,
+   * a digest mosaic, a device report). The plane turns them into the recipients' owners; ignored
+   * when `readerUserIds` is given.
+   */
+  readonly targetIds?: readonly string[]
 }
 
 export const NcArtifactQuerySchema = z.object({

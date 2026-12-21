@@ -46,6 +46,7 @@ import {
 import { frameworkCatalogLookup } from '@dominevo/types/node'
 import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
 import type { NcVerdictSourceMedia } from './action-token.js'
+import { collectMediaReaders } from './media-readers.js'
 import { deliverableNotification } from './deliverable-fields.js'
 import { isVerdictAction, verdictLinkLines } from './detection-verdict-buttons.js'
 import { KEYED_LABEL_RESERVED_PARAMS } from './keyed-label-params.js'
@@ -2807,7 +2808,7 @@ export class NcDispatcher {
     // The live entry follows the media: a phone's extension shows the FIRST media entry.
     const attachments: readonly NcNotificationAttachment[] = [
       ...resolvedMedia.attachments,
-      ...frozenArtifactAttachments(entry),
+      ...this.frozenArtifactAttachments(entry),
       ...live.attachments,
     ]
     const params = pickParams(entry.payload.params)
@@ -3058,42 +3059,57 @@ export class NcDispatcher {
   }
 
   /**
+   * The attachments a row was CREATED with, in order.
+   *
+   * By id only: the bytes were never in this process (a timelapse is rendered by the recorder and
+   * stored in the hub), and a durable outbox row must never carry an mp4. The notifier reads the
+   * body by id for a bytes target and mints a link for a url one. A row written before the hub
+   * store (a URL, or the single `artifact` key) names nothing a notifier can read now: that
+   * attachment is left out, on the record.
+   */
+  private frozenArtifactAttachments(entry: NcOutboxEntry): readonly NcNotificationAttachment[] {
+    const tags = { deviceId: entry.deviceId }
+    const out: NcNotificationAttachment[] = []
+    for (const artifact of entry.payload.artifacts ?? []) {
+      if (typeof artifact.artifactId !== 'string' || artifact.artifactId.length === 0) {
+        this.deps.logger.warn(
+          'outbox row names a media attachment with no hub artifact id: it is left out',
+          { tags, meta: { ruleId: entry.ruleId, mediaType: artifact.mediaType } },
+        )
+        continue
+      }
+      out.push({
+        mediaType: artifact.mediaType,
+        artifactId: artifact.artifactId,
+        mime: artifact.mime,
+        name: artifact.name,
+      })
+    }
+    if ('artifact' in entry.payload && entry.payload.artifact !== undefined) {
+      this.deps.logger.warn(
+        'outbox row carries the legacy single artifact key, which names no hub artifact: it is left out',
+        { tags, meta: { ruleId: entry.ruleId } },
+      )
+    }
+    return out
+  }
+
+  /**
    * Who may read this delivery's media: the target's owner, a group's members' owners, and the
    * rule's owner. The rule owner is included for a global rule too, and nothing here ever widens
    * to every signed-in caller.
    */
-  private async mediaReaders(
-    entry: NcOutboxEntry,
-    target: NcTargetRef,
-  ): Promise<readonly string[]> {
-    const readers: string[] = []
-    if (target.ownerUserId !== undefined) readers.push(target.ownerUserId)
-    for (const memberId of target.memberIds ?? []) {
-      try {
-        const member = await this.resolveTarget(memberId)
-        if (member?.ownerUserId !== undefined) readers.push(member.ownerUserId)
-      } catch (err) {
-        this.deps.logger.warn('media readers: a group member could not be read', {
-          tags: { deviceId: entry.deviceId },
-          meta: {
-            ruleId: entry.ruleId,
-            groupId: target.id,
-            targetId: memberId,
-            error: String(err),
-          },
-        })
-      }
-    }
-    try {
-      const owner = await this.deps.ruleOwnerOf?.(entry.ruleId)
-      if (owner !== undefined) readers.push(owner)
-    } catch (err) {
-      this.deps.logger.warn('media readers: the rule owner could not be read', {
-        tags: { deviceId: entry.deviceId },
-        meta: { ruleId: entry.ruleId, error: String(err) },
-      })
-    }
-    return readers
+  private mediaReaders(entry: NcOutboxEntry, target: NcTargetRef): Promise<readonly string[]> {
+    return collectMediaReaders(
+      {
+        resolveTarget: (id) => this.resolveTarget(id),
+        ruleOwnerOf: async () => this.deps.ruleOwnerOf?.(entry.ruleId),
+        logger: this.deps.logger,
+        deviceId: entry.deviceId,
+        ruleId: entry.ruleId,
+      },
+      [target],
+    )
   }
 
   /** The full attachment list: the policy still (zone-cropped when the rule
@@ -4949,22 +4965,6 @@ function titleKeyFor(entry: NcOutboxEntry): string {
   // A sensor row is titled with the SENSOR, not the rule (nor its camera).
   if (entry.payload.subject.sensor !== undefined) return 'sensor.title'
   return 'detection.title'
-}
-
-/**
- * The attachments a row was CREATED with, in order.
- *
- * By id only: the bytes were never in this process (a timelapse is rendered by the recorder and
- * stored in the hub), and a durable outbox row must never carry an mp4. The notifier reads the
- * body by id for a bytes target and mints a link for a url one.
- */
-function frozenArtifactAttachments(entry: NcOutboxEntry): readonly NcNotificationAttachment[] {
-  return (entry.payload.artifacts ?? []).map((artifact) => ({
-    mediaType: artifact.mediaType,
-    artifactId: artifact.artifactId,
-    mime: artifact.mime,
-    name: artifact.name,
-  }))
 }
 
 /**

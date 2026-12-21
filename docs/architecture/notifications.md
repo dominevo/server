@@ -3667,10 +3667,13 @@ On the first boot after the cutover the post-processing node deletes the old
 per-camera `nc-artifacts/` shelf and its index rows once (state flag
 `ncLegacyMediaRemoved`) and logs what it removed.
 
-**Retention is age alone** (`artifactShelfDays`, 14 d by default): the index
-derives every row's `expiresAt` from it, and an hourly `prune()` releases the
-expired rows' hub artefacts then deletes the rows. There is no local shelf to
-reconcile any more.
+**Retention is age alone, and the bodies live in the hub.** The bodies are the hub
+`artifacts` store's own files (placement `media`, on the hub's disk); the NC holds
+no copy and no shelf. The one bound is age (`artifactShelfDays`, 14 d by default):
+the index derives every row's `expiresAt` from it, and an hourly `prune()`
+releases the expired rows' hub artefacts then deletes the rows. The store still
+refuses a body over its own per-artefact size cap; the refusal is logged with its
+reason and the body's size, and the notification ships without that picture or clip.
 
 **Read surface** (`addons.custom`, no cap method, no train):
 

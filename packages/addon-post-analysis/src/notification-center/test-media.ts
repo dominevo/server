@@ -119,10 +119,10 @@ async function linkOf(
   mime: string,
 ): Promise<NcTestMediaOutcome> {
   const publish = run.deps.publishArtifact
-  if (publish === undefined) return refused('no-public-url')
+  if (publish === undefined) return refused('store-refused')
   const artifactId = await publish(bytes, mime, run.deviceId, run.liveUserId)
   return artifactId === null
-    ? refused('no-public-url')
+    ? refused('store-refused')
     : { status: 'produced', url: artifactPushRef(artifactId) }
 }
 

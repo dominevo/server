@@ -87,6 +87,17 @@ export interface NcHubArtifactPlaneDeps {
   readonly logger: IScopedLogger
   /** The ranked hub addresses, for the one link this plane does not mint through the store. */
   readonly listEndpoints: () => Promise<readonly ArtifactEndpoint[]>
+  /**
+   * The owners of the users a producer's rule delivers to (`meta.targetIds`). Absent on a node
+   * that cannot read the target catalog: the body is then readable by the rule owner and
+   * administrators only, and the plane says so.
+   */
+  readonly readersOfTargets?: (input: {
+    readonly targetIds: readonly string[]
+    readonly ruleId: string
+    readonly deviceId: number | null
+    readonly ownerUserId: string | undefined
+  }) => Promise<readonly string[]>
   readonly now?: () => number
 }
 
@@ -137,7 +148,7 @@ export class NcHubArtifactPlane {
     const tags = meta.deviceId !== null ? { tags: { deviceId: meta.deviceId } } : {}
     const ownerRecordId = `ncm_${randomUUID()}`
     const owner = this.ownerOf(ownerRecordId)
-    const { readerUserIds, ...indexMeta } = meta
+    const { readerUserIds: givenReaders, targetIds, ...indexMeta } = meta
     const storedMime = ArtifactMimeSchema.safeParse(mime)
     if (!storedMime.success) {
       this.deps.logger.warn('notification media not stored: the hub store takes no such type', {
@@ -147,6 +158,7 @@ export class NcHubArtifactPlane {
       return { artifactId: null }
     }
     try {
+      const readerUserIds = givenReaders ?? (await this.readersOf(meta, targetIds))
       const offer = await this.deps.peerBytes.offerBuffer({
         bytes: Buffer.from(bytes),
         contentType: mime,
@@ -172,7 +184,12 @@ export class NcHubArtifactPlane {
       if (!imported.ok) {
         this.deps.logger.warn('notification media refused by the hub store', {
           ...tags,
-          meta: { kind: meta.kind, reason: imported.reason, detail: imported.detail },
+          meta: {
+            kind: meta.kind,
+            reason: imported.reason,
+            detail: imported.detail,
+            sizeBytes: bytes.byteLength,
+          },
         })
         return { artifactId: null }
       }
@@ -207,6 +224,27 @@ export class NcHubArtifactPlane {
       )
       return { artifactId: null }
     }
+  }
+
+  private async readersOf(
+    meta: NcArtifactPublishMeta,
+    targetIds: readonly string[] | undefined,
+  ): Promise<readonly string[]> {
+    if (targetIds === undefined || targetIds.length === 0) return []
+    const resolve = this.deps.readersOfTargets
+    if (resolve === undefined) {
+      this.deps.logger.warn('notification media readers: no target catalog on this node', {
+        ...(meta.deviceId !== null ? { tags: { deviceId: meta.deviceId } } : {}),
+        meta: { kind: meta.kind, ruleId: meta.ruleId },
+      })
+      return []
+    }
+    return resolve({
+      targetIds,
+      ruleId: meta.ruleId ?? '',
+      deviceId: meta.deviceId,
+      ownerUserId: meta.ownerUserId,
+    })
   }
 
   /** Free the bodies of one owner record. True when they are gone, false when the hub did not answer. */

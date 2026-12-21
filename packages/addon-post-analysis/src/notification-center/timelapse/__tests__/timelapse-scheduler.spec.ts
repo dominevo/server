@@ -501,6 +501,14 @@ describe('TimelapseScheduler preview caption', () => {
     )
   })
 
+  it('hands the rule’s target ids to the render, so its artefact is readable by their owners', async () => {
+    const h = await makeHarness({ getDeviceName: async () => 'front door' })
+    await seed(h, {})
+    h.setNow(at(1, 6, 10))
+    await h.scheduler.tick()
+    expect(h.render).toHaveBeenCalledWith(expect.objectContaining({ targetIds: ['zentik'] }))
+  })
+
   it('forwards the counts to the outbox row, so the body can name them', async () => {
     const h = await makeHarness({
       render: vi.fn(async () => ({

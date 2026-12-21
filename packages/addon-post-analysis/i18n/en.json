@@ -101,7 +101,7 @@
   "generalSections.s_cluster-post-processing.title": "Cluster post-processing",
   "generalSections.s_cluster-post-processing.description": "Which node runs detection post-processing (events, media, audio/motion events). A SINGLE node — no multi-node balancing; every other node stays fully inert. Default: hub.",
   "generalSections.s_cluster-post-processing.postProcessingNodeId.label": "Post-processing node",
-  "generalSections.s_cluster-post-processing.postProcessingNodeId.description": "Node id that persists events + media (e.g. \"hub\"). Leave \"hub\" unless you intentionally move post-processing to an agent. Takes effect on addon restart.",
+  "generalSections.s_cluster-post-processing.postProcessingNodeId.description": "Node id that persists events + media (e.g. \"hub\"). Leave \"hub\" unless you intentionally move post-processing to an agent: notification pictures and clips are stored in the hub, and a node on another machine cannot hand them over, so its notifications go without media. Takes effect on addon restart.",
   "generalSections.s_cluster-post-processing.embeddingEnabled.label": "Object/face embedding dispatcher",
   "generalSections.s_cluster-post-processing.embeddingEnabled.description": "ON by default, and running on an untouched cluster. The dispatcher pulls the native key frame for a closed track, crops each qualifying detection and encodes it through the embedding-encoder capability, on the post-processing node only. Turning it OFF stops that CPU cost and changes nothing already indexed. Takes effect on addon restart.",
   "generalSections.s_embedding-index.title": "Semantic search index",

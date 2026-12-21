@@ -12,7 +12,7 @@ import {
   NC_CLIP_POST_ROLL_DEFAULT_SEC,
   NC_CLIP_PRE_ROLL_DEFAULT_SEC,
 } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { defined } from '../../__tests__/support/vitest-mock.js'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import {
@@ -896,6 +896,40 @@ describe('NcDispatcher artifact urls', () => {
     const result = await dispatcher.deliver(makeEntry())
     expect(result.ok).toBe(true)
     expect(result).not.toHaveProperty('artifactIds')
+  })
+
+  it('leaves out a row attachment with no hub artifact id, and the legacy artifact key, on the record', async () => {
+    const sends: NcSendInput[] = []
+    const warn = vi.fn()
+    const dispatcher = new NcDispatcher({
+      logger: { ...makeSilentLogger(), warn },
+      listTargets: async () => [
+        { id: 'tgt-1', addonId: 'notifiers', name: 'My phone', kind: 'pushover', enabled: true },
+      ],
+      send: async (input) => {
+        sends.push(input)
+        return { success: true }
+      },
+      getMediaForOwner: async () => [],
+      getDeviceName: async () => null,
+    })
+    // A row written before the hub store: JSON, so it escapes the current type on purpose.
+    const legacy: Partial<NcOutboxPayload> = JSON.parse(
+      JSON.stringify({
+        media: 'none',
+        artifact: { url: 'https://hub.example/old', mime: 'video/mp4' },
+        artifacts: [
+          { mediaType: 'video', url: 'https://hub.example/old', mime: 'video/mp4', name: 'a.mp4' },
+          { mediaType: 'image', artifactId: STORED_ID, mime: 'image/jpeg', name: 'b.jpg' },
+        ],
+      }),
+    )
+    await dispatcher.deliver(makeEntry(legacy))
+    const att = sends[0]?.notification.attachments ?? []
+    expect(att.map((a) => a.artifactId)).toEqual([STORED_ID])
+    const lines = warn.mock.calls.filter((c) => String(c[0]).includes('outbox row'))
+    expect(lines).toHaveLength(2)
+    for (const line of lines) expect(line[1]).toMatchObject({ tags: { deviceId: 104 } })
   })
 
   it('ships bytes-only when the hub store took nothing', async () => {

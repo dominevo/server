@@ -266,7 +266,7 @@ export function buildGlobalSettingsSchema(): ConfigUISchema {
           labelKey:
             'post-analysis:generalSections.s_cluster-post-processing.postProcessingNodeId.label',
           description:
-            'Node id that persists events + media (e.g. "hub"). Leave "hub" unless you intentionally move post-processing to an agent. Takes effect on addon restart.',
+            'Node id that persists events + media (e.g. "hub"). Leave "hub" unless you intentionally move post-processing to an agent: notification pictures and clips are stored in the hub, and a node on another machine cannot hand them over, so its notifications go without media. Takes effect on addon restart.',
           descriptionKey:
             'post-analysis:generalSections.s_cluster-post-processing.postProcessingNodeId.description',
           default: POST_PROCESSING_NODE_DEFAULT,

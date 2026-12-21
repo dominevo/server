@@ -305,6 +305,8 @@ describe('NcSummaryProducer — what it delivers', () => {
       deviceId: 636,
       deviceIds: [636, 637],
       ruleName: 'esterni',
+      // The recipients' owners are resolved from these when the body is filed.
+      targetIds: ['zentik-1'],
     })
     expect(h.publishedMeta[0]?.capturedAt).toBeLessThanOrEqual(550_000)
     expect(h.enqueued[0]?.[0]?.payload.artifacts?.[0]).toMatchObject({

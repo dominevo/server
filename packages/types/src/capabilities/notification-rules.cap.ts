@@ -2378,6 +2378,8 @@ export const NcTestMediaRefusalSchema = z.enum([
   'render-failed',
   /** The bytes exist but the hub has no externally reachable address to link them from. */
   'no-public-url',
+  /** The bytes exist but the hub artifact store took none of them (refused, or not reachable from this node). */
+  'store-refused',
   /** The hub cannot produce this kind here (no snapshot or ring producer, no live-grant minter). */
   'not-supported',
   /** A media test for this user (an admin's: for this camera) is still running. One at a time. */

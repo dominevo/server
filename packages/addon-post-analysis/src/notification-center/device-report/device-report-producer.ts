@@ -262,6 +262,7 @@ export class NcDeviceReportProducer {
         ruleId: rule.id,
         ruleName: rule.name,
         ...(rule.ownerUserId !== undefined ? { ownerUserId: rule.ownerUserId } : {}),
+        targetIds: rule.targets.map((t) => t.targetId),
       })
       if (artifactId === null) {
         this.deps.logger.warn('device-report: chart not attached, the hub store did not take it', {

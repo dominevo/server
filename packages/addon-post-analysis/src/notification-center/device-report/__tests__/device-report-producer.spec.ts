@@ -208,7 +208,12 @@ describe('NcDeviceReportProducer chart attachment', () => {
     expect(publishChart).toHaveBeenCalledWith(
       PNG,
       'image/png',
-      expect.objectContaining({ deviceId: 42, ruleId: 'dr-1', capturedAt: WINDOW_END }),
+      expect.objectContaining({
+        deviceId: 42,
+        ruleId: 'dr-1',
+        capturedAt: WINDOW_END,
+        targetIds: ['phone'],
+      }),
     )
   })
 

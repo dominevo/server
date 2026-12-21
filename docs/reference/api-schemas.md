@@ -6742,7 +6742,7 @@ Enum: `"image" \| "gif" \| "video" \| "live"`
 
 ### `NcTestMediaRefusalSchema`
 
-Enum: `"no-access" \| "camera-not-found" \| "not-a-camera" \| "no-snapshot" \| "no-clip-ring" \| "clip-empty" \| "render-failed" \| "no-public-url" \| "not-supported" \| "busy" \| "producer-unavailable"`
+Enum: `"no-access" \| "camera-not-found" \| "not-a-camera" \| "no-snapshot" \| "no-clip-ring" \| "clip-empty" \| "render-failed" \| "no-public-url" \| "store-refused" \| "not-supported" \| "busy" \| "producer-unavailable"`
 
 ### `NcTestResultSchema`
 
@@ -7919,7 +7919,7 @@ Enum: `"not-own-device" \| "installation-mismatch" \| "rate-limited" \| "no-call
 
 ### `PersonalDeviceTestPushMediaReasonSchema`
 
-Enum: `"no-access" \| "camera-not-found" \| "not-a-camera" \| "no-snapshot" \| "no-clip-ring" \| "clip-empty" \| "render-failed" \| "no-public-url" \| "not-supported" \| "busy" \| "producer-unavailable" \| "trimmed" \| "not-sent"`
+Enum: `"no-access" \| "camera-not-found" \| "not-a-camera" \| "no-snapshot" \| "no-clip-ring" \| "clip-empty" \| "render-failed" \| "no-public-url" \| "store-refused" \| "not-supported" \| "busy" \| "producer-unavailable" \| "trimmed" \| "not-sent"`
 
 ### `PersonalDeviceTestPushMediaSchema`
 

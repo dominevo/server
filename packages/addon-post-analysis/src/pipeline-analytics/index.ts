@@ -171,6 +171,7 @@ import {
   ARTIFACTS_MEDIA_LOCATION,
   artifactShelfRefusal,
 } from '../notification-center/artifact-locality.js'
+import { collectMediaReadersOfTargetIds } from '../notification-center/media-readers.js'
 import { NcHubArtifactPlane, releaseNcMedia } from '../notification-center/hub-artifact-plane.js'
 import { removeLegacyNcMedia } from '../notification-center/legacy-media-cleanup.js'
 import { NcDeliveryIndex } from '../notification-center/delivery-index.js'
@@ -2130,6 +2131,16 @@ export default class PipelineAnalyticsAddon
           'nc-artifact plane not built: this runner has no peerBytes — notifications ship without stored media',
         )
       }
+      const rawNodeId = this.ctx.kernel.localNodeId ?? this.ctx.id
+      const ownNodeId = rawNodeId.includes('/') ? rawNodeId.split('/')[0] : rawNodeId
+      if (this.isPostProcessingNode && ownNodeId !== 'hub') {
+        // `peerBytes` tickets are same-host (D613): the hub refuses a body offered from another
+        // machine, so every notification this node builds goes without stored media.
+        this.ctx.logger.warn(
+          'post-processing runs off the hub node: notification media cannot be handed to the hub store and notifications ship without it',
+          { meta: { ownNodeId } },
+        )
+      }
       if (this.isPostProcessingNode && peerBytes !== undefined) {
         this.ncArtifactPlane = new NcHubArtifactPlane({
           api: this.ctx.api.artifacts,
@@ -2138,6 +2149,18 @@ export default class PipelineAnalyticsAddon
           ownerAddonId: this.ctx.id,
           logger: this.ctx.logger.child('nc-artifacts'),
           listEndpoints: () => this.ncEndpoints(),
+          // Read at call time: the centre is built after this plane.
+          readersOfTargets: (input) =>
+            collectMediaReadersOfTargetIds(
+              {
+                listTargets: async () => (await this.notificationCenter?.listTargets()) ?? [],
+                ruleOwnerOf: async () => input.ownerUserId,
+                logger: this.ctx.logger.child('nc-artifacts'),
+                deviceId: input.deviceId ?? 0,
+                ruleId: input.ruleId,
+              },
+              input.targetIds,
+            ),
         })
         await this.removeLegacyNcMediaOnce(index)
       }
