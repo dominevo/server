@@ -243,7 +243,8 @@ export const WidgetControlsSizeSchema = WidgetSizeSchema.refine(
 /**
  * The renderer version each node kind first shipped in. A design's `minRenderer` is the highest of
  * the nodes its headline and primary control need, so an older renderer never meets a node it
- * cannot draw where it matters.
+ * cannot draw where it matters. EVERY node kind is since 1 today (renderer version 2 added no
+ * kind), so every design's `minRenderer` is 1 for now; a kind that ships newer gets its number here.
  */
 export const WIDGET_NODE_SINCE = {
   row: 1,

@@ -3,12 +3,26 @@
  * detail, the kind's {@link LevelSpec} and the fields the device wires, turned into a `WidgetDesign`
  * plus the commands and controls its buttons bind.
  *
- * What a design MAY change (when it does, `designVersion` changes) is the structure and the words;
- * what the device is doing now (state, value, a reading) is never in it, it is bound:
- *   - `design.name`, `design.icon`: the device's name and icon.
- *   - `tile.stateText`, `tile.value`: the `device-tiles` source `tile`, one device.
- *   - `<readingId>`: a `device` source over a wired `(cap, path)`.
- *   - `command.<id>` / `controls.<id>`: the maps the same answer carries.
+ * The design is STATE-FREE: what a design MAY change (when it does, `designVersion` changes) is the
+ * structure and the words; what the device is doing now (state, value, a selection, which way the
+ * primary flips) is never in it, it is bound, and the renderer reads it through the state reads it
+ * already has:
+ *   - `design.name`: the device's name.
+ *   - `tile.stateText`, `tile.value`, `tile.icon`: the `device-tiles` source `tile`, one device
+ *     (`deviceTiles.getTiles`). The icon follows the state, so it is a bind, never a literal.
+ *   - `tile.primary`: the tile's own primary action (`id`, `label`, `confirm`, `needsInput`,
+ *     `local`), which FLIPS with state (lock / unlock, on / off). The primary button is ONE button
+ *     bound to it: it runs `deviceTiles.run` with `tile.primary.id`, or opens the device through
+ *     `device.open` (with `tile.primary.confirm` as the `confirm` parameter) when it needs a
+ *     confirmation, an input or runs locally; its label binds `tile.primary.label` and its icon
+ *     `tile.primary.id` (the glyph is `LEVEL_ACTION_ICONS[id]`). A tile with no primary draws no
+ *     button. A cover keeps its three fixed buttons (`commands.primary.cover.*`), which never flip.
+ *   - `tile.secondary.<type>.value` / `.current`: the current value of a tile slider / chips
+ *     (`getTiles`), named by the control's `valueBind` / `selectedBind`.
+ *   - `detail.<controlId>.value` / `.on` / `.current`: the same for a control of a detail row
+ *     (`deviceTiles.getDetail`).
+ *   - `<readingId>`: a `device` source over a wired `(cap, path)` (`deviceTiles.readValues`).
+ *   - `commands.<id>` / `controls.<id>`: the maps the same answer carries (state-free as well).
  *
  * Priority, `keep` and the Row slots are the contract of drawing it small: every droppable child of a
  * row / column / grid carries a `priority` (lower = more important, ties drop from the end) or `keep`
@@ -29,7 +43,7 @@ import {
 } from '../../schemas/widget-design.js'
 import type { IconKey } from '../icon-catalog.js'
 import type { DetailControl, DeviceDetail } from './detail-schema.js'
-import { LEVEL_ACTION_ICONS, levelIcon } from './level-icons.js'
+import { levelIcon } from './level-icons.js'
 import {
   LEVEL_READINGS,
   levelSpecOf,
@@ -71,6 +85,8 @@ export interface DeviceDesignInput {
   /** The ids of a composite's children (empty for a device that has none). */
   readonly partIds: readonly number[]
   readonly lookup: CatalogLookup
+  /** The caller may act on the device; `false` draws no primary button (default `true`). */
+  readonly canActuate?: boolean
 }
 
 export interface DeviceDesignResult {
@@ -182,7 +198,7 @@ class Builder {
     return {
       kind: 'button',
       action: command.action === WIDGET_COMMAND_OPEN_ACTION ? 'device.open' : 'device.run',
-      bind: `command.${id}`,
+      bind: `commands.${id}`,
       pad: 's',
       child: {
         kind: 'row',
@@ -208,7 +224,7 @@ class Builder {
 
   /** The primary control: the tile's own, or a cover's open / stop / close. Never a slider. */
   primary(): readonly WidgetNode[] {
-    if (this.spec.primary === 'none') return []
+    if (this.spec.primary === 'none' || this.input.canActuate === false) return []
     if (this.spec.primary === 'cover') {
       const nodes: WidgetNode[] = []
       for (const row of this.input.detail.rows) {
@@ -227,16 +243,29 @@ class Builder {
       }
       if (nodes.length > 0) return nodes
     }
-    const primary = this.tile.primary
-    if (primary === null) return []
-    return [
-      this.button(
-        'primary',
-        this.actionCommand(primary.id, primary.confirm, primary.needsInput, primary.local),
-        LEVEL_ACTION_ICONS[primary.id],
-        primary.label.text,
-      ),
-    ]
+    return [this.tilePrimaryButton()]
+  }
+
+  /**
+   * The tile's primary, state-free: one button bound to `tile.primary`, whose id, label and confirm
+   * the renderer reads from the tile (they flip with the state). No entry in `commands`.
+   */
+  private tilePrimaryButton(): WidgetNode {
+    return {
+      kind: 'button',
+      action: 'device.run',
+      bind: 'tile.primary',
+      pad: 's',
+      child: {
+        kind: 'row',
+        space: 'xs',
+        align: 'center',
+        children: [
+          { kind: 'icon', bind: 'tile.primary.id', size: 'm', ...keep },
+          text('tile.primary.label', { size: 's', lines: 1, ...keep }),
+        ],
+      },
+    }
   }
 
   /** One extra control of the tile: a slider (L only), chips, or the device's page. */
@@ -248,7 +277,6 @@ class Builder {
     }
     const slider = (
       action: string,
-      value: number | null,
       min: number,
       max: number,
       step: number,
@@ -257,7 +285,7 @@ class Builder {
       level === 'l'
         ? controls({
             kind: 'slider',
-            value,
+            valueBind: `tile.secondary.${secondary.type}.value`,
             min,
             max,
             step,
@@ -267,22 +295,20 @@ class Builder {
         : null
     switch (secondary.type) {
       case 'level':
-        return slider('setLevel', secondary.value, 0, 100, 1, '%')
+        return slider('setLevel', 0, 100, 1, '%')
       case 'speed':
         return slider(
           'setSpeed',
-          secondary.value,
           0,
           100,
           secondary.steps ? 100 / secondary.steps : 1,
           '%',
         )
       case 'position':
-        return slider('setPosition', secondary.value, 0, 100, 1, '%')
+        return slider('setPosition', 0, 100, 1, '%')
       case 'setpoint':
         return slider(
           'setSetpoint',
-          secondary.value,
           secondary.min,
           secondary.max,
           secondary.step,
@@ -302,7 +328,7 @@ class Builder {
               operand: { kind: 'text', value: option.value },
             },
           })),
-          ...(secondary.current !== null ? { selected: secondary.current } : {}),
+          selectedBind: 'tile.secondary.modes.current',
         })
       }
     }
@@ -340,7 +366,7 @@ class Builder {
             {
               id: control.id,
               label: control.label.text,
-              ...(control.on === true ? { selected: true } : {}),
+              selectedBind: `detail.${control.id}.on`,
               command: command({ kind: 'none' }),
             },
           ],
@@ -349,7 +375,7 @@ class Builder {
         return level === 'l'
           ? controls({
               kind: 'slider',
-              value: control.value,
+              valueBind: `detail.${control.id}.value`,
               min: control.min,
               max: control.max,
               step: control.step,
@@ -367,7 +393,7 @@ class Builder {
             label: option.label.text,
             command: command({ kind: 'text', value: option.value }),
           })),
-          ...(control.current !== null ? { selected: control.current } : {}),
+          selectedBind: `detail.${control.id}.current`,
         })
       case 'number':
       case 'text':
@@ -377,7 +403,7 @@ class Builder {
 
   /** The extras of a level, in the spec's order; M takes at most {@link M_EXTRAS_MAX}, S none. */
   extras(level: WidgetSizeClass): readonly WidgetNode[] {
-    if (level === 's' || level === 'row') return []
+    if (level === 's' || level === 'row' || this.input.canActuate === false) return []
     const out: WidgetNode[] = []
     for (const extra of this.spec.extras) {
       if (extra === 'rows') {
@@ -427,7 +453,7 @@ const iconNode = (
   extra: Partial<Extract<WidgetNode, { kind: 'icon' }>> = {},
 ): WidgetNode => ({
   kind: 'icon',
-  bind: 'design.icon',
+  bind: 'tile.icon',
   size,
   ink: 'tone',
   ...keep,
@@ -452,11 +478,11 @@ function readingRow(reading: Reading): WidgetNode {
   }
 }
 
-/** A group's node: a header over its readings, or - one reading - the header beside its value. */
+/** A group's node: a header over its readings, or - one reading - only its value. */
 function groupNode(group: GroupOut): WidgetNode {
   const [only] = group.readings
   if (group.readings.length === 1 && only !== undefined) {
-    return readingRow({ ...only, label: group.header })
+    return valueNode(only.id, 's')
   }
   return {
     kind: 'column',
@@ -484,7 +510,7 @@ function countNodes(node: WidgetNode): number {
 }
 
 /** Drops the least important droppable child of a root until the tree fits the node budget. */
-function fit(root: Extract<WidgetNode, { kind: 'column' }>): WidgetNode {
+export function fitToNodeBudget(root: Extract<WidgetNode, { kind: 'column' | 'row' }>): WidgetNode {
   let children = root.children
   while (countNodes({ ...root, children }) > WIDGET_MAX_NODES) {
     let worst = -1
@@ -531,7 +557,11 @@ function partsNode(input: DeviceDesignInput): { node: WidgetNode; source: Widget
   }
 }
 
-/** The oldest renderer that draws the headline and the primary control of `nodes`. */
+/**
+ * The oldest renderer that draws the headline and the primary control of `nodes`. Every node kind
+ * is `since 1` today ({@link WIDGET_NODE_SINCE}), so every design answers 1 until a kind ships in
+ * a newer renderer; the highest `since` over the nodes is what this takes.
+ */
 function minRendererOf(nodes: readonly WidgetNode[]): number {
   let version = 1
   const visit = (node: WidgetNode): void => {
@@ -557,7 +587,7 @@ export function projectDeviceDesign(input: DeviceDesignInput): DeviceDesignResul
   }
 
   // S: the icon, the headline, the primary control.
-  const small: WidgetNode = {
+  const small = fitToNodeBudget({
     kind: 'column',
     pad: 's',
     space: 'xs',
@@ -576,12 +606,12 @@ export function projectDeviceDesign(input: DeviceDesignInput): DeviceDesignResul
       ...headlineNodes(spec, 'm').map((n) => ({ ...n })),
       nameNode(),
     ],
-  }
+  })
 
   // M: S plus the first group and up to two extras.
   const mediumExtras = b.extras('m')
   const mediumGroup = groupsDeduped.slice(0, 1)
-  const medium: WidgetNode = {
+  const medium = fitToNodeBudget({
     kind: 'column',
     pad: 'm',
     space: 's',
@@ -605,7 +635,7 @@ export function projectDeviceDesign(input: DeviceDesignInput): DeviceDesignResul
       ...mediumExtras.map((n, i) => withPriority(n, i + 1)),
       ...mediumGroup.map((g, i) => withPriority(groupNode(g), mediumExtras.length + i + 1)),
     ],
-  }
+  })
   add(sourcesOf(mediumGroup))
 
   // L: everything, in the spec's order.
@@ -616,7 +646,7 @@ export function projectDeviceDesign(input: DeviceDesignInput): DeviceDesignResul
     ...groupsFull.map((g) => groupNode(g)),
     ...(parts !== null ? [parts.node] : []),
   ]
-  const large = fit({
+  const large = fitToNodeBudget({
     kind: 'column',
     pad: 'm',
     space: 's',
@@ -712,7 +742,7 @@ export function projectDeviceDesign(input: DeviceDesignInput): DeviceDesignResul
       place: 'home',
       families: ['s', 'm', 'l', 'row'],
       sources: kept,
-      style: { icon: tile.icon, category: tile.kind },
+      style: { category: tile.kind },
       sizes,
       tap: 'open-device',
       minRenderer: minRendererOf(mustDraw),

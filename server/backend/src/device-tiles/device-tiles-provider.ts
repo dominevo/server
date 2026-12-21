@@ -563,6 +563,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     const known = input.known ?? {}
     const designs: DeviceDesignEntry[] = []
     const unavailable: number[] = []
+    const failed: number[] = []
     await Promise.all(
       [...new Set(input.deviceIds)].map(async (deviceId) => {
         // Not visible reads as unavailable: the answer for an id that does not exist.
@@ -572,6 +573,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         }
         try {
           let detail = await hero().getDetail({ deviceId, locale: lang })
+          let canActuate = true
           if (detail === null) {
             unavailable.push(deviceId)
             return
@@ -583,6 +585,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
           }
           const denied = await deniedDevices([item], [detail.tile], subject, lang)
           if (denied.has(deviceId)) {
+            canActuate = false
             detail = await hero().getDetail({ deviceId, canActuate: false, locale: lang })
             if (detail === null) {
               unavailable.push(deviceId)
@@ -600,7 +603,10 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
             wired,
             partIds,
             lookup,
+            canActuate,
           })
+          // The design is state-free, so this hash moves only with the structure, the words and the
+          // commands of THIS device, never with a value, a selection or which way the primary flips.
           const designVersion = createHash('sha1')
             .update(JSON.stringify([lang, design, commands, controls]))
             .digest('base64url')
@@ -610,16 +616,20 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
               : { unchanged: false, deviceId, designVersion, design, commands, controls },
           )
         } catch (err) {
-          deps.logger.warn('device design could not be built — the device is unavailable', {
+          deps.logger.warn('device design could not be built — the device is reported failed', {
             tags: { deviceId },
             meta: { error: errorText(err) },
           })
-          unavailable.push(deviceId)
+          failed.push(deviceId)
         }
       }),
     )
     designs.sort((a, b) => a.deviceId - b.deviceId)
-    return { designs, unavailable: unavailable.sort((a, b) => a - b) }
+    return {
+      designs,
+      unavailable: unavailable.sort((a, b) => a - b),
+      failed: failed.sort((a, b) => a - b),
+    }
   }
 
   const getCameraTiles: IDeviceTilesProvider['getCameraTiles'] = async (input) => {

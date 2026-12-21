@@ -62,6 +62,7 @@ import {
   type IUserManagementProvider,
   normalizeTokenScopes,
 } from '@dominevo/types'
+import { frameworkCatalogLookup } from '@dominevo/types/node'
 import fastifyCompress from '@fastify/compress'
 import fastifyCookie from '@fastify/cookie'
 import { fastifyTRPCPlugin } from '@trpc/server/adapters/fastify'
@@ -111,7 +112,6 @@ import { createLiveViewLinkProvider } from './auth/live-view-link.js'
 import { createLiveViewTalkPorts } from './auth/live-view-talk-ports.js'
 import { createCameraControlsProvider } from './camera-controls/camera-controls-provider.js'
 import { subjectLookup, type LinkedSubject } from './camera-controls/linked-set.js'
-import { frameworkCatalogLookup } from '@dominevo/types/node'
 import { createClusterMetrics } from './device-tiles/cluster-metrics.js'
 import { createDeviceTilesProvider } from './device-tiles/device-tiles-provider.js'
 import { createWidgetLibrary } from './device-tiles/widget-library.js'

@@ -102,9 +102,16 @@ export const DEVICE_DESIGNS_BATCH_MAX = 32
 
 /**
  * One device's design at every level (planning#1417): the design, and the commands and controls its
- * buttons bind (`command.<id>`, `controls.<id>`). `designVersion` changes only when THIS device's
+ * buttons bind (`commands.<id>`, `controls.<id>`). `designVersion` changes only when THIS device's
  * design changes (its structure, words or commands), never with its state: a client that holds the
  * version asks again with `known` and is answered `unchanged`.
+ *
+ * A design is STATE-FREE. The state a drawing needs comes from the reads the client already has:
+ * `deviceTiles.getTiles` (`tile.stateText`, `tile.value`, `tile.icon`, `tile.primary`,
+ * `tile.secondary.<type>.*`), `deviceTiles.readValues` (a reading by its source key) and
+ * `deviceTiles.getDetail` (`detail.<controlId>.*`). A control names where its current value comes
+ * from (`valueBind` / `selectedBind`); the primary button binds `tile.primary` because its action
+ * flips with the state.
  */
 export const DeviceDesignEntrySchema = z.discriminatedUnion('unchanged', [
   z.object({
@@ -123,10 +130,15 @@ export const DeviceDesignEntrySchema = z.discriminatedUnion('unchanged', [
 ])
 export type DeviceDesignEntry = z.infer<typeof DeviceDesignEntrySchema>
 
-/** `designs` holds an entry per device the caller may see; `unavailable` names the rest (unknown, hidden, unreadable). */
+/**
+ * `designs` holds an entry per device the caller may see. `unavailable` names the devices that are
+ * gone or not visible to the caller (the client drops them). `failed` names a device whose design
+ * could not be read this time: an error, not gone, so the client keeps what it draws and retries.
+ */
 export const DeviceDesignsResultSchema = z.object({
   designs: z.array(DeviceDesignEntrySchema),
   unavailable: z.array(DeviceIdSchema),
+  failed: z.array(DeviceIdSchema),
 })
 export type DeviceDesignsResult = z.infer<typeof DeviceDesignsResultSchema>
 
@@ -295,7 +307,7 @@ export const deviceTilesCapability = {
     /**
      * The design of each requested device at every level (S / M / L / Row), in the caller's language,
      * with the commands and controls its buttons bind. Same visibility and view-only rules as
-     * `getDetail`: a device the caller may not see is `unavailable`, one it may see but not act on is
+     * `getDetail`: a device the caller may not see is `unavailable`, one whose read failed is `failed`, one it may see but not act on is
      * drawn with no actions. `known` maps a device id to the `designVersion` the client holds.
      */
     getDeviceDesigns: method(

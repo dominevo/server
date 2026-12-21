@@ -24,6 +24,7 @@ import {
 } from '../tile-vocabulary.js'
 import { buildFixture, TILE_FIXTURES } from './tile-fixtures.js'
 import vectors from '../level-contract-vectors.json' with { type: 'json' }
+import { fitToNodeBudget } from '../project-device-design.js'
 
 const lookup = frameworkCatalogLookup('en')
 const ctx = { ref: { kind: 'device', deviceId: 7 } as const, authority: 7, at: 5, talk: false }
@@ -144,7 +145,7 @@ describe('DEVICE_LEVELS is the kind x role table', () => {
     }
   })
 
-  it('equals the contract vectors (a spec change is a vector change)', () => {
+  it('equals the contract vectors - GOLDENS: a spec change is a vector change, regenerate on purpose', () => {
     const rows = ALL.map(({ kind, role }) => ({ kind, role, spec: levelSpecOf(kind, role) }))
     expect(vectors.levels).toEqual(JSON.parse(JSON.stringify(rows)))
     expect(Object.keys(DEVICE_LEVELS).sort()).toEqual([...TILE_KINDS].sort())
@@ -156,7 +157,10 @@ describe('projectDeviceDesign - every kind x level', () => {
     for (const { kind, role } of ALL) {
       const { design: d } = design(kind, role)
       const label = `${kind}/${role}`
-      expect(WidgetDesignSchema.safeParse(d).success, label).toBe(true)
+      const parsed = WidgetDesignSchema.safeParse(d)
+      expect(parsed.success ? 'ok' : JSON.stringify(parsed.error.issues).slice(0, 600), label).toBe(
+        'ok',
+      )
       expect([...d.families].sort(), label).toEqual([...SIZES].sort())
       expect(widgetDesignBoundsViolation(d), label).toBeNull()
       for (const size of SIZES) {
@@ -313,7 +317,7 @@ describe('projectDeviceDesign - every kind x level', () => {
       })
       for (const id of ['cover.open', 'cover.stop', 'cover.close']) {
         const button = buttons.find(
-          (b) => b.kind === 'button' && b.bind === `command.primary.${id}`,
+          (b) => b.kind === 'button' && b.bind === `commands.primary.${id}`,
         )
         expect(button, `${size} ${id}`).toBeDefined()
         expect(button?.keep, `${size} ${id}`).toBe(true)
@@ -344,30 +348,202 @@ describe('projectDeviceDesign - every kind x level', () => {
           expect(light.controls[n.bind.replace('controls.', '')]?.kind).not.toBe('slider')
       })
     }
-    const lockDetail = detailOf('lock', 'lock')
-    const confirmed = projectDeviceDesign({
-      deviceId: 7,
-      detail: {
-        ...lockDetail,
-        tile: {
-          ...lockDetail.tile,
-          primary: {
-            id: 'unlock',
-            label: text('Unlock'),
-            confirm: 'unlock',
-            needsInput: false,
-            local: false,
-          },
-        },
-      },
-      wired: new Set(),
-      partIds: [],
-      lookup,
+    // A confirm travels in the TILE (state-free): the primary binds `tile.primary`, no command is baked.
+    const primaryButtons: WidgetNode[] = []
+    walk(design('lock', 'lock').design.sizes.l as WidgetNode, (n) => {
+      if (n.kind === 'button') primaryButtons.push(n)
     })
-    expect(confirmed.commands.primary).toMatchObject({ action: 'device.open', confirm: 'unlock' })
+    expect(primaryButtons.map((n) => (n.kind === 'button' ? n.bind : ''))).toContain('tile.primary')
+    expect(design('lock', 'lock').commands.primary).toBeUndefined()
   })
 
   it('the design version input is stable: the same device twice is the same design', () => {
     expect(JSON.stringify(design('light', 'light'))).toBe(JSON.stringify(design('light', 'light')))
+  })
+})
+
+const toggleRow = (on: boolean | null, value: number | null, current: string | null): DetailRow => ({
+  id: 'r',
+  icon: 'sliders-horizontal',
+  label: null,
+  status: null,
+  pills: [],
+  controls: [
+    { kind: 'toggle', id: 'sw', label: text('Switch'), on },
+    { kind: 'slider', id: 'dim', label: text('Dim'), value, min: 0, max: 10, step: 1, unit: '%' },
+    {
+      kind: 'picker',
+      id: 'pick',
+      label: text('Pick'),
+      current,
+      options: [
+        { value: 'a', label: text('A') },
+        { value: 'b', label: text('B') },
+      ],
+    },
+  ],
+})
+
+/** The same device twice: only what it is DOING differs. */
+function inState(kind: TileKind, role: string, doing: 1 | 2): DeviceDesignResult {
+  const detail = detailOf(kind, role)
+  const one = doing === 1
+  const secondary = detail.tile.secondary.map((s) =>
+    s.type === 'modes'
+      ? { ...s, current: one ? 'a' : 'b' }
+      : 'value' in s
+        ? { ...s, value: one ? 10 : 90 }
+        : s,
+  )
+  return projectDeviceDesign({
+    deviceId: 7,
+    detail: {
+      ...detail,
+      tile: {
+        ...detail.tile,
+        icon: one ? 'lock' : 'lock-open',
+        state: one ? 'locked' : 'unlocked',
+        stateText: text(one ? 'Locked' : 'Unlocked'),
+        value: detail.tile.value === null ? null : text(one ? '20' : '30'),
+        primary:
+          detail.tile.primary === null
+            ? null
+            : {
+                ...detail.tile.primary,
+                id: one ? 'unlock' : 'lock',
+                label: text(one ? 'Unlock' : 'Lock'),
+                confirm: one ? 'unlock' : null,
+              },
+        secondary,
+      },
+      rows: spec(kind, role) === 'rows' ? [toggleRow(one, one ? 1 : 9, one ? 'a' : 'b')] : detail.rows,
+    },
+    wired: wiredAll,
+    partIds: [],
+    lookup,
+  })
+}
+const spec = (kind: TileKind, role: string): string =>
+  levelSpecOf(kind, role)?.extras.includes('rows') === true ? 'rows' : 'plain'
+
+describe('the design is state-free', () => {
+  const CASES: readonly (readonly [TileKind, string])[] = [
+    ['light', 'light'],
+    ['lock', 'lock'],
+    ['alarm', 'alarm'],
+    ['control', 'number'],
+  ]
+  it.each(CASES)('%s/%s: a slider value, a selection, a toggle, the lock state and the icon are not in it', (kind, role) => {
+    const a = inState(kind, role, 1)
+    const b = inState(kind, role, 2)
+    expect(JSON.stringify(b)).toBe(JSON.stringify(a))
+  })
+
+  it('the controls name where their current value is read, and carry none', () => {
+    const light = inState('light', 'light', 1)
+    expect(light.controls['extra.level']).toMatchObject({
+      kind: 'slider',
+      valueBind: 'tile.secondary.level.value',
+    })
+    expect(light.controls['extra.level']).not.toHaveProperty('value')
+    const alarm = inState('alarm', 'alarm', 1)
+    expect(alarm.controls['extra.modes']).toMatchObject({
+      kind: 'chips',
+      selectedBind: 'tile.secondary.modes.current',
+    })
+    expect(alarm.controls['extra.modes']).not.toHaveProperty('selected')
+    const control = inState('control', 'number', 1)
+    expect(control.controls['row.sw']).toMatchObject({
+      kind: 'buttons',
+      buttons: [{ selectedBind: 'detail.sw.on' }],
+    })
+    expect(control.controls['row.dim']).toMatchObject({ valueBind: 'detail.dim.value' })
+    expect(control.controls['row.pick']).toMatchObject({ selectedBind: 'detail.pick.current' })
+  })
+
+  it('the icon and the primary are binds to the tile, never literals', () => {
+    const lock = inState('lock', 'lock', 1).design
+    expect(lock.style?.icon).toBeUndefined()
+    const l = lock.sizes.l as WidgetNode
+    expect(binds(l)).toEqual(expect.arrayContaining(['tile.icon', 'tile.primary', 'tile.primary.label', 'tile.primary.id']))
+    const literals: string[] = []
+    walk(l, (n) => {
+      if (n.kind === 'text' && n.text !== undefined) literals.push(n.text)
+    })
+    expect(literals).not.toContain('Unlock')
+  })
+
+  it('a view-only caller gets no primary and no commands', () => {
+    const detail = detailOf('lock', 'lock')
+    const r = projectDeviceDesign({
+      deviceId: 7,
+      detail,
+      wired: new Set(),
+      partIds: [],
+      lookup,
+      canActuate: false,
+    })
+    expect(r.commands).toEqual({})
+    expect(binds(r.design.sizes.l as WidgetNode)).not.toContain('tile.primary')
+  })
+
+  it('a changed name is a different design', () => {
+    const detail = detailOf('light', 'light')
+    const named = projectDeviceDesign({
+      deviceId: 7,
+      detail: { ...detail, tile: { ...detail.tile, name: 'Other' } },
+      wired: wiredAll,
+      partIds: [],
+      lookup,
+    })
+    expect(JSON.stringify(named)).not.toBe(JSON.stringify(inState('light', 'light', 1)))
+  })
+})
+
+describe('the node budget fits every level, not only L', () => {
+  const crowd = (kind: 'row' | 'column'): Extract<WidgetNode, { kind: 'row' | 'column' }> => ({
+    kind,
+    children: Array.from({ length: 40 }, (_, i) => ({
+      kind: 'column' as const,
+      priority: i + 1,
+      children: [
+        { kind: 'text' as const, text: 'a' },
+        { kind: 'text' as const, text: 'b' },
+      ],
+    })),
+  })
+  it.each(['row', 'column'] as const)('a %s root over budget drops the lowest priority first', (kind) => {
+    const fitted = fitToNodeBudget(crowd(kind))
+    let nodes = 0
+    walk(fitted, () => {
+      nodes++
+    })
+    expect(nodes).toBeLessThanOrEqual(WIDGET_MAX_NODES)
+    const kept = widgetNodeChildren(fitted).map((c) => c.priority)
+    expect(kept[0]).toBe(1)
+    expect(kept).not.toContain(40)
+  })
+
+  it('S, M and Row of every kind are within the budget even with every reading wired', () => {
+    for (const { kind, role } of ALL) {
+      for (const size of ['s', 'm', 'row'] as const) {
+        let nodes = 0
+        walk(design(kind, role).design.sizes[size] as WidgetNode, () => {
+          nodes++
+        })
+        expect(nodes, `${kind}/${role} ${size}`).toBeLessThanOrEqual(WIDGET_MAX_NODES)
+      }
+    }
+  })
+
+  it('a single-reading group draws only its value: no header, no label', () => {
+    const d = design('weather', 'station', new Set([wiredKey('weather-station', 'windSpeed')])).design
+    const l = d.sizes.l as WidgetNode
+    const literals: string[] = []
+    walk(l, (n) => {
+      if (n.kind === 'text' && n.text !== undefined) literals.push(n.text)
+    })
+    expect(literals).toEqual([])
+    expect(binds(l)).toContain('windSpeed')
   })
 })

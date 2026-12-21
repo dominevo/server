@@ -165,11 +165,14 @@ function world(opts: Opts = {}) {
     scopes: undefined as UserScope[] | undefined,
     actionName: 'Lights',
     stamp: 5,
+    level: 40,
+    deviceName: null as string | null,
     locked: opts.startUnlocked !== true,
     on: opts.startOn === true,
     /** The status each device answers per cap; absent = the cap answered nothing (`null`). */
     status: {} as Record<number, Record<string, unknown>>,
     statusThrows: false,
+    detailThrows: new Set<number>(),
     roleDefaults: {} as Record<string, { unit?: string; precision?: number }>,
   }
   let clock = 1000
@@ -545,20 +548,64 @@ function world(opts: Opts = {}) {
     },
     getDetail: async ({ deviceId, canActuate }) => {
       heroActuate.push(canActuate)
+      if (state.detailThrows.has(deviceId)) throw new Error('the hero read failed')
+      const word = (t: string) => ({ key: 'k', params: {}, text: t })
+      const rich = deviceId === SWITCH
       const tile = tileOf({ kind: 'device', deviceId }, deviceId, {
+        ...(deviceId === LOCK
+          ? { kind: 'light', role: 'light', icon: state.locked ? 'lock' : 'lock-open' }
+          : {}),
+        ...(rich ? { kind: 'control', role: 'number' } : {}),
+        ...(state.deviceName !== null ? { name: state.deviceName } : {}),
+        stateText: word(state.locked ? 'Locked' : 'Unlocked'),
         ...(canActuate !== false
           ? {
               primary: {
-                id: deviceId === LOCK ? 'unlock' : 'turnOn',
-                label: { key: 'k', params: {}, text: 't' },
+                id: deviceId === LOCK ? (state.locked ? 'unlock' : 'turnOn') : 'turnOn',
+                label: word('t'),
                 confirm: null,
                 needsInput: false,
                 local: false,
               },
+              secondary: [{ type: 'level' as const, value: state.level, step: 10 }],
             }
           : { primaryGated: true }),
       })
-      return { tile, facts: [], badges: [], rows: [] }
+      const rows = rich
+        ? [
+            {
+              id: 'r',
+              icon: 'sliders-horizontal' as const,
+              label: null,
+              status: null,
+              pills: [],
+              controls: [
+                { kind: 'toggle' as const, id: 'sw', label: word('Sw'), on: state.locked },
+                {
+                  kind: 'slider' as const,
+                  id: 'dim',
+                  label: word('Dim'),
+                  value: state.level,
+                  min: 0,
+                  max: 100,
+                  step: 1,
+                  unit: '%',
+                },
+                {
+                  kind: 'picker' as const,
+                  id: 'pick',
+                  label: word('Pick'),
+                  current: state.locked ? 'a' : 'b',
+                  options: [
+                    { value: 'a', label: word('A') },
+                    { value: 'b', label: word('B') },
+                  ],
+                },
+              ],
+            },
+          ]
+        : []
+      return { tile, facts: [], badges: [], rows }
     },
     resolveControlCall: async ({ deviceId, controlId }): Promise<TileCallResolution> => {
       if (controlId === 'plug.keypad') {
@@ -905,14 +952,13 @@ describe('getDeviceDesigns', () => {
       caller: CALLER,
     })
     expect(r.unavailable).toEqual([12345, OWNED_BY_OTHER].sort((a, b) => a - b))
+    expect(r.failed).toEqual([])
     const [entry] = r.designs
     if (entry === undefined || entry.unchanged) throw new Error('expected a design')
     expect(entry.deviceId).toBe(LOCK)
     expect(Object.keys(entry.design.sizes).sort()).toEqual(['l', 'm', 'row', 's'])
-    expect(entry.commands.primary).toMatchObject({
-      ref: { kind: 'device', deviceId: LOCK },
-      action: 'unlock',
-    })
+    // The primary flips with the state, so it is bound to the tile, not baked into a command.
+    expect(entry.commands.primary).toBeUndefined()
     const again = await provider.getDeviceDesigns({
       deviceIds: [LOCK],
       known: { [String(LOCK)]: entry.designVersion },
@@ -923,12 +969,46 @@ describe('getDeviceDesigns', () => {
     ])
   })
 
-  it('a view-only person is given a design with no actions', async () => {
+  it('the version holds still when only the state moves, and changes with the name', async () => {
+    const { provider, state } = world()
+    const ask = () => provider.getDeviceDesigns({ deviceIds: [LOCK, SWITCH], caller: CALLER })
+    const first = await ask()
+    // The lock state, the primary, the icon, the toggle, the picker and the slider value all move.
+    state.locked = false
+    state.level = 90
+    const moved = await ask()
+    expect(moved).toEqual(first)
+    expect(first.designs).toHaveLength(2)
+    state.deviceName = 'Renamed'
+    const renamed = await ask()
+    const versions = (r: typeof first): string[] => r.designs.map((d) => d.designVersion)
+    for (const [i, version] of versions(renamed).entries())
+      expect(version).not.toBe(versions(first)[i])
+  })
+
+  it('a view-only person is given a design with no actions and no controls', async () => {
     const { provider } = world({ subject: { isAdmin: false, scopes: [...VIEW_ONLY] } })
-    const r = await provider.getDeviceDesigns({ deviceIds: [LOCK], caller: CALLER })
-    const [entry] = r.designs
-    if (entry === undefined || entry.unchanged) throw new Error('expected a design')
-    expect(entry.commands).toEqual({})
+    const r = await provider.getDeviceDesigns({ deviceIds: [SWITCH, LOCK], caller: CALLER })
+    expect(r.designs).toHaveLength(2)
+    for (const entry of r.designs) {
+      if (entry.unchanged) throw new Error('expected a design')
+      expect(entry.commands).toEqual({})
+      expect(entry.controls).toEqual({})
+    }
+    const full = world()
+    const actor = await full.provider.getDeviceDesigns({ deviceIds: [SWITCH], caller: CALLER })
+    const [rich] = actor.designs
+    if (rich === undefined || rich.unchanged) throw new Error('expected a design')
+    expect(Object.keys(rich.controls).sort()).toEqual(['row.dim', 'row.pick', 'row.sw'])
+  })
+
+  it('a device whose read failed is failed, not unavailable', async () => {
+    const { provider, state } = world()
+    state.detailThrows.add(LOCK)
+    const r = await provider.getDeviceDesigns({ deviceIds: [LOCK, SWITCH], caller: CALLER })
+    expect(r.failed).toEqual([LOCK])
+    expect(r.unavailable).toEqual([])
+    expect(r.designs.map((d) => d.deviceId)).toEqual([SWITCH])
   })
 })
 

@@ -477,6 +477,7 @@
   "deviceStateRefresh.resubscribe": "admin",
   "deviceTiles.getCameraTiles": "protected",
   "deviceTiles.getDetail": "protected",
+  "deviceTiles.getDeviceDesigns": "protected",
   "deviceTiles.getTiles": "protected",
   "deviceTiles.listPresets": "protected",
   "deviceTiles.listSections": "protected",
