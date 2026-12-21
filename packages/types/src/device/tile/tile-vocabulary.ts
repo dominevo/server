@@ -461,14 +461,7 @@ export type TileValueActionId = (typeof TILE_VALUE_ACTION_IDS)[number]
 export const TileValueActionIdSchema: z.ZodType<TileValueActionId> = z.enum(TILE_VALUE_ACTION_IDS)
 
 /** Which second step an action needs before it runs. */
-export const TILE_CONFIRMS = [
-  'unlock',
-  'disarm',
-  'garage-open',
-  'garage-close',
-  'siren',
-  'reboot',
-] as const
+export const TILE_CONFIRMS = ['unlock', 'disarm', 'garage-open', 'garage-close', 'siren'] as const
 export type TileConfirm = (typeof TILE_CONFIRMS)[number]
 export const TileConfirmSchema: z.ZodType<TileConfirm> = z.enum(TILE_CONFIRMS)
 

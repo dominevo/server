@@ -45,6 +45,7 @@ const CONTROL_ROLES: Readonly<Record<string, string>> = {
  * {@link DeviceRole}, so a new sensor role is a missing key of {@link SENSOR_IDENTITY} (a build error)
  * until it is given a tile role.
  */
+// A sensor role not named `*-sensor` must be added to this union by hand; otherwise it falls back to SENSOR_DEFAULT.
 export type SensorRole = Extract<DeviceRole, `${string}-sensor`> | DeviceRole.AmbientMonitor
 
 const binary = (role: string): TileIdentity => ({ kind: 'sensor-binary', role })
