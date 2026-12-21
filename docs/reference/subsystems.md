@@ -33,7 +33,7 @@ commits. A generated page may not.
 | Pipeline orchestration and placement | 221 | `decisions/adr-1013-one-instance-model.md`, `architecture/detection-execution.md` _(covers)_, `architecture/data-planes.md`, +113 more, 27 ADRs | 2026-12-10 | ✅ |
 | Post-analysis — tracking, the confirmation gate and media | 519 | `decisions/adr-1013-one-instance-model.md`, `architecture/post-analysis.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +180 more, 29 ADRs | 2026-12-02 | ✅ |
 | Face, plate and embedding recognition | 50 | `decisions/adr-1013-one-instance-model.md`, `architecture/post-analysis.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +27 more, 4 ADRs | 2026-11-12 | ⚠️ |
-| Notification Center — rules, outbox, occupancy, timelapse | 379 | `architecture/notifications.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0701-an-alarm-rule-gated-on-armed-auto-triggers-the-panel-and-post-siren-policy-lives-per-mode.md`, +123 more, 27 ADRs | 2026-11-12 | ✅ |
+| Notification Center — rules, outbox, occupancy, timelapse | 379 | `architecture/notifications.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0701-an-alarm-rule-gated-on-armed-auto-triggers-the-panel-and-post-siren-policy-lives-per-mode.md`, +124 more, 27 ADRs | 2026-11-12 | ✅ |
 | Recorder, scrub and recorded playback | 147 | `decisions/adr-0228-recording-write-stays-in-recorder-scrub-stays-on-the-live-webrtc-session.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-25-reference-scrub-teardown-and-plan.md` _(covers)_, +95 more, 19 ADRs | 2026-12-10 | ⚠️ |
 | Stream broker, WebRTC and live delivery | 182 | `decisions/adr-1013-one-instance-model.md`, `architecture/data-planes.md`, `design/2026-08-29-media-plane-memory-comparison.md` _(covers)_, +48 more, 16 ADRs | 2026-11-26 | ✅ |
 | Audio analysis and audio delivery | 17 | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0660-an-audio-window-waits-for-the-classifier-it-is-never-dropped-for-contention.md`, `decisions/adr-0450-the-audio-plane-carries-the-source-rate-and-the-one-consumer-that-needs-more-resamples-next-to-itself.md`, +10 more | 2026-11-26 | ⚠️ |
@@ -53,7 +53,7 @@ commits. A generated page may not.
 | Admin UI and the shared component library | 2173 | `architecture/ui.md`, `ui/conventions.md`, `decisions/adr-1013-one-instance-model.md`, +193 more, 15 ADRs | 2026-12-10 | ✅ |
 | Device-facing surfaces — snapshots, OSD, terminal, camera grids, autotrack | 107 | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-1057-a-hosted-camera-row-is-the-composers-engines-serve-caps-on-it.md`, +26 more, 7 ADRs | 2026-11-26 | ⚠️ |
 | Cloud training | 158 | `architecture/cloud-training.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0790-a-machine-proposed-retrain-box-is-a-draft-until-the-operator-confirms-it.md`, +17 more, 2 ADRs | 2026-10-14 | ✅ |
-| Benchmarks, model studio and developer tooling | 1132 | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0943-the-product-release-is-not-the-npm-version.md`, +210 more, 14 ADRs | 2026-12-17 | ⚠️ |
+| Benchmarks, model studio and developer tooling | 1132 | `decisions/adr-0974-the-public-mcp-ships-inside-the-cli-as-toolsets-and-every-write-is-preview-then-confirm.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0943-the-product-release-is-not-the-npm-version.md`, +211 more, 14 ADRs | 2026-12-17 | ⚠️ |
 
 ## What each subsystem is, and what is uncovered inside it
 
@@ -333,8 +333,8 @@ Everything that measures or builds Dominevo rather than running it — the bench
 
 - **Owner doc**: `docs/reference/guards.md`
 - **Code**: `packages/addon-benchmark/**`, `packages/addon-model-studio/**`, `packages/cli/**`, `packages/sdk/**`, `packages/desktop/**`, `packages/nx-plugin/**`, `scripts/**`, `e2e/**`, `packages/addon-pipeline/scripts/**`
-- **Files**: 1132 (548 claimed by some document)
-- **Uncovered**: `scripts/ui/shots/fixtures` (223), `scripts` (220), `scripts/lib` (31), `scripts/ui/shots/harness` (24), `packages/cli/src/commands` (13), `scripts/ui/shots/harness/stubs` (10), +21 more directories
+- **Files**: 1132 (549 claimed by some document)
+- **Uncovered**: `scripts/ui/shots/fixtures` (223), `scripts` (219), `scripts/lib` (31), `scripts/ui/shots/harness` (24), `packages/cli/src/commands` (13), `scripts/ui/shots/harness/stubs` (10), +21 more directories
 
 ## Claimed by no subsystem
 
