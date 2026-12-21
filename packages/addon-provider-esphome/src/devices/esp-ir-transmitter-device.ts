@@ -85,6 +85,9 @@ export class EspIrTransmitterDevice extends BaseDevice<typeof espIrTransmitterSc
       getInfo: async () => this.describe(),
     }
     ctx.registerNativeCap(irTransmitterCapability, provider)
+    // A transmitter restored after its board connected missed the board-wide
+    // online flip: it reads the link itself, as the container does.
+    this.online = espLinkHub.link(parsed.brokerId) !== null
   }
 
   /**

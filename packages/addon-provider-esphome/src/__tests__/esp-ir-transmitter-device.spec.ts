@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DeviceType, readErrorI18n } from '@dominevo/types'
 import { ESP_IR_MAX_TIMINGS, EspIrTransmitterDevice } from '../devices/esp-ir-transmitter-device.js'
 import { espLinkHub } from '../esphome-link-hub.js'
@@ -53,9 +53,18 @@ async function codeOf(p: Promise<unknown>): Promise<string | null> {
   return null
 }
 
-afterEach(() => espLinkHub.clear())
+afterEach(() => {
+  espLinkHub.clear()
+  vi.restoreAllMocks()
+})
 
 describe('EspIrTransmitterDevice', () => {
+  it('tells itself it is online when it is built after its board connected', () => {
+    const markOnline = vi.spyOn(EspIrTransmitterDevice.prototype, 'markOnline')
+    setup()
+    expect(markOnline).toHaveBeenCalledWith(true)
+  })
+
   it('registers the ir-transmitter cap', () => {
     expect(setup().providers.has('ir-transmitter')).toBe(true)
   })
