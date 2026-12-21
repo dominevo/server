@@ -4,6 +4,8 @@
  * delivery index survives a restart (a new index over the same records), bounded by the same
  * TTL and maximum.
  *
+ * The opaque `dlv_` reference of a delivery is minted once and is the same after a restart.
+ *
  * Disarm: 30 min live window back -> the live case answers 410; no `store.save` in `register` or
  * no `hydrate` at boot -> the restart cases answer `unknown`; no trim/purge on hydrate -> the
  * bound and TTL cases keep what they must drop.
@@ -22,7 +24,7 @@ import {
   DELIVERY_INDEX_MAX,
   DELIVERY_INDEX_TTL_MS,
   NcDeliveryIndex,
-  type DeliveryRecord,
+  type DeliveryRegistration,
 } from '../delivery-index.js'
 import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
 import { NcDeliveryIndexStore, onceUnlessFailed } from '../delivery-index-store.js'
@@ -66,7 +68,7 @@ async function call(
   })
 }
 
-const RECORD: DeliveryRecord = {
+const RECORD: DeliveryRegistration = {
   deliveryId: 'd1',
   ownerUserId: 'ann',
   cameraDeviceId: 12,
@@ -104,9 +106,9 @@ describe('a delivery opened later', () => {
     clock.now = T0
     const world = makeNcRecords()
     const index = await bootIndex(world)
-    index.register(RECORD)
+    const ref = index.register(RECORD)
     clock.now = T0 + 2 * 3600_000
-    const out = await call(live(index), 'POST', '/12/d1', 'ann')
+    const out = await call(live(index), 'POST', `/${ref}`, 'ann')
     expect(out.status).toBe(200)
     expect(JSON.parse(out.body)).toHaveProperty('shareToken', 'tok')
   })
@@ -115,10 +117,12 @@ describe('a delivery opened later', () => {
     clock.now = T0
     const world = makeNcRecords()
     const index = await bootIndex(world)
-    index.register(RECORD)
+    const ref = index.register(RECORD)
     clock.now = T0 + DELIVERY_INDEX_TTL_MS + 1
     const liveLog = logger()
-    expect(await call(live(index, liveLog), 'POST', '/12/d1', 'ann')).toMatchObject({ status: 404 })
+    expect(await call(live(index, liveLog), 'POST', `/${ref}`, 'ann')).toMatchObject({
+      status: 404,
+    })
     expect(liveLog.info).toHaveBeenCalledWith(
       'live view exchange refused',
       expect.objectContaining({
@@ -134,7 +138,7 @@ describe('the index survives a restart', () => {
     clock.now = T0
     const world = makeNcRecords()
     const before = await bootIndex(world)
-    before.register({
+    const ref = before.register({
       ...RECORD,
       actionCodes: ['code-1'],
       liveTransport: 'hls',
@@ -145,38 +149,65 @@ describe('the index survives a restart', () => {
 
     clock.now = T0 + 2 * 3600_000
     const after = await bootIndex(world)
-    expect((await call(live(after), 'POST', '/12/d1', 'ann')).status).toBe(200)
-    expect(after.lookup('d1', 'ann')).toMatchObject({
+    expect((await call(live(after), 'POST', `/${ref}`, 'ann')).status).toBe(200)
+    expect(after.lookup(ref, 'ann')).toMatchObject({
       ok: true,
-      record: { actionCodes: ['code-1'], liveTransport: 'hls', liveProfile: 'low' },
+      record: { ref, actionCodes: ['code-1'], liveTransport: 'hls', liveProfile: 'low' },
     })
-    expect(after.lookup('d1', 'bob')).toMatchObject({ ok: false, reason: 'not-owner' })
+    expect(after.lookup(ref, 'bob')).toMatchObject({ ok: false, reason: 'not-owner' })
+  })
+
+  it('mints the reference ONCE: the same on every registration and after a restart', async () => {
+    clock.now = T0
+    const world = makeNcRecords()
+    const before = await bootIndex(world)
+    const first = before.register(RECORD)
+    const again = before.register({ ...RECORD, ownerUserId: 'bob', media: [] })
+    const other = before.register({ ...RECORD, deliveryId: 'd2' })
+    expect(first).toMatch(/^dlv_[A-Za-z0-9_-]{22}$/)
+    expect(again).toBe(first)
+    expect(other).not.toBe(first)
+    expect(before.refOf('d1')).toBe(first)
+    await settle()
+    clock.now = T0 + 3600_000
+    const after = await bootIndex(world)
+    expect(after.refOf('d1')).toBe(first)
+    expect(after.refOf('d2')).toBe(other)
+    // A later registration of the restarted delivery does not mint a second one.
+    expect(after.register({ ...RECORD, ownerUserId: 'carl' })).toBe(first)
+  })
+
+  it('answers by reference only: the internal delivery id names nothing', async () => {
+    clock.now = T0
+    const index = await bootIndex(makeNcRecords())
+    index.register(RECORD)
+    expect(index.lookup('d1', 'ann')).toEqual({ ok: false, reason: 'unknown' })
   })
 
   it('keeps every owner of a group delivery and the first registration time', async () => {
     clock.now = T0
     const world = makeNcRecords()
     const before = await bootIndex(world)
-    before.register(RECORD)
+    const ref = before.register(RECORD)
     clock.now = T0 + 60_000
     before.register({ ...RECORD, ownerUserId: 'bob', media: [] })
     await settle()
     clock.now = T0 + 3600_000
     const after = await bootIndex(world)
-    const bob = after.lookup('d1', 'bob')
+    const bob = after.lookup(ref, 'bob')
     expect(bob).toMatchObject({ ok: true, ageMs: 3600_000, record: { media: RECORD.media } })
-    expect(after.lookup('d1', 'ann').ok).toBe(true)
+    expect(after.lookup(ref, 'ann').ok).toBe(true)
   })
 
   it('after 24 h a restart drops the row, answers expired for it, and deletes it from the store', async () => {
     clock.now = T0
     const world = makeNcRecords()
     const before = await bootIndex(world)
-    before.register(RECORD)
+    const ref = before.register(RECORD)
     await settle()
     clock.now = T0 + DELIVERY_INDEX_TTL_MS + 1
     const after = await bootIndex(world)
-    expect(after.lookup('d1', 'ann')).toEqual({ ok: false, reason: 'expired', cameraDeviceId: 12 })
+    expect(after.lookup(ref, 'ann')).toEqual({ ok: false, reason: 'expired', cameraDeviceId: 12 })
     await settle()
     expect(ncTable(world, 'delivery-index').has('d1')).toBe(false)
   })
@@ -185,17 +216,18 @@ describe('the index survives a restart', () => {
     clock.now = T0
     const world = makeNcRecords()
     const before = await bootIndex(world)
+    const refs: string[] = []
     for (let i = 0; i < DELIVERY_INDEX_MAX + 5; i += 1) {
       clock.now = T0 + i
-      before.register({ deliveryId: `x${i}`, ownerUserId: 'ann', media: [] })
+      refs.push(before.register({ deliveryId: `x${i}`, ownerUserId: 'ann', media: [] }))
     }
     expect(before.size()).toBe(DELIVERY_INDEX_MAX)
     await settle()
     expect(ncTable(world, 'delivery-index').size).toBe(DELIVERY_INDEX_MAX)
     const after = await bootIndex(world)
     expect(after.size()).toBe(DELIVERY_INDEX_MAX)
-    expect(after.lookup('x0', 'ann')).toMatchObject({ ok: false })
-    expect(after.lookup(`x${DELIVERY_INDEX_MAX + 4}`, 'ann').ok).toBe(true)
+    expect(after.lookup(refs[0] ?? '', 'ann')).toMatchObject({ ok: false })
+    expect(after.lookup(refs[DELIVERY_INDEX_MAX + 4] ?? '', 'ann').ok).toBe(true)
   })
 
   it('trims a store that holds more than the bound (rows written by an older build) to the newest', async () => {
@@ -203,7 +235,12 @@ describe('the index survives a restart', () => {
     const world = makeNcRecords()
     const kind = world.records.kind(ncDurableRecordKinds['delivery-index'])
     for (let i = 0; i < DELIVERY_INDEX_MAX + 5; i += 1) {
-      const record: DeliveryRecord = { deliveryId: `s${i}`, ownerUserId: 'ann', media: [] }
+      const record = {
+        deliveryId: `s${i}`,
+        ref: `dlv_${String(i).padStart(22, 's')}`,
+        ownerUserId: 'ann',
+        media: [],
+      }
       await kind.put({
         id: record.deliveryId,
         data: {
@@ -214,8 +251,11 @@ describe('the index survives a restart', () => {
     }
     const index = await bootIndex(world)
     expect(index.size()).toBe(DELIVERY_INDEX_MAX)
-    expect(index.lookup('s4', 'ann')).toMatchObject({ ok: false, reason: 'expired' })
-    expect(index.lookup('s5', 'ann').ok).toBe(true)
+    expect(index.lookup(`dlv_${'4'.padStart(22, 's')}`, 'ann')).toMatchObject({
+      ok: false,
+      reason: 'expired',
+    })
+    expect(index.lookup(`dlv_${'5'.padStart(22, 's')}`, 'ann').ok).toBe(true)
     await settle()
     expect(ncTable(world, 'delivery-index').size).toBe(DELIVERY_INDEX_MAX)
   })
@@ -227,7 +267,11 @@ describe('the index survives a restart', () => {
       .kind(ncDurableRecordKinds['delivery-index'])
       .put({ id: 'bad', data: { row: 'x' } })
     const index = await bootIndex(world)
-    expect(index.lookup('bad', 'ann')).toEqual({ ok: false, reason: 'unknown' })
+    expect(index.lookup(`dlv_${'bad'.padStart(22, 'b')}`, 'ann')).toEqual({
+      ok: false,
+      reason: 'unknown',
+    })
+    expect(index.size()).toBe(0)
   })
 })
 
@@ -237,12 +281,12 @@ describe('the index before its store exists', () => {
     const world = makeNcRecords()
     const log = makeSilentLogger()
     const early = new NcDeliveryIndex(() => clock.now)
-    early.register(RECORD)
+    const ref = early.register(RECORD)
     early.attach(new NcDeliveryIndexStore({ records: world.records, logger: log }), log)
     await settle()
     expect(ncTable(world, 'delivery-index').has('d1')).toBe(true)
     clock.now = T0 + 3600_000
-    expect((await bootIndex(world)).lookup('d1', 'ann').ok).toBe(true)
+    expect((await bootIndex(world)).lookup(ref, 'ann').ok).toBe(true)
   })
 })
 

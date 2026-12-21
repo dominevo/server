@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Every device type now has its own tile kind, with its states, looks and actions (humidifier, water heater, washer, dryer, dishwasher, pet feeder and fountain, vehicle, energy, weather, presence, group, heat pump, gateway, workload, update, notifier, image, control); the siren gets a Sound action, and unlocking, opening or closing a garage door and sounding a siren ask for confirmation.
 - A notification attachment can name a hub artifact by id; notifiers resolve it
 - Test-media can answer store-refused when the hub artifact store takes no body
+- A notification delivery is named by one opaque dlv_ reference; the path-spelling helpers for delivery ids are removed
 
 ## [0.1.124] - 2026-12-20
 

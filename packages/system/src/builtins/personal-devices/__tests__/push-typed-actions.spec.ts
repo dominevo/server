@@ -97,6 +97,8 @@ describe('the capability k', () => {
   })
 })
 
+const DELIVERY_REF = 'dlv_Aa0Bb1Cc2Dd3Ee4Ff5Gg6H'
+
 function snoozeNotification(): CanonicalNotification {
   const long = 'u'.repeat(380)
   return {
@@ -104,7 +106,7 @@ function snoozeNotification(): CanonicalNotification {
     body: 'Person',
     format: 'text',
     priority: 3,
-    deliveryId: 'rule:track:target',
+    deliveryRef: DELIVERY_REF,
     actions: [10, 30, 60].map((v) => ({
       id: `snooze-${v}`,
       label: `Snooze ${v}`,
@@ -123,7 +125,7 @@ async function build(typed: boolean, notification = snoozeNotification()) {
     keyFingerprint: 'fp',
     threadId: 'device-9',
     nowMs: NOW_SEC * 1000,
-    notificationId: notification.deliveryId,
+    notificationId: notification.deliveryRef,
     ...(typed ? { typed: { hub: HUB, k } } : {}),
   })
 }
@@ -140,7 +142,7 @@ describe('the sealed payload', () => {
     ])
     expect(plain.h).toBe(HUB)
     expect(typeof plain.k).toBe('string')
-    expect(built.payload.n).toBe('rule:track:target')
+    expect(built.payload.n).toBe(DELIVERY_REF)
     expect(built.trimmed).toBe(false)
   })
   it('is far smaller than the same snoozes as signed URLs', async () => {

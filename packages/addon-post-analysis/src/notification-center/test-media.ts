@@ -6,8 +6,8 @@
  * record. It asks the same producers a rule delivery ends on: a live snapshot for the
  * still, one cut of the broker's clip ring for the gif and the video. The bytes go to the
  * artifact shelf and the call registers ONE `test-<now>` delivery for the user it is for, so
- * the test push proves the real path: `media/test-<now>/<kind>` and `live/<camera>/test-<now>`,
- * opened with the phone's device credential. No signed link leaves this addon. The shelf keeps
+ * the test push proves the real path: each kind by its artifact id and `live/<dlv>` of the
+ * test delivery, opened with the phone's device credential. No signed link leaves this addon. The shelf keeps
  * the bytes for its scratch window (about 6 h), shorter than the index's 24 h: a later open
  * reads `expired`.
  *
@@ -184,13 +184,13 @@ const produceLive: NcTestMediaProducer = async (run) => {
   if (index === undefined) return refused('not-supported')
   if (run.liveUserId === undefined) return refused('no-access')
   const deliveryId = run.deliveryId
-  index.register({
+  const ref = index.register({
     deliveryId,
     ownerUserId: run.liveUserId,
     cameraDeviceId: run.deviceId,
     media: [],
   })
-  return { status: 'produced', url: livePathOf(run.deviceId, deliveryId) }
+  return { status: 'produced', url: livePathOf(ref) }
 }
 
 /** The per-kind dispatch. */

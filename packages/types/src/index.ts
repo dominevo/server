@@ -2486,11 +2486,10 @@ export {
   type ResolvedLevel,
 } from './notification/degrade-engine.js'
 export {
-  deliveryAlias,
-  deliveryIdOfSegment,
-  deliveryPathSegment,
-  PATH_SEGMENT_MAX,
-} from './notification/delivery-path.js'
+  DELIVERY_REF_PREFIX,
+  isDeliveryRef,
+  mintDeliveryRef,
+} from './notification/delivery-ref.js'
 export {
   assembleEmailMime,
   type EmailImageDropped,

@@ -1555,7 +1555,7 @@ describe('typed actions or URL buttons (planning#1263)', () => {
     body: 'Person',
     format: 'text' as const,
     priority: 3,
-    deliveryId: 'rule:track:target',
+    deliveryRef: 'dlv_Aa0Bb1Cc2Dd3Ee4Ff5Gg6H',
     actions: [snooze],
   }
   const HUB_URL = 'https://hub.example.com:4443'
@@ -1563,7 +1563,7 @@ describe('typed actions or URL buttons (planning#1263)', () => {
   interface Setup {
     hub?: string | null
     key?: string | null
-    deliveryId?: boolean
+    deliveryRef?: boolean
   }
   async function actFor(
     over: Setup,
@@ -1576,8 +1576,8 @@ describe('typed actions or URL buttons (planning#1263)', () => {
       actions: { key: async () => (over.key === undefined ? newPushActionKey() : over.key) },
     })
     await world.service.registerPush(registerInput())
-    const { deliveryId: _unused, ...rest } = message
-    await world.service.send(DEVICE, over.deliveryId === false ? rest : message)
+    const { deliveryRef: _unused, ...rest } = message
+    await world.service.send(DEVICE, over.deliveryRef === false ? rest : message)
     const request = world.relay.send.mock.calls[0]?.[0]
     return { plain: openEnvelope(String(request?.payload.e), key.privateKey), world }
   }
@@ -1605,7 +1605,7 @@ describe('typed actions or URL buttons (planning#1263)', () => {
   })
 
   it('no delivery id: URL buttons, nothing to address', async () => {
-    const { plain } = await actFor({ deliveryId: false })
+    const { plain } = await actFor({ deliveryRef: false })
     expect(plain.act).toEqual([expect.objectContaining({ t: 'RULE', c: 'snooze-30' })])
     expect(plain.k).toBeUndefined()
   })

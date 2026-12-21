@@ -61,7 +61,7 @@ import { type CapabilityDefinition, type InferProvider, method } from './capabil
  * dropped as `attachment:live-grant` by every kind that does not declare it.
  *
  * `controls-grant` is the same kind of reference for the camera's linked devices: its `url` is
- * the `controls/<camera>/<delivery>` exchange path, valid for the delivery's lifetime and
+ * the `controls/<dlv>` exchange path (the opaque delivery reference), valid for the delivery's lifetime and
  * independent of the live view. It degrades exactly as `live-grant` does.
  */
 export const AttachmentMediaTypeSchema = z.enum([
@@ -324,10 +324,11 @@ export const NotificationSchema = z.object({
   deviceId: z.number().optional(),
   eventId: z.string().optional(),
   /**
-   * The durable id of THIS delivery on the hub (the notification-center outbox row). A phone
-   * push uses it as its notification id, so a typed action resolves back to the delivery.
+   * The opaque `dlv_` reference of THIS delivery (planning#1404), minted by the notification
+   * centre. A phone push uses it as its notification id `n`, so a typed action resolves back to
+   * the delivery; no internal delivery id ever leaves the hub.
    */
-  deliveryId: z.string().optional(),
+  deliveryRef: z.string().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
   /**
    * Values for the parameters the target's kind DECLARES in

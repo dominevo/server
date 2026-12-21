@@ -1,11 +1,11 @@
-import { randomUUID } from 'node:crypto'
 import {
   artifactPushRef,
   type AttachmentMediaType,
   type BucketGlyph,
   type FaceImage,
-  deliveryPathSegment,
   faceImagePushRef,
+  isDeliveryRef,
+  mintDeliveryRef,
   NOTIFICATION_CATEGORY_SPECS,
   type NotificationCategory,
   type NotificationSchema,
@@ -535,8 +535,8 @@ export interface MoreTarget {
 }
 
 /** The hub path of a delivery's full payload: the phone prepends the addon's route prefix. */
-export function deliveryPathOf(deliveryId: string): string {
-  return `${PUSH_DELIVERY_PREFIX}/${PUSH_DELIVERY_SEGMENT}/${deliveryPathSegment(deliveryId)}`
+export function deliveryPathOf(deliveryRef: string): string {
+  return `${PUSH_DELIVERY_PREFIX}/${PUSH_DELIVERY_SEGMENT}/${deliveryRef}`
 }
 
 /**
@@ -603,7 +603,12 @@ export async function buildRelayPush(input: {
     'interruption-level': interruptionLevelOf(notification.priority),
   }
   if (notification.sound !== undefined) aps.sound = notification.sound
-  const n = input.notificationId ?? randomUUID()
+  // `n` is always an opaque delivery reference: the one the notification centre minted, or a
+  // fresh one for a push no delivery stands behind. The parked path is built from it alone.
+  const n =
+    input.notificationId !== undefined && isDeliveryRef(input.notificationId)
+      ? input.notificationId
+      : mintDeliveryRef()
   const path = input.more === undefined ? undefined : deliveryPathOf(n)
   const steps = shrinkingSteps(notification, input.bucket, expiration, path, input.typed, meta)
   let fullSealed: string | undefined
@@ -618,7 +623,7 @@ export async function buildRelayPush(input: {
         fallback = { parked: false, reason: 'no-store' }
       } else {
         input.more.store.park({
-          deliveryId: n,
+          deliveryRef: n,
           deviceId: input.more.deviceId,
           ownerUserId: input.more.ownerUserId,
           sealed: fullSealed,

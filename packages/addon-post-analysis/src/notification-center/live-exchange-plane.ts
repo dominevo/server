@@ -1,5 +1,5 @@
 /**
- * `POST live/<cameraId>/<deliveryId>` — a phone opens the live view its push named, with its
+ * `POST live/<dlv>` — a phone opens the live view its push named, with its
  * device credential (planning#1285 S3). It replaces the one-shot signed exchange link: the
  * delivery index says who the delivery was addressed to and which camera it is about, and the
  * exchange answers the same JSON the signed route did (`embedUrl`, `shareToken`, `expiresAt`,
@@ -7,7 +7,9 @@
  * (`webrtc` | `hls`) and, for `hls` only, `hls: {sessionPath, profile}`; `embedUrl` is kept either way
  * as the fallback.
  *
- * The hub's gate has already answered the typed 401 (`revoked` | `rotated` | `expired` |
+ * The path names the delivery by its opaque `dlv_` reference only (planning#1404): the
+ * camera is resolved from the index, never spelled in the path, and any other segment (an old
+ * `live/<camera>/<id>` form, a bare id) is refused `unknown`. The hub's gate has already answered the typed 401 (`revoked` | `rotated` | `expired` |
  * `scope`); this adds `no-caller` 401, `not-owner` answered 404 `unknown`, `unknown` 404, `expired` 404 `{reason: 'expired'}`
  * (the delivery index no longer holds it: one rule for the attachments, the live view and the
  * controls pass, 24 h from the last registration, and it survives a restart because the index is
@@ -17,13 +19,14 @@
  */
 import {
   LIVE_HLS_DEFAULT_PROFILE,
+  isDeliveryRef,
   liveHlsSessionPath,
   type DataPlaneHandler,
   type IScopedLogger,
   type LiveViewMintInput,
   type LiveViewMintResult,
 } from '@dominevo/types'
-import { type NcDeliveryIndex, deliveryPathSegment } from './delivery-index.js'
+import type { NcDeliveryIndex } from './delivery-index.js'
 import { answerJson, callerOfRequest, segmentsOf } from './plane-http.js'
 import { buildLiveEmbedUrl } from './live-view-embed.js'
 
@@ -39,9 +42,9 @@ export interface NcLiveExchangePorts {
   readonly mint: (input: LiveViewMintInput) => Promise<LiveViewMintResult>
 }
 
-/** The path a live attachment travels as: `live/<cameraId>/<deliveryId>`. */
-export function livePathOf(cameraDeviceId: number, deliveryId: string): string {
-  return `${LIVE_EXCHANGE_PREFIX}/${cameraDeviceId}/${deliveryPathSegment(deliveryId)}`
+/** The path a live attachment travels as: `live/<dlv>`. */
+export function livePathOf(deliveryRef: string): string {
+  return `${LIVE_EXCHANGE_PREFIX}/${deliveryRef}`
 }
 
 function messageOf(err: unknown): string {
@@ -50,9 +53,9 @@ function messageOf(err: unknown): string {
 
 export const CONTROLS_EXCHANGE_PREFIX = 'controls'
 
-/** The path a controls attachment travels as: `controls/<cameraId>/<deliveryId>`. */
-export function controlsPathOf(cameraDeviceId: number, deliveryId: string): string {
-  return `${CONTROLS_EXCHANGE_PREFIX}/${cameraDeviceId}/${deliveryPathSegment(deliveryId)}`
+/** The path a controls attachment travels as: `controls/<dlv>`. */
+export function controlsPathOf(deliveryRef: string): string {
+  return `${CONTROLS_EXCHANGE_PREFIX}/${deliveryRef}`
 }
 
 export interface NcExchangeDeps {
@@ -62,7 +65,7 @@ export interface NcExchangeDeps {
 }
 
 /**
- * `POST controls/<cameraId>/<deliveryId>` — the same exchange for the camera's LINKED DEVICES.
+ * `POST controls/<dlv>` — the same exchange for the camera's LINKED DEVICES.
  * It mints a `controls-view` pass (`cameraControls.list` / `run` for that camera only: no
  * stream, no talk-back) and is good for the delivery index lifetime (24 h), not the live
  * window, so a notification opened the next morning still lists its devices. The owner,
@@ -82,28 +85,35 @@ function exchangeHandler(mode: 'live' | 'controls', deps: NcExchangeDeps): DataP
   return async (req, res) => {
     try {
       if (req.method !== 'POST') return answerJson(res, 405, { reason: 'method-not-allowed' })
-      const [rawCamera, rawDelivery] = segmentsOf(req.url)
-      const deliveryId = rawDelivery === undefined ? undefined : deps.index.idOfSegment(rawDelivery)
-      const cameraId = Number(rawCamera)
-      if (!Number.isInteger(cameraId) || deliveryId === undefined) {
-        return answerJson(res, 404, { reason: 'unknown' })
-      }
+      const [ref, extra] = segmentsOf(req.url)
       const caller = callerOfRequest(req)
       if (caller === null) return answerJson(res, 401, { reason: 'no-caller' })
-      const tags = { deviceId: cameraId }
-      const refuse = (status: number, reason: string, extra?: Record<string, unknown>): void => {
+      const refuse = (
+        status: number,
+        reason: string,
+        cameraDeviceId?: number,
+        detail?: Record<string, unknown>,
+      ): void => {
         deps.logger.info(controls ? 'controls exchange refused' : 'live view exchange refused', {
-          tags,
-          meta: { reason, deliveryId, userId: caller.userId, ...extra },
+          ...(cameraDeviceId === undefined ? {} : { tags: { deviceId: cameraDeviceId } }),
+          meta: { reason, ref: ref ?? null, userId: caller.userId, ...detail },
         })
         // A stranger is told what an unknown id is told: the distinct reason stays in the log.
         answerJson(res, reason === 'not-owner' ? 404 : status, {
           reason: reason === 'not-owner' ? 'unknown' : reason,
         })
       }
-      const found = deps.index.lookup(deliveryId, caller.userId)
-      if (!found.ok) return refuse(404, found.reason)
-      if (found.record.cameraDeviceId !== cameraId) return refuse(404, 'unknown')
+      // Only the reference shape is served: an old path form is not translated, it is refused.
+      if (ref === undefined || extra !== undefined || !isDeliveryRef(ref)) {
+        return refuse(404, 'unknown')
+      }
+      const found = deps.index.lookup(ref, caller.userId)
+      if (!found.ok) return refuse(404, found.reason, found.cameraDeviceId)
+      const cameraId = found.record.cameraDeviceId
+      // A delivery with no camera has no live view and no controls to open.
+      if (cameraId === undefined) return refuse(404, 'unknown')
+      const tags = { deviceId: cameraId }
+      const deliveryId = found.record.deliveryId
       // Live view and controls pass live exactly as long as the delivery index holds the delivery.
       // A failed read is unknown, never "gone" (D315): the phone may retry.
       let camera: Awaited<ReturnType<NcLiveExchangePorts['camera']>>
@@ -112,10 +122,10 @@ function exchangeHandler(mode: 'live' | 'controls', deps: NcExchangeDeps): DataP
         camera = await deps.ports.camera(cameraId)
         base = controls ? '' : await deps.ports.publicBase()
       } catch (err: unknown) {
-        return refuse(503, 'unavailable', { error: messageOf(err) })
+        return refuse(503, 'unavailable', cameraId, { error: messageOf(err) })
       }
-      if (camera !== 'ok') return refuse(409, camera)
-      if (base === null) return refuse(503, 'no-public-endpoint')
+      if (camera !== 'ok') return refuse(409, camera, cameraId)
+      if (base === null) return refuse(503, 'no-public-endpoint', cameraId)
       let minted: LiveViewMintResult
       try {
         minted = await deps.ports.mint({
@@ -125,10 +135,10 @@ function exchangeHandler(mode: 'live' | 'controls', deps: NcExchangeDeps): DataP
           ...(controls ? { controlsOnly: true } : {}),
         })
       } catch (err: unknown) {
-        return refuse(503, 'mint-failed', { error: messageOf(err) })
+        return refuse(503, 'mint-failed', cameraId, { error: messageOf(err) })
       }
       if (minted.status === 'refused') {
-        return refuse(minted.reason === 'no-access' ? 403 : 503, minted.reason)
+        return refuse(minted.reason === 'no-access' ? 403 : 503, minted.reason, cameraId)
       }
       deps.logger.info(controls ? 'controls exchanged' : 'live view exchanged', {
         tags,

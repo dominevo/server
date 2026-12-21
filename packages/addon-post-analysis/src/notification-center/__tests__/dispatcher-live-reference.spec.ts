@@ -98,13 +98,13 @@ describe('live view reference at send', () => {
     const { sends, index } = await deliver({})
     const live =
       sends[0]?.notification.attachments?.filter((a) => a.mediaType === 'live-grant') ?? []
-    expect(live).toEqual([{ mediaType: 'live-grant', url: 'live/101/rule-1:trk-1:tgt-1' }])
+    expect(live).toEqual([{ mediaType: 'live-grant', url: `live/${index.refOf(entry.id)}` }])
     expect(JSON.stringify(sends[0]?.notification)).not.toContain('sig=')
-    expect(index.lookup(entry.id, 'u-alice')).toMatchObject({
+    expect(index.lookup(index.refOf(entry.id) ?? '', 'u-alice')).toMatchObject({
       ok: true,
       record: { cameraDeviceId: 101 },
     })
-    expect(index.lookup(entry.id, 'u-bob')).toMatchObject({ ok: false, reason: 'not-owner' })
+    expect(index.lookup(index.refOf(entry.id) ?? '', 'u-bob')).toMatchObject({ ok: false, reason: 'not-owner' })
   })
 
   it.each([
@@ -151,10 +151,10 @@ describe('live view through a group', () => {
     const { sends, index } = await deliver({ targets: [group, ...members] })
     const perMember = sends[0]?.notification.memberAttachments ?? {}
     expect(Object.keys(perMember).sort()).toEqual(['phone-a', 'phone-b'])
-    expect(perMember['phone-a']?.[0]?.url).toBe('live/101/rule-1:trk-1:tgt-1')
-    expect(index.lookup(entry.id, 'u-alice').ok).toBe(true)
-    expect(index.lookup(entry.id, 'u-bob').ok).toBe(true)
-    expect(index.lookup(entry.id, 'u-carol').ok).toBe(false)
+    expect(perMember['phone-a']?.[0]?.url).toBe(`live/${index.refOf(entry.id)}`)
+    expect(index.lookup(index.refOf(entry.id) ?? '', 'u-alice').ok).toBe(true)
+    expect(index.lookup(index.refOf(entry.id) ?? '', 'u-bob').ok).toBe(true)
+    expect(index.lookup(index.refOf(entry.id) ?? '', 'u-carol').ok).toBe(false)
   })
 })
 
@@ -220,8 +220,8 @@ describe('media through a group (planning#1285)', () => {
     }
     // The member that is not an app keeps the group's own attachments, which name the same body.
     expect(sent?.attachments?.map((a) => a.artifactId)).toEqual([STILL_ID])
-    expect(index.lookup(entry.id, 'u-alice').ok).toBe(true)
-    expect(index.lookup(entry.id, 'u-bob').ok).toBe(true)
-    expect(index.lookup(entry.id, 'u-carol')).toMatchObject({ ok: false, reason: 'not-owner' })
+    expect(index.lookup(index.refOf(entry.id) ?? '', 'u-alice').ok).toBe(true)
+    expect(index.lookup(index.refOf(entry.id) ?? '', 'u-bob').ok).toBe(true)
+    expect(index.lookup(index.refOf(entry.id) ?? '', 'u-carol')).toMatchObject({ ok: false, reason: 'not-owner' })
   })
 })

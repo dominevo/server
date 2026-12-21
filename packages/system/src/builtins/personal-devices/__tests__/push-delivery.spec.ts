@@ -22,7 +22,8 @@ import { openEnvelope, phoneKey, spyLogger } from './push-test-support.js'
 
 const key = phoneKey()
 const T0 = 1_800_000_000_000
-const DELIVERY = 'rule:track:target'
+const DELIVERY = 'dlv_Aa0Bb1Cc2Dd3Ee4Ff5Gg6H'
+const OTHER = 'dlv_Zz9Yy8Xx7Ww6Vv5Uu4Tt3S'
 
 function camera(extra: Partial<CanonicalNotification> = {}): CanonicalNotification {
   const pad = 'p'.repeat(700)
@@ -75,7 +76,7 @@ describe('the full-content fallback of a trimmed push', () => {
       RELAY_PAYLOAD_BUDGET_BYTES,
     )
     expect(openEnvelope(built.payload.e, key.privateKey).more).toBe(`push/delivery/${DELIVERY}`)
-    const taken = store.take({ deliveryId: DELIVERY, deviceId: 9, userId: 'alice' })
+    const taken = store.take({ deliveryRef: DELIVERY, deviceId: 9, userId: 'alice' })
     if (taken.kind !== 'hit') throw new Error('the full content must be parked')
     const full = openEnvelope(taken.sealed, key.privateKey)
     expect(full.more).toBeUndefined()
@@ -131,7 +132,7 @@ describe('the full-content fallback of a trimmed push', () => {
       attachments: [
         { mediaType: 'image', url: `media/${DELIVERY}/still` },
         { mediaType: 'gif', url: `media/${DELIVERY}/gif` },
-        { mediaType: 'live-grant', url: `live/17/${DELIVERY}` },
+        { mediaType: 'live-grant', url: `live/${DELIVERY}` },
       ],
       actions: [1, 2].map((n) => ({
         id: `a${n}`,
@@ -148,14 +149,14 @@ describe('the delivery store', () => {
   it('lives 24 hours, then says expired, and does not consume on read', () => {
     let now = T0
     const store = new PushDeliveryStore(() => now)
-    store.park({ deliveryId: 'd', deviceId: 9, ownerUserId: 'alice', sealed: 'S' })
-    expect(store.take({ deliveryId: 'd', deviceId: 9, userId: 'alice' })).toEqual({
+    store.park({ deliveryRef: DELIVERY, deviceId: 9, ownerUserId: 'alice', sealed: 'S' })
+    expect(store.take({ deliveryRef: DELIVERY, deviceId: 9, userId: 'alice' })).toEqual({
       kind: 'hit',
       sealed: 'S',
     })
-    expect(store.take({ deliveryId: 'd', deviceId: 9, userId: 'alice' }).kind).toBe('hit')
+    expect(store.take({ deliveryRef: DELIVERY, deviceId: 9, userId: 'alice' }).kind).toBe('hit')
     now = T0 + DELIVERY_STORE_TTL_MS + 1
-    expect(store.take({ deliveryId: 'd', deviceId: 9, userId: 'alice' })).toEqual({
+    expect(store.take({ deliveryRef: DELIVERY, deviceId: 9, userId: 'alice' })).toEqual({
       kind: 'miss',
       reason: 'expired',
     })
@@ -163,31 +164,31 @@ describe('the delivery store', () => {
 
   it('another person, another phone and an unknown id are refused by name', () => {
     const store = new PushDeliveryStore(() => T0)
-    store.park({ deliveryId: 'd', deviceId: 9, ownerUserId: 'alice', sealed: 'S' })
-    expect(store.take({ deliveryId: 'd', deviceId: 9, userId: 'bob' })).toEqual({
+    store.park({ deliveryRef: DELIVERY, deviceId: 9, ownerUserId: 'alice', sealed: 'S' })
+    expect(store.take({ deliveryRef: DELIVERY, deviceId: 9, userId: 'bob' })).toEqual({
       kind: 'miss',
       reason: 'not-owner',
     })
-    expect(store.take({ deliveryId: 'd', deviceId: 10, userId: 'alice' })).toMatchObject({
+    expect(store.take({ deliveryRef: DELIVERY, deviceId: 10, userId: 'alice' })).toMatchObject({
       reason: 'unknown',
     })
-    expect(store.take({ deliveryId: 'zz', deviceId: 9, userId: 'alice' })).toMatchObject({
+    expect(store.take({ deliveryRef: OTHER, deviceId: 9, userId: 'alice' })).toMatchObject({
       reason: 'unknown',
     })
   })
 
   it('is bounded: the oldest entry is evicted first and reads as expired', () => {
     const store = new PushDeliveryStore(() => T0)
-    store.park({ deliveryId: 'first', deviceId: 1, ownerUserId: 'a', sealed: 's' })
+    store.park({ deliveryRef: 'first', deviceId: 1, ownerUserId: 'a', sealed: 's' })
     for (let i = 0; i < DELIVERY_STORE_MAX; i += 1) {
-      store.park({ deliveryId: `d${i}`, deviceId: 1, ownerUserId: 'a', sealed: 's' })
+      store.park({ deliveryRef: `d${i}`, deviceId: 1, ownerUserId: 'a', sealed: 's' })
     }
     expect(store.size()).toBe(DELIVERY_STORE_MAX)
-    expect(store.take({ deliveryId: 'first', deviceId: 1, userId: 'a' })).toMatchObject({
+    expect(store.take({ deliveryRef: 'first', deviceId: 1, userId: 'a' })).toMatchObject({
       kind: 'miss',
       reason: 'expired',
     })
-    expect(store.take({ deliveryId: 'd0', deviceId: 1, userId: 'a' }).kind).toBe('hit')
+    expect(store.take({ deliveryRef: 'd0', deviceId: 1, userId: 'a' }).kind).toBe('hit')
   })
 })
 
@@ -225,18 +226,18 @@ async function get(
   })
 }
 
-describe('GET push/delivery/<deliveryId>', () => {
+describe('GET push/delivery/<dlv>', () => {
   const owner = { [CALLER_USER_ID_HEADER]: 'alice', [CALLER_DEVICE_BINDING_HEADER]: '9' }
 
   function parked(): PushDeliveryStore {
     const store = new PushDeliveryStore(() => T0)
-    store.park({ deliveryId: 'd', deviceId: 9, ownerUserId: 'alice', sealed: 'SEALED' })
+    store.park({ deliveryRef: DELIVERY, deviceId: 9, ownerUserId: 'alice', sealed: 'SEALED' })
     return store
   }
 
   it('serves the sealed blob to the owner, and logs it with the device id', async () => {
     const logger = spyLogger()
-    expect(await get(parked(), logger, '/delivery/d', owner)).toEqual({
+    expect(await get(parked(), logger, `/delivery/${DELIVERY}`, owner)).toEqual({
       status: 200,
       body: { e: 'SEALED' },
     })
@@ -248,7 +249,7 @@ describe('GET push/delivery/<deliveryId>', () => {
 
   it('refuses another person not-owner, logged with the device id', async () => {
     const logger = spyLogger()
-    const seen = await get(parked(), logger, '/delivery/d', {
+    const seen = await get(parked(), logger, `/delivery/${DELIVERY}`, {
       ...owner,
       [CALLER_USER_ID_HEADER]: 'bob',
     })
@@ -261,20 +262,37 @@ describe('GET push/delivery/<deliveryId>', () => {
 
   it('refuses an unknown delivery 404, a missing caller 401, a non-device caller scope', async () => {
     const logger = spyLogger()
-    expect((await get(parked(), logger, '/delivery/zz', owner)).body).toEqual({
+    expect((await get(parked(), logger, `/delivery/${OTHER}`, owner)).body).toEqual({
       reason: 'unknown',
     })
     expect(
-      await get(parked(), logger, '/delivery/d', { [CALLER_DEVICE_BINDING_HEADER]: '9' }),
+      await get(parked(), logger, `/delivery/${DELIVERY}`, { [CALLER_DEVICE_BINDING_HEADER]: '9' }),
     ).toEqual({ status: 401, body: { reason: 'no-caller' } })
     expect(
-      await get(parked(), logger, '/delivery/d', { [CALLER_USER_ID_HEADER]: 'alice' }),
+      await get(parked(), logger, `/delivery/${DELIVERY}`, { [CALLER_USER_ID_HEADER]: 'alice' }),
     ).toEqual({ status: 403, body: { reason: 'scope' } })
+  })
+
+  it('refuses an old spelled id, no translation: only the opaque reference shape is served', async () => {
+    const store = new PushDeliveryStore(() => T0)
+    store.park({ deliveryRef: 'rule:track:target', deviceId: 9, ownerUserId: 'alice', sealed: 'S' })
+    const logger = spyLogger()
+    expect(await get(store, logger, '/delivery/rule%3Atrack%3Atarget', owner)).toEqual({
+      status: 404,
+      body: { reason: 'unknown' },
+    })
+    expect(logger.info).toHaveBeenCalledWith(
+      'push delivery refused',
+      expect.objectContaining({
+        tags: { deviceId: 9 },
+        meta: expect.objectContaining({ reason: 'not-a-reference' }),
+      }),
+    )
   })
 
   it('answers no-caller, not a 500, for a user header that does not decode', async () => {
     expect(
-      await get(parked(), spyLogger(), '/delivery/d', {
+      await get(parked(), spyLogger(), `/delivery/${DELIVERY}`, {
         ...owner,
         [CALLER_USER_ID_HEADER]: '%E0%A4%A',
       }),

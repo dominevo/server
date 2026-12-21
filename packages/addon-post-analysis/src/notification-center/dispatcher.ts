@@ -364,8 +364,8 @@ export interface NcNotificationInput {
   readonly category?: NotificationCategory
   readonly deviceId?: number
   readonly eventId?: string
-  /** The outbox row of THIS delivery: a phone push names its notification by it. */
-  readonly deliveryId?: string
+  /** The opaque `dlv_` reference of THIS delivery: a phone push names its notification by it. */
+  readonly deliveryRef?: string
   /**
    * Tap-through buttons, each already carrying a minted single-use callback.
    *
@@ -1414,13 +1414,14 @@ export class NcDispatcher {
     )
     const notification = deliverable.notification
     try {
+      // The app delivery registers first: its opaque reference is what the push names the
+      // delivery by, so it is read after the registration and never invented here.
+      const named = await this.byDeliveryId(entry, target, notification)
+      const deliveryRef = this.deps.deliveryIndex?.refOf(entry.id)
       const result = await this.deps.send({
         addonId: target.addonId,
         targetId: target.id,
-        notification: await this.byDeliveryId(entry, target, {
-          ...notification,
-          deliveryId: entry.id,
-        }),
+        notification: { ...named, ...(deliveryRef === undefined ? {} : { deliveryRef }) },
       })
       if (!result.success) {
         return { ok: false, error: result.error ?? 'send failed', permanent: false }
@@ -2265,7 +2266,7 @@ export class NcDispatcher {
   /**
    * The live-view attachment of ONE delivery, or the reason it has none.
    *
-   * It is a reference (`live/<camera>/<delivery>`), never a grant: the phone opens the view with
+   * It is a reference (`live/<dlv>`), never a grant: the phone opens the view with
    * its device credential and the delivery index decides whose it is (planning#1285). The
    * conditions are the kind's (`liveGrant`) and an owner; each miss is a named reason, logged
    * with the device, and never costs the notification.
@@ -2298,7 +2299,7 @@ export class NcDispatcher {
   }
 
   /**
-   * The linked-devices reference of ONE target: `controls/<camera>/<delivery>`, valid for the
+   * The linked-devices reference of ONE target: `controls/<dlv>`, valid for the
    * delivery's lifetime. It registers the delivery (one registration per delivery: the index
    * merges a second one) so the exchange knows whose it is. A target that cannot show it
    * (kind, no owner) simply goes without; the kind miss is the norm and is not logged.
@@ -2325,7 +2326,7 @@ export class NcDispatcher {
       })
       return []
     }
-    index.register({
+    const ref = index.register({
       deliveryId: entry.id,
       ownerUserId: target.ownerUserId,
       cameraDeviceId: entry.deviceId,
@@ -2335,7 +2336,7 @@ export class NcDispatcher {
       tags,
       meta: { ruleId: entry.ruleId, targetId: target.id },
     })
-    return [{ mediaType: 'controls-grant', url: controlsPathOf(entry.deviceId, entry.id) }]
+    return [{ mediaType: 'controls-grant', url: controlsPathOf(ref) }]
   }
 
   /**
@@ -2410,7 +2411,7 @@ export class NcDispatcher {
     if (index === undefined) return omit('no-public-endpoint')
     // No grant is minted: the push names the camera and the delivery, and the phone opens the
     // view with its device credential (`live-exchange-plane.ts`). The index says whose it is.
-    index.register({
+    const ref = index.register({
       deliveryId: entry.id,
       ownerUserId: target.ownerUserId,
       cameraDeviceId: entry.deviceId,
@@ -2427,7 +2428,7 @@ export class NcDispatcher {
       meta: { ruleId: entry.ruleId, targetId: target.id },
     })
     return {
-      attachments: [{ mediaType: 'live-grant', url: livePathOf(entry.deviceId, entry.id) }],
+      attachments: [{ mediaType: 'live-grant', url: livePathOf(ref) }],
     }
   }
 

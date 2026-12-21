@@ -16,7 +16,7 @@ import {
 } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
 import { mediaPolicyFields } from '../build-entries.js'
-import { NcDeliveryIndex, type DeliveryRecord } from '../delivery-index.js'
+import { NcDeliveryIndex, type DeliveryRegistration } from '../delivery-index.js'
 import {
   createControlsExchangeHandler,
   createLiveExchangeHandler,
@@ -45,11 +45,12 @@ afterEach(() => {
 })
 
 async function exchange(
-  records: readonly DeliveryRecord[],
+  records: readonly DeliveryRegistration[],
   create: typeof createLiveExchangeHandler = createLiveExchangeHandler,
 ): Promise<{ status: number; body: Record<string, unknown> }> {
   const index = new NcDeliveryIndex(() => T0)
-  for (const record of records) index.register(record)
+  let ref = ''
+  for (const record of records) ref = index.register(record)
   const ports: NcLiveExchangePorts = {
     camera: async () => 'ok',
     publicBase: async () => 'https://hub.example.com',
@@ -75,7 +76,7 @@ async function exchange(
   }
   return new Promise((ok, fail) => {
     const req = request(
-      { host: '127.0.0.1', port, path: '/12/d1', method: 'POST', headers },
+      { host: '127.0.0.1', port, path: `/${ref}`, method: 'POST', headers },
       (res) => {
         let text = ''
         res.on('data', (c) => {
@@ -89,7 +90,7 @@ async function exchange(
   })
 }
 
-const BASE: DeliveryRecord = {
+const BASE: DeliveryRegistration = {
   deliveryId: 'd1',
   ownerUserId: 'ann',
   cameraDeviceId: 12,

@@ -11,6 +11,7 @@ import {
 } from '@dominevo/types'
 import type { NcSnoozeOwnerRead } from './dispatcher.js'
 import type { NcSnoozeGrant } from './action-token.js'
+import type { NcDeliveryIndex } from './delivery-index.js'
 import { snoozeChoices, type SnoozeButtonRule } from './action-buttons.js'
 import type { NcOutbox, NcOutboxEntry } from './outbox.js'
 import { isSnoozeExempt, type ActionStepsOf } from './snooze-exempt.js'
@@ -19,6 +20,8 @@ export interface PushActionsHost {
   readonly logger: IScopedLogger
   readonly now: () => number
   readonly outbox: Pick<NcOutbox, 'getEntry' | 'deleteEntry'>
+  /** The delivery index: `input.n` is the opaque `dlv_` reference of the delivery the push named. */
+  readonly deliveryIndex: Pick<NcDeliveryIndex, 'deliveryIdOf'> | undefined
   /** The STORED rule (the one the buttons are minted from), or null: deleted, or a system row. */
   ruleOf(ruleId: string): SnoozeButtonRule | null
   readonly actionStepsOf?: ActionStepsOf
@@ -57,7 +60,17 @@ export async function applyPushAction(
   host: PushActionsHost,
   input: NcPushActionInput,
 ): Promise<NcPushActionResult> {
-  const entry = await host.outbox.getEntry(input.n)
+  const resolved = host.deliveryIndex?.deliveryIdOf(input.n) ?? {
+    ok: false as const,
+    reason: 'unknown' as const,
+  }
+  if (!resolved.ok) {
+    host.logger.info('push action refused: the reference names no delivery', {
+      meta: { reason: resolved.reason, type: input.type, userId: input.userId },
+    })
+    return refused(resolved.reason === 'expired' ? 'expired' : 'unknown-notification')
+  }
+  const entry = await host.outbox.getEntry(resolved.deliveryId)
   if (entry === null) return refused('unknown-notification')
   const log = (message: string, meta: Record<string, unknown>): void =>
     host.logger.info(message, {

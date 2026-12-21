@@ -80,7 +80,7 @@ export interface PersonOwnHistoryDeps {
     deviceId: number,
     userIds: readonly string[],
   ) => Promise<readonly string[]>
-  readonly deliveryIndex?: Pick<NcDeliveryIndex, 'lookup'>
+  readonly deliveryIndex?: Pick<NcDeliveryIndex, 'lookup' | 'refOf'>
   readonly logger: IScopedLogger
 }
 
@@ -158,17 +158,30 @@ function audienceRowVisible(
   }
 }
 
-/** The `artifact:<id>` reference of the first still a delivery holds for this person, or undefined. */
-function thumbnailOf(
+/**
+ * What a row shows of its delivery: the opaque `dlv_` reference while the index holds it (the
+ * push named the same one), and the `artifact:<id>` reference of the first still it holds for
+ * this person. A delivery the index no longer holds shows an opaque digest of its id instead:
+ * the internal delivery id is never handed out.
+ */
+function deliveryFaceOf(
   index: PersonOwnHistoryDeps['deliveryIndex'],
   deliveryId: string,
   userId: string,
-): string | undefined {
-  if (index === undefined) return undefined
-  const found = index.lookup(deliveryId, userId)
-  if (!found.ok) return undefined
+): { readonly id: string; readonly thumbnail?: string } {
+  const ref = index?.refOf(deliveryId)
+  if (index === undefined || ref === undefined) return { id: opaqueHistoryId(deliveryId) }
+  const found = index.lookup(ref, userId)
+  if (!found.ok) return { id: ref }
   const still = found.record.media.find((item) => item.kind === 'still')
-  return still === undefined ? undefined : artifactPushRef(still.artifactId)
+  return still === undefined
+    ? { id: ref }
+    : { id: ref, thumbnail: artifactPushRef(still.artifactId) }
+}
+
+/** A stable digest that names no delivery and resolves to none. */
+export function opaqueHistoryId(deliveryId: string): string {
+  return `old_${createHash('sha256').update(deliveryId).digest('base64url').slice(0, 22)}`
 }
 
 function revisionOf(
@@ -215,9 +228,9 @@ export async function readPersonOwnHistory(
   const held = rows.slice(0, limit)
   const entries: NcOwnHistoryEntry[] = held.map((row) => {
     const sys = row.subject.systemEvent
-    const thumbnail = thumbnailOf(deps.deliveryIndex, row.id, caller.userId)
+    const { id, thumbnail } = deliveryFaceOf(deps.deliveryIndex, row.id, caller.userId)
     return {
-      id: row.id,
+      id,
       at: row.createdAt,
       title: row.title ?? sys?.title ?? row.ruleName,
       body: row.body ?? sys?.body ?? row.subject.label ?? row.subject.className,

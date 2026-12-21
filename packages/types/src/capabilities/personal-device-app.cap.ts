@@ -248,7 +248,7 @@ export const PersonalDevicePushResultSchema = z.object({
   ok: z.boolean(),
   extensionCredential: PersonalDeviceExtensionCredentialSchema.optional(),
   /**
-   * `registerPush` only: the https base the notification extension loads `media/<deliveryId>/…`
+   * `registerPush` only: the https base the notification extension loads `push/delivery/<dlv>`
    * and the live grant from (the hub's `publicEndpoint` address role), or `null` while that
    * address is absent or not https. `updatePush` does not re-mint the credential and omits it.
    */

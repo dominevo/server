@@ -456,7 +456,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
   }
 
   /**
-   * `GET push/delivery/<deliveryId>`: the sealed full payload of a trimmed push, for the phone's
+   * `GET push/delivery/<dlv>`: the sealed full payload of a trimmed push, for the phone's
    * device credential (planning#1285). Without a data plane a trimmed push is only trimmed.
    */
   private async servePushDeliveries(): Promise<void> {

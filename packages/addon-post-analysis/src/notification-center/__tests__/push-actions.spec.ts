@@ -1,6 +1,8 @@
 /**
  * planning#1263: the typed push actions the hub serves for a delivered notification.
- * Disarm: drop the owner check -> the "other person" rows fail; drop the range check -> the
+ * `n` is the opaque `dlv_` reference the push named; the internal delivery id names nothing.
+ * Disarm: resolve `n` as an outbox id again -> the reference cases answer unknown-notification
+ * and the internal-id case runs; drop the owner check -> the "other person" rows fail; drop the range check -> the
  * bad-value rows fail; make DELETE a no-op -> the record row fails; make `deleteEntry` skip
  * the pending map -> the pending-row case fails.
  */
@@ -10,6 +12,7 @@ import { describe, expect, it } from 'vitest'
 import type { NcSnoozeGrant } from '../action-token.js'
 import type { NcSnoozeOwnerRead } from '../dispatcher.js'
 import { outboxEntryId } from '../outbox-key.js'
+import { NcDeliveryIndex } from '../delivery-index.js'
 import { NcOutbox, type NcOutboxEnqueueInput } from '../outbox.js'
 import { applyPushAction } from '../push-actions.js'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
@@ -62,11 +65,19 @@ async function harness(
   const entry = outbox.pendingEntries()[0]
   if (entry === undefined) throw new Error('no entry')
   const grants: NcSnoozeGrant[] = []
+  const deliveryIndex = new NcDeliveryIndex(() => T0)
+  const ref = deliveryIndex.register({
+    deliveryId: entry.id,
+    ownerUserId: 'user-1',
+    cameraDeviceId: 104,
+    media: [],
+  })
   const owner = opts.owner ?? { known: true, ownerUserId: 'user-1' }
   const host = {
     logger: makeSilentLogger(),
     now: () => T0,
     outbox,
+    deliveryIndex,
     ruleOf: () => (opts.rule === undefined ? { conditions: {} } : opts.rule),
     snoozeOwnerOf: async () => owner,
     applyGrantedSnooze: async (g: NcSnoozeGrant) => {
@@ -75,8 +86,8 @@ async function harness(
     },
   }
   const run = (over: Partial<NcPushActionInput> & Pick<NcPushActionInput, 'type'>) =>
-    applyPushAction(host, { n: entry.id, userId: 'user-1', ...over })
-  return { outbox, entry, grants, run, host }
+    applyPushAction(host, { n: ref, userId: 'user-1', ...over })
+  return { outbox, entry, grants, run, host, ref }
 }
 
 describe('SNOOZE', () => {
@@ -155,12 +166,19 @@ describe('who may act', () => {
     expect(outboxEntryId({ ...enqueueInput() })).toMatch(/^[^:]+:[^:]+:[^:]+$/)
     expect(outboxEntryId({ ...enqueueInput() })).not.toMatch(/^[0-9a-f]{32}$/)
   })
-  it('an unknown notification is unknown-notification', async () => {
+  it('an unknown reference is unknown-notification', async () => {
     const h = await harness()
     expect(await applyPushAction(h.host, { n: 'nope', userId: 'user-1', type: 'DELETE' })).toEqual({
       ok: false,
       reason: 'unknown-notification',
     })
+  })
+  it('the internal delivery id runs nothing, even though the outbox holds that row', async () => {
+    const h = await harness()
+    expect(
+      await applyPushAction(h.host, { n: h.entry.id, userId: 'user-1', type: 'DELETE' }),
+    ).toEqual({ ok: false, reason: 'unknown-notification' })
+    expect(await h.outbox.getEntry(h.entry.id)).not.toBeNull()
   })
 })
 

@@ -412,8 +412,8 @@ export class PersonalPushService {
     hub: string | null,
   ): Promise<{ readonly access: TypedActionAccess } | null> {
     const actions = this.ports.actions
-    const deliveryId = notification.deliveryId
-    if (actions === undefined || deliveryId === undefined) return null
+    const deliveryRef = notification.deliveryRef
+    if (actions === undefined || deliveryRef === undefined) return null
     if (!(notification.actions ?? []).some((action) => action.typed !== undefined)) return null
     const fallback = (reason: string): null => {
       this.ports.logger.info('personal device push: typed actions sent as rule buttons', {
@@ -436,7 +436,7 @@ export class PersonalPushService {
     return {
       access: {
         hub,
-        k: signPushActionToken(key, { n: deliveryId, userId: owner, deviceId, expiresAtSec }),
+        k: signPushActionToken(key, { n: deliveryRef, userId: owner, deviceId, expiresAtSec }),
       },
     }
   }
@@ -562,9 +562,9 @@ export class PersonalPushService {
             : { more: { store: this.ports.more.store, deviceId, ownerUserId: owner } }),
         ...(typed === null ? {} : { typed: typed.access }),
         ...(asleep === undefined ? {} : { asleep }),
-        ...(notification.deliveryId === undefined
+        ...(notification.deliveryRef === undefined
           ? {}
-          : { notificationId: notification.deliveryId }),
+          : { notificationId: notification.deliveryRef }),
       })
     } catch (err: unknown) {
       const reason =

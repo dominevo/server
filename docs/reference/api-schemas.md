@@ -7359,7 +7359,7 @@ Enum: `"text" \| "markdown" \| "html"`
 - `memberAttachments?`: `Record<string, AttachmentSchema[]>`
 - `deviceId?`: `number`
 - `eventId?`: `string`
-- `deliveryId?`: `string`
+- `deliveryRef?`: `string`
 - `metadata?`: `Record<string, unknown>`
 - `delivery?`: `Record<string, DeliveryParamValueSchema>`
 

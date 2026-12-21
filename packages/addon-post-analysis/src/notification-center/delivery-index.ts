@@ -1,10 +1,13 @@
 /**
  * The delivery index of the app push (planning#1285 S3): what a phone holding its device
- * credential may open of ONE delivery, by the delivery id the push names.
+ * credential may open of ONE delivery, by the opaque `dlv_` reference the push names.
  *
- * It maps `deliveryId` to the person the delivery was addressed to, the camera it is about and
- * its media (`<kind>` or `<kind>/<n>` to an artifact id on the shelf). The bytes stay on the
- * artifact shelf; this only says whose they are.
+ * Each delivery gets ONE reference when it is first registered (planning#1404): the only thing
+ * about a delivery that ever leaves the hub in a path. It maps the reference to the internal
+ * delivery id, the person the delivery was addressed to, the camera it is about and its media
+ * (`<kind>` to an artifact id in the hub store). The bytes stay in the store; this only says
+ * whose they are. The reference is persisted with the row, so a restart keeps it, and a lookup
+ * is a map read, never a scan.
  *
  * It reads from memory and is persisted behind each registration (`DeliveryIndexStore`, a records
  * kind): a restart re-reads it with {@link NcDeliveryIndex.hydrate}, so a push opened hours later
@@ -13,8 +16,8 @@
  * the Notification Center hours later, and the oldest goes first past {@link DELIVERY_INDEX_MAX}.
  */
 import {
-  deliveryAlias,
-  deliveryIdOfSegment,
+  isDeliveryRef,
+  mintDeliveryRef,
   type CamProfile,
   type IScopedLogger,
   type NcLiveTransport,
@@ -56,7 +59,8 @@ export interface DeliveryMediaItem {
   readonly artifactId: string
 }
 
-export interface DeliveryRecord {
+/** What a caller registers: everything of a record but the reference the index mints. */
+export interface DeliveryRegistration {
   readonly deliveryId: string
   /** The person the delivery was addressed to: the only one its media opens for. */
   readonly ownerUserId: string
@@ -75,6 +79,11 @@ export interface DeliveryRecord {
   readonly liveProfile?: CamProfile
 }
 
+/** A held delivery: its registration and the one opaque reference the phone names it by. */
+export interface DeliveryRecord extends DeliveryRegistration {
+  readonly ref: string
+}
+
 /** Why a lookup refused; each is typed on the wire and in the log. */
 export type DeliveryRefusal = 'unknown' | 'expired' | 'not-owner' | 'no-such-media'
 
@@ -86,6 +95,11 @@ export type DeliveryLookup =
       readonly ageMs: number
     }
   | { readonly ok: false; readonly reason: DeliveryRefusal; readonly cameraDeviceId?: number }
+
+/** The internal delivery id a reference names, or why it names none (no ownership check). */
+export type DeliveryIdResolution =
+  | { readonly ok: true; readonly deliveryId: string }
+  | { readonly ok: false; readonly reason: 'unknown' | 'expired' }
 
 /** What a hydrate read and kept; the caller logs it (a restart that loaded 0 is worth a line). */
 export interface DeliveryHydration {
@@ -102,15 +116,8 @@ interface Held {
   readonly expiresAt: number
 }
 
-export {
-  deliveryAlias,
-  deliveryIdOfSegment,
-  deliveryPathSegment,
-  PATH_SEGMENT_MAX,
-} from '@dominevo/types'
-
 function liveFieldsOf(
-  record: DeliveryRecord,
+  record: DeliveryRegistration,
 ): Pick<DeliveryRecord, 'liveTransport' | 'liveProfile'> {
   return {
     ...(record.liveTransport !== undefined ? { liveTransport: record.liveTransport } : {}),
@@ -119,10 +126,13 @@ function liveFieldsOf(
 }
 
 export class NcDeliveryIndex {
+  /** The held deliveries, by internal delivery id. */
   private readonly entries = new Map<string, Held>()
+  /** The reference of each held delivery to its internal id: the lookup a phone's path takes. */
+  private readonly byRef = new Map<string, string>()
   /**
-   * Ids that were held and are gone (with the camera they were about, when it had one), so a
-   * late lookup says `expired` and not `unknown`, and its log line can name the camera.
+   * References that were held and are gone (with the camera they were about, when it had one), so
+   * a late lookup says `expired` and not `unknown`, and its log line can name the camera.
    */
   private readonly gone = new Map<string, number | undefined>()
 
@@ -166,7 +176,7 @@ export class NcDeliveryIndex {
     for (const row of rows) {
       if (row.expiresAt <= at) {
         expired += 1
-        this.forget(row.record.deliveryId, row.record.cameraDeviceId)
+        this.forget(row.record.ref, row.record.cameraDeviceId)
         this.store.remove(row.record.deliveryId)
         continue
       }
@@ -176,12 +186,13 @@ export class NcDeliveryIndex {
     let evicted = 0
     for (const row of live.slice(0, Math.max(0, live.length - DELIVERY_INDEX_MAX))) {
       evicted += 1
-      this.forget(row.record.deliveryId, row.record.cameraDeviceId)
+      this.forget(row.record.ref, row.record.cameraDeviceId)
       this.store.remove(row.record.deliveryId)
     }
     const kept = live.slice(Math.max(0, live.length - DELIVERY_INDEX_MAX))
     const fresh = new Map(this.entries)
     this.entries.clear()
+    this.byRef.clear()
     for (const row of kept) {
       this.entries.set(row.record.deliveryId, {
         record: row.record,
@@ -189,10 +200,12 @@ export class NcDeliveryIndex {
         registeredAt: row.registeredAt,
         expiresAt: row.expiresAt,
       })
+      this.byRef.set(row.record.ref, row.record.deliveryId)
     }
     for (const [id, held] of fresh) {
       this.entries.delete(id)
       this.entries.set(id, held)
+      this.byRef.set(held.record.ref, id)
     }
     this.trim()
     this.logger?.info('delivery index loaded', {
@@ -201,13 +214,19 @@ export class NcDeliveryIndex {
     return { loaded: this.entries.size, expired, evicted }
   }
 
-  register(record: DeliveryRecord): void {
+  /**
+   * Register a delivery and return its reference: minted on the first registration, the same one
+   * on every later registration of that delivery (a group's next member, a retry, the media after
+   * the live view), and kept across a restart.
+   */
+  register(registration: DeliveryRegistration): string {
     const at = this.now()
     this.purge(at)
-    // A second registration of one delivery (a group's next member, a retry, the media after
-    // the live view) adds its owner and keeps the media already named.
-    const earlier = this.entries.get(record.deliveryId)
-    this.entries.delete(record.deliveryId)
+    // A second registration adds its owner and keeps the media already named.
+    const earlier = this.entries.get(registration.deliveryId)
+    this.entries.delete(registration.deliveryId)
+    const ref = earlier?.record.ref ?? mintDeliveryRef()
+    const record: DeliveryRecord = { ...registration, ref }
     const held: Held = {
       record:
         earlier === undefined
@@ -227,24 +246,42 @@ export class NcDeliveryIndex {
       expiresAt: at + DELIVERY_INDEX_TTL_MS,
     }
     this.entries.set(record.deliveryId, held)
+    this.byRef.set(ref, record.deliveryId)
     this.persist(held)
     this.trim()
+    return ref
   }
 
-  /** The delivery id a path segment names: a spelled id, or an alias resolved against the held ids. */
-  idOfSegment(segment: string): string {
-    if (!segment.startsWith('~h')) return deliveryIdOfSegment(segment)
-    for (const id of this.entries.keys()) if (deliveryAlias(id) === segment) return id
-    for (const id of this.gone.keys()) if (deliveryAlias(id) === segment) return id
-    return segment
+  /** The reference of a held delivery, by its internal id; undefined when the index holds none. */
+  refOf(deliveryId: string): string | undefined {
+    const held = this.entries.get(deliveryId)
+    return held === undefined || held.expiresAt <= this.now() ? undefined : held.record.ref
+  }
+
+  /**
+   * The internal delivery id a reference names, with NO ownership check: for a caller that has
+   * already been authorised by something else (a typed action holds a signed capability).
+   */
+  deliveryIdOf(ref: string): DeliveryIdResolution {
+    const id = this.byRef.get(ref)
+    const held = id === undefined ? undefined : this.entries.get(id)
+    if (id === undefined || held === undefined) {
+      return { ok: false, reason: this.gone.has(ref) ? 'expired' : 'unknown' }
+    }
+    if (held.expiresAt <= this.now()) {
+      this.drop(id, held)
+      return { ok: false, reason: 'expired' }
+    }
+    return { ok: true, deliveryId: id }
   }
 
   /** The record when `userId` is who it was addressed to; a typed refusal otherwise. */
-  lookup(deliveryId: string, userId: string): DeliveryLookup {
-    const held = this.entries.get(deliveryId)
-    if (held === undefined) {
-      if (!this.gone.has(deliveryId)) return { ok: false, reason: 'unknown' }
-      const goneCamera = this.gone.get(deliveryId)
+  lookup(ref: string, userId: string): DeliveryLookup {
+    const deliveryId = isDeliveryRef(ref) ? this.byRef.get(ref) : undefined
+    const held = deliveryId === undefined ? undefined : this.entries.get(deliveryId)
+    if (deliveryId === undefined || held === undefined) {
+      if (!this.gone.has(ref)) return { ok: false, reason: 'unknown' }
+      const goneCamera = this.gone.get(ref)
       return {
         ok: false,
         reason: 'expired',
@@ -293,12 +330,14 @@ export class NcDeliveryIndex {
 
   private drop(id: string, held: Held): void {
     this.entries.delete(id)
-    this.forget(id, held.record.cameraDeviceId)
+    this.byRef.delete(held.record.ref)
+    this.forget(held.record.ref, held.record.cameraDeviceId)
     this.store?.remove(id)
   }
 
-  private forget(id: string, cameraDeviceId: number | undefined): void {
-    this.gone.set(id, cameraDeviceId)
+  private forget(ref: string, cameraDeviceId: number | undefined): void {
+    this.byRef.delete(ref)
+    this.gone.set(ref, cameraDeviceId)
     if (this.gone.size > DELIVERY_INDEX_MAX) {
       const oldest = this.gone.keys().next().value
       if (oldest !== undefined) this.gone.delete(oldest)

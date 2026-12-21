@@ -7,7 +7,12 @@
  * index decides what lives and what goes; this only remembers. Writes are write-behind (the
  * mirror in the index is the read surface, a lost write costs one `unknown` after a restart).
  */
-import { CamProfileSchema, NcLiveTransportSchema, type IScopedLogger } from '@dominevo/types'
+import {
+  CamProfileSchema,
+  isDeliveryRef,
+  NcLiveTransportSchema,
+  type IScopedLogger,
+} from '@dominevo/types'
 import { z } from 'zod'
 import { DurableLedger, type DurableLedgerSpec } from '../durable/durable-ledger.js'
 import { type DurableKindDeps } from '../durable/durable-wiring.js'
@@ -31,6 +36,8 @@ const NC_DELIVERY_INDEX_COLUMNS = [
 export const PersistedDeliverySchema = z.object({
   record: z.object({
     deliveryId: z.string().min(1),
+    /** The opaque `dlv_` reference the phone names the delivery by; a row without one is skipped. */
+    ref: z.string().refine(isDeliveryRef),
     ownerUserId: z.string().min(1),
     cameraDeviceId: z.number().int().optional(),
     media: z.array(

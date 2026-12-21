@@ -1,10 +1,9 @@
 /**
- * The `more` path of a trimmed push (planning#1401): the extension fetches it through the same
- * segment check as every hub path, so the id is spelled path-safe (a `+` from an event label, a
- * `/`, an over-long id) and the route reads it back, percent-encoded as the extension sends it.
+ * The `more` path of a trimmed push (planning#1404): the extension fetches `push/delivery/<dlv>`,
+ * where `<dlv>` is the opaque delivery reference and nothing else — three valid segments inside
+ * the extension's 256-character budget, whatever the internal delivery id looked like.
  *
- * Disarm: spell the id raw in `deliveryPathOf` -> the path holds `+` and `/`; drop `idOfSegment`
- * in the route -> an alias or a spelled id answers unknown.
+ * Disarm: drop the shape gate in the route -> the old spelled form is served.
  */
 import { CALLER_DEVICE_BINDING_HEADER, CALLER_USER_ID_HEADER } from '@dominevo/types'
 import { createServer, request, type Server } from 'node:http'
@@ -16,7 +15,8 @@ import { deliveryPathOf } from '../push/push-payload.js'
 import { spyLogger } from './push-test-support.js'
 
 const NSE_SEGMENT = /^[A-Za-z0-9\-_.~:@]+$/
-const IDS = [
+const REF = 'dlv_Aa0Bb1Cc2Dd3Ee4Ff5Gg6H'
+const AWKWARD_IDS = [
   'rule-1:aud:592:lcrying+scream:1797731710417:grp-1',
   'r:a/b c%d?e#f:t',
   `${'r'.repeat(36)}:${'a|b+c/'.repeat(25)}@1443:1797731710417:${'g'.repeat(36)}`,
@@ -44,28 +44,25 @@ async function get(store: PushDeliveryStore, path: string, user: string): Promis
   })
 }
 
-describe('push/delivery/<id> of an awkward delivery id', () => {
-  it.each(IDS)('is 3 valid segments within 256 characters: %s', (id) => {
-    const path = deliveryPathOf(id)
-    const parts = path.split('/')
-    expect(parts).toHaveLength(3)
+describe('push/delivery/<dlv>', () => {
+  it('is 3 valid segments within 256 characters, the reference alone', () => {
+    const path = deliveryPathOf(REF)
+    expect(path).toBe(`push/delivery/${REF}`)
     expect(path.length).toBeLessThanOrEqual(256)
-    for (const part of parts) expect(part).toMatch(NSE_SEGMENT)
-    expect(path).not.toContain('?')
+    for (const part of path.split('/')) expect(part).toMatch(NSE_SEGMENT)
   })
 
-  it.each(IDS)('opens for its owner as the extension requests it: %s', async (id) => {
+  it('opens for its owner as the extension requests it, and for nobody else', async () => {
     const store = new PushDeliveryStore(() => 1_800_000_000_000)
-    store.park({ deliveryId: id, deviceId: 9, ownerUserId: 'alice', sealed: 'SEALED' })
-    // The extension percent-encodes each segment, `:` and `@` included.
-    const request = `/${deliveryPathOf(id)
-      .split('/')
-      .slice(1)
-      .map((s) => encodeURIComponent(s).replace(/[:@]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`))
-      .join('/')}`
-    expect(await get(store, request, 'alice')).toBe(200)
-    expect(await get(store, request, 'bob')).toBe(404)
-    // The app that still holds the raw id reaches the same row.
-    expect(await get(store, `/delivery/${encodeURIComponent(id)}`, 'alice')).toBe(200)
+    store.park({ deliveryRef: REF, deviceId: 9, ownerUserId: 'alice', sealed: 'SEALED' })
+    const requested = `/${deliveryPathOf(REF).split('/').slice(1).join('/')}`
+    expect(await get(store, requested, 'alice')).toBe(200)
+    expect(await get(store, requested, 'bob')).toBe(404)
+  })
+
+  it.each(AWKWARD_IDS)('the old spelled form of %s is refused, never translated', async (id) => {
+    const store = new PushDeliveryStore(() => 1_800_000_000_000)
+    store.park({ deliveryRef: id, deviceId: 9, ownerUserId: 'alice', sealed: 'SEALED' })
+    expect(await get(store, `/delivery/${encodeURIComponent(id)}`, 'alice')).toBe(404)
   })
 })

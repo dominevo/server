@@ -1587,7 +1587,7 @@ export const NcMediaPolicySchema = z.object({
   liveProfile: CamProfileSchema.optional(),
   /**
    * Also give the recipient the camera's LINKED DEVICES (its camera controls) in the
-   * notification view: a `controls/<camera>/<delivery>` reference the app exchanges for a
+   * notification view: a `controls/<dlv>` reference the app exchanges for a
    * controls-only pass, good for the delivery's 24 h lifetime. Independent of `live`. Sent
    * only to a target kind that declares `controls-grant`, with an owner. Absent = ON.
    */
@@ -3231,11 +3231,11 @@ export const NC_OWN_HISTORY_LIMIT_DEFAULT = 20
 export const NC_OWN_HISTORY_LIMIT_MAX = 50
 
 /**
- * One notification the calling person was SENT, as a small surface draws it. `id` is the outbox
- * delivery id: the push the device received names the same id as its `notificationId`.
- * `thumbnail` is a path RELATIVE to the media base the device was paired with
- * (`media/<id>/still?w=<px>`), present only while the hub still holds that delivery's still —
- * never bytes.
+ * One notification the calling person was SENT, as a small surface draws it. `id` is the
+ * opaque `dlv_` reference of the delivery while the hub still holds it (the push the device
+ * received names the same reference as its `n`), and an opaque stable digest after that — never
+ * the internal delivery id. `thumbnail` is the `artifact:<id>` reference of the delivery's still,
+ * present only while the hub still holds that delivery — never bytes.
  */
 export const NcOwnHistoryEntrySchema = z.object({
   id: z.string(),
@@ -4266,12 +4266,12 @@ export const notificationRulesCapability = {
      * kind, each either a path or a typed refusal; a kind that cannot be made never fails the
      * call and is never dropped silently. No bytes and no signed link are returned: the call
      * registers one `test-<now>` delivery for the user it is for (`liveUserId`, else the
-     * audience), and the phone opens `media/test-<now>/<kind>` with its device credential.
+     * audience), and the phone opens each kind by its artifact id with its device credential.
      *
      * `image` is a fresh snapshot. `gif` and `video` are one cut of the camera's clip ring
      * (4 s before now, 2 s after), so the call waits for the post-roll and the render:
      * expect 5 to 15 s when either is asked, about 1 s for an image alone. `live` is the
-     * reference `live/<camera>/test-<now>`. Every kind is refused `no-access` without a user to
+     * reference `live/<dlv>` of that test delivery. Every kind is refused `no-access` without a user to
      * own it and `not-supported` without a delivery index; the media kinds also
      * `no-public-url` without a public endpoint to publish through.
      */

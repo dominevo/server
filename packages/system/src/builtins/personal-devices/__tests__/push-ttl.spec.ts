@@ -107,7 +107,7 @@ describe('the shared relay vector (also run by the relay)', () => {
       publicKeyJwk: key.jwk,
       keyFingerprint: 'FP',
       threadId: 'phone-fallback',
-      notificationId: 'N',
+      notificationId: 'dlv_Aa0Bb1Cc2Dd3Ee4Ff5Gg6H',
       nowMs: vector.nowMs,
     })
     const calls: string[] = []
@@ -124,7 +124,7 @@ describe('the shared relay vector (also run by the relay)', () => {
       ...(built.collapseId === undefined ? {} : { collapseId: built.collapseId }),
     })
     const wire = JSON.parse(calls[0] ?? '{}')
-    expect({ ...wire, payload: { ...wire.payload, e: 'ENVELOPE' } }).toEqual(c.relayBody)
+    expect({ ...wire, payload: { ...wire.payload, e: 'ENVELOPE', n: wire.payload.n === 'dlv_Aa0Bb1Cc2Dd3Ee4Ff5Gg6H' ? 'N' : wire.payload.n } }).toEqual(c.relayBody)
     expect(openEnvelope(built.payload.e, key.privateKey)).toMatchObject({
       exp: c.sealedExp,
     })

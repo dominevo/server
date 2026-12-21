@@ -87,13 +87,13 @@ describe('controls reference at send', () => {
     const logs: LogLine[] = []
     const { attachments, index } = await deliver(entry, app, logs)
     expect(attachments).toEqual([
-      { mediaType: 'controls-grant', url: 'controls/101/rule-1:trk-1:tgt-1' },
+      { mediaType: 'controls-grant', url: `controls/${index.refOf(entry.id)}` },
     ])
-    expect(index.lookup(entry.id, 'u-alice')).toMatchObject({
+    expect(index.lookup(index.refOf(entry.id) ?? '', 'u-alice')).toMatchObject({
       ok: true,
       record: { cameraDeviceId: 101 },
     })
-    expect(index.lookup(entry.id, 'u-bob')).toMatchObject({ ok: false, reason: 'not-owner' })
+    expect(index.lookup(index.refOf(entry.id) ?? '', 'u-bob')).toMatchObject({ ok: false, reason: 'not-owner' })
     const line = logs.find((l) => l.message === 'notification carries a controls reference')
     expect(line?.extras).toMatchObject({ tags: { deviceId: 101 } })
   })

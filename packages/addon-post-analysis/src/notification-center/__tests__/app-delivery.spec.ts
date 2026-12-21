@@ -27,23 +27,25 @@ describe('nameMediaByDelivery', () => {
           { mediaType: 'image' as const, artifactId: art('A'), bytes: new Uint8Array(3) },
           { mediaType: 'gif' as const, artifactId: art('B') },
           { mediaType: 'audio' as const },
-          { mediaType: 'live-grant' as const, url: 'live/12/d1' },
+          { mediaType: 'live-grant' as const, url: 'live/dlv_zzzzzzzzzzzzzzzzzzzzzz' },
         ],
       },
     })
     expect(out.attachments).toEqual([
       { mediaType: 'image', artifactId: art('A'), sizeBytes: 3 },
       { mediaType: 'gif', artifactId: art('B') },
-      { mediaType: 'live-grant', url: 'live/12/d1' },
+      { mediaType: 'live-grant', url: 'live/dlv_zzzzzzzzzzzzzzzzzzzzzz' },
     ])
     expect(JSON.stringify(out)).not.toContain('http')
     expect(onLeftOut).toHaveBeenCalledWith('audio')
-    const found = index.lookup('d1', 'ann')
+    const ref = index.refOf('d1') ?? ''
+    expect(ref).toMatch(/^dlv_/)
+    const found = index.lookup(ref, 'ann')
     expect(found.ok && found.record.media).toEqual([
       { kind: 'still', artifactId: art('A') },
       { kind: 'gif', artifactId: art('B') },
     ])
-    expect(index.lookup('d1', 'bob')).toMatchObject({ ok: false, reason: 'not-owner' })
+    expect(index.lookup(ref, 'bob')).toMatchObject({ ok: false, reason: 'not-owner' })
   })
 
   it('carries each media size when the bytes were in hand, and leaves it absent (never 0) when not (planning#1282)', () => {

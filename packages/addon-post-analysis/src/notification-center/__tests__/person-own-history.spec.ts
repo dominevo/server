@@ -23,7 +23,11 @@ import {
   type NcOwnHistoryResult,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
-import { readPersonOwnHistory, type PersonOwnHistoryDeps } from '../person-own-history.js'
+import {
+  opaqueHistoryId,
+  readPersonOwnHistory,
+  type PersonOwnHistoryDeps,
+} from '../person-own-history.js'
 import { NcDeliveryIndex } from '../delivery-index.js'
 import { NcOutbox, type NcDeliverResult, type NcOutboxEnqueueInput } from '../outbox.js'
 import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
@@ -153,13 +157,21 @@ async function world() {
   ])
   /** Who may see which camera: only Alice and the admin see camera 104. */
   const seesCamera = new Set([ALICE, 'root'])
+  const delivered: string[] = []
   /** One delivered notification, at `at`, to a target. */
   const deliver = async (recordId: string, targetId: string, at: number): Promise<string> => {
     clock.now = at
     await outbox.enqueue([rowInput(recordId, targetId)])
     await outbox.drainOnce()
-    return `rule-1:${recordId}:${targetId}`
+    const id = `rule-1:${recordId}:${targetId}`
+    delivered.push(id)
+    return id
   }
+  /** What the entry of `deliveryId` is named on the wire: its reference while held, else a digest. */
+  const shown = (deliveryId: string): string =>
+    index.refOf(deliveryId) ?? opaqueHistoryId(deliveryId)
+  /** The internal delivery id a wire entry id stands for (the specs reason in internal ids). */
+  const back = (wireId: string): string => delivered.find((d) => shown(d) === wireId) ?? wireId
   const deps: PersonOwnHistoryDeps = {
     listOwnHistory: listOwn,
     listTargets: async () => TARGETS,
@@ -178,12 +190,14 @@ async function world() {
   /** `read`, with fields a wire client may add to the input that the contract does not have. */
   const readWith = (person: Person, extra: object) =>
     readPersonOwnHistory(deps, Object.assign({ caller: person }, extra))
-  return { outbox, outcomes, index, deliver, read, readWith, clock, records, buckets }
+  return { outbox, outcomes, index, deliver, read, readWith, clock, records, buckets, shown, back }
 }
 
-function idsOf(result: NcOwnHistoryResult): string[] {
+type World = Awaited<ReturnType<typeof world>>
+
+function idsOf(w: World, result: NcOwnHistoryResult): string[] {
   if (result.unchanged) throw new Error('expected entries')
-  return result.entries.map((e) => e.id)
+  return result.entries.map((e) => w.back(e.id))
 }
 
 describe('getOwnHistory: whose rows', () => {
@@ -196,7 +210,7 @@ describe('getOwnHistory: whose rows', () => {
     const mine = await w.read(PERSON_ALICE)
     if (mine.unchanged) throw new Error('expected entries')
     // Both of Alice's devices, not just one: the person is the unit.
-    expect(mine.entries.map((e) => e.id)).toEqual([a2, a1])
+    expect(mine.entries.map((e) => w.back(e.id))).toEqual([a2, a1])
     expect(mine.entries[0]).toMatchObject({
       at: T0 + 3_000,
       title: 'Title ev3',
@@ -204,9 +218,9 @@ describe('getOwnHistory: whose rows', () => {
       deviceId: 104,
       kind: 'object-event',
     })
-    expect(idsOf(mine)).not.toContain(other)
+    expect(idsOf(w, mine)).not.toContain(other)
     // The same store, read as Bob, gives ITS row and none of Alice's.
-    expect(idsOf(await w.read(PERSON_BOB))).toEqual([other])
+    expect(idsOf(w, await w.read(PERSON_BOB))).toEqual([other])
   })
 
   it("the caller's identity decides whose history is read: no input names another user", async () => {
@@ -219,10 +233,10 @@ describe('getOwnHistory: whose rows', () => {
       targetId: appTargetId(BOB_PHONE),
     })
     const asBob = await w.readWith(PERSON_BOB, { userId: ALICE, isAdmin: true })
-    expect(idsOf(asAlice)).toEqual([a])
-    expect(idsOf(asBob)).toEqual([b])
+    expect(idsOf(w, asAlice)).toEqual([a])
+    expect(idsOf(w, asBob)).toEqual([b])
     // An administrator reads their OWN history, not everyone's.
-    expect(idsOf(await w.read(PERSON_ADMIN))).toEqual([])
+    expect(idsOf(w, await w.read(PERSON_ADMIN))).toEqual([])
   })
 
   it('refuses a call that carries no caller', async () => {
@@ -235,22 +249,22 @@ describe('getOwnHistory: whose rows', () => {
     const toGroup = await w.deliver('ev1', GROUP_ALICE_BOB, T0 + 1_000)
     const toBobOnly = await w.deliver('ev2', GROUP_BOB_ONLY, T0 + 2_000)
     // Alice (not an admin) is a member of the first group, through her phone.
-    expect(idsOf(await w.read(PERSON_ALICE))).toEqual([toGroup])
+    expect(idsOf(w, await w.read(PERSON_ALICE))).toEqual([toGroup])
     // Bob is a member of both.
-    expect(idsOf(await w.read(PERSON_BOB))).toEqual([toBobOnly, toGroup])
+    expect(idsOf(w, await w.read(PERSON_BOB))).toEqual([toBobOnly, toGroup])
     // Carol owns nothing and is in no group: she sees none of it.
-    expect(idsOf(await w.read(PERSON_CAROL))).toEqual([])
+    expect(idsOf(w, await w.read(PERSON_CAROL))).toEqual([])
     // An administrator is not a member by being one.
-    expect(idsOf(await w.read(PERSON_ADMIN))).toEqual([])
+    expect(idsOf(w, await w.read(PERSON_ADMIN))).toEqual([])
   })
 
   it('a bucket delivery reaches every person the bucket reaches, and nobody else', async () => {
     const w = await world()
     const family = await w.deliver('ev1', BUCKET_FAMILY, T0 + 1_000)
     const others = await w.deliver('ev2', BUCKET_OTHERS, T0 + 2_000)
-    expect(idsOf(await w.read(PERSON_ALICE))).toEqual([family])
-    expect(idsOf(await w.read(PERSON_BOB))).toEqual([others, family])
-    expect(idsOf(await w.read(PERSON_CAROL))).toEqual([])
+    expect(idsOf(w, await w.read(PERSON_ALICE))).toEqual([family])
+    expect(idsOf(w, await w.read(PERSON_BOB))).toEqual([others, family])
+    expect(idsOf(w, await w.read(PERSON_CAROL))).toEqual([])
   })
 
   it('an audience delivery reaches who the audience means', async () => {
@@ -260,9 +274,9 @@ describe('getOwnHistory: whose rows', () => {
     const camera = await w.deliver('ev3', audienceTargetId('device'), T0 + 3_000)
     // A detection to "Dominevo" reaches everyone; "Admins only" the administrator alone; "whoever
     // sees the device" only who may see camera 104 (Alice and the administrator, not Carol).
-    expect(idsOf(await w.read(PERSON_ALICE))).toEqual([camera, everyone])
-    expect(idsOf(await w.read(PERSON_CAROL))).toEqual([everyone])
-    expect(idsOf(await w.read(PERSON_ADMIN))).toEqual([camera, admins, everyone])
+    expect(idsOf(w, await w.read(PERSON_ALICE))).toEqual([camera, everyone])
+    expect(idsOf(w, await w.read(PERSON_CAROL))).toEqual([everyone])
+    expect(idsOf(w, await w.read(PERSON_ADMIN))).toEqual([camera, admins, everyone])
   })
 
   it('does not list a delivery folded into a group summary', async () => {
@@ -285,7 +299,7 @@ describe('getOwnHistory: whose rows', () => {
         },
       },
     })
-    expect(idsOf(await w.read(PERSON_ALICE))).toEqual([kept])
+    expect(idsOf(w, await w.read(PERSON_ALICE))).toEqual([kept])
   })
 
   it('lists neither a deleted, a dead nor a still pending delivery', async () => {
@@ -297,7 +311,7 @@ describe('getOwnHistory: whose rows', () => {
     await w.deliver('ev3', appTargetId(ALICE_PHONE), T0 + 3_000)
     w.outcomes.set('ev4', { ok: false, error: 'later', permanent: false })
     await w.deliver('ev4', appTargetId(ALICE_PHONE), T0 + 4_000)
-    expect(idsOf(await w.read(PERSON_ALICE))).toEqual([kept])
+    expect(idsOf(w, await w.read(PERSON_ALICE))).toEqual([kept])
   })
 })
 
@@ -311,20 +325,20 @@ describe('getOwnHistory: paging and the unchanged path', () => {
 
     const first = await w.read(PERSON_ALICE, { limit: 2 })
     if (first.unchanged) throw new Error('expected entries')
-    expect(first.entries.map((e) => e.id)).toEqual(newest.slice(0, 2))
+    expect(first.entries.map((e) => w.back(e.id))).toEqual(newest.slice(0, 2))
     expect(first.nextCursor).toBeDefined()
     const second = await w.read(PERSON_ALICE, {
       limit: 2,
       cursor: first.nextCursor,
     })
     if (second.unchanged) throw new Error('expected entries')
-    expect(second.entries.map((e) => e.id)).toEqual(newest.slice(2, 4))
+    expect(second.entries.map((e) => w.back(e.id))).toEqual(newest.slice(2, 4))
     const third = await w.read(PERSON_ALICE, {
       limit: 2,
       cursor: second.nextCursor,
     })
     if (third.unchanged) throw new Error('expected entries')
-    expect(third.entries.map((e) => e.id)).toEqual(newest.slice(4))
+    expect(third.entries.map((e) => w.back(e.id))).toEqual(newest.slice(4))
     expect(third.nextCursor).toBeUndefined()
   })
 
@@ -340,7 +354,7 @@ describe('getOwnHistory: paging and the unchanged path', () => {
         ...(cursor !== undefined ? { cursor } : {}),
       })
       if (out.unchanged) throw new Error('expected entries')
-      seen.push(...out.entries.map((e) => e.id))
+      seen.push(...out.entries.map((e) => w.back(e.id)))
       cursor = out.nextCursor
       if (cursor === undefined) break
     }
@@ -373,6 +387,35 @@ describe('getOwnHistory: paging and the unchanged path', () => {
   })
 })
 
+describe('getOwnHistory: the entry id never spells the internal delivery id (planning#1404)', () => {
+  it('is the opaque dlv_ reference of a held delivery, the one the push named', async () => {
+    const w = await world()
+    const id = await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1_000)
+    const ref = w.index.register({
+      deliveryId: id,
+      ownerUserId: ALICE,
+      cameraDeviceId: 104,
+      media: [],
+    })
+    const out = await w.read(PERSON_ALICE)
+    if (out.unchanged) throw new Error('expected entries')
+    expect(out.entries.map((e) => e.id)).toEqual([ref])
+  })
+
+  it('is a stable opaque digest for one the index no longer holds, never the internal id', async () => {
+    const w = await world()
+    const id = await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1_000)
+    const first = await w.read(PERSON_ALICE)
+    const again = await w.read(PERSON_ALICE, { ifChangedSince: undefined })
+    if (first.unchanged || again.unchanged) throw new Error('expected entries')
+    const shownId = first.entries[0]?.id ?? ''
+    expect(shownId).toMatch(/^old_[A-Za-z0-9_-]{22}$/)
+    expect(shownId).not.toContain('rule-1')
+    expect(shownId).not.toContain(id)
+    expect(again.entries[0]?.id).toBe(shownId)
+  })
+})
+
 describe('getOwnHistory: the thumbnail', () => {
   it('is the hub artifact reference of the still, for a delivery the index holds one of, for its owner', async () => {
     const w = await world()
@@ -389,9 +432,9 @@ describe('getOwnHistory: the thumbnail', () => {
     })
     const out = await w.read(PERSON_ALICE)
     if (out.unchanged) throw new Error('expected entries')
-    expect(out.entries.find((e) => e.id === id)?.thumbnail).toBe(`artifact:${STILL_ID}`)
+    expect(out.entries.find((e) => e.id === w.shown(id))?.thumbnail).toBe(`artifact:${STILL_ID}`)
     // A delivery the index does not hold has no thumbnail (never an empty link).
-    expect(out.entries.find((e) => e.id === bare)?.thumbnail).toBeUndefined()
+    expect(out.entries.find((e) => e.id === w.shown(bare))?.thumbnail).toBeUndefined()
   })
 
   it('is absent when the delivery was addressed to someone else', async () => {

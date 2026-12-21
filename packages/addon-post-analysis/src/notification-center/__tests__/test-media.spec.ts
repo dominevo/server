@@ -82,14 +82,16 @@ describe('produceTestMedia', () => {
     expect(JSON.stringify(out)).not.toContain('https://')
     // The bytes are the shelf's artifacts, opened only by the user the call is for.
     const index = w.deps.deliveryIndex
-    const mine = index?.lookup(`test-${NOW}`, OWNER)
+    const ref = index?.refOf(`test-${NOW}`) ?? ''
+    expect(ref).toMatch(/^dlv_/)
+    const mine = index?.lookup(ref, OWNER)
     expect(mine).toMatchObject({ ok: true, record: { cameraDeviceId: CAMERA } })
     expect(mine?.ok === true ? mine.record.media : []).toEqual([
       { kind: 'still', artifactId: storedId(1) },
       { kind: 'gif', artifactId: storedId(2) },
       { kind: 'clip', artifactId: storedId(3) },
     ])
-    expect(index?.lookup(`test-${NOW}`, 'u-other')).toMatchObject({
+    expect(index?.lookup(ref, 'u-other')).toMatchObject({
       ok: false,
       reason: 'not-owner',
     })
@@ -131,12 +133,15 @@ describe('produceTestMedia', () => {
     const live = out.media[0]
     expect(live).toMatchObject({ kind: 'live', status: 'produced' })
     const url = live?.status === 'produced' ? live.url : ''
-    expect(url).toBe(`live/${CAMERA}/test-${NOW}`)
-    expect(deliveryIndex.lookup(`test-${NOW}`, 'u1')).toMatchObject({
+    const ref = deliveryIndex.refOf(`test-${NOW}`) ?? ''
+    expect(url).toBe(`live/${ref}`)
+    expect(url).not.toContain(`test-${NOW}`)
+    expect(url).not.toContain(String(CAMERA))
+    expect(deliveryIndex.lookup(ref, 'u1')).toMatchObject({
       ok: true,
       record: { cameraDeviceId: CAMERA },
     })
-    expect(deliveryIndex.lookup(`test-${NOW}`, 'u2').ok).toBe(false)
+    expect(deliveryIndex.lookup(ref, 'u2').ok).toBe(false)
     expect(out.media[1]).toEqual({
       kind: 'image',
       status: 'produced',
@@ -149,7 +154,7 @@ describe('produceTestMedia', () => {
     const deliveryIndex = new NcDeliveryIndex(() => NOW)
     const w = world({ deliveryIndex })
     await produce(w.deps, { cameraDeviceId: CAMERA, kinds: ['live'], liveUserId: 'admin1' })
-    expect(deliveryIndex.lookup(`test-${NOW}`, 'admin1').ok).toBe(true)
+    expect(deliveryIndex.lookup(deliveryIndex.refOf(`test-${NOW}`) ?? '', 'admin1').ok).toBe(true)
   })
 
   it('refuses live no-access when nobody is named, and not-supported without an index', async () => {

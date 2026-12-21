@@ -1,5 +1,5 @@
 /**
- * `POST action/<deliveryId>/<code>` — a phone runs one of its push's rule buttons with its
+ * `POST action/<dlv>/<code>` — a phone runs one of its push's rule buttons with its
  * device credential (planning#1285 S3). The push carries `{t:'RULE', c:<code>}` instead of a
  * signed link; the code is the grant id the hub minted for the button, and the delivery index
  * says which codes belong to which delivery and which person. A grant carries no owner of its
@@ -10,7 +10,7 @@
  * `already-used` 409, `expired` 410 (the grant's own window), `refused` 409 with the reason the
  * action gave, `failed` 500. As with the signed link the grant is spent BEFORE it runs.
  */
-import { type DataPlaneHandler, type IScopedLogger } from '@dominevo/types'
+import { type DataPlaneHandler, type IScopedLogger, isDeliveryRef } from '@dominevo/types'
 import {
   NcActionRefusedError,
   type NcActionGrant,
@@ -30,31 +30,37 @@ export function createRuleActionHandler(deps: {
   return async (req, res) => {
     try {
       if (req.method !== 'POST') return answerJson(res, 405, { reason: 'method-not-allowed' })
-      const [deliveryId, code] = segmentsOf(req.url)
-      if (deliveryId === undefined || code === undefined) {
+      const [ref, code] = segmentsOf(req.url)
+      if (ref === undefined || code === undefined || !isDeliveryRef(ref)) {
         return answerJson(res, 404, { reason: 'unknown-action' })
       }
       const caller = callerOfRequest(req)
       if (caller === null) return answerJson(res, 401, { reason: 'no-caller' })
-      const tags = caller.deviceId === undefined ? undefined : { deviceId: caller.deviceId }
-      const refuse = (status: number, reason: string, extra?: Record<string, unknown>): void => {
+      const refuse = (
+        status: number,
+        reason: string,
+        cameraDeviceId?: number,
+      ): void => {
         deps.logger.info('rule action refused', {
-          ...(tags === undefined ? {} : { tags }),
-          meta: { reason, deliveryId, userId: caller.userId, ...extra },
+          ...(cameraDeviceId === undefined ? {} : { tags: { deviceId: cameraDeviceId } }),
+          meta: { reason, ref, userId: caller.userId },
         })
         // A stranger is told what an unknown id is told: the distinct reason stays in the log.
         answerJson(res, reason === 'not-owner' ? 404 : status, {
           reason: reason === 'not-owner' ? 'unknown' : reason,
         })
       }
-      const found = deps.index.lookup(deliveryId, caller.userId)
-      if (!found.ok) return refuse(404, found.reason)
-      if (!(found.record.actionCodes ?? []).includes(code)) return refuse(404, 'unknown-action')
+      const found = deps.index.lookup(ref, caller.userId)
+      if (!found.ok) return refuse(404, found.reason, found.cameraDeviceId)
+      const { deliveryId, cameraDeviceId } = found.record
+      if (!(found.record.actionCodes ?? []).includes(code)) {
+        return refuse(404, 'unknown-action', cameraDeviceId)
+      }
       const claim = deps.registry.claim(code)
       if (!claim.ok) {
         const status =
           claim.reason === 'already-used' ? 409 : claim.reason === 'expired' ? 410 : 404
-        return refuse(status, claim.reason)
+        return refuse(status, claim.reason, cameraDeviceId)
       }
       const grant = claim.grant
       try {

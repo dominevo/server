@@ -62,9 +62,12 @@ const as = (userId: string, device = 7): Record<string, string> => ({
   [CALLER_DEVICE_BINDING_HEADER]: String(device),
 })
 
+/** The reference of the delivery `seeded()` registered last. */
+let REF = ''
+
 function seeded(): NcDeliveryIndex {
   const index = new NcDeliveryIndex(() => clock.now)
-  index.register({
+  REF = index.register({
     deliveryId: 'd1',
     ownerUserId: 'ann',
     cameraDeviceId: 12,
@@ -89,13 +92,15 @@ describe('live view exchange', () => {
   const handler = (index: NcDeliveryIndex, p = ports(), log = logger()) =>
     createLiveExchangeHandler({ index, ports: p, logger: log })
 
-  it('names the live attachment as camera id plus delivery id', () => {
-    expect(livePathOf(12, 'd1')).toBe('live/12/d1')
+  it('names the live attachment by the opaque reference alone', () => {
+    seeded()
+    expect(livePathOf(REF)).toBe(`live/${REF}`)
+    expect(livePathOf(REF)).toMatch(/^live\/dlv_[A-Za-z0-9_-]{22}$/)
   })
 
   it('opens the owner their own view, and answers what the signed exchange did', async () => {
     clock.now = 1_800_000_000_000
-    const out = await call(handler(seeded()), 'POST', '/12/d1', as('ann'))
+    const out = await call(handler(seeded()), 'POST', `/${REF}`, as('ann'))
     expect(out.status).toBe(200)
     expect(out.body).toMatchObject({
       shareToken: 'tok',
@@ -108,7 +113,7 @@ describe('live view exchange', () => {
 
   it('refuses another person not-owner, logged with the camera', async () => {
     const log = logger()
-    const out = await call(handler(seeded(), ports(), log), 'POST', '/12/d1', as('bob'))
+    const out = await call(handler(seeded(), ports(), log), 'POST', `/${REF}`, as('bob'))
     expect(out).toEqual({ status: 404, body: { reason: 'unknown' } })
     expect(log.info).toHaveBeenCalledWith(
       'live view exchange refused',
@@ -116,25 +121,28 @@ describe('live view exchange', () => {
     )
   })
 
-  it('refuses a camera the delivery is not about, an unknown delivery, a missing caller', async () => {
+  it('refuses an old path form, an unknown reference, a missing caller', async () => {
     const h = handler(seeded())
-    expect((await call(h, 'POST', '/13/d1', as('ann'))).body).toEqual({ reason: 'unknown' })
-    expect((await call(h, 'POST', '/12/zz', as('ann'))).body).toEqual({ reason: 'unknown' })
-    expect((await call(h, 'POST', '/12/d1', {})).status).toBe(401)
-    expect((await call(h, 'GET', '/12/d1', as('ann'))).status).toBe(405)
+    expect((await call(h, 'POST', '/12/d1', as('ann'))).body).toEqual({ reason: 'unknown' })
+    expect((await call(h, 'POST', '/d1', as('ann'))).body).toEqual({ reason: 'unknown' })
+    expect((await call(h, 'POST', `/${REF.slice(0, -1)}x`, as('ann'))).body).toEqual({
+      reason: 'unknown',
+    })
+    expect((await call(h, 'POST', `/${REF}`, {})).status).toBe(401)
+    expect((await call(h, 'GET', `/${REF}`, as('ann'))).status).toBe(405)
   })
 
   it('refuses a stale delivery expired, and an unavailable camera by name', async () => {
     clock.now = 1_800_000_000_000
     const index = seeded()
     clock.now += DELIVERY_INDEX_TTL_MS + 1
-    expect(await call(handler(index), 'POST', '/12/d1', as('ann'))).toEqual({
+    expect(await call(handler(index), 'POST', `/${REF}`, as('ann'))).toEqual({
       status: 404,
       body: { reason: 'expired' },
     })
     clock.now = 1_800_000_000_000
     const gone = handler(seeded(), ports({ camera: async () => 'camera-disabled' }))
-    expect(await call(gone, 'POST', '/12/d1', as('ann'))).toEqual({
+    expect(await call(gone, 'POST', `/${REF}`, as('ann'))).toEqual({
       status: 409,
       body: { reason: 'camera-disabled' },
     })
@@ -142,7 +150,7 @@ describe('live view exchange', () => {
       seeded(),
       ports({ mint: async () => ({ status: 'refused', reason: 'no-access' }) }),
     )
-    expect((await call(noAccess, 'POST', '/12/d1', as('ann'))).status).toBe(403)
+    expect((await call(noAccess, 'POST', `/${REF}`, as('ann'))).status).toBe(403)
   })
 })
 
@@ -165,19 +173,20 @@ describe('rule action by code', () => {
     registry.put(grant('foreign'))
     const run = vi.fn(async (_grant: NcActionGrant) => undefined)
     const log = logger()
-    const h = createRuleActionHandler({ index: seeded(), registry, run, logger: log })
+    const index = seeded()
+    const h = createRuleActionHandler({ index, registry, run, logger: log })
     return { h, run, log }
   }
 
   it('runs the owner their own button once, then says already-used', async () => {
     clock.now = 1_800_000_000_000
     const { h, run } = world()
-    expect(await call(h, 'POST', '/d1/grant-a', as('ann'))).toEqual({
+    expect(await call(h, 'POST', `/${REF}/grant-a`, as('ann'))).toEqual({
       status: 200,
       body: { ok: true },
     })
     expect(run).toHaveBeenCalledTimes(1)
-    expect(await call(h, 'POST', '/d1/grant-a', as('ann'))).toEqual({
+    expect(await call(h, 'POST', `/${REF}/grant-a`, as('ann'))).toEqual({
       status: 409,
       body: { reason: 'already-used' },
     })
@@ -185,26 +194,35 @@ describe('rule action by code', () => {
 
   it('runs nothing for another person, or for a code the delivery never carried', async () => {
     const { h, run, log } = world()
-    expect(await call(h, 'POST', '/d1/grant-a', as('bob'))).toEqual({
+    expect(await call(h, 'POST', `/${REF}/grant-a`, as('bob'))).toEqual({
       status: 404,
       body: { reason: 'unknown' },
     })
-    expect((await call(h, 'POST', '/d1/foreign', as('ann'))).body).toEqual({
+    expect((await call(h, 'POST', `/${REF}/foreign`, as('ann'))).body).toEqual({
       reason: 'unknown-action',
     })
     expect(run).not.toHaveBeenCalled()
     expect(log.info).toHaveBeenCalledWith(
       'rule action refused',
-      expect.objectContaining({ tags: { deviceId: 7 } }),
+      expect.objectContaining({ tags: { deviceId: 12 } }),
     )
+  })
+
+  it('refuses the old action path with the internal delivery id, no translation', async () => {
+    const { h, run } = world()
+    expect(await call(h, 'POST', '/d1/grant-a', as('ann'))).toEqual({
+      status: 404,
+      body: { reason: 'unknown-action' },
+    })
+    expect(run).not.toHaveBeenCalled()
   })
 
   it('a grant past its window is 410, an unminted carried code is 404', async () => {
     clock.now = 1_800_000_000_000
     const { h } = world()
     clock.now += 120_000
-    expect((await call(h, 'POST', '/d1/grant-a', as('ann'))).status).toBe(410)
+    expect((await call(h, 'POST', `/${REF}/grant-a`, as('ann'))).status).toBe(410)
     clock.now = 1_800_000_000_000
-    expect((await call(h, 'POST', '/d1/grant-b', as('ann'))).status).toBe(404)
+    expect((await call(h, 'POST', `/${REF}/grant-b`, as('ann'))).status).toBe(404)
   })
 })

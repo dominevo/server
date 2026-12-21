@@ -1,10 +1,11 @@
 /**
- * `GET push/delivery/<deliveryId>` — the sealed full payload of a delivery for the phone's
+ * `GET push/delivery/<dlv>` — the sealed full payload of a delivery for the phone's
  * device credential (planning#1285 S3). The hub's gate answers the typed 401 (`revoked` |
  * `rotated` | `expired` | `scope`) before this runs; this adds `no-caller` 401, `scope` 403 for a
  * caller that is not a device credential, and `unknown` | `expired` 404 (`not-owner` is answered
  * `unknown` and logged as itself).
- * The body is `{ e }`, the same JSON a trimmed push's fetch always returned.
+ * Only the opaque reference shape is served: any other segment (an old spelled id) is refused
+ * `unknown`, never translated. The body is `{ e }`, the same JSON a trimmed push's fetch always returned.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import {
@@ -12,10 +13,11 @@ import {
   CALLER_USER_ID_HEADER,
   type DataPlaneHandler,
   type IScopedLogger,
+  isDeliveryRef,
 } from '@dominevo/types'
 import type { PushDeliveryStore } from './delivery-store.js'
 
-/** The data-plane prefix; the route is `push/delivery/<deliveryId>`. */
+/** The data-plane prefix; the route is `push/delivery/<dlv>`. */
 export const PUSH_DELIVERY_PREFIX = 'push'
 export const PUSH_DELIVERY_SEGMENT = 'delivery'
 
@@ -52,12 +54,12 @@ export function createPushDeliveryHandler(deps: {
   return async (req, res) => {
     try {
       const [path = ''] = (req.url ?? '').split('?')
-      const [first, deliveryId, extra] = path
+      const [first, deliveryRef, extra] = path
         .split('/')
         .filter((part) => part.length > 0)
         .map((part) => decodeURIComponent(part))
       if (req.method !== 'GET') return answer(res, 405, { reason: 'method-not-allowed' })
-      if (first !== PUSH_DELIVERY_SEGMENT || deliveryId === undefined || extra !== undefined) {
+      if (first !== PUSH_DELIVERY_SEGMENT || deliveryRef === undefined || extra !== undefined) {
         return answer(res, 404, { reason: 'unknown' })
       }
       const rawUser = header(req, CALLER_USER_ID_HEADER)
@@ -68,24 +70,27 @@ export function createPushDeliveryHandler(deps: {
       const deviceId = Number(rawBinding)
       if (rawBinding === null || !Number.isInteger(deviceId)) {
         deps.logger.info('push delivery refused: not a device credential', {
-          meta: { reason: 'scope', deliveryId, userId },
+          meta: { reason: 'scope', ref: deliveryRef, userId },
         })
         return answer(res, 403, { reason: 'scope' })
       }
-      const taken = deps.store.take({
-        deliveryId: deps.store.idOfSegment(deliveryId, deviceId),
-        deviceId,
-        userId,
-      })
+      if (!isDeliveryRef(deliveryRef)) {
+        deps.logger.info('push delivery refused', {
+          tags: { deviceId },
+          meta: { reason: 'not-a-reference', userId },
+        })
+        return answer(res, 404, { reason: 'unknown' })
+      }
+      const taken = deps.store.take({ deliveryRef, deviceId, userId })
       if (taken.kind === 'miss') {
         deps.logger.info('push delivery refused', {
           tags: { deviceId },
-          meta: { reason: taken.reason, deliveryId, userId },
+          meta: { reason: taken.reason, ref: deliveryRef, userId },
         })
         // A stranger is told what an unknown id is told; the distinct reason stays in the log.
         return answer(res, 404, { reason: taken.reason === 'not-owner' ? 'unknown' : taken.reason })
       }
-      deps.logger.info('push delivery fetched', { tags: { deviceId }, meta: { deliveryId } })
+      deps.logger.info('push delivery fetched', { tags: { deviceId }, meta: { ref: deliveryRef } })
       answer(res, 200, { e: taken.sealed })
     } catch (err: unknown) {
       deps.logger.warn('push delivery route failed', {
