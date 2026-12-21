@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Matter locks and other declared folds now merge into their device even when the lock had a customization
+
 ## [0.1.194] - 2026-12-21
 
 ### Fixed

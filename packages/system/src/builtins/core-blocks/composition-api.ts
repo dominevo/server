@@ -642,8 +642,140 @@ function customizationOf(
  * pass — a stored cycle nothing downstream catches.
  */
 export function buildCompositionApi(deps: CompositionApiDeps): CompositionApi {
+  return buildCompositionWrites(deps).api
+}
+
+/** What a save does with a change of the device a customization is pinned to. */
+type RetargetPolicy = 'refuse' | 'allow'
+
+type UpdateCompositionInput = Parameters<CompositionApi['updateComposition']>[0]
+type UpdateCompositionResult = ReturnType<CompositionApi['updateComposition']>
+
+/** A system re-point of a stored composition onto another device: not a cap method. */
+export interface CompositionRepoint {
+  /**
+   * Re-point a stored composition (and, for a customization, the device it is
+   * pinned to) — the write behind a device fold or re-point. An operator save
+   * never reaches it: `updateComposition` keeps refusing a retarget. A
+   * customization moved onto a device that already has one is refused.
+   */
+  readonly repointComposition: (input: RepointCompositionInput) => Promise<CoreBlock>
+}
+
+export interface RepointCompositionInput {
+  readonly blockId: string
+  readonly expectedUpdatedAt: number
+  readonly composition: Composition
+}
+
+export interface CompositionWrites {
+  readonly api: CompositionApi
+  readonly repoint: CompositionRepoint
+}
+
+const REPOINT_CALLER: CompositionWriter = { userId: 'device-repoint', isAdmin: true }
+
+/**
+ * A re-pointed customization is named after its (new) device: the stored name
+ * is derived from the target, so it follows it. A name the operator never had
+ * (it is derived, rule 1) is the only kind there is.
+ */
+function followTarget(
+  previous: CoreBlock | null,
+  patch: CompositionBlockPatch,
+): CompositionBlockPatch {
+  const next = patch.composition === undefined ? null : existingTarget(patch.composition)
+  const current = previous === null ? null : coreBlockComposition(previous)
+  const was = current === null ? null : existingTarget(current)
+  if (next === null || was === null) return patch
+  return { ...patch, name: customizationBlockName(next) }
+}
+
+/** Two customizations of one device are a state nothing reads back (rule 4): refuse the second. */
+function refuseSecondCustomization(
+  deps: CompositionApiDeps,
+  blockId: string,
+  patch: CompositionBlockPatch,
+): void {
+  const target = patch.composition === undefined ? null : existingTarget(patch.composition)
+  if (target === null) return
+  const key = compositionSourceKey(target)
+  const other = deps.store.list().find((candidate) => {
+    if (candidate.id === blockId) return false
+    const composition = coreBlockComposition(candidate)
+    const pinned = composition === null ? null : existingTarget(composition)
+    return pinned !== null && compositionSourceKey(pinned) === key
+  })
+  if (other === undefined) return
+  throw new Error(
+    `core-blocks: "${blockId}" was not re-pointed — ${target.addonId}/${target.stableId} already has the customization "${other.id}"`,
+  )
+}
+
+export function buildCompositionWrites(deps: CompositionApiDeps): CompositionWrites {
   const serialized = writeQueue()
-  return {
+  const updateOnce = (
+    { blockId, expectedUpdatedAt, block, caller }: UpdateCompositionInput,
+    retarget: RetargetPolicy,
+  ): UpdateCompositionResult =>
+    serialized(async () => {
+      refuseIfChanged(deps, blockId, expectedUpdatedAt)
+      refuseLinkContributionRemoval(deps, blockId, block.composition, caller)
+      if (retarget === 'refuse') await refuseRetarget(deps, blockId, block)
+      const previous = deps.store.get(blockId)
+      if (retarget === 'allow') refuseSecondCustomization(deps, blockId, block)
+      const withdrawal =
+        block.composition !== undefined &&
+        isStampWithdrawal(
+          previous === null ? null : coreBlockComposition(previous),
+          block.composition,
+          caller,
+        )
+      if (block.composition !== undefined && !withdrawal) {
+        const judged = await validateAgainstStore(deps, block.composition, blockId)
+        if (!judged.validation.ok && problemsBlockSave(judged.validation.problems)) {
+          refuse(
+            deps,
+            { name: block.name ?? blockId, blockId },
+            judged.validation,
+            judged.memberDeviceIds,
+          )
+        }
+      }
+      const stored = await deps.store.updateComposition(
+        blockId,
+        retarget === 'allow' ? followTarget(previous, block) : block,
+      )
+      await followComposedRename(deps, previous, block.name)
+      const [updated = stored] = await withDeviceNames(deps, [stored])
+      deps.logger.info('composition updated', {
+        meta: { blockId, by: caller?.userId ?? 'system' },
+      })
+      noteWritten(deps, coreBlockComposition(updated), caller)
+      if (block.composition !== undefined) {
+        const unreleased = (await deps.convergeForClaims()).filter(
+          (claim) => claim.owner === blockId,
+        )
+        if (unreleased.length > 0) {
+          for (const claim of unreleased) {
+            deps.logger.error('composition saved but a replaced claim was not released', {
+              tags: { deviceId: claim.deviceId },
+              meta: { blockId, cap: claim.capName, error: claim.error },
+            })
+          }
+          const detail = unreleased
+            .map((claim) => `${claim.capName} on device ${claim.deviceId}: ${claim.error}`)
+            .join('; ')
+          throw new Error(
+            `core-blocks: "${blockId}" was saved but a replaced claim was not released — ${detail}`,
+          )
+        }
+      } else {
+        deps.convergeSoon()
+      }
+      return { block: updated }
+    })
+  const api: CompositionApi = {
     proposeRunningThreshold: (input) => proposeForDevice(deps.runningProposal, input),
 
     createComposition: ({ block, caller }) =>
@@ -662,60 +794,7 @@ export function buildCompositionApi(deps: CompositionApiDeps): CompositionApi {
         return { block: created }
       }),
 
-    updateComposition: ({ blockId, expectedUpdatedAt, block, caller }) =>
-      serialized(async () => {
-        refuseIfChanged(deps, blockId, expectedUpdatedAt)
-        refuseLinkContributionRemoval(deps, blockId, block.composition, caller)
-        await refuseRetarget(deps, blockId, block)
-        const previous = deps.store.get(blockId)
-        const withdrawal =
-          block.composition !== undefined &&
-          isStampWithdrawal(
-            previous === null ? null : coreBlockComposition(previous),
-            block.composition,
-            caller,
-          )
-        if (block.composition !== undefined && !withdrawal) {
-          const judged = await validateAgainstStore(deps, block.composition, blockId)
-          if (!judged.validation.ok && problemsBlockSave(judged.validation.problems)) {
-            refuse(
-              deps,
-              { name: block.name ?? blockId, blockId },
-              judged.validation,
-              judged.memberDeviceIds,
-            )
-          }
-        }
-        const stored = await deps.store.updateComposition(blockId, block)
-        await followComposedRename(deps, previous, block.name)
-        const [updated = stored] = await withDeviceNames(deps, [stored])
-        deps.logger.info('composition updated', {
-          meta: { blockId, by: caller?.userId ?? 'system' },
-        })
-        noteWritten(deps, coreBlockComposition(updated), caller)
-        if (block.composition !== undefined) {
-          const unreleased = (await deps.convergeForClaims()).filter(
-            (claim) => claim.owner === blockId,
-          )
-          if (unreleased.length > 0) {
-            for (const claim of unreleased) {
-              deps.logger.error('composition saved but a replaced claim was not released', {
-                tags: { deviceId: claim.deviceId },
-                meta: { blockId, cap: claim.capName, error: claim.error },
-              })
-            }
-            const detail = unreleased
-              .map((claim) => `${claim.capName} on device ${claim.deviceId}: ${claim.error}`)
-              .join('; ')
-            throw new Error(
-              `core-blocks: "${blockId}" was saved but a replaced claim was not released — ${detail}`,
-            )
-          }
-        } else {
-          deps.convergeSoon()
-        }
-        return { block: updated }
-      }),
+    updateComposition: (input) => updateOnce(input, 'refuse'),
 
     getComposition: async ({ blockId }) => {
       if (!deps.store.isLoaded()) return { state: 'not-loaded', reason: NOT_LOADED_REASON }
@@ -758,5 +837,17 @@ export function buildCompositionApi(deps: CompositionApiDeps): CompositionApi {
     listComposableCaps: async ({ deviceType }) => ({
       caps: [...describeComposableCaps(deps.capabilityDefinitions, deviceType)],
     }),
+  }
+  return {
+    api,
+    repoint: {
+      repointComposition: async ({ blockId, expectedUpdatedAt, composition }) =>
+        (
+          await updateOnce(
+            { blockId, expectedUpdatedAt, block: { composition }, caller: REPOINT_CALLER },
+            'allow',
+          )
+        ).block,
+    },
   }
 }

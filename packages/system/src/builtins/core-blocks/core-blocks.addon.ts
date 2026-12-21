@@ -89,8 +89,9 @@ import type { ClimateWindowService } from './climate-window-service.js'
 import { buildClimateWindowService } from './climate-window-wiring.js'
 import { type BlockTranspiler, compileBlock } from './compile-block.js'
 import {
-  buildCompositionApi,
+  buildCompositionWrites,
   type CompositionApi,
+  type CompositionWrites,
   linkContributionDeleteRefusal,
   linkReconcilerCaller,
 } from './composition-api.js'
@@ -198,7 +199,7 @@ export class CoreBlocksAddon extends BaseAddon {
     timer: NodeJS.Timeout | null
   } | null = null
   /** ONE composition API per process: its write queue is what keeps two saves from judging each other stale. */
-  private compositionApi: CompositionApi | null = null
+  private compositionWrites: CompositionWrites | null = null
   /** The identity-link contributions (D1063); armed at boot. */
   private linkContributions: LinkContributionReconciler | null = null
   private disposed = false
@@ -1427,8 +1428,12 @@ export class CoreBlocksAddon extends BaseAddon {
   }
 
   private sharedCompositionApi(): CompositionApi {
-    this.compositionApi ??= this.buildCompositionApi()
-    return this.compositionApi
+    return this.sharedCompositionWrites().api
+  }
+
+  private sharedCompositionWrites(): CompositionWrites {
+    this.compositionWrites ??= this.buildCompositionWrites()
+    return this.compositionWrites
   }
 
   /** The device id of a composition target ref; null when no row carries it. */
@@ -1541,11 +1546,10 @@ export class CoreBlocksAddon extends BaseAddon {
         return found === null ? null : { addonId: found.addonId, stableId: found.stableId }
       },
       rewriteComposition: async (block, composition) => {
-        await this.sharedCompositionApi().updateComposition({
+        await this.sharedCompositionWrites().repoint.repointComposition({
           blockId: block.id,
           expectedUpdatedAt: block.updatedAt,
-          block: { composition },
-          caller: { userId: 'device-repoint', isAdmin: true },
+          composition,
         })
       },
       actions: this.requireActions().store,
@@ -1661,14 +1665,14 @@ export class CoreBlocksAddon extends BaseAddon {
    * read per found device — and a read that fails refuses the save rather than
    * skipping it.
    */
-  private buildCompositionApi(): CompositionApi {
+  private buildCompositionWrites(): CompositionWrites {
     const requireApi = (): AddonApi => {
       const api = this.ctx.api
       if (!api)
         throw new Error('core-blocks: no ctx.api on this node — compositions cannot be read')
       return api
     }
-    return buildCompositionApi({
+    return buildCompositionWrites({
       store: this.requireStore(),
       describe: (sources, targets, unionReads) =>
         describeCompositionSources(

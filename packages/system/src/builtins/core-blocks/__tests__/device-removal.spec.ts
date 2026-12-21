@@ -1,6 +1,7 @@
 import {
   builtinAutomationTemplate,
   COMPOSED_DEVICE_STABLE_ID_PREFIX,
+  type Composition,
   type CoreBlock,
   createRecordsAccess,
   generateAutomationBlock,
@@ -96,6 +97,8 @@ interface RemovalWorld {
   readonly removed: string[]
   readonly retired: string[]
   readonly saved: Map<string, string>
+  /** Every stored composition the hook asked to rewrite, by block id. */
+  readonly rewritten: Map<string, Composition>
   readonly composed: ComposedDeviceStore
   readonly log: RecordingLogger
   readonly blocks: CoreBlock[]
@@ -112,6 +115,7 @@ function world(
   const removed: string[] = []
   const retired: string[] = []
   const saved = new Map<string, string>()
+  const rewritten = new Map<string, Composition>()
   const composed = memoryComposedDevices(mapping)
   const log = recordingLogger()
   let failing = false
@@ -137,7 +141,9 @@ function world(
       if (current !== undefined) blocks[at] = { ...current, code }
     },
     refOfDevice: async (id) => ({ addonId: 'x', stableId: `d${id}` }),
-    rewriteComposition: async () => {},
+    rewriteComposition: async (found, composition) => {
+      rewritten.set(found.id, composition)
+    },
     actions: { repointStepDevices: async () => [], repointLinks: async () => null },
     logger: log.logger,
   })
@@ -146,6 +152,7 @@ function world(
     removed,
     retired,
     saved,
+    rewritten,
     composed,
     log,
     blocks,
@@ -416,6 +423,48 @@ describe('core-blocks device-removal-hook', () => {
 
       const source = paramsOf(w, 'det')?.sources[0]
       expect(source?.kind === 'detection' ? source.deviceIds : null).toEqual([40])
+    })
+
+    function customization(id: string, device: number): CoreBlock {
+      return {
+        ...block(id, `customize:x/d${device}`, ''),
+        source: {
+          kind: 'composition',
+          composition: {
+            target: { kind: 'existing', device: { addonId: 'x', stableId: `d${device}` } },
+            features: [],
+          },
+        },
+      }
+    }
+
+    it('re-points the customization of the folded device onto the new one', async () => {
+      const w = world([customization('cust-32', 32)])
+
+      const result = await repoint(w, false)
+
+      expect(w.rewritten.get('cust-32')?.target).toEqual({
+        kind: 'existing',
+        device: { addonId: 'x', stableId: 'd40' },
+      })
+      expect(result?.references.map((r) => [r.refId, r.outcome])).toEqual([
+        ['cust-32', 'repointed'],
+      ])
+    })
+
+    it('a device that already has a customization keeps both: cannot-repoint, nothing rewritten', async () => {
+      const w = world([customization('cust-32', 32), customization('cust-40', 40)])
+
+      const result = await repoint(w, false)
+
+      expect(w.rewritten.size).toBe(0)
+      expect(result?.references).toEqual([
+        expect.objectContaining({
+          refId: 'cust-32',
+          outcome: 'cannot-repoint',
+          detail: expect.stringContaining('"cust-40"'),
+        }),
+      ])
     })
 
     it('a dry run writes nothing and says what would move', async () => {

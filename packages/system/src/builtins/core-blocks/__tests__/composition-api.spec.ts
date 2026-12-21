@@ -12,16 +12,19 @@ import {
   DEFAULT_HISTORY_RETENTION,
   composedDeviceRef,
   composedDeviceStableId,
+  coreBlockComposition,
   DeviceType,
   ROOM_EXAMPLE_MOTION_SOURCES,
   ROOM_EXAMPLE_TEMPERATURE_SOURCES,
   ROOM_OCCUPANCY_WINDOW_MS,
   roomCompositionExample,
 } from '@dominevo/types'
+import { customizationBlockName } from '@dominevo/types/node'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { recordingLogger } from '../../composer/__tests__/fixtures.js'
 import {
   buildCompositionApi,
+  buildCompositionWrites,
   type CompositionApiDeps,
   CompositionChangedError,
   IDENTITY_LINKS_USER_ID,
@@ -976,6 +979,50 @@ describe('customizing an existing device (D663, D944)', () => {
     ).rejects.toThrow('a customization has no name of its own')
     expect(stored[0]?.updatedAt).toBe(a.updatedAt)
     expect(writes).toEqual([])
+  })
+
+  it('the system re-point moves a customization onto another device, renames it after the new device, and an operator save still cannot', async () => {
+    const writes = buildCompositionWrites(deps())
+    const { block: a } = await writes.api.createComposition(customize())
+    const moved = await writes.repoint.repointComposition({
+      blockId: a.id,
+      expectedUpdatedAt: a.updatedAt,
+      composition: addBattery('on ? 100 : 0', OTHER),
+    })
+    expect(coreBlockComposition(moved)?.target).toEqual({ kind: 'existing', device: OTHER })
+    expect(moved.id).toBe(a.id)
+    expect(moved.name).toBe(customizationBlockName(OTHER))
+    expect(stored.map((b) => b.id)).toEqual([a.id])
+    const view = await writes.api.getCustomization(OTHER)
+    expect(view.state === 'loaded' ? view.view?.block.id : null).toBe(a.id)
+    await expect(
+      writes.api.updateComposition({
+        blockId: a.id,
+        expectedUpdatedAt: moved.updatedAt,
+        block: { composition: addBattery('on ? 100 : 0', FEEDER) },
+        caller: CALLER,
+      }),
+    ).rejects.toThrow("a customization's device cannot be changed")
+  })
+
+  it('the system re-point refuses to give a device a second customization, and writes nothing', async () => {
+    const writes = buildCompositionWrites(deps())
+    const { block: a } = await writes.api.createComposition(customize())
+    const { block: b } = await writes.api.createComposition(
+      customize(addBattery('on ? 1 : 0', OTHER)),
+    )
+    await expect(
+      writes.repoint.repointComposition({
+        blockId: a.id,
+        expectedUpdatedAt: a.updatedAt,
+        composition: addBattery('on ? 100 : 0', OTHER),
+      }),
+    ).rejects.toThrow(`already has the customization "${b.id}"`)
+    expect(stored.find((x) => x.id === a.id)?.updatedAt).toBe(a.updatedAt)
+    expect(coreBlockComposition(stored.find((x) => x.id === a.id) ?? a)?.target).toEqual({
+      kind: 'existing',
+      device: FEEDER,
+    })
   })
 
   it('a target whose bindings cannot be read refuses the save as target-unreadable, and nothing is stored', async () => {

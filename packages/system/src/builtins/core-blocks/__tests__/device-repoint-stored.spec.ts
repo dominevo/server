@@ -214,7 +214,7 @@ describe('core-blocks re-points compositions and actions', () => {
   it('rewrites a composition naming the device and reports the actions', async () => {
     const w = hookWorld([
       block('c1', linked(HOST_REF, METER_REF)),
-      block('c2', linked(TO_REF, METER_REF)),
+      block('c2', linked(METER_REF, TO_REF)),
     ])
     const result = await w.run(false)
     expect(w.writes).toEqual([{ blockId: 'c1', composition: linked(TO_REF, METER_REF) }])

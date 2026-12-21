@@ -26,6 +26,7 @@ import {
   type CompositionSourceRef,
   type CoreBlock,
   capUnitResolver,
+  compositionSourceKey,
   coreBlockComposition,
   type DeviceDataEntry,
   type DeviceReference,
@@ -282,6 +283,33 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
 
+/**
+ * The customization already pinned to the device `rewritten` would pin
+ * `block` to — null when it keeps its target or the new one is free.
+ */
+function secondCustomizationOf(
+  blocks: readonly CoreBlock[],
+  block: CoreBlock,
+  rewritten: Composition,
+): CoreBlock | null {
+  const before = coreBlockComposition(block)
+  if (before === null || before.target.kind !== 'existing' || rewritten.target.kind !== 'existing')
+    return null
+  const key = compositionSourceKey(rewritten.target.device)
+  if (key === compositionSourceKey(before.target.device)) return null
+  return (
+    blocks.find((candidate) => {
+      if (candidate.id === block.id) return false
+      const composition = coreBlockComposition(candidate)
+      return (
+        composition !== null &&
+        composition.target.kind === 'existing' &&
+        compositionSourceKey(composition.target.device) === key
+      )
+    }) ?? null
+  )
+}
+
 /** The compositions (and the Customize links stored inside them) naming `from`. */
 async function repointCompositions(
   deps: CoreBlocksRemovalDeps,
@@ -316,6 +344,16 @@ async function repointCompositions(
       deps.logger.warn('core-blocks: a composition was not re-pointed', {
         tags: { deviceId: from },
         meta: { blockId: block.id, to, reason: fate.kind },
+      })
+      out.push({ ...base, outcome: 'cannot-repoint', detail })
+      continue
+    }
+    const taken = secondCustomizationOf(deps.blocks(), block, fate.composition)
+    if (taken !== null) {
+      const detail = `device ${to} already has the customization "${taken.id}"; "${block.id}" customizes device ${from} and was not moved — delete one of them`
+      deps.logger.warn('core-blocks: a customization was not re-pointed, the target has one', {
+        tags: { deviceId: from },
+        meta: { blockId: block.id, otherBlockId: taken.id, to },
       })
       out.push({ ...base, outcome: 'cannot-repoint', detail })
       continue
