@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A battery camera whose wake or handshake hangs on a dropped wifi link is given up after one minute, so the next view starts a fresh attempt instead of waiting behind the stuck one.
+
 ## [0.1.10] - 2026-12-16
 
 ### Removed

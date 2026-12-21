@@ -470,6 +470,14 @@ import { TalkPcmTranscoder } from './talk-pcm-transcoder.js'
 
 /** A joiner of a materialize run older than this is logged (a stuck run reads as silence otherwise). */
 const MATERIALIZE_JOIN_LOG_AFTER_MS = 20_000
+/**
+ * How long ONE materialize run may take before it is given up (planning#1434). A battery wake
+ * (`wakeIfSleeping` allows 15 s, two wake attempts plus the 2.5 s settle) plus the Baichuan login
+ * and the first keyframe fit well inside it; 60 s is above every legitimate run, and past it the
+ * camera is on a dead wifi link, not slow. Without the bound one hung handshake joined every later
+ * dial for hours (a ~10 h run was observed) and the camera could not recover when wifi returned.
+ */
+export const MATERIALIZE_RUN_TIMEOUT_MS = 60_000
 
 /**
  * Baichuan's native PTZ speed scale is 1..63; `runPtz` maps the cap's
@@ -8620,13 +8628,39 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
       }
       return inFlight
     }
-    this.materializeStartedAt.set(camStreamId, Date.now())
-    const run = this.runMaterializeStreamSocket(camStreamId).finally(() => {
-      this.materializeStartedAt.delete(camStreamId)
-      if (this.materializeInFlight.get(camStreamId) === run) {
+    const startedAt = Date.now()
+    this.materializeStartedAt.set(camStreamId, startedAt)
+    // The run is bound. The lib offers no abort for a half-open handshake, so a run that
+    // outlives the bound is SUPERSEDED, not cancelled: its entry is released so the next dial
+    // starts a fresh run, and `isCurrent` keeps its late completion from publishing a stale URL
+    // over the newer run. A server it creates late is registered in `active` and reused.
+    const isCurrent = (): boolean => this.materializeInFlight.get(camStreamId) === run
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const bound = new Promise<void>((resolve) => {
+      timer = setTimeout(() => {
+        if (!isCurrent()) return
+        this.materializeInFlight.delete(camStreamId)
+        this.materializeStartedAt.delete(camStreamId)
+        this.ctx.logger.warn(
+          'materializeStreamSocket: run gave up, the next dial starts a new one',
+          {
+            tags: { deviceId: this.id, camStreamId },
+            meta: { reason: 'run-timeout', elapsedMs: Date.now() - startedAt },
+          },
+        )
+        resolve()
+      }, MATERIALIZE_RUN_TIMEOUT_MS)
+    })
+    const work = this.runMaterializeStreamSocket(camStreamId, isCurrent)
+    const run: Promise<void> = Promise.race([work, bound]).finally(() => {
+      clearTimeout(timer)
+      if (isCurrent()) {
+        this.materializeStartedAt.delete(camStreamId)
         this.materializeInFlight.delete(camStreamId)
       }
     })
+    // A superseded run that fails late has nobody awaiting it.
+    work.catch(() => undefined)
     this.materializeInFlight.set(camStreamId, run)
     return run
   }
@@ -8636,7 +8670,10 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
   /** When each in-flight run started, to say how long a joiner waited on it. */
   private readonly materializeStartedAt = new Map<string, number>()
 
-  private async runMaterializeStreamSocket(camStreamId: string): Promise<void> {
+  private async runMaterializeStreamSocket(
+    camStreamId: string,
+    isCurrent: () => boolean,
+  ): Promise<void> {
     const parts = parseCamStreamId(camStreamId, this.getChannel())
     if (!parts || parts.kind !== 'native') {
       // Non-native streams (rtsp/rtmp) carry their own URL upfront;
@@ -8669,6 +8706,12 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     // downstream consumers get the most accurate decoder config. Both
     // the synthetic and the lib's SDP describe the same stream; only
     // the parameter sets differ.
+    if (!isCurrent()) {
+      this.ctx.logger.warn('materializeStreamSocket: superseded run settled late, not publishing', {
+        tags: { deviceId: this.id, camStreamId },
+      })
+      return
+    }
     const codec = server.videoType === 'H265' ? 'h265' : 'h264'
     // Preserve resolution + fps + label from the built catalog descriptor. The
     // broker OVERWRITES a stream's fields on every re-publish, so omitting them

@@ -345,7 +345,7 @@ this is the procedure, and after it the list of ways it was got wrong.
    closed", `lastContactAt` refreshed on every sign of life (the broker refuses
    to wake a camera silent for hours — `deriveBatteryPresence`), and
    `wakeUp` = open the session inside the caller's bound, single
-   in-flight (a second play joins, it does not cold-start the camera twice).
+   in-flight (a second play joins, it does not cold-start the camera twice). The join is bounded: a run that has not settled after one minute is given up (logged once with its elapsed time), the next dial starts a fresh run, and the abandoned one can no longer publish — a camera on a dropped wifi link must not stay dark behind one hung handshake.
 2. **The stream is ALWAYS listed.** `stream-catalog.getCatalog` returns the
    stream in both states, as `pull-rfc4571`: while CLOSED the url is the
    broker's sentinel `lazy:rfc4571:<camStreamId>` and `metadata.sdp` a

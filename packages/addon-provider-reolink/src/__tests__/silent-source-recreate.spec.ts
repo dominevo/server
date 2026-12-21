@@ -4,7 +4,7 @@
  * that has been in flight for a while logs it, instead of waiting in silence.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ReolinkCamera } from '../reolink-camera.js'
+import { MATERIALIZE_RUN_TIMEOUT_MS, ReolinkCamera } from '../reolink-camera.js'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -60,5 +60,80 @@ describe('materializeStreamSocket joining an old run', () => {
       expect.stringContaining('joining a run still in flight'),
       expect.objectContaining({ tags: { deviceId: 3628, camStreamId: 'native:main' } }),
     )
+  })
+})
+
+describe('materializeStreamSocket run bound (planning#1434)', () => {
+  /** A camera whose `ensureRfc4571Server` calls are scripted, one deferred promise per call. */
+  function scripted() {
+    const { camera, warn } = makeCamera()
+    const calls: Array<(server: unknown) => void> = []
+    const publishOne = vi.fn(async () => undefined)
+    Object.defineProperties(camera, {
+      getChannel: { value: () => 0 },
+      lensAddress: { value: () => undefined },
+      cachedStreamDescriptors: { value: [] },
+      publishOne: { value: publishOne },
+      ensureRfc4571Server: {
+        value: () => new Promise((resolve) => calls.push(resolve)),
+      },
+    })
+    const server = (port: number) => ({
+      host: '127.0.0.1',
+      port,
+      username: 'u',
+      password: 'p',
+      sdp: 'sdp',
+      videoType: 'H264',
+    })
+    return { camera, warn, calls, publishOne, server }
+  }
+
+  it('a run that never settles is released after the bound, and the next dial starts a new run', async () => {
+    vi.useFakeTimers()
+    const { camera, warn, calls } = scripted()
+    const first = camera.materializeStreamSocket('native:main')
+    camera.materializeStreamSocket('native:main')
+    expect(calls).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(MATERIALIZE_RUN_TIMEOUT_MS + 1)
+    await first
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('run gave up'),
+      expect.objectContaining({
+        tags: { deviceId: 3628, camStreamId: 'native:main' },
+        meta: expect.objectContaining({ reason: 'run-timeout' }),
+      }),
+    )
+    void camera.materializeStreamSocket('native:main')
+    expect(calls).toHaveLength(2)
+  })
+
+  it('a superseded run that settles late does not publish', async () => {
+    vi.useFakeTimers()
+    const { camera, calls, publishOne, server } = scripted()
+    const first = camera.materializeStreamSocket('native:main')
+    await vi.advanceTimersByTimeAsync(MATERIALIZE_RUN_TIMEOUT_MS + 1)
+    await first
+    const second = camera.materializeStreamSocket('native:main')
+    calls[0]?.(server(1111)) // the hung attempt finally completes
+    await vi.advanceTimersByTimeAsync(0)
+    expect(publishOne).not.toHaveBeenCalled()
+    calls[1]?.(server(2222))
+    await second
+    expect(publishOne).toHaveBeenCalledTimes(1)
+    expect(publishOne).toHaveBeenCalledWith(
+      expect.objectContaining({ url: expect.stringContaining(':2222') }),
+    )
+  })
+
+  it('a run inside the bound is not given up', async () => {
+    vi.useFakeTimers()
+    const { camera, warn, calls, publishOne, server } = scripted()
+    const run = camera.materializeStreamSocket('native:main')
+    await vi.advanceTimersByTimeAsync(MATERIALIZE_RUN_TIMEOUT_MS - 1_000)
+    calls[0]?.(server(3333))
+    await run
+    expect(publishOne).toHaveBeenCalledTimes(1)
+    expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('gave up'), expect.anything())
   })
 })
