@@ -7,13 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A notification's live view and linked devices are now read with the phone's own credential (GET live/<ref>, GET controls/<ref>); the live view token is stateless and the linked-devices pass is gone.
+
 ## [0.1.196] - 2026-12-21
 
 ### Changed
 
 - Matter locks with a door-sensor customization now fold into their device
 - The Calendar app appears in the viewer's app drawer
-- A notification's live view and linked devices are now read with the phone's own credential (GET live/<ref>, GET controls/<ref>); the live view token is stateless and the linked-devices pass is gone.
 
 ## [0.1.195] - 2026-12-21
 
