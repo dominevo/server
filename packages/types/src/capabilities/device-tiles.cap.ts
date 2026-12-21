@@ -116,9 +116,9 @@ export const DEVICE_DESIGNS_BATCH_MAX = 32
  *
  * A design is STATE-FREE. The state a drawing needs comes from the reads the client already has:
  * `deviceTiles.getTiles` (`tile.stateText`, `tile.value`, `tile.icon`, `tile.primary`,
- * `tile.secondary.<type>.*`), `deviceTiles.readValues` (a reading by its source key) and
- * `deviceTiles.getDetail` (`detail.<controlId>.*`). A control names where its current value comes
- * from (`valueBind` / `selectedBind`); the primary button binds `tile.primary` because its action
+ * `tile.secondary.<type>.*`), `deviceTiles.readValues` (a reading by its source key). A widget refresh uses those two only,
+ * so no design binds `detail.*`. A control names where its current value comes from (`valueBind` /
+ * `selectedBind`); one with no such read carries none and is drawn as a placeholder; the primary button binds `tile.primary` because its action
  * flips with the state.
  */
 export const DeviceDesignEntrySchema = z.discriminatedUnion('unchanged', [

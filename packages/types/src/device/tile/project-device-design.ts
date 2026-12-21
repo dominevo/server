@@ -19,8 +19,10 @@
  *     button. A cover keeps its three fixed buttons (`commands.primary.cover.*`), which never flip.
  *   - `tile.secondary.<type>.value` / `.current`: the current value of a tile slider / chips
  *     (`getTiles`), named by the control's `valueBind` / `selectedBind`.
- *   - `detail.<controlId>.value` / `.on` / `.current`: the same for a control of a detail row
- *     (`deviceTiles.getDetail`).
+ *   - A control of a detail row (toggle, slider, picker) carries NO value bind: the widget extension
+ *     refreshes with `getTiles` and `readValues` only, and a detail control has no `readValues`
+ *     path today. It is emitted without `valueBind` / `selectedBind` and the renderer draws a
+ *     placeholder. There is no `detail.*` bind in any design.
  *   - `<readingId>`: a `device` source over a wired `(cap, path)` (`deviceTiles.readValues`).
  *   - `commands.<id>` / `controls.<id>`: the maps the same answer carries (state-free as well).
  *
@@ -366,7 +368,6 @@ class Builder {
             {
               id: control.id,
               label: control.label.text,
-              selectedBind: `detail.${control.id}.on`,
               command: command({ kind: 'none' }),
             },
           ],
@@ -375,7 +376,6 @@ class Builder {
         return level === 'l'
           ? controls({
               kind: 'slider',
-              valueBind: `detail.${control.id}.value`,
               min: control.min,
               max: control.max,
               step: control.step,
@@ -393,7 +393,6 @@ class Builder {
             label: option.label.text,
             command: command({ kind: 'text', value: option.value }),
           })),
-          selectedBind: `detail.${control.id}.current`,
         })
       case 'number':
       case 'text':

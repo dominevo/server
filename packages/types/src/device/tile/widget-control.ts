@@ -53,8 +53,9 @@ export const WidgetControlButtonSchema = z.object({
   /** The viewer draws the chip selected (a chips strip names its selection with `selected` too). */
   selected: z.boolean().optional(),
   /**
-   * Where the current selection is read from (a device design carries no state): a path such as
-   * `detail.<controlId>.on` (`deviceTiles.getDetail`). The button is drawn selected when it is true.
+   * Where the current selection is read from (a device design carries no state): a `tile.*` field
+   * or a `readValues` source key. Absent when the selection has no such read: the renderer draws
+   * the button unselected.
    */
   selectedBind: z.string().min(1).max(128).optional(),
 })
@@ -66,11 +67,12 @@ export const WidgetControlSchema = z.discriminatedUnion('kind', [
    * action with no operand: the viewer stamps the chosen number. A widget cannot slide, so it turns
    * the slider into step buttons of `step`. It carries no current value (a device design is
    * state-free): `valueBind` names where it is read, `tile.secondary.<type>.value`
-   * (`deviceTiles.getTiles`) or `detail.<controlId>.value` (`deviceTiles.getDetail`).
+   * (`deviceTiles.getTiles`) or a `readValues` source key. Absent when the value has no such read:
+   * the renderer draws a placeholder.
    */
   z.object({
     kind: z.literal('slider'),
-    valueBind: z.string().min(1).max(128),
+    valueBind: z.string().min(1).max(128).optional(),
     min: z.number(),
     max: z.number(),
     step: z.number().positive(),
@@ -88,7 +90,7 @@ export const WidgetControlSchema = z.discriminatedUnion('kind', [
     kind: z.literal('chips'),
     chips: z.array(WidgetControlButtonSchema),
     selected: z.string().optional(),
-    /** Where the selected chip id is read from: `tile.secondary.modes.current` or `detail.<controlId>.current`. */
+    /** Where the selected chip id is read from: `tile.secondary.modes.current`, or absent (placeholder). */
     selectedBind: z.string().min(1).max(128).optional(),
   }),
 ])

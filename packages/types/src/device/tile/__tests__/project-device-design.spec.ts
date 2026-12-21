@@ -452,13 +452,19 @@ describe('the design is state-free', () => {
       selectedBind: 'tile.secondary.modes.current',
     })
     expect(alarm.controls['extra.modes']).not.toHaveProperty('selected')
+    // A detail-row control has no readValues path today: no bind at all, a placeholder.
     const control = inState('control', 'number', 1)
-    expect(control.controls['row.sw']).toMatchObject({
-      kind: 'buttons',
-      buttons: [{ selectedBind: 'detail.sw.on' }],
-    })
-    expect(control.controls['row.dim']).toMatchObject({ valueBind: 'detail.dim.value' })
-    expect(control.controls['row.pick']).toMatchObject({ selectedBind: 'detail.pick.current' })
+    expect(control.controls['row.sw']).toMatchObject({ kind: 'buttons' })
+    expect(control.controls['row.sw']).not.toHaveProperty('buttons.0.selectedBind')
+    expect(control.controls['row.dim']).toMatchObject({ kind: 'slider' })
+    expect(control.controls['row.dim']).not.toHaveProperty('valueBind')
+    expect(control.controls['row.pick']).toMatchObject({ kind: 'chips' })
+    expect(control.controls['row.pick']).not.toHaveProperty('selectedBind')
+  })
+
+  it.each(CASES)('%s/%s: no design, command or control binds detail.* (a widget refresh has no getDetail)', (kind, role) => {
+    const r = inState(kind, role, 1)
+    expect(JSON.stringify([r.design, r.commands, r.controls])).not.toContain('detail.')
   })
 
   it('the icon and the primary are binds to the tile, never literals', () => {
