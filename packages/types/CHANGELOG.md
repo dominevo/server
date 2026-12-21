@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.125] - 2026-12-21
+
 ### Changed
 
 - Every device type now has its own tile kind, with its states, looks and actions (humidifier, water heater, washer, dryer, dishwasher, pet feeder and fountain, vehicle, energy, weather, presence, group, heat pump, gateway, workload, update, notifier, image, control); the siren gets a Sound action, and unlocking, opening or closing a garage door and sounding a siren ask for confirmation.

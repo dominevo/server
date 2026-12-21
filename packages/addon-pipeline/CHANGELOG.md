@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.31] - 2026-12-21
+
 ### Changed
 
 - The runner journals how each session's cold start ended on its load report, so the orchestrator can spot a node whose decode produces no frames

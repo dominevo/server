@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.84] - 2026-12-21
+
 ### Changed
 
 - Notification media (timelapses, digests, event stills) now lives in the hub artifact store and is read by id; old per-camera notification media is removed once on the first start

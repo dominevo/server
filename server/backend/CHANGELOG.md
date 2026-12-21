@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.192] - 2026-12-21
+
 ### Changed
 
 - A phone reaches a notification's live view, linked devices, rule buttons and full push content through one opaque delivery reference; the camera and the internal delivery id no longer appear in any path (old forms are refused)
