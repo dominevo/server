@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1550 shared schemas.**
+**1539 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -956,78 +956,6 @@ Enum: `"idle" \| "connecting" \| "streaming" \| "error" \| "stopped"`
 
 - `brokerId`: `string`
 - `subscriptionId`: `string`
-
-### `BucketGlyphSchema`
-
-Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \| "package" \| "car" \| "flame" \| "droplet" \| "thermometer" \| "users" \| "star" \| "megaphone"`
-
-### `BucketGrantLevelSchema`
-
-Enum: `"receive" \| "manage"`
-
-### `BucketGrantSchema`
-
-- `userId`: `string`
-- `level`: `BucketGrantLevelSchema`
-
-### `BucketGrantsSchema`
-
-Array of `BucketGrantSchema`
-
-### `BucketImageSchema`
-
-- `hash`: `string`
-- `mime`: `"image/png"`
-
-### `BucketMessageSchema`
-
-- `title?`: `string`
-- `body`: `string`
-- `priority?`: `number`
-- `clickUrl?`: `string`
-
-### `BucketPostViewSchema`
-
-- `id`: `string`
-- `bucketId`: `string`
-- `bucketName`: `string`
-- `senderUserId`: `string`
-- `title?`: `string`
-- `body`: `string`
-- `priority`: `number`
-- `createdAt`: `number`
-- `mine`: `BucketRecipientOutcomeSchema \| null`
-- `recipients`: `BucketRecipientOutcomeSchema[]`
-
-### `BucketRecipientOutcomeSchema`
-
-- `userId`: `string`
-- `status`: `"sent" \| "failed" \| "muted" \| "skipped"`
-- `reason?`: `string`
-
-### `BucketSendSummarySchema`
-
-- `sent`: `number`
-- `failed`: `number`
-- `muted`: `number`
-- `skipped`: `number`
-
-### `BucketViewSchema`
-
-- `id`: `string`
-- `name`: `string`
-- `glyph`: `BucketGlyphSchema`
-- `color`: `string`
-- `image?`: `BucketImageSchema`
-- `system`: `boolean`
-- `ownerUserId`: `string \| null`
-- `grants`: `BucketGrantsSchema`
-- `createdAt`: `number`
-- `updatedAt`: `number`
-- `muted`: `boolean`
-- `mutedUntil`: `number \| null`
-- `customName`: `string \| null`
-- `canManage`: `boolean`
 
 ### `BulkRecordSchema`
 
@@ -3396,11 +3324,6 @@ Enum: `"ok" \| "missing" \| "foreign" \| "unavailable"`
 - `label`: `string`
 - `path`: `string`
 
-### `FaceImageSchema`
-
-- `ArtifactImageRefSchema`
-- `BucketImageSchema`
-
 ### `FailureContributionSchema`
 
 - `family`: `string`
@@ -3802,7 +3725,7 @@ Enum: `"too-large" \| "empty" \| "not-an-image" \| "unsupported-format" \| "too-
 
 - `id`: `string`
 - `name`: `string`
-- `glyph?`: `BucketGlyphSchema`
+- `glyph?`: `NotificationGlyphSchema`
 - `color`: `string`
 - `family`: `"service" \| "dominevo"`
 - `imageUrl?`: `string`
@@ -6233,7 +6156,7 @@ Enum: `"gt" \| "gte" \| "lt" \| "lte" \| "between" \| "outside"`
 - `artifactIds?`: `string[]`
 - `groupedInto?`: `string`
 - `liveOmitted?`: `NcLiveOmittedReasonSchema`
-- `bucketPost?`: `{ bucketId: string; bucketName: string; priority: number; senderUserId: string; mine: { status: string; reason?: string } \| null; recipients: ({ userId: string; status: string; reason?: string })[] }`
+- `groupPost?`: `{ groupId: string; groupName: string; priority: number; senderUserId: string; members: ({ targetId: string; status: string; reason?: string })[] }`
 
 ### `NcHistoryFilterSchema`
 
@@ -7297,11 +7220,6 @@ Enum: `"acknowledge" \| "dismiss" \| "silence" \| "snooze" \| "view" \| "play" \
 - `unlock?`: `{ url: string }`
 - `typed?`: `TypedPushActionSchema`
 
-### `NotificationBucketImageTargetSchema`
-
-- `{ kind: "bucket"; id: string }`
-- `{ kind: "group"; id: string }`
-
 ### `NotificationCategorySchema`
 
 Enum: `"alarm" \| "detections" \| "home" \| "media" \| "system"`
@@ -7310,13 +7228,17 @@ Enum: `"alarm" \| "detections" \| "home" \| "media" \| "system"`
 
 - `id`: `string`
 - `name`: `string`
-- `glyph?`: `BucketGlyphSchema`
-- `image?`: `FaceImageSchema`
+- `glyph?`: `NotificationGlyphSchema`
+- `image?`: `ArtifactImageRefSchema`
 - `color`: `string`
 
 ### `NotificationFormatSchema`
 
 Enum: `"text" \| "markdown" \| "html"`
+
+### `NotificationGlyphSchema`
+
+Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \| "package" \| "car" \| "flame" \| "droplet" \| "thermometer" \| "users" \| "star" \| "megaphone"`
 
 ### `NotificationGroupHistoryInputSchema`
 
@@ -7866,7 +7788,7 @@ Enum: `"group" \| "category"`
 - `deviceId`: `number`
 - `installationId?`: `string`
 - `notification?`: `NotificationSchema`
-- `bucketId?`: `string`
+- `groupId?`: `string`
 - `mediaKinds?`: `NcTestMediaKindSchema[]`
 - `cameraDeviceId?`: `number \| null`
 

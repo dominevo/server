@@ -1172,7 +1172,7 @@ that rots.
 | D1192 | [A watch listens through an HLS audio playlist whose token dies with its session](adr-1192-a-watch-listens-through-an-hls-audio-playlist-whose-token-dies-with-the-session.md) | ✅ accepted | 2026-12-17 |
 | D1193 | [Actions share automations' run mode (default restart) and any numeric step input binds to a number variable](adr-1193-actions-share-automations-run-mode-and-numeric-inputs-bind-to-variables.md) | ✅ accepted | 2026-12-17 |
 | D1194 | [A location report is a batch, and the history records each fix at its own time](adr-1194-a-location-report-is-a-batch-and-the-history-records-each-fix-at-its-own-time.md) | ✅ accepted | 2026-12-17 |
-| D1195 | [An external sender posts to a notifier group, and the bucket it replaces goes away](adr-1195-an-external-sender-posts-to-a-notifier-group-and-the-bucket-it-replaces-goes-away.md) | 💭 proposed | 2026-12-17 |
+| D1195 | [An external sender posts to a notifier group, and the bucket it replaces goes away](adr-1195-an-external-sender-posts-to-a-notifier-group-and-the-bucket-it-replaces-goes-away.md) | 💭 proposed (supersedes D1174) | 2026-12-17 |
 | D1196 | [A notifier group's look image is two artifacts, written commit first, config second, delete last](adr-1196-a-notifier-groups-look-image-is-two-artifacts-written-commit-first-config-second-delete-last.md) | 💭 proposed | 2026-12-17 |
 | D1197 | [The hub casts; a cast target is a media-player device](adr-1197-the-hub-casts-a-cast-target-is-a-media-player-device.md) | ✅ accepted | 2026-12-17 |
 | D1198 | [Media-player keys are the remote role vocabulary, and a media player is a HomeKit Television](adr-1198-media-player-keys-are-the-remote-role-vocabulary-and-a-media-player-is-a-homekit-television.md) | ✅ accepted | 2026-12-17 |

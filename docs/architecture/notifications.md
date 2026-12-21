@@ -1743,7 +1743,7 @@ send to it answers `success: false` with `push-lost: <reason>`.
   without a battery cap). The size comes from the bytes the notification centre held when it named
   the media by delivery id (`Attachment.sizeBytes`); a link it never held stays `null`. Under the
   4 KB budget the shrink gives up, in order: media (tail first), every attachment, buttons, body
-  text, the tap URL, the bucket look, then `sentAt`/`ttl`/`kind`/`asleep`, and the `media` list
+  text, the tap URL, the face look, then `sentAt`/`ttl`/`kind`/`asleep`, and the `media` list
   **last** (`shrinkingSteps`); the full payload is still parked behind `more`.
   `GET /addon/artifacts/a/<artifact id>` (the one artifact read route, [artifacts.md](artifacts.md)) takes `?w=<px>` on a `still` or `gif`: a copy no wider than
   `w`, snapped UP to the ladder 64, 96, 128, 160, 192, 256, 320, 480, 640, 960, 1280 (so a 200 ask
@@ -1759,20 +1759,19 @@ send to it answers `success: false` with `push-lost: <reason>`.
 - A phone that is also a Home Assistant or Zentik target gets one notification per target; a rule
   that must reach it once names one of them.
 
-## A bucket as a target — `dominevo-bucket` ([D1174](../decisions/adr-1174-a-notification-bucket-is-a-shared-target-that-fans-out-and-honours-each-recipients-mute.md))
+## The push face — `bid` / `bn` / `bi` / `bc` ([D1195](../decisions/adr-1195-an-external-sender-posts-to-a-notifier-group-and-the-bucket-it-replaces-goes-away.md))
 
-A bucket is a named audience (`notification-buckets` cap, records `notification-buckets` and
-`notification-bucket-user-state`, in the `provider-personal-devices` builtin). Three system buckets are
-seeded and never overwritten, with fixed ids: **Admin** (admins receive and post), **Alarm** and
-**Regular** (everyone receives, admins post). A person creates their own buckets (name, glyph,
-colour) and shares them with grants `receive` or `manage`.
+The notification bucket (D1174) is deleted: a group is the one audience a sender posts to, and the
+category ids the phones already file and mute under are kept as `CATEGORY_FACE_IDS`. A one-shot purge at
+personal-devices boot removes the old `notification-bucket*` records and the `bucket-assets/` directory
+(it refuses to delete from a kind it could not read).
 
-- A rule reaches a bucket as the derived target `dominevo-bucket-<id>`. The instance has no owner key,
-  so only an admin lists it; a person may address it from a rule only if `usableBy` names it.
-- A send goes to every phone of every recipient the bucket reaches, who may see the camera. A user who
-  muted the bucket is skipped (logged with the phone's `deviceId`, `recipient-muted` on the member
-  outcome), alarm priority included. `SendResult.members` reports every phone.
-- The sealed push carries `bid`, `bn`, `bi` (`glyph:<name>`), `bc` (`#RRGGBB`); `thread-id` is `bid`; with no bucket it is the caller's tag, then the camera the push is about (`device-<id>`), then the phone.
+- The sealed push carries a face: `bid` (the group's or category's id), `bn` (its name), `bi`
+  (`artifact:<id>` for a group image, `glyph:<name>` otherwise; the old `asset:` form is gone), `bc`
+  (`#RRGGBB`). `thread-id` is `bid`; with no face it is the caller's tag, then the camera the push is
+  about (`device-<id>`), then the phone.
+- The phone's test push names a `groupId` (`personalDeviceApp.sendSelfTestPush`): an administrator may
+  test any group, anyone else only a group their phone is a member of (`group-not-found` otherwise).
 - **A push expires (planning#1242 R0).** `push/push-ttl.ts` holds the one TTL table: alarm 30 min,
   detection/audio/occupancy 5 min, device event (doorbell press) 120 s, anything else 15 min. The
   relay request carries `expiration` (`apns-expiration`, UTC epoch seconds) and, when the push names
@@ -1783,15 +1782,6 @@ colour) and shares them with grants `receive` or `manage`.
   (show it as missed, never as a fresh alert). A relay without R0 ignores `expiration` on an alert
   push and answers a bare 400 to `collapseId`; the hub then resends without it and, when that send succeeds, remembers for an hour (logged once per relay). The
   wire vector both sides test is `__tests__/fixtures/relay-ttl-vector.json`.
-- External posts: `notificationBuckets.sendMessage`, with a token scoped to the cap, per-bucket and
-  per-sender rate limits, manage right on the bucket, `clickUrl` https only.
-- Only the owner or an admin changes a bucket's grants; a grant to `*` is admin-only; a non-admin owns
-  at most 50 buckets; `list` shows grants only to who manages the bucket.
-- A rule saved against a bucket is re-judged at dispatch (`bucketGate`): its owner must still be able
-  to use it, else a permanent dead-letter with a logged reason; an unreadable answer is retried.
-- Each post is recorded (`notification-bucket-posts`, 30 days) with each recipient's outcome and shown
-  in `nc.listHistory` as a `system-event` row (`ruleId` `bucket-post`, `bucketPost` block): a person
-  sees what they sent or received, an admin everything.
 
 ## What a rule is doing right now — `nc.getRuleStatus`
 
@@ -5119,7 +5109,7 @@ state-word transition.
 ## An external sender posts to a group — `notification-groups` ([D1195](../decisions/adr-1195-an-external-sender-posts-to-a-notifier-group-and-the-bucket-it-replaces-goes-away.md))
 
 The core notifier serves the `notification-groups` cap (planning#1259 S2.3b), the group's external
-surface; it replaces what `notification-buckets.sendMessage` and `history` were for buckets.
+surface; it replaces what the deleted notification-bucket cap offered senders.
 
 - `post({ groupId, message })`: the gate runs first (an administrator caller, an existing ENABLED
   group; otherwise the typed refusals `notification-group.not-allowed` / `.not-found`), then the
@@ -5133,9 +5123,7 @@ surface; it replaces what `notification-buckets.sendMessage` and `history` were 
 - `presets()` is the look catalogue (`group-presets.ts`: id, name, glyph, colour, family). Data, not
   code. A preset may name a shipped `asset`, imported as an artifact when a group takes it.
 - The delivery History (`nc.listHistory`, `getHistory`) merges group posts for a reader who asked
-  for every user's, as a `group-post` row whose `bucketPost` block holds the group and the members.
-- The bucket path (`notification-buckets`, its limiter, post store and external-post mapper) is
-  unchanged beside it until S2.5b removes it.
+  for every user's, as a `group-post` row whose `groupPost` block holds the group and the members.
 
 ### Outside senders: token, magic code, one flat route ([D1200](../decisions/adr-1200-an-outside-sender-posts-to-a-group-with-a-scoped-token-or-the-groups-magic-code.md))
 

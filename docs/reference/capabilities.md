@@ -4,7 +4,7 @@
 
 # Capabilities
 
-257 capability definitions in `packages/types/src/capabilities/`.
+256 capability definitions in `packages/types/src/capabilities/`.
 The `.cap.ts` file is the single source of truth: codegen derives the tRPC
 routers, the status-type map and the `DeviceProxy` facade from it. Touching a
 cap without `npm run codegen` = silent drift.
@@ -140,7 +140,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `zone-rules` | 2 | — | ✓ | none | — | `pipeline-orchestrator` |
 | `zones` | 4 | — | ✓ | none | — | `pipeline-orchestrator` |
 
-## System-scoped (141)
+## System-scoped (140)
 
 Singleton or collection providers, addressed without a device.
 
@@ -237,7 +237,6 @@ Singleton or collection providers, addressed without a device.
 | `node-removal-hook` | 1 | — | — | — | ✓ | `ai` `model-studio` `pipeline-orchestrator` `pipeline-analytics` `storage-orchestrator` `device-history` |
 | `node-streams` | 1 | — | — | — | ✓ | — |
 | `nodes` | 15 | — | — | — | — | — |
-| `notification-buckets` | 11 | — | — | — | — | `provider-personal-devices` |
 | `notification-groups` | 11 | — | — | — | — | `core-notifier` |
 | `notification-output` | 5 | — | — | — | — | `import-alexa` `notifiers` `provider-homeassistant` `provider-personal-devices` `core-notifier` |
 | `notification-own-history` | 1 | — | — | — | — | `pipeline-analytics` |

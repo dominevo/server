@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**257 capabilities · 1895 methods.**
+**256 capabilities · 1884 methods.**
 
 ## Method index
 
@@ -1048,17 +1048,6 @@
 | `nodes.listAddonEventKinds` | query | protected | nodes |
 | `nodes.setProcessLogLevel` | mutation | admin | nodes |
 | `nodes.executeQuery` | mutation | admin | nodes |
-| `notificationBuckets.list` | query | protected | notification-buckets |
-| `notificationBuckets.create` | mutation | protected | notification-buckets |
-| `notificationBuckets.update` | mutation | protected | notification-buckets |
-| `notificationBuckets.delete` | mutation | protected | notification-buckets |
-| `notificationBuckets.requestImageUpload` | mutation | protected | notification-buckets |
-| `notificationBuckets.clearImage` | mutation | protected | notification-buckets |
-| `notificationBuckets.setMyState` | mutation | protected | notification-buckets |
-| `notificationBuckets.sendMessage` | mutation | protected | notification-buckets |
-| `notificationBuckets.history` | query | protected | notification-buckets |
-| `notificationBuckets.receivedBy` | query | protected | notification-buckets |
-| `notificationBuckets.usableBy` | query | protected | notification-buckets |
 | `notificationGroups.post` | mutation | protected | notification-groups |
 | `notificationGroups.history` | query | protected | notification-groups |
 | `notificationGroups.revealMagicCode` | query | protected | notification-groups |
@@ -4631,27 +4620,6 @@
 | setProcessLogLevel | `nodes.setProcessLogLevel` | mutation | admin | `{ nodeId: string; level: string }` | `{ success: boolean }` |
 | executeQuery | `nodes.executeQuery` | mutation | admin | `{ nodeId: string; addonId: string; queryName: string; params?: Record<string, unknown> }` | `unknown` |
 
-### `notification-buckets` → `notificationBuckets.*`
-
-- **Source:** `packages/types/src/capabilities/notification-buckets.cap.ts:122`
-- **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
-- **Archetypes:** —
-- **Provider interface:** `INotificationBucketsProvider`
-
-| Method | tRPC path | Kind | Auth | Input | Output |
-|---|---|---|---|---|---|
-| list | `notificationBuckets.list` | query | protected | `{}` | `{ buckets: BucketViewSchema[] }` |
-| create | `notificationBuckets.create` | mutation | protected | `{ name: string; glyph: BucketGlyphSchema; color?: string; grants?: BucketGrantsSchema }` | `BucketViewSchema` |
-| update | `notificationBuckets.update` | mutation | protected | `{ id: string; name?: string; glyph?: BucketGlyphSchema; color?: string; grants?: BucketGrantsSchema }` | `BucketViewSchema` |
-| delete | `notificationBuckets.delete` | mutation | protected | `{ id: string }` | `{ deleted: true }` |
-| requestImageUpload | `notificationBuckets.requestImageUpload` | mutation | protected | `{ target: NotificationBucketImageTargetSchema }` | `{ path: string; expiresAt: number; maxBytes: number }` |
-| clearImage | `notificationBuckets.clearImage` | mutation | protected | `{ target: NotificationBucketImageTargetSchema }` | `{ cleared: true }` |
-| setMyState | `notificationBuckets.setMyState` | mutation | protected | `{ id: string; muted?: boolean; mute?: MuteInputSchema; customName?: string \| null }` | `BucketViewSchema` |
-| sendMessage | `notificationBuckets.sendMessage` | mutation | protected | `{ id: string; message: BucketMessageSchema }` | `BucketSendSummarySchema` |
-| history | `notificationBuckets.history` | query | protected | `{ userId?: string; all?: boolean; since?: number; until?: number; limit?: number = 100 }` | `{ posts: BucketPostViewSchema[] }` |
-| receivedBy | `notificationBuckets.receivedBy` | query | protected | `{ userId?: string }` | `{ bucketIds: string[]; targetIds: string[] }` |
-| usableBy | `notificationBuckets.usableBy` | query | protected | `{ userId?: string }` | `{ bucketIds: string[]; targetIds: string[] }` |
-
 ### `notification-groups` → `notificationGroups.*`
 
 - **Source:** `packages/types/src/capabilities/notification-groups.cap.ts:52`
@@ -4701,7 +4669,7 @@
 
 ### `notification-rules` → `notificationRules.*`
 
-- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:4022`
+- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:4020`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationRulesProvider`
@@ -4832,7 +4800,7 @@
 
 ### `personal-device-app` → `personalDeviceApp.*`
 
-- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:696`
+- **Source:** `packages/types/src/capabilities/personal-device-app.cap.ts:697`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IPersonalDeviceAppProvider`

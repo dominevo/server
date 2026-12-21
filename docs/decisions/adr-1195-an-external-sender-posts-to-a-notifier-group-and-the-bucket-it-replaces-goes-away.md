@@ -3,7 +3,7 @@ id: D1195
 title: An external sender posts to a notifier group, and the bucket it replaces goes away
 status: proposed
 date: 2026-12-17
-supersedes:
+supersedes: D1174
 applies-to:
   - packages/system/src/builtins/core-notifier/**
   - packages/types/src/capabilities/notification-groups.cap.ts
@@ -25,18 +25,21 @@ delivery, one `notification-group-posts` record per post), `history` and `preset
 colour; artwork rides the artifact store, D1187). The two token-bucket limiters keep their numbers
 from the bucket path: five in a row then one every 6 s per group, twenty then one every 3 s per
 sender. Groups are administrator-owned, so `post` and `history` are administrator calls. The
-bucket cap and its records are deleted once the apps and the senders have moved (S2.5b).
+bucket cap, its records and its image directory are deleted (S2.5b): a one-shot purge at personal-devices
+boot removes the records and `bucket-assets/`, and refuses to delete from a kind it could not read.
 
 ## Consequences
 
 A person without administrator rights cannot post to a group the way a `manage` grantee could post
-to a bucket; per-person sharing of a group is not part of this decision. The bucket path and its
-limiter, post store and external-post mapper stay in the personal-devices addon until S2.5b, so
-the same logic exists twice for a while. The delivery History shows a group post through the same
-`bucketPost` block as a bucket post, with the group in the bucket's place and each member in a
-recipient's.
+to a bucket; per-person sharing of a group is not part of this decision. The bucket path is gone: the
+cap, its limiter, post store and external-post mapper, the audience and bucket rule targets, and the
+legacy `{hash,mime}` group image form (an operator re-uploads such an image). A rule that still names a
+bucket or audience target is no longer migrated. The delivery History shows a group post through a
+`groupPost` block (the group and each member's outcome), for administrators only.
 
 ## Enforcement
 
 `core-notifier/__tests__/group-posts.spec.ts` (gate, limits, fan-out, history, presets) and
-`notification-center/__tests__/get-history-group-posts.spec.ts` (the History join).
+`notification-center/__tests__/get-history-group-posts.spec.ts` (the History join),
+`personal-devices/__tests__/retired-bucket-purge.spec.ts` (the purge) and
+`scripts/check-no-notification-buckets.ts` (the path stays deleted).
