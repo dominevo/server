@@ -341,6 +341,7 @@ function systemEventSubject(
   // not the same fact as a node that went away, and sharing a dedup slot
   // would let one suppress the other.
   if (kind === 'node-inference-unavailable') return `node-inference:${scope.nodeId ?? 'hub'}`
+  if (kind === 'node-decode-failed') return `node-decode:${scope.nodeId ?? 'hub'}`
   if (kind === 'detection-blind') return `detection-blind:${scope.deviceId ?? 0}`
   if (kind === 'motion-noisy' || kind === 'motion-calm')
     return `motion-noise:${scope.deviceId ?? 0}`
@@ -620,7 +621,8 @@ export function planRuleTest(input: NcRuleTestPlanInput): NcRuleTestPlan {
               // away, and `detection-blind` the minutes it has been blind. A
               // missing placeholder renders EMPTY, so a test fire would deliver
               // "every enabled device is unavailable ()".
-              devices: 'cuda:0',
+              devices: systemEventKind === 'node-decode-failed' ? 'Front door, Garage' : 'cuda:0',
+              backend: 'videotoolbox',
               minutes: '15',
               // `motion-noisy` / `motion-calm`: the share of the hour in
               // motion and the sessions it took.

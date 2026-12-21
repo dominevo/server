@@ -730,6 +730,17 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
       }),
   },
   {
+    name: 'pipeline.node-decode-failed',
+    build: () =>
+      fromBus('pipeline.node-decode-failed', {
+        nodeId: 'agent-a',
+        deviceIds: [7, 9],
+        reason: 'no-first-frame',
+        decodeBackend: 'videotoolbox',
+        excludedForMs: 120_000,
+      }),
+  },
+  {
     name: 'addon.runner-failed',
     build: () =>
       fromBus('addon.runner-failed', {

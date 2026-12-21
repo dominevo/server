@@ -85,6 +85,8 @@ export const NC_SYSTEM_EVENT_CATEGORIES: readonly EventCategory[] = [
   // camera whose open detection session has produced nothing for the blind
   // threshold.
   EventCategory.PipelineNodeInferenceUnavailable,
+  // A node whose video decode produces no frames (>= 2 cameras gave up on a first frame).
+  EventCategory.PipelineNodeDecodeFailed,
   EventCategory.PipelineDetectionBlind,
   // Constant motion with no subject, and its recovery (D907).
   EventCategory.PipelineMotionNoisy,

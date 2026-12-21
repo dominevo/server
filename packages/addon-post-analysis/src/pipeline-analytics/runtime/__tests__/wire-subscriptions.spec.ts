@@ -126,6 +126,7 @@ describe('the system-event subscription topology', () => {
         EventCategory.PipelinePackageLlmAnswered,
         EventCategory.PipelinePackageLlmSilent,
         EventCategory.PipelineNodeInferenceUnavailable,
+        EventCategory.PipelineNodeDecodeFailed,
         EventCategory.RecordingExportCompleted,
         EventCategory.RecordingHealthDegraded,
         EventCategory.RecordingHealthOk,

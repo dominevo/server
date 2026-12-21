@@ -799,6 +799,7 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.systemKinds.export-completed': 'Export completed',
   'v2.nc.rules.editor.systemKinds.motion-calm': 'Motion calmed down',
   'v2.nc.rules.editor.systemKinds.motion-noisy': 'Camera seeing motion without a subject',
+  'v2.nc.rules.editor.systemKinds.node-decode-failed': 'Node video decode not producing frames',
   'v2.nc.rules.editor.systemKinds.node-inference-unavailable':
     'Node has no usable inference device',
   'v2.nc.rules.editor.systemKinds.node-offline': 'Node offline',

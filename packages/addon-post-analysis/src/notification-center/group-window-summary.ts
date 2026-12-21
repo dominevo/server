@@ -243,6 +243,7 @@ function lineKeyOf(
   if (kind === 'detection-blind') return 'summary.line.detection-blind'
   if (kind === 'node-offline') return 'summary.line.node-offline'
   if (kind === 'node-inference-unavailable') return 'summary.line.node-inference-unavailable'
+  if (kind === 'node-decode-failed') return 'summary.line.node-decode-failed'
   if (kind === 'addon-crash-loop') return 'summary.line.addon-crash-loop'
   if (kind === 'wrapper-update-available') return 'summary.line.wrapper-update'
   if (kind === 'addon-update-available') return 'summary.line.update'

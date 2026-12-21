@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notification media (timelapses, digests, event stills) now lives in the hub artifact store and is read by id; old per-camera notification media is removed once on the first start
 - Notification delivery paths (live, controls, action) take an opaque delivery reference, minted once and kept across restarts
 - Own notification history: each row has a stable opaque id and, while the delivery is held, a ref; the page cursor no longer carries an internal id
+- Notification rules can now fire on a node whose video decode produces no frames (node-decode-failed)
 
 ## [0.1.83] - 2026-12-20
 

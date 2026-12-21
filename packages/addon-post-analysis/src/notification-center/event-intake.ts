@@ -62,6 +62,7 @@ import {
 } from './alarm/alarm-push-policy.js'
 import type { AudioWindowHit } from './audio-rule-matcher.js'
 import {
+  deviceDisplayName,
   deviceTextParams,
   isAccessoryIdentity,
   type NcDeviceIdentity,
@@ -1356,6 +1357,35 @@ export function incomingFromSystemEvent(
         titleKey: 'system.node-inference-unavailable.title',
         bodyKey: 'system.node-inference-unavailable.body',
         textParams: { nodeId, devices: devices.join(', ') },
+        nodeId,
+      })
+    }
+    case 'pipeline.node-decode-failed': {
+      // A node that is ONLINE and whose video decode produces no frames. Its
+      // OWN subject family (like `node-inference:`): a node whose decoder
+      // wedged is not the fact that it went away, and sharing a dedup slot
+      // would let one suppress the other. Node-scoped and device-LESS: the
+      // affected cameras are named in the sentence, not filtered on.
+      const nodeId = stringField(data, 'nodeId')
+      if (nodeId === undefined) return null
+      const ids = data['deviceIds']
+      const cameras = (Array.isArray(ids) ? ids : [])
+        .filter((id): id is number => typeof id === 'number')
+        .map((id) => deviceDisplayName(lookup(id), id))
+      return systemSubject({
+        facts,
+        kind: 'node-decode-failed',
+        subject: `node-decode:${nodeId}`,
+        titleKey: 'system.node-decode-failed.title',
+        bodyKey: 'system.node-decode-failed.body',
+        textParams: {
+          nodeId,
+          devices: cameras.join(', '),
+          backend: stringField(data, 'decodeBackend') ?? 'none',
+          minutes: String(
+            Math.max(1, Math.round((numberField(data, 'excludedForMs') ?? 0) / 60_000)),
+          ),
+        },
         nodeId,
       })
     }
