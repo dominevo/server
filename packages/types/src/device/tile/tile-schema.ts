@@ -19,11 +19,13 @@ import {
   TileConfirmSchema,
   TileGlyphKeySchema,
   TileKindSchema,
+  TileShapeSchema,
   type TileActionId,
   type TileAnimation,
   type TileConfirm,
   type TileGlyphKey,
   type TileKind,
+  type TileShape,
 } from './tile-vocabulary.js'
 
 /** The version a client checks before it draws a tile. */
@@ -179,6 +181,8 @@ export interface DeviceTileOf<T> {
   readonly authority: number
   readonly kind: TileKind
   readonly role: string
+  /** The grid default of this kind (`TILE_SHAPE_OF_KIND`); a surface may draw any size anyway. */
+  readonly shape: TileShape
   readonly state: string
   readonly tone: HeroTone
   readonly animation: TileAnimation
@@ -219,6 +223,7 @@ export const DeviceTileSchema: z.ZodType<DeviceTile> = z.object({
   authority: z.number().int(),
   kind: TileKindSchema,
   role: z.string(),
+  shape: TileShapeSchema,
   state: z.string(),
   tone: HeroToneSchema,
   animation: TileAnimationSchema,

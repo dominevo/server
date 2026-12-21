@@ -52,6 +52,56 @@ export const TILE_KINDS = [
 export type TileKind = (typeof TILE_KINDS)[number]
 export const TileKindSchema: z.ZodType<TileKind> = z.enum(TILE_KINDS)
 
+/**
+ * The shape a kind's tile takes in a grid by default (planning#1417): `square` is one column, `wide`
+ * two. It is the default, never a lock: the operator mixes sizes in a grid by choice. The weather
+ * station and the composites (a group, a heat pump, a gateway, an energy system) are wide, they
+ * carry more than a square says.
+ */
+export const TILE_SHAPES = ['square', 'wide'] as const
+export type TileShape = (typeof TILE_SHAPES)[number]
+export const TileShapeSchema: z.ZodType<TileShape> = z.enum(TILE_SHAPES)
+
+/** The shape of every kind. Exhaustive: a new kind without one does not compile. */
+export const TILE_SHAPE_OF_KIND = {
+  light: 'square',
+  switch: 'square',
+  fan: 'square',
+  heater: 'square',
+  siren: 'square',
+  lock: 'square',
+  cover: 'square',
+  valve: 'square',
+  climate: 'square',
+  alarm: 'square',
+  action: 'square',
+  vacuum: 'square',
+  mower: 'square',
+  media: 'square',
+  'sensor-binary': 'square',
+  'sensor-measurement': 'square',
+  camera: 'square',
+  humidifier: 'square',
+  'water-heater': 'square',
+  appliance: 'square',
+  'pet-feeder': 'square',
+  'pet-fountain': 'square',
+  vehicle: 'square',
+  energy: 'wide',
+  weather: 'wide',
+  presence: 'square',
+  group: 'wide',
+  'heat-pump': 'wide',
+  gateway: 'wide',
+  workload: 'square',
+  update: 'square',
+  notifier: 'square',
+  'event-emitter': 'square',
+  image: 'square',
+  control: 'square',
+  generic: 'square',
+} as const satisfies Record<TileKind, TileShape>
+
 const POWERED = ['off', 'heating', 'idle', 'unknown', 'offline'] as const
 const CYCLE = ['idle', 'running', 'paused', 'done', 'error', 'unknown', 'offline'] as const
 const ONLINE = ['online', 'unknown', 'offline'] as const

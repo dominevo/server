@@ -5,6 +5,7 @@
  * `slot` (which hub a command was read from) itself, so no field here carries it.
  */
 import { z } from 'zod'
+import { TileConfirmSchema } from './tile-vocabulary.js'
 
 export const WidgetCommandRefSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('device'), deviceId: z.number().int() }),
@@ -29,6 +30,11 @@ export const WidgetCommandSchema = z
     action: z.string().min(1),
     operand: WidgetOperandSchema.optional(),
     guarded: z.boolean().optional(),
+    /**
+     * Ask before running it (`TILE_CONFIRMS`). A widget cannot show a confirmation: it opens the app
+     * on a confirm sheet through `device.open` with this as the `confirm` parameter.
+     */
+    confirm: TileConfirmSchema.optional(),
   })
   .refine(
     (command) => !(command.ref.kind === 'action' && command.action === WIDGET_COMMAND_OPEN_ACTION),
@@ -50,6 +56,20 @@ export const WidgetControlButtonSchema = z.object({
 export type WidgetControlButton = z.infer<typeof WidgetControlButtonSchema>
 
 export const WidgetControlSchema = z.discriminatedUnion('kind', [
+  /**
+   * A value the person slides (a level, a speed, a position, a setpoint). `command` carries the
+   * action with no operand: the viewer stamps the chosen number. A widget cannot slide, so it turns
+   * the slider into step buttons of `step`.
+   */
+  z.object({
+    kind: z.literal('slider'),
+    value: z.number().nullable(),
+    min: z.number(),
+    max: z.number(),
+    step: z.number().positive(),
+    unit: z.string(),
+    command: WidgetCommandSchema,
+  }),
   z.object({ kind: z.literal('buttons'), buttons: z.array(WidgetControlButtonSchema) }),
   z.object({
     kind: z.literal('stepper'),

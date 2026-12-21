@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notification delivery is named by one opaque dlv_ reference; the path-spelling helpers for delivery ids are removed
 - notification-own-history entries gain an optional ref; id is a stable opaque digest
 - Added the node-decode-failed system event kind: a node whose video decode produces no frames is reported to the Notification Center
+- A device now has a design at four levels (small, medium, large, row) built from its kind: prioritised readings, a primary control that is never dropped, and the Row slots.
 
 ## [0.1.124] - 2026-12-20
 

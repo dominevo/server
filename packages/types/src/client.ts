@@ -334,7 +334,10 @@ export type {
 } from './desktop/viewer-bridge.js'
 // The device tile contract (planning#1282): the tables and schemas a phone or a watch draws from.
 export {
+  DEVICE_LEVEL_ICONS,
   DEVICE_TILE_VERSION,
+  LEVEL_FALLBACK_ICON,
+  TILE_SHAPES,
   DeviceTileSchema,
   TILE_ACTION_IDS,
   TILE_ANIMATIONS,
@@ -370,6 +373,7 @@ export type {
   TileGlyphKey,
   TileKind,
   TileRef,
+  TileShape,
   TileSecondary,
   TileText,
   TileValueActionId,
@@ -392,6 +396,10 @@ export {
   WIDGET_MAX_TIMELINE_ITEMS,
   WIDGET_SERIES_MAX_POINTS,
   WIDGET_SIZE_CLASSES,
+  WIDGET_RENDERER_VERSION,
+  WIDGET_ROW_SLOTS,
+  WIDGET_PRIORITY_MAX,
+  WIDGET_NODE_SINCE,
   WIDGET_TAPS,
   WIDGET_PALETTE_ROLES,
   WIDGET_PLACES,

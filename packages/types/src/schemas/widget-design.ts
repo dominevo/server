@@ -38,11 +38,16 @@ export const WIDGET_MAX_TIMELINE_ITEMS = 24
 /** The points of a `series` a metric read answers. */
 export const WIDGET_SERIES_MAX_POINTS = 48
 
-/** Size classes: generic `s|m|l` (dashboard), iPhone `small|medium|large`, lock screen / watch `accessory*`. */
+/**
+ * Size classes: generic `s|m|l` (dashboard), iPhone `small|medium|large`, lock screen / watch
+ * `accessory*`, and `row` (a list row of a device, planning#1417: always two levels, drawn from
+ * semantic slots, see {@link WIDGET_ROW_SLOTS}).
+ */
 export const WIDGET_SIZE_CLASSES = [
   's',
   'm',
   'l',
+  'row',
   'small',
   'medium',
   'large',
@@ -53,6 +58,42 @@ export const WIDGET_SIZE_CLASSES = [
 ] as const
 export const WidgetSizeClassSchema = z.enum(WIDGET_SIZE_CLASSES)
 export type WidgetSizeClass = z.infer<typeof WidgetSizeClassSchema>
+
+/**
+ * The version of the widget renderer contract this schema describes. A design the hub serves for a
+ * device (`getDeviceDesigns`) names the OLDEST renderer that can draw its headline and its primary
+ * control as `minRenderer`; a renderer skips a node it does not know as if it had been dropped for
+ * space, so the parts that must show are never in a node newer than that.
+ */
+export const WIDGET_RENDERER_VERSION = 2
+
+/**
+ * The semantic slots of a `row` design (planning#1417). The hub emits slots only: the renderer
+ * stacks them on TWO levels by a fixed rule (icon and name with the value and the actions on the
+ * first, the state strip on the second), the hub sends no arrangement and no width, and the
+ * `value` slot is never dropped. The `state` slot is a `row` of prioritised segments a renderer
+ * joins with " · ".
+ */
+export const WIDGET_ROW_SLOTS = ['icon', 'name', 'state', 'value', 'action'] as const
+export const WidgetRowSlotSchema = z.enum(WIDGET_ROW_SLOTS)
+export type WidgetRowSlot = z.infer<typeof WidgetRowSlotSchema>
+
+/**
+ * What a child of a `row` / `column` / `grid` may carry so a renderer knows what to give up when
+ * space runs out. `priority` (an int, LOWER = more important): the renderer drops the HIGHEST
+ * number first, and on a tie the one that comes LAST; it never clips, only names ellipsize.
+ * `keep`: never dropped. A node with neither is structure (a spacer, a name) and is not dropped
+ * either; the hub gives every droppable child one of the two, and a contract vector enforces it.
+ * `slot` names the part a `row` design's child is (see {@link WIDGET_ROW_SLOTS}).
+ */
+export interface WidgetNodeBase {
+  priority?: number
+  keep?: true
+  slot?: WidgetRowSlot
+}
+
+/** The most a priority counts (a node count is bounded far below it). */
+export const WIDGET_PRIORITY_MAX = 255
 
 export const WIDGET_TAPS = [
   'open-device',
@@ -199,13 +240,37 @@ export const WidgetControlsSizeSchema = WidgetSizeSchema.refine(
   { message: 'a controls leaf is s, m or l' },
 )
 
+/**
+ * The renderer version each node kind first shipped in. A design's `minRenderer` is the highest of
+ * the nodes its headline and primary control need, so an older renderer never meets a node it
+ * cannot draw where it matters.
+ */
+export const WIDGET_NODE_SINCE = {
+  row: 1,
+  column: 1,
+  grid: 1,
+  list: 1,
+  spacer: 1,
+  text: 1,
+  icon: 1,
+  value: 1,
+  gauge: 1,
+  sparkline: 1,
+  image: 1,
+  'device-tile': 1,
+  timeline: 1,
+  button: 1,
+  controls: 1,
+  swatch: 1,
+} as const satisfies Readonly<Record<WidgetNode['kind'], 1 | 2>>
+
 /** A bind path: `<sourceKey>.<field>`, `$.<field>` inside a list item, `design.name` / `design.icon`. */
 const BindSchema = z.string().min(1).max(128)
 
 // ── Nodes ────────────────────────────────────────────────────────────────────
 
 /** What every container shares. */
-interface WidgetBoxProps {
+interface WidgetBoxProps extends WidgetNodeBase {
   pad?: WidgetSpace
   fill?: WidgetInk
   fillBind?: string
@@ -260,10 +325,10 @@ export type WidgetListNode = WidgetBoxProps & {
   overflow?: WidgetNode
   empty?: WidgetNode
 }
-export interface WidgetSpacerNode {
+export interface WidgetSpacerNode extends WidgetNodeBase {
   kind: 'spacer'
 }
-export interface WidgetTextNode {
+export interface WidgetTextNode extends WidgetNodeBase {
   kind: 'text'
   /** A literal, punctuation only. */
   text?: string
@@ -282,14 +347,14 @@ export interface WidgetTextNode {
   /** A reserved width in characters of the text's own size, 1..{@link WIDGET_TEXT_WIDTH_MAX}. */
   width?: number
 }
-export interface WidgetIconNode {
+export interface WidgetIconNode extends WidgetNodeBase {
   kind: 'icon'
   key?: string
   bind?: string
   size?: WidgetSize
   ink?: WidgetInk
 }
-export interface WidgetValueNode {
+export interface WidgetValueNode extends WidgetNodeBase {
   kind: 'value'
   bind: string
   unit?: string
@@ -297,7 +362,7 @@ export interface WidgetValueNode {
   weight?: WidgetWeight
   ink?: WidgetInk
 }
-export interface WidgetGaugeNode {
+export interface WidgetGaugeNode extends WidgetNodeBase {
   kind: 'gauge'
   bind: string
   style?: WidgetGaugeStyle
@@ -308,23 +373,23 @@ export interface WidgetGaugeNode {
   ink?: WidgetInk
   center?: WidgetNode
 }
-export interface WidgetSparklineNode {
+export interface WidgetSparklineNode extends WidgetNodeBase {
   kind: 'sparkline'
   bind: string
   style?: WidgetSparklineStyle
   ink?: WidgetInk
   size?: WidgetSize
 }
-export interface WidgetImageNode {
+export interface WidgetImageNode extends WidgetNodeBase {
   kind: 'image'
   bind: string
   fit?: 'fill'
 }
-export interface WidgetDeviceTileNode {
+export interface WidgetDeviceTileNode extends WidgetNodeBase {
   kind: 'device-tile'
   bind: string
 }
-export interface WidgetTimelineNode {
+export interface WidgetTimelineNode extends WidgetNodeBase {
   kind: 'timeline'
   of: string
   from: string
@@ -341,12 +406,12 @@ export type WidgetButtonNode = WidgetBoxProps & {
   child: WidgetNode
 }
 /** The control strip of a device row; `bind` names the item's `controls` field. */
-export interface WidgetControlsNode {
+export interface WidgetControlsNode extends WidgetNodeBase {
   kind: 'controls'
   bind: string
   size?: WidgetSize
 }
-export interface WidgetSwatchNode {
+export interface WidgetSwatchNode extends WidgetNodeBase {
   kind: 'swatch'
   ink?: WidgetInk
   size?: WidgetSize
@@ -370,7 +435,14 @@ export type WidgetNode =
   | WidgetControlsNode
   | WidgetSwatchNode
 
+const nodeBase = {
+  priority: z.number().int().min(0).max(WIDGET_PRIORITY_MAX).optional(),
+  keep: z.literal(true).optional(),
+  slot: WidgetRowSlotSchema.optional(),
+}
+
 const boxShape = {
+  ...nodeBase,
   pad: WidgetSpaceSchema.optional(),
   fill: WidgetInkSchema.optional(),
   fillBind: BindSchema.optional(),
@@ -421,9 +493,10 @@ export const WidgetNodeSchema: z.ZodType<WidgetNode> = z.lazy(() =>
       empty: WidgetNodeSchema.optional(),
       ...boxShape,
     }),
-    z.object({ kind: z.literal('spacer') }),
+    z.object({ kind: z.literal('spacer'), ...nodeBase }),
     z.object({
       kind: z.literal('text'),
+      ...nodeBase,
       text: z.string().max(80).optional(),
       bind: BindSchema.optional(),
       format: z.string().max(64).optional(),
@@ -439,6 +512,7 @@ export const WidgetNodeSchema: z.ZodType<WidgetNode> = z.lazy(() =>
     }),
     z.object({
       kind: z.literal('icon'),
+      ...nodeBase,
       key: z.string().min(1).max(64).optional(),
       bind: BindSchema.optional(),
       size: WidgetSizeSchema.optional(),
@@ -446,6 +520,7 @@ export const WidgetNodeSchema: z.ZodType<WidgetNode> = z.lazy(() =>
     }),
     z.object({
       kind: z.literal('value'),
+      ...nodeBase,
       bind: BindSchema,
       unit: BindSchema.optional(),
       size: WidgetSizeSchema.optional(),
@@ -454,6 +529,7 @@ export const WidgetNodeSchema: z.ZodType<WidgetNode> = z.lazy(() =>
     }),
     z.object({
       kind: z.literal('gauge'),
+      ...nodeBase,
       bind: BindSchema,
       style: WidgetGaugeStyleSchema.optional(),
       marker: z.boolean().optional(),
@@ -464,15 +540,22 @@ export const WidgetNodeSchema: z.ZodType<WidgetNode> = z.lazy(() =>
     }),
     z.object({
       kind: z.literal('sparkline'),
+      ...nodeBase,
       bind: BindSchema,
       style: WidgetSparklineStyleSchema.optional(),
       ink: WidgetInkSchema.optional(),
       size: WidgetSizeSchema.optional(),
     }),
-    z.object({ kind: z.literal('image'), bind: BindSchema, fit: z.literal('fill').optional() }),
-    z.object({ kind: z.literal('device-tile'), bind: BindSchema }),
+    z.object({
+      kind: z.literal('image'),
+      ...nodeBase,
+      bind: BindSchema,
+      fit: z.literal('fill').optional(),
+    }),
+    z.object({ kind: z.literal('device-tile'), ...nodeBase, bind: BindSchema }),
     z.object({
       kind: z.literal('timeline'),
+      ...nodeBase,
       of: BindSchema,
       from: BindSchema,
       to: BindSchema,
@@ -494,11 +577,13 @@ export const WidgetNodeSchema: z.ZodType<WidgetNode> = z.lazy(() =>
       }),
     z.object({
       kind: z.literal('controls'),
+      ...nodeBase,
       bind: BindSchema,
       size: WidgetControlsSizeSchema.optional(),
     }),
     z.object({
       kind: z.literal('swatch'),
+      ...nodeBase,
       ink: WidgetInkSchema.optional(),
       size: WidgetSizeSchema.optional(),
     }),
@@ -671,8 +756,24 @@ export const WidgetDesignSchema = z
     tap: WidgetTapSchema,
     /** Set on a preset the hub serves (`deviceTiles.listPresets`); a copy made from it drops it. */
     presetId: z.string().min(1).max(64).optional(),
+    /**
+     * Set on a design the hub builds for a device: the oldest renderer (1..{@link WIDGET_RENDERER_VERSION})
+     * that draws its headline and its primary control. A newer node elsewhere is skipped by an older
+     * renderer as if it had been dropped for space.
+     */
+    minRenderer: z.number().int().min(1).max(WIDGET_RENDERER_VERSION).optional(),
   })
   .superRefine((design, ctx) => {
+    for (const [size, tree] of Object.entries(design.sizes)) {
+      const both = widgetNodesWithPriorityAndKeep(tree)
+      if (both > 0) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['sizes', size],
+          message: `${both} node(s) carry both a priority and keep`,
+        })
+      }
+    }
     const keys = new Set<string>()
     for (const [i, source] of design.sources.entries()) {
       if (keys.has(source.key)) {
@@ -740,6 +841,15 @@ export function widgetNodeChildren(node: WidgetNode): readonly WidgetNode[] {
     default:
       return []
   }
+}
+
+/** How many nodes of `tree` carry both `priority` and `keep` (a node is droppable or it is not). */
+export function widgetNodesWithPriorityAndKeep(tree: WidgetNode): number {
+  const own = tree.priority !== undefined && tree.keep === true ? 1 : 0
+  return widgetNodeChildren(tree).reduce(
+    (n, child) => n + widgetNodesWithPriorityAndKeep(child),
+    own,
+  )
 }
 
 /**

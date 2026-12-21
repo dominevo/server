@@ -39,6 +39,7 @@ import {
 } from './tile-sources.js'
 import {
   TILE_GLYPH_KEYS,
+  TILE_SHAPE_OF_KIND,
   type TileActionId,
   type TileGlyphKey,
   type TileKind,
@@ -319,6 +320,7 @@ export function projectDeviceTile(
     authority: ctx.authority,
     kind: identity.kind,
     role: identity.role,
+    shape: TILE_SHAPE_OF_KIND[identity.kind],
     state,
     tone: look?.tone ?? 'muted',
     animation: look?.animation ?? 'none',
@@ -364,6 +366,7 @@ export function projectLinkedActionTile(input: LinkedActionTileInput): DeviceTil
     authority: input.cameraId,
     kind: 'action',
     role: 'scene',
+    shape: TILE_SHAPE_OF_KIND.action,
     state: 'ready',
     tone: look?.tone ?? 'info',
     animation: look?.animation ?? 'none',
