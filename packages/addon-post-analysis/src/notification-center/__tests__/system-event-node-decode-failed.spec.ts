@@ -35,8 +35,8 @@ describe('a node whose video decode produces no frames', () => {
       bodyKey: 'system.node-decode-failed.body',
       nodeId: 'mac-agent',
     })
-    expect(incoming?.subject.systemEvent?.textParams['nodeId']).toBe('mac-agent')
-    expect(incoming?.subject.systemEvent?.textParams['minutes']).toBe('2')
+    expect(incoming?.subject.systemEvent?.textParams?.['nodeId']).toBe('mac-agent')
+    expect(incoming?.subject.systemEvent?.textParams?.['minutes']).toBe('2')
   })
 
   it('the only runner: the body says the node could not be excluded', () => {
