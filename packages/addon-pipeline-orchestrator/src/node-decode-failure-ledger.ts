@@ -26,7 +26,12 @@ import {
   NODE_DECODE_FAILURE_WINDOW_MS,
 } from './orchestrator-types.js'
 
-export type NodeDecodeOutcome = 'first-frame' | 'no-first-frame'
+/**
+ * `no-source-data` is a session that ended with NO compressed packet having
+ * arrived: the camera's or the stream's fault, never evidence about the node,
+ * so the ledger ignores it (and it never extends an episode either).
+ */
+export type NodeDecodeOutcome = 'first-frame' | 'no-first-frame' | 'no-source-data'
 
 export type NodeDecodeTransition =
   /** The node just left placement for `windowMs`. `firstOfEpisode` is the only one that notifies. */
@@ -61,6 +66,7 @@ export class NodeDecodeFailureLedger {
     deviceId: number,
     outcome: NodeDecodeOutcome,
   ): NodeDecodeTransition | null {
+    if (outcome === 'no-source-data') return null
     const state = this.nodes.get(nodeId)
     if (outcome === 'first-frame') {
       if (state === undefined) return null
@@ -124,6 +130,8 @@ export class NodeDecodeFailureLedger {
 
 /** One runner's journal as the load census carries it. */
 export interface DecodeJournalAnswer {
+  /** Random per runner boot; a changed epoch is a restarted runner. */
+  readonly epoch: string
   readonly headSeq: number
   readonly recent: readonly {
     readonly seq: number
@@ -139,23 +147,32 @@ export interface FoldedDecodeTransition {
   readonly transition: NodeDecodeTransition
 }
 
+/** How far one node's journal has been read: its boot epoch and the newest `seq` folded in. */
+export interface DecodeJournalPosition {
+  readonly epoch: string
+  readonly seq: number
+}
+
 /**
- * Fold the entries of `journal` newer than `lastSeq` into the ledger, in order,
- * and remember the new head. The FIRST answer from a node only seeds `lastSeq`:
- * history from before the orchestrator was looking is not evidence about now.
- * A journal whose head went BACKWARDS is a restarted runner — its entries are
- * all new. A missed census loses nothing: the journal keeps the entries.
+ * Fold the entries of `journal` newer than the node's position into the ledger,
+ * in order, and remember the new head. The FIRST answer from a node only seeds
+ * the position: history from before the orchestrator was looking is not
+ * evidence about now. A different EPOCH is a restarted runner: whatever was
+ * judged about the old one is forgotten and every entry of the new one is new.
+ * A missed census loses nothing: the journal keeps the entries.
  */
 export function foldDecodeJournal(
   ledger: NodeDecodeFailureLedger,
-  lastSeq: Map<string, number>,
+  positions: Map<string, DecodeJournalPosition>,
   nodeId: string,
   journal: DecodeJournalAnswer,
 ): readonly FoldedDecodeTransition[] {
-  const seen = lastSeq.get(nodeId)
-  lastSeq.set(nodeId, journal.headSeq)
+  const seen = positions.get(nodeId)
+  positions.set(nodeId, { epoch: journal.epoch, seq: journal.headSeq })
   if (seen === undefined) return []
-  const after = journal.headSeq < seen ? 0 : seen
+  const restarted = seen.epoch !== journal.epoch
+  if (restarted) ledger.forget(nodeId)
+  const after = restarted ? 0 : seen.seq
   const out: FoldedDecodeTransition[] = []
   for (const entry of journal.recent) {
     if (entry.seq <= after) continue

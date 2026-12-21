@@ -36,6 +36,13 @@ export interface NodeTopologyServiceDeps {
    * = never (tests that do not model the benchmark).
    */
   readonly benchmarkNodeId?: () => string | null
+  /**
+   * True while a node sits inside a decode-failure exclusion window
+   * (planning#1424). It is left out of every detection candidate list, in this
+   * one place, so rebalance, failover, load-shed and node-stress all agree.
+   * Absent = never.
+   */
+  readonly isDecodeExcluded?: (nodeId: string) => boolean
 }
 
 /**
@@ -187,10 +194,35 @@ export class NodeTopologyService {
    * blind) and the run is flagged contaminated.
    */
   detectionEligibleNodes(deviceId?: number): readonly string[] {
+    return this.withoutDecodeExcluded(
+      eligibleUnderBenchmark(
+        this.detectionEligibleNodesIgnoringBenchmark(deviceId),
+        this.deps.benchmarkNodeId?.() ?? null,
+      ),
+    )
+  }
+
+  /**
+   * The candidates as if no node were decode-excluded: the set an exclusion is
+   * judged against ("is there another runner to move the cameras to?").
+   */
+  detectionEligibleNodesIgnoringDecodeExclusion(deviceId?: number): readonly string[] {
     return eligibleUnderBenchmark(
       this.detectionEligibleNodesIgnoringBenchmark(deviceId),
       this.deps.benchmarkNodeId?.() ?? null,
     )
+  }
+
+  /**
+   * Drop the decode-excluded nodes — unless that would leave NONE: a camera is
+   * never made blind by an exclusion, so when every candidate is excluded the
+   * list is kept whole (planning#1424).
+   */
+  private withoutDecodeExcluded(nodes: readonly string[]): readonly string[] {
+    const excluded = this.deps.isDecodeExcluded
+    if (excluded === undefined) return nodes
+    const usable = nodes.filter((nodeId) => !excluded(nodeId))
+    return usable.length > 0 ? usable : nodes
   }
 
   /** {@link detectionEligibleNodes} as if no benchmark ran — the camera's real candidates. */

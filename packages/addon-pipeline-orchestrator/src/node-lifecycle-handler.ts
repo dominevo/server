@@ -142,10 +142,11 @@ export class NodeLifecycleHandler {
    *  - `pinnedOnDisconnect: 'leave-pinned'` → pinned cameras stay unassigned
    *  - `pinnedOnDisconnect: 'unpin-and-migrate'` → clear the pin + migrate
    *
-   * `evacuation: 'live-node'` is the same move for a node that is still
-   * answering but is excluded from placement (its video decode is wedged,
-   * planning#1424): it keeps its load snapshot, and each camera is detached
-   * from it before it is re-homed.
+   * `evacuation: 'live-node'` is the move for a node that is still answering
+   * but is excluded from placement (its video decode is wedged, planning#1424):
+   * whatever `onDisconnect` says, its unpinned cameras are detached from it and
+   * migrated to usable nodes; pinned ones follow `pinnedOnDisconnect`. It keeps
+   * its load snapshot.
    */
   async handleNodeDisconnect(
     nodeId: string,
@@ -163,11 +164,12 @@ export class NodeLifecycleHandler {
       })
     }
 
-    if (failoverPolicy.onDisconnect === 'leave-unassigned') {
+    // `leave-unassigned` is about a node that WENT AWAY. A live node that is
+    // merely broken always hands its unpinned cameras to a usable node.
+    if (!live && failoverPolicy.onDisconnect === 'leave-unassigned') {
       let dropped = 0
       for (const [deviceId, assignment] of this.deps.ledger.assignmentEntries()) {
         if (assignment.agentNodeId !== nodeId) continue
-        await releaseOnNode(deviceId)
         this.deps.ledger.dropAssignment(deviceId)
         // Session camera (Task 3, Phase 3 slice 2): also deregister so a
         // stale "active" session entry doesn't linger and wedge
@@ -182,7 +184,7 @@ export class NodeLifecycleHandler {
           meta: { dropped },
         })
       }
-      if (!live) this.deps.loadService.dropNode(nodeId)
+      this.deps.loadService.dropNode(nodeId)
       return
     }
 

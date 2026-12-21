@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { foldDecodeJournal, NodeDecodeFailureLedger } from '../node-decode-failure-ledger.js'
+import {
+  type DecodeJournalPosition,
+  foldDecodeJournal,
+  NodeDecodeFailureLedger,
+} from '../node-decode-failure-ledger.js'
 import { NODE_DECODE_BACKOFF_MS, NODE_DECODE_FAILURE_WINDOW_MS } from '../orchestrator-types.js'
 
 const MIN = 60_000
@@ -110,51 +114,117 @@ describe('NodeDecodeFailureLedger', () => {
   })
 })
 
+describe('NodeDecodeFailureLedger — a silent source is not the node', () => {
+  it('no-source-data never counts toward the pair', () => {
+    const { ledger } = rig()
+    ledger.observe('mac', 1, 'no-source-data')
+    ledger.observe('mac', 2, 'no-source-data')
+    expect(ledger.isExcluded('mac')).toBe(false)
+    // and does not complete a pair begun by a real decode failure
+    fail(ledger, 3)
+    expect(ledger.observe('mac', 4, 'no-source-data')).toBeNull()
+    expect(ledger.isExcluded('mac')).toBe(false)
+  })
+
+  it('an episode is not extended by a silent source after the window', () => {
+    const { ledger, advance } = rig()
+    fail(ledger, 1)
+    fail(ledger, 2)
+    advance(2 * MIN + 1)
+    expect(ledger.observe('mac', 1, 'no-source-data')).toBeNull()
+    expect(ledger.isExcluded('mac')).toBe(false)
+    expect(fail(ledger, 1)).toMatchObject({ kind: 'excluded', step: 2, windowMs: 4 * MIN })
+  })
+
+  it('forget readmits a node at once and starts its history over', () => {
+    const { ledger } = rig()
+    fail(ledger, 1)
+    fail(ledger, 2)
+    expect(ledger.isExcluded('mac')).toBe(true)
+    ledger.forget('mac')
+    expect(ledger.isExcluded('mac')).toBe(false)
+    expect(fail(ledger, 1)).toBeNull()
+  })
+})
+
 describe('foldDecodeJournal', () => {
-  const entry = (seq: number, deviceId: number, outcome: 'first-frame' | 'no-first-frame') => ({
+  type Outcome = 'first-frame' | 'no-first-frame' | 'no-source-data'
+  const entry = (seq: number, deviceId: number, outcome: Outcome) => ({
     seq,
     deviceId,
     outcome,
     backend: 'videotoolbox',
   })
+  const answer = (epoch: string, headSeq: number, recent: ReturnType<typeof entry>[]) => ({
+    epoch,
+    headSeq,
+    recent,
+  })
 
   it('the first answer only seeds: old history never excludes a node', () => {
     const { ledger } = rig()
-    const seqs = new Map<string, number>()
-    const out = foldDecodeJournal(ledger, seqs, 'mac', {
-      headSeq: 2,
-      recent: [entry(1, 1, 'no-first-frame'), entry(2, 2, 'no-first-frame')],
-    })
+    const pos = new Map<string, DecodeJournalPosition>()
+    const out = foldDecodeJournal(
+      ledger,
+      pos,
+      'mac',
+      answer('a', 2, [entry(1, 1, 'no-first-frame'), entry(2, 2, 'no-first-frame')]),
+    )
     expect(out).toEqual([])
     expect(ledger.isExcluded('mac')).toBe(false)
   })
 
   it('a census that was missed loses nothing: the next one carries the entries', () => {
     const { ledger } = rig()
-    const seqs = new Map<string, number>()
-    foldDecodeJournal(ledger, seqs, 'mac', { headSeq: 0, recent: [] })
-    const out = foldDecodeJournal(ledger, seqs, 'mac', {
-      headSeq: 2,
-      recent: [entry(1, 1, 'no-first-frame'), entry(2, 2, 'no-first-frame')],
-    })
+    const pos = new Map<string, DecodeJournalPosition>()
+    foldDecodeJournal(ledger, pos, 'mac', answer('a', 0, []))
+    const both = [entry(1, 1, 'no-first-frame'), entry(2, 2, 'no-first-frame')]
+    const out = foldDecodeJournal(ledger, pos, 'mac', answer('a', 2, both))
     expect(out).toHaveLength(1)
     expect(out[0]?.transition).toMatchObject({ kind: 'excluded', firstOfEpisode: true })
     // the same journal read again folds nothing twice
-    expect(
-      foldDecodeJournal(ledger, seqs, 'mac', {
-        headSeq: 2,
-        recent: [entry(1, 1, 'no-first-frame'), entry(2, 2, 'no-first-frame')],
-      }),
-    ).toEqual([])
+    expect(foldDecodeJournal(ledger, pos, 'mac', answer('a', 2, both))).toEqual([])
   })
 
-  it('a restarted runner (head went backwards) is read from its start', () => {
+  it('a new epoch is a restarted runner: the node is forgotten and read from its start', () => {
     const { ledger } = rig()
-    const seqs = new Map<string, number>([['mac', 50]])
-    const out = foldDecodeJournal(ledger, seqs, 'mac', {
-      headSeq: 2,
-      recent: [entry(1, 1, 'no-first-frame'), entry(2, 2, 'no-first-frame')],
-    })
+    const pos = new Map<string, DecodeJournalPosition>([['mac', { epoch: 'old', seq: 50 }]])
+    // the old runner's episode is judged stale the moment the epoch changes
+    fail(ledger, 8)
+    fail(ledger, 9)
+    expect(ledger.isExcluded('mac')).toBe(true)
+    const out = foldDecodeJournal(
+      ledger,
+      pos,
+      'mac',
+      answer('new', 2, [entry(1, 1, 'no-first-frame'), entry(2, 2, 'no-first-frame')]),
+    )
     expect(out).toHaveLength(1)
+    expect(out[0]?.transition).toMatchObject({ kind: 'excluded', firstOfEpisode: true })
+  })
+
+  it('a head that merely went backwards inside one epoch is NOT a restart', () => {
+    const { ledger } = rig()
+    const pos = new Map<string, DecodeJournalPosition>([['mac', { epoch: 'a', seq: 50 }]])
+    const out = foldDecodeJournal(
+      ledger,
+      pos,
+      'mac',
+      answer('a', 2, [entry(1, 1, 'no-first-frame'), entry(2, 2, 'no-first-frame')]),
+    )
+    expect(out).toEqual([])
+  })
+
+  it('a silent-source entry folds to nothing', () => {
+    const { ledger } = rig()
+    const pos = new Map<string, DecodeJournalPosition>()
+    foldDecodeJournal(ledger, pos, 'mac', answer('a', 0, []))
+    const out = foldDecodeJournal(
+      ledger,
+      pos,
+      'mac',
+      answer('a', 2, [entry(1, 1, 'no-source-data'), entry(2, 2, 'no-source-data')]),
+    )
+    expect(out).toEqual([])
   })
 })

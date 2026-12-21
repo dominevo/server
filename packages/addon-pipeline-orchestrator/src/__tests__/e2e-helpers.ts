@@ -1599,6 +1599,8 @@ export interface FakeRunner extends IPipelineRunnerProvider {
   readonly benchStarts: string[]
   /** What `getNodeBenchStatus` answers next for a started run (default: done, no cells). */
   benchState: 'running' | 'done'
+  /** The decode-outcome journal `getLocalLoad` carries (planning#1424); absent = a runner that reports none. */
+  decodeOutcomes: RunnerLocalLoad['decodeOutcomes']
 }
 
 export function makeFakeRunner(opts: FakeRunnerOptions): FakeRunner {
@@ -1609,6 +1611,7 @@ export function makeFakeRunner(opts: FakeRunnerOptions): FakeRunner {
   const runner: FakeRunner = {
     benchStarts,
     benchState: 'done',
+    decodeOutcomes: undefined,
     async startNodeBench(input: { runId: string }) {
       benchStarts.push(input.runId)
       return { accepted: true as const, runId: input.runId }
@@ -1707,6 +1710,7 @@ export function makeFakeRunner(opts: FakeRunnerOptions): FakeRunner {
         },
         // A current runner (D696): it does not write the camera `motion` slice.
         motionSliceWriter: 'orchestrator',
+        ...(runner.decodeOutcomes === undefined ? {} : { decodeOutcomes: runner.decodeOutcomes }),
       }
     },
     async getLocalMetrics(): Promise<RunnerLocalMetrics> {

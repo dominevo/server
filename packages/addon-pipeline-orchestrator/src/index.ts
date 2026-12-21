@@ -194,6 +194,7 @@ import {
 import { LoadShedController } from './load-shed-controller.js'
 import type { RunnerLoadAnswer } from './camera-sensors/motion-slice-gate.js'
 import {
+  type DecodeJournalPosition,
   foldDecodeJournal,
   NodeDecodeFailureLedger,
   type NodeDecodeTransition,
@@ -718,6 +719,8 @@ export default class PipelineOrchestratorAddon
       noteShareTopologyChange: (trigger) => this.noteShareChange(trigger),
       isNodeInferenceUsable: (nodeId) => this.isNodeInferenceUsable(nodeId),
       noteDecodeCensus: (entries) => this.noteDecodeCensus(entries),
+      isNodeDecodeExcluded: (nodeId) => this.decodeLedger.isExcluded(nodeId),
+      forgetDecodeNode: (nodeId) => this.forgetDecodeNode(nodeId),
       unusableInferenceNodeIds: () => this.nodeInferenceUsability.unusableNodeIds(),
       isDefaultPoolExcluded: (nodeId) => this.isDefaultPoolExcluded(nodeId),
       getInferenceDeviceCaps: (nodeId) => this.getInferenceDeviceCaps(nodeId),
@@ -2350,7 +2353,7 @@ export default class PipelineOrchestratorAddon
   /** Can this node be given cameras? Read synchronously by the two dispatch
    *  paths before they hand `eligibleNodes` to the balancer. */
   isNodeInferenceUsable(nodeId: string): boolean {
-    return this.nodeInferenceUsability.isUsable(nodeId) && !this.decodeLedger.isExcluded(nodeId)
+    return this.nodeInferenceUsability.isUsable(nodeId)
   }
 
   /**
@@ -2360,8 +2363,14 @@ export default class PipelineOrchestratorAddon
    * bus event would. A node that reported nothing is never excluded.
    */
   private readonly decodeLedger = new NodeDecodeFailureLedger(() => Date.now())
-  /** Newest journal `seq` already folded in, per node (see `foldDecodeJournal`). */
-  private readonly decodeJournalSeq = new Map<string, number>()
+  /** Newest journal position already folded in, per node (see `foldDecodeJournal`). */
+  private readonly decodeJournalSeq = new Map<string, DecodeJournalPosition>()
+
+  /** The node went away or its runner restarted: what was judged about it is stale, and it is readmitted at once. */
+  private forgetDecodeNode(nodeId: string): void {
+    this.decodeLedger.forget(nodeId)
+    this.decodeJournalSeq.delete(nodeId)
+  }
 
   private noteDecodeCensus(entries: readonly RunnerLoadAnswer[]): void {
     const log = this.ctxIfReady?.logger
@@ -2397,18 +2406,46 @@ export default class PipelineOrchestratorAddon
   ): void {
     const ctx = this.ctxIfReady
     if (!ctx) return
-    ctx.logger.error(
-      'node video decode is not producing frames — excluded from placement while it retries',
-      {
-        tags: { nodeId },
-        meta: {
-          step: transition.step,
-          windowMs: transition.windowMs,
-          deviceIds: transition.deviceIds,
-          decodeBackend: backend,
-        },
-      },
+    // Is there another runner the cameras could move to? Judged against the
+    // candidates as if nothing were excluded, minus this node and any other
+    // excluded or inference-dead one. None = the node is the only runner: it
+    // is not left (cameras never go blind for it) and no cameras are churned.
+    const alternatives = (
+      this.topology?.detectionEligibleNodesIgnoringDecodeExclusion() ?? []
+    ).filter(
+      (candidate) =>
+        candidate !== nodeId &&
+        !this.decodeLedger.isExcluded(candidate) &&
+        this.nodeInferenceUsability.isUsable(candidate),
     )
+    const couldNotExclude = alternatives.length === 0
+    if (couldNotExclude) {
+      ctx.logger.error('decode failed on the only runner, cameras stay', {
+        tags: { nodeId },
+        meta: { step: transition.step, deviceIds: transition.deviceIds, decodeBackend: backend },
+      })
+    } else {
+      ctx.logger.error(
+        'node video decode is not producing frames — excluded from placement while it retries',
+        {
+          tags: { nodeId },
+          meta: {
+            step: transition.step,
+            windowMs: transition.windowMs,
+            deviceIds: transition.deviceIds,
+            decodeBackend: backend,
+          },
+        },
+      )
+    }
+    for (const deviceId of transition.deviceIds) {
+      ctx.logger.warn(
+        couldNotExclude
+          ? 'camera session ended without a first frame on a decode-failed node — it stays, no other runner'
+          : 'camera session ended without a first frame on a decode-failed node — moving it',
+        { tags: { deviceId }, meta: { nodeId, step: transition.step } },
+      )
+    }
     // ONE notice per episode: later windows are the same fault, not news.
     if (transition.firstOfEpisode) {
       ctx.eventBus.emit(
@@ -2420,11 +2457,13 @@ export default class PipelineOrchestratorAddon
             deviceIds: transition.deviceIds,
             reason: 'no-first-frame',
             decodeBackend: backend,
-            excludedForMs: transition.windowMs,
+            excludedForMs: couldNotExclude ? 0 : transition.windowMs,
+            couldNotExclude,
           },
         ),
       )
     }
+    if (couldNotExclude) return
     // The cameras the node holds move through the failover path, honouring the
     // pinned-camera policy. Detached first: the node is alive and would keep decoding nothing.
     void this.nodeLifecycle
