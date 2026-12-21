@@ -514,6 +514,49 @@ describe('createSessionDecodeCoordinator — first-frame wait ceiling', () => {
     )
   })
 
+  it('reports a no-first-frame outcome once, and no first-frame (planning#1424)', async () => {
+    const fake = createFakeChild()
+    const onDecodeOutcome = vi.fn()
+    const coordinator = createSessionDecodeCoordinator({
+      fork: () => fake.child,
+      lease: testLease,
+      hwaccel: () => null,
+      logger: makeLogger(),
+      onDecodeOutcome,
+    })
+    const it2 = coordinator.generateVideoFrames(source, {})
+    const first = it2.next()
+    await vi.advanceTimersByTimeAsync(0)
+    await vi.advanceTimersByTimeAsync(45_000)
+    await first
+    expect(onDecodeOutcome).toHaveBeenCalledTimes(1)
+    expect(onDecodeOutcome).toHaveBeenCalledWith('no-first-frame', source.deviceId)
+  })
+
+  it('reports first-frame once however many frames follow (planning#1424)', async () => {
+    const fake = createFakeChild()
+    const onDecodeOutcome = vi.fn()
+    const coordinator = createSessionDecodeCoordinator({
+      fork: () => fake.child,
+      lease: testLease,
+      hwaccel: () => null,
+      logger: makeLogger(),
+      onDecodeOutcome,
+    })
+    const it2 = coordinator.generateVideoFrames(source, {})
+    const first = it2.next()
+    await vi.advanceTimersByTimeAsync(0)
+    fake.emit({ kind: 'frame', frameId: 1, timestamp: 1, width: 2, height: 2, format: 'rgb' })
+    await first
+    const second = it2.next()
+    await vi.advanceTimersByTimeAsync(0)
+    fake.emit({ kind: 'frame', frameId: 2, timestamp: 2, width: 2, height: 2, format: 'rgb' })
+    await second
+    expect(onDecodeOutcome).toHaveBeenCalledTimes(1)
+    expect(onDecodeOutcome).toHaveBeenCalledWith('first-frame', source.deviceId)
+    await it2.return()
+  })
+
   it('a stall AFTER the first frame still ends on the steady-state deadline — the ceiling is cold-start only', async () => {
     const fake = createFakeChild()
     const logger = makeLogger()

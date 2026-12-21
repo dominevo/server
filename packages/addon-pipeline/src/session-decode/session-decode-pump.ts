@@ -19,6 +19,7 @@ import { errMsg } from '@dominevo/types'
 import { resolveFrameViewGeometry } from './frame-view-geometry.js'
 import type { LocalFrameRegistry } from './local-frame-registry.js'
 import type { WorkerLeaseKnobs } from './native-lease-knobs.js'
+import type { DecodeOutcome } from './decode-outcome.js'
 import type { SessionHwaccelOffer } from './session-hwaccel.js'
 import {
   createSessionDecodeCoordinator,
@@ -130,6 +131,8 @@ export interface SessionDecodePumpDeps {
   /** The hwaccel backends the node's resolver offers (D926), read per session. */
   readonly hwaccel: () => SessionHwaccelOffer
   readonly logger: IScopedLogger
+  /** Forwarded to the coordinator: how each session's cold start ended (planning#1424). */
+  readonly onDecodeOutcome?: (outcome: DecodeOutcome, deviceId: number) => void
   /** The acquired restream source (URL + deviceId + codec). Injected by the addon. */
   readonly source: VideoFrameSource
   /** Generation options: `fps` (detection/motion) + `format` (`'rgb'` detection, `'gray'` motion). */
@@ -313,6 +316,7 @@ export function startSessionDecodePump(deps: SessionDecodePumpDeps): SessionDeco
     hwaccel: deps.hwaccel,
     logger: deps.logger,
     teardownMode: () => teardownMode,
+    ...(deps.onDecodeOutcome ? { onDecodeOutcome: deps.onDecodeOutcome } : {}),
     onSessionTeardown: (teardown) => {
       escalateSession = teardown
     },

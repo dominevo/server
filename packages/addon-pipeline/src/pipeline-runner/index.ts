@@ -136,6 +136,8 @@ import {
   type NodeDecodeLimits,
   resolveNodeDecodeLimits,
 } from '../session-decode/node-decode-budget.js'
+import type { DecodeOutcome } from '../session-decode/decode-outcome.js'
+import { DecodeOutcomeJournal } from '../session-decode/decode-outcome-journal.js'
 import { createRetainedContentFallback } from '../session-decode/retained-content-fallback.js'
 import {
   type ParkedFrameEviction,
@@ -4276,6 +4278,17 @@ export default class PipelineRunnerAddon
   private readonly resolveSessionHwaccel = (): SessionHwaccelOffer => this.sessionHwaccel.current()
 
   /**
+   * How each session's cold start ended, journaled for the orchestrator to read
+   * on `getLocalLoad` (planning#1424). The runner judges nothing: whether a
+   * node's decode is wedged, and what to do about it, is placement's call.
+   */
+  private readonly decodeJournal = new DecodeOutcomeJournal()
+  private readonly noteDecodeOutcome = (outcome: DecodeOutcome, deviceId: number): void => {
+    const backend = (this.sessionHwaccel.current() ?? []).join(',')
+    this.decodeJournal.record(deviceId, outcome, backend || null)
+  }
+
+  /**
    * Refresh the lease knobs before a decode worker is spawned. Awaited on the
    * `acquire` leg of `startGuardedSessionDecode` (which always completes before
    * `startPump` forks), so the spawn sees a value at most one TTL stale rather
@@ -4969,6 +4982,7 @@ export default class PipelineRunnerAddon
       // D696: this runner never writes a camera's `motion` slice. The
       // orchestrator writes it only once every runner node says this.
       motionSliceWriter: 'orchestrator',
+      decodeOutcomes: this.decodeJournal.snapshot(),
     }
   }
 
@@ -5364,6 +5378,7 @@ export default class PipelineRunnerAddon
           // The live-worker slot returns at the worker's real exit (D652).
           onWorkerGone: hooks.onWorkerGone,
           logger: log,
+          onDecodeOutcome: this.noteDecodeOutcome,
           source,
           opts: {
             fps: config.detectionFps,
@@ -5697,6 +5712,7 @@ export default class PipelineRunnerAddon
           // The live-worker slot returns at the worker's real exit (D652).
           onWorkerGone: hooks.onWorkerGone,
           logger: log,
+          onDecodeOutcome: this.noteDecodeOutcome,
           source,
           opts: { fps: config.motionFps, format: 'gray' },
           inlineViewSpec: MOTION_FRAME_VIEW,
@@ -7013,6 +7029,7 @@ export default class PipelineRunnerAddon
           // The live-worker slot returns at the worker's real exit (D652).
           onWorkerGone: hooks.onWorkerGone,
           logger: log,
+          onDecodeOutcome: this.noteDecodeOutcome,
           source,
           opts: { fps: config.detectionFps, format: 'rgb' },
           // Collection is over but the burst is still waiting for its frames'

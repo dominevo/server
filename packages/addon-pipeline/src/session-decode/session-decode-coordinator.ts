@@ -37,6 +37,7 @@
 
 import type { IScopedLogger } from '@dominevo/types'
 import type { WorkerLeaseKnobs } from './native-lease-knobs.js'
+import type { DecodeOutcome } from './decode-outcome.js'
 import type { SessionHwaccelOffer } from './session-hwaccel.js'
 import type {
   FrameImage,
@@ -306,6 +307,13 @@ export interface SessionDecodeCoordinatorDeps {
    * must stay counted against the ceiling until it exits (D652).
    */
   onWorkerExit?: () => void
+  /**
+   * How this session's cold start ended, reported once per outcome: its first
+   * decoded frame arrived, or the first-frame ceiling gave up (`no-first-frame`).
+   * The owner keeps the node-level tally that turns two cameras failing alike
+   * into a node fault (planning#1424); the session itself judges nothing.
+   */
+  onDecodeOutcome?: (outcome: DecodeOutcome, deviceId: number) => void
 }
 
 /**
@@ -326,6 +334,7 @@ interface SessionHooks {
   readonly onPreRollReport?: (report: WorkerPreRollReport) => void
   readonly onPreRollSettled?: (summary: WorkerPreRollSettled) => void
   readonly onWorkerExit?: () => void
+  readonly onDecodeOutcome?: (outcome: DecodeOutcome, deviceId: number) => void
 }
 
 /** Extracted `frame` branch of {@link WorkerReply} — reused for the pull-outcome union. */
@@ -947,7 +956,10 @@ class SessionDecodeSession {
     }
     this.pendingPull = null
     this.clearPullTimeout()
-    if (outcome.kind === 'frame') this.firstFrameReceived = true
+    if (outcome.kind === 'frame') {
+      if (!this.firstFrameReceived) this.hooks.onDecodeOutcome?.('first-frame', this.deviceId)
+      this.firstFrameReceived = true
+    }
     waiter.resolve(outcome)
   }
 
@@ -1014,6 +1026,7 @@ class SessionDecodeSession {
         },
       },
     )
+    if (reason === 'no-first-frame') this.hooks.onDecodeOutcome?.('no-first-frame', this.deviceId)
     waiter.resolve({ kind: 'ended' })
   }
 
@@ -1224,6 +1237,7 @@ export function createSessionDecodeCoordinator(
           ...(deps.onPreRollReport ? { onPreRollReport: deps.onPreRollReport } : {}),
           ...(deps.onPreRollSettled ? { onPreRollSettled: deps.onPreRollSettled } : {}),
           ...(deps.onWorkerExit ? { onWorkerExit: deps.onWorkerExit } : {}),
+          ...(deps.onDecodeOutcome ? { onDecodeOutcome: deps.onDecodeOutcome } : {}),
         },
       )
       session.start(source, opts, deps.lease(), deps.hwaccel())
