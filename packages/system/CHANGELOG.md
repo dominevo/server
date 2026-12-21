@@ -272,6 +272,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Walkie-talkie: a slow wake no longer ends the session, a removed device ends its sessions, one floor per speaker and one sender socket per session, and the relay walkie budget is reported as its own skip reason
 - A phone's or watch's own device credential can use the walkie-talkie and answer or decline a ring, for its own device only; naming another device is refused as not-this-device.
 - Personal devices start again after the walkie update: the retired push-to-talk token stays declared as a secret.
+- Removing a device now also drops it from every device's linked-devices list (picks, tracked, shown and hidden), so cameras no longer keep a dead link.
 
 ## [1.2.537] - 2026-11-01
 

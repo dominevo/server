@@ -48,6 +48,7 @@ import {
   reserveAliasOfRemovedDevice,
 } from './device-alias-actions.js'
 import { readBindingsStoreFresh, writeBindingsStore } from './device-bindings-store.js'
+import { removeLinkedDeviceRefs } from './device-linked-devices.js'
 import {
   loadDeviceConfigWithSecrets,
   persistDeviceConfigWithSecrets,
@@ -1001,6 +1002,13 @@ function removalSteps(
         await pctx.host.fieldClaims.pruneDevice(deviceId, pctx.settings)
         return 0
       },
+    },
+    {
+      // The id in every other device's linked-devices slot (picks, tracked,
+      // shown, hidden): a camera must not keep naming a device that is gone,
+      // and a re-created one (new id) would silently lose the link.
+      store: 'linked-devices',
+      run: () => removeLinkedDeviceRefs(pctx, deviceId),
     },
     {
       // Persisted wrapper activations tied to this device, so

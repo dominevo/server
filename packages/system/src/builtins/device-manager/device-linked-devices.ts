@@ -387,6 +387,84 @@ export async function applyLinkedDevicesPatch(
   })
 }
 
+/** The four id lists of the linked-devices slot: the picks and the three per-pick choices. */
+const LINKED_LIST_KEYS: readonly string[] = [
+  LINKED_IDS_CONFIG_KEY,
+  LINKED_TRACKED_IDS_CONFIG_KEY,
+  LINKED_NOTIFICATION_SHOWN_CONFIG_KEY,
+  LINKED_NOTIFICATION_HIDDEN_CONFIG_KEY,
+]
+
+/** How many ids of `removedId` a blob's four slot lists hold, and the blob without them. */
+function withoutLinkedRef(
+  blob: Record<string, unknown>,
+  removedId: number,
+): { readonly refs: number; readonly next: Record<string, unknown> } {
+  let refs = 0
+  const next: Record<string, unknown> = { ...blob }
+  for (const key of LINKED_LIST_KEYS) {
+    const ids =
+      key === LINKED_IDS_CONFIG_KEY
+        ? parseLinkedDevicesConfig(blob).manualIds
+        : parseIdList(blob, key)
+    if (!ids.includes(removedId)) continue
+    refs += ids.filter((id) => id === removedId).length
+    next[key] = ids.filter((id) => id !== removedId)
+  }
+  return { refs, next }
+}
+
+/**
+ * Drop a removed device from EVERY device's linked-devices slot (D864): the
+ * pick list and the tracked / shown / hidden choices. One read-modify-write per
+ * holder, under the same per-device save lock as the slot's own `set`, on a
+ * FRESH read (a holder is found from the batch read, but only the locked read
+ * decides what is written). The slot stamp moves, so an editor open on the old
+ * list is refused instead of writing the id back. A device that does not hold
+ * the id is never written. Returns the references removed; a holder that
+ * cannot be written is logged and the pass throws once it has tried them all,
+ * so the removal cleanup counts the step failed and retries it.
+ */
+export async function removeLinkedDeviceRefs(
+  pctx: ProviderContext,
+  removedId: number,
+): Promise<number> {
+  const ids = await pctx.settings.listDeviceStoreIds()
+  if (ids.length === 0) return 0
+  const holders: number[] = []
+  for (const [holder, blob] of await pctx.settings.readDeviceStoreBatch(ids)) {
+    if (holder !== removedId && withoutLinkedRef(blob, removedId).refs > 0) holders.push(holder)
+  }
+  let removed = 0
+  const failed: number[] = []
+  for (const holder of holders) {
+    try {
+      removed += await DEVICE_BLOB_SAVES.run(deviceBlobKey(holder), async () => {
+        const current = await pctx.settings.readDeviceStore(holder)
+        const { refs, next } = withoutLinkedRef(current, removedId)
+        if (refs === 0) return 0
+        next[LINKED_UPDATED_AT_CONFIG_KEY] = nextLinkedDevicesStamp(linkedDevicesStamp(current))
+        await pctx.settings.writeDeviceStore(holder, next)
+        pctx.host.ctx.logger.info('removed device dropped from linked devices', {
+          tags: { deviceId: removedId },
+          meta: { holder, refs },
+        })
+        return refs
+      })
+    } catch (err: unknown) {
+      failed.push(holder)
+      pctx.host.ctx.logger.warn('removed device not dropped from a linked-devices slot', {
+        tags: { deviceId: removedId },
+        meta: { holder, error: err instanceof Error ? err.message : String(err) },
+      })
+    }
+  }
+  if (failed.length > 0) {
+    throw new Error(`linked-devices: ${failed.length} holder(s) not cleaned: ${failed.join(', ')}`)
+  }
+  return removed
+}
+
 /** The key under which saves of one device's settings blob are serialised. */
 export function deviceBlobKey(deviceId: number): string {
   return `device:${deviceId}`
