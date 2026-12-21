@@ -20,10 +20,6 @@
   "eSPHomeProviderAddon.clusterSettings.s_builder.builderIdleMinutes.description": "The builder stops when nobody has used it for this long. It never stops while a compile, upload or log view is open.",
   "eSPHomeProviderAddon.clusterSettings.s_builder.builderSecrets.label": "secrets.yaml",
   "eSPHomeProviderAddon.clusterSettings.s_builder.builderSecrets.description": "The content of secrets.yaml (Wi-Fi names and passwords, keys). It lives in the keychain and is written to a private file only while the builder runs.",
-  "creation": {
-    "mdnsName": {
-      "label": "mDNS name (fallback)",
-      "description": "Dialled when the address above does not answer."
-    }
-  }
+  "creation.mdnsName.label": "mDNS name (fallback)",
+  "creation.mdnsName.description": "Dialled when the address above does not answer."
 }
