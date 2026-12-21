@@ -5,13 +5,18 @@
  * Disarm: treat an absent `mediaDevices` as off -> the default-on case fails; ignore
  * `mediaDevices === false` -> the opt-out case ships a reference.
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   type LogLine,
   makeRecordingLogger,
 } from '../../pipeline-analytics/__tests__/boot-analytics.js'
 import { NcDeliveryIndex } from '../delivery-index.js'
-import { NcDispatcher, type NcSendInput, type NcTargetRef } from '../dispatcher.js'
+import {
+  NC_CONTROLS_PRESENCE_TIMEOUT_MS,
+  NcDispatcher,
+  type NcSendInput,
+  type NcTargetRef,
+} from '../dispatcher.js'
 import type { NcOutboxEntry } from '../outbox.js'
 
 const T0 = 1_787_331_449_282
@@ -100,6 +105,8 @@ const withPayload = (over: Partial<NcOutboxEntry['payload']>): NcOutboxEntry => 
 })
 
 describe('controls reference at send', () => {
+  afterEach(() => vi.useRealTimers())
+
   it('is attached by default, without media.live, and registers the delivery for its owner', async () => {
     const logs: LogLine[] = []
     const { attachments, index } = await deliver(entry, app, logs)
@@ -207,6 +214,32 @@ describe('controls reference at send', () => {
     expect(some.attachments.map((a) => a.url)).toEqual([
       `controls/${some.index.refOf(entry.id)}#v1`,
     ])
+  })
+
+  it('a presence read that never answers does not hold the delivery: the reference rides, named at warn', async () => {
+    vi.useFakeTimers()
+    const logs: LogLine[] = []
+    const pending = deliver(entry, app, logs, {
+      hasLinkedControls: () => new Promise<boolean>(() => undefined),
+    })
+    await vi.advanceTimersByTimeAsync(NC_CONTROLS_PRESENCE_TIMEOUT_MS + 1)
+    const { attachments } = await pending
+    expect(attachments.map((a) => a.mediaType)).toEqual(['controls-grant'])
+    const line = logs.find((l) => l.message === 'controls presence unreadable — the reference rides')
+    expect(line?.level).toBe('warn')
+    expect(line?.extras).toMatchObject({ tags: { deviceId: 101 }, meta: { reason: 'timeout' } })
+  })
+
+  it('a presence read that throws is named at warn with its tag', async () => {
+    const logs: LogLine[] = []
+    await deliver(entry, app, logs, {
+      hasLinkedControls: async () => {
+        throw new Error('hub busy')
+      },
+    })
+    const line = logs.find((l) => l.message === 'controls presence unreadable — the reference rides')
+    expect(line?.level).toBe('warn')
+    expect(line?.extras).toMatchObject({ tags: { deviceId: 101 }, meta: { reason: 'read-failed' } })
   })
 
   it('devices: false attaches no controls reference', async () => {

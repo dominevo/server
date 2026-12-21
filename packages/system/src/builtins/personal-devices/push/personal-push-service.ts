@@ -543,6 +543,8 @@ export class PersonalPushService {
     // group's face). Without it the phone shows the app icon and a plain title: a category fallback
     // made the phone fill the missing icon from its cached system bucket (a house).
     const identity = bucket
+    // Kept on purpose, planning#1442: the instrument for a group face that was reported lost and never
+    // reproduced in-process. It tells, per push, whether the sender identity (and its image) reached here.
     this.ports.logger.debug('personal device push sender identity', {
       tags: { deviceId },
       meta: { hasFace: identity !== undefined, hasImage: identity?.image !== undefined },

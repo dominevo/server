@@ -1026,6 +1026,36 @@ export interface NcSnoozeGateInput {
 const DEFAULT_TARGET_CACHE_TTL_MS = 60_000
 
 /**
+ * How long a delivery waits for the "does this device link any control" answer before it treats
+ * the answer as unknown and lets the controls reference ride (D49). Delivery is never held by a
+ * slow or hung read of another addon.
+ */
+export const NC_CONTROLS_PRESENCE_TIMEOUT_MS = 1_500
+
+class ControlsPresenceTimeout extends Error {
+  constructor(ms: number) {
+    super(`controls presence read exceeded ${ms} ms`)
+  }
+}
+
+/** Resolve with `work`, or reject with a timeout once `ms` elapsed. The timer never outlives either. */
+function withinMs<T>(work: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new ControlsPresenceTimeout(ms)), ms)
+    work.then(
+      (value) => {
+        clearTimeout(timer)
+        resolve(value)
+      },
+      (err: unknown) => {
+        clearTimeout(timer)
+        reject(err)
+      },
+    )
+  })
+}
+
+/**
  * A grouped tile is not started with less than this left of the pass budget (or a quarter of
  * the budget, when that is smaller): a call handed ~0 ms can only time out, and would be
  * counted as a no-answer from a model that was never really asked (review T13 L-A).
@@ -2350,11 +2380,17 @@ export class NcDispatcher {
     if (hasLinked !== undefined) {
       let linked = true
       try {
-        linked = await hasLinked(entry.deviceId)
+        linked = await withinMs(hasLinked(entry.deviceId), NC_CONTROLS_PRESENCE_TIMEOUT_MS)
       } catch (err) {
-        this.deps.logger.debug('controls presence unreadable — the reference rides', {
+        // Unknown, never "none" (D49): the reference rides, and the miss is named.
+        this.deps.logger.warn('controls presence unreadable — the reference rides', {
           tags,
-          meta: { ruleId: entry.ruleId, targetId: target.id, error: String(err) },
+          meta: {
+            ruleId: entry.ruleId,
+            targetId: target.id,
+            reason: err instanceof ControlsPresenceTimeout ? 'timeout' : 'read-failed',
+            error: String(err),
+          },
         })
       }
       if (!linked) {

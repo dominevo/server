@@ -1195,6 +1195,10 @@ Enum: `"not-linked" \| "no-access" \| "unavailable" \| "phone-locked"`
 - `{ status: "ok"; entries: CameraControlEntrySchema[]; version: string }`
 - `{ status: "refused"; reason: "no-access" }`
 
+### `CameraControlsHasLinkedResultSchema`
+
+- `linked`: `boolean`
+
 ### `CameraControlsListResultSchema`
 
 - `entries`: `CameraControlEntrySchema[]`

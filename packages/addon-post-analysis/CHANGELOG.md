@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notification live and linked-devices references answer GET with the phone's credential; the linked-devices reference carries a state-free version.
 ### Fixed
 
-- A notification about no device, or about a device with no linked controls, no longer carries an empty linked-devices block
+- A notification about no device, or about a device with no linked controls, no longer carries a linked-devices reference when the device links no control (the check ignores per-person view limits, so a person allowed to see none of the linked devices can still get an empty block)
 
 ## [0.1.84] - 2026-12-21
 

@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A notification's live view and linked devices are now read with the phone's own credential (GET live/<ref>, GET controls/<ref>); the live view token is stateless and the linked-devices pass is gone.
+### Fixed
+
+- A notification about a device with no linked controls no longer carries an empty linked-devices block
 
 ## [0.1.196] - 2026-12-21
 

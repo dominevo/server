@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - API catalogue: cameraControls.listFor added, liveViewLink.mint returns token instead of shareToken.
+- The API catalogue lists the new camera-controls presence check
 
 ## [0.1.69] - 2026-12-21
 

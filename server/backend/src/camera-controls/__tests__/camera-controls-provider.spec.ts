@@ -103,6 +103,10 @@ function world(
     ownership?: boolean
     hiddenActions?: readonly string[]
     linksThrow?: boolean
+    /** The camera links no device (only what `actions` gives it). */
+    noLinkedDevices?: boolean
+    /** The camera has no action linked. */
+    noActions?: boolean
     extra?: readonly ExtraDevice[]
     roleDefaults?: Readonly<Record<string, { icon?: string }>>
     roleDefaultsThrow?: boolean
@@ -153,7 +157,9 @@ function world(
   const deviceManager: DeviceManagerPort = {
     getLinkedDevices: async ({ deviceId }) => {
       if (opts.devicesThrow === true) throw new Error('device-manager down')
-      if (deviceId === BARE) return { devices: [] }
+      if (deviceId === BARE || (opts.noLinkedDevices === true && deviceId === CAMERA)) {
+        return { devices: [] }
+      }
       return {
         devices:
           deviceId === CAMERA
@@ -205,7 +211,7 @@ function world(
   }
   const actions: ActionsPort = {
     listForCamera: async ({ deviceId }) =>
-      (links[deviceId] ?? []).map((id) => ({ id, name: `Action ${id}` })),
+      (opts.noActions === true ? [] : (links[deviceId] ?? [])).map((id) => ({ id, name: `Action ${id}` })),
     getLinks: async () => {
       if (opts.linksThrow === true) throw new Error('links unreadable')
       return { notificationHiddenActionIds: opts.hiddenActions ?? [] }
@@ -454,6 +460,18 @@ describe('camera-controls hasLinked (planning#1442)', () => {
     expect(none.entries).toEqual([])
   })
 
+  it.each([
+    ['actions only', { noLinkedDevices: true }, true],
+    ['devices only', { noActions: true }, true],
+    ['every action hidden, no device', { noLinkedDevices: true, hiddenActions: ['a-light'] }, false],
+    ['nothing linked', { noLinkedDevices: true, noActions: true }, false],
+  ])('agrees with the list for %s', async (_name, opts, expected) => {
+    const { provider } = world({ subject: { username: 'root', isAdmin: true, scopes: [] }, ...opts })
+    const { entries } = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    expect(entries.length > 0).toBe(expected)
+    expect(await provider.hasLinked({ deviceId: CAMERA })).toEqual({ linked: expected })
+  })
+
   it('device 0 and a device that does not exist link nothing', async () => {
     const { provider } = world()
     expect(await provider.hasLinked({ deviceId: 0 })).toEqual({ linked: false })
@@ -461,7 +479,7 @@ describe('camera-controls hasLinked (planning#1442)', () => {
   })
 
   it('a failed source read throws; it is not "no controls"', async () => {
-    const { provider } = world({ linksThrow: true })
+    const { provider } = world({ devicesThrow: true, noActions: true })
     await expect(provider.hasLinked({ deviceId: CAMERA })).rejects.toThrow()
   })
 })

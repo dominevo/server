@@ -192,6 +192,7 @@
 | `calendarsRead.listEvents` | query | protected | calendars-read |
 | `cameraControls.list` | query | protected | camera-controls |
 | `cameraControls.listFor` | query | admin | camera-controls |
+| `cameraControls.hasLinked` | query | protected | camera-controls |
 | `cameraControls.run` | mutation | protected | camera-controls |
 | `cameraCredentials.getStatus` | query | protected | camera-credentials (auto) |
 | `cameraCredentials.getCredentials` | query | admin | camera-credentials |
@@ -2495,6 +2496,7 @@
 ### `camera-controls` → `cameraControls.*`
 
 - **Source:** `packages/types/src/capabilities/camera-controls.cap.ts:160`
+- **Source:** `packages/types/src/capabilities/camera-controls.cap.ts:149`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `ICameraControlsProvider`
@@ -2503,6 +2505,7 @@
 |---|---|---|---|---|---|
 | list | `cameraControls.list` | query | protected | `{ deviceId: number; includeHidden?: boolean }` | `CameraControlsListResultSchema` |
 | listFor | `cameraControls.listFor` | query | admin | `{ deviceId: number; userId: string }` | `CameraControlsListForResultSchema` |
+| hasLinked | `cameraControls.hasLinked` | query | protected | `{ deviceId: number }` | `CameraControlsHasLinkedResultSchema` |
 | run | `cameraControls.run` | mutation | protected | `{ deviceId: number; target: CameraControlTargetSchema; unlocked?: boolean }` | `CameraControlsRunResultSchema` |
 
 ### `camera-credentials` → `cameraCredentials.*`
