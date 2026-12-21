@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.193] - 2026-12-21
+
 ### Changed
 
 - A container the provider declares foldable (a single-lock Matter node) is folded automatically once its references can all be re-pointed; the manual deviceManager.applyContainerFold method is removed
