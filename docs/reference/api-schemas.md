@@ -328,6 +328,7 @@ Enum: `"motion" \| "audio-dbfs" \| "battery" \| "occupancy"`
 - `adminOnly`: `boolean`
 - `roles?`: `AppRoleSchema[]`
 - `requiresFeature?`: `string`
+- `acceptsTargets?`: `string[]`
 - `nav`: `AppNavSectionSchema[]`
 - `takesSharedSearch`: `boolean`
 - `settings`: `{ label?: AppLabelSchema; path: string } \| null`

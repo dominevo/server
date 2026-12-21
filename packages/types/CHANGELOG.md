@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A device re-point can say what the target becomes, so a fold validates a moved customization against the folded device
+- An app can declare the landing targets it accepts
 
 ## [0.1.126] - 2026-12-21
 

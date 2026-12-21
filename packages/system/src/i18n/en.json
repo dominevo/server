@@ -690,6 +690,7 @@
   "manifest.terminal.name": "Terminal",
   "manifest.terminal.description": "Interactive terminal sessions on any cluster node. Operators explicitly create virtual-camera instances from administrator-configured profile templates.",
   "apps.intercom": "Intercom",
+  "apps.calendar": "Calendar",
   "globalSettings.s_geocoder.title": "Address lookup",
   "globalSettings.s_geocoder.description": "Turns a position into an address and an address into a position. Positions are sent to the service named here, rounded to about 11 metres.",
   "globalSettings.s_geocoder.url.label": "Search service address",

@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Matter locks with a door-sensor customization now fold into their device
+- The Calendar app appears in the viewer's app drawer
 
 ## [0.1.195] - 2026-12-21
 

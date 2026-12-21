@@ -106,6 +106,18 @@ export const AppDeclarationSchema = z.object({
    * root decides. A caller whose features are unknown (a token, no person) is not offered such an app.
    */
   requiresFeature: z.string().optional(),
+  /**
+   * The landing-target kinds this app's landing handler accepts. A target travels as `<kind>:<value>`
+   * (for example `day:2026-12-21`): the shell validates the kind against this list and the app parses
+   * the value. Absent: the app accepts no landing target.
+   */
+  acceptsTargets: z
+    .array(z.string().regex(/^[a-z][a-z0-9-]*$/))
+    .readonly()
+    .optional()
+    .describe(
+      'Landing-target kinds the app accepts; a target travels as "<kind>:<value>", the shell checks the kind and the app parses the value',
+    ),
   nav: z.array(AppNavSectionSchema),
   takesSharedSearch: z.boolean(),
   settings: z.object({ label: AppLabelSchema.optional(), path: z.string() }).nullable(),

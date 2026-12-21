@@ -559,6 +559,9 @@
             "name": "calendar-source"
           },
           {
+            "name": "app-source"
+          },
+          {
             "name": "integration-instances"
           }
         ]

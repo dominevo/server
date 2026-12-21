@@ -6,6 +6,7 @@
 
 import {
   BaseAddon,
+  appSourceCapability,
   calendarSourceCapability,
   calendarsCapability,
   calendarsEditCapability,
@@ -21,6 +22,7 @@ import {
   type ProviderRegistration,
 } from '@dominevo/types'
 import { settleSourcesWithTimeout } from '../shared/settle-sources.js'
+import { createCalendarAppSource } from './app-source.js'
 import { createCalendarsWriter } from './calendars-write.js'
 import { createCalendarsReadProvider } from './calendars-read-provider.js'
 import { defaultCalendarColor } from './calendar-color.js'
@@ -97,6 +99,7 @@ export class CalendarsAddon extends BaseAddon {
         }),
       },
       { capability: calendarSourceCapability, provider: imported.source() },
+      { capability: appSourceCapability, provider: createCalendarAppSource() },
       {
         capability: integrationInstancesCapability,
         provider: imported.instances.toProvider(),

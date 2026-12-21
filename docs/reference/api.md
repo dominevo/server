@@ -2169,7 +2169,7 @@
 
 ### `app-source` → `appSource.*`
 
-- **Source:** `packages/types/src/capabilities/app-source.cap.ts:115`
+- **Source:** `packages/types/src/capabilities/app-source.cap.ts:127`
 - **Meta:** scope: `system` · mode: `collection` · mount: `skip`
 - **Archetypes:** internal
 - **Provider interface:** `IAppSourceProvider`

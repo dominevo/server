@@ -15,6 +15,7 @@ describe('personal-devices app-source', () => {
       adminOnly: false,
     })
     expect(apps[0]?.requiresFeature).toBeUndefined()
+    expect(apps[0]?.acceptsTargets).toBeUndefined()
   })
 
   it('is offered to a non-admin user by the aggregator', async () => {
