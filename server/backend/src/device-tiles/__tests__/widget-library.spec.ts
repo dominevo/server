@@ -16,6 +16,7 @@ import {
   type WidgetNode,
   WIDGET_MAX_DEPTH,
 } from '@dominevo/types'
+import { englishLookup } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { createDeviceTilesProvider } from '../device-tiles-provider.js'
 import { deviceTilesRecordKinds } from '../record-kinds.js'
@@ -69,6 +70,7 @@ async function setup() {
         logger,
         now: () => (clock += 1),
       }),
+      catalogLookup: () => englishLookup,
       deviceManager: () => null,
       actions: () => null,
       heroLayout: () => null,

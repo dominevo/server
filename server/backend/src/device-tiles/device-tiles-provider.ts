@@ -34,6 +34,10 @@ import {
   tileIdentityOf,
   tileNotificationDefault,
   type CapCaller,
+  type CatalogLookup,
+  levelSpecOf,
+  projectDeviceDesign,
+  wiredKey,
   type WidgetLibraryResult,
   type DeviceDetail,
   type DeviceTile,
@@ -147,6 +151,8 @@ export interface DeviceTilesDeps extends LinkedSetDeps {
   readonly deviceList: () => DeviceListPort | null
   /** The readers behind the `node-metric` and `pipeline` value kinds (administrators only). */
   readonly clusterMetrics: ClusterMetricsReader
+  /** The words of the framework catalogs in a language (the group and reading labels of a design). */
+  readonly catalogLookup: (locale: Locale) => CatalogLookup
 }
 
 /**
@@ -219,6 +225,10 @@ export function revisionOf(locale: Locale, tiles: readonly (DeviceTile | null)[]
     .update(JSON.stringify([locale, rows]))
     .digest('base64url')
 }
+
+type DeviceDesignEntry = Awaited<
+  ReturnType<IDeviceTilesProvider['getDeviceDesigns']>
+>['designs'][number]
 
 type RunInput = Parameters<IDeviceTilesProvider['run']>[0]
 
@@ -503,6 +513,113 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       .digest('base64url')
     if (input.ifChangedSince === revision) return { unchanged: true }
     return { unchanged: false, detail, revision }
+  }
+
+  /** The `(cap, path)` pairs a device wires, as the projector keys them. */
+  const wiredOf = async (deviceId: number): Promise<ReadonlySet<string>> => {
+    const wired = new Set<string>()
+    const wireable = await deviceManager().getWireableFields({ deviceId })
+    for (const entry of wireable.caps) {
+      for (const field of entry.fields) {
+        if (field.item !== true) wired.add(wiredKey(entry.cap, field.path))
+      }
+    }
+    return wired
+  }
+
+  /** The visible children of a composite, in list order. */
+  const partsOf = async (
+    deviceId: number,
+    subject: LinkedSubject,
+    userId: string,
+  ): Promise<readonly number[]> => {
+    const list = deps.deviceList()
+    if (list === null) return []
+    const all = await list.listAll({ projection: 'slim' })
+    return all
+      .filter(
+        (d) =>
+          d.groupParentId === deviceId &&
+          !d.disabled &&
+          d.display?.hidden !== true &&
+          mayView(subject, userId, d.id),
+      )
+      .map((d) => d.id)
+  }
+
+  const getDeviceDesigns: IDeviceTilesProvider['getDeviceDesigns'] = async (input) => {
+    const { userId } = input.caller
+    let subject: LinkedSubject
+    try {
+      subject = await requireSubject(userId)
+    } catch (err) {
+      deps.logger.warn('device designs read refused — the subject could not be read', {
+        meta: { userId, error: errorText(err) },
+      })
+      throw new Error(UNAVAILABLE)
+    }
+    const lang = input.locale ?? DEFAULT_LOCALE
+    const lookup = deps.catalogLookup(lang)
+    const known = input.known ?? {}
+    const designs: DeviceDesignEntry[] = []
+    const unavailable: number[] = []
+    await Promise.all(
+      [...new Set(input.deviceIds)].map(async (deviceId) => {
+        // Not visible reads as unavailable: the answer for an id that does not exist.
+        if (!mayView(subject, userId, deviceId)) {
+          unavailable.push(deviceId)
+          return
+        }
+        try {
+          let detail = await hero().getDetail({ deviceId, locale: lang })
+          if (detail === null) {
+            unavailable.push(deviceId)
+            return
+          }
+          const item: TileRequest = {
+            deviceId,
+            ref: { kind: 'device', deviceId },
+            authority: deviceId,
+          }
+          const denied = await deniedDevices([item], [detail.tile], subject, lang)
+          if (denied.has(deviceId)) {
+            detail = await hero().getDetail({ deviceId, canActuate: false, locale: lang })
+            if (detail === null) {
+              unavailable.push(deviceId)
+              return
+            }
+          }
+          const composite = levelSpecOf(detail.tile.kind, detail.tile.role)?.parts === true
+          const [wired, partIds] = await Promise.all([
+            wiredOf(deviceId),
+            composite ? partsOf(deviceId, subject, userId) : Promise.resolve<readonly number[]>([]),
+          ])
+          const { design, commands, controls } = projectDeviceDesign({
+            deviceId,
+            detail,
+            wired,
+            partIds,
+            lookup,
+          })
+          const designVersion = createHash('sha1')
+            .update(JSON.stringify([lang, design, commands, controls]))
+            .digest('base64url')
+          designs.push(
+            known[String(deviceId)] === designVersion
+              ? { unchanged: true, deviceId, designVersion }
+              : { unchanged: false, deviceId, designVersion, design, commands, controls },
+          )
+        } catch (err) {
+          deps.logger.warn('device design could not be built — the device is unavailable', {
+            tags: { deviceId },
+            meta: { error: errorText(err) },
+          })
+          unavailable.push(deviceId)
+        }
+      }),
+    )
+    designs.sort((a, b) => a.deviceId - b.deviceId)
+    return { designs, unavailable: unavailable.sort((a, b) => a - b) }
   }
 
   const getCameraTiles: IDeviceTilesProvider['getCameraTiles'] = async (input) => {
@@ -1036,6 +1153,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     getTiles,
     readValues,
     getDetail,
+    getDeviceDesigns,
     getCameraTiles,
     listSections,
     run,

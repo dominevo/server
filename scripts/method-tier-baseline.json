@@ -1766,5 +1766,6 @@
   "zones.addZone": "admin",
   "zones.listZones": "protected",
   "zones.removeZone": "admin",
-  "zones.updateZone": "admin"
+  "zones.updateZone": "admin",
+  "deviceTiles.getDeviceDesigns": "protected"
 }

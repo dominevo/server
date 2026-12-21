@@ -11,7 +11,7 @@ import type {
   TileRequest,
   UserScope,
 } from '@dominevo/types'
-import { WidgetDesignSchema, widgetDesignBoundsViolation } from '@dominevo/types'
+import { WidgetDesignSchema, englishLookup, widgetDesignBoundsViolation } from '@dominevo/types'
 import type { DeviceScopeLookup } from '@dominevo/server/system'
 import { describe, expect, it } from 'vitest'
 import type {
@@ -110,6 +110,7 @@ function tileOf(ref: TileRequest['ref'], authority: number, over: Partial<Device
     authority,
     kind: 'switch',
     role: 'plug',
+    shape: 'square',
     state: 'off',
     tone: 'muted',
     animation: 'none',
@@ -617,6 +618,7 @@ function world(opts: Opts = {}) {
     deviceManager: () => deviceManager,
     actions: () => actions,
     heroLayout: () => hero,
+    catalogLookup: () => englishLookup,
     deviceList: () => deviceList,
     clusterMetrics: {
       nodeMetric: async (nodeId, metric) => {
@@ -892,6 +894,41 @@ describe('getDetail', () => {
     expect(r.detail?.tile.primary).toBeNull()
     expect(r.detail?.tile.primaryGated).toBe(true)
     expect(heroActuate).toContain(false)
+  })
+})
+
+describe('getDeviceDesigns', () => {
+  it('answers a design per visible device, the rest unavailable, with a version that holds still', async () => {
+    const { provider } = world()
+    const r = await provider.getDeviceDesigns({
+      deviceIds: [LOCK, OWNED_BY_OTHER, 12345],
+      caller: CALLER,
+    })
+    expect(r.unavailable).toEqual([12345, OWNED_BY_OTHER].sort((a, b) => a - b))
+    const [entry] = r.designs
+    if (entry === undefined || entry.unchanged) throw new Error('expected a design')
+    expect(entry.deviceId).toBe(LOCK)
+    expect(Object.keys(entry.design.sizes).sort()).toEqual(['l', 'm', 'row', 's'])
+    expect(entry.commands.primary).toMatchObject({
+      ref: { kind: 'device', deviceId: LOCK },
+      action: 'unlock',
+    })
+    const again = await provider.getDeviceDesigns({
+      deviceIds: [LOCK],
+      known: { [String(LOCK)]: entry.designVersion },
+      caller: CALLER,
+    })
+    expect(again.designs).toEqual([
+      { unchanged: true, deviceId: LOCK, designVersion: entry.designVersion },
+    ])
+  })
+
+  it('a view-only person is given a design with no actions', async () => {
+    const { provider } = world({ subject: { isAdmin: false, scopes: [...VIEW_ONLY] } })
+    const r = await provider.getDeviceDesigns({ deviceIds: [LOCK], caller: CALLER })
+    const [entry] = r.designs
+    if (entry === undefined || entry.unchanged) throw new Error('expected a design')
+    expect(entry.commands).toEqual({})
   })
 })
 

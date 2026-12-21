@@ -111,6 +111,7 @@ import { createLiveViewLinkProvider } from './auth/live-view-link.js'
 import { createLiveViewTalkPorts } from './auth/live-view-talk-ports.js'
 import { createCameraControlsProvider } from './camera-controls/camera-controls-provider.js'
 import { subjectLookup, type LinkedSubject } from './camera-controls/linked-set.js'
+import { frameworkCatalogLookup } from '@dominevo/types/node'
 import { createClusterMetrics } from './device-tiles/cluster-metrics.js'
 import { createDeviceTilesProvider } from './device-tiles/device-tiles-provider.js'
 import { createWidgetLibrary } from './device-tiles/widget-library.js'
@@ -891,6 +892,7 @@ async function bootstrap() {
         capabilityRegistry.getSingleton<IDeviceManagerProvider>('device-manager') ?? null,
       actions: () => capabilityRegistry.getSingleton<IActionsProvider>('actions') ?? null,
       heroLayout: () => capabilityRegistry.getSingleton<IHeroLayoutProvider>('hero-layout') ?? null,
+      catalogLookup: frameworkCatalogLookup,
       clusterMetrics: createClusterMetrics({
         nodes: () => capabilityRegistry.getSingleton<INodesProvider>('nodes') ?? null,
         metricsOf: (nodeId) =>

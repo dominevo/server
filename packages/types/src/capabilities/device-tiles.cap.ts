@@ -13,6 +13,7 @@ import {
   WidgetDesignSchema,
 } from '../schemas/widget-design.js'
 import { DeviceTileSchema, TileRefSchema } from '../device/tile/tile-schema.js'
+import { WidgetCommandSchema, WidgetControlSchema } from '../device/tile/widget-control.js'
 import { TileActionIdSchema, TileValueActionIdSchema } from '../device/tile/tile-vocabulary.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 
@@ -95,6 +96,39 @@ export const DeviceDetailResultSchema = z.discriminatedUnion('unchanged', [
   z.object({ unchanged: z.literal(true) }),
 ])
 export type DeviceDetailResult = z.infer<typeof DeviceDetailResultSchema>
+
+/** The most devices one `getDeviceDesigns` call answers. */
+export const DEVICE_DESIGNS_BATCH_MAX = 32
+
+/**
+ * One device's design at every level (planning#1417): the design, and the commands and controls its
+ * buttons bind (`command.<id>`, `controls.<id>`). `designVersion` changes only when THIS device's
+ * design changes (its structure, words or commands), never with its state: a client that holds the
+ * version asks again with `known` and is answered `unchanged`.
+ */
+export const DeviceDesignEntrySchema = z.discriminatedUnion('unchanged', [
+  z.object({
+    unchanged: z.literal(false),
+    deviceId: DeviceIdSchema,
+    designVersion: z.string().min(1).max(64),
+    design: WidgetDesignSchema,
+    commands: z.record(z.string(), WidgetCommandSchema),
+    controls: z.record(z.string(), WidgetControlSchema),
+  }),
+  z.object({
+    unchanged: z.literal(true),
+    deviceId: DeviceIdSchema,
+    designVersion: z.string().min(1).max(64),
+  }),
+])
+export type DeviceDesignEntry = z.infer<typeof DeviceDesignEntrySchema>
+
+/** `designs` holds an entry per device the caller may see; `unavailable` names the rest (unknown, hidden, unreadable). */
+export const DeviceDesignsResultSchema = z.object({
+  designs: z.array(DeviceDesignEntrySchema),
+  unavailable: z.array(DeviceIdSchema),
+})
+export type DeviceDesignsResult = z.infer<typeof DeviceDesignsResultSchema>
 
 export const TileLocationSchema = z.object({
   /** The room id, else its name. */
@@ -256,6 +290,21 @@ export const deviceTilesCapability = {
         locale: localeField,
       }),
       DeviceDetailResultSchema,
+      { role: 'baseline', auth: 'protected', kind: 'query', caller: 'required' },
+    ),
+    /**
+     * The design of each requested device at every level (S / M / L / Row), in the caller's language,
+     * with the commands and controls its buttons bind. Same visibility and view-only rules as
+     * `getDetail`: a device the caller may not see is `unavailable`, one it may see but not act on is
+     * drawn with no actions. `known` maps a device id to the `designVersion` the client holds.
+     */
+    getDeviceDesigns: method(
+      z.object({
+        deviceIds: z.array(DeviceIdSchema).min(1).max(DEVICE_DESIGNS_BATCH_MAX),
+        known: z.record(z.string(), z.string().max(64)).optional(),
+        locale: localeField,
+      }),
+      DeviceDesignsResultSchema,
       { role: 'baseline', auth: 'protected', kind: 'query', caller: 'required' },
     ),
     /**

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The generated system hooks include deviceTiles.getDeviceDesigns.
+
 ## [0.1.91] - 2026-12-20
 
 ### Changed

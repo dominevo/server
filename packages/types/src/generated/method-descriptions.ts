@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1873 of 1889 methods.
+ * Coverage: 1874 of 1890 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -518,6 +518,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceStatus.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "deviceTiles.getCameraTiles": "The tiles a camera shows in its notification: the linked actions then the linked devices, in stored order. notification is on each tile only with includeHidden.",
   "deviceTiles.getDetail": "The whole hero of one device — facts, badges, every row and its controls — for a detail screen of a small surface. Same visibility and view-only rules as getTiles.",
+  "deviceTiles.getDeviceDesigns": "The design of each requested device at every level (S / M / L / Row), in the caller's language, with the commands and controls its buttons bind. Same visibility and view-only rules as getDetail: a device the caller may not see is unavailable, one it may see but not act on is drawn with no actions. known maps a device id to the designVersion the client holds.",
   "deviceTiles.getTiles": "The tiles of many devices in one call, in request order.",
   "deviceTiles.listPresets": "The hub's built-in designs a user starts a widget from (planning#1399): ordinary v2 designs, each stamped with its presetId and named in locale (English when the language has none). Presets that read the cluster (node-metric, pipeline) are offered to administrators only. Placeholder devices (id 0) are for the editor to fill.",
   "deviceTiles.listSections": "The cameras, the other devices and the rooms the caller may see, as ids.",
