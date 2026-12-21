@@ -310,16 +310,39 @@ describe('the IP is dialled first, the mDNS name is the fallback', () => {
     expect(registry.getConnection(entry.id)?.host).toBe('192.0.2.77')
   })
 
-  it('a wrong key on the IP is final: the name is not tried', async () => {
+  it('a wrong key stays permanent, with its own reason, when the name does not answer', async () => {
     const factory = new FakeFactory(new EspLinkError('encryption-key-invalid', 'rejected'))
-    const asked: string[] = []
-    const { registry } = setup(factory, async (hostname) => {
-      asked.push(hostname)
-      return '192.0.2.77'
+    const { registry, events } = setup(factory, async () => {
+      throw new Error('no answer')
     })
-    await registry.createEntry('Board A', byIp)
+    const entry = await registry.createEntry('Board A', byIp)
     await flush()
-    expect(asked).toEqual([])
+    expect(registry.get(entry.id)?.status).toBe('auth-failed')
+    expect(events).toEqual([`permanent:${entry.id}:encryption-key-invalid`])
+  })
+
+  it('an IP now held by another encrypted board: the name finds the right one, no key rotation', async () => {
+    const factory = new FakeFactory(
+      new EspLinkError('encryption-key-invalid', 'rejected'),
+      new FakeLink([]),
+    )
+    const { registry, learned, events } = setup(factory, async () => '192.0.2.77')
+    const entry = await registry.createEntry('Board A', byIp)
+    await flush()
+    expect(factory.opened.map((c) => c.host)).toEqual(['192.0.2.9', '192.0.2.77'])
+    expect(registry.get(entry.id)?.status).toBe('connected')
+    expect(learned).toEqual([{ brokerId: entry.id, host: '192.0.2.77', mdnsName: 'board-a.local' }])
+    expect(events.some((e) => e.startsWith('permanent:'))).toBe(false)
+  })
+
+  it('a key failure stays permanent when the name resolves to the same IP', async () => {
+    const factory = new FakeFactory(new EspLinkError('encryption-key-invalid', 'rejected'))
+    const { registry, events } = setup(factory, async () => '192.0.2.9')
+    const entry = await registry.createEntry('Board A', byIp)
+    await flush()
+    expect(factory.opened).toHaveLength(1)
+    expect(registry.get(entry.id)?.status).toBe('auth-failed')
+    expect(events).toEqual([`permanent:${entry.id}:encryption-key-invalid`])
   })
 
   it('when both fail the reason names the IP and the name', async () => {

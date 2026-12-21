@@ -231,7 +231,7 @@ class BoardSession {
       const name = connection.mdnsName
       if (
         !(err instanceof EspLinkError) ||
-        !ADDRESS_FAILURES.has(err.reason) ||
+        !(ADDRESS_FAILURES.has(err.reason) || isPermanentFailure(err.reason)) ||
         name === undefined ||
         name.length === 0 ||
         signal.aborted
@@ -242,6 +242,9 @@ class BoardSession {
       try {
         address = await this.resolveName(name)
       } catch (nameErr: unknown) {
+        // A key or auth failure is the answer of a board that IS there: with no
+        // name to find another, it stays the failure the operator must act on.
+        if (isPermanentFailure(err.reason)) throw err
         throw new EspLinkError(
           err.reason,
           `ip ${connection.host} unreachable (${err.message}); mDNS name ${name} did not answer (${errMsg(nameErr)})`,

@@ -33,7 +33,11 @@ export const espContainerSchema = z.object({
   system: z.literal('esphome').optional(),
   /** The board's own name, for the candidate list and the resync check. */
   boardName: z.string().optional(),
-  /** The address the last live session used: the offline web UI link is built from it. */
+  /**
+   * The board row (esphome-integration-boards) is the source of truth for the
+   * address; these copies only serve the offline Web UI link and may lag it.
+   * `lastAddress` is the address the last live session used.
+   */
   lastAddress: z.string().optional(),
   /** The `web_server` port the board reported on its last connect; 0 when it runs none. */
   webServerPort: z.number().int().min(0).optional(),
