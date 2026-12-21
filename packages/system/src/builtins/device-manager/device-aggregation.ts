@@ -410,11 +410,17 @@ export async function deriveDeviceConfigContribution(
     getStatus?: (input: { deviceId: number }) => Promise<unknown>
   }>(entry.capName, deviceId)
   if (!provider || typeof provider.getOptions !== 'function') return null
+  const failureKey = `${deviceId}:${entry.capName}`
   try {
     const options = await provider.getOptions({ deviceId })
-    const status =
-      typeof provider.getStatus === 'function' ? await provider.getStatus({ deviceId }) : null
+    // `getStatus` is optional for a derived form. Whether it exists is the cap DEFINITION's
+    // word: a forked provider is a proxy on which every name is a function, so `typeof` says
+    // yes to a method the cap never declared and the call then throws (planning#1433).
+    const status = declaresMethod(def, 'getStatus')
+      ? await provider.getStatus?.({ deviceId })
+      : null
     const derived = deriveFormContribution(ui.builderId, options, status ?? null)
+    derivationFailures.delete(failureKey)
     if (!derived) return null
     const wire: ContributionShape = {
       ...(derived.tabs ? { tabs: derived.tabs.map((t) => ({ ...t })) } : {}),
@@ -431,12 +437,25 @@ export async function deriveDeviceConfigContribution(
     return tagContribution(wire, entry.capName, entry.providerAddonId, kind)
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err)
-    deps.ctx.logger.warn('device-config derivation failed', {
-      tags: { deviceId, addonId: entry.providerAddonId },
-      meta: { capName: entry.capName, error: msg },
-    })
+    // The device page polls: log an episode once, not on every poll. A different error, or a
+    // success in between, starts a new episode.
+    if (derivationFailures.get(failureKey) !== msg) {
+      derivationFailures.set(failureKey, msg)
+      deps.ctx.logger.warn('device-config derivation failed', {
+        tags: { deviceId, addonId: entry.providerAddonId },
+        meta: { capName: entry.capName, error: msg },
+      })
+    }
     return null
   }
+}
+
+/** `(deviceId:capName)` -> the error already logged for the open failure episode. */
+const derivationFailures = new Map<string, string>()
+
+/** Whether the capability DEFINITION declares `name`; never a `typeof` on a (proxy) provider. */
+function declaresMethod(def: CapabilityDefinition, name: string): boolean {
+  return Object.hasOwn(def.methods, name)
 }
 
 /**
@@ -926,13 +945,16 @@ export async function dispatchDerivedFormSave(
   patch: Record<string, unknown>,
   dcProvider: DerivedFormSaveSurface,
   capName: string,
+  declared: CapabilityDefinition,
 ): Promise<void> {
-  if (typeof dcProvider.setSettings === 'function') {
+  // Declared by the cap definition, not probed on the provider: a forked provider is a proxy
+  // where every name is a function (planning#1433).
+  if (declaresMethod(declared, 'setSettings') && dcProvider.setSettings) {
     const settings = parseDerivedFormSettingsPatch(builderId, patch)
     await dcProvider.setSettings({ deviceId, settings })
     return
   }
-  if (typeof dcProvider.setProfile === 'function') {
+  if (declaresMethod(declared, 'setProfile') && dcProvider.setProfile) {
     const setProfile = dcProvider.setProfile
     await applyDerivedFormProfilePatch(builderId, patch, (profile, profilePatch) =>
       setProfile({ deviceId, profile, patch: profilePatch }),
@@ -1223,6 +1245,7 @@ async function applyGroupPatchUnmarked(
       group.patch,
       dcProvider,
       group.writerCapName,
+      def,
     )
     return
   }
