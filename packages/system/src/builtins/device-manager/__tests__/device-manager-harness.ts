@@ -206,6 +206,10 @@ export interface SetupOptions {
   readonly hooks?: readonly FakeHook[]
   /** Make the provider enumeration itself fail (the registry unreachable). */
   readonly hookListFails?: { current: boolean }
+  /** Addon ids installed on the hub besides the hook implementers (`addons.list`). */
+  readonly installedAddons?: readonly string[]
+  /** A fake provider's `reloadDevice` throws while this is set. */
+  readonly reloadFails?: { current: boolean }
   /** The persisted state of a PREVIOUS addon instance: a restart reads it back. */
   readonly persisted?: {
     readonly settings: HarnessSettings
@@ -254,6 +258,8 @@ export interface DeviceStateMethods {
 export interface Harness {
   readonly provider: IDeviceManagerProvider
   readonly events: SystemEvent[]
+  /** Deliver an event to the addon's bus subscribers of that category. */
+  readonly emitBusEvent: (category: string, data: unknown) => void
   readonly registry: DeviceRegistry
   readonly logger: IScopedLogger
   /** Every switch write that reached the (fake) orchestrator. */
@@ -297,6 +303,7 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
   const settings =
     opts.persisted?.settings ?? makeSettings(addonStoreUnreadable, opts.addonStoreSeed ?? {})
   const events: SystemEvent[] = []
+  const busListeners: { category: string | undefined; cb: (event: SystemEvent) => void }[] = []
   const bus: IEventBus =
     opts.eventBus ??
     // Fake → interface: the bus has typed `emit`/`subscribe` overloads a plain
@@ -305,7 +312,13 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
       emit: (event: SystemEvent) => {
         events.push(event)
       },
-      subscribe: () => () => {},
+      subscribe: (filter: { category?: string }, cb: (event: SystemEvent) => void) => {
+        const entry = { category: filter.category, cb }
+        busListeners.push(entry)
+        return () => {
+          busListeners.splice(busListeners.indexOf(entry), 1)
+        }
+      },
       getRecent: () => [],
     } as unknown as IEventBus)
   const registry = new DeviceRegistry()
@@ -333,6 +346,7 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
       {
         reloadDevice: async (input: { stableId: string }) => {
           reloadCalls.push({ addonId, stableId: input.stableId })
+          if (opts.reloadFails?.current === true) throw new Error('provider reload failed')
           timeline.push(`reload:${addonId}:${input.stableId}`)
           return { deviceId: 0 }
         },
@@ -463,6 +477,12 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
             return (opts.hooks ?? []).map((h) => ({ addonId: h.addonId }))
           },
         },
+        list: {
+          query: async () =>
+            [...(opts.hooks ?? []).map((h) => h.addonId), ...(opts.installedAddons ?? [])].map(
+              (id) => ({ manifest: { id } }),
+            ),
+        },
         restartAddon: {
           mutate: async (input: { addonId: string }) => {
             restartedAddonIds.push(input.addonId)
@@ -534,6 +554,11 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
   return {
     provider: withResolver,
     events,
+    emitBusEvent: (category, data) => {
+      for (const l of [...busListeners]) {
+        if (l.category === category) l.cb({ category, data } as unknown as SystemEvent)
+      }
+    },
     registry,
     logger,
     switchCalls,

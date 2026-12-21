@@ -34,8 +34,11 @@ import { remove } from './device-queries.js'
 
 /**
  * Owners whose references a fold would destroy if left behind: each must answer
- * `ok` when it is installed, else the apply refuses. An owner not installed is
- * not listed by the registry, so it is not asked and holds nothing.
+ * `ok` when it is installed, else the apply refuses. "Installed" comes from the
+ * addon roster, never from the capability list: an owner that is installed but has
+ * not registered its hook yet (a forked addon coming up after device-manager) is
+ * absent from that list and would read as "holds nothing" while it holds the
+ * child's exports and automations. An owner that is not installed holds nothing.
  */
 export const REPOINT_REQUIRED: ReadonlySet<string> = new Set([
   DEVICE_MANAGER_REPOINT_OWNER,
@@ -57,6 +60,8 @@ export interface ContainerFoldDeps {
     readonly toDeviceId: number
     readonly dryRun: boolean
   }) => Promise<DeviceRepointReport>
+  /** The addon ids installed on the hub (the roster, not the capability list). A failure throws: not known is not none. */
+  readonly installedAddons: () => Promise<ReadonlySet<string>>
 }
 
 export interface ContainerFoldInput {
@@ -121,9 +126,33 @@ async function resolveChild(
 /** The refusal prefix for a child that owns children: removal would cascade to them. */
 export const CHILD_HAS_CHILDREN = 'child-has-children'
 
+/** The refusal prefix for a required owner that is installed but has not registered its hook yet. */
+export const OWNER_NOT_READY = 'owner-not-ready'
+
+/** The refusal prefix for per-device settings that could not be listed: unknown is not nothing (D315). */
+export const SETTINGS_UNKNOWN = 'settings-unknown'
+
 /** Why an apply must not go ahead, from one re-point report. Empty means it may. */
-export function refusalsOf(report: DeviceRepointReport): readonly string[] {
+export function refusalsOf(
+  report: DeviceRepointReport,
+  installed: ReadonlySet<string>,
+): readonly string[] {
   const out: string[] = []
+  for (const owner of REPOINT_REQUIRED) {
+    if (owner === DEVICE_MANAGER_REPOINT_OWNER || !installed.has(owner)) continue
+    if (!report.providers.some((p) => p.addonId === owner)) {
+      out.push(
+        `${OWNER_NOT_READY}:${owner}: it is installed but has not registered its device-removal-hook yet`,
+      )
+    }
+  }
+  for (const entry of report.settingsLost) {
+    if (entry.startsWith('unknown:')) {
+      out.push(
+        `${SETTINGS_UNKNOWN}: the child's per-device settings could not be listed (${entry})`,
+      )
+    }
+  }
   for (const provider of report.providers) {
     if (provider.read !== 'ok' && REPOINT_REQUIRED.has(provider.addonId)) {
       const why =
@@ -269,12 +298,13 @@ export async function runContainerFold(
     })
   }
 
+  const installed = await deps.installedAddons()
   const preview = await deps.repoint({
     fromDeviceId: child.id,
     toDeviceId: parent.id,
     dryRun: true,
   })
-  const previewRefusals = refusalsOf(preview)
+  const previewRefusals = refusalsOf(preview, installed)
   if (input.dryRun) {
     return report(parent, fold, {
       status: 'dry-run',
@@ -298,7 +328,7 @@ export async function runContainerFold(
     toDeviceId: parent.id,
     dryRun: false,
   })
-  const doneRefusals = refusalsOf(done)
+  const doneRefusals = refusalsOf(done, installed)
   if (doneRefusals.length > 0) {
     return report(parent, fold, {
       status: 'refused',
@@ -326,6 +356,8 @@ export type FoldPassReason = 'register' | 'boot'
 export interface FoldAutopilot {
   /** A device registered: it may be a parent with a declaration, or the child one waits for. */
   onRegistered(deviceIds: readonly (number | null | undefined)[]): void
+  /** A `device-removal-hook` provider became ready: re-judge the parents that waited for an owner. */
+  onOwnerReady(): void
   /** The boot pass over every parent with a declaration; resolves when each has been judged. */
   reconcile(deviceIds: readonly number[]): Promise<void>
 }
@@ -346,12 +378,15 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
   const chain = new Map<number, Promise<void>>()
   /** Parents a register already reloaded once in this process. */
   const reloadTried = new Set<number>()
+  /** Parents whose last refusal was an owner that was not ready: that owner's readiness retries them. */
+  const waitingForOwner = new Set<number>()
 
   const judge = async (deviceId: number, reason: FoldPassReason): Promise<void> => {
     const row = await pctx.metaStore.rows.get(deviceId)
     const fold = row?.meta.fold
     if (row === null || row === undefined || fold === undefined) {
       warned.delete(deviceId)
+      waitingForOwner.delete(deviceId)
       return
     }
     // Applied is frozen. What is left to do is a child a crash left behind, or a reload
@@ -369,6 +404,8 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
     const result = await runContainerFold(pctx, deps, { deviceId, dryRun: false })
     if (result.status === 'child-missing') return
     if (result.status === 'refused') {
+      if (result.refusals.some((r) => r.startsWith(OWNER_NOT_READY))) waitingForOwner.add(deviceId)
+      else waitingForOwner.delete(deviceId)
       const signature = [...result.refusals].sort().join('\n')
       if (warned.get(deviceId) === signature) return
       warned.set(deviceId, signature)
@@ -383,11 +420,17 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
       return
     }
     warned.delete(deviceId)
+    waitingForOwner.delete(deviceId)
     reloadTried.add(deviceId)
     if (result.status === 'already-applied') return
     logger.info('container fold applied', {
       tags: { deviceId },
-      meta: { status: result.status, childDeviceId: result.childDeviceId },
+      meta: {
+        status: result.status,
+        childDeviceId: result.childDeviceId,
+        settingsLost: result.repoint?.settingsLost ?? [],
+        externalIdentityChange: result.repoint?.externalIdentityChange ?? [],
+      },
     })
   }
 
@@ -413,6 +456,9 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
       for (const id of new Set(deviceIds)) {
         if (typeof id === 'number') void schedule(id, 'register')
       }
+    },
+    onOwnerReady() {
+      for (const id of [...waitingForOwner]) void schedule(id, 'register')
     },
     async reconcile(deviceIds) {
       await Promise.all(deviceIds.map((id) => schedule(id, 'boot')))

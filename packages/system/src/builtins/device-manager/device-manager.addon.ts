@@ -106,6 +106,7 @@ import type { ProviderContext, ProviderHost } from './device-provider-context.js
 import * as queries from './device-queries.js'
 import {
   cleanupDeletedDevicesData,
+  DEVICE_REMOVAL_HOOK_CAP,
   type SettingsScopeAccess,
   settingsScopes,
 } from './device-removal-hooks.js'
@@ -1071,6 +1072,18 @@ export class DeviceManagerAddon extends BaseAddon {
           { api: this.ctx.api, logger: this.ctx.logger, settings: deletedDeviceScopes },
           repointInput,
         ),
+      installedAddons: async () => {
+        const api = this.ctx.api
+        if (api === undefined) throw new Error('container fold: no api on this context')
+        const roster = await api.addons.list.query({})
+        return new Set(roster.map((item) => item.manifest.id))
+      },
+    })
+    // A removal-hook owner that comes up after this addon is the retry for a fold that waited for it.
+    this.subscribe({ category: EventCategory.SystemReadyState }, (event) => {
+      if (event.data.capName === DEVICE_REMOVAL_HOOK_CAP && event.data.state === 'ready') {
+        foldAutopilot.onOwnerReady()
+      }
     })
 
     // A driver's device form shows the stored MARKER's view and clears at the

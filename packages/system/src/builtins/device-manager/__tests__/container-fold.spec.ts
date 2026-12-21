@@ -383,4 +383,158 @@ describe('container fold, automatic', () => {
     expect(meta?.foldedChildKeys).toEqual(['ep1'])
     await vi.waitFor(() => expect(h.reloadCalls).toEqual([{ addonId: ADDON, stableId: 'node-1' }]))
   })
+
+  it('a required owner that is installed but not registered yet blocks the fold; its registration applies it', async () => {
+    const core = fakeHook('core-blocks')
+    core.repoint = MOVED
+    const hooks: FakeHook[] = [core]
+    const h = await setup({ hooks, installedAddons: ['export-hap'], reloadableProviders: [ADDON] })
+    const { parent, child } = await pair(h)
+
+    await vi.waitFor(() => expect(warnsOf(h, parent)).toHaveLength(1))
+    expect(JSON.stringify(warnsOf(h, parent)[0]?.[1])).toContain('owner-not-ready:export-hap')
+    expect(await metaOf(h, child)).not.toBeNull()
+    expect(core.repointCalls.every((c) => c.dryRun)).toBe(true)
+    expect(h.reloadCalls).toEqual([])
+
+    // The owner comes up: its readiness is the retry, no register and no timer.
+    const hap = fakeHook('export-hap')
+    hap.repoint = { read: 'ok', error: null, references: [] }
+    hooks.push(hap)
+    h.emitBusEvent('system.ready-state', { capName: 'device-removal-hook', state: 'ready' })
+
+    await vi.waitFor(async () => expect(await metaOf(h, child)).toBeNull())
+    expect(hap.repointCalls.map((c) => c.dryRun)).toEqual([true, false])
+    expect((await metaOf(h, parent))?.foldedChildKeys).toEqual(['ep1'])
+  })
+
+  it('another capability becoming ready does not re-judge a parent that waits for an owner', async () => {
+    const core = fakeHook('core-blocks')
+    core.repoint = MOVED
+    const h = await setup({
+      hooks: [core],
+      installedAddons: ['export-hap'],
+      reloadableProviders: [ADDON],
+    })
+    const { parent } = await pair(h)
+    await vi.waitFor(() => expect(warnsOf(h, parent)).toHaveLength(1))
+    const asked = core.repointCalls.length
+
+    h.emitBusEvent('system.ready-state', { capName: 'some-other-cap', state: 'ready' })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(core.repointCalls.length).toBe(asked)
+  })
+
+  it('settings of the child that could not be listed block the fold: unknown is not nothing', async () => {
+    const owner = fakeHook('core-blocks')
+    owner.repoint = MOVED
+    const h = await setup({ hooks: [owner], reloadableProviders: [ADDON] })
+    const real = h.settingsStore.api.query.query.bind(h.settingsStore.api.query)
+    vi.spyOn(h.settingsStore.api.query, 'query').mockImplementation(async (input) => {
+      if (input.collection === 'addon-device-settings') throw new Error('store unreachable')
+      return await real(input)
+    })
+    const { parent, child } = await pair(h)
+
+    await vi.waitFor(() => expect(warnsOf(h, parent)).toHaveLength(1))
+
+    expect(JSON.stringify(warnsOf(h, parent)[0]?.[1])).toContain('settings-unknown')
+    expect(await metaOf(h, child)).not.toBeNull()
+    expect(owner.repointCalls.every((c) => c.dryRun)).toBe(true)
+  })
+
+  it('an applied fold names the settings it drops and the external identities it changes', async () => {
+    const owner = fakeHook('core-blocks')
+    owner.repoint = {
+      read: 'ok',
+      error: null,
+      references: [
+        {
+          kind: 'export',
+          owner: 'core-blocks',
+          refId: 'exp-1',
+          label: 'Front door lock',
+          outcome: 'repointed',
+          detail: 'moved',
+        },
+      ],
+    }
+    const h = await setup({ hooks: [owner], reloadableProviders: [ADDON] })
+    const real = h.settingsStore.api.query.query.bind(h.settingsStore.api.query)
+    let childId = 0
+    vi.spyOn(h.settingsStore.api.query, 'query').mockImplementation(async (input) => {
+      if (input.collection === 'addon-device-settings') {
+        return [{ id: 'a', data: { addonId: 'lock-guest-access', deviceId: String(childId) } }]
+      }
+      return await real(input)
+    })
+    const parent = await registerParent(h)
+    const childDevice = new FakeDevice('node-1-ep1')
+    childDevice.parentDeviceId = parent
+    childDevice.type = 'lock'
+    h.registry.register(ADDON, asDevice(childDevice))
+    await h.provider.allocateDeviceId({ addonId: ADDON, stableId: 'node-1-ep1' })
+    childId = childDevice.id
+    await h.provider.registerDevice({
+      addonId: ADDON,
+      stableId: 'node-1-ep1',
+      id: childDevice.id,
+      type: 'lock',
+      name: 'Lock',
+      parentDeviceId: parent,
+      config: {},
+    })
+    await h.provider.setLinkDeviceId({ deviceId: childDevice.id, linkDeviceId: parent })
+
+    await vi.waitFor(() =>
+      expect(h.logger.info).toHaveBeenCalledWith(
+        'container fold applied',
+        expect.objectContaining({
+          tags: { deviceId: parent },
+          meta: expect.objectContaining({
+            settingsLost: ['lock-guest-access'],
+            externalIdentityChange: ['core-blocks: Front door lock'],
+          }),
+        }),
+      ),
+    )
+  })
+
+  it('a reload that failed stays reload-pending: a register does not retry it, the next boot pass does', async () => {
+    const owner = fakeHook('core-blocks')
+    owner.repoint = MOVED
+    const reloadFails = { current: true }
+    const h = await setup({ hooks: [owner], reloadableProviders: [ADDON], reloadFails })
+    const { parent, child } = await pair(h)
+
+    await vi.waitFor(async () => expect(await metaOf(h, child)).toBeNull())
+    await vi.waitFor(() => expect(h.reloadCalls).toHaveLength(1))
+    await vi.waitFor(() =>
+      expect(h.logger.error).toHaveBeenCalledWith(
+        'container fold: the parent could not be reloaded',
+        expect.objectContaining({ tags: { deviceId: parent } }),
+      ),
+    )
+    expect((await metaOf(h, parent))?.type).toBe('container')
+
+    await registerNode(h, parent, true)
+    await registerNode(h, parent, true)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(h.reloadCalls).toHaveLength(1)
+
+    reloadFails.current = false
+    const next = await setup({
+      hooks: [owner],
+      reloadableProviders: [ADDON],
+      persisted: {
+        settings: h.settings,
+        settingsStore: h.settingsStore,
+        addonStoreUnreadable: h.addonStoreUnreadable,
+      },
+    })
+    await vi.waitFor(() =>
+      expect(next.reloadCalls).toEqual([{ addonId: ADDON, stableId: 'node-1' }]),
+    )
+  })
 })
