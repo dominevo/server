@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Every device type now has its own tile kind, with its states, looks and actions (humidifier, water heater, washer, dryer, dishwasher, pet feeder and fountain, vehicle, energy, weather, presence, group, heat pump, gateway, workload, update, notifier, image, control); the siren gets a Sound action, and unlocking, opening or closing a garage door and sounding a siren ask for confirmation.
+- A notification attachment can name a hub artifact by id; notifiers resolve it
 
 ## [0.1.124] - 2026-12-20
 

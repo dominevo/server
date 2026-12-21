@@ -23,6 +23,7 @@ import {
   notificationOutputCapability,
   publicEndpointReaderFrom,
 } from '@dominevo/types'
+import { createArtifactSource } from './artifact-source.js'
 import { EMAIL_SENDER_CAP, type EmailSmtpClient } from './adapters/email.js'
 import { buildNotifierAdapters } from './adapters/registry.js'
 import { iconMediaTypeFor, iconRoutes, iconUrlFor } from './icon-routes.js'
@@ -103,6 +104,14 @@ export class NotifiersAddon extends BaseAddon<NotifiersConfig> {
       store,
       adapters,
       logger: this.ctx.logger.child('notification-output'),
+      ...(api !== undefined && this.ctx.peerBytes !== undefined
+        ? {
+            artifactSource: createArtifactSource({
+              artifacts: api.artifacts,
+              peerBytes: this.ctx.peerBytes,
+            }),
+          }
+        : {}),
       ...(api !== undefined
         ? { readPublicEndpoint: publicEndpointReaderFrom(api.localNetwork) }
         : {}),

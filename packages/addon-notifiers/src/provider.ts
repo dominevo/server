@@ -46,6 +46,11 @@ import {
   SecretRestoreRefusedError,
 } from './secrets.js'
 import type { TargetStore } from './target-store.js'
+import {
+  type ArtifactSource,
+  ArtifactGoneError,
+  ArtifactUnavailableError,
+} from './artifact-source.js'
 
 /** The addonId this provider stamps onto every kind + target for routing. */
 export const NOTIFIERS_ADDON_ID = 'notifiers'
@@ -65,6 +70,12 @@ export interface NotificationOutputProviderDeps {
   readonly addonId?: string
   readonly httpSend?: HttpSender
   readonly fetchAttachment?: AttachmentFetcher
+  /**
+   * Reads an attachment that names a hub artifact (`attachment.artifactId`): bytes for a bytes
+   * target, a minted link for a url target. Absent, such an attachment cannot be delivered and
+   * is dropped by name.
+   */
+  readonly artifactSource?: ArtifactSource
   /**
    * Reads the hub's public endpoint (`local-network` palette). A root-relative
    * attachment URL is resolved against it before the degrade engine runs —
@@ -124,11 +135,12 @@ function errMsg(err: unknown): string {
 class AttachmentWaitError extends Error {
   constructor(
     readonly mediaType: string,
-    url: string,
+    /** Already safe to log: {@link describeAttachmentSource} of a URL, or `hub artifact`. */
+    source: string,
     override readonly cause: unknown,
   ) {
     super('attachment fetch failed')
-    this.source = describeAttachmentSource(url)
+    this.source = source
   }
   readonly source: string
   describe(): string {
@@ -238,22 +250,74 @@ export function createNotificationOutputRuntime(
     })
   }
 
+  /**
+   * An attachment that names a hub artifact becomes bytes (a bytes target) or a minted link (a url
+   * target). A body that no longer exists drops the attachment, on the record; one the store could
+   * not deliver now fails the whole send so the outbox retries it.
+   */
+  async function resolveArtifact(
+    att: PreparedAttachment,
+    artifactId: string,
+    cap: number,
+    target: Target,
+    deviceId: number | undefined,
+  ): Promise<PreparedAttachment | null> {
+    const source = deps.artifactSource
+    const tags = deviceId === undefined ? {} : { tags: { deviceId } }
+    if (source === undefined) {
+      logger?.warn('artifact attachment dropped: this notifier has no artifact reader', {
+        ...tags,
+        meta: { kind: target.kind, targetId: target.id, mediaType: att.mediaType, artifactId },
+      })
+      return null
+    }
+    try {
+      if (att.needsFetch) {
+        const read = await source.readBytes(artifactId, cap)
+        return {
+          ...att,
+          bytes: read.bytes,
+          needsFetch: false,
+          mime: att.mime ?? read.mime,
+        }
+      }
+      return { ...att, url: await source.mintLink(artifactId) }
+    } catch (err) {
+      if (err instanceof ArtifactGoneError) {
+        logger?.warn('artifact attachment dropped: the artifact is gone', {
+          ...tags,
+          meta: { kind: target.kind, targetId: target.id, mediaType: att.mediaType, artifactId },
+        })
+        return null
+      }
+      throw new AttachmentWaitError(
+        att.mediaType,
+        'hub artifact',
+        err instanceof ArtifactUnavailableError ? err : new Error(errMsg(err)),
+      )
+    }
+  }
+
   async function resolveAttachments(
     prepared: PreparedNotification,
     maxBytes: number | undefined,
+    target: Target,
   ): Promise<readonly PreparedAttachment[]> {
     if (prepared.attachments.length === 0) return prepared.attachments
     const cap = maxBytes ?? DEFAULT_MAX_ATTACHMENT_BYTES
     const out: PreparedAttachment[] = []
     for (const att of prepared.attachments) {
-      if (
+      if (att.mediaType !== 'live' && att.bytes === undefined && att.artifactId !== undefined) {
+        const resolved = await resolveArtifact(att, att.artifactId, cap, target, prepared.deviceId)
+        if (resolved !== null) out.push(resolved)
+      } else if (
         att.mediaType !== 'live' &&
         att.needsFetch &&
         att.bytes === undefined &&
         att.url !== undefined
       ) {
         const fetched = await fetchAttachment(att.url, cap).catch((err: unknown) => {
-          throw new AttachmentWaitError(att.mediaType, att.url ?? '', err)
+          throw new AttachmentWaitError(att.mediaType, describeAttachmentSource(att.url ?? ''), err)
         })
         out.push({
           mediaType: att.mediaType,
@@ -328,7 +392,7 @@ export function createNotificationOutputRuntime(
       notification.deviceId === undefined ? {} : { tags: { deviceId: notification.deviceId } }
     let attachments: readonly PreparedAttachment[]
     try {
-      attachments = await resolveAttachments(prepared, caps.attachments.maxBytes)
+      attachments = await resolveAttachments(prepared, caps.attachments.maxBytes, target)
     } catch (err) {
       const detail = err instanceof AttachmentWaitError ? err.describe() : errMsg(err)
       // The whole send is dropped (no attachment, no notification): say so on the record.

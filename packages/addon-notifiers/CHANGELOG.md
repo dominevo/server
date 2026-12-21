@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A notifier reads a hub artifact by id: bytes through the hub store, a minted link for a url target
+
 ## [0.1.10] - 2026-12-14
 
 ### Changed
