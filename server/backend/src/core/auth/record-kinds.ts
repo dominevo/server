@@ -34,7 +34,7 @@ export type ShareViewTokenBody = z.infer<typeof ShareViewTokenBodySchema>
  * hashed `jti` the verifier looks up for revocation, the label, the scopes,
  * the ONE expiry (`null` only for a never-expiring share link), last use.
  */
-const CredentialTokenBodySchema = z.object({
+export const CredentialTokenBodySchema = z.object({
   subjectId: z.string(),
   createdBy: z.string(),
   label: z.string(),

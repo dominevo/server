@@ -23,7 +23,7 @@ import type {
 import { CREDENTIAL_TOKEN_KIND, userError } from '@dominevo/types'
 import type { UsageStamp } from '@dominevo/server/system'
 import type { VerifiedTokenRow, VerifierTokenRows } from '../../auth/credential-verifier.js'
-import { coreAuthRecordKinds, type CredentialTokenBody } from './record-kinds.js'
+import { coreAuthRecordKinds, CredentialTokenBodySchema, type CredentialTokenBody } from './record-kinds.js'
 
 /** What a token row says about itself — never the hash. */
 export interface CredentialTokenRecord {
@@ -354,6 +354,35 @@ export class CredentialTokenService implements VerifierTokenRows {
       }
     }
     return revoked
+  }
+
+  /**
+   * Delete every row whose body no longer parses against the kind's schema (a scope or share
+   * kind the code retired, e.g. the `controls-view` grants of the removed controls exchange).
+   * The records engine hands rows back unvalidated, so such a row would otherwise reach
+   * `auth.listTokens`' output schema and break the whole listing. No back-compat: the row
+   * grants nothing now, so it goes at boot; each deletion is logged with its id.
+   */
+  async retireUnreadable(): Promise<number> {
+    const kind = this.resolveKind()
+    if (kind === null) return 0
+    let retired = 0
+    let cursor: string | undefined
+    for (let page = 0; page < MAX_PAGES; page += 1) {
+      const answer = await kind.query({ limit: PAGE, ...(cursor === undefined ? {} : { cursor }) })
+      for (const row of answer.records) {
+        const parsed = CredentialTokenBodySchema.safeParse(row.data)
+        if (parsed.success) continue
+        await kind.delete(row.id)
+        retired += 1
+        this.logger?.warn('Retired a token row that no longer matches its schema', {
+          meta: { tokenId: row.id, issue: parsed.error.issues[0]?.message ?? 'invalid' },
+        })
+      }
+      if (answer.nextCursor === null) return retired
+      cursor = answer.nextCursor
+    }
+    throw new Error('credential-tokens: row count exceeds pagination bound')
   }
 
   /** Delete rows expired or revoked more than 30 days ago. */

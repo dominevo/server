@@ -2016,6 +2016,13 @@ export class AddonRegistryService {
       await coreRecords.declare(coreAuthRecordKinds)
       const tokenKind = coreRecords.kind(coreAuthRecordKinds['credential-tokens'])
       credentialTokens.bindKind(() => tokenKind)
+      // Rows a retired scope or share kind left unreadable go first (they would break
+      // `auth.listTokens`), then dead rows below.
+      void credentialTokens.retireUnreadable().catch((error: unknown) => {
+        this.logger.warn('Token row retirement failed', {
+          meta: { error: error instanceof Error ? error.message : String(error) },
+        })
+      })
       // Dead rows (expired or revoked > 30 days) go at boot; the verifier
       // already refuses them, so this is housekeeping, never a gate.
       void credentialTokens.reap().catch((error: unknown) => {
