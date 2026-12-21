@@ -37,9 +37,9 @@ export interface DeviceReportDeliveryInput {
   readonly chart?: DeviceReportChartRef
 }
 
-/** The attachment the dispatcher fetches — a URL, never bytes (the outbox row is durable JSON). */
+/** The chart, named by its id in the hub `artifacts` store (the outbox row is durable JSON). */
 export interface DeviceReportChartRef {
-  readonly url: string
+  readonly artifactId: string
   readonly mime: string
   readonly name: string
 }

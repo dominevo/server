@@ -185,23 +185,22 @@ describe('NcDeviceReportProducer', () => {
   })
 })
 
+const CHART_ID = `art_${'H'.repeat(22)}`
+
 describe('NcDeviceReportProducer chart attachment', () => {
   const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47])
-  const publish = (url: string | null) =>
-    vi.fn(async (_bytes: Uint8Array, _mime: string, _meta: unknown) => ({
-      url,
-      artifactId: 'art-1',
-    }))
+  const publish = (artifactId: string | null) =>
+    vi.fn(async (_bytes: Uint8Array, _mime: string, _meta: unknown) => ({ artifactId }))
 
   it('attaches the published PNG to every row, image first', async () => {
-    const publishChart = publish('https://hub.example/nc-artifact/abc')
+    const publishChart = publish(CHART_ID)
     const h = harness({ publishChart, renderChart: async () => PNG })
     await h.producer.tick()
     const [batch] = h.enqueue.mock.calls[0] ?? []
     expect(batch?.[0]?.payload.artifacts).toEqual([
       {
         mediaType: 'image',
-        url: 'https://hub.example/nc-artifact/abc',
+        artifactId: CHART_ID,
         mime: 'image/png',
         name: 'energy-summary.png',
       },
@@ -215,7 +214,7 @@ describe('NcDeviceReportProducer chart attachment', () => {
 
   it('a render failure still delivers the text, logs the device, and stamps the window', async () => {
     const h = harness({
-      publishChart: publish('https://hub.example/x'),
+      publishChart: publish(CHART_ID),
       renderChart: async () => {
         throw new Error('rasteriser down')
       },
@@ -232,7 +231,7 @@ describe('NcDeviceReportProducer chart attachment', () => {
     )
   })
 
-  it('a publish that throws, or answers no public url, is text only too', async () => {
+  it('a publish that throws, or that the hub store did not take, is text only too', async () => {
     const throwing = harness({
       publishChart: vi.fn(async () => {
         throw new Error('shelf full')
@@ -246,13 +245,13 @@ describe('NcDeviceReportProducer chart attachment', () => {
     expect((await noUrl.producer.tick()).sent).toBe(1)
     expect(noUrl.enqueue.mock.calls[0]?.[0]?.[0]?.payload.artifacts).toBeUndefined()
     expect(noUrl.logger.warn).toHaveBeenCalledWith(
-      'device-report: chart not attached, no reachable public endpoint',
+      'device-report: chart not attached, the hub store did not take it',
       expect.objectContaining({ tags: { deviceId: 42 } }),
     )
   })
 
   it('attachChart off renders and publishes nothing', async () => {
-    const publishChart = publish('https://hub.example/x')
+    const publishChart = publish(CHART_ID)
     const renderChart = vi.fn(async () => PNG)
     const h = harness({ rule: rule({ attachChart: false }), publishChart, renderChart })
     await h.producer.tick()
@@ -262,7 +261,7 @@ describe('NcDeviceReportProducer chart attachment', () => {
   })
 
   it('the real rasteriser makes a PNG out of a real read', async () => {
-    const publishChart = publish('https://hub.example/x')
+    const publishChart = publish(CHART_ID)
     const h = harness({ publishChart })
     await h.producer.tick()
     const bytes = publishChart.mock.calls[0]?.[0]

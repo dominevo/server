@@ -10,7 +10,7 @@
 
 import type { IScopedLogger } from '@dominevo/types'
 import type { NcArtifactPublishMeta } from '../artifact-index.js'
-import type { NcArtifactPublication } from '../artifact-plane.js'
+import type { NcArtifactPublication } from '../hub-artifact-plane.js'
 import type { NcOutbox } from '../outbox.js'
 import type { NcTextCatalog } from '../text-catalog.js'
 import type { ClosedWindow } from '../timelapse/window-bounds.js'
@@ -250,7 +250,7 @@ export class NcDeviceReportProducer {
           windowHours: rule.windowHours,
         }),
       )
-      const { url } = await publish(png, CHART_MIME, {
+      const { artifactId } = await publish(png, CHART_MIME, {
         // Deliberately filed as a poster kind: the artefact library has no report kind
         // of its own and a new kind would be a new viewer filter. A poster kind is
         // hidden from the default artefact gallery; the chart is reached from the
@@ -263,14 +263,14 @@ export class NcDeviceReportProducer {
         ruleName: rule.name,
         ...(rule.ownerUserId !== undefined ? { ownerUserId: rule.ownerUserId } : {}),
       })
-      if (url === null) {
-        this.deps.logger.warn('device-report: chart not attached, no reachable public endpoint', {
+      if (artifactId === null) {
+        this.deps.logger.warn('device-report: chart not attached, the hub store did not take it', {
           tags,
           meta: { ruleId: rule.id },
         })
         return null
       }
-      return { url, mime: CHART_MIME, name: CHART_NAME }
+      return { artifactId, mime: CHART_MIME, name: CHART_NAME }
     } catch (err) {
       this.deps.logger.warn('device-report: chart failed, delivering the text only', {
         tags,

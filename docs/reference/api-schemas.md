@@ -458,6 +458,7 @@ Enum: `"image" \| "video" \| "gif" \| "audio" \| "icon" \| "live" \| "live-grant
 - `bytes?`: `<custom>`
 - `mime?`: `string`
 - `name?`: `string`
+- `artifactId?`: `string`
 - `sizeBytes?`: `number`
 
 ### `AudioAnalysisResultSchema`

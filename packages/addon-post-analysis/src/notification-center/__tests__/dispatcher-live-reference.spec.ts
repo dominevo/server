@@ -158,6 +158,8 @@ describe('live view through a group', () => {
   })
 })
 
+const STILL_ID = `art_${'S'.repeat(22)}`
+
 describe('media through a group (planning#1285)', () => {
   const group: NcTargetRef = {
     id: 'tgt-1',
@@ -198,10 +200,7 @@ describe('media through a group (planning#1285)', () => {
         },
       ],
       getDeviceName: async () => 'Gate',
-      indexArtifact: async (_bytes, _mime, meta) => ({
-        url: `https://hub/a/id-${meta.kind}?sig=x`,
-        artifactId: `id-${meta.kind}`,
-      }),
+      indexArtifact: async () => ({ artifactId: STILL_ID }),
       deliveryIndex: index,
       now: () => T0,
       sleep: async () => undefined,
@@ -210,16 +209,17 @@ describe('media through a group (planning#1285)', () => {
     return { sends, index }
   }
 
-  it('each app member names the media by delivery id and only its own owner opens it', async () => {
+  it('each app member names the media by artifact id and only its own owner opens it', async () => {
     const { sends, index } = await run()
     const sent = sends[0]?.notification
     const own = sent?.memberAttachments ?? {}
     expect(Object.keys(own).sort()).toEqual(['phone-a', 'phone-b'])
     for (const id of ['phone-a', 'phone-b']) {
-      expect(own[id]?.map((a) => a.url)).toEqual(['media/rule-1:trk-1:tgt-1/still'])
+      expect(own[id]?.map((a) => a.artifactId)).toEqual([STILL_ID])
+      expect(own[id]?.map((a) => a.url)).toEqual([undefined])
     }
-    // The member that is not an app keeps the group's own (signed) attachments.
-    expect(sent?.attachments?.map((a) => a.url)).toEqual([expect.stringContaining('sig=')])
+    // The member that is not an app keeps the group's own attachments, which name the same body.
+    expect(sent?.attachments?.map((a) => a.artifactId)).toEqual([STILL_ID])
     expect(index.lookup(entry.id, 'u-alice').ok).toBe(true)
     expect(index.lookup(entry.id, 'u-bob').ok).toBe(true)
     expect(index.lookup(entry.id, 'u-carol')).toMatchObject({ ok: false, reason: 'not-owner' })

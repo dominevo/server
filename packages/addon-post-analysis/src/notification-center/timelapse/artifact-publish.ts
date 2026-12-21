@@ -32,7 +32,7 @@ import { Buffer } from 'node:buffer'
 import type { ExportBytes, IScopedLogger, TimelapsePreviewMode } from '@dominevo/types'
 import { RECORDING_EXPORT_MAX_READ_BYTES } from '@dominevo/types'
 import type { NcArtifactPublishMeta } from '../artifact-index.js'
-import type { NcArtifactPublication } from '../artifact-plane.js'
+import type { NcArtifactPublication } from '../hub-artifact-plane.js'
 import type { TimelapseArtifactRef } from './timelapse-delivery.js'
 
 /**
@@ -61,10 +61,9 @@ export interface TimelapseArtifactPublishPorts {
    *  or over the ceiling, so a thrown error here is an ANSWER, not a fault. */
   readonly readExportBytes: (input: { readonly exportId: string }) => Promise<ExportBytes>
   /**
-   * `NcArtifactPlane.publishIndexed` — retains the bytes, files them in the
-   * viewer's artefact index, and mints the signed link a notifier backend
-   * fetches. `url: null` when no reachable base URL exists (bytes-only, as
-   * before); `artifactId: null` when this node hosts no index.
+   * `NcHubArtifactPlane.publishIndexed` — stores the bytes in the hub `artifacts` store and
+   * files them in the viewer's artefact index. `artifactId: null` when the store could not take
+   * them or this node hosts no index.
    */
   readonly publish: (
     bytes: Uint8Array,
@@ -178,15 +177,15 @@ export function buildTimelapseArtifactPublisher(
       meta: { ...common, kind: 'timelapse-preview' },
     })
     try {
-      const { url } = await ports.publish(mp4, read.contentType, {
+      const { artifactId } = await ports.publish(mp4, read.contentType, {
         ...common,
         kind: 'timelapse',
         ...(preview.artifactId !== null ? { posterArtifactId: preview.artifactId } : {}),
       })
-      if (url === null) {
-        // No non-loopback endpoint. The recipient still gets the text and the
-        // session-gated tap-through; only the fetchable attachment is lost.
-        ports.logger.warn('timelapse artifact not published: no reachable public endpoint', {
+      if (artifactId === null) {
+        // The store took nothing. The recipient still gets the text and the
+        // session-gated tap-through; only the attachment is lost.
+        ports.logger.warn('timelapse artifact not published: the hub store did not take it', {
           tags,
           meta: { exportId },
         })
@@ -196,7 +195,10 @@ export function buildTimelapseArtifactPublisher(
         tags,
         meta: { exportId, bytes: read.bytes, name: read.name, preview: preview.ref !== null },
       })
-      return { video: { url, mime: read.contentType, name: read.name }, preview: preview.ref }
+      return {
+        video: { artifactId, mime: read.contentType, name: read.name },
+        preview: preview.ref,
+      }
     } catch (err: unknown) {
       ports.logger.warn('timelapse artifact not published: artifact plane refused the bytes', {
         tags,
@@ -207,15 +209,7 @@ export function buildTimelapseArtifactPublisher(
   }
 }
 
-/**
- * What the preview half answers.
- *
- * The two members fail INDEPENDENTLY, and that is the point: on a LAN-only
- * install there is no signed link to attach (`ref: null`) but the still is
- * still filed, so the viewer's timelapse row keeps the only thumbnail that will
- * ever exist for that window. Collapsing them would make the artifact library
- * lose its posters exactly on the installs with no tunnel.
- */
+/** What the preview half answers: the attachment ref and the id the video row names as its poster. */
 interface PreviewPublication {
   readonly ref: TimelapseArtifactRef | null
   readonly artifactId: string | null
@@ -248,16 +242,16 @@ async function publishPreview(
       mode: input.previewMode,
     })
     if (rendered === null) return NO_PREVIEW
-    const { url, artifactId } = await ports.publish(rendered.bytes, rendered.mime, input.meta)
-    if (url === null) {
-      ports.logger.warn('timelapse preview not published: no reachable public endpoint', {
+    const { artifactId } = await ports.publish(rendered.bytes, rendered.mime, input.meta)
+    if (artifactId === null) {
+      ports.logger.warn('timelapse preview not published: the hub store did not take it', {
         tags: input.tags,
       })
-      return { ref: null, artifactId }
+      return NO_PREVIEW
     }
     return {
       ref: {
-        url,
+        artifactId,
         mime: rendered.mime,
         name: PREVIEW_NAME_BY_MIME[rendered.mime] ?? PREVIEW_FALLBACK_NAME,
       },

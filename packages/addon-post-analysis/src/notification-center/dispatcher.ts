@@ -405,14 +405,16 @@ export interface NcNotificationAttachment {
    */
   readonly bytes?: Uint8Array<ArrayBuffer>
   /**
-   * Externally-reachable signed link to the SAME bytes, when the artifact
-   * plane could mint one. Emitting BOTH lets the degrade engine pick per
-   * target: a bytes-mode backend uploads, a url-mode one (WhatsApp, gotify)
-   * links — those received no media at all while attachments were
-   * bytes-only — and an over-`maxBytes` attachment can degrade to a link
-   * instead of being dropped.
+   * A link the centre never held the bytes of (an external page, a live or controls grant). Hub
+   * media never travels as a link: it is named by {@link artifactId}.
    */
   readonly url?: string
+  /**
+   * The body in the hub `artifacts` store (planning#1404). Inside the centre it rides beside
+   * `bytes` (the confirm gate and the AI pass look at the picture); at the send boundary the
+   * bytes are dropped, and the notifier reads the body by id, a minted link for a url target.
+   */
+  readonly artifactId?: string
   readonly mime?: string
   readonly name?: string
   /** The media's size, set on an app delivery's attachment when it was known; absent is unknown. */
@@ -690,28 +692,18 @@ export interface NcDispatcherDeps {
    */
   readonly deriveGifFromClip?: (input: NcRecordedGifRequest) => Promise<NcRecordedGifResult>
   /**
-   * Publish attachment bytes as a signed, externally-reachable URL (the
-   * artifact plane). Returns null when no usable base URL exists — the
-   * attachment then ships bytes-only, exactly as before. Optional: an older
-   * wiring simply has no URLs. `deviceId` says which camera bucket the bytes
-   * file under in the eventMedia class — null when the subject has none.
-   */
-  readonly publishArtifact?: (
-    bytes: Uint8Array,
-    mime: string,
-    deviceId: number | null,
-  ) => Promise<string | null>
-  /**
-   * Publish attachment bytes AND file them in the viewer's artefact gallery.
-   * Returns the signed URL (null on a LAN-only host) plus the artefact id so
-   * a gif/mp4 can name the still as its poster. Optional: older wirings only
-   * have {@link publishArtifact} and do not index.
+   * Publish attachment bytes into the hub `artifacts` store AND file them in the viewer's
+   * artefact gallery. Answers the artifact id (null when the store could not take the body), so a
+   * gif/mp4 can name the still as its poster. Optional: absent, a delivery carries no stored
+   * media. `meta.readerUserIds` is who may read the body: the recipients plus the rule's owner.
    */
   readonly indexArtifact?: (
     bytes: Uint8Array,
     mime: string,
     meta: NcArtifactPublishMeta,
-  ) => Promise<{ url: string | null; artifactId: string | null }>
+  ) => Promise<{ artifactId: string | null }>
+  /** The owner of a rule, who may read the media of every delivery of it. Absent = no owner. */
+  readonly ruleOwnerOf?: (ruleId: string) => Promise<string | undefined>
   /**
    * Mint this delivery's tap-through buttons.
    *
@@ -2810,7 +2802,7 @@ export class NcDispatcher {
     this.warnDeprecatedVars(entry)
     this.warnCycleSummaryDropped(entry)
     const resolved = await this.resolveAttachments(entry)
-    const resolvedMedia = await this.withArtifactUrls(entry, resolved.attachments)
+    const resolvedMedia = await this.withArtifactUrls(entry, target, resolved.attachments)
     const live = await this.liveGrantAttachment(entry, target)
     // The live entry follows the media: a phone's extension shows the FIRST media entry.
     const attachments: readonly NcNotificationAttachment[] = [
@@ -2983,20 +2975,20 @@ export class NcDispatcher {
   }
 
   /**
-   * What one delivery's media resolve produced: the attachments ready to ship
-   * (bytes plus a signed url when the plane could mint one) and the ids the
-   * artefact INDEX assigned them, in the same order — still first, then gif,
-   * then clip. The ids never ride on the attachment objects themselves: those
-   * cross to `notification-output` and a notifier backend has no use for an
-   * internal store id, only for `url`/`bytes`.
+   * What one delivery's media resolve produced: the attachments ready to ship (bytes plus the id
+   * of the body in the hub store) and the ids the artefact INDEX assigned them, in the same order
+   * — still first, then gif, then clip.
    *
-   * `artifactIds` is what lets a delivery's outbox row later answer "which
-   * artefact was this trigger's picture" (`getHistory.artifactIds`) without a
-   * second write path — the outbox writes back exactly the ids this method
-   * handed to a SUCCESSFUL send, never re-deriving them.
+   * `artifactIds` is what lets a delivery's outbox row later answer "which artefact was this
+   * trigger's picture" (`getHistory.artifactIds`) without a second write path — the outbox writes
+   * back exactly the ids this method handed to a SUCCESSFUL send, never re-deriving them.
+   *
+   * The body is readable by the delivery's recipients and the rule's owner only
+   * ({@link mediaReaders}); a store that cannot take a body leaves that attachment bytes-only.
    */
   private async withArtifactUrls(
     entry: NcOutboxEntry,
+    target: NcTargetRef,
     attachments: ReadonlyArray<{
       mediaType: NcResolvedAttachment['mediaType']
       bytes: Uint8Array<ArrayBuffer>
@@ -3009,25 +3001,23 @@ export class NcDispatcher {
       bytes: Uint8Array<ArrayBuffer>
       mime: string
       name: string
-      url?: string
+      artifactId?: string
     }>
     readonly artifactIds: readonly string[]
   }> {
     const index = this.deps.indexArtifact
-    const publish = this.deps.publishArtifact
-    if (index === undefined && publish === undefined) {
-      return { attachments: [...attachments], artifactIds: [] }
-    }
+    if (index === undefined) return { attachments: [...attachments], artifactIds: [] }
     const out: Array<{
       mediaType: NcResolvedAttachment['mediaType']
       bytes: Uint8Array<ArrayBuffer>
       mime: string
       name: string
-      url?: string
+      artifactId?: string
     }> = []
     const artifactIds: string[] = []
     let posterId: string | null = null
     const deviceId = entry.payload.subject.deviceId
+    const readerUserIds = await this.mediaReaders(entry, target)
     const common: Omit<NcArtifactPublishMeta, 'kind' | 'posterArtifactId'> = {
       deviceId: deviceId > 0 ? deviceId : null,
       // A linked set's artefact is about EVERY camera it shows (ADR 0632).
@@ -3040,34 +3030,70 @@ export class NcDispatcher {
       capturedAt: entry.payload.subject.timestamp,
       ruleId: entry.ruleId,
       ruleName: entry.payload.ruleName,
+      readerUserIds,
     }
     for (const att of attachments) {
-      if (index !== undefined) {
-        const kind = artifactKindForMediaType(att.mediaType)
-        const meta: NcArtifactPublishMeta = {
-          ...common,
-          kind,
-          ...(posterId !== null && kind !== 'event-still' && kind !== 'event-audio'
-            ? { posterArtifactId: posterId }
-            : {}),
-        }
-        const pub = await index(att.bytes, att.mime, meta).catch(() => ({
-          url: null,
-          artifactId: null,
-        }))
-        if (kind === 'event-still' && pub.artifactId !== null) posterId = pub.artifactId
-        if (pub.artifactId !== null) artifactIds.push(pub.artifactId)
-        out.push(pub.url === null ? { ...att } : { ...att, url: pub.url })
+      const kind = artifactKindForMediaType(att.mediaType)
+      const meta: NcArtifactPublishMeta = {
+        ...common,
+        kind,
+        ...(posterId !== null && kind !== 'event-still' && kind !== 'event-audio'
+          ? { posterArtifactId: posterId }
+          : {}),
+      }
+      const pub = await index(att.bytes, att.mime, meta).catch(() => ({ artifactId: null }))
+      if (kind === 'event-still' && pub.artifactId !== null) posterId = pub.artifactId
+      if (pub.artifactId === null) {
+        this.deps.logger.warn('notification media not stored: it ships as bytes only', {
+          tags: { deviceId: entry.deviceId },
+          meta: { ruleId: entry.ruleId, targetId: target.id, kind },
+        })
+        out.push({ ...att })
         continue
       }
-      // Scratch shelf (6 h / 500): reached only when `indexArtifact` is not wired. The addon wires
-      // both ports from one `NcArtifactPlane` built with the artifact index (a node without the
-      // index has no plane, hence no media at all), so an app delivery's media always takes the
-      // `indexArtifact` branch above and sits on the retained shelf for its 24 h lifetime.
-      const url = await publish!(att.bytes, att.mime, common.deviceId).catch(() => null)
-      out.push(url === null ? { ...att } : { ...att, url })
+      artifactIds.push(pub.artifactId)
+      out.push({ ...att, artifactId: pub.artifactId })
     }
     return { attachments: out, artifactIds }
+  }
+
+  /**
+   * Who may read this delivery's media: the target's owner, a group's members' owners, and the
+   * rule's owner. The rule owner is included for a global rule too, and nothing here ever widens
+   * to every signed-in caller.
+   */
+  private async mediaReaders(
+    entry: NcOutboxEntry,
+    target: NcTargetRef,
+  ): Promise<readonly string[]> {
+    const readers: string[] = []
+    if (target.ownerUserId !== undefined) readers.push(target.ownerUserId)
+    for (const memberId of target.memberIds ?? []) {
+      try {
+        const member = await this.resolveTarget(memberId)
+        if (member?.ownerUserId !== undefined) readers.push(member.ownerUserId)
+      } catch (err) {
+        this.deps.logger.warn('media readers: a group member could not be read', {
+          tags: { deviceId: entry.deviceId },
+          meta: {
+            ruleId: entry.ruleId,
+            groupId: target.id,
+            targetId: memberId,
+            error: String(err),
+          },
+        })
+      }
+    }
+    try {
+      const owner = await this.deps.ruleOwnerOf?.(entry.ruleId)
+      if (owner !== undefined) readers.push(owner)
+    } catch (err) {
+      this.deps.logger.warn('media readers: the rule owner could not be read', {
+        tags: { deviceId: entry.deviceId },
+        meta: { ruleId: entry.ruleId, error: String(err) },
+      })
+    }
+    return readers
   }
 
   /** The full attachment list: the policy still (zone-cropped when the rule
@@ -4928,30 +4954,17 @@ function titleKeyFor(entry: NcOutboxEntry): string {
 /**
  * The attachments a row was CREATED with, in order.
  *
- * Url-only by construction: the bytes were never in this process (a timelapse
- * is rendered by the recorder and republished on the artifact plane), and a
- * durable outbox row must never carry an mp4. The degrade engine turns this
- * into an upload for a bytes-only backend and a plain link for a url-mode one
- * — which is the whole reason a url-mode target now receives the video at all.
+ * By id only: the bytes were never in this process (a timelapse is rendered by the recorder and
+ * stored in the hub), and a durable outbox row must never carry an mp4. The notifier reads the
+ * body by id for a bytes target and mints a link for a url one.
  */
 function frozenArtifactAttachments(entry: NcOutboxEntry): readonly NcNotificationAttachment[] {
-  // `artifacts` (plural) is what a row written since the timelapse gained its
-  // preview carries; `artifact` is the single-media shape rows enqueued before
-  // that deploy still hold, and it is read — not migrated — because an outbox
-  // row is durable and one waiting on an unreachable target would otherwise
-  // lose its video on the way through.
-  const frozen = entry.payload.artifacts ?? toList(entry.payload.artifact)
-  return frozen.map((artifact) => ({
+  return (entry.payload.artifacts ?? []).map((artifact) => ({
     mediaType: artifact.mediaType,
-    url: artifact.url,
+    artifactId: artifact.artifactId,
     mime: artifact.mime,
     name: artifact.name,
   }))
-}
-
-/** `x | undefined` → `[x] | []`, so the legacy read has no branch of its own. */
-function toList<T>(value: T | undefined): readonly T[] {
-  return value === undefined ? [] : [value]
 }
 
 /**

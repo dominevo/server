@@ -6,7 +6,6 @@ date: 2026-09-13
 supersedes:
 applies-to:
   - packages/addon-post-analysis/src/notification-center/prune-windows.ts
-  - packages/addon-post-analysis/src/notification-center/artifact-store.ts
   - packages/addon-post-analysis/src/notification-center/summary/summary-mosaic.ts
 ---
 

@@ -56,9 +56,9 @@ const NO_DETECTIONS: DetectionCounts = { total: 0, byClass: {}, classes: [] }
  */
 const BODY_SEPARATOR = ' · '
 
-/** The already-public link to the rendered video (artifact plane). */
+/** The rendered video, named by its id in the hub `artifacts` store. */
 export interface TimelapseArtifactRef {
-  readonly url: string
+  readonly artifactId: string
   readonly mime: string
   readonly name: string
 }

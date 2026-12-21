@@ -5,10 +5,7 @@ status: accepted
 date: 2026-09-04
 supersedes:
 applies-to:
-  - packages/addon-post-analysis/src/notification-center/artifact-store.ts
-  - packages/addon-post-analysis/src/notification-center/artifact-plane.ts
   - packages/addon-post-analysis/src/pipeline-analytics/location-aware-media-storage.ts
-  - packages/addon-post-analysis/src/notification-center/__tests__/artifact-store.spec.ts
   - packages/addon-post-analysis/src/notification-center/__tests__/nc-artifact-location-declaration.spec.ts
   - packages/addon-post-analysis/src/pipeline-analytics/__tests__/gallery-media-survives-a-footage-wipe.spec.ts
   - packages/addon-pipeline/src/recorder/addon/export-store.ts

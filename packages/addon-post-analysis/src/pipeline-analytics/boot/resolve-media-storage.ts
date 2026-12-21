@@ -6,7 +6,7 @@
 
 import path from 'node:path'
 import type { AddonContext, IScopedLogger } from '@dominevo/types'
-import { ARTIFACTS_MEDIA_LOCATION } from '../../notification-center/artifact-store.js'
+import { ARTIFACTS_MEDIA_LOCATION } from '../../notification-center/artifact-locality.js'
 import type {
   LocationAwareMediaBlobStorage,
   MediaBlobStorage,

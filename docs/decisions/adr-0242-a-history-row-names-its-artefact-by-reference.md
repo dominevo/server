@@ -7,7 +7,6 @@ supersedes:
 applies-to:
   - packages/addon-post-analysis/src/notification-center/dispatcher.ts
   - packages/addon-post-analysis/src/notification-center/outbox.ts
-  - packages/addon-post-analysis/src/notification-center/artifact-plane.ts
   - packages/types/src/capabilities/notification-rules.cap.ts
 ---
 
@@ -72,7 +71,7 @@ as a broken link.
 (`artifact ids (history → artefact reference)`),
 `packages/addon-post-analysis/src/notification-center/__tests__/dispatcher.heavy.spec.ts`
 (`NcDispatcher artifact urls`), and
-`packages/addon-post-analysis/src/notification-center/__tests__/artifact-plane.spec.ts`
+`packages/addon-post-analysis/src/notification-center/__tests__/artifact-plane.spec.ts` <!-- drift-ok: removed by planning#1404 -->
 (`NcArtifactPlane.mintUrl`) each pin one half of the chain — disarming any one
 of the three writes (the dispatcher returning ids, the outbox persisting
 them, or the plane's expiry check) turns its own test red. No guard script;

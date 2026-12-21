@@ -1122,13 +1122,6 @@ export interface NcActionDeps {
    */
   readonly artifacts?: NcArtifactIndex
   /**
-   * The shelf the bytes live on — only its delete leg, so this catalog cannot
-   * accidentally grow a path that reads or writes artefact bytes over tRPC.
-   * Absent on a node with no shelf: the row still goes, and the file was never
-   * here to unlink.
-   */
-  readonly artifactShelf?: { readonly remove: (id: string) => Promise<boolean> }
-  /**
    * The LIVE-STATUS half. Absent on a node that hosts no centre — the action
    * then refuses honestly rather than answering `none`, which an operator would
    * read as "this rule has nothing to show" instead of "ask the hub".
@@ -2605,12 +2598,6 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
         userId: c.userId,
         isAdmin: c.isAdmin,
       })
-      // The rows are gone first, then the files. That order is the safe one:
-      // a file left behind is collected by the shelf's age sweep, while a row
-      // left behind is a card that opens nothing and nothing ever revisits.
-      for (const id of removedIds) {
-        await deps.artifactShelf?.remove(id)
-      }
       return { deleted: removedIds.length > 0, removedIds: [...removedIds] }
     },
   }

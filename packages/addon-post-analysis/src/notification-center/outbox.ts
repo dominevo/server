@@ -467,41 +467,25 @@ export interface NcOutboxPayload {
    */
   readonly alarmIntrusion?: NcOutboxAlarmIntrusion
   /**
-   * ALREADY-PUBLIC links to media this row was created with, attached
-   * verbatim by the dispatcher, IN ORDER — the image first, so a notifier that
-   * shows only one attachment shows the picture.
+   * Media this row was created with, named by id in the hub `artifacts` store, attached verbatim
+   * by the dispatcher, IN ORDER — the image first, so a notifier that shows only one attachment
+   * shows the picture.
    *
-   * Distinct from every other media field here: those name a POLICY the
-   * dispatcher resolves against the media store at send time (D-3 "best media
-   * available at the moment"), because an event's crops keep landing after the
-   * row is written. A timelapse has no such story — the video is finished
-   * before the row exists and will never improve — so the row names the
+   * Distinct from every other media field here: those name a POLICY the dispatcher resolves
+   * against the media store at send time (D-3 "best media available at the moment"), because an
+   * event's crops keep landing after the row is written. A timelapse has no such story — the
+   * video is finished before the row exists and will never improve — so the row names the
    * artefact itself.
    *
-   * A URL and never bytes: this payload is durable JSON rewritten on every
-   * delivery attempt, and an mp4 on it would be a multi-megabyte row.
+   * An id and never bytes: this payload is durable JSON rewritten on every delivery attempt, and
+   * an mp4 on it would be a multi-megabyte row.
    */
   readonly artifacts?: ReadonlyArray<{
     readonly mediaType: 'image' | 'gif' | 'video'
-    readonly url: string
+    readonly artifactId: string
     readonly mime: string
     readonly name: string
   }>
-  /**
-   * LEGACY single artifact — read, never written.
-   *
-   * {@link NcOutboxPayload.artifacts} replaced it when a timelapse gained its
-   * preview still, and outbox rows are DURABLE: a row enqueued before the
-   * deploy is still in SQLite waiting for its target to come back. Dropping
-   * this would silently strip the video off exactly those rows. New rows carry
-   * `artifacts`; this key disappears on its own once the last old row drains.
-   */
-  readonly artifact?: {
-    readonly mediaType: 'image' | 'gif' | 'video'
-    readonly url: string
-    readonly mime: string
-    readonly name: string
-  }
   /**
    * Ids of the artefacts (still, then gif, then clip) THIS row's successful
    * delivery indexed in the artefact library (`NcArtifactIndex`) — a
@@ -515,9 +499,8 @@ export interface NcOutboxPayload {
    * shipped, a wiring with no artefact index configured, or a delivery whose
    * media resolve found nothing to attach. `getHistory` projects it straight
    * through as `NcHistoryEntry.artifactIds`; resolving an id to a fetchable
-   * URL is a SEPARATE call (`notificationRules.resolveArtifactUrl`) — an id
-   * outlives the URL's own TTL, and a caller that wants a fresh link mints
-   * one on demand rather than trusting one frozen at delivery time.
+   * URL is a SEPARATE call (`notificationRules.resolveArtifactUrl`): a caller that wants a link
+   * mints one on demand rather than trusting one frozen at delivery time.
    */
   readonly artifactIds?: readonly string[]
   /**
@@ -973,7 +956,10 @@ export class NcOutbox {
   /** Every id ever enqueued within the dedup horizon (incl. sent/dead). */
   private readonly knownIds = new Set<string>()
   /** Ids whose recipient-delete is in flight or done: a late send result writes nothing back. */
-  private readonly deleting = new Map<string, { id: string; deviceId: number; data: Record<string, unknown> }>()
+  private readonly deleting = new Map<
+    string,
+    { id: string; deviceId: number; data: Record<string, unknown> }
+  >()
   /** The `outbox` records kind (events.db) — every node reaches it through `ctx.records`. */
   private readonly rows: RecordKindHandle<DurableLedgerBody>
   /** The `meta` records kind (dominevo.db): the boot-reconcile watermark. */

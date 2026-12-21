@@ -16,6 +16,7 @@ import { makeNcRecords, ncPruneWindowsPort } from './support/nc-test-deps.js'
 const CAMERA = 615
 const OWNED_CAMERA = 616
 const PLUG = 7
+const STORED_ID = `art_${'T'.repeat(22)}`
 const JPEG = Buffer.from('jpeg-bytes').toString('base64')
 
 const DEVICES: readonly NcDeviceIdentity[] = [
@@ -32,7 +33,7 @@ afterEach(async () => {
 
 async function makeHarness() {
   const getSnapshot = vi.fn(async () => ({ base64: JPEG, contentType: 'image/jpeg' }))
-  const publishArtifact = vi.fn(async () => 'https://hub.example.com/a/1')
+  const indexArtifact = vi.fn(async () => ({ artifactId: STORED_ID }))
   const renderEventMedia = vi.fn(async () => ({
     mp4: new Uint8Array([1, 2, 3]),
     gif: new Uint8Array([4, 5]),
@@ -49,7 +50,7 @@ async function makeHarness() {
       getDeviceName: async () => null,
       publicUrlBase: async () => 'https://hub.example.com',
       renderEventMedia,
-      publishArtifact,
+      indexArtifact,
       deliveryIndex: new NcDeliveryIndex(() => 1_800_000_000_000),
     },
     listObjectEventsSince: async () => [],
@@ -74,27 +75,25 @@ async function makeHarness() {
   await center.start({ evaluation: true })
   await center.whenHydrated()
   const ask = async (cameraDeviceId: number, kinds: NcTestMediaKind[], audienceUserId?: string) => {
-    const out = await center
-      .buildProvider()
-      .produceTestMedia({
-        cameraDeviceId,
-        kinds,
-        liveUserId: audienceUserId ?? 'admin1',
-        ...(audienceUserId !== undefined ? { audienceUserId } : {}),
-      })
+    const out = await center.buildProvider().produceTestMedia({
+      cameraDeviceId,
+      kinds,
+      liveUserId: audienceUserId ?? 'admin1',
+      ...(audienceUserId !== undefined ? { audienceUserId } : {}),
+    })
     return out.media
   }
-  return { ask, getSnapshot, publishArtifact, renderEventMedia }
+  return { ask, getSnapshot, indexArtifact, renderEventMedia }
 }
 
 describe('produceTestMedia, wired by the centre', () => {
   it('reads the snapshot and the artifact plane it was given', async () => {
     const h = await makeHarness()
     expect(await h.ask(CAMERA, ['image'])).toEqual([
-      { kind: 'image', status: 'produced', url: expect.stringMatching(/^media\/test-\d+\/still$/) },
+      { kind: 'image', status: 'produced', url: `artifact:${STORED_ID}` },
     ])
     expect(h.getSnapshot).toHaveBeenCalledWith(CAMERA, { force: true })
-    expect(h.publishArtifact).toHaveBeenCalledTimes(1)
+    expect(h.indexArtifact).toHaveBeenCalledTimes(1)
   })
 
   it('checks the camera against the device directory', async () => {

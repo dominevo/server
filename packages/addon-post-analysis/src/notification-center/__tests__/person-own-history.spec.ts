@@ -35,6 +35,7 @@ import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helper
 import { makeNcRecords } from './support/nc-test-deps.js'
 
 const T0 = 1_800_000_000_000
+const STILL_ID = `art_${'S'.repeat(22)}`
 /** Alice's two personal devices, Bob's one. */
 const ALICE_PHONE = 7
 const ALICE_WATCH = 8
@@ -58,7 +59,14 @@ function appTarget(deviceId: number, owner: string): NcTargetRef {
   }
 }
 function groupTarget(id: string, memberIds: readonly string[]): NcTargetRef {
-  return { id, addonId: 'core-notifier', name: id, kind: NOTIFIER_GROUP_KIND, enabled: true, memberIds }
+  return {
+    id,
+    addonId: 'core-notifier',
+    name: id,
+    kind: NOTIFIER_GROUP_KIND,
+    enabled: true,
+    memberIds,
+  }
 }
 const TARGETS: readonly NcTargetRef[] = [
   appTarget(ALICE_PHONE, ALICE),
@@ -206,7 +214,10 @@ describe('getOwnHistory: whose rows', () => {
     const a = await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1_000)
     const b = await w.deliver('ev2', appTargetId(BOB_PHONE), T0 + 2_000)
     // A field smuggled onto the input (a wire client can send anything) changes nothing.
-    const asAlice = await w.readWith(PERSON_ALICE, { userId: BOB, targetId: appTargetId(BOB_PHONE) })
+    const asAlice = await w.readWith(PERSON_ALICE, {
+      userId: BOB,
+      targetId: appTargetId(BOB_PHONE),
+    })
     const asBob = await w.readWith(PERSON_BOB, { userId: ALICE, isAdmin: true })
     expect(idsOf(asAlice)).toEqual([a])
     expect(idsOf(asBob)).toEqual([b])
@@ -363,7 +374,7 @@ describe('getOwnHistory: paging and the unchanged path', () => {
 })
 
 describe('getOwnHistory: the thumbnail', () => {
-  it('is a width-bound relative media path for a delivery the index holds a still of, for its owner', async () => {
+  it('is the hub artifact reference of the still, for a delivery the index holds one of, for its owner', async () => {
     const w = await world()
     const id = await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1_000)
     const bare = await w.deliver('ev2', appTargetId(ALICE_PHONE), T0 + 2_000)
@@ -372,13 +383,13 @@ describe('getOwnHistory: the thumbnail', () => {
       ownerUserId: ALICE,
       cameraDeviceId: 104,
       media: [
-        { kind: 'clip', artifactId: 'a-clip' },
-        { kind: 'still', artifactId: 'a-still' },
+        { kind: 'clip', artifactId: `art_${'C'.repeat(22)}` },
+        { kind: 'still', artifactId: STILL_ID },
       ],
     })
     const out = await w.read(PERSON_ALICE)
     if (out.unchanged) throw new Error('expected entries')
-    expect(out.entries.find((e) => e.id === id)?.thumbnail).toBe(`media/${id}/still?w=256`)
+    expect(out.entries.find((e) => e.id === id)?.thumbnail).toBe(`artifact:${STILL_ID}`)
     // A delivery the index does not hold has no thumbnail (never an empty link).
     expect(out.entries.find((e) => e.id === bare)?.thumbnail).toBeUndefined()
   })

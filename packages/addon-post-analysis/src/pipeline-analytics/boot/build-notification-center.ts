@@ -17,7 +17,9 @@ import {
 } from '@dominevo/types'
 import { readAlarmOpenings } from '../../notification-center/alarm/alarm-openings.js'
 import { batteryCapCensusOver } from '../../notification-center/alerts/battery-cap-census.js'
-import { pickArtifactBaseUrl } from '../../notification-center/artifact-url.js'
+import { pickArtifactBaseUrl } from '../../notification-center/link-endpoints.js'
+import { NO_PUBLICATION } from './boot-types.js'
+import { toWireAttachment } from '../../notification-center/wire-attachment.js'
 import { readDeviceAccess } from '../../notification-center/device-access.js'
 import {
   deviceLocationLabel,
@@ -739,8 +741,6 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
             req,
           ),
         deliveryIndex: this.ncDeliveryIndex,
-        publishArtifact: async (bytes: Uint8Array, mime: string, deviceId: number | null) =>
-          (await this.ncArtifactPlane?.publish(bytes, mime, deviceId)) ?? null,
         // The public endpoint: the SAME resolver the artifact and action
         // planes use — one ladder, or the planes mint links on different
         // hosts for the same notification. A system event's admin tap uses it.
@@ -751,10 +751,7 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
         tapBase: async () =>
           viewerLinkBaseOf(await this.ctx.api.localNetwork.getNotificationEndpoint.query()),
         indexArtifact: async (bytes, mime, meta) =>
-          (await this.ncArtifactPlane?.publishIndexed(bytes, mime, meta)) ?? {
-            url: null,
-            artifactId: null,
-          },
+          (await this.ncArtifactPlane?.publishIndexed(bytes, mime, meta)) ?? NO_PUBLICATION,
         listTargets: async (): Promise<readonly NcTargetRef[]> => {
           // The targets are the instances of `notification-output` (epic #440, step 6); a rule's
           // `targetId` is the instance id. The KIND catalog rides alongside on the same TTL (the
@@ -783,12 +780,17 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
             targetId: input.targetId,
             notification: {
               ...notification,
-              ...(attachments !== undefined ? { attachments: [...attachments] } : {}),
+              ...(attachments !== undefined
+                ? { attachments: attachments.map(toWireAttachment) }
+                : {}),
               ...(actions !== undefined ? { actions: [...actions] } : {}),
               ...(memberAttachments !== undefined
                 ? {
                     memberAttachments: Object.fromEntries(
-                      Object.entries(memberAttachments).map(([id, list]) => [id, [...list]]),
+                      Object.entries(memberAttachments).map(([id, list]) => [
+                        id,
+                        list.map(toWireAttachment),
+                      ]),
                     ),
                   }
                 : {}),

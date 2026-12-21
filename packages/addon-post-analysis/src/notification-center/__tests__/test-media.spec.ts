@@ -20,6 +20,9 @@ function camera(): NcDeviceIdentity {
   return { deviceId: CAMERA, type: DeviceType.Camera, name: 'Gate', isCamera: true }
 }
 
+/** The id the hub store would answer for the n-th body. */
+const storedId = (n: number): string => `art_${String(n).repeat(22)}`
+
 function world(overrides: Partial<NcTestMediaDeps> = {}) {
   const logger = { ...makeSilentLogger(), warn: vi.fn(), info: vi.fn() }
   const published: { mime: string; deviceId: number | null; bytes: number }[] = []
@@ -31,7 +34,7 @@ function world(overrides: Partial<NcTestMediaDeps> = {}) {
   const publishArtifact = vi.fn(
     async (bytes: Uint8Array, mime: string, deviceId: number | null) => {
       published.push({ mime, deviceId, bytes: bytes.byteLength })
-      return `https://hub.example.com/a/${published.length}`
+      return storedId(published.length)
     },
   )
   const getDeviceAccess = vi.fn(async (): Promise<NcDeviceAccess | null> => null)
@@ -72,9 +75,9 @@ describe('produceTestMedia', () => {
     const w = world()
     const out = await produce(w.deps, { cameraDeviceId: CAMERA, kinds: ['image', 'gif', 'video'] })
     expect(out.media).toEqual([
-      { kind: 'image', status: 'produced', url: `media/test-${NOW}/still` },
-      { kind: 'gif', status: 'produced', url: `media/test-${NOW}/gif` },
-      { kind: 'video', status: 'produced', url: `media/test-${NOW}/clip` },
+      { kind: 'image', status: 'produced', url: `artifact:${storedId(1)}` },
+      { kind: 'gif', status: 'produced', url: `artifact:${storedId(2)}` },
+      { kind: 'video', status: 'produced', url: `artifact:${storedId(3)}` },
     ])
     expect(JSON.stringify(out)).not.toContain('https://')
     // The bytes are the shelf's artifacts, opened only by the user the call is for.
@@ -82,9 +85,9 @@ describe('produceTestMedia', () => {
     const mine = index?.lookup(`test-${NOW}`, OWNER)
     expect(mine).toMatchObject({ ok: true, record: { cameraDeviceId: CAMERA } })
     expect(mine?.ok === true ? mine.record.media : []).toEqual([
-      { kind: 'still', artifactId: '1' },
-      { kind: 'gif', artifactId: '2' },
-      { kind: 'clip', artifactId: '3' },
+      { kind: 'still', artifactId: storedId(1) },
+      { kind: 'gif', artifactId: storedId(2) },
+      { kind: 'clip', artifactId: storedId(3) },
     ])
     expect(index?.lookup(`test-${NOW}`, 'u-other')).toMatchObject({
       ok: false,
@@ -137,7 +140,7 @@ describe('produceTestMedia', () => {
     expect(out.media[1]).toEqual({
       kind: 'image',
       status: 'produced',
-      url: `media/test-${NOW}/still`,
+      url: `artifact:${storedId(1)}`,
     })
     expect(w.logger.warn).not.toHaveBeenCalled()
   })
@@ -284,7 +287,7 @@ describe('produceTestMedia', () => {
     ).toEqual([
       { kind: 'image', status: 'refused', reason: 'no-snapshot' },
       { kind: 'gif', status: 'refused', reason: 'clip-empty' },
-      { kind: 'video', status: 'produced', url: `media/test-${NOW}/clip` },
+      { kind: 'video', status: 'produced', url: `artifact:${storedId(1)}` },
     ])
 
     const thrown = world({

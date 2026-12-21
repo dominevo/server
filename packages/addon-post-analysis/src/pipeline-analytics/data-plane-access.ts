@@ -46,7 +46,6 @@
  * Face and plate gallery media are NOT in this table and are unaffected.
  */
 import type { RouteAccess } from '@dominevo/types'
-import { NC_ARTIFACT_READ_PREFIX } from '../notification-center/artifact-index.js'
 
 /**
  * Prefix literals for the export planes, mirrored here so the policy reads as
@@ -54,10 +53,6 @@ import { NC_ARTIFACT_READ_PREFIX } from '../notification-center/artifact-index.j
  * `data-plane-access.spec.ts` asserts they still match the constants their
  * handlers register with — a mirror nothing checks is a lie waiting to happen.
  */
-/** The artefact read route's prefix, imported rather than mirrored: it is
- *  ALSO the prefix `artifactDownloadPath` writes into every index row, and two
- *  copies of that string is a 404 nobody would find. */
-export const NC_ARTIFACT_READ_PREFIX_REF = NC_ARTIFACT_READ_PREFIX
 export const TRAINING_EXPORT_PREFIX_REF = 'training-export'
 export const RETRAIN_EXPORT_PREFIX_REF = 'retrain-export'
 export const RETRAIN_FRAME_PREFIX_REF = 'retrain-frame'
@@ -74,21 +69,6 @@ export const PIPELINE_ANALYTICS_PLANE_ACCESS = {
   'event-media': 'viewer',
   /** Self-authenticating single-use action token (D47). */
   'nc-action': 'public',
-  /** Self-authenticating single-use artifact token (D47). */
-  'nc-artifact': 'public',
-  /**
-   * The VIEWER's read of the same bytes (task #36). One indexed artefact by an
-   * unguessable id the caller was handed by `nc.listArtifacts` — the rule above,
-   * applied unchanged. It is deliberately NOT the `public` signed plane: the
-   * viewer holds a session, and pre-minting a 24 h signed link for every
-   * artefact a user might scroll to is a link-leak surface for no gain.
-   */
-  [NC_ARTIFACT_READ_PREFIX_REF]: 'viewer',
-  /**
-   * The media of ONE app delivery, by the delivery id the push names. The phone's device
-   * credential opens it (`deviceExtension`); the handler decides ownership on the delivery.
-   */
-  media: 'viewer',
   /** The live view a push names; the exchange decides ownership on the delivery. */
   live: 'viewer',
   /** The linked devices a push names (24 h); the exchange decides ownership on the delivery. */

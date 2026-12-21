@@ -692,12 +692,12 @@ describe('TimelapseRenderer', () => {
   it('publishes the finished video as a public artifact when the seam is wired', async () => {
     const publishArtifact = vi.fn(async () => ({
       video: {
-        url: 'https://hub/nc-artifact/x.mp4?sig=1',
+        artifactId: `art_${'V'.repeat(22)}`,
         mime: 'video/mp4',
         name: 'timelapse-1441.mp4',
       },
       preview: {
-        url: 'https://hub/nc-artifact/x.jpg?sig=2',
+        artifactId: `art_${'P'.repeat(22)}`,
         mime: 'image/jpeg',
         name: 'timelapse-preview.jpg',
       },
@@ -706,7 +706,7 @@ describe('TimelapseRenderer', () => {
     expect(publishArtifact).toHaveBeenCalledWith(
       expect.objectContaining({ exportId: 'exp-1', deviceId: 1441 }),
     )
-    expect(out.artifact?.url).toContain('nc-artifact')
+    expect(out.artifact?.artifactId).toBe(`art_${'V'.repeat(22)}`)
     expect(out.preview?.mime).toBe('image/jpeg')
   })
 

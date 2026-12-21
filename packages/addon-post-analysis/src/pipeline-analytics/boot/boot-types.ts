@@ -7,7 +7,7 @@
  */
 
 import type { AddonContext, MotionEventDraft } from '@dominevo/types'
-import type { NcArtifactPublication } from '../../notification-center/artifact-plane.js'
+import type { NcArtifactPublication } from '../../notification-center/hub-artifact-plane.js'
 import { AudioMetricsProvider } from '../audio-metrics-provider.js'
 import { EventStore } from '../store/event-store.js'
 import { FaceStore } from '../store/face-store.js'
@@ -97,8 +97,8 @@ export interface AnalyticsCapProviders {
 export const PIPELINE_ANALYTICS_ADDON_ID = 'pipeline-analytics'
 
 /** What a publish answers on a node whose artifact plane never came up: no
- *  link, no index row — and, exactly as before, bytes-only delivery. */
-export const NO_PUBLICATION: NcArtifactPublication = { url: null, artifactId: null }
+ *  stored body, no index row — and bytes-only delivery. */
+export const NO_PUBLICATION: NcArtifactPublication = { artifactId: null }
 
 /**
  * How many tracks ONE timelapse window may read.

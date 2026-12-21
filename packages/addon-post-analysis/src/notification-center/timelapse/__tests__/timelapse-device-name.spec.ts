@@ -48,8 +48,8 @@ async function setup(over: Partial<TimelapseSchedulerDeps>) {
     coverage: footageCoverage([CLOSED], CLOSED.startMs, CLOSED.endMs),
     plan: { ranges: [], capped: false, mergedCount: 0, denseSec: 0 },
     detections: { total: 0, byClass: {}, classes: [] },
-    artifact: { url: 'https://hub/a.mp4', mime: 'video/mp4', name: 'a.mp4' },
-    preview: { url: 'https://hub/a.jpg', mime: 'image/jpeg', name: 'p.jpg' },
+    artifact: { artifactId: `art_${'V'.repeat(22)}`, mime: 'video/mp4', name: 'a.mp4' },
+    preview: { artifactId: `art_${'P'.repeat(22)}`, mime: 'image/jpeg', name: 'p.jpg' },
     downloadUrl: 'https://hub/e.mp4',
     fileBytes: 1_000,
   }))

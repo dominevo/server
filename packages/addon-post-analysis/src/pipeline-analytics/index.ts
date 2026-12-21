@@ -167,18 +167,22 @@ import { NcActionPlane } from '../notification-center/action-plane.js'
 import { buildActionUrl } from '../notification-center/action-token.js'
 import { NcAlarmPanelDevice } from '../notification-center/alarm/alarm-panel-device.js'
 import { NcArtifactIndex } from '../notification-center/artifact-index.js'
-import { artifactShelfRefusal } from '../notification-center/artifact-locality.js'
-import { NcArtifactPlane } from '../notification-center/artifact-plane.js'
-import { NcArtifactReadPlane } from '../notification-center/artifact-read-plane.js'
-import { ARTIFACTS_MEDIA_LOCATION, NcArtifactStore } from '../notification-center/artifact-store.js'
-import { type ArtifactEndpoint, pickArtifactBaseUrl } from '../notification-center/artifact-url.js'
-import { NcDeliveryIndex } from '../notification-center/delivery-index.js'
-import { NcDeliveryIndexStore, onceUnlessFailed } from '../notification-center/delivery-index-store.js'
 import {
-  createDeliveryMediaHandler,
-  DELIVERY_MEDIA_PREFIX,
-} from '../notification-center/delivery-media-plane.js'
-import { notificationLinkEndpoints } from '../notification-center/link-endpoints.js'
+  ARTIFACTS_MEDIA_LOCATION,
+  artifactShelfRefusal,
+} from '../notification-center/artifact-locality.js'
+import { NcHubArtifactPlane, releaseNcMedia } from '../notification-center/hub-artifact-plane.js'
+import { removeLegacyNcMedia } from '../notification-center/legacy-media-cleanup.js'
+import { NcDeliveryIndex } from '../notification-center/delivery-index.js'
+import {
+  NcDeliveryIndexStore,
+  onceUnlessFailed,
+} from '../notification-center/delivery-index-store.js'
+import {
+  type ArtifactEndpoint,
+  notificationLinkEndpoints,
+  pickArtifactBaseUrl,
+} from '../notification-center/link-endpoints.js'
 import {
   CONTROLS_EXCHANGE_PREFIX,
   createControlsExchangeHandler,
@@ -365,7 +369,7 @@ import {
 import type { NcSummaryPorts } from '../notification-center/summary/summary-producer.js'
 import { type AlarmPanelConvergence } from './alarm-panel-convergence.js'
 import { buildAlarmPanelInstances } from './alarm-panel-instances.js'
-import { NC_ARTIFACT_READ_PREFIX_REF, planeAccess } from './data-plane-access.js'
+import { planeAccess } from './data-plane-access.js'
 import {
   DEFAULT_STATIONARY_CANDIDATES,
   type DebugAnalyzeInput,
@@ -1755,8 +1759,7 @@ export default class PipelineAnalyticsAddon
   private retrainAnnotations: RetrainAnnotationStore | null = null
   /** The NC artifact plane (signed public links for notification media) and its
    *  data-plane handle. Null until served / when the facility is absent. */
-  private ncArtifactPlane: NcArtifactPlane | null = null
-  private ncArtifactDataPlane: AddonDataPlaneHandle | null = null
+  private ncArtifactPlane: NcHubArtifactPlane | null = null
   /** This node's PINNED ffmpeg (D540), asked once and shared by every site in
    *  this addon that spawns one — the timelapse preview and the recovered
    *  still. It rejects rather than naming PATH; each caller logs its refusal. */
@@ -1764,17 +1767,14 @@ export default class PipelineAnalyticsAddon
   /** The viewer's artefact library (task #36): the index, its authenticated
    *  bytes route, and the store the two share. Null until served. */
   private ncArtifactIndex: NcArtifactIndex | null = null
-  private ncArtifactStore: NcArtifactStore | null = null
   /** What a phone's device credential may open of each app delivery: 24 h, persisted (planning#1384). */
   private readonly ncDeliveryIndex = new NcDeliveryIndex()
-  private ncDeliveryMediaDataPlane: AddonDataPlaneHandle | null = null
   /** Tracking tapes (D681) — hub only; null on a node that does not own the
    *  `artifacts` location or does not post-process. */
   private tapeShelf: TapeShelf | null = null
   private tapeRecorder: TapeRecorder | null = null
   /** Why this node records no tapes, reported per switched-on camera. */
   private tapeRefusal: TapeNodeRefusal | null = null
-  private ncArtifactReadDataPlane: AddonDataPlaneHandle | null = null
   private ncArtifactPruneTimer: NodeJS.Timeout | null = null
   private tapeSweepTimer: NodeJS.Timeout | null = null
   private tapeFlushTimer: NodeJS.Timeout | null = null
@@ -2076,28 +2076,19 @@ export default class PipelineAnalyticsAddon
    * ⇒ no plane, and the dispatcher keeps shipping bytes exactly as before.
    */
   /**
-   * Reconcile the artefact index against the shelf that holds the bytes.
+   * Release the rows whose window ran out, and with them their bodies in the hub store.
    *
-   * Hourly, because the two drift only on the bounds' timescale: a row expires
-   * on the shelf's own age bound (14 d) or its file is evicted by the count/byte
-   * bound. Without this, a list eventually serves rows whose bytes 404 — and a
-   * broken tile is the one failure an operator DOES report.
+   * Hourly. The INDEX is the retention authority (planning#1404): a row's `expiresAt` is the one
+   * clock, and releasing its owner record is what frees the body — there is no second shelf to
+   * reconcile with.
    */
   private startNcArtifactPrune(): void {
     if (this.ncArtifactPruneTimer !== null) return
     const run = async (): Promise<void> => {
       const index = this.ncArtifactIndex
-      const store = this.ncArtifactStore
-      if (index === null || store === null) return
+      if (index === null) return
       try {
-        await store.sweep()
-        // The INDEX is central, the SHELF is local. Only the node that produces
-        // artefacts (the same gate the timelapse/summary producers sit behind)
-        // holds bytes for the whole index, so only it may reconcile against its
-        // shelf — any other node's `keptIds` would read the entire library as
-        // orphaned and delete it. Everyone still sweeps EXPIRED rows, which are
-        // time-based and node-independent.
-        await index.prune(this.isPostProcessingNode ? await store.keptIds() : null)
+        await index.prune()
       } catch (err: unknown) {
         this.ctx.logger.warn('nc artifact prune failed', {
           meta: { error: errMsg(err) },
@@ -2109,137 +2100,97 @@ export default class PipelineAnalyticsAddon
     this.ncArtifactPruneTimer.unref?.()
   }
 
+  /**
+   * Notification media lives in the hub `artifacts` store (planning#1404). This builds the index
+   * (central, on every node, so any node can answer `nc.listArtifacts`) and, on the node that
+   * publishes, the plane that files bodies there. No route is served: the bytes are read through
+   * the store's own gated route, by artifact id.
+   */
   private async serveNcArtifactPlane(): Promise<void> {
     await this.hydrateNcDeliveryIndex()
     try {
-      const secretState = this.state<string>('ncArtifactSecret', NcArtifactSecretSchema, '')
-      // Minted once per install and persisted: a secret that changed on every
-      // boot would invalidate every link already delivered to a phone.
-      let secret = await secretState.get()
-      if (secret === '') {
-        secret = randomUUID().replace(/-/g, '')
-        await secretState.set(secret)
-      }
-      // The bytes live in the store's OWN singleton storage class
-      // (the shared `artifacts` class, per camera `<deviceId>/nc-artifacts/…`,
-      // beside the recorder's `exports/` tenant), never
-      // under `ctx.dataDir`: the operator's rule of 2026-09-04 is that addon
-      // data dirs carry NO media — 718 MB of artifacts were half of every
-      // system backup and invisible to every storage-location surface (D341).
-      // The root comes from the storage cap, never a hardcoded path — it
-      // differs per node and per deployment shape. A root nobody can resolve
-      // refuses the plane (the catch below): notifications then ship
-      // bytes-only, which is the designed degrade — falling back to the addon
-      // dir is the one thing this must never do again.
-      // The shelf's window is the operator's, read once here: the store holds
-      // it for its own sweeps and the index derives `expiresAt` from the SAME
-      // number (below), so the two can never disagree. A change takes effect on
-      // addon restart, the same convention as `postProcessingNodeId` — the
-      // alternative is an index whose rows outlive bytes swept under a newer
-      // window, which is a library of broken tiles.
+      // The window is the operator's, read once: the index derives `expiresAt` from it, and it is
+      // the single clock for a row and its body. A change takes effect on addon restart.
       const shelfWindows = await this.pruneWindows()
-      // The INDEX first, and on EVERY node. It is the hub's `artifacts` records
-      // kind (every node's `ctx.records` reaches it) and touches no local filesystem, so any node can answer
-      // `nc.listArtifacts` from it — and one of them will, because the bridge
-      // picks a provider. Gating the index on the SHELF's locality is a
-      // mistake I shipped for forty minutes on 2026-09-13: the agents stopped
-      // building an index they were perfectly able to serve, and the viewer's
-      // Media tab answered "this node does not host the notification artifact
-      // index — use the hub" to the operator.
-      //
-      // `artifactShelfMs` is `number | null` and the shelf applies its default
-      // only to `undefined`, so this is the same number the shelf would report
-      // — one source, no second opinion about how long a row lives.
+      const releaseDeps = {
+        api: this.ctx.api.artifacts,
+        ownerAddonId: this.ctx.id,
+        logger: this.ctx.logger.child('nc-artifacts'),
+      }
       const index = new NcArtifactIndex({
         records: this.requireRecords(),
         logger: this.ctx.logger.child('nc-artifacts'),
-        addonId: this.ctx.id,
+        release: (ownerRecordId) => releaseNcMedia(releaseDeps, ownerRecordId),
         retentionMs: shelfWindows.artifactShelfMs,
       })
       this.ncArtifactIndex = index
+      const peerBytes = this.ctx.peerBytes
+      if (this.isPostProcessingNode && peerBytes === undefined) {
+        this.ctx.logger.warn(
+          'nc-artifact plane not built: this runner has no peerBytes — notifications ship without stored media',
+        )
+      }
+      if (this.isPostProcessingNode && peerBytes !== undefined) {
+        this.ncArtifactPlane = new NcHubArtifactPlane({
+          api: this.ctx.api.artifacts,
+          peerBytes,
+          index,
+          ownerAddonId: this.ctx.id,
+          logger: this.ctx.logger.child('nc-artifacts'),
+          listEndpoints: () => this.ncEndpoints(),
+        })
+        await this.removeLegacyNcMediaOnce(index)
+      }
+      this.startNcArtifactPrune()
+      this.ctx.logger.info('nc-artifact index served', {
+        meta: {
+          publishes: this.ncArtifactPlane !== null,
+          retentionDays:
+            shelfWindows.artifactShelfMs === null
+              ? 'forever'
+              : Math.round(shelfWindows.artifactShelfMs / 86_400_000),
+        },
+      })
+    } catch (err: unknown) {
+      this.ctx.logger.warn('nc-artifact index failed to start', {
+        meta: { error: errMsg(err) },
+      })
+    }
+  }
 
-      // The SHELF is a directory, and it belongs to ONE node. The `artifacts`
-      // location names it; every node used to resolve that path and `mkdir -p`
-      // it regardless — ENOENT on the Mac, EACCES on agent-a, in a loop.
-      // See `artifact-locality.ts`.
+  /**
+   * The cutover from the old per-node media shelf: delete what it held, once, and say how much.
+   * The files go on the node whose disk the `artifacts` location names; the index rows that name
+   * them (ids that are not hub artifact ids) go from the central index. The flag is set only when
+   * both legs finished, so a failure retries on the next boot.
+   */
+  private async removeLegacyNcMediaOnce(index: NcArtifactIndex): Promise<void> {
+    const done = this.state<boolean>('ncLegacyMediaRemoved', z.boolean(), false)
+    try {
+      if (await done.get()) return
+      let report = { cameras: 0, files: 0, bytes: 0 }
       const refusal = artifactShelfRefusal(
         await this.ctx.api.storage.listLocations.query({}),
         this.ctx.kernel.localNodeId ?? null,
       )
-      if (refusal !== null) {
-        // INFO, not WARN: this is the correct outcome on this node, not a
-        // failure. A warning here trained the operator to ignore the line.
-        this.ctx.logger.info('nc-artifact shelf not served on this node', {
-          meta: { reason: refusal, indexServed: true },
-        })
-        return
+      if (refusal === null) {
+        report = await removeLegacyNcMedia(
+          await this.resolveNcArtifactRoot(),
+          this.ctx.logger.child('nc-artifacts'),
+        )
       }
-      const store = new NcArtifactStore({
-        rootDir: await this.resolveNcArtifactRoot(),
-        logger: this.ctx.logger.child('nc-artifacts'),
-        // Passed straight through, `null` included: null is the operator's
-        // "keep forever" and omitting it would silently mean 14 days instead.
-        keptMaxAgeMs: shelfWindows.artifactShelfMs,
-      })
-      await store.start()
-      this.ncArtifactStore = store
-      const plane = new NcArtifactPlane({
-        store,
-        secret,
-        index,
-        logger: this.ctx.logger.child('nc-artifacts'),
-        routePrefix: `/addon/${this.ctx.id}/nc-artifact`,
-        listEndpoints: () => this.ncEndpoints(),
-      })
-      this.ncArtifactDataPlane =
-        (await this.ctx.dataPlane?.serve({
-          prefix: 'nc-artifact',
-          access: planeAccess('nc-artifact'),
-          handler: plane.handler,
-        })) ?? null
-      this.ncArtifactPlane = this.ncArtifactDataPlane !== null ? plane : null
-      // The VIEWER's read of the same bytes: session-gated by the hub, no
-      // signed link, `Range` so a timelapse can be scrubbed rather than
-      // re-downloaded on every seek.
-      const readPlane = new NcArtifactReadPlane({
-        index,
-        store,
-        logger: this.ctx.logger.child('nc-artifacts'),
-      })
-      this.ncArtifactReadDataPlane =
-        (await this.ctx.dataPlane?.serve({
-          prefix: NC_ARTIFACT_READ_PREFIX_REF,
-          access: planeAccess(NC_ARTIFACT_READ_PREFIX_REF),
-          handler: readPlane.handler,
-        })) ?? null
-      // The phone's device credential reads the media of its own deliveries here (planning#1285).
-      this.ncDeliveryMediaDataPlane =
-        (await this.ctx.dataPlane?.serve({
-          prefix: DELIVERY_MEDIA_PREFIX,
-          access: planeAccess(DELIVERY_MEDIA_PREFIX),
-          deviceExtension: true,
-          handler: createDeliveryMediaHandler({
-            index: this.ncDeliveryIndex,
-            store,
-            logger: this.ctx.logger.child('nc-delivery-media'),
-          }),
-        })) ?? null
-      this.startNcArtifactPrune()
-      this.ctx.logger.info('nc-artifact data-plane served', {
-        meta: {
-          served: this.ncArtifactPlane !== null,
-          libraryServed: this.ncArtifactReadDataPlane !== null,
-          libraryAccess: planeAccess(NC_ARTIFACT_READ_PREFIX_REF),
-          // `null` is the operator's "keep forever" — reported as such, not as
-          // a 0 that reads like a shelf about to be emptied.
-          retentionDays:
-            store.retentionMs === null ? 'forever' : Math.round(store.retentionMs / 86_400_000),
-        },
+      const rows = await index.dropLegacyRows()
+      await done.set(true)
+      this.ctx.logger.info('legacy notification media removed', {
+        meta: { ...report, rows, shelfOnThisNode: refusal === null },
       })
     } catch (err: unknown) {
-      this.ctx.logger.warn('nc-artifact data-plane failed to serve', {
-        meta: { error: errMsg(err) },
-      })
+      this.ctx.logger.warn(
+        'legacy notification media cleanup failed — it retries on the next boot',
+        {
+          meta: { error: errMsg(err) },
+        },
+      )
     }
   }
 
@@ -4022,7 +3973,6 @@ export default class PipelineAnalyticsAddon
       // Only the shelf's DELETE leg, read through a getter so a shelf that
       // comes up after the handlers are built is still reachable. A node with
       // no shelf drops the row and unlinks nothing — the file was never here.
-      artifactShelf: { remove: async (id) => (await this.ncArtifactStore?.remove(id)) ?? false },
       // The live-status readers. The artefact LOOKUP is threaded from here
       // rather than held by the centre: the index belongs to this addon, and a
       // status that cannot reach it degrades to "no link", never to an error.
@@ -6779,14 +6729,10 @@ export default class PipelineAnalyticsAddon
       clearInterval(this.ncArtifactPruneTimer)
       this.ncArtifactPruneTimer = null
     }
-    await this.ncArtifactReadDataPlane?.dispose()
-    await this.ncDeliveryMediaDataPlane?.dispose()
     for (const plane of this.ncDeviceCredentialPlanes) await plane.dispose()
     this.ncDeviceCredentialPlanes = []
-    this.ncDeliveryMediaDataPlane = null
-    this.ncArtifactReadDataPlane = null
     this.ncArtifactIndex = null
-    this.ncArtifactStore = null
+    this.ncArtifactPlane = null
   }
 
   // ── Subscriber handlers ──────────────────────────────────────────────

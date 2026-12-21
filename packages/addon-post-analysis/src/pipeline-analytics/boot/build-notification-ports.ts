@@ -1,5 +1,5 @@
 import type { AddonContext } from '@dominevo/types'
-import { NcArtifactPlane } from '../../notification-center/artifact-plane.js'
+import type { NcHubArtifactPlane } from '../../notification-center/hub-artifact-plane.js'
 import type { PruneWindows } from '../../notification-center/prune-windows.js'
 import type { SummaryMosaicPorts } from '../../notification-center/summary/summary-mosaic.js'
 import { fileSummaryMosaic } from '../../notification-center/summary/summary-mosaic.js'
@@ -17,7 +17,7 @@ export interface BuildNotificationPortsDeps {
   ) => Promise<DetectionSensitivitySettings>
   readonly frameState: () => FrameState
   readonly pruneWindows: () => Promise<PruneWindows>
-  readonly ncArtifactPlane: () => NcArtifactPlane | null
+  readonly ncArtifactPlane: () => NcHubArtifactPlane | null
   readonly ctx: () => AddonContext<Record<string, unknown>>
   readonly pinnedFfmpeg: () => () => Promise<string>
 }
@@ -39,7 +39,7 @@ export class BuildNotificationPortsBase {
     return this.deps.pruneWindows()
   }
 
-  protected get ncArtifactPlane(): NcArtifactPlane | null {
+  protected get ncArtifactPlane(): NcHubArtifactPlane | null {
     return this.deps.ncArtifactPlane()
   }
 

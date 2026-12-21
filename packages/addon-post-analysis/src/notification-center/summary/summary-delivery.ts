@@ -48,9 +48,9 @@ const NO_DETECTIONS: DetectionCounts = { total: 0, byClass: {}, classes: [] }
  *  has to check is a key somebody can get wrong. */
 const BODY_SEPARATOR = ' · '
 
-/** The already-public link to a published artefact. */
+/** A published artefact: its id in the hub store. */
 export interface SummaryArtifactRef {
-  readonly url: string
+  readonly artifactId: string
   readonly mime: string
   readonly name: string
 }

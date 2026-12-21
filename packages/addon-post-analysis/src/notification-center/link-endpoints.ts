@@ -15,9 +15,109 @@
  * When `local-network` cannot answer, the ladder falls back to the connected
  * ingress and the LAN (`collectArtifactEndpoints`), and says so.
  */
-import type { ConnectionEndpoint, IScopedLogger } from '@dominevo/types'
-import { collectArtifactEndpoints } from './artifact-plane.js'
-import type { ArtifactEndpoint } from './artifact-url.js'
+import { type ConnectionEndpoint, type IScopedLogger, isAppLinkBase } from '@dominevo/types'
+
+/** One candidate base URL, as `local-network.getConnectionEndpoints` returns it. */
+export interface ArtifactEndpoint {
+  readonly baseUrl: string
+  readonly kind: 'lan-ipv4' | 'lan-ipv6' | 'public' | 'loopback'
+  readonly priority: number
+}
+
+/**
+ * Pick the base URL an artifact link should use: the LOWEST-priority-number
+ * endpoint that is not loopback (the list is already ranked public > mesh >
+ * LAN > loopback). `null` when only loopback is available — a link nobody
+ * outside the host could open is worse than no link, because the notification
+ * would arrive advertising media that 404s.
+ */
+export function pickArtifactBaseUrl(endpoints: readonly ArtifactEndpoint[]): string | null {
+  const usable = endpoints
+    .filter((e) => e.kind !== 'loopback')
+    .toSorted((a, b) => a.priority - b.priority)
+  return usable[0]?.baseUrl ?? null
+}
+
+/** The query params a signed artifact URL carries. */
+
+/**
+ * The hub's default HTTPS API port — the same constant `derive-hub-url.ts`
+ * documents. Only a legacy hint for the LAN candidates: `local-network`
+ * builds them with the port the hub really listens on.
+ */
+export const HUB_API_PORT = 4443
+
+/**
+ * Ranking of the public sources. All NEGATIVE: `local-network` gives its
+ * preferred LAN interface priority `0`, so a public candidate has to sit below
+ * zero to outrank it.
+ */
+const PRIORITY_PUBLIC_ENDPOINT = -400
+const PRIORITY_CONNECTED = -200
+const PRIORITY_EXTERNAL_LIST = -100
+
+/**
+ * Build the ranked candidate list for every link a notification carries
+ * (buttons, attachments / media, admin links): the hub's PUBLIC ENDPOINT
+ * (D734), then — only reached when that is unknown — the connected external
+ * ingress (tunnels), then the LAN addresses. Every source is best-effort — one
+ * that throws contributes nothing rather than costing the whole list.
+ *
+ * The notification-taps address is deliberately NOT an input: it decides only
+ * where a tap opens, and its default (the app link) is no hub address.
+ */
+export async function collectArtifactEndpoints(sources: {
+  /**
+   * The hub's `publicEndpoint` role (`local-network.getAddresses().roles
+   * .publicEndpoint.resolved`): the address flagged on the Network page, else
+   * the automatic tunnel → mesh → LAN pick. Outranks every other source.
+   */
+  readonly publicEndpoint?: string | undefined
+  /**
+   * The CONNECTED single ingress (`network-access.getStatus().endpoint`).
+   * This is the primary public source, not `listEndpoints`: the cap documents
+   * that "providers that expose only ONE endpoint just omit `listEndpoints`",
+   * and the common case (one tunnel) is exactly that — the live hub had a
+   * connected `https://…` tunnel while `listEndpoints` answered `[]`, so the
+   * first artifact link went out on the LAN address (2026-07-30).
+   */
+  readonly getConnected: () => Promise<{ url: string; protocol: string } | null>
+  readonly listExternal: () => Promise<readonly { url: string; protocol: string }[]>
+  readonly listLan: (port: number) => Promise<readonly ArtifactEndpoint[]>
+  readonly logger: IScopedLogger
+}): Promise<readonly ArtifactEndpoint[]> {
+  const out: ArtifactEndpoint[] = []
+  const publicEndpoint = sources.publicEndpoint
+  // The hub refuses the app link for this role; refused here too, because a
+  // signed media link or an action button minted on it would 404 at the
+  // central domain. Only taps take the app form (`default-tap-url.ts`).
+  if (publicEndpoint !== undefined && publicEndpoint !== '' && !isAppLinkBase(publicEndpoint)) {
+    out.push({ baseUrl: publicEndpoint, kind: 'public', priority: PRIORITY_PUBLIC_ENDPOINT })
+  }
+  try {
+    const connected = await sources.getConnected()
+    if (connected !== null && connected.protocol === 'https') {
+      out.push({ baseUrl: connected.url, kind: 'public', priority: PRIORITY_CONNECTED })
+    }
+  } catch (err) {
+    sources.logger.debug('connected endpoint lookup failed', { meta: { error: String(err) } })
+  }
+  try {
+    const external = await sources.listExternal()
+    for (const [i, e] of external.entries()) {
+      if (e.protocol !== 'https') continue
+      out.push({ baseUrl: e.url, kind: 'public', priority: PRIORITY_EXTERNAL_LIST + i })
+    }
+  } catch (err) {
+    sources.logger.debug('external endpoint lookup failed', { meta: { error: String(err) } })
+  }
+  try {
+    out.push(...(await sources.listLan(HUB_API_PORT)))
+  } catch (err) {
+    sources.logger.debug('LAN endpoint lookup failed', { meta: { error: String(err) } })
+  }
+  return out
+}
 
 /** The `publicEndpoint` slice of `getAddresses()` this reads. */
 export interface NcPublicEndpointAnswer {

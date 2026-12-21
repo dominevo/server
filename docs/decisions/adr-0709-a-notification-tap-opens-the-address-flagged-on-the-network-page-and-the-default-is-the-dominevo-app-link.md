@@ -9,7 +9,6 @@ applies-to:
   - packages/types/src/capabilities/local-network.cap.ts
   - packages/system/src/builtins/local-network/local-network.addon.ts
   - packages/addon-post-analysis/src/notification-center/default-tap-url.ts
-  - packages/addon-post-analysis/src/notification-center/artifact-plane.ts
   - packages/addon-admin-ui/src/pages/system/NetworkAddresses.tsx
 ---
 

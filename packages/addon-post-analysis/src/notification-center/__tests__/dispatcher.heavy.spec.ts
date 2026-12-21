@@ -719,18 +719,16 @@ describe('NcDispatcher per-target opt-out (send-time)', () => {
   })
 })
 
+const STORED_ID = `art_${'S'.repeat(22)}`
+
 // ── Artifact URLs (D8, 2026-07-30) ──────────────────────────────────────────
 // Attachments used to carry BYTES only, and the degrade engine drops a
 // bytes-only attachment for a `mode:'url'` target (`attachment:noUrl`) — so
 // WhatsApp and gotify silently received no media at all. Emitting both lets
 // each backend take what it can.
 describe('NcDispatcher artifact urls', () => {
-  it('attaches a signed url ALONGSIDE the bytes when the plane mints one', async () => {
-    const h = makeHarness()
-    const sends: NcSendInput[] = h.sends
-    h.setMedia('object', 'ev-1', [
-      { kind: 'keyFrame', base64: Buffer.from([1, 2, 3]).toString('base64'), mime: 'image/jpeg' },
-    ] as never)
+  it('names the stored artifact on the attachment ALONGSIDE the bytes, with no url', async () => {
+    const sends: NcSendInput[] = []
     const dispatcher = new NcDispatcher({
       logger: makeSilentLogger(),
       listTargets: async () => [
@@ -740,14 +738,66 @@ describe('NcDispatcher artifact urls', () => {
         sends.push(input)
         return { success: true }
       },
-      getMediaForOwner: async () => [],
+      getMediaForOwner: async () =>
+        [
+          {
+            kind: 'keyFrame',
+            base64: Buffer.from([1, 2, 3]).toString('base64'),
+            mime: 'image/jpeg',
+          },
+        ] as never,
       getDeviceName: async () => null,
-      publishArtifact: async () =>
-        'https://hub.lan:4443/addon/pipeline-analytics/nc-artifact/a?exp=1&sig=x',
+      indexArtifact: async () => ({ artifactId: STORED_ID }),
     })
     await dispatcher.deliver(makeEntry())
     const att = sends[0]?.notification.attachments ?? []
-    for (const a of att) expect(a.url).toContain('nc-artifact')
+    expect(att.length).toBeGreaterThan(0)
+    for (const a of att) {
+      expect(a.artifactId).toBe(STORED_ID)
+      expect(a.url).toBeUndefined()
+      expect(a.bytes).toBeDefined()
+    }
+  })
+
+  it('files the body for the target owner, the group members and the RULE owner — also for a global rule', async () => {
+    const seen: Array<readonly string[] | undefined> = []
+    const dispatcher = new NcDispatcher({
+      logger: makeSilentLogger(),
+      listTargets: async () => [
+        {
+          id: 'grp',
+          addonId: 'notifiers',
+          name: 'Family',
+          kind: 'group',
+          enabled: true,
+          ownerUserId: 'alice',
+          memberIds: ['m1', 'm2'],
+        },
+        {
+          id: 'm1',
+          addonId: 'notifiers',
+          name: 'A',
+          kind: 'pushover',
+          enabled: true,
+          ownerUserId: 'bob',
+        },
+        { id: 'm2', addonId: 'notifiers', name: 'B', kind: 'pushover', enabled: true },
+      ],
+      send: async () => ({ success: true }),
+      getMediaForOwner: async () =>
+        [
+          { kind: 'keyFrame', base64: Buffer.from([1]).toString('base64'), mime: 'image/jpeg' },
+        ] as never,
+      getDeviceName: async () => null,
+      ruleOwnerOf: async () => 'carol',
+      indexArtifact: async (_b, _m, meta) => {
+        seen.push(meta.readerUserIds)
+        return { artifactId: STORED_ID }
+      },
+    })
+    await dispatcher.deliver(makeEntry({}, { targetId: 'grp' }))
+    expect(seen.length).toBeGreaterThan(0)
+    expect([...(seen[0] ?? [])].sort()).toEqual(['alice', 'bob', 'carol'])
   })
 
   it('indexes still / gif / mp4 and names the still as the gif and clip poster', async () => {
@@ -784,7 +834,7 @@ describe('NcDispatcher artifact urls', () => {
             ? { posterArtifactId: meta.posterArtifactId }
             : {}),
         })
-        return { url: `https://hub/a/${meta.kind}`, artifactId: `id-${meta.kind}` }
+        return { artifactId: `id-${meta.kind}` }
       },
     })
     await dispatcher.deliver(makeEntry({ mediaGif: true, mediaClip: true, media: 'best' }))
@@ -822,10 +872,7 @@ describe('NcDispatcher artifact urls', () => {
         profile: 'low',
         video: 'copy',
       }),
-      indexArtifact: async (_bytes, _mime, meta) => ({
-        url: `https://hub/a/${meta.kind}`,
-        artifactId: `id-${meta.kind}`,
-      }),
+      indexArtifact: async (_bytes, _mime, meta) => ({ artifactId: `id-${meta.kind}` }),
     })
     const result = await dispatcher.deliver(
       makeEntry({ mediaGif: true, mediaClip: true, media: 'best' }),
@@ -851,7 +898,7 @@ describe('NcDispatcher artifact urls', () => {
     expect(result).not.toHaveProperty('artifactIds')
   })
 
-  it('ships bytes-only when the plane cannot mint (loopback-only host)', async () => {
+  it('ships bytes-only when the hub store took nothing', async () => {
     const sends: NcSendInput[] = []
     const dispatcher = new NcDispatcher({
       logger: makeSilentLogger(),
@@ -864,11 +911,14 @@ describe('NcDispatcher artifact urls', () => {
       },
       getMediaForOwner: async () => [],
       getDeviceName: async () => null,
-      publishArtifact: async () => null,
+      indexArtifact: async () => ({ artifactId: null }),
     })
     const result = await dispatcher.deliver(makeEntry())
     expect(result.ok).toBe(true)
-    for (const a of sends[0]?.notification.attachments ?? []) expect(a.url).toBeUndefined()
+    for (const a of sends[0]?.notification.attachments ?? []) {
+      expect(a.url).toBeUndefined()
+      expect(a.artifactId).toBeUndefined()
+    }
   })
 })
 

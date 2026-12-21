@@ -1452,6 +1452,7 @@ export class NotificationCenter implements NcEventConsumer {
       // local rule store — a benign skip, honored for admin AND personal rules.
       isRuleTargetDisabled: (ruleId, targetId) => this.rules.isRuleTargetDisabled(ruleId, targetId),
       bucketGate: (ruleId, targetId) => this.bucketGate(ruleId, targetId),
+      ruleOwnerOf: async (ruleId) => (await this.rules.get(ruleId))?.ownerUserId,
       snoozeGate: (input) => this.snoozeGate(input),
       categoryOf: (entry) =>
         categoryOf(entry, {
@@ -2820,7 +2821,7 @@ export class NotificationCenter implements NcEventConsumer {
   /** What `produceTestMedia` reads: the delivery's own producers and access reads. */
   private testMediaDeps(): NcTestMediaDeps {
     const { deps } = this
-    const { renderEventMedia, publishArtifact, deliveryIndex } = deps.dispatcher
+    const { renderEventMedia, indexArtifact, deliveryIndex } = deps.dispatcher
     return {
       logger: this.logger,
       now: this.now,
@@ -2832,7 +2833,20 @@ export class NotificationCenter implements NcEventConsumer {
         : {}),
       ...(deps.getSnapshot !== undefined ? { getSnapshot: deps.getSnapshot } : {}),
       ...(renderEventMedia !== undefined ? { renderEventMedia } : {}),
-      ...(publishArtifact !== undefined ? { publishArtifact } : {}),
+      ...(indexArtifact !== undefined
+        ? {
+            publishArtifact: async (bytes, mime, deviceId, readerUserId) =>
+              (
+                await indexArtifact(bytes, mime, {
+                  kind: mime.startsWith('image/') ? 'event-still' : 'event-clip',
+                  deviceId,
+                  deviceIds: [deviceId],
+                  capturedAt: this.now(),
+                  readerUserIds: readerUserId !== undefined ? [readerUserId] : [],
+                })
+              ).artifactId,
+          }
+        : {}),
       ...(deliveryIndex !== undefined ? { deliveryIndex } : {}),
       ringRetentionSec: (deviceId) => clipRetentionSecFor(this.clipRetentionAsks(), deviceId),
       inFlight: this.testMediaInFlight,

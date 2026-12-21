@@ -25,12 +25,10 @@ import {
   type NcOwnHistoryEntry,
   type NcOwnHistoryResult,
 } from '@dominevo/types'
-import { deliveryMediaPaths, type NcDeliveryIndex } from './delivery-index.js'
+import { artifactPushRef } from '@dominevo/types'
+import type { NcDeliveryIndex } from './delivery-index.js'
 import type { NcTargetRef } from './dispatcher.js'
 import type { OwnHistoryPage, OwnHistoryQuery } from './own-history.js'
-
-/** Width a list thumbnail is asked at (`?w=`, the delivery media route clamps it). */
-export const NC_OWN_HISTORY_THUMB_WIDTH = 256
 
 const CursorSchema = z.tuple([z.number().finite(), z.string().min(1).optional()])
 
@@ -160,7 +158,7 @@ function audienceRowVisible(
   }
 }
 
-/** The relative media path of the first still a delivery holds for this person, or undefined. */
+/** The `artifact:<id>` reference of the first still a delivery holds for this person, or undefined. */
 function thumbnailOf(
   index: PersonOwnHistoryDeps['deliveryIndex'],
   deliveryId: string,
@@ -169,11 +167,8 @@ function thumbnailOf(
   if (index === undefined) return undefined
   const found = index.lookup(deliveryId, userId)
   if (!found.ok) return undefined
-  const kinds = found.record.media.map((item) => item.kind)
-  const at = kinds.indexOf('still')
-  if (at < 0) return undefined
-  const path = deliveryMediaPaths(deliveryId, kinds)[at]
-  return path === undefined ? undefined : `${path}?w=${NC_OWN_HISTORY_THUMB_WIDTH}`
+  const still = found.record.media.find((item) => item.kind === 'still')
+  return still === undefined ? undefined : artifactPushRef(still.artifactId)
 }
 
 function revisionOf(

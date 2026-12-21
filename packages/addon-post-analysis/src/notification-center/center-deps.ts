@@ -11,7 +11,7 @@ import type {
 } from '@dominevo/types'
 import type { BucketPostReader, GroupPostReader } from './bucket-post-history.js'
 import type { NcArtifactPublishMeta } from './artifact-index.js'
-import type { NcArtifactPublication } from './artifact-plane.js'
+import type { NcArtifactPublication } from './hub-artifact-plane.js'
 import type { NcAddonUpdateOutcome } from './addon-update-apply.js'
 import type { NcDeviceAccess } from './device-access.js'
 import type { DeviceReportHistoryPort } from './device-report/device-report-read.js'

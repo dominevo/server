@@ -9,6 +9,8 @@ import {
   summaryRecordId,
 } from '../summary-delivery.js'
 
+const ART = `art_${'A'.repeat(22)}`
+
 const WINDOW = {
   startMs: Date.UTC(2026, 7, 13, 5, 0),
   endMs: Date.UTC(2026, 7, 13, 7, 0),
@@ -121,7 +123,7 @@ describe('buildSummaryOutboxInputs', () => {
     const rows = buildSummaryOutboxInputs(
       makeInput({
         mosaic: {
-          url: 'https://hub/x.jpg',
+          artifactId: ART,
           mime: 'image/jpeg',
           name: 'summary.jpg',
         },
@@ -130,7 +132,7 @@ describe('buildSummaryOutboxInputs', () => {
     expect(rows[0]?.payload.artifacts).toEqual([
       {
         mediaType: 'image',
-        url: 'https://hub/x.jpg',
+        artifactId: ART,
         mime: 'image/jpeg',
         name: 'summary.jpg',
       },

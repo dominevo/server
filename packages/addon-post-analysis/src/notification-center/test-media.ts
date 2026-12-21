@@ -32,13 +32,8 @@ import { isCameraIdentity } from './device-directory.js'
 import type { NcDispatcherDeps, NcEventMedia } from './dispatcher.js'
 import type { NcDeliveryIndex } from './delivery-index.js'
 import { livePathOf } from './live-exchange-plane.js'
-import { artifactIdOfUrl } from './artifact-url.js'
-import {
-  type DeliveryMediaItem,
-  type DeliveryMediaKind,
-  deliveryKindOf,
-  deliveryMediaPaths,
-} from './delivery-index.js'
+import { artifactIdFromPushRef, artifactPushRef } from '@dominevo/types'
+import { type DeliveryMediaItem, deliveryKindOf } from './delivery-index.js'
 
 /** How far the test clip reaches back from now, and how long it waits after. */
 export const NC_TEST_MEDIA_PRE_ROLL_SEC = 4
@@ -58,7 +53,16 @@ export interface NcTestMediaDeps {
   readonly usersWhoSeeDevice?: NotificationCenterDeps['usersWhoSeeDevice']
   readonly getSnapshot?: NotificationCenterDeps['getSnapshot']
   readonly renderEventMedia?: NcDispatcherDeps['renderEventMedia']
-  readonly publishArtifact?: NcDispatcherDeps['publishArtifact']
+  /**
+   * Store the bytes in the hub store for the one user the test is for (administrators read it
+   * too), answering the artifact id, or null when the store took nothing.
+   */
+  readonly publishArtifact?: (
+    bytes: Uint8Array,
+    mime: string,
+    deviceId: number,
+    readerUserId: string | undefined,
+  ) => Promise<string | null>
   /** Where a live reference is registered, as a rule delivery does. Absent: `live` is refused `not-supported`. */
   readonly deliveryIndex?: NcDeliveryIndex
   /** How many seconds this camera's clip ring is asked to retain. 0: nothing to cut. */
@@ -108,7 +112,7 @@ function errorText(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
-/** Publish bytes and answer the link, or say why there is none. */
+/** Publish bytes and answer their push reference, or say why there is none. */
 async function linkOf(
   run: NcTestMediaRun,
   bytes: Uint8Array,
@@ -116,8 +120,10 @@ async function linkOf(
 ): Promise<NcTestMediaOutcome> {
   const publish = run.deps.publishArtifact
   if (publish === undefined) return refused('no-public-url')
-  const url = await publish(bytes, mime, run.deviceId)
-  return url === null ? refused('no-public-url') : { status: 'produced', url }
+  const artifactId = await publish(bytes, mime, run.deviceId, run.liveUserId)
+  return artifactId === null
+    ? refused('no-public-url')
+    : { status: 'produced', url: artifactPushRef(artifactId) }
 }
 
 const produceImage: NcTestMediaProducer = async (run) => {
@@ -314,12 +320,11 @@ async function produceUnlocked(
  */
 function nameByDelivery(run: NcTestMediaRun, items: readonly NcTestMediaItem[]): NcTestMediaItem[] {
   const { deps, deviceId } = run
-  const kinds: DeliveryMediaKind[] = []
   const media: DeliveryMediaItem[] = []
   const settled = items.map((item): NcTestMediaItem => {
     if (item.kind === 'live' || item.status !== 'produced') return item
     const kind = DELIVERY_KIND_OF[item.kind]
-    const artifactId = artifactIdOfUrl(item.url)
+    const artifactId = idOfProduced(item)
     const reason: NcTestMediaRefusal | null =
       deps.deliveryIndex === undefined
         ? 'not-supported'
@@ -333,7 +338,6 @@ function nameByDelivery(run: NcTestMediaRun, items: readonly NcTestMediaItem[]):
       sayRefused(deps, deviceId, why, [item.kind])
       return { kind: item.kind, status: 'refused', reason: why }
     }
-    kinds.push(kind)
     media.push({ kind, artifactId })
     return item
   })
@@ -356,14 +360,12 @@ function nameByDelivery(run: NcTestMediaRun, items: readonly NcTestMediaItem[]):
   }
   const deliveryId = run.deliveryId
   index.register({ deliveryId, ownerUserId: run.liveUserId, cameraDeviceId: deviceId, media })
-  const paths = deliveryMediaPaths(deliveryId, kinds)
-  let next = 0
-  return settled.map((item): NcTestMediaItem => {
-    if (item.kind === 'live' || item.status !== 'produced') return item
-    const url = paths[next]
-    next += 1
-    return url === undefined ? item : { ...item, url }
-  })
+  return settled
+}
+
+/** The artifact id a produced item names: its `artifact:<id>` push reference, or null. */
+function idOfProduced(item: { readonly url: string }): string | null {
+  return artifactIdFromPushRef(item.url)
 }
 
 export async function produceTestMedia(

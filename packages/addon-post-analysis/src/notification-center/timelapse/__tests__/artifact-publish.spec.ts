@@ -9,17 +9,14 @@
 import type { IScopedLogger } from '@dominevo/types'
 import { RECORDING_EXPORT_MAX_READ_BYTES } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import type { NcArtifactPublication } from '../../artifact-plane.js'
+import type { NcArtifactPublication } from '../../hub-artifact-plane.js'
 import {
   buildTimelapseArtifactPublisher,
   type TimelapseArtifactPublishPorts,
 } from '../artifact-publish.js'
 
 const BYTES = Buffer.from('an mp4, honestly')
-const PUBLISHED: NcArtifactPublication = {
-  url: 'https://hub.example/nc-artifact/a1?sig=x',
-  artifactId: 'a1',
-}
+const PUBLISHED: NcArtifactPublication = { artifactId: 'a1' }
 
 /** A logger whose levels are spies — the refusal LOG is part of the contract
  *  here (a dropped attachment that says nothing reads as "never happened"). */
@@ -46,10 +43,7 @@ function makePorts(
       name: 'Vialetto-notte.mp4',
       bytes: BYTES.byteLength,
     }),
-    publish: async () => ({
-      url: 'https://hub.example/addon/pipeline-analytics/nc-artifact/a1?sig=x',
-      artifactId: 'a1',
-    }),
+    publish: async () => ({ artifactId: 'a1' }),
     ...over,
   }
 }
@@ -60,7 +54,7 @@ describe('timelapse artifact publisher', () => {
     const published: Array<{ bytes: Uint8Array; mime: string }> = []
     const publish = async (bytes: Uint8Array, mime: string): Promise<NcArtifactPublication> => {
       published.push({ bytes, mime })
-      return { url: 'https://hub.example/nc-artifact/a1?sig=x', artifactId: 'a1' }
+      return { artifactId: 'a1' }
     }
     const publisher = buildTimelapseArtifactPublisher(makePorts({ readExportBytes, publish }))
 
@@ -75,7 +69,7 @@ describe('timelapse artifact publisher', () => {
     expect(Buffer.from(published[0]?.bytes ?? new Uint8Array()).toString()).toBe(BYTES.toString())
     expect(published[0]?.mime).toBe('video/mp4')
     expect(set.video).toEqual({
-      url: 'https://hub.example/nc-artifact/a1?sig=x',
+      artifactId: 'a1',
       mime: 'video/mp4',
       name: 'Vialetto-notte.mp4',
     })
@@ -108,10 +102,10 @@ describe('timelapse artifact publisher', () => {
     )
   })
 
-  it('returns null when the plane has no externally reachable base URL', async () => {
+  it('returns null when the hub store took nothing', async () => {
     const logger = makeSpyLogger()
     const publisher = buildTimelapseArtifactPublisher(
-      makePorts({ logger, publish: async () => ({ url: null, artifactId: null }) }),
+      makePorts({ logger, publish: async () => ({ artifactId: null }) }),
     )
     expect((await publisher({ exportId: 'exp-1', deviceId: 1441 })).video).toBeNull()
     expect(logger.warn).toHaveBeenCalledWith(
@@ -188,10 +182,7 @@ describe('timelapse artifact publisher', () => {
         readExportBytes,
         publish: async (_bytes, mime) => {
           published.push({ mime })
-          return {
-            url: `https://hub.example/nc-artifact/${published.length}?sig=x`,
-            artifactId: `a${published.length}`,
-          }
+          return { artifactId: `a${published.length}` }
         },
         renderPreview: async ({ mp4, text, mode }) => {
           // The preview is cut from the bytes already in hand — never a second
@@ -222,10 +213,7 @@ describe('timelapse artifact publisher', () => {
       makePorts({
         publish: async (_bytes, mime) => {
           published.push({ mime })
-          return {
-            url: `https://hub.example/nc-artifact/${published.length}?sig=x`,
-            artifactId: `a${published.length}`,
-          }
+          return { artifactId: `a${published.length}` }
         },
         renderPreview: async ({ mode }) => {
           expect(mode).toBe('gif')
@@ -282,7 +270,7 @@ describe('timelapse artifact publisher', () => {
       makePorts({
         publish: async (_bytes, mime, meta) => {
           metas.push({ ...meta, mime })
-          return { url: 'https://hub.example/x', artifactId: `art-${metas.length}` }
+          return { artifactId: `art-${metas.length}` }
         },
         renderPreview: async () => ({ bytes: Buffer.from('a jpeg'), mime: 'image/jpeg' }),
       }),
@@ -314,25 +302,6 @@ describe('timelapse artifact publisher', () => {
       // from the window is the only one that will ever exist for it.
       posterArtifactId: 'art-1',
     })
-  })
-
-  // A LAN-only install has no signed link to attach — but the viewer reaches
-  // the hub directly, so the library must still get its poster.
-  it('keeps the poster when no public link can be minted', async () => {
-    const metas: Array<Record<string, unknown>> = []
-    const publisher = buildTimelapseArtifactPublisher(
-      makePorts({
-        publish: async (_bytes, _mime, meta) => {
-          metas.push({ ...meta })
-          return { url: null, artifactId: `art-${metas.length}` }
-        },
-        renderPreview: async () => ({ bytes: Buffer.from('a jpeg'), mime: 'image/jpeg' }),
-      }),
-    )
-    const set = await publisher({ exportId: 'exp-1', deviceId: 1441, previewText: 'x' })
-    expect(set.preview).toBeNull()
-    expect(set.video).toBeNull()
-    expect(metas[1]).toMatchObject({ posterArtifactId: 'art-1' })
   })
 
   it('still delivers the VIDEO when the preview render declines', async () => {

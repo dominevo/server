@@ -16,7 +16,7 @@ import {
   type NcActionGrant,
   type NcActionTokenRegistry,
 } from './action-token.js'
-import { answerJson, callerOfRequest, segmentsOf } from './delivery-media-plane.js'
+import { answerJson, callerOfRequest, segmentsOf } from './plane-http.js'
 import type { NcDeliveryIndex } from './delivery-index.js'
 
 export const RULE_ACTION_PREFIX = 'action'

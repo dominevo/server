@@ -3646,53 +3646,31 @@ why.
 
 ## The artefact library — the same bytes, a second gate ([D139](../decisions/adr-0139.md))
 
-A signed link is for a stranger: a notifier backend or a phone with no hub
-session, and it expires. The **viewer** is neither, so what it browses is an
-INDEX plus an `authenticated` route over the same store.
+Notification media is stored once, in the hub `artifacts` store (planning#1404).
+The NC keeps an INDEX row per artefact (`NcArtifactIndex`, the retention
+authority) and the hub holds the bytes. The flow is: the post-processing node
+offers the bytes with `ctx.peerBytes`, the hub imports them
+(`artifacts.importTicket`), the index records the row, then `setOwned` commits
+the id under the owner `{ addonId, kind: 'nc-media', recordId }`. A prune
+releases the owner (`setOwned(owner, [])`) before it deletes the row, and keeps
+the row when the hub refuses.
 
-| | `nc-artifact` (existing) | `nc-artifact-read` (task #36) |
-| --- | --- | --- |
-| Hub gate | `public` — authority is the HMAC on the link | `authenticated` |
-| Fetcher | notifier backend / recipient's phone | the viewer, holding a session |
-| Lifetime | 24 h signature | as long as the row (`expiresAt`) |
-| Range | no | yes — a timelapse is scrubbed |
+The read policy is always `users[recipients' owners + the rule owner]` — also for
+a global rule, and never `signed-in`; no recipient yields an admin-only
+placeholder. The app push names an artefact as `<TYPE>:artifact:<id>`; a notifier
+reads it with `openRead` + `ctx.peerBytes`, and a url-mode backend gets a minted
+link (`mintLink`). There is no NC-owned signed plane, read plane, shelf or resize.
+A producer on a node that is not the hub's host cannot import (`peerBytes` is
+same-host): its notifications ship bytes-only and the drop is logged.
 
-**What is indexed.** Only what a producer writes today: `timelapse`,
-`timelapse-preview`, `summary-mosaic`. Bytes live on `NcArtifactStore`'s
-**retained shelf** — inside the shared singleton `artifacts` storage class
-(per camera `<root>/<deviceId>/nc-artifacts/kept/`, beside that camera's
-`<deviceId>/exports/` tenant; unattributable artefacts use bucket `0`), never
-the addon data dir and never `eventMedia`, whose drain moves rows artefacts
-do not have
-([D341](../decisions/adr-0341-addon-data-dirs-carry-no-media-artifacts-live-in-their-storage-class.md))
-— bounded by **AGE ALONE** (14 d by default, and the operator's number). The
-index derives every row's `expiresAt` from that same age bound, so the two can
-never promise different things, and an hourly reconcile drops rows whose file is
-already gone.
+On the first boot after the cutover the post-processing node deletes the old
+per-camera `nc-artifacts/` shelf and its index rows once (state flag
+`ncLegacyMediaRemoved`) and logs what it removed.
 
-**It had three bounds until 2026-09-13** — 14 d, 2 000 rows and 2 GiB, whichever
-bit first. The other two were REMOVED rather than raised, because exposing only
-the days would have handed the operator a number that does not decide: raise it
-to 60 and the shelf still cuts at 2 000 rows with nothing saying why. What that
-costs is stated rather than discovered later: `artifacts` is not a class the
-storage evictor sweeps (it is absent from `STORAGE_CLASS_SUBTREES`), so the age
-bound is now the only thing between this shelf and the disk. Measured the day it
-changed: 901 retained files, ~710 MB, the busiest camera at 820 files / 580 MB —
-the age bound was what bit, and the other two had never fired. At 60 days that
-one camera alone would hold roughly 2.5 GB.
-
-**The index is CENTRAL, the shelf is LOCAL, and only the producing node may
-reconcile them.** The index lives in the hub's centralised settings store; the
-bytes live on each node's own disk. That reconcile finds orphans by DIFFING the
-two, and it runs wherever the artifact plane runs — which is every node. A second
-node's shelf is empty, so its first hourly tick would have read the entire
-library as orphaned and deleted it. The gate is in the SIGNATURE, not at the call
-site: `prune(null)` is a caller stating it holds no authoritative shelf, and the
-destructive half is then unreachable rather than merely un-called. Expired rows
-are time-based and are still swept everywhere. `keptIds` is passed only on
-`isPostProcessingNode` — the same gate the timelapse and summary producers (the
-only indexed publishers) already sit behind, so it is the only node where bytes
-land.
+**Retention is age alone** (`artifactShelfDays`, 14 d by default): the index
+derives every row's `expiresAt` from it, and an hourly `prune()` releases the
+expired rows' hub artefacts then deletes the rows. There is no local shelf to
+reconcile any more.
 
 **Read surface** (`addons.custom`, no cap method, no train):
 
@@ -3703,7 +3681,7 @@ land.
 Both `protected` with `caller: 'required'`. Visibility is per row — global
 artefacts plus the caller's own, everything for an admin — inherited from the
 producing rule's `ownerUserId`. **No bytes ride tRPC**: a row carries
-`downloadPath`, the relative path of the authenticated route.
+`downloadPath`, the relative path `/addon/artifacts/a/<id>` of the hub artefact route.
 
 **`deviceId` is the camera an artefact is FILED under**, not every camera it
 contains. A digest is filed under its rule's first camera, exactly as its outbox
@@ -3720,7 +3698,7 @@ release:
 | --- | --- | --- |
 | `outboxDays` | 7 | terminal outbox rows — and therefore the dedup horizon |
 | `timelapseExportDays` | 7 | a rendered timelapse export |
-| `artifactShelfDays` | 14 | the retained artefact shelf (above) |
+| `artifactShelfDays` | 14 | the retained artefact index rows and their hub artefacts (above) |
 | `summaryMosaicDays` | 14 | a rule's digest mosaics |
 
 Three properties, and each is a failure this repo has already paid for:

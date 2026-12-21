@@ -19,18 +19,20 @@ const base = {
   priority: 3,
 }
 
+const ART = `art_${'A'.repeat(22)}`
+
 describe('buildDeviceReportOutboxInputs', () => {
   it('carries the chart as an image artifact on every row', () => {
     const rows = buildDeviceReportOutboxInputs({
       ...base,
-      chart: { url: 'https://x/y.png', mime: 'image/png', name: 'energy-summary.png' },
+      chart: { artifactId: ART, mime: 'image/png', name: 'energy-summary.png' },
     })
     expect(rows).toHaveLength(2)
     for (const row of rows) {
       expect(row.payload.artifacts).toEqual([
         {
           mediaType: 'image',
-          url: 'https://x/y.png',
+          artifactId: ART,
           mime: 'image/png',
           name: 'energy-summary.png',
         },

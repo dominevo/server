@@ -43,6 +43,7 @@
  */
 
 import type { IScopedLogger, RecordKindHandle } from '@dominevo/types'
+import { ARTIFACT_ID_PATTERN } from '@dominevo/types'
 import { z } from 'zod'
 import type { DurableLedgerBody } from '../durable/durable-record-body.js'
 import type { DurableKindDeps } from '../durable/durable-wiring.js'
@@ -116,9 +117,6 @@ export function artifactKindForMediaType(
 export const NcArtifactMediaTypeSchema = z.enum(['image', 'gif', 'video', 'audio'])
 export type NcArtifactMediaType = z.infer<typeof NcArtifactMediaTypeSchema>
 
-/** The relative hub path of the authenticated bytes route for an artefact id. */
-export const NC_ARTIFACT_READ_PREFIX = 'nc-artifact-read'
-
 export const NcArtifactRecordSchema = z.object({
   /** The `NcArtifactStore` id — the same id the bytes route resolves. */
   id: z.string().min(1),
@@ -167,6 +165,8 @@ export interface NcArtifactIndexInput {
   readonly posterArtifactId?: string
   /** Absent ⇒ a GLOBAL artefact, visible to every authenticated caller. */
   readonly ownerUserId?: string
+  /** The hub-store owner record the body is committed under; releasing it deletes the body. */
+  readonly ownerRecordId: string
 }
 
 /**
@@ -174,7 +174,17 @@ export interface NcArtifactIndexInput {
  * missing members (`id`, `mime`, `sizeBytes`) are answers only the store has,
  * so a producer cannot get them wrong.
  */
-export type NcArtifactPublishMeta = Omit<NcArtifactIndexInput, 'id' | 'mime' | 'sizeBytes'>
+export type NcArtifactPublishMeta = Omit<
+  NcArtifactIndexInput,
+  'id' | 'mime' | 'sizeBytes' | 'ownerRecordId'
+> & {
+  /**
+   * The users who may read the body in the hub store: the delivery's recipients plus the rule's
+   * owner. Never `signed-in`: a notification picture is not for every device credential. Empty
+   * means administrators only.
+   */
+  readonly readerUserIds?: readonly string[]
+}
 
 export const NcArtifactQuerySchema = z.object({
   kinds: z.array(NcArtifactKindSchema).optional(),
@@ -220,15 +230,18 @@ export function mediaTypeForMime(mime: string): NcArtifactMediaType {
   return 'image'
 }
 
-/** The relative hub path an authenticated client fetches the bytes from. */
-export function artifactDownloadPath(addonId: string, artifactId: string): string {
-  return `/addon/${addonId}/${NC_ARTIFACT_READ_PREFIX}/${artifactId}`
+/** The relative hub path an authenticated client fetches the bytes from: the hub store's own route. */
+export function artifactDownloadPath(artifactId: string): string {
+  return `/addon/artifacts/a/${artifactId}`
 }
 
 export interface NcArtifactIndexDeps extends DurableKindDeps {
   readonly logger: IScopedLogger
-  /** The addon id the bytes route is served under (`pipeline-analytics`). */
-  readonly addonId: string
+  /**
+   * Frees the hub-store bodies of one owner record (`setOwned(owner, [])`). True when they are gone
+   * or never existed; false when the hub could not be asked, so the row is kept and retried.
+   */
+  readonly release: (ownerRecordId: string) => Promise<boolean>
   /** How long the retained shelf keeps bytes — the ONE retention authority. */
   readonly retentionMs: number | null
   readonly now?: () => number
@@ -238,14 +251,14 @@ export class NcArtifactIndex {
   /** The `artifacts` records kind (events.db). */
   private readonly rows: RecordKindHandle<DurableLedgerBody>
   private readonly logger: IScopedLogger
-  private readonly addonId: string
+  private readonly release: (ownerRecordId: string) => Promise<boolean>
   private readonly retentionMs: number | null
   private readonly now: () => number
 
   constructor(deps: NcArtifactIndexDeps) {
     this.rows = deps.records.kind(ncDurableRecordKinds.artifacts)
     this.logger = deps.logger
-    this.addonId = deps.addonId
+    this.release = deps.release
     this.retentionMs = deps.retentionMs
     this.now = deps.now ?? ((): number => Date.now())
   }
@@ -273,13 +286,13 @@ export class NcArtifactIndex {
       ...(input.ruleName !== undefined ? { ruleName: input.ruleName } : {}),
       ...(input.title !== undefined ? { title: input.title } : {}),
       ...(input.posterArtifactId !== undefined ? { posterArtifactId: input.posterArtifactId } : {}),
-      downloadPath: artifactDownloadPath(this.addonId, input.id),
+      downloadPath: artifactDownloadPath(input.id),
     })
     try {
       await this.rows.put({
         id: record.id,
         ...(record.deviceId !== null ? { deviceId: record.deviceId } : {}),
-        data: artifactRowBody(record, input.ownerUserId ?? ''),
+        data: artifactRowBody(record, input.ownerUserId ?? '', input.ownerRecordId),
       })
       return record
     } catch (err) {
@@ -372,6 +385,13 @@ export class NcArtifactIndex {
     const gone: string[] = []
     for (const id of ids) {
       try {
+        const body = id === artifactId ? row : await this.readRow(id)
+        if (body !== null && !(await this.release(body.ownerRecordId))) {
+          this.logger.warn('artifact body could not be released — the row is kept', {
+            meta: { artifactId: id },
+          })
+          continue
+        }
         await this.rows.delete(id)
         gone.push(id)
       } catch (err) {
@@ -401,7 +421,7 @@ export class NcArtifactIndex {
   /** One row by primary key, parsed. Null when absent or no longer valid. */
   private async readRow(
     artifactId: string,
-  ): Promise<{ record: NcArtifactRecord; ownerUserId: string } | null> {
+  ): Promise<{ record: NcArtifactRecord; ownerUserId: string; ownerRecordId: string } | null> {
     let row: Record<string, unknown>
     try {
       const found = await this.rows.get(artifactId)
@@ -416,59 +436,58 @@ export class NcArtifactIndex {
     const parsed = NcArtifactRecordSchema.safeParse(row['record'])
     if (!parsed.success) return null
     const owner = row['ownerUserId']
-    return { record: parsed.data, ownerUserId: typeof owner === 'string' ? owner : '' }
+    const ownerRecord = row['ownerRecordId']
+    return {
+      record: parsed.data,
+      ownerUserId: typeof owner === 'string' ? owner : '',
+      ownerRecordId: typeof ownerRecord === 'string' ? ownerRecord : '',
+    }
   }
 
   /**
-   * Drop rows whose bytes are gone, in ONE `deleteWhere` rather than an N+1
-   * drain.
-   *
-   * TWO halves, and only one of them is safe everywhere:
-   *
-   * - **Expired rows** are time-based and node-independent. Always swept.
-   * - **Orphans** — rows whose file a byte/count bound took before the age bound
-   *   did — are found by reconciling against the shelf. That reconcile is only
-   *   valid for a caller whose shelf holds the bytes for the WHOLE index, and
-   *   the index is CENTRAL while the shelf is local: a second node running this
-   *   with its own (empty) shelf would read every row as an orphan and delete
-   *   the entire library. Hence `keptIds: null` — a caller that is not the
-   *   producing node states so, and the destructive half becomes unreachable
-   *   rather than merely un-called.
-   *
-   * @param keptIds the ids the caller's shelf holds, or `null` when this node is
-   *                not the one that produces artefacts.
+   * Retention: an expired row releases its body in the hub store (`setOwned(owner, [])`) and is
+   * then dropped. This index is the ONE retention authority; the hub store holds no second clock.
+   * A row whose release could not be asked stays and is tried again on the next pass, so a hub
+   * outage never leaves a body nothing names.
    */
-  async prune(keptIds: readonly string[] | null): Promise<number> {
+  async prune(): Promise<number> {
     let removed = 0
     try {
-      const expired = await this.rows.deleteWhere({
-        where: { expiresAt: { lt: this.now() } },
-      })
-      removed += expired
-      if (keptIds === null) {
-        if (removed > 0) {
-          this.logger.debug('artifact index pruned (expired only)', { meta: { removed } })
-        }
-        return removed
+      const { rows } = await collectRecordPages(
+        this.rows,
+        { where: { expiresAt: { lt: this.now() } } },
+        NC_ARTIFACT_PRUNE_SCAN_LIMIT,
+      )
+      const gone: string[] = []
+      for (const row of rows) {
+        const owner = row.data['ownerRecordId']
+        if (typeof owner === 'string' && owner.length > 0 && !(await this.release(owner))) continue
+        gone.push(row.id)
       }
-      const alive = new Set(keptIds)
-      // Every row, by id. A records page carries the whole row (there is no
-      // projection); the table is bounded by the shelf it mirrors.
-      const { rows } = await collectRecordPages(this.rows, {}, NC_ARTIFACT_PRUNE_SCAN_LIMIT)
-      const orphans = rows.map((r) => r.id).filter((id) => !alive.has(id))
-      for (let at = 0; at < orphans.length; at += ORPHAN_DELETE_BATCH) {
-        removed += await this.rows.deleteMany(orphans.slice(at, at + ORPHAN_DELETE_BATCH))
+      for (let at = 0; at < gone.length; at += ORPHAN_DELETE_BATCH) {
+        removed += await this.rows.deleteMany(gone.slice(at, at + ORPHAN_DELETE_BATCH))
       }
-      if (removed > 0) {
-        this.logger.debug('artifact index pruned', {
-          meta: { removed, expired, orphaned: orphans.length },
-        })
-      }
+      if (removed > 0) this.logger.debug('artifact index pruned', { meta: { removed } })
       return removed
     } catch (err) {
       this.logger.warn('artifact index prune failed', { meta: { error: String(err) } })
       return removed
     }
+  }
+
+  /**
+   * The cutover: drop every row the pre-hub-store plane wrote (an id that is not a hub artifact
+   * id). Their bodies were files on the node's own shelf, removed by the one-shot shelf cleanup;
+   * nothing is migrated (planning#1404). Returns how many rows went.
+   */
+  async dropLegacyRows(): Promise<number> {
+    const { rows } = await collectRecordPages(this.rows, {}, NC_ARTIFACT_PRUNE_SCAN_LIMIT)
+    const legacy = rows.map((r) => r.id).filter((id) => !ARTIFACT_ID_PATTERN.test(id))
+    let removed = 0
+    for (let at = 0; at < legacy.length; at += ORPHAN_DELETE_BATCH) {
+      removed += await this.rows.deleteMany(legacy.slice(at, at + ORPHAN_DELETE_BATCH))
+    }
+    return removed
   }
 
   /**
@@ -530,8 +549,13 @@ export class NcArtifactIndex {
  * One artefact as its row body: the indexed scalars beside the full record. The
  * legacy table's column map, which the adoption mapper reproduces exactly.
  */
-function artifactRowBody(record: NcArtifactRecord, ownerUserId: string): Record<string, unknown> {
+function artifactRowBody(
+  record: NcArtifactRecord,
+  ownerUserId: string,
+  ownerRecordId: string,
+): Record<string, unknown> {
   return {
+    ownerRecordId,
     kind: record.kind,
     deviceId: record.deviceId,
     ruleId: record.ruleId ?? '',

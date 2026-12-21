@@ -7,8 +7,8 @@
 
 import type { NcResolveApplianceCycleFacts } from '../../notification-center/appliance-cycle.js'
 import type { AddonContext } from '@dominevo/types'
-import { NcArtifactPlane } from '../../notification-center/artifact-plane.js'
-import type { ArtifactEndpoint } from '../../notification-center/artifact-url.js'
+import type { NcHubArtifactPlane } from '../../notification-center/hub-artifact-plane.js'
+import type { ArtifactEndpoint } from '../../notification-center/link-endpoints.js'
 import type { NcDeliveryIndex } from '../../notification-center/delivery-index.js'
 import type { NcEventMedia, NcEventMediaRequest } from '../../notification-center/dispatcher.js'
 import type { NcTimelapseRenderPorts } from '../../notification-center/index.js'
@@ -47,7 +47,7 @@ export interface BuildNotificationCenterDeps {
   readonly linkedCamerasCache: () => LinkedCamerasCache | null
   readonly detectionCoverage: () => DetectionCoverageCache | null
   readonly deviceZones: () => DeviceZoneResolver
-  readonly ncArtifactPlane: () => NcArtifactPlane | null
+  readonly ncArtifactPlane: () => NcHubArtifactPlane | null
   readonly ncDeliveryIndex: () => NcDeliveryIndex
   readonly ncActionMintUrl: () =>
     | ((input: { id: string; expMs: number }) => Promise<string | null>)
@@ -120,7 +120,7 @@ export class BuildNotificationCenterBase {
     return this.deps.deviceZones()
   }
 
-  protected get ncArtifactPlane(): NcArtifactPlane | null {
+  protected get ncArtifactPlane(): NcHubArtifactPlane | null {
     return this.deps.ncArtifactPlane()
   }
 

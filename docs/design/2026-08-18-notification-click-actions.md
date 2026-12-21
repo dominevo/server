@@ -331,7 +331,7 @@ operator wants the same destination on every phone.
 
 **The resolution belongs in the DISPATCHER, at send time — never at enqueue.**
 The reachable base URL is chosen, never assumed
-(`packages/addon-post-analysis/src/notification-center/artifact-plane.ts:263`,
+(`packages/addon-post-analysis/src/notification-center/artifact-plane.ts:263`, <!-- drift-ok: removed by planning#1404 -->
 ladder at `:74`), and a row can sit in the outbox across a tunnel coming up or
 going down. Freezing a URL at enqueue would ship a link that was correct when
 the event happened and dead when the notification arrived. The subject the URL
@@ -341,7 +341,7 @@ is built from is *already* frozen on the row (`deviceId`, `trackId`, `recordId`)
 **One module builds a viewer URL. Only one.** A new
 `packages/addon-post-analysis/src/notification-center/tap-intent.ts` <!-- drift-ok: planned module, does not exist yet -->
 is the single owner, mirroring `deriveDetailCropRect` (D52) and
-`packages/addon-post-analysis/src/notification-center/artifact-url.ts:1`. Two
+`packages/addon-post-analysis/src/notification-center/artifact-url.ts:1`. Two <!-- drift-ok: removed by planning#1404 -->
 places composing `/viewer/dominevo/...` by hand is how one of them silently
 keeps the old base path after a rename.
 
@@ -557,7 +557,7 @@ If nothing happens: zentik becomes `['web']` and D3 becomes urgent.
 
 **D3 — what happens when there is no public https base?** The hub's endpoint
 ladder refuses loopback and prefers a tunnel, then LAN
-(`packages/addon-post-analysis/src/notification-center/artifact-url.ts:42`). A
+(`packages/addon-post-analysis/src/notification-center/artifact-url.ts:42`). A <!-- drift-ok: removed by planning#1404 -->
 LAN-only base produces a link that works at home and is dead on mobile data.
 Three answers, and they are the operator's:
 

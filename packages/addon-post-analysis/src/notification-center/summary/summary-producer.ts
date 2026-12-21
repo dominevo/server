@@ -37,7 +37,8 @@
 import type { IScopedLogger, Locale, NcRuleTarget, TimeSite } from '@dominevo/types'
 import { deviceDisplayLabel, type NcDeviceIdentity } from '../device-directory.js'
 import type { NcArtifactPublishMeta } from '../artifact-index.js'
-import type { NcArtifactPublication } from '../artifact-plane.js'
+import { artifactDownloadPath } from '../artifact-index.js'
+import type { NcArtifactPublication } from '../hub-artifact-plane.js'
 import type { NcOutboxEnqueueInput } from '../outbox.js'
 import { NcTextCatalog } from '../text-catalog.js'
 import { countDetections, type DetectionCounts } from '../timelapse/detection-counts.js'
@@ -286,6 +287,7 @@ export interface SummaryRunResult {
   readonly droppedStationary?: number
   readonly enqueued?: number
   readonly mosaicBytes?: number
+  /** The hub path an admin session opens the mosaic from. */
   readonly mosaicUrl?: string
   readonly error?: string
   /** The sentence the model wrote, when there was one — the Test button shows it. */
@@ -749,7 +751,7 @@ export class NcSummaryProducer {
         droppedStationary: filtered.droppedStationary,
         enqueued,
         ...(mosaic.bytes > 0 ? { mosaicBytes: mosaic.bytes } : {}),
-        ...(mosaic.ref !== null ? { mosaicUrl: mosaic.ref.url } : {}),
+        ...(mosaic.ref !== null ? { mosaicUrl: artifactDownloadPath(mosaic.ref.artifactId) } : {}),
         ...(ai.aiText !== undefined ? { aiText: ai.aiText } : {}),
         ...(ai.aiFailure !== undefined ? { aiFailure: ai.aiFailure } : {}),
         ...(ai.aiImages !== undefined ? { aiImages: ai.aiImages } : {}),
@@ -1013,7 +1015,7 @@ export class NcSummaryProducer {
     // the same camera its outbox row uses — and carries the cameras that
     // actually produced a tile for display. Filing it under whichever camera
     // was busiest that night would scatter a rule's history.
-    const { url } = await this.deps.publish(bytes, 'image/jpeg', {
+    const { artifactId } = await this.deps.publish(bytes, 'image/jpeg', {
       kind: 'summary-mosaic',
       deviceId: rule.deviceIds[0] ?? null,
       deviceIds: [...new Set(tiles.map((t) => t.candidate.deviceId))],
@@ -1022,14 +1024,14 @@ export class NcSummaryProducer {
       ruleName: rule.name,
       ...(rule.ownerUserId !== undefined ? { ownerUserId: rule.ownerUserId } : {}),
     })
-    if (url === null) {
-      this.deps.logger.warn('summary mosaic not published: no reachable public endpoint', {
+    if (artifactId === null) {
+      this.deps.logger.warn('summary mosaic not published: the hub store did not take it', {
         meta: { ruleId: rule.id },
       })
       return { ref: null, bytes: bytes.byteLength }
     }
     return {
-      ref: { url, mime: 'image/jpeg', name: 'summary.jpg' },
+      ref: { artifactId, mime: 'image/jpeg', name: 'summary.jpg' },
       bytes: bytes.byteLength,
     }
   }

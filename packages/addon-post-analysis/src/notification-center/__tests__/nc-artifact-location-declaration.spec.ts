@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { ARTIFACTS_MEDIA_LOCATION } from '../artifact-store.js'
+import { ARTIFACTS_MEDIA_LOCATION } from '../artifact-locality.js'
 
 /**
  * The shared `artifacts` class (notification artifacts + recording exports —

@@ -26,7 +26,6 @@ import {
 } from '../delivery-index.js'
 import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
 import { NcDeliveryIndexStore, onceUnlessFailed } from '../delivery-index-store.js'
-import { createDeliveryMediaHandler } from '../delivery-media-plane.js'
 import { createLiveExchangeHandler, type NcLiveExchangePorts } from '../live-exchange-plane.js'
 import { ncTable, makeNcRecords } from './support/nc-test-deps.js'
 
@@ -85,17 +84,6 @@ const ports: NcLiveExchangePorts = {
   }),
 }
 
-function media(index: NcDeliveryIndex, log = logger()): DataPlaneHandler {
-  return createDeliveryMediaHandler({
-    index,
-    logger: log,
-    store: {
-      read: async (id) => ({ bytes: Buffer.from(`bytes-of-${id}`), mime: 'image/jpeg' }),
-      stat: async (id) => ({ bytes: id.length, mime: 'image/jpeg' }),
-    },
-  })
-}
-
 function live(index: NcDeliveryIndex, log = logger()): DataPlaneHandler {
   return createLiveExchangeHandler({ index, ports, logger: log })
 }
@@ -112,42 +100,25 @@ async function bootIndex(world: ReturnType<typeof makeNcRecords>): Promise<NcDel
 const settle = () => new Promise<void>((ok) => setTimeout(ok, 20))
 
 describe('a delivery opened later', () => {
-  it('serves attachment and live view 2 h after delivery', async () => {
+  it('serves the live view 2 h after delivery', async () => {
     clock.now = T0
     const world = makeNcRecords()
     const index = await bootIndex(world)
     index.register(RECORD)
     clock.now = T0 + 2 * 3600_000
-    expect(await call(media(index), 'GET', '/d1/still', 'ann')).toMatchObject({
-      status: 200,
-      body: 'bytes-of-a-still',
-    })
     const out = await call(live(index), 'POST', '/12/d1', 'ann')
     expect(out.status).toBe(200)
     expect(JSON.parse(out.body)).toHaveProperty('shareToken', 'tok')
   })
 
-  it('refuses one older than 24 h by name, for attachment and live, logged with the camera', async () => {
+  it('refuses one older than 24 h by name for the live view, logged with the camera', async () => {
     clock.now = T0
     const world = makeNcRecords()
     const index = await bootIndex(world)
     index.register(RECORD)
     clock.now = T0 + DELIVERY_INDEX_TTL_MS + 1
-    const mediaLog = logger()
     const liveLog = logger()
-    expect(
-      JSON.parse((await call(media(index, mediaLog), 'GET', '/d1/still', 'ann')).body),
-    ).toEqual({
-      reason: 'expired',
-    })
     expect(await call(live(index, liveLog), 'POST', '/12/d1', 'ann')).toMatchObject({ status: 404 })
-    expect(mediaLog.info).toHaveBeenCalledWith(
-      'delivery media refused',
-      expect.objectContaining({
-        tags: { deviceId: 7 },
-        meta: expect.objectContaining({ reason: 'expired', cameraDeviceId: 12 }),
-      }),
-    )
     expect(liveLog.info).toHaveBeenCalledWith(
       'live view exchange refused',
       expect.objectContaining({
@@ -159,7 +130,7 @@ describe('a delivery opened later', () => {
 })
 
 describe('the index survives a restart', () => {
-  it('a new index over the same store serves a 2 h old delivery, live and attachment', async () => {
+  it('a new index over the same store serves the live view of a 2 h old delivery', async () => {
     clock.now = T0
     const world = makeNcRecords()
     const before = await bootIndex(world)
@@ -174,7 +145,6 @@ describe('the index survives a restart', () => {
 
     clock.now = T0 + 2 * 3600_000
     const after = await bootIndex(world)
-    expect(await call(media(after), 'GET', '/d1/still', 'ann')).toMatchObject({ status: 200 })
     expect((await call(live(after), 'POST', '/12/d1', 'ann')).status).toBe(200)
     expect(after.lookup('d1', 'ann')).toMatchObject({
       ok: true,

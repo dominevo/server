@@ -120,7 +120,7 @@ async function makeHarness(over: Partial<NcSummaryProducerDeps> = {}): Promise<H
     publish: async (b, _mime, meta) => {
       published.push(b.byteLength)
       publishedMeta.push(meta)
-      return { url: 'https://hub/artifact/x.jpg', artifactId: 'art-1' }
+      return { artifactId: MOSAIC_ID }
     },
     storeMosaic: async ({ ruleId }) => {
       filed.push(ruleId)
@@ -148,6 +148,8 @@ async function makeHarness(over: Partial<NcSummaryProducerDeps> = {}): Promise<H
     readMediaCalls: () => readMediaCalls,
   }
 }
+
+const MOSAIC_ID = `art_${'M'.repeat(22)}`
 
 describe('summaryEligibilityFloor', () => {
   it('is the later of the rule birth and its last delivered window', () => {
@@ -276,7 +278,7 @@ describe('NcSummaryProducer — what it delivers', () => {
     await h.producer.tick()
   }
 
-  it('publishes a real mosaic and attaches it as a URL', async () => {
+  it('publishes a real mosaic and attaches it by its hub artifact id', async () => {
     h.setTracks([
       candidate({
         trackId: 'a',
@@ -307,7 +309,7 @@ describe('NcSummaryProducer — what it delivers', () => {
     expect(h.publishedMeta[0]?.capturedAt).toBeLessThanOrEqual(550_000)
     expect(h.enqueued[0]?.[0]?.payload.artifacts?.[0]).toMatchObject({
       mediaType: 'image',
-      url: 'https://hub/artifact/x.jpg',
+      artifactId: MOSAIC_ID,
     })
   })
 
@@ -415,7 +417,7 @@ describe('NcSummaryProducer — failure posture', () => {
   })
 
   it('delivers the counts when no public link can be minted', async () => {
-    const h = await makeHarness({ publish: async () => ({ url: null, artifactId: null }) })
+    const h = await makeHarness({ publish: async () => ({ artifactId: null }) })
     await h.store.create(motionRuleInput(), 'admin')
     h.collector.observeMotion({ deviceId: 636, atMs: 200_000 })
     h.setTracks([candidate({ trackId: 'a', firstSeen: 210_000, lastSeen: 240_000 })])

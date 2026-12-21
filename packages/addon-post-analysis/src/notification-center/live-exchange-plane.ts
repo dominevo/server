@@ -24,7 +24,7 @@ import {
   type LiveViewMintResult,
 } from '@dominevo/types'
 import { type NcDeliveryIndex, deliveryPathSegment } from './delivery-index.js'
-import { answerJson, callerOfRequest, segmentsOf } from './delivery-media-plane.js'
+import { answerJson, callerOfRequest, segmentsOf } from './plane-http.js'
 import { buildLiveEmbedUrl } from './live-view-embed.js'
 
 export const LIVE_EXCHANGE_PREFIX = 'live'

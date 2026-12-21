@@ -15,7 +15,6 @@
 
 import { NcRuleAiStore } from '../rule-ai-store.js'
 import { ncRecordKinds } from '../record-kinds.js'
-import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { NcArtifactIndex, type NcArtifactIndexInput } from '../artifact-index.js'
@@ -33,16 +32,13 @@ let seq = 0
 const nextId = (): string =>
   `${clock}-3f2504e0-4f89-11d3-9a0c-0305e82c33${String((seq += 1) % 100).padStart(2, '0')}`
 
-interface FakeShelf {
-  readonly removed: string[]
-  fail: boolean
-  remove: (id: string) => Promise<boolean>
-}
+/** What the hub store was asked to free, and whether it answers. */
+const hub = { released: [] as string[], refuse: false }
+let seqOwner = 0
 
 interface Ctx {
   readonly handlers: NcActionHandlers
   readonly index: NcArtifactIndex
-  readonly shelf: FakeShelf
 }
 
 async function makeCtx(withIndex = true): Promise<Ctx> {
@@ -50,20 +46,14 @@ async function makeCtx(withIndex = true): Promise<Ctx> {
   const index = new NcArtifactIndex({
     records: world.records,
     logger: makeSilentLogger(),
-    addonId: 'pipeline-analytics',
+    release: async (ownerRecordId) => {
+      if (hub.refuse) return false
+      hub.released.push(ownerRecordId)
+      return true
+    },
     retentionMs: RETENTION_MS,
     now: () => clock,
   })
-  const removed: string[] = []
-  const shelf: FakeShelf = {
-    removed,
-    fail: false,
-    remove: async (id: string) => {
-      if (shelf.fail) return false
-      removed.push(id)
-      return true
-    },
-  }
   const handlers = makeNcActionHandlers({
     ruleStore: new NcRuleStore({
       kind: world.records.kind(ncRecordKinds.rules),
@@ -78,14 +68,14 @@ async function makeCtx(withIndex = true): Promise<Ctx> {
       cancel: () => Promise.resolve(),
     },
     ...(withIndex ? { artifacts: index } : {}),
-    artifactShelf: { remove: (id: string) => shelf.remove(id) },
   })
-  return { handlers, index, shelf }
+  return { handlers, index }
 }
 
 function artifact(over: Partial<NcArtifactIndexInput> = {}): NcArtifactIndexInput {
   return {
     id: nextId(),
+    ownerRecordId: `ncm_${seqOwner++}`,
     kind: 'timelapse',
     mime: 'video/mp4',
     sizeBytes: 2048,
@@ -99,6 +89,9 @@ function artifact(over: Partial<NcArtifactIndexInput> = {}): NcArtifactIndexInpu
 beforeEach(() => {
   clock = 1_700_000_000_000
   seq = 0
+  seqOwner = 0
+  hub.released = []
+  hub.refuse = false
 })
 
 describe('nc.listArtifacts', () => {
@@ -111,9 +104,9 @@ describe('nc.listArtifacts', () => {
     const row = out.artifacts[0]
     expect(row?.ruleName).toBe('Vialetto notte')
     expect(row?.mediaType).toBe('video')
-    // The bytes ride a data plane, not tRPC: base64 over the bridge is how a
+    // The bytes ride the hub store route, not tRPC: base64 over the bridge is how a
     // page of twenty timelapses becomes a hundred megabytes of envelope.
-    expect(row?.downloadPath).toBe(`/addon/pipeline-analytics/nc-artifact-read/${row?.id ?? ''}`)
+    expect(row?.downloadPath).toBe(`/addon/artifacts/a/${row?.id ?? ''}`)
     expect(row).not.toHaveProperty('base64')
     expect(row).not.toHaveProperty('bytes')
   })
@@ -200,7 +193,7 @@ describe('nc.getArtifact', () => {
  * only way to get rid of a timelapse was to wait out its retention.
  */
 describe('nc.deleteArtifact', () => {
-  it('removes the row AND the bytes, and says what it took', async () => {
+  it('removes the row AND frees the body in the hub store, and says what it took', async () => {
     const ctx = await makeCtx()
     const row = await ctx.index.record(artifact())
     const id = row?.id ?? ''
@@ -209,7 +202,7 @@ describe('nc.deleteArtifact', () => {
 
     expect(out.deleted).toBe(true)
     expect(out.removedIds).toEqual([id])
-    expect(ctx.shelf.removed).toEqual([id])
+    expect(hub.released).toHaveLength(1)
     expect(await ctx.index.get(id, ADMIN)).toBeNull()
   })
 
@@ -237,7 +230,7 @@ describe('nc.deleteArtifact', () => {
 
     expect(out).toEqual(absent)
     expect(out.deleted).toBe(false)
-    expect(ctx.shelf.removed).toEqual([])
+    expect(hub.released).toEqual([])
     expect(await ctx.index.get(mine?.id ?? '', ALICE)).not.toBeNull()
   })
 
@@ -262,18 +255,15 @@ describe('nc.deleteArtifact', () => {
     expect(await ctx.index.get(global?.id ?? '', ALICE)).not.toBeNull()
   })
 
-  it('drops the row even when the shelf could not unlink the file', async () => {
-    // The row is the only thing that LISTS an artefact. Keeping it because the
-    // unlink failed leaves a card that opens nothing; dropping it leaves a file
-    // the age sweep still collects. The sweep is the backstop, the row is not.
+  it('keeps the row when the hub store could not free the body, so the next delete retries', async () => {
     const ctx = await makeCtx()
-    ctx.shelf.fail = true
     const row = await ctx.index.record(artifact())
+    hub.refuse = true
 
     const out = await ctx.handlers['nc.deleteArtifact']({ artifactId: row?.id ?? '' }, ADMIN)
 
-    expect(out.deleted).toBe(true)
-    expect(await ctx.index.get(row?.id ?? '', ADMIN)).toBeNull()
+    expect(out.deleted).toBe(false)
+    expect(await ctx.index.get(row?.id ?? '', ADMIN)).not.toBeNull()
   })
 
   it('refuses an absent caller rather than deleting as anyone', async () => {
@@ -282,23 +272,5 @@ describe('nc.deleteArtifact', () => {
     await expect(
       ctx.handlers['nc.deleteArtifact']({ artifactId: row?.id ?? '' }, undefined),
     ).rejects.toThrow(/forbidden/i)
-  })
-})
-
-describe('the artefact index is built before the shelf locality is judged', () => {
-  const src = readFileSync(new URL('../../pipeline-analytics/index.ts', import.meta.url), 'utf8')
-
-  it('the index is created ABOVE the shelf refusal, so every node can answer a read', () => {
-    // Shipped the other way round for forty minutes on 2026-09-13: the agents
-    // returned before building an index they were able to serve, and the
-    // viewer's Media tab told the operator to "use the hub".
-    const a = src.indexOf('private async serveNcArtifactPlane(')
-    expect(a).toBeGreaterThan(0)
-    const body = src.slice(a, a + 6_000)
-    const index = body.indexOf('this.ncArtifactIndex = index')
-    const refusal = body.indexOf('artifactShelfRefusal(')
-    expect(index).toBeGreaterThan(0)
-    expect(refusal).toBeGreaterThan(0)
-    expect(index).toBeLessThan(refusal)
   })
 })

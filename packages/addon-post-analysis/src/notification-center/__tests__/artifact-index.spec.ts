@@ -20,11 +20,20 @@ const BOB: NcArtifactViewer = { userId: 'bob', isAdmin: false }
 let world: InMemoryRecords
 let clock = 1_700_000_000_000
 
+/** The owner records the index asked the hub store to free, in order. */
+let released: string[] = []
+/** Owner records whose release the hub refuses (an outage). */
+let refused = new Set<string>()
+
 function makeIndex(): NcArtifactIndex {
   return new NcArtifactIndex({
     records: world.records,
     logger: makeSilentLogger(),
-    addonId: 'pipeline-analytics',
+    release: async (ownerRecordId) => {
+      if (refused.has(ownerRecordId)) return false
+      released.push(ownerRecordId)
+      return true
+    },
     retentionMs: RETENTION_MS,
     now: () => clock,
   })
@@ -33,6 +42,7 @@ function makeIndex(): NcArtifactIndex {
 function input(overrides: Partial<NcArtifactIndexInput> = {}): NcArtifactIndexInput {
   return {
     id: `${clock}-3f2504e0-4f89-11d3-9a0c-0305e82c3301`,
+    ownerRecordId: `ncm_${clock}`,
     kind: 'timelapse',
     mime: 'video/mp4',
     sizeBytes: 1024,
@@ -52,6 +62,8 @@ beforeEach(async () => {
   world = makeNcRecords()
   clock = 1_700_000_000_000
   seq = 0
+  released = []
+  refused = new Set()
 })
 
 describe('NcArtifactIndex — derived fields', () => {
@@ -68,10 +80,8 @@ describe('NcArtifactIndex — derived fields', () => {
     expect(mediaTypeForMime('image/png')).toBe('image')
   })
 
-  it('builds the relative authenticated bytes path', () => {
-    expect(artifactDownloadPath('pipeline-analytics', 'abc')).toBe(
-      '/addon/pipeline-analytics/nc-artifact-read/abc',
-    )
+  it('builds the relative authenticated bytes path in the hub store', () => {
+    expect(artifactDownloadPath('abc')).toBe('/addon/artifacts/a/abc')
   })
 
   it('derives expiresAt from the shelf retention, not a second policy', async () => {
@@ -79,7 +89,7 @@ describe('NcArtifactIndex — derived fields', () => {
     const rec = await index.record(input())
     expect(rec?.expiresAt).toBe(clock + RETENTION_MS)
     expect(rec?.createdAt).toBe(clock)
-    expect(rec?.downloadPath).toBe(`/addon/pipeline-analytics/nc-artifact-read/${rec?.id ?? ''}`)
+    expect(rec?.downloadPath).toBe(`/addon/artifacts/a/${rec?.id ?? ''}`)
   })
 })
 
@@ -256,48 +266,62 @@ describe('NcArtifactIndex — list', () => {
 })
 
 describe('NcArtifactIndex — prune', () => {
-  it('drops expired rows', async () => {
+  it('releases the body of an expired row in the hub store, then drops the row', async () => {
     const index = makeIndex()
-    const a = await index.record(input({ id: nextId() }))
+    const a = await index.record(input({ id: nextId(), ownerRecordId: 'ncm_a' }))
     clock += RETENTION_MS + 1
-    const removed = await index.prune([a?.id ?? ''])
-    expect(removed).toBe(1)
+    expect(await index.prune()).toBe(1)
+    expect(released).toEqual(['ncm_a'])
+    expect(await index.get(a?.id ?? '', ADMIN)).toBeNull()
     expect(ncTable(world, 'artifacts').size).toBe(0)
   })
 
-  // A row can outlive its file when a byte/count bound bit before the age one.
-  it('drops rows whose bytes the shelf no longer holds', async () => {
+  it('keeps a row whose window has not run out, and releases nothing', async () => {
     const index = makeIndex()
-    const a = await index.record(input({ id: nextId() }))
-    const b = await index.record(input({ id: nextId() }))
-    const removed = await index.prune([b?.id ?? ''])
-    expect(removed).toBe(1)
-    expect(await index.get(a?.id ?? '', ADMIN)).toBeNull()
-    expect(await index.get(b?.id ?? '', ADMIN)).not.toBeNull()
+    await index.record(input({ id: nextId() }))
+    clock += RETENTION_MS - 1
+    expect(await index.prune()).toBe(0)
+    expect(released).toEqual([])
+    expect(ncTable(world, 'artifacts').size).toBe(1)
   })
 
-  /**
-   * The one that would have wiped the library. The index is CENTRAL and the
-   * shelf is LOCAL: a node that does not produce artefacts sees an empty shelf,
-   * and reconciling against it reads every row as an orphan.
-   */
-  it('sweeps ONLY expired rows when the caller states it holds no shelf', async () => {
+  it('keeps an expired row whose release the hub refused, to try again on the next pass', async () => {
     const index = makeIndex()
-    const a = await index.record(input({ id: nextId(), capturedAt: 100 }))
-    clock += RETENTION_MS
-    const b = await index.record(input({ id: nextId(), capturedAt: 200 }))
-    clock += 1
-    expect(await index.prune(null)).toBe(1)
-    // The expired one went; the live one SURVIVED a caller with no bytes.
-    expect(await index.get(a?.id ?? '', ADMIN)).toBeNull()
-    expect(await index.get(b?.id ?? '', ADMIN)).not.toBeNull()
+    await index.record(input({ id: nextId(), ownerRecordId: 'ncm_a' }))
+    await index.record(input({ id: nextId(), ownerRecordId: 'ncm_b' }))
+    refused.add('ncm_a')
+    clock += RETENTION_MS + 1
+    expect(await index.prune()).toBe(1)
+    expect(ncTable(world, 'artifacts').size).toBe(1)
+    refused.clear()
+    expect(await index.prune()).toBe(1)
+    expect(ncTable(world, 'artifacts').size).toBe(0)
   })
+})
 
-  it('keeps everything the shelf still holds', async () => {
+describe('NcArtifactIndex — the cutover from the old shelf', () => {
+  it('drops the rows whose id is not a hub artifact id, and only those', async () => {
     const index = makeIndex()
-    const a = await index.record(input({ id: nextId() }))
-    const b = await index.record(input({ id: nextId() }))
-    expect(await index.prune([a?.id ?? '', b?.id ?? ''])).toBe(0)
-    expect(ncTable(world, 'artifacts').size).toBe(2)
+    await index.record(input({ id: nextId() }))
+    const hubId = `art_${'Z'.repeat(22)}`
+    await index.record(input({ id: hubId }))
+    expect(await index.dropLegacyRows()).toBe(1)
+    expect(await index.get(hubId, ADMIN)).not.toBeNull()
+    expect(ncTable(world, 'artifacts').size).toBe(1)
+  })
+})
+
+describe('NcArtifactIndex — delete releases the body', () => {
+  it('frees the owner record of a deleted row, and keeps the row when the hub refuses', async () => {
+    const index = makeIndex()
+    const a = await index.record(
+      input({ id: nextId(), ownerRecordId: 'ncm_a', ownerUserId: 'alice' }),
+    )
+    refused.add('ncm_a')
+    expect(await index.deleteOwned(a?.id ?? '', ALICE)).toEqual([])
+    expect(await index.get(a?.id ?? '', ADMIN)).not.toBeNull()
+    refused.clear()
+    expect(await index.deleteOwned(a?.id ?? '', ALICE)).toEqual([a?.id])
+    expect(released).toEqual(['ncm_a'])
   })
 })

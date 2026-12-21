@@ -17,6 +17,8 @@ import { footageCoverage } from '../footage-coverage.js'
 import type { TimelapseDeliveryInput } from '../timelapse-delivery.js'
 import { buildTimelapseOutboxInputs, timelapsePreviewText } from '../timelapse-delivery.js'
 
+const VIDEO_ID = `art_${'V'.repeat(22)}`
+const PREVIEW_ID = `art_${'P'.repeat(22)}`
 const WINDOW = { startMs: Date.UTC(2026, 0, 5, 22), endMs: Date.UTC(2026, 0, 6, 6) }
 
 /** Same rule as {@link timelapse-delivery.ts} `clockOf` — host-local wall clock. */
@@ -80,7 +82,7 @@ function makeInput(over: Partial<TimelapseDeliveryInput> = {}): TimelapseDeliver
       WINDOW.endMs,
     ),
     artifact: {
-      url: 'https://hub.example/addon/pipeline-analytics/nc-artifact/a1.mp4?exp=1&sig=x',
+      artifactId: VIDEO_ID,
       mime: 'video/mp4',
       name: 'timelapse-1441.mp4',
     },
@@ -113,10 +115,10 @@ describe('buildTimelapseOutboxInputs', () => {
   })
 
   it('carries the video as an already-public artifact, not as bytes on the row', () => {
-    // A durable JSON row must never hold an mp4. The URL is the artefact-plane
-    // link the dispatcher already knows how to attach.
+    // A durable JSON row must never hold an mp4. The id is the hub-store handle the dispatcher
+    // already knows how to attach.
     const [row] = buildTimelapseOutboxInputs(makeInput())
-    expect(row?.payload.artifacts?.[0]?.url).toContain('nc-artifact')
+    expect(row?.payload.artifacts?.[0]?.artifactId).toBe(VIDEO_ID)
     expect(row?.payload.artifacts?.[0]?.mediaType).toBe('video')
     expect(JSON.stringify(row).length).toBeLessThan(4000)
   })
@@ -177,15 +179,15 @@ describe('buildTimelapseOutboxInputs', () => {
     const [row] = buildTimelapseOutboxInputs(
       makeInput({
         preview: {
-          url: 'https://hub.example/addon/pipeline-analytics/nc-artifact/p1.jpg?exp=1&sig=y',
+          artifactId: PREVIEW_ID,
           mime: 'image/jpeg',
           name: 'timelapse-preview.jpg',
         },
       }),
     )
     expect(row?.payload.artifacts?.map((a) => a.mediaType)).toEqual(['image', 'video'])
-    expect(row?.payload.artifacts?.[0]?.url).toContain('p1.jpg')
-    expect(row?.payload.artifacts?.[1]?.url).toContain('a1.mp4')
+    expect(row?.payload.artifacts?.[0]?.artifactId).toBe(PREVIEW_ID)
+    expect(row?.payload.artifacts?.[1]?.artifactId).toBe(VIDEO_ID)
   })
 
   it('ships the video alone when no preview could be made', () => {
@@ -315,7 +317,7 @@ describe('buildTimelapseOutboxInputs', () => {
   it('still delivers when there is no artifact — a render that produced no link is still news', () => {
     const rows = buildTimelapseOutboxInputs(makeInput({ artifact: undefined }))
     expect(rows).toHaveLength(1)
-    expect(rows[0]?.payload.artifact).toBeUndefined()
+    expect(rows[0]?.payload.artifacts).toBeUndefined()
   })
 })
 

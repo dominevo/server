@@ -1,5 +1,5 @@
 import type { NcArtifactPublishMeta } from '../artifact-index.js'
-import type { NcArtifactPublication } from '../artifact-plane.js'
+import type { NcArtifactPublication } from '../hub-artifact-plane.js'
 
 export type DeviceReportChartPublisher = (
   bytes: Uint8Array,
@@ -14,7 +14,7 @@ export interface IndexedArtifactPublisher {
 /**
  * The producer's `publishChart`, or undefined when this node has no artifact plane:
  * the producer then logs "no artifact plane on this node", the true cause, instead of
- * a "no reachable public endpoint" a stand-in `{ url: null }` would claim.
+ * a "the hub store did not take it" a stand-in `{ artifactId: null }` would claim.
  */
 export function deviceReportChartPublisher(
   plane: IndexedArtifactPublisher | null | undefined,
