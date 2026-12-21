@@ -1258,3 +1258,10 @@ on 101, one per memo window. The verdict now has its own home,
 to qsv is obeyed at once, and instance state so a runner respawn clears it. The
 decoder addon remains the authority on what the NODE can decode; the quarantine is
 only what THIS process has observed.
+
+### A node whose decode yields no frames (D1207)
+
+The runner journals each session's cold start (`first-frame` / `no-first-frame`)
+on `getLocalLoad().decodeOutcomes`; the orchestrator folds it on the census,
+excludes a node after two distinct cameras fail (2/4/8/16/20 min, capped) and
+emits `node-decode-failed` once per episode. There is no software fallback.
