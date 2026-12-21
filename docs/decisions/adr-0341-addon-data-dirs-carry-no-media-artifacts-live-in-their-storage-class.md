@@ -1,7 +1,9 @@
 ---
 id: D341
 title: Addon data dirs carry no media — artifacts live in one shared singleton storage class
-status: accepted
+status: superseded
+superseded-by:
+  - D1207
 date: 2026-09-04
 supersedes:
 applies-to:
@@ -12,6 +14,9 @@ applies-to:
   - packages/addon-pipeline/src/recorder/addon/export-janitor.ts
   - packages/addon-pipeline/src/recorder/addon/__tests__/export-location.spec.ts
 ---
+
+> **Superseded by [D1207](adr-1207-a-notification-hands-out-only-opaque-references-the-hub-artifact-store-is-the-only-media-home.md) on 2026-12-21.** The notification-centre media shelf no longer exists; its media is an artifact in the hub store.
+
 
 ## Context
 

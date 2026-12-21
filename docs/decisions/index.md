@@ -4,7 +4,7 @@
 
 # Decisions
 
-1169 architecture decision records. One file per decision, never
+1170 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -149,7 +149,7 @@ that rots.
 | D136 | [The occupancy re-check is ON by default, and the churn is paid on the interval](adr-0136.md) | ✅ accepted | 2026-08-13 |
 | D137 | [An open contact REFUSES the arm, a second press arms around it, and what it armed around cannot set it off](adr-0137.md) | superseded-in-part | 2026-08-13 |
 | D138 | [An alarm body is a labelled LIST, and the combined notification is the rule's own detection line under an `Alarm:` title](adr-0138.md) | ✅ accepted | 2026-08-13 |
-| D139 | [A browsable artefact has ONE store, ONE retention and TWO gates — the signed link for strangers, the session for the viewer](adr-0139.md) | ✅ accepted | 2026-08-13 |
+| D139 | [A browsable artefact has ONE store, ONE retention and TWO gates — the signed link for strangers, the session for the viewer](adr-0139.md) | ↩︎ superseded | 2026-08-13 |
 | D140 | [The Home Assistant component says which platforms it builds; the hub negotiates and never assumes](adr-0140.md) | ✅ accepted | 2026-08-14 |
 | D141 | [A liveness subject is seeded from the authority at boot, and a cooldown never spends the opposite edge](adr-0141.md) | ✅ accepted | 2026-08-14 |
 | D142 | [A recognition rule matches an identity ID, and chooses between two honest delivery timings](adr-0142.md) | ✅ accepted | 2026-08-14 |
@@ -349,7 +349,7 @@ that rots.
 | D337 | [A reading nobody has taken is null, and the key a stored pick is matched on must exist in every projection](adr-0337-a-reading-nobody-has-taken-is-null.md) | ✅ accepted | 2026-09-04 |
 | D338 | [A system backup archives state, never bulk — and stages outside what it archives](adr-0338-a-system-backup-archives-state-never-bulk-and-stages-outside-what-it-archives.md) | ✅ accepted | 2026-09-04 |
 | D339 | [A migration swaps hardware-scoped state with the device and forgets the broker's copy](adr-0339-a-migration-swaps-hardware-scoped-state-with-the-device-and-forgets-the-brokers-copy.md) | ✅ accepted | 2026-09-04 |
-| D341 | [Addon data dirs carry no media — artifacts live in one shared singleton storage class](adr-0341-addon-data-dirs-carry-no-media-artifacts-live-in-their-storage-class.md) | ✅ accepted | 2026-09-04 |
+| D341 | [Addon data dirs carry no media — artifacts live in one shared singleton storage class](adr-0341-addon-data-dirs-carry-no-media-artifacts-live-in-their-storage-class.md) | ↩︎ superseded | 2026-09-04 |
 | D342 | [A backup run is queued, observable, cancellable — and cleans up on every exit](adr-0342-a-backup-run-is-queued-observable-cancellable-and-cleans-up.md) | ✅ accepted | 2026-09-04 |
 | D343 | [A library the server closure provides is linked, not copied — and boot repairs what a restore left unresolvable](adr-0343-a-library-the-server-closure-provides-is-linked-not-copied.md) | ✅ accepted | 2026-09-04 |
 | D345 | [A migration is bounded, idempotent, and disturbs only its two devices](adr-0345-a-migration-is-bounded-idempotent-and-disturbs-only-its-two-devices.md) | ✅ accepted | 2026-09-04 |
@@ -1184,6 +1184,7 @@ that rots.
 | D1204 | [A container folds only on its provider's declaration, and its references are re-pointed before the child is removed](adr-1204-a-container-folds-only-on-its-provider-declaration-and-its-references-are-re-pointed-before-the-child-is-removed.md) | ✅ accepted | 2026-12-20 |
 | D1205 | [The hub owns address lookup and map tiles through two singleton caps; a client never contacts a geocoder or a tile host](adr-1205-the-hub-owns-address-lookup-and-map-tiles-through-two-singleton-caps.md) | ✅ accepted | 2026-12-20 |
 | D1206 | [The hub serves the MCP tool catalog, and MCP clients are generic](adr-1206-the-hub-serves-the-mcp-tool-catalog-and-mcp-clients-are-generic.md) | ✅ accepted | 2026-12-20 |
+| D1207 | [A notification hands out only opaque references — the hub artifact store is the only home of its media, and no internal id is spelled into a path](adr-1207-a-notification-hands-out-only-opaque-references-the-hub-artifact-store-is-the-only-media-home.md) | ✅ accepted (supersedes the signed-link plane and the artefact index of D139, and the notification-centre media shelf of D341) | 2026-12-21 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

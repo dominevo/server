@@ -1691,33 +1691,27 @@ send to it answers `success: false` with `push-lost: <reason>`.
   registration"); silencing one phone is the rule's per-target opt-out or a snooze.
 - The kind carries up to **8 media**: `attachments.mediaTypes: ['image', 'gif', 'video', 'audio',
   'live-grant']`, `max: 8` (`APP_KIND_CAPS` in `app-target-kind.ts`). The sealed relay payload
-  carries **ids and codes, no links** (planning#1285): media as `media/<deliveryId>/<kind>[/<n>]`,
-  the live view as `live/<cameraId>/<deliveryId>`, a rule button as `{t:'RULE', c:<code>}`, the full
-  content of a trimmed push as `more = push/delivery/<deliveryId>`. The phone resolves them with its
+  carries **ids and codes, no links** (planning#1285): media as `<TYPE>:artifact:<id>`, the live view
+  as `live/<dlv>`, a rule button as `{t:'RULE', c:<code>}`, the full content of a trimmed push as
+  `more = push/delivery/<dlv>`, where `<dlv>` is the delivery's opaque reference (below). The phone resolves them with its
   own device credential (`deviceExtension` routes of post-analysis and personal-devices); the
   delivery index (24 h, persisted as the `delivery-index` records kind and re-read at boot) says whose each delivery is, and a
   miss is a typed refusal (`unknown`, `expired`, `not-owner`) logged with the device.
-- **The image of an app push is a relative path the phone's notification extension fetches**
-  (planning#1401). The `att` entry is exactly `IMAGE:media/<deliveryId>/still` (never an absolute
-  link: the extension refuses a scheme, a query, a fragment, `.`/`..`, more than 6 segments, more
-  than 256 characters, and any segment character outside `A-Za-z0-9-_.~:@`). It GETs
-  `<registered https endpoint>/addon/pipeline-analytics/` + the segments, each percent-encoded
-  (`:` and `@` too), with `Authorization: Bearer <device-extension credential>` (ADR 1186); the
-  route declares `deviceExtension`, so a token without it is `401 {reason:'scope'}`
-  (`revoked | rotated | expired` likewise), and the handler answers `200 image/jpeg` from the
-  stored artifact, `404` for an unknown, expired or not-yours delivery (the stranger is told
-  `unknown`, the log says `not-owner`). It never captures live. The delivery id is spelled by
-  `deliveryPathSegment` (`@dominevo/types`, shared with the personal-devices push): a character outside that set, and `~`, is written
-  `~` + the hex of its UTF-8 bytes, so an id built from an event label (`lcrying+scream`) or with a
-  `/` is still ONE valid segment; `deliveryIdOfSegment` reads it back in the media, live and
-  controls handlers. The extension's 256 limit counts the relative path as handed over, so a
-  segment longer than 200 characters is replaced by the alias `~h` + 32 hex of a 128-bit hash of the id
-  (`NcDeliveryIndex.idOfSegment` resolves it against the held ids). The trimmed push's `more` path
-  `push/delivery/<segment>` is spelled the same way, and `PushDeliveryStore.idOfSegment` resolves it
-  against the deliveries parked for that device. A rule button is the exception:
-  the phone builds `action/<notificationId>/<code>` from the push's RAW `n` and percent-encodes it,
-  so the action route reads the raw id and never unescapes `~`. Before this an id with a `+` was
-  refused by the extension and the push arrived without its picture.
+- **A delivery is named by ONE opaque reference** (planning#1404, [D1207](../decisions/adr-1207-a-notification-hands-out-only-opaque-references-the-hub-artifact-store-is-the-only-media-home.md)).
+  At registration the delivery index mints `dlv_` + 22 base64url characters (128 random bits), persists it with the
+  delivery row (the `delivery-index` records kind) and answers by map, never by scan; a row without one is skipped at
+  boot. The push payload's `n`, the signed typed-action token's `n` and the own-history entry id
+  (while the delivery is held; afterwards an opaque `old_…` digest) are that reference. The hub paths are
+  `live/<dlv>`, `controls/<dlv>`, `action/<dlv>/<code>` and `push/delivery/<dlv>`: the camera is read out of the
+  record, never spelled in a path, and every character is within the extension's segment set
+  (`A-Za-z0-9-_`), so there is no escaping, no alias and no length budget to manage. The extension fetches
+  `<registered https endpoint>/addon/<addon>/` + the path with `Authorization: Bearer <device-extension
+  credential>` (ADR 1186); a token without the scope is `401 {reason:'scope'}`. The reference is a lookup key,
+  not a credential: another person's reference answers `404 unknown` (the log says `not-owner`), and an old form
+  (`live/<camera>/<id>`, a bare internal delivery id, an `~h` alias) answers `404 unknown` with no translation.
+  A reference that resolves to nothing is logged with the camera when the record still names it. A typed action
+  pressed after the index forgot the delivery (24 h) is `expired` / `unknown-notification`.
+  `scripts/check-no-internal-id-paths.ts` keeps the spelling helpers out and an internal id out of these paths.
 - **What a watch needs before it opens anything** (planning#1282). The sealed payload also carries
   `media: [{t, bytes}]` (one entry per downloadable media, in `att` order; `t` is the `att` prefix
   `IMAGE`/`GIF`/`VIDEO`/`AUDIO`, `bytes` the size known at delivery time or `null`, never 0, so a
@@ -5477,10 +5471,10 @@ An app push (a target kind declaring `live-grant` / `controls-grant`) names two 
 independent of the other, both answered with the phone's device credential against the delivery index
 (24 h, `DELIVERY_INDEX_TTL_MS`):
 
-- `POST live/<camera>/<delivery>` — the live view; only when the rule asked (`media.live`). It lives as
+- `POST live/<dlv>` — the live view; only when the rule asked (`media.live`). It lives as
   long as the delivery index holds the delivery, like the attachments and the controls pass, so one
   rule (24 h) covers all three and a hub restart does not shorten it (planning#1384).
-- `POST controls/<camera>/<delivery>` — the camera's linked devices; attached to EVERY app delivery
+- `POST controls/<dlv>` — the camera's linked devices; attached to EVERY app delivery
   unless the rule says `media.devices: false` (absent = on). It mints a `controls-view` pass
   (`cameraControls.list` / `run` for that camera, no stream, no talk) and is valid for the whole
   index lifetime. The recipient's own permissions still apply at the mint.

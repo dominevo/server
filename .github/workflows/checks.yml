@@ -210,6 +210,7 @@ jobs:
             scripts/check-sqlite-files-not-opened-by-fs.ts \
             scripts/check-session-jwt-single-mint.ts \
             scripts/check-recorded-still-off-delivery-path.ts \
+            scripts/check-no-internal-id-paths.ts \
             scripts/check-pull-demuxer-open.ts \
             scripts/check-decode-worker-child-lean.ts \
             scripts/check-device-template-grammar.ts \
