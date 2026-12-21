@@ -74,4 +74,19 @@ describe('espBoardIdentifiers', () => {
     await declare(world, { ...BOARD, macAddress: '' })
     expect(world.stored?.mac?.[0]?.value).toBe('24:0a:c4:00:00:01')
   })
+
+  it('declares the address the live session uses as ip, and follows it when it changes', async () => {
+    const world: StoredWorld = { stored: null }
+    await declare(world, BOARD)
+    expect(world.stored?.ip?.value).toBe('192.0.2.10')
+    await declare(world, { ...BOARD, host: '192.0.2.77' })
+    expect(world.stored?.ip?.value).toBe('192.0.2.77')
+  })
+
+  it('a session opened on a name declares no ip, and the stored one stays', async () => {
+    const world: StoredWorld = { stored: null }
+    await declare(world, BOARD)
+    await declare(world, { ...BOARD, host: 'board.local' })
+    expect(world.stored?.ip?.value).toBe('192.0.2.10')
+  })
 })

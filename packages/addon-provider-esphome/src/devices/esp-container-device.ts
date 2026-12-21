@@ -33,6 +33,12 @@ export const espContainerSchema = z.object({
   system: z.literal('esphome').optional(),
   /** The board's own name, for the candidate list and the resync check. */
   boardName: z.string().optional(),
+  /** The address the last live session used: the offline web UI link is built from it. */
+  lastAddress: z.string().optional(),
+  /** The `web_server` port the board reported on its last connect; 0 when it runs none. */
+  webServerPort: z.number().int().min(0).optional(),
+  /** The board's `.local` name, from its node name. */
+  mdnsName: z.string().optional(),
 })
 
 export type EspContainerConfig = z.infer<typeof espContainerSchema>
@@ -88,7 +94,7 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
             `EspContainerDevice: deviceId mismatch, expected ${this.id}, got ${deviceId}`,
           )
         }
-        const info = espLinkHub.link(this.brokerId)?.info() ?? null
+        const info = this.knownEndpoint()
         if (info === null) {
           this.ctx.logger.debug('esphome admin link unavailable', {
             tags: { deviceId: this.id },
@@ -126,6 +132,35 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
     }
   }
 
+  /** The live session's address and web_server port, else the last ones a connect stored. */
+  private knownEndpoint(): { readonly host: string; readonly webserverPort: number } | null {
+    const live = espLinkHub.link(this.brokerId)?.info() ?? null
+    if (live !== null) return { host: live.host, webserverPort: live.webserverPort }
+    const host = this.config.get('lastAddress')
+    if (host === undefined || host.length === 0) return null
+    return { host, webserverPort: this.config.get('webServerPort') ?? 0 }
+  }
+
+  /** Remember what an offline link needs, only when it changed. */
+  private async rememberEndpoint(): Promise<void> {
+    const info = espLinkHub.link(this.brokerId)?.info() ?? null
+    if (info === null) return
+    const mdnsName = info.name.trim().length > 0 ? `${info.name.trim()}.local` : undefined
+    const next = {
+      lastAddress: info.host,
+      webServerPort: info.webserverPort,
+      ...(mdnsName !== undefined ? { mdnsName } : {}),
+    }
+    if (
+      this.config.get('lastAddress') === next.lastAddress &&
+      this.config.get('webServerPort') === next.webServerPort &&
+      this.config.get('mdnsName') === mdnsName
+    ) {
+      return
+    }
+    await this.config.setAll(next)
+  }
+
   /**
    * Stamp `feature-probe.lastProbedAt` only while the board is reachable. An
    * empty child list together with a stamped probe is how the kernel prunes
@@ -154,6 +189,12 @@ export class EspContainerDevice extends BaseDevice<typeof espContainerSchema> {
   /** The board session connected. Deferred while registration is still spawning. */
   onBoardConnected(): void {
     void this.declareBoardIdentity()
+    void this.rememberEndpoint().catch((err: unknown) => {
+      this.ctx.logger.warn('esphome: storing the board address failed', {
+        tags: { deviceId: this.id },
+        meta: { brokerId: this.brokerId, error: errMsg(err) },
+      })
+    })
     if (!this.registrationSettled) {
       this.connectDuringRegistration = true
       return
