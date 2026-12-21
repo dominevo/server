@@ -8633,7 +8633,9 @@ export class ReolinkCamera extends BaseDevice<typeof reolinkCameraSchema> implem
     // The run is bound. The lib offers no abort for a half-open handshake, so a run that
     // outlives the bound is SUPERSEDED, not cancelled: its entry is released so the next dial
     // starts a fresh run, and `isCurrent` keeps its late completion from publishing a stale URL
-    // over the newer run. A server it creates late is registered in `active` and reused.
+    // over the newer run. A server it creates late can still replace the newer run's `active`
+    // entry (ensureRfc4571Server has no per-stream dedupe); the replaced server is left to the
+    // lib's idle teardown.
     const isCurrent = (): boolean => this.materializeInFlight.get(camStreamId) === run
     let timer: ReturnType<typeof setTimeout> | undefined
     const bound = new Promise<void>((resolve) => {
