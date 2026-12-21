@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.127] - 2026-12-21
+
 ### Changed
 
 - A device re-point can say what the target becomes, so a fold validates a moved customization against the folded device
