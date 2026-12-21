@@ -159,11 +159,7 @@
     "animation": "none",
     "primary": "turnOn",
     "confirm": null,
-    "secondary": [
-      {
-        "type": "setpoint"
-      }
-    ]
+    "secondary": []
   },
   {
     "kind": "heater",
@@ -173,11 +169,7 @@
     "animation": "none",
     "primary": "turnOff",
     "confirm": null,
-    "secondary": [
-      {
-        "type": "setpoint"
-      }
-    ]
+    "secondary": []
   },
   {
     "kind": "heater",
@@ -187,11 +179,7 @@
     "animation": "none",
     "primary": "turnOff",
     "confirm": null,
-    "secondary": [
-      {
-        "type": "setpoint"
-      }
-    ]
+    "secondary": []
   },
   {
     "kind": "heater",
@@ -201,11 +189,7 @@
     "animation": "none",
     "primary": null,
     "confirm": null,
-    "secondary": [
-      {
-        "type": "setpoint"
-      }
-    ]
+    "secondary": []
   },
   {
     "kind": "heater",
@@ -215,11 +199,7 @@
     "animation": "none",
     "primary": null,
     "confirm": null,
-    "secondary": [
-      {
-        "type": "setpoint"
-      }
-    ]
+    "secondary": []
   },
   {
     "kind": "siren",
@@ -227,8 +207,8 @@
     "state": "silent",
     "tone": "muted",
     "animation": "none",
-    "primary": null,
-    "confirm": null,
+    "primary": "sound",
+    "confirm": "siren",
     "secondary": []
   },
   {
@@ -734,7 +714,7 @@
     "tone": "primary",
     "animation": "none",
     "primary": "close",
-    "confirm": null,
+    "confirm": "garage-close",
     "secondary": [
       {
         "type": "position"
@@ -748,7 +728,7 @@
     "tone": "primary",
     "animation": "none",
     "primary": "close",
-    "confirm": null,
+    "confirm": "garage-close",
     "secondary": [
       {
         "type": "position"
@@ -818,7 +798,7 @@
     "tone": "primary",
     "animation": "none",
     "primary": "close",
-    "confirm": null,
+    "confirm": "garage-close",
     "secondary": [
       {
         "type": "position"
@@ -1897,6 +1877,1946 @@
   {
     "kind": "camera",
     "role": "camera",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "tamper",
+    "state": "clear",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "tamper",
+    "state": "tampered",
+    "tone": "danger",
+    "animation": "pulse",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "tamper",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "tamper",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "vibration",
+    "state": "still",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "vibration",
+    "state": "vibration",
+    "tone": "warning",
+    "animation": "pulse",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "vibration",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "vibration",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "connectivity",
+    "state": "disconnected",
+    "tone": "warning",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "connectivity",
+    "state": "connected",
+    "tone": "success",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "connectivity",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "connectivity",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "sound",
+    "state": "quiet",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "sound",
+    "state": "sound",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "sound",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "sound",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "binary",
+    "state": "inactive",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "binary",
+    "state": "active",
+    "tone": "primary",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "binary",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-binary",
+    "role": "binary",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "ambient",
+    "state": "normal",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "ambient",
+    "state": "high",
+    "tone": "warning",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "ambient",
+    "state": "critical",
+    "tone": "danger",
+    "animation": "pulse",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "ambient",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "ambient",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "humidity",
+    "state": "normal",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "humidity",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "humidity",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "pressure",
+    "state": "normal",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "pressure",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "pressure",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "illuminance",
+    "state": "normal",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "illuminance",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "illuminance",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "wind",
+    "state": "normal",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "wind",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "wind",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "rain",
+    "state": "normal",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "rain",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "rain",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "uv",
+    "state": "normal",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "uv",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "uv",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "solar-radiation",
+    "state": "normal",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "solar-radiation",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "solar-radiation",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "soil-moisture",
+    "state": "normal",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "soil-moisture",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "soil-moisture",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "power",
+    "state": "normal",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "power",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "power",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "energy",
+    "state": "normal",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "energy",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "energy",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "voltage",
+    "state": "normal",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "voltage",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "voltage",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "current",
+    "state": "normal",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "current",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "current",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "battery",
+    "state": "normal",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "battery",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "battery",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "numeric",
+    "state": "normal",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "numeric",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "numeric",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "enum",
+    "state": "normal",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "enum",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "enum",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "timestamp",
+    "state": "normal",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "timestamp",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "timestamp",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "air-quality",
+    "state": "good",
+    "tone": "success",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "air-quality",
+    "state": "moderate",
+    "tone": "warning",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "air-quality",
+    "state": "poor",
+    "tone": "danger",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "air-quality",
+    "state": "unhealthy",
+    "tone": "danger",
+    "animation": "pulse",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "air-quality",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "sensor-measurement",
+    "role": "air-quality",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "humidifier",
+    "role": "humidifier",
+    "state": "off",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "turnOn",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "modes",
+        "options": []
+      }
+    ]
+  },
+  {
+    "kind": "humidifier",
+    "role": "humidifier",
+    "state": "on",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "turnOff",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "modes",
+        "options": []
+      }
+    ]
+  },
+  {
+    "kind": "humidifier",
+    "role": "humidifier",
+    "state": "active",
+    "tone": "info",
+    "animation": "none",
+    "primary": "turnOff",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "modes",
+        "options": []
+      }
+    ]
+  },
+  {
+    "kind": "humidifier",
+    "role": "humidifier",
+    "state": "idle",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "turnOff",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "modes",
+        "options": []
+      }
+    ]
+  },
+  {
+    "kind": "humidifier",
+    "role": "humidifier",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "modes",
+        "options": []
+      }
+    ]
+  },
+  {
+    "kind": "humidifier",
+    "role": "humidifier",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "modes",
+        "options": []
+      }
+    ]
+  },
+  {
+    "kind": "water-heater",
+    "role": "water-heater",
+    "state": "off",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "turnOn",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "setpoint"
+      },
+      {
+        "type": "modes",
+        "options": []
+      }
+    ]
+  },
+  {
+    "kind": "water-heater",
+    "role": "water-heater",
+    "state": "heating",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "turnOff",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "setpoint"
+      },
+      {
+        "type": "modes",
+        "options": []
+      }
+    ]
+  },
+  {
+    "kind": "water-heater",
+    "role": "water-heater",
+    "state": "idle",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "turnOff",
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "setpoint"
+      },
+      {
+        "type": "modes",
+        "options": []
+      }
+    ]
+  },
+  {
+    "kind": "water-heater",
+    "role": "water-heater",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "setpoint"
+      },
+      {
+        "type": "modes",
+        "options": []
+      }
+    ]
+  },
+  {
+    "kind": "water-heater",
+    "role": "water-heater",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": [
+      {
+        "type": "setpoint"
+      },
+      {
+        "type": "modes",
+        "options": []
+      }
+    ]
+  },
+  {
+    "kind": "appliance",
+    "role": "washer",
+    "state": "idle",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "washer",
+    "state": "running",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": "pause",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "washer",
+    "state": "paused",
+    "tone": "warning",
+    "animation": "none",
+    "primary": "resume",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "washer",
+    "state": "done",
+    "tone": "success",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "washer",
+    "state": "error",
+    "tone": "danger",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "washer",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "washer",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "dryer",
+    "state": "idle",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "dryer",
+    "state": "running",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": "pause",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "dryer",
+    "state": "paused",
+    "tone": "warning",
+    "animation": "none",
+    "primary": "resume",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "dryer",
+    "state": "done",
+    "tone": "success",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "dryer",
+    "state": "error",
+    "tone": "danger",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "dryer",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "dryer",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "dishwasher",
+    "state": "idle",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "dishwasher",
+    "state": "running",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": "pause",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "dishwasher",
+    "state": "paused",
+    "tone": "warning",
+    "animation": "none",
+    "primary": "resume",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "dishwasher",
+    "state": "done",
+    "tone": "success",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "dishwasher",
+    "state": "error",
+    "tone": "danger",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "dishwasher",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "appliance",
+    "role": "dishwasher",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "pet-feeder",
+    "role": "feeder",
+    "state": "ready",
+    "tone": "info",
+    "animation": "none",
+    "primary": "feed",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "pet-feeder",
+    "role": "feeder",
+    "state": "feeding",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": "cancel",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "pet-feeder",
+    "role": "feeder",
+    "state": "low",
+    "tone": "warning",
+    "animation": "none",
+    "primary": "feed",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "pet-feeder",
+    "role": "feeder",
+    "state": "error",
+    "tone": "danger",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "pet-feeder",
+    "role": "feeder",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "pet-feeder",
+    "role": "feeder",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "pet-fountain",
+    "role": "fountain",
+    "state": "off",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "turnOn",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "pet-fountain",
+    "role": "fountain",
+    "state": "running",
+    "tone": "info",
+    "animation": "none",
+    "primary": "turnOff",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "pet-fountain",
+    "role": "fountain",
+    "state": "error",
+    "tone": "danger",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "pet-fountain",
+    "role": "fountain",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "pet-fountain",
+    "role": "fountain",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "vehicle",
+    "role": "vehicle",
+    "state": "online",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "vehicle",
+    "role": "vehicle",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "vehicle",
+    "role": "vehicle",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "energy",
+    "role": "system",
+    "state": "online",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "energy",
+    "role": "system",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "energy",
+    "role": "system",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "weather",
+    "role": "station",
+    "state": "online",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "weather",
+    "role": "station",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "weather",
+    "role": "station",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "weather",
+    "role": "forecast",
+    "state": "online",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "weather",
+    "role": "forecast",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "weather",
+    "role": "forecast",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "presence",
+    "role": "person",
+    "state": "home",
+    "tone": "success",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "presence",
+    "role": "person",
+    "state": "away",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "presence",
+    "role": "person",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "presence",
+    "role": "person",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "presence",
+    "role": "phone",
+    "state": "home",
+    "tone": "success",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "presence",
+    "role": "phone",
+    "state": "away",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "presence",
+    "role": "phone",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "presence",
+    "role": "phone",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "group",
+    "role": "group",
+    "state": "on",
+    "tone": "primary",
+    "animation": "none",
+    "primary": "turnOff",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "group",
+    "role": "group",
+    "state": "off",
+    "tone": "muted",
+    "animation": "none",
+    "primary": "turnOn",
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "group",
+    "role": "group",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "group",
+    "role": "group",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "heat-pump",
+    "role": "heat-pump",
+    "state": "idle",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "heat-pump",
+    "role": "heat-pump",
+    "state": "running",
+    "tone": "primary",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "heat-pump",
+    "role": "heat-pump",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "heat-pump",
+    "role": "heat-pump",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "gateway",
+    "role": "gateway",
+    "state": "online",
+    "tone": "success",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "gateway",
+    "role": "gateway",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "gateway",
+    "role": "gateway",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "workload",
+    "role": "workload",
+    "state": "running",
+    "tone": "success",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "workload",
+    "role": "workload",
+    "state": "paused",
+    "tone": "warning",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "workload",
+    "role": "workload",
+    "state": "stopped",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "workload",
+    "role": "workload",
+    "state": "changing",
+    "tone": "info",
+    "animation": "pulse",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "workload",
+    "role": "workload",
+    "state": "crashed",
+    "tone": "danger",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "workload",
+    "role": "workload",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "workload",
+    "role": "workload",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "update",
+    "role": "update",
+    "state": "current",
+    "tone": "success",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "update",
+    "role": "update",
+    "state": "available",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "update",
+    "role": "update",
+    "state": "installing",
+    "tone": "primary",
+    "animation": "pulse",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "update",
+    "role": "update",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "update",
+    "role": "update",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "notifier",
+    "role": "notifier",
+    "state": "ready",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "notifier",
+    "role": "notifier",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "notifier",
+    "role": "notifier",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "event-emitter",
+    "role": "event-emitter",
+    "state": "listening",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "event-emitter",
+    "role": "event-emitter",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "event-emitter",
+    "role": "event-emitter",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "image",
+    "role": "image",
+    "state": "ready",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "image",
+    "role": "image",
+    "state": "empty",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "image",
+    "role": "image",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "image",
+    "role": "image",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "control",
+    "role": "number",
+    "state": "ready",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "control",
+    "role": "number",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "control",
+    "role": "number",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "control",
+    "role": "select",
+    "state": "ready",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "control",
+    "role": "select",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "control",
+    "role": "select",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "control",
+    "role": "text",
+    "state": "ready",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "control",
+    "role": "text",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "control",
+    "role": "text",
+    "state": "offline",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "control",
+    "role": "date-time",
+    "state": "ready",
+    "tone": "info",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "control",
+    "role": "date-time",
+    "state": "unknown",
+    "tone": "muted",
+    "animation": "none",
+    "primary": null,
+    "confirm": null,
+    "secondary": []
+  },
+  {
+    "kind": "control",
+    "role": "date-time",
     "state": "offline",
     "tone": "muted",
     "animation": "none",

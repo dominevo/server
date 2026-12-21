@@ -629,5 +629,678 @@
       "talk": false,
       "at": 5
     }
+  },
+  {
+    "label": "humidifier humidifying",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "humidifier",
+      "role": "humidifier",
+      "state": "active",
+      "tone": "info",
+      "animation": "none",
+      "glyph": "humidifier.humidifier",
+      "icon": "droplets",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.actuators.humidifier.on.humidifying",
+        "params": {},
+        "text": "Umidifica"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": {
+        "id": "turnOff",
+        "label": {
+          "key": "vocab:hero.actuators.humidifier.controls.turnOff",
+          "params": {},
+          "text": "Spegni"
+        },
+        "confirm": null,
+        "needsInput": false,
+        "local": false
+      },
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "talk": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "washer running",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "appliance",
+      "role": "washer",
+      "state": "running",
+      "tone": "primary",
+      "animation": "pulse",
+      "glyph": "appliance.washer",
+      "icon": "washing-machine",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.build.stateText.running",
+        "params": {},
+        "text": "In funzione"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": {
+        "id": "pause",
+        "label": {
+          "key": "vocab:hero.core.dishwasher.cycle.pause",
+          "params": {},
+          "text": "Pausa"
+        },
+        "confirm": null,
+        "needsInput": false,
+        "local": false
+      },
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "talk": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "dryer paused",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "appliance",
+      "role": "dryer",
+      "state": "paused",
+      "tone": "warning",
+      "animation": "none",
+      "glyph": "appliance.dryer",
+      "icon": "wind",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.build.stateText.idle",
+        "params": {},
+        "text": "Inattivo"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": {
+        "id": "resume",
+        "label": {
+          "key": "vocab:hero.core.dishwasher.cycle.resume",
+          "params": {},
+          "text": "Riprendi"
+        },
+        "confirm": null,
+        "needsInput": false,
+        "local": false
+      },
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "talk": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "dishwasher finished",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "appliance",
+      "role": "dishwasher",
+      "state": "done",
+      "tone": "success",
+      "animation": "none",
+      "glyph": "appliance.dishwasher",
+      "icon": "utensils",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.build.stateText.idle",
+        "params": {},
+        "text": "Inattivo"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": null,
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "talk": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "dishwasher error",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "appliance",
+      "role": "dishwasher",
+      "state": "error",
+      "tone": "danger",
+      "animation": "none",
+      "glyph": "appliance.dishwasher",
+      "icon": "triangle-alert",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.build.stateText.alert",
+        "params": {},
+        "text": "Allarme"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": null,
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "talk": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "person home",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "presence",
+      "role": "person",
+      "state": "home",
+      "tone": "success",
+      "animation": "none",
+      "glyph": "presence.person",
+      "icon": "map-pin",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.sensors.presence.title.home",
+        "params": {},
+        "text": "A casa"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": null,
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "talk": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "phone away",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "presence",
+      "role": "phone",
+      "state": "away",
+      "tone": "muted",
+      "animation": "none",
+      "glyph": "presence.phone",
+      "icon": "power",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.sensors.presence.title.away",
+        "params": {},
+        "text": "Fuori casa"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": null,
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "talk": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "group on",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "group",
+      "role": "group",
+      "state": "on",
+      "tone": "primary",
+      "animation": "none",
+      "glyph": "group.group",
+      "icon": "power",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.groups.groupActive.reading.active",
+        "params": {},
+        "text": "Attivo"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": null,
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "talk": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "update available",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "update",
+      "role": "update",
+      "state": "available",
+      "tone": "info",
+      "animation": "none",
+      "glyph": "update.update",
+      "icon": "download",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.sensors.update.title.pending",
+        "params": {},
+        "text": "Aggiornamento disponibile"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": null,
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "talk": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "event emitter listening",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "event-emitter",
+      "role": "event-emitter",
+      "state": "listening",
+      "tone": "info",
+      "animation": "none",
+      "glyph": "event-emitter.event-emitter",
+      "icon": "radio-tower",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.groups.eventEmitter.reading",
+        "params": {},
+        "text": "In ascolto"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": null,
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "talk": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "image shown",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "image",
+      "role": "image",
+      "state": "ready",
+      "tone": "info",
+      "animation": "none",
+      "glyph": "image.image",
+      "icon": "image",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.sensors.image.title.else",
+        "params": {
+          "ago": "adesso"
+        },
+        "text": "Aggiornata adesso"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": null,
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "talk": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "air quality poor",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "sensor-measurement",
+      "role": "air-quality",
+      "state": "poor",
+      "tone": "danger",
+      "animation": "none",
+      "glyph": "sensor-measurement.air-quality",
+      "icon": "wind",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.climate.airQuality.poor",
+        "params": {},
+        "text": "Scadente"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": null,
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "talk": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "control number",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "control",
+      "role": "number",
+      "state": "ready",
+      "tone": "info",
+      "animation": "none",
+      "glyph": "control.number",
+      "icon": "sliders-horizontal",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.value",
+        "params": {
+          "value": "21"
+        },
+        "text": "21"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": null,
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "talk": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "vehicle",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "vehicle",
+      "role": "vehicle",
+      "state": "online",
+      "tone": "info",
+      "animation": "none",
+      "glyph": "vehicle.vehicle",
+      "icon": "power",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.value",
+        "params": {
+          "value": "—"
+        },
+        "text": "—"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": null,
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "talk": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "energy system",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "energy",
+      "role": "system",
+      "state": "online",
+      "tone": "info",
+      "animation": "none",
+      "glyph": "energy.system",
+      "icon": "power",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.value",
+        "params": {
+          "value": "—"
+        },
+        "text": "—"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": null,
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "talk": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "weather station",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "weather",
+      "role": "station",
+      "state": "online",
+      "tone": "info",
+      "animation": "none",
+      "glyph": "weather.station",
+      "icon": "cloud-sun",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.value",
+        "params": {
+          "value": "—"
+        },
+        "text": "—"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": null,
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "talk": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "gateway",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "gateway",
+      "role": "gateway",
+      "state": "online",
+      "tone": "success",
+      "animation": "none",
+      "glyph": "gateway.gateway",
+      "icon": "power",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.value",
+        "params": {
+          "value": "—"
+        },
+        "text": "—"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": null,
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "talk": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "notifier",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "notifier",
+      "role": "notifier",
+      "state": "ready",
+      "tone": "info",
+      "animation": "none",
+      "glyph": "notifier.notifier",
+      "icon": "power",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.value",
+        "params": {
+          "value": "—"
+        },
+        "text": "—"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": null,
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "talk": false,
+      "at": 5
+    }
+  },
+  {
+    "label": "humidity sensor, no reading",
+    "tile": {
+      "v": 1,
+      "ref": {
+        "kind": "device",
+        "deviceId": 7
+      },
+      "authority": 7,
+      "kind": "sensor-measurement",
+      "role": "humidity",
+      "state": "unknown",
+      "tone": "muted",
+      "animation": "none",
+      "glyph": "sensor-measurement.humidity",
+      "icon": "droplets",
+      "iconOverridden": false,
+      "name": "Dev",
+      "stateText": {
+        "key": "vocab:hero.value",
+        "params": {
+          "value": "—"
+        },
+        "text": "—"
+      },
+      "value": null,
+      "stateAssumed": false,
+      "primary": null,
+      "primaryGated": false,
+      "secondary": [],
+      "guarded": false,
+      "talk": false,
+      "at": 5
+    }
   }
 ]

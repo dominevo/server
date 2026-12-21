@@ -915,6 +915,8 @@
   "hero.tile.action.retry": "8036af59",
   "hero.tile.action.run": "8d57e66a",
   "hero.tile.action.silence": "76177b2c",
+  "hero.tile.action.sound": "b3ca9a34",
+  "hero.tile.action.feed": "2b61b245",
   "hero.tile.action.snapshot": "ce370fad",
   "hero.tile.action.start": "0ae8097f",
   "hero.tile.action.stop": "4b7f7705",

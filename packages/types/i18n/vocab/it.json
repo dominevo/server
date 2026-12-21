@@ -859,6 +859,8 @@
   "hero.tile.action.retry": "Riprova",
   "hero.tile.action.run": "Esegui",
   "hero.tile.action.silence": "Silenzia",
+  "hero.tile.action.sound": "Attiva",
+  "hero.tile.action.feed": "Dai da mangiare",
   "hero.tile.action.snapshot": "Istantanea",
   "hero.tile.action.start": "Avvia",
   "hero.tile.action.stop": "Ferma",

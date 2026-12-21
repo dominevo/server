@@ -39,7 +39,7 @@ export const TILE_ACTION_SOURCES: Readonly<Record<TileKind, SourceMap>> = {
   switch: POWER,
   fan: POWER,
   heater: POWER,
-  siren: { silence: [OFF] },
+  siren: { sound: [ON], silence: [OFF] },
   lock: {
     lock: [row('lock.lock')],
     retry: [row('lock.lock')],
@@ -83,6 +83,28 @@ export const TILE_ACTION_SOURCES: Readonly<Record<TileKind, SourceMap>> = {
   'sensor-binary': {},
   'sensor-measurement': {},
   camera: {},
+  humidifier: { turnOn: [row('humidifier.on')], turnOff: [row('humidifier.off')] },
+  'water-heater': POWER,
+  appliance: {
+    pause: [row('cycle.pause')],
+    resume: [row('cycle.resume')],
+    stop: [row('cycle.stop')],
+  },
+  'pet-feeder': { feed: [row('feeder.feed')], cancel: [row('feeder.cancel')] },
+  'pet-fountain': { turnOn: [row('fountain.pump.on')], turnOff: [row('fountain.pump.off')] },
+  vehicle: {},
+  energy: {},
+  weather: {},
+  presence: {},
+  group: POWER,
+  'heat-pump': {},
+  gateway: {},
+  workload: {},
+  update: {},
+  notifier: {},
+  'event-emitter': {},
+  image: {},
+  control: {},
   generic: {},
 }
 
@@ -93,7 +115,7 @@ export const TILE_VALUE_SOURCES: Readonly<Record<TileKind, ValueMap>> = {
   light: { setLevel: 'brightness.level' },
   switch: {},
   fan: { setSpeed: 'fan.speed' },
-  heater: { setSetpoint: 'water-heater.target' },
+  heater: {},
   siren: {},
   lock: {},
   cover: { setPosition: 'cover.position' },
@@ -107,6 +129,24 @@ export const TILE_VALUE_SOURCES: Readonly<Record<TileKind, ValueMap>> = {
   'sensor-binary': {},
   'sensor-measurement': {},
   camera: {},
+  humidifier: { setMode: 'humidifier.mode' },
+  'water-heater': { setSetpoint: 'water-heater.target', setMode: 'water-heater.mode' },
+  appliance: {},
+  'pet-feeder': {},
+  'pet-fountain': {},
+  vehicle: {},
+  energy: {},
+  weather: {},
+  presence: {},
+  group: {},
+  'heat-pump': {},
+  gateway: {},
+  workload: {},
+  update: {},
+  notifier: {},
+  'event-emitter': {},
+  image: {},
+  control: {},
   generic: {},
 }
 
@@ -316,7 +356,10 @@ export function resolveControlCall(
         if (typeof value !== 'number' || !Number.isFinite(value)) return bad
         return {
           ok: true,
-          call: { ...control.call, args: heroArgsWithValue(control.call.args, control.valueArg, value) },
+          call: {
+            ...control.call,
+            args: heroArgsWithValue(control.call.args, control.valueArg, value),
+          },
           confirm: null,
         }
       case 'text':
@@ -324,7 +367,10 @@ export function resolveControlCall(
         if (typeof value !== 'string') return bad
         return {
           ok: true,
-          call: { ...control.call, args: heroArgsWithValue(control.call.args, control.valueArg, value) },
+          call: {
+            ...control.call,
+            args: heroArgsWithValue(control.call.args, control.valueArg, value),
+          },
           confirm: null,
         }
     }
@@ -367,6 +413,24 @@ export const TILE_NOTIFICATION_DEFAULT: Readonly<Record<TileKind, boolean>> = {
   'sensor-binary': false,
   'sensor-measurement': false,
   camera: false,
+  humidifier: false,
+  'water-heater': false,
+  appliance: false,
+  'pet-feeder': false,
+  'pet-fountain': false,
+  vehicle: false,
+  energy: false,
+  weather: false,
+  presence: false,
+  group: false,
+  'heat-pump': false,
+  gateway: false,
+  workload: false,
+  update: false,
+  notifier: false,
+  'event-emitter': false,
+  image: false,
+  control: false,
   generic: false,
 }
 

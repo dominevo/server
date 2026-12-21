@@ -61,9 +61,10 @@ const pulse: LookOptions = { animation: 'pulse' }
 
 /** Position covers share one lifecycle; a window, gate or door has no `partial`, and a garage or gate asks before opening. */
 function coverLook(garageConfirm: boolean) {
+  const closing = garageConfirm ? { confirm: 'garage-close' as const } : {}
   return {
-    open: look('primary', 'close'),
-    partial: look('primary', 'close'),
+    open: look('primary', 'close', closing),
+    partial: look('primary', 'close', closing),
     closed: look('muted', 'open', garageConfirm ? { confirm: 'garage-open' } : {}),
     moving: look('primary', 'stop', pulse),
     unknown: MUTED,
@@ -98,6 +99,70 @@ function actionLook() {
   } as const
 }
 
+/** A washer, dryer or dishwasher: only what the appliance's own controls can do (pause, resume). */
+function cycleLook() {
+  return {
+    idle: MUTED,
+    running: look('primary', 'pause', pulse),
+    paused: look('warning', 'resume'),
+    done: look('success'),
+    error: look('danger'),
+    unknown: MUTED,
+    offline: MUTED,
+  } as const
+}
+
+function poweredLook() {
+  return {
+    off: look('muted', 'turnOn'),
+    heating: look('primary', 'turnOff'),
+    idle: look('muted', 'turnOff'),
+    unknown: MUTED,
+    offline: MUTED,
+  } as const
+}
+
+/** A device that is simply there: its connection is its state. */
+function onlineLook() {
+  return {
+    online: look('info'),
+    unknown: MUTED,
+    offline: MUTED,
+  } as const
+}
+
+function presenceLook() {
+  return {
+    home: look('success'),
+    away: look('muted'),
+    unknown: MUTED,
+    offline: MUTED,
+  } as const
+}
+
+/** A reading with no band of its own: normal, or nothing. */
+function readingLook() {
+  return {
+    normal: look('info'),
+    unknown: MUTED,
+    offline: MUTED,
+  } as const
+}
+
+function temperatureLook() {
+  return {
+    normal: look('info'),
+    high: look('warning'),
+    critical: look('danger', null, pulse),
+    unknown: MUTED,
+    offline: MUTED,
+  } as const
+}
+
+function controlLook() {
+  return { ready: look('info'), unknown: MUTED, offline: MUTED } as const
+}
+
 export const TILE_LOOK: TileLookTable = {
   light: {
     light: {
@@ -123,18 +188,10 @@ export const TILE_LOOK: TileLookTable = {
       offline: MUTED,
     },
   },
-  heater: {
-    heater: {
-      off: look('muted', 'turnOn'),
-      heating: look('primary', 'turnOff'),
-      idle: look('muted', 'turnOff'),
-      unknown: MUTED,
-      offline: MUTED,
-    },
-  },
+  heater: { heater: poweredLook() },
   siren: {
     siren: {
-      silent: MUTED,
+      silent: look('muted', 'sound', { confirm: 'siren' }),
       sounding: look('danger', 'silence', pulse),
       unknown: MUTED,
       offline: MUTED,
@@ -231,12 +288,61 @@ export const TILE_LOOK: TileLookTable = {
       unknown: MUTED,
       offline: MUTED,
     },
+    tamper: {
+      clear: MUTED,
+      tampered: look('danger', null, pulse),
+      unknown: MUTED,
+      offline: MUTED,
+    },
+    vibration: {
+      still: MUTED,
+      vibration: look('warning', null, pulse),
+      unknown: MUTED,
+      offline: MUTED,
+    },
+    connectivity: {
+      disconnected: look('warning'),
+      connected: look('success'),
+      unknown: MUTED,
+      offline: MUTED,
+    },
+    sound: {
+      quiet: MUTED,
+      sound: look('primary', null, pulse),
+      unknown: MUTED,
+      offline: MUTED,
+    },
+    binary: {
+      inactive: MUTED,
+      active: look('primary'),
+      unknown: MUTED,
+      offline: MUTED,
+    },
   },
   'sensor-measurement': {
-    temperature: {
-      normal: look('info'),
-      high: look('warning'),
-      critical: look('danger', null, pulse),
+    temperature: temperatureLook(),
+    ambient: temperatureLook(),
+    humidity: readingLook(),
+    pressure: readingLook(),
+    illuminance: readingLook(),
+    wind: readingLook(),
+    rain: readingLook(),
+    uv: readingLook(),
+    'solar-radiation': readingLook(),
+    'soil-moisture': readingLook(),
+    power: readingLook(),
+    energy: readingLook(),
+    voltage: readingLook(),
+    current: readingLook(),
+    battery: readingLook(),
+    numeric: readingLook(),
+    enum: readingLook(),
+    timestamp: readingLook(),
+    'air-quality': {
+      good: look('success'),
+      moderate: look('warning'),
+      poor: look('danger'),
+      unhealthy: look('danger', null, pulse),
       unknown: MUTED,
       offline: MUTED,
     },
@@ -249,6 +355,87 @@ export const TILE_LOOK: TileLookTable = {
       unknown: MUTED,
       offline: MUTED,
     },
+  },
+  humidifier: {
+    humidifier: {
+      off: look('muted', 'turnOn'),
+      on: look('primary', 'turnOff'),
+      active: look('info', 'turnOff'),
+      idle: look('muted', 'turnOff'),
+      unknown: MUTED,
+      offline: MUTED,
+    },
+  },
+  'water-heater': { 'water-heater': poweredLook() },
+  appliance: { washer: cycleLook(), dryer: cycleLook(), dishwasher: cycleLook() },
+  'pet-feeder': {
+    feeder: {
+      ready: look('info', 'feed'),
+      feeding: look('primary', 'cancel', pulse),
+      low: look('warning', 'feed'),
+      error: look('danger'),
+      unknown: MUTED,
+      offline: MUTED,
+    },
+  },
+  'pet-fountain': {
+    fountain: {
+      off: look('muted', 'turnOn'),
+      running: look('info', 'turnOff'),
+      error: look('danger'),
+      unknown: MUTED,
+      offline: MUTED,
+    },
+  },
+  vehicle: { vehicle: onlineLook() },
+  energy: { system: onlineLook() },
+  weather: { station: onlineLook(), forecast: onlineLook() },
+  presence: { person: presenceLook(), phone: presenceLook() },
+  group: {
+    group: {
+      on: look('primary', 'turnOff'),
+      off: look('muted', 'turnOn'),
+      unknown: MUTED,
+      offline: MUTED,
+    },
+  },
+  'heat-pump': {
+    'heat-pump': {
+      idle: MUTED,
+      running: look('primary'),
+      unknown: MUTED,
+      offline: MUTED,
+    },
+  },
+  gateway: { gateway: { online: look('success'), unknown: MUTED, offline: MUTED } },
+  workload: {
+    workload: {
+      running: look('success'),
+      paused: look('warning'),
+      stopped: MUTED,
+      changing: look('info', null, pulse),
+      crashed: look('danger'),
+      unknown: MUTED,
+      offline: MUTED,
+    },
+  },
+  update: {
+    update: {
+      current: look('success'),
+      available: look('info'),
+      installing: look('primary', null, pulse),
+      unknown: MUTED,
+      offline: MUTED,
+    },
+  },
+  notifier: { notifier: { ready: look('info'), unknown: MUTED, offline: MUTED } },
+  'event-emitter': { 'event-emitter': { listening: look('info'), unknown: MUTED, offline: MUTED } },
+  image: { image: { ready: look('info'), empty: MUTED, unknown: MUTED, offline: MUTED } },
+  control: {
+    number: controlLook(),
+    select: controlLook(),
+    text: controlLook(),
+    'date-time': controlLook(),
   },
   generic: {
     generic: {
@@ -272,7 +459,7 @@ export const TILE_SECONDARY: Readonly<Record<TileKind, readonly TileSecondarySpe
   light: [{ type: 'level' }],
   switch: [],
   fan: [{ type: 'speed' }],
-  heater: [{ type: 'setpoint' }],
+  heater: [],
   siren: [],
   lock: [],
   cover: POSITION,
@@ -286,6 +473,24 @@ export const TILE_SECONDARY: Readonly<Record<TileKind, readonly TileSecondarySpe
   'sensor-binary': [],
   'sensor-measurement': [],
   camera: [],
+  humidifier: [{ type: 'modes', options: [] }],
+  'water-heater': [{ type: 'setpoint' }, { type: 'modes', options: [] }],
+  appliance: [],
+  'pet-feeder': [],
+  'pet-fountain': [],
+  vehicle: [],
+  energy: [],
+  weather: [],
+  presence: [],
+  group: [],
+  'heat-pump': [],
+  gateway: [],
+  workload: [],
+  update: [],
+  notifier: [],
+  'event-emitter': [],
+  image: [],
+  control: [],
   generic: [],
 }
 

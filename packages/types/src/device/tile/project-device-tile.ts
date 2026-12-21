@@ -9,6 +9,7 @@
  * from the same sources `run` executes (`tile-sources.ts`).
  */
 import { heroEnglish, heroPhrase, heroValue, type Draft } from '../hero/hero-draft.js'
+import type { HeroMeasurementQuantity } from '../hero/hero-measurement.js'
 import type { HeroControl, HeroModel } from '../hero/hero-model.js'
 import { heroRemoteOpen } from '../hero/hero-row.js'
 import { phraseText, type Phrase } from '../../i18n/phrase.js'
@@ -72,6 +73,8 @@ const ACTION_LABELS: Readonly<Record<TileActionId, Phrase>> = {
   close: heroPhrase('tile.action.close', 'Close'),
   stop: heroPhrase('tile.action.stop', 'Stop'),
   silence: heroPhrase('tile.action.silence', 'Silence'),
+  sound: heroPhrase('tile.action.sound', 'Sound'),
+  feed: heroPhrase('tile.action.feed', 'Feed'),
   armAway: heroPhrase('tile.action.armAway', 'Arm away'),
   armHome: heroPhrase('tile.action.armHome', 'Arm home'),
   armNight: heroPhrase('tile.action.armNight', 'Arm night'),
@@ -238,9 +241,19 @@ function modesOf(model: Draft<HeroModel>, identity: TileIdentity): TileSecondary
   }
 }
 
+/** The reading a non-sensor kind leads with, by quantity: a weather station's headline is its outdoor temperature. */
+const LEAD_QUANTITY: Readonly<Partial<Record<TileKind, HeroMeasurementQuantity>>> = {
+  weather: 'temperature',
+}
+
 function valueOf(model: Draft<HeroModel>, identity: TileIdentity): Phrase | null {
-  if (identity.kind !== 'sensor-measurement') return null
-  const m = model.measurement
+  const quantity = LEAD_QUANTITY[identity.kind]
+  const m =
+    identity.kind === 'sensor-measurement'
+      ? model.measurement
+      : quantity === undefined
+        ? undefined
+        : model.measurements?.find((x) => x.quantity === quantity)
   if (m === undefined) return null
   return m.unit === null ? m.value : heroValue(`${heroEnglish(m.value)} ${m.unit}`)
 }

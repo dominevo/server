@@ -23,8 +23,8 @@ interface Vector {
 const VECTORS: Vector[] = vectors
 
 describe('TILE_LOOK holds the operator-approved table row for row', () => {
-  it('has the 151 approved rows', () => {
-    expect(VECTORS).toHaveLength(151)
+  it('has the approved rows', () => {
+    expect(VECTORS).toHaveLength(338)
   })
 
   it('every vector is a row of TILE_LOOK with the same tone, animation, primary and confirm', () => {

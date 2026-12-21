@@ -619,12 +619,26 @@ interface AirPart {
   readonly value: string
 }
 
+/** The band an air-quality index falls in: the headline word and the tile state read the same one. */
+function airQualityBand(aqi: number): 'good' | 'moderate' | 'poor' | 'unhealthy' {
+  if (aqi <= 50) return 'good'
+  if (aqi <= 100) return 'moderate'
+  if (aqi <= 150) return 'poor'
+  return 'unhealthy'
+}
+
 /** Index bands: the headline of an air-quality sensor is a word, not a number. */
 function airQualityWord(aqi: number): HeroPhrase {
-  if (aqi <= 50) return heroPhrase('climate.airQuality.good', 'Good')
-  if (aqi <= 100) return heroPhrase('climate.airQuality.moderate', 'Moderate')
-  if (aqi <= 150) return heroPhrase('climate.airQuality.poor', 'Poor')
-  return heroPhrase('climate.airQualityWord', 'Unhealthy')
+  switch (airQualityBand(aqi)) {
+    case 'good':
+      return heroPhrase('climate.airQuality.good', 'Good')
+    case 'moderate':
+      return heroPhrase('climate.airQuality.moderate', 'Moderate')
+    case 'poor':
+      return heroPhrase('climate.airQuality.poor', 'Poor')
+    case 'unhealthy':
+      return heroPhrase('climate.airQualityWord', 'Unhealthy')
+  }
 }
 
 /** One measurement per PRESENT field; an absent field is no measurement, never a 0 (D393). */
@@ -657,7 +671,12 @@ const airQualityContribution = contribution(
     if (parts.length === 0) return { reading: reading('sensor', 'unknown') }
     return {
       reading: reading('sensor', 'on'),
-      ...(slice.aqi === undefined ? {} : { title: airQualityWord(slice.aqi) }),
+      ...(slice.aqi === undefined
+        ? {}
+        : {
+            title: airQualityWord(slice.aqi),
+            tileState: { kind: 'sensor-measurement' as const, state: airQualityBand(slice.aqi) },
+          }),
       facts: parts.map((p) => fact('air-quality', 'wind', same(`${p.label} ${p.value}`))),
       tiles: {
         right: parts.slice(0, 2).map((p) => tile(heroValue(p.label), p.value)),

@@ -243,6 +243,10 @@
         "name": "Living room lamp",
         "state": "on",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "good"
+        },
         "look": {
           "icon": "thermometer-sun",
           "tone": "warning",
@@ -890,7 +894,7 @@
         },
         "look": {
           "icon": "droplets",
-          "tone": "primary",
+          "tone": "success",
           "background": "plain",
           "animation": "none"
         },
@@ -1219,7 +1223,7 @@
         "stateAssumed": false,
         "look": {
           "icon": "droplets",
-          "tone": "primary",
+          "tone": "success",
           "background": "plain",
           "animation": "none"
         },
@@ -1362,14 +1366,14 @@
         },
         "look": {
           "icon": "thermometer-sun",
-          "tone": "primary",
+          "tone": "warning",
           "background": "heat-rise",
-          "animation": "none"
+          "animation": "rise"
         },
         "background": {
           "kind": "state",
           "token": "heat-rise",
-          "animation": "none"
+          "animation": "rise"
         },
         "scene": {
           "id": "plug",
@@ -1843,9 +1847,9 @@
         "stateAssumed": false,
         "look": {
           "icon": "thermometer-sun",
-          "tone": "primary",
+          "tone": "warning",
           "background": "heat-rise",
-          "animation": "none"
+          "animation": "rise"
         },
         "scene": {
           "id": "plug",
@@ -1999,14 +2003,14 @@
         },
         "look": {
           "icon": "triangle-alert",
-          "tone": "primary",
+          "tone": "danger",
           "background": "alert-wash",
-          "animation": "none"
+          "animation": "pulse"
         },
         "background": {
           "kind": "state",
           "token": "alert-wash",
-          "animation": "none"
+          "animation": "pulse"
         },
         "scene": {
           "id": "heater",
@@ -2371,9 +2375,9 @@
         "stateAssumed": false,
         "look": {
           "icon": "triangle-alert",
-          "tone": "primary",
+          "tone": "danger",
           "background": "alert-wash",
-          "animation": "none"
+          "animation": "pulse"
         },
         "scene": {
           "id": "heater",
@@ -2537,6 +2541,10 @@
         "name": "x",
         "state": "on",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "good"
+        },
         "look": {
           "icon": "cloud-sun",
           "tone": "info",
@@ -3060,7 +3068,7 @@
         },
         "look": {
           "icon": "droplets",
-          "tone": "primary",
+          "tone": "success",
           "background": "plain",
           "animation": "none"
         },
@@ -3400,7 +3408,7 @@
         "stateAssumed": false,
         "look": {
           "icon": "droplets",
-          "tone": "primary",
+          "tone": "success",
           "background": "plain",
           "animation": "none"
         },
@@ -3519,14 +3527,14 @@
         },
         "look": {
           "icon": "power",
-          "tone": "danger",
+          "tone": "success",
           "background": "plain",
-          "animation": "pulse"
+          "animation": "none"
         },
         "background": {
           "kind": "state",
           "token": "plain",
-          "animation": "pulse"
+          "animation": "none"
         },
         "scene": {
           "id": "siren",
@@ -3900,9 +3908,9 @@
         "stateAssumed": false,
         "look": {
           "icon": "power",
-          "tone": "danger",
+          "tone": "success",
           "background": "plain",
-          "animation": "pulse"
+          "animation": "none"
         },
         "scene": {
           "id": "siren",
@@ -4450,6 +4458,10 @@
         "name": "x",
         "state": "alert",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "good"
+        },
         "look": {
           "icon": "triangle-alert",
           "tone": "danger",
@@ -5938,6 +5950,10 @@
         "name": "Dev",
         "state": "offline",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "good"
+        },
         "look": {
           "icon": "wifi-off",
           "tone": "muted",
@@ -6375,7 +6391,7 @@
         },
         "look": {
           "icon": "power",
-          "tone": "danger",
+          "tone": "primary",
           "background": "plain",
           "animation": "pulse"
         },
@@ -6718,7 +6734,7 @@
         "stateAssumed": false,
         "look": {
           "icon": "power",
-          "tone": "danger",
+          "tone": "primary",
           "background": "plain",
           "animation": "pulse"
         },
@@ -7788,6 +7804,10 @@
         "name": "Dev",
         "state": "idle",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "appliance",
+          "state": "idle"
+        },
         "look": {
           "icon": "droplets",
           "tone": "info",
@@ -8846,6 +8866,10 @@
         "name": "Dev",
         "state": "offline",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "unhealthy"
+        },
         "look": {
           "icon": "wifi-off",
           "tone": "muted",
@@ -9277,7 +9301,7 @@
         },
         "look": {
           "icon": "power",
-          "tone": "muted",
+          "tone": "info",
           "background": "plain",
           "animation": "none"
         },
@@ -9634,7 +9658,7 @@
         "stateAssumed": false,
         "look": {
           "icon": "power",
-          "tone": "muted",
+          "tone": "info",
           "background": "plain",
           "animation": "none"
         },
@@ -10477,7 +10501,7 @@
         },
         "look": {
           "icon": "droplets",
-          "tone": "muted",
+          "tone": "info",
           "background": "plain",
           "animation": "none"
         },
@@ -10832,7 +10856,7 @@
         "stateAssumed": false,
         "look": {
           "icon": "droplets",
-          "tone": "muted",
+          "tone": "info",
           "background": "plain",
           "animation": "none"
         },
@@ -10974,6 +10998,10 @@
         "name": "x",
         "state": "alert",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "unhealthy"
+        },
         "look": {
           "icon": "triangle-alert",
           "tone": "danger",
@@ -11408,6 +11436,10 @@
         "name": "x",
         "state": "off",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "good"
+        },
         "look": {
           "icon": "map-pin",
           "tone": "muted",
@@ -11829,6 +11861,10 @@
         "name": "x",
         "state": "idle",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "good"
+        },
         "look": {
           "icon": "thermometer",
           "tone": "info",
@@ -12221,6 +12257,10 @@
         "name": "Dev",
         "state": "on",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "good"
+        },
         "look": {
           "icon": "radio-tower",
           "tone": "success",
@@ -12714,9 +12754,13 @@
         "name": "x",
         "state": "idle",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "appliance",
+          "state": "idle"
+        },
         "look": {
           "icon": "utensils",
-          "tone": "info",
+          "tone": "muted",
           "background": "plain",
           "animation": "none"
         },
@@ -13001,7 +13045,7 @@
         "stateAssumed": false,
         "look": {
           "icon": "utensils",
-          "tone": "info",
+          "tone": "muted",
           "background": "plain",
           "animation": "none"
         },
@@ -13669,6 +13713,10 @@
         "name": "x",
         "state": "offline",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "poor"
+        },
         "look": {
           "icon": "wifi-off",
           "tone": "muted",
@@ -14101,6 +14149,10 @@
         "name": "Dev",
         "state": "on",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "good"
+        },
         "look": {
           "icon": "wind",
           "tone": "primary",
@@ -15065,7 +15117,7 @@
         },
         "look": {
           "icon": "power",
-          "tone": "muted",
+          "tone": "warning",
           "background": "plain",
           "animation": "none"
         },
@@ -15403,7 +15455,7 @@
         "stateAssumed": false,
         "look": {
           "icon": "power",
-          "tone": "muted",
+          "tone": "warning",
           "background": "plain",
           "animation": "none"
         },
@@ -15537,7 +15589,7 @@
         },
         "look": {
           "icon": "gauge",
-          "tone": "muted",
+          "tone": "info",
           "background": "plain",
           "animation": "none"
         },
@@ -15910,7 +15962,7 @@
         "stateAssumed": false,
         "look": {
           "icon": "gauge",
-          "tone": "muted",
+          "tone": "info",
           "background": "plain",
           "animation": "none"
         },
@@ -16089,6 +16141,10 @@
         "name": "Dev",
         "state": "off",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "good"
+        },
         "look": {
           "icon": "power",
           "tone": "muted",
@@ -16565,7 +16621,7 @@
         },
         "look": {
           "icon": "thermometer-sun",
-          "tone": "muted",
+          "tone": "info",
           "background": "plain",
           "animation": "none"
         },
@@ -16985,7 +17041,7 @@
         "stateAssumed": false,
         "look": {
           "icon": "thermometer-sun",
-          "tone": "muted",
+          "tone": "info",
           "background": "plain",
           "animation": "none"
         },
@@ -18221,12 +18277,12 @@
           "icon": "image",
           "tone": "primary",
           "background": "plain",
-          "animation": "none"
+          "animation": "pulse"
         },
         "background": {
           "kind": "state",
           "token": "plain",
-          "animation": "none"
+          "animation": "pulse"
         },
         "scene": {
           "id": "camera",
@@ -18560,7 +18616,7 @@
           "icon": "image",
           "tone": "primary",
           "background": "plain",
-          "animation": "none"
+          "animation": "pulse"
         },
         "scene": {
           "id": "camera",
@@ -19239,14 +19295,14 @@
         },
         "look": {
           "icon": "triangle-alert",
-          "tone": "primary",
+          "tone": "danger",
           "background": "alert-wash",
-          "animation": "none"
+          "animation": "pulse"
         },
         "background": {
           "kind": "state",
           "token": "alert-wash",
-          "animation": "none"
+          "animation": "pulse"
         },
         "scene": {
           "id": "generic",
@@ -19607,9 +19663,9 @@
         "stateAssumed": false,
         "look": {
           "icon": "triangle-alert",
-          "tone": "primary",
+          "tone": "danger",
           "background": "alert-wash",
-          "animation": "none"
+          "animation": "pulse"
         },
         "scene": {
           "id": "generic",
@@ -20895,6 +20951,10 @@
         "name": "Dev",
         "state": "alert",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "good"
+        },
         "look": {
           "icon": "triangle-alert",
           "tone": "danger",
@@ -21834,6 +21894,10 @@
         "name": "Dev",
         "state": "offline",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "good"
+        },
         "look": {
           "icon": "wifi-off",
           "tone": "muted",
@@ -22199,6 +22263,10 @@
         "name": "x",
         "state": "on",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "good"
+        },
         "look": {
           "icon": "droplet",
           "tone": "primary",
@@ -23776,6 +23844,10 @@
         "name": "Living room lamp",
         "state": "alert",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "unhealthy"
+        },
         "look": {
           "icon": "triangle-alert",
           "tone": "danger",
@@ -24188,6 +24260,10 @@
         "name": "Dev",
         "state": "on",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "good"
+        },
         "look": {
           "icon": "pointer",
           "tone": "primary",
@@ -24591,6 +24667,10 @@
         "name": "Living room lamp",
         "state": "alert",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "good"
+        },
         "look": {
           "icon": "bell-ring",
           "tone": "danger",
@@ -25434,6 +25514,10 @@
         "name": "Living room lamp",
         "state": "on",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "unhealthy"
+        },
         "look": {
           "icon": "power",
           "tone": "success",
@@ -26599,14 +26683,14 @@
         },
         "look": {
           "icon": "shield-check",
-          "tone": "muted",
+          "tone": "primary",
           "background": "plain",
-          "animation": "none"
+          "animation": "pulse"
         },
         "background": {
           "kind": "state",
           "token": "plain",
-          "animation": "none"
+          "animation": "pulse"
         },
         "scene": {
           "id": "plug",
@@ -26906,9 +26990,9 @@
         "stateAssumed": false,
         "look": {
           "icon": "shield-check",
-          "tone": "muted",
+          "tone": "primary",
           "background": "plain",
-          "animation": "none"
+          "animation": "pulse"
         },
         "scene": {
           "id": "plug",
@@ -28001,6 +28085,10 @@
         "name": "x",
         "state": "on",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "good"
+        },
         "look": {
           "icon": "fan",
           "tone": "success",
@@ -28449,6 +28537,10 @@
         "name": "Living room lamp",
         "state": "idle",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "appliance",
+          "state": "paused"
+        },
         "look": {
           "icon": "download",
           "tone": "success",
@@ -28882,6 +28974,10 @@
         "name": "Living room lamp",
         "state": "on",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "unhealthy"
+        },
         "look": {
           "icon": "power",
           "tone": "success",
@@ -29374,6 +29470,10 @@
         "name": "x",
         "state": "running",
         "stateAssumed": false,
+        "tileState": {
+          "kind": "sensor-measurement",
+          "state": "good"
+        },
         "look": {
           "icon": "washing-machine",
           "tone": "primary",
@@ -29811,7 +29911,7 @@
         },
         "look": {
           "icon": "power",
-          "tone": "primary",
+          "tone": "success",
           "background": "plain",
           "animation": "none"
         },
@@ -29878,7 +29978,7 @@
         "stateAssumed": false,
         "look": {
           "icon": "power",
-          "tone": "primary",
+          "tone": "success",
           "background": "plain",
           "animation": "none"
         },
@@ -32726,14 +32826,14 @@
           "icon": "power",
           "tone": "primary",
           "background": "plain",
-          "animation": "none"
+          "animation": "pulse"
         },
         "background": {
           "kind": "artwork",
           "url": "idle",
           "fallback": {
             "token": "plain",
-            "animation": "none"
+            "animation": "pulse"
           }
         },
         "scene": {
@@ -33195,7 +33295,7 @@
           "icon": "power",
           "tone": "primary",
           "background": "plain",
-          "animation": "none"
+          "animation": "pulse"
         },
         "scene": {
           "id": "generic",
@@ -34082,7 +34182,7 @@
         },
         "look": {
           "icon": "thermometer-sun",
-          "tone": "muted",
+          "tone": "info",
           "background": "plain",
           "animation": "none"
         },
@@ -34485,7 +34585,7 @@
         "stateAssumed": false,
         "look": {
           "icon": "thermometer-sun",
-          "tone": "muted",
+          "tone": "info",
           "background": "plain",
           "animation": "none"
         },
@@ -34681,14 +34781,14 @@
         },
         "look": {
           "icon": "triangle-alert",
-          "tone": "primary",
+          "tone": "danger",
           "background": "alert-wash",
-          "animation": "none"
+          "animation": "pulse"
         },
         "background": {
           "kind": "state",
           "token": "alert-wash",
-          "animation": "none"
+          "animation": "pulse"
         },
         "scene": {
           "id": "heater",
@@ -35131,9 +35231,9 @@
         "stateAssumed": false,
         "look": {
           "icon": "triangle-alert",
-          "tone": "primary",
+          "tone": "danger",
           "background": "alert-wash",
-          "animation": "none"
+          "animation": "pulse"
         },
         "scene": {
           "id": "heater",

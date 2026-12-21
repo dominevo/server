@@ -13,6 +13,10 @@
  * shipped `vocab/{en,it}.json`, nothing pre-seeded), and the result must equal
  * the record: same texts, same Italian, same keys, same shape. A catalog entry
  * that is missing, renamed or stale reads as English and fails here.
+ *
+ * The record was refreshed once for planning#1417: every device type has its own tile
+ * kind, so the look of a hero that names a tile state follows that kind's table (the
+ * cases pair random types with random caps, which is why many tones moved).
  */
 import * as fs from 'node:fs'
 import { describe, expect, it } from 'vitest'

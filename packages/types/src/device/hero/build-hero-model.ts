@@ -292,6 +292,8 @@ function adoptTileLook(
 ): StateLook {
   if (reading === undefined) return look
   const identity = tileIdentityOf(type, role)
+  // A reading about another kind (an air-quality cap on a heat pump) is not this device's tile state.
+  if (reading.kind !== identity.kind) return look
   const tile = tileLookOf(identity.kind, identity.role, tileStateOf(identity, heroState, reading))
   return tile === null ? look : { ...look, tone: tile.tone, animation: tile.animation }
 }

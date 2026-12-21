@@ -624,6 +624,17 @@ const OPERATION_WORDS: Readonly<Record<string, HeroPhrase>> = {
   Aborting: heroPhrase('core.operationWords.aborting', 'Stopping'),
 }
 
+/** The appliance tile's word for the cap's coarse state: `finished` is `done`. */
+const APPLIANCE_TILE_STATE: Readonly<
+  Record<Exclude<DishwasherStatus['state'], 'unavailable'>, string>
+> = {
+  idle: 'idle',
+  running: 'running',
+  paused: 'paused',
+  finished: 'done',
+  error: 'error',
+}
+
 const dishwasherContribution = contribution('dishwasher', DishwasherStatusSchema, (slice, ctx) => {
   const state: HeroState =
     slice === undefined || slice.state === 'unavailable'
@@ -705,6 +716,9 @@ const dishwasherContribution = contribution('dishwasher', DishwasherStatusSchema
   ]
   return {
     reading: reading('dishwasher', state),
+    ...(slice === undefined || slice.state === 'unavailable'
+      ? {}
+      : { tileState: { kind: 'appliance' as const, state: APPLIANCE_TILE_STATE[slice.state] } }),
     rows,
     ...(remaining === null
       ? {}
