@@ -8,6 +8,8 @@ import {
   instantiateAutomationTemplate,
   LINKED_TRIGGER_TEMPLATE_ID,
   type LinkedTriggerSource,
+  linkedTriggerActionParamsOf,
+  linkedTriggerActionValues,
   linkedTriggerParamsOf,
   linkedTriggerValues,
   readRecipeLiteral,
@@ -61,6 +63,31 @@ function trigger(id: string, target: number, sources: readonly LinkedTriggerSour
   )
   if (!made.ok) throw new Error('setup: the trigger does not expand')
   const name = `trigger ${id}`
+  return block(id, name, generateAutomationBlock({ name, recipe: made.recipe }))
+}
+
+/** A remote's button press (`button.press` on a target), the generic form with a vocabulary action. */
+function remotePress(id: string, target: number, remote: number): CoreBlock {
+  const payload = builtinAutomationTemplate(LINKED_TRIGGER_TEMPLATE_ID)?.payload
+  if (payload === undefined) throw new Error('setup: no linked-trigger built-in')
+  const made = instantiateAutomationTemplate(
+    LINKED_TRIGGER_TEMPLATE_ID,
+    payload,
+    linkedTriggerActionValues({
+      targetDeviceId: target,
+      action: { actionId: 'button.press' },
+      sources: [
+        {
+          kind: 'device-fired',
+          deviceId: remote,
+          sourceIds: ['VOLUME_UP'],
+          eventIds: ['PRESS_SHORT'],
+        },
+      ],
+    }),
+  )
+  if (!made.ok) throw new Error('setup: the trigger does not expand')
+  const name = `remote ${id}`
   return block(id, name, generateAutomationBlock({ name, recipe: made.recipe }))
 }
 
@@ -413,6 +440,61 @@ describe('core-blocks device-removal-hook', () => {
         expect.objectContaining({ refId: 't-hand', outcome: 'cannot-repoint' }),
       ])
       expect(w.log.lines.some((l) => l.extras?.tags?.deviceId === 32)).toBe(true)
+    })
+
+    it('reads a remote-button trigger that commands another device: it does not name the re-pointed one, so it is left alone', async () => {
+      const w = world([remotePress('ir-up', 77, 78)])
+
+      const result = await repoint(w, true)
+
+      expect(result?.read).toBe('ok')
+      expect(result?.references).toEqual([])
+    })
+
+    it('re-points a remote-button trigger that does name the device, keeping its action', async () => {
+      const w = world([remotePress('ir-named', 32, 78)])
+
+      const result = await repoint(w, false)
+
+      expect(result?.references).toEqual([
+        expect.objectContaining({ refId: 'ir-named', outcome: 'repointed' }),
+      ])
+      const saved = w.blocks.find((b) => b.id === 'ir-named')
+      const read = saved === undefined ? null : readRecipeLiteral(saved.code)
+      const link = read?.status === 'recipe' ? read.recipe.template : undefined
+      const params = link === undefined ? null : linkedTriggerActionParamsOf(link.values)
+      expect(params?.targetDeviceId).toBe(40)
+      expect(params?.action.actionId).toBe('button.press')
+    })
+
+    it('a trigger whose values truly cannot be read stays a refusal', async () => {
+      const payload = builtinAutomationTemplate(LINKED_TRIGGER_TEMPLATE_ID)?.payload
+      if (payload === undefined) throw new Error('setup: no linked-trigger built-in')
+      const values = linkedTriggerActionValues({
+        targetDeviceId: 77,
+        action: { actionId: 'button.press' },
+        sources: [{ kind: 'device-fired', deviceId: 78 }],
+      })
+      const made = instantiateAutomationTemplate(LINKED_TRIGGER_TEMPLATE_ID, payload, values)
+      if (!made.ok || made.recipe.template === undefined) {
+        throw new Error('setup: the trigger does not expand')
+      }
+      // A later release wrote an action this one does not know: the stored values stay as they are.
+      const recipe = {
+        ...made.recipe,
+        template: {
+          ...made.recipe.template,
+          values: { ...made.recipe.template.values, action: { actionId: 'nothing.known' } },
+        },
+      }
+      const name = 'broken'
+      const w = world([block('ir-broken', name, generateAutomationBlock({ name, recipe }))])
+
+      const result = await repoint(w, true)
+
+      expect(result?.references).toEqual([
+        expect.objectContaining({ refId: 'ir-broken', outcome: 'cannot-repoint' }),
+      ])
     })
 
     it('a second run finds nothing left to move', async () => {

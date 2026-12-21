@@ -1019,8 +1019,8 @@ export abstract class BaseDevice<
   /**
    * Declare that this container can become the device it wraps (planning#1204):
    * the type to build and the accessory `childKey` the parent absorbs. Sent with
-   * every register. Declaring changes nothing: the operator applies the fold
-   * (`deviceManager.applyContainerFold`), and only after that does the provider
+   * every register. Device-manager applies the fold by itself when a dry run of
+   * its re-point is clean, and only after that does the provider
    * build `type` with that type's caps (see {@link foldApplied}) — the type
    * written at register is the instance's, so a provider that kept building a
    * container would undo the fold on its next register.
@@ -1032,7 +1032,7 @@ export abstract class BaseDevice<
   }
 
   /**
-   * True once the operator applied the fold this device declared: the device
+   * True once the fold was applied the fold this device declared: the device
    * manager stamped `appliedAt` on the meta this instance was built from. A
    * subclass reads it to decide which type and caps to build.
    */

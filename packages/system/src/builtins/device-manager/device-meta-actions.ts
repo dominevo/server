@@ -603,6 +603,20 @@ export async function registerDevice(
       if (prior?.type !== declared.type || prior.primaryChildKey !== declared.primaryChildKey) {
         await pctx.metaStore.rows.patch(id, { fold: declared })
       }
+      // A node that is declared foldable the first time it registers has no child yet and
+      // nothing refers to one: the fold is applied right here, before the provider spawns
+      // the child, so the child is never built (the spawn reads `foldedChildKeys`). The
+      // autopilot then reloads the parent so it builds the declared type.
+      if (
+        isFirst &&
+        declared.appliedAt === undefined &&
+        (await pctx.metaStore.directChildIds(id)).length === 0
+      ) {
+        await pctx.metaStore.rows.patch(id, {
+          fold: { ...declared, appliedAt: Date.now() },
+          foldedChildKeys: [declared.primaryChildKey],
+        })
+      }
     }
     // The template alias (D1021) is stamped ONCE, from the name known at the
     // first registration, and never follows a rename. A row that already carries
@@ -835,6 +849,10 @@ export async function registerDevice(
       data: { deviceId: id, fingerprint: exportFingerprint, generation: Date.now() },
     })
   }
+
+  // A declared container fold applies by itself (planning#1204): this device may be the
+  // parent that just declared it, or the child a declaration was waiting for.
+  pctx.foldAutopilot?.onRegistered([id, parentDeviceId])
 }
 
 /**
@@ -1602,6 +1620,8 @@ export async function setLinkDeviceId(
     category: EventCategory.DeviceMetaChanged,
     data: { deviceId, field: 'linkDeviceId', value: linkDeviceId },
   })
+  // A child linked to its parent is what a declared fold looks for (planning#1204).
+  pctx.foldAutopilot?.onRegistered([linkDeviceId])
 }
 
 /**

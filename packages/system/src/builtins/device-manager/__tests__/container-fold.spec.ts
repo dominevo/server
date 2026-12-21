@@ -1,11 +1,13 @@
 /**
- * `deviceManager.applyContainerFold` (planning#1204): a container the provider
- * declared foldable becomes the device it wraps. The references of the child
- * move onto the parent BEFORE the child is removed, the fold is recorded where a
- * provider restart cannot undo it, and a crash anywhere resumes on the next run.
+ * The automatic container fold (planning#1204): a container the provider
+ * declared foldable becomes the device it wraps, by itself, when a dry run of the
+ * re-point is clean. The references of the child move onto the parent BEFORE the
+ * child is removed, the fold is recorded where a provider restart cannot undo it,
+ * and a crash anywhere resumes on the next register. A run that is not clean
+ * changes nothing and warns once per set of blockers.
  */
-import { type ContainerFoldReport, DeviceType, type DeviceRepointResult } from '@dominevo/types'
-import { describe, expect, it, vi } from 'vitest'
+import { DeviceType, type DeviceRepointResult } from '@dominevo/types'
+import { describe, expect, it, type Mock, vi } from 'vitest'
 import {
   asDevice,
   FakeDevice,
@@ -53,21 +55,29 @@ interface Pair {
   readonly childDevice: FakeDevice
 }
 
-async function registerParent(h: Harness, type: string = 'container'): Promise<number> {
-  const dev = new FakeDevice('node-1')
-  dev.type = type
-  h.registry.register(ADDON, asDevice(dev))
-  await h.provider.allocateDeviceId({ addonId: ADDON, stableId: 'node-1' })
-  await h.provider.registerDevice({
+const FOLD = { type: DeviceType.Lock, primaryChildKey: 'ep1' } as const
+
+function registerNode(h: Harness, id: number, withFold: boolean, type = 'container') {
+  return h.provider.registerDevice({
     addonId: ADDON,
     stableId: 'node-1',
-    id: dev.id,
+    id,
     type,
     name: 'Door node',
     parentDeviceId: null,
     config: {},
-    fold: { type: DeviceType.Lock, primaryChildKey: 'ep1' },
+    ...(withFold ? { fold: FOLD } : {}),
   })
+}
+
+/** A parent that exists already (a node adopted before its provider declared a fold), then declares one. */
+async function registerParent(h: Harness): Promise<number> {
+  const dev = new FakeDevice('node-1')
+  dev.type = 'container'
+  h.registry.register(ADDON, asDevice(dev))
+  await h.provider.allocateDeviceId({ addonId: ADDON, stableId: 'node-1' })
+  await registerNode(h, dev.id, false)
+  await registerNode(h, dev.id, true)
   return dev.id
 }
 
@@ -94,38 +104,27 @@ async function pair(h: Harness): Promise<Pair> {
   return { parent, child: childDevice.id, childDevice }
 }
 
-async function fixture(owner?: FakeHook): Promise<{ h: Harness } & Pair> {
+async function fixture(owner?: FakeHook): Promise<{ h: Harness; hook: FakeHook } & Pair> {
   const hook = owner ?? fakeHook('core-blocks')
   if (owner === undefined) hook.repoint = MOVED
   const h = await setup({ hooks: [hook], reloadableProviders: [ADDON] })
-  return { h, ...(await pair(h)) }
+  return { h, hook, ...(await pair(h)) }
 }
 
 const metaOf = (h: Harness, deviceId: number) => h.provider.loadMeta({ deviceId })
 
-describe('applyContainerFold', () => {
-  it('a dry run reports the re-point and changes nothing', async () => {
-    const { h, parent, child } = await fixture()
+const warnsOf = (h: Harness, parent: number): unknown[][] =>
+  (h.logger.warn as Mock).mock.calls.filter(
+    (call) =>
+      call[0] === 'container fold not applied: it is blocked, nothing changed' &&
+      (call[1] as { tags?: { deviceId?: number } } | undefined)?.tags?.deviceId === parent,
+  )
 
-    const report = await h.provider.applyContainerFold({
-      deviceId: parent,
-      dryRun: true,
-    })
+/** A parent's next register: the trigger a retry rides on. */
+const registerAgain = (h: Harness, parent: number) => registerNode(h, parent, true)
 
-    expect(report).toMatchObject({
-      status: 'dry-run',
-      childDeviceId: child,
-      refusals: [],
-    })
-    expect(report.repoint?.references.map((r) => r.refId)).toEqual(['block-1'])
-    expect(await metaOf(h, child)).not.toBeNull()
-    expect((await metaOf(h, parent))?.fold?.appliedAt).toBeUndefined()
-    expect((await metaOf(h, parent))?.foldedChildKeys).toBeUndefined()
-    expect(h.reloadCalls).toEqual([])
-    expect(await h.provider.listDeletedSince({ sinceMs: 0 })).toEqual([])
-  })
-
-  it('applies: re-points BEFORE the child is removed, records the fold, tombstones the child, reloads the parent', async () => {
+describe('container fold, automatic', () => {
+  it('a clean dry run is applied by itself: re-pointed BEFORE the child is removed, recorded, child tombstoned, parent reloaded', async () => {
     const owner = fakeHook('core-blocks')
     owner.repoint = MOVED
     const repointsWhenRemoved: number[] = []
@@ -136,64 +135,82 @@ describe('applyContainerFold', () => {
     })
     const { h, parent, child } = await fixture(owner)
 
-    const report = await h.provider.applyContainerFold({
-      deviceId: parent,
-      dryRun: false,
-    })
+    await vi.waitFor(async () => expect(await metaOf(h, child)).toBeNull())
 
     expect(repointsWhenRemoved).toEqual([1])
     expect(owner.repointCalls.map((c) => c.dryRun)).toEqual([true, false])
     const meta = await metaOf(h, parent)
     expect(meta?.fold?.appliedAt).toEqual(expect.any(Number))
     expect(meta?.foldedChildKeys).toEqual(['ep1'])
-    expect(await metaOf(h, child)).toBeNull()
     expect((await h.provider.listDeletedSince({ sinceMs: 0 })).map((t) => t.deviceId)).toEqual([
       child,
     ])
-    expect(h.reloadCalls).toEqual([{ addonId: ADDON, stableId: 'node-1' }])
-    // The fake provider still builds a container: an older build reports it, never claims the type.
-    expect(report).toMatchObject({
-      status: 'reload-pending',
-      typeMatches: false,
-      childDeviceId: child,
-    })
+    await vi.waitFor(() => expect(h.reloadCalls).toEqual([{ addonId: ADDON, stableId: 'node-1' }]))
+    expect(warnsOf(h, parent)).toEqual([])
   })
 
-  it('reports applied once the provider builds the declared type, and a second run is a no-op', async () => {
-    const { h, parent, child } = await fixture()
-    await h.provider.applyContainerFold({ deviceId: parent, dryRun: false })
-    // What the reloaded provider does: it registers as the declared type.
-    await h.provider.registerDevice({
-      addonId: ADDON,
-      stableId: 'node-1',
-      id: parent,
-      type: 'lock',
-      name: 'Door node',
-      parentDeviceId: null,
-      config: {},
-      fold: { type: DeviceType.Lock, primaryChildKey: 'ep1' },
-    })
-    const reloads = h.reloadCalls.length
+  it('a blocked fold applies nothing, warns once naming the blocker, and keeps the child', async () => {
+    const owner = fakeHook('core-blocks')
+    owner.repoint = HAND_EDITED
+    const { h, parent, child } = await fixture(owner)
 
-    const again: ContainerFoldReport = await h.provider.applyContainerFold({
-      deviceId: parent,
-      dryRun: false,
-    })
+    await vi.waitFor(() => expect(warnsOf(h, parent)).toHaveLength(1))
 
-    expect(again).toMatchObject({
-      status: 'already-applied',
-      typeMatches: true,
-      childDeviceId: null,
+    const [, extras] = warnsOf(h, parent)[0] ?? []
+    expect(extras).toMatchObject({
+      tags: { deviceId: parent },
+      meta: { childDeviceId: child, blockedBy: [expect.stringContaining('block-9')] },
     })
-    expect(h.reloadCalls).toHaveLength(reloads)
-    expect(await metaOf(h, child)).toBeNull()
+    expect(await metaOf(h, child)).not.toBeNull()
+    expect((await metaOf(h, parent))?.fold?.appliedAt).toBeUndefined()
+    expect((await metaOf(h, parent))?.foldedChildKeys).toBeUndefined()
+    expect(owner.repointCalls.every((c) => c.dryRun)).toBe(true)
+    expect(h.reloadCalls).toEqual([])
   })
 
-  it('a register keeps appliedAt and the absorbed child: an applied fold is frozen', async () => {
-    const { h, parent } = await fixture()
-    await h.provider.applyContainerFold({ deviceId: parent, dryRun: false })
+  it('the same blockers on the next pass do not warn again; a changed set does', async () => {
+    const owner = fakeHook('core-blocks')
+    owner.repoint = HAND_EDITED
+    const { h, parent } = await fixture(owner)
+    await vi.waitFor(() => expect(warnsOf(h, parent)).toHaveLength(1))
+
+    const before = owner.repointCalls.length
+    await registerAgain(h, parent)
+    await vi.waitFor(() => expect(owner.repointCalls.length).toBeGreaterThan(before))
+    // The pass ran (it asked the owner again) and stayed quiet.
+    expect(warnsOf(h, parent)).toHaveLength(1)
+
+    owner.repoint = {
+      ...HAND_EDITED,
+      references: [{ ...HAND_EDITED.references[0]!, refId: 'block-10', label: 'Another one' }],
+    }
+    await registerAgain(h, parent)
+    await vi.waitFor(() => expect(warnsOf(h, parent)).toHaveLength(2))
+  })
+
+  it('a blocked fold is retried by the next register and applies once the block is gone', async () => {
+    const owner = fakeHook('core-blocks')
+    owner.repoint = HAND_EDITED
+    const { h, parent, child } = await fixture(owner)
+    await vi.waitFor(() => expect(warnsOf(h, parent)).toHaveLength(1))
+
+    owner.repoint = MOVED
+    await registerAgain(h, parent)
+
+    await vi.waitFor(async () => expect(await metaOf(h, child)).toBeNull())
+    expect((await metaOf(h, parent))?.foldedChildKeys).toEqual(['ep1'])
+    // Applied: the warning set is forgotten, a later block would warn again.
+    expect(warnsOf(h, parent)).toHaveLength(1)
+  })
+
+  it('an applied fold is never run again by a register, and stays frozen', async () => {
+    const { h, hook: owner, parent, child } = await fixture()
+    await vi.waitFor(async () => expect(await metaOf(h, child)).toBeNull())
+    await vi.waitFor(() => expect(h.reloadCalls).toHaveLength(1))
     const applied = (await metaOf(h, parent))?.fold
+    const repoints = owner.repointCalls.length
 
+    // The reloaded provider registers as the declared type, and another endpoint now qualifies.
     await h.provider.registerDevice({
       addonId: ADDON,
       stableId: 'node-1',
@@ -204,119 +221,134 @@ describe('applyContainerFold', () => {
       config: {},
       fold: { type: DeviceType.Lock, primaryChildKey: 'ep2' },
     })
+    await registerNode(h, parent, true, 'lock')
+    await new Promise((resolve) => setTimeout(resolve, 20))
 
     expect(applied?.appliedAt).toEqual(expect.any(Number))
     expect((await metaOf(h, parent))?.fold).toEqual(applied)
+    expect(owner.repointCalls.length).toBe(repoints)
+    expect(h.reloadCalls).toHaveLength(1)
   })
 
-  it.each([
-    true,
-    false,
-  ])('refuses, dry run %s, when the child has children of its own', async (dryRun) => {
+  it('an older provider that keeps building the container is reloaded once, not in a loop', async () => {
     const { h, parent, child } = await fixture()
-    const grand = new FakeDevice('node-1-ep1-sub')
-    grand.parentDeviceId = child
-    h.registry.register(ADDON, asDevice(grand))
-    await h.provider.allocateDeviceId({
+    await vi.waitFor(async () => expect(await metaOf(h, child)).toBeNull())
+    await vi.waitFor(() => expect(h.reloadCalls).toHaveLength(1))
+
+    // The reload registers it again, still a container.
+    await registerNode(h, parent, true)
+    await registerNode(h, parent, true)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(h.reloadCalls).toHaveLength(1)
+  })
+
+  it('a child with children of its own blocks the fold', async () => {
+    const owner = fakeHook('core-blocks')
+    owner.repoint = MOVED
+    const h = await setup({ hooks: [owner], reloadableProviders: [ADDON] })
+    const parent = await registerParent(h)
+    const childDevice = new FakeDevice('node-1-ep1')
+    childDevice.parentDeviceId = parent
+    childDevice.type = 'lock'
+    h.registry.register(ADDON, asDevice(childDevice))
+    await h.provider.allocateDeviceId({ addonId: ADDON, stableId: 'node-1-ep1' })
+    await h.provider.registerDevice({
       addonId: ADDON,
-      stableId: 'node-1-ep1-sub',
+      stableId: 'node-1-ep1',
+      id: childDevice.id,
+      type: 'lock',
+      name: 'Lock',
+      parentDeviceId: parent,
+      config: {},
     })
+    const grand = new FakeDevice('node-1-ep1-sub')
+    grand.parentDeviceId = childDevice.id
+    h.registry.register(ADDON, asDevice(grand))
+    await h.provider.allocateDeviceId({ addonId: ADDON, stableId: 'node-1-ep1-sub' })
     await h.provider.registerDevice({
       addonId: ADDON,
       stableId: 'node-1-ep1-sub',
       id: grand.id,
       type: 'sensor',
       name: 'Sub',
-      parentDeviceId: child,
+      parentDeviceId: childDevice.id,
       config: {},
     })
+    await h.provider.setLinkDeviceId({ deviceId: childDevice.id, linkDeviceId: parent })
 
-    const report = await h.provider.applyContainerFold({
-      deviceId: parent,
-      dryRun,
-    })
+    await vi.waitFor(() => expect(warnsOf(h, parent)).toHaveLength(1))
 
-    expect(report.status).toBe(dryRun ? 'dry-run' : 'refused')
-    expect(report.refusals.join(' ')).toContain('child-has-children')
-    expect(await metaOf(h, child)).not.toBeNull()
+    expect(JSON.stringify(warnsOf(h, parent)[0]?.[1])).toContain('child-has-children')
+    expect(await metaOf(h, childDevice.id)).not.toBeNull()
     expect(await metaOf(h, grand.id)).not.toBeNull()
     expect((await metaOf(h, parent))?.foldedChildKeys).toBeUndefined()
   })
 
-  it('refuses and keeps the child when a required owner cannot re-point', async () => {
+  it('a required owner that cannot re-point blocks the fold', async () => {
     const owner = fakeHook('core-blocks') // no repoint method: not-implemented
     const { h, parent, child } = await fixture(owner)
 
-    const report = await h.provider.applyContainerFold({
-      deviceId: parent,
-      dryRun: false,
-    })
+    await vi.waitFor(() => expect(warnsOf(h, parent)).toHaveLength(1))
 
-    expect(report.status).toBe('refused')
-    expect(report.refusals.join(' ')).toContain('core-blocks')
+    expect(JSON.stringify(warnsOf(h, parent)[0]?.[1])).toContain('core-blocks')
     expect(await metaOf(h, child)).not.toBeNull()
     expect((await metaOf(h, parent))?.fold?.appliedAt).toBeUndefined()
     expect(owner.repointCalls.every((c) => c.dryRun)).toBe(true)
   })
 
-  it('refuses and keeps the child when the matter-broker cannot re-point its settings', async () => {
-    const owner = fakeHook('matter-broker') // no repoint method: not-implemented
+  it('the matter-broker that cannot re-point its settings blocks the fold', async () => {
+    const owner = fakeHook('matter-broker')
     const { h, parent, child } = await fixture(owner)
 
-    const report = await h.provider.applyContainerFold({ deviceId: parent, dryRun: false })
+    await vi.waitFor(() => expect(warnsOf(h, parent)).toHaveLength(1))
 
-    expect(report.status).toBe('refused')
-    expect(report.refusals.join(' ')).toContain('matter-broker')
+    expect(JSON.stringify(warnsOf(h, parent)[0]?.[1])).toContain('matter-broker')
     expect(await metaOf(h, child)).not.toBeNull()
   })
 
-  it('refuses a reference that cannot be re-pointed until the operator accepts it', async () => {
+  it('resumes after a crash between the re-point and the removal, on the next register', async () => {
     const owner = fakeHook('core-blocks')
-    owner.repoint = HAND_EDITED
-    const { h, parent, child } = await fixture(owner)
-
-    const refused = await h.provider.applyContainerFold({
-      deviceId: parent,
-      dryRun: false,
+    owner.repoint = MOVED
+    const h = await setup({ hooks: [owner], reloadableProviders: [ADDON] })
+    const parent = await registerParent(h)
+    const childDevice = new FakeDevice('node-1-ep1')
+    childDevice.parentDeviceId = parent
+    childDevice.type = 'lock'
+    childDevice.removeDevice.mockRejectedValue(new Error('runner gone'))
+    h.registry.register(ADDON, asDevice(childDevice))
+    await h.provider.allocateDeviceId({ addonId: ADDON, stableId: 'node-1-ep1' })
+    await h.provider.registerDevice({
+      addonId: ADDON,
+      stableId: 'node-1-ep1',
+      id: childDevice.id,
+      type: 'lock',
+      name: 'Lock',
+      parentDeviceId: parent,
+      config: {},
     })
-    expect(refused.status).toBe('refused')
-    expect(refused.refusals.join(' ')).toContain('block-9')
-    expect(await metaOf(h, child)).not.toBeNull()
+    await h.provider.setLinkDeviceId({ deviceId: childDevice.id, linkDeviceId: parent })
 
-    const accepted = await h.provider.applyContainerFold({
-      deviceId: parent,
-      dryRun: false,
-      acceptRefIds: ['block-9'],
-    })
-    expect(accepted.status).not.toBe('refused')
-    expect(await metaOf(h, child)).toBeNull()
-  })
-
-  it('resumes after a crash between the re-point and the removal', async () => {
-    const { h, parent, child, childDevice } = await fixture()
-    childDevice.removeDevice.mockRejectedValueOnce(new Error('runner gone'))
-
-    await expect(
-      h.provider.applyContainerFold({ deviceId: parent, dryRun: false }),
-    ).rejects.toThrow()
     // Re-pointed and recorded, the child still there: the state a crash leaves.
-    const crashed = await metaOf(h, parent)
-    expect(crashed?.foldedChildKeys).toEqual(['ep1'])
-    const appliedAt = crashed?.fold?.appliedAt
-    expect(await metaOf(h, child)).not.toBeNull()
+    await vi.waitFor(() =>
+      expect(h.logger.error).toHaveBeenCalledWith(
+        'container fold: the pass failed, the next register retries it',
+        expect.objectContaining({ tags: { deviceId: parent } }),
+      ),
+    )
+    expect((await metaOf(h, parent))?.foldedChildKeys).toEqual(['ep1'])
+    const appliedAt = (await metaOf(h, parent))?.fold?.appliedAt
+    expect(await metaOf(h, childDevice.id)).not.toBeNull()
 
-    const resumed = await h.provider.applyContainerFold({
-      deviceId: parent,
-      dryRun: false,
-    })
+    childDevice.removeDevice.mockResolvedValue(undefined)
+    await registerAgain(h, parent)
 
-    expect(resumed.childDeviceId).toBe(child)
-    expect(await metaOf(h, child)).toBeNull()
+    await vi.waitFor(async () => expect(await metaOf(h, childDevice.id)).toBeNull())
     expect((await metaOf(h, parent))?.fold?.appliedAt).toBe(appliedAt)
     expect((await metaOf(h, parent))?.foldedChildKeys).toEqual(['ep1'])
   })
 
-  it('refuses a device whose provider declared no fold', async () => {
+  it('a device whose provider declared no fold is left alone', async () => {
     const { h } = await fixture()
     const plain = new FakeDevice('plain')
     h.registry.register(ADDON, asDevice(plain))
@@ -330,13 +362,25 @@ describe('applyContainerFold', () => {
       parentDeviceId: null,
       config: {},
     })
+    await new Promise((resolve) => setTimeout(resolve, 20))
 
-    const report = await h.provider.applyContainerFold({
-      deviceId: plain.id,
-      dryRun: false,
-    })
+    expect((await metaOf(h, plain.id))?.fold).toBeUndefined()
+    expect(warnsOf(h, plain.id)).toEqual([])
+  })
 
-    expect(report.status).toBe('refused')
-    expect(report.declaredType).toBeNull()
+  it('a node declared foldable at its FIRST register is folded before any child exists', async () => {
+    const h = await setup({ hooks: [fakeHook('core-blocks')], reloadableProviders: [ADDON] })
+    const dev = new FakeDevice('node-1')
+    dev.type = 'container'
+    h.registry.register(ADDON, asDevice(dev))
+    await h.provider.allocateDeviceId({ addonId: ADDON, stableId: 'node-1' })
+
+    await registerNode(h, dev.id, true)
+
+    // Stamped inside the register itself: the spawn that follows reads the key and builds no child.
+    const meta = await metaOf(h, dev.id)
+    expect(meta?.fold?.appliedAt).toEqual(expect.any(Number))
+    expect(meta?.foldedChildKeys).toEqual(['ep1'])
+    await vi.waitFor(() => expect(h.reloadCalls).toEqual([{ addonId: ADDON, stableId: 'node-1' }]))
   })
 })

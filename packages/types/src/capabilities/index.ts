@@ -812,18 +812,15 @@ export type {
   DeviceUseProvider,
   DeviceInfo,
   DeviceManagerApplyInitialMetaInput,
-  ContainerFoldReport,
   DeviceRepointReport,
   DeviceTombstone,
   OrphanDeviceData,
 } from './device-manager.cap.js'
 export {
   CleanupDeletedDevicesResultSchema,
-  CONTAINER_FOLD_STATUSES,
   ConfigEntrySchema,
   ContainerFoldDeclarationSchema,
   ContainerFoldRecordSchema,
-  ContainerFoldReportSchema,
   DEVICE_CHILDREN_BATCH_MAX,
   DeviceMetaSchema,
   DEVICE_TOMBSTONE_RETENTION_MS,

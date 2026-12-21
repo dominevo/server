@@ -188,7 +188,7 @@ export interface PersistedDeviceMeta {
    *  re-register/restore — same lifecycle as `childLayout`. */
   primaryChildPreference?: readonly string[]
   /** The fold the provider declared for this container (planning#1204); `appliedAt` is set only by
-   *  `applyContainerFold`, never by a register. */
+   *  the fold apply, never by a register. */
   fold?: ContainerFoldRecord
   /** The accessory `childKey`s a fold absorbed: the child is removed and must not be spawned again. */
   foldedChildKeys?: readonly string[]

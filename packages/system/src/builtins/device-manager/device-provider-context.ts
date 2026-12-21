@@ -40,6 +40,7 @@ import type { RemovalFence } from './removal-fence.js'
 import type { SecretConfigPathRegistry } from './secret-config-paths.js'
 import type { SeedMode } from './device-state-mirror.js'
 import type { MirrorWriteHold } from './mirror-row-writer.js'
+import type { FoldAutopilot } from './container-fold.js'
 import type { IdentityLinkReconciler } from './identity-link-reconciler.js'
 
 type IDeviceProviderCap = InferProvider<typeof deviceProviderCapability>
@@ -162,6 +163,8 @@ export interface ProviderContext {
   readonly identityLinks?: Pick<IdentityLinkReconciler, 'removeDevice'>
   /** Tells every `device-removal-hook` implementer a device was deleted (D865). */
   readonly removalHooks: RemovalHookDeps
+  /** Applies a provider-declared container fold by itself (planning#1204). Absent in specs that never fold. */
+  readonly foldAutopilot?: FoldAutopilot
   /** The secret config paths each device declared at `registerDevice` (D783). */
   readonly secretConfigPaths: SecretConfigPathRegistry
   /** Resolve the per-device `device-ops` native provider (throws when absent). */

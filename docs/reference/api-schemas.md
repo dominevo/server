@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1549 shared schemas.**
+**1548 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -1854,16 +1854,6 @@ Enum: `"ok" \| "low" \| "empty" \| "full" \| "replace"`
 - `type`: `"camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"`
 - `primaryChildKey`: `string`
 - `appliedAt?`: `number`
-
-### `ContainerFoldReportSchema`
-
-- `deviceId`: `number`
-- `status`: `"dry-run" \| "refused" \| "applied" \| "reload-pending" \| "already-applied"`
-- `childDeviceId`: `number \| null`
-- `declaredType`: `string \| null`
-- `typeMatches`: `boolean \| null`
-- `refusals`: `string[]`
-- `repoint`: `{ from: number; to: number; dryRun: boolean; providers: ({ addonId: string; read: "ok" \| "failed" \| "not-implemented"; error: string \| null })[]; references: DeviceRepointedReferenceSchema[]; settingsLost: string[]; externalIdentityChange: string[] } \| null`
 
 ### `ControlKindSchema`
 

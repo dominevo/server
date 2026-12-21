@@ -2,17 +2,19 @@
  * Folding a container into the device it wraps (planning#1204).
  *
  * A provider declares that its container can become one device (a Matter node
- * exposing one lock endpoint is one lock). The operator applies the declaration
- * through `applyContainerFold`; this file is that apply. Every step can be run
- * again: a crash anywhere leaves a state the next run reads and resumes from.
+ * exposing one lock endpoint is one lock). Device-manager applies the declaration
+ * by itself (`createFoldAutopilot`): a register of the parent or of its child, and
+ * a boot pass, run it. A clean dry run is applied; one that is not clean applies
+ * nothing, warns once per changed set of blockers, and is retried by the next
+ * register. Every step can be run again: a crash anywhere leaves a state the next
+ * run reads and resumes from.
  *
  *  1. Read the parent and its declaration; resolve the child it absorbs.
- *  2. Dry-run the re-point of the child's references (the C1 helper). A dry run
- *     stops here and reports.
+ *  2. Dry-run the re-point of the child's references (the C1 helper).
  *     A child that has children of its own is refused first (`CHILD_HAS_CHILDREN`):
  *     removing it would cascade to them and nothing re-points them.
  *  3. Refuse when a required owner could not answer, or a reference cannot be
- *     re-pointed and the operator did not accept it.
+ *     re-pointed.
  *  4. Re-point for real, BEFORE the child goes: its removal hooks delete the
  *     automations that target it and the exports that carry it.
  *  5. Under the meta write lock, stamp `appliedAt` and add the child's key to
@@ -24,12 +26,7 @@
  *     whether the type changed. An older provider that did not build it is
  *     `reload-pending`: the fold is applied, the type follows its update.
  */
-import {
-  type ContainerFoldRecord,
-  type ContainerFoldReport,
-  type DeviceRepointReport,
-  errMsg,
-} from '@dominevo/types'
+import { type ContainerFoldRecord, type DeviceRepointReport, errMsg } from '@dominevo/types'
 import { DEVICE_MANAGER_REPOINT_OWNER } from './device-repoint.js'
 import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
@@ -65,7 +62,36 @@ export interface ContainerFoldDeps {
 export interface ContainerFoldInput {
   readonly deviceId: number
   readonly dryRun: boolean
-  readonly acceptRefIds?: readonly string[] | undefined
+}
+
+/**
+ * What one run did. `refused` carries every reason. `child-missing`: the
+ * declaration is there but the child it absorbs has not registered yet (or is
+ * gone) — not a block, the child's own register runs it again. `reload-pending`:
+ * the child is folded and removed, but the provider still answered the old type
+ * (an older build); the type follows once it is updated and reloaded.
+ */
+export const CONTAINER_FOLD_STATUSES = [
+  'dry-run',
+  'refused',
+  'child-missing',
+  'applied',
+  'reload-pending',
+  'already-applied',
+] as const
+
+export interface ContainerFoldReport {
+  readonly deviceId: number
+  readonly status: (typeof CONTAINER_FOLD_STATUSES)[number]
+  /** The child the parent absorbs; `null` when it was already gone or never found. */
+  readonly childDeviceId: number | null
+  /** The type the provider declared it becomes; `null` without a declaration. */
+  readonly declaredType: string | null
+  /** After the reload: does the parent carry the declared type? `null` before an apply. */
+  readonly typeMatches: boolean | null
+  readonly refusals: readonly string[]
+  /** The dry-run or real re-point of the child's references; `null` when no child was resolved. */
+  readonly repoint: DeviceRepointReport | null
 }
 
 interface ChildRow {
@@ -96,10 +122,7 @@ async function resolveChild(
 export const CHILD_HAS_CHILDREN = 'child-has-children'
 
 /** Why an apply must not go ahead, from one re-point report. Empty means it may. */
-export function refusalsOf(
-  report: DeviceRepointReport,
-  accepted: readonly string[],
-): readonly string[] {
+export function refusalsOf(report: DeviceRepointReport): readonly string[] {
   const out: string[] = []
   for (const provider of report.providers) {
     if (provider.read !== 'ok' && REPOINT_REQUIRED.has(provider.addonId)) {
@@ -109,10 +132,8 @@ export function refusalsOf(
     }
   }
   for (const ref of report.references) {
-    if (ref.outcome === 'cannot-repoint' && !accepted.includes(ref.refId)) {
-      out.push(
-        `${ref.owner}: ${ref.label} cannot be re-pointed (${ref.detail}); accept ${ref.refId} to go on`,
-      )
+    if (ref.outcome === 'cannot-repoint') {
+      out.push(`${ref.owner}: ${ref.label} (${ref.refId}) cannot be re-pointed: ${ref.detail}`)
     }
   }
   return out
@@ -193,7 +214,8 @@ async function reloadAndCheck(
   })
 }
 
-export async function applyContainerFold(
+/** One run of the fold for `input.deviceId`, logging nothing about a refusal: the caller decides what is worth saying. */
+export async function runContainerFold(
   pctx: ProviderContext,
   deps: ContainerFoldDeps,
   input: ContainerFoldInput,
@@ -218,7 +240,7 @@ export async function applyContainerFold(
     // wrong finishes the reload; one that finds it right is a no-op.
     if (fold.appliedAt === undefined) {
       return report(parent, fold, {
-        status: 'refused',
+        status: 'child-missing',
         refusals: [`the child "${fold.primaryChildKey}" does not exist under this device`],
       })
     }
@@ -240,10 +262,6 @@ export async function applyContainerFold(
   const grandChildren = await pctx.metaStore.directChildIds(child.id)
   if (grandChildren.length > 0) {
     const why = `${CHILD_HAS_CHILDREN}: "${fold.primaryChildKey}" has ${grandChildren.length} child device(s) of its own, and removing it would remove them`
-    logger.warn('container fold refused', {
-      tags: { deviceId: parent.id },
-      meta: { childDeviceId: child.id, refusals: [why] },
-    })
     return report(parent, fold, {
       status: input.dryRun ? 'dry-run' : 'refused',
       childDeviceId: child.id,
@@ -251,13 +269,12 @@ export async function applyContainerFold(
     })
   }
 
-  const accepted = input.acceptRefIds ?? []
   const preview = await deps.repoint({
     fromDeviceId: child.id,
     toDeviceId: parent.id,
     dryRun: true,
   })
-  const previewRefusals = refusalsOf(preview, accepted)
+  const previewRefusals = refusalsOf(preview)
   if (input.dryRun) {
     return report(parent, fold, {
       status: 'dry-run',
@@ -267,10 +284,6 @@ export async function applyContainerFold(
     })
   }
   if (previewRefusals.length > 0) {
-    logger.warn('container fold refused', {
-      tags: { deviceId: parent.id },
-      meta: { childDeviceId: child.id, refusals: previewRefusals },
-    })
     return report(parent, fold, {
       status: 'refused',
       childDeviceId: child.id,
@@ -285,16 +298,12 @@ export async function applyContainerFold(
     toDeviceId: parent.id,
     dryRun: false,
   })
-  const doneRefusals = refusalsOf(done, accepted)
+  const doneRefusals = refusalsOf(done)
   if (doneRefusals.length > 0) {
-    logger.warn('container fold stopped: the re-point did not complete, the child is kept', {
-      tags: { deviceId: parent.id },
-      meta: { childDeviceId: child.id, refusals: doneRefusals },
-    })
     return report(parent, fold, {
       status: 'refused',
       childDeviceId: child.id,
-      refusals: [...doneRefusals],
+      refusals: doneRefusals.map((r) => `the re-point did not complete, the child is kept: ${r}`),
       repoint: done,
     })
   }
@@ -309,4 +318,104 @@ export async function applyContainerFold(
   await remove(pctx, { deviceId: child.id })
 
   return await reloadAndCheck(pctx, parent, recorded, child.id, done)
+}
+
+/** Why a pass was run: a register runs a parent that has not been applied, and reloads an applied one once; a boot reloads again. */
+export type FoldPassReason = 'register' | 'boot'
+
+export interface FoldAutopilot {
+  /** A device registered: it may be a parent with a declaration, or the child one waits for. */
+  onRegistered(deviceIds: readonly (number | null | undefined)[]): void
+  /** The boot pass over every parent with a declaration; resolves when each has been judged. */
+  reconcile(deviceIds: readonly number[]): Promise<void>
+}
+
+/**
+ * Applies a declared fold without an operator (planning#1204, amended). A clean
+ * run is applied; a run that is not clean applies nothing and warns ONCE for that
+ * set of blockers (the next pass with the same blockers stays quiet, a changed
+ * set warns again). No timer: the triggers are the declaration arriving through a
+ * register, the child's own register, and the boot pass. An applied fold is
+ * frozen and never run again by a register.
+ */
+export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDeps): FoldAutopilot {
+  const logger = pctx.host.ctx.logger
+  /** The blockers last warned about, per parent. */
+  const warned = new Map<number, string>()
+  /** One pass at a time per parent: a trigger during a pass queues behind it. */
+  const chain = new Map<number, Promise<void>>()
+  /** Parents a register already reloaded once in this process. */
+  const reloadTried = new Set<number>()
+
+  const judge = async (deviceId: number, reason: FoldPassReason): Promise<void> => {
+    const row = await pctx.metaStore.rows.get(deviceId)
+    const fold = row?.meta.fold
+    if (row === null || row === undefined || fold === undefined) {
+      warned.delete(deviceId)
+      return
+    }
+    // Applied is frozen. What is left to do is a child a crash left behind, or a reload
+    // that did not land (a fold stamped at the first register, an older provider): a
+    // register reloads once per process and the boot pass again, because the reload
+    // itself registers the parent and a provider that keeps building the old type would
+    // otherwise loop.
+    if (fold.appliedAt !== undefined) {
+      if (row.meta.type === fold.type) {
+        warned.delete(deviceId)
+        return
+      }
+      if (reason === 'register' && reloadTried.has(deviceId)) return
+    }
+    const result = await runContainerFold(pctx, deps, { deviceId, dryRun: false })
+    if (result.status === 'child-missing') return
+    if (result.status === 'refused') {
+      const signature = [...result.refusals].sort().join('\n')
+      if (warned.get(deviceId) === signature) return
+      warned.set(deviceId, signature)
+      logger.warn('container fold not applied: it is blocked, nothing changed', {
+        tags: { deviceId },
+        meta: {
+          childDeviceId: result.childDeviceId,
+          declaredType: result.declaredType,
+          blockedBy: result.refusals,
+        },
+      })
+      return
+    }
+    warned.delete(deviceId)
+    reloadTried.add(deviceId)
+    if (result.status === 'already-applied') return
+    logger.info('container fold applied', {
+      tags: { deviceId },
+      meta: { status: result.status, childDeviceId: result.childDeviceId },
+    })
+  }
+
+  const schedule = (deviceId: number, reason: FoldPassReason): Promise<void> => {
+    const prior = chain.get(deviceId) ?? Promise.resolve()
+    const next = prior
+      .then(() => judge(deviceId, reason))
+      .catch((err: unknown) => {
+        logger.error('container fold: the pass failed, the next register retries it', {
+          tags: { deviceId },
+          meta: { error: errMsg(err) },
+        })
+      })
+    chain.set(deviceId, next)
+    void next.then(() => {
+      if (chain.get(deviceId) === next) chain.delete(deviceId)
+    })
+    return next
+  }
+
+  return {
+    onRegistered(deviceIds) {
+      for (const id of new Set(deviceIds)) {
+        if (typeof id === 'number') void schedule(id, 'register')
+      }
+    },
+    async reconcile(deviceIds) {
+      await Promise.all(deviceIds.map((id) => schedule(id, 'boot')))
+    },
+  }
 }

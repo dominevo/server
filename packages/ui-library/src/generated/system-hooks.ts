@@ -1160,9 +1160,6 @@ export const useDeviceManagerGetDeviceUse: typeof trpc.deviceManager.getDeviceUs
 /** Generated alias around `trpc.deviceManager.repointDeviceReferences.useMutation`. */
 export const useDeviceManagerRepointDeviceReferences: typeof trpc.deviceManager.repointDeviceReferences.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.repointDeviceReferences.useMutation)
 
-/** Generated alias around `trpc.deviceManager.applyContainerFold.useMutation`. */
-export const useDeviceManagerApplyContainerFold: typeof trpc.deviceManager.applyContainerFold.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.applyContainerFold.useMutation)
-
 /** Generated alias around `trpc.deviceManager.removeByIntegration.useMutation`. */
 export const useDeviceManagerRemoveByIntegration: typeof trpc.deviceManager.removeByIntegration.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.removeByIntegration.useMutation)
 

@@ -322,7 +322,6 @@
   "deviceManager.adoptionSetMode": "admin",
   "deviceManager.adoptionStartJob": "admin",
   "deviceManager.allocateDeviceId": "protected",
-  "deviceManager.applyContainerFold": "admin",
   "deviceManager.applyInitialMeta": "admin",
   "deviceManager.checkDeviceTemplates": "admin",
   "deviceManager.cleanupDeletedDevicesData": "admin",

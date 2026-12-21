@@ -40,10 +40,13 @@ import {
   LINKED_TRIGGER_TARGET_INPUT,
   LINKED_TRIGGER_TEMPLATE_ID,
   type LinkedTriggerSource,
+  linkedTriggerActionParamsOf,
+  linkedTriggerActionValues,
   linkedTriggerParamsOf,
   linkedTriggerValues,
   prepareRecipeUnits,
   type RecordKindHandle,
+  type TemplateInputValues,
   readRecipeLiteral,
   reexpandAutomationInstance,
   type UnitResolver,
@@ -206,19 +209,43 @@ export function triggerRepointFate(ref: LinkedRefs, from: number, to: number): T
   }
 }
 
+/**
+ * A linked trigger's stored values, read in the shape they were written in: the
+ * generic form (any vocabulary action with its args: a remote's button press) or
+ * the plain on / off / toggle form earlier releases wrote. Null only when neither
+ * reads (an action or a source kind this release does not know): the one case in
+ * which "does it name this device" is genuinely unknown.
+ */
+export type LinkedTriggerRead =
+  | {
+      readonly form: 'action'
+      readonly params: NonNullable<ReturnType<typeof linkedTriggerActionParamsOf>>
+    }
+  | {
+      readonly form: 'plain'
+      readonly params: NonNullable<ReturnType<typeof linkedTriggerParamsOf>>
+    }
+
+export function readLinkedTrigger(values: TemplateInputValues): LinkedTriggerRead | null {
+  const generic = linkedTriggerActionParamsOf(values)
+  if (generic !== null) return { form: 'action', params: generic }
+  const plain = linkedTriggerParamsOf(values)
+  return plain === null ? null : { form: 'plain', params: plain }
+}
+
 function linkedTriggers(blocks: readonly CoreBlock[]): readonly LinkedRefs[] {
   return blocks.flatMap((block) => {
     const read = readRecipeLiteral(block.code)
     if (read.status !== 'recipe') return []
     const link = read.recipe.template
     if (link === undefined || link.templateId !== LINKED_TRIGGER_TEMPLATE_ID) return []
-    const params = linkedTriggerParamsOf(link.values)
+    const parsed = readLinkedTrigger(link.values)
     return [
       {
         block,
         recipe: read.recipe,
         targetId: link.values[LINKED_TRIGGER_TARGET_INPUT],
-        sources: params === null ? null : params.sources,
+        sources: parsed === null ? null : parsed.params.sources,
       },
     ]
   })
@@ -377,16 +404,19 @@ export function createCoreBlocksRemovalHook(
     target?: number,
   ): Promise<void> => {
     const link = ref.recipe.template
-    const params = link === undefined ? null : linkedTriggerParamsOf(link.values)
+    const read = link === undefined ? null : readLinkedTrigger(link.values)
     const payload = builtinAutomationTemplate(LINKED_TRIGGER_TEMPLATE_ID)?.payload ?? null
-    if (link === undefined || params === null || payload === null) {
+    if (link === undefined || read === null || payload === null) {
       throw new Error('the linked trigger cannot be read back')
     }
-    const values = linkedTriggerValues({
-      ...params,
+    const moved = {
       sources: [...sources],
       ...(target === undefined ? {} : { targetDeviceId: target }),
-    })
+    }
+    const values =
+      read.form === 'action'
+        ? linkedTriggerActionValues({ ...read.params, ...moved })
+        : linkedTriggerValues({ ...read.params, ...moved })
     const next = reexpandAutomationInstance(payload, {
       ...ref.recipe,
       template: { ...link, values },

@@ -84,8 +84,8 @@ export interface ContainerPrimaryChildPreference {
  * What a PROVIDER declares when its container can become the device it wraps
  * (planning#1204): a Matter node that exposes one lock endpoint is one lock, not
  * a container holding one. The provider names the type it builds once the fold
- * is applied and the accessory `childKey` that stands for the device. Declaring
- * changes nothing by itself; the operator applies it (`applyContainerFold`).
+ * is applied and the accessory `childKey` that stands for the device. Device-manager
+ * applies it by itself once a dry run is clean; nothing else applies a fold.
  */
 export interface ContainerFoldDeclaration {
   readonly type: DeviceType

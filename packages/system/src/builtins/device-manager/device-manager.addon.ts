@@ -109,7 +109,7 @@ import {
   type SettingsScopeAccess,
   settingsScopes,
 } from './device-removal-hooks.js'
-import { applyContainerFold } from './container-fold.js'
+import { createFoldAutopilot, type FoldAutopilot } from './container-fold.js'
 import { repointDeviceReferences } from './device-repoint.js'
 import { DeviceRowStore, deviceRowBackendOf } from './device-row-store.js'
 import { searchDevices } from './device-search.js'
@@ -1057,7 +1057,21 @@ export class DeviceManagerAddon extends BaseAddon {
       get provider(): IDeviceManagerProvider {
         return provider
       },
+      get foldAutopilot(): FoldAutopilot {
+        return foldAutopilot
+      },
     }
+
+    // A container fold the provider declared applies by itself (planning#1204): on the
+    // declaration's register, on the child's, and in the boot pass below.
+    const foldAutopilot = createFoldAutopilot(pctx, {
+      repoint: (repointInput) =>
+        repointDeviceReferences(
+          pctx,
+          { api: this.ctx.api, logger: this.ctx.logger, settings: deletedDeviceScopes },
+          repointInput,
+        ),
+    })
 
     // A driver's device form shows the stored MARKER's view and clears at the
     // door (D789): the stored blob is read raw — never through loadConfig — and
@@ -1144,23 +1158,6 @@ export class DeviceManagerAddon extends BaseAddon {
             api: this.ctx.api,
             logger: this.ctx.logger,
             settings: deletedDeviceScopes,
-          },
-          input,
-        ),
-      applyContainerFold: (input) =>
-        applyContainerFold(
-          pctx,
-          {
-            repoint: (repointInput) =>
-              repointDeviceReferences(
-                pctx,
-                {
-                  api: this.ctx.api,
-                  logger: this.ctx.logger,
-                  settings: deletedDeviceScopes,
-                },
-                repointInput,
-              ),
           },
           input,
         ),
@@ -1575,6 +1572,15 @@ export class DeviceManagerAddon extends BaseAddon {
     }, DEVICE_MANAGER_CALL_CENSUS_WINDOW_MS)
     this.callCensusTimer.unref()
 
+    // Parents whose declaration is not applied yet get their pass now; it runs behind the
+    // boot (a slow owner must not hold it) and a blocked one waits for its next register.
+    void foldAutopilot
+      .reconcile(bootRows.filter((row) => row.meta.fold !== undefined).map((row) => row.meta.id))
+      .catch((err: unknown) => {
+        this.ctx.logger.warn('container fold boot pass failed', {
+          meta: { error: errMsg(err) },
+        })
+      })
     return [
       {
         capability: deviceManagerCapability,

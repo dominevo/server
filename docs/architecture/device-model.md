@@ -1263,14 +1263,16 @@ A pass runs on an identity-link change, when the reconciler is armed, and after 
 
 ## Folding a container into its primary child ([D1204](../decisions/adr-1204-a-container-folds-only-on-its-provider-declaration-and-its-references-are-re-pointed-before-the-child-is-removed.md))
 
-A container with one meaningful child (a lock whose only useful endpoint is the lock) can collapse into a single device of the child's type. The provider declares it, the kernel never infers it: `BaseDevice.getContainerFold()` returns `{ type, primaryChildKey }`, re-sent on every `registerDevice` and stored in `DeviceMeta.fold`. Until the operator applies it, nothing changes.
+A container with one meaningful child (a lock whose only useful endpoint is the lock) can collapse into a single device of the child's type. The provider declares it, the kernel never infers it: `BaseDevice.getContainerFold()` returns `{ type, primaryChildKey }`, re-sent on every `registerDevice` and stored in `DeviceMeta.fold`. Device-manager applies a declaration by itself (`createFoldAutopilot`, `container-fold.ts`); there is no cap method and no operator step.
 
-`deviceManager.applyContainerFold({ deviceId, dryRun, acceptRefIds? })` (admin) does the apply. A dry run reports what would move and what refuses (`ContainerFoldReport`). The apply goes in this order, and every step is re-runnable after a crash:
+A pass runs when a parent or its child registers (and when a child is linked to its parent) and once at boot over every parent with a declaration; there is no timer. A pass runs the same dry run the apply always did and applies only when it is clean. Every step is re-runnable after a crash:
 
-1. Re-point the child's references to the parent (`repointDeviceReferences`). Every addon in `REPOINT_REQUIRED` must answer `ok`; one that cannot is a refusal until the operator accepts its ref ids.
+1. Re-point the child's references to the parent (`repointDeviceReferences`). Every addon in `REPOINT_REQUIRED` must answer `ok`, and no reference may be `cannot-repoint`. Otherwise nothing is applied: one warn tagged with the parent's `deviceId` names each blocker and the reason, the next register retries, and the same set of blockers is not logged again (a changed set is).
 2. Under the meta write lock, stamp `fold.appliedAt` and add the child's key to the durable `foldedChildKeys`.
 3. Remove the child through the normal removal path (tombstone, removal hooks). The re-point comes first because the hooks delete automations and exports.
-4. Reload the parent through its provider; `typeMatches` says the provider now builds the declared type. A provider that does not change type yet reports `reload-pending`.
+4. Reload the parent through its provider. A provider that does not change type yet stays `reload-pending`; a register reloads an applied parent at most once per process, the boot pass once more.
+
+A node declared foldable at its very FIRST register has no child and nothing that refers to one: the register itself stamps `appliedAt` and the key, before the provider spawns the child, so the child is never built, and the pass reloads the parent so it builds the declared type. An applied fold is frozen: a later register never re-runs it.
 
 The provider reads `foldApplied()` and builds the parent as the declared type with the child's caps. The spawn path drops any child spec whose key is in `foldedChildKeys` (a warning, not an error), so a folded child is not respawned by a provider restart; a failed read of the keys spawns nothing that round. A folded parent passes its room to its descendants (`passesRoomToChildren`): a structural container or a parent with folded keys, never merely "has children", so a camera stays out.
 
