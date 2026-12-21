@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**257 capabilities · 1894 methods.**
+**257 capabilities · 1895 methods.**
 
 ## Method index
 
@@ -2495,8 +2495,7 @@
 
 ### `camera-controls` → `cameraControls.*`
 
-- **Source:** `packages/types/src/capabilities/camera-controls.cap.ts:160`
-- **Source:** `packages/types/src/capabilities/camera-controls.cap.ts:149`
+- **Source:** `packages/types/src/capabilities/camera-controls.cap.ts:166`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `ICameraControlsProvider`

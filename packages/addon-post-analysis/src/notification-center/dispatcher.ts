@@ -2421,7 +2421,10 @@ export class NcDispatcher {
   }
 
   /** The `#<version>` of a controls reference, or null (named in the log) when it cannot be read. */
-  private async controlsVersionOf(entry: NcOutboxEntry, ownerUserId: string): Promise<string | null> {
+  private async controlsVersionOf(
+    entry: NcOutboxEntry,
+    ownerUserId: string,
+  ): Promise<string | null> {
     const read = this.deps.controlsVersion
     if (read === undefined) return null
     try {

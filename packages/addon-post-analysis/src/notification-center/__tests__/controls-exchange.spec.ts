@@ -67,7 +67,12 @@ async function call(
 function setup() {
   clock.now = T0
   const index = new NcDeliveryIndex(() => clock.now)
-  const ref = index.register({ deliveryId: 'd1', ownerUserId: 'ann', cameraDeviceId: 12, media: [] })
+  const ref = index.register({
+    deliveryId: 'd1',
+    ownerUserId: 'ann',
+    cameraDeviceId: 12,
+    media: [],
+  })
   const minted: { cameraDeviceId: number; subjectUserId: string }[] = []
   const listed: { deviceId: number; userId: string }[] = []
   let listAnswer: CameraControlsListForResult = {
@@ -159,15 +164,21 @@ describe('controls exchange', () => {
   it('a delivery registered on device 0 is unknown, never device 0 (planning#1442)', async () => {
     const w = setup()
     const index = new NcDeliveryIndex(() => clock.now)
-    const ref = index.register({ deliveryId: 'd0', ownerUserId: 'ann', cameraDeviceId: 0, media: [] })
+    const ref = index.register({
+      deliveryId: 'd0',
+      ownerUserId: 'ann',
+      cameraDeviceId: 0,
+      media: [],
+    })
     const log = logger()
     const ports: NcLiveExchangePorts = {
       camera: async () => 'ok',
       publicBase: async () => 'https://hub.example.com',
       mint: async (input) => {
         w.minted.push(input)
-        return { status: 'ok', shareToken: 'tok', expiresAt: clock.now + 600_000, talk: false }
+        return { status: 'ok', token: 'tok', expiresAt: clock.now + 600_000, talk: false }
       },
+      listControls: async () => ({ status: 'refused', reason: 'no-access' }),
     }
     for (const handler of [
       createControlsExchangeHandler({ index, ports, logger: log }),

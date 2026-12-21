@@ -448,6 +448,8 @@ describe('camera-controls listFor (planning#1438)', () => {
     const w = world({ devicesThrow: true })
     await expect(w.provider.listFor({ deviceId: CAMERA, userId: CALLER.userId })).rejects.toThrow()
     expect(w.logs.at(-1)?.tags).toEqual({ deviceId: CAMERA })
+  })
+})
 
 describe('camera-controls hasLinked (planning#1442)', () => {
   it('is true for a camera the list would offer something for, false for one it would not', async () => {

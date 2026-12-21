@@ -203,11 +203,11 @@ export const cameraControlsCapability = {
      * the same linked set as `list`, so the two never disagree; a device that does not exist or
      * links nothing answers `false`.
      */
-    hasLinked: method(
-      z.object({ deviceId: CameraIdSchema }),
-      CameraControlsHasLinkedResultSchema,
-      { role: 'baseline', auth: 'protected', kind: 'query' },
-    ),
+    hasLinked: method(z.object({ deviceId: CameraIdSchema }), CameraControlsHasLinkedResultSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'query',
+    }),
     /** Run one linked action or one linked device's control, as the caller. Refusals are typed. */
     run: method(
       z.object({

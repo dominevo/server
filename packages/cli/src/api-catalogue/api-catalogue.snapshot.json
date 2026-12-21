@@ -41,7 +41,7 @@
   {"name":"calendars","router":"calendars","scope":"system","mode":"singleton","internal":false,"methodCount":5},
   {"name":"calendars-edit","router":"calendarsEdit","scope":"system","mode":"singleton","internal":false,"methodCount":3},
   {"name":"calendars-read","router":"calendarsRead","scope":"system","mode":"singleton","internal":false,"methodCount":2},
-  {"name":"camera-controls","router":"cameraControls","scope":"system","mode":"singleton","internal":false,"methodCount":3},
+  {"name":"camera-controls","router":"cameraControls","scope":"system","mode":"singleton","internal":false,"methodCount":4},
   {"name":"camera-credentials","router":"cameraCredentials","scope":"device","mode":"singleton","deviceTypes":["camera"],"internal":false,"methodCount":2},
   {"name":"camera-grid-layout","router":"cameraGridLayout","scope":"device","mode":"singleton","deviceTypes":["camera"],"internal":false,"methodCount":5},
   {"name":"camera-pipeline-config","router":"cameraPipelineConfig","scope":"device","mode":"singleton","kind":"wrapper","deviceTypes":["camera"],"internal":false,"methodCount":3},

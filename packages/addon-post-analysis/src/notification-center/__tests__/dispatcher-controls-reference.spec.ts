@@ -74,8 +74,7 @@ async function deliver(
   row: NcOutboxEntry,
   target: NcTargetRef = app,
   logs: LogLine[] = [],
-  controlsVersion?: ControlsVersionPort,
-  hasLinkedControls?: (deviceId: number) => Promise<boolean>,
+  { controlsVersion, hasLinkedControls }: DeliverPorts = {},
 ) {
   const sends: NcSendInput[] = []
   const index = new NcDeliveryIndex(() => T0)
@@ -154,7 +153,9 @@ describe('controls reference at send', () => {
   })
 
   it('a recipient the read refuses (null) sends the reference without a version', async () => {
-    const { attachments, index } = await deliver(entry, app, [], { controlsVersion: async () => null })
+    const { attachments, index } = await deliver(entry, app, [], {
+      controlsVersion: async () => null,
+    })
     expect(attachments).toEqual([
       { mediaType: 'controls-grant', url: `controls/${index.refOf(entry.id)}` },
     ])
@@ -225,7 +226,9 @@ describe('controls reference at send', () => {
     await vi.advanceTimersByTimeAsync(NC_CONTROLS_PRESENCE_TIMEOUT_MS + 1)
     const { attachments } = await pending
     expect(attachments.map((a) => a.mediaType)).toEqual(['controls-grant'])
-    const line = logs.find((l) => l.message === 'controls presence unreadable — the reference rides')
+    const line = logs.find(
+      (l) => l.message === 'controls presence unreadable — the reference rides',
+    )
     expect(line?.level).toBe('warn')
     expect(line?.extras).toMatchObject({ tags: { deviceId: 101 }, meta: { reason: 'timeout' } })
   })
@@ -237,7 +240,9 @@ describe('controls reference at send', () => {
         throw new Error('hub busy')
       },
     })
-    const line = logs.find((l) => l.message === 'controls presence unreadable — the reference rides')
+    const line = logs.find(
+      (l) => l.message === 'controls presence unreadable — the reference rides',
+    )
     expect(line?.level).toBe('warn')
     expect(line?.extras).toMatchObject({ tags: { deviceId: 101 }, meta: { reason: 'read-failed' } })
   })
