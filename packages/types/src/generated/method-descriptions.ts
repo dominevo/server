@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1878 of 1894 methods.
+ * Coverage: 1877 of 1893 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -363,7 +363,6 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.adoptionSetMode": "Store the adopt mode of an integration instance; applied after each refresh.",
   "deviceManager.adoptionStartJob": "Start a background adoption and return its jobId immediately. The job adopts ONE candidate per provider call, so no single request can exceed the transport deadline, and it skips candidates that are already adopted — which makes re-submitting a batch after a timeout safe and silent rather than a wall of duplicate-stableId errors.",
   "deviceManager.allocateDeviceId": "Reserve (or re-resolve) a progressive numeric id for (addonId, stableId). Idempotent: returns the existing id if one is already persisted for the pair. Callers invoke this before registerDevice so the live IDevice can bind id at construction time through DeviceContext.id.",
-  "deviceManager.applyContainerFold": "Fold a container into the device it wraps (planning#1204), on the provider's declaration only. dryRun reports what would move and what would be lost, changing nothing. Applying re-points every reference of the child onto the parent, records the fold, removes the child through the normal tombstoned removal and reloads the parent so the provider builds the declared type. Every step can be run again after a crash. A reference no owner can re-point is refused unless its refId is in acceptRefIds.",
   "deviceManager.applyInitialMeta": "Batched meta pre-seed — applies every provided field to the device's meta row in ONE settings round-trip (one lock acquisition, one deviceMeta write) and emits one DeviceMetaChanged event per field that was supplied. Each field carries the SAME semantics as its individual setter (setName / setLocation / setType / setIntegrationId / setLinkDeviceId / setRole) — omitted fields are left untouched; null clears location / linkDeviceId / role. Idempotent. Used by the kernel's spawnAccessoryChild flow to collapse the per-child meta pre-seed (4-6 individual setter calls) into one, which is the dominant cost when reconciling a many-entity container.",
   "deviceManager.checkDeviceTemplates": "Vet templates without rendering them: the syntax refusal, or the devices each names and whether allowedDeviceIds covers them. The save door and the run-time scope check both ask this.",
   "deviceManager.cleanupDeletedDevicesData": "Admin-triggered clean-up of data that belongs to devices deleted BEFORE tombstones existed (D865). Asks every device-removal-hook implementer which device ids it holds data for, keeps those absent from the device list — confirmed by TWO reads of the list, skipped if either fails — and with confirm: false only reports the counts per store. confirm: true deletes. Never runs on its own.",

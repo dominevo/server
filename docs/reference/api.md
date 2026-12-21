@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**257 capabilities · 1894 methods.**
+**257 capabilities · 1893 methods.**
 
 ## Method index
 
@@ -434,7 +434,6 @@
 | `deviceManager.cleanupDeletedDevicesData` | mutation | admin | device-manager |
 | `deviceManager.getDeviceUse` | query | admin | device-manager |
 | `deviceManager.repointDeviceReferences` | mutation | admin | device-manager |
-| `deviceManager.applyContainerFold` | mutation | admin | device-manager |
 | `deviceManager.removeByIntegration` | mutation | admin | device-manager |
 | `deviceManager.getStreamProfileMap` | query | protected | device-manager |
 | `deviceManager.setStreamProfileMap` | mutation | admin | device-manager |
@@ -2971,7 +2970,7 @@
 
 ### `device-manager` → `deviceManager.*`
 
-- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:716`
+- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:685`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceManagerProvider`
@@ -3057,7 +3056,6 @@
 | cleanupDeletedDevicesData | `deviceManager.cleanupDeletedDevicesData` | mutation | admin | `{ confirm: boolean }` | `CleanupDeletedDevicesResultSchema` |
 | getDeviceUse | `deviceManager.getDeviceUse` | query | admin | `{ deviceId: number }` | `{ references: DeviceReferenceSchema[]; providers: ({ addonId: string; read: "ok" \| "failed" \| "not-implemented"; error: string \| null })[] }` |
 | repointDeviceReferences | `deviceManager.repointDeviceReferences` | mutation | admin | `{ fromDeviceId: number; toDeviceId: number; dryRun: boolean }` | `{ from: number; to: number; dryRun: boolean; providers: ({ addonId: string; read: "ok" \| "failed" \| "not-implemented"; error: string \| null })[]; references: DeviceRepointedReferenceSchema[]; settingsLost: string[]; externalIdentityChange: string[] }` |
-| applyContainerFold | `deviceManager.applyContainerFold` | mutation | admin | `{ deviceId: number; dryRun: boolean; acceptRefIds?: string[] }` | `ContainerFoldReportSchema` |
 | removeByIntegration | `deviceManager.removeByIntegration` | mutation | admin | `{ integrationId: string }` | `{ removed: number }` |
 | getStreamProfileMap | `deviceManager.getStreamProfileMap` | query | protected | `{ deviceId: number }` | `Record<string, string \| null>` |
 | setStreamProfileMap | `deviceManager.setStreamProfileMap` | mutation | admin | `{ deviceId: number; profileMap: Record<string, string \| null> }` | `{ success: true }` |

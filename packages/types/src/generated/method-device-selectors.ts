@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 747 methods carry a device reference, of which
- * 267 are on SYSTEM-scope caps.
+ * Coverage: 746 methods carry a device reference, of which
+ * 266 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -143,7 +143,6 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'deviceHistory.setDeviceEnabled': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.adoptionRelease': [{ name: "camDeviceId", form: "single", optional: false }] as const,
   'deviceManager.adoptionResync': [{ name: "camDeviceId", form: "single", optional: false }] as const,
-  'deviceManager.applyContainerFold': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.applyInitialMeta': [{ name: "deviceId", form: "single", optional: false }, { name: "linkDeviceId", form: "single", optional: true }] as const,
   'deviceManager.disable': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.enable': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -817,7 +816,6 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "deviceHistory.setDeviceEnabled",
   "deviceManager.adoptionRelease",
   "deviceManager.adoptionResync",
-  "deviceManager.applyContainerFold",
   "deviceManager.applyInitialMeta",
   "deviceManager.disable",
   "deviceManager.enable",
