@@ -55,6 +55,7 @@ import {
   LeaseDownloadRebuildCap,
 } from './lease-download-rebuild-cap.js'
 import { type DialMediaClock, mediaClockForDial, mediaWallClockOf, ptsToMs } from './media-clock.js'
+import { reportFirstPacket } from './source-data-probe.js'
 import { NativeFrameRing } from './native-frame-ring.js'
 import { formatNativeLeaseKnobs, type WorkerLeaseKnobs } from './native-lease-knobs.js'
 import { type SessionHwaccelOffer, sessionDecodeCandidates } from './session-hwaccel.js'
@@ -2656,7 +2657,9 @@ export class DecodeWorkerChild {
     this.decoder = decoder
 
     const decodeStartedAt = Date.now()
-    for await (const frame of decoder.frames(demuxer.packets(videoStream.index))) {
+    for await (const frame of decoder.frames(
+      reportFirstPacket(demuxer.packets(videoStream.index), () => this.send({ kind: 'sourceData' })),
+    )) {
       if (this.stopped) {
         // The frame decoded after a drain/stop is nobody's: freed on a drain,
         // left to process exit on the exit path (D652).

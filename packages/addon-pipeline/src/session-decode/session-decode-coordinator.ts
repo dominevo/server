@@ -428,6 +428,8 @@ class SessionDecodeSession {
   private sigkillTimer: ReturnType<typeof setTimeout> | null = null
   private pullTimeoutTimer: ReturnType<typeof setTimeout> | null = null
   private firstFrameReceived = false
+  /** The worker's demuxer handed the decoder at least one compressed packet. */
+  private sourceDataReceived = false
   /** `Date.now()` of the FIRST `pull` — the origin of the cold-start ceiling. */
   private firstPullAt = 0
 
@@ -840,6 +842,9 @@ class SessionDecodeSession {
         // worker already classified the severity.
         this.logger[raw.level](raw.message)
         return
+      case 'sourceData':
+        this.sourceDataReceived = true
+        return
       case 'dialTiming':
         // Unsolicited and settle-free: it resolves no waiter and gates no pull,
         // so a dropped or absent split can never stall a session.
@@ -1026,7 +1031,14 @@ class SessionDecodeSession {
         },
       },
     )
-    if (reason === 'no-first-frame') this.hooks.onDecodeOutcome?.('no-first-frame', this.deviceId)
+    // Packets that arrived and produced no frame are the NODE's decode fault; a
+    // source that delivered nothing is the camera's or the stream's.
+    if (reason === 'no-first-frame') {
+      this.hooks.onDecodeOutcome?.(
+        this.sourceDataReceived ? 'no-first-frame' : 'no-source-data',
+        this.deviceId,
+      )
+    }
     waiter.resolve({ kind: 'ended' })
   }
 

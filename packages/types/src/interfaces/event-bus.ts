@@ -1350,7 +1350,8 @@ export interface EventCatalog {
     readonly unavailableDeviceKeys: readonly string[]
   }
   /** A node whose video decode produces no frames: >= 2 cameras ended with
-   *  `no-first-frame` and no session on the node decoded a first frame since. */
+   *  `no-first-frame` (packets arrived, no frame) and no session on the node
+   *  decoded a first frame since. Emitted by the pipeline orchestrator. */
   'pipeline.node-decode-failed': {
     readonly nodeId: string
     /** The cameras whose sessions ended without a first frame. */
@@ -1360,6 +1361,8 @@ export interface EventCatalog {
     readonly decodeBackend: string | null
     /** How long the node is excluded from placement while it retries, in ms. */
     readonly excludedForMs: number
+    /** True when the node is the only runner: it stays in placement and its cameras stay (0 `excludedForMs`). */
+    readonly couldNotExclude: boolean
   }
   /** A camera that MOVED (enough session time over enough sessions), was
    *  analysed, and whose detector produced no raw output at all (D907). */

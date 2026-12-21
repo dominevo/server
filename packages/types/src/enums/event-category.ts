@@ -397,10 +397,11 @@ export enum EventCategory {
   PipelineNodeInferenceUnavailable = 'pipeline.node-inference-unavailable',
   /**
    * A node whose video decode is wedged: at least two distinct cameras on it
-   * gave up waiting for a first decodable frame (`no-first-frame`) and no
-   * session on that node decoded one in between. Emitted ONCE per episode by
-   * the runner that owns the sessions; it re-arms when a session on the node
-   * decodes a first frame. Reported, never masked by a software decode: a Mac
+   * gave up waiting for a first decodable frame (`no-first-frame`, with
+   * compressed packets having arrived) and no session on that node decoded one
+   * in between. Judged and emitted ONCE per episode by the pipeline
+   * ORCHESTRATOR from the journal the runners report (the runner emits
+   * nothing); it re-arms when a session on the node decodes a first frame. Reported, never masked by a software decode: a Mac
    * agent's hardware decoder stopped answering and five cameras ended every
    * session after 45 s for ~8 h without a notification.
    */

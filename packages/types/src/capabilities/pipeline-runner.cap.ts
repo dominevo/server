@@ -1200,13 +1200,15 @@ const RunnerLocalLoadSchema = z.object({
    */
   decodeOutcomes: z
     .object({
+      /** Random per runner boot; a new epoch means a restarted runner and its `seq` starts over. */
+      epoch: z.string(),
       /** The newest `seq` ever issued; `recent` may have lost older entries. */
       headSeq: z.number().int(),
       recent: z.array(
         z.object({
           seq: z.number().int(),
           deviceId: z.number(),
-          outcome: z.enum(['first-frame', 'no-first-frame']),
+          outcome: z.enum(['first-frame', 'no-first-frame', 'no-source-data']),
           /** The hwaccel backends the node offered the decoder, comma-joined; null when none. */
           backend: z.string().nullable(),
         }),

@@ -305,6 +305,13 @@ export type WorkerReply =
       readonly reason?: string
     }
   | { readonly kind: 'ended' }
+  /**
+   * Sent ONCE, the first time the demuxer hands the decoder a compressed
+   * packet. Tells the coordinator that a `no-first-frame` give-up happened
+   * with data arriving (a decode fault) rather than with a silent source
+   * (planning#1424). Unsolicited and settle-free.
+   */
+  | { readonly kind: 'sourceData' }
   | { readonly kind: 'error'; readonly message: string; readonly frameId?: number }
   /**
    * Sent ONCE, unsolicited, when the worker has booted and tried to load its
@@ -483,6 +490,7 @@ export function isWorkerReply(value: unknown): value is WorkerReply {
         (value.reason === undefined || typeof value.reason === 'string')
       )
     case 'ended':
+    case 'sourceData':
       return true
     case 'ready':
       return typeof value.warm === 'boolean'

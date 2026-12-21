@@ -514,7 +514,27 @@ describe('createSessionDecodeCoordinator — first-frame wait ceiling', () => {
     )
   })
 
-  it('reports a no-first-frame outcome once, and no first-frame (planning#1424)', async () => {
+  it('packets arrived and no frame: the give-up is a no-first-frame, a decode fault (planning#1424)', async () => {
+    const fake = createFakeChild()
+    const onDecodeOutcome = vi.fn()
+    const coordinator = createSessionDecodeCoordinator({
+      fork: () => fake.child,
+      lease: testLease,
+      hwaccel: () => null,
+      logger: makeLogger(),
+      onDecodeOutcome,
+    })
+    const it2 = coordinator.generateVideoFrames(source, {})
+    const first = it2.next()
+    await vi.advanceTimersByTimeAsync(0)
+    fake.emit({ kind: 'sourceData' })
+    await vi.advanceTimersByTimeAsync(45_000)
+    await first
+    expect(onDecodeOutcome).toHaveBeenCalledTimes(1)
+    expect(onDecodeOutcome).toHaveBeenCalledWith('no-first-frame', source.deviceId)
+  })
+
+  it('no packet ever arrived: the give-up is no-source-data, not the node (planning#1424)', async () => {
     const fake = createFakeChild()
     const onDecodeOutcome = vi.fn()
     const coordinator = createSessionDecodeCoordinator({
@@ -530,7 +550,7 @@ describe('createSessionDecodeCoordinator — first-frame wait ceiling', () => {
     await vi.advanceTimersByTimeAsync(45_000)
     await first
     expect(onDecodeOutcome).toHaveBeenCalledTimes(1)
-    expect(onDecodeOutcome).toHaveBeenCalledWith('no-first-frame', source.deviceId)
+    expect(onDecodeOutcome).toHaveBeenCalledWith('no-source-data', source.deviceId)
   })
 
   it('reports first-frame once however many frames follow (planning#1424)', async () => {

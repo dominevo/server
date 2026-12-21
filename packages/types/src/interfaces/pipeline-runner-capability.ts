@@ -180,11 +180,12 @@ export interface RunnerLocalLoad {
   readonly motionSliceWriter?: 'orchestrator'
   /** planning#1424: how each session's cold start ended (bounded journal, monotonic `seq`). Absent = an older runner; nothing is learned. */
   readonly decodeOutcomes?: {
+    readonly epoch: string
     readonly headSeq: number
     readonly recent: readonly {
       readonly seq: number
       readonly deviceId: number
-      readonly outcome: 'first-frame' | 'no-first-frame'
+      readonly outcome: 'first-frame' | 'no-first-frame' | 'no-source-data'
       readonly backend: string | null
     }[]
   }

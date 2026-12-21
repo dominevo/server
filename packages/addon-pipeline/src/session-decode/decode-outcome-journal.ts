@@ -8,6 +8,7 @@
  * monotonic `seq` and stay until {@link DECODE_JOURNAL_CAPACITY} newer ones
  * push them out. The runner judges nothing.
  */
+import { randomUUID } from 'node:crypto'
 import type { DecodeOutcome } from './decode-outcome.js'
 
 /** Entries kept. Sessions end seconds apart at most, and the census polls every few seconds. */
@@ -21,11 +22,14 @@ export interface DecodeJournalEntry {
 }
 
 export interface DecodeJournalSnapshot {
+  /** Random per runner boot: a different epoch is a restarted runner, whatever `headSeq` says. */
+  readonly epoch: string
   readonly headSeq: number
   readonly recent: readonly DecodeJournalEntry[]
 }
 
 export class DecodeOutcomeJournal {
+  private readonly epoch = randomUUID()
   private seq = 0
   private entries: readonly DecodeJournalEntry[] = []
 
@@ -37,6 +41,6 @@ export class DecodeOutcomeJournal {
   }
 
   snapshot(): DecodeJournalSnapshot {
-    return { headSeq: this.seq, recent: this.entries }
+    return { epoch: this.epoch, headSeq: this.seq, recent: this.entries }
   }
 }

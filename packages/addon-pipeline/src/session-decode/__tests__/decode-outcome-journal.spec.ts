@@ -7,6 +7,7 @@ describe('DecodeOutcomeJournal', () => {
     journal.record(1, 'no-first-frame', 'videotoolbox')
     journal.record(2, 'first-frame', null)
     expect(journal.snapshot()).toEqual({
+      epoch: expect.any(String),
       headSeq: 2,
       recent: [
         { seq: 1, deviceId: 1, outcome: 'no-first-frame', backend: 'videotoolbox' },
@@ -24,5 +25,13 @@ describe('DecodeOutcomeJournal', () => {
     expect(recent).toHaveLength(DECODE_JOURNAL_CAPACITY)
     expect(headSeq).toBe(DECODE_JOURNAL_CAPACITY + 5)
     expect(recent.at(-1)?.seq).toBe(headSeq)
+  })
+
+  it('carries a random epoch per boot, stable within one', () => {
+    const a = new DecodeOutcomeJournal()
+    const b = new DecodeOutcomeJournal()
+    a.record(1, 'first-frame', null)
+    expect(a.snapshot().epoch).toBe(a.snapshot().epoch)
+    expect(a.snapshot().epoch).not.toBe(b.snapshot().epoch)
   })
 })
