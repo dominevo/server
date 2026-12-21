@@ -580,7 +580,7 @@ describe('camera controls (planning#1173)', () => {
 
 describe('adaptive: the quality ladder of a live view (planning#1439)', () => {
   const grant: ShareViewGrant = { kind: 'grid-view', deviceIds: [5], adaptive: true }
-  const LADDER = ['webrtcSession.applyDownlinkProbe', 'networkQuality.reportClientStats']
+  const LADDER = ['webrtcSession.applyDownlinkProbe']
 
   it.each(LADDER)('allows %s on its own camera', (path) => {
     expect(checkShareViewAccess(grant, path, { deviceId: 5 })).toEqual({ ok: true })
@@ -599,7 +599,12 @@ describe('adaptive: the quality ladder of a live view (planning#1439)', () => {
     expect(checkShareViewAccess(bare, path, { deviceId: 5 }).ok).toBe(false)
   })
 
-  it.each(['webrtcSession.getSessionDebug', 'getLiveViewerCounts', 'networkQuality.getAllStats'])(
+  it.each([
+    'webrtcSession.getSessionDebug',
+    'getLiveViewerCounts',
+    'networkQuality.getAllStats',
+    'networkQuality.reportClientStats',
+  ])(
     'does not open %s: an operator overlay is not a viewer ladder',
     (path) => {
       expect(checkShareViewAccess(grant, path, { deviceId: 5 }).ok).toBe(false)

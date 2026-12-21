@@ -51,8 +51,9 @@ export const ShareViewGrantSchema = z.object({
   control: z.boolean().optional(),
   /**
    * The quality ladder of a live view, opt-in at mint time; absent means off. Opens ONLY
-   * `webrtcSession.applyDownlinkProbe` and `networkQuality.reportClientStats` — the two calls the
-   * embed's adaptive ladder makes — for the devices of this grant, on a `grid-view` grant.
+   * `webrtcSession.applyDownlinkProbe` (session-bound) for the devices of this grant, on a
+   * `grid-view` grant. `networkQuality.reportClientStats` stays closed: the hub keeps one sample
+   * per device, so a token holder would move the ladder of every viewer of that camera.
    */
   adaptive: z.boolean().optional(),
 })

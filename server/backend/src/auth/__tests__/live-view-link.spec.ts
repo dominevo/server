@@ -156,13 +156,29 @@ describe('live-view-link.mint', () => {
     expect(
       checkShareViewAccess(grant, 'webrtcSession.applyDownlinkProbe', { deviceId: 13 }).ok,
     ).toBe(false)
+    // One sample per device, no session: a token holder would move every viewer's ladder.
     expect(
       checkShareViewAccess(grant, 'networkQuality.reportClientStats', { deviceId: 12 }).ok,
-    ).toBe(true)
+    ).toBe(false)
     expect(checkShareViewAccess(grant, 'webrtcSession.getSessionDebug', { deviceId: 12 }).ok).toBe(
       false,
     )
     expect(checkShareViewAccess(grant, 'intercom.startSession', { deviceId: 12 }).ok).toBe(false)
+  })
+
+  it('SECURITY: the verified live token works on its own camera, and nowhere else or beyond its methods', async () => {
+    const { provider, verify } = await setup([ALICE])
+    const principal = await verify(await tokenOf(provider))
+    const grant = shareViewGrantOf(principal?.scopes ?? [])
+    if (grant === null) throw new Error('no grant')
+    const allowed = (path: string, deviceId: number): boolean =>
+      checkShareViewAccess(grant, path, { deviceId }).ok
+    expect(allowed('webrtcSession.createSession', 12)).toBe(true)
+    expect(allowed('webrtcSession.createSession', 13)).toBe(false)
+    expect(allowed('cameraControls.run', 12)).toBe(false)
+    expect(allowed('cameraControls.list', 12)).toBe(false)
+    expect(allowed('deviceTiles.run', 12)).toBe(false)
+    expect(allowed('networkQuality.reportClientStats', 12)).toBe(false)
   })
 
   it('SECURITY: a forged signature does not verify', async () => {

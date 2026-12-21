@@ -96,14 +96,15 @@ const GRID_VIEW_CONTROL_METHODS: ReadonlySet<string> = new Set([
 
 /**
  * The quality ladder of a live view (planning#1439), callable only on a token minted with
- * `scope.adaptive` AND only for an in-scope `input.deviceId`: the probe that raises the rung and
- * the client's own measurement, the two calls the embed's adaptive ladder makes. Outside the grid
+ * `scope.adaptive` AND only for an in-scope `input.deviceId`: the probe that raises the rung
+ * (session-bound). `networkQuality.reportClientStats` is NOT here: its input is a deviceId only
+ * and the hub keeps ONE sample per device, so a token holder would move the ladder of every
+ * viewer of that camera. Outside the grid
  * enumeration, so a link minted before this existed never gains them. `getSessionDebug` and the
  * viewer counts are NOT here: they are an operator's overlay, not a viewer's ladder.
  */
 const GRID_VIEW_ADAPTIVE_METHODS: ReadonlySet<string> = new Set([
   'webrtcSession.applyDownlinkProbe',
-  'networkQuality.reportClientStats',
 ])
 
 /**
