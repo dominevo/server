@@ -217,6 +217,21 @@ describe('rule action by code', () => {
     expect(run).not.toHaveBeenCalled()
   })
 
+  it('logs the old-form refusal with the person and the phone credential, no camera to tag', async () => {
+    const { h, log } = world()
+    await call(h, 'POST', '/d1/grant-a', as('ann', 9))
+    expect(log.info).toHaveBeenCalledWith(
+      'rule action refused',
+      expect.objectContaining({
+        meta: expect.objectContaining({
+          reason: 'unknown-action',
+          userId: 'ann',
+          credentialDeviceId: 9,
+        }),
+      }),
+    )
+  })
+
   it('a grant past its window is 410, an unminted carried code is 404', async () => {
     clock.now = 1_800_000_000_000
     const { h } = world()

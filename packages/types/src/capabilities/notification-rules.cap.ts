@@ -3231,14 +3231,16 @@ export const NC_OWN_HISTORY_LIMIT_DEFAULT = 20
 export const NC_OWN_HISTORY_LIMIT_MAX = 50
 
 /**
- * One notification the calling person was SENT, as a small surface draws it. `id` is the
- * opaque `dlv_` reference of the delivery while the hub still holds it (the push the device
- * received names the same reference as its `n`), and an opaque stable digest after that — never
- * the internal delivery id. `thumbnail` is the `artifact:<id>` reference of the delivery's still,
- * present only while the hub still holds that delivery — never bytes.
+ * One notification the calling person was SENT, as a small surface draws it. `id` is a stable
+ * opaque keyed digest of the delivery's outbox id (`own_` + 22 base64url characters): the same for
+ * the row's whole life, whether or not the hub still holds the delivery, and never the internal
+ * id. `ref` is the delivery's `dlv_` reference (what live / controls / action paths take), present
+ * only while the hub still holds the delivery. `thumbnail` is the `artifact:<id>` reference of the
+ * delivery's still, present only while the delivery is held — never bytes.
  */
 export const NcOwnHistoryEntrySchema = z.object({
   id: z.string(),
+  ref: z.string().optional(),
   /** Fire time, epoch ms. */
   at: z.number(),
   title: z.string(),
@@ -3257,7 +3259,7 @@ export const NcOwnHistoryResultSchema = z.discriminatedUnion('unchanged', [
     revision: z.string(),
     /** Newest first. */
     entries: z.array(NcOwnHistoryEntrySchema),
-    /** Pass it back as `cursor` for the next, older page; absent when the history is read to its end. */
+    /** Pass it back as `cursor` for the next, older page; absent when the history is read to its end. Opaque: it names a row by the same keyed digest as `id`, never by an internal id. */
     nextCursor: z.string().optional(),
   }),
   z.object({ unchanged: z.literal(true) }),

@@ -31,11 +31,20 @@ export function createRuleActionHandler(deps: {
     try {
       if (req.method !== 'POST') return answerJson(res, 405, { reason: 'method-not-allowed' })
       const [ref, code] = segmentsOf(req.url)
-      if (ref === undefined || code === undefined || !isDeliveryRef(ref)) {
-        return answerJson(res, 404, { reason: 'unknown-action' })
-      }
       const caller = callerOfRequest(req)
       if (caller === null) return answerJson(res, 401, { reason: 'no-caller' })
+      if (ref === undefined || code === undefined || !isDeliveryRef(ref)) {
+        // The old forms (a camera or an internal delivery id in the path) end here, by name.
+        deps.logger.info('rule action refused', {
+          meta: {
+            reason: 'unknown-action',
+            shape: 'not-a-reference',
+            userId: caller.userId,
+            ...(caller.deviceId === undefined ? {} : { credentialDeviceId: caller.deviceId }),
+          },
+        })
+        return answerJson(res, 404, { reason: 'unknown-action' })
+      }
       const refuse = (
         status: number,
         reason: string,
@@ -43,7 +52,12 @@ export function createRuleActionHandler(deps: {
       ): void => {
         deps.logger.info('rule action refused', {
           ...(cameraDeviceId === undefined ? {} : { tags: { deviceId: cameraDeviceId } }),
-          meta: { reason, ref, userId: caller.userId },
+          meta: {
+            reason,
+            ref,
+            userId: caller.userId,
+            ...(caller.deviceId === undefined ? {} : { credentialDeviceId: caller.deviceId }),
+          },
         })
         // A stranger is told what an unknown id is told: the distinct reason stays in the log.
         answerJson(res, reason === 'not-owner' ? 404 : status, {

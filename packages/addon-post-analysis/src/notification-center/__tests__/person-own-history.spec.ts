@@ -168,8 +168,7 @@ async function world() {
     return id
   }
   /** What the entry of `deliveryId` is named on the wire: its reference while held, else a digest. */
-  const shown = (deliveryId: string): string =>
-    index.refOf(deliveryId) ?? opaqueHistoryId(deliveryId)
+  const shown = (deliveryId: string): string => opaqueHistoryId(HISTORY_KEY, deliveryId)
   /** The internal delivery id a wire entry id stands for (the specs reason in internal ids). */
   const back = (wireId: string): string => delivered.find((d) => shown(d) === wireId) ?? wireId
   const deps: PersonOwnHistoryDeps = {
@@ -178,6 +177,7 @@ async function world() {
     listReceivedBucketTargetIds: async (userId) => buckets.get(userId) ?? [],
     usersWhoSeeDevice: async (_deviceId, userIds) => userIds.filter((u) => seesCamera.has(u)),
     deliveryIndex: index,
+    historyIdKey: async () => HISTORY_KEY,
     logger: makeSilentLogger(),
   }
   const read = (
@@ -199,6 +199,8 @@ function idsOf(w: World, result: NcOwnHistoryResult): string[] {
   if (result.unchanged) throw new Error('expected entries')
   return result.entries.map((e) => w.back(e.id))
 }
+
+const HISTORY_KEY = 'test-history-key'
 
 describe('getOwnHistory: whose rows', () => {
   it("lists the person's own targets' delivered rows only, newest first, with the words as sent", async () => {
@@ -388,31 +390,45 @@ describe('getOwnHistory: paging and the unchanged path', () => {
 })
 
 describe('getOwnHistory: the entry id never spells the internal delivery id (planning#1404)', () => {
-  it('is the opaque dlv_ reference of a held delivery, the one the push named', async () => {
+  it('is a stable keyed digest of the outbox id, with the dlv_ reference beside it only while the delivery is held', async () => {
     const w = await world()
     const id = await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1_000)
+    const before = await w.read(PERSON_ALICE)
+    if (before.unchanged) throw new Error('expected entries')
+    const stableId = before.entries[0]?.id ?? ''
+    expect(stableId).toMatch(/^own_[A-Za-z0-9_-]{22}$/)
+    expect(stableId).not.toContain('rule-1')
+    expect(stableId).not.toContain(id)
+    expect(before.entries[0]?.ref).toBeUndefined()
     const ref = w.index.register({
       deliveryId: id,
       ownerUserId: ALICE,
       cameraDeviceId: 104,
       media: [],
     })
-    const out = await w.read(PERSON_ALICE)
-    if (out.unchanged) throw new Error('expected entries')
-    expect(out.entries.map((e) => e.id)).toEqual([ref])
+    const held = await w.read(PERSON_ALICE)
+    if (held.unchanged) throw new Error('expected entries')
+    expect(held.entries[0]?.id).toBe(stableId)
+    expect(held.entries[0]?.ref).toBe(ref)
   })
 
-  it('is a stable opaque digest for one the index no longer holds, never the internal id', async () => {
+  it('differs under another key: the digest is keyed, not a bare hash', () => {
+    expect(opaqueHistoryId('k1', 'rule-1:ev1:t')).not.toBe(opaqueHistoryId('k2', 'rule-1:ev1:t'))
+    expect(opaqueHistoryId('k1', 'rule-1:ev1:t')).toBe(opaqueHistoryId('k1', 'rule-1:ev1:t'))
+  })
+
+  it('the next-page cursor names the row by the digest, never by the internal id', async () => {
     const w = await world()
-    const id = await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1_000)
-    const first = await w.read(PERSON_ALICE)
-    const again = await w.read(PERSON_ALICE, { ifChangedSince: undefined })
-    if (first.unchanged || again.unchanged) throw new Error('expected entries')
-    const shownId = first.entries[0]?.id ?? ''
-    expect(shownId).toMatch(/^old_[A-Za-z0-9_-]{22}$/)
-    expect(shownId).not.toContain('rule-1')
-    expect(shownId).not.toContain(id)
-    expect(again.entries[0]?.id).toBe(shownId)
+    const first = await w.deliver('ev1', appTargetId(ALICE_PHONE), T0)
+    await w.deliver('ev2', appTargetId(ALICE_PHONE), T0)
+    const page = await w.read(PERSON_ALICE, { limit: 1 })
+    if (page.unchanged) throw new Error('expected entries')
+    const cursor = page.nextCursor ?? ''
+    expect(cursor).not.toBe('')
+    const decoded = Buffer.from(cursor, 'base64url').toString('utf8')
+    expect(decoded).not.toContain('rule-1')
+    expect(decoded).not.toContain(first)
+    expect(decoded).toContain('own_')
   })
 })
 

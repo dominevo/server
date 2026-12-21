@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A notification attachment can name a hub artifact by id; notifiers resolve it
 - Test-media can answer store-refused when the hub artifact store takes no body
 - A notification delivery is named by one opaque dlv_ reference; the path-spelling helpers for delivery ids are removed
+- notification-own-history entries gain an optional ref; id is a stable opaque digest
 
 ## [0.1.124] - 2026-12-20
 

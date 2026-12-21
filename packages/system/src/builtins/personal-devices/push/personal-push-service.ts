@@ -15,6 +15,7 @@ import {
   type PersonalDeviceUnregisterPushResult,
   type PersonalDeviceUpdatePushInput,
   type IScopedLogger,
+  isDeliveryRef,
 } from '@dominevo/types'
 import { identityOf } from '../buckets/bucket-fanout.js'
 import { personalDeviceError } from '../personal-device-errors.js'
@@ -546,6 +547,14 @@ export class PersonalPushService {
     const owner = await this.ports.ownerOf(deviceId)
     const typed = await this.typedAccess(deviceId, notification, moreBase)
     const asleep = await this.asleepOf(deviceId, notification)
+    if (notification.deliveryRef === undefined || !isDeliveryRef(notification.deliveryRef)) {
+      // The push is still sent, but its `n` names no delivery: a typed action or a `more` fetch
+      // for it will answer unknown. Say so, the work is accepted and goes nowhere.
+      this.ports.logger.warn('push minted a fresh delivery reference: no delivery stands behind it', {
+        tags: { deviceId },
+        meta: { given: notification.deliveryRef === undefined ? 'none' : 'not-a-reference' },
+      })
+    }
     let built: Awaited<ReturnType<typeof buildRelayPush>>
     try {
       built = await buildRelayPush({

@@ -1184,7 +1184,7 @@ that rots.
 | D1204 | [A container folds only on its provider's declaration, and its references are re-pointed before the child is removed](adr-1204-a-container-folds-only-on-its-provider-declaration-and-its-references-are-re-pointed-before-the-child-is-removed.md) | ✅ accepted | 2026-12-20 |
 | D1205 | [The hub owns address lookup and map tiles through two singleton caps; a client never contacts a geocoder or a tile host](adr-1205-the-hub-owns-address-lookup-and-map-tiles-through-two-singleton-caps.md) | ✅ accepted | 2026-12-20 |
 | D1206 | [The hub serves the MCP tool catalog, and MCP clients are generic](adr-1206-the-hub-serves-the-mcp-tool-catalog-and-mcp-clients-are-generic.md) | ✅ accepted | 2026-12-20 |
-| D1207 | [A notification hands out only opaque references — the hub artifact store is the only home of its media, and no internal id is spelled into a path](adr-1207-a-notification-hands-out-only-opaque-references-the-hub-artifact-store-is-the-only-media-home.md) | ✅ accepted (supersedes the signed-link plane and the artefact index of D139, and the notification-centre media shelf of D341) | 2026-12-21 |
+| D1208 | [A notification hands out only opaque references — the hub artifact store is the only home of its media, and no internal id is spelled into a path](adr-1208-a-notification-hands-out-only-opaque-references-the-hub-artifact-store-is-the-only-media-home.md) | ✅ accepted (supersedes the signed-link plane and the artefact index of D139, and the notification-centre media shelf of D341) | 2026-12-21 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

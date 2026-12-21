@@ -12,7 +12,7 @@
  *  - an audience they belong to (Dominevo, Admins only, whoever sees the device).
  * An administrator is a person like any other here: their own history, not everyone's.
  */
-import { createHash } from 'node:crypto'
+import { createHash, createHmac } from 'node:crypto'
 import { z } from 'zod'
 import {
   audienceOfTarget,
@@ -32,15 +32,15 @@ import type { OwnHistoryPage, OwnHistoryQuery } from './own-history.js'
 
 const CursorSchema = z.tuple([z.number().finite(), z.string().min(1).optional()])
 
-/** Where the next page starts: the fire time (inclusive) and, past a held row, that row's id. */
+/** Where the next page starts: the fire time (inclusive) and, past a held row, that row's keyed digest (never its id). */
 interface Position {
   readonly until: number
-  readonly untilId?: string
+  readonly untilDigest?: string
 }
 
 function encodeCursor(position: Position): string {
   const tuple =
-    position.untilId === undefined ? [position.until] : [position.until, position.untilId]
+    position.untilDigest === undefined ? [position.until] : [position.until, position.untilDigest]
   return Buffer.from(JSON.stringify(tuple)).toString('base64url')
 }
 
@@ -50,7 +50,7 @@ export function decodeOwnHistoryCursor(raw: string): Position {
     const parsed = CursorSchema.parse(JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')))
     return {
       until: parsed[0],
-      ...(parsed[1] !== undefined ? { untilId: parsed[1] } : {}),
+      ...(parsed[1] !== undefined ? { untilDigest: parsed[1] } : {}),
     }
   } catch {
     throw new Error('notification-own-history.getOwnHistory: the cursor is not one this hub issued')
@@ -81,6 +81,8 @@ export interface PersonOwnHistoryDeps {
     userIds: readonly string[],
   ) => Promise<readonly string[]>
   readonly deliveryIndex?: Pick<NcDeliveryIndex, 'lookup' | 'refOf'>
+  /** The install's secret behind the row digests (minted once, kept across restarts). */
+  readonly historyIdKey: () => Promise<string>
   readonly logger: IScopedLogger
 }
 
@@ -158,30 +160,26 @@ function audienceRowVisible(
   }
 }
 
+/** A row's stable opaque id: a keyed digest of its outbox id, the same forever and resolvable to nothing without the key. */
+export function opaqueHistoryId(key: string, outboxId: string): string {
+  return `own_${createHmac('sha256', key).update(`own-history:${outboxId}`).digest('base64url').slice(0, 22)}`
+}
+
 /**
- * What a row shows of its delivery: the opaque `dlv_` reference while the index holds it (the
- * push named the same one), and the `artifact:<id>` reference of the first still it holds for
- * this person. A delivery the index no longer holds shows an opaque digest of its id instead:
- * the internal delivery id is never handed out.
+ * What a row shows of its delivery: the `dlv_` reference and the `artifact:<id>` reference of the
+ * first still it holds for this person, both only while the index holds the delivery.
  */
 function deliveryFaceOf(
   index: PersonOwnHistoryDeps['deliveryIndex'],
   deliveryId: string,
   userId: string,
-): { readonly id: string; readonly thumbnail?: string } {
+): { readonly ref?: string; readonly thumbnail?: string } {
   const ref = index?.refOf(deliveryId)
-  if (index === undefined || ref === undefined) return { id: opaqueHistoryId(deliveryId) }
+  if (index === undefined || ref === undefined) return {}
   const found = index.lookup(ref, userId)
-  if (!found.ok) return { id: ref }
+  if (!found.ok) return { ref }
   const still = found.record.media.find((item) => item.kind === 'still')
-  return still === undefined
-    ? { id: ref }
-    : { id: ref, thumbnail: artifactPushRef(still.artifactId) }
-}
-
-/** A stable digest that names no delivery and resolves to none. */
-export function opaqueHistoryId(deliveryId: string): string {
-  return `old_${createHash('sha256').update(deliveryId).digest('base64url').slice(0, 22)}`
+  return still === undefined ? { ref } : { ref, thumbnail: artifactPushRef(still.artifactId) }
 }
 
 function revisionOf(
@@ -193,6 +191,37 @@ function revisionOf(
     .update(JSON.stringify([locale ?? null, entries, nextCursor ?? null]))
     .digest('base64url')
 }
+
+/**
+ * The outbox id a cursor's digest names: the rows of the cursor's millisecond are read again and
+ * the one whose digest matches is the position. A row that is gone (swept between two pages)
+ * resumes from the millisecond alone and says so: the client keys on `id`, so a repeat is harmless,
+ * a gap would not be.
+ */
+async function resolveCursorRow(
+  deps: PersonOwnHistoryDeps,
+  person: Person,
+  key: string,
+  until: number,
+  digest: string,
+): Promise<string | undefined> {
+  const probe = await deps.listOwnHistory(() => reachingTargetIds(deps, person), {
+    statuses: ['sent'],
+    rowReaches: audienceRowVisible(deps, person),
+    until,
+    limit: SAME_MILLISECOND_PROBE,
+  })
+  const hit = probe.entries.find((row) => row.createdAt === until && opaqueHistoryId(key, row.id) === digest)
+  if (hit === undefined) {
+    deps.logger.warn('own history: the cursor row is gone, resuming from its millisecond', {
+      meta: { userId: person.userId, until },
+    })
+  }
+  return hit?.id
+}
+
+/** How many rows of one millisecond (and the newer ones before them) a cursor probe reads. */
+const SAME_MILLISECOND_PROBE = 200
 
 export async function readPersonOwnHistory(
   deps: PersonOwnHistoryDeps,
@@ -207,14 +236,19 @@ export async function readPersonOwnHistory(
   const person: Person = { userId: caller.userId, isAdmin: caller.isAdmin }
   const from = input.cursor === undefined ? undefined : decodeOwnHistoryCursor(input.cursor)
   const limit = input.limit ?? NC_OWN_HISTORY_LIMIT_DEFAULT
+  const key = await deps.historyIdKey()
   let page: OwnHistoryPage
   try {
+    const untilId =
+      from?.untilDigest === undefined
+        ? undefined
+        : await resolveCursorRow(deps, person, key, from.until, from.untilDigest)
     // One more than asked: its presence is how a next page is known to exist.
     page = await deps.listOwnHistory(() => reachingTargetIds(deps, person), {
       statuses: ['sent'],
       rowReaches: audienceRowVisible(deps, person),
       ...(from !== undefined ? { until: from.until } : {}),
-      ...(from?.untilId !== undefined ? { untilId: from.untilId } : {}),
+      ...(untilId !== undefined ? { untilId } : {}),
       limit: limit + 1,
     })
   } catch (err: unknown) {
@@ -228,9 +262,10 @@ export async function readPersonOwnHistory(
   const held = rows.slice(0, limit)
   const entries: NcOwnHistoryEntry[] = held.map((row) => {
     const sys = row.subject.systemEvent
-    const { id, thumbnail } = deliveryFaceOf(deps.deliveryIndex, row.id, caller.userId)
+    const { ref, thumbnail } = deliveryFaceOf(deps.deliveryIndex, row.id, caller.userId)
     return {
-      id,
+      id: opaqueHistoryId(key, row.id),
+      ...(ref !== undefined ? { ref } : {}),
       at: row.createdAt,
       title: row.title ?? sys?.title ?? row.ruleName,
       body: row.body ?? sys?.body ?? row.subject.label ?? row.subject.className,
@@ -242,7 +277,7 @@ export async function readPersonOwnHistory(
   const last = held[held.length - 1]
   let nextCursor: string | undefined
   if (rows.length > limit && last !== undefined) {
-    nextCursor = encodeCursor({ until: last.createdAt, untilId: last.id })
+    nextCursor = encodeCursor({ until: last.createdAt, untilDigest: opaqueHistoryId(key, last.id) })
   } else if (page.resumeUntil !== undefined) {
     nextCursor = encodeCursor({ until: page.resumeUntil })
   } else if (page.truncated) {

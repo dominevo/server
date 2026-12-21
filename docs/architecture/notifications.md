@@ -1697,11 +1697,11 @@ send to it answers `success: false` with `push-lost: <reason>`.
   own device credential (`deviceExtension` routes of post-analysis and personal-devices); the
   delivery index (24 h, persisted as the `delivery-index` records kind and re-read at boot) says whose each delivery is, and a
   miss is a typed refusal (`unknown`, `expired`, `not-owner`) logged with the device.
-- **A delivery is named by ONE opaque reference** (planning#1404, [D1207](../decisions/adr-1207-a-notification-hands-out-only-opaque-references-the-hub-artifact-store-is-the-only-media-home.md)).
+- **A delivery is named by ONE opaque reference** (planning#1404, [D1208](../decisions/adr-1208-a-notification-hands-out-only-opaque-references-the-hub-artifact-store-is-the-only-media-home.md)).
   At registration the delivery index mints `dlv_` + 22 base64url characters (128 random bits), persists it with the
   delivery row (the `delivery-index` records kind) and answers by map, never by scan; a row without one is skipped at
-  boot. The push payload's `n`, the signed typed-action token's `n` and the own-history entry id
-  (while the delivery is held; afterwards an opaque `old_…` digest) are that reference. The hub paths are
+  boot. The push payload's `n` and the signed typed-action token's `n` are that reference (the own-history `ref` too,
+  below). The hub paths are
   `live/<dlv>`, `controls/<dlv>`, `action/<dlv>/<code>` and `push/delivery/<dlv>`: the camera is read out of the
   record, never spelled in a path, and every character is within the extension's segment set
   (`A-Za-z0-9-_`), so there is no escaping, no alias and no length budget to manage. The extension fetches
@@ -1710,7 +1710,16 @@ send to it answers `success: false` with `push-lost: <reason>`.
   not a credential: another person's reference answers `404 unknown` (the log says `not-owner`), and an old form
   (`live/<camera>/<id>`, a bare internal delivery id, an `~h` alias) answers `404 unknown` with no translation.
   A reference that resolves to nothing is logged with the camera when the record still names it. A typed action
-  pressed after the index forgot the delivery (24 h) is `expired` / `unknown-notification`.
+  pressed after the index forgot the delivery (24 h) is refused `expired` (a reference the index never held, and an
+  internal delivery id, are `unknown-notification`); the ledger's `metadata.deliveryId` stays hub-internal and is never
+  handed to a phone.
+  **Own history** (`notification-own-history.getOwnHistory`): a row's `id` is a stable opaque keyed digest of its
+  outbox id (`own_` + 22 base64url, HMAC with an install secret kept in the addon's state), the same before and
+  after the 24 h boundary, and the client keys on it. `ref` (the `dlv_` reference) and `thumbnail`
+  (`artifact:<id>`) are present only while the index holds the delivery; `live/`, `controls/` and `action/` take
+  `ref`. `nextCursor` is opaque and names the last row by the same digest, never by an internal id; the hub
+  recomputes the digests over the rows of the cursor's millisecond to find the position (a row swept between two pages
+  resumes from its millisecond and is logged).
   `scripts/check-no-internal-id-paths.ts` keeps the spelling helpers out and an internal id out of these paths.
 - **What a watch needs before it opens anything** (planning#1282). The sealed payload also carries
   `media: [{t, bytes}]` (one entry per downloadable media, in `att` order; `t` is the `att` prefix
@@ -1724,7 +1733,7 @@ send to it answers `success: false` with `push-lost: <reason>`.
   4 KB budget the shrink gives up, in order: media (tail first), every attachment, buttons, body
   text, the tap URL, the bucket look, then `sentAt`/`ttl`/`kind`/`asleep`, and the `media` list
   **last** (`shrinkingSteps`); the full payload is still parked behind `more`.
-  `GET media/<deliveryId>/<kind>[/<n>]` takes `?w=<px>` on a `still` or `gif`: a copy no wider than
+  `GET /addon/artifacts/a/<artifact id>` (the one artifact read route, [artifacts.md](artifacts.md)) takes `?w=<px>` on a `still` or `gif`: a copy no wider than
   `w`, snapped UP to the ladder 64, 96, 128, 160, 192, 256, 320, 480, 640, 960, 1280 (so a 200 ask
   is the 256 copy; aspect kept, EXIF orientation applied first, never upscaled, a GIF stays
   animated), `400 invalid-width` for anything but a positive integer, ignored on a clip or audio.
@@ -1732,7 +1741,7 @@ send to it answers `success: false` with `push-lost: <reason>`.
   included; identical concurrent asks share one resize and at most two resizes run at once (the
   rest wait). A resize that fails serves the original and logs it. The response carries no width
   header: read the picture's own size. `HEAD` answers the same headers with `content-length` and no body
-  (an unresized one is the shelf's file size, read without opening the file).
+  (an unresized one is the stored file's size, read without opening the file).
 - Delete and edit are not offered for a phone (`allows: {edit: false, delete: false}` on the
   instance) and the provider refuses them anyway.
 - A phone that is also a Home Assistant or Zentik target gets one notification per target; a rule

@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest'
 import type { NcSnoozeGrant } from '../action-token.js'
 import type { NcSnoozeOwnerRead } from '../dispatcher.js'
 import { outboxEntryId } from '../outbox-key.js'
-import { NcDeliveryIndex } from '../delivery-index.js'
+import { DELIVERY_INDEX_TTL_MS, NcDeliveryIndex } from '../delivery-index.js'
 import { NcOutbox, type NcOutboxEnqueueInput } from '../outbox.js'
 import { applyPushAction } from '../push-actions.js'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
@@ -172,6 +172,22 @@ describe('who may act', () => {
       ok: false,
       reason: 'unknown-notification',
     })
+  })
+  it('a press after the index forgot the delivery (24 h) is expired, and runs nothing', async () => {
+    const h = await harness()
+    let nowMs = T0
+    const aged = new NcDeliveryIndex(() => nowMs)
+    const ref = aged.register({
+      deliveryId: h.entry.id,
+      ownerUserId: 'user-1',
+      cameraDeviceId: 104,
+      media: [],
+    })
+    nowMs = T0 + DELIVERY_INDEX_TTL_MS + 1
+    expect(
+      await applyPushAction({ ...h.host, deliveryIndex: aged }, { n: ref, userId: 'user-1', type: 'DELETE' }),
+    ).toEqual({ ok: false, reason: 'expired' })
+    expect(await h.outbox.getEntry(h.entry.id)).not.toBeNull()
   })
   it('the internal delivery id runs nothing, even though the outbox holds that row', async () => {
     const h = await harness()

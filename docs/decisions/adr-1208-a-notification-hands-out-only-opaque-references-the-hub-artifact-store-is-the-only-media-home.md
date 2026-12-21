@@ -1,5 +1,5 @@
 ---
-id: D1207
+id: D1208
 title: A notification hands out only opaque references — the hub artifact store is the only home of its media, and no internal id is spelled into a path
 status: accepted
 date: 2026-12-21
@@ -51,11 +51,14 @@ read planes of D139 and the notification shelf of D341.
 
 ## Consequences
 
-A typed action pressed after the delivery index forgot the delivery (24 h) answers `expired` or
-`unknown-notification`; before, the outbox row still resolved it. An own-history entry whose
-delivery is no longer held carries an opaque digest id (`old_…`), never the internal id. The
-history cursor still encodes the last internal id inside an opaque cursor; the ledger's
-`metadata.deliveryId` stays internal and is not part of any path. The viewer and the phone
+A typed action pressed after the delivery index forgot the delivery (24 h) is refused `expired`
+(an unknown reference or an internal id is `unknown-notification`); before, the outbox row still
+resolved it. Deliveries persisted before the upgrade carry no reference and answer `unknown` until
+they age out. An own-history row's `id` is a stable keyed digest of its outbox id (the same for
+its whole life) and `ref` is the delivery reference only while the delivery is held; the history
+cursor names the last row by the same digest. The ledger's `metadata.deliveryId` stays
+hub-internal: it travels to notifiers as a ledger key and is never part of a path or a payload a
+phone reads. The viewer and the phone
 extensions build `live/<dlv>`, `controls/<dlv>`, `action/<dlv>/<code>` and `push/delivery/<dlv>`
 from the reference they were handed and never from anything else.
 

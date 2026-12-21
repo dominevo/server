@@ -1922,6 +1922,20 @@ export default class PipelineAnalyticsAddon
     return notificationLinkEndpoints(this.ctx.api, this.ctx.logger)
   }
 
+  /** The secret behind the own-history row digests: minted once, kept in addon state, never in the environment. */
+  private ownHistoryKeyRead: Promise<string> | undefined
+  private ownHistoryIdKey(): Promise<string> {
+    this.ownHistoryKeyRead ??= (async () => {
+      const state = this.state<string>('ownHistoryIdKey', NcArtifactSecretSchema, '')
+      const stored = await state.get()
+      if (stored !== '') return stored
+      const minted = randomBytes(32).toString('base64url')
+      await state.set(minted)
+      return minted
+    })()
+    return this.ownHistoryKeyRead
+  }
+
   /**
    * Serve the NC ACTION plane: the public route a notification button lands on.
    *
@@ -6409,7 +6423,7 @@ export default class PipelineAnalyticsAddon
             },
             {
               capability: notificationOwnHistoryCapability,
-              provider: this.notificationCenter.buildOwnHistoryProvider(),
+              provider: this.notificationCenter.buildOwnHistoryProvider(() => this.ownHistoryIdKey()),
             },
           ]
         : []),

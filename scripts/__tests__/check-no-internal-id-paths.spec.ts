@@ -16,6 +16,7 @@ describe('check-no-internal-id-paths', () => {
     expect(scan('const p = `live/${cameraDeviceId}/${deliveryId}`')).toBe(1)
     expect(scan('const p = `controls/${record.deliveryId}`')).toBe(1)
     expect(scan('const p = `push/delivery/${deliveryId}`')).toBe(1)
+    expect(scan('const p = `media/${deliveryId}/still`')).toBe(1)
     expect(scan('const p = `${LIVE_EXCHANGE_PREFIX}/${deliveryId}`')).toBe(1)
   })
 

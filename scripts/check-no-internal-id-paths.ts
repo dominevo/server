@@ -15,10 +15,13 @@
  *  1. a deleted helper coming back by name;
  *  2. a template literal that composes one of the delivery path prefixes with an internal-id
  *     variable (`deliveryId`, `cameraDeviceId`, `cameraId`, `deviceId`, `notificationId`, ...);
- *  3. a call of a delivery path builder (`livePathOf`, `controlsPathOf`, `deliveryPathOf`,
- *     `actionPathOf`) whose argument names an internal id.
+ *  3. a call of a delivery path builder (`livePathOf`, `controlsPathOf`, `deliveryPathOf`)
+ *     whose argument names an internal id.
  *
- * Textual: a name assembled at runtime passes. It guards the obvious way back.
+ * What a line regex cannot catch: a path assembled across lines or with `join`, an id passed
+ * through a variable with a neutral name (`const x = deliveryId; livePathOf(x)`), a name built
+ * at runtime, and an id spelled into a query string or a header. It guards the obvious way back;
+ * the specs of the planes (old forms answer 404) are what catch the rest.
  *
  * Usage: tsx scripts/check-no-internal-id-paths.ts
  */
@@ -31,12 +34,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DELETED_HELPERS = /\b(?:deliveryPathSegment|deliveryAlias|deliveryIdOfSegment|idOfSegment|PATH_SEGMENT_MAX)\b/
 const INTERNAL_ID = '(?:deliveryId|cameraDeviceId|cameraId|deviceId|notificationId|eventId|trackId|entry\\.id|record\\.deliveryId)'
 const PREFIXED_INTERPOLATION = new RegExp(
-  '(?:\\blive|\\bcontrols|\\baction|push/delivery|\\$\\{(?:LIVE_EXCHANGE_PREFIX|CONTROLS_EXCHANGE_PREFIX|RULE_ACTION_PREFIX|PUSH_DELIVERY_PREFIX|PUSH_DELIVERY_SEGMENT)\\})/\\$\\{[^}]*' +
+  '(?:\\blive|\\bcontrols|\\baction|\\bmedia|push/delivery|\\$\\{(?:LIVE_EXCHANGE_PREFIX|CONTROLS_EXCHANGE_PREFIX|RULE_ACTION_PREFIX|PUSH_DELIVERY_PREFIX|PUSH_DELIVERY_SEGMENT)\\})/\\$\\{[^}]*' +
     INTERNAL_ID +
     '[^}]*\\}',
 )
 const BUILDER_CALL = new RegExp(
-  '\\b(?:livePathOf|controlsPathOf|deliveryPathOf|actionPathOf)\\(\\s*[^)]*' + INTERNAL_ID,
+  '\\b(?:livePathOf|controlsPathOf|deliveryPathOf)\\(\\s*[^)]*' + INTERNAL_ID,
 )
 
 const SKIP_DIRS = new Set(['dist', 'node_modules', '.git', 'coverage', 'generated', '__tests__', '__mocks__'])

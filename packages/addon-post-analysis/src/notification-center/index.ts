@@ -2864,7 +2864,7 @@ export class NotificationCenter implements NcEventConsumer {
   }
 
   /** `notification-own-history`: what reached the calling person (planning#1344). */
-  buildOwnHistoryProvider(): INotificationOwnHistoryProvider {
+  buildOwnHistoryProvider(historyIdKey: () => Promise<string>): INotificationOwnHistoryProvider {
     const { dispatcher, listReceivedBucketTargetIds, usersWhoSeeDevice } = this.deps
     return {
       getOwnHistory: async (input) =>
@@ -2877,6 +2877,7 @@ export class NotificationCenter implements NcEventConsumer {
             ...(dispatcher.deliveryIndex !== undefined
               ? { deliveryIndex: dispatcher.deliveryIndex }
               : {}),
+            historyIdKey,
             logger: this.logger,
           },
           input,

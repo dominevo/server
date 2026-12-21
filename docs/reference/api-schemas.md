@@ -6334,6 +6334,7 @@ Enum: `"scene-boxes" \| "crop" \| "clean" \| "none"`
 ### `NcOwnHistoryEntrySchema`
 
 - `id`: `string`
+- `ref?`: `string`
 - `at`: `number`
 - `title`: `string`
 - `body`: `string`
