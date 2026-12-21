@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The web viewer ships 0.1.191.
+### Added
+
+- A node whose hardware decoder stops producing frames is excluded from camera placement for 2, 4, 8, 16, then 20 minutes, and the Notification Center raises a node-decode-failed system event once per episode.
 
 ## [0.1.208] - 2026-12-21
 
