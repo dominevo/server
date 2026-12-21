@@ -20,6 +20,7 @@
  */
 import {
   type CapabilityDefinition,
+  type CapCaller,
   type CapabilityLookup,
   type Composition,
   type CompositionBlockInput,
@@ -673,7 +674,7 @@ export interface CompositionWrites {
   readonly repoint: CompositionRepoint
 }
 
-const REPOINT_CALLER: CompositionWriter = { userId: 'device-repoint', isAdmin: true }
+const REPOINT_CALLER: CapCaller = { userId: 'device-repoint', isAdmin: true }
 
 /**
  * A re-pointed customization is named after its (new) device: the stored name
