@@ -6237,6 +6237,42 @@ export function createCapRouter_deviceTiles(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.unpublishDesign(methodInput as any)
       }),
+    listGridPresets: protectedProcedure
+      .input(deviceTilesCapability.methods.listGridPresets.input.loose())
+      .output(deviceTilesCapability.methods.listGridPresets.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-tiles', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.listGridPresets(methodInput as any)
+      }),
+    getGridPreset: protectedProcedure
+      .input(deviceTilesCapability.methods.getGridPreset.input.loose())
+      .output(deviceTilesCapability.methods.getGridPreset.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-tiles', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getGridPreset(methodInput as any)
+      }),
+    saveGridPreset: protectedProcedure
+      .input(deviceTilesCapability.methods.saveGridPreset.input.loose())
+      .output(deviceTilesCapability.methods.saveGridPreset.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-tiles', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.saveGridPreset(methodInput as any)
+      }),
+    deleteGridPreset: protectedProcedure
+      .input(deviceTilesCapability.methods.deleteGridPreset.input.loose())
+      .output(deviceTilesCapability.methods.deleteGridPreset.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-tiles', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.deleteGridPreset(methodInput as any)
+      }),
   })
 }
 

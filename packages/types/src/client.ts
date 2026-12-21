@@ -335,6 +335,11 @@ export type {
 // The device tile contract (planning#1282): the tables and schemas a phone or a watch draws from.
 export {
   DEVICE_LEVEL_ICONS,
+  GRID_PRESET_SLOTS,
+  GRID_PRESETS_MAX,
+  GridCellSchema,
+  GridPresetSchema,
+  LEVEL_ACTION_ICONS,
   DEVICE_TILE_VERSION,
   LEVEL_FALLBACK_ICON,
   TILE_SHAPES,
@@ -365,6 +370,10 @@ export {
   tileLookRows,
 } from './device/tile/index.js'
 export type {
+  GridCell,
+  GridPreset,
+  GridPresetDensity,
+  GridPresetFamily,
   DeviceTile,
   TileAction,
   TileActionId,

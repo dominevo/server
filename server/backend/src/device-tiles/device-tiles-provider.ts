@@ -22,6 +22,7 @@
  * `unavailable` or an absent tile, never an empty answer (D315).
  */
 import { createHash } from 'node:crypto'
+import type { GridPresets } from './grid-presets.js'
 import type { WidgetLibrary, LibraryActor } from './widget-library.js'
 import {
   callGuarded,
@@ -145,6 +146,8 @@ export type HeroTilesPort = Pick<
 export interface DeviceTilesDeps extends LinkedSetDeps {
   /** The hub-wide widget library (planning#1388). */
   readonly widgetLibrary: WidgetLibrary
+  /** The per-user grid presets (planning#1431). */
+  readonly gridPresets: GridPresets
   /** Resolved per call; `null` = not there (a refusal, never an empty list). */
   readonly heroLayout: () => HeroTilesPort | null
   /** The device list the sections are built from. */
@@ -1155,7 +1158,25 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     return deps.widgetLibrary.unpublish(actor, input.id)
   }
 
+  // A preset is the caller's own: the store answers by the caller's id, so another user's is
+  // invisible. A read that failed throws (never `null`: a widget keeps its last layout).
+  const listGridPresets: IDeviceTilesProvider['listGridPresets'] = async (input) => ({
+    presets: [...(await deps.gridPresets.list(input.caller.userId))],
+  })
+  const getGridPreset: IDeviceTilesProvider['getGridPreset'] = async (input) => ({
+    preset: await deps.gridPresets.get(input.caller.userId, input.id),
+  })
+  const saveGridPreset: IDeviceTilesProvider['saveGridPreset'] = (input) =>
+    deps.gridPresets.save(input.caller.userId, input.preset)
+  const deleteGridPreset: IDeviceTilesProvider['deleteGridPreset'] = async (input) => ({
+    deleted: await deps.gridPresets.remove(input.caller.userId, input.id),
+  })
+
   return {
+    listGridPresets,
+    getGridPreset,
+    saveGridPreset,
+    deleteGridPreset,
     listSharedDesigns,
     listPresets,
     publishDesign,

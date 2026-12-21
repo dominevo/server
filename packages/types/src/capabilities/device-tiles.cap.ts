@@ -13,6 +13,14 @@ import {
   WidgetDesignSchema,
 } from '../schemas/widget-design.js'
 import { DeviceTileSchema, TileRefSchema } from '../device/tile/tile-schema.js'
+import {
+  GridPresetDeleteResultSchema,
+  GridPresetGetResultSchema,
+  GridPresetIdSchema,
+  GridPresetInputSchema,
+  GridPresetListResultSchema,
+  GridPresetSaveResultSchema,
+} from '../device/tile/grid-preset.js'
 import { WidgetCommandSchema, WidgetControlSchema } from '../device/tile/widget-control.js'
 import { TileActionIdSchema, TileValueActionIdSchema } from '../device/tile/tile-vocabulary.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
@@ -413,6 +421,43 @@ export const deviceTilesCapability = {
       WidgetLibraryResultSchema,
       { role: 'baseline', auth: 'protected', kind: 'mutation', caller: 'required' },
     ),
+    /** The caller's own grid presets (planning#1431); another user's are never listed. */
+    listGridPresets: method(z.object({}), GridPresetListResultSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'query',
+      caller: 'required',
+    }),
+    /**
+     * One of the caller's presets. `null` ONLY when it was deleted or is not the caller's; a read
+     * that failed is an error, never `null`, so a widget keeps its last layout.
+     */
+    getGridPreset: method(z.object({ id: GridPresetIdSchema }), GridPresetGetResultSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'query',
+      caller: 'required',
+    }),
+    /**
+     * Create (no `id`: the hub mints `grp_` + 22 base64url) or replace the whole record (`id`). A
+     * replace whose `version` is not the stored one is refused `stale`; the version rises on every
+     * save. Refused too: `limit` (32 presets), `not-found`, and a body that breaks the grid
+     * (`slot-out-of-range`, `span-misaligned`, `overlap`, `duplicate-device`). A device the caller
+     * can no longer see stays in a cell; `getDeviceDesigns` answers it `unavailable`.
+     */
+    saveGridPreset: method(z.object({ preset: GridPresetInputSchema }), GridPresetSaveResultSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      caller: 'required',
+    }),
+    /** Delete one of the caller's presets; `deleted` is false when it was not theirs or is gone. */
+    deleteGridPreset: method(z.object({ id: GridPresetIdSchema }), GridPresetDeleteResultSchema, {
+      role: 'baseline',
+      auth: 'protected',
+      kind: 'mutation',
+      caller: 'required',
+    }),
   },
   vocabulary: {
     notOperatorFacing:

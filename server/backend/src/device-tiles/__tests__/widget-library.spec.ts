@@ -20,6 +20,7 @@ import { englishLookup } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { createDeviceTilesProvider } from '../device-tiles-provider.js'
 import { deviceTilesRecordKinds } from '../record-kinds.js'
+import { createGridPresets } from '../grid-presets.js'
 import { createWidgetLibrary } from '../widget-library.js'
 
 const logger: IScopedLogger = {
@@ -61,10 +62,12 @@ async function setup() {
   const world = makeInMemoryRecords('device-tiles')
   await world.records.declare(deviceTilesRecordKinds)
   const kind = world.records.kind(deviceTilesRecordKinds['widget-library'])
+  const presetKind = world.records.kind(deviceTilesRecordKinds['grid-presets'])
   let clock = 1_000
   /** A provider over the same records: calling it twice is a restart of the hub's process. */
   const boot = () =>
     createDeviceTilesProvider({
+      gridPresets: createGridPresets({ kind: () => presetKind, logger }),
       widgetLibrary: createWidgetLibrary({
         kind: () => kind,
         logger,

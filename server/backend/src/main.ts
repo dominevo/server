@@ -60,6 +60,7 @@ import {
   type ILocalNetworkProvider,
   type INotificationGroupsProvider,
   type IUserManagementProvider,
+  armRemovalReconcile,
   normalizeTokenScopes,
 } from '@dominevo/types'
 import { frameworkCatalogLookup } from '@dominevo/types/node'
@@ -114,6 +115,7 @@ import { createCameraControlsProvider } from './camera-controls/camera-controls-
 import { subjectLookup, type LinkedSubject } from './camera-controls/linked-set.js'
 import { createClusterMetrics } from './device-tiles/cluster-metrics.js'
 import { createDeviceTilesProvider } from './device-tiles/device-tiles-provider.js'
+import { createGridPresets, gridPresetRemovalHook } from './device-tiles/grid-presets.js'
 import { createWidgetLibrary } from './device-tiles/widget-library.js'
 import { registerServerUploadRoute } from './api/server-upload'
 import type { AgentDeliveryBroker } from './api/agent-addon-delivery'
@@ -878,12 +880,36 @@ async function bootstrap() {
       logger: cameraControlsLogger,
     }),
   )
+  // The per-user grid presets (planning#1431) and the removal hook that empties a removed
+  // device's cells: told by device-manager, and re-driven from the tombstones (D865).
+  const gridPresets = createGridPresets({
+    kind: () => addonRegistry.getGridPresetsKind(),
+    logger: loggingService.createLogger('grid-presets'),
+  })
+  const gridPresetHook = gridPresetRemovalHook(gridPresets)
+  capabilityRegistry.registerProvider('device-removal-hook', '$hub', gridPresetHook)
+  armRemovalReconcile({
+    api: {
+      deviceManager: {
+        listDeletedSince: {
+          query: async (input) => {
+            const manager = capabilityRegistry.getSingleton<IDeviceManagerProvider>('device-manager')
+            if (manager === null || manager === undefined) throw new Error('device-manager is not up')
+            return manager.listDeletedSince(input)
+          },
+        },
+      },
+    },
+    logger: loggingService.createLogger('grid-presets'),
+    remove: (input) => gridPresetHook.onDeviceRemoved(input),
+  })
   // Hub-internal `device-tiles` provider (planning#1282): the tile of a device or a linked action,
   // read through `hero-layout`, run as the caller. Providers are resolved per call.
   capabilityRegistry.registerProvider(
     'device-tiles',
     '$hub',
     createDeviceTilesProvider({
+      gridPresets,
       widgetLibrary: createWidgetLibrary({
         kind: () => addonRegistry.getWidgetLibraryKind(),
         logger: loggingService.createLogger('widget-library'),

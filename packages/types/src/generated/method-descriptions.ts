@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1874 of 1890 methods.
+ * Coverage: 1878 of 1894 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -516,10 +516,13 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceStateRefresh.refresh": "Re-read a device's state from the source now.",
   "deviceStateRefresh.resubscribe": "Re-establish a device's live state subscription.",
   "deviceStatus.getStatus": "The device's current status as reported by this capability; null when unknown.",
+  "deviceTiles.deleteGridPreset": "Delete one of the caller's presets; deleted is false when it was not theirs or is gone.",
   "deviceTiles.getCameraTiles": "The tiles a camera shows in its notification: the linked actions then the linked devices, in stored order. notification is on each tile only with includeHidden.",
   "deviceTiles.getDetail": "The whole hero of one device — facts, badges, every row and its controls — for a detail screen of a small surface. Same visibility and view-only rules as getTiles.",
   "deviceTiles.getDeviceDesigns": "The design of each requested device at every level (S / M / L / Row), in the caller's language, with the commands and controls its buttons bind. Same visibility and view-only rules as getDetail: a device the caller may not see is unavailable, one whose read failed is failed, one it may see but not act on is drawn with no actions. known maps a device id to the designVersion the client holds.",
+  "deviceTiles.getGridPreset": "One of the caller's presets. null ONLY when it was deleted or is not the caller's; a read that failed is an error, never null, so a widget keeps its last layout.",
   "deviceTiles.getTiles": "The tiles of many devices in one call, in request order.",
+  "deviceTiles.listGridPresets": "The caller's own grid presets (planning#1431); another user's are never listed.",
   "deviceTiles.listPresets": "The hub's built-in designs a user starts a widget from (planning#1399): ordinary v2 designs, each stamped with its presetId and named in locale (English when the language has none). Presets that read the cluster (node-metric, pipeline) are offered to administrators only. Placeholder devices (id 0) are for the editor to fill.",
   "deviceTiles.listSections": "The cameras, the other devices and the rooms the caller may see, as ids.",
   "deviceTiles.listSharedDesigns": "The designs users shared with the system (a hub-wide library, planning#1388): data only, newest first. Importing one is a COPY the recipient saves into its own viewer.widgets; the bindings are then read with the recipient's credential, as for any design.",
@@ -527,6 +530,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceTiles.readValues": "The values a widget binds, in one call: per item the number, text or flag in the base unit of its quantity, and the unit and precision to show it in (the device's display setting, else its role's defaults, else the metric default). Same visibility as getTiles.",
   "deviceTiles.run": "Run one action of a tile as the caller. deviceId is the tile's authority.",
   "deviceTiles.runControl": "Run one control of a device's DETAIL (getDetail) as the caller: same guards, same refusals as run. A toggle takes on / off, a slider or number a number, a picker or text a string.",
+  "deviceTiles.saveGridPreset": "Create (no id: the hub mints grp_ + 22 base64url) or replace the whole record (id). A replace whose version is not the stored one is refused stale; the version rises on every save. Refused too: limit (32 presets), not-found, and a body that breaks the grid (slot-out-of-range, span-misaligned, overlap, duplicate-device). A device the caller can no longer see stays in a cell; getDeviceDesigns answers it unavailable.",
   "deviceTiles.unpublishDesign": "Take a design out of the library: its author or an administrator. Copies already imported stay.",
   "deviceTransitions.getStatus": "The status of the device transitions tracker.",
   "deviceTransitions.getTransition": "Fetch one stored command by id; null when absent (a derived change has no stored row).",

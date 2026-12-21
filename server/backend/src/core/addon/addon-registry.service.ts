@@ -123,7 +123,11 @@ import { createFilteredIntegrationRegistry } from './integration-visibility.js'
 import type { ClusterNodeHistoryStore } from '../agent/cluster-node-history-store.js'
 import type { NodeTombstoneStore } from '../agent/node-removal-hooks.js'
 import { coreAuthRecordKinds } from '../auth/record-kinds.js'
-import { WIDGET_LIBRARY_OWNER, deviceTilesRecordKinds } from '../../device-tiles/record-kinds.js'
+import {
+  WIDGET_LIBRARY_OWNER,
+  deviceTilesRecordKinds,
+  type GridPresetRecord,
+} from '../../device-tiles/record-kinds.js'
 import { startDailyReap, type CredentialTokenService } from '../auth/credential-token.service.js'
 import { materializeRoutePath } from './materialize-route-path.js'
 import { resolveBuiltinsDir } from './package-dir-utils'
@@ -671,6 +675,7 @@ export class AddonRegistryService {
   private nodeTombstoneStore: NodeTombstoneStore | null = null
   private clusterAgentRecords: RecordsAccess | null = null
   private widgetLibraryHandle: RecordKindHandle<SharedWidgetDesign> | null = null
+  private gridPresetsHandle: RecordKindHandle<GridPresetRecord> | null = null
   private credentialTokenService: CredentialTokenService | null = null
   private stopTokenReap: (() => void) | null = null
 
@@ -1934,6 +1939,11 @@ export class AddonRegistryService {
     return this.widgetLibraryHandle
   }
 
+  /** The per-user grid presets' records kind; `null` until the records are declared at boot. */
+  getGridPresetsKind(): RecordKindHandle<GridPresetRecord> | null {
+    return this.gridPresetsHandle
+  }
+
   /** The unified token store (D892), bound to its `core-auth` records. */
   setCredentialTokenService(service: CredentialTokenService): void {
     this.credentialTokenService = service
@@ -1995,6 +2005,7 @@ export class AddonRegistryService {
     )
     await tilesRecords.declare(deviceTilesRecordKinds)
     this.widgetLibraryHandle = tilesRecords.kind(deviceTilesRecordKinds['widget-library'])
+    this.gridPresetsHandle = tilesRecords.kind(deviceTilesRecordKinds['grid-presets'])
 
     const credentialTokens = this.credentialTokenService
     if (credentialTokens !== null) {

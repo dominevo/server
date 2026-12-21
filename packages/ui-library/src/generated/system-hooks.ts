@@ -1451,6 +1451,18 @@ export const useDeviceTilesPublishDesign: typeof trpc.deviceTiles.publishDesign.
 /** Generated alias around `trpc.deviceTiles.unpublishDesign.useMutation`. */
 export const useDeviceTilesUnpublishDesign: typeof trpc.deviceTiles.unpublishDesign.useMutation = /*#__PURE__*/ alias(() => trpc.deviceTiles.unpublishDesign.useMutation)
 
+/** Generated alias around `trpc.deviceTiles.listGridPresets.useQuery`. */
+export const useDeviceTilesListGridPresets: typeof trpc.deviceTiles.listGridPresets.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.listGridPresets.useQuery)
+
+/** Generated alias around `trpc.deviceTiles.getGridPreset.useQuery`. */
+export const useDeviceTilesGetGridPreset: typeof trpc.deviceTiles.getGridPreset.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTiles.getGridPreset.useQuery)
+
+/** Generated alias around `trpc.deviceTiles.saveGridPreset.useMutation`. */
+export const useDeviceTilesSaveGridPreset: typeof trpc.deviceTiles.saveGridPreset.useMutation = /*#__PURE__*/ alias(() => trpc.deviceTiles.saveGridPreset.useMutation)
+
+/** Generated alias around `trpc.deviceTiles.deleteGridPreset.useMutation`. */
+export const useDeviceTilesDeleteGridPreset: typeof trpc.deviceTiles.deleteGridPreset.useMutation = /*#__PURE__*/ alias(() => trpc.deviceTiles.deleteGridPreset.useMutation)
+
 /** Generated alias around `trpc.deviceTransitions.listTransitions.useQuery`. */
 export const useDeviceTransitionsListTransitions: typeof trpc.deviceTransitions.listTransitions.useQuery = /*#__PURE__*/ alias(() => trpc.deviceTransitions.listTransitions.useQuery)
 

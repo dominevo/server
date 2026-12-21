@@ -26,6 +26,7 @@ import {
   tileShownByDefault,
   type HeroTilesPort,
 } from '../device-tiles-provider.js'
+import { createGridPresets } from '../grid-presets.js'
 import { createWidgetLibrary } from '../widget-library.js'
 
 const CAMERA = 10
@@ -662,6 +663,7 @@ function world(opts: Opts = {}) {
   const clusterCalls: string[] = []
   const provider = createDeviceTilesProvider({
     widgetLibrary: createWidgetLibrary({ kind: () => null, logger }),
+    gridPresets: createGridPresets({ kind: () => null, logger }),
     deviceManager: () => deviceManager,
     actions: () => actions,
     heroLayout: () => hero,

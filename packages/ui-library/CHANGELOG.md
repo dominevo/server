@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The generated system hooks include deviceTiles.getDeviceDesigns.
+- The generated system hooks include the deviceTiles grid preset methods.
 
 ## [0.1.91] - 2026-12-20
 
