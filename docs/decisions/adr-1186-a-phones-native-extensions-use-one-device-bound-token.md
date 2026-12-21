@@ -3,7 +3,7 @@ id: D1186
 title: A phone's native extensions use one device-bound token from the credential-token service
 status: accepted
 date: 2026-12-16
-supersedes:
+supersedes: D1165, D1171
 applies-to:
   - server/backend/src/auth/device-credential.ts
   - server/backend/src/auth/addon-route-auth.ts
@@ -89,6 +89,17 @@ One verifier and one revocation story for every bearer. The extension scope is m
 by the hub and refused by hand-minting (`scopesWithin`), an admin's included. Known gaps: a person owner does not
 carry device-scoped reads beyond the intersected grants; bucket assets are not per-owner;
 an admin password reset does not yet end the device token.
+- **Accepted: no cut of an issued live token.** Revoking the device credential does not cut a
+  live-view token already issued; it lasts at most 600 s and is stateless by design.
+- **Accepted: the live token carries no `control`.** Controls go through `GET controls/<dlv>` and
+  `cameraControls.run` under the device credential, never through the live token.
+- **The ladder.** The live token opens `webrtcSession.applyDownlinkProbe` (session-bound) only.
+  `networkQuality.reportClientStats` is refused: its input is a deviceId, and the hub keeps one
+  sample per device, so a token holder would move every viewer's ladder of that camera.
+- **Legacy rows.** Credential-token rows minted by the old controls exchange carry a retired
+  `controls-view` grant. The records engine reads unvalidated, so they would break
+  `auth.listTokens`; the hub deletes every row that fails its schema at boot
+  (`retireUnreadable`, logged with the row id). No back-compat.
 
 The notification extension's image fetch (`media/<deliveryId>/still`, one path-safe segment per id) is the first consumer of the extension scope in a payload: see `docs/architecture/notifications.md`, "The image of an app push" (planning#1401).
 

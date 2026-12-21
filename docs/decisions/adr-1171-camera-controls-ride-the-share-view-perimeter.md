@@ -1,9 +1,10 @@
 ---
 id: D1171
 title: A notification's camera controls ride a control flag on the share-view perimeter, never the app session
-status: accepted
+status: superseded
 date: 2026-12-12
 supersedes:
+superseded-by: D1186
 applies-to:
   - packages/types/src/capabilities/camera-controls.cap.ts
   - server/backend/src/camera-controls/**
@@ -12,6 +13,8 @@ applies-to:
   - packages/system/src/auth/share-view-access.ts
   - packages/addon-post-analysis/src/notification-center/action-plane.ts
 ---
+
+> **Superseded by [D1186](adr-1186-a-phones-native-extensions-use-one-device-bound-token.md) (planning#1438, #1439).** The one-shot exchange, the `shareToken` returned by `POST`, and the `controls-view` share kind are gone: the phone's device credential reads `GET live/<ref>` and `GET controls/<ref>` directly, and the live view token is stateless. Two accepted facts: revoking the device credential does not cut a live token already issued (at most 600 s), and the live token carries no `control` (controls go through `GET controls/<ref>` and `cameraControls.run` with the device credential). The Context below is kept as the record of what was tried.
 
 ## Context
 
