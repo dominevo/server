@@ -18,6 +18,7 @@ import {
   type GridPresetRefusal,
   type IScopedLogger,
   type RecordKindHandle,
+  type TombstoneSource,
 } from '@dominevo/types'
 import { randomBytes } from 'node:crypto'
 import type { GridPresetRecord } from './record-kinds.js'
@@ -230,5 +231,29 @@ export function gridPresetRemovalHook(presets: GridPresets): {
   return {
     onDeviceRemoved: (input) => presets.removeDevice(input.deviceId),
     listDeviceData: () => presets.listDeviceData(),
+  }
+}
+
+/** The slice of the device-manager provider the tombstone reconcile reads. */
+export interface TombstoneManager {
+  listDeletedSince(input: { sinceMs: number }): ReturnType<TombstoneSource['deviceManager']['listDeletedSince']['query']>
+}
+
+/**
+ * The reconcile's tombstone source over a device-manager resolved per call. Armed only once the
+ * hub is ready (device-manager registered, the records kind bound): a manager that is not there
+ * is an error, so a pass reads nothing and deletes nothing (D49).
+ */
+export function tombstoneSourceOf(manager: () => TombstoneManager | null | undefined): TombstoneSource {
+  return {
+    deviceManager: {
+      listDeletedSince: {
+        query: async (input) => {
+          const resolved = manager()
+          if (resolved === null || resolved === undefined) throw new Error('device-manager is not up')
+          return resolved.listDeletedSince(input)
+        },
+      },
+    },
   }
 }

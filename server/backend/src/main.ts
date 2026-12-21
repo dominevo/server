@@ -115,7 +115,7 @@ import { createCameraControlsProvider } from './camera-controls/camera-controls-
 import { subjectLookup, type LinkedSubject } from './camera-controls/linked-set.js'
 import { createClusterMetrics } from './device-tiles/cluster-metrics.js'
 import { createDeviceTilesProvider } from './device-tiles/device-tiles-provider.js'
-import { createGridPresets, gridPresetRemovalHook } from './device-tiles/grid-presets.js'
+import { createGridPresets, gridPresetRemovalHook, tombstoneSourceOf } from './device-tiles/grid-presets.js'
 import { createWidgetLibrary } from './device-tiles/widget-library.js'
 import { registerServerUploadRoute } from './api/server-upload'
 import type { AgentDeliveryBroker } from './api/agent-addon-delivery'
@@ -888,21 +888,6 @@ async function bootstrap() {
   })
   const gridPresetHook = gridPresetRemovalHook(gridPresets)
   capabilityRegistry.registerProvider('device-removal-hook', '$hub', gridPresetHook)
-  armRemovalReconcile({
-    api: {
-      deviceManager: {
-        listDeletedSince: {
-          query: async (input) => {
-            const manager = capabilityRegistry.getSingleton<IDeviceManagerProvider>('device-manager')
-            if (manager === null || manager === undefined) throw new Error('device-manager is not up')
-            return manager.listDeletedSince(input)
-          },
-        },
-      },
-    },
-    logger: loggingService.createLogger('grid-presets'),
-    remove: (input) => gridPresetHook.onDeviceRemoved(input),
-  })
   // Hub-internal `device-tiles` provider (planning#1282): the tile of a device or a linked action,
   // read through `hero-layout`, run as the caller. Providers are resolved per call.
   capabilityRegistry.registerProvider(
@@ -1065,6 +1050,14 @@ async function bootstrap() {
 
   // Mark registry as ready — providers from app.init() are now registered
   capabilityRegistry.ready()
+  // The grid-preset removal reconcile (D865) is armed HERE: device-manager is registered and the
+  // records kind is bound only after app.init(), so a pass armed earlier always failed and waited
+  // six hours. This is the readiness point, not a wait.
+  armRemovalReconcile({
+    api: tombstoneSourceOf(() => capabilityRegistry.getSingleton<IDeviceManagerProvider>('device-manager')),
+    logger: loggingService.createLogger('grid-presets'),
+    remove: (input) => gridPresetHook.onDeviceRemoved(input),
+  })
   corsPaletteSource = () => capabilityRegistry.getSingleton<ILocalNetworkProvider>('local-network')
   void ownOriginSnapshot.refresh()
   for (const category of OWN_ORIGIN_REFRESH_CATEGORIES) {

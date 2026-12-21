@@ -10,6 +10,7 @@ import {
   GRID_PRESET_SLOTS,
   GRID_PRESETS_MAX,
   makeInMemoryRecords,
+  reconcileRemovedDevices,
   type CapCaller,
   type GridCell,
   type GridPresetInput,
@@ -18,7 +19,7 @@ import {
 import { englishLookup } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { createDeviceTilesProvider } from '../device-tiles-provider.js'
-import { createGridPresets, gridPresetRemovalHook } from '../grid-presets.js'
+import { createGridPresets, gridPresetRemovalHook, tombstoneSourceOf } from '../grid-presets.js'
 import { deviceTilesRecordKinds } from '../record-kinds.js'
 import { createWidgetLibrary } from '../widget-library.js'
 
@@ -275,6 +276,46 @@ describe('grid presets', () => {
       reason: 'limit',
     })
     expect((await provider.saveGridPreset({ preset: body([]), caller: BOB })).status).toBe('ok')
+  })
+
+  describe('the tombstone reconcile over device-manager', () => {
+    const tombstone = { deviceId: 12, deletedAt: 5, providerAddonId: 'x' }
+    const seeded = async () => {
+      const world = await setup()
+      const made = await world.provider.saveGridPreset({
+        preset: body([cell(0, 11), cell(1, 12)]),
+        caller: ALICE,
+      })
+      if (made.status !== 'ok') throw new Error('create')
+      return { ...world, id: made.preset.id }
+    }
+
+    it('drops a deleted device from the cells when device-manager is up', async () => {
+      const { provider, gridPresets, id } = await seeded()
+      const hook = gridPresetRemovalHook(gridPresets)
+      const out = await reconcileRemovedDevices({
+        api: tombstoneSourceOf(() => ({ listDeletedSince: async () => [tombstone] })),
+        logger,
+        remove: (input) => hook.onDeviceRemoved(input),
+      })
+      expect(out).toEqual({ read: true, applied: 1, failed: 0 })
+      expect((await provider.getGridPreset({ id, caller: ALICE })).preset).toMatchObject({
+        cells: [cell(0, 11)],
+        version: 2,
+      })
+    })
+
+    it('reads nothing and deletes nothing when device-manager is not up yet', async () => {
+      const { provider, gridPresets, id } = await seeded()
+      const hook = gridPresetRemovalHook(gridPresets)
+      const out = await reconcileRemovedDevices({
+        api: tombstoneSourceOf(() => null),
+        logger,
+        remove: (input) => hook.onDeviceRemoved(input),
+      })
+      expect(out).toEqual({ read: false, applied: 0, failed: 0 })
+      expect((await provider.getGridPreset({ id, caller: ALICE })).preset?.version).toBe(1)
+    })
   })
 
   it('a removed device is dropped from every cell of every user, with a version bump', async () => {
