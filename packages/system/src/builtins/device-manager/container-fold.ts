@@ -402,7 +402,11 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
       if (reason === 'register' && reloadTried.has(deviceId)) return
     }
     const result = await runContainerFold(pctx, deps, { deviceId, dryRun: false })
-    if (result.status === 'child-missing') return
+    if (result.status === 'child-missing') {
+      // Nothing left to fold: stop waiting for an owner on its behalf.
+      waitingForOwner.delete(deviceId)
+      return
+    }
     if (result.status === 'refused') {
       if (result.refusals.some((r) => r.startsWith(OWNER_NOT_READY))) waitingForOwner.add(deviceId)
       else waitingForOwner.delete(deviceId)
