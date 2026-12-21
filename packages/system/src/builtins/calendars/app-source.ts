@@ -1,7 +1,7 @@
 /**
  * The Calendar as an app in the shell drawer (`app-source`, D1096): the native calendar screen in the
  * viewer. Its read methods are gated on the `calendars.view` feature (planning#921), so the app is
- * offered only to a non-admin who holds it.
+ * offered only to a user who holds it (an administrator always does).
  */
 import { CALENDARS_VIEW_FEATURE, type AppDeclaration, type IAppSourceProvider } from '@dominevo/types'
 
