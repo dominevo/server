@@ -56,6 +56,8 @@ export interface NodeLifecycleHandlerDeps {
   readonly settingsStore: PipelineSettingsStore
   /** Thin seam onto `PlacementService.attachOn` (via the addon's own delegate). */
   readonly attachOn: (nodeId: string, config: RunnerCameraConfig) => Promise<void>
+  /** Thin seam onto `PlacementService.detachOn` — used when a node is evacuated while still live. */
+  readonly detachOn: (nodeId: string, deviceId: number) => Promise<void>
   /**
    * `PlacementService.resolveAttachPipelineOnDevice` — the one owner of an
    * attach's steps (D650). A re-attach replaces steps only through it.
@@ -139,14 +141,33 @@ export class NodeLifecycleHandler {
    *  - `onDisconnect: 'leave-unassigned'` → drop all assignments for the node
    *  - `pinnedOnDisconnect: 'leave-pinned'` → pinned cameras stay unassigned
    *  - `pinnedOnDisconnect: 'unpin-and-migrate'` → clear the pin + migrate
+   *
+   * `evacuation: 'live-node'` is the same move for a node that is still
+   * answering but is excluded from placement (its video decode is wedged,
+   * planning#1424): it keeps its load snapshot, and each camera is detached
+   * from it before it is re-homed.
    */
-  async handleNodeDisconnect(nodeId: string): Promise<void> {
+  async handleNodeDisconnect(
+    nodeId: string,
+    options?: { readonly evacuation?: 'live-node' },
+  ): Promise<void> {
     const failoverPolicy = this.deps.failoverPolicy()
+    const live = options?.evacuation === 'live-node'
+    const releaseOnNode = async (deviceId: number): Promise<void> => {
+      if (!live) return
+      await this.deps.detachOn(nodeId, deviceId).catch((err: unknown) => {
+        this.deps.logger.warn('Evacuation: detach from the excluded node failed', {
+          tags: { deviceId, nodeId },
+          meta: { error: errMsg(err) },
+        })
+      })
+    }
 
     if (failoverPolicy.onDisconnect === 'leave-unassigned') {
       let dropped = 0
       for (const [deviceId, assignment] of this.deps.ledger.assignmentEntries()) {
         if (assignment.agentNodeId !== nodeId) continue
+        await releaseOnNode(deviceId)
         this.deps.ledger.dropAssignment(deviceId)
         // Session camera (Task 3, Phase 3 slice 2): also deregister so a
         // stale "active" session entry doesn't linger and wedge
@@ -161,7 +182,7 @@ export class NodeLifecycleHandler {
           meta: { dropped },
         })
       }
-      this.deps.loadService.dropNode(nodeId)
+      if (!live) this.deps.loadService.dropNode(nodeId)
       return
     }
 
@@ -173,6 +194,7 @@ export class NodeLifecycleHandler {
       // motion event re-dispatches via `dispatchDetectionSession` on a
       // live node, so this deliberately skips the migrate loop below.
       if (this.deps.isSessionCamera(deviceId)) {
+        await releaseOnNode(deviceId)
         this.deps.ledger.dropAssignment(deviceId)
         this.deps.deregisterSession(deviceId)
         continue
@@ -198,10 +220,11 @@ export class NodeLifecycleHandler {
             /* best effort */
           })
       }
+      await releaseOnNode(deviceId)
       affected.push({ deviceId, config })
     }
     if (affected.length === 0) {
-      this.deps.loadService.dropNode(nodeId)
+      if (!live) this.deps.loadService.dropNode(nodeId)
       return
     }
 
@@ -211,7 +234,8 @@ export class NodeLifecycleHandler {
     })
 
     // Drop the dead node from the cached load snapshot + query the rest fresh.
-    this.deps.loadService.dropNode(nodeId)
+    // A live node stays in the snapshot; the filter below keeps it out of the choice.
+    if (!live) this.deps.loadService.dropNode(nodeId)
     const loads = (await this.deps.loadService.collectAgentLoad({ onlyEnabled: true })).filter(
       (l) => l.nodeId !== nodeId,
     )

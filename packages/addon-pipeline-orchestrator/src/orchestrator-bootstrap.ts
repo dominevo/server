@@ -104,7 +104,11 @@ import { readCameraSensorsSetting } from './camera-sensors/settings.js'
 import { withForwarding } from './camera-sensors/forwarding.js'
 import { CameraMotionSlice, camerasTheSliceOwns } from './camera-sensors/motion-slice.js'
 import { hubMotionSliceStore } from './camera-sensors/motion-slice-hub.js'
-import { isRunnerProcess, MotionSliceWriterGate } from './camera-sensors/motion-slice-gate.js'
+import {
+  isRunnerProcess,
+  MotionSliceWriterGate,
+  type RunnerLoadAnswer,
+} from './camera-sensors/motion-slice-gate.js'
 import { ProviderSliceGate } from './camera-sensors/motion-slice-provider-gate.js'
 import {
   CAMERA_SENSORS_SOURCE,
@@ -193,6 +197,8 @@ export interface OrchestratorBootstrapDeps {
    */
   readonly noteShareTopologyChange: (trigger: string) => void
   readonly isNodeInferenceUsable: (nodeId: string) => boolean
+  /** Every runner census: the decode-outcome journals it carried (planning#1424). */
+  readonly noteDecodeCensus: (entries: readonly RunnerLoadAnswer[]) => void
   /** See `SessionDispatchControllerDeps.unusableInferenceNodeIds`. */
   readonly unusableInferenceNodeIds: () => readonly string[]
   /** See `PlacementServiceDeps.isDefaultPoolExcluded`. */
@@ -349,6 +355,8 @@ export async function buildOrchestratorControllers(
     readGlobalSettings: () => globalSettings,
     onCensus: (entries) => {
       motionSliceGate?.noteCensus(entries)
+      deps.noteDecodeCensus(entries)
+      deps.noteDecodeCensus(entries)
       // Every runner census (each session dispatch, the admin load view) also
       // re-asks the camera providers once their last census is stale: the
       // bound on a DROPPED `WorkerOnline` (telemetry, D8) for a rolled-back
@@ -1057,6 +1065,7 @@ export async function buildOrchestratorControllers(
     loadService,
     settingsStore,
     attachOn: (nodeId, config) => deps.attachOn(nodeId, config),
+    detachOn: (nodeId, deviceId) => deps.detachOn(nodeId, deviceId),
     resolveAttachPipeline: (input) => placement.resolveAttachPipelineOnDevice(input),
     rebalance: (opts) => deps.rebalance(opts),
     scheduleReconcile: () => reconcile.scheduleReconcile(),

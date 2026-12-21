@@ -192,6 +192,12 @@ import {
   InferenceDeviceUsabilityMirror,
 } from './inference-device-usability-mirror.js'
 import { LoadShedController } from './load-shed-controller.js'
+import type { RunnerLoadAnswer } from './camera-sensors/motion-slice-gate.js'
+import {
+  foldDecodeJournal,
+  NodeDecodeFailureLedger,
+  type NodeDecodeTransition,
+} from './node-decode-failure-ledger.js'
 import { NodeInferenceUsabilityMirror } from './node-inference-usability-mirror.js'
 import { NodeLifecycleHandler } from './node-lifecycle-handler.js'
 import type { NodeStressController } from './node-stress-controller.js'
@@ -711,6 +717,7 @@ export default class PipelineOrchestratorAddon
       forgetInferenceDeviceProbe: (nodeId) => this.forgetInferenceDeviceProbe(nodeId),
       noteShareTopologyChange: (trigger) => this.noteShareChange(trigger),
       isNodeInferenceUsable: (nodeId) => this.isNodeInferenceUsable(nodeId),
+      noteDecodeCensus: (entries) => this.noteDecodeCensus(entries),
       unusableInferenceNodeIds: () => this.nodeInferenceUsability.unusableNodeIds(),
       isDefaultPoolExcluded: (nodeId) => this.isDefaultPoolExcluded(nodeId),
       getInferenceDeviceCaps: (nodeId) => this.getInferenceDeviceCaps(nodeId),
@@ -2343,7 +2350,91 @@ export default class PipelineOrchestratorAddon
   /** Can this node be given cameras? Read synchronously by the two dispatch
    *  paths before they hand `eligibleNodes` to the balancer. */
   isNodeInferenceUsable(nodeId: string): boolean {
-    return this.nodeInferenceUsability.isUsable(nodeId)
+    return this.nodeInferenceUsability.isUsable(nodeId) && !this.decodeLedger.isExcluded(nodeId)
+  }
+
+  /**
+   * A node whose video decode is wedged, judged here — placement is the
+   * orchestrator's — from the journals the runners report on the load census
+   * (planning#1424). The census is a poll, so a missed one loses nothing; a
+   * bus event would. A node that reported nothing is never excluded.
+   */
+  private readonly decodeLedger = new NodeDecodeFailureLedger(() => Date.now())
+  /** Newest journal `seq` already folded in, per node (see `foldDecodeJournal`). */
+  private readonly decodeJournalSeq = new Map<string, number>()
+
+  private noteDecodeCensus(entries: readonly RunnerLoadAnswer[]): void {
+    const log = this.ctxIfReady?.logger
+    for (const { nodeId, load } of entries) {
+      const journal = load?.decodeOutcomes
+      if (!journal) continue
+      for (const { deviceId, backend, transition } of foldDecodeJournal(
+        this.decodeLedger,
+        this.decodeJournalSeq,
+        nodeId,
+        journal,
+      )) {
+        if (transition.kind === 'recovered') {
+          log?.info('node video decode recovered — a session reached its first frame', {
+            tags: { nodeId, deviceId },
+          })
+        } else {
+          this.onNodeDecodeExcluded(nodeId, transition, backend)
+        }
+      }
+    }
+    for (const nodeId of this.decodeLedger.takeReadmitted()) {
+      log?.info('node video decode exclusion window ended — back in the placement candidate set', {
+        tags: { nodeId },
+      })
+    }
+  }
+
+  private onNodeDecodeExcluded(
+    nodeId: string,
+    transition: Extract<NodeDecodeTransition, { kind: 'excluded' }>,
+    backend: string | null,
+  ): void {
+    const ctx = this.ctxIfReady
+    if (!ctx) return
+    ctx.logger.error(
+      'node video decode is not producing frames — excluded from placement while it retries',
+      {
+        tags: { nodeId },
+        meta: {
+          step: transition.step,
+          windowMs: transition.windowMs,
+          deviceIds: transition.deviceIds,
+          decodeBackend: backend,
+        },
+      },
+    )
+    // ONE notice per episode: later windows are the same fault, not news.
+    if (transition.firstOfEpisode) {
+      ctx.eventBus.emit(
+        createEvent(
+          EventCategory.PipelineNodeDecodeFailed,
+          { type: 'addon', id: ctx.id, addonId: ctx.id, nodeId },
+          {
+            nodeId,
+            deviceIds: transition.deviceIds,
+            reason: 'no-first-frame',
+            decodeBackend: backend,
+            excludedForMs: transition.windowMs,
+          },
+        ),
+      )
+    }
+    // The cameras the node holds move through the failover path, honouring the
+    // pinned-camera policy. Detached first: the node is alive and would keep decoding nothing.
+    void this.nodeLifecycle
+      ?.handleNodeDisconnect(nodeId, { evacuation: 'live-node' })
+      .catch((err: unknown) => {
+        ctx.logger.error('evacuating the decode-failed node failed', {
+          tags: { nodeId },
+          meta: { error: errMsg(err) },
+        })
+      })
   }
 
   /**

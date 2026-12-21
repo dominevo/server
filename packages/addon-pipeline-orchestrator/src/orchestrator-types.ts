@@ -324,3 +324,24 @@ export interface IPipelineOrchestratorLocalProvider extends IPipelineOrchestrato
   /** In-process release entrypoint — detach + clear cached state. */
   releaseCamera(input: { deviceId: number }): Promise<{ success: true }>
 }
+
+/**
+ * How long a node whose video decode is wedged stays out of placement, by the
+ * number of consecutive failed windows: 2, 4, 8, 16, then 20 minutes for every
+ * later failure (planning#1424). A node that decodes nothing keeps being handed
+ * cameras that end with `no-first-frame` after 45 s; a growing window stops
+ * the churn without giving up on a node that may recover (a restart is the
+ * known remedy), and the cap bounds how long a healed node waits. No operator
+ * knob: the sequence is the policy.
+ */
+export const NODE_DECODE_BACKOFF_MS: readonly number[] = [2, 4, 8, 16, 20].map((m) => m * 60_000)
+
+/** Distinct cameras whose sessions must end without a first frame to judge a node. */
+export const NODE_DECODE_FAILURE_MIN_CAMERAS = 2
+
+/**
+ * A `no-first-frame` older than this no longer counts toward the pair: two
+ * cameras failing an hour apart are two unrelated stalls, not one wedged
+ * decoder. Covers several 45 s give-ups plus the re-dial gap between them.
+ */
+export const NODE_DECODE_FAILURE_WINDOW_MS = 10 * 60_000
