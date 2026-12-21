@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
+## [0.1.128] - 2026-12-21
 
-- Add stateless live-view token claims, the adaptive share-view grant flag and cameraControls.listFor; remove the controls-view share kind.
 ### Added
 
 - A camera-controls presence check (hasLinked) tells whether a device links any control
+
+### Changed
+
+- Add stateless live-view token claims, the adaptive share-view grant flag and cameraControls.listFor; remove the controls-view share kind.
 
 ## [0.1.127] - 2026-12-21
 
