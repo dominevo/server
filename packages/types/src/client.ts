@@ -291,27 +291,12 @@ export {
   frameworkStoreLookup,
   installFrameworkCatalog,
 } from './i18n/framework-store.js'
-// Notification buckets (planning#1042): the target id a rule stores for a bucket.
-export {
-  BUCKET_TARGET_KIND,
-  HEX_COLOR_PATTERN,
-  SYSTEM_BUCKET_IDS,
-  bucketIdOfTarget,
-  bucketTargetId,
-} from './notification/buckets.js'
-export {
-  NOTIFICATION_AUDIENCES,
-  NOTIFICATION_AUDIENCE_LABELS,
-  audienceOfTarget,
-  audienceTargetId,
-  legacyAudienceTargetId,
-} from './notification/audience.js'
-export type { NotificationAudience } from './notification/audience.js'
+export { HEX_COLOR_PATTERN, CATEGORY_FACE_IDS } from './notification/face.js'
 export {
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_CATEGORY_SPECS,
   NotificationCategorySchema,
-  categoryOfSystemBucket,
+  categoryOfFaceId,
   categoryOrSystem,
 } from './notification/category.js'
 export type { NotificationCategory, NotificationCategorySpec } from './notification/category.js'

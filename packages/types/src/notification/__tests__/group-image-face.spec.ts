@@ -6,7 +6,7 @@
  * legacy branch -> the three prod groups lose their image.
  */
 import { describe, expect, it } from 'vitest'
-import { faceImagePushRef } from '../buckets.js'
+import { faceImagePushRef } from '../face.js'
 import { GroupLookSchema, groupFaceOf } from '../notifier-group.js'
 
 const ORIGINAL = 'art_BBBBBBBBBBBBBBBBBBBBBB'
@@ -27,19 +27,20 @@ describe('groupFaceOf with an artifact image', () => {
     expect(face?.image && faceImagePushRef(face.image)).toBe(`artifact:${DERIVED}`)
   })
 
-  it('keeps reading the legacy {hash, mime} image, which says asset:<hash>', () => {
-    const face = groupFaceOf(group({ image: { hash: '0123456789ab', mime: 'image/png' } }))
-    expect(face?.image && faceImagePushRef(face.image)).toBe('asset:0123456789ab')
+  it('has no face for the retired {hash, mime} image', () => {
+    expect(
+      groupFaceOf(group({ image: { hash: '0123456789ab', mime: 'image/png' } })),
+    ).toBeUndefined()
   })
 
   it('has no face for a malformed image and no glyph', () => {
     expect(groupFaceOf(group({ image: { artifactId: 'nope' } }))).toBeUndefined()
   })
 
-  it('a look accepts either shape', () => {
+  it('a look accepts the artifact shape only', () => {
     expect(GroupLookSchema.safeParse({ image: IMAGE }).success).toBe(true)
     expect(
       GroupLookSchema.safeParse({ image: { hash: '0123456789ab', mime: 'image/png' } }).success,
-    ).toBe(true)
+    ).toBe(false)
   })
 })

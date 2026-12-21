@@ -2729,39 +2729,6 @@ export const useNodesSetProcessLogLevel: typeof trpc.nodes.setProcessLogLevel.us
 /** Generated alias around `trpc.nodes.executeQuery.useMutation`. */
 export const useNodesExecuteQuery: typeof trpc.nodes.executeQuery.useMutation = /*#__PURE__*/ alias(() => trpc.nodes.executeQuery.useMutation)
 
-/** Generated alias around `trpc.notificationBuckets.list.useQuery`. */
-export const useNotificationBucketsList: typeof trpc.notificationBuckets.list.useQuery = /*#__PURE__*/ alias(() => trpc.notificationBuckets.list.useQuery)
-
-/** Generated alias around `trpc.notificationBuckets.create.useMutation`. */
-export const useNotificationBucketsCreate: typeof trpc.notificationBuckets.create.useMutation = /*#__PURE__*/ alias(() => trpc.notificationBuckets.create.useMutation)
-
-/** Generated alias around `trpc.notificationBuckets.update.useMutation`. */
-export const useNotificationBucketsUpdate: typeof trpc.notificationBuckets.update.useMutation = /*#__PURE__*/ alias(() => trpc.notificationBuckets.update.useMutation)
-
-/** Generated alias around `trpc.notificationBuckets.delete.useMutation`. */
-export const useNotificationBucketsDelete: typeof trpc.notificationBuckets.delete.useMutation = /*#__PURE__*/ alias(() => trpc.notificationBuckets.delete.useMutation)
-
-/** Generated alias around `trpc.notificationBuckets.requestImageUpload.useMutation`. */
-export const useNotificationBucketsRequestImageUpload: typeof trpc.notificationBuckets.requestImageUpload.useMutation = /*#__PURE__*/ alias(() => trpc.notificationBuckets.requestImageUpload.useMutation)
-
-/** Generated alias around `trpc.notificationBuckets.clearImage.useMutation`. */
-export const useNotificationBucketsClearImage: typeof trpc.notificationBuckets.clearImage.useMutation = /*#__PURE__*/ alias(() => trpc.notificationBuckets.clearImage.useMutation)
-
-/** Generated alias around `trpc.notificationBuckets.setMyState.useMutation`. */
-export const useNotificationBucketsSetMyState: typeof trpc.notificationBuckets.setMyState.useMutation = /*#__PURE__*/ alias(() => trpc.notificationBuckets.setMyState.useMutation)
-
-/** Generated alias around `trpc.notificationBuckets.sendMessage.useMutation`. */
-export const useNotificationBucketsSendMessage: typeof trpc.notificationBuckets.sendMessage.useMutation = /*#__PURE__*/ alias(() => trpc.notificationBuckets.sendMessage.useMutation)
-
-/** Generated alias around `trpc.notificationBuckets.history.useQuery`. */
-export const useNotificationBucketsHistory: typeof trpc.notificationBuckets.history.useQuery = /*#__PURE__*/ alias(() => trpc.notificationBuckets.history.useQuery)
-
-/** Generated alias around `trpc.notificationBuckets.receivedBy.useQuery`. */
-export const useNotificationBucketsReceivedBy: typeof trpc.notificationBuckets.receivedBy.useQuery = /*#__PURE__*/ alias(() => trpc.notificationBuckets.receivedBy.useQuery)
-
-/** Generated alias around `trpc.notificationBuckets.usableBy.useQuery`. */
-export const useNotificationBucketsUsableBy: typeof trpc.notificationBuckets.usableBy.useQuery = /*#__PURE__*/ alias(() => trpc.notificationBuckets.usableBy.useQuery)
-
 /** Generated alias around `trpc.notificationGroups.post.useMutation`. */
 export const useNotificationGroupsPost: typeof trpc.notificationGroups.post.useMutation = /*#__PURE__*/ alias(() => trpc.notificationGroups.post.useMutation)
 

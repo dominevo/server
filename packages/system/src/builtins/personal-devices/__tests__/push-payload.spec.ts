@@ -446,17 +446,22 @@ describe('buildRelayPush', () => {
   })
 })
 
-describe('bucket identity in the sealed payload (planning#1042)', () => {
+describe('face identity in the sealed payload (planning#1042)', () => {
   const key = phoneKey()
-  const bucket = { id: 'b-1', name: 'Family', glyph: 'home', color: '#112233' } as const
+  const face = {
+    id: 'b-1',
+    name: 'Family',
+    glyph: 'home',
+    color: '#112233',
+  } as const
 
-  it('seals bid, bn, bi and bc, and takes the thread id from the bucket, not the tag', async () => {
+  it('seals bid, bn, bi and bc, and takes the thread id from the face, not the tag', async () => {
     const built = await buildRelayPush({
       notification: notification({ title: 'Hi', tag: 'some-tag' }),
       publicKeyJwk: key.jwk,
       keyFingerprint: 'fp',
       threadId: 'device-7',
-      bucket,
+      face,
     })
     const plain = openEnvelope(built.payload.e, key.privateKey)
     expect(plain).toMatchObject({ bid: 'b-1', bn: 'Family', bi: 'glyph:home', bc: '#112233' })
@@ -464,30 +469,20 @@ describe('bucket identity in the sealed payload (planning#1042)', () => {
     expect(JSON.stringify(built.payload.aps)).not.toContain('Family')
   })
 
-  it('seals the group name as the subtitle, and the shrink drops it with the look', async () => {
-    const withSub = { ...bucket, subtitle: 'Family' }
+  it('an image face says bi = artifact:<id> and never an asset reference', async () => {
     const built = await buildRelayPush({
-      notification: notification({ title: 'Hi' }),
-      publicKeyJwk: key.jwk,
-      keyFingerprint: 'fp',
-      threadId: 'device-7',
-      bucket: withSub,
-    })
-    expect(openEnvelope(built.payload.e, key.privateKey)).toMatchObject({ sub: 'Family' })
-    const steps = shrinkingPlaintexts(notification({ body: 'x'.repeat(900) }), withSub)
-    expect(steps[steps.length - 1]).not.toHaveProperty('sub')
-    expect(steps[0]).toMatchObject({ sub: 'Family' })
-    const plain = await buildRelayPush({
       notification: notification(),
       publicKeyJwk: key.jwk,
       keyFingerprint: 'fp',
       threadId: 'device-7',
-      bucket,
+      face: { ...face, image: { artifactId: 'art_AAAAAAAAAAAAAAAAAAAAAA' } },
     })
-    expect(openEnvelope(plain.payload.e, key.privateKey)).not.toHaveProperty('sub')
+    const plain = openEnvelope(built.payload.e, key.privateKey)
+    expect(plain).toMatchObject({ bi: 'artifact:art_AAAAAAAAAAAAAAAAAAAAAA' })
+    expect(JSON.stringify(plain)).not.toContain('asset:')
   })
 
-  it('a push with no bucket carries none of the four keys', async () => {
+  it('a push with no face carries none of the four keys', async () => {
     const built = await buildRelayPush({
       notification: notification(),
       publicKeyJwk: key.jwk,
@@ -498,15 +493,18 @@ describe('bucket identity in the sealed payload (planning#1042)', () => {
     for (const k of ['bid', 'bn', 'bi', 'bc']) expect(plain).not.toHaveProperty(k)
   })
 
-  it('the shrink keeps the bucket identity until its last step, which keeps only bid', () => {
+  it('the shrink keeps the face identity until its last step, which keeps only bid', () => {
     const steps = shrinkingPlaintexts(
-      notification({ body: 'x'.repeat(900), clickUrl: 'https://hub.example.com/x' }),
-      bucket,
+      notification({
+        body: 'x'.repeat(900),
+        clickUrl: 'https://hub.example.com/x',
+      }),
+      face,
     )
     const last = steps[steps.length - 1]
     expect(last).toMatchObject({ bid: 'b-1' })
     for (const k of ['bn', 'bi', 'bc']) expect(last).not.toHaveProperty(k)
-    // The bucket look goes at its own step, before the push meta and the media list.
+    // The face look goes at its own step, before the push meta and the media list.
     expect(steps.slice(-3, -2)[0]).not.toHaveProperty('bn')
     for (const earlier of steps.slice(0, -3)) {
       expect(earlier).toMatchObject({ bid: 'b-1', bn: 'Family', bi: 'glyph:home', bc: '#112233' })

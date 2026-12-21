@@ -314,11 +314,12 @@ export const PersonalDeviceSendSelfTestPushInputSchema = z
     installationId: InstallationIdSchema.optional(),
     notification: NotificationSchema.optional(),
     /**
-     * Send the test as if posted to this notification bucket, so the phone shows the bucket's
-     * identity (avatar, name as this user sees it). A bucket the caller cannot see is refused
-     * `personal-device.bucket-not-found`. Absent: the plain test.
+     * Send the test as if posted to this notification group, so the phone shows the group's face
+     * (icon, name, colour). A group that does not exist, or that the caller may not use (an
+     * administrator may use any; anyone else only one this phone is a member of), is refused
+     * `personal-device.group-not-found`. Absent: the plain test.
      */
-    bucketId: z.string().min(1).optional(),
+    groupId: z.string().min(1).optional(),
     ...testPushMediaFields,
   })
   .refine(mediaNamesItsCamera, CAMERA_REQUIRED)
@@ -592,7 +593,7 @@ export const PERSONAL_DEVICE_ERROR_CODES = [
   'push-key-invalid',
   'push-relay-invalid',
   'rate-limited',
-  'bucket-not-found',
+  'group-not-found',
   'scope-not-found',
   'not-a-phone',
   'too-many-pairings',

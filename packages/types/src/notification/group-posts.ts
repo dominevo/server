@@ -4,7 +4,7 @@ import {
   ArtifactRefusalSchema,
   ArtifactRowSchema,
 } from '../artifacts/artifact.js'
-import { BucketGlyphSchema, BucketMessageSchema } from './buckets.js'
+import { NotificationGlyphSchema, PostMessageSchema } from './face.js'
 import { GroupImageSchema } from './notifier-group.js'
 
 /**
@@ -14,11 +14,11 @@ import { GroupImageSchema } from './notifier-group.js'
  */
 
 /**
- * What a sender posts: the same message a bucket takes (title, body, priority, https click link),
+ * What a sender posts: a message (title, body, priority, https click link),
  * and optionally an image the hub fetches ONCE from a public https address (`imageUrl`, planning#1259
  * S2.5). The address is judged by the artifact store's import, never here: one list of refusals.
  */
-export const GroupMessageSchema = BucketMessageSchema.extend({
+export const GroupMessageSchema = PostMessageSchema.extend({
   imageUrl: z.string().min(1).max(2048).optional(),
 })
 export type GroupMessage = z.infer<typeof GroupMessageSchema>
@@ -98,7 +98,7 @@ const PresetColorSchema = z.string().regex(/^#[0-9A-F]{6}$/)
 export const GroupLookPresetSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  glyph: BucketGlyphSchema.optional(),
+  glyph: NotificationGlyphSchema.optional(),
   color: PresetColorSchema,
   /** `service` for an outside product, `dominevo` for one of ours. */
   family: z.enum(['service', 'dominevo']),

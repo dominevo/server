@@ -1,4 +1,4 @@
-import { type BucketGlyph, SYSTEM_BUCKET_IDS } from './buckets.js'
+import { type NotificationGlyph, CATEGORY_FACE_IDS } from './face.js'
 
 import { NOTIFICATION_CATEGORIES, type NotificationCategory } from './category-values.js'
 
@@ -8,12 +8,12 @@ export {
   NotificationCategorySchema,
 } from './category-values.js'
 
-/** How a category looks: its id (a system bucket id, so a shipped phone keeps filing it), name, icon and colour. */
+/** How a category looks: its id (the id shipped phones already file and mute it under), name, icon and colour. */
 export interface NotificationCategorySpec {
   readonly id: string
   readonly label: string
   /** Absent: no icon, the phone draws the sender's initials. */
-  readonly glyph?: BucketGlyph
+  readonly glyph?: NotificationGlyph
   readonly color: string
 }
 
@@ -21,29 +21,29 @@ export const NOTIFICATION_CATEGORY_SPECS: Readonly<
   Record<NotificationCategory, NotificationCategorySpec>
 > = {
   alarm: {
-    id: SYSTEM_BUCKET_IDS.alarm,
+    id: CATEGORY_FACE_IDS.alarm,
     label: 'Alarm',
     glyph: 'alarm',
     color: '#DC2626',
   },
   detections: {
-    id: SYSTEM_BUCKET_IDS.regular,
+    id: CATEGORY_FACE_IDS.regular,
     label: 'Detections',
     color: '#3B82F6',
   },
   home: {
-    id: SYSTEM_BUCKET_IDS.home,
+    id: CATEGORY_FACE_IDS.home,
     label: 'Home',
     color: '#16A34A',
   },
   media: {
-    id: SYSTEM_BUCKET_IDS.media,
+    id: CATEGORY_FACE_IDS.media,
     label: 'Media',
     glyph: 'package',
     color: '#8B5CF6',
   },
   system: {
-    id: SYSTEM_BUCKET_IDS.admin,
+    id: CATEGORY_FACE_IDS.admin,
     label: 'Admin',
     glyph: 'gear',
     color: '#6B7280',
@@ -55,10 +55,10 @@ export function categoryOrSystem(category: NotificationCategory | undefined): No
   return category ?? 'system'
 }
 
-/** The category a system bucket id stands for, or null for any other id. */
-export function categoryOfSystemBucket(bucketId: string): NotificationCategory | null {
+/** The category a face id stands for, or null for any other id. */
+export function categoryOfFaceId(faceId: string): NotificationCategory | null {
   for (const id of NOTIFICATION_CATEGORIES) {
-    if (NOTIFICATION_CATEGORY_SPECS[id].id === bucketId) return id
+    if (NOTIFICATION_CATEGORY_SPECS[id].id === faceId) return id
   }
   return null
 }

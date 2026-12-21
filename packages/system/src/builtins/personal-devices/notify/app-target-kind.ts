@@ -1,25 +1,20 @@
-import {
-  BUCKET_TARGET_KIND,
-  DOMINEVO_APP_TARGET_KIND,
-  type TargetKind,
-} from "@dominevo/types";
-import { APP_KIND_ICON_MEDIA_TYPE, appKindIconUrl } from "./app-kind-icon.js";
+import { DOMINEVO_APP_TARGET_KIND, type TargetKind } from '@dominevo/types'
+import { APP_KIND_ICON_MEDIA_TYPE, appKindIconUrl } from './app-kind-icon.js'
 
 /** The one notification target kind this addon contributes: the Dominevo app on a registered phone. */
-export const DOMINEVO_APP_KIND: typeof DOMINEVO_APP_TARGET_KIND =
-  DOMINEVO_APP_TARGET_KIND;
+export const DOMINEVO_APP_KIND: typeof DOMINEVO_APP_TARGET_KIND = DOMINEVO_APP_TARGET_KIND
 
-export { appTargetId, deviceIdOfAppTarget } from "@dominevo/types";
+export { appTargetId, deviceIdOfAppTarget } from '@dominevo/types'
 
 /** The logo of a kind, served by this addon; `icon` stays the fallback name. */
 export function logoOf(kind: string): {
-  iconUrl: string;
-  iconMediaType: string;
+  iconUrl: string
+  iconMediaType: string
 } {
   return {
     iconUrl: appKindIconUrl(kind),
     iconMediaType: APP_KIND_ICON_MEDIA_TYPE,
-  };
+  }
 }
 
 /**
@@ -32,38 +27,20 @@ export function logoOf(kind: string): {
 export function dominevoAppTargetKind(addonId: string): TargetKind {
   return {
     kind: DOMINEVO_APP_KIND,
-    label: "Dominevo app",
-    icon: "smartphone",
+    label: 'Dominevo app',
+    icon: 'smartphone',
     ...logoOf(DOMINEVO_APP_KIND),
     addonId,
     configSchema: { sections: [] },
     supportsDiscovery: false,
     caps: APP_KIND_CAPS,
-  };
+  }
 }
 
-/** The `dominevo-bucket` kind: the same push, so the same capabilities, to a group of people. */
-export function dominevoBucketTargetKind(addonId: string): TargetKind {
-  return {
-    ...dominevoAppTargetKind(addonId),
-    kind: BUCKET_TARGET_KIND,
-    label: "Notification bucket",
-    icon: "users",
-    ...logoOf(BUCKET_TARGET_KIND),
-  };
-}
-
-const APP_KIND_CAPS: TargetKind["caps"] = {
+const APP_KIND_CAPS: TargetKind['caps'] = {
   attachments: {
-    mediaTypes: [
-      "image",
-      "gif",
-      "video",
-      "audio",
-      "live-grant",
-      "controls-grant",
-    ],
-    mode: "url",
+    mediaTypes: ['image', 'gif', 'video', 'audio', 'live-grant', 'controls-grant'],
+    mode: 'url',
     max: 8,
   },
   actions: 99, // unbounded: the push fallback (planning#1261) sheds actions only as a last resort
@@ -71,9 +48,9 @@ const APP_KIND_CAPS: TargetKind["caps"] = {
   // A group's push wears the group's name, icon and colour as its sender (planning#1259).
   senderFace: true,
   levels: [],
-  format: ["text"],
+  format: ['text'],
   clickUrl: true,
   sound: false,
   ttl: false,
   bodyMaxLen: 1000,
-};
+}

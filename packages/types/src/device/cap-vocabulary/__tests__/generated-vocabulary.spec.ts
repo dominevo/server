@@ -116,8 +116,6 @@ const CAPS_ADDED_SINCE_FIXTURE: readonly string[] = [
   'artifacts',
   // planning#1168: the node-streams ticket broker.
   'node-streams',
-  // planning#1042 (D1174): notification buckets, a shared push target.
-  'notification-buckets',
   // planning#1259 (D1195): post to a notifier group from outside.
   'notification-groups',
   // planning#1344: a person reads their own delivered notifications.

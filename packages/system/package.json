@@ -473,9 +473,6 @@
             "name": "notification-output"
           },
           {
-            "name": "notification-buckets"
-          },
-          {
             "name": "addon-routes"
           }
         ]

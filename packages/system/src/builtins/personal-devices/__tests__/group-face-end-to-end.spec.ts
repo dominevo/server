@@ -85,7 +85,10 @@ async function run(groupConfig: Record<string, unknown>) {
     apnsToken: 'ab'.repeat(32),
     publicKeyJwk: key.jwk,
     keyFingerprint: 'fingerprint-1',
-    relay: { relayDeviceId: '11111111-1111-4111-8111-111111111111', sendCredential: `rdc_${'c'.repeat(43)}` },
+    relay: {
+      relayDeviceId: '11111111-1111-4111-8111-111111111111',
+      sendCredential: `rdc_${'c'.repeat(43)}`,
+    },
   })
   const appOutput = buildAppNotificationOutput({
     addonId: ADDON,
@@ -125,7 +128,9 @@ async function run(groupConfig: Record<string, unknown>) {
     logger: quiet,
   })
   const result = await provider.send({ targetId: group.id, notification: NOTIFICATION })
-  const sealed = relay.send.mock.calls.map((call) => openEnvelope(call[0].payload.e, key.privateKey))
+  const sealed = relay.send.mock.calls.map((call) =>
+    openEnvelope(call[0].payload.e, key.privateKey),
+  )
   return { result, sealed }
 }
 
@@ -147,8 +152,9 @@ describe('a group with an image, fanned out to a phone', () => {
     expect(sealed[0]).toMatchObject({ bid: 'g-1', bi: `artifact:${IMAGE.artifactId}` })
   })
 
-  it('a legacy {hash, mime} image seals asset:<hash>', async () => {
-    const { sealed } = await run({ image: LEGACY_IMAGE })
-    expect(sealed[0]).toMatchObject({ bid: 'g-1', bi: 'asset:0123456789ab' })
+  it('a legacy {hash, mime} image is no face: it seals no image and no asset reference', async () => {
+    const { sealed } = await run({ glyph: 'home', image: LEGACY_IMAGE })
+    expect(sealed[0]).toMatchObject({ bid: 'g-1', bi: 'glyph:home' })
+    expect(JSON.stringify(sealed[0])).not.toContain('asset:')
   })
 })

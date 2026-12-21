@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { buildAppNotificationOutput } from '../notify/app-notification-output.js'
 import { appTargetId, DOMINEVO_APP_KIND } from '../notify/app-target-kind.js'
 import type { PushSendResult } from '../push/personal-push-service.js'
-import type { BucketPushIdentity } from '../push/push-payload.js'
+import type { PushFace } from '../push/push-payload.js'
 import { spyLogger } from './push-test-support.js'
 
 const NOTIFICATION: Notification = {
@@ -30,11 +30,8 @@ const GIF_ARTIFACT = 'art_bbbbbbbbbbbbbbbbbbbbbb'
 function setup(result: PushSendResult = { status: 'sent', trimmed: false }) {
   const logger = spyLogger()
   const send = vi.fn(
-    async (
-      _deviceId: number,
-      _n: Notification,
-      _face?: BucketPushIdentity,
-    ): Promise<PushSendResult> => result,
+    async (_deviceId: number, _n: Notification, _face?: PushFace): Promise<PushSendResult> =>
+      result,
   )
   const provider = buildAppNotificationOutput({
     addonId: 'provider-personal-devices',
@@ -170,7 +167,7 @@ describe('dominevo-app group face (planning#1259)', () => {
 
   it('carries the image of the face to the push (planning#1281)', async () => {
     const { provider, send } = setup()
-    const image = { hash: '0123456789ab', mime: 'image/png' as const }
+    const image = { artifactId: 'art_AAAAAAAAAAAAAAAAAAAAAA' }
     await provider.send({
       targetId: appTargetId(31),
       notification: {

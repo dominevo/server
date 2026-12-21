@@ -1,23 +1,23 @@
 import { describe, expect, it } from 'vitest'
-import { SYSTEM_BUCKET_IDS } from '../buckets.js'
+import { CATEGORY_FACE_IDS } from '../face.js'
 import {
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_CATEGORY_SPECS,
   NotificationCategorySchema,
   categoryOrSystem,
-  categoryOfSystemBucket,
+  categoryOfFaceId,
 } from '../category.js'
 import { NotificationSchema } from '../../capabilities/notification-output.cap.js'
 
 describe('notification category', () => {
   it('has the five categories, each filed under a system bucket id', () => {
     expect([...NOTIFICATION_CATEGORIES]).toEqual(['alarm', 'detections', 'home', 'media', 'system'])
-    expect(NOTIFICATION_CATEGORY_SPECS.system.id).toBe(SYSTEM_BUCKET_IDS.admin)
-    expect(NOTIFICATION_CATEGORY_SPECS.alarm.id).toBe(SYSTEM_BUCKET_IDS.alarm)
-    expect(NOTIFICATION_CATEGORY_SPECS.detections.id).toBe(SYSTEM_BUCKET_IDS.regular)
-    expect(NOTIFICATION_CATEGORY_SPECS.media.id).toBe(SYSTEM_BUCKET_IDS.media)
+    expect(NOTIFICATION_CATEGORY_SPECS.system.id).toBe(CATEGORY_FACE_IDS.admin)
+    expect(NOTIFICATION_CATEGORY_SPECS.alarm.id).toBe(CATEGORY_FACE_IDS.alarm)
+    expect(NOTIFICATION_CATEGORY_SPECS.detections.id).toBe(CATEGORY_FACE_IDS.regular)
+    expect(NOTIFICATION_CATEGORY_SPECS.media.id).toBe(CATEGORY_FACE_IDS.media)
     expect(NOTIFICATION_CATEGORY_SPECS.media.id).toMatch(/0004$/)
-    expect(NOTIFICATION_CATEGORY_SPECS.home.id).toBe(SYSTEM_BUCKET_IDS.home)
+    expect(NOTIFICATION_CATEGORY_SPECS.home.id).toBe(CATEGORY_FACE_IDS.home)
     expect(NOTIFICATION_CATEGORY_SPECS.home.id).toMatch(/0005$/)
   })
 
@@ -50,9 +50,9 @@ describe('notification category', () => {
   })
 
   it('maps a system bucket id to its category, and a user bucket to nothing', () => {
-    expect(categoryOfSystemBucket(SYSTEM_BUCKET_IDS.alarm)).toBe('alarm')
-    expect(categoryOfSystemBucket(SYSTEM_BUCKET_IDS.admin)).toBe('system')
-    expect(categoryOfSystemBucket('someone-elses')).toBeNull()
+    expect(categoryOfFaceId(CATEGORY_FACE_IDS.alarm)).toBe('alarm')
+    expect(categoryOfFaceId(CATEGORY_FACE_IDS.admin)).toBe('system')
+    expect(categoryOfFaceId('someone-elses')).toBeNull()
   })
 
   it('the schema accepts only the four ids', () => {

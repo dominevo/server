@@ -244,6 +244,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Drop the legacy integration settings table once every owning addon's copy migration is applied
 - The settings addon-call no longer carries getIntegrationFormSchema
 - Removed every hub data migration and the migration-only helpers; the engine stays, and old ledger rows for removed migrations are inert
+- The notification bucket (its capability, rule targets, image store and external posts) is removed: post to a notifier group instead. A one-shot purge deletes the old bucket records and the bucket-assets directory at the next start, and the phone's test push names a group
 
 ### Fixed
 

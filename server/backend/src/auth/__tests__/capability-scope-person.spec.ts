@@ -88,12 +88,6 @@ describe('the closed allowlist', () => {
     }
   })
 
-  it('mints notification-buckets at every access with the shipped list (planning#1042)', () => {
-    for (const access of ['view', 'create', 'delete'] as const) {
-      expect(within([cap('notification-buckets', [access])], person(ALL)).ok).toBe(true)
-    }
-  })
-
   it('mints calendars-read for a person who holds calendars.view (default) and not for one revoked it, with the shipped list (planning#1364)', () => {
     const CALENDARS: GrantItem = { kind: 'feature', featureId: 'calendars.view', effect: 'grant' }
     const REVOKED: GrantItem = { kind: 'feature', featureId: 'calendars.view', effect: 'revoke' }

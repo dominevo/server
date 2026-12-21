@@ -23,12 +23,11 @@ import { NcScheduleSchema } from '../capabilities/notification-rules.cap.js'
 import type { Notification } from '../interfaces/notification.js'
 import type { TimeSite } from '../time/time-spec.js'
 import {
-  BUCKET_DEFAULT_COLOR,
-  BucketColorSchema,
-  BucketGlyphSchema,
-  BucketImageSchema,
+  FACE_DEFAULT_COLOR,
+  HexColorSchema,
+  NotificationGlyphSchema,
   type FaceImage,
-} from './buckets.js'
+} from './face.js'
 import { isScheduleActive } from './schedule.js'
 
 /** The target kind a group is. */
@@ -125,7 +124,7 @@ export const GroupMemberSchema = z.object({
 export type GroupMember = z.infer<typeof GroupMemberSchema>
 
 /**
- * The LOOK of a group (planning#1259): an icon from the bucket glyph list and a `#RRGGBB` colour,
+ * The LOOK of a group (planning#1259): an icon from the notification glyph list and a `#RRGGBB` colour,
  * both optional, stored in the group's config beside `members`. The name is the group's own.
  */
 /** The square a crop cuts from the original: top-left corner and side as fractions (the artifact transform's own). */
@@ -148,14 +147,10 @@ export const GroupImageSchema = z.object({
 export type GroupImage = z.infer<typeof GroupImageSchema>
 
 export const GroupLookSchema = z.object({
-  glyph: BucketGlyphSchema.optional(),
-  color: BucketColorSchema.optional(),
-  /**
-   * An image drawn in place of the glyph. The artifact shape is the one every write produces; the
-   * legacy `{hash, mime}` of the personal devices' asset store is still read (never written) until
-   * planning#1259 S2.5b.
-   */
-  image: z.union([GroupImageSchema, BucketImageSchema]).optional(),
+  glyph: NotificationGlyphSchema.optional(),
+  color: HexColorSchema.optional(),
+  /** An image drawn in place of the glyph: the artifact shape every write produces. */
+  image: GroupImageSchema.optional(),
 })
 export type GroupLook = z.infer<typeof GroupLookSchema>
 
@@ -171,22 +166,19 @@ export function groupFaceOf(group: {
   readonly name: string
   readonly config: Readonly<Record<string, unknown>>
 }): NotificationFace | undefined {
-  const glyph = BucketGlyphSchema.safeParse(group.config['glyph'])
-  const color = BucketColorSchema.safeParse(group.config['color'])
+  const glyph = NotificationGlyphSchema.safeParse(group.config['glyph'])
+  const color = HexColorSchema.safeParse(group.config['color'])
   const stored = GroupImageSchema.safeParse(group.config['image'])
-  const legacy = BucketImageSchema.safeParse(group.config['image'])
   const image: FaceImage | undefined = stored.success
     ? { artifactId: stored.data.artifactId }
-    : legacy.success
-      ? legacy.data
-      : undefined
+    : undefined
   if (!glyph.success && image === undefined) return undefined
   return {
     id: group.id,
     name: group.name,
     ...(glyph.success ? { glyph: glyph.data } : {}),
     ...(image === undefined ? {} : { image }),
-    color: color.success ? color.data : BUCKET_DEFAULT_COLOR,
+    color: color.success ? color.data : FACE_DEFAULT_COLOR,
   }
 }
 

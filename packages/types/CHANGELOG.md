@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- The notification bucket types and the three audiences are removed; a notification group's image is the artifact form only, and the group-post history block is groupPost
+
 ## [0.1.128] - 2026-12-21
 
 ### Added

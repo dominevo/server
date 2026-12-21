@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1879 of 1895 methods.
+ * Coverage: 1868 of 1884 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1029,17 +1029,6 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "nodes.shutdownNode": "Shut a node down.",
   "nodes.topology": "List every node in the cluster with its state, resources and processes.",
   "nodes.undeployAddon": "Remove an addon from a node.",
-  "notificationBuckets.clearImage": "Remove the image of a bucket the caller manages, or of a group (an administrator): the glyph shows again.",
-  "notificationBuckets.create": "Make a bucket the caller owns, optionally shared with grants.",
-  "notificationBuckets.delete": "Delete a bucket. Only its owner or an administrator may; a system bucket is refused.",
-  "notificationBuckets.history": "The external posts the caller may read: the ones they sent or received, with their own outcome; every post and every recipient's outcome for an administrator.",
-  "notificationBuckets.list": "The buckets the caller owns, is granted, or receives as a system bucket (an administrator too: another person's private bucket is not listed), with their own mute and name. The grants are carried only when the caller manages the bucket; otherwise just their own.",
-  "notificationBuckets.receivedBy": "The bucket ids, and their notification target ids, that REACH a user: the ones they own, are granted or receive as a system bucket. Not the ones they may post to (usableBy): this is who a delivery to the bucket went to, so a member reads it in their own history.",
-  "notificationBuckets.requestImageUpload": "Set the image of a bucket the caller manages, or of a group (an administrator). The PNG never rides this call: it answers a one-shot upload path, and the bytes are PUT there with the caller's own session (at most 512 KB, a real PNG). The upload names the image and sets it.",
-  "notificationBuckets.sendMessage": "Post a message to a bucket the caller manages: it reaches every recipient who has not muted it.",
-  "notificationBuckets.setMyState": "The caller's own mute and display name for one bucket they can see.",
-  "notificationBuckets.update": "Rename, change the glyph or colour of a bucket the caller manages. Only its owner or an administrator changes the grants, and a grant to every user ('*') is for an administrator.",
-  "notificationBuckets.usableBy": "The bucket ids, and their notification target ids, a user may address a rule to.",
   "notificationGroups.clearImage": "Remove the group's image (the original too); the group falls back to its glyph.",
   "notificationGroups.history": "The external posts to groups, newest first, with every member's outcome.",
   "notificationGroups.importImageUrl": "Fetch the group's image from an https URL (a public address, 5 MB, an image) and stage it as the original.",

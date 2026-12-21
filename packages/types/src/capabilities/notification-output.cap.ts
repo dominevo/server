@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { ArtifactIdSchema } from '../artifacts/artifact.js'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
-import { BucketColorSchema, BucketGlyphSchema, FaceImageSchema } from '../notification/buckets.js'
+import { HexColorSchema, NotificationGlyphSchema, FaceImageSchema } from '../notification/face.js'
 import { NotificationCategorySchema } from '../notification/category.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 
@@ -273,17 +273,17 @@ export type DeliveryParam = z.infer<typeof DeliveryParamSchema>
 
 /**
  * The sender identity a notification asks a push channel to show (planning#1259): a notification
- * group's name, icon and colour, in the shape a bucket's face had. `id` files the push under the
+ * group's name, icon and colour, as a sender face. `id` files the push under the
  * group (the phone's thread and sender id). A kind that has no face for a sender ignores it.
  */
 export const NotificationFaceSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   /** Absent: the face has no icon, and the phone draws the sender's initials. */
-  glyph: BucketGlyphSchema.optional(),
+  glyph: NotificationGlyphSchema.optional(),
   /** An image drawn in place of the glyph (planning#1281). */
   image: FaceImageSchema.optional(),
-  color: BucketColorSchema,
+  color: HexColorSchema,
 })
 export type NotificationFace = z.infer<typeof NotificationFaceSchema>
 

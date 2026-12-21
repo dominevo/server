@@ -10,11 +10,7 @@ import {
   pushTtlSecondsOf,
 } from '../push/push-ttl.js'
 import { z } from 'zod'
-import {
-  type BucketPushIdentity,
-  buildRelayPush,
-  type CanonicalNotification,
-} from '../push/push-payload.js'
+import { type PushFace, buildRelayPush, type CanonicalNotification } from '../push/push-payload.js'
 import { RelayClient, type RelayFetch } from '../push/relay-client.js'
 import vector from './fixtures/relay-ttl-vector.json'
 import { openEnvelope, phoneKey } from './push-test-support.js'
@@ -91,11 +87,11 @@ describe('the collapse id', () => {
   })
 })
 
-const VectorBucketSchema = z.object({ id: z.string(), name: z.string(), color: z.string() })
+const VectorFaceSchema = z.object({ id: z.string(), name: z.string(), color: z.string() })
 
-function bucketOf(c: object): { bucket?: BucketPushIdentity } {
-  const parsed = VectorBucketSchema.safeParse('bucket' in c ? c.bucket : undefined)
-  return parsed.success ? { bucket: { ...parsed.data, glyph: 'home' } } : {}
+function faceOf(c: object): { face?: PushFace } {
+  const parsed = VectorFaceSchema.safeParse('bucket' in c ? c.bucket : undefined)
+  return parsed.success ? { face: { ...parsed.data, glyph: 'home' } } : {}
 }
 
 describe('the shared relay vector (also run by the relay)', () => {
@@ -103,7 +99,7 @@ describe('the shared relay vector (also run by the relay)', () => {
   it.each(vector.cases)('hub builds exactly the wire body for: $name', async (c) => {
     const built = await buildRelayPush({
       notification: NotificationSchema.parse(c.notification),
-      ...bucketOf(c),
+      ...faceOf(c),
       publicKeyJwk: key.jwk,
       keyFingerprint: 'FP',
       threadId: 'phone-fallback',
@@ -124,7 +120,14 @@ describe('the shared relay vector (also run by the relay)', () => {
       ...(built.collapseId === undefined ? {} : { collapseId: built.collapseId }),
     })
     const wire = JSON.parse(calls[0] ?? '{}')
-    expect({ ...wire, payload: { ...wire.payload, e: 'ENVELOPE', n: wire.payload.n === 'dlv_Aa0Bb1Cc2Dd3Ee4Ff5Gg6H' ? 'N' : wire.payload.n } }).toEqual(c.relayBody)
+    expect({
+      ...wire,
+      payload: {
+        ...wire.payload,
+        e: 'ENVELOPE',
+        n: wire.payload.n === 'dlv_Aa0Bb1Cc2Dd3Ee4Ff5Gg6H' ? 'N' : wire.payload.n,
+      },
+    }).toEqual(c.relayBody)
     expect(openEnvelope(built.payload.e, key.privateKey)).toMatchObject({
       exp: c.sealedExp,
     })

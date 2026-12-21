@@ -1,8 +1,6 @@
 import {
-  type BucketUserState,
   type CapCaller,
-  type NotificationBucket,
-  SYSTEM_BUCKET_IDS,
+  appTargetId,
   type NcProduceTestMediaInput,
   type NcProduceTestMediaResult,
   PersonalDeviceSendSelfTestPushInputSchema,
@@ -73,7 +71,7 @@ function registerInput(
 }
 
 async function setup(
-  buckets?: PersonalPushPorts['buckets'],
+  groups?: PersonalPushPorts['groups'],
   extra: Partial<Pick<PersonalPushPorts, 'more' | 'actions' | 'credentials' | 'cameraAsleep'>> = {},
 ) {
   const memory = makeInMemoryRecords('provider-personal-devices', { now: () => T0 })
@@ -108,7 +106,7 @@ async function setup(
   const service = new PersonalPushService({
     testMedia,
     ...extra,
-    ...(buckets === undefined ? {} : { buckets }),
+    ...(groups === undefined ? {} : { groups }),
     logger,
     store,
     relay,
@@ -403,18 +401,21 @@ describe('send', () => {
     expect(request?.payload.aps['thread-id']).toBe('group:grp-1')
   })
 
-  it('a face with an image says bi = asset:<hash12>, over its glyph; without one it stays glyph:<name> (planning#1281)', async () => {
+  it('a face with an image says bi = artifact:<id>, over its glyph; without one it stays glyph:<name> (planning#1281)', async () => {
     await world.service.registerPush(registerInput())
     const face = { id: 'group:grp-1', name: 'Famiglia', glyph: 'home', color: '#8B5CF6' } as const
     await world.service.send(DEVICE, message, {
       ...face,
-      image: { hash: '0123456789ab', mime: 'image/png' },
+      image: { artifactId: 'art_AAAAAAAAAAAAAAAAAAAAAA' },
     })
     await world.service.send(DEVICE, message, face)
     const [withImage, withoutImage] = world.relay.send.mock.calls.map((call) =>
       openEnvelope(call[0].payload.e, key.privateKey),
     )
-    expect(withImage).toMatchObject({ bid: 'group:grp-1', bi: 'asset:0123456789ab' })
+    expect(withImage).toMatchObject({
+      bid: 'group:grp-1',
+      bi: 'artifact:art_AAAAAAAAAAAAAAAAAAAAAA',
+    })
     expect(withoutImage).toMatchObject({ bi: 'glyph:home' })
   })
 
@@ -1426,93 +1427,74 @@ describe('test push media (mediaKinds + cameraDeviceId)', () => {
   })
 })
 
-describe('sendSelfTest as a bucket post (planning#1233)', () => {
-  const base = {
-    glyph: 'home',
-    color: '#112233',
-    createdAt: 1,
-    updatedAt: 1,
-  } as const
-  const family: NotificationBucket = {
-    ...base,
-    id: 'fam',
-    name: 'Family',
-    system: false,
-    ownerUserId: 'alice',
-    grants: [],
-  }
-  const bobsPrivate: NotificationBucket = {
-    ...family,
-    id: 'bobs',
-    name: 'Bobs',
-    ownerUserId: 'bob',
-  }
-  const alarm: NotificationBucket = {
-    ...base,
-    id: SYSTEM_BUCKET_IDS.alarm,
-    name: 'Alarm',
-    system: true,
-    ownerUserId: null,
-    grants: [],
-  }
-  const all = [family, bobsPrivate, alarm]
-  const states = new Map<string, BucketUserState>([
-    [
-      `${SYSTEM_BUCKET_IDS.alarm}|alice`,
-      {
-        bucketId: SYSTEM_BUCKET_IDS.alarm,
-        userId: 'alice',
-        muted: false,
-        customName: 'Siren',
-      },
-    ],
-  ])
-  const buckets: PersonalPushPorts['buckets'] = {
-    get: async (id) => all.find((bucket) => bucket.id === id) ?? null,
-    stateOf: async (bucketId, userId) => states.get(`${bucketId}|${userId}`) ?? null,
+describe('sendSelfTest as a group post (planning#1259)', () => {
+  const member = (targetId: string) => ({ targetId })
+  const group = (id: string, config: Record<string, unknown>) => ({
+    id,
+    name: `Group ${id}`,
+    config,
+  })
+  const rows = [
+    group('fam', {
+      glyph: 'home',
+      color: '#112233',
+      members: [member(appTargetId(DEVICE))],
+    }),
+    group('others', { glyph: 'alarm', members: [member(appTargetId(999))] }),
+    group('plain', { members: [member(appTargetId(DEVICE))] }),
+  ]
+  const groups: NonNullable<PersonalPushPorts['groups']> = {
+    get: async (id) => rows.find((row) => row.id === id) ?? null,
   }
   let world: World
   beforeEach(async () => {
-    world = await setup(buckets)
+    world = await setup(groups)
     await world.service.registerPush(registerInput())
   })
   const plain = (index: number) =>
     openEnvelope(String(world.relay.send.mock.calls[index]?.[0].payload.e), key.privateKey)
 
-  it("seals the identity a real post carries: a group under its category, a system bucket under the caller's own name", async () => {
+  it('seals the face a real post of the group carries, with no asset reference', async () => {
     await world.service.sendSelfTest({
       caller: alice,
       deviceId: DEVICE,
-      bucketId: family.id,
+      groupId: 'fam',
     })
     expect(plain(0)).toMatchObject({
-      bn: 'Admin',
-      sub: 'Family',
+      bn: 'Group fam',
+      bi: 'glyph:home',
+      bc: '#112233',
     })
-    await world.service.sendSelfTest({
-      caller: alice,
-      deviceId: DEVICE,
-      bucketId: SYSTEM_BUCKET_IDS.alarm,
-    })
-    expect(plain(1)).toMatchObject({ bn: 'Siren', bi: 'glyph:alarm' })
+    expect(plain(0)).not.toHaveProperty('sub')
   })
 
-  it("refuses an admin another user's private bucket: managing it is not receiving it", async () => {
+  it('an administrator may test a group this phone is not a member of; anyone else may not', async () => {
     world.owners.set(DEVICE, 'root')
+    const admin = { userId: 'root', isAdmin: true }
+    await world.service.sendSelfTest({
+      caller: admin,
+      deviceId: DEVICE,
+      groupId: 'others',
+    })
+    expect(plain(0)).toMatchObject({ bn: 'Group others' })
+    world.owners.set(DEVICE, 'alice')
     await expect(
       world.service.sendSelfTest({
-        caller: { userId: 'root', isAdmin: true },
+        caller: alice,
         deviceId: DEVICE,
-        bucketId: bobsPrivate.id,
+        groupId: 'others',
       }),
-    ).rejects.toMatchObject({ i18nCode: 'personal-device.bucket-not-found' })
-    expect(world.relay.send).not.toHaveBeenCalled()
+    ).rejects.toMatchObject({ i18nCode: 'personal-device.group-not-found' })
   })
 
   it('a refused ask spends no rate-limit token', async () => {
     await expect(
-      world.service.sendSelfTest({ caller: alice, deviceId: DEVICE, bucketId: bobsPrivate.id }),
-    ).rejects.toMatchObject({ i18nCode: 'personal-device.bucket-not-found' })
+      world.service.sendSelfTest({
+        caller: alice,
+        deviceId: DEVICE,
+        groupId: 'others',
+      }),
+    ).rejects.toMatchObject({ i18nCode: 'personal-device.group-not-found' })
     for (let n = 0; n < SELF_TEST_PUSH_BURST; n += 1) {
       expect((await world.service.sendSelfTest({ caller: alice, deviceId: DEVICE })).status).toBe(
         'sent',
@@ -1520,20 +1502,29 @@ describe('sendSelfTest as a bucket post (planning#1233)', () => {
     }
   })
 
-  it('refuses a bucket the caller cannot see, and a missing one, sending nothing', async () => {
-    for (const bucketId of [bobsPrivate.id, 'nope']) {
+  it('refuses a group the caller cannot use, and a missing one, sending nothing', async () => {
+    for (const groupId of ['others', 'nope']) {
       await expect(
         world.service.sendSelfTest({
           caller: alice,
           deviceId: DEVICE,
-          bucketId,
+          groupId,
         }),
-      ).rejects.toMatchObject({ i18nCode: 'personal-device.bucket-not-found' })
+      ).rejects.toMatchObject({ i18nCode: 'personal-device.group-not-found' })
     }
     expect(world.relay.send).not.toHaveBeenCalled()
   })
 
-  it('without a bucketId the payload is the plain test, as before', async () => {
+  it('a group with no look sends the plain test', async () => {
+    await world.service.sendSelfTest({
+      caller: alice,
+      deviceId: DEVICE,
+      groupId: 'plain',
+    })
+    expect(plain(0)).not.toHaveProperty('bid')
+  })
+
+  it('without a groupId the payload is the plain test, as before', async () => {
     await world.service.sendSelfTest({ caller: alice, deviceId: DEVICE })
     expect(plain(0)).not.toHaveProperty('bid')
     expect(plain(0)).toMatchObject({

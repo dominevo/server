@@ -10,18 +10,21 @@ import { validateGroupLook } from '../group-instances.js'
 describe('validateGroupLook', () => {
   it('accepts an image reference, a cleared image and no look at all', () => {
     expect(() =>
-      validateGroupLook({ image: { hash: '0123456789ab', mime: 'image/png' } }),
+      validateGroupLook({
+        image: {
+          artifactId: `art_${'a'.repeat(22)}`,
+          original: { artifactId: `art_${'b'.repeat(22)}`, crop: { x: 0, y: 0, size: 1 } },
+        },
+      }),
     ).not.toThrow()
     expect(() => validateGroupLook({ glyph: 'camera', image: null })).not.toThrow()
     expect(() => validateGroupLook({})).not.toThrow()
   })
-  it('refuses an image that is not a 12-hex PNG reference', () => {
+  it('refuses an image that is not an artifact reference, the legacy form included', () => {
     expect(() =>
-      validateGroupLook({ image: { hash: '../etc/passwd', mime: 'image/png' } }),
+      validateGroupLook({ image: { hash: '0123456789ab', mime: 'image/png' } }),
     ).toThrow()
-    expect(() =>
-      validateGroupLook({ image: { hash: '0123456789ab', mime: 'image/gif' } }),
-    ).toThrow()
+    expect(() => validateGroupLook({ image: { artifactId: '../etc/passwd' } })).toThrow()
     expect(() => validateGroupLook({ image: 'asset:0123456789ab' })).toThrow()
   })
 })

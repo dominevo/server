@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { BUCKET_GLYPHS } from '../../notification/buckets.js'
+import { NOTIFICATION_GLYPHS } from '../../notification/face.js'
 import { canonicalIconKey } from '../icon-catalog.js'
 
-describe('notification bucket glyphs', () => {
-  it.each(BUCKET_GLYPHS)('%s resolves to a catalog icon', (glyph) => {
+describe('notification glyphs', () => {
+  it.each(NOTIFICATION_GLYPHS)('%s resolves to a catalog icon', (glyph) => {
     expect(canonicalIconKey(glyph)).toBeDefined()
   })
 

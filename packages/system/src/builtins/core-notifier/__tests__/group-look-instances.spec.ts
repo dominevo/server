@@ -6,7 +6,7 @@
  * lower-case colour is stored as sent.
  */
 import {
-  BucketColorSchema,
+  HexColorSchema,
   buildNotificationTargetInstances,
   DOMINEVO_APP_TARGET_KIND,
   HEX_COLOR_PATTERN,
@@ -235,9 +235,9 @@ describe('the look fields of the group form', () => {
     }
   })
 
-  it('accepts and refuses the same colours as BucketColorSchema, through HEX_COLOR_PATTERN', () => {
+  it('accepts and refuses the same colours as HexColorSchema, through HEX_COLOR_PATTERN', () => {
     for (const color of ['#aabbcc', '#AABBCC', '#12345', '#12345G', 'red', '#1234567']) {
-      const viaSchema = BucketColorSchema.safeParse(color).success
+      const viaSchema = HexColorSchema.safeParse(color).success
       const viaSave = (() => {
         try {
           validateGroupLook({ color })

@@ -48,11 +48,11 @@ export function personalDeviceError(
         { ...params, retryAfter },
         `Too many test notifications: try again in ${retryAfter} s`,
       )
-    case 'bucket-not-found':
+    case 'group-not-found':
       return userError(
-        'personal-device.bucket-not-found',
+        'personal-device.group-not-found',
         params,
-        'That notification bucket does not exist or is not visible to you',
+        'That notification group does not exist or you cannot use it',
       )
     case 'scope-not-found':
       return userError(
@@ -60,7 +60,7 @@ export function personalDeviceError(
         params,
         'That group or category is not one this phone can mute',
       )
-     case 'not-a-phone':
+    case 'not-a-phone':
       return userError(
         'personal-device.not-a-phone',
         params,

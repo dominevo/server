@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- The generated hooks for the notification bucket capability are removed
+
 ## [0.1.94] - 2026-12-21
 
 ### Changed

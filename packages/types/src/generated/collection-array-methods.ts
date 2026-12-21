@@ -107,7 +107,7 @@ export function isProviderOptionalMethodName(capName: string, method: string): b
  * Per capability, the methods declared `caller: 'required'` — the ones whose provider reads
  * the authenticated caller the hub tRPC router injects.
  *
- * Coverage: 22 caps, 152 methods.
+ * Coverage: 21 caps, 144 methods.
  */
 export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -124,7 +124,6 @@ export const CALLER_REQUIRED_METHODS: Readonly<Record<string, readonly string[]>
   "media-library": ["getItem", "getItemDetails", "getPlaybackLinks", "getProgress", "listAlbumVideos", "listContinue", "listEpisodes", "listMovies", "listRecentlyAdded", "listSeasons", "listSeries", "listVideos", "listWatchlist", "markWatched", "search", "setProgress", "setWatchlisted"],
   "net-files": ["cancelTransfer", "dismissTransfer", "list", "listBrowsable", "listProtocols", "listTransfers", "mkdir", "offerFile", "remove", "rename", "resolveConflict", "retryFailed", "startTransfer"],
   "net-hosts": ["addShare", "checkHostKey", "closeShell", "createHost", "forgetHostKey", "getHost", "listHosts", "listIdentities", "listKnownHosts", "listMyShells", "listReachNodes", "removeHost", "removeIdentity", "removeShare", "saveIdentity", "testConnection", "trustHostKey", "updateHost", "updateShare"],
-  "notification-buckets": ["clearImage", "create", "delete", "list", "requestImageUpload", "sendMessage", "setMyState", "update"],
   "notification-groups": ["clearImage", "importImageUrl", "post", "requestImageUpload", "revealMagicCode", "revokeMagicCode", "rotateMagicCode", "setImage", "setImageCrop"],
   "notification-own-history": ["getOwnHistory"],
   "notification-rules": ["cancelSnooze", "createRule", "createSnooze", "listSnoozes", "updateRule"],

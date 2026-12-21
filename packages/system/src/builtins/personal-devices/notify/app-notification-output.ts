@@ -1,45 +1,26 @@
 import {
   type Attachment,
-  audienceOfTarget,
-  bucketIdOfTarget,
   type INotificationOutputProvider,
   type IScopedLogger,
-  legacySystemBucketRoute,
   NOTIFICATION_CATEGORY_SPECS,
   NOTIFICATION_META_GROUP_ID,
   type Notification,
-  type NotificationBucket,
   type PreparedAttachment,
   prepareNotification,
-  type RecipientTarget,
   type SendResult,
 } from '@dominevo/types'
 import type { PhoneMutes } from './phone-mutes.js'
-import type { BucketDeliveryReport } from '../buckets/bucket-fanout.js'
 import type { PushSendResult } from '../push/personal-push-service.js'
-import type { BucketPushIdentity } from '../push/push-payload.js'
-import {
-  deviceIdOfAppTarget,
-  dominevoAppTargetKind,
-  dominevoBucketTargetKind,
-} from './app-target-kind.js'
+import { type PushFace, pushFaceOf } from '../push/push-payload.js'
+import { deviceIdOfAppTarget, dominevoAppTargetKind } from './app-target-kind.js'
 
 /** What the provider needs of the push service. */
 export interface AppNotificationOutputPorts {
   readonly addonId: string
   readonly logger: IScopedLogger
-  send(
-    deviceId: number,
-    notification: Notification,
-    face?: BucketPushIdentity,
-  ): Promise<PushSendResult>
+  send(deviceId: number, notification: Notification, face?: PushFace): Promise<PushSendResult>
   /** The phones' mutes; absent = nobody muted anything. */
   readonly mutes?: PhoneMutes
-  /** The bucket targets; absent when the addon contributes none. */
-  readonly buckets?: {
-    get(bucketId: string): Promise<NotificationBucket | null>
-    deliver(target: RecipientTarget, notification: Notification): Promise<BucketDeliveryReport>
-  }
 }
 
 /**
@@ -99,64 +80,8 @@ export function buildAppNotificationOutput(
   ports: AppNotificationOutputPorts,
 ): INotificationOutputProvider {
   const descriptor = dominevoAppTargetKind(ports.addonId)
-  const bucketDescriptor = dominevoBucketTargetKind(ports.addonId)
-
-  /** A bucket is one push per phone of every recipient; its members come back on the result. */
-  async function dispatchBucket(
-    resolve: (buckets: NonNullable<AppNotificationOutputPorts['buckets']>) => Promise<{
-      readonly target: RecipientTarget
-      readonly category?: Notification['category']
-    } | null>,
-    unknown: string,
-    raw: Notification,
-  ): Promise<SendResult> {
-    const buckets = ports.buckets
-    if (buckets === undefined) return { success: false, error: `Unknown bucket '${unknown}'` }
-    const resolved = await resolve(buckets)
-    if (resolved === null) return { success: false, error: `Unknown bucket '${unknown}'` }
-    const prepared = prepareNotification(bucketDescriptor.caps, raw)
-    const notification: Notification = {
-      ...raw,
-      ...(resolved.category === undefined ? {} : { category: resolved.category }),
-      attachments: prepared.attachments.map(forwardedAttachment),
-    }
-    const report = await buckets.deliver(resolved.target, notification)
-    return {
-      success: report.success,
-      ...(report.error === undefined ? {} : { error: report.error }),
-      members: [...report.members],
-      renderedAs: prepared.renderedAs,
-    }
-  }
 
   async function dispatch(targetId: string, raw: Notification): Promise<SendResult> {
-    const audience = audienceOfTarget(targetId)
-    if (audience !== null) {
-      return dispatchBucket(async () => ({ target: { audience } }), targetId, raw)
-    }
-    const bucketId = bucketIdOfTarget(targetId)
-    if (bucketId !== null) {
-      // A row queued on an old system id still lands: the id stands for an audience and a category.
-      const route = legacySystemBucketRoute(bucketId)
-      if (route !== null) {
-        return dispatchBucket(
-          async () => ({
-            target: { audience: route.audience },
-            category: raw.category ?? route.category,
-          }),
-          bucketId,
-          raw,
-        )
-      }
-      return dispatchBucket(
-        async (buckets) => {
-          const bucket = await buckets.get(bucketId)
-          return bucket === null ? null : { target: bucket }
-        },
-        bucketId,
-        raw,
-      )
-    }
     const deviceId = deviceIdOfAppTarget(targetId)
     if (deviceId === null) return { success: false, error: `Unknown target '${targetId}'` }
     const prepared = prepareNotification(descriptor.caps, raw)
@@ -182,16 +107,7 @@ export function buildAppNotificationOutput(
     }
     try {
       // A group puts its own face on what it fans out: the push is filed under the group.
-      const face: BucketPushIdentity | undefined =
-        raw.face === undefined
-          ? undefined
-          : {
-              id: raw.face.id,
-              name: raw.face.name,
-              ...(raw.face.glyph === undefined ? {} : { glyph: raw.face.glyph }),
-              ...(raw.face.image === undefined ? {} : { image: raw.face.image }),
-              color: raw.face.color,
-            }
+      const face = raw.face === undefined ? undefined : pushFaceOf(raw.face)
       const result = sendResultOf(await ports.send(deviceId, notification, face))
       return { ...result, renderedAs: prepared.renderedAs }
     } catch (err: unknown) {
@@ -208,8 +124,7 @@ export function buildAppNotificationOutput(
   }
 
   return {
-    listTargetKinds: async () =>
-      ports.buckets === undefined ? [descriptor] : [descriptor, bucketDescriptor],
+    listTargetKinds: async () => [descriptor],
     discoverTargets: async () => [],
     probeTargetConfig: async ({ kind }) => ({
       ok: false,

@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1895 method paths across 257 capabilities.
+ * Coverage: 1884 method paths across 256 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1059,17 +1059,6 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'nodes.topology': { capName: "nodes", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'nodes.undeployAddon': { capName: "nodes", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'nodeStreams.open': { capName: "node-streams", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
-  'notificationBuckets.clearImage': { capName: "notification-buckets", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
-  'notificationBuckets.create': { capName: "notification-buckets", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
-  'notificationBuckets.delete': { capName: "notification-buckets", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null } as const,
-  'notificationBuckets.history': { capName: "notification-buckets", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
-  'notificationBuckets.list': { capName: "notification-buckets", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
-  'notificationBuckets.receivedBy': { capName: "notification-buckets", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
-  'notificationBuckets.requestImageUpload': { capName: "notification-buckets", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
-  'notificationBuckets.sendMessage': { capName: "notification-buckets", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
-  'notificationBuckets.setMyState': { capName: "notification-buckets", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
-  'notificationBuckets.update': { capName: "notification-buckets", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
-  'notificationBuckets.usableBy': { capName: "notification-buckets", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'notificationGroups.clearImage': { capName: "notification-groups", capScope: "system", addonId: null, access: "delete", role: "baseline", featureId: null } as const,
   'notificationGroups.history': { capName: "notification-groups", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'notificationGroups.importImageUrl': { capName: "notification-groups", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
@@ -2084,7 +2073,6 @@ export const KNOWN_CAP_NAMES: readonly string[] = [
   "node-removal-hook",
   "node-streams",
   "nodes",
-  "notification-buckets",
   "notification-groups",
   "notification-output",
   "notification-own-history",
@@ -2395,7 +2383,6 @@ export const SYSTEM_CAP_NAMES: readonly string[] = [
   "node-removal-hook",
   "node-streams",
   "nodes",
-  "notification-buckets",
   "notification-groups",
   "notification-output",
   "notification-own-history",

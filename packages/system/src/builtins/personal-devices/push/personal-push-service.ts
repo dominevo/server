@@ -1,9 +1,9 @@
 import {
-  type BucketUserState,
   type CapCaller,
   type DeviceTokenMintResult,
-  type NotificationBucket,
-  bucketReaches,
+  groupFaceOf,
+  groupMembersOf,
+  appTargetId,
   type PersonalDeviceExtensionCredential,
   type PersonalDevicePushRelayInfo,
   type PersonalDeviceRef,
@@ -17,11 +17,11 @@ import {
   type IScopedLogger,
   isDeliveryRef,
 } from '@dominevo/types'
-import { identityOf } from '../buckets/bucket-fanout.js'
 import { personalDeviceError } from '../personal-device-errors.js'
 import { EnvelopeKeyError, sealEnvelope } from './envelope-encryptor.js'
 import {
-  type BucketPushIdentity,
+  type PushFace,
+  pushFaceOf,
   type CanonicalNotification,
   type TypedActionAccess,
   PayloadTooLargeError,
@@ -98,8 +98,8 @@ export interface PersonalPushPorts {
   readonly actions?: {
     key(): Promise<string | null>
   }
-  /** The bucket records a test push can be posted as. Absent: a `bucketId` is refused. */
-  readonly buckets?: PersonalPushBuckets
+  /** The notifier groups a test push can be sent as. Absent: a `groupId` is refused. */
+  readonly groups?: PersonalPushGroups
   /** The device credential of the native extensions. Absent: registration answers without one. */
   readonly credentials?: PersonalPushCredentials
   /**
@@ -127,10 +127,13 @@ export interface PersonalPushCredentials {
   revoke(deviceId: number): Promise<number>
 }
 
-/** What a bucket-posted test push reads: the bucket, and the caller's own state of it. */
-export interface PersonalPushBuckets {
-  get(bucketId: string): Promise<NotificationBucket | null>
-  stateOf(bucketId: string, userId: string): Promise<BucketUserState | null>
+/** What a group test push reads: one notifier group, as its instance row. Throws when the holder cannot answer. */
+export interface PersonalPushGroups {
+  get(groupId: string): Promise<{
+    readonly id: string
+    readonly name: string
+    readonly config: Readonly<Record<string, unknown>>
+  } | null>
 }
 
 /** What the owner gate of a self test that is not a push answered. */
@@ -280,10 +283,10 @@ export class PersonalPushService {
     deviceId: number,
     notification: CanonicalNotification,
     ask: TestPushMediaAsk,
-    bucket?: BucketPushIdentity,
+    face?: PushFace,
   ): Promise<PersonalDeviceSendTestPushResult> {
     if (ask.kinds.length === 0) {
-      return testPushResultOf(await this.send(deviceId, notification, bucket))
+      return testPushResultOf(await this.send(deviceId, notification, face))
     }
     const gathered = await gatherTestMedia(this.ports, ask)
     const withMedia: CanonicalNotification =
@@ -293,7 +296,7 @@ export class PersonalPushService {
             ...notification,
             attachments: [...(notification.attachments ?? []), ...gathered.attachments],
           }
-    const sent = await this.send(deviceId, withMedia, bucket)
+    const sent = await this.send(deviceId, withMedia, face)
     // The shrink drops every attachment at once, so a trimmed push carries none of the links.
     const fate = sent.status !== 'sent' ? 'not-sent' : sent.trimmed ? 'trimmed' : 'attached'
     return {
@@ -315,11 +318,11 @@ export class PersonalPushService {
     const device = await this.ownedDevice(deviceId, input.caller)
     if (input.installationId !== undefined) this.assertInstallation(device, input.installationId)
     const notification = input.notification ?? DEFAULT_SELF_TEST_NOTIFICATION
-    // A refused bucket is refused before the rate limit counts the ask.
-    const bucket =
-      input.bucketId === undefined
+    // A refused group is refused before the rate limit counts the ask.
+    const face =
+      input.groupId === undefined
         ? undefined
-        : await this.testBucketIdentity(deviceId, input.bucketId, input.caller, notification)
+        : await this.testGroupFace(deviceId, input.groupId, input.caller)
     const admission = this.selfTests.admit(input.caller.userId, deviceId, this.ports.now())
     if (!admission.allowed) {
       const retryAfter = Math.ceil(admission.retryAfterMs / 1000)
@@ -338,30 +341,37 @@ export class PersonalPushService {
       // A live view opens for the asker, admin or not.
       liveUserId: input.caller.userId,
     }
-    return this.sendTestWithMedia(deviceId, notification, ask, bucket)
+    return this.sendTestWithMedia(deviceId, notification, ask, face)
   }
 
   /**
-   * The identity a real post to this bucket would carry for the caller (their own name for it
-   * applied), or `bucket-not-found` when the bucket is missing or the caller does not RECEIVE it. A bucket
-   * they only manage (an admin and another user's private bucket) is refused too.
+   * The face a real post of this group would wear (its name, icon and colour), or `group-not-found`
+   * when the group does not exist or the caller may not use it: an administrator may test any group,
+   * anyone else only one this phone is a member of. A group that chose no look has no face: the
+   * plain test goes out.
    */
-  private async testBucketIdentity(
+  private async testGroupFace(
     deviceId: number,
-    bucketId: string,
+    groupId: string,
     caller: CapCaller,
-    notification: CanonicalNotification,
-  ): Promise<BucketPushIdentity> {
-    const buckets = this.ports.buckets
-    const bucket = buckets === undefined ? null : await buckets.get(bucketId)
-    if (buckets === undefined || bucket === null || !bucketReaches(bucket, caller)) {
-      this.ports.logger.warn('personal device self test push refused: bucket not received', {
+  ): Promise<PushFace | undefined> {
+    const groups = this.ports.groups
+    const group = groups === undefined ? null : await groups.get(groupId)
+    const reached =
+      group !== null &&
+      (caller.isAdmin ||
+        groupMembersOf(group.config).members.some(
+          (member) => member.targetId === appTargetId(deviceId),
+        ))
+    if (group === null || !reached) {
+      this.ports.logger.warn('personal device self test push refused: group not usable', {
         tags: { deviceId },
-        meta: { bucketId },
+        meta: { groupId },
       })
-      throw personalDeviceError('bucket-not-found', deviceId)
+      throw personalDeviceError('group-not-found', deviceId)
     }
-    return identityOf(bucket, notification, await buckets.stateOf(bucketId, caller.userId))
+    const face = groupFaceOf(group)
+    return face === undefined ? undefined : pushFaceOf(face)
   }
 
   /**
@@ -523,7 +533,7 @@ export class PersonalPushService {
   async send(
     deviceId: number,
     notification: CanonicalNotification,
-    bucket?: BucketPushIdentity,
+    face?: PushFace,
   ): Promise<PushSendResult> {
     const row = await this.ports.store.getResolved(deviceId)
     if (row === null) {
@@ -541,8 +551,8 @@ export class PersonalPushService {
     }
     // A per-phone push wears a sender identity ONLY when the caller passed one (a notification
     // group's face). Without it the phone shows the app icon and a plain title: a category fallback
-    // made the phone fill the missing icon from its cached system bucket (a house).
-    const identity = bucket
+    // made the phone fill the missing icon from its cached category (a house).
+    const identity = face
     // Kept on purpose, planning#1442: the instrument for a group face that was reported lost and never
     // reproduced in-process. It tells, per push, whether the sender identity (and its image) reached here.
     this.ports.logger.debug('personal device push sender identity', {
@@ -556,10 +566,13 @@ export class PersonalPushService {
     if (notification.deliveryRef === undefined || !isDeliveryRef(notification.deliveryRef)) {
       // The push is still sent, but its `n` names no delivery: a typed action or a `more` fetch
       // for it will answer unknown. Say so, the work is accepted and goes nowhere.
-      this.ports.logger.warn('push minted a fresh delivery reference: no delivery stands behind it', {
-        tags: { deviceId },
-        meta: { given: notification.deliveryRef === undefined ? 'none' : 'not-a-reference' },
-      })
+      this.ports.logger.warn(
+        'push minted a fresh delivery reference: no delivery stands behind it',
+        {
+          tags: { deviceId },
+          meta: { given: notification.deliveryRef === undefined ? 'none' : 'not-a-reference' },
+        },
+      )
     }
     let built: Awaited<ReturnType<typeof buildRelayPush>>
     try {
@@ -569,7 +582,7 @@ export class PersonalPushService {
         keyFingerprint: row.body.keyFingerprint,
         threadId: `device-${deviceId}`,
         nowMs: this.ports.now(),
-        ...(identity === undefined ? {} : { bucket: identity }),
+        ...(identity === undefined ? {} : { face: identity }),
         ...(this.ports.more === undefined
           ? {}
           : owner === null

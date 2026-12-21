@@ -1,14 +1,11 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { join } from 'node:path'
 import {
   type AddonInitResult,
   addonRoutesCapability,
   armRemovalReconcile,
   BaseDeviceProvider,
   BatteryStatusSchema,
-  BUCKET_TARGET_KIND,
-  BucketImageSchema,
   buildAddonRouteProvider,
   type ConfigUISchema,
   type CreateDeviceSpec,
@@ -26,32 +23,17 @@ import {
   integrationInstancesCapability,
   NOTIFIER_GROUP_ADDON_ID,
   NOTIFIER_GROUP_KIND,
-  notificationBucketsCapability,
   notificationOutputCapability,
   type PersonalDeviceRegisterInput,
   personalDeviceAppCapability,
   personalDeviceSelfCapability,
   WALKIE_PLANE_PREFIX,
 } from '@dominevo/types'
-import { createBucketAssetHandler } from './buckets/bucket-asset-plane.js'
-import { BucketAssetStore } from './buckets/bucket-asset-store.js'
-import { BucketImageTickets } from './buckets/bucket-asset-tickets.js'
 import {
-  BUCKET_ASSET_PREFIX,
-  type BucketGroupImages,
-  BucketImageService,
-} from './buckets/bucket-image-service.js'
-import { BucketFanout } from './buckets/bucket-fanout.js'
-import { BucketPostStore } from './buckets/bucket-post-store.js'
-import { personalDeviceBucketRecordKinds } from './buckets/bucket-records.js'
-import {
-  BucketSendLimiter,
-  SENDER_SEND_BURST,
-  SENDER_SEND_REFILL_MS,
-} from './buckets/bucket-send-limiter.js'
-import { BucketService } from './buckets/bucket-service.js'
-import { BucketStore } from './buckets/bucket-store.js'
-import { externalPostOf } from './buckets/external-post.js'
+  purgeRetiredBuckets,
+  retiredBucketRecordKinds,
+  retiredKindPorts,
+} from './retired/retired-bucket-purge.js'
 import { CallPushSender } from './call/call-push-sender.js'
 import { serverCatalogLookup } from './call/server-catalog-lookup.js'
 import { createIntercomAppSource } from './app-source.js'
@@ -140,7 +122,6 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
   protected override readonly secretStatePaths: readonly string[] = ['pushActionKey']
   private readonly pushActionKeyState = this.state('pushActionKey', z.string(), '')
   private callLists: DoorbellCallSettingsStore | null = null
-  private images: BucketImageService | null = null
 
   constructor() {
     super({})
@@ -157,7 +138,12 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     await this.ensurePushActionKey()
     await records.declare(personalDevicePushRecordKinds)
     await records.declare(personalDevicePushHubRecordKinds)
-    await records.declare(personalDeviceBucketRecordKinds)
+    await records.declare(retiredBucketRecordKinds)
+    void purgeRetiredBuckets({
+      kinds: retiredKindPorts(records),
+      dataDir: this.ctx.dataDir,
+      logger: this.ctx.logger,
+    })
     const service = new PersonalDeviceService(this.buildPorts())
     this.service = service
     const pushStore = PushRegistrationStore.of(records)
@@ -170,8 +156,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
           { meta: { relay: baseUrl } },
         ),
     })
-    const bucketStore = BucketStore.of(records)
-    const push = this.buildPush(pushStore, hubId, relay, bucketStore)
+    const push = this.buildPush(pushStore, hubId, relay)
     this.push = push
     const settings = this.ctx.settings
     if (settings === undefined) {
@@ -292,81 +277,10 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         }))
       },
     })
-    await bucketStore.seedSystemBuckets(Date.now())
-    const hubUsers = async () =>
-      (await this.ctx.api.userManagement.listUsers.query()).map((user) => ({
-        id: user.id,
-        isAdmin: user.isAdmin,
-        disabled: user.disabled,
-      }))
-    const fanout = new BucketFanout({
-      logger: this.ctx.logger,
-      phoneMutes,
-      now: () => Date.now(),
-      users: hubUsers,
-      usersWhoSeeDevice: async (deviceId, userIds) =>
-        (await this.ctx.api.auth.usersWhoSeeDevice.query({ deviceId, userIds: [...userIds] }))
-          .userIds,
-      phonesByUser: async (userIds) => {
-        // One read of the registrations for the whole send, not one per recipient.
-        const registered = new Set((await pushStore.list()).map((row) => row.deviceId))
-        const wanted = new Set(userIds)
-        const out = new Map<string, number[]>()
-        for (const phone of this.phones()) {
-          if (!registered.has(phone.deviceId) || !wanted.has(phone.userId)) continue
-          out.set(phone.userId, [...(out.get(phone.userId) ?? []), phone.deviceId])
-        }
-        return out
-      },
-      stateOf: (bucketId, userId) => bucketStore.getState(bucketId, userId),
-      imageOf: async (bucketId) => (await bucketStore.get(bucketId))?.image,
-      send: (deviceId, notification, identity) => push.send(deviceId, notification, identity),
-    })
-    const images = new BucketImageService({
-      store: bucketStore,
-      groups: this.groupImages(),
-      assets: new BucketAssetStore(join(this.ctx.dataDir, 'bucket-assets')),
-      tickets: new BucketImageTickets(() => Date.now()),
-      routeBase: `/addon/${PERSONAL_DEVICES_ROUTE_ID}`,
-      now: () => Date.now(),
-      logger: this.ctx.logger,
-      planeAvailable: this.ctx.dataPlane !== undefined,
-    })
-    this.images = images
-    await this.serveBucketAssets(images)
     await this.servePushDeliveries()
     await this.serveWalkie(walkie.sessions)
     await this.serveWatchPlanes(service, watch)
-    // A group deleted in core-notifier leaves its image behind: the next change of the instances
-    // sweeps it (an event may be dropped; the sweep also runs at start and after every image change).
-    const sweepOnChange = (): void => void images.sweep()
-    this.ctx.eventBus.subscribe({ category: EventCategory.IntegrationDeleted }, sweepOnChange)
-    this.ctx.eventBus.subscribe(
-      { category: EventCategory.IntegrationInstancesChanged },
-      sweepOnChange,
-    )
-    const buckets = new BucketService({
-      images,
-      store: bucketStore,
-      posts: BucketPostStore.of(records, this.ctx.logger),
-      users: hubUsers,
-      limiter: new BucketSendLimiter(),
-      senderLimiter: new BucketSendLimiter({
-        burst: SENDER_SEND_BURST,
-        refillMs: SENDER_SEND_REFILL_MS,
-      }),
-      now: () => Date.now(),
-      newId: () => randomUUID(),
-      logger: this.ctx.logger,
-      deliver: async (bucket, message) => {
-        const post = externalPostOf(bucket, message, randomUUID())
-        const report = await fanout.deliver(post.target, post.notification)
-        return { summary: report.summary, recipients: report.recipients }
-      },
-    })
     const appTargets = buildAppTargetInstances({
-      buckets: () => bucketStore.list(),
-      bucketWrites: buckets,
       logger: this.ctx.logger,
       registrations: async () => (await pushStore.list()).map((row) => row.deviceId),
       device: async (deviceId) => {
@@ -385,10 +299,9 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       logger: this.ctx.logger,
       send: (deviceId, notification, face) => push.send(deviceId, notification, face),
       mutes: phoneMutes,
-      buckets: { get: (id) => bucketStore.get(id), deliver: (b, n) => fanout.deliver(b, n) },
     })
     const iconRoutes = buildAddonRouteProvider(PERSONAL_DEVICES_ROUTE_ID, [
-      ...appKindIconRoutes([DOMINEVO_APP_KIND, BUCKET_TARGET_KIND]),
+      ...appKindIconRoutes([DOMINEVO_APP_KIND]),
       ...pairRoutes({ logger: this.ctx.logger, service: watch }),
       ...pushActionRoutes({
         logger: this.ctx.logger,
@@ -404,7 +317,6 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         ...regs,
         { capability: integrationInstancesCapability, provider: appTargets },
         { capability: notificationOutputCapability, provider: appOutput },
-        { capability: notificationBucketsCapability, provider: buckets },
         { capability: addonRoutesCapability, provider: iconRoutes },
         { capability: personalDeviceAppCapability, provider: app },
         { capability: personalDeviceSelfCapability, provider: self },
@@ -426,33 +338,6 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     if ((await this.pushActionKeyState.get()) !== '') return
     await this.pushActionKeyState.set(newPushActionKey())
     this.ctx.logger.info('personal device push: typed-action signing key created')
-  }
-
-  /**
-   * The byte plane of the bucket and group images: `GET bucket-asset/<hash12>` for any signed-in
-   * person, `PUT bucket-asset/upload/<ticket>` for the one a `requestImageUpload` ticket was
-   * handed to. The plane is the hub's; an addon without it keeps the glyphs and says so.
-   */
-  private async serveBucketAssets(images: BucketImageService): Promise<void> {
-    const plane = this.ctx.dataPlane
-    if (plane === undefined) {
-      this.ctx.logger.warn(
-        'personal devices: no data plane, bucket and group images are not served and cannot be uploaded',
-      )
-      return
-    }
-    await plane.serve({
-      prefix: BUCKET_ASSET_PREFIX,
-      access: 'viewer',
-      // The notification service extension fetches a bucket image with its device credential
-      // (planning#1285); the handler reads only, and refuses the upload for that credential.
-      deviceExtension: true,
-      handler: createBucketAssetHandler({
-        images,
-        assets: images.assetStore,
-        logger: this.ctx.logger,
-      }),
-    })
   }
 
   /**
@@ -545,34 +430,6 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
   }
 
-  /** The image of each notifier group, which core-notifier owns: read and written through its instances. */
-  private groupImages(): BucketGroupImages {
-    return {
-      list: async () => {
-        const rows = await this.ctx.api.integrationInstances.listInstances.query({
-          addonId: NOTIFIER_GROUP_ADDON_ID,
-        })
-        return rows
-          .filter((row) => row.kind === NOTIFIER_GROUP_KIND)
-          .map((row) => {
-            const value = row.formValues['image']
-            if (value === undefined || value === null || value === '') {
-              return { id: row.id, image: null }
-            }
-            const image = BucketImageSchema.safeParse(value)
-            return { id: row.id, image: image.success ? image.data : ('unreadable' as const) }
-          })
-      },
-      set: async (id, image) => {
-        await this.ctx.api.integrationInstances.updateInstance.mutate({
-          addonId: NOTIFIER_GROUP_ADDON_ID,
-          id,
-          values: { image },
-        })
-      },
-    }
-  }
-
   /** Catch up on deletions missed while this addon was down (D865) — tombstones only. */
   override async onHubReachable(): Promise<void> {
     await super.onHubReachable()
@@ -585,8 +442,6 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
     // A load that failed at boot (the hub was not reachable yet) is repeated here.
     void this.callLists?.load()
-    // An image a deleted group left behind while this addon was down.
-    void this.images?.sweep()
     const push = this.push
     if (push === null) throw new Error('provider-personal-devices: the push service is not built')
     const walkieRemoval = this.walkieRemoval
@@ -821,16 +676,20 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     store: PushRegistrationStore,
     hubId: PushHubId,
     relay: RelayClient,
-    bucketStore: BucketStore,
   ): PersonalPushService {
     return new PersonalPushService({
       logger: this.ctx.logger,
       store,
       relay,
       relayBaseUrl: PUBLIC_RELAY_BASE_URL,
-      buckets: {
-        get: (bucketId) => bucketStore.get(bucketId),
-        stateOf: (bucketId, userId) => bucketStore.getState(bucketId, userId),
+      groups: {
+        get: async (groupId) => {
+          const rows = await this.ctx.api.integrationInstances.listInstances.query({
+            addonId: NOTIFIER_GROUP_ADDON_ID,
+          })
+          const row = rows.find((r) => r.kind === NOTIFIER_GROUP_KIND && r.id === groupId)
+          return row === undefined ? null : { id: row.id, name: row.name, config: row.formValues }
+        },
       },
       hubId: () => hubId.get(),
       credentials: {

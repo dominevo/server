@@ -3183,22 +3183,20 @@ export const NcHistoryEntrySchema = z.object({
   /** The rule asked for a live view and this delivery went without it: why. */
   liveOmitted: NcLiveOmittedReasonSchema.optional(),
   /**
-   * Set on a row that is NOT a rule delivery: a message posted to a notification bucket from
-   * outside (`notification-buckets.sendMessage`, planning#1042). It has no rule and no device
-   * (`ruleId` is `bucket-post`, `deviceId` 0); `targetId` is the bucket's target.
+   * Set on a row that is NOT a rule delivery: a message posted to a notification group from
+   * outside (`notification-groups.sendMessage`, planning#1259). It has no rule and no device
+   * (`ruleId` is `group-post`, `deviceId` 0); `targetId` is the group's target.
    */
-  bucketPost: z
+  groupPost: z
     .object({
-      bucketId: z.string(),
-      bucketName: z.string(),
+      groupId: z.string(),
+      groupName: z.string(),
       priority: z.number().int(),
       senderUserId: z.string(),
-      /** The reader's own outcome, or null when they only sent it. */
-      mine: z.object({ status: z.string(), reason: z.string().optional() }).nullable(),
-      /** Every recipient's outcome: filled for an administrator only. */
-      recipients: z.array(
+      /** Every member's outcome (a target id, not a user): the post is an administrator's to see. */
+      members: z.array(
         z.object({
-          userId: z.string(),
+          targetId: z.string(),
           status: z.string(),
           reason: z.string().optional(),
         }),
@@ -3224,7 +3222,7 @@ export const NcHistoryFilterSchema = z.object({
   status: NcHistoryStatusSchema.optional(),
   /**
    * Only the deliveries about one of these tracks (a track-scoped row's `trackId`). Needs `deviceId`;
-   * bucket posts are not part of such an answer. A read that fails FAILS the call.
+   * group posts are not part of such an answer. A read that fails FAILS the call.
    */
   trackIds: z.array(z.string().min(1)).min(1).max(200).optional(),
   since: z.number().optional(),

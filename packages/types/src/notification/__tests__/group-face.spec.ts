@@ -25,14 +25,17 @@ describe('groupFaceOf (planning#1259)', () => {
     expect(groupFaceOf(group({ color: '#112233' }))).toBeUndefined()
     expect(groupFaceOf(group({ glyph: 'nope', color: 'red' }))).toBeUndefined()
   })
-  it('carries the image a group stored, and leaves a malformed or cleared one out (planning#1281)', () => {
-    const image = { hash: 'a1b2c3d4e5f6', mime: 'image/png' }
-    expect(groupFaceOf(group({ glyph: 'camera', image }))).toMatchObject({ image })
+  it('carries the artifact a group stored, and leaves a malformed, legacy or cleared one out (planning#1281)', () => {
+    const image = {
+      artifactId: `art_${'a'.repeat(22)}`,
+      original: { artifactId: `art_${'b'.repeat(22)}`, crop: { x: 0, y: 0, size: 1 } },
+    }
+    expect(groupFaceOf(group({ glyph: 'camera', image }))).toMatchObject({
+      image: { artifactId: image.artifactId },
+    })
+    expect(groupFaceOf(group({ image: { artifactId: 'not-an-artifact' } }))).toBeUndefined()
     expect(
-      groupFaceOf(group({ image: { hash: 'A1B2C3D4E5F6', mime: 'image/png' } })),
-    ).toBeUndefined()
-    expect(
-      groupFaceOf(group({ image: { hash: 'a1b2c3d4e5f6', mime: 'image/gif' } })),
+      groupFaceOf(group({ image: { hash: 'a1b2c3d4e5f6', mime: 'image/png' } })),
     ).toBeUndefined()
     expect(groupFaceOf(group({ glyph: 'camera', image: null }))).not.toHaveProperty('image')
   })

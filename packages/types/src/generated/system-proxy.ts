@@ -64,7 +64,6 @@ import type { netHostsCapability } from '../capabilities/net-hosts.cap.js'
 import type { networkAccessCapability } from '../capabilities/network-access.cap.js'
 import type { networkQualityCapability } from '../capabilities/network-quality.cap.js'
 import type { nodesCapability } from '../capabilities/nodes.cap.js'
-import type { notificationBucketsCapability } from '../capabilities/notification-buckets.cap.js'
 import type { notificationGroupsCapability } from '../capabilities/notification-groups.cap.js'
 import type { notificationOutputCapability } from '../capabilities/notification-output.cap.js'
 import type { notificationOwnHistoryCapability } from '../capabilities/notification-own-history.cap.js'
@@ -170,7 +169,6 @@ export interface SystemProxy {
   readonly networkAccess: Pick<InferProvider<typeof networkAccessCapability>, 'start' | 'stop' | 'getEndpoint' | 'getStatus' | 'listEndpoints'>
   readonly networkQuality: Pick<InferProvider<typeof networkQualityCapability>, 'getAllStats'>
   readonly nodes: Pick<InferProvider<typeof nodesCapability>, 'topology' | 'directory' | 'deployAddon' | 'undeployAddon' | 'restartAddon' | 'restartProcess' | 'restartNode' | 'shutdownNode' | 'renameNode' | 'clusterAddonStatus' | 'getCapUsageGraph' | 'getNodeAddons' | 'listAddonEventKinds' | 'setProcessLogLevel' | 'executeQuery'>
-  readonly notificationBuckets: Pick<InferProvider<typeof notificationBucketsCapability>, 'list' | 'create' | 'update' | 'delete' | 'requestImageUpload' | 'clearImage' | 'setMyState' | 'sendMessage' | 'history' | 'receivedBy' | 'usableBy'>
   readonly notificationGroups: Pick<InferProvider<typeof notificationGroupsCapability>, 'post' | 'history' | 'revealMagicCode' | 'rotateMagicCode' | 'revokeMagicCode' | 'presets' | 'requestImageUpload' | 'importImageUrl' | 'setImage' | 'setImageCrop' | 'clearImage'>
   readonly notificationOutput: Pick<InferProvider<typeof notificationOutputCapability>, 'listTargetKinds' | 'discoverTargets' | 'probeTargetConfig' | 'send' | 'testTarget'>
   readonly notificationOwnHistory: Pick<InferProvider<typeof notificationOwnHistoryCapability>, 'getOwnHistory'>
@@ -973,20 +971,6 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     executeQuery: (input?: unknown) => dispatch('nodes', 'executeQuery', 'mutation', input),
   }
 
-  const notificationBucketsInterface = {
-    list: (input?: unknown) => dispatch('notificationBuckets', 'list', 'query', input),
-    create: (input?: unknown) => dispatch('notificationBuckets', 'create', 'mutation', input),
-    update: (input?: unknown) => dispatch('notificationBuckets', 'update', 'mutation', input),
-    delete: (input?: unknown) => dispatch('notificationBuckets', 'delete', 'mutation', input),
-    requestImageUpload: (input?: unknown) => dispatch('notificationBuckets', 'requestImageUpload', 'mutation', input),
-    clearImage: (input?: unknown) => dispatch('notificationBuckets', 'clearImage', 'mutation', input),
-    setMyState: (input?: unknown) => dispatch('notificationBuckets', 'setMyState', 'mutation', input),
-    sendMessage: (input?: unknown) => dispatch('notificationBuckets', 'sendMessage', 'mutation', input),
-    history: (input?: unknown) => dispatch('notificationBuckets', 'history', 'query', input),
-    receivedBy: (input?: unknown) => dispatch('notificationBuckets', 'receivedBy', 'query', input),
-    usableBy: (input?: unknown) => dispatch('notificationBuckets', 'usableBy', 'query', input),
-  }
-
   const notificationGroupsInterface = {
     post: (input?: unknown) => dispatch('notificationGroups', 'post', 'mutation', input),
     history: (input?: unknown) => dispatch('notificationGroups', 'history', 'query', input),
@@ -1573,7 +1557,6 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     networkAccess: networkAccessInterface,
     networkQuality: networkQualityInterface,
     nodes: nodesInterface,
-    notificationBuckets: notificationBucketsInterface,
     notificationGroups: notificationGroupsInterface,
     notificationOutput: notificationOutputInterface,
     notificationOwnHistory: notificationOwnHistoryInterface,

@@ -4683,22 +4683,10 @@ export {
   NotificationOwnHistoryInputSchema,
   notificationOwnHistoryCapability,
 } from './notification-own-history.cap.js'
-export {
-  type INotificationBucketsProvider,
-  NOTIFICATION_BUCKET_ERROR_CODES,
-  type NotificationBucketCreateInput,
-  type NotificationBucketImageTarget,
-  NotificationBucketImageTargetSchema,
-  type NotificationBucketSendMessageInput,
-  type NotificationBucketSetMyStateInput,
-  type NotificationBucketUpdateInput,
-  notificationBucketsCapability,
-} from './notification-buckets.cap.js'
-export * from '../notification/buckets.js'
+export * from '../notification/face.js'
 export * from '../notification/group-posts.js'
 export * from '../notification/mute.js'
 export * from '../notification/category.js'
-export * from '../notification/audience.js'
 // ── Sharing ─────────────────────────────────────────────────────────
 export {
   type ISharingProvider,
@@ -5156,7 +5144,6 @@ import type { mapProviderCapability } from './map-provider.cap.js'
 import type { sharingCapability } from './sharing.cap.js'
 import type { personalDeviceAppCapability } from './personal-device-app.cap.js'
 import type { personalDeviceSelfCapability } from './personal-device-self.cap.js'
-import type { notificationBucketsCapability } from './notification-buckets.cap.js'
 import type { notificationOwnHistoryCapability } from './notification-own-history.cap.js'
 import type { userManagementCapability } from './user-management.cap.js'
 import type { userPasskeysCapability } from './user-passkeys.cap.js'
@@ -5381,7 +5368,6 @@ type AnyCapability =
   | typeof auditSourceCapability
   | typeof personalDeviceAppCapability
   | typeof personalDeviceSelfCapability
-  | typeof notificationBucketsCapability
   | typeof notificationOwnHistoryCapability
   | typeof userManagementCapability
   | typeof systemCapability

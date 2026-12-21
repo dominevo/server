@@ -1,13 +1,12 @@
 import {
   artifactPushRef,
   type AttachmentMediaType,
-  type BucketGlyph,
+  type NotificationFace,
+  type NotificationGlyph,
   type FaceImage,
   faceImagePushRef,
   isDeliveryRef,
   mintDeliveryRef,
-  NOTIFICATION_CATEGORY_SPECS,
-  type NotificationCategory,
   type NotificationSchema,
   type TypedPushAction,
 } from '@dominevo/types'
@@ -63,42 +62,34 @@ export interface TypedActionAccess {
 }
 
 /**
- * What the phone needs to file a push under its sender: the category's id (a system bucket id, so
- * the shipped extension keeps working), the name this user sees, icon and colour. A push to a
- * personal group also names the group as the subtitle (planning#1042).
+ * What the phone needs to file a push under its sender: the id of its group or category (a
+ * category's id is one the shipped extension already knows), the name, icon and colour.
  */
-export interface BucketPushIdentity {
+export interface PushFace {
   readonly id: string
   readonly name: string
   /** Absent: the face has no icon, and the phone draws the sender's initials. */
-  readonly glyph?: BucketGlyph
-  /** An image drawn in place of the glyph: `artifact:<id>` for an artifact, `asset:<hash>` for the legacy one. */
+  readonly glyph?: NotificationGlyph
+  /** An image drawn in place of the glyph, sent as `artifact:<id>`. */
   readonly image?: FaceImage
   readonly color: string
-  readonly subtitle?: string
+}
+
+/** The push face of a notification's sender face (a group's name, icon and colour). */
+export function pushFaceOf(face: NotificationFace): PushFace {
+  return {
+    id: face.id,
+    name: face.name,
+    ...(face.glyph === undefined ? {} : { glyph: face.glyph }),
+    ...(face.image === undefined ? {} : { image: face.image }),
+    color: face.color,
+  }
 }
 
 /** The `bi` of a face: its image when it has one, else its glyph, else nothing. */
-export function bucketIconRef(
-  face: Pick<BucketPushIdentity, 'glyph' | 'image'>,
-): string | undefined {
+export function faceIconRef(face: Pick<PushFace, 'glyph' | 'image'>): string | undefined {
   if (face.image !== undefined) return faceImagePushRef(face.image)
   return face.glyph === undefined ? undefined : `glyph:${face.glyph}`
-}
-
-/** The sender identity of a category, with an optional group subtitle and a name this user gave it. */
-export function categoryPushIdentity(
-  category: NotificationCategory,
-  options: { readonly subtitle?: string; readonly name?: string } = {},
-): BucketPushIdentity {
-  const spec = NOTIFICATION_CATEGORY_SPECS[category]
-  return {
-    id: spec.id,
-    name: options.name ?? spec.label,
-    ...(spec.glyph === undefined ? {} : { glyph: spec.glyph }),
-    color: spec.color,
-    ...(options.subtitle === undefined ? {} : { subtitle: options.subtitle }),
-  }
 }
 
 /**
@@ -131,8 +122,6 @@ interface PlainPayload {
   readonly bn?: string
   readonly bi?: string
   readonly bc?: string
-  /** The group the message was sent to, shown under the sender. */
-  readonly sub?: string
   readonly tit?: string
   readonly bdy: string
   readonly att?: readonly string[]
@@ -296,21 +285,19 @@ function offersDelete(
  * only then without the typed Delete, then with a cut body. Media and heavy fields go before any
  * typed action: Delete costs a few bytes and says nothing of the content. The `media` list (kind
  * and size per media) and the push meta (`sentAt`, `ttl`, `kind`, `asleep`, `deviceId`) are small and ride
- * through every step above; past the body cut and the bucket look they go in that order, meta
+ * through every step above; past the body cut and the face look they go in that order, meta
  * first and the media list last, so a watch still knows what it could fetch. The hub never
  * falls back to sending the text in the clear.
  */
 export function shrinkingPlaintexts(
   notification: CanonicalNotification,
-  bucket?: BucketPushIdentity,
+  face?: PushFace,
   expiration?: number,
   more?: string,
   typed?: TypedActionAccess,
   meta?: PushMeta,
 ): PlainPayload[] {
-  return shrinkingSteps(notification, bucket, expiration, more, typed, meta).map(
-    (step) => step.plain,
-  )
+  return shrinkingSteps(notification, face, expiration, more, typed, meta).map((step) => step.plain)
 }
 
 /** One shrink step: its name, what it drops against the full push, and the plaintext. */
@@ -322,7 +309,7 @@ export interface ShrinkStep {
 
 export function shrinkingSteps(
   notification: CanonicalNotification,
-  bucket?: BucketPushIdentity,
+  face?: PushFace,
   expiration?: number,
   more?: string,
   typed?: TypedActionAccess,
@@ -341,27 +328,26 @@ export function shrinkingSteps(
     notification.clickUrl === undefined
       ? undefined
       : ({ type: 'NAVIGATE', value: notification.clickUrl } as const)
-  const icon = bucket === undefined ? undefined : bucketIconRef(bucket)
+  const icon = face === undefined ? undefined : faceIconRef(face)
   const make = (parts: {
     body: string
     att: readonly string[]
     act: readonly (PlainAction | TypedPlainAction)[]
     tap: boolean
-    /** The name, icon and colour go before the id does: the id is what files the push under its bucket. */
-    bucketLook?: boolean
+    /** The name, icon and colour go before the id does: the id is what files the push under its face. */
+    faceLook?: boolean
     /** `sentAt`, `ttl`, `kind`, `asleep`, `deviceId`: given up before the media list is. */
     meta?: boolean
     /** The media kinds and sizes: the last field the budget gives up. */
     mediaList?: boolean
   }): PlainPayload => ({
-    ...(bucket === undefined ? {} : { bid: bucket.id }),
-    ...(bucket === undefined || parts.bucketLook === false
+    ...(face === undefined ? {} : { bid: face.id }),
+    ...(face === undefined || parts.faceLook === false
       ? {}
       : {
-          bn: bucket.name,
+          bn: face.name,
           ...(icon === undefined ? {} : { bi: icon }),
-          bc: bucket.color,
-          ...(bucket.subtitle === undefined ? {} : { sub: bucket.subtitle }),
+          bc: face.color,
         }),
     ...(expiration === undefined ? {} : { [PUSH_EXPIRY_PLAIN_KEY]: expiration }),
     ...(meta === undefined || parts.meta === false
@@ -433,13 +419,19 @@ export function shrinkingSteps(
       [...noAtt, 'every action', 'tap url', 'body past 200 chars'],
       make({ body: body.slice(0, 200), att: [], act: [], tap: false }),
     ),
-    ...(bucket === undefined
+    ...(face === undefined
       ? []
       : [
           step(
-            'no-bucket-look',
-            [...noAtt, 'every action', 'tap url', 'body past 200 chars', 'bucket name and icon'],
-            make({ body: body.slice(0, 200), att: [], act: [], tap: false, bucketLook: false }),
+            'no-face-look',
+            [...noAtt, 'every action', 'tap url', 'body past 200 chars', 'sender name and icon'],
+            make({
+              body: body.slice(0, 200),
+              att: [],
+              act: [],
+              tap: false,
+              faceLook: false,
+            }),
           ),
         ]),
     step(
@@ -449,7 +441,7 @@ export function shrinkingSteps(
         'every action',
         'tap url',
         'body past 200 chars',
-        'bucket look',
+        'face look',
         'sentAt/ttl/kind/asleep/deviceId',
       ],
       make({
@@ -457,7 +449,7 @@ export function shrinkingSteps(
         att: [],
         act: [],
         tap: false,
-        bucketLook: false,
+        faceLook: false,
         meta: false,
       }),
     ),
@@ -468,7 +460,7 @@ export function shrinkingSteps(
         'every action',
         'tap url',
         'body past 200 chars',
-        'bucket look',
+        'face look',
         'push meta',
         'media list',
       ],
@@ -477,7 +469,7 @@ export function shrinkingSteps(
         att: [],
         act: [],
         tap: false,
-        bucketLook: false,
+        faceLook: false,
         meta: false,
         mediaList: false,
       }),
@@ -540,15 +532,15 @@ export function deliveryPathOf(deliveryRef: string): string {
 }
 
 /**
- * The OS groups a notification by `thread-id`: the bucket (a bucket push stays grouped by it), the
+ * The OS groups a notification by `thread-id`: the sender's face id (a group's pushes stay together), the
  * caller's tag, the camera it is about (so its alerts stack and the app can clear them when it
  * opens that camera), then the phone itself.
  */
 function threadIdOf(
   notification: CanonicalNotification,
-  input: { readonly bucket?: BucketPushIdentity; readonly threadId: string },
+  input: { readonly face?: PushFace; readonly threadId: string },
 ): string {
-  if (input.bucket !== undefined) return input.bucket.id
+  if (input.face !== undefined) return input.face.id
   if (notification.tag !== undefined) return notification.tag
   if (notification.deviceId !== undefined) return `device-${notification.deviceId}`
   return input.threadId
@@ -573,8 +565,8 @@ export async function buildRelayPush(input: {
   readonly keyFingerprint: string
   readonly threadId: string
   readonly notificationId?: string
-  /** A bucket message: its identity is sealed, and its id is the thread. */
-  readonly bucket?: BucketPushIdentity
+  /** A face message: its identity is sealed, and its id is the thread. */
+  readonly face?: PushFace
   /** The clock, for the expiry; the service passes its own. */
   readonly nowMs?: number
   /** Where the full content is parked when the push has to be trimmed. Absent: a plain trim. */
@@ -610,7 +602,7 @@ export async function buildRelayPush(input: {
       ? input.notificationId
       : mintDeliveryRef()
   const path = input.more === undefined ? undefined : deliveryPathOf(n)
-  const steps = shrinkingSteps(notification, input.bucket, expiration, path, input.typed, meta)
+  const steps = shrinkingSteps(notification, input.face, expiration, path, input.typed, meta)
   let fullSealed: string | undefined
   for (const [index, shrink] of steps.entries()) {
     const e = await encryptWithPublicKey(JSON.stringify(shrink.plain), input.publicKeyJwk)
