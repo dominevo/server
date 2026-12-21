@@ -146,6 +146,7 @@
   "system.node-inference-unavailable.body": "Il nodo {{nodeId}} non può più eseguire inferenza — tutti i dispositivi abilitati non sono disponibili ({{devices}}). Non riceverà camere finché uno non torna disponibile.",
   "system.node-decode-failed.title": "Decodifica video fallita — {{nodeId}}",
   "system.node-decode-failed.body": "La decodifica video su {{nodeId}} non produce frame ({{devices}}; decoder: {{backend}}). Le camere su quel nodo non producono rilevamenti finché non decodifica di nuovo. Il nodo è escluso dal posizionamento per {{minutes}} min mentre riprova; riavviarlo è il rimedio noto.",
+  "system.node-decode-failed.body-kept": "La decodifica video su {{nodeId}} non produce frame ({{devices}}; decoder: {{backend}}). È l'unico runner, quindi il nodo non ha potuto essere escluso: le sue camere restano lì e non producono rilevamenti finché non decodifica di nuovo. Riavviarlo è il rimedio noto.",
   "system.addon-crash-loop.title": "Crash-loop addon — {{nodeId}}",
   "system.addon-crash-loop.body": "L'addon {{addons}} sul nodo {{nodeId}} è andato in crash {{count}} volte di seguito e NON verrà riavviato. Tutto ciò che fornisce resta offline finché non viene riparato.",
   "system.addon-crash-loop.bodyCause": "L'addon {{addons}} sul nodo {{nodeId}} è andato in crash {{count}} volte di seguito e NON verrà riavviato. Causa: {{cause}}. Tutto ciò che fornisce resta offline finché non viene riparato.",

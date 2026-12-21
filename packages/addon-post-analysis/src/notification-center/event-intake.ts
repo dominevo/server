@@ -1377,7 +1377,10 @@ export function incomingFromSystemEvent(
         kind: 'node-decode-failed',
         subject: `node-decode:${nodeId}`,
         titleKey: 'system.node-decode-failed.title',
-        bodyKey: 'system.node-decode-failed.body',
+        bodyKey:
+          data['couldNotExclude'] === true
+            ? 'system.node-decode-failed.body-kept'
+            : 'system.node-decode-failed.body',
         textParams: {
           nodeId,
           devices: cameras.join(', '),

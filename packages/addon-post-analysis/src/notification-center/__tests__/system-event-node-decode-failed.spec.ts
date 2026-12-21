@@ -14,13 +14,14 @@ const NO_DEVICES: NcDeviceLookup = () => undefined
 
 const DECODE_FAILED = createEvent(
   'pipeline.node-decode-failed',
-  { type: 'addon', id: 'pipeline-runner' },
+  { type: 'addon', id: 'pipeline-orchestrator' },
   {
     nodeId: 'mac-agent',
     deviceIds: [615, 617],
     reason: 'no-first-frame',
     decodeBackend: 'videotoolbox',
     excludedForMs: 120_000,
+    couldNotExclude: false,
   },
 )
 
@@ -36,6 +37,24 @@ describe('a node whose video decode produces no frames', () => {
     })
     expect(incoming?.subject.systemEvent?.textParams['nodeId']).toBe('mac-agent')
     expect(incoming?.subject.systemEvent?.textParams['minutes']).toBe('2')
+  })
+
+  it('the only runner: the body says the node could not be excluded', () => {
+    const kept = incomingFromSystemEvent(
+      { ...DECODE_FAILED, data: { ...DECODE_FAILED.data, excludedForMs: 0, couldNotExclude: true } },
+      NO_DEVICES,
+    )
+    expect(kept?.subject.systemEvent?.bodyKey).toBe('system.node-decode-failed.body-kept')
+    const vars = { nodeId: 'mac-agent', devices: '615', backend: 'videotoolbox', minutes: '1' }
+    for (const language of NC_LANGUAGES) {
+      const body = new NcTextCatalog({ language }).text({
+        key: 'system.node-decode-failed.body-kept',
+        vars,
+      })
+      expect(body).toContain('mac-agent')
+      expect(body).not.toContain('{{')
+      expect(body).not.toContain('excluded from placement for')
+    }
   })
 
   it('refuses a payload with no node', () => {

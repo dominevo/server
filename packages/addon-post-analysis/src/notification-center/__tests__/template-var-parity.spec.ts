@@ -738,6 +738,7 @@ const SYSTEM_SAMPLES: readonly SystemSample[] = [
         reason: 'no-first-frame',
         decodeBackend: 'videotoolbox',
         excludedForMs: 120_000,
+        couldNotExclude: false,
       }),
   },
   {

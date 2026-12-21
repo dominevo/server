@@ -146,6 +146,7 @@
   "system.node-inference-unavailable.body": "Node {{nodeId}} can no longer run inference — every enabled device is unavailable ({{devices}}). It will not receive cameras until one returns.",
   "system.node-decode-failed.title": "Video decode failed — {{nodeId}}",
   "system.node-decode-failed.body": "Video decode on {{nodeId}} is not producing frames ({{devices}}; decoder: {{backend}}). The cameras on that node produce no detections until it decodes again. The node is excluded from placement for {{minutes}} min while it retries; restarting it is the known remedy.",
+  "system.node-decode-failed.body-kept": "Video decode on {{nodeId}} is not producing frames ({{devices}}; decoder: {{backend}}). It is the only runner, so the node could not be excluded: its cameras stay on it and produce no detections until it decodes again. Restarting it is the known remedy.",
   "system.addon-crash-loop.title": "Addon crash-loop — {{nodeId}}",
   "system.addon-crash-loop.body": "The {{addons}} addon on node {{nodeId}} crashed {{count}} times in a row and will NOT be restarted. Everything it provides is offline until it is repaired.",
   "system.addon-crash-loop.bodyCause": "The {{addons}} addon on node {{nodeId}} crashed {{count}} times in a row and will NOT be restarted. Cause: {{cause}}. Everything it provides is offline until it is repaired.",
