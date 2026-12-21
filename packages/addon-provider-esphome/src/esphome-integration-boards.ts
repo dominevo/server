@@ -54,6 +54,8 @@ export interface EspIntegrationBoardsDeps {
 /** What a board asks the operator-facing add function for. */
 export interface AddBoardInput {
   readonly host: string
+  /** The board's `.local` name, the fallback when `host` does not answer. */
+  readonly mdnsName?: string
   readonly port?: number
   readonly name?: string
   readonly encryptionKey?: string
@@ -144,12 +146,18 @@ export class EspIntegrationBoards {
       const rows = await this.requireOwnRows(integrationId)
       const port = input.port ?? 6053
       const known = parseBoards(integrationId, rows).entries.find(
-        (b) => b.connection.host === input.host && b.connection.port === port,
+        (b) =>
+          b.connection.port === port &&
+          (b.connection.host === input.host ||
+            (input.mdnsName !== undefined &&
+              input.mdnsName.length > 0 &&
+              (b.connection.host === input.mdnsName || b.connection.mdnsName === input.mdnsName))),
       )
       if (known !== undefined) return known
       const row: EspBoardRow = {
         id: `esp_${randomUUID().slice(0, 8)}`,
         host: input.host,
+        mdnsName: input.mdnsName ?? '',
         port,
         name: input.name ?? '',
         encryptionKey: input.encryptionKey ?? '',
@@ -184,6 +192,32 @@ export class EspIntegrationBoards {
       )
       await this.reconcileNow()
       return 'set'
+    })
+  }
+
+  /**
+   * A session connected on an address, or learned a name, its row does not hold.
+   * The session already runs on them, so nothing restarts. Writes only the row
+   * of that board and only when it differs, so a repeat is a no-op.
+   */
+  learnAddress(boardId: string, address: { readonly host: string; readonly mdnsName: string }) {
+    return this.enqueue(async () => {
+      const current = this.current.get(boardId)
+      if (current?.integrationId === undefined) return
+      const rows = await this.deps.store.read(current.integrationId)
+      const target = rows.find((r) => r['id'] === boardId)
+      if (target === undefined) return
+      if (target['host'] === address.host && (target['mdnsName'] ?? '') === address.mdnsName) return
+      await this.saveRows(
+        current.integrationId,
+        rows.map((r) =>
+          r['id'] === boardId ? { ...r, host: address.host, mdnsName: address.mdnsName } : r,
+        ),
+      )
+      this.current.set(boardId, {
+        ...current,
+        connection: { ...current.connection, host: address.host, mdnsName: address.mdnsName },
+      })
     })
   }
 

@@ -47,7 +47,33 @@ export interface EspRegistryDeps {
    * recorded, and nothing here waits on the callback.
    */
   readonly onPermanentFailure?: (brokerId: string, reason: EspFailureReason) => void
+  /**
+   * A connect succeeded on an address, or with a name, the stored entry does
+   * not hold yet. The session already runs on the new values; the caller
+   * persists them into the board's row.
+   */
+  readonly onAddressLearned?: (brokerId: string, address: EspLearnedAddress) => void
+  /** The container device of a board, for the `deviceId` tag of every broker log line. */
+  readonly deviceIdFor?: (brokerId: string) => number | undefined
 }
+
+/** The `deviceId` tag of a broker log line, once the container device exists. */
+export interface EspLogTags {
+  readonly tags?: { readonly deviceId: number }
+}
+
+/** What a connect taught about a board: the address that answered and its `.local` name. */
+export interface EspLearnedAddress {
+  readonly host: string
+  readonly mdnsName: string
+}
+
+/** The failures an address can recover from by trying the board's other address. */
+const ADDRESS_FAILURES: ReadonlySet<EspFailureReason> = new Set([
+  'unreachable',
+  'timeout',
+  'refused',
+])
 
 const defaultSchedule: EspScheduler = (run, delayMs) => {
   const timer = setTimeout(run, delayMs)
@@ -112,7 +138,12 @@ class BoardSession {
     > &
       Pick<
         EspRegistryDeps,
-        'onConnected' | 'onDisconnected' | 'onPermanentFailure' | 'resolveHost'
+        | 'onConnected'
+        | 'onDisconnected'
+        | 'onPermanentFailure'
+        | 'resolveHost'
+        | 'onAddressLearned'
+        | 'deviceIdFor'
       >,
   ) {}
 
@@ -154,40 +185,119 @@ class BoardSession {
     this.abort = new AbortController()
     const { logger } = this.deps
     try {
-      const connection = await this.resolveConnection(this.connection)
-      const link = await this.deps.factory.open(connection, this.abort.signal, logger)
+      const { link, address } = await this.dial(this.connection, this.abort.signal)
       if (this.stopped || generation !== this.generation) {
         await link.close()
         return
       }
-      this.adopt(link)
+      this.adopt(link, address)
     } catch (err: unknown) {
       if (this.stopped || generation !== this.generation) return
       const failure = err instanceof EspLinkError ? err : new EspLinkError('error', errMsg(err))
       this.fail(failure)
       logger.warn('esphome: board connection failed', {
+        ...this.tags(),
         meta: { brokerId: this.id, reason: failure.reason, error: this.error },
       })
     }
   }
 
-  /** A `.local` host becomes an address for THIS attempt only; a reconnect resolves again. */
-  private async resolveConnection(connection: EspConnection): Promise<EspConnection> {
-    if (!isMdnsHostname(connection.host)) return connection
-    const resolveHost = this.deps.resolveHost ?? resolveMdnsHost
+  /** Tags for a broker log line: the container device, once it exists. */
+  private tags(): EspLogTags {
+    const deviceId = this.deps.deviceIdFor?.(this.id)
+    return deviceId === undefined ? {} : { tags: { deviceId } }
+  }
+
+  /**
+   * One attempt. The stored `host` is dialled first (the IP once known); the
+   * board's `.local` name is the fallback when that address does not answer.
+   * A `.local` host (a board stored before the IP was known) is resolved first.
+   * Nothing of the resolution is kept: a reconnect starts from the stored entry.
+   */
+  private async dial(
+    connection: EspConnection,
+    signal: AbortSignal,
+  ): Promise<{ readonly link: EspLink; readonly address: string }> {
+    const { factory, logger } = this.deps
+    if (isMdnsHostname(connection.host)) {
+      const address = await this.resolveName(connection.host)
+      const link = await factory.open({ ...connection, host: address }, signal, logger)
+      return { link, address }
+    }
     try {
-      const address = await resolveHost(connection.host)
-      this.deps.logger.info('esphome: resolved board hostname over mDNS', {
-        meta: { brokerId: this.id, hostname: connection.host, address },
-      })
-      return { ...connection, host: address }
+      const link = await factory.open(connection, signal, logger)
+      return { link, address: connection.host }
     } catch (err: unknown) {
-      const detail = err instanceof Error ? err.message : String(err)
-      throw new EspLinkError('unreachable', detail)
+      const name = connection.mdnsName
+      if (
+        !(err instanceof EspLinkError) ||
+        !ADDRESS_FAILURES.has(err.reason) ||
+        name === undefined ||
+        name.length === 0 ||
+        signal.aborted
+      ) {
+        throw err
+      }
+      let address: string
+      try {
+        address = await this.resolveName(name)
+      } catch (nameErr: unknown) {
+        throw new EspLinkError(
+          err.reason,
+          `ip ${connection.host} unreachable (${err.message}); mDNS name ${name} did not answer (${errMsg(nameErr)})`,
+        )
+      }
+      if (address === connection.host) throw err
+      const link = await factory.open({ ...connection, host: address }, signal, logger)
+      return { link, address }
     }
   }
 
-  private adopt(link: EspLink): void {
+  private async resolveName(hostname: string): Promise<string> {
+    const resolveHost = this.deps.resolveHost ?? resolveMdnsHost
+    try {
+      const address = await resolveHost(hostname)
+      this.deps.logger.info('esphome: resolved board hostname over mDNS', {
+        ...this.tags(),
+        meta: { brokerId: this.id, hostname, address },
+      })
+      return address
+    } catch (err: unknown) {
+      throw new EspLinkError('unreachable', errMsg(err))
+    }
+  }
+
+  /**
+   * After a connect: when it answered on an address, or taught a name, the
+   * stored entry does not hold, the session adopts them and the owner of the
+   * board list persists them. This is how a `.local`-only board becomes
+   * IP + name the first time mDNS answers.
+   */
+  private learnAddress(address: string, boardName: string): void {
+    const stored = this.connection
+    const name = this.nameOf(stored, boardName)
+    if (address === stored.host && name === (stored.mdnsName ?? '')) return
+    const previous = stored.host
+    this.connection = { ...stored, host: address, mdnsName: name }
+    this.deps.logger.info('esphome: board address learned', {
+      ...this.tags(),
+      meta: {
+        brokerId: this.id,
+        oldHost: previous,
+        newHost: address,
+        mdnsName: name,
+      },
+    })
+    this.deps.onAddressLearned?.(this.id, { host: address, mdnsName: name })
+  }
+
+  private nameOf(stored: EspConnection, boardName: string): string {
+    if (isMdnsHostname(stored.host)) return stored.host
+    if (stored.mdnsName !== undefined && stored.mdnsName.length > 0) return stored.mdnsName
+    return boardName.length > 0 ? `${boardName}.local` : ''
+  }
+
+  private adopt(link: EspLink, address: string): void {
     this.link = link
     this.attempt = 0
     this.error = null
@@ -204,8 +314,10 @@ class BoardSession {
     this.unsubClose = link.onClose((cause) => this.onClosed(link, cause))
     this.deps.hub.attach(this.id, link)
     this.deps.logger.info('esphome: board connected', {
+      ...this.tags(),
       meta: { brokerId: this.id, entityCount: link.entities().length },
     })
+    this.learnAddress(address, board.name)
     this.deps.onConnected?.(this.id)
   }
 
@@ -218,7 +330,12 @@ class BoardSession {
     if (this.stopped) return
     this.fail(cause ?? new EspLinkError('unreachable', 'connection closed'))
     this.deps.logger.warn('esphome: board connection lost', {
-      meta: { brokerId: this.id, reason: cause?.reason ?? 'closed', error: this.error },
+      ...this.tags(),
+      meta: {
+        brokerId: this.id,
+        reason: cause?.reason ?? 'closed',
+        error: this.error,
+      },
     })
   }
 
@@ -250,7 +367,11 @@ class BoardSession {
       await link.close()
     } catch (err: unknown) {
       this.deps.logger.warn('esphome: closing the board session failed', {
-        meta: { brokerId: this.id, error: scrubSecrets(errMsg(err), this.connection) },
+        ...this.tags(),
+        meta: {
+          brokerId: this.id,
+          error: scrubSecrets(errMsg(err), this.connection),
+        },
       })
     }
     this.deps.onDisconnected?.(this.id)
@@ -275,6 +396,8 @@ export class EspBrokerRegistry {
       ...(deps.onPermanentFailure !== undefined
         ? { onPermanentFailure: deps.onPermanentFailure }
         : {}),
+      ...(deps.onAddressLearned !== undefined ? { onAddressLearned: deps.onAddressLearned } : {}),
+      ...(deps.deviceIdFor !== undefined ? { deviceIdFor: deps.deviceIdFor } : {}),
     }
   }
 
@@ -373,7 +496,11 @@ export class EspBrokerRegistry {
       name: session.name,
       kind: ESP_BROKER_KIND,
       status: session.status,
-      info: { ...session.info, host: session.connection.host, port: session.connection.port },
+      info: {
+        ...session.info,
+        host: session.connection.host,
+        port: session.connection.port,
+      },
       lastCheckedAt: session.lastCheckedAt,
       error: session.error,
     }

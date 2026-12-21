@@ -31,6 +31,7 @@ import {
   type EspBoardCreation,
 } from './config.js'
 import { intakeBoard } from './esphome-board-intake.js'
+import { resolveMdnsHost } from './esphome-mdns.js'
 import { EspBrokerRegistry } from './esphome-registry.js'
 import { buildEspAdoptionProvider } from './esphome-adoption-provider.js'
 import {
@@ -136,6 +137,11 @@ const RETIRED_MIGRATION_IDS: readonly string[] = [
  * each connected board into its own container with one child per entity, and the
  * LAN scan proposes boards that announce themselves.
  */
+/** The `deviceId` tag of a log line about a board, once its container exists. */
+interface DeviceLogTags {
+  readonly tags?: { readonly deviceId: number }
+}
+
 export class ESPHomeProviderAddon extends BaseDeviceProvider<EspAddonConfig> {
   protected readonly addonId = 'provider-esphome'
   protected readonly providerName = 'ESPHome'
@@ -181,6 +187,15 @@ export class ESPHomeProviderAddon extends BaseDeviceProvider<EspAddonConfig> {
         this.notifyBoardConnected(brokerId)
       },
       onDisconnected: (brokerId) => this.setBrokerDevicesOnline(brokerId, false),
+      deviceIdFor: (brokerId) => this.containersFor(brokerId)[0]?.id,
+      onAddressLearned: (brokerId, address) => {
+        this.integrationBoards?.learnAddress(brokerId, address).catch((err: unknown) => {
+          this.ctx.logger.warn('esphome: saving the learned board address failed', {
+            ...this.deviceTags(brokerId),
+            meta: { brokerId, error: errMsg(err) },
+          })
+        })
+      },
       onPermanentFailure: (brokerId, reason) => {
         void this.keyRotation?.onPermanentFailure(brokerId, reason)
       },
@@ -488,7 +503,7 @@ export class ESPHomeProviderAddon extends BaseDeviceProvider<EspAddonConfig> {
   }): Promise<readonly DiscoveryCandidate[]> {
     const known = this.requireBoards()
       .boards()
-      .map((b) => b.connection.host)
+      .flatMap((b) => [b.connection.host, b.connection.mdnsName ?? ''])
     return boardCandidates(input.hits, known)
   }
 
@@ -544,6 +559,7 @@ export class ESPHomeProviderAddon extends BaseDeviceProvider<EspAddonConfig> {
       {
         resolveIntegration: (named) => this.targetIntegration(named),
         lookupKey: (b) => lookupBoardKey(this.keySources(), b),
+        resolveHost: (hostname) => resolveMdnsHost(hostname),
         addBoard: (id, input) => this.addBoardToIntegration(id, input),
       },
       { integrationId, board, keyRequired },
@@ -736,6 +752,7 @@ export class ESPHomeProviderAddon extends BaseDeviceProvider<EspAddonConfig> {
     const n = setBrokerDevicesOnline(devices, brokerId, online)
     if (n > 0) {
       this.ctx.logger.info('ESPHome: board devices ' + (online ? 'online' : 'offline'), {
+        ...this.deviceTags(brokerId),
         meta: { brokerId, count: n },
       })
     }
@@ -744,6 +761,11 @@ export class ESPHomeProviderAddon extends BaseDeviceProvider<EspAddonConfig> {
   /** Tell each container of this board that its session is up. The container decides when to reconcile. */
   private notifyBoardConnected(brokerId: string): void {
     for (const container of this.containersFor(brokerId)) container.onBoardConnected()
+  }
+
+  private deviceTags(brokerId: string): DeviceLogTags {
+    const deviceId = this.containersFor(brokerId)[0]?.id
+    return deviceId === undefined ? {} : { tags: { deviceId } }
   }
 
   private containersFor(brokerId: string): readonly EspContainerDevice[] {

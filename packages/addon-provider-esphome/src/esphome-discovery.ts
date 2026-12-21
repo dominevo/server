@@ -9,6 +9,8 @@ import { ESPHOME_DEFAULT_PORT } from './config.js'
 /** A board that announced itself on the LAN. Nothing is contacted beyond the mDNS question. */
 export interface EspDiscoveredBoard {
   readonly host: string
+  /** The board's `.local` name, empty when it did not announce one. */
+  readonly mdnsName: string
   readonly port: number
   readonly name: string
   /** Stable identity: the board's mDNS hostname without `.local`, else the IP. */
@@ -31,6 +33,12 @@ function stripLocal(host: string): string {
   return lower.endsWith('.local') ? lower.slice(0, -'.local'.length) : lower
 }
 
+function mdnsNameOf(announced: string): string {
+  const name = announced.trim().toLowerCase().replace(/\.$/, '')
+  if (name.length === 0) return ''
+  return name.endsWith('.local') ? name : `${name}.local`
+}
+
 /** Boards among the engine's mDNS hits, one per host. */
 export function boardsFromHits(hits: readonly DiscoveryHit[]): readonly EspDiscoveredBoard[] {
   const out: EspDiscoveredBoard[] = []
@@ -42,6 +50,7 @@ export function boardsFromHits(hits: readonly DiscoveryHit[]): readonly EspDisco
     const port = mdns.port > 0 ? mdns.port : hit.port > 0 ? hit.port : ESPHOME_DEFAULT_PORT
     out.push({
       host: hit.host,
+      mdnsName: mdnsNameOf(mdns.host),
       port,
       name: mdns.instance.split('._')[0] ?? mdns.instance,
       id: mdns.host.length > 0 ? stripLocal(mdns.host) : hit.host,
@@ -77,7 +86,11 @@ export function boardCandidates(
     stableId: `esphome:${board.id}`,
     type: DeviceType.Container,
     suggestedName: board.name,
-    prefilledConfig: { host: board.host, port: board.port || ESPHOME_DEFAULT_PORT },
+    prefilledConfig: {
+      host: board.host,
+      ...(board.mdnsName.length > 0 ? { mdnsName: board.mdnsName } : {}),
+      port: board.port || ESPHOME_DEFAULT_PORT,
+    },
     selectable: true,
     ...(board.mac.length > 0
       ? { sourceInfo: { id: board.id, system: 'esphome', uniqueId: board.mac } }

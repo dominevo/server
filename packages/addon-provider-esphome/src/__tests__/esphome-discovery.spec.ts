@@ -29,7 +29,15 @@ describe('ESPHome mDNS discovery', () => {
         boardHit('192.0.2.30', 'kitchen._esphomelib._tcp.local', 'Kitchen.local', 6054),
       ]),
     ).toEqual([
-      { host: '192.0.2.30', port: 6054, name: 'kitchen', id: 'kitchen', encrypted: false, mac: '' },
+      {
+        host: '192.0.2.30',
+        mdnsName: 'kitchen.local',
+        port: 6054,
+        name: 'kitchen',
+        id: 'kitchen',
+        encrypted: false,
+        mac: '',
+      },
     ])
   })
 
@@ -47,7 +55,7 @@ describe('ESPHome mDNS discovery', () => {
         stableId: 'esphome:kitchen',
         type: DeviceType.Container,
         suggestedName: 'kitchen',
-        prefilledConfig: { host: '192.0.2.30', port: 6053 },
+        prefilledConfig: { host: '192.0.2.30', mdnsName: 'kitchen.local', port: 6053 },
         selectable: true,
       },
     ])
@@ -81,8 +89,8 @@ describe('ESPHome mDNS discovery', () => {
 
   it('does not propose a board that is already configured', () => {
     const found = [
-      { host: '10.0.0.1', port: 6053, name: 'a', id: 'a', encrypted: false, mac: '' },
-      { host: '10.0.0.2', port: 6053, name: 'b', id: 'b', encrypted: false, mac: '' },
+      { host: '10.0.0.1', mdnsName: '', port: 6053, name: 'a', id: 'a', encrypted: false, mac: '' },
+      { host: '10.0.0.2', mdnsName: '', port: 6053, name: 'b', id: 'b', encrypted: false, mac: '' },
     ]
     expect(proposeBoards(found, ['10.0.0.1']).map((b) => b.id)).toEqual(['b'])
     expect(proposeBoards(found, ['B.local']).map((b) => b.id)).toEqual(['a'])

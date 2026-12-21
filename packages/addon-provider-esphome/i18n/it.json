@@ -19,5 +19,11 @@
   "eSPHomeProviderAddon.clusterSettings.s_builder.builderIdleMinutes.label": "Ferma dopo inattività (minuti)",
   "eSPHomeProviderAddon.clusterSettings.s_builder.builderIdleMinutes.description": "Il builder si ferma quando nessuno lo usa da questo tempo. Non si ferma mai mentre una compilazione, un caricamento o una vista dei log è aperta.",
   "eSPHomeProviderAddon.clusterSettings.s_builder.builderSecrets.label": "secrets.yaml",
-  "eSPHomeProviderAddon.clusterSettings.s_builder.builderSecrets.description": "Il contenuto di secrets.yaml (nomi e password Wi-Fi, chiavi). Resta nel portachiavi e viene scritto in un file privato solo mentre il builder è in esecuzione."
+  "eSPHomeProviderAddon.clusterSettings.s_builder.builderSecrets.description": "Il contenuto di secrets.yaml (nomi e password Wi-Fi, chiavi). Resta nel portachiavi e viene scritto in un file privato solo mentre il builder è in esecuzione.",
+  "creation": {
+    "mdnsName": {
+      "label": "Nome mDNS (alternativo)",
+      "description": "Usato quando l'indirizzo qui sopra non risponde."
+    }
+  }
 }

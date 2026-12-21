@@ -15,7 +15,12 @@ export const ESPHOME_DEFAULT_PORT = 6053
  * predate Noise; a board configured with neither takes both empty.
  */
 export const espConnectionSchema = z.object({
-  host: z.string().min(1).describe('Board host name or IP address'),
+  host: z
+    .string()
+    .min(1)
+    .describe('Address dialled first: the board IP once known, else its host name'),
+  /** The board's `.local` name: the fallback dialled when `host` does not answer. */
+  mdnsName: z.string().optional().describe('mDNS name (fallback)'),
   port: z
     .preprocess(
       (v) => (v === '' || v === null ? undefined : v),
@@ -61,6 +66,8 @@ export type EspAddonConfig = z.infer<typeof espAddonConfigSchema>
 export const espBoardRowSchema = z.object({
   id: z.string().min(1),
   host: z.string().min(1),
+  /** The board's `.local` name, the fallback when `host` does not answer. */
+  mdnsName: z.string().optional(),
   port: z.preprocess(
     (v) => (v === '' || v === null ? undefined : v),
     z.number().int().min(1).max(65535).default(ESPHOME_DEFAULT_PORT),
@@ -89,6 +96,7 @@ export const ESPHOME_KEY_HINT =
 /** The board a creation form describes. The key is a keychain secret once saved. */
 export const espBoardCreationSchema = z.object({
   host: z.string().trim().min(1),
+  mdnsName: z.string().trim().default(''),
   port: z.preprocess(
     (v) => (v === '' || v === null ? undefined : v),
     z.number().int().min(1).max(65535).default(ESPHOME_DEFAULT_PORT),
@@ -116,6 +124,15 @@ export function buildBoardCreationSchema(): ConfigUISchema {
             label: 'Host / IP',
             labelKey: 'provider-esphome:creation.host.label',
             required: true,
+            placeholder: 'living-room-relay.local',
+          },
+          {
+            type: 'text',
+            key: 'mdnsName',
+            label: 'mDNS name (fallback)',
+            labelKey: 'provider-esphome:creation.mdnsName.label',
+            description: 'Dialled when the address above does not answer.',
+            descriptionKey: 'provider-esphome:creation.mdnsName.description',
             placeholder: 'living-room-relay.local',
           },
           {
@@ -161,7 +178,11 @@ export function buildBoardCreationSchema(): ConfigUISchema {
 /** True when two connections would open the same session. */
 export function sameConnection(a: Readonly<EspConnection>, b: Readonly<EspConnection>): boolean {
   return (
-    a.host === b.host && a.port === b.port && a.noisePsk === b.noisePsk && a.password === b.password
+    a.host === b.host &&
+    (a.mdnsName ?? '') === (b.mdnsName ?? '') &&
+    a.port === b.port &&
+    a.noisePsk === b.noisePsk &&
+    a.password === b.password
   )
 }
 
@@ -169,6 +190,7 @@ export function sameConnection(a: Readonly<EspConnection>, b: Readonly<EspConnec
 export function connectionOfRow(row: Readonly<EspBoardRow>): EspConnection {
   return {
     host: row.host,
+    ...(row.mdnsName !== undefined && row.mdnsName.length > 0 ? { mdnsName: row.mdnsName } : {}),
     port: row.port,
     noisePsk: row.encryptionKey,
     password: row.password,

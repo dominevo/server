@@ -45,6 +45,7 @@ class FakeSessions implements EspBoardSessions {
     return (
       cur !== undefined &&
       cur.host === c.host &&
+      (cur.mdnsName ?? '') === (c.mdnsName ?? '') &&
       cur.port === c.port &&
       cur.noisePsk === c.noisePsk &&
       cur.password === c.password
@@ -266,6 +267,64 @@ describe('setting the key of an existing board', () => {
     await w.boards.reconcile()
     expect(await w.boards.setBoardKey('int_1', 'b1', 'SAME')).toBe('unchanged')
     expect(await w.boards.setBoardKey('int_1', 'nope', 'X')).toBe('missing')
+    expect(w.store.writes).toHaveLength(0)
+  })
+})
+
+describe('a board stores the address it dials and its mDNS name', () => {
+  it('addBoard saves both and the session dials the address', async () => {
+    const w = world()
+    w.api.integrations.push(integration('int_1'))
+    const added = await w.boards.addBoard('int_1', {
+      host: '192.0.2.50',
+      mdnsName: 'new.local',
+    })
+    expect(w.store.rows.get('int_1')?.[0]).toMatchObject({
+      host: '192.0.2.50',
+      mdnsName: 'new.local',
+    })
+    expect(w.sessions.connections.get(added.id)).toMatchObject({
+      host: '192.0.2.50',
+      mdnsName: 'new.local',
+    })
+  })
+
+  it('a learned address rewrites only that row, keeps its key, and restarts nothing', async () => {
+    const w = world()
+    w.api.integrations.push(integration('int_1'))
+    w.store.rows.set('int_1', [row('b1', 'a.local', 'K1'), row('b2', 'b.local', 'K2')])
+    await w.boards.reconcile()
+    w.sessions.calls.length = 0
+    const live = w.sessions.connections.get('b1')
+    if (live === undefined) throw new Error('b1 is not running')
+    w.sessions.connections.set('b1', { ...live, host: '192.0.2.60', mdnsName: 'a.local' })
+
+    await w.boards.learnAddress('b1', { host: '192.0.2.60', mdnsName: 'a.local' })
+
+    const rows = w.store.rows.get('int_1')
+    expect(rows?.[0]).toMatchObject({
+      id: 'b1',
+      host: '192.0.2.60',
+      mdnsName: 'a.local',
+      encryptionKey: 'K1',
+    })
+    expect(rows?.[1]).toMatchObject({ id: 'b2', host: 'b.local' })
+    await w.boards.reconcile()
+    expect(w.sessions.calls).toEqual([])
+  })
+
+  it('learning what the row already holds writes nothing', async () => {
+    const w = world()
+    w.api.integrations.push(integration('int_1'))
+    w.store.rows.set('int_1', [{ ...row('b1', '192.0.2.60', 'K1'), mdnsName: 'a.local' }])
+    await w.boards.reconcile()
+    await w.boards.learnAddress('b1', { host: '192.0.2.60', mdnsName: 'a.local' })
+    expect(w.store.writes).toHaveLength(0)
+  })
+
+  it('a board that left the integration is not resurrected by a late learn', async () => {
+    const w = world()
+    await w.boards.learnAddress('gone', { host: '192.0.2.60', mdnsName: 'a.local' })
     expect(w.store.writes).toHaveLength(0)
   })
 })

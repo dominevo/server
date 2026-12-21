@@ -53,7 +53,20 @@ async function flush(): Promise<void> {
   for (let i = 0; i < 10; i++) await Promise.resolve()
 }
 
-function setup(factory: FakeFactory, resolveHost?: (hostname: string) => Promise<string>) {
+interface Learned {
+  readonly brokerId: string
+  readonly host: string
+  readonly mdnsName: string
+}
+
+function setup(
+  factory: FakeFactory,
+  resolveHost?: (hostname: string) => Promise<string>,
+  extra: {
+    readonly deviceIdFor?: (brokerId: string) => number | undefined
+  } = {},
+) {
+  const learned: Learned[] = []
   const lines: LogLine[] = []
   const { scheduler, queue } = manualScheduler()
   const hub = new EspLinkHub()
@@ -68,8 +81,10 @@ function setup(factory: FakeFactory, resolveHost?: (hostname: string) => Promise
     onConnected: (id) => events.push(`up:${id}`),
     onDisconnected: (id) => events.push(`down:${id}`),
     onPermanentFailure: (id, reason) => events.push(`permanent:${id}:${reason}`),
+    onAddressLearned: (brokerId, address) => learned.push({ brokerId, ...address }),
+    ...(extra.deviceIdFor !== undefined ? { deviceIdFor: extra.deviceIdFor } : {}),
   })
-  return { registry, hub, lines, queue, events }
+  return { registry, hub, lines, queue, events, learned }
 }
 
 const connection = {
@@ -214,7 +229,7 @@ describe('the encryption key stays secret', () => {
 })
 
 describe('a .local host name', () => {
-  it('reaches the factory as the address mDNS answered, resolved again on every attempt', async () => {
+  it('reaches the factory as the address mDNS answered; a reconnect dials the learned address', async () => {
     const answers = ['192.0.2.31', '192.0.2.32']
     const asked: string[] = []
     const first = new FakeLink([])
@@ -235,8 +250,8 @@ describe('a .local host name', () => {
       .at(-1)
       ?.run()
     await flush()
-    expect(asked).toEqual(['board-a.local', 'board-a.local'])
-    expect(factory.opened.map((c) => c.host)).toEqual(['192.0.2.31', '192.0.2.32'])
+    expect(asked).toEqual(['board-a.local'])
+    expect(factory.opened.map((c) => c.host)).toEqual(['192.0.2.31', '192.0.2.31'])
     expect(registry.get(entry.id)?.status).toBe('connected')
   })
 
@@ -261,5 +276,132 @@ describe('a .local host name', () => {
     await registry.createEntry('Board A', { ...connection, host: '192.0.2.9' })
     await flush()
     expect(factory.opened.map((c) => c.host)).toEqual(['192.0.2.9'])
+  })
+})
+
+describe('the IP is dialled first, the mDNS name is the fallback', () => {
+  const byIp = { ...connection, host: '192.0.2.9', mdnsName: 'board-a.local' }
+
+  it('a reachable IP never asks mDNS', async () => {
+    const factory = new FakeFactory(new FakeLink([]))
+    const asked: string[] = []
+    const { registry, learned } = setup(factory, async (hostname) => {
+      asked.push(hostname)
+      return '192.0.2.99'
+    })
+    await registry.createEntry('Board A', byIp)
+    await flush()
+    expect(asked).toEqual([])
+    expect(factory.opened.map((c) => c.host)).toEqual(['192.0.2.9'])
+    expect(learned).toEqual([])
+  })
+
+  it('an unreachable IP falls back to the name and learns the address it answers on', async () => {
+    const factory = new FakeFactory(
+      new EspLinkError('timeout', 'connect timed out'),
+      new FakeLink([]),
+    )
+    const { registry, learned } = setup(factory, async () => '192.0.2.77')
+    const entry = await registry.createEntry('Board A', byIp)
+    await flush()
+    expect(factory.opened.map((c) => c.host)).toEqual(['192.0.2.9', '192.0.2.77'])
+    expect(registry.get(entry.id)?.status).toBe('connected')
+    expect(learned).toEqual([{ brokerId: entry.id, host: '192.0.2.77', mdnsName: 'board-a.local' }])
+    expect(registry.getConnection(entry.id)?.host).toBe('192.0.2.77')
+  })
+
+  it('a wrong key on the IP is final: the name is not tried', async () => {
+    const factory = new FakeFactory(new EspLinkError('encryption-key-invalid', 'rejected'))
+    const asked: string[] = []
+    const { registry } = setup(factory, async (hostname) => {
+      asked.push(hostname)
+      return '192.0.2.77'
+    })
+    await registry.createEntry('Board A', byIp)
+    await flush()
+    expect(asked).toEqual([])
+  })
+
+  it('when both fail the reason names the IP and the name', async () => {
+    const factory = new FakeFactory(new EspLinkError('timeout', 'connect timed out'))
+    const { registry } = setup(factory, async (hostname) => {
+      throw new Error(`mDNS could not resolve '${hostname}': no answer`)
+    })
+    const entry = await registry.createEntry('Board A', byIp)
+    await flush()
+    const error = registry.get(entry.id)?.error ?? ''
+    expect(error).toContain('192.0.2.9')
+    expect(error).toContain('board-a.local')
+    expect(registry.get(entry.id)?.status).toBe('unreachable')
+  })
+
+  it('a .local-only entry is rewritten to IP + name once mDNS answers', async () => {
+    const factory = new FakeFactory(new FakeLink([]))
+    const { registry, learned, lines } = setup(factory, async () => '192.0.2.31')
+    const entry = await registry.createEntry('Board A', connection)
+    await flush()
+    expect(learned).toEqual([{ brokerId: entry.id, host: '192.0.2.31', mdnsName: 'board-a.local' }])
+    expect(registry.getConnection(entry.id)).toMatchObject({
+      host: '192.0.2.31',
+      mdnsName: 'board-a.local',
+    })
+    expect(lines.filter((l) => l.message === 'esphome: board address learned')).toHaveLength(1)
+  })
+
+  it('an IP-only entry learns the name the board reports', async () => {
+    const factory = new FakeFactory(new FakeLink([]))
+    const { registry, learned } = setup(factory)
+    const entry = await registry.createEntry('Board A', {
+      ...connection,
+      host: '192.0.2.9',
+    })
+    await flush()
+    expect(learned).toEqual([{ brokerId: entry.id, host: '192.0.2.9', mdnsName: 'board-a.local' }])
+  })
+
+  it('a reconnect on the stored IP learns nothing again', async () => {
+    const first = new FakeLink([])
+    const factory = new FakeFactory(first, new FakeLink([]))
+    const { registry, learned, queue } = setup(factory)
+    await registry.createEntry('Board A', byIp)
+    await flush()
+    first.drop(new EspLinkError('unreachable', 'heartbeat stalled'))
+    await flush()
+    queue
+      .filter((q) => !q.cancelled)
+      .at(-1)
+      ?.run()
+    await flush()
+    expect(learned).toEqual([])
+  })
+})
+
+describe('broker log lines carry the container device id', () => {
+  it('every line is tagged once the container exists', async () => {
+    const link = new FakeLink([])
+    const factory = new FakeFactory(new EspLinkError('refused', 'refused'), link)
+    const { registry, lines, queue } = setup(factory, undefined, {
+      deviceIdFor: () => 6565,
+    })
+    await registry.createEntry('Board A', { ...connection, host: '192.0.2.9' })
+    await flush()
+    queue
+      .filter((q) => !q.cancelled)
+      .at(-1)
+      ?.run()
+    await flush()
+    link.drop(new EspLinkError('unreachable', 'lost'))
+    await flush()
+    const messages = lines.map((l) => l.message)
+    expect(messages).toEqual(
+      expect.arrayContaining([
+        'esphome: board connection failed',
+        'esphome: board connected',
+        'esphome: board connection lost',
+      ]),
+    )
+    for (const line of lines) {
+      expect(JSON.stringify(line.extras)).toContain('"tags":{"deviceId":6565}')
+    }
   })
 })

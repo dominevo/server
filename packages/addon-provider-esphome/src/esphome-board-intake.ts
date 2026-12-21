@@ -10,6 +10,7 @@
  */
 import { type EspBoardCreation } from './config.js'
 import type { BoardKeyLookup } from './esphome-key-import.js'
+import { isMdnsHostname } from './esphome-mdns.js'
 
 export interface BoardIntakeDeps {
   /** The integration the board goes to; throws when `named` is absent and there is not exactly one. */
@@ -19,11 +20,14 @@ export interface BoardIntakeDeps {
     readonly name: string
     readonly host: string
   }) => Promise<BoardKeyLookup>
+  /** Turns a `.local` name into an address; absent, a typed name is saved as typed. */
+  readonly resolveHost?: (hostname: string) => Promise<string>
   /** Save the board in the integration (idempotent on host and port). */
   readonly addBoard: (
     integrationId: string,
     input: {
       readonly host: string
+      readonly mdnsName: string
       readonly port: number
       readonly name: string
       readonly encryptionKey: string
@@ -62,12 +66,32 @@ export async function intakeBoard(
   if (input.keyRequired && encryptionKey.length === 0) {
     throw new Error(ESPHOME_KEY_REQUIRED_MESSAGE)
   }
+  const { host, mdnsName } = await addressOf(deps, board)
   const saved = await deps.addBoard(integrationId, {
-    host: board.host,
+    host,
+    mdnsName,
     port: board.port,
     name: board.name,
     encryptionKey,
     password: board.password,
   })
   return { integrationId, board: saved }
+}
+
+/**
+ * The address a board is saved under, and its name. A typed `.local` name is
+ * resolved now when it answers (the IP becomes the primary address); when it
+ * does not, it is saved as typed and the first successful connect heals it.
+ */
+async function addressOf(
+  deps: BoardIntakeDeps,
+  board: EspBoardCreation,
+): Promise<{ readonly host: string; readonly mdnsName: string }> {
+  if (!isMdnsHostname(board.host)) return { host: board.host, mdnsName: board.mdnsName }
+  if (deps.resolveHost === undefined) return { host: board.host, mdnsName: board.host }
+  try {
+    return { host: await deps.resolveHost(board.host), mdnsName: board.host }
+  } catch {
+    return { host: board.host, mdnsName: board.host }
+  }
 }

@@ -11,10 +11,22 @@ import {
 } from '../esphome-board-intake.js'
 import type { BoardKeyLookup } from '../esphome-key-import.js'
 
-const BOARD = { host: 'attic.local', port: 6053, name: 'attic', encryptionKey: '', password: '' }
+const BOARD = {
+  host: 'attic.local',
+  mdnsName: '',
+  port: 6053,
+  name: 'attic',
+  encryptionKey: '',
+  password: '',
+}
 
 function deps(lookup: BoardKeyLookup) {
-  const saved: { integrationId: string; encryptionKey: string }[] = []
+  const saved: {
+    integrationId: string
+    encryptionKey: string
+    host: string
+    mdnsName: string
+  }[] = []
   const lookups: string[] = []
   const built: BoardIntakeDeps = {
     resolveIntegration: async (named) => (typeof named === 'string' ? named : 'int_only'),
@@ -23,7 +35,12 @@ function deps(lookup: BoardKeyLookup) {
       return lookup
     },
     addBoard: async (integrationId, input) => {
-      saved.push({ integrationId, encryptionKey: input.encryptionKey })
+      saved.push({
+        integrationId,
+        encryptionKey: input.encryptionKey,
+        host: input.host,
+        mdnsName: input.mdnsName,
+      })
       return { id: 'esp_1', name: input.name }
     },
   }
@@ -58,7 +75,7 @@ describe('board intake', () => {
       keyRequired: false,
     })
     expect(done.integrationId).toBe('int_a')
-    expect(d.saved).toEqual([{ integrationId: 'int_a', encryptionKey: '' }])
+    expect(d.saved).toMatchObject([{ integrationId: 'int_a', encryptionKey: '' }])
   })
 
   it('keeps the key the operator typed and does not look any other up', async () => {
@@ -100,5 +117,40 @@ describe('board intake', () => {
       keyRequired: false,
     })
     expect(d.lookups).toEqual([])
+  })
+})
+
+describe('board intake stores the address and the name', () => {
+  it('a typed .local name that answers is saved as its IP, with the name kept', async () => {
+    const d = deps({ outcome: 'not-found', reason: 'no-source' })
+    await intakeBoard(
+      { ...d.built, resolveHost: async () => '192.0.2.40' },
+      { integrationId: 'int_a', board: BOARD, keyRequired: false },
+    )
+    expect(d.saved[0]).toMatchObject({ host: '192.0.2.40', mdnsName: 'attic.local' })
+  })
+
+  it('a typed .local name that does not answer is saved as typed, to be healed on connect', async () => {
+    const d = deps({ outcome: 'not-found', reason: 'no-source' })
+    await intakeBoard(
+      {
+        ...d.built,
+        resolveHost: async () => {
+          throw new Error('no answer')
+        },
+      },
+      { integrationId: 'int_a', board: BOARD, keyRequired: false },
+    )
+    expect(d.saved[0]).toMatchObject({ host: 'attic.local', mdnsName: 'attic.local' })
+  })
+
+  it('a discovered board keeps its address and its name', async () => {
+    const d = deps({ outcome: 'not-found', reason: 'no-source' })
+    await intakeBoard(d.built, {
+      integrationId: 'int_a',
+      board: { ...BOARD, host: '192.0.2.41', mdnsName: 'attic.local' },
+      keyRequired: false,
+    })
+    expect(d.saved[0]).toMatchObject({ host: '192.0.2.41', mdnsName: 'attic.local' })
   })
 })
