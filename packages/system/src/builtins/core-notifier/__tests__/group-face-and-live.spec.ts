@@ -59,7 +59,10 @@ const famiglia: Target = {
   },
 }
 
-async function run(config: Target['config'] = famiglia.config) {
+async function run(
+  config: Target['config'] = famiglia.config,
+  options: { readonly kindsUnreadable?: boolean; readonly log?: IScopedLogger } = {},
+) {
   const sent: { targetId: string; notification: Notification }[] = []
   const group: Target = { ...famiglia, config }
   const { provider } = createGroupNotificationOutputProvider({
@@ -72,10 +75,13 @@ async function run(config: Target['config'] = famiglia.config) {
       ],
       unreadable: [],
     }),
-    listMemberKinds: async () => [
-      { kind: 'dominevo-app', caps: APP_CAPS },
-      { kind: 'zentik', caps: CHAT_CAPS },
-    ],
+    listMemberKinds: async () => {
+      if (options.kindsUnreadable === true) throw new Error('catalogue unreadable')
+      return [
+        { kind: 'dominevo-app', caps: APP_CAPS },
+        { kind: 'zentik', caps: CHAT_CAPS },
+      ]
+    },
     sendToMember: async (input): Promise<SendResult> => {
       sent.push({ targetId: input.targetId, notification: input.notification })
       return { success: true }
@@ -83,7 +89,7 @@ async function run(config: Target['config'] = famiglia.config) {
     readAlarmState: async () => null,
     ledger: new MemberLedger({ now: () => 0 }),
     now: () => 0,
-    logger,
+    logger: options.log ?? logger,
   })
   await provider.send({ targetId: group.id, notification: NOTIFICATION })
   return sent
@@ -111,6 +117,31 @@ describe('group face and member live view', () => {
       expect(sent.length).toBe(3)
       for (const s of sent) expect(s.notification).not.toHaveProperty('face')
     }
+  })
+
+  it('an app member still wears the face when the kind catalogue could not be read (planning#1442)', async () => {
+    const sent = await run(
+      { image: { hash: '0123456789ab', mime: 'image/png' }, members: famiglia.config['members'] },
+      { kindsUnreadable: true },
+    )
+    expect(sent.find((s) => s.targetId === 'phone-a')?.notification.face?.image).toEqual({
+      hash: '0123456789ab',
+      mime: 'image/png',
+    })
+    // a kind that is not known to show a face never gets one on a guess
+    expect(sent.find((s) => s.targetId === 'chat')?.notification.face).toBeUndefined()
+  })
+
+  it('names why a member goes without the face of a group that has a look (planning#1442)', async () => {
+    const lines: { message: string; tags: unknown; meta: unknown }[] = []
+    const log: IScopedLogger = {
+      ...logger,
+      info: (message, extra) => void lines.push({ message, tags: extra?.tags, meta: extra?.meta }),
+    }
+    await run(famiglia.config, { log })
+    const line = lines.find((l) => l.message === 'group member goes without the group face')
+    expect(line?.meta).toMatchObject({ groupId: famiglia.id, targetId: 'chat', reason: 'kind-has-no-sender-face' })
+    expect(lines.filter((l) => l.message === 'group member goes without the group face')).toHaveLength(1)
   })
 
   it('keeps the default colour when the group chose an icon but no colour', async () => {

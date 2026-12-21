@@ -16,6 +16,7 @@ import {
   type AlarmState,
   clampToCaps,
   decideMember,
+  DOMINEVO_APP_TARGET_KIND,
   errMsg,
   escalationNeeded,
   type GroupMember,
@@ -29,6 +30,7 @@ import {
   NOTIFICATION_META_GROUP_ID,
   NOTIFIER_GROUP_KIND,
   type Notification,
+  type NotificationFace,
   type NotificationTargetRef,
   type NotificationTargetStore,
   type SendResult,
@@ -116,17 +118,36 @@ function notificationForMember(
   group: Target,
   member: GroupMember,
   notification: Notification,
-  ownCaps: TargetKindCaps | undefined,
+  face: NotificationFace | undefined,
 ): Notification {
   const { memberAttachments, face: _upstreamFace, metadata, ...rest } = notification
   const own = memberAttachments?.[member.targetId]
-  const face = ownCaps?.senderFace === true ? groupFaceOf(group) : undefined
   return {
     ...rest,
     metadata: { ...metadata, [NOTIFICATION_META_GROUP_ID]: group.id },
     ...(own !== undefined ? { attachments: [...own] } : {}),
     ...(face === undefined ? {} : { face }),
   }
+}
+
+/** Why a member goes without the group's face, when the group has one to give. */
+type FaceMiss = 'kind-has-no-sender-face'
+
+/**
+ * The face one member wears: the group's look when the member's kind shows a sender face. A kind
+ * whose caps could not be read is an app (`dominevo-app`) only by its own id: the app always shows
+ * the face, and a catalogue that failed to answer must not strip it (planning#1442); any other kind
+ * is left plain, never guessed.
+ */
+function faceForMember(
+  group: Target,
+  kind: string,
+  ownCaps: TargetKindCaps | undefined,
+): { readonly face: NotificationFace | undefined; readonly miss?: FaceMiss } {
+  const face = groupFaceOf(group)
+  if (face === undefined) return { face }
+  const shows = ownCaps === undefined ? kind === DOMINEVO_APP_TARGET_KIND : ownCaps.senderFace === true
+  return shows ? { face } : { face: undefined, miss: 'kind-has-no-sender-face' }
 }
 
 function summary(outcomes: readonly MemberOutcome[]): string {
@@ -236,10 +257,14 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
       return skip('throttled')
     }
     const ownCaps = byKind.get(target.kind)
-    const shaped = shapeForMember(
-      member,
-      notificationForMember(group, member, notification, ownCaps),
-    )
+    const { face, miss } = faceForMember(group, target.kind, ownCaps)
+    if (miss !== undefined) {
+      logger.info('group member goes without the group face', {
+        tags,
+        meta: { groupId: group.id, targetId: member.targetId, kind: target.kind, reason: miss },
+      })
+    }
+    const shaped = shapeForMember(member, notificationForMember(group, member, notification, face))
     try {
       const result = await deps.sendToMember({
         addonId: target.addonId,
