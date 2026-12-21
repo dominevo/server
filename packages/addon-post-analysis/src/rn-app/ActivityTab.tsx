@@ -19,7 +19,7 @@ import {
 } from '@dominevo/viewer-kit'
 import { callNcAction } from './nc-api.js'
 import { errorText, NcHistoryAnswerSchema } from './nc-model.js'
-import { targetNameOf } from './nc-bucket-targets.js'
+import { targetNameOf } from './nc-model.js'
 import type { NcCamera, NcTargetInstance } from './nc-model.js'
 import type { NcData } from './nc-api.js'
 import { ActionButton, Chip, Muted, ReadWarning, SectionRoot } from './NcUi.js'
@@ -70,13 +70,11 @@ const STATUS_ORDER = ['sent', 'pending', 'dead', 'gone'] as const
 
 export function ActivityTab({
   notifiers,
-  bucketNames,
   cameras,
   isAdmin,
   initialRuleId,
 }: {
   readonly notifiers: NcData<readonly NcTargetInstance[]>
-  readonly bucketNames: ReadonlyMap<string, string>
   readonly cameras: NcData<readonly NcCamera[]>
   /** A confirmed administrator also gets the admin actions on an entry. */
   readonly isAdmin: boolean
@@ -95,7 +93,9 @@ export function ActivityTab({
   const [openedId, setOpenedId] = useState<string | null>(null)
   const [listFiltersOpen, setListFiltersOpen] = useState(false)
   const prefs = useActivityPrefs()
-  const wide = useWindowDimensions().width >= (typeof KIT_WIDE_BREAKPOINT === 'number' ? KIT_WIDE_BREAKPOINT : WIDE_FALLBACK)
+  const wide =
+    useWindowDimensions().width >=
+    (typeof KIT_WIDE_BREAKPOINT === 'number' ? KIT_WIDE_BREAKPOINT : WIDE_FALLBACK)
   const state = useActivityReads(days, now)
   const reload = state.reload
   const refresh = useCallback((): void => {
@@ -117,9 +117,8 @@ export function ActivityTab({
     [cameras.data, t],
   )
   const targetName = useCallback(
-    (id: string): string =>
-      targetNameOf(id, notifiers.data ?? [], bucketNames, t('app.history.removedDevice')),
-    [notifiers.data, bucketNames, t],
+    (id: string): string => targetNameOf(id, notifiers.data ?? [], t('app.history.removedDevice')),
+    [notifiers.data, t],
   )
   const shown = useMemo(
     () =>
@@ -149,7 +148,8 @@ export function ActivityTab({
       const items = await loadActivityDay(
         {
           history: (input) => callNcAction(client, 'nc.listHistory', input, NcHistoryAnswerSchema),
-          files: (input) => callNcAction(client, 'nc.listArtifacts', input, NcActivityFilesAnswerSchema),
+          files: (input) =>
+            callNcAction(client, 'nc.listArtifacts', input, NcActivityFilesAnswerSchema),
         },
         {
           history: (raw) => NcHistoryAnswerSchema.parse(raw),
@@ -166,7 +166,9 @@ export function ActivityTab({
     [client, filters, targetName, titleOf],
   )
   const onLoadDayError = useCallback((dayStartMs: number, error: unknown): void => {
-    console.warn(`[nc] activity day ${new Date(dayStartMs).toISOString()} could not be loaded: ${errorText(error)}`)
+    console.warn(
+      `[nc] activity day ${new Date(dayStartMs).toISOString()} could not be loaded: ${errorText(error)}`,
+    )
   }, [])
   // Props a host older than host API 12 does not have: the kit types do not name them yet and that host
   // ignores them, so the bundle keeps its lower `hostApi` and an old viewer still loads the app.
@@ -212,10 +214,11 @@ export function ActivityTab({
 
   const opened = openedId === null ? undefined : itemOf(openedId)
   const names = (item: ActivityItem): ActivityEntryNames => {
-    const bucket = item.entry?.bucketPost?.bucketName
+    const group = item.entry?.groupPost?.groupName
     return {
-      camera: bucket ?? cameraName(item.deviceId),
-      cameraLabelKey: bucket === undefined ? 'app.activity.detail.camera' : 'app.activity.detail.bucket',
+      camera: group ?? cameraName(item.deviceId),
+      cameraLabelKey:
+        group === undefined ? 'app.activity.detail.camera' : 'app.activity.detail.group',
       target: item.targetId === undefined ? undefined : targetName(item.targetId),
       title: titleOf(item),
     }
@@ -298,7 +301,11 @@ export function ActivityTab({
           zoomIndex={COARSEST_ZOOM}
           renderThumb={({ item, width, height }) => {
             const entry = itemOf(item.id)
-            return entry === undefined ? <View /> : <ActivityThumb item={entry} width={width} height={height} />
+            return entry === undefined ? (
+              <View />
+            ) : (
+              <ActivityThumb item={entry} width={width} height={height} />
+            )
           }}
           captionFor={(item) => item.caption ?? item.kind}
           onItemPress={(item) => setOpenedId(item.id)}

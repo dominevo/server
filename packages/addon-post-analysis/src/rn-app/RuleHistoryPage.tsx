@@ -13,14 +13,21 @@
  */
 import React, { useMemo } from 'react'
 import { View } from 'react-native'
-import { DataListRow, Section, useAuthHeaders, useCapClient, useHubUrl, useKitLanguage } from '@dominevo/viewer-kit'
+import {
+  DataListRow,
+  Section,
+  useAuthHeaders,
+  useCapClient,
+  useHubUrl,
+  useKitLanguage,
+} from '@dominevo/viewer-kit'
 import type { NcHistoryEntry } from '@dominevo/types'
 import { AlarmNote, RetryNote } from './AlarmNotes.js'
 import { useDeviceFactsByIds } from './alarm-api.js'
 import { useAdminVerdict } from './editor/editor-data.js'
 import { callNcAction, useNcMe, useNcRead } from './nc-api.js'
 import { artifactThumbPath, NcGetArtifactAnswerSchema } from './nc-artifact-thumb.js'
-import { targetNameOf } from './nc-bucket-targets.js'
+import { targetNameOf } from './nc-model.js'
 import { historyTone, type NcCamera, type NcTargetInstance } from './nc-model.js'
 import { BlockSkeleton } from './NcUi.js'
 import { PushedFrame } from './PushedFrame.js'
@@ -28,7 +35,11 @@ import { SPACING } from './nc-tokens.js'
 import { useNow } from './use-now.js'
 import { useNcT } from './use-nc-t.js'
 import { useRuleHistory } from './rule-history-api.js'
-import { historyDeviceIds, isStateSummaryHistoryRow, relativeTimeOf } from './form/rule-history-reads.js'
+import {
+  historyDeviceIds,
+  isStateSummaryHistoryRow,
+  relativeTimeOf,
+} from './form/rule-history-reads.js'
 import { deliveryStatusKey } from './form/rule-last-run.js'
 
 const CLOCK_MS = 60_000
@@ -39,7 +50,6 @@ export interface RuleHistoryPageProps {
   readonly name?: string
   readonly cameras: readonly NcCamera[]
   readonly notifiers: readonly NcTargetInstance[]
-  readonly bucketNames: ReadonlyMap<string, string>
   readonly onClose: () => void
 }
 
@@ -64,7 +74,8 @@ export function RuleHistoryPage(props: RuleHistoryPageProps): React.JSX.Element 
       if (history.error === null) return <BlockSkeleton />
       return <RetryNote text={t('v2.nc.rules.history.error')} onRetry={history.reload} />
     }
-    if (history.data.entries.length === 0) return <AlarmNote text={t('v2.nc.rules.history.empty')} />
+    if (history.data.entries.length === 0)
+      return <AlarmNote text={t('v2.nc.rules.history.empty')} />
     return <HistoryRows {...props} entries={history.data.entries} />
   })()
 
@@ -79,7 +90,6 @@ function HistoryRows({
   entries,
   cameras,
   notifiers,
-  bucketNames,
 }: RuleHistoryPageProps & { readonly entries: readonly NcHistoryEntry[] }): React.JSX.Element {
   const t = useNcT()
   const now = useNow(CLOCK_MS)
@@ -100,13 +110,14 @@ function HistoryRows({
         {entries.map((entry) => {
           const device = isStateSummaryHistoryRow(entry)
             ? t('v2.nc.rules.history.stateSummary')
-            : (deviceNames.get(entry.deviceId) ?? t('v2.nc.rules.history.deviceById', { id: entry.deviceId }))
+            : (deviceNames.get(entry.deviceId) ??
+              t('v2.nc.rules.history.deviceById', { id: entry.deviceId }))
           return (
             <HistoryRow
               key={entry.id}
               entry={entry}
               device={device}
-              target={targetNameOf(entry.targetId, notifiers, bucketNames, entry.targetId)}
+              target={targetNameOf(entry.targetId, notifiers, entry.targetId)}
               now={now}
             />
           )
@@ -157,7 +168,9 @@ function HistoryRow({
       status={tone}
       badges={[
         { label: t(deliveryStatusKey(entry.status)), tone },
-        ...(entry.error === undefined || entry.error === '' ? [] : [{ label: entry.error, tone: 'danger' as const }]),
+        ...(entry.error === undefined || entry.error === ''
+          ? []
+          : [{ label: entry.error, tone: 'danger' as const }]),
       ]}
     />
   )

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- The bucket and audience rule targets and the bucket gate are removed; the delivery History shows an external group post through a groupPost block, and the test push picks a notifier group
+
 ## [0.1.85] - 2026-12-21
 
 ### Changed

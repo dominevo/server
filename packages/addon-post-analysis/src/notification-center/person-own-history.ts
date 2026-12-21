@@ -8,20 +8,15 @@
  * person, from the data the hub already holds and never from a membership made up here:
  *  - the targets they own (their phones, their watch),
  *  - a notifier group any of whose members is one of those targets,
- *  - a bucket that reaches them (`notificationBuckets.receivedBy`),
- *  - an audience they belong to (Dominevo, Admins only, whoever sees the device).
  * An administrator is a person like any other here: their own history, not everyone's.
  */
 import { createHash, createHmac } from 'node:crypto'
 import { z } from 'zod'
 import {
-  audienceOfTarget,
   NC_OWN_HISTORY_LIMIT_DEFAULT,
   NOTIFIER_GROUP_KIND,
-  resolveAudience,
   type CapCaller,
   type IScopedLogger,
-  type NcHistoryEntry,
   type NcOwnHistoryEntry,
   type NcOwnHistoryResult,
 } from '@dominevo/types'
@@ -73,13 +68,6 @@ export interface PersonOwnHistoryDeps {
   ) => Promise<OwnHistoryPage>
   /** The target catalog: who owns a target, and the members of a notifier group. */
   readonly listTargets: () => Promise<readonly NcTargetRef[]>
-  /** The bucket target ids that reach a user (`notificationBuckets.receivedBy`). Absent: no bucket row is theirs. */
-  readonly listReceivedBucketTargetIds?: (userId: string) => Promise<readonly string[]>
-  /** Which of `userIds` may see the camera (`auth.usersWhoSeeDevice`). Absent: the camera audience reaches nobody. */
-  readonly usersWhoSeeDevice?: (
-    deviceId: number,
-    userIds: readonly string[],
-  ) => Promise<readonly string[]>
   readonly deliveryIndex?: Pick<NcDeliveryIndex, 'lookup' | 'refOf'>
   /** The install's secret behind the row digests (minted once, kept across restarts). */
   readonly historyIdKey: () => Promise<string>
@@ -91,7 +79,7 @@ interface Person {
   readonly isAdmin: boolean
 }
 
-/** The target ids that reach the person by what they own, the groups they are in and the buckets they receive. */
+/** The target ids that reach the person by what they own, and the groups they are in. */
 async function reachingTargetIds(
   deps: PersonOwnHistoryDeps,
   person: Person,
@@ -106,58 +94,7 @@ async function reachingTargetIds(
         t.kind === NOTIFIER_GROUP_KIND && (t.memberIds ?? []).some((member) => owned.has(member)),
     )
     .map((group) => group.id)
-  let buckets: readonly string[] = []
-  if (deps.listReceivedBucketTargetIds !== undefined) {
-    try {
-      buckets = await deps.listReceivedBucketTargetIds(person.userId)
-    } catch (err: unknown) {
-      // Fail closed on what cannot be read: the person keeps what they own, the buckets are left out.
-      deps.logger.warn('own history: the buckets that reach the person could not be read', {
-        meta: { userId: person.userId, error: err instanceof Error ? err.message : String(err) },
-      })
-    }
-  }
-  return [...owned, ...groups, ...buckets]
-}
-
-/**
- * Whether an audience delivery was meant for the person. The history row names no category, so a
- * system event is held to what a system message is (administrators) and any other row is a regular one;
- * "whoever sees the device" is then narrowed to who may see the row's camera, as the fan-out did.
- */
-function audienceRowVisible(
-  deps: PersonOwnHistoryDeps,
-  person: Person,
-): (row: NcHistoryEntry) => Promise<boolean> {
-  const seen = new Map<number, Promise<boolean>>()
-  const canSee = (deviceId: number): Promise<boolean> => {
-    const known = seen.get(deviceId)
-    if (known !== undefined) return known
-    const ask =
-      deps.usersWhoSeeDevice === undefined
-        ? Promise.resolve(false)
-        : deps
-            .usersWhoSeeDevice(deviceId, [person.userId])
-            .then((ids) => ids.includes(person.userId))
-            .catch((err: unknown) => {
-              deps.logger.warn('own history: who sees the camera could not be read', {
-                tags: { deviceId },
-                meta: { error: err instanceof Error ? err.message : String(err) },
-              })
-              return false
-            })
-    seen.set(deviceId, ask)
-    return ask
-  }
-  return async (row) => {
-    const audience = audienceOfTarget(row.targetId)
-    if (audience === null) return false
-    const deviceId = row.deviceId > 0 ? row.deviceId : undefined
-    const category = row.recordKind === 'system-event' ? undefined : 'detections'
-    if (!resolveAudience({ audience }, { category, deviceId }, person)) return false
-    if (audience === 'device' && deviceId !== undefined) return canSee(deviceId)
-    return true
-  }
+  return [...owned, ...groups]
 }
 
 /** A row's stable opaque id: a keyed digest of its outbox id, the same forever and resolvable to nothing without the key. */
@@ -207,11 +144,12 @@ async function resolveCursorRow(
 ): Promise<string | undefined> {
   const probe = await deps.listOwnHistory(() => reachingTargetIds(deps, person), {
     statuses: ['sent'],
-    rowReaches: audienceRowVisible(deps, person),
     until,
     limit: SAME_MILLISECOND_PROBE,
   })
-  const hit = probe.entries.find((row) => row.createdAt === until && opaqueHistoryId(key, row.id) === digest)
+  const hit = probe.entries.find(
+    (row) => row.createdAt === until && opaqueHistoryId(key, row.id) === digest,
+  )
   if (hit === undefined) {
     deps.logger.warn('own history: the cursor row is gone, resuming from its millisecond', {
       meta: { userId: person.userId, until },
@@ -246,7 +184,6 @@ export async function readPersonOwnHistory(
     // One more than asked: its presence is how a next page is known to exist.
     page = await deps.listOwnHistory(() => reachingTargetIds(deps, person), {
       statuses: ['sent'],
-      rowReaches: audienceRowVisible(deps, person),
       ...(from !== undefined ? { until: from.until } : {}),
       ...(untilId !== undefined ? { untilId } : {}),
       limit: limit + 1,

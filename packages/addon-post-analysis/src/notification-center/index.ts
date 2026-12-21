@@ -36,7 +36,6 @@ import type {
   Track,
 } from '@dominevo/types'
 import { DETECTION_MACRO_CLASSES, ruleGroupingApplies } from '@dominevo/types'
-import { judgeBucketTarget } from './bucket-gate.js'
 
 /** The addon that hosts the centre and its `device-removal-hook`. */
 const NC_OWNER_ADDON_ID = 'pipeline-analytics'
@@ -169,7 +168,6 @@ import { NcDeviceReportProducer } from './device-report/device-report-producer.j
 import { NcDeviceReportStore } from './device-report/device-report-store.js'
 import { NcDeviceStateCache } from './device-state-cache.js'
 import {
-  type BucketGateVerdict,
   type NcCooldownRelease,
   NcDispatcher,
   type NcMintButtonsInput,
@@ -1034,15 +1032,6 @@ export class NotificationCenter implements NcEventConsumer {
     return this.deviceReadings.readFresh(condition)
   }
 
-  /** A saved rule that targets a bucket is re-judged at dispatch (`judgeBucketTarget`). */
-  private bucketGate(ruleId: string, targetId: string): Promise<BucketGateVerdict> {
-    return judgeBucketTarget(
-      { listUsableTargetIds: this.deps.listUsableTargetIds, getRule: (id) => this.rules.get(id) },
-      ruleId,
-      targetId,
-    )
-  }
-
   constructor(deps: NotificationCenterDeps) {
     this.deps = deps
     this.logger = deps.logger
@@ -1457,7 +1446,6 @@ export class NotificationCenter implements NcEventConsumer {
       // Send-time per-target opt-out (rule.disabledTargetIds), read from the
       // local rule store — a benign skip, honored for admin AND personal rules.
       isRuleTargetDisabled: (ruleId, targetId) => this.rules.isRuleTargetDisabled(ruleId, targetId),
-      bucketGate: (ruleId, targetId) => this.bucketGate(ruleId, targetId),
       ruleOwnerOf: async (ruleId) => (await this.rules.get(ruleId))?.ownerUserId,
       snoozeGate: (input) => this.snoozeGate(input),
       categoryOf: (entry) =>
@@ -2865,15 +2853,13 @@ export class NotificationCenter implements NcEventConsumer {
 
   /** `notification-own-history`: what reached the calling person (planning#1344). */
   buildOwnHistoryProvider(historyIdKey: () => Promise<string>): INotificationOwnHistoryProvider {
-    const { dispatcher, listReceivedBucketTargetIds, usersWhoSeeDevice } = this.deps
+    const { dispatcher } = this.deps
     return {
       getOwnHistory: async (input) =>
         readPersonOwnHistory(
           {
             listOwnHistory: (own, query) => this.listOwnHistory(own, query),
             listTargets: () => dispatcher.listTargets(),
-            ...(listReceivedBucketTargetIds !== undefined ? { listReceivedBucketTargetIds } : {}),
-            ...(usersWhoSeeDevice !== undefined ? { usersWhoSeeDevice } : {}),
             ...(dispatcher.deliveryIndex !== undefined
               ? { deliveryIndex: dispatcher.deliveryIndex }
               : {}),

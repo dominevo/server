@@ -8,7 +8,7 @@ import React, { useCallback, useMemo, useState } from 'react'
 import { StyleSheet } from 'react-native'
 import { AppSections, type KitAppSection, KitScreenScroll } from '@dominevo/viewer-kit'
 import { kitSectionId, ownTargets, roleOf, sectionsFor, type NcSectionId } from './nc-model.js'
-import { useNcBucketNames, useNcCameras, useNcMe, useNcNotifiers } from './nc-api.js'
+import { useNcCameras, useNcMe, useNcNotifiers } from './nc-api.js'
 import { BlockSkeleton, NcRefreshContext, ReadWarning } from './NcUi.js'
 import { ActivityTab } from './ActivityTab.js'
 import { HistoryTab } from './HistoryTab.js'
@@ -35,13 +35,15 @@ export function NcPluginApp(): React.JSX.Element {
   const me = useNcMe()
   const cameras = useNcCameras()
   const rows = useNcNotifiers()
-  const bucketNames = useNcBucketNames()
 
   const opened = useNcLaunch(me.data === undefined ? 'user' : roleOf(me.data), HAS_PHONE)
   // An in-app jump (a link inside a screen) replaces the place the app was opened at.
   const [jumped, setJumped] = useState<NcLaunch | null>(null)
   const launch = jumped ?? opened
-  const jump = useCallback((page: NcSettingsPageId): void => setJumped(launchForSettingsPage(page)), [])
+  const jump = useCallback(
+    (page: NcSettingsPageId): void => setJumped(launchForSettingsPage(page)),
+    [],
+  )
 
   const reloadMe = me.reload
   const reloadCameras = cameras.reload
@@ -81,7 +83,6 @@ export function NcPluginApp(): React.JSX.Element {
         return HAS_ACTIVITY ? (
           <ActivityTab
             notifiers={notifiers}
-            bucketNames={bucketNames}
             cameras={cameras}
             isAdmin={roleOf(meData) === 'admin'}
             initialRuleId={launch.historyRule}
@@ -89,7 +90,6 @@ export function NcPluginApp(): React.JSX.Element {
         ) : (
           <HistoryTab
             notifiers={notifiers}
-            bucketNames={bucketNames}
             cameras={cameras}
             isAdmin={roleOf(meData) === 'admin'}
           />
@@ -98,7 +98,6 @@ export function NcPluginApp(): React.JSX.Element {
         return (
           <RulesTab
             notifiers={notifiers}
-            bucketNames={bucketNames}
             cameras={cameras}
             isAdmin={roleOf(meData) === 'admin'}
             initialEdit={launch.rule}

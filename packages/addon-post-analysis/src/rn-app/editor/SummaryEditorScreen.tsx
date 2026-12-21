@@ -129,7 +129,7 @@ function SummaryEditorForm({
   // Shown only after a refused Save: a form that is red before it has been filled in teaches the operator
   // to ignore the colour.
   const shows = (problem: SummaryFormProblem): boolean => showInvalid && problems.includes(problem)
-  const blockReason = saveBlockReason(verdict, targetsReadState(targetsQuery, form.targetIds))
+  const blockReason = saveBlockReason(verdict, targetsReadState(targetsQuery))
   const unlisted =
     rule !== null
       ? unlistedTargetNote(
@@ -180,7 +180,12 @@ function SummaryEditorForm({
       error={ncErrorText(failure, t)}
       notice={
         rule !== null ? (
-          <PruneBanner kind="summary" ruleId={rule.id} enabled={rule.enabled} updatedAt={rule.updatedAt} />
+          <PruneBanner
+            kind="summary"
+            ruleId={rule.id}
+            enabled={rule.enabled}
+            updatedAt={rule.updatedAt}
+          />
         ) : null
       }
       onSave={save}
@@ -191,8 +196,7 @@ function SummaryEditorForm({
         update={update}
         shows={shows}
         targets={targetOptions}
-        targetsReadState={targetsReadState(targetsQuery, form.targetIds)}
-        bucketsUnavailable={targetsQuery.bucketsFailed}
+        targetsReadState={targetsReadState(targetsQuery)}
         unlisted={unlisted}
         storedNoCaption={rule?.captionText === ''}
       />

@@ -96,8 +96,8 @@ function historyNotificationText(entry: NcHistoryEntry): {
   if (se !== undefined) {
     return { title: se.title, body: se.body }
   }
-  // An external bucket post carries its own text and has no subject label.
-  if (entry.bucketPost !== undefined) {
+  // An external group post carries its own text and has no subject label.
+  if (entry.groupPost !== undefined) {
     return { title: entry.title ?? entry.ruleName, body: entry.body ?? '' }
   }
   const label = entry.subject.label ?? entry.subject.className
@@ -222,18 +222,18 @@ function HistoryDeliveryDialog({
               </div>
               <div>
                 <dt className="font-medium text-foreground-subtle">
-                  {entry.bucketPost !== undefined
-                    ? t('system.notificationHistory.bucket', 'Bucket')
+                  {entry.groupPost !== undefined
+                    ? t('system.notificationHistory.group', 'Group')
                     : t('system.notificationHistory.rule', 'Rule')}
                 </dt>
                 <dd className="text-foreground">{entry.ruleName}</dd>
               </div>
-              {entry.bucketPost !== undefined ? (
+              {entry.groupPost !== undefined ? (
                 <div>
                   <dt className="font-medium text-foreground-subtle">
                     {t('system.notificationHistory.priority', 'Priority')}
                   </dt>
-                  <dd className="text-foreground">{entry.bucketPost.priority}</dd>
+                  <dd className="text-foreground">{entry.groupPost.priority}</dd>
                 </div>
               ) : (
                 <div>
@@ -531,7 +531,7 @@ function historyColumns(
       nowrap: true,
       render: (e) => (
         <span className="text-caption text-foreground-subtle">
-          {e.bucketPost !== undefined ? '—' : cameraName(e.deviceId)}
+          {e.groupPost !== undefined ? '—' : cameraName(e.deviceId)}
         </span>
       ),
     },

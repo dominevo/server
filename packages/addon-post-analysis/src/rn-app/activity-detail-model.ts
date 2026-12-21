@@ -58,7 +58,12 @@ export function subtitleOf(item: ActivityItem, title: string): string | undefine
 }
 
 export function activityRow(item: ActivityItem, title: string = item.title ?? ''): ActivityRow {
-  const first = item.body === undefined ? undefined : formatBody(item.body).split('\n').find((l) => l.trim() !== '')
+  const first =
+    item.body === undefined
+      ? undefined
+      : formatBody(item.body)
+          .split('\n')
+          .find((l) => l.trim() !== '')
   const line = first?.trim()
   return {
     id: item.id,
@@ -79,7 +84,10 @@ export function activityRow(item: ActivityItem, title: string = item.title ?? ''
 }
 
 /** The file a row (or the detail) shows large: the selected one when it is still there, else the first. */
-export function pickPreview(files: readonly ActivityFile[], selectedId: string | undefined): ActivityFile | undefined {
+export function pickPreview(
+  files: readonly ActivityFile[],
+  selectedId: string | undefined,
+): ActivityFile | undefined {
   return files.find((f) => f.id === selectedId) ?? files[0]
 }
 
@@ -103,7 +111,10 @@ export function isNearEnd(input: {
   readonly contentHeight: number
   readonly threshold: number
 }): boolean {
-  return input.contentHeight > 0 && input.offsetY + input.viewHeight >= input.contentHeight - input.threshold
+  return (
+    input.contentHeight > 0 &&
+    input.offsetY + input.viewHeight >= input.contentHeight - input.threshold
+  )
 }
 
 // ── A body, formatted or raw ──────────────────────────────────────────────────
@@ -158,18 +169,20 @@ export interface ActivityExportNames {
   readonly target: string | undefined
 }
 
-/** The entry without the people in it: a bucket post keeps each recipient's outcome, not who they are. */
+/** The entry without the people in it: a group post keeps each member's outcome, not who they are. */
 function redactEntry(entry: NcHistoryEntry): unknown {
-  const post = entry.bucketPost
+  const post = entry.groupPost
   if (post === undefined) return entry
   return {
     ...entry,
-    bucketPost: {
-      bucketId: post.bucketId,
-      bucketName: post.bucketName,
+    groupPost: {
+      groupId: post.groupId,
+      groupName: post.groupName,
       priority: post.priority,
-      mine: post.mine,
-      recipients: post.recipients.map((r) => ({ status: r.status, ...(r.reason === undefined ? {} : { reason: r.reason }) })),
+      members: post.members.map((m) => ({
+        status: m.status,
+        ...(m.reason === undefined ? {} : { reason: m.reason }),
+      })),
     },
   }
 }
@@ -186,7 +199,8 @@ export function entryExportJson(item: ActivityItem, names: ActivityExportNames):
       status: item.status,
       ...(item.error === undefined ? {} : { error: item.error }),
       rule: item.ruleId === undefined ? null : { id: item.ruleId, name: item.ruleName ?? null },
-      target: item.targetId === undefined ? null : { id: item.targetId, name: names.target ?? null },
+      target:
+        item.targetId === undefined ? null : { id: item.targetId, name: names.target ?? null },
       camera: { id: item.deviceId, name: names.camera },
       title: item.title,
       body: item.body ?? null,

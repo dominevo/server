@@ -57,7 +57,7 @@ const SKIP_REASON_LABELS: Readonly<Record<GroupSkipReason, SkipReasonLabel>> = {
   },
   'recipient-muted': {
     key: 'system.notificationTestPanel.skipReason.recipientMuted',
-    fallback: 'The person muted this bucket',
+    fallback: 'The person muted this group',
   },
 }
 

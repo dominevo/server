@@ -14,8 +14,7 @@
  * the two fixed strings the target picker owns. Everything that decides
  * anything lives in the pure `*-form.ts` modules beside this file.
  */
-import { Icon, useKitTheme } from '@dominevo/viewer-kit'
-import { BUCKET_TARGET_KIND } from '@dominevo/types/client'
+import { useKitTheme } from '@dominevo/viewer-kit'
 import React from 'react'
 import { ActivityIndicator, Pressable, Text, TextInput, View } from 'react-native'
 import type { Target } from '../form/nc-wire.js'
@@ -29,44 +28,11 @@ import { RADIUS, SPACING } from '../nc-tokens.js'
 export interface RuleTargetOption {
   readonly id: string
   readonly name: string
-  /** A notification bucket's glyph, drawn before its name. */
-  readonly glyph?: string
-  /** An audience or a group (a bucket target): listed under "Recipients", before the person's own devices. */
-  readonly recipient?: boolean
 }
 
-/** A target as the picker lists it: a bucket carries its glyph. */
+/** A target as the picker lists it. */
 export function targetOptionOf(tgt: Target): RuleTargetOption {
-  const glyph = tgt.kind === BUCKET_TARGET_KIND ? tgt.config['glyph'] : undefined
-  const recipient = tgt.kind === BUCKET_TARGET_KIND
-  const base = recipient
-    ? { id: tgt.id, name: tgt.name, recipient }
-    : { id: tgt.id, name: tgt.name }
-  return typeof glyph === 'string' ? { ...base, glyph } : base
-}
-
-/** Recipients (audiences, groups) first, then the person's own devices; each side keeps its order. */
-export function recipientsFirst(targets: readonly RuleTargetOption[]): readonly RuleTargetOption[] {
-  return [
-    ...targets.filter((tgt) => tgt.recipient === true),
-    ...targets.filter((tgt) => tgt.recipient !== true),
-  ]
-}
-
-/** The heading drawn above row `index`: only when the list holds recipients, and only where a side begins. */
-export function headingBefore(
-  ordered: readonly RuleTargetOption[],
-  index: number,
-): 'v2.nc.rules.editor.recipients' | 'v2.nc.rules.editor.myDevices' | null {
-  const row = ordered[index]
-  if (row === undefined || !ordered.some((tgt) => tgt.recipient === true)) return null
-  const recipient = row.recipient === true
-  if (index === 0)
-    return recipient ? 'v2.nc.rules.editor.recipients' : 'v2.nc.rules.editor.myDevices'
-  const before = ordered[index - 1]
-  return before !== undefined && (before.recipient === true) !== recipient
-    ? 'v2.nc.rules.editor.myDevices'
-    : null
+  return { id: tgt.id, name: tgt.name }
 }
 
 export interface TargetPickerProps {
@@ -77,8 +43,6 @@ export interface TargetPickerProps {
    * says it failed (D315) — `isLoading` alone is false while disconnected.
    */
   readonly readState: TargetsReadState
-  /** The list loaded without its notification buckets: said above the list, which still holds the own notifiers. */
-  readonly bucketsUnavailable?: boolean
   readonly selected: readonly string[]
   readonly invalid: boolean
   readonly onToggle: (id: string) => void
@@ -101,7 +65,6 @@ export interface TargetPickerProps {
 export function TargetPicker({
   targets,
   readState,
-  bucketsUnavailable = false,
   selected,
   invalid,
   onToggle,
@@ -142,16 +105,9 @@ export function TargetPicker({
       </View>
     )
   }
-  const bucketsNote = bucketsUnavailable ? (
-    <Text style={{ color: colors.danger, fontSize: 12, padding: SPACING.xl }}>
-      {t('v2.nc.rules.editor.bucketsUnavailable')}
-    </Text>
-  ) : null
-  const ordered = recipientsFirst(targets)
   if (targets.length === 0) {
     return (
       <View>
-        {bucketsNote}
         <Text style={{ color: colors.foregroundSubtle, fontSize: 13, padding: SPACING.xl }}>
           {t('v2.nc.rules.editor.noTargets')}
         </Text>
@@ -161,7 +117,6 @@ export function TargetPicker({
   }
   return (
     <View>
-      {bucketsNote}
       {invalid ? (
         <Text
           style={{
@@ -174,24 +129,10 @@ export function TargetPicker({
           {t('v2.nc.rules.editor.pickTarget')}
         </Text>
       ) : null}
-      {ordered.map((tgt, index) => {
+      {targets.map((tgt, index) => {
         const on = selected.includes(tgt.id)
-        const heading = headingBefore(ordered, index)
         return (
           <React.Fragment key={tgt.id}>
-            {heading === null ? null : (
-              <Text
-                style={{
-                  color: colors.foregroundSubtle,
-                  fontSize: 12,
-                  fontWeight: '600',
-                  paddingHorizontal: SPACING.xl,
-                  paddingTop: SPACING.lg,
-                }}
-              >
-                {t(heading)}
-              </Text>
-            )}
             <Pressable
               accessibilityRole="checkbox"
               accessibilityState={{ checked: on }}
@@ -202,7 +143,7 @@ export function TargetPicker({
                 gap: SPACING.md,
                 paddingHorizontal: SPACING.xl,
                 paddingVertical: SPACING.lg,
-                borderBottomWidth: index === ordered.length - 1 ? 0 : 1,
+                borderBottomWidth: index === targets.length - 1 ? 0 : 1,
                 borderBottomColor: colors.borderSubtle,
               }}
             >
@@ -226,9 +167,6 @@ export function TargetPicker({
                   </Text>
                 ) : null}
               </View>
-              {tgt.glyph !== undefined ? (
-                <Icon name={tgt.glyph} size={16} color={colors.foregroundMuted} />
-              ) : null}
               <Text style={{ flex: 1, color: colors.foreground, fontSize: 15 }} numberOfLines={1}>
                 {tgt.name}
               </Text>

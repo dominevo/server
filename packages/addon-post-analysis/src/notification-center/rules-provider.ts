@@ -14,7 +14,7 @@ import {
 } from './device-compat-guard.js'
 import { NcDeviceMuteStore } from './device-mute-store.js'
 import { guardPatchDevicesExclude, guardRuleDevicesExclude } from './device-scope-guard.js'
-import { withBucketPosts } from './bucket-post-history.js'
+import { withGroupPosts } from './group-post-history.js'
 import { buildTemplateVars, renderRowTitle } from './dispatcher.js'
 import { guardPatchGrouping, guardRuleGrouping } from './grouping-guard.js'
 import { guardPatchMedia, guardRuleMedia } from './media-guard.js'
@@ -530,9 +530,9 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
           })
         }
       }
-      // The admin History page also lists what was posted to a bucket from outside (no rule, no camera).
-      const merged = await withBucketPosts(
-        host.deps.listBucketPosts,
+      // The admin History page also lists what was posted to a group from outside (no rule, no camera).
+      const merged = await withGroupPosts(
+        host.deps.listGroupPosts,
         host.logger,
         { userId: 'admin', all: true },
         { entries: mapped, truncated: false },
@@ -545,7 +545,6 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
           limit: filter.limit,
         },
         'getHistory',
-        host.deps.listGroupPosts,
       )
       return { entries: [...merged.entries] }
     },

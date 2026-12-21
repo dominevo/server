@@ -292,6 +292,9 @@ export function buildSnoozeInput(draft: SnoozeDraft): {
 export const NC_TARGET_OWNER_KEY = 'ownerUserId'
 /** The addon whose instances are notifier targets. */
 export const NOTIFIERS_ADDON_ID = 'notifiers'
+/** The notification groups' addon and instance kind (`NOTIFIER_GROUP_ADDON_ID` / `NOTIFIER_GROUP_KIND` of `@dominevo/types`, which the app bundle cannot import whole). */
+export const NOTIFIER_GROUP_ADDON_ID = 'core-notifier'
+export const NOTIFIER_GROUP_KIND = 'group'
 
 export const NcTargetInstanceSchema = z.object({
   id: z.string(),
@@ -373,4 +376,16 @@ export function appendHistory(
 /** A full page means there may be more; a short one is the end, unless the hub says its scan was cut. */
 export function historyHasMore(page: readonly NcHistoryEntry[], truncated = false): boolean {
   return truncated || page.length >= HISTORY_PAGE_SIZE
+}
+
+/**
+ * The name of a target id: an own notifier, else `fallback`. A name that is not known yet (loading, failed) is the
+ * fallback shown today, never an empty or a "removed" one.
+ */
+export function targetNameOf(
+  id: string,
+  notifiers: readonly { readonly id: string; readonly name: string }[],
+  fallback: string,
+): string {
+  return notifiers.find((n) => n.id === id)?.name ?? fallback
 }

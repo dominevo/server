@@ -29,7 +29,7 @@ import { useNcLanguage, useNcT } from './use-nc-t.js'
 export interface ActivityEntryNames {
   /** The camera, or the bucket a post belongs to. */
   readonly camera: string
-  readonly cameraLabelKey: 'app.activity.detail.camera' | 'app.activity.detail.bucket'
+  readonly cameraLabelKey: 'app.activity.detail.camera' | 'app.activity.detail.group'
   readonly target: string | undefined
   readonly title: string
 }
@@ -119,14 +119,20 @@ export function ActivityDetailBody({
         <ActionButton
           label={t('app.activity.send.shareContent')}
           icon="share"
-          onPress={() => void shareText(contentText(names.title, item.body), names.title).then(tell)}
+          onPress={() =>
+            void shareText(contentText(names.title, item.body), names.title).then(tell)
+          }
         />
         <ActionButton
           label={t('app.activity.send.exportJson')}
           icon="file-text"
           onPress={() =>
             void fileShare
-              .share({ name: exportFileName(item), mimeType: 'application/json', text: entryExportJson(item, names) })
+              .share({
+                name: exportFileName(item),
+                mimeType: 'application/json',
+                text: entryExportJson(item, names),
+              })
               .then((o) => tell(o === 'downloaded' ? 'saved' : o))
           }
         />
@@ -144,7 +150,9 @@ export function ActivityDetailBody({
         )}
       </View>
       {payload !== undefined && payloadShown ? (
-        <View style={[styles.payload, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <View
+          style={[styles.payload, { backgroundColor: colors.surface, borderColor: colors.border }]}
+        >
           <Text selectable style={[styles.source, { color: colors.foreground }]}>
             {JSON.stringify(payload, null, 2)}
           </Text>
@@ -156,7 +164,10 @@ export function ActivityDetailBody({
             {!raw && KitRichText !== undefined ? (
               <KitRichText text={item.body} size={TYPOGRAPHY.size.md} selectable />
             ) : (
-              <Text selectable style={[raw ? styles.source : styles.body, { color: colors.foreground }]}>
+              <Text
+                selectable
+                style={[raw ? styles.source : styles.body, { color: colors.foreground }]}
+              >
                 {raw ? item.body : formatBody(item.body)}
               </Text>
             )}
@@ -168,29 +179,31 @@ export function ActivityDetailBody({
         label={t(item.type === 'export' ? 'app.activity.detail.camera' : names.cameraLabelKey)}
         value={names.camera}
       />
-      {item.ruleName === undefined ? null : <Fact label={t('app.activity.detail.rule')} value={item.ruleName} />}
-      {names.target === undefined ? null : <Fact label={t('app.activity.detail.sentTo')} value={names.target} />}
+      {item.ruleName === undefined ? null : (
+        <Fact label={t('app.activity.detail.rule')} value={item.ruleName} />
+      )}
+      {names.target === undefined ? null : (
+        <Fact label={t('app.activity.detail.sentTo')} value={names.target} />
+      )}
       <Fact label={t('app.activity.detail.status')} value={statusText(item, t)} />
-      {item.error === undefined ? null : <Fact label={t('app.activity.detail.error')} value={item.error} />}
+      {item.error === undefined ? null : (
+        <Fact label={t('app.activity.detail.error')} value={item.error} />
+      )}
       <Fact label={t('app.activity.detail.sent')} value={when(item.atMs)} />
-      {item.endMs === undefined ? null : <Fact label={t('app.activity.detail.until')} value={when(item.endMs)} />}
+      {item.endMs === undefined ? null : (
+        <Fact label={t('app.activity.detail.until')} value={when(item.endMs)} />
+      )}
       {entry === undefined ? null : (
         <>
           {entry.updatedAt === entry.createdAt ? null : (
             <Fact label={t('app.activity.detail.updated')} value={when(entry.updatedAt)} />
           )}
           <Fact label={t('app.activity.detail.attempts')} value={String(entry.attempts)} />
-          {entry.bucketPost?.mine == null ? null : (
+          {entry.groupPost === undefined || entry.groupPost.members.length === 0 ? null : (
             <Fact
-              label={t('app.activity.detail.mine')}
-              value={[entry.bucketPost.mine.status, entry.bucketPost.mine.reason].filter(Boolean).join(': ')}
-            />
-          )}
-          {entry.bucketPost === undefined || entry.bucketPost.recipients.length === 0 ? null : (
-            <Fact
-              label={t('app.activity.detail.recipients')}
-              value={entry.bucketPost.recipients
-                .map((r) => `${r.userId}: ${[r.status, r.reason].filter(Boolean).join(': ')}`)
+              label={t('app.activity.detail.members')}
+              value={entry.groupPost.members
+                .map((m) => `${m.targetId}: ${[m.status, m.reason].filter(Boolean).join(': ')}`)
                 .join('\n')}
             />
           )}
@@ -217,7 +230,11 @@ export function ActivityDetailBody({
           )}
           {item.files.length > 1 ? (
             // scroll-inset-ok: a horizontal strip, not a screen scroller
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.strip}
+            >
               {item.files.map((file) => (
                 <View
                   key={file.id}
@@ -235,10 +252,14 @@ export function ActivityDetailBody({
               ))}
             </ScrollView>
           ) : null}
-          {item.files.length === 0 && !item.filesUnknown ? <Muted text={t('app.activity.detail.noFiles')} /> : null}
+          {item.files.length === 0 && !item.filesUnknown ? (
+            <Muted text={t('app.activity.detail.noFiles')} />
+          ) : null}
           {item.filesUnknown ? <Muted text={t('app.activity.detail.filesUnknown')} /> : null}
           {item.missingFileIds.length > 0 ? (
-            <Muted text={t('app.activity.detail.filesMissing', { count: item.missingFileIds.length })} />
+            <Muted
+              text={t('app.activity.detail.filesMissing', { count: item.missingFileIds.length })}
+            />
           ) : null}
         </View>
       ) : exportRecord.state === 'ready' ? (
@@ -255,7 +276,13 @@ export function ActivityDetailBody({
   )
 }
 
-function Fact({ label, value }: { readonly label: string; readonly value: string }): React.JSX.Element {
+function Fact({
+  label,
+  value,
+}: {
+  readonly label: string
+  readonly value: string
+}): React.JSX.Element {
   const { colors } = useKitTheme()
   return (
     <View style={[styles.fact, { borderColor: colors.borderSubtle }]}>

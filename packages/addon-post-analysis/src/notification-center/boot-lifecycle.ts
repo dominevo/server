@@ -383,8 +383,6 @@ export async function runBootBackfill(host: BootLifecycleHost): Promise<void> {
   // by name meanwhile), and at boot the gallery read behind it cost 119 s —
   // the single largest start() read. See RuleStore.migrateIdentityIds.
   if (!(await phase('ruleIdentityIds', () => host.rules.migrateIdentityIds()))) return
-  // Rules on a system bucket row move to the audience it stood for (planning#1042).
-  if (!(await phase('ruleAudienceTargets', () => host.rules.migrateAudienceTargets()))) return
   if (!(await phase('reconcile', () => host.reconcile()))) return
   if (
     !(await phase('prune', async () => {

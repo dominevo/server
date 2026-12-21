@@ -585,11 +585,6 @@ export interface NcSendInput {
   readonly notification: NcNotificationInput
 }
 
-/** The answer of {@link NcDispatcherDeps.bucketGate}. */
-export type BucketGateVerdict =
-  | { readonly allowed: true }
-  | { readonly allowed: false; readonly reason: string; readonly permanent: boolean }
-
 export interface NcDispatcherDeps {
   readonly logger: IScopedLogger
   /**
@@ -855,11 +850,6 @@ export interface NcDispatcherDeps {
    * target is not a dead-letter (the user asked not to be notified).
    */
   readonly isRuleTargetDisabled?: (ruleId: string, targetId: string) => Promise<boolean> | boolean
-  /**
-   * Re-judges at SEND time that a rule's owner can still use a bucket target (a grant revoked since
-   * the rule was saved). Absent = no re-check. A throw is read as "unknown" and fails closed.
-   */
-  readonly bucketGate?: (ruleId: string, targetId: string) => Promise<BucketGateVerdict>
   /**
    * Snooze gate. Returns the id of the window silencing this delivery — which
    * is also the moment it is COUNTED for that window's digest — or null.
@@ -1285,26 +1275,6 @@ export class NcDispatcher {
           meta: { ruleId: entry.ruleId, targetId: entry.targetId },
         })
         return { ok: true }
-      }
-    }
-    if (this.deps.bucketGate !== undefined) {
-      let verdict: BucketGateVerdict
-      try {
-        verdict = await this.deps.bucketGate(entry.ruleId, entry.targetId)
-      } catch (err: unknown) {
-        const error = err instanceof Error ? err.message : String(err)
-        this.deps.logger.warn('notification held: the bucket permission could not be read', {
-          tags: { deviceId: entry.deviceId },
-          meta: { ruleId: entry.ruleId, targetId: entry.targetId, error },
-        })
-        return { ok: false, error: `bucket permission unreadable: ${error}`, permanent: false }
-      }
-      if (!verdict.allowed) {
-        this.deps.logger.warn('notification refused: the rule owner cannot use this bucket', {
-          tags: { deviceId: entry.deviceId },
-          meta: { ruleId: entry.ruleId, targetId: entry.targetId, reason: verdict.reason },
-        })
-        return { ok: false, error: verdict.reason, permanent: verdict.permanent }
       }
     }
     const target = await this.resolveTarget(entry.targetId)

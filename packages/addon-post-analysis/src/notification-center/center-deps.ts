@@ -9,7 +9,7 @@ import type {
   SiteModesReading,
   SiteReading,
 } from '@dominevo/types'
-import type { BucketPostReader, GroupPostReader } from './bucket-post-history.js'
+import type { GroupPostReader } from './group-post-history.js'
 import type { NcArtifactPublishMeta } from './artifact-index.js'
 import type { NcArtifactPublication } from './hub-artifact-plane.js'
 import type { NcAddonUpdateOutcome } from './addon-update-apply.js'
@@ -142,27 +142,16 @@ export interface NotificationCenterDeps {
    */
   readonly getDeviceAccess?: (deviceId: number) => Promise<NcDeviceAccess | null>
   /**
-   * The bucket target ids a person may post to (`notificationBuckets.usableBy`), read fresh at
-   * dispatch so a revoked grant stops a saved rule. Absent: buckets are not re-checked.
+   * The external posts to notifier groups (`notificationGroups.history`) the admin History page merges
+   * into `getHistory`, the same merge `nc.listHistory` does, for an administrator. Absent or failing:
+   * served without them, logged.
    */
-  readonly listUsableTargetIds?: (userId: string) => Promise<readonly string[]>
-  /**
-   * The external bucket posts (`notificationBuckets.history`) the admin History page merges into
-   * `getHistory`, the same merge `nc.listHistory` does. Absent or failing: served without them, logged.
-   */
-  readonly listBucketPosts?: BucketPostReader
-  /** The external posts to notifier groups (`notificationGroups.history`), merged the same way for an administrator. */
   readonly listGroupPosts?: GroupPostReader
   /**
    * The ids of the notification targets shared with a user (planning#946). Read fresh per fire:
    * a revoked share must stop the fan-out at once. Absent on an older wiring: only owned targets.
    */
   readonly getSharedTargetIds?: (userId: string) => Promise<readonly string[]>
-  /**
-   * The bucket target ids that REACH a user (`notificationBuckets.receivedBy`): who a delivery to a
-   * bucket went to, so a member reads it in their own history. Absent: no bucket row is theirs.
-   */
-  readonly listReceivedBucketTargetIds?: (userId: string) => Promise<readonly string[]>
   /**
    * Which of `userIds` may see the device — the hub's own access model, the one the API
    * enforces (`auth.usersWhoSeeDevice`). Read fresh per fire. Absent on an older wiring:

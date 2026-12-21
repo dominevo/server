@@ -142,19 +142,6 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
           },
           deviceId,
         ),
-      // Targets other users shared with a user: fresh per fire (planning#946).
-      listUsableTargetIds: async (userId: string) =>
-        (await api.notificationBuckets.usableBy.query({ userId })).targetIds,
-      listBucketPosts: ({ userId, all, since, until, limit }) =>
-        api.notificationBuckets.history
-          .query({
-            userId,
-            ...(all ? { all: true } : {}),
-            ...(since !== undefined ? { since } : {}),
-            ...(until !== undefined ? { until } : {}),
-            limit: Math.min(limit, 200),
-          })
-          .then((read) => read.posts),
       listGroupPosts: ({ since, until, limit }) =>
         api.notificationGroups.history
           .query({
@@ -163,8 +150,7 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
             limit: Math.min(limit, 200),
           })
           .then((read) => read.posts),
-      listReceivedBucketTargetIds: async (userId: string) =>
-        (await api.notificationBuckets.receivedBy.query({ userId })).targetIds,
+      // Targets other users shared with a user: fresh per fire (planning#946).
       getSharedTargetIds: (userId: string) =>
         api.sharing.resourcesSharedWith.query({ userId, kind: 'notification-target' }),
       usersWhoSeeDevice: async (deviceId: number, userIds: readonly string[]) =>

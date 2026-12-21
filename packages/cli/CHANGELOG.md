@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- The API catalogue no longer lists the notification bucket methods
+
 ## [0.1.70] - 2026-12-21
 
 ### Changed

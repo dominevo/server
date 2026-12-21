@@ -111,25 +111,24 @@ describe('the rows', () => {
   })
 })
 
-describe('an external bucket post row', () => {
+describe('an external group post row', () => {
   const post = entry('bp', {
-    ruleId: 'bucket-post',
+    ruleId: 'group-post',
     ruleName: 'Family',
     deviceId: 0,
-    bucketPost: {
-      bucketId: 'fam',
-      bucketName: 'Family',
+    groupPost: {
+      groupId: 'fam',
+      groupName: 'Family',
       priority: 3,
       senderUserId: 'bob',
-      mine: null,
-      recipients: [],
+      members: [],
     },
   })
 
-  it('carries the bucket it belongs to, a delivery to a camera does not', () => {
+  it('carries the group it belongs to, a delivery to a camera does not', () => {
     const [p, d] = buildHistoryRows([post, entry('d')], NOW)
-    expect(p?.bucketName).toBe('Family')
-    expect(d?.bucketName).toBeUndefined()
+    expect(p?.groupName).toBe('Family')
+    expect(d?.groupName).toBeUndefined()
   })
 
   it('is no camera: the camera filter offers 7 and never 0', () => {

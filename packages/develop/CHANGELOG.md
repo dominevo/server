@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- The notification bucket API leaves the MCP call policy
+
 ## [0.1.19] - 2026-12-20
 
 ### Changed

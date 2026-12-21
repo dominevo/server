@@ -161,8 +161,7 @@ export function RuleSection({ draft, patch, kind, rule }: RuleSectionProps) {
       <Section title={t('v2.nc.rules.editor.targetsLabel')}>
         <TargetPicker
           targets={(targetsQuery.data ?? []).map(targetOptionOf)}
-          readState={targetsReadState(targetsQuery, form.targetIds)}
-          bucketsUnavailable={targetsQuery.bucketsFailed}
+          readState={targetsReadState(targetsQuery)}
           selected={form.targetIds}
           invalid={noAddressee}
           unlisted={

@@ -4,11 +4,6 @@
  * list and the person's own notifier instances. Answers are parsed by the cap's own schemas; a malformed
  * answer is an error, never a silent empty. Every write goes through `runConfirmedWrite`.
  */
-import {
-  NcBucketListSchema,
-  loadBucketNames,
-  reportBucketReadFailure,
-} from './nc-bucket-targets.js'
 import type { PhoneGroupChoice } from './phone-model.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useCapClient, useConfirm, useNotice, type KitCapClient } from '@dominevo/viewer-kit'
@@ -18,6 +13,8 @@ import {
   NcCameraListSchema,
   NcMeSchema,
   NcTargetInstanceListSchema,
+  NOTIFIER_GROUP_ADDON_ID,
+  NOTIFIER_GROUP_KIND,
   NOTIFIERS_ADDON_ID,
   type NcCamera,
   type NcMe,
@@ -164,21 +161,9 @@ export function useNcNotifiers(): NcData<readonly NcTargetInstance[]> {
   )
 }
 
-const NO_BUCKET_NAMES: ReadonlyMap<string, string> = new Map()
-
-/** Names of the notification buckets the person can see, for resolving a rule's target ids; empty until answered or when the read fails. */
-export function useNcBucketNames(): ReadonlyMap<string, string> {
-  const client = useCapClient()
-  const read = useNcRead('bucket-names', () => loadBucketNames(client))
-  useEffect(() => {
-    if (read.error !== null) reportBucketReadFailure('bucket names', read.error)
-  }, [read.error])
-  return read.data ?? NO_BUCKET_NAMES
-}
-
 /**
- * The groups this person receives or manages, for the test panel's group picker (`notificationBuckets.list`: the system
- * groups plus their own). `enabled: false` reads nothing (a viewer without the picker).
+ * The notification groups, for the test panel's group picker (the `core-notifier` group instances). `enabled: false`
+ * reads nothing (a viewer without the picker).
  */
 /** No key, no query: a viewer without the group picker reads nothing. */
 export function groupsReadKey(enabled: boolean): string | null {
@@ -188,12 +173,13 @@ export function groupsReadKey(enabled: boolean): string | null {
 export function useNcGroups(enabled: boolean): NcData<readonly PhoneGroupChoice[]> {
   const client = useCapClient()
   return useNcRead(groupsReadKey(enabled), async () =>
-    NcBucketListSchema.parse(await client.query('notificationBuckets', 'list', {})).buckets.map(
-      (bucket) => ({
-        id: bucket.id,
-        name: bucket.customName ?? bucket.name,
+    NcTargetInstanceListSchema.parse(
+      await client.query('integrationInstances', 'listInstances', {
+        addonId: NOTIFIER_GROUP_ADDON_ID,
       }),
-    ),
+    )
+      .filter((row) => row.kind === NOTIFIER_GROUP_KIND)
+      .map((row) => ({ id: row.id, name: row.name })),
   )
 }
 

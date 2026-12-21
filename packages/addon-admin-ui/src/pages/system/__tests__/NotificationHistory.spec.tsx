@@ -162,24 +162,23 @@ describe('NotificationHistory page', () => {
     expect(screen.getByText('target rejected')).toBeTruthy()
   })
 
-  it('shows an external bucket post by its bucket, text and no camera', async () => {
+  it('shows an external group post by its group, text and no camera', async () => {
     mockHistoryImpl = () =>
       Promise.resolve({
         entries: [
           entry({
-            id: 'bucket-post:p1',
-            ruleId: 'bucket-post',
+            id: 'group-post:p1',
+            ruleId: 'group-post',
             ruleName: 'Family',
             deviceId: 0,
             title: 'Dinner',
             body: 'ready at eight',
-            bucketPost: {
-              bucketId: 'fam',
-              bucketName: 'Family',
+            groupPost: {
+              groupId: 'fam',
+              groupName: 'Family',
               priority: 3,
               senderUserId: 'bob',
-              mine: null,
-              recipients: [],
+              members: [],
             },
           }),
         ],

@@ -1,14 +1,14 @@
 /**
  * The admin History page lists an external post to a notifier group (planning#1259 S2.3b) through
- * the same merge as a bucket post; a failed read must not take the page down.
+ * the same merge as an external group post; a failed read must not take the page down.
  *
- * Disarm: drop `host.deps.listGroupPosts` from the `withBucketPosts` call in rules-provider
+ * Disarm: drop `host.deps.listGroupPosts` from the `withGroupPosts` call in rules-provider
  * `getHistory` -> the first case fails.
  */
 import type { GroupPost } from '@dominevo/types'
 import { afterEach, describe, expect, it } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
-import type { GroupPostReader } from '../bucket-post-history.js'
+import type { GroupPostReader } from '../group-post-history.js'
 import { NotificationCenter } from '../index.js'
 import { makeFakeDeviceSettings } from './fake-device-settings.js'
 import { makeNcRecords } from './support/nc-test-deps.js'
@@ -77,12 +77,12 @@ describe('getHistory and group posts', () => {
       status: 'sent',
       title: 'CI',
       body: 'green',
-      bucketPost: {
-        bucketId: 'grp-1',
+      groupPost: {
+        groupId: 'grp-1',
         priority: 4,
-        recipients: [
-          { userId: 'phone-a', status: 'sent' },
-          { userId: 'chat', status: 'failed', reason: 'down' },
+        members: [
+          { targetId: 'phone-a', status: 'sent' },
+          { targetId: 'chat', status: 'failed', reason: 'down' },
         ],
       },
     })

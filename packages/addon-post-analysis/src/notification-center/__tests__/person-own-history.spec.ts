@@ -1,13 +1,11 @@
 /**
  * `notification-own-history.getOwnHistory` (planning#1344): the notifications a PERSON was sent -
- * their own targets, the notifier groups they are a member of, the buckets that reach them and the
- * audiences they belong to - read off the REAL outbox through the REAL `listOwnHistory` wiring.
+ * their own targets and the notifier groups they are a member of - read off the REAL outbox through the REAL `listOwnHistory` wiring.
  * The person is the caller's identity, never an input.
  *
  * Disarm (each flips cases below): drop the own-target set -> the "other person" rows come back;
  * drop the group-membership step -> `a member sees a group delivery` fails; list every group ->
- * `a non-member does not` fails; drop the bucket read -> the bucket row is missing; drop the audience
- * predicate -> the admins-only row is missing for the admin or leaks to the member; take the person
+ * `a non-member does not` fails; take the person
  * from the input instead of the caller -> `the caller's identity decides` fails; drop
  * `statuses: ['sent']` -> the dead row is listed; let the tombstone through `queryHistory` -> the
  * deleted row is listed; hand out the thumbnail without the index lookup -> `a delivery the index
@@ -15,8 +13,6 @@
  */
 import {
   appTargetId,
-  audienceTargetId,
-  bucketTargetId,
   NOTIFIER_GROUP_KIND,
   type CapCaller,
   type NcHistoryEntry,
@@ -49,8 +45,6 @@ const BOB = 'bob'
 const CAROL = 'carol'
 const GROUP_ALICE_BOB = 'group-alice-bob'
 const GROUP_BOB_ONLY = 'group-bob-only'
-const BUCKET_FAMILY = bucketTargetId('family')
-const BUCKET_OTHERS = bucketTargetId('others')
 
 function appTarget(deviceId: number, owner: string): NcTargetRef {
   return {
@@ -150,13 +144,6 @@ async function world() {
       },
       query,
     )
-  /** The buckets that reach each person, as the buckets cap answers them. */
-  const buckets = new Map<string, readonly string[]>([
-    [ALICE, [BUCKET_FAMILY]],
-    [BOB, [BUCKET_FAMILY, BUCKET_OTHERS]],
-  ])
-  /** Who may see which camera: only Alice and the admin see camera 104. */
-  const seesCamera = new Set([ALICE, 'root'])
   const delivered: string[] = []
   /** One delivered notification, at `at`, to a target. */
   const deliver = async (recordId: string, targetId: string, at: number): Promise<string> => {
@@ -174,8 +161,6 @@ async function world() {
   const deps: PersonOwnHistoryDeps = {
     listOwnHistory: listOwn,
     listTargets: async () => TARGETS,
-    listReceivedBucketTargetIds: async (userId) => buckets.get(userId) ?? [],
-    usersWhoSeeDevice: async (_deviceId, userIds) => userIds.filter((u) => seesCamera.has(u)),
     deliveryIndex: index,
     historyIdKey: async () => HISTORY_KEY,
     logger: makeSilentLogger(),
@@ -190,7 +175,7 @@ async function world() {
   /** `read`, with fields a wire client may add to the input that the contract does not have. */
   const readWith = (person: Person, extra: object) =>
     readPersonOwnHistory(deps, Object.assign({ caller: person }, extra))
-  return { outbox, outcomes, index, deliver, read, readWith, clock, records, buckets, shown, back }
+  return { outbox, outcomes, index, deliver, read, readWith, clock, records, shown, back }
 }
 
 type World = Awaited<ReturnType<typeof world>>
@@ -258,27 +243,6 @@ describe('getOwnHistory: whose rows', () => {
     expect(idsOf(w, await w.read(PERSON_CAROL))).toEqual([])
     // An administrator is not a member by being one.
     expect(idsOf(w, await w.read(PERSON_ADMIN))).toEqual([])
-  })
-
-  it('a bucket delivery reaches every person the bucket reaches, and nobody else', async () => {
-    const w = await world()
-    const family = await w.deliver('ev1', BUCKET_FAMILY, T0 + 1_000)
-    const others = await w.deliver('ev2', BUCKET_OTHERS, T0 + 2_000)
-    expect(idsOf(w, await w.read(PERSON_ALICE))).toEqual([family])
-    expect(idsOf(w, await w.read(PERSON_BOB))).toEqual([others, family])
-    expect(idsOf(w, await w.read(PERSON_CAROL))).toEqual([])
-  })
-
-  it('an audience delivery reaches who the audience means', async () => {
-    const w = await world()
-    const everyone = await w.deliver('ev1', audienceTargetId('default'), T0 + 1_000)
-    const admins = await w.deliver('ev2', audienceTargetId('admins'), T0 + 2_000)
-    const camera = await w.deliver('ev3', audienceTargetId('device'), T0 + 3_000)
-    // A detection to "Dominevo" reaches everyone; "Admins only" the administrator alone; "whoever
-    // sees the device" only who may see camera 104 (Alice and the administrator, not Carol).
-    expect(idsOf(w, await w.read(PERSON_ALICE))).toEqual([camera, everyone])
-    expect(idsOf(w, await w.read(PERSON_CAROL))).toEqual([everyone])
-    expect(idsOf(w, await w.read(PERSON_ADMIN))).toEqual([camera, admins, everyone])
   })
 
   it('does not list a delivery folded into a group summary', async () => {

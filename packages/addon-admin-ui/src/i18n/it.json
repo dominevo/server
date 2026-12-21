@@ -359,8 +359,8 @@
       "silenceValue": "Silenzia {{key}} = {{value}} per 24 h",
       "silenced": "Silenziato per 24 ore. Puoi terminarlo da Silenziati ora.",
       "silenceFailed": "Impossibile aprire lo snooze.",
-      "bucket": "Bucket",
-      "priority": "Priorità"
+      "priority": "Priorità",
+      "group": "Gruppo"
     },
     "notificationProducerRules": {
       "couldNotDeleteTheRule": "Impossibile eliminare la regola",
@@ -937,7 +937,7 @@
         "unknownTarget": "Il notificatore non esiste più",
         "targetDisabled": "Il notificatore è disattivato",
         "escalationNotNeeded": "Non necessario: il membro di cui è riserva l'ha ricevuta",
-        "recipientMuted": "La persona ha silenziato questo bucket"
+        "recipientMuted": "La persona ha silenziato questo gruppo"
       },
       "memberPending": "Consegna in corso: esito non ancora noto",
       "attachmentsRelativeHint": "Un percorso che inizia con / viene risolto rispetto al Public endpoint dell'hub. Usa un URL completo se chi riceve non lo raggiunge."

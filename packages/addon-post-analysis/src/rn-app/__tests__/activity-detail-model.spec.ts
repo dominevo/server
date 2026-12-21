@@ -126,7 +126,9 @@ describe('shouldLoadPrevious', () => {
 
 describe('formatBody', () => {
   it('turns HTML into text and keeps plain text as it is', () => {
-    expect(formatBody('<p>Hello <b>you</b></p><p>Bye&nbsp;now &amp; later</p>')).toBe('Hello you\nBye now & later')
+    expect(formatBody('<p>Hello <b>you</b></p><p>Bye&nbsp;now &amp; later</p>')).toBe(
+      'Hello you\nBye now & later',
+    )
     expect(formatBody('a<br>b')).toBe('a\nb')
     expect(formatBody('plain text')).toBe('plain text')
   })
@@ -176,7 +178,8 @@ describe('payloadOf', () => {
 })
 
 describe('isNearEnd', () => {
-  const at = (offsetY: number) => isNearEnd({ offsetY, viewHeight: 600, contentHeight: 2000, threshold: 200 })
+  const at = (offsetY: number) =>
+    isNearEnd({ offsetY, viewHeight: 600, contentHeight: 2000, threshold: 200 })
   it('fires inside the threshold of the end, not before, and never on empty content', () => {
     expect(at(1100)).toBe(false)
     expect(at(1200)).toBe(true)
@@ -191,10 +194,16 @@ describe('a line that repeats the title', () => {
     expect(repeatsTitle(undefined, 'x')).toBe(false)
   })
   it('hides the body line and the subtitle when they say the title again', () => {
-    expect(activityRow(item({ body: 'Person at the door\nmore' }), 'person at the door').bodyLine).toBeUndefined()
-    expect(activityRow(item({ body: 'Seen at 06:41' }), 'Person at the door').bodyLine).toBe('Seen at 06:41')
+    expect(
+      activityRow(item({ body: 'Person at the door\nmore' }), 'person at the door').bodyLine,
+    ).toBeUndefined()
+    expect(activityRow(item({ body: 'Seen at 06:41' }), 'Person at the door').bodyLine).toBe(
+      'Seen at 06:41',
+    )
     const withLabel = item({
-      entry: entryOf({ subject: { label: 'Person at the door', className: 'person', zones: [], timestamp: 1 } }),
+      entry: entryOf({
+        subject: { label: 'Person at the door', className: 'person', zones: [], timestamp: 1 },
+      }),
     })
     expect(subtitleOf(withLabel, 'person at the door ')).toBeUndefined()
     expect(subtitleOf(withLabel, 'Visitor')).toBe('Person at the door')
@@ -203,30 +212,38 @@ describe('a line that repeats the title', () => {
 
 describe('the rule line above the title', () => {
   it('is dropped when the rule name is the title, kept when it says something else', () => {
-    expect(activityRow(item({ ruleName: 'Person at the door' }), ' person at the DOOR').ruleName).toBeUndefined()
-    expect(activityRow(item({ ruleName: 'Front door' }), 'Person at the door').ruleName).toBe('Front door')
+    expect(
+      activityRow(item({ ruleName: 'Person at the door' }), ' person at the DOOR').ruleName,
+    ).toBeUndefined()
+    expect(activityRow(item({ ruleName: 'Front door' }), 'Person at the door').ruleName).toBe(
+      'Front door',
+    )
   })
 })
 
 describe('the JSON export keeps no person', () => {
-  it('drops the sender and each recipient id of a bucket post, keeping their outcomes', () => {
+  it('drops the sender and each member id of a group post, keeping their outcomes', () => {
     const post = {
-      bucketId: 'b',
-      bucketName: 'Family',
+      groupId: 'g',
+      groupName: 'Family',
       priority: 1,
       senderUserId: 'u-sender',
-      mine: null,
-      recipients: [{ userId: 'u-1', status: 'sent' }, { userId: 'u-2', status: 'dead', reason: 'no token' }],
+      members: [
+        { targetId: 'u-1', status: 'sent' },
+        { targetId: 'u-2', status: 'dead', reason: 'no token' },
+      ],
     }
-    const json = entryExportJson(
-      item({ entry: entryOf({ bucketPost: post }) }),
-      { camera: 'c', target: undefined },
-    )
+    const json = entryExportJson(item({ entry: entryOf({ groupPost: post }) }), {
+      camera: 'c',
+      target: undefined,
+    })
     expect(json).not.toContain('u-sender')
     expect(json).not.toContain('u-1')
     expect(json).not.toContain('u-2')
     expect(JSON.parse(json)).toMatchObject({
-      entry: { bucketPost: { recipients: [{ status: 'sent' }, { status: 'dead', reason: 'no token' }] } },
+      entry: {
+        groupPost: { members: [{ status: 'sent' }, { status: 'dead', reason: 'no token' }] },
+      },
     })
   })
 })

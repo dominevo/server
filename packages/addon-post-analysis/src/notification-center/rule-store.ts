@@ -44,7 +44,6 @@ import type {
 } from '@dominevo/types'
 import {
   isRetiredClearKey,
-  legacyAudienceTargetId,
   NcRuleSchema,
   NcSystemEventDeliverySchema,
   normalizeNcMediaPolicy,
@@ -61,7 +60,6 @@ import {
   projectRawStoredRule,
   stripStoredKeys,
 } from './rule-retired-fields.js'
-import { migrateAudienceTargets } from './audience-migration.js'
 import { staleIdsDropped, storedTags } from './rule-tags.js'
 import { ncRecordKinds, type RuleBody } from './record-kinds.js'
 import { withCurrentCommandOutcomes } from './rule-command-outcomes.js'
@@ -475,45 +473,6 @@ export class NcRuleStore {
   }
 
   /**
-   * One-shot, idempotent: a rule that targets a system bucket row moves to the audience that row
-   * stood for (planning#1042). Persisted, so the editor and the stored row agree; a write that
-   * fails keeps the in-memory move (dispatch resolves either id) and is retried at the next boot.
-   */
-  async migrateAudienceTargets(): Promise<void> {
-    let migrated = 0
-    for (const rule of [...this.byId.values()]) {
-      const result = migrateAudienceTargets(rule)
-      if (result === null) continue
-      migrated += 1
-      const next = result.rule
-      this.logger.info(
-        `notification rule moved to audiences: ${result.moves.map(([from, to]) => `${from} -> ${to}`).join(', ')}${
-          result.narrowsSystemEvents ? ' (system events from this rule now reach admins only)' : ''
-        }`,
-        { meta: { ruleId: rule.id } },
-      )
-      if (result.overrideConflicts.length > 0) {
-        this.logger.warn('notification rule audience migration: target overrides collided', {
-          meta: { ruleId: rule.id, audiences: result.overrideConflicts },
-        })
-      }
-      try {
-        await this.write(next)
-      } catch (err) {
-        this.byId.set(rule.id, next)
-        this.logger.warn('notification rule audience migration could not be stored', {
-          meta: { ruleId: rule.id, error: String(err) },
-        })
-      }
-    }
-    if (migrated > 0) {
-      this.logger.info('notification rules moved from system buckets to audiences', {
-        meta: { rules: migrated },
-      })
-    }
-  }
-
-  /**
    * The name→id map, lower-cased, or EMPTY when there is none to be had.
    *
    * Empty is the safe answer and the only one: `migrateIdentityNames` resolves
@@ -753,12 +712,7 @@ export class NcRuleStore {
   isRuleTargetDisabled(ruleId: string, targetId: string): boolean {
     const rule = this.byId.get(ruleId)
     if (!rule) return false
-    // An outbox row queued on an old system id is judged by the audience that id became.
-    const audience = legacyAudienceTargetId(targetId)
-    return (
-      rule.disabledTargetIds.includes(targetId) ||
-      (audience !== null && rule.disabledTargetIds.includes(audience))
-    )
+    return rule.disabledTargetIds.includes(targetId)
   }
 
   /**

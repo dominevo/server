@@ -8,7 +8,7 @@
  *
  * The hub decides what the caller receives: a non-admin is served only their own rules, never a global row.
  */
-import { targetNameOf } from './nc-bucket-targets.js'
+import { targetNameOf } from './nc-model.js'
 import React, { useCallback, useMemo, useState } from 'react'
 import { StyleSheet, Switch, Text, View } from 'react-native'
 import {
@@ -77,14 +77,12 @@ type Editing = EditingRule | null
 
 export function RulesTab({
   notifiers,
-  bucketNames,
   cameras,
   isAdmin,
   initialEdit = null,
   initialHistory = null,
 }: {
   readonly notifiers: NcData<readonly NcTargetInstance[]>
-  readonly bucketNames: ReadonlyMap<string, string>
   readonly cameras: NcData<readonly NcCamera[]>
   readonly isAdmin: boolean
   /** The rule the app was opened at (launch parameters): its editor opens at once. */
@@ -98,9 +96,10 @@ export function RulesTab({
   const summary = useNcSummaryRules()
   const [editing, setEditing] = useState<Editing>(initialEdit)
   // A rule's delivery history (admin) takes the editor's place, the table staying mounted under it.
-  const [history, setHistory] = useState<{ readonly ruleId: string; readonly name?: string } | null>(
-    initialHistory === null || initialEdit !== null ? null : { ruleId: initialHistory },
-  )
+  const [history, setHistory] = useState<{
+    readonly ruleId: string
+    readonly name?: string
+  } | null>(initialHistory === null || initialEdit !== null ? null : { ruleId: initialHistory })
   const [picking, setPicking] = useState(false)
 
   const reloadEvents = events.reload
@@ -164,7 +163,6 @@ export function RulesTab({
           {...(history.name === undefined ? {} : { name: history.name })}
           cameras={cameras.data ?? []}
           notifiers={notifiers.data ?? []}
-          bucketNames={bucketNames}
           onClose={() => setHistory(null)}
         />
       )}
@@ -182,7 +180,6 @@ export function RulesTab({
             error={events.error}
             onRetry={reload}
             notifiers={notifiers.data ?? []}
-            bucketNames={bucketNames}
             cameras={cameras.data ?? []}
             isAdmin={isAdmin}
             onOpen={(row) => setEditing({ family: row.family, ruleId: row.ruleId })}
@@ -238,7 +235,6 @@ function RulesTable({
   error,
   onRetry,
   notifiers,
-  bucketNames,
   cameras,
   isAdmin,
   onOpen,
@@ -251,7 +247,6 @@ function RulesTable({
   readonly error: string | null
   readonly onRetry: () => void
   readonly notifiers: readonly NcTargetInstance[]
-  readonly bucketNames: ReadonlyMap<string, string>
   readonly cameras: readonly NcCamera[]
   readonly isAdmin: boolean
   readonly onOpen: (row: RuleRow) => void
@@ -336,7 +331,7 @@ function RulesTable({
       case RULE_FILTER_STATE:
         return t(value === RULE_STATE_ON ? 'app.rules.stateOn' : 'app.rules.stateOff')
       case RULE_FILTER_TARGET:
-        return targetNameOf(value, notifiers, bucketNames, t('app.rules.targetOther'))
+        return targetNameOf(value, notifiers, t('app.rules.targetOther'))
       case RULE_FILTER_SCOPE:
         return value.startsWith(RULE_SCOPE_CAMERA_PREFIX)
           ? (cameras.find((c) => String(c.id) === value.slice(RULE_SCOPE_CAMERA_PREFIX.length))
@@ -385,7 +380,9 @@ function RulesTable({
   }
   // save-discard: one-shot snooze action from the row menu, applied at once (planning#675)
   const toggleSnooze = (row: RuleRow, snoozed: boolean): void => {
-    const ids = snoozed ? activeRuleSnoozeIds(snoozes.data?.snoozes ?? [], row.ruleId, Date.now()) : []
+    const ids = snoozed
+      ? activeRuleSnoozeIds(snoozes.data?.snoozes ?? [], row.ruleId, Date.now())
+      : []
     const calls = snoozed
       ? ids.map((snoozeId) => callNcAction(client, 'nc.cancelSnooze', { snoozeId }, NcAnySchema))
       : [callNcAction(client, 'nc.createSnooze', ruleSnoozeInput(row.ruleId), NcAnySchema)]
@@ -414,7 +411,7 @@ function RulesTable({
       ? []
       : row.ownTargetIds.map((targetId) => {
           const optedOut = row.ownOptedOut.includes(targetId)
-          const target = targetNameOf(targetId, notifiers, bucketNames, t('app.rules.targetOther'))
+          const target = targetNameOf(targetId, notifiers, t('app.rules.targetOther'))
           return {
             id: `notify:${targetId}`,
             label: t(optedOut ? 'app.rules.notifyMeOn' : 'app.rules.notifyMeOff', { target }),
@@ -458,7 +455,12 @@ function RulesTable({
   }
 
   /** The "Last run" line of a rule: what a read that ANSWERED may claim, nothing for a viewer who is not asked. */
-  const lastRunBadgesOf = (ruleId: string): readonly { readonly label: string; readonly tone: 'success' | 'warning' | 'danger' | 'neutral' }[] => {
+  const lastRunBadgesOf = (
+    ruleId: string,
+  ): readonly {
+    readonly label: string
+    readonly tone: 'success' | 'warning' | 'danger' | 'neutral'
+  }[] => {
     const badge = lastRunBadge(ruleLastRunLine(lastRuns, ruleId), {
       label: t('v2.nc.rules.lastRun.label'),
       when: (at) => {

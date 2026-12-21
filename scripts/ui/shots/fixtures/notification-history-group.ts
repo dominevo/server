@@ -1,7 +1,7 @@
 /**
- * System → Notifications → History with bucket posts (planning#1042): two rule deliveries
- * beside two bucket posts (the built-in Alarm bucket at priority 5 and a user bucket at
- * priority 3). A bucket post has no camera (`deviceId` 0, `ruleId: 'bucket-post'`).
+ * System → Notifications → History with group posts (planning#1259): two rule deliveries
+ * beside two posts to notifier groups (priority 5 and 3). A group post has no camera
+ * (`deviceId` 0, `ruleId: 'group-post'`).
  */
 import { defineFixtures } from './_define'
 import base from './notification-rules'
@@ -9,21 +9,21 @@ import { NOW } from './_time'
 
 const MIN = 60_000
 
-function bucketRow(
+function groupRow(
   id: string,
-  bucketId: string,
-  bucketName: string,
+  groupId: string,
+  groupName: string,
   priority: number,
   title: string,
   body: string,
   ageMin: number,
 ) {
   return {
-    id: `bucket-post:${id}`,
-    ruleId: 'bucket-post',
-    ruleName: bucketName,
+    id: `group-post:${id}`,
+    ruleId: 'group-post',
+    ruleName: groupName,
     delivery: 'immediate',
-    targetId: `bucket:${bucketId}`,
+    targetId: groupId,
     deviceId: 0,
     recordKind: 'system-event',
     recordId: id,
@@ -34,15 +34,14 @@ function bucketRow(
     subject: { deviceId: 0, className: '', zones: [], timestamp: NOW - ageMin * MIN },
     title,
     body,
-    bucketPost: {
-      bucketId,
-      bucketName,
+    groupPost: {
+      groupId,
+      groupName,
       priority,
       senderUserId: 'alice',
-      mine: { status: 'sent' },
-      recipients: [
-        { userId: 'alice', status: 'sent' },
-        { userId: 'bob', status: 'sent' },
+      members: [
+        { targetId: 'phone-alice', status: 'sent' },
+        { targetId: 'phone-bob', status: 'sent' },
       ],
     },
   }
@@ -67,15 +66,15 @@ function ruleRow(id: string, deviceId: number, className: string, ageMin: number
 }
 
 export default defineFixtures({
-  area: 'notification-history-bucket',
-  description: 'Delivery history: rule deliveries mixed with an Alarm and a user bucket post',
+  area: 'notification-history-group',
+  description: 'Delivery history: rule deliveries mixed with two posts to notifier groups',
   handlers: {
     ...base.handlers,
     'notificationRules.getHistory': {
       entries: [
-        bucketRow('p1', 'alarm', 'Alarm', 5, 'Smoke detected', 'Kitchen smoke sensor triggered', 4),
+        groupRow('p1', 'grp-alarm', 'Alarm', 5, 'Smoke detected', 'Kitchen smoke sensor triggered', 4),
         ruleRow('trk-1', 101, 'person', 12),
-        bucketRow('p2', 'family', 'Family', 3, 'Dinner', 'Ready at eight, come down', 35),
+        groupRow('p2', 'grp-family', 'Family', 3, 'Dinner', 'Ready at eight, come down', 35),
         ruleRow('trk-2', 101, 'car', 58),
       ],
     },

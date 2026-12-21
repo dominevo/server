@@ -9,7 +9,7 @@
  * opens its detail (the text sent, the rule, the device, the failure). `nc.listHistory` serves only rows
  * addressed to a notifier the caller owns; nothing here filters for ownership, the hub does.
  */
-import { targetNameOf } from './nc-bucket-targets.js'
+import { targetNameOf } from './nc-model.js'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import {
@@ -65,12 +65,10 @@ const NO_INPUT = {}
 
 export function HistoryTab({
   notifiers,
-  bucketNames,
   cameras,
   isAdmin,
 }: {
   readonly notifiers: NcData<readonly NcTargetInstance[]>
-  readonly bucketNames: ReadonlyMap<string, string>
   readonly cameras: NcData<readonly NcCamera[]>
   /** A confirmed administrator also gets the Mine / Everyone scope. */
   readonly isAdmin: boolean
@@ -182,7 +180,7 @@ export function HistoryTab({
   )
 
   const targetName = (id: string): string =>
-    targetNameOf(id, notifiers.data ?? [], bucketNames, t('app.history.removedDevice'))
+    targetNameOf(id, notifiers.data ?? [], t('app.history.removedDevice'))
   const cameraName = (id: number): string =>
     cameras.data?.find((c) => c.id === id)?.name ?? String(id)
   const optionLabel = (filterId: string, value: string): string | undefined => {
@@ -274,13 +272,13 @@ export function HistoryTab({
           )}
           <DetailRow label={t('app.history.col.rule')} value={opened.ruleName} />
           <DetailRow label={t('app.history.detail.device')} value={targetName(opened.targetId)} />
-          {opened.bucketName === undefined ? (
+          {opened.groupName === undefined ? (
             <DetailRow
               label={t('app.history.filterBy.camera')}
               value={cameraName(opened.deviceId)}
             />
           ) : (
-            <DetailRow label={t('app.history.detail.bucket')} value={opened.bucketName} />
+            <DetailRow label={t('app.history.detail.group')} value={opened.groupName} />
           )}
           <DetailRow
             label={t('app.history.filterBy.kind')}
@@ -316,8 +314,15 @@ function HistoryListRow({
   const client = useCapClient()
   const hubUrl = useHubUrl()
   const authHeaders = useAuthHeaders()
-  const artifact = useNcRead(row.artifactId === undefined ? null : `artifact:${row.artifactId}`, () =>
-    callNcAction(client, 'nc.getArtifact', { artifactId: row.artifactId }, NcGetArtifactAnswerSchema),
+  const artifact = useNcRead(
+    row.artifactId === undefined ? null : `artifact:${row.artifactId}`,
+    () =>
+      callNcAction(
+        client,
+        'nc.getArtifact',
+        { artifactId: row.artifactId },
+        NcGetArtifactAnswerSchema,
+      ),
   )
   const path = artifactThumbPath(artifact.data?.artifact ?? null)
   const uri = path === null ? undefined : hubUrl(path)

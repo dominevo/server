@@ -823,10 +823,6 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.systemKinds.stream-offline': 'Stream offline',
   'v2.nc.rules.editor.systemKinds.stream-online': 'Stream online',
   'v2.nc.rules.editor.systemKinds.wrapper-update-available': 'Container image update available',
-  'v2.nc.rules.editor.bucketsUnavailable':
-    "Notification buckets couldn't be loaded, so they are not listed. Rules that use one can't be saved right now.",
-  'v2.nc.rules.editor.recipients': 'Recipients',
-  'v2.nc.rules.editor.myDevices': 'My devices',
   'v2.nc.rules.editor.targetsLabel': 'Deliver to',
   'v2.nc.rules.editor.targetsUnavailable':
     "Couldn't load your targets. Go back and open this again.",

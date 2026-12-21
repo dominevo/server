@@ -216,7 +216,6 @@ const ROUTERS_BY_GROUP: Readonly<Record<MappedGroupId, readonly string[]>> = {
     'jobs',
     'jobSource',
     'liveViewLink',
-    'notificationBuckets',
     'notificationGroups',
     'notificationOutput',
     'notificationOwnHistory',

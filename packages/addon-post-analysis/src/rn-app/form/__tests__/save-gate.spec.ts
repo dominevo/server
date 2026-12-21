@@ -32,20 +32,3 @@ describe('targetsReadState', () => {
     expect(targetsReadState({ data: undefined, isError: false })).toBe('pending')
   })
 })
-
-describe('a partial list (buckets failed) blocks only a selection that holds a bucket', () => {
-  const partial = { data: [], isError: false, bucketsFailed: true }
-  it('own notifiers only: saves normally', () => {
-    expect(targetsReadState(partial, ['n1'])).toBe('answered')
-    expect(targetsReadState(partial)).toBe('answered')
-  })
-  it('a stored bucket target: blocked, so a save never drops it', () => {
-    expect(targetsReadState(partial, ['n1', 'dominevo-bucket-b1'])).toBe('failed')
-  })
-  it('a full list never blocks, and pending stays pending', () => {
-    expect(targetsReadState({ data: [], isError: false }, ['dominevo-bucket-b1'])).toBe('answered')
-    expect(targetsReadState({ data: undefined, isError: false, bucketsFailed: true }, [])).toBe(
-      'pending',
-    )
-  })
-})

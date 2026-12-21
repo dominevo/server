@@ -86,11 +86,7 @@ import {
   servedTemplateVars,
 } from '@dominevo/types'
 import { HISTORY_QUERY_MAX_COMBINATIONS } from './outbox.js'
-import {
-  withBucketPosts,
-  type BucketPostReader,
-  type GroupPostReader,
-} from './bucket-post-history.js'
+import { withGroupPosts, type GroupPostReader } from './group-post-history.js'
 import type { OwnHistoryPage, OwnHistoryQuery } from './own-history.js'
 import { isDeepStrictEqual } from 'node:util'
 import { z } from 'zod'
@@ -1037,17 +1033,9 @@ export interface NcActionDeps {
   /** The `targetId`s the given user owns (from the notifiers target catalog). */
   readonly listCallerTargetIds: (userId: string) => Promise<readonly string[]>
   /**
-   * The shared targets (notification buckets) the user may address a rule to without owning them
-   * (`notification-buckets.usableBy`). Only the save-time ownership check reads it: history stays
-   * narrowed to targets the user OWNS. Absent = a person may address only their own targets.
+   * The external posts to notifier groups, merged into the History for a reader who asked for every
+   * user's. Absent or failing: the History is served without them, and says so in the log.
    */
-  readonly listCallerUsableTargetIds?: (userId: string) => Promise<readonly string[]>
-  /**
-   * The external bucket posts the person may read (`notificationBuckets.history`), merged into the
-   * delivery History. Absent or failing: the History is served without them, and says so in the log.
-   */
-  readonly listBucketPosts?: BucketPostReader
-  /** The external posts to notifier groups, merged into the History for a reader who asked for every user's. */
   readonly listGroupPosts?: GroupPostReader
   /** The delivery history narrowed to `ownTargetIds` (`NotificationCenter.listOwnHistory`); absent = nothing is served (fail-closed). */
   readonly listOwnHistory?: (
@@ -1647,9 +1635,6 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
   ): Promise<void> => {
     if (caller.isAdmin) return
     const owned = new Set(await deps.listCallerTargetIds(caller.userId))
-    if (targetIds.some((id) => !owned.has(id)) && deps.listCallerUsableTargetIds !== undefined) {
-      for (const id of await deps.listCallerUsableTargetIds(caller.userId)) owned.add(id)
-    }
     for (const id of targetIds) {
       if (!owned.has(id)) throw new Error(`forbidden: target not owned: ${id}`)
     }
@@ -1694,8 +1679,8 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
           },
         )
       }
-      const merged = await withBucketPosts(
-        deps.listBucketPosts,
+      const merged = await withGroupPosts(
+        deps.listGroupPosts,
         deps.logger,
         { userId: c.userId, all: input.allUsers === true },
         page,
@@ -1711,7 +1696,6 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
           limit: input.limit,
         },
         'nc.listHistory',
-        deps.listGroupPosts,
       )
       return {
         entries: [...merged.entries],

@@ -359,8 +359,8 @@
       "silenceValue": "Silence {{key}} = {{value}} for 24 h",
       "silenced": "Silenced for 24 hours. End it from Silenced right now.",
       "silenceFailed": "The snooze could not be opened.",
-      "bucket": "Bucket",
-      "priority": "Priority"
+      "priority": "Priority",
+      "group": "Group"
     },
     "notificationProducerRules": {
       "couldNotDeleteTheRule": "Could not delete the rule",
@@ -937,7 +937,7 @@
         "unknownTarget": "The notifier no longer exists",
         "targetDisabled": "The notifier is disabled",
         "escalationNotNeeded": "Not needed: the member it backs up received it",
-        "recipientMuted": "The person muted this bucket"
+        "recipientMuted": "The person muted this group"
       },
       "memberPending": "Still delivering: the outcome is not known yet",
       "attachmentsRelativeHint": "A path starting with / is resolved against the hub's Public endpoint. Use a full URL if the receiving end cannot reach it."

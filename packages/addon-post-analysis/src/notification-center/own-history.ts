@@ -1,5 +1,5 @@
 /**
- * own-history — the delivery history a SIGNED-IN PERSON may read: only rows that reach them (a target they own, plus what `rowReaches` adds).
+ * own-history — the delivery history a SIGNED-IN PERSON may read: only rows that reach them (the targets they own).
  *
  * The outbox has no per-target index, so the page is built by scanning the newest rows in bounded batches
  * and keeping the ones whose `targetId` is in the caller's own set. Fail-closed on ownership: an empty
@@ -37,12 +37,6 @@ export interface OwnHistoryQuery {
    * it (`nc.listHistory` refuses it from anyone else); a `targetIds` filter still narrows.
    */
   readonly allTargets?: boolean
-  /**
-   * A row addressed to a target outside the own set that still reaches the caller (an audience
-   * delivery: who it means depends on the row, not on its target). Only ever ADDS a row the caller
-   * may read; a `targetIds` filter still narrows.
-   */
-  readonly rowReaches?: (row: NcHistoryEntry) => Promise<boolean>
   readonly limit: number
 }
 
@@ -120,7 +114,7 @@ export async function listOwnHistory(
   query: OwnHistoryQuery,
 ): Promise<OwnHistoryPage> {
   const own = new Set(query.allTargets === true ? [] : await deps.ownTargetIds())
-  if (query.allTargets !== true && own.size === 0 && query.rowReaches === undefined) {
+  if (query.allTargets !== true && own.size === 0) {
     return { entries: [], truncated: false }
   }
   const out: NcHistoryEntry[] = []
@@ -153,11 +147,7 @@ export async function listOwnHistory(
       if (query.kinds !== undefined && !query.kinds.includes(row.recordKind)) continue
       if (query.targetIds !== undefined && !query.targetIds.includes(row.targetId)) continue
       if (out.length >= query.limit) continue
-      const reaches =
-        query.allTargets === true ||
-        own.has(row.targetId) ||
-        (query.rowReaches !== undefined && (await query.rowReaches(row)))
-      if (reaches) out.push(row)
+      if (query.allTargets === true || own.has(row.targetId)) out.push(row)
     }
     if (!full || edge === undefined) {
       exhausted = true

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The delivery History names an external group post by its group, and the notification bucket entries leave the API method list
+
 ## [0.1.156] - 2026-12-21
 
 ### Changed

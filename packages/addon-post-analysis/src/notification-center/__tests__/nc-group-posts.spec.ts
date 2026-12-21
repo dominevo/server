@@ -2,7 +2,7 @@
  * `nc.listHistory` joins external group posts only for an administrator who asked for every user's
  * rows (`allUsers`): groups are administrator-owned.
  *
- * Disarm: drop `who.all` from the `readGroups` guard in `withBucketPosts` -> the "own history" case
+ * Disarm: drop `who.all` from the `readGroups` guard in `withGroupPosts` -> the "own history" case
  * fails (the reader is called and the row shows).
  */
 import type { GroupPost } from '@dominevo/types'
