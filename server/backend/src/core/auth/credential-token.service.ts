@@ -101,6 +101,19 @@ function toRecord(id: string, body: CredentialTokenBody): CredentialTokenRecord 
   }
 }
 
+/** A raw body with a `share-view` scope of the retired `controls-view` kind. */
+function holdsControlsViewScope(body: unknown): boolean {
+  if (typeof body !== 'object' || body === null) return false
+  const scopes: unknown = Reflect.get(body, 'scopes')
+  if (!Array.isArray(scopes)) return false
+  return scopes.some((scope: unknown) => {
+    if (typeof scope !== 'object' || scope === null) return false
+    if (Reflect.get(scope, 'type') !== 'share-view') return false
+    const grant: unknown = Reflect.get(scope, 'grant')
+    return typeof grant === 'object' && grant !== null && Reflect.get(grant, 'kind') === 'controls-view'
+  })
+}
+
 export class CredentialTokenService implements VerifierTokenRows {
   private resolveKind: () => RecordKindHandle<CredentialTokenBody> | null = () => null
 
@@ -357,13 +370,13 @@ export class CredentialTokenService implements VerifierTokenRows {
   }
 
   /**
-   * Delete every row whose body no longer parses against the kind's schema (a scope or share
-   * kind the code retired, e.g. the `controls-view` grants of the removed controls exchange).
-   * The records engine hands rows back unvalidated, so such a row would otherwise reach
-   * `auth.listTokens`' output schema and break the whole listing. No back-compat: the row
-   * grants nothing now, so it goes at boot; each deletion is logged with its id.
+   * Delete the rows of the retired controls exchange: those holding a `share-view` scope whose
+   * grant kind is `controls-view`, found by a narrow structural check on the raw body. The
+   * records engine reads unvalidated, so such a row would reach `auth.listTokens`' output schema
+   * and break the listing; it grants nothing now. Any OTHER row that fails the schema is left in
+   * place and logged with its id: a schema regression must never log out every phone.
    */
-  async retireUnreadable(): Promise<number> {
+  async retireControlsViewRows(): Promise<number> {
     const kind = this.resolveKind()
     if (kind === null) return 0
     let retired = 0
@@ -371,13 +384,20 @@ export class CredentialTokenService implements VerifierTokenRows {
     for (let page = 0; page < MAX_PAGES; page += 1) {
       const answer = await kind.query({ limit: PAGE, ...(cursor === undefined ? {} : { cursor }) })
       for (const row of answer.records) {
+        if (holdsControlsViewScope(row.data)) {
+          await kind.delete(row.id)
+          retired += 1
+          this.logger?.warn(`Retired token row ${row.id}: it holds the removed controls-view grant`, {
+            meta: { tokenId: row.id },
+          })
+          continue
+        }
         const parsed = CredentialTokenBodySchema.safeParse(row.data)
-        if (parsed.success) continue
-        await kind.delete(row.id)
-        retired += 1
-        this.logger?.warn(`Retired token row ${row.id}: it no longer matches its schema`, {
-          meta: { tokenId: row.id, issue: parsed.error.issues[0]?.message ?? 'invalid' },
-        })
+        if (!parsed.success) {
+          this.logger?.warn(`Token row ${row.id} does not match its schema; left in place`, {
+            meta: { tokenId: row.id, issue: parsed.error.issues[0]?.message ?? 'invalid' },
+          })
+        }
       }
       if (answer.nextCursor === null) return retired
       cursor = answer.nextCursor

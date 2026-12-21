@@ -6,8 +6,8 @@
  * (`TokenSummarySchema`) is what would throw on it. The hub retires such rows at
  * boot (no back-compat): the row is deleted and nothing reads it.
  *
- * Disarm: make `retireUnreadable` return 0 without deleting → the retire and
- * the listing/lookup rows below fail.
+ * Disarm: make `retireControlsViewRows` return 0 without deleting → the retire rows fail;
+ * delete every row failing the schema instead → the survival row fails.
  */
 import { makeInMemoryRecords, type IScopedLogger } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
@@ -64,7 +64,15 @@ async function setupWithLegacyRow() {
       scopes: [{ type: 'share-view', grant: { kind: 'controls-view', deviceIds: [7] } }],
     },
   })
-  return { tokens, good, legacy, warnings }
+  /** A row that fails the schema for a reason unrelated to the retired kind. */
+  const mintBroken = async () => {
+    const minted = await mint('broken')
+    const stored = await kind.get(minted.id)
+    if (stored === null) throw new Error('minted row missing')
+    world.seed('credential-tokens', { id: minted.id, data: { ...stored.data, label: 42 } })
+    return minted.id
+  }
+  return { tokens, good, legacy, warnings, mintBroken }
 }
 
 describe('a legacy controls-view token row', () => {
@@ -77,7 +85,7 @@ describe('a legacy controls-view token row', () => {
 
   it('boot retirement deletes it: listing parses, the old token is refused, the good one lives', async () => {
     const h = await setupWithLegacyRow()
-    expect(await h.tokens.retireUnreadable()).toBe(1)
+    expect(await h.tokens.retireControlsViewRows()).toBe(1)
     const listed = await h.tokens.list()
     expect(listed.map((t) => t.id)).toEqual([h.good.id])
     expect(listed.every((t) => TokenSummarySchema.safeParse(t).success)).toBe(true)
@@ -85,9 +93,17 @@ describe('a legacy controls-view token row', () => {
     expect(await h.tokens.lookupLive(h.good.jti)).not.toBeNull()
   })
 
+  it('a row invalid for another reason survives the boot pass, logged with its id', async () => {
+    const h = await setupWithLegacyRow()
+    const broken = await h.mintBroken()
+    expect(await h.tokens.retireControlsViewRows()).toBe(1)
+    expect((await h.tokens.list()).map((t) => t.id)).toContain(broken)
+    expect(h.warnings.some((w) => w.includes(broken) && w.includes('left in place'))).toBe(true)
+  })
+
   it('retirement logs the id it removed', async () => {
     const h = await setupWithLegacyRow()
-    await h.tokens.retireUnreadable()
+    await h.tokens.retireControlsViewRows()
     expect(h.warnings).toHaveLength(1)
     expect(h.warnings[0]).toContain(h.legacy.id)
   })

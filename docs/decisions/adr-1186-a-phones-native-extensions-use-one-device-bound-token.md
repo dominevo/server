@@ -98,8 +98,9 @@ an admin password reset does not yet end the device token.
   sample per device, so a token holder would move every viewer's ladder of that camera.
 - **Legacy rows.** Credential-token rows minted by the old controls exchange carry a retired
   `controls-view` grant. The records engine reads unvalidated, so they would break
-  `auth.listTokens`; the hub deletes every row that fails its schema at boot
-  (`retireUnreadable`, logged with the row id). No back-compat.
+  `auth.listTokens`; the hub deletes only those rows at boot (`retireControlsViewRows`, a
+  structural check on the raw scopes, logged with the row id). Any other row that fails its schema
+  is left in place and logged, so a schema regression never logs out a phone. No back-compat.
 
 The notification extension's image fetch (`media/<deliveryId>/still`, one path-safe segment per id) is the first consumer of the extension scope in a payload: see `docs/architecture/notifications.md`, "The image of an app push" (planning#1401).
 

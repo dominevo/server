@@ -2018,7 +2018,7 @@ export class AddonRegistryService {
       credentialTokens.bindKind(() => tokenKind)
       // Rows a retired scope or share kind left unreadable go first (they would break
       // `auth.listTokens`), then dead rows below.
-      void credentialTokens.retireUnreadable().catch((error: unknown) => {
+      void credentialTokens.retireControlsViewRows().catch((error: unknown) => {
         this.logger.warn('Token row retirement failed', {
           meta: { error: error instanceof Error ? error.message : String(error) },
         })
