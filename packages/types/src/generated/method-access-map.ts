@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1894 method paths across 257 capabilities.
+ * Coverage: 1895 method paths across 257 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -201,6 +201,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'calendarSource.updateEvent': { capName: "calendar-source", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'calendarsRead.listCalendars': { capName: "calendars-read", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "calendars.view" } as const,
   'calendarsRead.listEvents': { capName: "calendars-read", capScope: "system", addonId: null, access: "view", role: "feature", featureId: "calendars.view" } as const,
+  'cameraControls.hasLinked': { capName: "camera-controls", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'cameraControls.list': { capName: "camera-controls", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'cameraControls.listFor': { capName: "camera-controls", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'cameraControls.run': { capName: "camera-controls", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,

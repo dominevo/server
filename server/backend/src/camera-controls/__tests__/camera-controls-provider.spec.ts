@@ -26,6 +26,8 @@ import {
 } from '../linked-set.js'
 
 const CAMERA = 10
+/** A device that exists and links nothing. */
+const BARE = 77
 const OTHER_CAMERA = 11
 const LOCK = 30
 const SWITCH = 31
@@ -114,6 +116,8 @@ function world(
   // Feature TAGS, as production's `getDevice` answers them: never cap names.
   const tags: string[] = ['lock-open', 'timed-run', 'network-link']
   const infos: Record<number, ShownDeviceInfo> = {
+    [CAMERA]: { features: [], disabled: false, type: 'camera' },
+    [BARE]: { features: [], disabled: false, type: 'sensor' },
     [LOCK]: { features: tags, disabled: false, type: 'lock' },
     [SWITCH]: { features: tags, disabled: false, type: 'switch' },
     [HIDDEN]: { features: tags, disabled: false, type: 'switch', display: { hidden: true } },
@@ -149,6 +153,7 @@ function world(
   const deviceManager: DeviceManagerPort = {
     getLinkedDevices: async ({ deviceId }) => {
       if (opts.devicesThrow === true) throw new Error('device-manager down')
+      if (deviceId === BARE) return { devices: [] }
       return {
         devices:
           deviceId === CAMERA
@@ -437,6 +442,27 @@ describe('camera-controls listFor (planning#1438)', () => {
     const w = world({ devicesThrow: true })
     await expect(w.provider.listFor({ deviceId: CAMERA, userId: CALLER.userId })).rejects.toThrow()
     expect(w.logs.at(-1)?.tags).toEqual({ deviceId: CAMERA })
+
+describe('camera-controls hasLinked (planning#1442)', () => {
+  it('is true for a camera the list would offer something for, false for one it would not', async () => {
+    const { provider } = world()
+    expect(await provider.hasLinked({ deviceId: CAMERA })).toEqual({ linked: true })
+    const listed = await provider.list({ deviceId: CAMERA, caller: CALLER })
+    expect(listed.entries.length).toBeGreaterThan(0)
+    expect(await provider.hasLinked({ deviceId: BARE })).toEqual({ linked: false })
+    const none = await provider.list({ deviceId: BARE, caller: CALLER })
+    expect(none.entries).toEqual([])
+  })
+
+  it('device 0 and a device that does not exist link nothing', async () => {
+    const { provider } = world()
+    expect(await provider.hasLinked({ deviceId: 0 })).toEqual({ linked: false })
+    expect(await provider.hasLinked({ deviceId: 999 })).toEqual({ linked: false })
+  })
+
+  it('a failed source read throws; it is not "no controls"', async () => {
+    const { provider } = world({ linksThrow: true })
+    await expect(provider.hasLinked({ deviceId: CAMERA })).rejects.toThrow()
   })
 })
 

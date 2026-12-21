@@ -119,8 +119,9 @@ function exchangeHandler(mode: 'live' | 'controls', deps: NcExchangeDeps): DataP
       const found = deps.index.lookup(ref, caller.userId)
       if (!found.ok) return refuse(404, found.reason, found.cameraDeviceId)
       const cameraId = found.record.cameraDeviceId
-      // A delivery with no camera has no live view and no controls to open.
-      if (cameraId === undefined) return refuse(404, 'unknown')
+      // A delivery with no camera (a record that names none, or the device id 0 of a system event)
+      // has no live view and no controls to open: unknown, never "device 0".
+      if (cameraId === undefined || cameraId <= 0) return refuse(404, 'unknown')
       const tags = { deviceId: cameraId }
       const deliveryId = found.record.deliveryId
       // A failed read is unknown, never "gone" (D315): the phone may retry.

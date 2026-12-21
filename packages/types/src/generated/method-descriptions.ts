@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1878 of 1894 methods.
+ * Coverage: 1879 of 1895 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -183,6 +183,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "calendarSource.updateEvent": "Replace the fields of one event. unsupported where the source has no such operation.",
   "calendarsRead.listCalendars": "Every calendar on the hub.",
   "calendarsRead.listEvents": "The events of the chosen calendars (all when calendarIds is absent) in a window of at most 62 days. A wider, reversed, negative or non-finite window is refused: an RPC caller sees an error whose message starts with calendar-range-too-large: .",
+  "cameraControls.hasLinked": "Whether the camera has any linked action or linked device for list to offer, before who may see it: what decides if a notification carries a controls reference at all. Read from the same linked set as list, so the two never disagree; a device that does not exist or links nothing answers false.",
   "cameraControls.list": "The camera's linked actions and linked devices, each device with one quick control and its state.",
   "cameraControls.listFor": "The same list for a named RECIPIENT, plus its state-free version. Hub-internal: the notification centre asks it for the user a push is addressed to (the version the push carries) and for the phone's controls/<dlv> exchange. Admin-only: the caller names the subject, so only an in-hub addon may.",
   "cameraControls.run": "Run one linked action or one linked device's control, as the caller. Refusals are typed.",

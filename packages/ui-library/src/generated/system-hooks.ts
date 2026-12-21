@@ -506,6 +506,9 @@ export const useCameraControlsList: typeof trpc.cameraControls.list.useQuery = /
 /** Generated alias around `trpc.cameraControls.listFor.useQuery`. */
 export const useCameraControlsListFor: typeof trpc.cameraControls.listFor.useQuery = /*#__PURE__*/ alias(() => trpc.cameraControls.listFor.useQuery)
 
+/** Generated alias around `trpc.cameraControls.hasLinked.useQuery`. */
+export const useCameraControlsHasLinked: typeof trpc.cameraControls.hasLinked.useQuery = /*#__PURE__*/ alias(() => trpc.cameraControls.hasLinked.useQuery)
+
 /** Generated alias around `trpc.cameraControls.run.useMutation`. */
 export const useCameraControlsRun: typeof trpc.cameraControls.run.useMutation = /*#__PURE__*/ alias(() => trpc.cameraControls.run.useMutation)
 

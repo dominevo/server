@@ -148,6 +148,12 @@ export const CameraControlsListForResultSchema = z.discriminatedUnion('status', 
 ])
 export type CameraControlsListForResult = z.infer<typeof CameraControlsListForResultSchema>
 
+export const CameraControlsHasLinkedResultSchema = z.object({
+  /** At least one linked action or linked device the list would offer, whoever asks. */
+  linked: z.boolean(),
+})
+export type CameraControlsHasLinkedResult = z.infer<typeof CameraControlsHasLinkedResultSchema>
+
 export const CameraControlsRunResultSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('ok') }),
   z.object({
@@ -190,6 +196,17 @@ export const cameraControlsCapability = {
       z.object({ deviceId: CameraIdSchema, userId: z.string().min(1) }),
       CameraControlsListForResultSchema,
       { role: 'baseline', auth: 'admin', kind: 'query' },
+    ),
+    /**
+     * Whether the camera has any linked action or linked device for `list` to offer, before who
+     * may see it: what decides if a notification carries a controls reference at all. Read from
+     * the same linked set as `list`, so the two never disagree; a device that does not exist or
+     * links nothing answers `false`.
+     */
+    hasLinked: method(
+      z.object({ deviceId: CameraIdSchema }),
+      CameraControlsHasLinkedResultSchema,
+      { role: 'baseline', auth: 'protected', kind: 'query' },
     ),
     /** Run one linked action or one linked device's control, as the caller. Refusals are typed. */
     run: method(

@@ -156,6 +156,31 @@ describe('controls exchange', () => {
     })
   })
 
+  it('a delivery registered on device 0 is unknown, never device 0 (planning#1442)', async () => {
+    const w = setup()
+    const index = new NcDeliveryIndex(() => clock.now)
+    const ref = index.register({ deliveryId: 'd0', ownerUserId: 'ann', cameraDeviceId: 0, media: [] })
+    const log = logger()
+    const ports: NcLiveExchangePorts = {
+      camera: async () => 'ok',
+      publicBase: async () => 'https://hub.example.com',
+      mint: async (input) => {
+        w.minted.push(input)
+        return { status: 'ok', shareToken: 'tok', expiresAt: clock.now + 600_000, talk: false }
+      },
+    }
+    for (const handler of [
+      createControlsExchangeHandler({ index, ports, logger: log }),
+      createLiveExchangeHandler({ index, ports, logger: log }),
+    ]) {
+      expect(await call(handler, `/${ref}`, 'ann')).toEqual({
+        status: 404,
+        body: { reason: 'unknown' },
+      })
+    }
+    expect(w.minted).toEqual([])
+  })
+
   it('refuses past the delivery index lifetime (24 h)', async () => {
     const w = setup()
     clock.now = T0 + DELIVERY_INDEX_TTL_MS + 1

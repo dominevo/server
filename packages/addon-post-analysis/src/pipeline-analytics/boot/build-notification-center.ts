@@ -750,6 +750,10 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
           })
           return listed.status === 'ok' ? listed.version : null
         },
+        // The linked set the controls list reads: a notification carries the reference only
+        // when it has something to open (planning#1442).
+        hasLinkedControls: async (deviceId) =>
+          (await api.cameraControls.hasLinked.query({ deviceId })).linked,
         // The public endpoint: the SAME resolver the artifact and action
         // planes use — one ladder, or the planes mint links on different
         // hosts for the same notification. A system event's admin tap uses it.

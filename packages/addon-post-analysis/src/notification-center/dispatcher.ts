@@ -729,6 +729,12 @@ export interface NcDispatcherDeps {
    * suffix (the reference is still good; the phone just has nothing to compare), and is logged.
    */
   readonly controlsVersion?: (cameraDeviceId: number, ownerUserId: string) => Promise<string | null>
+  /**
+   * Whether the device has at least one linked control (`camera-controls.hasLinked`, the linked set
+   * the controls list reads). A notification carries a controls reference only when this says yes;
+   * a read that throws is unknown and the reference still rides (D49). Absent: no check is made.
+   */
+  readonly hasLinkedControls?: (deviceId: number) => Promise<boolean>
   /** `notification-output.send`, routed by `addonId`. */
   readonly send: (
     input: NcSendInput,
@@ -2317,6 +2323,14 @@ export class NcDispatcher {
     if (entry.payload.mediaDevices === false) return []
     if (target.controlsGrant !== true) return []
     const tags = { deviceId: entry.deviceId }
+    // A system event names no device (id 0): there is no linked set to open.
+    if (!(entry.deviceId > 0)) {
+      this.deps.logger.debug('notification goes without its controls reference', {
+        tags,
+        meta: { ruleId: entry.ruleId, targetId: target.id, reason: 'no-device' },
+      })
+      return []
+    }
     if (target.ownerUserId === undefined) {
       this.deps.logger.info('notification goes without its controls reference', {
         tags,
@@ -2331,6 +2345,25 @@ export class NcDispatcher {
         meta: { ruleId: entry.ruleId, targetId: target.id, reason: 'no-delivery-index' },
       })
       return []
+    }
+    const hasLinked = this.deps.hasLinkedControls
+    if (hasLinked !== undefined) {
+      let linked = true
+      try {
+        linked = await hasLinked(entry.deviceId)
+      } catch (err) {
+        this.deps.logger.debug('controls presence unreadable — the reference rides', {
+          tags,
+          meta: { ruleId: entry.ruleId, targetId: target.id, error: String(err) },
+        })
+      }
+      if (!linked) {
+        this.deps.logger.debug('notification goes without its controls reference', {
+          tags,
+          meta: { ruleId: entry.ruleId, targetId: target.id, reason: 'no-linked-controls' },
+        })
+        return []
+      }
     }
     const ref = index.register({
       deliveryId: entry.id,

@@ -34,6 +34,7 @@ import {
   type CameraControlsListResult,
   type CameraControlsRunResult,
   type CapCaller,
+  type CameraControlsHasLinkedResult,
   type ICameraControlsProvider,
 } from '@dominevo/types'
 import {
@@ -51,6 +52,7 @@ import {
   isGuarded,
   isShownInNotification,
   quickControlOf,
+  quickFamilyOf,
   runnableControl,
   viewPathOf,
 } from './quick-control.js'
@@ -333,6 +335,38 @@ export function createCameraControlsProvider(deps: LinkedSetDeps): ICameraContro
     return { status: 'ok' }
   }
 
+  /** A linked device the list would give an entry to: it has a quick control family. */
+  const offersControl = (device: ShownDevice): boolean =>
+    QUICK_CONTROL_CAPS.some((cap) => device.caps.includes(cap)) &&
+    quickFamilyOf(device.caps) !== null
+
+  /**
+   * Whether `list` would have anything to offer, whoever the caller is: the same linked actions
+   * (minus the hidden ones) and the same shown linked devices, without the per-person view gate
+   * and without the state reads. A device that does not exist links nothing.
+   */
+  const hasLinked = async (input: { deviceId: number }): Promise<CameraControlsHasLinkedResult> => {
+    const cameraId = input.deviceId
+    if (cameraId <= 0) return { linked: false }
+    try {
+      if ((await deviceManager().getDevice({ deviceId: cameraId })) === null) {
+        return { linked: false }
+      }
+      const hidden = await hiddenActionIds(cameraId, false)
+      const actionsLinked = (await actions().listForCamera({ deviceId: cameraId })).some(
+        (action) => !hidden.has(action.id),
+      )
+      if (actionsLinked) return { linked: true }
+      const { shown } = await shownDevices(cameraId, false)
+      return { linked: shown.some(offersControl) }
+    } catch (err) {
+      log('warn', cameraId, 'camera controls presence check failed — a source could not be read', {
+        error: errorText(err),
+      })
+      throw new Error(LIST_UNAVAILABLE)
+    }
+  }
+
   return {
     list,
     listFor: async (input) => {
@@ -353,6 +387,7 @@ export function createCameraControlsProvider(deps: LinkedSetDeps): ICameraContro
       })
       return { status: 'ok', entries, version: controlsVersionOf(input.deviceId, entries) }
     },
+    hasLinked,
     run: async (input) =>
       input.target.kind === 'action'
         ? runAction(input.deviceId, input.target.actionId, input.caller)

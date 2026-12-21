@@ -56,15 +56,21 @@ const app: NcTargetRef = {
   controlsGrant: true,
 }
 
-type ControlsVersionPort = NonNullable<
-  ConstructorParameters<typeof NcDispatcher>[0]['controlsVersion']
->
+type DeliverPorts = {
+  readonly controlsVersion?: NonNullable<
+    ConstructorParameters<typeof NcDispatcher>[0]['controlsVersion']
+  >
+  readonly hasLinkedControls?: NonNullable<
+    ConstructorParameters<typeof NcDispatcher>[0]['hasLinkedControls']
+  >
+}
 
 async function deliver(
   row: NcOutboxEntry,
   target: NcTargetRef = app,
   logs: LogLine[] = [],
   controlsVersion?: ControlsVersionPort,
+  hasLinkedControls?: (deviceId: number) => Promise<boolean>,
 ) {
   const sends: NcSendInput[] = []
   const index = new NcDeliveryIndex(() => T0)
@@ -78,6 +84,7 @@ async function deliver(
     getMediaForOwner: async () => [],
     getDeviceName: async () => 'Gate',
     deliveryIndex: index,
+    ...(hasLinkedControls === undefined ? {} : { hasLinkedControls }),
     now: () => T0,
     sleep: async () => undefined,
     ...(controlsVersion === undefined ? {} : { controlsVersion }),
@@ -113,9 +120,11 @@ describe('controls reference at send', () => {
 
   it('carries the controls version as #<v>, read for the camera and the OWNER', async () => {
     const asked: [number, string][] = []
-    const { attachments, index } = await deliver(entry, app, [], async (camera, owner) => {
-      asked.push([camera, owner])
-      return 'abcdefghijk'
+    const { attachments, index } = await deliver(entry, app, [], {
+      controlsVersion: async (camera, owner) => {
+        asked.push([camera, owner])
+        return 'abcdefghijk'
+      },
     })
     expect(attachments).toEqual([
       { mediaType: 'controls-grant', url: `controls/${index.refOf(entry.id)}#abcdefghijk` },
@@ -125,8 +134,10 @@ describe('controls reference at send', () => {
 
   it('a version that cannot be read still sends the reference, without #, and says so on the camera', async () => {
     const logs: LogLine[] = []
-    const { attachments, index } = await deliver(entry, app, logs, async () => {
-      throw new Error('cap down')
+    const { attachments, index } = await deliver(entry, app, logs, {
+      controlsVersion: async () => {
+        throw new Error('cap down')
+      },
     })
     expect(attachments).toEqual([
       { mediaType: 'controls-grant', url: `controls/${index.refOf(entry.id)}` },
@@ -136,9 +147,65 @@ describe('controls reference at send', () => {
   })
 
   it('a recipient the read refuses (null) sends the reference without a version', async () => {
-    const { attachments, index } = await deliver(entry, app, [], async () => null)
+    const { attachments, index } = await deliver(entry, app, [], { controlsVersion: async () => null })
     expect(attachments).toEqual([
       { mediaType: 'controls-grant', url: `controls/${index.refOf(entry.id)}` },
+    ])
+  })
+
+  // planning#1442: a reference with nothing behind it reserves an empty block on the phone.
+  it('a system event (device 0) carries no controls reference, and says why with its tag', async () => {
+    const logs: LogLine[] = []
+    const asked: number[] = []
+    const { attachments } = await deliver({ ...entry, deviceId: 0 }, app, logs, {
+      hasLinkedControls: async (id) => {
+        asked.push(id)
+        return true
+      },
+    })
+    expect(attachments).toEqual([])
+    expect(asked).toEqual([])
+    const line = logs.find((l) => l.message === 'notification goes without its controls reference')
+    expect(line?.extras).toMatchObject({ tags: { deviceId: 0 }, meta: { reason: 'no-device' } })
+  })
+
+  it('a device with no linked controls carries no reference; one with controls carries it', async () => {
+    const logs: LogLine[] = []
+    const none = await deliver(entry, app, logs, { hasLinkedControls: async () => false })
+    expect(none.attachments).toEqual([])
+    expect(
+      logs.find((l) => l.message === 'notification goes without its controls reference')?.extras,
+    ).toMatchObject({ tags: { deviceId: 101 }, meta: { reason: 'no-linked-controls' } })
+    const some = await deliver(entry, app, [], { hasLinkedControls: async (id) => id === 101 })
+    expect(some.attachments.map((a) => a.mediaType)).toEqual(['controls-grant'])
+  })
+
+  it('a presence read that fails is unknown, not "none": the reference still rides', async () => {
+    const { attachments } = await deliver(entry, app, [], {
+      hasLinkedControls: async () => {
+        throw new Error('hub busy')
+      },
+    })
+    expect(attachments.map((a) => a.mediaType)).toEqual(['controls-grant'])
+  })
+
+  it('a device with no linked controls reads no version; one with controls carries both', async () => {
+    const asked: number[] = []
+    const none = await deliver(entry, app, [], {
+      hasLinkedControls: async () => false,
+      controlsVersion: async (camera) => {
+        asked.push(camera)
+        return 'v1'
+      },
+    })
+    expect(none.attachments).toEqual([])
+    expect(asked).toEqual([])
+    const some = await deliver(entry, app, [], {
+      hasLinkedControls: async () => true,
+      controlsVersion: async () => 'v1',
+    })
+    expect(some.attachments.map((a) => a.url)).toEqual([
+      `controls/${some.index.refOf(entry.id)}#v1`,
     ])
   })
 
