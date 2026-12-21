@@ -46,6 +46,14 @@ export class ArtifactGoneError extends Error {
   }
 }
 
+/** The hub has no public address to mint a link on: a url target's attachment is dropped, the text goes. */
+export class ArtifactNoEndpointError extends Error {
+  constructor(readonly artifactId: string) {
+    super('the hub has no public endpoint to mint a link on')
+    this.name = 'ArtifactNoEndpointError'
+  }
+}
+
 /** The artifact exists but could not be delivered now: the whole send fails and is retried. */
 export class ArtifactUnavailableError extends Error {
   constructor(
@@ -114,7 +122,7 @@ export function createArtifactSource(deps: ArtifactSourceDeps): ArtifactSource {
       })
       if (minted.ok) return minted.url
       if (minted.reason === 'unknown') throw new ArtifactGoneError(id)
-      throw new ArtifactUnavailableError(id, 'the hub has no public endpoint to mint a link on')
+      throw new ArtifactNoEndpointError(id)
     },
   }
 }

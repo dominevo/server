@@ -9,6 +9,7 @@ import type { HttpNotifierAdapter } from '../adapters/adapter.js'
 import {
   type ArtifactSource,
   ArtifactGoneError,
+  ArtifactNoEndpointError,
   ArtifactUnavailableError,
 } from '../artifact-source.js'
 import { createNotificationOutputProvider, type HttpSender } from '../provider.js'
@@ -149,6 +150,20 @@ describe('an attachment by artifact id', () => {
     expect(result.success).toBe(true)
     expect(seen[0]).toEqual([])
     const warn = lines.find((l) => l.message.includes('the artifact is gone'))
+    expect(warn?.extras?.tags).toEqual({ deviceId: 615 })
+    expect(warn?.extras?.meta).toMatchObject({ artifactId: ART, targetId: 't1' })
+  })
+
+  it('a url target whose hub has no public endpoint drops the attachment, sends the text and logs the reason', async () => {
+    const s = source({
+      mintLink: vi.fn(async () => {
+        throw new ArtifactNoEndpointError(ART)
+      }),
+    })
+    const { result, seen, lines } = await run('url', s)
+    expect(result.success).toBe(true)
+    expect(seen[0]).toEqual([])
+    const warn = lines.find((l) => l.message.includes('no public endpoint'))
     expect(warn?.extras?.tags).toEqual({ deviceId: 615 })
     expect(warn?.extras?.meta).toMatchObject({ artifactId: ART, targetId: 't1' })
   })

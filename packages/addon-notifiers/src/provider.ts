@@ -49,6 +49,7 @@ import type { TargetStore } from './target-store.js'
 import {
   type ArtifactSource,
   ArtifactGoneError,
+  ArtifactNoEndpointError,
   ArtifactUnavailableError,
 } from './artifact-source.js'
 
@@ -285,6 +286,13 @@ export function createNotificationOutputRuntime(
     } catch (err) {
       if (err instanceof ArtifactGoneError) {
         logger?.warn('artifact attachment dropped: the artifact is gone', {
+          ...tags,
+          meta: { kind: target.kind, targetId: target.id, mediaType: att.mediaType, artifactId },
+        })
+        return null
+      }
+      if (err instanceof ArtifactNoEndpointError) {
+        logger?.warn('artifact attachment dropped: the hub has no public endpoint to link it', {
           ...tags,
           meta: { kind: target.kind, targetId: target.id, mediaType: att.mediaType, artifactId },
         })
