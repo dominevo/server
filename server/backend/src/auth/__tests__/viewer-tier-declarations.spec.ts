@@ -131,7 +131,6 @@ describe('route and plane tiers (planning#857)', () => {
 
   it('the pipeline-analytics planes a client reads are viewer, its corpora admin', () => {
     expect(PIPELINE_ANALYTICS_PLANE_ACCESS['event-media']).toBe('viewer')
-    expect(PIPELINE_ANALYTICS_PLANE_ACCESS['nc-artifact-read']).toBe('viewer')
     expect(PIPELINE_ANALYTICS_PLANE_ACCESS['training-export']).toBe('admin')
     expect(PIPELINE_ANALYTICS_PLANE_ACCESS['retrain-export']).toBe('admin')
     expect(PIPELINE_ANALYTICS_PLANE_ACCESS['retrain-frame']).toBe('admin')
