@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notification deliveries persisted before this update answer unknown on their live, controls and button paths until they age out (up to 24 h)
 - New deviceTiles.getDeviceDesigns answers the design of up to 32 devices at once, each with a version that changes only when its design does.
 - Each user can keep grid presets on the hub (deviceTiles list, get, save and delete); a removed device is dropped from every preset.
+- Saving a grid preset refuses a newly added cell naming a device the caller cannot view; a store failure is an error
 
 ## [0.1.191] - 2026-12-20
 

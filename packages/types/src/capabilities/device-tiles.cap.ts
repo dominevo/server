@@ -442,8 +442,12 @@ export const deviceTilesCapability = {
      * Create (no `id`: the hub mints `grp_` + 22 base64url) or replace the whole record (`id`). A
      * replace whose `version` is not the stored one is refused `stale`; the version rises on every
      * save. Refused too: `limit` (32 presets), `not-found`, and a body that breaks the grid
-     * (`slot-out-of-range`, `span-misaligned`, `overlap`, `duplicate-device`). A device the caller
-     * can no longer see stays in a cell; `getDeviceDesigns` answers it `unavailable`.
+     * (`slot-out-of-range`, `span-misaligned`, `overlap`, `duplicate-device`), and a save that ADDS
+     * a cell (a device not in the stored version) naming a device the caller cannot view:
+     * `device-not-visible`, with the `slot` of that cell. A device already in the stored version
+     * that has since become invisible is never refused and stays in its cell (`getDeviceDesigns`
+     * answers it `unavailable`). A failure to read or write the store is a thrown error, never a
+     * refusal.
      */
     saveGridPreset: method(z.object({ preset: GridPresetInputSchema }), GridPresetSaveResultSchema, {
       role: 'baseline',

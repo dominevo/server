@@ -33,7 +33,12 @@ const logger: IScopedLogger = {
 const ALICE: CapCaller = { userId: 'u-alice', isAdmin: false }
 const BOB: CapCaller = { userId: 'u-bob', isAdmin: false }
 
+/** What the caller may see: an admin sees every device, a user with no scope sees none. */
+const ADMIN = { username: 'alice', isAdmin: true, scopes: [] }
+const BLIND = { username: 'alice', isAdmin: false, scopes: [] }
+
 async function setup(opts: { readonly bound?: boolean } = {}) {
+  let subject: typeof ADMIN = ADMIN
   const world = makeInMemoryRecords('device-tiles')
   await world.records.declare(deviceTilesRecordKinds)
   const kind = world.records.kind(deviceTilesRecordKinds['grid-presets'])
@@ -58,10 +63,17 @@ async function setup(opts: { readonly bound?: boolean } = {}) {
     },
     deviceList: () => null,
     deviceProvider: () => null,
-    subject: async () => null,
+    subject: async () => subject,
     logger,
   })
-  return { provider, gridPresets, kind }
+  return {
+    provider,
+    gridPresets,
+    kind,
+    sees: (who: typeof ADMIN) => {
+      subject = who
+    },
+  }
 }
 
 const cell = (slot: number, deviceId: number, span: 1 | 2 = 1, label?: string): GridCell => ({
@@ -155,9 +167,50 @@ describe('grid presets', () => {
     const { provider } = await setup({ bound: false })
     await expect(provider.getGridPreset({ id: 'grp_AAAAAAAAAAAAAAAAAAAAAA', caller: ALICE })).rejects.toThrow()
     await expect(provider.listGridPresets({ caller: ALICE })).rejects.toThrow()
-    expect(await provider.saveGridPreset({ preset: body([]), caller: ALICE })).toEqual({
-      status: 'refused',
-      reason: 'unavailable',
+  })
+
+  it('a save throws when the kind is unbound, it is never a refusal', async () => {
+    const { provider } = await setup({ bound: false })
+    await expect(provider.saveGridPreset({ preset: body([]), caller: ALICE })).rejects.toThrow()
+  })
+
+  describe('a device the caller cannot view', () => {
+    it('is refused when a create names it, with the slot', async () => {
+      const { provider, kind, sees } = await setup()
+      sees(BLIND)
+      const r = await provider.saveGridPreset({ preset: body([cell(0, 11), cell(3, 12)]), caller: ALICE })
+      expect(r).toEqual({ status: 'refused', reason: 'device-not-visible', slot: 0 })
+      expect(await kind.count({})).toBe(0)
+    })
+
+    it('is refused when a replace ADDS it, and not when it was already stored', async () => {
+      const { provider, sees } = await setup()
+      const created = await provider.saveGridPreset({ preset: body([cell(0, 11)]), caller: ALICE })
+      if (created.status !== 'ok') throw new Error('create refused')
+      sees(BLIND)
+      const added = await provider.saveGridPreset({
+        preset: body([cell(0, 11), cell(2, 12)], { id: created.preset.id, version: 1 }),
+        caller: ALICE,
+      })
+      expect(added).toEqual({ status: 'refused', reason: 'device-not-visible', slot: 2 })
+      // Device 11 became invisible after it was stored: keeping it (moved, relabelled) is fine.
+      const kept = await provider.saveGridPreset({
+        preset: body([cell(1, 11, 1, 'Lamp')], { id: created.preset.id, version: 1 }),
+        caller: ALICE,
+      })
+      expect(kept).toMatchObject({ status: 'ok', preset: { version: 2, cells: [{ deviceId: 11, slot: 1 }] } })
+    })
+
+    it('does not mask a stale version: the version is judged first', async () => {
+      const { provider, sees } = await setup()
+      const created = await provider.saveGridPreset({ preset: body([cell(0, 11)]), caller: ALICE })
+      if (created.status !== 'ok') throw new Error('create refused')
+      sees(BLIND)
+      const r = await provider.saveGridPreset({
+        preset: body([cell(0, 11), cell(2, 12)], { id: created.preset.id, version: 9 }),
+        caller: ALICE,
+      })
+      expect(r).toEqual({ status: 'refused', reason: 'stale' })
     })
   })
 

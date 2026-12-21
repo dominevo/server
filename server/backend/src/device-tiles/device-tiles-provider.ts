@@ -1166,8 +1166,14 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
   const getGridPreset: IDeviceTilesProvider['getGridPreset'] = async (input) => ({
     preset: await deps.gridPresets.get(input.caller.userId, input.id),
   })
-  const saveGridPreset: IDeviceTilesProvider['saveGridPreset'] = (input) =>
-    deps.gridPresets.save(input.caller.userId, input.preset)
+  const saveGridPreset: IDeviceTilesProvider['saveGridPreset'] = async (input) => {
+    const { userId } = input.caller
+    // The same visibility getDeviceDesigns applies; a subject that cannot be read is an error.
+    const subject = await requireSubject(userId)
+    return deps.gridPresets.save(userId, input.preset, (deviceId) =>
+      mayView(subject, userId, deviceId),
+    )
+  }
   const deleteGridPreset: IDeviceTilesProvider['deleteGridPreset'] = async (input) => ({
     deleted: await deps.gridPresets.remove(input.caller.userId, input.id),
   })

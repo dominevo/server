@@ -24,7 +24,7 @@ import type { GridPresetRecord } from './record-kinds.js'
 
 export type GridPresetSaveOutcome =
   | { readonly status: 'ok'; readonly preset: GridPreset }
-  | { readonly status: 'refused'; readonly reason: GridPresetRefusal }
+  | { readonly status: 'refused'; readonly reason: GridPresetRefusal; readonly slot?: number }
 
 export interface GridPresetsDeps {
   /** Resolved per call; `null` = the records are not bound yet. */
@@ -38,7 +38,15 @@ export interface GridPresetsDeps {
 export interface GridPresets {
   list(userId: string): Promise<readonly GridPreset[]>
   get(userId: string, id: string): Promise<GridPreset | null>
-  save(userId: string, input: GridPresetInput): Promise<GridPresetSaveOutcome>
+  /**
+   * `mayView` judges a device the save ADDS (not in the stored version); one already stored is
+   * never judged. A store that cannot be read or written throws.
+   */
+  save(
+    userId: string,
+    input: GridPresetInput,
+    mayView: (deviceId: number) => boolean,
+  ): Promise<GridPresetSaveOutcome>
   remove(userId: string, id: string): Promise<boolean>
   /** Drops `deviceId` from every cell of every user; empties the cell, rises the version. */
   removeDevice(deviceId: number): Promise<DeviceRemovedResult>
@@ -98,10 +106,18 @@ export function createGridPresets(deps: GridPresetsDeps): GridPresets {
       return row === null || row.data.userId !== userId ? null : toPreset(row.data)
     },
 
-    save: (userId, input) =>
+    save: (userId, input, mayView) =>
       serialised(async (): Promise<GridPresetSaveOutcome> => {
-        const kind = deps.kind()
-        if (kind === null) return { status: 'refused', reason: 'unavailable' }
+        const kind = kindOrThrow()
+        const hidden = (stored: ReadonlySet<number>): GridPresetSaveOutcome | null => {
+          const cell = input.cells.find((c) => !stored.has(c.deviceId) && !mayView(c.deviceId))
+          if (cell === undefined) return null
+          deps.logger.info('grid preset save refused — a new cell names a device the caller cannot view', {
+            tags: { deviceId: cell.deviceId },
+            meta: { userId, slot: cell.slot },
+          })
+          return { status: 'refused', reason: 'device-not-visible', slot: cell.slot }
+        }
         const violation = gridPresetViolation(input)
         if (violation !== null) {
           deps.logger.info('grid preset save refused — the cells break the grid', {
@@ -126,6 +142,8 @@ export function createGridPresets(deps: GridPresetsDeps): GridPresets {
             })
             return { status: 'refused', reason: 'stale' }
           }
+          const refused = hidden(new Set(existing.data.cells.map((c) => c.deviceId)))
+          if (refused !== null) return refused
           const record: GridPresetRecord = {
             ...body,
             id: input.id,
@@ -142,6 +160,8 @@ export function createGridPresets(deps: GridPresetsDeps): GridPresets {
           })
           return { status: 'refused', reason: 'limit' }
         }
+        const refused = hidden(new Set())
+        if (refused !== null) return refused
         const record: GridPresetRecord = {
           ...body,
           id: `grp_${randomId().toString('base64url')}`,

@@ -76,7 +76,7 @@ export const GRID_PRESET_REFUSALS = [
   'span-misaligned',
   'overlap',
   'duplicate-device',
-  'unavailable',
+  'device-not-visible',
 ] as const
 export const GridPresetRefusalSchema = z.enum(GRID_PRESET_REFUSALS)
 export type GridPresetRefusal = z.infer<typeof GridPresetRefusalSchema>
@@ -107,7 +107,12 @@ export const GridPresetListResultSchema = z.object({ presets: z.array(GridPreset
 export const GridPresetGetResultSchema = z.object({ preset: GridPresetSchema.nullable() })
 export const GridPresetSaveResultSchema = z.discriminatedUnion('status', [
   z.object({ status: z.literal('ok'), preset: GridPresetSchema }),
-  z.object({ status: z.literal('refused'), reason: GridPresetRefusalSchema }),
+  z.object({
+    status: z.literal('refused'),
+    reason: GridPresetRefusalSchema,
+    /** Set for `device-not-visible`: the slot of the first ADDED cell whose device the caller cannot view. */
+    slot: z.number().int().min(0).optional(),
+  }),
 ])
 export type GridPresetSaveResult = z.infer<typeof GridPresetSaveResultSchema>
 export const GridPresetDeleteResultSchema = z.object({ deleted: z.boolean() })
