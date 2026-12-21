@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The API catalogue lists the new tile kinds and actions for every device type.
+
 ## [0.1.66] - 2026-12-20
 
 ### Added
