@@ -186,6 +186,7 @@ function hookWorld(blocks: CoreBlock[], opts: { refuse?: string } = {}) {
     retireClaims: async () => {},
     saveCode: async () => {},
     refOfDevice: async (id) => REFS.get(id) ?? null,
+    checkComposition: async () => {},
     rewriteComposition: async (b, composition) => {
       if (opts.refuse !== undefined) throw new Error(opts.refuse)
       writes.push({ blockId: b.id, composition })
@@ -271,6 +272,7 @@ describe('core-blocks re-points compositions and actions', () => {
       retireClaims: async () => {},
       saveCode: async () => {},
       refOfDevice: async () => null,
+      checkComposition: async () => {},
       rewriteComposition: async () => {},
       actions: {
         repointStepDevices: async () => [],

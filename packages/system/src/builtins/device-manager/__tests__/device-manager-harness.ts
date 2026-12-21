@@ -451,6 +451,7 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
               fromDeviceId: input.fromDeviceId,
               toDeviceId: input.toDeviceId,
               dryRun: input.dryRun,
+              ...(input.targetBecomes === undefined ? {} : { targetBecomes: input.targetBecomes }),
             })
             if (hook.repointHangs === true) return new Promise<never>(() => {})
             if (hook.repointThrows !== undefined) throw hook.repointThrows

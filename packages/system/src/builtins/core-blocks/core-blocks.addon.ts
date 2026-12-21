@@ -1545,11 +1545,20 @@ export class CoreBlocksAddon extends BaseAddon {
         const found = await requireRemovalApi().deviceManager.getDevice.query({ deviceId })
         return found === null ? null : { addonId: found.addonId, stableId: found.stableId }
       },
-      rewriteComposition: async (block, composition) => {
+      rewriteComposition: async (block, composition, postFold) => {
         await this.sharedCompositionWrites().repoint.repointComposition({
           blockId: block.id,
           expectedUpdatedAt: block.updatedAt,
           composition,
+          ...(postFold === undefined ? {} : { postFold }),
+        })
+      },
+      checkComposition: async (block, composition, postFold) => {
+        await this.sharedCompositionWrites().repoint.checkRepoint({
+          blockId: block.id,
+          expectedUpdatedAt: block.updatedAt,
+          composition,
+          ...(postFold === undefined ? {} : { postFold }),
         })
       },
       actions: this.requireActions().store,

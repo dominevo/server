@@ -1025,6 +1025,99 @@ describe('customizing an existing device (D663, D944)', () => {
     })
   })
 
+  describe('a fold re-point validates against the declared post-fold shape (planning#1204)', () => {
+    const MATTER = 'matter-broker'
+    const PARENT = { addonId: MATTER, stableId: 'matter:inst-X:1' }
+    const CHILD = { addonId: MATTER, stableId: 'matter:inst-X:1-1' }
+    const CONTACT = { addonId: HA, stableId: 'ha:contact:door' }
+
+    /** The lock-door-sensor customization: native lock state, overridden by a door contact. */
+    function lockDoor(lock: CompositionSourceRef): Composition {
+      return CompositionSchema.parse({
+        target: { kind: 'existing', device: lock },
+        features: [
+          {
+            kind: 'fields',
+            customizeKind: 'lock-door-sensor',
+            cap: 'lock-control',
+            fields: {
+              state: {
+                kind: 'expression',
+                expr: 'native == "jammed" ? native : (x ? "door-open" : native)',
+                bindings: {
+                  native: { kind: 'from', source: lock, cap: 'lock-control', fieldPath: 'state' },
+                  x: { kind: 'from', source: CONTACT, cap: 'contact', fieldPath: 'entryOpen' },
+                },
+              },
+            },
+          },
+        ],
+      })
+    }
+
+    beforeEach(() => {
+      rows.set(MATTER, [
+        { id: 70, stableId: PARENT.stableId, type: DeviceType.Container },
+        { id: 71, stableId: CHILD.stableId, type: DeviceType.Lock },
+      ])
+      rows.set(HA, [...(rows.get(HA) ?? []), { id: 72, stableId: CONTACT.stableId, type: DeviceType.Sensor }])
+      bindings.set(70, [])
+      bindings.set(71, [{ capName: 'lock-control', nativeAddonId: MATTER }])
+      bindings.set(72, [{ capName: 'contact', nativeAddonId: HA }])
+    })
+
+    it('the child customization is valid, and its fold re-point lands on the container that becomes a lock', async () => {
+      const writes = buildCompositionWrites(deps())
+      const { block } = await writes.api.createComposition({
+        block: { enabled: true, composition: lockDoor(CHILD) },
+        caller: CALLER,
+      })
+      const moved = await writes.repoint.repointComposition({
+        blockId: block.id,
+        expectedUpdatedAt: block.updatedAt,
+        composition: lockDoor(PARENT),
+        postFold: { type: DeviceType.Lock, folded: CHILD },
+      })
+      expect(coreBlockComposition(moved)?.target).toEqual({ kind: 'existing', device: PARENT })
+    })
+
+    it('the same re-point without the post-fold shape is judged against the container and refused', async () => {
+      const writes = buildCompositionWrites(deps())
+      const { block } = await writes.api.createComposition({
+        block: { enabled: true, composition: lockDoor(CHILD) },
+        caller: CALLER,
+      })
+      await expect(
+        writes.repoint.repointComposition({
+          blockId: block.id,
+          expectedUpdatedAt: block.updatedAt,
+          composition: lockDoor(PARENT),
+        }),
+      ).rejects.toThrow('wrong-device-type')
+    })
+
+    it('the dry-run check gives the same answer as the write, and writes nothing', async () => {
+      const writes = buildCompositionWrites(deps())
+      const { block } = await writes.api.createComposition({
+        block: { enabled: true, composition: lockDoor(CHILD) },
+        caller: CALLER,
+      })
+      const input = {
+        blockId: block.id,
+        expectedUpdatedAt: block.updatedAt,
+        composition: lockDoor(PARENT),
+      }
+      await expect(
+        writes.repoint.checkRepoint({
+          ...input,
+          postFold: { type: DeviceType.Lock, folded: CHILD },
+        }),
+      ).resolves.toBeUndefined()
+      await expect(writes.repoint.checkRepoint(input)).rejects.toThrow('wrong-device-type')
+      expect(stored.find((b) => b.id === block.id)?.updatedAt).toBe(block.updatedAt)
+    })
+  })
+
   it('a target whose bindings cannot be read refuses the save as target-unreadable, and nothing is stored', async () => {
     const api = buildCompositionApi(
       deps({

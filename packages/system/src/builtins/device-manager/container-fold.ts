@@ -26,7 +26,12 @@
  *     whether the type changed. An older provider that did not build it is
  *     `reload-pending`: the fold is applied, the type follows its update.
  */
-import { type ContainerFoldRecord, type DeviceRepointReport, errMsg } from '@dominevo/types'
+import {
+  type ContainerFoldRecord,
+  type DeviceRepointInput,
+  type DeviceRepointReport,
+  errMsg,
+} from '@dominevo/types'
 import { DEVICE_MANAGER_REPOINT_OWNER } from './device-repoint.js'
 import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
@@ -55,11 +60,7 @@ export const REPOINT_REQUIRED: ReadonlySet<string> = new Set([
 
 export interface ContainerFoldDeps {
   /** The C1 helper, bound to the owners and the settings store. */
-  readonly repoint: (input: {
-    readonly fromDeviceId: number
-    readonly toDeviceId: number
-    readonly dryRun: boolean
-  }) => Promise<DeviceRepointReport>
+  readonly repoint: (input: DeviceRepointInput) => Promise<DeviceRepointReport>
   /** The addon ids installed on the hub (the roster, not the capability list). A failure throws: not known is not none. */
   readonly installedAddons: () => Promise<ReadonlySet<string>>
 }
@@ -303,6 +304,7 @@ export async function runContainerFold(
     fromDeviceId: child.id,
     toDeviceId: parent.id,
     dryRun: true,
+    targetBecomes: fold.type,
   })
   const previewRefusals = refusalsOf(preview, installed)
   if (input.dryRun) {
@@ -327,6 +329,7 @@ export async function runContainerFold(
     fromDeviceId: child.id,
     toDeviceId: parent.id,
     dryRun: false,
+    targetBecomes: fold.type,
   })
   const doneRefusals = refusalsOf(done, installed)
   if (doneRefusals.length > 0) {

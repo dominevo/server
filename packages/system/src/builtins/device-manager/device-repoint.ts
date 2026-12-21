@@ -17,6 +17,8 @@
  */
 import {
   type DeviceRepointedReference,
+  type DeviceRepointInput,
+  type DeviceType,
   type DeviceRepointReport,
   type DeviceUseProvider,
   errMsg,
@@ -71,7 +73,12 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
 async function ask(
   api: RemovalHookApi,
   addonId: string,
-  input: { readonly from: number; readonly to: number; readonly dryRun: boolean },
+  input: {
+    readonly from: number
+    readonly to: number
+    readonly dryRun: boolean
+    readonly targetBecomes: DeviceType | undefined
+  },
   timeoutMs: number,
   logger: IScopedLogger,
 ): Promise<ProviderAnswer> {
@@ -82,6 +89,7 @@ async function ask(
         fromDeviceId: input.from,
         toDeviceId: input.to,
         dryRun: input.dryRun,
+        ...(input.targetBecomes === undefined ? {} : { targetBecomes: input.targetBecomes }),
       }),
       timeoutMs,
     )
@@ -303,11 +311,11 @@ export async function lostSettings(
 export async function repointDeviceReferences(
   pctx: ProviderContext,
   deps: DeviceRepointDeps,
-  input: { readonly fromDeviceId: number; readonly toDeviceId: number; readonly dryRun: boolean },
+  input: DeviceRepointInput,
 ): Promise<DeviceRepointReport> {
   const api = deps.api
   if (api === undefined) throw new Error('device re-point: no api on this context')
-  const { fromDeviceId: from, toDeviceId: to, dryRun } = input
+  const { fromDeviceId: from, toDeviceId: to, dryRun, targetBecomes } = input
   if (from === to) throw new Error('device re-point: a device cannot be re-pointed onto itself')
   // Failing to enumerate the implementers throws: an empty answer would read as "nothing to move".
   const listed = await api.addons.listCapabilityProviders.query({
@@ -316,7 +324,7 @@ export async function repointDeviceReferences(
   const timeoutMs = deps.timeoutMs ?? DEVICE_REPOINT_TIMEOUT_MS
   const [own, ...answers] = await Promise.all([
     ownStores(pctx, from, to, dryRun),
-    ...listed.map((p) => ask(api, p.addonId, { from, to, dryRun }, timeoutMs, deps.logger)),
+    ...listed.map((p) => ask(api, p.addonId, { from, to, dryRun, targetBecomes }, timeoutMs, deps.logger)),
   ])
   const all = own === undefined ? answers : [own, ...answers]
   const references = all.flatMap((a) => a.references)

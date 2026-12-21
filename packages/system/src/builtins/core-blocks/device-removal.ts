@@ -23,6 +23,7 @@ import {
   COMPOSER_ADDON_ID,
   CORE_BLOCKS_ADDON_ID,
   type Composition,
+  type DeviceType,
   type CompositionSourceRef,
   type CoreBlock,
   capUnitResolver,
@@ -55,6 +56,7 @@ import {
 import type { ActionsStore } from './actions-store.js'
 import { isGeneratedCode } from './automation-template-instances.js'
 import type { ComposedDeviceRowBody } from './record-kinds.js'
+import type { PostFoldTarget } from './composition-api.js'
 import { compositionRepointFate } from './repoint-references.js'
 
 /** One composer device as a slim listing answers it. */
@@ -146,7 +148,17 @@ export interface CoreBlocksRemovalDeps {
   /** A device's stable identity (compositions name devices by it); null when its row is gone. Throws when unreadable. */
   readonly refOfDevice: (deviceId: number) => Promise<CompositionSourceRef | null>
   /** One composition write, judged by the composition API (stamp checked, claims checked). */
-  readonly rewriteComposition: (block: CoreBlock, composition: Composition) => Promise<void>
+  readonly rewriteComposition: (
+    block: CoreBlock,
+    composition: Composition,
+    postFold: PostFoldTarget | undefined,
+  ) => Promise<void>
+  /** The judgement `rewriteComposition` would make, without writing (the dry run). Throws the refusal. */
+  readonly checkComposition: (
+    block: CoreBlock,
+    composition: Composition,
+    postFold: PostFoldTarget | undefined,
+  ) => Promise<void>
   /** The internal actions and the camera links. */
   readonly actions: Pick<ActionsStore, 'repointStepDevices' | 'repointLinks'>
   readonly logger: IScopedLogger
@@ -316,6 +328,7 @@ async function repointCompositions(
   from: number,
   to: number,
   dryRun: boolean,
+  targetBecomes: DeviceType | undefined,
   out: DeviceRepointedReference[],
 ): Promise<void> {
   const fromRef = await deps.refOfDevice(from)
@@ -324,6 +337,8 @@ async function repointCompositions(
   const toRef = await deps.refOfDevice(to)
   if (toRef === null)
     throw new Error(`device ${to} has no identity row to re-point compositions to`)
+  const postFold: PostFoldTarget | undefined =
+    targetBecomes === undefined ? undefined : { type: targetBecomes, folded: fromRef }
   const ownedId = await deps.composed.blockOf(from)
   for (const block of deps.blocks()) {
     const composition = coreBlockComposition(block)
@@ -358,12 +373,13 @@ async function repointCompositions(
       out.push({ ...base, outcome: 'cannot-repoint', detail })
       continue
     }
-    if (dryRun) {
-      out.push({ ...base, outcome: 'would-repoint', detail: `device ${from} becomes ${to}` })
-      continue
-    }
     try {
-      await deps.rewriteComposition(block, fate.composition)
+      if (dryRun) {
+        await deps.checkComposition(block, fate.composition, postFold)
+        out.push({ ...base, outcome: 'would-repoint', detail: `device ${from} becomes ${to}` })
+        continue
+      }
+      await deps.rewriteComposition(block, fate.composition, postFold)
       deps.logger.info('core-blocks: a composition was re-pointed', {
         tags: { deviceId: from },
         meta: { blockId: block.id, to },
@@ -616,6 +632,7 @@ export function createCoreBlocksRemovalHook(
       fromDeviceId,
       toDeviceId,
       dryRun,
+      targetBecomes,
     }): Promise<DeviceRepointResult> => {
       const references: DeviceRepointedReference[] = []
       try {
@@ -667,7 +684,7 @@ export function createCoreBlocksRemovalHook(
             references.push({ ...base, outcome: 'cannot-repoint', detail: errorText(error) })
           }
         }
-        await repointCompositions(deps, fromDeviceId, toDeviceId, dryRun, references)
+        await repointCompositions(deps, fromDeviceId, toDeviceId, dryRun, targetBecomes, references)
         await repointActions(deps, fromDeviceId, toDeviceId, dryRun, references)
       } catch (error: unknown) {
         // What was already written stays reported: a failure after earlier writes is partial.

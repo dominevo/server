@@ -47,6 +47,8 @@ import {
   type UnreleasedClaim,
   problemsBlockSave,
   validateComposition,
+  type CompositionTargetDescription,
+  type DeviceType,
 } from '@dominevo/types'
 import { customizationBlockName } from '@dominevo/types/node'
 import type { NamedCompositionInput } from './core-block-store.js'
@@ -350,10 +352,36 @@ function helperMemberDeviceIds(
   return ids
 }
 
+/**
+ * The shape a device fold gives its target: the target becomes `type` and carries
+ * the native caps of the `folded` child as well as its own.
+ */
+export interface PostFoldTarget {
+  readonly type: DeviceType
+  readonly folded: CompositionSourceRef
+}
+
+/** The target as it will be after the fold; any other description is kept as read. */
+function assumedTarget(
+  read: CompositionTargetDescription | undefined,
+  folded: CompositionTargetDescription | undefined,
+  postFold: PostFoldTarget,
+): CompositionTargetDescription | undefined {
+  if (read === undefined || read.kind !== 'found') return read
+  if (folded === undefined || folded.kind !== 'found') return folded
+  return {
+    kind: 'found',
+    deviceId: read.deviceId,
+    type: postFold.type,
+    nativeCaps: new Map([...folded.nativeCaps, ...read.nativeCaps]),
+  }
+}
+
 async function validateAgainstStore(
   deps: CompositionApiDeps,
   composition: Composition,
   blockId: string | null,
+  postFold?: PostFoldTarget,
 ): Promise<JudgedSave> {
   if (!deps.store.isLoaded()) {
     throw new Error(
@@ -372,9 +400,19 @@ async function validateAgainstStore(
   const blocks = deps.store.list()
   const read = await deps.describe(
     refs,
-    [...(target === null ? [] : [target]), ...storedCustomizationTargets(blocks)],
+    [
+      ...(target === null ? [] : [target]),
+      ...(postFold === undefined ? [] : [postFold.folded]),
+      ...storedCustomizationTargets(blocks),
+    ],
     compositionUnionReads(composition, deps.lookupCap),
   )
+  const readTarget =
+    target === null ? undefined : read.targets.get(compositionSourceKey(target))
+  const judgedTarget =
+    postFold === undefined
+      ? readTarget
+      : assumedTarget(readTarget, read.targets.get(compositionSourceKey(postFold.folded)), postFold)
   const stored = storedPeers(blocks, read.targets, deps.lookupCap, blockId)
   const validation = validateComposition(composition, {
     lookupCap: deps.lookupCap,
@@ -385,7 +423,7 @@ async function validateAgainstStore(
     target:
       target === null
         ? null
-        : (read.targets.get(compositionSourceKey(target)) ?? {
+        : (judgedTarget ?? {
             kind: 'unreadable',
             error: 'it was not read',
           }),
@@ -661,12 +699,19 @@ export interface CompositionRepoint {
    * customization moved onto a device that already has one is refused.
    */
   readonly repointComposition: (input: RepointCompositionInput) => Promise<CoreBlock>
+  /**
+   * The judgement `repointComposition` would make, without writing: throws the
+   * same refusal. A fold's dry run asks it so the preview and the write agree.
+   */
+  readonly checkRepoint: (input: RepointCompositionInput) => Promise<void>
 }
 
 export interface RepointCompositionInput {
   readonly blockId: string
   readonly expectedUpdatedAt: number
   readonly composition: Composition
+  /** A fold's re-point only: judge against the target as the fold leaves it, not as it is now. */
+  readonly postFold?: PostFoldTarget
 }
 
 export interface CompositionWrites {
@@ -718,6 +763,7 @@ export function buildCompositionWrites(deps: CompositionApiDeps): CompositionWri
   const updateOnce = (
     { blockId, expectedUpdatedAt, block, caller }: UpdateCompositionInput,
     retarget: RetargetPolicy,
+    postFold?: PostFoldTarget,
   ): UpdateCompositionResult =>
     serialized(async () => {
       refuseIfChanged(deps, blockId, expectedUpdatedAt)
@@ -733,7 +779,7 @@ export function buildCompositionWrites(deps: CompositionApiDeps): CompositionWri
           caller,
         )
       if (block.composition !== undefined && !withdrawal) {
-        const judged = await validateAgainstStore(deps, block.composition, blockId)
+        const judged = await validateAgainstStore(deps, block.composition, blockId, postFold)
         if (!judged.validation.ok && problemsBlockSave(judged.validation.problems)) {
           refuse(
             deps,
@@ -842,13 +888,23 @@ export function buildCompositionWrites(deps: CompositionApiDeps): CompositionWri
   return {
     api,
     repoint: {
-      repointComposition: async ({ blockId, expectedUpdatedAt, composition }) =>
+      repointComposition: async ({ blockId, expectedUpdatedAt, composition, postFold }) =>
         (
           await updateOnce(
             { blockId, expectedUpdatedAt, block: { composition }, caller: REPOINT_CALLER },
             'allow',
+            postFold,
           )
         ).block,
+      checkRepoint: ({ blockId, expectedUpdatedAt, composition, postFold }) =>
+        serialized(async () => {
+          refuseIfChanged(deps, blockId, expectedUpdatedAt)
+          refuseSecondCustomization(deps, blockId, { composition })
+          const judged = await validateAgainstStore(deps, composition, blockId, postFold)
+          if (!judged.validation.ok && problemsBlockSave(judged.validation.problems)) {
+            refuse(deps, { name: blockId, blockId }, judged.validation, judged.memberDeviceIds)
+          }
+        }),
     },
   }
 }

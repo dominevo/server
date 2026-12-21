@@ -141,6 +141,7 @@ function world(
       if (current !== undefined) blocks[at] = { ...current, code }
     },
     refOfDevice: async (id) => ({ addonId: 'x', stableId: `d${id}` }),
+    checkComposition: async () => {},
     rewriteComposition: async (found, composition) => {
       rewritten.set(found.id, composition)
     },
@@ -368,6 +369,7 @@ describe('core-blocks device-removal-hook', () => {
         retireClaims: async () => {},
         saveCode: async () => {},
         refOfDevice: async () => null,
+        checkComposition: async () => {},
         rewriteComposition: async () => {},
         actions: { repointStepDevices: async () => [], repointLinks: async () => null },
         logger: w.log.logger,

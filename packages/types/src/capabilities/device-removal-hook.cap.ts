@@ -45,6 +45,7 @@
  */
 
 import { z } from 'zod'
+import { DeviceType } from '../device/device-type.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 import {
   type CapabilityDefinition,
@@ -141,6 +142,12 @@ export const DeviceRepointInputSchema = z.object({
   toDeviceId: z.number().int().positive(),
   /** Reads only: say what would happen, change nothing. */
   dryRun: z.boolean(),
+  /**
+   * A container fold only: the type `toDeviceId` becomes once `fromDeviceId` is folded into it.
+   * An owner judges what it rewrites against that shape (the target carries the child's native
+   * caps too), not against the container it is now. Absent: the target as it is.
+   */
+  targetBecomes: z.enum(DeviceType).optional(),
 })
 
 export type DeviceRepointInput = z.infer<typeof DeviceRepointInputSchema>

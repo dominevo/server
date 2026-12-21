@@ -139,6 +139,8 @@ describe('container fold, automatic', () => {
 
     expect(repointsWhenRemoved).toEqual([1])
     expect(owner.repointCalls.map((c) => c.dryRun)).toEqual([true, false])
+    // The owners judge what they rewrite against the declared post-fold type, dry run and write alike.
+    expect(owner.repointCalls.map((c) => c.targetBecomes)).toEqual([FOLD.type, FOLD.type])
     const meta = await metaOf(h, parent)
     expect(meta?.fold?.appliedAt).toEqual(expect.any(Number))
     expect(meta?.foldedChildKeys).toEqual(['ep1'])
