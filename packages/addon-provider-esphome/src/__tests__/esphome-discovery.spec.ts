@@ -111,13 +111,18 @@ describe('setBrokerDevicesOnline', () => {
     return t
   }
 
-  it('flips only the board in question and only when the state differs', () => {
+  it('tells every device of the board in question, and no other board', () => {
     const mine = target('a', true)
     const mineOff = target('a', false)
     const other = target('b', true)
-    expect(setBrokerDevicesOnline([mine, mineOff, other], 'a', false)).toBe(1)
+    expect(setBrokerDevicesOnline([mine, mineOff, other], 'a', false)).toBe(2)
     expect(mine.online).toBe(false)
-    expect(other.online).toBe(true)
-    expect(mineOff.flips).toBe(0)
+    expect(other.flips).toBe(0)
+  })
+
+  it('tells a device whose state already reads online, so a presumed state is confirmed', () => {
+    const restored = target('a', true)
+    setBrokerDevicesOnline([restored], 'a', true)
+    expect(restored.flips).toBe(1)
   })
 })

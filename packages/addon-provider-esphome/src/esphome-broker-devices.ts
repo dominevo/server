@@ -15,8 +15,11 @@ export interface OfflineTarget {
 /**
  * Flip every device of `brokerId` to the requested online state. A board that
  * drops is offline, not zero: the children keep their last reading and only the
- * liveness changes. Churn-free: a device already in the target state is skipped.
- * Returns the number of devices changed.
+ * liveness changes. Every device of the board is told, even one whose state
+ * already reads the target: a restored device carries a PRESUMED state, and only
+ * markOnline ends the presumption (markOnline is itself churn-free). Skipping it
+ * left every child of a board presumed until the core marked it offline.
+ * Returns the number of devices told.
  */
 export function setBrokerDevicesOnline(
   devices: ReadonlyArray<OfflineTarget>,
@@ -26,7 +29,6 @@ export function setBrokerDevicesOnline(
   let count = 0
   for (const dev of devices) {
     if (dev.config.get('brokerId') !== brokerId) continue
-    if (dev.online === online) continue
     dev.markOnline(online)
     count += 1
   }

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   DeviceType,
   type NumericSensorStatus,
@@ -32,7 +32,10 @@ function sensor(key: string): EspSensorDevice {
   return new EspSensorDevice(makeCtx(configOf(key), { type: DeviceType.Sensor }).ctx)
 }
 
-afterEach(() => espLinkHub.clear())
+afterEach(() => {
+  espLinkHub.clear()
+  vi.restoreAllMocks()
+})
 
 describe('EspSensorDevice', () => {
   it('shows the reading, and a dropped board keeps it instead of reading zero', () => {
@@ -62,6 +65,21 @@ describe('EspSensorDevice', () => {
     espLinkHub.attach(BROKER, link)
     const dev = sensor('sensor-temp')
     expect(dev.runtimeState.getCapState<NumericSensorStatus>('numeric-sensor')?.value).toBe(18)
+  })
+
+  it('tells the device it is online when it is built after its board connected', () => {
+    espLinkHub.attach(BROKER, new FakeLink(BOARD))
+    const markOnline = vi.spyOn(EspSensorDevice.prototype, 'markOnline')
+    sensor('sensor-temp')
+    expect(markOnline).toHaveBeenCalledWith(true)
+  })
+
+  it('tells the device it is online when its board connects after it was built', () => {
+    const markOnline = vi.spyOn(EspSensorDevice.prototype, 'markOnline')
+    sensor('sensor-temp')
+    expect(markOnline).not.toHaveBeenCalledWith(true)
+    espLinkHub.attach(BROKER, new FakeLink(BOARD))
+    expect(markOnline).toHaveBeenCalledWith(true)
   })
 
   it('feeds each power-meter field from its own sensor', () => {

@@ -89,14 +89,24 @@ export abstract class EspChildDevice extends BaseDevice<typeof espChildSchema> {
   /** Decode one state of an owned entity into the cap slice. */
   protected abstract applyState(state: EspState, origin: EspStateOrigin): void
 
+  /**
+   * The board is connected: the device is online, then its states are replayed.
+   * A device restored AFTER its board connected missed the board-wide online
+   * flip, so it tells itself here.
+   */
+  private onBoardConnected(link: EspLink): void {
+    this.markOnline(true)
+    this.replay(link)
+  }
+
   /** Subscribe to the board. Call once, at the end of the subclass constructor. */
   protected attach(): void {
     this.unsubscribeHub = espLinkHub.subscribe(this.brokerId, (event) => {
       if (event.kind === 'state') this.route(event.state, 'live')
-      else if (event.kind === 'connected') this.replay(event.link)
+      else if (event.kind === 'connected') this.onBoardConnected(event.link)
     })
     const link = espLinkHub.link(this.brokerId)
-    if (link !== null) this.replay(link)
+    if (link !== null) this.onBoardConnected(link)
     registerEspStateRefresh({
       ctx: this.ctx,
       brokerId: this.brokerId,

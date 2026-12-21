@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - ESPHome devices now receive their live state (switches, sensors, covers, buttons); every state update used to be dropped
+- After the addon restarts, every ESPHome device of a connected board comes back online; before, the devices of a board that connected before they were restored were marked offline two minutes later.
 
 ## [0.1.1] - 2026-11-28
 
