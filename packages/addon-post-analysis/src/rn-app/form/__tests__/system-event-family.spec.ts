@@ -30,6 +30,7 @@ describe('viewer system-event families (D637)', () => {
       'node-online',
       'node-restarting',
       'node-inference-unavailable',
+      'node-decode-failed',
       'addon-crash-loop',
       'addon-event',
       'addon-update-available',

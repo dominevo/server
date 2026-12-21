@@ -1075,6 +1075,7 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.templateVars.addons': 'Addons',
   'v2.nc.templateVars.afterDuration': '"after <duration>" fragment',
   'v2.nc.templateVars.ai': 'AI sentence',
+  'v2.nc.templateVars.backend': 'Decode backend',
   'v2.nc.templateVars.backupId': 'Backup id',
   'v2.nc.templateVars.brokenReason': 'Why the rule is broken',
   'v2.nc.templateVars.bypassedNames': 'Bypassed sensors',

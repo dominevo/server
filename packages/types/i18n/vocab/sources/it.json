@@ -229,6 +229,7 @@
   "eventCategory.pipeline.ingest-owner-changed": "8c649332",
   "eventCategory.pipeline.motion-calm": "10af6d62",
   "eventCategory.pipeline.motion-noisy": "7dc00b9b",
+  "eventCategory.pipeline.node-decode-failed": "e4b9837d",
   "eventCategory.pipeline.node-inference-unavailable": "e8f51a4c",
   "eventCategory.pipeline.package-llm-answered": "ae58551a",
   "eventCategory.pipeline.package-llm-silent": "02b92bd8",
