@@ -375,7 +375,7 @@ export class CredentialTokenService implements VerifierTokenRows {
         if (parsed.success) continue
         await kind.delete(row.id)
         retired += 1
-        this.logger?.warn('Retired a token row that no longer matches its schema', {
+        this.logger?.warn(`Retired token row ${row.id}: it no longer matches its schema`, {
           meta: { tokenId: row.id, issue: parsed.error.issues[0]?.message ?? 'invalid' },
         })
       }
