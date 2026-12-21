@@ -294,3 +294,10 @@ describe('alarm mode coverage — the devices a mode does not actually arm', () 
     ).toThrow()
   })
 })
+
+describe('node-decode-failed system event kind', () => {
+  it('parses and is authorable in a rule', () => {
+    expect(NcSystemEventKindSchema.parse('node-decode-failed')).toBe('node-decode-failed')
+    expect(NC_AUTHORABLE_SYSTEM_EVENT_KINDS).toContain('node-decode-failed')
+  })
+})

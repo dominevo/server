@@ -1189,6 +1189,30 @@ const RunnerLocalLoadSchema = z.object({
    * writers.
    */
   motionSliceWriter: z.literal('orchestrator').optional(),
+  /**
+   * How each session's cold start ended on this runner (planning#1424): the
+   * orchestrator judges a node's video decode from these and excludes a node
+   * that decodes nothing. A bounded JOURNAL with a monotonic `seq`, read on the
+   * load census the orchestrator already polls — never a bus event, which may
+   * be dropped (D8/D11) and would leave a node in or out of placement wrongly.
+   * ABSENT = a runner that does not report it: the orchestrator learns nothing
+   * and excludes nothing.
+   */
+  decodeOutcomes: z
+    .object({
+      /** The newest `seq` ever issued; `recent` may have lost older entries. */
+      headSeq: z.number().int(),
+      recent: z.array(
+        z.object({
+          seq: z.number().int(),
+          deviceId: z.number(),
+          outcome: z.enum(['first-frame', 'no-first-frame']),
+          /** The hwaccel backends the node offered the decoder, comma-joined; null when none. */
+          backend: z.string().nullable(),
+        }),
+      ),
+    })
+    .optional(),
 })
 
 /**

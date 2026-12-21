@@ -230,6 +230,7 @@
   "eventCategory.pipeline.ingest-owner-changed": "Ingest owner changed",
   "eventCategory.pipeline.motion-calm": "Motion calm again",
   "eventCategory.pipeline.motion-noisy": "Motion too noisy",
+  "eventCategory.pipeline.node-decode-failed": "Node video decode failed",
   "eventCategory.pipeline.node-inference-unavailable": "Node inference unavailable",
   "eventCategory.pipeline.package-llm-answered": "Package check answered",
   "eventCategory.pipeline.package-llm-silent": "Package check silent",

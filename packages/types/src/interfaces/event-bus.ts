@@ -1349,6 +1349,18 @@ export interface EventCatalog {
     /** The enabled device keys the live probe did not report. */
     readonly unavailableDeviceKeys: readonly string[]
   }
+  /** A node whose video decode produces no frames: >= 2 cameras ended with
+   *  `no-first-frame` and no session on the node decoded a first frame since. */
+  'pipeline.node-decode-failed': {
+    readonly nodeId: string
+    /** The cameras whose sessions ended without a first frame. */
+    readonly deviceIds: readonly number[]
+    readonly reason: 'no-first-frame'
+    /** The hwaccel backends the node offered the decoder, comma-joined; null when none. */
+    readonly decodeBackend: string | null
+    /** How long the node is excluded from placement while it retries, in ms. */
+    readonly excludedForMs: number
+  }
   /** A camera that MOVED (enough session time over enough sessions), was
    *  analysed, and whose detector produced no raw output at all (D907). */
   'pipeline.detection-blind': {

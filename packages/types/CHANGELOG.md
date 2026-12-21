@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Test-media can answer store-refused when the hub artifact store takes no body
 - A notification delivery is named by one opaque dlv_ reference; the path-spelling helpers for delivery ids are removed
 - notification-own-history entries gain an optional ref; id is a stable opaque digest
+- Added the node-decode-failed system event kind: a node whose video decode produces no frames is reported to the Notification Center
 
 ## [0.1.124] - 2026-12-20
 

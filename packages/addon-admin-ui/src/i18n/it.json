@@ -3738,7 +3738,8 @@
       "storage-drain-progress": "Avanzamento svuotamento storage",
       "storage-drain-complete": "Svuotamento storage completato",
       "addon-event": "Evento addon",
-      "climate-window-open": "Finestra aperta con il clima acceso"
+      "climate-window-open": "Finestra aperta con il clima acceso",
+      "node-decode-failed": "Decodifica video del nodo senza frame"
     },
     "systemEventGroups": {
       "device-state": "Stato del dispositivo",

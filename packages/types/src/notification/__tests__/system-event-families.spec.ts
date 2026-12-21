@@ -66,6 +66,7 @@ describe('every kind has exactly one family', () => {
       'node-online',
       'node-restarting',
       'node-inference-unavailable',
+      'node-decode-failed',
       'addon-crash-loop',
       // planning#855: the event an addon declared itself.
       'addon-event',

@@ -3663,7 +3663,8 @@
       "storage-drain-progress": "Storage drain progress",
       "storage-drain-complete": "Storage drain complete",
       "addon-event": "Addon event",
-      "climate-window-open": "Window open while the climate runs"
+      "climate-window-open": "Window open while the climate runs",
+      "node-decode-failed": "Node video decode not producing frames"
     },
     "systemEventGroups": {
       "device-state": "Device state",

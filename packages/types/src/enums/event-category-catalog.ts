@@ -432,6 +432,11 @@ export const EVENT_CATEGORY_CATALOG: Readonly<Record<EventCategory, EventCategor
     'pipeline',
     'Node inference unavailable',
   ),
+  [EventCategory.PipelineNodeDecodeFailed]: e(
+    EventCategory.PipelineNodeDecodeFailed,
+    'pipeline',
+    'Node video decode failed',
+  ),
   [EventCategory.PipelineDetectionBlind]: e(
     EventCategory.PipelineDetectionBlind,
     'pipeline',

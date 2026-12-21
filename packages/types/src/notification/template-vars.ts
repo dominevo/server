@@ -162,7 +162,13 @@ const STATE_SUMMARY_SECTION_VARS: readonly {
     name: 'summaryNodes',
     label: 'Summary: nodes',
     example: 'agent-a — offline since 03:00',
-    kinds: ['node-offline', 'node-online', 'node-restarting', 'node-inference-unavailable'],
+    kinds: [
+      'node-offline',
+      'node-online',
+      'node-restarting',
+      'node-inference-unavailable',
+      'node-decode-failed',
+    ],
   },
   {
     name: 'summaryAddons',
@@ -775,6 +781,7 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
       'node-restarting',
       'node-updating',
       'node-inference-unavailable',
+      'node-decode-failed',
       'addon-crash-loop',
       ...UPDATES,
       'addon-updated',
@@ -800,6 +807,7 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
       'node-restarting',
       'node-updating',
       'node-inference-unavailable',
+      'node-decode-failed',
       'addon-crash-loop',
       ...UPDATES,
       'server-updated',
@@ -847,10 +855,22 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
     systemEventKinds: ['node-online'],
   },
   {
+    name: 'backend',
+    label: 'Decode backend',
+    description:
+      'node-decode-failed: the hardware decoders the node offered, comma-joined; "none" when it offered none.',
+    example: 'videotoolbox',
+    group: 'system',
+    families: ['rule'],
+    fields: [...RULE_TEXT],
+    kinds: ['system'],
+    systemEventKinds: ['node-decode-failed'],
+  },
+  {
     name: 'devices',
     label: 'Devices',
     description:
-      'node-inference-unavailable: the affected cameras, comma-joined. Alarm arm / arming / refusal: HOW MANY devices are armed (or open).',
+      'node-inference-unavailable: the affected accelerators. node-decode-failed: the affected cameras, comma-joined. Alarm arm / arming / refusal: HOW MANY devices are armed (or open).',
     example: 'Front door, Garage',
     group: 'system',
     families: ['rule'],
@@ -858,6 +878,7 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
     kinds: ['system'],
     systemEventKinds: [
       'node-inference-unavailable',
+      'node-decode-failed',
       'alarm-armed',
       'alarm-arming',
       'alarm-arm-refused',
@@ -900,6 +921,7 @@ export const NC_TEMPLATE_VARS: readonly NcTemplateVarDescriptor[] = [
       'motion-calm',
       'recording-stalled',
       'climate-window-open',
+      'node-decode-failed',
     ],
   },
   {

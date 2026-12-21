@@ -59,6 +59,7 @@ export const NC_SYSTEM_EVENT_FAMILY: Readonly<
   'node-restarting': 'system',
   'node-updating': 'system',
   'node-inference-unavailable': 'system',
+  'node-decode-failed': 'system',
   'addon-crash-loop': 'system',
   'addon-update-available': 'system',
   'addon-updated': 'system',
@@ -215,7 +216,13 @@ export const NC_SYSTEM_EVENT_KIND_GROUP_SPECS: readonly NcSystemEventKindGroupSp
     id: 'nodes',
     family: 'system',
     label: 'Nodes',
-    kinds: ['node-offline', 'node-online', 'node-restarting', 'node-inference-unavailable'],
+    kinds: [
+      'node-offline',
+      'node-online',
+      'node-restarting',
+      'node-inference-unavailable',
+      'node-decode-failed',
+    ],
   },
   // Two groups since D708: an addon the hub stopped restarting and an addon
   // that is behind are acted on by different people at different moments, so

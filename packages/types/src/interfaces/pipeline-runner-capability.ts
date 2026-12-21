@@ -178,6 +178,16 @@ export interface RunnerLocalLoad {
   readonly hardware: RunnerHardwareCapabilities
   /** D696: `'orchestrator'` = this runner never writes a camera's `motion` slice. Absent = an older runner, which does. */
   readonly motionSliceWriter?: 'orchestrator'
+  /** planning#1424: how each session's cold start ended (bounded journal, monotonic `seq`). Absent = an older runner; nothing is learned. */
+  readonly decodeOutcomes?: {
+    readonly headSeq: number
+    readonly recent: readonly {
+      readonly seq: number
+      readonly deviceId: number
+      readonly outcome: 'first-frame' | 'no-first-frame'
+      readonly backend: string | null
+    }[]
+  }
 }
 
 /**

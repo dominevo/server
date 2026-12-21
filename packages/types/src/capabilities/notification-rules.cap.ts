@@ -172,6 +172,13 @@ export const NcSystemEventKindSchema = z.enum([
   // entrance camera went unnoticed because a blind camera and a quiet camera
   // are byte-identical in every existing signal.
   //
+  // `node-decode-failed` (2026-12-21): >= 2 cameras on one node gave up
+  // waiting for a first decodable frame with no session on that node
+  // decoding one in between. A Mac agent's VideoToolbox decoder stopped
+  // answering and every session placed there ended after 45 s for ~8 h, with
+  // no notification: `detection-blind` needs an OPEN session, and liveness
+  // stayed green. The node is reported, never masked by a software decode.
+  //
   // Neither has a paired "recovered" kind: recovery is logged, and a
   // notification that the thing which was broken is no longer broken is a
   // second rule nobody asked for. Add one when an operator does.
@@ -184,6 +191,7 @@ export const NcSystemEventKindSchema = z.enum([
   // detection arrived). The body tells the operator to tune the motion zones
   // or sensitivity — the detector is fine.
   'node-inference-unavailable',
+  'node-decode-failed',
   'detection-blind',
   'motion-noisy',
   'motion-calm',
@@ -2570,6 +2578,7 @@ export const NC_CONDITION_CATALOG: readonly NcConditionDescriptor[] = [
         value: 'node-inference-unavailable',
         label: 'Node has no usable inference device',
       },
+      { value: 'node-decode-failed', label: 'Node video decode not producing frames' },
       { value: 'detection-blind', label: 'Camera detecting nothing' },
       { value: 'motion-noisy', label: 'Camera motion constant, no subject' },
       { value: 'motion-calm', label: 'Camera motion calm again' },

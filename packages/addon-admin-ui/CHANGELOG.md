@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The notification rule editor lists the node-decode-failed system event
+
 ## [0.1.152] - 2026-12-20
 
 ### Added
