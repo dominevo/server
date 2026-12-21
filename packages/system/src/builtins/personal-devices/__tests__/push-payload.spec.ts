@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { EnvelopeKeyError } from '../push/envelope-encryptor.js'
 import {
   type CanonicalNotification,
+  NEUTRAL_ALERT_BODY,
   NEUTRAL_ALERT_TITLE,
   PayloadTooLargeError,
   RELAY_PAYLOAD_BUDGET_BYTES,
@@ -33,7 +34,7 @@ function relayProblems(payload: Record<string, unknown>): string[] {
     problems.push('interruption-level')
   }
   const alert = 'alert' in aps ? aps.alert : null
-  if (typeof alert !== 'object' || alert === null || Object.keys(alert).join() !== 'title') {
+  if (typeof alert !== 'object' || alert === null || Object.keys(alert).join() !== 'title,body') {
     problems.push('alert')
   }
   return problems
@@ -76,7 +77,7 @@ describe('buildRelayPush', () => {
     })
     expect(relayProblems({ ...built.payload })).toEqual([])
     expect(built.payload.aps).toMatchObject({
-      alert: { title: NEUTRAL_ALERT_TITLE },
+      alert: { title: NEUTRAL_ALERT_TITLE, body: NEUTRAL_ALERT_BODY },
       'mutable-content': 1,
       'thread-id': 'gate',
       'interruption-level': 'active',
@@ -386,6 +387,47 @@ describe('buildRelayPush', () => {
       { t: 'RULE', c: 'grant-d', title: 'Disarm', authenticationRequired: true },
     ])
     expect(JSON.stringify(plain.act)).not.toMatch(/sig=|exp=|https?:/)
+  })
+
+  it('the visible alert always has a non-empty title and body, and the body reveals nothing', async () => {
+    const built = await buildRelayPush({
+      notification: notification({ title: 'Cancello', body: 'Mario at the gate' }),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-test',
+      threadId: 'device-7',
+    })
+    const alert = built.payload.aps.alert
+    expect(alert).toEqual({ title: NEUTRAL_ALERT_TITLE, body: NEUTRAL_ALERT_BODY })
+    expect(NEUTRAL_ALERT_BODY.length).toBeGreaterThan(0)
+    const localized = await buildRelayPush({
+      notification: notification(),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-test',
+      threadId: 'device-7',
+      alertBody: 'Nuova notifica',
+    })
+    expect(localized.payload.aps.alert).toEqual({
+      title: NEUTRAL_ALERT_TITLE,
+      body: 'Nuova notifica',
+    })
+  })
+
+  it('the largest payload still fits the budget with the alert body', async () => {
+    const attachments = Array.from({ length: 40 }, (_, i) => ({
+      mediaType: 'image' as const,
+      url: `https://hub.test/media/${i}/${'x'.repeat(60)}.jpg`,
+    }))
+    const built = await buildRelayPush({
+      notification: notification({ title: 't'.repeat(200), body: 'b'.repeat(20_000), attachments }),
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-test',
+      threadId: 'device-7',
+      alertBody: 'x'.repeat(120),
+    })
+    expect(Buffer.byteLength(JSON.stringify(built.payload), 'utf8')).toBeLessThanOrEqual(
+      RELAY_PAYLOAD_BUDGET_BYTES,
+    )
+    expect(built.payload.aps.alert).toMatchObject({ body: 'x'.repeat(120) })
   })
 
   it('trims optional fields until it fits, and says it trimmed', async () => {

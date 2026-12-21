@@ -30,6 +30,12 @@ export type CanonicalNotification = z.infer<typeof NotificationSchema>
 export const RELAY_PAYLOAD_BUDGET_BYTES = 3900
 /** Shown by the OS when the phone's extension cannot open the envelope: it says nothing private. */
 export const NEUTRAL_ALERT_TITLE = 'Dominevo'
+/**
+ * The visible body beside the title: when iOS kills the extension (time or memory) or it cannot
+ * open the envelope, the banner is this line, never a bare title. It names nothing: no camera,
+ * no person, no rule. English is the fallback of the hub-language catalog line.
+ */
+export const NEUTRAL_ALERT_BODY = 'New notification, open the app to see it'
 const MAX_THREAD_ID_LENGTH = 128
 
 /**
@@ -575,6 +581,8 @@ export async function buildRelayPush(input: {
   readonly typed?: TypedActionAccess
   /** The camera's on-demand stream is asleep (a Live tap wakes it); absent: unknown or not a camera. */
   readonly asleep?: boolean
+  /** The neutral visible body in the hub's language; absent: {@link NEUTRAL_ALERT_BODY}. */
+  readonly alertBody?: string
 }): Promise<BuiltRelayPush> {
   const { notification } = input
   const nowMs = input.nowMs ?? Date.now()
@@ -589,7 +597,7 @@ export async function buildRelayPush(input: {
   }
   const collapseId = pushCollapseIdOf(notification)
   const aps: Record<string, unknown> = {
-    alert: { title: NEUTRAL_ALERT_TITLE },
+    alert: { title: NEUTRAL_ALERT_TITLE, body: input.alertBody ?? NEUTRAL_ALERT_BODY },
     'mutable-content': 1,
     'thread-id': threadIdOf(notification, input).slice(0, MAX_THREAD_ID_LENGTH),
     'interruption-level': interruptionLevelOf(notification.priority),

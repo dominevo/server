@@ -685,5 +685,6 @@
   "globalSettings.s_map-provider.tileUrl.label": "Indirizzo delle tessere",
   "globalSettings.s_map-provider.tileUrl.description": "Indirizzo del servizio di tessere con i segnaposto {z}, {x} e {y}. Lascia vuoto per il valore predefinito. Le tessere sono scaricate dall'hub e salvate in cache; le app non contattano mai il servizio.",
   "globalSettings.s_map-provider.attribution.label": "Riga di attribuzione",
-  "globalSettings.s_map-provider.attribution.description": "Testo mostrato su ogni mappa e disegnato sulle immagini, come richiede il servizio di tessere."
+  "globalSettings.s_map-provider.attribution.description": "Testo mostrato su ogni mappa e disegnato sulle immagini, come richiede il servizio di tessere.",
+  "personalDevicesAddon.push.neutralBody": "Nuova notifica, apri l'app per vederla"
 }

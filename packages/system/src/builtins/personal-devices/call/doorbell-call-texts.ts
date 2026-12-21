@@ -1,3 +1,4 @@
+import { NEUTRAL_ALERT_BODY } from '../push/push-payload.js'
 import {
   type CatalogLang,
   type CatalogLookup,
@@ -59,4 +60,18 @@ export async function readDoorbellCallTexts(
   const language = await sources.defaultLanguage()
   if (language === null) return DOORBELL_CALL_ENGLISH
   return doorbellCallTexts(sources.lookup(uiLocaleFor(language)))
+}
+
+const NEUTRAL_BODY: Phrase = {
+  key: 'server:personalDevicesAddon.push.neutralBody',
+  en: NEUTRAL_ALERT_BODY,
+}
+
+/** The neutral visible banner body of a push, in the hub's default language (English when unknown). */
+export async function readNeutralAlertBody(sources: DoorbellCallTextSources): Promise<string> {
+  const language = await sources.defaultLanguage()
+  return phraseText(
+    NEUTRAL_BODY,
+    language === null ? englishLookup : sources.lookup(uiLocaleFor(language)),
+  )
 }

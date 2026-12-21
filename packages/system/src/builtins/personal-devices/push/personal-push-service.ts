@@ -86,6 +86,8 @@ export interface PersonalPushPorts {
   ownerOf(deviceId: number): Promise<string | null>
   emit(change: PushChange): void
   now(): number
+  /** The neutral visible body in the hub's language, read per push. Absent or throwing: English. */
+  neutralBody?(): Promise<string>
   /** The media of a test push, from the notification centre. Absent: every kind is refused. */
   readonly testMedia?: TestMediaProducer
   /** Keeps the full content of a trimmed push for its phone. Absent: a trimmed push is only trimmed. */
@@ -558,6 +560,24 @@ export class PersonalPushService {
     return origin
   }
 
+  /** The neutral banner body in the hub's language; a failed read is the English default, logged. */
+  private async neutralBodyOf(phoneDeviceId: number): Promise<string | undefined> {
+    const read = this.ports.neutralBody
+    if (read === undefined) return undefined
+    try {
+      return await read.call(this.ports)
+    } catch (err: unknown) {
+      this.ports.logger.warn(
+        'personal device push: the neutral banner text is unreadable, English used',
+        {
+          tags: { deviceId: phoneDeviceId },
+          meta: { error: err instanceof Error ? err.message : String(err) },
+        },
+      )
+      return undefined
+    }
+  }
+
   /**
    * The camera's sleep state for a push about it. A failed or late read says nothing (the push goes
    * without `asleep`), and the miss is logged against the camera: a push never waits on it (D49).
@@ -643,6 +663,7 @@ export class PersonalPushService {
         },
       )
     }
+    const alertBody = await this.neutralBodyOf(deviceId)
     let built: Awaited<ReturnType<typeof buildRelayPush>>
     try {
       built = await buildRelayPush({
@@ -659,6 +680,7 @@ export class PersonalPushService {
             : { more: { store: this.ports.more.store, deviceId, ownerUserId: owner } }),
         ...(typed === null ? {} : { typed: typed.access }),
         ...(asleep === undefined ? {} : { asleep }),
+        ...(alertBody === undefined ? {} : { alertBody }),
         ...(notification.deliveryRef === undefined
           ? {}
           : { notificationId: notification.deliveryRef }),

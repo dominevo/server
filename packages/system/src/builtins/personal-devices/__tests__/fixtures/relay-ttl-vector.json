@@ -19,7 +19,8 @@
         "payload": {
           "aps": {
             "alert": {
-              "title": "Dominevo"
+              "title": "Dominevo",
+              "body": "New notification, open the app to see it"
             },
             "mutable-content": 1,
             "thread-id": "device-12",
@@ -50,7 +51,8 @@
         "payload": {
           "aps": {
             "alert": {
-              "title": "Dominevo"
+              "title": "Dominevo",
+              "body": "New notification, open the app to see it"
             },
             "mutable-content": 1,
             "thread-id": "device-4",
@@ -81,7 +83,8 @@
         "payload": {
           "aps": {
             "alert": {
-              "title": "Dominevo"
+              "title": "Dominevo",
+              "body": "New notification, open the app to see it"
             },
             "mutable-content": 1,
             "thread-id": "device-2",
@@ -119,7 +122,8 @@
         "payload": {
           "aps": {
             "alert": {
-              "title": "Dominevo"
+              "title": "Dominevo",
+              "body": "New notification, open the app to see it"
             },
             "mutable-content": 1,
             "thread-id": "b-1",
@@ -151,7 +155,8 @@
         "payload": {
           "aps": {
             "alert": {
-              "title": "Dominevo"
+              "title": "Dominevo",
+              "body": "New notification, open the app to see it"
             },
             "mutable-content": 1,
             "thread-id": "device-12",

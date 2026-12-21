@@ -685,5 +685,6 @@
   "globalSettings.s_map-provider.tileUrl.label": "Tile address",
   "globalSettings.s_map-provider.tileUrl.description": "Tile service address with {z}, {x} and {y} placeholders. Leave empty for the default. Tiles are fetched by the hub and cached; apps never contact the service.",
   "globalSettings.s_map-provider.attribution.label": "Credit line",
-  "globalSettings.s_map-provider.attribution.description": "Text shown on every map and drawn on rendered pictures, as the tile service requires."
+  "globalSettings.s_map-provider.attribution.description": "Text shown on every map and drawn on rendered pictures, as the tile service requires.",
+  "personalDevicesAddon.push.neutralBody": "New notification, open the app to see it"
 }
