@@ -47,6 +47,14 @@ export interface PreparedAttachment {
   readonly bytes?: Uint8Array
   readonly mime?: string
   readonly name?: string
+  /**
+   * The hub artifact this media is, when the sender named one instead of bytes or a link. The
+   * notifier provider turns it into what the kind's `attachments.mode` takes before the adapter
+   * runs: a peer-bytes read for bytes, a minted link for a URL (planning#1404).
+   */
+  readonly artifactId?: string
+  /** The media's size when the sender knew it; absent is unknown, never zero. */
+  readonly sizeBytes?: number
   /** `true` when the adapter must fetch `url` into bytes (mode:'bytes', url-only). */
   readonly needsFetch: boolean
 }
@@ -161,14 +169,15 @@ export function prepareNotification(caps: TargetKindCaps, n: Notification): Prep
     // A url-mode target links attachments by URL — it cannot upload raw bytes.
     // A bytes-only attachment is therefore unsendable there: drop it (and
     // record it) so `attachmentsSent` stays honest.
-    if (caps.attachments.mode === 'url' && att.url === undefined) {
+    if (caps.attachments.mode === 'url' && att.url === undefined && att.artifactId === undefined) {
       dropped.push('attachment:noUrl')
       continue
     }
+    const knownBytes = att.bytes?.length ?? att.sizeBytes
     if (
-      att.bytes !== undefined &&
+      knownBytes !== undefined &&
       caps.attachments.maxBytes !== undefined &&
-      att.bytes.length > caps.attachments.maxBytes
+      knownBytes > caps.attachments.maxBytes
     ) {
       dropped.push('attachment:maxBytes')
       continue
@@ -186,11 +195,13 @@ export function prepareNotification(caps: TargetKindCaps, n: Notification): Prep
       !isLive &&
       caps.attachments.mode === 'bytes' &&
       att.bytes === undefined &&
-      att.url !== undefined
+      (att.url !== undefined || att.artifactId !== undefined)
     attachments.push({
       mediaType: att.mediaType,
       ...(att.url !== undefined ? { url: att.url } : {}),
       ...(att.bytes !== undefined ? { bytes: att.bytes } : {}),
+      ...(att.artifactId !== undefined ? { artifactId: att.artifactId } : {}),
+      ...(att.sizeBytes !== undefined ? { sizeBytes: att.sizeBytes } : {}),
       ...(att.mime !== undefined ? { mime: att.mime } : {}),
       ...(att.name !== undefined ? { name: att.name } : {}),
       needsFetch,

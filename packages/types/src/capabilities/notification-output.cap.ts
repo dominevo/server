@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ArtifactIdSchema } from '../artifacts/artifact.js'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import { BucketColorSchema, BucketGlyphSchema, FaceImageSchema } from '../notification/buckets.js'
 import { NotificationCategorySchema } from '../notification/category.js'
@@ -76,9 +77,9 @@ export const AttachmentMediaTypeSchema = z.enum([
 export type AttachmentMediaType = z.infer<typeof AttachmentMediaTypeSchema>
 
 /**
- * A single attachment. Exactly one of `url` (remote source, most adapters
- * prefer this) or `bytes` (inline source; required for Pushover-style
- * bytes-only kinds) MUST be present — the degrade engine expresses a
+ * A single attachment. At least one of `url` (remote source, most adapters
+ * prefer this), `bytes` (inline source; required for Pushover-style
+ * bytes-only kinds) or `artifactId` (a body the hub already keeps) MUST be present — the degrade engine expresses a
  * url→bytes fetch as a `needsFetch` directive the adapter executes.
  */
 export const AttachmentSchema = z
@@ -89,14 +90,21 @@ export const AttachmentSchema = z
     mime: z.string().optional(),
     name: z.string().optional(),
     /**
+     * The hub artifact (`art_…`) this media is: the notification centre names a body it stored by
+     * id and never sends its bytes or a link. A notifier resolves it for ITS channel, by the kind's
+     * `attachments.mode` (bytes through `artifacts.openRead` and a peer-bytes ticket, a link through
+     * `artifacts.mintLink`); the personal-device push names it as `<TYPE>:artifact:<id>` (planning#1404).
+     */
+    artifactId: ArtifactIdSchema.optional(),
+    /**
      * The size in bytes of the media `url` names, when the sender knew it at delivery time (an app
      * delivery's media on the artifact shelf). Absent means UNKNOWN, never zero: a phone greys out
      * a clip too big to fetch from it without fetching it (planning#1282 P4).
      */
     sizeBytes: z.number().int().nonnegative().optional(),
   })
-  .refine((a) => a.url !== undefined || a.bytes !== undefined, {
-    message: 'Attachment requires either `url` or `bytes`',
+  .refine((a) => a.url !== undefined || a.bytes !== undefined || a.artifactId !== undefined, {
+    message: 'Attachment requires `url`, `bytes` or `artifactId`',
   })
 export type Attachment = z.infer<typeof AttachmentSchema>
 

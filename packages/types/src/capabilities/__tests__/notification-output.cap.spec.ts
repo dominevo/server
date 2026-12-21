@@ -66,8 +66,16 @@ describe('notification-output cap — AttachmentSchema (url|bytes union)', () =>
     ).toBe(true)
   })
 
-  it('rejects an attachment with neither url nor bytes', () => {
+  it('rejects an attachment with neither url nor bytes nor artifact', () => {
     expect(AttachmentSchema.safeParse({ mediaType: 'image' }).success).toBe(false)
+  })
+
+  it('accepts an artifact-only attachment and refuses a malformed artifact id', () => {
+    const id = `art_${'A'.repeat(22)}`
+    expect(AttachmentSchema.safeParse({ mediaType: 'image', artifactId: id }).success).toBe(true)
+    expect(
+      AttachmentSchema.safeParse({ mediaType: 'image', artifactId: '../etc/passwd' }).success,
+    ).toBe(false)
   })
 
   it('accepts every media type in the superset enum', () => {

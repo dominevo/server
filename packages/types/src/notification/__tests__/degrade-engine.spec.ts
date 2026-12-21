@@ -7,6 +7,8 @@ import {
 import { prepareNotification } from '../degrade-engine.js'
 import { htmlToText, markdownToText, resolveFormat, transcodeBody } from '../format-transcode.js'
 
+const ART = `art_${'A'.repeat(22)}`
+
 type Notification = z.infer<typeof NotificationSchema>
 
 function note(overrides: Partial<Notification> = {}): Notification {
@@ -183,6 +185,33 @@ describe('attachment filter / cap / needsFetch / maxBytes', () => {
     expect(p.attachments).toHaveLength(kept ? 1 : 0)
     expect(p.renderedAs.attachmentsSent).toBe(kept ? 1 : 0)
     if (!kept) expect(p.renderedAs.dropped).toContain('attachment:noUrl')
+  })
+
+  it('url-mode keeps an artifact-only attachment (the notifier mints the link)', () => {
+    const p = prepareNotification(
+      caps({ attachments: { mediaTypes: ['image'], mode: 'url', max: 5 } }),
+      note({ attachments: [{ mediaType: 'image', artifactId: ART }] }),
+    )
+    expect(p.attachments).toHaveLength(1)
+    expect(p.attachments[0]!.artifactId).toBe(ART)
+    expect(p.renderedAs.dropped).not.toContain('attachment:noUrl')
+  })
+
+  it('bytes-mode asks for a fetch of an artifact-only attachment', () => {
+    const p = prepareNotification(
+      caps({ attachments: { mediaTypes: ['image'], mode: 'bytes', max: 1 } }),
+      note({ attachments: [{ mediaType: 'image', artifactId: ART }] }),
+    )
+    expect(p.attachments[0]!.needsFetch).toBe(true)
+  })
+
+  it('drops an artifact whose known size exceeds maxBytes', () => {
+    const p = prepareNotification(
+      caps({ attachments: { mediaTypes: ['image'], mode: 'bytes', max: 1, maxBytes: 10 } }),
+      note({ attachments: [{ mediaType: 'image', artifactId: ART, sizeBytes: 11 }] }),
+    )
+    expect(p.attachments).toHaveLength(0)
+    expect(p.renderedAs.dropped).toContain('attachment:maxBytes')
   })
 
   it('url-mode keeps a url-bearing attachment (only bytes-only is unsendable)', () => {
