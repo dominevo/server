@@ -13,13 +13,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A device re-point can say what the target becomes, so a fold validates a moved customization against the folded device
 - An app can declare the landing targets it accepts
+- Add stateless live-view token claims, the adaptive share-view grant flag and cameraControls.listFor; remove the controls-view share kind.
 
 ## [0.1.126] - 2026-12-21
 
 ### Changed
 
 - Removed deviceManager.applyContainerFold: a declared container fold now applies by itself
-- Add stateless live-view token claims, the adaptive share-view grant flag and cameraControls.listFor; remove the controls-view share kind.
 
 ## [0.1.125] - 2026-12-21
 
