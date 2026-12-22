@@ -96,16 +96,11 @@ function withoutComments(code: string): string {
   return out
 }
 
-/** A property that holds one device id: `deviceId`, `sourceDeviceId`, `device`, quoted or not. */
-const ID_PROPERTY = /["']?\b(?:\w*[dD]eviceId|device)["']?\s*:\s*([\w$.]+)/g
-/** A property that holds a list of device ids: `deviceIds`, `ids`, `devices`. */
-const LIST_PROPERTY = /["']?\b(?:\w*[dD]eviceIds|ids|devices)["']?\s*:\s*(\[[^\]]*\]|[\w$.]+)/g
-const NUMBER = /^\d+$/
 const DEVICE_KEY = /^(?:\w*[dD]eviceId|device)$/
 const DEVICE_LIST_KEY = /^(?:\w*[dD]eviceIds|ids|devices)$/
-/** A property whose value is never a device: a time, a level, a size. */
-const NOT_DEVICE_KEY =
-  /^(?:delay|ms|\w*Ms|seconds|\w*Seconds|minutes|hours|timeout|interval|duration|level|brightness|value|threshold|min|max|port|count|limit|temperature|volume|percent|position|x|y|width|height|hold|retries|score|confidence|minScore|hour|minute|second|at)$/
+/** The keys that hold a duration or a level and nothing else. A generic name (`x`, `value`) is not here. */
+const HARMLESS_KEY =
+  /^(?:delay|ms|seconds|minutes|hours|timeout|timeoutMs|debounceMs|forMs|level|brightness)$/
 /** Calls whose first argument is a device id: the generator's readers and the scripting API's `.call`. */
 const DEVICE_FIRST_ARG = new Set([
   'readCapSlice',
@@ -118,17 +113,19 @@ const DEVICE_FIRST_ARG = new Set([
 ])
 /** Calls whose argument at the given index is a device id. */
 const DEVICE_ARG_AT: Readonly<Record<string, number>> = { lockPrincipalPasses: 1 }
-/** Calls whose arguments are durations. */
-const TIME_CALLS = new Set(['setTimeout', 'setInterval', 'sleep', 'delay', 'wait'])
+/** The generator's own wait helper: its argument is a duration. */
+const WAIT_CALL = 'sleep'
+const NUMBER_TOKEN =
+  /(?<![\w$.])(?:0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)n?(?![\w$]|\.\d)/g
 
 /** What reading hand-written code for a device id can answer. */
 export type CodeNaming =
   | { readonly kind: 'names' }
   | { readonly kind: 'no' }
-  /** A device position holds something this reader cannot resolve, or the number stands where it cannot be told. */
+  /** The id occurs where this reader cannot tell what it is. */
   | { readonly kind: 'unclear'; readonly reason: string }
 
-type Position = 'device' | 'not-device' | 'unknown'
+type Position = 'device' | 'harmless' | 'unknown'
 
 /** Where the nearest unclosed bracket before `index` is, and which argument of it `index` is. */
 function enclosing(
@@ -148,153 +145,94 @@ function enclosing(
   return null
 }
 
-/** The last identifier segment of the expression that ends just before `end`. */
+/** The last identifier of the expression that ends just before `end`. */
 function lastSegment(text: string, end: number): string | null {
-  const m = /([\w$]+)[?]?\s*$/.exec(text.slice(0, end))
-  return m?.[1] ?? null
+  return /([\w$]+)[?]?\s*$/.exec(text.slice(0, end))?.[1] ?? null
 }
 
 /**
- * Classify the token `[start, end)` (a number, or a constant that holds the id) by what surrounds
- * it. `device`: the generator or the scripting API puts a device id exactly there. `not-device`:
- * provably a time, a level or a comparison with a reading. Anything else is `unknown`.
+ * What stands around the occurrence at `start`. `device`: the generator or the scripting API puts
+ * a device id exactly there. `harmless`: a duration or a level, by an explicit short list of keys
+ * and the wait helper. Everything else is `unknown`.
  */
-function positionOf(text: string, start: number, end: number): Position {
+function positionOf(text: string, start: number): Position {
   const before = text.slice(0, start).replace(/\s+$/, '')
-  const after = text.slice(end)
   const key = /(["']?)([\w$]+)\1\s*:$/.exec(before)?.[2]
   if (key !== undefined && !before.endsWith('?')) {
     if (DEVICE_KEY.test(key) || DEVICE_LIST_KEY.test(key)) return 'device'
-    if (NOT_DEVICE_KEY.test(key)) return 'not-device'
-    return 'unknown'
+    return HARMLESS_KEY.test(key) ? 'harmless' : 'unknown'
   }
-  const op = /(===|!==|==|!=|<=|>=|<|>)$/.exec(before)?.[1]
+  const op = /(===|!==|==|!=)$/.exec(before)?.[1]
   if (op !== undefined) {
     const left = lastSegment(before, before.length - op.length)
-    if (left === null) return 'unknown'
-    if (DEVICE_KEY.test(left)) return 'device'
-    return left === 'id' ? 'unknown' : 'not-device'
+    return left !== null && DEVICE_KEY.test(left) ? 'device' : 'unknown'
   }
-  const rightOp = /^\s*(?:===|!==|==|!=|<=|>=|<|>)\s*([\w$.]+)/.exec(after)?.[1]
-  if (rightOp !== undefined) {
-    const right = rightOp.split('.').pop() ?? rightOp
-    if (DEVICE_KEY.test(right)) return 'device'
-    return right === 'id' ? 'unknown' : 'not-device'
-  }
-  if (/[+\-*/%]$/.test(before) || /^\s*[+\-*/%]/.test(after)) return 'not-device'
   const inside = enclosing(text, start)
-  if (inside === null) return 'unknown'
-  if (inside.open === '[') {
+  if (inside?.open === '[') {
     const head = text.slice(0, inside.at).replace(/\s+$/, '')
     const listKey = /(["']?)([\w$]+)\1\s*:$/.exec(head)?.[2]
-    if (listKey !== undefined && DEVICE_LIST_KEY.test(listKey)) return 'device'
-    return 'unknown'
+    return listKey !== undefined && DEVICE_LIST_KEY.test(listKey) ? 'device' : 'unknown'
   }
-  if (inside.open === '(') {
+  if (inside?.open === '(') {
     const callee = lastSegment(text.slice(0, inside.at), inside.at)
-    if (callee === null) return 'unknown'
-    if (TIME_CALLS.has(callee)) return 'not-device'
-    if (DEVICE_FIRST_ARG.has(callee) && inside.arg === 0) return 'device'
-    if (DEVICE_ARG_AT[callee] === inside.arg) return 'device'
+    if (callee === WAIT_CALL) return 'harmless'
+    if (callee !== null && DEVICE_FIRST_ARG.has(callee) && inside.arg === 0) return 'device'
+    if (callee !== null && DEVICE_ARG_AT[callee] === inside.arg) return 'device'
   }
   return 'unknown'
 }
 
-/** A numeric token, or a constant name, at every place `word` stands as a whole token. */
-function occurrences(text: string, word: string): readonly number[] {
-  const out: number[] = []
-  const pattern = new RegExp(`(?<![\\w$.])${word.replace(/\$/g, '\\$')}(?![\\w$]|\\.\\d)`, 'g')
-  for (const m of text.matchAll(pattern)) out.push(m.index)
-  return out
-}
-
-/** The code without comments, and with the text of a string blanked unless it is a property key. */
+/**
+ * The code without comments. A string is blanked unless it is a property key or its whole trimmed
+ * content is a number; a template keeps its `${ }` interiors and the chunks that are a bare number.
+ */
 function readable(code: string): string {
-  const text = withoutComments(code)
-  return text.replace(/(["'`])((?:\\.|(?!\1)[^\\\n])*)\1(\s*:)?/g, (whole, q, body, colon) =>
-    colon !== undefined && /^[\w$]+$/.test(body)
-      ? whole
-      : `${q}${' '.repeat(body.length)}${q}${colon ?? ''}`,
+  const bare = (body: string): boolean => /^\s*\d+\s*$/.test(body)
+  return withoutComments(code).replace(
+    /(["'`])((?:\\.|(?!\1)[^\\\n])*)\1(\s*:)?/g,
+    (whole, q, body, colon) => {
+      if (colon !== undefined && /^[\w$]+$/.test(body)) return whole
+      if (q !== '`') return bare(body) ? whole : `${q}${' '.repeat(body.length)}${q}${colon ?? ''}`
+      const kept = body
+        .split(/(\$\{[^}]*\})/)
+        .map((part: string) =>
+          part.startsWith('${') || bare(part) ? part : ' '.repeat(part.length),
+        )
+        .join('')
+      return `${q}${kept}${q}${colon ?? ''}`
+    },
   )
 }
 
 /**
- * Whether hand-written code names `deviceId`. A number is judged by what surrounds it: a device
- * position (`deviceId: N`, `ids: [..]`, the first argument of `readCapSlice` / `readField` /
- * `.call`, the second of `lockPrincipalPasses`, a comparison with a `deviceId`) names it; a time, a
- * level or a comparison with a reading provably does not; a constant (`const LAMP = N`,
- * `const IDS = [N, M]`) is followed to every place it is used. A number in a position that cannot be
- * told, or a device position holding an expression this cannot resolve while the number occurs
- * elsewhere, is `unclear` with the reason, so the caller refuses instead of guessing.
+ * Whether hand-written code names `deviceId`, answering `unclear` by default.
+ *
+ * `no` only when the id does not occur outside comments: not as a number literal (7.0, 0x7 and 7n
+ * count, 17 and 7.5 do not), not as a string or template chunk that is just the id, not inside
+ * `${ }`. An occurrence is harmless only as the value of a duration or level key from a short
+ * list, or as the argument of the generator's wait helper. `names` for the positions that are
+ * certain: a `deviceId:` / `ids:` key, the device argument of `readCapSlice`, `readField`,
+ * `.call` and `lockPrincipalPasses`, a comparison with a `deviceId`. Every other occurrence
+ * (a comparison with a reading, arithmetic, a constant, an alias, a spread) is `unclear` with its
+ * reason. An id built at run time (`3 + 4`, read from a map) cannot be found at all.
  */
 export function codeNamesDevice(code: string, deviceId: number): CodeNaming {
   const text = readable(code)
-  const holders = new Map<string, readonly number[]>()
-  for (const m of text.matchAll(
-    /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(\d+|\[[^\]]*\])\s*[;,\n]/g,
-  )) {
-    const [, name, raw] = m
-    if (name === undefined || raw === undefined) continue
-    const numbers = (raw.startsWith('[') ? raw.slice(1, -1).split(',') : [raw])
-      .map((part) => part.trim())
-      .filter((part) => NUMBER.test(part))
-      .map(Number)
-    holders.set(name, numbers)
-  }
-  const declared = (index: number): boolean =>
-    /\b(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*=\s*\[?\s*(?:\d+\s*,\s*)*$/.test(text.slice(0, index))
-  const unexplained: string[] = []
-  const judge = (start: number, length: number, label: string): boolean => {
-    const position = positionOf(text, start, start + length)
-    if (position === 'device') return true
-    if (position === 'unknown') unexplained.push(label)
-    return false
-  }
-  for (const start of occurrences(text, String(deviceId))) {
-    if (declared(start)) continue
-    if (judge(start, String(deviceId).length, `the number ${deviceId}`)) return { kind: 'names' }
-  }
-  for (const [name, numbers] of holders) {
-    if (!numbers.includes(deviceId)) continue
-    for (const start of occurrences(text, name)) {
-      if (declared(start) || new RegExp(`\\b(?:const|let|var)\\s+$`).test(text.slice(0, start)))
-        continue
-      if (judge(start, name.length, `the constant ${name}`)) return { kind: 'names' }
-    }
-  }
-  const unresolved = unresolvedDevicePosition(text, holders)
-  if (unresolved !== null && occurrences(text, String(deviceId)).length > 0) {
-    return {
-      kind: 'unclear',
-      reason: `a device position holds \`${unresolved}\`, which cannot be resolved, and the number ${deviceId} appears elsewhere in the code`,
-    }
+  const unexplained: number[] = []
+  for (const m of text.matchAll(NUMBER_TOKEN)) {
+    if (Number(m[0].replace(/n$/, '')) !== deviceId) continue
+    const position = positionOf(text, m.index)
+    if (position === 'device') return { kind: 'names' }
+    if (position === 'unknown') unexplained.push(m.index)
   }
   const [first] = unexplained
-  if (first !== undefined) {
-    return {
-      kind: 'unclear',
-      reason: `${first} stands where this reader cannot tell whether it is a device id`,
-    }
+  if (first === undefined) return { kind: 'no' }
+  const line = text.slice(0, first).split('\n').length
+  return {
+    kind: 'unclear',
+    reason: `the id ${deviceId} occurs on line ${line} where this reader cannot tell whether it is a device (a comparison, arithmetic, a constant, an alias or a string)`,
   }
-  return { kind: 'no' }
 }
-
-/** The first value in a device position that is neither a number nor a known constant. */
-function unresolvedDevicePosition(
-  text: string,
-  holders: ReadonlyMap<string, readonly number[]>,
-): string | null {
-  const values: string[] = []
-  for (const m of text.matchAll(ID_PROPERTY)) if (m[1] !== undefined) values.push(m[1])
-  for (const m of text.matchAll(LIST_PROPERTY)) {
-    const raw = m[1] ?? ''
-    const parts = raw.startsWith('[') ? raw.slice(1, -1).split(',') : [raw]
-    for (const part of parts) if (part.trim() !== '') values.push(part.trim())
-  }
-  return values.find((value) => !NUMBER.test(value) && !holders.has(value)) ?? null
-}
-
-// ── what a recipe block names ──────────────────────────────────────────────
 
 /** Whether any number inside the stored template values is `deviceId`. */
 function valuesHold(value: unknown, deviceId: number): boolean {

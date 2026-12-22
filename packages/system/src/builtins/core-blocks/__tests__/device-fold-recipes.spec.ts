@@ -158,45 +158,54 @@ const recipeOf = (blocks: readonly CoreBlock[], id: string) => {
   return read?.status === 'recipe' ? read.recipe : null
 }
 
-describe('codeNamesDevice — hand-written code is read by position, never by a bare number', () => {
-  const names = (code: string) => codeNamesDevice(code, 41).kind
-  it('finds a device id in a device position, a list, or a constant used in one', () => {
-    expect(names('await ctx.api.devices.get({ deviceId: 41 })')).toBe('names')
-    expect(names('await x({ ids: [3, 41] })')).toBe('names')
-    expect(names('const LAMP = 41\nawait x({ deviceId: LAMP })')).toBe('names')
+describe('codeNamesDevice — unclear unless the id provably does not occur or occurs harmlessly', () => {
+  const kind = (code: string) => codeNamesDevice(code, 7).kind
+  it('names the device at the positions that are certain', () => {
+    expect(kind('await ctx.api.devices.get({ deviceId: 7 })')).toBe('names')
+    expect(kind('await x({ ids: [3, 7] })')).toBe('names')
+    expect(kind("await readCapSlice(7, 'cover')")).toBe('names')
+    expect(kind("const r = await readField(7, 'switch', 'on')")).toBe('names')
+    expect(kind('await ctx.api.cover.open.call(7)')).toBe('names')
+    expect(kind('if (!lockPrincipalPasses(p, 7, who)) return')).toBe('names')
+    expect(kind('if (event.deviceId === 7) run()')).toBe('names')
   })
-  it('a plain number equal to the id does not refuse', () => {
-    expect(names('const timeoutMs = 41')).toBe('no')
-    expect(names('// see D41 and deviceId: 41')).toBe('no')
-    expect(names('const deviceId = 410')).toBe('no')
-    expect(names('await x({ deviceId: 1.41 })')).toBe('no')
-    expect(names('const limit = 41\nawait x({ deviceId: 5 })')).toBe('no')
+  it('says no only when the id does not occur outside comments', () => {
+    expect(kind('// see D7 and deviceId: 7\nawait x({ deviceId: 8 })')).toBe('no')
+    expect(kind('/* deviceId: 7 */ await x()')).toBe('no')
+    expect(kind('await x({ deviceId: 17, a: 7.5, b: 70, c: "lamp 7", d: 1e7 })')).toBe('no')
+    expect(kind('await x({ deviceId: pick() })')).toBe('no')
   })
-  it('finds a device id passed as an argument or kept in a constant list', () => {
-    expect(names("await readCapSlice(41, 'cover')")).toBe('names')
-    expect(names("const r = await readField(41, 'switch', 'on')")).toBe('names')
-    expect(names('await ctx.api.cover.open.call(41)')).toBe('names')
-    expect(names('if (!lockPrincipalPasses(p, 41, who)) return')).toBe('names')
-    expect(names('const L = [41, 8]\nawait x({ ids: L })')).toBe('names')
-    expect(names('if (event.deviceId === 41) run()')).toBe('names')
+  it('an occurrence on a duration key or in sleep() is harmless', () => {
+    expect(kind('await x({ delay: 7, level: 7 })')).toBe('no')
+    expect(kind('await sleep(7)')).toBe('no')
   })
-  it('a number in a provably non-device position does not refuse', () => {
-    expect(names('await x({ delay: 41 })')).toBe('no')
-    expect(names('if (read.value > 41) run()')).toBe('no')
-    expect(names('await sleep(41)')).toBe('no')
-    expect(names('const t = now + 41')).toBe('no')
+  it('every other occurrence is unclear, with a reason', () => {
+    for (const code of [
+      'const lamp = 7; const x = lamp; await call(x)',
+      'devices.forEach(d => { if (d === 7) x() })',
+      'const o = {...base, x: 7}',
+      'const a = "7"',
+      'const a = `${7}`',
+      'const a = `7`',
+      'await x(Number("7"))',
+      'const a = 7.0',
+      'const a = 0x7',
+      'const a = 7n',
+      'if (read.value > 7) run()',
+      'const t = now + 7',
+      'await x({ target: 7 })',
+      'await mystery(7)',
+      'const timeoutMs = 7',
+      'const L = [7, 8]\nawait x({ ids: L })',
+    ]) {
+      const out = codeNamesDevice(code, 7)
+      expect(out.kind, code).toBe('unclear')
+      expect(out.kind === 'unclear' && out.reason).toContain('7')
+    }
   })
-  it('a bare number no known position explains is unclear, not no', () => {
-    expect(codeNamesDevice('await mystery(41)', 41).kind).toBe('unclear')
-    expect(codeNamesDevice('const L = [41]\nawait mystery(L)', 41).kind).toBe('unclear')
-    expect(codeNamesDevice('await x({ target: 41 })', 41).kind).toBe('unclear')
-  })
-  it('an unresolvable device position next to the number is unclear, with the reason', () => {
-    const out = codeNamesDevice('const n = 41\nawait x({ deviceId: pick(n) })', 41)
-    expect(out.kind).toBe('unclear')
-    expect(out.kind === 'unclear' && out.reason).toContain('pick')
-    // Without the number anywhere, a dynamic id says nothing about this device.
-    expect(names('await x({ deviceId: pick() })')).toBe('no')
+  it('a longer or fractional number is not an occurrence', () => {
+    expect(codeNamesDevice('await x({ deviceId: 410 })', 41).kind).toBe('no')
+    expect(codeNamesDevice('const a = 1.41', 41).kind).toBe('no')
   })
 })
 
@@ -276,7 +285,7 @@ describe('recipe automations — the fold', () => {
     })
     expect(refused?.references.map((r) => r.outcome)).toEqual(['cannot-repoint'])
     const quiet = await world([
-      code(`// D${OLD}\nexport default async () => { const limitMs = ${OLD} }`),
+      code(`// D${OLD}\nexport default async () => { await sleep(${OLD}) }`),
     ])
     const none = await quiet.hook.repointDeviceReferences?.({
       fromDeviceId: OLD,
@@ -579,7 +588,7 @@ describe('recipe automations — what could not be judged is never "no"', () => 
     ).toBe(true)
   })
 
-  it('hand-written code with an unresolvable device position refuses the fold and names why', async () => {
+  it('hand-written code with the id in a place that cannot be told refuses the fold and names why', async () => {
     const code: CoreBlock = {
       ...wide('c'),
       id: 'c',
@@ -592,7 +601,7 @@ describe('recipe automations — what could not be judged is never "no"', () => 
       dryRun: false,
     })
     expect(out?.references.map((r) => r.outcome)).toEqual(['cannot-repoint'])
-    expect(out?.references[0]?.detail).toContain('pick')
+    expect(out?.references[0]?.detail).toContain('cannot tell')
     expect(
       w.log.lines.some(
         (l) => l.extras?.tags?.deviceId === OLD && l.extras?.meta?.['reason'] !== undefined,
@@ -671,6 +680,20 @@ describe('recipe automations — an orphan template, one id inside another, a st
     ready = true
     const out = await w.hook.repointDeviceReferences?.(fold)
     expect(out?.references.map((r) => r.outcome)).toEqual(['repointed'])
+  })
+
+  it('a generated automation with a threshold equal to the id is judged from its recipe and does not block the fold', async () => {
+    const threshold = recipeBlock('thr', {
+      when: becomes(OTHER),
+      actions: [press(OTHER), { kind: 'wait', seconds: 1, if: { ...isOn(OTHER), value: OLD } }],
+    })
+    const w = await world([wide('r1'), threshold])
+    const out = await w.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+    })
+    expect(out?.references.map((r) => `${r.refId}:${r.outcome}`)).toEqual(['r1:repointed'])
   })
 
   it('the same fold run twice moves it once and the second run changes nothing', async () => {
