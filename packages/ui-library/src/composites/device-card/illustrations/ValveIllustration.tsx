@@ -2,7 +2,7 @@ import type { ReactElement } from 'react'
 import { cn } from '../../../lib/cn'
 
 export interface ValveIllustrationProps {
-  /** 0 closed .. 1 open; null when the position is not known. */
+  /** 0 closed .. 1 open; null when the position is not known (a neutral lever, no angle). */
   readonly openness: number | null
   /** Water runs through the pipe. */
   readonly flowing: boolean
@@ -19,7 +19,7 @@ export function ValveIllustration({
   flowing,
   className,
 }: ValveIllustrationProps): ReactElement {
-  const angle = openness === null ? 45 : Math.round(90 * (1 - Math.max(0, Math.min(1, openness))))
+  const angle = openness === null ? 0 : Math.round(90 * (1 - Math.max(0, Math.min(1, openness))))
   return (
     <svg viewBox="0 0 120 100" aria-hidden data-flowing={flowing} className={className}>
       <rect
@@ -64,7 +64,7 @@ export function ValveIllustration({
           width={60}
           height={12}
           rx={6}
-          className={cn(flowing ? 'fill-info' : 'fill-danger')}
+          className={cn(openness === null ? 'fill-foreground-subtle' : flowing ? 'fill-info' : 'fill-danger')}
         />
       </g>
       <circle cx={60} cy={32} r={5} className="fill-surface" />

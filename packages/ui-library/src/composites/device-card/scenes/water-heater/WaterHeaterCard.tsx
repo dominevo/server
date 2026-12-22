@@ -182,7 +182,7 @@ export function WaterHeaterCard({
               fill={waterHeaterFill(model.currentTemp, model.maxTemp)}
               heating={heating}
               off={off}
-              className={cn('h-auto w-full', model.activity === 'unknown' && 'opacity-45')}
+              className={cn('h-full w-auto', model.activity === 'unknown' && 'opacity-45')}
             />
             <div
               data-testid="dc-wh-current"
