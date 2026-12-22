@@ -584,6 +584,10 @@
           },
           {
             "name": "notification-groups"
+          },
+          {
+            "name": "device-removal-hook",
+            "optional": true
           }
         ]
       },

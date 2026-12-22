@@ -8,6 +8,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import {
+  deviceRemovalHookCapability,
   type AddonInitResult,
   AlarmPanelStatusSchema,
   BaseAddon,
@@ -23,6 +24,7 @@ import {
   notificationOutputCapability,
   notificationTargetKindOf,
 } from '@dominevo/types'
+import { createGroupDeviceHook } from './group-device-hook.js'
 import { groupRecordKinds, groupTargetKind } from './group-descriptor.js'
 import { createGroupImageService } from './group-image.js'
 import { createGroupMagicCodeService, groupMagicCodeRecordKinds } from './group-magic-code.js'
@@ -179,6 +181,10 @@ export class CoreNotifierAddon extends BaseAddon {
         { capability: notificationOutputCapability, provider: group.provider },
         { capability: integrationInstancesCapability, provider: instances },
         { capability: notificationGroupsCapability, provider: groups },
+        {
+          capability: deviceRemovalHookCapability,
+          provider: createGroupDeviceHook({ groups: store, logger }),
+        },
       ],
     }
   }
