@@ -1,7 +1,7 @@
 import type { CardCommon, CardCommonActions } from '../../shell/model'
 
 /** What the humidifier is doing: adding water to the air, taking it out, holding, or off. */
-export type HumidifierActivity = 'humidify' | 'dry' | 'idle' | 'off'
+export type HumidifierActivity = 'humidify' | 'dry' | 'idle' | 'off' | 'unknown'
 
 export interface HumidifierModeOption {
   readonly id: string
@@ -24,6 +24,8 @@ export interface HumidifierCardModel {
   readonly modes: readonly HumidifierModeOption[]
   /** Null when it cannot be switched; otherwise whether it is on. */
   readonly power: boolean | null
+  /** The state is unknown and the device is switchable: On and Off are both offered, no toggle. */
+  readonly canPowerUnknown?: boolean
 }
 
 export interface HumidifierCardActions extends CardCommonActions {

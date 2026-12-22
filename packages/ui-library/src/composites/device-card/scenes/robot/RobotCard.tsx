@@ -136,7 +136,7 @@ function rightColumn(
         ? [
             columnButton('go', {
               glyph: 'play',
-              tone: 'primary',
+              tone: model.activity === 'unknown' ? 'default' : 'primary',
               label: model.mower
                 ? t('uiLibrary.deviceCard.robot.mow', 'Mow')
                 : t('uiLibrary.deviceCard.robot.clean', 'Clean'),

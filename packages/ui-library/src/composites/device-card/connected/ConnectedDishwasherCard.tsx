@@ -16,7 +16,7 @@ import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
 import { useSwitchPower } from './use-switch-power'
-import { CardStateShell } from './CardStateShell'
+import { useCardStateGate } from './use-card-state-gate'
 
 interface ProgramCatalogue {
   readonly getOptions?: (input?: unknown) => Promise<unknown>
@@ -90,16 +90,22 @@ export function ConnectedDishwasherCard({
   const runCommand = useDeviceCommand()
   const cap = dev?.dishwasher
   const catalog = useDishwasherProgramCatalog(deviceId, cap)
-  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
-  if (display === undefined) return <CardStateShell deviceId={deviceId} />
+  const gate = useCardStateGate({
+    deviceId,
+    bound: cap !== undefined,
+    known: display !== undefined,
+    canActuate,
+  })
+  if (gate.shell !== null || cap === undefined) return gate.shell
   const send = reportedCommand(runCommand, {
     fail: card.fail,
     succeed: card.succeed,
   })
-  const phase = dishwasherPhase(display)
-  const remaining = display.remaining
-  const cycle = phase === 'run' || phase === 'pause'
   const has = (method: string): boolean => card.implements('dishwasher', method)
+  // No state: no program, no time left, no progress — only the commands.
+  const phase = display === undefined ? 'unknown' : dishwasherPhase(display)
+  const remaining = display?.remaining ?? null
+  const cycle = phase === 'run' || phase === 'pause'
   return (
     <ApplianceCard
       orientation={orientation}
@@ -110,8 +116,14 @@ export function ConnectedDishwasherCard({
         phase,
         phaseLabel: null,
         since: null,
-        power: display.powerOn === null || !has('setPower') ? null : { on: display.powerOn },
-        program: dishwasherPrograms(display, true, catalog),
+        power: !has('setPower')
+          ? null
+          : display === undefined
+            ? { on: null }
+            : display.powerOn === null
+              ? null
+              : { on: display.powerOn },
+        program: display === undefined ? null : dishwasherPrograms(display, true, catalog),
         controls: {
           start: has('start'),
           pause: has('pause'),
@@ -120,9 +132,9 @@ export function ConnectedDishwasherCard({
         },
         remainingMinutes: cycle && remaining !== null ? remaining / 60 : null,
         endsAt: phase === 'run' && remaining !== null ? cycleEndsAt(remaining) : null,
-        progress: display.progress,
-        startBlocked: dishwasherStartBlocked(display, t),
-        errorLabel: display.errorLabel,
+        progress: display?.progress ?? null,
+        startBlocked: display === undefined ? null : dishwasherStartBlocked(display, t),
+        errorLabel: display?.errorLabel ?? null,
         timer: power.timer,
       }}
       actions={{

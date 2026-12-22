@@ -61,20 +61,20 @@ export interface MediaVolumeOptions {
 
 /** The volume block: shown when the player declares a volume level or volume keys. */
 export function mediaVolumeOf(
-  status: MediaPlayerStatus,
+  status: MediaPlayerStatus | undefined,
   features: readonly string[],
   options: MediaVolumeOptions = { absolute: false },
 ): MediaVolume | null {
   const reports = has(features, DeviceFeature.MediaPlayerVolume)
   const steps = has(features, DeviceFeature.MediaPlayerVolumeStep)
   if (!reports && !steps) return null
-  const muteReadback = status.muteReadback === true
-  const reported = reports && typeof status.volumeLevel === 'number' ? status.volumeLevel : null
+  const muteReadback = status?.muteReadback === true
+  const reported = reports && typeof status?.volumeLevel === 'number' ? status.volumeLevel : null
   const bounds =
     reported !== null && options.absolute ? (options.bounds ?? DEFAULT_VOLUME_BOUNDS) : null
   return {
     level: reported,
-    muted: muteReadback && status.isMuted === true,
+    muted: muteReadback && status?.isMuted === true,
     muteReadback,
     mutable: has(features, DeviceFeature.MediaPlayerMute),
     bounds,
@@ -100,13 +100,17 @@ export function mediaSeekOf(
 }
 
 export function mediaTransportOf(
-  status: MediaPlayerStatus,
+  status: MediaPlayerStatus | undefined,
   features: readonly string[],
 ): MediaTransport {
   return {
     previous: has(features, DeviceFeature.MediaPlayerPrevious),
     next: has(features, DeviceFeature.MediaPlayerNext),
     stop: has(features, DeviceFeature.MediaPlayerStop),
-    blind: status.stateSource === 'assumed' || status.assumedFields.includes('state'),
+    // No state at all is the blind case too: play, pause and stop are separate keys.
+    blind:
+      status === undefined ||
+      status.stateSource === 'assumed' ||
+      status.assumedFields.includes('state'),
   }
 }

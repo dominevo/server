@@ -159,6 +159,8 @@ export function ClimateCard({
           {t('uiLibrary.deviceCard.climate.valve', 'Valve')}
         </span>
       </>
+    ) : unknown ? (
+      <ClimateRoleGlyph role={model.role} className="h-10 w-10 text-foreground-subtle opacity-45" />
     ) : (
       <CardIcon
         glyph={model.mode?.options.find((o) => o.id === model.mode?.value)?.glyph ?? 'power'}
@@ -179,10 +181,12 @@ export function ClimateCard({
           </span>
         )}
       </div>
-      <ClimateRoleGlyph
-        role={model.role}
-        className={cn('absolute bottom-1', cardToneClass(tone))}
-      />
+      {unknown ? null : (
+        <ClimateRoleGlyph
+          role={model.role}
+          className={cn('absolute bottom-1', cardToneClass(tone))}
+        />
+      )}
     </>
   )
   const image = (

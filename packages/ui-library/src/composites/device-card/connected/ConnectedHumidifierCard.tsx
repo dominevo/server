@@ -14,7 +14,7 @@ import {
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
-import { CardStateShell } from './CardStateShell'
+import { useCardStateGate } from './use-card-state-gate'
 
 /**
  * A humidifier or dehumidifier (`humidifier`): power, target humidity within
@@ -37,13 +37,46 @@ export function ConnectedHumidifierCard({
   const runCommand = useDeviceCommand()
   const cap = dev?.humidifier
   useAgeTick(display?.lastChangedAt)
-  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
-  if (display === undefined) return <CardStateShell deviceId={deviceId} />
+  const gate = useCardStateGate({
+    deviceId,
+    bound: cap !== undefined,
+    known: display !== undefined,
+    canActuate,
+  })
+  if (gate.shell !== null || cap === undefined) return gate.shell
   const send = reportedCommand(runCommand, {
     fail: card.fail,
     succeed: card.succeed,
   })
   const has = (method: string): boolean => card.implements('humidifier', method)
+  if (display === undefined) {
+    return (
+      <HumidifierCard
+        orientation={orientation}
+        showName={showName}
+        model={{
+          common: card.common,
+          activity: 'unknown',
+          since: null,
+          currentHumidity: null,
+          targetHumidity: null,
+          targetSettable: false,
+          minHumidity: null,
+          maxHumidity: null,
+          mode: null,
+          modes: [],
+          power: null,
+          canPowerUnknown: has('setOn'),
+        }}
+        actions={{
+          ...card.actions,
+          onPower: (on) => send(() => cap.setOn({ on })),
+          onTarget: () => undefined,
+          onMode: () => undefined,
+        }}
+      />
+    )
+  }
   const activity = humidifierActivityOf(display)
   const since =
     activity === 'off'

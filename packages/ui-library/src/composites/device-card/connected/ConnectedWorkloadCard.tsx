@@ -1,4 +1,8 @@
-import { deriveWorkloadControls, type WorkloadAction } from '@dominevo/types'
+import {
+  deriveWorkloadControls,
+  type WorkloadAction,
+  type WorkloadResources,
+} from '@dominevo/types'
 import type { ReactElement } from 'react'
 import { useDeviceQuickDetailOpen } from '../../../contexts/device-quick-detail'
 import { useTrpcClient } from '../../../contexts/system-context'
@@ -12,7 +16,22 @@ import { WorkloadCard } from '../scenes/workload/WorkloadCard'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
-import { CardStateShell } from './CardStateShell'
+import { useCardStateGate } from './use-card-state-gate'
+
+/** No state, no measurement: every reading is unknown, never 0. */
+const NO_RESOURCES: WorkloadResources = {
+  cpuPercent: null,
+  memoryUsedBytes: null,
+  memoryPercent: null,
+  memoryLimitBytes: null,
+  vcpus: null,
+  diskUsedBytes: null,
+  diskTotalBytes: null,
+  netRxKbps: null,
+  netTxKbps: null,
+  load1: null,
+  temperature: null,
+}
 
 /**
  * A workload (`workload` cap): the state slice, the controls `getOptions`
@@ -43,8 +62,13 @@ export function ConnectedWorkloadCard({
   )
   const openDevice = useDeviceQuickDetailOpen()
   const cap = dev?.workload
-  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
-  if (display === undefined) return <CardStateShell deviceId={deviceId} />
+  const gate = useCardStateGate({
+    deviceId,
+    bound: cap !== undefined,
+    known: display !== undefined,
+    canActuate,
+  })
+  if (gate.shell !== null || cap === undefined) return gate.shell
   const send = reportedCommand(runCommand, {
     fail: card.fail,
     succeed: card.succeed,
@@ -52,7 +76,7 @@ export function ConnectedWorkloadCard({
   const derived =
     options.data === undefined || options.data === null
       ? null
-      : deriveWorkloadControls(options.data, display.state)
+      : deriveWorkloadControls(options.data, display?.state ?? null)
   const run = (action: WorkloadAction): PromiseLike<unknown> => {
     switch (action) {
       case 'start':
@@ -80,8 +104,8 @@ export function ConnectedWorkloadCard({
       model={{
         common: card.common,
         role: workloadRoleOf(card.role),
-        state: display.state,
-        uptime: workloadUptime(display.since, Date.now(), t),
+        state: display?.state ?? null,
+        uptime: display === undefined ? null : workloadUptime(display.since, Date.now(), t),
         busy: shot.inFlight,
         controls: derived?.controls ?? [],
         sections: derived?.sections ?? {
@@ -91,14 +115,14 @@ export function ConnectedWorkloadCard({
           autostart: false,
           update: false,
         },
-        resources: display.resources,
-        image: display.image,
-        os: display.os,
-        version: display.version,
-        autostart: display.autostart,
-        ports: display.ports,
-        addresses: display.addresses,
-        updateAvailable: display.updateAvailable,
+        resources: display?.resources ?? NO_RESOURCES,
+        image: display?.image ?? null,
+        os: display?.os ?? null,
+        version: display?.version ?? null,
+        autostart: display?.autostart ?? null,
+        ports: display?.ports ?? [],
+        addresses: display?.addresses ?? [],
+        updateAvailable: display?.updateAvailable ?? null,
         host: hostId === null ? null : { deviceId: hostId, name: hostDevice.data?.name ?? null },
       }}
       actions={{

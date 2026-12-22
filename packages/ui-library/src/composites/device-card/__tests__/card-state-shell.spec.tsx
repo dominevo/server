@@ -60,10 +60,20 @@ describe('a connected card with nothing to draw still draws the hero frame', () 
     expect(screen.getByTestId('dc-state-unavailable')).toBeTruthy()
   })
 
-  it('a bound media player waits for its first state, then says there is none', () => {
+  it('a bound media player waits for its first state, then draws the card as unknown', () => {
     proxy.current = { mediaPlayer: {}, state: { mediaPlayer: undefined } }
     render(<ConnectedMediaCard deviceId={1} />)
     expect(screen.getByTestId('dc-state-loading')).toBeTruthy()
+    act(() => {
+      vi.advanceTimersByTime(CARD_FIRST_PUSH_MS + 1)
+    })
+    expect(screen.queryByTestId('dc-state-unavailable')).toBeNull()
+    expect(screen.getByText('State unknown')).toBeTruthy()
+  })
+
+  it('a bound media player the viewer may not actuate keeps the unavailable card', () => {
+    proxy.current = { mediaPlayer: {}, state: { mediaPlayer: undefined } }
+    render(<ConnectedMediaCard deviceId={1} canActuate={false} />)
     act(() => {
       vi.advanceTimersByTime(CARD_FIRST_PUSH_MS + 1)
     })
@@ -85,10 +95,10 @@ describe('a connected card with nothing to draw still draws the hero frame', () 
     act(() => {
       vi.advanceTimersByTime(CARD_FIRST_PUSH_MS + 1)
     })
-    expect(screen.getByTestId('dc-state-unavailable')).toBeTruthy()
+    expect(screen.getByText('State unknown')).toBeTruthy()
     proxy.current = { mediaPlayer: {}, state: { mediaPlayer: IDLE } }
     view.rerender(<ConnectedMediaCard deviceId={1} />)
-    expect(screen.queryByTestId('dc-state-unavailable')).toBeNull()
+    expect(screen.queryByText('State unknown')).toBeNull()
     expect(screen.queryByTestId('dc-state-loading')).toBeNull()
   })
 

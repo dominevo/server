@@ -3,7 +3,7 @@ import type { MediaArtworkKind } from '../../illustrations/MediaArtwork'
 import type { CardCommon, CardCommonActions } from '../../shell/model'
 
 /** What the player is doing, as the card words it. */
-export type MediaPhase = 'off' | 'on' | 'playing' | 'paused'
+export type MediaPhase = 'off' | 'on' | 'playing' | 'paused' | 'unknown'
 
 /** The discrete scale of an absolute volume. The cap default is 0..100, step 1. */
 export interface MediaVolumeBounds {
@@ -71,7 +71,7 @@ export interface MediaCardModel {
   readonly title: string | null
   readonly subtitle: string | null
   /** Null when the device binds no power commands. */
-  readonly power: { readonly on: boolean } | null
+  readonly power: { readonly on: boolean | null } | null
   readonly volume: MediaVolume | null
   readonly source: string | null
   /** The inputs it can switch to; empty when it binds no source selection. */

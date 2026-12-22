@@ -81,7 +81,7 @@ function unlockButton(
     columnArmedButton('unlock', {
       testId: 'dc-lock-unlock',
       glyph: 'lockOpen',
-      tone: 'primary',
+      tone: model.activity === 'unknown' ? 'default' : 'primary',
       label: t('uiLibrary.deviceCard.lock.unlock', 'Unlock'),
       onConfirm: actions.onUnlock,
     }),
@@ -114,7 +114,7 @@ function lockButton(
   return [
     columnButton('lock', {
       glyph: 'lock',
-      tone: 'primary',
+      tone: model.activity === 'unknown' ? 'default' : 'primary',
       disabled: model.doorOpen,
       label,
       testId: 'dc-lock-lock',

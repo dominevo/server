@@ -11,6 +11,7 @@ import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
 import { CardStateShell } from './CardStateShell'
+import { useCardStateGate } from './use-card-state-gate'
 
 /** A `button`: fire-only, so the card is a press and nothing else. */
 export function ConnectedButtonCard({
@@ -62,8 +63,13 @@ export function ConnectedScriptCard({
   const runShot = useOneShotCommand()
   const cap = dev?.scriptRunner
   useAgeTick(display?.lastRunAt)
-  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
-  if (display === undefined) return <CardStateShell deviceId={deviceId} />
+  const gate = useCardStateGate({
+    deviceId,
+    bound: cap !== undefined,
+    known: display !== undefined,
+    canActuate,
+  })
+  if (gate.shell !== null || cap === undefined) return gate.shell
   const send = reportedCommand(runCommand, card)
   return (
     <ScriptCard
@@ -71,9 +77,10 @@ export function ConnectedScriptCard({
       showName={showName}
       model={{
         common: card.common,
-        running: display.isRunning,
-        lastRun: sinceText(display.lastRunAt, Date.now(), t) ?? null,
-        lastError: display.lastError,
+        running: display?.isRunning ?? null,
+        lastRun:
+          display === undefined ? null : (sinceText(display.lastRunAt, Date.now(), t) ?? null),
+        lastError: display?.lastError ?? null,
         runnable: card.implements('script-runner', 'run'),
         stoppable: card.implements('script-runner', 'stop'),
         runPending: runShot.inFlight,
@@ -111,8 +118,13 @@ export function ConnectedAutomationCard({
   const runCommand = useDeviceCommand()
   const cap = dev?.automationControl
   useAgeTick(display?.lastTriggeredAt)
-  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
-  if (display === undefined) return <CardStateShell deviceId={deviceId} />
+  const gate = useCardStateGate({
+    deviceId,
+    bound: cap !== undefined,
+    known: display !== undefined,
+    canActuate,
+  })
+  if (gate.shell !== null || cap === undefined) return gate.shell
   const send = reportedCommand(runCommand, card)
   const has = (method: string): boolean => card.implements('automation-control', method)
   return (
@@ -121,9 +133,12 @@ export function ConnectedAutomationCard({
       showName={showName}
       model={{
         common: card.common,
-        enabled: display.enabled,
-        lastTriggered: sinceText(display.lastTriggeredAt, Date.now(), t) ?? null,
-        lastError: display.lastError,
+        enabled: display?.enabled ?? null,
+        lastTriggered:
+          display === undefined
+            ? null
+            : (sinceText(display.lastTriggeredAt, Date.now(), t) ?? null),
+        lastError: display?.lastError ?? null,
         switchable: has('enable') && has('disable'),
         triggerable: has('trigger'),
       }}

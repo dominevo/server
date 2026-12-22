@@ -39,8 +39,11 @@ export interface ApplianceCardModel {
   /** The device's own word for the step it is in ("Rinse"); null uses the kind's word. */
   readonly phaseLabel: string | null
   readonly since: string | null
-  /** A plug-built appliance: the switch that powers it. Null when it binds none. */
-  readonly power: { readonly on: boolean } | null
+  /**
+   * A plug-built appliance: the switch that powers it. Null when it binds none;
+   * `on: null` is a switch whose state is not known (On and Off both offered).
+   */
+  readonly power: { readonly on: boolean | null } | null
   readonly program: ApplianceProgramModel | null
   readonly controls: ApplianceControls | null
   readonly remainingMinutes: number | null

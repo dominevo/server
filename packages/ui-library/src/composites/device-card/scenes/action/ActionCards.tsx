@@ -4,6 +4,7 @@ import { cn } from '../../../../lib/cn'
 import { CardIcon } from '../../parts/CardIcon'
 import { DeviceCard } from '../../shell/DeviceCard'
 import { columnButton } from '../../shell/column-items'
+import { unknownStateLabel } from '../../shell/unknown-state'
 import type { CardOrientation } from '../../shell/model'
 import { SCENE_ICON_CLASS } from '../../shell/scene-layout'
 import {
@@ -76,25 +77,28 @@ export function ScriptCard({
   showName = true,
 }: ScriptCardProps): ReactElement {
   const t = useUiText()
-  const command = model.running
-    ? model.stoppable
-      ? columnButton('stop', {
-          glyph: 'stop',
-          label: t('uiLibrary.deviceCard.script.stop', 'Stop'),
-          testId: 'dc-script-stop',
-          onPress: actions.onStop,
-        })
-      : null
-    : model.runnable
-      ? columnButton('run', {
-          glyph: 'play',
-          tone: 'primary',
-          label: t('uiLibrary.deviceCard.script.run', 'Run'),
-          testId: 'dc-script-run',
-          disabled: model.runPending === true,
-          onPress: actions.onRun,
-        })
-      : null
+  const unknown = model.running === null
+  const command = unknown
+    ? null
+    : model.running
+      ? model.stoppable
+        ? columnButton('stop', {
+            glyph: 'stop',
+            label: t('uiLibrary.deviceCard.script.stop', 'Stop'),
+            testId: 'dc-script-stop',
+            onPress: actions.onStop,
+          })
+        : null
+      : model.runnable
+        ? columnButton('run', {
+            glyph: 'play',
+            tone: 'primary',
+            label: t('uiLibrary.deviceCard.script.run', 'Run'),
+            testId: 'dc-script-run',
+            disabled: model.runPending === true,
+            onPress: actions.onRun,
+          })
+        : null
   return (
     <DeviceCard
       kind="script"
@@ -102,18 +106,21 @@ export function ScriptCard({
       actions={actions}
       orientation={orientation}
       showName={showName}
-      activity={model.running ? 'running' : 'idle'}
+      activity={unknown ? 'unknown' : model.running ? 'running' : 'idle'}
       state={{
-        label: model.running
-          ? t('uiLibrary.deviceCard.script.running', 'Running')
-          : t('uiLibrary.deviceCard.script.idle', 'Ready'),
-        since:
-          model.lastRun === null
+        label: unknown
+          ? unknownStateLabel(t)
+          : model.running
+            ? t('uiLibrary.deviceCard.script.running', 'Running')
+            : t('uiLibrary.deviceCard.script.idle', 'Ready'),
+        since: unknown
+          ? null
+          : model.lastRun === null
             ? t('uiLibrary.deviceCard.script.neverRun', 'never run')
             : t('uiLibrary.deviceCard.script.lastRun', 'last run {{since}} ago', {
                 since: model.lastRun,
               }),
-        tone: model.running ? 'primary' : 'muted',
+        tone: model.running === true ? 'primary' : 'muted',
       }}
       scene={{
         image: (
@@ -121,11 +128,39 @@ export function ScriptCard({
             glyph="script"
             className={cn(
               SCENE_ICON_CLASS,
-              model.running ? 'animate-pulse text-primary-text' : 'text-foreground-muted',
+              model.running === true ? 'animate-pulse text-primary-text' : 'text-foreground-muted',
             )}
           />
         ),
-        columns: { right: command === null ? [] : [command] },
+        columns: {
+          right: unknown
+            ? [
+                ...(model.runnable
+                  ? [
+                      columnButton('run', {
+                        glyph: 'play',
+                        label: t('uiLibrary.deviceCard.script.run', 'Run'),
+                        testId: 'dc-script-run',
+                        disabled: model.runPending === true,
+                        onPress: actions.onRun,
+                      }),
+                    ]
+                  : []),
+                ...(model.stoppable
+                  ? [
+                      columnButton('stop', {
+                        glyph: 'stop',
+                        label: t('uiLibrary.deviceCard.script.stop', 'Stop'),
+                        testId: 'dc-script-stop',
+                        onPress: actions.onStop,
+                      }),
+                    ]
+                  : []),
+              ]
+            : command === null
+              ? []
+              : [command],
+        },
       }}
     />
   )
@@ -139,6 +174,7 @@ export function AutomationCard({
   showName = true,
 }: AutomationCardProps): ReactElement {
   const t = useUiText()
+  const unknown = model.enabled === null
   return (
     <DeviceCard
       kind="automation"
@@ -146,18 +182,21 @@ export function AutomationCard({
       actions={actions}
       orientation={orientation}
       showName={showName}
-      activity={model.enabled ? 'on' : 'off'}
+      activity={unknown ? 'unknown' : model.enabled ? 'on' : 'off'}
       state={{
-        label: model.enabled
-          ? t('uiLibrary.deviceCard.automation.enabled', 'Enabled')
-          : t('uiLibrary.deviceCard.automation.disabled', 'Disabled'),
-        since:
-          model.lastTriggered === null
+        label: unknown
+          ? unknownStateLabel(t)
+          : model.enabled
+            ? t('uiLibrary.deviceCard.automation.enabled', 'Enabled')
+            : t('uiLibrary.deviceCard.automation.disabled', 'Disabled'),
+        since: unknown
+          ? null
+          : model.lastTriggered === null
             ? t('uiLibrary.deviceCard.automation.neverRun', 'never ran')
             : t('uiLibrary.deviceCard.automation.lastRun', 'last ran {{since}} ago', {
                 since: model.lastTriggered,
               }),
-        tone: model.enabled ? 'primary' : 'muted',
+        tone: model.enabled === true ? 'primary' : 'muted',
       }}
       scene={{
         image: (
@@ -165,13 +204,29 @@ export function AutomationCard({
             glyph="automation"
             className={cn(
               SCENE_ICON_CLASS,
-              model.enabled ? 'text-primary-text' : 'text-foreground-subtle',
+              model.enabled === true ? 'text-primary-text' : 'text-foreground-subtle',
             )}
           />
         ),
         columns: {
           right: [
-            ...(model.switchable
+            ...(model.switchable && unknown
+              ? [
+                  columnButton('enable', {
+                    glyph: 'power',
+                    label: t('uiLibrary.deviceCard.automation.enable', 'Enable'),
+                    testId: 'dc-automation-enable',
+                    onPress: () => actions.onEnabled(true),
+                  }),
+                  columnButton('disable', {
+                    glyph: 'power',
+                    label: t('uiLibrary.deviceCard.automation.disable', 'Disable'),
+                    testId: 'dc-automation-disable',
+                    onPress: () => actions.onEnabled(false),
+                  }),
+                ]
+              : []),
+            ...(model.switchable && !unknown
               ? [
                   columnButton('enabled', {
                     glyph: 'power',

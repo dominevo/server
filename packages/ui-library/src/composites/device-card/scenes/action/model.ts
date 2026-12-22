@@ -14,7 +14,8 @@ export interface ButtonCardActions extends CardCommonActions {
 /** A script (`script-runner`). */
 export interface ScriptCardModel {
   readonly common: CardCommon
-  readonly running: boolean
+  /** Null when the state is not known: Run and Stop are both offered. */
+  readonly running: boolean | null
   /** "3 min" since the last run; null when it never ran. */
   readonly lastRun: string | null
   /** The provider's last error message; null when it reported none. */
@@ -33,7 +34,8 @@ export interface ScriptCardActions extends CardCommonActions {
 /** An automation (`automation-control`). */
 export interface AutomationCardModel {
   readonly common: CardCommon
-  readonly enabled: boolean
+  /** Null when the state is not known: Enable and Disable are both offered. */
+  readonly enabled: boolean | null
   /** Since its last successful run; null when it never ran. */
   readonly lastTriggered: string | null
   readonly lastError: string | null

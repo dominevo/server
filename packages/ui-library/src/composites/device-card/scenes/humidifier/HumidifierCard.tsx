@@ -7,6 +7,7 @@ import { MenuButton } from '../../parts/MenuButton'
 import { type ColumnItem, columnButton, columnStep } from '../../shell/column-items'
 import { rowSelector } from '../../shell/bottom-rows'
 import { DeviceCard } from '../../shell/DeviceCard'
+import { unknownPowerItems, unknownStateLabel } from '../../shell/unknown-state'
 import type { CardOrientation, CardTone } from '../../shell/model'
 import type { HumidifierActivity, HumidifierCardActions, HumidifierCardModel } from './model'
 
@@ -25,10 +26,13 @@ const TONE: Readonly<Record<HumidifierActivity, CardTone>> = {
   dry: 'warning',
   idle: 'success',
   off: 'muted',
+  unknown: 'muted',
 }
 
 export function humidifierStateLabel(activity: HumidifierActivity, t: UiTextFn): string {
   switch (activity) {
+    case 'unknown':
+      return unknownStateLabel(t)
     case 'humidify':
       return t('uiLibrary.deviceCard.humidifier.humidifying', 'Humidifying')
     case 'dry':
@@ -89,6 +93,7 @@ export function HumidifierCard({
   const off = model.activity === 'off'
   const held = off && model.power !== null
   const on = model.power === true
+  const unknown = model.activity === 'unknown'
   return (
     <DeviceCard
       kind="humidifier"
@@ -105,8 +110,11 @@ export function HumidifierCard({
       scene={{
         columns: {
           left: targetColumn(model, actions, held, t),
-          right:
-            model.power === null
+          right: unknown
+            ? model.canPowerUnknown === true
+              ? unknownPowerItems('dc-humid', actions.onPower, t)
+              : []
+            : model.power === null
               ? []
               : [
                   columnButton('power', {
@@ -125,7 +133,7 @@ export function HumidifierCard({
             <DropIllustration
               fill={model.currentHumidity === null ? null : model.currentHumidity / 100}
               off={off}
-              className="h-auto w-full"
+              className={cn('h-auto w-full', unknown && 'opacity-45')}
             />
             <div
               data-testid="dc-humid-current"

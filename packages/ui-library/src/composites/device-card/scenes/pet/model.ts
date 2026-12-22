@@ -1,7 +1,7 @@
 import type { CardCommon, CardCommonActions } from '../../shell/model'
 
 /** What the feeder is doing. `fault`: it reports an error and will not feed. */
-export type PetFeederActivity = 'feeding' | 'eating' | 'low' | 'ready' | 'fault'
+export type PetFeederActivity = 'feeding' | 'eating' | 'low' | 'ready' | 'fault' | 'unknown'
 
 /** A dual-hopper feeder's target; a single hopper is always `single`. */
 export type PetFeederHopper = 'single' | 'hopper1' | 'hopper2'

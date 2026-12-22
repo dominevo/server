@@ -1,6 +1,7 @@
 import type { MediaPlayerRepeat } from '@dominevo/types'
 import type { ReactElement, ReactNode } from 'react'
 import { type UiTextFn, useUiText } from '../../../../contexts/ui-text'
+import { cn } from '../../../../lib/cn'
 import { MediaArtwork } from '../../illustrations/MediaArtwork'
 import { CardButton } from '../../parts/CardButton'
 import { MenuButton } from '../../parts/MenuButton'
@@ -9,6 +10,7 @@ import { type BottomRow, rowButtons, rowSelector, rowSlider } from '../../shell/
 import { type ColumnItem, columnButton, columnSlider, columnValue } from '../../shell/column-items'
 import { DeviceCard, type DeviceCardView } from '../../shell/DeviceCard'
 import { ScenePower } from '../../shell/ScenePower'
+import { unknownPowerItems, unknownStateLabel } from '../../shell/unknown-state'
 import type { CardOrientation, CardTone } from '../../shell/model'
 import {
   formatTrackTime,
@@ -34,10 +36,13 @@ const TONE: Readonly<Record<MediaPhase, CardTone>> = {
   on: 'primary',
   playing: 'primary',
   paused: 'warning',
+  unknown: 'muted',
 }
 
 export function mediaPhaseLabel(phase: MediaPhase, t: UiTextFn): string {
   switch (phase) {
+    case 'unknown':
+      return unknownStateLabel(t)
     case 'off':
       return t('uiLibrary.deviceCard.media.off', 'Off')
     case 'on':
@@ -327,7 +332,10 @@ export function MediaPlayerCard({
         on={on}
         imageUrl={model.imageUrl}
         caption={model.artCaption}
-        className="h-auto w-full max-w-48 aspect-square"
+        className={cn(
+          'h-auto w-full max-w-48 aspect-square',
+          model.phase === 'unknown' && 'opacity-45',
+        )}
       />
       {model.title === null ? null : (
         <div className="text-sm font-semibold leading-tight" data-testid="dc-media-title">
@@ -354,20 +362,29 @@ export function MediaPlayerCard({
         columns: {
           left: volume,
           right:
-            model.power === null || powerOnly
+            model.power === null
               ? []
-              : [
-                  columnButton('power', {
-                    glyph: 'power',
-                    label: powerLabel,
-                    tone: model.power.on ? 'primary' : 'default',
-                    testId: 'dc-media-power',
-                    onPress: () => actions.onPower(!(model.power?.on ?? false)),
-                  }),
-                ],
+              : model.power.on === null
+                ? unknownPowerItems('dc-media', actions.onPower, t)
+                : powerOnly
+                  ? []
+                  : [
+                      columnButton('power', {
+                        glyph: 'power',
+                        label: powerLabel,
+                        tone: model.power.on ? 'primary' : 'default',
+                        testId: 'dc-media-power',
+                        onPress: () => actions.onPower(!(model.power?.on ?? false)),
+                      }),
+                    ],
         },
         image: powerOnly ? (
-          <ScenePower on={on} label={powerLabel} testId="dc-media-power" onToggle={actions.onPower}>
+          <ScenePower
+            on={model.power?.on === null ? null : on}
+            label={powerLabel}
+            testId="dc-media-power"
+            onToggle={actions.onPower}
+          >
             {artwork}
           </ScenePower>
         ) : (

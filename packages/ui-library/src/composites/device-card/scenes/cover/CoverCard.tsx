@@ -333,8 +333,8 @@ export function CoverCard({
         image: (
           <GatedCoverIllustration
             drawing={spec.drawing}
-            // Unknown is drawn half way and faded: neither open nor closed.
-            value={unknown ? 50 : drawn}
+            // Unknown is the empty faded frame: no position is invented.
+            value={unknown ? 0 : drawn}
             drag={positionable ? spec.drag : 'none'}
             ariaLabel={word}
             gripLabel={t('uiLibrary.deviceCard.cover.drag', 'Drag')}

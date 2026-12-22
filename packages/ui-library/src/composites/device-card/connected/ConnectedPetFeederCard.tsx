@@ -50,7 +50,7 @@ function feederPower(
 import { petFaultOf, petFeedInput, petFeederActivityOf } from './pet-model'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
-import { CardStateShell } from './CardStateShell'
+import { useCardStateGate } from './use-card-state-gate'
 
 /** The portion the Feed button starts at when the feeder has not fed yet. */
 const DEFAULT_PORTION = 20
@@ -78,13 +78,62 @@ export function ConnectedPetFeederCard({
   // Feed is one-shot: a double tap must not feed twice (D1061).
   const feedShot = useOneShotCommand()
   const cap = dev?.petFeeder
-  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
-  if (display === undefined) return <CardStateShell deviceId={deviceId} />
+  const gate = useCardStateGate({
+    deviceId,
+    bound: cap !== undefined,
+    known: display !== undefined,
+    canActuate,
+  })
+  if (gate.shell !== null || cap === undefined) return gate.shell
   const send = reportedCommand(runCommand, {
     fail: card.fail,
     succeed: card.succeed,
   })
   const has = (method: string): boolean => card.implements('pet-feeder', method)
+  if (display === undefined) {
+    // No state: the feed, cancel and call commands stay; no level, fault or setting is invented.
+    return (
+      <PetFeederCard
+        orientation={orientation}
+        showName={showName}
+        model={{
+          common: card.common,
+          activity: 'unknown',
+          powerNote: null,
+          since: null,
+          fault: null,
+          foodLevel: null,
+          hoppers: null,
+          bowl: null,
+          bowlFull: false,
+          lowFood: false,
+          portion: DEFAULT_PORTION,
+          portionMin: PET_FEEDER_MANUAL_FEED_MIN,
+          portionMax: PET_FEEDER_MANUAL_FEED_MAX,
+          canFeed: has('feed'),
+          feedPending: feedShot.inFlight,
+          canCancel: has('cancelFeed'),
+          canCallPet: has('callPet'),
+          canMarkRefilled: false,
+          settings: { childLock: null, light: null, feedSound: null, volume: null },
+        }}
+        actions={{
+          ...card.actions,
+          onFeed: (grams, hopper) => {
+            const command = feedShot.claim(() => cap.feed(petFeedInput(grams, hopper)))
+            if (command !== null) send(command)
+          },
+          onCancelFeed: () => send(() => cap.cancelFeed({})),
+          onCallPet: () => send(() => cap.callPet({})),
+          onMarkRefilled: () => undefined,
+          onChildLock: () => undefined,
+          onLight: () => undefined,
+          onFeedSound: () => undefined,
+          onVolume: () => undefined,
+        }}
+      />
+    )
+  }
   const bowl = resolveBowlReading(display.bowlFood, units)
   const power = feederPower(display, card.common.battery, t)
   return (

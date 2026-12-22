@@ -15,7 +15,15 @@ import { ConnectedCoverCard } from '../connected/ConnectedCoverCard'
 import { ConnectedLightCard } from '../connected/ConnectedLightCard'
 import { ConnectedLockCard } from '../connected/ConnectedLockCard'
 import { ConnectedPlugCard } from '../connected/ConnectedPlugCard'
+import { ConnectedAutomationCard, ConnectedScriptCard } from '../connected/ConnectedActionCards'
+import { ConnectedDishwasherCard } from '../connected/ConnectedDishwasherCard'
+import { ConnectedFanCard } from '../connected/ConnectedFanCard'
+import { ConnectedHumidifierCard } from '../connected/ConnectedHumidifierCard'
+import { ConnectedMediaCard } from '../connected/ConnectedMediaCard'
+import { ConnectedPetFeederCard } from '../connected/ConnectedPetFeederCard'
 import { ConnectedValveCard } from '../connected/ConnectedValveCard'
+import { ConnectedWaterHeaterCard } from '../connected/ConnectedWaterHeaterCard'
+import { ConnectedWorkloadCard } from '../connected/ConnectedWorkloadCard'
 import { ConnectedVacuumCard } from '../connected/ConnectedRobotCard'
 
 const fn = (): ReturnType<typeof vi.fn> => vi.fn().mockResolvedValue(undefined)
@@ -26,10 +34,18 @@ interface Hub {
   role: string | null
   features: readonly string[]
   canImplement: boolean
+  workloadOptions: unknown
 }
 
 const hub = vi.hoisted(
-  (): Hub => ({ caps: {}, state: {}, role: null, features: [], canImplement: true }),
+  (): Hub => ({
+    caps: {},
+    state: {},
+    role: null,
+    features: [],
+    canImplement: true,
+    workloadOptions: undefined,
+  }),
 )
 
 vi.mock('../../../contexts/system-context', () => ({
@@ -42,6 +58,18 @@ vi.mock('../connected/use-power-cycle', () => ({
 vi.mock('../../../hooks/use-lock-door-sensor', () => ({ useLockDoorSensor: () => null }))
 vi.mock('../../../generated/system-hooks', () => ({
   useDeviceManagerGetDevice: () => ({ data: { role: hub.role } }),
+  useWorkloadGetOptions: () => ({ data: hub.workloadOptions }),
+  useFanPresetsGetPresets: () => ({ data: undefined }),
+  useFanPresetsApplyPreset: () => ({ mutateAsync: vi.fn() }),
+}))
+vi.mock('../../../hooks/use-capability-presence', () => ({
+  useCapabilityPresence: () => 'absent',
+}))
+vi.mock('../connected/use-measurement-readings', () => ({
+  useMeasurementReadings: () => ({ readings: [], open: null }),
+}))
+vi.mock('../../../contexts/device-quick-detail', () => ({
+  useDeviceQuickDetailOpen: () => null,
 }))
 vi.mock('../../../hooks/use-device-proxy', () => ({
   useDeviceProxy: () => ({ ...hub.caps, state: hub.state }),
@@ -89,6 +117,7 @@ beforeEach(() => {
   hub.role = null
   hub.features = []
   hub.canImplement = true
+  hub.workloadOptions = undefined
 })
 afterEach(() => {
   cleanup()
@@ -141,6 +170,18 @@ describe('a lock with an unknown state', () => {
     waitOut()
     expect(screen.queryByTestId('dc-lock-lock')).toBeNull()
     expect(screen.queryByTestId('dc-lock-unlock')).toBeNull()
+  })
+})
+
+describe('a lock drawn with an unknown state', () => {
+  it('draws a faded outline with a question mark, not a closed padlock', () => {
+    hub.caps = { lockControl: { lock: fn(), unlock: fn() } }
+    const { container } = render(<ConnectedLockCard deviceId={1} />)
+    waitOut()
+    const drawing = container.querySelector('svg[data-look="unknown"]')
+    expect(drawing).not.toBeNull()
+    expect(drawing?.textContent).toBe('?')
+    expect(container.querySelector('svg[data-look="locked"]')).toBeNull()
   })
 })
 
@@ -276,5 +317,114 @@ describe('a valve with an unknown state', () => {
     expect(open).toHaveBeenCalledTimes(1)
     expect(screen.getByTestId('dc-valve-close')).toBeTruthy()
     expect(screen.getByTestId('dc-valve-stop')).toBeTruthy()
+  })
+})
+
+describe('the remaining actuating cards with an unknown state', () => {
+  it('a fan offers on and off, no speed slider', () => {
+    const setState = fn()
+    hub.caps = { switch: { setState }, fanControl: { setPercentage: fn() } }
+    render(<ConnectedFanCard deviceId={1} />)
+    waitOut()
+    expect(screen.getByText('State unknown')).toBeTruthy()
+    expect(screen.queryByTestId('dc-fan-speed')).toBeNull()
+    expect(screen.queryByTestId('dc-fan-power')).toBeNull()
+    fireEvent.click(screen.getByTestId('dc-fan-on'))
+    expect(setState).toHaveBeenLastCalledWith({ on: true })
+    fireEvent.click(screen.getByTestId('dc-fan-off'))
+    expect(setState).toHaveBeenLastCalledWith({ on: false })
+  })
+  it('a humidifier offers on and off, no target', () => {
+    const setOn = fn()
+    hub.caps = { humidifier: { setOn, setTargetHumidity: fn(), setMode: fn() } }
+    render(<ConnectedHumidifierCard deviceId={1} />)
+    waitOut()
+    expect(screen.getByText('State unknown')).toBeTruthy()
+    expect(screen.queryByTestId('dc-humid-target')).toBeNull()
+    expect(screen.queryByTestId('dc-humid-power')).toBeNull()
+    fireEvent.click(screen.getByTestId('dc-humid-on'))
+    expect(setOn).toHaveBeenLastCalledWith({ on: true })
+    fireEvent.click(screen.getByTestId('dc-humid-off'))
+    expect(setOn).toHaveBeenLastCalledWith({ on: false })
+  })
+  it('a water heater offers only Turn off, no target and no on', () => {
+    const setOperationMode = fn()
+    hub.caps = { waterHeater: { setOperationMode, setTargetTemp: fn(), setAway: fn() } }
+    render(<ConnectedWaterHeaterCard deviceId={1} />)
+    waitOut()
+    expect(screen.getByText('State unknown')).toBeTruthy()
+    expect(screen.queryByTestId('dc-wh-target')).toBeNull()
+    expect(screen.queryByTestId('dc-wh-away')).toBeNull()
+    fireEvent.click(screen.getByTestId('dc-wh-off'))
+    expect(setOperationMode).toHaveBeenLastCalledWith({ mode: 'off' })
+  })
+  it('a media player keeps play, pause and power, and shows no level', () => {
+    const play = fn()
+    const turnOn = fn()
+    const turnOff = fn()
+    hub.caps = { mediaPlayer: { play, pause: fn(), turnOn, turnOff } }
+    hub.features = [DeviceFeature.MediaPlayerPower, DeviceFeature.MediaPlayerVolumeStep]
+    render(<ConnectedMediaCard deviceId={1} />)
+    waitOut()
+    expect(screen.getByText('State unknown')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('dc-media-on'))
+    expect(turnOn).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByTestId('dc-media-off'))
+    expect(turnOff).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('dc-media-volume').textContent).toBe('—')
+  })
+  it('a dishwasher offers start without naming a program or a time left', () => {
+    const start = fn()
+    hub.caps = { dishwasher: { start, pause: fn(), resume: fn(), stop: fn(), setPower: fn() } }
+    render(<ConnectedDishwasherCard deviceId={1} />)
+    waitOut()
+    expect(screen.getByText('State unknown')).toBeTruthy()
+    expect(screen.queryByTestId('dc-appliance-program')).toBeNull()
+    fireEvent.click(screen.getByTestId('dc-appliance-start'))
+    expect(start).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('dc-appliance-pause')).toBeTruthy()
+    expect(screen.getByTestId('dc-appliance-on')).toBeTruthy()
+  })
+  it('a pet feeder keeps feed and invents no level or setting', () => {
+    const feed = fn()
+    hub.caps = { petFeeder: { feed, cancelFeed: fn(), setChildLock: fn() } }
+    render(<ConnectedPetFeederCard deviceId={1} />)
+    waitOut()
+    expect(screen.getByText('State unknown')).toBeTruthy()
+    expect(screen.getByTestId('dc-feeder-bowl').textContent).toContain('—')
+    expect(screen.queryByText('Low food')).toBeNull()
+  })
+  it('a script offers run and stop, and does not say never run', () => {
+    const run = fn()
+    const stop = fn()
+    hub.caps = { scriptRunner: { run, stop } }
+    render(<ConnectedScriptCard deviceId={1} />)
+    waitOut()
+    expect(screen.getByText('State unknown')).toBeTruthy()
+    expect(screen.queryByText('never run')).toBeNull()
+    fireEvent.click(screen.getByTestId('dc-script-run'))
+    expect(run).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByTestId('dc-script-stop'))
+    expect(stop).toHaveBeenCalledTimes(1)
+  })
+  it('an automation offers enable and disable', () => {
+    const enable = fn()
+    const disable = fn()
+    hub.caps = { automationControl: { enable, disable, trigger: fn() } }
+    render(<ConnectedAutomationCard deviceId={1} />)
+    waitOut()
+    expect(screen.queryByText('Enabled')).toBeNull()
+    expect(screen.queryByText('Disabled')).toBeNull()
+    fireEvent.click(screen.getByTestId('dc-automation-enable'))
+    expect(enable).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByTestId('dc-automation-disable'))
+    expect(disable).toHaveBeenCalledTimes(1)
+  })
+  it('a workload draws as unknown, never stopped', () => {
+    hub.caps = { workload: { start: fn(), stop: fn() } }
+    render(<ConnectedWorkloadCard deviceId={1} />)
+    waitOut()
+    expect(screen.getByText('State unknown')).toBeTruthy()
+    expect(screen.queryByText('Stopped')).toBeNull()
   })
 })

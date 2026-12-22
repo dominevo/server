@@ -1,6 +1,6 @@
-import { NOT_REPORTED, heroTextIn } from '@dominevo/types'
 import type { ReactElement } from 'react'
 import { type UiTextFn, useUiText } from '../../../../contexts/ui-text'
+import { cn } from '../../../../lib/cn'
 import { ApplianceIllustration } from '../../illustrations/ApplianceIllustration'
 import { CardButton } from '../../parts/CardButton'
 import { type BottomRow, rowButtons, rowLines, rowText, rowTimer } from '../../shell/bottom-rows'
@@ -13,6 +13,7 @@ import {
 import { DeviceCard } from '../../shell/DeviceCard'
 import type { CardOrientation, CardTone } from '../../shell/model'
 import { SCENE_DRAWING_CLASS } from '../../shell/scene-layout'
+import { unknownPowerItems, unknownStateLabel } from '../../shell/unknown-state'
 import {
   type ApplianceCardActions,
   type ApplianceCardModel,
@@ -59,7 +60,7 @@ export function appliancePhaseLabel(model: ApplianceCardModel, t: UiTextFn): str
     case 'error':
       return model.errorLabel ?? t('uiLibrary.deviceCard.appliance.error', 'Error')
     case 'unknown':
-      return heroTextIn(NOT_REPORTED, 'en')
+      return unknownStateLabel(t)
   }
 }
 
@@ -128,6 +129,7 @@ function programColumn({ model, actions }: ApplianceCardProps, t: UiTextFn): Pro
 
 function powerItems({ model, actions }: ApplianceCardProps, t: UiTextFn): readonly ColumnItem[] {
   if (model.power === null) return []
+  if (model.power.on === null) return unknownPowerItems('dc-appliance', actions.onPower, t)
   if (!model.power.on) {
     return [
       columnButton('power', {
@@ -164,9 +166,10 @@ function powerItems({ model, actions }: ApplianceCardProps, t: UiTextFn): readon
 
 function cycleItems({ model, actions }: ApplianceCardProps, t: UiTextFn): readonly ColumnItem[] {
   const c = model.controls
-  if (c === null || (model.phase !== 'run' && model.phase !== 'pause')) return []
+  const unknown = model.phase === 'unknown'
+  if (c === null || (model.phase !== 'run' && model.phase !== 'pause' && !unknown)) return []
   return [
-    ...(model.phase === 'run' && c.pause
+    ...((model.phase === 'run' || unknown) && c.pause
       ? [
           columnButton('pause', {
             glyph: 'pause',
@@ -192,6 +195,7 @@ function cycleItems({ model, actions }: ApplianceCardProps, t: UiTextFn): readon
 function startRows({ model, actions }: ApplianceCardProps, t: UiTextFn): readonly BottomRow[] {
   const c = model.controls
   if (c === null || model.phase === 'run') return []
+  if (model.phase === 'unknown') return unknownStartRows(c, actions, t)
   const resuming = model.phase === 'pause'
   if (resuming ? !c.resume : !c.start) return []
   const program = model.program?.options.find((p) => p.id === model.program?.selected) ?? null
@@ -221,6 +225,44 @@ function startRows({ model, actions }: ApplianceCardProps, t: UiTextFn): readonl
       ? []
       : [rowText('why', { text: model.startBlocked, tone: 'danger', testId: 'dc-appliance-why' })]),
   ]
+}
+
+/**
+ * With no state the machine may be idle, running or paused: Start and Resume
+ * are both offered, neither as the primary, and no program is named.
+ */
+function unknownStartRows(
+  c: NonNullable<ApplianceCardModel['controls']>,
+  actions: ApplianceCardActions,
+  t: UiTextFn,
+): readonly BottomRow[] {
+  const buttons = [
+    ...(c.start
+      ? [
+          <CardButton
+            key="start"
+            glyph="play"
+            data-testid="dc-appliance-start"
+            onClick={actions.onStart}
+          >
+            {t('uiLibrary.deviceCard.start', 'Start')}
+          </CardButton>,
+        ]
+      : []),
+    ...(c.resume
+      ? [
+          <CardButton
+            key="resume"
+            glyph="play"
+            data-testid="dc-appliance-resume"
+            onClick={actions.onResume}
+          >
+            {t('uiLibrary.deviceCard.resume', 'Resume')}
+          </CardButton>,
+        ]
+      : []),
+  ]
+  return buttons.length === 0 ? [] : [rowButtons('start', { buttons })]
 }
 
 /**
@@ -263,7 +305,7 @@ export function ApplianceCard({
             lit={cycle}
             progress={model.program === null || !cycle ? null : (model.progress ?? 0)}
             label={label}
-            className={SCENE_DRAWING_CLASS}
+            className={cn(SCENE_DRAWING_CLASS, model.phase === 'unknown' && 'opacity-45')}
           />
         ),
         bottom: [

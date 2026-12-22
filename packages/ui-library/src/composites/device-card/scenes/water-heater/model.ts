@@ -1,7 +1,7 @@
 import type { CardCommon, CardCommonActions } from '../../shell/model'
 
 /** What the water heater is doing. */
-export type WaterHeaterActivity = 'heat' | 'idle' | 'away' | 'off'
+export type WaterHeaterActivity = 'heat' | 'idle' | 'away' | 'off' | 'unknown'
 
 export interface WaterHeaterModeOption {
   readonly id: string
@@ -26,6 +26,11 @@ export interface WaterHeaterCardModel {
   readonly away: boolean | null
   /** Null when the device cannot be switched off and on; otherwise whether it is on. */
   readonly power: boolean | null
+  /**
+   * Unknown state: the device accepts an operation mode, so Turn off is offered.
+   * Turn on needs a mode to return to, which only a known state names, so it is not.
+   */
+  readonly canOffUnknown?: boolean
 }
 
 export interface WaterHeaterCardActions extends CardCommonActions {

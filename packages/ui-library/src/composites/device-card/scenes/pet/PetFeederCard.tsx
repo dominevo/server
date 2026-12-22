@@ -1,10 +1,12 @@
 import { type ReactElement, useState } from 'react'
 import { type UiTextFn, useUiText } from '../../../../contexts/ui-text'
+import { cn } from '../../../../lib/cn'
 import { PetFeederIllustration } from '../../illustrations/PetFeederIllustration'
 import { ButtonGroup } from '../../parts/ButtonGroup'
 import { CardButton } from '../../parts/CardButton'
 import { type ColumnItem, columnButton, columnPopover, columnStep } from '../../shell/column-items'
 import { type RowLevel, rowButtons, rowLevels, rowSelector, rowText } from '../../shell/bottom-rows'
+import { unknownStateLabel } from '../../shell/unknown-state'
 import { DeviceCard } from '../../shell/DeviceCard'
 import type { CardOrientation, CardTone } from '../../shell/model'
 import type {
@@ -30,10 +32,13 @@ const TONE: Readonly<Record<PetFeederActivity, CardTone>> = {
   low: 'warning',
   ready: 'success',
   fault: 'danger',
+  unknown: 'muted',
 }
 
 export function petFeederStateLabel(activity: PetFeederActivity, t: UiTextFn): string {
   switch (activity) {
+    case 'unknown':
+      return unknownStateLabel(t)
     case 'feeding':
       return t('uiLibrary.deviceCard.petFeeder.feeding', 'Feeding…')
     case 'eating':
@@ -245,7 +250,7 @@ export function PetFeederCard({
               bowlFull={model.bowlFull}
               low={model.lowFood}
               feeding={feeding}
-              className="h-auto w-full"
+              className={cn('h-auto w-full', model.activity === 'unknown' && 'opacity-45')}
             />
             <small data-testid="dc-feeder-bowl" className="text-xs text-foreground-muted">
               {t('uiLibrary.deviceCard.petFeeder.inBowl', 'In bowl')} {model.bowl ?? '—'}

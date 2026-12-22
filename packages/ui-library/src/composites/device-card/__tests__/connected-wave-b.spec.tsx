@@ -260,7 +260,7 @@ describe('a supply-fed washer', () => {
     expect(container.querySelector('[data-testid^="dc-state-"]')).not.toBeNull()
   })
 
-  it('a running state that has not reported is an empty —, never Stopped', () => {
+  it('a running state that has not reported says the state is unknown, never Stopped', () => {
     hub.running = {
       running: null,
       since: null,
@@ -269,7 +269,7 @@ describe('a supply-fed washer', () => {
       lastFetchedAt: null,
     }
     render(<ConnectedApplianceCard deviceId={1} />)
-    expect(screen.getByText('—')).toBeTruthy()
+    expect(screen.getByText('State unknown')).toBeTruthy()
     expect(screen.queryByText('Stopped')).toBeNull()
   })
 

@@ -9,7 +9,7 @@ import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { useSwitchPower } from './use-switch-power'
-import { CardStateShell } from './CardStateShell'
+import { useCardStateGate } from './use-card-state-gate'
 
 const noop = (): void => undefined
 
@@ -35,9 +35,14 @@ export function ConnectedApplianceCard({
   )
   const hasRunning = dev?.runningState !== undefined
   useAgeTick(running?.since)
-  if (!hasRunning && !power.bound) return <CardStateShell deviceId={deviceId} bound={false} />
-  if (hasRunning && running === undefined) return <CardStateShell deviceId={deviceId} />
-  if (power.bound && power.on === undefined) return <CardStateShell deviceId={deviceId} />
+  const gate = useCardStateGate({
+    deviceId,
+    bound: hasRunning || power.bound,
+    known: (!hasRunning || running !== undefined) && (!power.bound || power.on !== undefined),
+    // Without a switch there is no command to keep: the card stays read-only.
+    canActuate: canActuate && power.bound,
+  })
+  if (gate.shell !== null) return gate.shell
   const switchOn = power.bound ? power.on : undefined
   const phase = plugAppliancePhase(running?.running, switchOn)
   const runningSince = running?.since ?? null
@@ -52,7 +57,7 @@ export function ConnectedApplianceCard({
         phaseLabel: phase === 'run' ? (running?.phase ?? null) : null,
         since:
           phase === 'off' ? power.since : (sinceText(runningSince, Date.now(), t) ?? power.since),
-        power: power.bound && typeof power.on === 'boolean' ? { on: power.on } : null,
+        power: power.bound ? { on: typeof power.on === 'boolean' ? power.on : null } : null,
         program: null,
         controls: null,
         remainingMinutes: null,

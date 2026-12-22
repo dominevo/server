@@ -16,7 +16,7 @@ import {
   waterHeaterModeOptions,
   waterHeaterOnMode,
 } from './water-heater-model'
-import { CardStateShell } from './CardStateShell'
+import { useCardStateGate } from './use-card-state-gate'
 
 /**
  * A water heater (`water-heater`): target within its range, operation mode,
@@ -40,13 +40,48 @@ export function ConnectedWaterHeaterCard({
   const runCommand = useDeviceCommand()
   const cap = dev?.waterHeater
   useAgeTick(display?.lastChangedAt)
-  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
-  if (display === undefined) return <CardStateShell deviceId={deviceId} />
+  const gate = useCardStateGate({
+    deviceId,
+    bound: cap !== undefined,
+    known: display !== undefined,
+    canActuate,
+  })
+  if (gate.shell !== null || cap === undefined) return gate.shell
   const send = reportedCommand(runCommand, {
     fail: card.fail,
     succeed: card.succeed,
   })
   const has = (method: string): boolean => card.implements('water-heater', method)
+  if (display === undefined) {
+    return (
+      <WaterHeaterCard
+        orientation={orientation}
+        showName={showName}
+        model={{
+          common: card.common,
+          activity: 'unknown',
+          since: null,
+          currentTemp: null,
+          targetTemp: null,
+          targetSettable: false,
+          minTemp: null,
+          maxTemp: null,
+          mode: null,
+          modes: [],
+          away: null,
+          power: null,
+          canOffUnknown: has('setOperationMode'),
+        }}
+        actions={{
+          ...card.actions,
+          onPower: () => send(() => cap.setOperationMode({ mode: WATER_HEATER_OFF_MODE })),
+          onTarget: () => undefined,
+          onMode: () => undefined,
+          onAway: () => undefined,
+        }}
+      />
+    )
+  }
   const activity = waterHeaterActivityOf(display)
   const onMode = has('setOperationMode') ? waterHeaterOnMode(display) : null
   const setMode = (mode: string): void => send(() => cap.setOperationMode({ mode }))

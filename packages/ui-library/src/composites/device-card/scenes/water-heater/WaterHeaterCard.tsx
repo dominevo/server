@@ -9,6 +9,7 @@ import { MenuButton } from '../../parts/MenuButton'
 import { type ColumnItem, columnButton, columnStep } from '../../shell/column-items'
 import { rowSelector } from '../../shell/bottom-rows'
 import { DeviceCard } from '../../shell/DeviceCard'
+import { unknownStateLabel } from '../../shell/unknown-state'
 import type { CardOrientation, CardTone } from '../../shell/model'
 import type { WaterHeaterActivity, WaterHeaterCardActions, WaterHeaterCardModel } from './model'
 
@@ -24,6 +25,7 @@ const TONE: Readonly<Record<WaterHeaterActivity, CardTone>> = {
   idle: 'success',
   away: 'info',
   off: 'muted',
+  unknown: 'muted',
 }
 
 /** The coldest water the tank draws as a sliver; the scale runs from here to the maximum. */
@@ -40,6 +42,8 @@ export function waterHeaterFill(current: number | null, max: number | null): num
 
 export function waterHeaterStateLabel(activity: WaterHeaterActivity, t: UiTextFn): string {
   switch (activity) {
+    case 'unknown':
+      return unknownStateLabel(t)
     case 'heat':
       return t('uiLibrary.deviceCard.waterHeater.heating', 'Heating')
     case 'idle':
@@ -93,6 +97,18 @@ function rightColumn(
   t: UiTextFn,
 ): readonly ColumnItem[] {
   const on = model.power === true
+  if (model.activity === 'unknown') {
+    return model.canOffUnknown === true
+      ? [
+          columnButton('off', {
+            glyph: 'power',
+            label: t('uiLibrary.deviceCard.turnOff', 'Turn off'),
+            testId: 'dc-wh-off',
+            onPress: () => actions.onPower(false),
+          }),
+        ]
+      : []
+  }
   return [
     ...(model.power === null
       ? []
@@ -166,7 +182,7 @@ export function WaterHeaterCard({
               fill={waterHeaterFill(model.currentTemp, model.maxTemp)}
               heating={heating}
               off={off}
-              className="h-auto w-full"
+              className={cn('h-auto w-full', model.activity === 'unknown' && 'opacity-45')}
             />
             <div
               data-testid="dc-wh-current"

@@ -1,6 +1,6 @@
-import { NOT_REPORTED, heroTextIn } from "@dominevo/types";
 import type { ReactElement } from "react";
 import { useUiText } from "../../../../contexts/ui-text";
+import { cn } from "../../../../lib/cn";
 import { Checkbox } from "../../../../primitives/checkbox";
 import { AngleRangeArc } from "../../../angle-range-arc";
 import { AmbientFx } from "../../illustrations/AmbientFx";
@@ -24,6 +24,7 @@ import { columnButton, columnSlider } from "../../shell/column-items";
 import { DeviceCard } from "../../shell/DeviceCard";
 import type { CardOrientation } from "../../shell/model";
 import { SCENE_DRAWING_CLASS } from "../../shell/scene-layout";
+import { unknownPowerItems, unknownStateLabel } from "../../shell/unknown-state";
 import {
   type FanAxisModel,
   type FanAxisName,
@@ -218,7 +219,7 @@ export function FanCard({
   const on = model.on === true;
   const label =
     model.on === null
-      ? heroTextIn(NOT_REPORTED, "en")
+      ? unknownStateLabel(t)
       : on
         ? t("uiLibrary.deviceCard.fan.on", "On")
         : t("uiLibrary.deviceCard.fan.off", "Off");
@@ -229,6 +230,7 @@ export function FanCard({
       : [`${model.speed}%`, osc].filter((x) => x !== null).join(" · ");
   const since = useTimerSince(model.timer, on ? running || null : model.since);
   const reverse = model.direction === "reverse";
+  const unknown = model.on === null;
   const axes = model.axes;
   const pending = model.pending === true;
   return (
@@ -251,7 +253,7 @@ export function FanCard({
         ) : null,
         columns: {
           left:
-            model.speed === null
+            model.speed === null || unknown
               ? []
               : [
                   columnSlider("speed", {
@@ -267,6 +269,9 @@ export function FanCard({
                   }),
                 ],
           right: [
+            ...(unknown
+              ? unknownPowerItems("dc-fan", actions.onPower, t)
+              : [
             columnButton("power", {
               glyph: "power",
               tone: on ? "primary" : "default",
@@ -276,6 +281,7 @@ export function FanCard({
               testId: "dc-fan-power",
               onPress: () => actions.onPower(!on),
             }),
+            ]),
             ...(model.oscillating === null || axes !== null
               ? []
               : [
@@ -325,7 +331,7 @@ export function FanCard({
                     vertical: drawnAxis(axes.vertical),
                   }
             }
-            className={SCENE_DRAWING_CLASS}
+            className={cn(SCENE_DRAWING_CLASS, unknown && "opacity-45")}
           />
         ),
         bottom: [

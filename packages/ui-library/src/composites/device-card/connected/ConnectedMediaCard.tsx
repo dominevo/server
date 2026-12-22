@@ -18,7 +18,7 @@ import { sinceText } from './since-text'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { presentCommand, reportedCall, reportedCommand } from './use-command-notice'
-import { CardStateShell } from './CardStateShell'
+import { useCardStateGate } from './use-card-state-gate'
 
 /**
  * The media card of a real `media-player`: every control is drawn only when
@@ -42,14 +42,19 @@ export function ConnectedMediaCard({
   const runCommand = useDeviceCommand()
   const cap = dev?.mediaPlayer
   useAgeTick(display?.lastChangedAt)
-  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
-  if (display === undefined) return <CardStateShell deviceId={deviceId} />
+  const gate = useCardStateGate({
+    deviceId,
+    bound: cap !== undefined,
+    known: display !== undefined,
+    canActuate,
+  })
+  if (gate.shell !== null || cap === undefined) return gate.shell
   const report = { fail: card.fail, succeed: card.succeed }
   const send = reportedCommand(runCommand, report)
   const call = reportedCall(report)
   const features = card.features
   const declares = (f: DeviceFeature): boolean => features.includes(f)
-  const phase = mediaPhaseOf(display)
+  const phase = display === undefined ? 'unknown' : mediaPhaseOf(display)
   const volume = mediaVolumeOf(display, features, {
     absolute: card.implements('media-player', 'setVolume'),
   })
@@ -64,10 +69,13 @@ export function ConnectedMediaCard({
         : command(cap.volumeDown, 'volumeDown')({ steps: 1 }),
     )
   }
-  const shuffleOn = declares(DeviceFeature.MediaPlayerShuffle) ? display.shuffle : null
-  const repeatOn = declares(DeviceFeature.MediaPlayerRepeat) ? display.repeat : null
-  const media = display.currentMedia
+  const shuffleOn =
+    display !== undefined && declares(DeviceFeature.MediaPlayerShuffle) ? display.shuffle : null
+  const repeatOn =
+    display !== undefined && declares(DeviceFeature.MediaPlayerRepeat) ? display.repeat : null
+  const media = display?.currentMedia ?? null
   const on = phase !== 'off'
+  const sourceName = display?.source ?? ''
   return (
     <MediaPlayerCard
       orientation={orientation}
@@ -75,21 +83,29 @@ export function ConnectedMediaCard({
       model={{
         common: card.common,
         phase,
-        since: on
-          ? display.source.length > 0
-            ? (display.source.split(' · ')[0] ?? null)
-            : null
-          : (sinceText(display.lastChangedAt, Date.now(), t) ?? null),
-        artwork: mediaArtworkOf(display),
+        since:
+          display === undefined
+            ? null
+            : on
+              ? sourceName.length > 0
+                ? (sourceName.split(' · ')[0] ?? null)
+                : null
+              : (sinceText(display.lastChangedAt, Date.now(), t) ?? null),
+        artwork: display === undefined ? 'blank' : mediaArtworkOf(display),
         imageUrl: media?.imageUrl ?? null,
-        artCaption: display.source.length > 0 ? (display.source.split(' · ')[0] ?? null) : null,
+        artCaption: sourceName.length > 0 ? (sourceName.split(' · ')[0] ?? null) : null,
         title: media?.title ?? null,
-        subtitle: mediaSubtitleOf(display),
-        power: declares(DeviceFeature.MediaPlayerPower) ? { on } : null,
+        subtitle: display === undefined ? null : mediaSubtitleOf(display),
+        power: declares(DeviceFeature.MediaPlayerPower)
+          ? { on: display === undefined ? null : on }
+          : null,
         volume,
-        source: display.source.length > 0 ? display.source : null,
-        sources: declares(DeviceFeature.MediaPlayerSelectSource) ? display.availableSources : [],
-        seek: mediaSeekOf(display, features),
+        source: sourceName.length > 0 ? sourceName : null,
+        sources:
+          display !== undefined && declares(DeviceFeature.MediaPlayerSelectSource)
+            ? display.availableSources
+            : [],
+        seek: display === undefined ? null : mediaSeekOf(display, features),
         transport: mediaTransportOf(display, features),
         playback:
           shuffleOn === null && repeatOn === null ? null : { shuffle: shuffleOn, repeat: repeatOn },
