@@ -37,7 +37,7 @@ import { CoreBlockStore } from '../core-block-store.js'
 import { coreBlockRecordsHarness, recordingLogger } from './fixtures.js'
 import { coreBlocksRecordKinds } from '../record-kinds.js'
 
-const { logger } = recordingLogger()
+const { logger, lines: logLines } = recordingLogger()
 
 function makeBlock(over: Partial<CoreBlock> = {}): CoreBlock {
   return {
@@ -116,16 +116,27 @@ class FakeHost implements BlockProcessHost {
 let root: string
 let store: FakeStore
 let host: FakeHost
+let compiles: string[]
 
 interface SupervisorOverrides {
   readonly nodeId?: string
   readonly compileFails?: string
+  /** What `compilerStamp` answers; `'throws'` makes it throw. Absent: the dep is not given. */
+  readonly compilerStamp?: string
   readonly composer?: ComposerPort | null
   readonly integrationId?: string | null
   readonly storeLoaded?: boolean
 }
 
 function makeSupervisor(overrides: SupervisorOverrides = {}): BlockSupervisor {
+  const named = overrides.compilerStamp
+  const stamp =
+    named === undefined
+      ? undefined
+      : async (): Promise<string> => {
+          if (named === 'throws') throw new Error('types package not found')
+          return named
+        }
   return new BlockSupervisor({
     nodeId: overrides.nodeId ?? 'hub',
     root,
@@ -136,10 +147,13 @@ function makeSupervisor(overrides: SupervisorOverrides = {}): BlockSupervisor {
       overrides.integrationId === undefined ? 'int_blocks' : overrides.integrationId,
     storeLoaded: () => overrides.storeLoaded ?? true,
     loadStore: async () => {},
-    compile: async (source) =>
-      overrides.compileFails !== undefined
+    ...(stamp !== undefined ? { compilerStamp: stamp } : {}),
+    compile: async (source) => {
+      compiles.push(source.code)
+      return overrides.compileFails !== undefined
         ? { ok: false, error: overrides.compileFails }
-        : { ok: true, js: `/* compiled */ ${source.code}` },
+        : { ok: true, js: `/* compiled */ ${source.code}` }
+    },
     logger,
   })
 }
@@ -148,6 +162,7 @@ beforeEach(async () => {
   root = await fs.mkdtemp(path.join(os.tmpdir(), 'core-blocks-'))
   store = new FakeStore()
   host = new FakeHost()
+  compiles = []
 })
 
 describe('converge — bringing enabled blocks up', () => {
@@ -777,5 +792,107 @@ describe('recipe blocks', () => {
     expect(host.spawned).toEqual([])
     expect(store.get('r1')).toMatchObject({ status: 'failed' })
     expect(store.get('r1')?.lastError).toContain('recipe block cannot run')
+  })
+})
+
+describe('launch — a build on disk that is still good', () => {
+  const builtJs = () => fs.readFile(path.join(root, 'b1', 'dist', 'block.js'), 'utf-8')
+
+  async function launchOnce(overrides: SupervisorOverrides = {}): Promise<void> {
+    await makeSupervisor(overrides).converge()
+    host.runners = []
+    host.spawned.length = 0
+    store.statusWrites.length = 0
+  }
+
+  it('skips the compile when the build came from this source and this compiler', async () => {
+    store.setBlocks([makeBlock()])
+    await launchOnce({ compilerStamp: 'bundle-1|types@1.0.0' })
+    expect(compiles).toHaveLength(1)
+
+    await makeSupervisor({ compilerStamp: 'bundle-1|types@1.0.0' }).converge()
+    expect(compiles).toHaveLength(1)
+    expect(host.spawned).toHaveLength(1)
+    expect(await builtJs()).toContain('/* compiled */')
+  })
+
+  it('recompiles when the compiler revision or the types version moved', async () => {
+    store.setBlocks([makeBlock()])
+    await launchOnce({ compilerStamp: 'bundle-1|types@1.0.0' })
+    await launchOnce({ compilerStamp: 'bundle-2|types@1.0.0' })
+    await launchOnce({ compilerStamp: 'bundle-2|types@1.0.1' })
+    expect(compiles).toHaveLength(3)
+  })
+
+  it('recompiles when the source changed', async () => {
+    store.setBlocks([makeBlock()])
+    await launchOnce({ compilerStamp: 'bundle-1|types@1.0.0' })
+    store.setBlocks([makeBlock({ code: 'export default () => 2', updatedAt: 2 })])
+    await makeSupervisor({ compilerStamp: 'bundle-1|types@1.0.0' }).converge()
+    expect(compiles).toHaveLength(2)
+  })
+
+  it('always recompiles a build that carries no stamp (written by an older release)', async () => {
+    store.setBlocks([makeBlock()])
+    await launchOnce({ compilerStamp: 'bundle-1|types@1.0.0' })
+    await fs.rm(path.join(root, 'b1', 'dist', 'block.stamp.json'))
+    await makeSupervisor({ compilerStamp: 'bundle-1|types@1.0.0' }).converge()
+    expect(compiles).toHaveLength(2)
+  })
+
+  it('never skips when the compiler cannot be named', async () => {
+    store.setBlocks([makeBlock()])
+    await launchOnce({ compilerStamp: 'bundle-1|types@1.0.0' })
+    await makeSupervisor({ compilerStamp: 'throws' }).converge()
+    expect(compiles).toHaveLength(2)
+  })
+
+  it('runs the last good build of the same source when the compile fails, and says so on the block', async () => {
+    store.setBlocks([makeBlock()])
+    await launchOnce({ compilerStamp: 'bundle-1|types@1.0.0' })
+    const good = await builtJs()
+
+    await makeSupervisor({
+      compilerStamp: 'bundle-2|types@1.0.0',
+      compileFails: 'cannot locate the types package',
+    }).converge()
+
+    expect(host.spawned).toHaveLength(1)
+    expect(await builtJs()).toBe(good)
+    const write = store.statusWrites.at(-1)
+    expect(write?.status).toBe('starting')
+    expect(write?.error).toContain('cannot locate the types package')
+    expect(write?.error).toContain('last good build')
+    const warned = logLines.find((l) => l.level === 'warn' && l.message.includes('last good build'))
+    expect(warned?.extras).toMatchObject({ meta: { blockId: 'b1', name: 'Block One' } })
+  })
+
+  it('keeps that note through the runner-state reports that follow', async () => {
+    store.setBlocks([makeBlock()])
+    await launchOnce({ compilerStamp: 'bundle-1|types@1.0.0' })
+    const sup = makeSupervisor({ compilerStamp: 'bundle-2|types@1.0.0', compileFails: 'boom' })
+    await sup.converge()
+    host.runners = [{ name: blockAddonId('b1'), state: 'running' }]
+    await sup.converge()
+    expect(store.get('b1')?.status).toBe('running')
+    expect(store.get('b1')?.lastError).toContain('boom')
+  })
+
+  it('does NOT run older logic: a changed source whose compile fails stays failed and unspawned', async () => {
+    store.setBlocks([makeBlock()])
+    await launchOnce({ compilerStamp: 'bundle-1|types@1.0.0' })
+    store.setBlocks([makeBlock({ code: 'export default () => 2', updatedAt: 2 })])
+    await makeSupervisor({ compilerStamp: 'bundle-1|types@1.0.0', compileFails: 'bad' }).converge()
+    expect(host.spawned).toEqual([])
+    expect(store.statusWrites.at(-1)?.status).toBe('failed')
+  })
+
+  it('a build with no stamp is no fallback either: a failing compile stays failed', async () => {
+    store.setBlocks([makeBlock()])
+    await launchOnce({ compilerStamp: 'bundle-1|types@1.0.0' })
+    await fs.rm(path.join(root, 'b1', 'dist', 'block.stamp.json'))
+    await makeSupervisor({ compileFails: 'bad' }).converge()
+    expect(host.spawned).toEqual([])
+    expect(store.statusWrites.at(-1)?.status).toBe('failed')
   })
 })

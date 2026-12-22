@@ -20,6 +20,7 @@
  * silently absent is the failure mode this whole feature has to avoid.
  */
 
+import * as path from 'node:path'
 import {
   COMPOSER_RUNNER_ID,
   type ComposerApplyInput,
@@ -33,6 +34,12 @@ import {
   resolveCoreBlockFiles,
   type UnreleasedClaim,
 } from '@dominevo/types'
+import {
+  type BuildStamp,
+  blockSourceHash,
+  readBuildStamp,
+  readBuiltJs,
+} from './block-build-stamp.js'
 import {
   blockAddonId,
   blockIdFromAddonId,
@@ -99,6 +106,14 @@ export interface BlockSupervisorDeps {
   readonly store: BlockStoreView
   readonly host: BlockProcessHost
   readonly compile: (source: BlockCompileSource) => Promise<BlockCompileOutcome>
+  /**
+   * Names the compiler that would build a block now (its revision and the
+   * `@dominevo/types` it inlines). With it, a launch whose build on disk came
+   * from the same source and the same compiler skips the compile; without it,
+   * every launch compiles. May throw — then the launch compiles, and a failure
+   * there falls back like any other.
+   */
+  readonly compilerStamp?: () => Promise<string>
   readonly logger: IScopedLogger
   /** Null when this node exposes no composer, and then every composition says so. */
   readonly composer: ComposerPort | null
@@ -142,6 +157,12 @@ export class BlockSupervisor {
    * In-memory is correct — a hub restart takes every child with it.
    */
   private readonly materialized = new Map<string, number>()
+  /**
+   * `blockId → why the build now running is not today's compile`: the compile
+   * failed and the last good build of the same source runs. Kept here because
+   * a runner-state report with no error would otherwise wipe it from the row.
+   */
+  private readonly fallbackNote = new Map<string, string>()
   private timer: ReturnType<typeof setInterval> | null = null
   /** Serialises passes so a timer tick cannot interleave with a write-driven
    *  converge and spawn the same runner twice. */
@@ -264,6 +285,7 @@ export class BlockSupervisor {
       })
     }
     this.materialized.delete(blockId)
+    this.fallbackNote.delete(blockId)
     await this.runPass()
   }
 
@@ -301,6 +323,7 @@ export class BlockSupervisor {
       })
       await this.deps.host.stop(blockAddonId(blockId))
       this.materialized.delete(blockId)
+      this.fallbackNote.delete(blockId)
       const stillExists = this.deps.store.get(blockId) !== null
       if (stillExists) {
         await this.report(blockId, 'stopped')
@@ -334,6 +357,7 @@ export class BlockSupervisor {
         })
         await this.deps.host.stop(blockAddonId(block.id))
         this.materialized.delete(block.id)
+        this.fallbackNote.delete(block.id)
       }
       await this.launch(block)
     }
@@ -531,23 +555,63 @@ export class BlockSupervisor {
    *  not. */
   private async launch(block: CoreBlock): Promise<void> {
     const { files, entry } = resolveCoreBlockFiles(block)
-    const compiled = await this.deps.compile({ code: block.code, files, entry })
-    if (!compiled.ok || compiled.js === undefined) {
-      await this.report(
-        block.id,
-        'failed',
-        `the block does not compile: ${compiled.error ?? 'unknown'}`,
-      )
-      return
+    const source = { code: block.code, files, entry }
+    const addonDir = path.join(this.deps.root, block.id)
+    const sourceHash = blockSourceHash(source)
+    const diskStamp = await readBuildStamp(addonDir)
+    const sameSource = diskStamp !== null && diskStamp.source === sourceHash
+    const compiler = await this.compilerNow()
+
+    let js: string | undefined
+    let stamp: BuildStamp | undefined
+    let fallback: string | null = null
+    this.fallbackNote.delete(block.id)
+
+    // Built from this very source by this very compiler: nothing to compile.
+    const cached =
+      sameSource && compiler !== null && diskStamp.compiler === compiler
+        ? await readBuiltJs(addonDir)
+        : null
+    if (cached !== null && diskStamp !== null) {
+      js = cached
+      stamp = diskStamp
+      this.deps.logger.info('core block build is current, compile skipped', {
+        meta: { blockId: block.id, name: block.name },
+      })
+    } else {
+      const compiled = await this.deps.compile(source)
+      if (compiled.ok && compiled.js !== undefined) {
+        js = compiled.js
+        stamp = compiler !== null ? { source: sourceHash, compiler } : undefined
+      } else {
+        const reason = `the block does not compile: ${compiled.error ?? 'unknown'}`
+        // The last good build of THIS source still runs: a compiler that broke
+        // on the node (an upgrade, a missing package) must not kill a block
+        // that worked yesterday. A different source never falls back — that
+        // would run older logic than the operator saved.
+        const last = sameSource ? await readBuiltJs(addonDir) : null
+        if (last === null || diskStamp === null) {
+          await this.report(block.id, 'failed', reason)
+          return
+        }
+        js = last
+        stamp = diskStamp
+        fallback = `${reason} — running the last good build of this source`
+        this.deps.logger.warn('core block compile failed, running the last good build', {
+          meta: { blockId: block.id, name: block.name, error: compiled.error ?? 'unknown' },
+        })
+      }
     }
+    if (fallback !== null) this.fallbackNote.set(block.id, fallback)
     try {
       const pkg = await materializeBlock({
         root: this.deps.root,
         blockId: block.id,
         blockName: block.name,
-        js: compiled.js,
+        js,
         files,
         settingsSchema: block.settingsSchema,
+        stamp,
       })
       await this.deps.host.spawn({
         runnerId: pkg.addonId,
@@ -558,7 +622,7 @@ export class BlockSupervisor {
       this.deps.logger.info('core block runner spawned', {
         meta: { blockId: block.id, name: block.name, runnerId: pkg.addonId },
       })
-      await this.report(block.id, 'starting')
+      await this.report(block.id, 'starting', fallback ?? undefined)
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       // A runner that is already up is the outcome we wanted, reached by
@@ -567,7 +631,7 @@ export class BlockSupervisor {
       // Same tolerance `ensureForkedRunner` applies to addons.
       if (/already running/i.test(message)) {
         this.materialized.set(block.id, block.updatedAt)
-        await this.report(block.id, 'starting')
+        await this.report(block.id, 'starting', fallback ?? undefined)
         return
       }
       this.deps.logger.error('core block failed to start', {
@@ -593,7 +657,17 @@ export class BlockSupervisor {
       await this.report(block.id, 'starting', 'the block crashed — a respawn is scheduled')
       return
     }
-    await this.report(block.id, status)
+    await this.report(block.id, status, this.fallbackNote.get(block.id))
+  }
+
+  /** The compiler stamp now, or null when it cannot be named (then nothing is skipped). */
+  private async compilerNow(): Promise<string | null> {
+    if (this.deps.compilerStamp === undefined) return null
+    try {
+      return await this.deps.compilerStamp()
+    } catch {
+      return null
+    }
   }
 
   /**

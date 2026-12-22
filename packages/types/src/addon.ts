@@ -258,12 +258,42 @@ export * from './keychain/index.js'
 // purpose: zod schemas of a few fields, no capability schema graph (D28).
 export * from './records/index.js'
 // D995 - `ctx.debug`: the emitter and its interest, type-only imports, so the runner closure stays small.
-export * from './logging/debug-watch.js'
+export {
+  createDebugEmitter,
+  DEBUG_CHANNEL_PREFIX,
+  DEBUG_WATCH_HARD_CAP_MS,
+  DEBUG_WATCH_REARM_EVERY_MS,
+  DEBUG_WATCH_WINDOW_MS,
+  DebugInterest,
+  DebugWatchTable,
+  getDebugInterest,
+  isDebugChannelName,
+} from './logging/debug-watch.js'
+export type { DebugEmitter, DebugLine } from './logging/debug-watch.js'
 // The process-wide state modules a core block bundles: `compileBlock` redirects them here so a
 // block shares ONE copy with the wrapper's BaseAddon instead of a private empty one. All three are
-// already in the chunk BaseAddon lives in, so naming them costs no memory (planning#1413).
-export * from './addon/instance-switches.js'
-export * from './logging/log-channel.singleton.js'
+// already in the chunk BaseAddon lives in, so naming them costs no memory (planning#1413). The
+// `__reset…ForTests` seams are deliberately not exported.
+export {
+  beginHydration,
+  claimInstance,
+  clearInstanceSwitches,
+  clearServedInstanceKinds,
+  forgetInstanceSwitch,
+  hasRegistryRow,
+  hydrateInstanceSwitches,
+  isHydrationPending,
+  isInstanceOn,
+  pendingHydrationOwners,
+  recordInstanceSwitch,
+  recordRegistrySwitch,
+  registerServedInstanceKind,
+  servedInstanceKindsOf,
+  settleHydration,
+  statedInstanceSwitch,
+} from './addon/instance-switches.js'
+export type { ServedInstanceKind, UnrowedInstance } from './addon/instance-switches.js'
+export { declareLogChannel, getLogChannelRegistry } from './logging/log-channel.singleton.js'
 // The runner's inference resolver names the NVIDIA slot; plain functions, no schema graph (D28).
 export { describeNvidia } from './inference/runtime-capabilities.js'
 // D1066 - the hub-connect hook tells an unread registry apart by name; plain function, no schema graph (D28).

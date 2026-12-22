@@ -33,27 +33,66 @@ function walk(dir: string): string[] {
   return out
 }
 
-function valueExportsOf(file: string): string[] {
-  const text = fs.readFileSync(file, 'utf-8')
-  return [...text.matchAll(/^export (?:async )?(?:function|const|class|let) (\w+)/gm)].map(
-    (m) => m[1] ?? '',
-  )
+/**
+ * The VALUE names a module exports, whichever way it spells them: a declaration
+ * (`function`, `const`, `let`, `class`, `enum`), or an export list (`export { a, b as c }`,
+ * with or without a `from`). Type-only exports are erased at run time and not counted.
+ */
+export function valueExportsOf(text: string): string[] {
+  const names: string[] = []
+  for (const m of text.matchAll(
+    /^export (?:async )?(?:function\*?|const enum|const|class|let|enum) (\w+)/gm,
+  )) {
+    names.push(m[1] ?? '')
+  }
+  for (const m of text.matchAll(/^export (?!type\b)\{([^}]*)\}/gm)) {
+    for (const part of (m[1] ?? '').split(',')) {
+      const item = part.trim()
+      if (item === '' || /^type\s/.test(item)) continue
+      names.push((item.split(/\s+as\s+/).pop() ?? '').trim())
+    }
+  }
+  return names
 }
 
 describe('block shared state modules', () => {
-  for (const [module, names] of Object.entries(BLOCK_SHARED_STATE_MODULES)) {
+  for (const [module, { shared, seams }] of Object.entries(BLOCK_SHARED_STATE_MODULES)) {
     it(`${module}: the redirect names every value it exports`, () => {
-      const actual = valueExportsOf(path.join(TYPES_SRC, `${module}.ts`))
-      expect([...names].sort()).toEqual([...actual].sort())
+      const actual = valueExportsOf(fs.readFileSync(path.join(TYPES_SRC, `${module}.ts`), 'utf-8'))
+      expect([...shared, ...seams].sort()).toEqual([...actual].sort())
     })
   }
+
+  it('the export reader sees declarations, lists, renames and enums, and skips types', () => {
+    const found = valueExportsOf(
+      [
+        'export function a() {}',
+        'export const b = 1',
+        'export class C {}',
+        'export enum D { X }',
+        'export const enum E { X }',
+        'let local = 1',
+        'export { local as f, g }',
+        "export { h } from './h.js'",
+        'export { type I, j }',
+        'export type { K }',
+        'export interface L {}',
+      ].join('\n'),
+    )
+    expect(found.sort()).toEqual(['C', 'D', 'E', 'a', 'b', 'f', 'g', 'h', 'j'])
+  })
 
   it('/addon exports every redirected name', async () => {
     const addon: Record<string, unknown> = await import('@dominevo/types/addon')
     const missing = Object.values(BLOCK_SHARED_STATE_MODULES)
-      .flat()
+      .flatMap((m) => m.shared)
       .filter((name) => !(name in addon))
     expect(missing).toEqual([])
+    // The seams stay out of /addon: a block must not be able to reset shared state.
+    const leaked = Object.values(BLOCK_SHARED_STATE_MODULES)
+      .flatMap((m) => m.seams)
+      .filter((name) => name in addon)
+    expect(leaked).toEqual([])
   })
 
   /** Module-level singletons that are safe to hold a copy of, and why. */

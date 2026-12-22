@@ -7,26 +7,11 @@
  * `@dominevo/types` barrel in the block's own process: every spec that reads the
  * output runs the REAL bundler against the REAL per-module types build.
  */
-import * as esbuild from 'esbuild'
 import { describe, expect, it } from 'vitest'
-import {
-  type BlockBundleOptions,
-  type BlockTranspiler,
-  compileBlock,
-  importsEagerTypesBarrel,
-} from '../compile-block.js'
+import { type BlockBundleOptions, type BlockTranspiler, compileBlock } from '../compile-block.js'
+import { realBundler } from './real-bundler.js'
 
-/** esbuild itself, behind the narrow surface the compile asks for. */
-const real: BlockTranspiler = {
-  build: async (options) => {
-    const result = await esbuild.build({
-      ...options,
-      entryPoints: [...options.entryPoints],
-      plugins: options.plugins.map((p) => ({ name: p.name, setup: (b) => p.setup(b) })),
-    })
-    return { errors: result.errors }
-  },
-}
+const real = realBundler
 
 /** The OLD behaviour, for the disarm: every bare import stays bare, the root included. */
 const unbundledRoot: BlockTranspiler = {
@@ -91,7 +76,6 @@ describe('compileBlock', () => {
   it('inlines the types root, so the output has no bare @dominevo/types import', async () => {
     const res = await compileBlock(real, ROOT_BLOCK)
     expect(res.ok).toBe(true)
-    expect(importsEagerTypesBarrel(res.js ?? '')).toBe(false)
     expect(res.js).not.toMatch(/from\s*["']@dominevo\/types["']/)
     // The symbol the block uses came along; the 6 MB barrel did not.
     expect(res.js).toContain('DeviceType')
@@ -107,18 +91,28 @@ describe('compileBlock', () => {
   })
 
   it('also refuses the barrel arriving through a dynamic import', async () => {
-    const dynamic: BlockTranspiler = {
-      build: async (options) => {
-        const fs = await import('node:fs/promises')
-        await fs.writeFile(
-          options.outfile,
-          `export default async () => import('@dominevo/types')\n`,
-        )
-        return { errors: [] }
-      },
-    }
-    const res = await compileBlock(dynamic, 'export default 1')
+    const res = await compileBlock(unbundledRoot, `export default () => import('@dominevo/types')`)
     expect(res.ok).toBe(false)
+    expect(res.error).toContain('barrel')
+  })
+
+  it('judges real imports only: the specifier inside a string or a comment is fine', async () => {
+    const res = await compileBlock(
+      real,
+      `// import { x } from "@dominevo/types"
+const doc = 'import { y } from "@dominevo/types"'
+const tpl = \`from "@dominevo/types"\`
+export default () => [doc, tpl]
+`,
+    )
+    expect(res.ok).toBe(true)
+    // ...while the same text as a real import is still refused (no plugin = bare import).
+    const refused = await compileBlock(
+      unbundledRoot,
+      `import { DeviceType } from "@dominevo/types"
+export default () => DeviceType`,
+    )
+    expect(refused.ok).toBe(false)
   })
 
   it('keeps every other bare import a run-time import, as before', async () => {
@@ -147,7 +141,6 @@ export default () => [z, readFileSync, basename, x, pkg]
       entry: 'main.ts',
     })
     expect(res.ok).toBe(true)
-    expect(importsEagerTypesBarrel(res.js ?? '')).toBe(false)
   })
 
   it('does not inline a private copy of the process-wide state modules', async () => {

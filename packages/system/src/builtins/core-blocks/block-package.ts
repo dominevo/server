@@ -21,6 +21,7 @@
 
 import * as fs from 'node:fs/promises'
 import * as path from 'node:path'
+import { type BuildStamp, removeBuildStamp, writeBuildStamp } from './block-build-stamp.js'
 import {
   CORE_BLOCK_ADDON_PREFIX,
   type ConfigUISchema,
@@ -56,6 +57,8 @@ export interface MaterializeBlockInput {
   readonly files?: Readonly<Record<string, string>>
   /** The block's settings form: its secret fields are keychain-backed at runtime (D880). */
   readonly settingsSchema?: ConfigUISchema | undefined
+  /** What built `js`; written beside it, last. Absent means the build is unknown and is recompiled next time. */
+  readonly stamp?: BuildStamp | undefined
 }
 
 export interface MaterializedBlock {
@@ -203,6 +206,8 @@ export async function materializeBlock(input: MaterializeBlockInput): Promise<Ma
   // look like part of today's project.
   await fs.rm(srcDir, { recursive: true, force: true })
   await fs.mkdir(distDir, { recursive: true })
+  // The stamp describes a COMPLETE block.js: drop it before the output moves.
+  await removeBuildStamp(addonDir)
   if (input.files !== undefined) {
     for (const [rel, content] of Object.entries(input.files)) {
       const abs = path.resolve(srcDir, rel)
@@ -226,6 +231,7 @@ export async function materializeBlock(input: MaterializeBlockInput): Promise<Ma
       'utf-8',
     ),
   ])
+  if (input.stamp !== undefined) await writeBuildStamp(addonDir, input.stamp)
   return { addonDir, addonId: blockAddonId(input.blockId) }
 }
 

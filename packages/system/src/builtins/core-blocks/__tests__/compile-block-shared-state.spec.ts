@@ -12,21 +12,10 @@ import { spawnSync } from 'node:child_process'
 import * as fs from 'node:fs/promises'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import * as esbuild from 'esbuild'
 import { afterAll, describe, expect, it } from 'vitest'
 import { renderBlockWrapper } from '../block-package.js'
-import { type BlockTranspiler, compileBlock } from '../compile-block.js'
-
-const real: BlockTranspiler = {
-  build: async (options) => {
-    const result = await esbuild.build({
-      ...options,
-      entryPoints: [...options.entryPoints],
-      plugins: options.plugins.map((p) => ({ name: p.name, setup: (b) => p.setup(b) })),
-    })
-    return { errors: result.errors }
-  },
-}
+import { compileBlock } from '../compile-block.js'
+import { realBundler as real } from './real-bundler.js'
 
 /** Inside the package so Node's own lookup finds the workspace `@dominevo/types`. */
 const HERE = path.dirname(fileURLToPath(import.meta.url))

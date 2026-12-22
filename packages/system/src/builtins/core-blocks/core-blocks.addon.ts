@@ -88,7 +88,12 @@ import { armBlocksIntegration, reconcileBlocksIntegration } from './blocks-integ
 import { CapLinksService } from './cap-links.js'
 import type { ClimateWindowService } from './climate-window-service.js'
 import { buildClimateWindowService } from './climate-window-wiring.js'
-import { type BlockBundleResult, type BlockTranspiler, compileBlock } from './compile-block.js'
+import {
+  type BlockBundleResult,
+  type BlockTranspiler,
+  blockCompilerStamp,
+  compileBlock,
+} from './compile-block.js'
 import {
   buildCompositionWrites,
   type CompositionApi,
@@ -1025,6 +1030,7 @@ export class CoreBlocksAddon extends BaseAddon {
             : source.code
         return compileBlock(this.transpiler, input)
       },
+      compilerStamp: blockCompilerStamp,
       logger: this.ctx.logger.child('supervisor'),
       // Compositions run in the shared `composer` builtin, never in a block
       // runner (D659). A composer that is not up yet throws here, and the
@@ -1868,7 +1874,7 @@ async function loadTranspiler(logger: IScopedLogger): Promise<BlockTranspiler | 
         const result = (await (build as (o: typeof options) => Promise<BlockBundleResult>)(
           options,
         )) as BlockBundleResult
-        return { errors: result.errors }
+        return { errors: result.errors, ...(result.metafile ? { metafile: result.metafile } : {}) }
       },
     }
     // The probe (see above): one transform proves esbuild reaches its native binary.

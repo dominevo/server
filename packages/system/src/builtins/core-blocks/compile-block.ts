@@ -78,11 +78,22 @@ export interface BlockBundleOptions {
   readonly target: string
   readonly write: true
   readonly logLevel: 'silent'
+  readonly metafile: true
   readonly plugins: readonly BlockBuildPlugin[]
+}
+
+/** The part of esbuild's metafile the guard reads: what the output imports, what went in. */
+export interface BlockBundleMetafile {
+  readonly inputs: Readonly<Record<string, unknown>>
+  readonly outputs: Readonly<
+    Record<string, { readonly imports: readonly { path: string; kind: string }[] }>
+  >
 }
 
 export interface BlockBundleResult {
   readonly errors: readonly { text: string; location?: { line: number; column: number } | null }[]
+  /** Present on a real bundle; the output guard cannot judge without it. */
+  readonly metafile?: BlockBundleMetafile
 }
 
 export interface CompileBlockFilesInput {
@@ -101,50 +112,62 @@ export interface CompileBlockResult extends CoreBlockCompileResult {
  * The modules of `@dominevo/types` that hold PROCESS-WIDE state `BaseAddon` also
  * reads, with the value names each exports. A second inlined copy would be an
  * empty twin, so the bundle points them at `@dominevo/types/addon` (the same
- * chunk as the wrapper's `BaseAddon`). The `__reset…` test seams are listed
- * only so the package's own barrel links; no block calls them.
+ * chunk as the wrapper's `BaseAddon`). The `__reset…` test seams are not exported by
+ * `/addon`; the bundle gives them a body that throws, so the package's own barrel links
+ * and no block can reset a process-wide state it shares with its wrapper.
  *
  * `__tests__/compile-block-state-modules.spec.ts` fails when a name here is
  * missing from the module's exports, when `/addon` does not export it, or when
  * another module of the package gains a process-wide mutable singleton that is
  * neither listed nor known to be a pure cache.
  */
-export const BLOCK_SHARED_STATE_MODULES: Readonly<Record<string, readonly string[]>> = {
-  'addon/instance-switches': [
-    'beginHydration',
-    'claimInstance',
-    'isHydrationPending',
-    'pendingHydrationOwners',
-    'isInstanceOn',
-    'recordInstanceSwitch',
-    'recordRegistrySwitch',
-    'hasRegistryRow',
-    'statedInstanceSwitch',
-    'forgetInstanceSwitch',
-    'hydrateInstanceSwitches',
-    'settleHydration',
-    'clearInstanceSwitches',
-    'registerServedInstanceKind',
-    'servedInstanceKindsOf',
-    'clearServedInstanceKinds',
-  ],
-  'logging/debug-watch': [
-    'DEBUG_CHANNEL_PREFIX',
-    'DEBUG_WATCH_WINDOW_MS',
-    'DEBUG_WATCH_REARM_EVERY_MS',
-    'DEBUG_WATCH_HARD_CAP_MS',
-    'isDebugChannelName',
-    'DebugWatchTable',
-    'DebugInterest',
-    'getDebugInterest',
-    'createDebugEmitter',
-    '__resetDebugInterestForTests',
-  ],
-  'logging/log-channel.singleton': [
-    'getLogChannelRegistry',
-    'declareLogChannel',
-    '__resetLogChannelRegistryForTests',
-  ],
+export interface BlockSharedStateModule {
+  /** Value exports a block may call: re-exported from `/addon`. */
+  readonly shared: readonly string[]
+  /** Test seams the package's own barrel re-exports so it links; in a block they throw. */
+  readonly seams: readonly string[]
+}
+
+export const BLOCK_SHARED_STATE_MODULES: Readonly<Record<string, BlockSharedStateModule>> = {
+  'addon/instance-switches': {
+    shared: [
+      'beginHydration',
+      'claimInstance',
+      'isHydrationPending',
+      'pendingHydrationOwners',
+      'isInstanceOn',
+      'recordInstanceSwitch',
+      'recordRegistrySwitch',
+      'hasRegistryRow',
+      'statedInstanceSwitch',
+      'forgetInstanceSwitch',
+      'hydrateInstanceSwitches',
+      'settleHydration',
+      'clearInstanceSwitches',
+      'registerServedInstanceKind',
+      'servedInstanceKindsOf',
+      'clearServedInstanceKinds',
+    ],
+    seams: [],
+  },
+  'logging/debug-watch': {
+    shared: [
+      'DEBUG_CHANNEL_PREFIX',
+      'DEBUG_WATCH_WINDOW_MS',
+      'DEBUG_WATCH_REARM_EVERY_MS',
+      'DEBUG_WATCH_HARD_CAP_MS',
+      'isDebugChannelName',
+      'DebugWatchTable',
+      'DebugInterest',
+      'getDebugInterest',
+      'createDebugEmitter',
+    ],
+    seams: ['__resetDebugInterestForTests'],
+  },
+  'logging/log-channel.singleton': {
+    shared: ['getLogChannelRegistry', 'declareLogChannel'],
+    seams: ['__resetLogChannelRegistryForTests'],
+  },
 }
 
 const STATE_MODULE_FILE = new RegExp(
@@ -159,10 +182,31 @@ function stateModuleKey(file: string): string | null {
 }
 
 interface TypesPackageJson {
+  readonly version?: string
   readonly exports?: { readonly '.'?: { readonly module?: string } }
 }
 
-let typesEntryCache: string | undefined
+interface TypesLocation {
+  readonly entry: string
+  readonly version: string
+}
+
+let typesLocation: TypesLocation | undefined
+
+/**
+ * Bump when the bundling rules change (what is inlined, what is redirected, the
+ * guard): a build stamped with an older revision is recompiled, never reused.
+ */
+export const BLOCK_COMPILER_REVISION = 1
+
+/**
+ * What a compiled block depends on besides its own source: the bundling rules and
+ * the types version the bundle inlined. A build whose stamp differs is recompiled.
+ */
+export async function blockCompilerStamp(): Promise<string> {
+  const { version } = await locateTypes()
+  return `bundle-${BLOCK_COMPILER_REVISION}|types@${version}`
+}
 
 /**
  * The per-module ESM entry of the `@dominevo/types` the RUNNING closure carries,
@@ -170,7 +214,11 @@ let typesEntryCache: string | undefined
  * always bundled against the version the node runs.
  */
 export async function locateTypesEsmEntry(): Promise<string> {
-  if (typesEntryCache !== undefined) return typesEntryCache
+  return (await locateTypes()).entry
+}
+
+async function locateTypes(): Promise<TypesLocation> {
+  if (typesLocation !== undefined) return typesLocation
   const pkgJson = createRequire(import.meta.url).resolve('@dominevo/types/package.json')
   const parsed: TypesPackageJson = JSON.parse(await fs.readFile(pkgJson, 'utf-8'))
   const rel = parsed.exports?.['.']?.module
@@ -179,8 +227,8 @@ export async function locateTypesEsmEntry(): Promise<string> {
       'the installed @dominevo/types has no per-module ESM build (exports["."].module)',
     )
   }
-  typesEntryCache = path.resolve(path.dirname(pkgJson), rel)
-  return typesEntryCache
+  typesLocation = { entry: path.resolve(path.dirname(pkgJson), rel), version: parsed.version ?? '' }
+  return typesLocation
 }
 
 /** Exported for the spec that proves the plugin keeps the barrel out. */
@@ -198,10 +246,14 @@ export function blockBundlePlugin(typesEntry: string): BlockBuildPlugin {
       })
       build.onLoad({ filter: STATE_MODULE_FILE }, (args) => {
         const key = stateModuleKey(args.path)
-        const names = key === null ? undefined : BLOCK_SHARED_STATE_MODULES[key]
-        if (names === undefined) return undefined
+        const mod = key === null ? undefined : BLOCK_SHARED_STATE_MODULES[key]
+        if (mod === undefined) return undefined
+        const seams = mod.seams.map(
+          (name) =>
+            `export function ${name}() { throw new Error('${name} is a test seam and is not available in a core block') }\n`,
+        )
         return {
-          contents: `export { ${names.join(', ')} } from '@dominevo/types/addon'\n`,
+          contents: `export { ${mod.shared.join(', ')} } from '@dominevo/types/addon'\n${seams.join('')}`,
           loader: 'js',
         }
       })
@@ -209,12 +261,20 @@ export function blockBundlePlugin(typesEntry: string): BlockBuildPlugin {
   }
 }
 
-const EAGER_BARREL =
-  /(?:from|import)\s*\(?\s*["'](?:@dominevo\/types|[^"']*\/dist\/index\.(?:mjs|js))["']/
+/** An eager types barrel inlined through a relative or absolute path (not the per-module build). */
+const EAGER_BARREL_INPUT = /[\\/]types[\\/]dist[\\/]index\.(?:mjs|js)$/
 
-/** True when the emitted JavaScript would load the eager types barrel at run time. */
-export function importsEagerTypesBarrel(js: string): boolean {
-  return EAGER_BARREL.test(js)
+/**
+ * Whether the bundle would load the eager types barrel at run time. Judged on the
+ * bundler's own import list (real import and export declarations and dynamic
+ * imports), never on the emitted text: a block that merely mentions
+ * `@dominevo/types` in a string or a comment is fine.
+ */
+export function importsEagerTypesBarrel(metafile: BlockBundleMetafile): boolean {
+  for (const output of Object.values(metafile.outputs)) {
+    if (output.imports.some((i) => i.path === '@dominevo/types')) return true
+  }
+  return Object.keys(metafile.inputs).some((input) => EAGER_BARREL_INPUT.test(input))
 }
 
 /** An esbuild error carries the position; the shape is narrow enough to read
@@ -331,6 +391,7 @@ export async function compileBlock(
       target: 'node22',
       write: true,
       logLevel: 'silent',
+      metafile: true,
       plugins: [blockBundlePlugin(typesEntry)],
     })
     if (result.errors.length > 0) {
@@ -345,7 +406,7 @@ export async function compileBlock(
     if (js.trim().length === 0) return { ok: false, error: EMPTY_BLOCK }
     // The output guard: whatever route got it there, a block that would load the
     // eager barrel in its own process is refused, not shipped.
-    if (importsEagerTypesBarrel(js)) {
+    if (result.metafile !== undefined && importsEagerTypesBarrel(result.metafile)) {
       return {
         ok: false,
         error:
