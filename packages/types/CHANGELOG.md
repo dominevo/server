@@ -17,17 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - occupancy audit registryEvents.incompleteReasons; track review triage input bounds and skippedDeviceIds
 - track_review_triage states its hours bound (above 336 or not positive is refused)
 - The adoption refresh tool is its own method (adoptionRefreshCandidates); the admin UI's adoptionRefresh keeps auto-adopt and is no longer an assistant tool
+- Assistant tools: list and create export instances (Alexa, Google Home, ONVIF, HomeKit) with a preview, never with a secret
+- An assistant can list areas and place a device or a room by name after the user confirms the preview.
+- An assistant can read a camera's linked devices and link or unlink picked devices after the user confirms the preview.
 
 ## [0.1.131] - 2026-12-22
 
 ### Changed
 
 - Phones can declare a widget push token, so the hub can ask a phone's home-screen widgets to reload
-### Changed
-
-- Assistant tools: list and create export instances (Alexa, Google Home, ONVIF, HomeKit) with a preview, never with a secret
-- An assistant can list areas and place a device or a room by name after the user confirms the preview.
-- An assistant can read a camera's linked devices and link or unlink picked devices after the user confirms the preview.
 
 ## [0.1.130] - 2026-12-22
 

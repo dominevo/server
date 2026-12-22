@@ -11,17 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The generated API routers serve pipelineAnalytics.getTrackFunnel and getOccupancyAudit.
 - An assistant's refresh of adoption candidates refuses while auto-adopt is on for the integration; a half-finished exporter creation, room placement or camera link edit names what was done and what was not, and a candidate list cut at the page cap says so
+- An assistant can list an integration's adoption candidates (bounded page), refresh them, and adopt devices a person picked by id (at most 20 per call, with a preview)
+- An assistant can place a device in a zone or room, or move a room under a zone, by name, after the user confirms.
+- An assistant can link or unlink picked devices on one camera, by id, after the user confirms; a container is refused and its children listed.
 
 ## [0.1.200] - 2026-12-22
 
 ### Changed
 
 - A phone's home-screen widgets now reload when a device they show changes state (door, light, lock), within a per-phone push ration
-### Changed
-
-- An assistant can list an integration's adoption candidates (bounded page), refresh them, and adopt devices a person picked by id (at most 20 per call, with a preview)
-- An assistant can place a device in a zone or room, or move a room under a zone, by name, after the user confirms.
-- An assistant can link or unlink picked devices on one camera, by id, after the user confirms; a container is refused and its children listed.
 
 ## [0.1.199] - 2026-12-22
 
