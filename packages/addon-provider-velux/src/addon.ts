@@ -22,10 +22,9 @@ import {
 } from '@dominevo/types'
 import { VeluxReconciler, type IntegrationLifecycleKind } from './velux-reconciler.js'
 import { veluxActions } from './custom-actions.js'
-import { VeluxCoverDevice } from './devices/velux-cover-device.js'
+import { veluxProductClass } from './devices/velux-product-class.js'
 import { VeluxGatewayDevice } from './devices/velux-gateway-device.js'
 import { VeluxRainSensorDevice } from './devices/velux-rain-sensor-device.js'
-import { VeluxWindowDevice } from './devices/velux-window-device.js'
 import { setKlfLibraryLogSink } from './klf-library-log.js'
 import { buildVeluxAdoptionProvider } from './velux-adoption-provider.js'
 import { VeluxClientRegistry } from './velux-client-registry.js'
@@ -73,8 +72,8 @@ export class VeluxProviderAddon extends BaseDeviceProvider {
   protected readonly providerName = 'Velux'
   protected readonly deviceClasses: Partial<Record<DeviceType, DeviceConstructor<IDevice>>> = {
     [DeviceType.Gateway]: VeluxGatewayDevice,
-    [DeviceType.Container]: VeluxWindowDevice,
-    [DeviceType.Cover]: VeluxCoverDevice,
+    [DeviceType.Container]: veluxProductClass,
+    [DeviceType.Cover]: veluxProductClass,
     [DeviceType.Sensor]: VeluxRainSensorDevice,
   }
 
@@ -383,13 +382,13 @@ export class VeluxProviderAddon extends BaseDeviceProvider {
           coverClass: resolved.node.coverClass,
         }
         if (resolved.kind === 'window') {
-          const device = await devices.create(stableId, VeluxWindowDevice, node, null, {
+          const device = await devices.create(stableId, veluxProductClass, node, null, {
             ...meta,
             type: DeviceType.Container,
           })
           return { deviceId: device.id }
         }
-        const device = await devices.create(stableId, VeluxCoverDevice, node, null, {
+        const device = await devices.create(stableId, veluxProductClass, node, null, {
           ...meta,
           type: DeviceType.Cover,
         })

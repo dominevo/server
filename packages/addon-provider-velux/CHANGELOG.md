@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A Velux window with a rain sensor is now one cover device that keeps the rain sensor as its child; its id, name, automations and exports are kept
+
 ## [0.1.6] - 2026-12-19
 
 ### Changed

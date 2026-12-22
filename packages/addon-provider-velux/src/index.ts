@@ -18,6 +18,7 @@ export {
   veluxWindowSchema,
 } from './config.js'
 export { VeluxCoverDevice } from './devices/velux-cover-device.js'
+export { VeluxFoldedWindowDevice } from './devices/velux-folded-window-device.js'
 export { VeluxGatewayDevice } from './devices/velux-gateway-device.js'
 export { VeluxRainSensorDevice } from './devices/velux-rain-sensor-device.js'
 export { VeluxWindowDevice } from './devices/velux-window-device.js'
