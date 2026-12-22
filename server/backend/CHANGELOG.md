@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Code blocks are bundled against the lean types build, so each block's process needs about 300 MB less memory; blocks restart with the next hub start. A multi-file block can now import zod and other packages (it failed to compile before).
 
 ## [0.1.200] - 2026-12-22
 

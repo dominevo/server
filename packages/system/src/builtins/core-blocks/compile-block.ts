@@ -7,17 +7,33 @@
  * shape where a person is told everything is fine by the thing they are looking
  * at.
  *
- * This is a TRANSPILE / BUNDLE, not a typecheck: esbuild strips types and
- * reports syntax errors, which is what stops unrunnable source from reaching
- * disk. Type errors are the editor's job (Monaco runs the real compiler against
- * the real `.d.ts` graph); doing it again here would mean shipping tsc into the
- * hub for an answer the author already has.
+ * This is a BUNDLE, not a typecheck: esbuild strips types and reports syntax
+ * errors, which is what stops unrunnable source from reaching disk. Type errors
+ * are the editor's job (Monaco runs the real compiler against the real `.d.ts`
+ * graph); doing it again here would mean shipping tsc into the hub for an
+ * answer the author already has.
  *
- * Single-file blocks use `transform`. Multi-file projects write sources to a
- * temp dir and `build` from `entry` so relative imports resolve.
+ * Every block is bundled, single-file ones included (planning#1413). A bare
+ * `import … from '@dominevo/types'` left in the output loads the eager 6 MB
+ * schema barrel in the block's own process (~350 MB RSS per block, 45 blocks);
+ * bundled against the per-module ESM build (`module` export condition) only the
+ * symbols the block reaches are kept (~90 MB). What the bundle decides:
+ *
+ *  - `@dominevo/types` (the root) is INLINED from the RUNNING closure's
+ *    `dist/esm`;
+ *  - the three process-wide state modules of that package are NOT inlined: a
+ *    private copy would be an empty twin of the one the wrapper's `BaseAddon`
+ *    reads (instance switches, debug interest, log channels). They are
+ *    redirected to `@dominevo/types/addon`, which shares the chunk with the
+ *    wrapper and stays light;
+ *  - every other bare import (`zod`, node builtins, `@dominevo/types/<subpath>`,
+ *    npm packages) stays external, exactly as before: the runner resolves it at
+ *    run time.
  */
 
+import { createHash } from 'node:crypto'
 import * as fs from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import {
@@ -26,18 +42,30 @@ import {
   resolveCoreBlockEntry,
 } from '@dominevo/types'
 
-/** The esbuild surface this needs — injected so the compile is testable and so
- *  the kernel does not hard-depend on a bundler at import time. */
+/** The esbuild plugin surface this needs, narrow on purpose: the kernel does not
+ *  hard-depend on a bundler at import time, and a spec can supply a fake. */
+export interface BlockBuildPluginApi {
+  onResolve(
+    options: { filter: RegExp },
+    callback: (args: {
+      path: string
+      kind: string
+    }) => { path: string; external?: boolean } | undefined,
+  ): void
+  onLoad(
+    options: { filter: RegExp },
+    callback: (args: { path: string }) => { contents: string; loader: 'js' } | undefined,
+  ): void
+}
+
+export interface BlockBuildPlugin {
+  readonly name: string
+  setup(build: BlockBuildPluginApi): void
+}
+
+/** The esbuild surface this needs — injected so the compile is testable. */
 export interface BlockTranspiler {
-  transform(
-    code: string,
-    options: { loader: 'ts'; format: 'esm'; target: string },
-  ): Promise<{ code: string }>
-  /**
-   * Multi-file bundle. Absent on a node that only got `transform` (tests that
-   * never exercise files); then a files compile answers "unavailable".
-   */
-  build?(options: BlockBundleOptions): Promise<BlockBundleResult>
+  build(options: BlockBundleOptions): Promise<BlockBundleResult>
 }
 
 export interface BlockBundleOptions {
@@ -50,6 +78,7 @@ export interface BlockBundleOptions {
   readonly target: string
   readonly write: true
   readonly logLevel: 'silent'
+  readonly plugins: readonly BlockBuildPlugin[]
 }
 
 export interface BlockBundleResult {
@@ -66,6 +95,126 @@ export type CompileBlockSource = string | CompileBlockFilesInput
 export interface CompileBlockResult extends CoreBlockCompileResult {
   /** The emitted JavaScript, when it compiled. */
   readonly js?: string
+}
+
+/**
+ * The modules of `@dominevo/types` that hold PROCESS-WIDE state `BaseAddon` also
+ * reads, with the value names each exports. A second inlined copy would be an
+ * empty twin, so the bundle points them at `@dominevo/types/addon` (the same
+ * chunk as the wrapper's `BaseAddon`). The `__reset…` test seams are listed
+ * only so the package's own barrel links; no block calls them.
+ *
+ * `__tests__/compile-block-state-modules.spec.ts` fails when a name here is
+ * missing from the module's exports, when `/addon` does not export it, or when
+ * another module of the package gains a process-wide mutable singleton that is
+ * neither listed nor known to be a pure cache.
+ */
+export const BLOCK_SHARED_STATE_MODULES: Readonly<Record<string, readonly string[]>> = {
+  'addon/instance-switches': [
+    'beginHydration',
+    'claimInstance',
+    'isHydrationPending',
+    'pendingHydrationOwners',
+    'isInstanceOn',
+    'recordInstanceSwitch',
+    'recordRegistrySwitch',
+    'hasRegistryRow',
+    'statedInstanceSwitch',
+    'forgetInstanceSwitch',
+    'hydrateInstanceSwitches',
+    'settleHydration',
+    'clearInstanceSwitches',
+    'registerServedInstanceKind',
+    'servedInstanceKindsOf',
+    'clearServedInstanceKinds',
+  ],
+  'logging/debug-watch': [
+    'DEBUG_CHANNEL_PREFIX',
+    'DEBUG_WATCH_WINDOW_MS',
+    'DEBUG_WATCH_REARM_EVERY_MS',
+    'DEBUG_WATCH_HARD_CAP_MS',
+    'isDebugChannelName',
+    'DebugWatchTable',
+    'DebugInterest',
+    'getDebugInterest',
+    'createDebugEmitter',
+    '__resetDebugInterestForTests',
+  ],
+  'logging/log-channel.singleton': [
+    'getLogChannelRegistry',
+    'declareLogChannel',
+    '__resetLogChannelRegistryForTests',
+  ],
+}
+
+const STATE_MODULE_FILE = new RegExp(
+  `[\\\\/]dist[\\\\/]esm[\\\\/](${Object.keys(BLOCK_SHARED_STATE_MODULES)
+    .map((m) => m.replace(/[./]/g, (c) => (c === '/' ? '[\\\\/]' : '\\.')))
+    .join('|')})\\.mjs$`,
+)
+
+function stateModuleKey(file: string): string | null {
+  const m = STATE_MODULE_FILE.exec(file)
+  return m === null ? null : (m[1] ?? '').replace(/[\\\\]/g, '/')
+}
+
+interface TypesPackageJson {
+  readonly exports?: { readonly '.'?: { readonly module?: string } }
+}
+
+let typesEntryCache: string | undefined
+
+/**
+ * The per-module ESM entry of the `@dominevo/types` the RUNNING closure carries,
+ * read from its own `exports['.'].module`. Resolved from this file, so a block is
+ * always bundled against the version the node runs.
+ */
+export async function locateTypesEsmEntry(): Promise<string> {
+  if (typesEntryCache !== undefined) return typesEntryCache
+  const pkgJson = createRequire(import.meta.url).resolve('@dominevo/types/package.json')
+  const parsed: TypesPackageJson = JSON.parse(await fs.readFile(pkgJson, 'utf-8'))
+  const rel = parsed.exports?.['.']?.module
+  if (rel === undefined) {
+    throw new Error(
+      'the installed @dominevo/types has no per-module ESM build (exports["."].module)',
+    )
+  }
+  typesEntryCache = path.resolve(path.dirname(pkgJson), rel)
+  return typesEntryCache
+}
+
+/** Exported for the spec that proves the plugin keeps the barrel out. */
+export function blockBundlePlugin(typesEntry: string): BlockBuildPlugin {
+  return {
+    name: 'core-block-bundle',
+    setup(build) {
+      build.onResolve({ filter: /.*/ }, (args) => {
+        if (args.kind === 'entry-point') return undefined
+        if (args.path === '@dominevo/types') return { path: typesEntry }
+        if (args.path.startsWith('.') || path.isAbsolute(args.path)) return undefined
+        // Every other bare specifier stays a run-time import, as it was when the
+        // block was only transformed.
+        return { path: args.path, external: true }
+      })
+      build.onLoad({ filter: STATE_MODULE_FILE }, (args) => {
+        const key = stateModuleKey(args.path)
+        const names = key === null ? undefined : BLOCK_SHARED_STATE_MODULES[key]
+        if (names === undefined) return undefined
+        return {
+          contents: `export { ${names.join(', ')} } from '@dominevo/types/addon'\n`,
+          loader: 'js',
+        }
+      })
+    },
+  }
+}
+
+const EAGER_BARREL =
+  /(?:from|import)\s*\(?\s*["'](?:@dominevo\/types|[^"']*\/dist\/index\.(?:mjs|js))["']/
+
+/** True when the emitted JavaScript would load the eager types barrel at run time. */
+export function importsEagerTypesBarrel(js: string): boolean {
+  return EAGER_BARREL.test(js)
 }
 
 /** An esbuild error carries the position; the shape is narrow enough to read
@@ -98,61 +247,68 @@ function isFilesInput(source: CompileBlockSource): source is CompileBlockFilesIn
 }
 
 /**
+ * A bundle costs ~0.5 s (the per-module types build is ~870 files to read), where
+ * the transform it replaced cost ~2 ms. The same source is compiled up to three
+ * times in a row (the editor, the store gate, the supervisor's launch), so a
+ * successful result is remembered by content, per transpiler. Failures are never
+ * remembered: the author is about to change the source.
+ */
+const COMPILE_MEMO_MAX = 128
+const compileMemo = new WeakMap<BlockTranspiler, Map<string, string>>()
+
+function memoKey(files: Readonly<Record<string, string>>, entry: string, typesEntry: string) {
+  const hash = createHash('sha256')
+  hash.update(typesEntry).update('\0').update(entry)
+  for (const rel of Object.keys(files).sort()) {
+    hash
+      .update('\0')
+      .update(rel)
+      .update('\0')
+      .update(files[rel] ?? '')
+  }
+  return hash.digest('hex')
+}
+
+const EMPTY_BLOCK = 'the block is empty — it must export a default function'
+
+/**
  * Never throws. A compile failure is an ANSWER — the author needs to read it,
  * and a thrown error at this layer becomes a 500 with the useful part buried.
+ * A failed compile writes nothing the supervisor would run: the last good
+ * `dist/block.js` stays on disk and its runner keeps running.
  */
 export async function compileBlock(
   transpiler: BlockTranspiler,
   source: CompileBlockSource,
 ): Promise<CompileBlockResult> {
-  if (isFilesInput(source)) {
-    return compileFiles(transpiler, source.files, source.entry)
-  }
-  return compileSingle(transpiler, source)
-}
-
-async function compileSingle(
-  transpiler: BlockTranspiler,
-  code: string,
-): Promise<CompileBlockResult> {
-  // Empty source is not a syntax error to a transpiler, but a block that
-  // exports nothing can never be started — better answered here than by a
-  // runner that forks a process and finds nothing to call.
-  if (code.trim().length === 0) {
-    return { ok: false, error: 'the block is empty — it must export a default function' }
-  }
-  try {
-    const out = await transpiler.transform(code, { loader: 'ts', format: 'esm', target: 'node22' })
-    return { ok: true, js: out.code }
-  } catch (err) {
-    return { ok: false, error: messageOf(err), ...positionOf(err) }
-  }
-}
-
-async function compileFiles(
-  transpiler: BlockTranspiler,
-  files: Readonly<Record<string, string>>,
-  entryPath: string | undefined,
-): Promise<CompileBlockResult> {
-  const entry = resolveCoreBlockEntry(entryPath)
+  const files = isFilesInput(source) ? source.files : { [DEFAULT_CORE_BLOCK_ENTRY]: source }
+  const entry = isFilesInput(source)
+    ? resolveCoreBlockEntry(source.entry)
+    : DEFAULT_CORE_BLOCK_ENTRY
   const entrySource = files[entry]
   if (entrySource === undefined) {
     return { ok: false, error: `files must include the entry "${entry}"` }
   }
+  // Empty source is not a syntax error to a bundler, but a block that exports
+  // nothing can never be started — better answered here than by a runner that
+  // forks a process and finds nothing to call.
   if (entrySource.trim().length === 0 && Object.keys(files).length === 1) {
-    return { ok: false, error: 'the block is empty — it must export a default function' }
+    return { ok: false, error: EMPTY_BLOCK }
   }
-  // One file and no relative imports: the transform path is enough and keeps
-  // tests that only stub `transform` working for the legacy shape.
-  if (Object.keys(files).length === 1 && !/\bfrom\s+['"]\.\.?\//.test(entrySource)) {
-    return compileSingle(transpiler, entrySource)
-  }
-  if (typeof transpiler.build !== 'function') {
+  let typesEntry: string
+  try {
+    typesEntry = await locateTypesEsmEntry()
+  } catch (err) {
     return {
       ok: false,
-      error: 'the multi-file bundler is unavailable on this node',
+      error: `the block bundler cannot find the types package: ${messageOf(err)}`,
     }
   }
+  const memo = compileMemo.get(transpiler) ?? new Map<string, string>()
+  compileMemo.set(transpiler, memo)
+  const key = memoKey(files, entry, typesEntry)
+  const remembered = memo.get(key)
+  if (remembered !== undefined) return { ok: true, js: remembered }
   const work = await fs.mkdtemp(path.join(os.tmpdir(), 'core-block-compile-'))
   try {
     for (const [rel, content] of Object.entries(files)) {
@@ -175,6 +331,7 @@ async function compileFiles(
       target: 'node22',
       write: true,
       logLevel: 'silent',
+      plugins: [blockBundlePlugin(typesEntry)],
     })
     if (result.errors.length > 0) {
       const first = result.errors[0]!
@@ -185,9 +342,18 @@ async function compileFiles(
       }
     }
     const js = await fs.readFile(outfile, 'utf-8')
-    if (js.trim().length === 0) {
-      return { ok: false, error: 'the block is empty — it must export a default function' }
+    if (js.trim().length === 0) return { ok: false, error: EMPTY_BLOCK }
+    // The output guard: whatever route got it there, a block that would load the
+    // eager barrel in its own process is refused, not shipped.
+    if (importsEagerTypesBarrel(js)) {
+      return {
+        ok: false,
+        error:
+          'the compiled block would load the whole @dominevo/types barrel (about 300 MB per block) — import from a subpath such as @dominevo/types/addon',
+      }
     }
+    if (memo.size >= COMPILE_MEMO_MAX) memo.delete(memo.keys().next().value ?? key)
+    memo.set(key, js)
     return { ok: true, js }
   } catch (err) {
     return { ok: false, error: messageOf(err), ...positionOf(err) }

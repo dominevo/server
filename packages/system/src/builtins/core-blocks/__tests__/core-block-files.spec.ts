@@ -89,7 +89,6 @@ describe('compileBlock with two files', () => {
   it('bundles a relative import via esbuild.build', async () => {
     const written = new Map<string, string>()
     const transpiler: BlockTranspiler = {
-      transform: async (code) => ({ code }),
       build: async (options) => {
         // Read what compileBlock wrote and emit a concatenated stand-in for
         // a real bundle — the contract under test is "all files reach disk

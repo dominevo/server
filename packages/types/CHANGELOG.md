@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The addon entry now also exports the instance-switch, debug-interest and log-channel helpers, so a bundled code block shares them with its wrapper.
 
 ## [0.1.131] - 2026-12-22
 

@@ -88,7 +88,7 @@ import { armBlocksIntegration, reconcileBlocksIntegration } from './blocks-integ
 import { CapLinksService } from './cap-links.js'
 import type { ClimateWindowService } from './climate-window-service.js'
 import { buildClimateWindowService } from './climate-window-wiring.js'
-import { type BlockTranspiler, compileBlock } from './compile-block.js'
+import { type BlockBundleResult, type BlockTranspiler, compileBlock } from './compile-block.js'
 import {
   buildCompositionWrites,
   type CompositionApi,
@@ -1862,35 +1862,22 @@ async function loadTranspiler(logger: IScopedLogger): Promise<BlockTranspiler | 
     const mod: unknown = await import('esbuild')
     const transform = (mod as { transform?: unknown }).transform
     const build = (mod as { build?: unknown }).build
-    if (typeof transform !== 'function') return null
+    if (typeof transform !== 'function' || typeof build !== 'function') return null
     const transpiler: BlockTranspiler = {
-      transform: transform as BlockTranspiler['transform'],
-      ...(typeof build === 'function'
-        ? {
-            build: async (options) => {
-              const result = (await (
-                build as (o: typeof options) => Promise<{
-                  errors: readonly {
-                    text: string
-                    location?: { line: number; column: number } | null
-                  }[]
-                }>
-              )(options)) as {
-                errors: readonly {
-                  text: string
-                  location?: { line: number; column: number } | null
-                }[]
-              }
-              return { errors: result.errors }
-            },
-          }
-        : {}),
+      build: async (options) => {
+        const result = (await (build as (o: typeof options) => Promise<BlockBundleResult>)(
+          options,
+        )) as BlockBundleResult
+        return { errors: result.errors }
+      },
     }
-    await transpiler.transform('export default 0', {
-      loader: 'ts',
-      format: 'esm',
-      target: 'node22',
-    })
+    // The probe (see above): one transform proves esbuild reaches its native binary.
+    await (
+      transform as (
+        code: string,
+        o: { loader: 'ts'; format: 'esm'; target: string },
+      ) => Promise<unknown>
+    )('export default 0', { loader: 'ts', format: 'esm', target: 'node22' })
     return transpiler
   } catch (err) {
     logger.warn('core-blocks: esbuild unusable — code cannot be compiled on this node', {

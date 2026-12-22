@@ -8,7 +8,8 @@
 #           addon-runner / addon-utils, and the generated device-local-state
 #           cap-name table imports no schema (D1074) (pure source scans, ~1 s)
 #   dist    the BUILT addon-runner and addon-utils carry no schema barrel
-#           (reads packages/system/dist: build it first, ~2 s)
+#           (reads packages/system/dist: build it first, ~2 s), and the built
+#           types root and /addon share one copy of each process-wide state module
 #   all     both (CI)
 #
 # Usage: scripts/ci/run-barrel-guards.sh [source|dist|all]
@@ -25,5 +26,7 @@ fi
 if [[ "$MODE" == "dist" || "$MODE" == "all" ]]; then
   echo "guards: runner dist is barrel-free (D28)"
   npx tsx scripts/check-runner-dist-barrel-free.ts || RC=1
+  echo "guards: root and /addon share one copy of the state a core block redirects (planning#1413)"
+  npx tsx scripts/check-types-state-chunk-shared.ts || RC=1
 fi
 exit $RC
