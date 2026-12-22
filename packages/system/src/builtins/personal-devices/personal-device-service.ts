@@ -287,6 +287,20 @@ export class PersonalDeviceService {
     matches: readonly MergeCandidate[],
   ): Promise<void> {
     const duplicates = matches.filter((other) => other !== survivor && isFoldable(survivor, other))
+    // The app reports with the id it saved at setup and nothing in a registration says which record
+    // that is. A record that reported is the only evidence: with none, any pick can strand the app.
+    if (duplicates.length > 0 && matches.every((m) => m.snapshot.lastReportAt === null)) {
+      for (const duplicate of duplicates) {
+        this.ports.logger.warn(
+          'personal device merge skipped: no record has reported yet, so the survivor cannot be told',
+          {
+            tags: { deviceId: duplicate.handle.deviceId },
+            meta: { survivorDeviceId: survivor.handle.deviceId, records: matches.length },
+          },
+        )
+      }
+      return
+    }
     for (const duplicate of duplicates) {
       try {
         await mergeDuplicate(

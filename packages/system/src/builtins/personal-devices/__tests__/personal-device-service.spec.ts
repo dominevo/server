@@ -351,9 +351,17 @@ describe('register over several records of one phone (planning#1301)', () => {
     return [await record(h, kinds[0]), await record(h, kinds[1])]
   }
 
-  it('keeps the lowest id, moves the rest, and removes the duplicate through the normal path', async () => {
+  /** The phone has reported from this record: the one piece of evidence of which record the app holds. */
+  function reported(h: Harness, deviceId: number): void {
+    const device = h.devices.get(deviceId)
+    if (device !== undefined) device.lastReportAt = T0
+  }
+
+  it('keeps the record that reported, moves the rest, and removes the duplicate through the normal path', async () => {
     const h = harness()
     const [low, high] = await twoRecords(h)
+    const reporting = h.devices.get(low)
+    if (reporting !== undefined) reporting.lastReportAt = T0
     const out = await h.service.register({ ...registration('inst-a'), caller: alice })
     expect(out.deviceId).toBe(low)
     expect(h.removed).toEqual([high])
@@ -364,6 +372,20 @@ describe('register over several records of one phone (planning#1301)', () => {
       'repoint:dry',
       'finishPushMove',
     ])
+  })
+
+  it('merges nothing while no record has ever reported: the choice would be a guess that can strand the app', async () => {
+    const h = harness()
+    const [low, high] = await twoRecords(h)
+    const out = await h.service.register({ ...registration('inst-a'), caller: alice })
+    expect(out.deviceId).toBe(low)
+    expect(h.removed).toEqual([])
+    expect(h.merge.calls).toEqual([])
+    expect(h.devices.has(high)).toBe(true)
+    expect(h.log.warn).toHaveBeenCalledWith(
+      expect.stringContaining('no record has reported'),
+      expect.objectContaining({ tags: { deviceId: high } }),
+    )
   })
 
   it('keeps the record the phone reported from last, whatever its id', async () => {
@@ -378,7 +400,8 @@ describe('register over several records of one phone (planning#1301)', () => {
 
   it('moves the references BEFORE the removal and never removes while a reference is left', async () => {
     const h = harness()
-    await twoRecords(h)
+    const [low] = await twoRecords(h)
+    reported(h, low)
     h.merge.repointAnswer = (input) => ({
       ...settledReport(input),
       references: [
@@ -401,7 +424,8 @@ describe('register over several records of one phone (planning#1301)', () => {
 
   it('a refusal changes nothing: no push move, no removal, and the reason is logged', async () => {
     const h = harness()
-    const [, high] = await twoRecords(h)
+    const [low, high] = await twoRecords(h)
+    reported(h, low)
     h.merge.repointAnswer = (input) => ({
       ...settledReport(input),
       references: [
@@ -426,7 +450,8 @@ describe('register over several records of one phone (planning#1301)', () => {
 
   it('a required owner that did not answer is a refusal, never "nothing to move"', async () => {
     const h = harness()
-    await twoRecords(h)
+    const [low] = await twoRecords(h)
+    reported(h, low)
     h.merge.repointAnswer = (input) => ({
       ...settledReport(input),
       providers: settledReport(input).providers.filter((p) => p.addonId !== 'core-notifier'),
