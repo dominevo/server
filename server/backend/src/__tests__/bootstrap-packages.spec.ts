@@ -74,3 +74,11 @@ describe('selectHubBootstrapPackages', () => {
     expect(selectHubBootstrapPackages(backendPackage())).toContain('@dominevo/addon-benchmark')
   })
 })
+
+describe('the core apps addon reaches every hub (planning#1475)', () => {
+  it('is a hub bootstrap package and never an agent-only one', () => {
+    const pkg = backendPackage()
+    expect(selectHubBootstrapPackages(pkg)).toContain('@dominevo/addon-core-apps')
+    expect(pkg.dominevo?.agentOnlyBootstrapAddons ?? []).not.toContain('@dominevo/addon-core-apps')
+  })
+})

@@ -83,6 +83,7 @@
     "@dominevo/addon-agent-ui": "*",
     "@dominevo/addon-auth": "*",
     "@dominevo/addon-benchmark": "*",
+    "@dominevo/addon-core-apps": "*",
     "@dominevo/addon-decoder-nodeav": "*",
     "@dominevo/addon-notifiers": "*",
     "@dominevo/addon-pipeline": "*",

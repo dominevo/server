@@ -1,0 +1,65 @@
+{
+  "name": "@dominevo/addon-core-apps",
+  "version": "0.1.0",
+  "description": "The core native apps of the shell drawer: Calendar and Intercom.",
+  "keywords": ["dominevo", "addon", "dominevo-addon"],
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "dominevo": {
+    "displayName": "Core apps",
+    "addons": [
+      {
+        "id": "core-apps",
+        "category": "system",
+        "name": "Core apps",
+        "description": "The bundles and drawer entries of the core apps of the viewer: Calendar and Intercom.",
+        "icon": "assets/calendar-icon.svg",
+        "entry": "./dist/core-apps.addon.js",
+        "instanceMode": "unique",
+        "execution": {
+          "placement": "hub-only"
+        },
+        "capabilities": [
+          {
+            "name": "app-source"
+          }
+        ],
+        "protected": true
+      }
+    ],
+    "requires": {
+      "server": ">=0.1.200"
+    }
+  },
+  "files": [
+    "assets",
+    "dist",
+    "i18n",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "build": "vite build && tsx ../../scripts/build-rn-plugin.ts src/apps/calendar/index.tsx dist/rn-app/calendar && tsx ../../scripts/build-rn-plugin.ts src/apps/intercom/index.tsx dist/rn-app/intercom",
+    "build:server": "vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.spec.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@dominevo/types": "*"
+  },
+  "devDependencies": {
+    "@dominevo/types": "*",
+    "typescript": "~6.0.3",
+    "vite": "^8.0.11",
+    "vitest": "^3.0.0"
+  }
+}

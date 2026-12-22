@@ -136,6 +136,21 @@ describe('resolveAddonAssetFile', () => {
     }
   })
 
+  it('an installed addon serves one bundle directory per app under dist/rn-app (planning#1475)', () => {
+    for (const app of ['calendar', 'intercom']) {
+      fs.mkdirSync(path.join(pkg, 'dist', 'rn-app', app), { recursive: true })
+      fs.writeFileSync(path.join(pkg, 'dist', 'rn-app', app, 'index.web.js'), app)
+    }
+    const root: AddonAssetRoot = {
+      baseDir: pkg,
+      confineDir: pkg,
+      publicPaths: ['assets/', 'dist/rn-app/'],
+    }
+    for (const app of ['calendar', 'intercom']) {
+      expect(resolveAddonAssetFile(root, `dist/rn-app/${app}/index.web.js`).ok).toBe(true)
+    }
+  })
+
   it('a file name with a literal percent is served: the path is decoded once, by the router', () => {
     fs.writeFileSync(path.join(pkg, 'assets', 'calendars', '100%25.svg'), '<svg/>')
     expect(resolveAddonAssetFile(builtin(), 'assets/calendars/100%25.svg').ok).toBe(true)

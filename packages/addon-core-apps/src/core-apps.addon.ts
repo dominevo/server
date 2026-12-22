@@ -1,0 +1,35 @@
+import { fileURLToPath } from 'node:url'
+import {
+  appSourceCapability,
+  BaseAddon,
+  type IAppSourceProvider,
+  type ProviderRegistration,
+} from '@dominevo/types'
+import { buildCoreApps } from './app-source.js'
+import { CORE_APPS } from './core-apps.js'
+import { readBundleVersion } from './plugin-version.js'
+
+/** The package root (`dist/..`). The build is ESM (`"type": "module"`), where `__dirname` does not exist. */
+const PACKAGE_DIR = fileURLToPath(new URL('..', import.meta.url))
+
+type CoreAppsConfig = Readonly<Record<string, never>>
+
+/**
+ * The core apps (planning#1475): bundles and drawer entries only. The calendar and the walkie plane keep
+ * their capabilities, data and permissions in the builtins that own them.
+ */
+export class CoreAppsAddon extends BaseAddon<CoreAppsConfig> {
+  constructor() {
+    super({})
+  }
+
+  protected async onInitialize(): Promise<ProviderRegistration[]> {
+    const provider: IAppSourceProvider = {
+      listApps: async () =>
+        buildCoreApps(CORE_APPS, (spec) => readBundleVersion(PACKAGE_DIR, spec.id)),
+    }
+    return [{ capability: appSourceCapability, provider }]
+  }
+}
+
+export default CoreAppsAddon

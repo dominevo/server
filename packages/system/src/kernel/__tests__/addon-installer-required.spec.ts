@@ -23,8 +23,9 @@
  */
 
 import * as fs from 'node:fs'
+import * as os from 'node:os'
 import * as path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { AddonInstaller } from '../addon-installer.js'
 
 function repoRoot(): string {
@@ -153,5 +154,38 @@ describe('AddonInstaller.REQUIRED_PACKAGES coherence', () => {
     // Same bootstrap contract as the hub: the declared addons PLUS @dominevo/server/system.
     const expected = [...agentBootstrapAddons, '@dominevo/server'].toSorted()
     expect(agent).toEqual(expected)
+  })
+
+  it('a hub that already runs every other addon gets a newly required one on its next boot (planning#1475)', async () => {
+    // `applyServerUpdate` swaps the closure and restarts; the launcher of the NEW closure derives its
+    // roster from the new closure's package.json and installs what is missing from the addon root.
+    const newlyRequired = '@dominevo/addon-core-apps'
+    const roster = [...listBackendAddonDeps()]
+    expect(roster).toContain(newlyRequired)
+    const addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dominevo-existing-hub-'))
+    try {
+      for (const name of roster) {
+        if (name === newlyRequired) continue
+        fs.mkdirSync(path.join(addonsDir, name), { recursive: true })
+        fs.writeFileSync(
+          path.join(addonsDir, name, 'package.json'),
+          JSON.stringify({ name, version: '1.0.0' }),
+        )
+      }
+      const installer = new AddonInstaller({
+        addonsDir,
+        resolveLatestVersion: async () => '1.0.0',
+        resolveRequires: async () => ({}),
+      })
+      const install = vi
+        .spyOn(installer, 'installFromNpm')
+        .mockResolvedValue({ name: newlyRequired, version: '1.0.0' })
+
+      await installer.ensureRequiredPackages(roster)
+
+      expect(install.mock.calls.map(([name]) => name)).toEqual([newlyRequired])
+    } finally {
+      fs.rmSync(addonsDir, { recursive: true, force: true })
+    }
   })
 })

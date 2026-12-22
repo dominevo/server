@@ -1,0 +1,4 @@
+{
+  "manifest.core-apps.name": "Core apps",
+  "manifest.core-apps.description": "The bundles and drawer entries of the core apps of the viewer: Calendar and Intercom."
+}
