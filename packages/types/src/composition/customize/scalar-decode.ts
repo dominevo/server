@@ -26,9 +26,8 @@ import {
   singleFrom,
   unsignedToken,
 } from './scalar-expr.js'
-import { sameStored } from './normalize.js'
+import { sameLinks } from './normalize.js'
 import { ownedSlice } from './scalar-merge.js'
-import type { CustomizeStored } from './stored.js'
 
 const catalog: CustomizeCatalog = CAP_CUSTOMIZE_CATALOG
 
@@ -272,9 +271,10 @@ function sameFeature(
   stored: CompositionFieldsFeature,
   companions: readonly CustomizeCompanion[],
 ): boolean {
-  const left = wrap(withoutEnabled(canonicalFields(compiled)))
-  const right = wrap(withoutEnabled(canonicalFields(adoptConstants(stored, compiled, companions))))
-  return sameStored(left, right)
+  return sameLinks(
+    canonicalFields(compiled),
+    canonicalFields(adoptConstants(stored, compiled, companions)),
+  )
 }
 
 /** Every dwell expression re-spelled by the current builder; other text is left alone. */
@@ -322,13 +322,4 @@ function adoptConstants(
     fields[companion.path] = built
   }
   return { ...stored, fields }
-}
-
-function withoutEnabled(feature: CompositionFieldsFeature): CompositionFieldsFeature {
-  const { enabled: _enabled, ...rest } = feature
-  return rest
-}
-
-function wrap(feature: CompositionFieldsFeature): CustomizeStored {
-  return { family: 'composition', target: { addonId: 't', stableId: 't' }, feature }
 }

@@ -9,8 +9,7 @@ import type {
   CompositionSourceRef,
 } from '../composition.js'
 import { compilePulseOverride } from './event-compile.js'
-import type { CustomizeStored } from './stored.js'
-import { sameStored } from './normalize.js'
+import { sameLinks } from './normalize.js'
 import type { PulseOverrideDraft } from './override-draft.js'
 
 export interface PulseDecoded {
@@ -55,7 +54,7 @@ export function decodePulseOverride(input: PulseDecodeInput): PulseDecoded | nul
     changedAtFields: edges.changedAtFields,
   })
   if (!compiled.ok) return null
-  return sameFeature(compiled.value, input.feature) ? decoded : null
+  return sameLinks(compiled.value, input.feature) ? decoded : null
 }
 
 interface ReadEdges {
@@ -140,12 +139,4 @@ function readCount(
   if (binding.source.addonId !== input.device.addonId) return null
   if (binding.source.stableId !== input.device.stableId) return null
   return true
-}
-
-function sameFeature(left: CompositionFieldsFeature, right: CompositionFieldsFeature): boolean {
-  return sameStored(wrap(left), wrap(right))
-}
-
-function wrap(feature: CompositionFieldsFeature): CustomizeStored {
-  return { family: 'composition', target: { addonId: 't', stableId: 't' }, feature }
 }

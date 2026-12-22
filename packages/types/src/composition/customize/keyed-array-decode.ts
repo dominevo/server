@@ -24,8 +24,7 @@ import {
 } from './keyed-array-compile.js'
 import type { CustomizeTransformDraft, KeyedArrayOverrideDraft } from './override-draft.js'
 import { parseLinear, singleFrom } from './scalar-expr.js'
-import { sameStored } from './normalize.js'
-import type { CustomizeStored } from './stored.js'
+import { sameLinks } from './normalize.js'
 
 const catalog: CustomizeCatalog = CAP_CUSTOMIZE_CATALOG
 
@@ -75,7 +74,7 @@ export function decodeKeyedArrayOverride(input: {
     items: compiles,
   })
   if (!compiled.ok) return null
-  return sameFeature(compiled.value, input.feature) ? read : null
+  return sameLinks(compiled.value, input.feature) ? read : null
 }
 
 function viewOf(
@@ -286,22 +285,4 @@ function catalogTarget(cap: string, targetId: string): CustomizeCatalogTarget | 
   const entry = catalog[cap]
   if (entry === undefined) return null
   return entry.targets.find((target) => target.id === targetId) ?? null
-}
-
-function sameFeature(
-  compiled: CompositionFieldsFeature,
-  stored: CompositionFieldsFeature,
-): boolean {
-  const left = wrap(stripEnabled(compiled))
-  const right = wrap(stripEnabled(stored))
-  return sameStored(left, right)
-}
-
-function stripEnabled(feature: CompositionFieldsFeature): CompositionFieldsFeature {
-  const { enabled: _enabled, ...rest } = feature
-  return rest
-}
-
-function wrap(feature: CompositionFieldsFeature): CustomizeStored {
-  return { family: 'composition', target: { addonId: 't', stableId: 't' }, feature }
 }

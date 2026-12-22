@@ -1,3 +1,4 @@
+import type { CompositionFieldsFeature } from '../composition.js'
 import type { CustomizeStored } from './stored.js'
 
 function sortKeys(value: unknown): unknown {
@@ -17,4 +18,18 @@ export function normalizeStored(stored: CustomizeStored): unknown {
 
 export function sameStored(a: CustomizeStored, b: CustomizeStored): boolean {
   return JSON.stringify(normalizeStored(a)) === JSON.stringify(normalizeStored(b))
+}
+
+/**
+ * Two features link the same things. Whether a reading is switched on
+ * (`enabled`, `offFields`) says nothing about what it is linked to, so a row
+ * switched off still reads back as the source link it is.
+ */
+export function sameLinks(a: CompositionFieldsFeature, b: CompositionFieldsFeature): boolean {
+  return sameStored(wrap(a), wrap(b))
+}
+
+function wrap(feature: CompositionFieldsFeature): CustomizeStored {
+  const { enabled: _enabled, offFields: _offFields, ...links } = feature
+  return { family: 'composition', target: { addonId: 't', stableId: 't' }, feature: links }
 }

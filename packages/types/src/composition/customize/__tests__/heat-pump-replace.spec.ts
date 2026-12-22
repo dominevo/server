@@ -17,6 +17,7 @@ import {
 import type { CompositionSourceRef } from '../../composition.js'
 import { compileScalarOverride } from '../scalar-compile.js'
 import { decodeScalarOverride } from '../scalar-decode.js'
+import { mergeScalarTarget, setScalarRowOn } from '../scalar-merge.js'
 
 const lookupCap = buildCapabilityLookup(ALL_CAPABILITY_DEFINITIONS)
 const PUMP: CompositionSourceRef = { addonId: 'bosch', stableId: 'hp-1' }
@@ -90,6 +91,28 @@ describe('compiling the links', () => {
       targetId: 'electrical-power',
     })
     expect(decoded?.apply).toBe('replace')
+  })
+})
+
+describe('switching one reading off', () => {
+  it('leaves both links readable: neither row turns into another formula', () => {
+    const power = compile('electrical-power', 'power', 'W')
+    const energy = compile('electrical-energy', 'energy', 'kWh')
+    if (!power.ok || !energy.ok) throw new Error('not compiled')
+    const both = mergeScalarTarget(
+      power.value,
+      energy.value,
+      'heat-pump-status',
+      'electrical-energy',
+    )
+    const marked = setScalarRowOn(both, 'heat-pump-status', 'electrical-energy', false)
+    expect(marked.offFields).toEqual(['energy.electricalKwh'])
+    for (const targetId of ['electrical-power', 'electrical-energy']) {
+      const read = { device: PUMP, cap: 'heat-pump-status', targetId }
+      const before = decodeScalarOverride({ ...read, feature: both })
+      expect(before).not.toBeNull()
+      expect(decodeScalarOverride({ ...read, feature: marked })).toEqual(before)
+    }
   })
 })
 
