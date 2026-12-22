@@ -71,6 +71,9 @@ export interface PushDeviceView {
   readonly appVersion: string
 }
 
+/** How long the hub's language stays in memory before a push starts the next read beside it. */
+export const NEUTRAL_BODY_REFRESH_MS = 60_000
+
 export interface PersonalPushPorts {
   readonly logger: IScopedLogger
   readonly store: Pick<
@@ -86,7 +89,7 @@ export interface PersonalPushPorts {
   ownerOf(deviceId: number): Promise<string | null>
   emit(change: PushChange): void
   now(): number
-  /** The neutral visible body in the hub's language, read per push. Absent or throwing: English. */
+  /** The neutral visible body in the hub's language, refreshed off the push path. Absent or failing: English. */
   neutralBody?(): Promise<string>
   /** The media of a test push, from the notification centre. Absent: every kind is refused. */
   readonly testMedia?: TestMediaProducer
@@ -560,22 +563,39 @@ export class PersonalPushService {
     return origin
   }
 
-  /** The neutral banner body in the hub's language; a failed read is the English default, logged. */
-  private async neutralBodyOf(phoneDeviceId: number): Promise<string | undefined> {
+  private neutralBodyText: string | undefined
+  private neutralBodyReadAt: number | null = null
+
+  /**
+   * The neutral banner body in the hub's language, from memory. A push never waits on this read: it
+   * answers with what the last refresh found (nothing yet: the English default), and a due refresh
+   * runs beside the push, at most once per window (a read that hangs is simply asked again later). A failed or slow
+   * refresh changes nothing and is logged (D49).
+   */
+  private neutralBodyOf(phoneDeviceId: number): string | undefined {
     const read = this.ports.neutralBody
     if (read === undefined) return undefined
-    try {
-      return await read.call(this.ports)
-    } catch (err: unknown) {
-      this.ports.logger.warn(
-        'personal device push: the neutral banner text is unreadable, English used',
-        {
-          tags: { deviceId: phoneDeviceId },
-          meta: { error: err instanceof Error ? err.message : String(err) },
-        },
-      )
-      return undefined
+    const nowMs = this.ports.now()
+    const due =
+      this.neutralBodyReadAt === null || nowMs - this.neutralBodyReadAt >= NEUTRAL_BODY_REFRESH_MS
+    if (due) {
+      this.neutralBodyReadAt = nowMs
+      void read
+        .call(this.ports)
+        .then((text) => {
+          this.neutralBodyText = text
+        })
+        .catch((err: unknown) => {
+          this.ports.logger.warn(
+            'personal device push: the neutral banner text is unreadable, the last one (or English) stays',
+            {
+              tags: { deviceId: phoneDeviceId },
+              meta: { error: err instanceof Error ? err.message : String(err) },
+            },
+          )
+        })
     }
+    return this.neutralBodyText
   }
 
   /**
@@ -663,7 +683,7 @@ export class PersonalPushService {
         },
       )
     }
-    const alertBody = await this.neutralBodyOf(deviceId)
+    const alertBody = this.neutralBodyOf(deviceId)
     let built: Awaited<ReturnType<typeof buildRelayPush>>
     try {
       built = await buildRelayPush({

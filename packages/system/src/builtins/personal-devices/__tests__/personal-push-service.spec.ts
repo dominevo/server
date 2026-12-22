@@ -8,6 +8,7 @@ import {
   PersonalDeviceSendTestPushInputSchema,
   makeInMemoryRecords,
 } from '@dominevo/types'
+import { z } from 'zod'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   CAMERA_ASLEEP_READ_MS,
@@ -16,6 +17,7 @@ import {
   type PersonalPushPorts,
   type PushChange,
   testPushResultOf,
+  NEUTRAL_BODY_REFRESH_MS,
 } from '../push/personal-push-service.js'
 import { SELF_TEST_PUSH_BURST, SELF_TEST_PUSH_REFILL_MS } from '../push/self-test-limiter.js'
 import {
@@ -23,6 +25,7 @@ import {
   PersonalDevicePushRelaySchema,
   PersonalDeviceRegisterPushInputSchema,
 } from '@dominevo/types'
+import { NEUTRAL_ALERT_BODY } from '../push/push-payload.js'
 import { personalDevicePushRecordKinds } from '../push/push-record-kinds.js'
 import { PushDeliveryStore } from '../push/delivery-store.js'
 import { newPushActionKey } from '../push/push-action-token.js'
@@ -72,7 +75,9 @@ function registerInput(
 
 async function setup(
   groups?: PersonalPushPorts['groups'],
-  extra: Partial<Pick<PersonalPushPorts, 'more' | 'actions' | 'credentials' | 'cameraAsleep'>> = {},
+  extra: Partial<
+    Pick<PersonalPushPorts, 'more' | 'actions' | 'credentials' | 'cameraAsleep' | 'neutralBody'>
+  > = {},
 ) {
   const memory = makeInMemoryRecords('provider-personal-devices', { now: () => T0 })
   await memory.records.declare(personalDevicePushRecordKinds)
@@ -352,6 +357,51 @@ describe('registering over a row whose credential is gone', () => {
       }),
     )
     expect((await world.store.getResolved(DEVICE))?.sendCredential).toBe(NEW_CREDENTIAL)
+  })
+})
+
+describe('the neutral banner body is read off the push path', () => {
+  const message = { body: 'Motion', title: 'Gate', format: 'text' as const, priority: 3 }
+  const alertBodyOf = (world: World, index: number): string | undefined => {
+    const alert = world.relay.send.mock.calls[index]?.[0].payload.aps.alert
+    const body = z.object({ body: z.string() }).safeParse(alert)
+    return body.success ? body.data.body : undefined
+  }
+
+  it('a failed read leaves the English line and is logged against the phone, the push still goes', async () => {
+    const neutralBody = vi.fn(async () => {
+      throw new Error('system info unreachable')
+    })
+    const world = await setup(undefined, { neutralBody })
+    await world.service.registerPush(registerInput())
+    expect(await world.service.send(DEVICE, message)).toEqual({ status: 'sent', trimmed: false })
+    await vi.waitFor(() => expect(world.logger.warn).toHaveBeenCalled())
+    expect(alertBodyOf(world, 0)).toBe(NEUTRAL_ALERT_BODY)
+    expect(JSON.stringify(world.logger.warn.mock.calls)).toContain(`"deviceId":${DEVICE}`)
+  })
+
+  it('a read that never answers does not delay the push, and is not asked again meanwhile', async () => {
+    const neutralBody = vi.fn(() => new Promise<string>(() => undefined))
+    const world = await setup(undefined, { neutralBody })
+    await world.service.registerPush(registerInput())
+    expect(await world.service.send(DEVICE, message)).toEqual({ status: 'sent', trimmed: false })
+    expect(await world.service.send(DEVICE, message)).toEqual({ status: 'sent', trimmed: false })
+    expect(neutralBody).toHaveBeenCalledTimes(1)
+    expect(alertBodyOf(world, 1)).toBe(NEUTRAL_ALERT_BODY)
+  })
+
+  it('serves the hub language from memory once read, and reads again only after the refresh window', async () => {
+    const neutralBody = vi.fn(async () => 'Nuova notifica')
+    const world = await setup(undefined, { neutralBody })
+    await world.service.registerPush(registerInput())
+    await world.service.send(DEVICE, message)
+    await vi.waitFor(() => expect(neutralBody).toHaveBeenCalledTimes(1))
+    await world.service.send(DEVICE, message)
+    expect(alertBodyOf(world, 1)).toBe('Nuova notifica')
+    expect(neutralBody).toHaveBeenCalledTimes(1)
+    world.clock.now += NEUTRAL_BODY_REFRESH_MS + 1
+    await world.service.send(DEVICE, message)
+    await vi.waitFor(() => expect(neutralBody).toHaveBeenCalledTimes(2))
   })
 })
 

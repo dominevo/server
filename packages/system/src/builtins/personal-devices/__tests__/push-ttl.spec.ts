@@ -85,6 +85,31 @@ describe('the collapse id', () => {
     expect(Buffer.byteLength(id ?? '', 'utf8')).toBeLessThanOrEqual(MAX_COLLAPSE_ID_BYTES)
     expect(id).toMatch(/^h:[0-9a-f]{32}$/)
   })
+
+  it.each([
+    ['a space', 'front door'],
+    ['non-ASCII', 'porta-è'],
+    ['a control character', 'a\tb'],
+  ])('is hashed when the rule id has %s, the relay refuses such an id', (_label, ruleId) => {
+    const id = pushCollapseIdOf(
+      note({ deviceId: 3, metadata: { eventKind: 'device-event', ruleId } }),
+    )
+    expect(id).toMatch(/^h:[0-9a-f]{32}$/)
+    expect(id).toMatch(/^[\x21-\x7e]{1,64}$/)
+  })
+
+  it('hashes a detection event id with a space, and the same input gives the same id', () => {
+    const of = () =>
+      pushCollapseIdOf(
+        note({
+          deviceId: 3,
+          eventId: 'event one',
+          metadata: { eventKind: 'detection', ruleId: '7' },
+        }),
+      )
+    expect(of()).toMatch(/^h:[0-9a-f]{32}$/)
+    expect(of()).toBe(of())
+  })
 })
 
 const VectorFaceSchema = z.object({ id: z.string(), name: z.string(), color: z.string() })

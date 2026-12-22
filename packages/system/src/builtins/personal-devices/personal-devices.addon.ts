@@ -44,7 +44,7 @@ import { DoorbellCallSettingsStore } from './call/doorbell-call-settings.js'
 import { STAY_HISTORY_MAX_POINTS, StayService, type CoordinateRead } from './stays/stay-service.js'
 import { PhoneMuteService } from './notify/phone-mute-service.js'
 import { PhoneMuteStore } from './notify/phone-mutes.js'
-import { readDoorbellCallTexts, readNeutralAlertBody } from './call/doorbell-call-texts.js'
+import { neutralBodyPort, readDoorbellCallTexts } from './call/doorbell-call-texts.js'
 import {
   armDoorbellCalls,
   buildCallReplies,
@@ -717,11 +717,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         },
       },
       hubId: () => hubId.get(),
-      neutralBody: () =>
-        readNeutralAlertBody({
-          defaultLanguage: async () => (await this.ctx.api.system.info.query()).defaultLanguage,
-          lookup: serverCatalogLookup,
-        }),
+      neutralBody: neutralBodyPort(this.ctx.api, serverCatalogLookup),
       credentials: {
         mint: (input) => this.ctx.api.liveViewLink.mintDeviceToken.mutate(input),
         revoke: async (deviceId) =>

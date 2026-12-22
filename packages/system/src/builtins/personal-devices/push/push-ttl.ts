@@ -36,6 +36,13 @@ export const PUSH_EXPIRY_PLAIN_KEY = 'exp'
 /** APNs refuses a collapse id over 64 bytes. */
 export const MAX_COLLAPSE_ID_BYTES = 64
 
+/**
+ * What the relay accepts as a collapse id: 1-64 printable ASCII characters, no space. An id outside
+ * it is refused with a bare 400, which switches collapsing off for that relay for an hour, so the id
+ * is hashed instead (the same way an id over 64 bytes is).
+ */
+const RELAY_COLLAPSE_ID_PATTERN = new RegExp(`^[\\x21-\\x7e]{1,${MAX_COLLAPSE_ID_BYTES}}$`)
+
 export function pushTtlKindOf(notification: CanonicalNotification): PushTtlKind {
   if (notification.category === 'alarm') return 'alarm'
   const parsed = NotificationEventKindSchema.safeParse(
@@ -97,7 +104,7 @@ export function pushCollapseIdOf(notification: CanonicalNotification): string | 
   } else if (kind === 'default') {
     return undefined
   }
-  return Buffer.byteLength(id, 'utf8') <= MAX_COLLAPSE_ID_BYTES
+  return RELAY_COLLAPSE_ID_PATTERN.test(id)
     ? id
     : `h:${createHash('sha256').update(id).digest('hex').slice(0, 32)}`
 }

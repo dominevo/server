@@ -75,3 +75,24 @@ export async function readNeutralAlertBody(sources: DoorbellCallTextSources): Pr
     language === null ? englishLookup : sources.lookup(uiLocaleFor(language)),
   )
 }
+
+/** The one call of the hub's system info the neutral body needs: the default language. */
+export interface SystemInfoApi {
+  readonly system: {
+    readonly info: {
+      query(): Promise<{ readonly defaultLanguage: ContentLanguage | null }>
+    }
+  }
+}
+
+/**
+ * The `neutralBody` port of the push service: the neutral banner line in the language the hub's
+ * `system.info` names, read through `ctx.api` and the catalogs this package ships.
+ */
+export function neutralBodyPort(api: SystemInfoApi, lookup: DoorbellCallTextSources['lookup']) {
+  return (): Promise<string> =>
+    readNeutralAlertBody({
+      defaultLanguage: async () => (await api.system.info.query()).defaultLanguage,
+      lookup,
+    })
+}

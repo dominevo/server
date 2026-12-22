@@ -15,6 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- A personal push now carries a neutral visible line (New notification, open the app to see it, in the hub language) under Dominevo, so a banner shown when the phone could not open the sealed content is never empty.
+- A personal push whose rule or event id has a space or a non-ASCII character is collapsed by a hashed id, so the relay no longer refuses it and switches collapsing off.
+
+## [0.1.202] - 2026-12-22
+
+### Changed
+
 - A notification still taken by an addon is now captured through the snapshot service (also when the camera driver runs on the same node), so a fresh door-open picture is no longer dropped as stale.
 - Code blocks are bundled against the lean types build, so each block's process needs about 300 MB less memory; blocks restart with the next hub start. A multi-file block can now import zod and other packages (it failed to compile before).
 - A block whose build is current starts without recompiling, and a block whose compile fails on a node still runs its last good build of the same source (the failure is shown on the block)
