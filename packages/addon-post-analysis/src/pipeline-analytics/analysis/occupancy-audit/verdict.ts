@@ -7,7 +7,7 @@
 import type { OccupancyFlipVerdictKind } from '@dominevo/types'
 import type { OccupancyFlip } from './edges.js'
 
-/** One registry event as the registry's own log lines carry it. */
+/** One registry event as the parked-registry ledger carries it (D1210). */
 export type RegistryEventKind =
   | 'promoted'
   | 'retired'
@@ -54,7 +54,7 @@ export interface VerdictInput {
   readonly flip: OccupancyFlip
   readonly className: string | null
   readonly registry: readonly RegistryEvent[]
-  /** `false`: the registry log lines could not be read (or were cut), so absence of an event proves nothing. */
+  /** `false`: the registry ledger could not be read, or the window predates it or was cut, so absence of an event proves nothing. */
   readonly registryRead: boolean
   /** `false`: the zone's tracks could not be read, so the absence of an occluder proves nothing. */
   readonly tracksRead: boolean
@@ -81,15 +81,18 @@ export function judgeFlip(i: VerdictInput): FlipVerdict {
   if (i.flip.source === 'series')
     missing.push('exact edge time (a bucket of 5 minutes only: no rule listens to this edge)')
   if (!i.tracksRead) missing.push('tracks of the zone (not read, or cut at the read cap)')
-  if (!i.registryRead) missing.push('registry log lines for the window (not readable or cut)')
+  if (!i.registryRead)
+    missing.push(
+      'registry events for the window (the ledger is unreadable, began after the window start, or was cut)',
+    )
   if (!i.registry.some((e) => e.kind === 'strike-armed')) {
     missing.push(
-      'what armed a departure strike (debug-level line, not kept by the readable log source)',
+      'what armed a departure strike (no strike-armed event recorded near the edge; one is written per entry per minute at most)',
     )
   }
   if (!i.registry.some((e) => e.kind === 'confirmation-look')) {
     missing.push(
-      'whether a departure confirmation look was asked, answered or refused (no such line read)',
+      'whether a departure confirmation look was asked, answered or refused (no confirmation-look event recorded)',
     )
   }
   const sameClass = i.tracks.filter((t) => i.className === null || t.className === i.className)

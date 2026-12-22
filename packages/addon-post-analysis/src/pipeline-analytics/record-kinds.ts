@@ -407,6 +407,23 @@ export const pipelineAnalyticsRecordKinds = defineRecordKinds({
       none: 'row-count ceiling MAX_BIRTH_DECISION_RECORDS in application code',
     },
   },
+  'parked-registry-events': {
+    schema: PaEventsLedgerBodySchema,
+    class: 'ledger',
+    database: 'events',
+    writeTrigger:
+      'one append-only row per parked-registry decision (retired, promoted, promotion-absorbed, strike-sweep summary) plus coalesced strike-armed and confirmation-look rows (D1210)',
+    device: 'required',
+    at: 'required',
+    indexes: [
+      { name: 'at', fields: ['at'] },
+      // The audit reads one camera's window; `deviceId` + `at` serves it and the removal census.
+      { name: 'device_at', fields: ['deviceId', 'at'] },
+    ],
+    retention: {
+      none: 'row-count ceiling MAX_PARKED_REGISTRY_EVENT_RECORDS in application code',
+    },
+  },
   // A track the birth gate retracted and the reduction kept (planning#1377). The
   // body is a full `Track` plus `discard`, so the read API returns the TrackSchema
   // fields unchanged. `at` is the record's `lastSeen`.

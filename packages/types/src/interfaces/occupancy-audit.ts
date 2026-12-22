@@ -142,9 +142,9 @@ export const OccupancyAuditResultSchema = z.object({
     truncatedByMaxFlips: z.boolean(),
     items: z.array(OccupancyFlipSchema),
   }),
-  /** The parked-object registry's past, which only server log lines carry. */
+  /** The parked-object registry's past, from its durable event ledger; `complete: false` = the window predates the ledger or was cut (not recorded, not "no events"). */
   registryEvents: z.object({ read: z.boolean(), complete: z.boolean(), count: z.number() }),
-  /** Server log excerpts are not served by this method: ask the logs tool by deviceId and time. */
+  /** Server log excerpts are not served by this method: ask the hub_logs tool by deviceId and time. */
   logs: z.object({ notAvailable: z.string() }),
   notAvailable: z.array(z.string()),
 })

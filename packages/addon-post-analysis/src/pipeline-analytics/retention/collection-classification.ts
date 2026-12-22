@@ -74,6 +74,7 @@ import {
   SAMPLE_COLUMNS as IDENTITY_SAMPLE_COLUMNS,
 } from '../store/identity-store.js'
 import { BIRTH_DECISION_LEDGER_COLLECTION } from '../store/birth-decision-ledger-store.js'
+import { PARKED_REGISTRY_EVENTS_COLLECTION } from '../store/parked-registry-event-store.js'
 import { DEBUG_NOTE_ARCHIVE_COLLECTION } from '../store/debug-note-archive-store.js'
 import { TRACKING_TAPES_COLLECTION } from '../store/tracking-tape-index-store.js'
 import {
@@ -338,6 +339,13 @@ export const ANALYTICS_COLLECTIONS: readonly ClassifiedCollection[] = [
     classification: {
       kind: 'never-orphaned',
       why: 'the birth-decision ledger (D409) — a measurement of what the confirmation gate decided, not analytics data about a track. Most of its rows describe births that were SUPPRESSED and therefore never had a track at all, and the confirmed ones are expected to outlive theirs: a miss rate needs its denominator for as long as the table holds, and cascading rows away with their tracks would silently shorten the window while leaving the numerator behind. Its column is called `sourceTrackId` and not `trackId` precisely so the ownership derivation cannot reach it, and its bound is a fleet-wide ROW COUNT trimmed on append — never an age sweep.',
+    },
+  },
+  {
+    collection: PARKED_REGISTRY_EVENTS_COLLECTION,
+    classification: {
+      kind: 'never-orphaned',
+      why: "the parked-registry event ledger (D1210) — what the parked-object registry decided about an entry (retired, promoted, struck), kept so an occupancy audit can be answered the next morning. An entry is not a track and most of its rows outlive the track it was promoted from; its `entryId` column is deliberately not `trackId`, so the ownership derivation cannot reach it. Bounded by a fleet-wide ROW COUNT trimmed on append — never an age sweep — and a deleted camera's rows leave through the device-removal hook (D865).",
     },
   },
   {

@@ -504,6 +504,7 @@ import { TrackerSweep, TTL_SWEEP_INTERVAL_MS } from './pipeline/tracker-sweep.js
 import type { EventLedgerWiringDeps } from './store/event-ledger-wiring.js'
 import {
   wireBirthDecisionLedger,
+  wireParkedRegistryEventLedger,
   wireDebugNoteArchiveLedger,
   wireOpsLogLedger,
   wirePlateLedger,
@@ -577,6 +578,10 @@ import {
   resolveLifecycleUpdateLabel,
 } from './track-lifecycle.js'
 import { type OccupancyAuditPorts, occupancyAudit } from './analysis/occupancy-audit/audit.js'
+import {
+  REGISTRY_EVENT_READ_LIMIT,
+  toAuditRegistryEvent,
+} from './analysis/occupancy-audit/registry-events.js'
 import { trackFunnel, type TrackFunnelPorts } from './analysis/track-funnel/funnel.js'
 import { TrackMediaAuditor } from './track-media-audit.js'
 import { exportGroundTruth } from './tracking-bench/ground-truth.js'
@@ -1142,6 +1147,8 @@ import {
 import { AnalyticsHistoryProducer } from './store/analytics-history-producer.js'
 import { AUDIO_TRACK_CLASS } from './store/audio-track-class.js'
 import { BirthDecisionLedgerStore } from './store/birth-decision-ledger-store.js'
+import { ParkedRegistryEventStore } from './store/parked-registry-event-store.js'
+import { RegistryEventRecorder } from './pipeline/stationary/registry-event-recorder.js'
 import { DebugNoteArchiveStore } from './store/debug-note-archive-store.js'
 import {
   convertJsonEmbeddings,
@@ -1633,6 +1640,8 @@ export default class PipelineAnalyticsAddon
   private debugNoteArchive: DebugNoteArchiveStore | null = null
   /** The durable birth-decision ledger (D409) — measurement, never a gate. */
   private birthDecisionLedger: BirthDecisionLedgerStore | null = null
+  private parkedRegistryEvents: ParkedRegistryEventStore | null = null
+  private registryEventRecorderInstance: RegistryEventRecorder | null = null
   /** Retracted births kept for review (planning#1377) — null until onInitialize. */
   private discardedTrackStore: DiscardedTrackStore | null = null
   /** Ground-truth marks for the tracking bench (D681) — hub only, like the
@@ -3604,6 +3613,13 @@ export default class PipelineAnalyticsAddon
       birthLedger: wireBirthDecisionLedger(ledgerWiring),
     })
 
+    // The parked-registry event ledger (D1210) — what the registry retired,
+    // promoted and struck, kept past the log ring for the occupancy audit.
+    this.parkedRegistryEvents = new ParkedRegistryEventStore({
+      logger: logger.child('parked-registry-events'),
+      ledger: wireParkedRegistryEventLedger(ledgerWiring),
+    })
+
     // Discarded tracks (planning#1377): a retracted birth kept for review.
     this.discardedTrackStore = DiscardedTrackStore.of(this.requireRecords())
 
@@ -4215,6 +4231,7 @@ export default class PipelineAnalyticsAddon
         this.trackAliasStore = value
       },
       eventLedgerWiring: () => this.eventLedgerWiring(),
+      registryEventRecorder: () => this.registryEventRecorder,
       aliasResolveFailureLogger: () => this.aliasResolveFailureLogger,
       setAliasResolveFailureLogger: (value) => {
         this.aliasResolveFailureLogger = value
@@ -6516,6 +6533,10 @@ export default class PipelineAnalyticsAddon
       removeDiscardedTracks: (deviceId) => this.removeDiscardedTracksOf(deviceId),
       discardedTrackCounts: async () =>
         (await this.discardedTrackStore?.countByDevice()) ?? new Map(),
+      removeParkedRegistryEvents: async (deviceId) =>
+        (await this.parkedRegistryEvents?.removeDevice(deviceId)) ?? 0,
+      parkedRegistryEventCounts: async () =>
+        (await this.parkedRegistryEvents?.countByDevice()) ?? new Map(),
       listNotificationData: async () => (await this.notificationCenter?.listDeviceData()) ?? [],
       describeNotificationUse: async (deviceId) => {
         const center = this.notificationCenter
@@ -8843,6 +8864,15 @@ export default class PipelineAnalyticsAddon
     return this.birthGateInstance
   }
 
+  /** The one writer of parked-registry events (D1210); the registry, the look and the birth site share it. */
+  private get registryEventRecorder(): RegistryEventRecorder {
+    this.registryEventRecorderInstance ??= new RegistryEventRecorder({
+      logger: this.ctx.logger,
+      store: () => this.parkedRegistryEvents,
+    })
+    return this.registryEventRecorderInstance
+  }
+
   private get birthLedger(): BirthLedger {
     this.birthLedgerInstance ??= new BirthLedger({
       ctx: () => this.ctx,
@@ -11077,6 +11107,17 @@ export default class PipelineAnalyticsAddon
       recognizersSettled,
     })
       .then((effects) => {
+        this.registryEventRecorder.record({
+          kind: 'promoted',
+          at: entry.becameStationaryAt,
+          deviceId,
+          entryId: entry.id,
+          className: row.className,
+          detail: {
+            keptTrackIds: effects.keepTrackIds.length,
+            disposedTrackIds: effects.disposeTrackIds.length,
+          },
+        })
         this.ctx.logger.info('stationary entry born from repeated evidence', {
           tags: { deviceId },
           meta: {
@@ -12529,10 +12570,26 @@ export default class PipelineAnalyticsAddon
       readSeries: (i) => this.readLongTermSeries({ ...i, series: 'occupancy' }),
       listZoneTracks: (i) =>
         this.listTracks({ ...i, projection: 'slim', includeStationary: false }),
-      registryEvents: async () => ({
-        ok: false,
-        reason: 'the registry history lives in server log lines, which this addon cannot read',
-      }),
+      registryEvents: async (i) => {
+        const store = this.parkedRegistryEvents
+        if (store === null)
+          return {
+            ok: false,
+            reason: 'the parked-registry event ledger is not open on this runner',
+          }
+        try {
+          const window = await store.window({ ...i, limit: REGISTRY_EVENT_READ_LIMIT })
+          return {
+            ok: true,
+            value: { events: window.events.map(toAuditRegistryEvent), complete: window.complete },
+          }
+        } catch (err) {
+          return {
+            ok: false,
+            reason: `the parked-registry event ledger could not be read: ${err instanceof Error ? err.message : String(err)}`,
+          }
+        }
+      },
     }
   }
 

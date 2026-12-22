@@ -48,6 +48,10 @@ export interface AnalyticsRemovalDeps {
   readonly removeDiscardedTracks: (deviceId: number) => Promise<number>
   /** Devices holding discarded tracks, with the row count. */
   readonly discardedTrackCounts: () => Promise<ReadonlyMap<number, number>>
+  /** The camera's parked-registry event rows (D1210). Returns the rows removed. */
+  readonly removeParkedRegistryEvents: (deviceId: number) => Promise<number>
+  /** Devices holding parked-registry events, with the row count. */
+  readonly parkedRegistryEventCounts: () => Promise<ReadonlyMap<number, number>>
   /** The notification centre's per-device rows, per store. */
   readonly listNotificationData: () => Promise<readonly DeviceDataEntry[]>
   /**
@@ -72,6 +76,7 @@ export function createAnalyticsRemovalHook(deps: AnalyticsRemovalDeps): IDeviceR
       const sensor = await deps.evictSensorEvents(deviceId, Number.MAX_SAFE_INTEGER)
       const notification = await deps.removeNotificationRows(deviceId)
       const discarded = await deps.removeDiscardedTracks(deviceId)
+      const registryEvents = await deps.removeParkedRegistryEvents(deviceId)
       const counts = {
         ...notification,
         events: events.motion + events.object + events.audio,
@@ -83,6 +88,7 @@ export function createAnalyticsRemovalHook(deps: AnalyticsRemovalDeps): IDeviceR
         embeddings: tracks.embeddings,
         'sensor-events': sensor,
         'discarded-tracks': discarded,
+        'parked-registry-events': registryEvents,
       }
       const total = Object.values(counts).reduce((sum, n) => sum + n, 0)
       if (total > 0) {
@@ -144,6 +150,11 @@ export function createAnalyticsRemovalHook(deps: AnalyticsRemovalDeps): IDeviceR
       for (const [deviceId, count] of await deps.discardedTrackCounts()) {
         if (count > 0 && Number.isInteger(deviceId) && deviceId > 0) {
           out.push({ store: 'discarded-tracks', deviceId, count })
+        }
+      }
+      for (const [deviceId, count] of await deps.parkedRegistryEventCounts()) {
+        if (count > 0 && Number.isInteger(deviceId) && deviceId > 0) {
+          out.push({ store: 'parked-registry-events', deviceId, count })
         }
       }
       for (const entry of await deps.listNotificationData()) {

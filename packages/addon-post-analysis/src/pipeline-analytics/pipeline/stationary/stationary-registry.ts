@@ -63,6 +63,7 @@ import {
   type StationaryDetectionLike,
   type StationaryWake,
 } from './stationary-match.js'
+import type { ParkedRegistryEventInput } from './registry-event-recorder.js'
 import { buildStationaryFrameRead, type StationaryFrameRead } from './stationary-frame-read.js'
 import {
   DEFAULT_DEPARTURE_CONFIG,
@@ -163,6 +164,14 @@ export interface StationaryRegistryDeps extends DurableKindDeps {
      *  watching, and silence from nobody is not an empty spot. */
     readonly onSettled: (outcome: ConfirmationLookOutcome) => void
   }) => void
+
+  /**
+   * The registry's decisions, as a durable record (D1210): retirements, absorbed
+   * promotions, the per-sweep strike summary and armed strikes. Fired next to the
+   * log line of the same decision, which stays. Best-effort: the sink never
+   * throws into the registry.
+   */
+  readonly onEvent?: (event: ParkedRegistryEventInput) => void
 
   /** Telemetry callback fired on appear/depart. Best-effort. */
   readonly onChange?: (change: {
@@ -314,6 +323,7 @@ export class StationaryObjectRegistry {
   private readonly ttlForDevice?: StationaryRegistryDeps['ttlForDevice']
   private readonly onEntryDropped?: StationaryRegistryDeps['onEntryDropped']
   private readonly onChange?: StationaryRegistryDeps['onChange']
+  private readonly onEvent?: StationaryRegistryDeps['onEvent']
   private readonly requestConfirmationLook?: StationaryRegistryDeps['requestConfirmationLook']
   /**
    * When the detector last produced a detection of a given class on a device,
@@ -444,6 +454,7 @@ export class StationaryObjectRegistry {
     this.ttlForDevice = deps.ttlForDevice
     this.onEntryDropped = deps.onEntryDropped
     this.onChange = deps.onChange
+    this.onEvent = deps.onEvent
     this.requestConfirmationLook = deps.requestConfirmationLook
   }
 
@@ -886,6 +897,18 @@ export class StationaryObjectRegistry {
           ...(e.sourceTrackId !== undefined ? { sourceTrackId: e.sourceTrackId } : {}),
         },
       })
+      this.emitEvent({
+        kind: 'retired',
+        at: input.timestamp,
+        deviceId: input.deviceId,
+        entryId: wake.entryId,
+        className: e.className,
+        reason: 'departed',
+        cause: wake.cause,
+        strikeAgeMs: wake.strikeAgeMs,
+        absentReads: wake.absentReads,
+        parkedForMs: input.timestamp - e.becameStationaryAt,
+      })
       this.onChange?.({
         phase: 'departed',
         entry: e,
@@ -950,6 +973,15 @@ export class StationaryObjectRegistry {
           parkedForMs: entry.becameStationaryAt - occupant.becameStationaryAt,
           gainedLabel: occupant.label === undefined && entry.label !== undefined,
         },
+      })
+      this.emitEvent({
+        kind: 'promotion-absorbed',
+        at: entry.becameStationaryAt,
+        deviceId: occupant.deviceId,
+        entryId: occupant.id,
+        className: occupant.className,
+        parkedForMs: entry.becameStationaryAt - occupant.becameStationaryAt,
+        detail: { refusedTrackId: entry.sourceTrackId ?? null },
       })
       return { outcome: 'merged', entry: merged }
     }
@@ -1110,6 +1142,20 @@ export class StationaryObjectRegistry {
               overlapSeenAt: this.overlapSeenAt.get(id) ?? null,
             },
           })
+          this.emitEvent({
+            kind: 'retired',
+            at: now,
+            deviceId,
+            entryId: id,
+            className: e.className,
+            reason: proven ? 'ttl' : 'ttl-unproven',
+            parkedForMs: observedAt - e.becameStationaryAt,
+            detail: {
+              ttlMs: ttl,
+              unconfirmedForMs: watchedMs,
+              proofKind: proven ? 'overlapping-read' : 'backstop',
+            },
+          })
           // A TTL expiry: nothing ever READ a departure, the entry simply
           // stopped being confirmed. The last honest moment is the last
           // confirmation — after it, we know only that it went, not when.
@@ -1197,6 +1243,23 @@ export class StationaryObjectRegistry {
           // flickers in size at night keeps its centre, and judging by overlap
           // would call the parked object a mover and re-open the D275 leak on
           // the cameras that can least afford it.
+          weakStill: counters.weakStill,
+          weakMoved: counters.weakMoved,
+          pending: this.departureStrikes.get(deviceId)?.size ?? 0,
+        },
+      })
+      this.emitEvent({
+        kind: 'departure-strikes',
+        at: now,
+        deviceId,
+        detail: {
+          armed: counters.armed,
+          cancelled: counters.cancelled,
+          expired: counters.expired,
+          warmUpIgnored: counters.warmUpIgnored,
+          wokenByRead: counters.wokenByRead,
+          wokenByAbsence: counters.wokenByAbsence,
+          ttlHeldUnproven: counters.ttlHeldUnproven,
           weakStill: counters.weakStill,
           weakMoved: counters.weakMoved,
           pending: this.departureStrikes.get(deviceId)?.size ?? 0,
@@ -1308,6 +1371,15 @@ export class StationaryObjectRegistry {
     return timestamp - openedAt < this.warmUpMs
   }
 
+  /** A durable record of a decision; the sink is best-effort and must not touch the registry. */
+  private emitEvent(event: ParkedRegistryEventInput): void {
+    try {
+      this.onEvent?.(event)
+    } catch {
+      // A failed record never reaches the registry (D1210).
+    }
+  }
+
   /** Commit the frame's strike transitions. A `null` strike removes it. */
   private applyStrikeChanges(
     deviceId: number,
@@ -1358,6 +1430,16 @@ export class StationaryObjectRegistry {
                 ? 'witnessed-movement'
                 : 'departing-read',
           },
+        })
+        // One row per entry per coalescing window: a flickering detector re-arms
+        // a cancelled strike every few frames (the ledger store collapses repeats).
+        this.emitEvent({
+          kind: 'strike-armed',
+          at: timestamp,
+          deviceId,
+          entryId: change.entryId,
+          armedBy:
+            change.reason === 'armed-witnessed-movement' ? 'witnessed-movement' : 'departing-read',
         })
         // ASK FOR A LOOK, because in a moment there will be nobody looking.
         //

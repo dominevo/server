@@ -44,6 +44,7 @@ import {
 import { PhantomCellRegistry } from '../pipeline/stationary/phantom-cells.js'
 import { StationaryEvidenceLedger } from '../pipeline/stationary/stationary-evidence-ledger.js'
 import { resolveStationaryEventZones } from '../pipeline/stationary/stationary-event-zones.js'
+import type { RegistryEventRecorder } from '../pipeline/stationary/registry-event-recorder.js'
 import { StationaryObjectRegistry } from '../pipeline/stationary/stationary-registry.js'
 import type { StationaryEntry } from '../pipeline/stationary/stationary-types.js'
 import { RetrainAnnotationStore } from '../retrain/retrain-annotation-store.js'
@@ -96,6 +97,7 @@ export interface BuildStoresDeps {
     value: ((failure: AliasResolveFailure) => void) | null,
   ) => void
   readonly stationaryRegistry: () => StationaryObjectRegistry | null
+  readonly registryEventRecorder: () => RegistryEventRecorder
   readonly setStationaryRegistry: (value: StationaryObjectRegistry | null) => void
   readonly stationarySettingsFromCache: (deviceId: number) => StationarySettings
   readonly releaseStationaryKeyFrame: (entry: StationaryEntry) => Promise<void>
@@ -661,7 +663,21 @@ export abstract class BuildStoresBase {
       // A departure has been ARMED and the camera is about to stop looking.
       // The registry decided the look is warranted and sized the ask; whether
       // the camera CAN be looked at belongs to the runner, one addon away.
-      requestConfirmationLook: (ask) => this.frameAdmission.requestConfirmationLook(ask),
+      requestConfirmationLook: (ask) =>
+        this.frameAdmission.requestConfirmationLook({
+          ...ask,
+          onSettled: (outcome) => {
+            this.deps.registryEventRecorder().record({
+              kind: 'confirmation-look',
+              at: Date.now(),
+              deviceId: ask.deviceId,
+              entryId: ask.entryId,
+              look: outcome,
+            })
+            ask.onSettled(outcome)
+          },
+        }),
+      onEvent: (event) => this.deps.registryEventRecorder().record(event),
       onChange: ({ phase, entry, timestamp, observedAt }) => {
         // The event also names the zones the parked box is in, which costs two
         // reads, so the emit follows them; the chain keeps an appear ahead of

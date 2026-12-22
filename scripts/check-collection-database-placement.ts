@@ -33,6 +33,7 @@ const MUST_EVENTS = new Set<string>([
   'pipeline-analytics:vehicle-samples',
   'pipeline-analytics:identity-samples',
   'pipeline-analytics:birth-decision-ledger',
+  'pipeline-analytics:parked-registry-events',
   'pipeline-analytics:debug-note-archive',
   'pipeline-analytics:ops-log',
   'pipeline-analytics:retrain-frames',

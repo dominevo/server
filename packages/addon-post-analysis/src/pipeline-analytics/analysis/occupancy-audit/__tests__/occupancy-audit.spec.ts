@@ -3,7 +3,13 @@
  * series, registry events from a port, a verdict per flip, and an explicit list of what the
  * hub cannot expose. The fake ports answer only the reads the audit may use.
  */
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { makeAnalyticsRecords } from '../../../__tests__/fake-records.js'
+import { makeLogRecorder } from '../../../__tests__/test-helpers.js'
+import { buildParkedRegistryEvent } from '../../../pipeline/stationary/registry-event-recorder.js'
+import { wireParkedRegistryEventLedger } from '../../../store/event-ledger-wiring.js'
+import { ParkedRegistryEventStore } from '../../../store/parked-registry-event-store.js'
+import { REGISTRY_EVENT_READ_LIMIT, toAuditRegistryEvent } from '../registry-events.js'
 import {
   BUCKET_MS,
   edgesFromHistory,
@@ -99,6 +105,47 @@ const REGISTRY: RegistryEvent[] = [
     message: 'stationary entry retired',
   },
 ]
+
+/**
+ * The registry events of the fixture, written into a REAL ledger (the in-memory
+ * records engine, which refuses an unindexed filter as the database does) and
+ * read back through the same window read the addon's port uses.
+ */
+let registryLedger: ParkedRegistryEventStore
+
+async function openRegistryLedger(): Promise<ParkedRegistryEventStore> {
+  const world = await makeAnalyticsRecords()
+  const store = new ParkedRegistryEventStore({
+    logger: makeLogRecorder().logger,
+    ledger: wireParkedRegistryEventLedger({ records: world.records }),
+  })
+  // The ledger had begun two days before the audited window.
+  await store.append(
+    buildParkedRegistryEvent({ kind: 'departure-strikes', at: NOW - 48 * 60 * MIN, deviceId: 99 }),
+  )
+  for (const e of REGISTRY) {
+    await store.append(
+      buildParkedRegistryEvent({
+        kind: e.kind,
+        at: e.atMs,
+        deviceId: CAM,
+        entryId: e.entryId,
+        className: e.className,
+        cause: e.cause,
+        reason: e.reason,
+        absentReads: e.absentReads,
+        strikeAgeMs: e.strikeAgeMs,
+        parkedForMs: e.parkedForMs,
+        armedBy: e.armedBy,
+      }),
+    )
+  }
+  return store
+}
+
+beforeEach(async () => {
+  registryLedger = await openRegistryLedger()
+})
 
 const TRACKS = [
   // an other-class track crossing the zone around the first free edge
@@ -226,13 +273,15 @@ function fakePorts(opts: FakeOptions = {}): OccupancyAuditPorts & { calls: strin
       if (opts.failTracks) throw new Error('track store busy')
       return TRACKS
     },
-    registryEvents: async () =>
-      note(
-        'registry',
-        opts.noRegistry
-          ? { ok: false as const, reason: 'logs unreachable' }
-          : { ok: true as const, value: { events: REGISTRY, complete: true } },
-      ),
+    registryEvents: async (i) => {
+      if (opts.noRegistry)
+        return note('registry', { ok: false as const, reason: 'logs unreachable' })
+      const window = await registryLedger.window({ ...i, limit: REGISTRY_EVENT_READ_LIMIT })
+      return note('registry', {
+        ok: true as const,
+        value: { events: window.events.map(toAuditRegistryEvent), complete: window.complete },
+      })
+    },
   }
 }
 
@@ -305,7 +354,7 @@ describe('judgeFlip', () => {
   it('says undetermined, and what is missing, when nothing was read', () => {
     const v = judgeFlip({ ...base, registry: [], registryRead: false, tracks: [] })
     expect(v.verdict).toBe('undetermined')
-    expect(v.missing.join(' ')).toContain('registry log lines')
+    expect(v.missing.join(' ')).toContain('registry events')
   })
 
   it('an unread track list is named as missing, never read as "no occluder"', () => {
@@ -340,6 +389,43 @@ describe('getOccupancyAudit', () => {
     expect(result.unreadable).toEqual([])
   })
 
+  it('reads the registry through the ledger and says the window is complete when the ledger began before it', async () => {
+    const result = await occupancyAudit(
+      fakePorts(),
+      { camera: CAM, zone: 'Bay', timeZone: TZ, hours: 24 },
+      NOW,
+    )
+    expect(result.registryEvents).toEqual({ read: true, complete: true, count: REGISTRY.length })
+  })
+
+  it('a window that predates the ledger is NOT recorded: incomplete, and no verdict reads the silence as "no events"', async () => {
+    const world = await makeAnalyticsRecords()
+    registryLedger = new ParkedRegistryEventStore({
+      logger: makeLogRecorder().logger,
+      ledger: wireParkedRegistryEventLedger({ records: world.records }),
+    })
+    // The ledger's first row is only minutes before the first flip: it did not cover the window.
+    await registryLedger.append(
+      buildParkedRegistryEvent({
+        kind: 'retired',
+        at: T_FREE_1 - 5000,
+        deviceId: CAM,
+        entryId: 'e1',
+        className: 'vehicle',
+        cause: 'sustained-absence',
+      }),
+    )
+    const result = await occupancyAudit(
+      fakePorts(),
+      { camera: CAM, zone: 'Bay', timeZone: TZ, hours: 24 },
+      NOW,
+    )
+    expect(result.registryEvents).toMatchObject({ read: true, complete: false })
+    for (const f of result.flips.items) {
+      expect(f.verdict.missing.join(' ')).toContain('registry events')
+    }
+  })
+
   it('counts only the parked entries inside the zone polygon and lists the rules of the zone', async () => {
     const result = await occupancyAudit(
       fakePorts(),
@@ -360,7 +446,7 @@ describe('getOccupancyAudit', () => {
     expect(result.registryEvents).toEqual({ read: false, complete: false, count: 0 })
     const first = result.flips.items.find((f) => f.atMs === T_FREE_1)
     expect(first?.verdict.verdict).not.toBe('occlusion')
-    expect(first?.verdict.missing.join(' ')).toContain('registry log lines')
+    expect(first?.verdict.missing.join(' ')).toContain('registry events')
   })
 
   it('a failed track read is unreadable and no verdict claims there was no occluder', async () => {
@@ -392,6 +478,6 @@ describe('getOccupancyAudit', () => {
     )
     await expect(occupancyAudit(ports, { camera: CAM }, NOW)).rejects.toThrow(/name the zone/)
     const ok = await occupancyAudit(ports, { camera: CAM, zone: 'Bay' }, NOW)
-    expect(ok.logs.notAvailable).toContain('logs tool')
+    expect(ok.logs.notAvailable).toContain('hub_logs')
   })
 })

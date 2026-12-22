@@ -43,6 +43,8 @@ function hook(overrides: Partial<Parameters<typeof createAnalyticsRemovalHook>[0
     removeNotificationRows: async () => ({ 'nc-liveness': 1, 'nc-device-alerts': 2 }),
     removeDiscardedTracks: async () => 0,
     discardedTrackCounts: async () => new Map(),
+    removeParkedRegistryEvents: async () => 0,
+    parkedRegistryEventCounts: async () => new Map(),
     listNotificationData: async () => [{ store: 'occupancy', deviceId: 4483, count: 3 }],
     describeNotificationUse: async () => [],
     repointNotificationUse: async () => [],
@@ -195,5 +197,31 @@ describe('pipeline-analytics device-removal-hook', () => {
       expect(out?.read).toBe('failed')
       expect(out?.references).toEqual([])
     })
+  })
+
+  it('removes the parked-registry events of the device and lists them as device data (D1210)', async () => {
+    const removeParkedRegistryEvents = vi.fn(async () => 6)
+    const h = hook({
+      removeParkedRegistryEvents,
+      parkedRegistryEventCounts: async () =>
+        new Map([
+          [4483, 6],
+          [12, 0],
+        ]),
+    })
+
+    const out = await h.provider.onDeviceRemoved({
+      deviceId: 4483,
+      deletedAt: 1,
+      providerAddonId: 'provider-dreame',
+    })
+    const listed = await h.provider.listDeviceData()
+
+    expect(removeParkedRegistryEvents).toHaveBeenCalledWith(4483)
+    expect(out.counts['parked-registry-events']).toBe(6)
+    expect(listed).toContainEqual({ store: 'parked-registry-events', deviceId: 4483, count: 6 })
+    expect(listed.some((e) => e.store === 'parked-registry-events' && e.deviceId === 12)).toBe(
+      false,
+    )
   })
 })

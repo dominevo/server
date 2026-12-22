@@ -4468,9 +4468,12 @@ export const pipelineAnalyticsCapability = {
      * Why a zone's occupancy flipped, and whether it was real. Flips come from the committed
      * edges the notification outbox kept (exact) and from the 5-minute occupancy series (a
      * bucket); each gets a verdict from facts only, with the evidence and what was missing.
-     * What no read exposes is listed under `notAvailable` (the parked-object registry's past
-     * lives only in server logs, which this method cannot reach), a failed read is named in
-     * `unreadable`, never filled in. It reports facts and proposes no change.
+     * The parked-object registry's past is read from its durable event ledger (D1210); a window
+     * that begins before the ledger's first row reports `registryEvents.complete: false`, which
+     * means "not recorded", never "no events". Server log lines are not served here: read the
+     * `hub_logs` tool for the deviceId around each flip time. What no read exposes is listed
+     * under `notAvailable`, a failed read is named in `unreadable`, never filled in. It reports
+     * facts and proposes no change.
      */
     getOccupancyAudit: method(OccupancyAuditInputSchema, OccupancyAuditResultSchema, {
       auth: 'admin',

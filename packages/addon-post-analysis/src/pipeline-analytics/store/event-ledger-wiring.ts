@@ -1,6 +1,7 @@
 import type { RecordsAccess } from '@dominevo/types'
 import { pipelineAnalyticsRecordKinds } from '../record-kinds.js'
 import { BIRTH_DECISION_LEDGER_COLLECTION } from './birth-decision-ledger-store.js'
+import { PARKED_REGISTRY_EVENTS_COLLECTION } from './parked-registry-event-store.js'
 import { DEBUG_NOTE_ARCHIVE_COLLECTION } from './debug-note-archive-store.js'
 import { AUDIO_EVENTS_COLLECTION, MOTION_EVENTS_COLLECTION } from './event-store.js'
 import {
@@ -156,6 +157,14 @@ export function wireBirthDecisionLedger(deps: EventLedgerWiringDeps): EventLedge
   return wireLedger(deps, {
     collection: BIRTH_DECISION_LEDGER_COLLECTION,
     kindName: 'birth-decision-ledger',
+    legacyAtField: 'at',
+  })
+}
+
+export function wireParkedRegistryEventLedger(deps: EventLedgerWiringDeps): EventLedgerCollection {
+  return wireLedger(deps, {
+    collection: PARKED_REGISTRY_EVENTS_COLLECTION,
+    kindName: 'parked-registry-events',
     legacyAtField: 'at',
   })
 }

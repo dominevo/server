@@ -65,7 +65,9 @@ type SeriesSlice = readonly Pick<LtsBucket, 'bucketStart' | 'samples' | 'min' | 
 /** The reads the audit needs; the addon wires its own stores and `ctx.api` into them. */
 export interface OccupancyAuditPorts {
   readonly searchCameras: (text: string) => Promise<readonly CameraCandidate[]>
-  readonly listZones: (deviceId: number) => Promise<readonly Pick<Zone, 'id' | 'name' | 'polygon'>[]>
+  readonly listZones: (
+    deviceId: number,
+  ) => Promise<readonly Pick<Zone, 'id' | 'name' | 'polygon'>[]>
   readonly getSnapshot: (deviceId: number) => Promise<SnapshotSlice | null>
   readonly getHistory: (
     filter: NcHistoryFilter,
@@ -85,7 +87,7 @@ export interface OccupancyAuditPorts {
     limit: number
     zone: TrackZoneFilter
   }) => Promise<readonly TrackSlice[]>
-  /** The registry's past; only server log lines carry it. A reason when it cannot be read. */
+  /** The registry's past, from the parked-registry event ledger (D1210). A reason when it cannot be read. */
   readonly registryEvents: (input: {
     deviceId: number
     from: number
@@ -325,15 +327,18 @@ export async function occupancyAudit(
   ]
   const notAvailable = [
     'Occupancy edges that no notification rule listens to: only the 5-minute series is kept, so those flips are bucket-accurate (source "series").',
-    'The registry history is read from INFO log lines of the camera; a line carries no zone, so registry events are scoped to the camera and class, not to the zone. Past entries are not exposed by any API method: only the current ones (below).',
-    'What armed a departure strike (armedBy) and a strike being armed, cancelled or expired are DEBUG-level lines; the readable log source keeps what it was configured to keep.',
-    'Whether a departure confirmation look was asked, answered or refused is read only from log lines; none is a record.',
+    'The registry history is read from the parked-registry event ledger; a row carries no zone, so registry events are scoped to the camera and class, not to the zone. A window that begins before the ledger\'s first row reports registryEvents.complete=false: that part is "not recorded", not "no events".',
+    'A strike being armed and a confirmation look are recorded at most once per entry per minute, so their absence near an edge may mean a repeat was coalesced, never that the strike or the look did not happen.',
     'Tracks are read with the zone as a spatial filter and a slim projection: overlap in time and space is shown, an occlusion of the parked subject is inferred, never observed.',
     ...(registryOutcome !== null && !registryComplete
-      ? ['registry history: read in part; older lines of the window may be missing']
+      ? [
+          'registry history: read in part; the window predates the ledger or was cut, so events of that part may be missing',
+        ]
       : []),
     ...(tracksTruncated
-      ? [`zone tracks: the read hit its cap of ${TRACK_LIMIT}; occluders of older flips may be missing`]
+      ? [
+          `zone tracks: the read hit its cap of ${TRACK_LIMIT}; occluders of older flips may be missing`,
+        ]
       : []),
   ]
 
@@ -374,7 +379,7 @@ export async function occupancyAudit(
     },
     logs: {
       notAvailable:
-        'Server log lines are not served here: read the logs tool for this deviceId around each flip time (atMs).',
+        'Server log lines are not served here: read the hub_logs tool for this deviceId around each flip time (atMs).',
     },
     notAvailable,
   }
