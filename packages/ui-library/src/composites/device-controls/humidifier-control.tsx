@@ -19,12 +19,14 @@ import { CommandSlider } from '../command-slider'
 import { Select } from '../../primitives/select'
 import { useUiText } from '../../contexts/ui-text'
 import { useId, type ReactNode } from 'react'
-import { Power } from 'lucide-react'
+import { Droplets, Power } from 'lucide-react'
 import type { HumidifierStatus } from '@dominevo/types'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
 import { useDeviceCommand } from '../../hooks/use-device-command'
 import { cn } from '../../lib/cn'
 import type { DeviceControlProps } from './control-registry'
+import { UnknownPower } from './unknown-power'
+import { useControlState } from './use-unknown-state'
 
 /** The mutations the `humidifier` cap exposes (deviceId injected by the proxy). */
 interface HumidifierCap {
@@ -101,14 +103,28 @@ function useHumidifier(trpc: DeviceControlProps['trpc'], deviceId: number) {
  */
 export function HumidifierInlineControl({ trpc, deviceId }: DeviceControlProps): ReactNode {
   const t = useUiText()
-  const { cap, slice, available } = useHumidifier(trpc, deviceId)
+  const { cap, slice, available: sliceAvailable, online } = useHumidifier(trpc, deviceId)
   const display = slice
   const runCommand = useDeviceCommand()
 
-  if (cap === undefined) return null
+  const stateKind = useControlState(deviceId, cap !== undefined, display !== undefined)
 
-  const busy = !available
-  const on = display?.on ?? false
+  if (cap === undefined) return null
+  if (stateKind === 'loading') return null
+
+  const busy = !(display === undefined ? online : sliceAvailable)
+  if (display === undefined) {
+    return (
+      <UnknownPower
+        layout="inline"
+        testId="humidifier-inline"
+        busy={busy}
+        icon={<Droplets className="h-4 w-4" aria-hidden="true" />}
+        onPower={(next) => runCommand(() => cap.setOn({ on: next }))}
+      />
+    )
+  }
+  const on = display.on
 
   const toggle = (): void => {
     if (busy) return
@@ -282,14 +298,26 @@ function HumidifierGraphic({ fillPct, tint }: HumidifierGraphicProps): ReactNode
  */
 export function HumidifierHeroCard({ trpc, deviceId }: DeviceControlProps): ReactNode {
   const t = useUiText()
-  const { cap, slice, available } = useHumidifier(trpc, deviceId)
+  const { cap, slice, available: sliceAvailable, online } = useHumidifier(trpc, deviceId)
   const display = slice
   const runCommand = useDeviceCommand()
 
-  if (cap === undefined) return null
-  if (display === undefined) return null
+  const stateKind = useControlState(deviceId, cap !== undefined, display !== undefined)
 
-  const busy = !available
+  if (cap === undefined) return null
+  if (stateKind === 'loading') return null
+
+  const busy = !(display === undefined ? online : sliceAvailable)
+  if (display === undefined) {
+    return (
+      <UnknownPower
+        testId="humidifier-hero"
+        busy={busy}
+        icon={<Droplets className="h-16 w-16" aria-hidden="true" />}
+        onPower={(next) => runCommand(() => cap.setOn({ on: next }))}
+      />
+    )
+  }
   const tint = humidifierTint(display.on, display.action)
   const min = display.minHumidity ?? 0
   const max = display.maxHumidity ?? 100

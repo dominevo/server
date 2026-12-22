@@ -13,6 +13,8 @@
  *
  * Every reading may be unknown (`null`) and is drawn as a dash, never as zero.
  */
+import { UnknownPower } from './unknown-power'
+import { useControlState } from './use-unknown-state'
 import { Flame } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { DeviceRole, DeviceType, timedRunLimitOf } from '@dominevo/types'
@@ -30,7 +32,7 @@ const HEAT_ACCENT = 'var(--color-warning)'
 const HEAT_PERIOD_SEC = 1.8
 
 function useHeaterSwitch({ trpc, deviceId }: DeviceControlProps) {
-  const { cap, slice, available } = useDeviceCapability({
+  const { cap, slice, available, online } = useDeviceCapability({
     trpc,
     deviceId,
     cap: (d) => d.switch,
@@ -38,7 +40,7 @@ function useHeaterSwitch({ trpc, deviceId }: DeviceControlProps) {
   })
   const display = slice
   const runCommand = useDeviceCommand()
-  return { cap, display, available, runCommand }
+  return { cap, display, available, online, runCommand }
 }
 
 function useHeater(props: DeviceControlProps) {
@@ -65,8 +67,20 @@ function useHeater(props: DeviceControlProps) {
 
 export function HeaterInlineControl(props: DeviceControlProps): ReactNode {
   const t = useUiText()
-  const { cap, display, available, runCommand } = useHeaterSwitch(props)
-  if (cap === undefined || display === undefined) return null
+  const { cap, display, available, online, runCommand } = useHeaterSwitch(props)
+  const stateKind = useControlState(props.deviceId, cap !== undefined, display !== undefined)
+  if (cap === undefined || stateKind === 'loading') return null
+  if (display === undefined) {
+    return (
+      <UnknownPower
+        layout="inline"
+        testId="heater-inline"
+        busy={!online}
+        icon={<Flame className="h-4 w-4" aria-hidden />}
+        onPower={(next) => runCommand(() => cap.setState({ on: next }))}
+      />
+    )
+  }
   const on = display.on === true
   return (
     <div className="inline-flex items-center gap-2">
@@ -87,8 +101,19 @@ export function HeaterInlineControl(props: DeviceControlProps): ReactNode {
 
 export function HeaterHeroCard(props: DeviceControlProps): ReactNode {
   const t = useUiText()
-  const { cap, display, available, runCommand, running, timer } = useHeater(props)
-  if (cap === undefined || display === undefined) return null
+  const { cap, display, available, online, runCommand, running, timer } = useHeater(props)
+  const stateKind = useControlState(props.deviceId, cap !== undefined, display !== undefined)
+  if (cap === undefined || stateKind === 'loading') return null
+  if (display === undefined) {
+    return (
+      <UnknownPower
+        testId="heater-hero"
+        busy={!online}
+        icon={<Flame className="h-16 w-16" aria-hidden />}
+        onPower={(next) => runCommand(() => cap.setState({ on: next }))}
+      />
+    )
+  }
   const on = display.on === true
   const heating = running?.running ?? on
   return (

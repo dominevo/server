@@ -92,6 +92,11 @@ describe('CoverHeroCard', () => {
   })
 
   it('renders tilt slider only when CoverTilt feature present', () => {
+    mockResult = {
+      cap: { open, close, stop, setPosition, setTiltPosition },
+      slice: { state: 'open', position: 75, tiltPosition: 40, lastChangedAt: 0 },
+      available: true,
+    }
     const { rerender } = render(<CoverHeroCard trpc={trpc} deviceId={1} features={[]} />)
     expect(screen.queryByLabelText('Tilt position')).toBeNull()
     rerender(<CoverHeroCard trpc={trpc} deviceId={1} features={[DeviceFeature.CoverTilt]} />)

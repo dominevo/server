@@ -3,6 +3,8 @@ import type { ReactNode } from 'react'
 import { Lightbulb, Thermometer } from 'lucide-react'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
 import { useUiText } from '../../contexts/ui-text'
+import { UnknownPower } from './unknown-power'
+import { useControlState } from './use-unknown-state'
 import { useDeviceCommand } from '../../hooks/use-device-command'
 import type { BrightnessStatus, ColorStatus, SwitchStatus } from '@dominevo/types'
 import { DeviceFeature } from '@dominevo/types'
@@ -85,9 +87,21 @@ export function LightHeroCard({ trpc, deviceId, features }: DeviceControlProps):
 
   const runCommand = useDeviceCommand()
 
+  const stateKind = useControlState(deviceId, sw.cap !== undefined, sw.slice !== undefined)
+
   // Cap-gate on switch — a Light always exposes on/off.
   if (sw.cap === undefined) return null
-  if (sw.slice === undefined) return null
+  if (stateKind === 'loading') return null
+  if (sw.slice === undefined) {
+    return (
+      <UnknownPower
+        testId="light-hero"
+        busy={!sw.online}
+        icon={<Lightbulb className="h-16 w-16" aria-hidden="true" />}
+        onPower={(next) => runCommand(() => sw.cap?.setState({ on: next }))}
+      />
+    )
+  }
 
   const on = sw.slice.on === true
   const swBusy = !sw.available

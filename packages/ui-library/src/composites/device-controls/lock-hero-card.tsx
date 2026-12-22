@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { Lock, LockOpen, DoorOpen } from 'lucide-react'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
 import { useUiText } from '../../contexts/ui-text'
+import { unknownStateLabel } from '../device-card/shell/unknown-state'
+import { useControlState } from './use-unknown-state'
 import { useDeviceCommand } from '../../hooks/use-device-command'
 import { cn } from '../../lib/cn'
 import type { LockControlStatus, LockState } from '@dominevo/types'
@@ -193,6 +195,64 @@ function OpenButton({ busy, onOpen }: OpenButtonProps): ReactNode {
 
 // ── LockHeroCard ──────────────────────────────────────────────────────────────
 
+interface UnknownLockHeroProps {
+  readonly cap: LockControlCap
+  readonly available: boolean
+  readonly features: DeviceControlProps['features']
+}
+
+/**
+ * The lock is bound but reports no state: a faded padlock with a question mark,
+ * the state word, and Lock and Unlock as two separate slides — never one slide
+ * whose direction is guessed. Open stays when the device implements it.
+ */
+function UnknownLockHero({ cap, available, features }: UnknownLockHeroProps): ReactNode {
+  const runCommand = useDeviceCommand()
+  const t = useUiText()
+  const busy = !available
+  const supportsOpen = features?.includes(DeviceFeature.LockOpen) === true
+  return (
+    <div
+      data-testid="lock-hero-unknown"
+      className="flex flex-col items-stretch gap-4 rounded-lg border border-border bg-surface p-4"
+    >
+      <div className="flex flex-col items-center gap-2">
+        <div
+          data-testid="lock-glyph"
+          data-state="unknown"
+          className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-border text-foreground-subtle opacity-45"
+        >
+          <span className="text-3xl font-semibold" aria-hidden="true">
+            ?
+          </span>
+        </div>
+        <span className="text-sm font-medium text-foreground-muted">{unknownStateLabel(t)}</span>
+      </div>
+      <div className={cn(busy && 'pointer-events-none opacity-40')}>
+        <SlideToggle
+          neutral
+          on={false}
+          targetLabel={t('uiLibrary.lockPanel.lock', 'Lock')}
+          onConfirm={() => runCommand(() => cap.lock({}))}
+        />
+      </div>
+      <div className={cn(busy && 'pointer-events-none opacity-40')}>
+        <SlideToggle
+          neutral
+          on
+          targetLabel={t('uiLibrary.lockPanel.unlock', 'Unlock')}
+          onConfirm={() => runCommand(() => cap.unlock({}))}
+        />
+      </div>
+      {supportsOpen && (
+        <div className="flex justify-center">
+          <OpenButton busy={busy} onOpen={() => void cap.open({})} />
+        </div>
+      )}
+    </div>
+  )
+}
+
 /**
  * LockHeroCard — padlock hero for lock devices.
  *
@@ -206,7 +266,7 @@ function OpenButton({ busy, onOpen }: OpenButtonProps): ReactNode {
  * Cap-gated: returns null when the device has no lockControl cap.
  */
 export function LockHeroCard({ trpc, deviceId, features }: DeviceControlProps): ReactNode {
-  const { cap, slice, available } = useDeviceCapability<LockControlCap, LockControlStatus>({
+  const { cap, slice, available, online } = useDeviceCapability<LockControlCap, LockControlStatus>({
     trpc,
     deviceId,
     cap: (d) => d.lockControl as LockControlCap | undefined,
@@ -218,9 +278,14 @@ export function LockHeroCard({ trpc, deviceId, features }: DeviceControlProps): 
   const door = useLockDoorSensor(trpc, deviceId)
   const t = useUiText()
 
+  const stateKind = useControlState(deviceId, cap !== undefined, display !== undefined)
+
   // Cap-gate: if the cap is not registered on this device, render nothing.
   if (cap === undefined) return null
-  if (display === undefined) return null
+  if (stateKind === 'loading') return null
+  if (display === undefined) {
+    return <UnknownLockHero cap={cap} available={online} features={features} />
+  }
   // A slice with no lock state (a helper lock group has none) has nothing to draw.
   if (!(display.state in LOCK_STATE_GLYPH)) return null
 

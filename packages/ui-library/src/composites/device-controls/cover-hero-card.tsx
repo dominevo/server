@@ -286,7 +286,12 @@ function WindowStateOnly({ isOpen }: WindowStateOnlyProps): ReactNode {
  */
 export function CoverHeroCard({ trpc, deviceId, features }: DeviceControlProps): ReactNode {
   const t = useUiText()
-  const { cap, slice, available } = useDeviceCapability<
+  const {
+    cap,
+    slice,
+    available: sliceAvailable,
+    online,
+  } = useDeviceCapability<
     {
       open: (i: Record<string, never>) => Promise<void>
       close: (i: Record<string, never>) => Promise<void>
@@ -317,7 +322,7 @@ export function CoverHeroCard({ trpc, deviceId, features }: DeviceControlProps):
   // Only hide entirely when the device has no cover cap at all.
   if (cap === undefined) return null
 
-  const busy = !available
+  const busy = !(slice === undefined ? online : sliceAvailable)
   const positionable = (features ?? []).includes(DeviceFeature.CoverPositionable)
   const tiltable = (features ?? []).includes(DeviceFeature.CoverTilt)
 
@@ -410,8 +415,8 @@ export function CoverHeroCard({ trpc, deviceId, features }: DeviceControlProps):
         </div>
       </div>
 
-      {/* ── Position slider (CoverPositionable) ─────────────────────────── */}
-      {positionable && (
+      {/* ── Position slider (CoverPositionable): only a position that was read is drawn ── */}
+      {positionable && position !== null && (
         <label className="flex items-center gap-2 text-xs text-foreground-subtle">
           <span className="w-12 shrink-0">{t('uiLibrary.coverHeroCard.position', 'Position')}</span>
           <CommandSlider
@@ -419,15 +424,11 @@ export function CoverHeroCard({ trpc, deviceId, features }: DeviceControlProps):
             min={0}
             max={100}
             step={1}
-            value={position ?? 0}
+            value={position}
             disabled={busy}
             className="flex-1"
             onCommit={handleSetPosition}
-            valueLabel={(shown) => (
-              <span className="w-8 text-right tabular-nums">
-                {position === null && shown === 0 ? '—' : shown}%
-              </span>
-            )}
+            valueLabel={(shown) => <span className="w-8 text-right tabular-nums">{shown}%</span>}
           />
         </label>
       )}
@@ -451,7 +452,7 @@ export function CoverHeroCard({ trpc, deviceId, features }: DeviceControlProps):
       )}
 
       {/* ── Tilt slider (CoverTilt) ──────────────────────────────────────── */}
-      {tiltable && (
+      {tiltable && display?.tiltPosition != null && (
         <label className="flex items-center gap-2 text-xs text-foreground-subtle">
           <span className="w-12 shrink-0">{t('uiLibrary.coverHeroCard.tilt', 'Tilt')}</span>
           <CommandSlider
@@ -459,17 +460,13 @@ export function CoverHeroCard({ trpc, deviceId, features }: DeviceControlProps):
             min={0}
             max={100}
             step={1}
-            value={display?.tiltPosition ?? 0}
+            value={display.tiltPosition}
             disabled={busy}
             className="flex-1"
             onCommit={(tp) => {
               if (!busy) runCommand(() => cap?.setTiltPosition({ tiltPosition: tp }))
             }}
-            valueLabel={(shown) => (
-              <span className="w-8 text-right tabular-nums">
-                {display?.tiltPosition == null && shown === 0 ? '—' : shown}%
-              </span>
-            )}
+            valueLabel={(shown) => <span className="w-8 text-right tabular-nums">{shown}%</span>}
           />
         </label>
       )}

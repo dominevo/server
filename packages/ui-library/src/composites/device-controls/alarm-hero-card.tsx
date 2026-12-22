@@ -1,4 +1,7 @@
 import { Select } from '../../primitives/select'
+import { unknownStateLabel } from '../device-card/shell/unknown-state'
+import { UNKNOWN_ARM_MODES } from '../device-card/connected/alarm-model'
+import { useControlState } from './use-unknown-state'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Shield, ShieldCheck, ShieldAlert, ShieldOff } from 'lucide-react'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
@@ -171,7 +174,7 @@ function Segment({ label, active, busy, onSelect }: SegmentProps): ReactNode {
 
 interface AlarmSegmentsProps {
   /** Current lifecycle state — drives which segment is highlighted. */
-  readonly state: AlarmState
+  readonly state: AlarmState | null
   /** Arm modes the panel advertises (one arm segment per entry). */
   readonly availableModes: readonly AlarmArmMode[]
   /** True while the provider is unavailable — disables every segment. */
@@ -194,8 +197,10 @@ function AlarmSegments({
   onArm,
 }: AlarmSegmentsProps): ReactNode {
   const t = useUiText()
-  const armed = isArmedState(state)
-  const transitioning = isTransitioningState(state)
+  // No state (null): nothing is highlighted, Disarm is not drawn as the current one.
+  const armed = state !== null && isArmedState(state)
+  const transitioning = state !== null && isTransitioningState(state)
+  const unknown = state === null
   return (
     <div
       className={cn(
@@ -204,7 +209,7 @@ function AlarmSegments({
     >
       <Segment
         label={t('uiLibrary.alarmHeroCard.disarm', 'Disarm')}
-        active={!armed && !transitioning}
+        active={!unknown && !armed && !transitioning}
         busy={busy}
         onSelect={onDisarm}
       />
@@ -226,6 +231,10 @@ function AlarmSegments({
 interface UseAlarmControl {
   readonly display: AlarmPanelStatus | undefined
   readonly capPresent: boolean
+  /** Bound, waited, still no state: draw the strip with nothing highlighted. */
+  readonly stateUnknown: boolean
+  /** Still within the first-push wait (or not bound): draw nothing. */
+  readonly loading: boolean
   readonly busy: boolean
   readonly handleDisarm: () => void
   readonly handleArm: (mode: AlarmArmMode) => void
@@ -255,7 +264,7 @@ function messageOf(err: unknown): string {
  * — the token check makes a stale rejection a no-op instead.
  */
 function useAlarmControl(trpc: DeviceControlProps['trpc'], deviceId: number): UseAlarmControl {
-  const { cap, slice, available } = useDeviceCapability<AlarmPanelCap, AlarmPanelStatus>({
+  const { cap, slice, available, online } = useDeviceCapability<AlarmPanelCap, AlarmPanelStatus>({
     trpc,
     deviceId,
     cap: (d) => d.alarmPanel as AlarmPanelCap | undefined,
@@ -278,7 +287,8 @@ function useAlarmControl(trpc: DeviceControlProps['trpc'], deviceId: number): Us
     setError(null)
   }, [slice])
 
-  const busy = !available
+  const stateKind = useControlState(deviceId, cap !== undefined, slice !== undefined)
+  const busy = !(slice === undefined ? online : available)
 
   const handleDisarm = (): void => {
     if (cap === undefined || busy) return
@@ -301,6 +311,8 @@ function useAlarmControl(trpc: DeviceControlProps['trpc'], deviceId: number): Us
   return {
     display,
     capPresent: cap !== undefined,
+    stateUnknown: stateKind === 'unknown',
+    loading: stateKind === 'loading',
     busy,
     handleDisarm,
     handleArm,
@@ -337,13 +349,24 @@ function useAlarmControl(trpc: DeviceControlProps['trpc'], deviceId: number): Us
  */
 export function AlarmInlineControl({ trpc, deviceId }: DeviceControlProps): ReactNode {
   const t = useUiText()
-  const { display, capPresent, busy, handleDisarm, handleArm, error } = useAlarmControl(
-    trpc,
-    deviceId,
-  )
+  const { display, capPresent, stateUnknown, loading, busy, handleDisarm, handleArm, error } =
+    useAlarmControl(trpc, deviceId)
 
-  if (!capPresent) return null
-  if (display === undefined) return null
+  if (!capPresent || loading) return null
+  if (display === undefined) {
+    return stateUnknown ? (
+      <div className="flex min-w-0 items-center gap-2" data-testid="alarm-inline-unknown">
+        <span className="shrink-0 text-xs text-foreground-muted">{unknownStateLabel(t)}</span>
+        <AlarmSegments
+          state={null}
+          availableModes={UNKNOWN_ARM_MODES}
+          busy={busy}
+          onDisarm={handleDisarm}
+          onArm={handleArm}
+        />
+      </div>
+    ) : null
+  }
 
   const config = ALARM_STATE_CONFIG[display.state]
   const current = isArmedState(display.state) ? display.state.replace('armed_', '') : ''
@@ -420,13 +443,56 @@ export function AlarmInlineControl({ trpc, deviceId }: DeviceControlProps): Reac
  */
 export function AlarmHeroCard({ trpc, deviceId }: DeviceControlProps): ReactNode {
   const t = useUiText()
-  const { display, capPresent, busy, handleDisarm, handleArm, error, clearError } = useAlarmControl(
-    trpc,
-    deviceId,
-  )
+  const {
+    display,
+    capPresent,
+    stateUnknown,
+    loading,
+    busy,
+    handleDisarm,
+    handleArm,
+    error,
+    clearError,
+  } = useAlarmControl(trpc, deviceId)
 
-  if (!capPresent) return null
-  if (display === undefined) return null
+  if (!capPresent || loading) return null
+  if (display === undefined) {
+    // Bound but no state: a faded shield, the state word, every arm mode and Disarm
+    // as separate commands, none highlighted (planning#1465).
+    return stateUnknown ? (
+      <div
+        data-testid="alarm-hero-unknown"
+        className="flex flex-col items-stretch gap-4 rounded-lg border border-border bg-surface p-6"
+      >
+        <div className="flex flex-col items-center gap-2">
+          <div
+            data-testid="alarm-state"
+            data-state="unknown"
+            className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-border text-foreground-subtle opacity-45"
+          >
+            <Shield className="h-8 w-8" aria-hidden="true" />
+          </div>
+          <span className="text-sm font-medium text-foreground-muted">{unknownStateLabel(t)}</span>
+        </div>
+        <AlarmSegments
+          state={null}
+          availableModes={UNKNOWN_ARM_MODES}
+          busy={busy}
+          onDisarm={handleDisarm}
+          onArm={handleArm}
+        />
+        {error !== null && (
+          <div
+            data-testid="alarm-error"
+            role="alert"
+            className="rounded-md border border-danger/30 bg-danger/10 px-3 py-2 text-sm text-danger"
+          >
+            {error}
+          </div>
+        )}
+      </div>
+    ) : null
+  }
 
   const config = ALARM_STATE_CONFIG[display.state]
 

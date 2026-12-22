@@ -103,7 +103,12 @@ function CoverCtrlButton({
  */
 export function CoverInlineControl({ trpc, deviceId }: DeviceControlProps): ReactNode {
   const t = useUiText()
-  const { cap, slice, available } = useDeviceCapability<
+  const {
+    cap,
+    slice,
+    available: sliceAvailable,
+    online,
+  } = useDeviceCapability<
     {
       open: (i: Record<string, never>) => Promise<void>
       close: (i: Record<string, never>) => Promise<void>
@@ -140,7 +145,7 @@ export function CoverInlineControl({ trpc, deviceId }: DeviceControlProps): Reac
   // busy = true only when the server signals the proxy is unavailable.
   // A normal in-flight operation does NOT make buttons disappear —
   // they stay visible and their active-state highlight remains shown.
-  const busy = !available
+  const busy = !(slice === undefined ? online : sliceAvailable)
 
   const press = (
     fn?: (input: Record<string, never>) => Promise<void>,

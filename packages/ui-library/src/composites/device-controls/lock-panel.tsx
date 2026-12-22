@@ -1,4 +1,6 @@
 import { useUiText } from '../../contexts/ui-text'
+import { unknownStateLabel } from '../device-card/shell/unknown-state'
+import { useControlState } from './use-unknown-state'
 import { useState, type MouseEvent, type ReactNode } from 'react'
 import { Lock, LockOpen, DoorOpen, Loader2 } from 'lucide-react'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
@@ -36,7 +38,12 @@ function errorMessage(err: unknown): string {
 
 export function LockPanel({ trpc, deviceId, layout, features }: ControlPanelProps): ReactNode {
   const t = useUiText()
-  const { cap, slice, available } = useDeviceCapability<LockControlCap, LockControlStatus>({
+  const {
+    cap,
+    slice,
+    available: sliceAvailable,
+    online,
+  } = useDeviceCapability<LockControlCap, LockControlStatus>({
     trpc,
     deviceId,
     cap: (d) => d.lockControl as LockControlCap | undefined,
@@ -48,11 +55,14 @@ export function LockPanel({ trpc, deviceId, layout, features }: ControlPanelProp
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  if (display === undefined) return null
-  const locked = display.state === 'locked' || display.state === 'locking'
-  const busy = !available || display.state === 'jammed'
+  const available = slice === undefined ? online : sliceAvailable
+  const stateKind = useControlState(deviceId, cap !== undefined, display !== undefined)
+  if (stateKind === 'loading') return null
+  const state = display?.state ?? null
+  const locked = state === 'locked' || state === 'locking'
+  const busy = !available || state === 'jammed'
   // The hub refuses lock() while the door is open; the toggle then offers Lock, so it is disabled.
-  const doorBlocksLock = display.state === 'door-open'
+  const doorBlocksLock = state === 'door-open'
   const toggleDisabled = busy || doorBlocksLock
   const supportsOpen = features?.includes(DeviceFeature.LockOpen) === true
   // The compact (row/table) inline control requires explicit confirmation for
@@ -69,6 +79,15 @@ export function LockPanel({ trpc, deviceId, layout, features }: ControlPanelProp
 
   const doOpen = (): void => {
     void cap?.open({})
+  }
+
+  const unlockWithConfirm = (): void => {
+    if (requiresConfirm) {
+      setError(null)
+      setPending('unlock')
+      return
+    }
+    doUnlock()
   }
 
   const toggle = (): void => {
@@ -138,39 +157,84 @@ export function LockPanel({ trpc, deviceId, layout, features }: ControlPanelProp
       : t('uiLibrary.lockPanel.confirmUnlock', 'Confirm unlock')
   const confirmIcon =
     pending === 'open' ? (
-      <DoorOpen className="h-4 w-4 text-amber-400" />
+      <DoorOpen className="h-4 w-4 text-warning" />
     ) : (
-      <LockOpen className="h-4 w-4 text-amber-400" />
+      <LockOpen className="h-4 w-4 text-warning" />
     )
 
   return (
     <div className={cn('inline-flex items-center', layout === 'full' ? 'gap-2' : 'gap-1')}>
-      <button
-        type="button"
-        aria-label={label}
-        title={
-          display.state === 'jammed'
-            ? t('uiLibrary.lockPanel.jammed', 'Jammed')
-            : doorBlocksLock
-              ? t('uiLibrary.lockPanel.closeDoorFirst', 'Close the door first')
-              : label
-        }
-        disabled={toggleDisabled}
-        onClick={(e) => {
-          e.stopPropagation()
-          toggle()
-        }}
-        className={cn(
-          'inline-flex items-center justify-center rounded transition-colors',
-          layout === 'full' ? 'h-7 gap-1.5 px-2 text-xs' : 'h-5 w-5',
-          locked ? 'text-success' : 'text-warning',
-          toggleDisabled && 'opacity-40 cursor-not-allowed',
-          'hover:bg-surface-hover',
-        )}
-      >
-        {locked ? <Lock className="h-3.5 w-3.5" /> : <LockOpen className="h-3.5 w-3.5" />}
-        {layout === 'full' && <span>{display.state}</span>}
-      </button>
+      {state === null ? (
+        <>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={t('uiLibrary.lockPanel.lock', 'Lock')}
+            title={`${unknownStateLabel(t)}: ${t('uiLibrary.lockPanel.lock', 'Lock')}`}
+            data-testid="lock-panel-lock"
+            disabled={!available}
+            onClick={(e) => {
+              e.stopPropagation()
+              doLock()
+            }}
+            className={cn(
+              'text-foreground-muted',
+              layout === 'full' ? 'h-7 gap-1.5 px-2 text-xs' : 'h-5 w-5 p-0',
+            )}
+          >
+            <Lock className="h-3.5 w-3.5" />
+            {layout === 'full' && <span>{t('uiLibrary.lockPanel.lock', 'Lock')}</span>}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={t('uiLibrary.lockPanel.unlock', 'Unlock')}
+            title={`${unknownStateLabel(t)}: ${t('uiLibrary.lockPanel.unlock', 'Unlock')}`}
+            data-testid="lock-panel-unlock"
+            disabled={!available}
+            onClick={(e) => {
+              e.stopPropagation()
+              unlockWithConfirm()
+            }}
+            className={cn(
+              'text-foreground-muted',
+              layout === 'full' ? 'h-7 gap-1.5 px-2 text-xs' : 'h-5 w-5 p-0',
+            )}
+          >
+            <LockOpen className="h-3.5 w-3.5" />
+            {layout === 'full' && <span>{t('uiLibrary.lockPanel.unlock', 'Unlock')}</span>}
+          </Button>
+        </>
+      ) : (
+        <button
+          type="button"
+          aria-label={label}
+          title={
+            state === 'jammed'
+              ? t('uiLibrary.lockPanel.jammed', 'Jammed')
+              : doorBlocksLock
+                ? t('uiLibrary.lockPanel.closeDoorFirst', 'Close the door first')
+                : label
+          }
+          disabled={toggleDisabled}
+          onClick={(e) => {
+            e.stopPropagation()
+            toggle()
+          }}
+          className={cn(
+            'inline-flex items-center justify-center rounded transition-colors',
+            layout === 'full' ? 'h-7 gap-1.5 px-2 text-xs' : 'h-5 w-5',
+            locked ? 'text-success' : 'text-warning',
+            toggleDisabled && 'opacity-40 cursor-not-allowed',
+            'hover:bg-surface-hover',
+          )}
+        >
+          {locked ? <Lock className="h-3.5 w-3.5" /> : <LockOpen className="h-3.5 w-3.5" />}
+          {layout === 'full' && <span>{state}</span>}
+        </button>
+      )}
       {supportsOpen && (
         <button
           type="button"

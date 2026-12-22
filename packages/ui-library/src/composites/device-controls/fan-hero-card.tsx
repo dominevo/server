@@ -10,6 +10,8 @@ import { DeviceFeature } from '@dominevo/types'
 import type { DeviceControlProps } from './control-registry'
 import { RadialGauge } from './radial-gauge'
 import { TapToggle } from './tap-toggle'
+import { UnknownPower } from './unknown-power'
+import { useControlState } from './use-unknown-state'
 
 // ── Cap surfaces ──────────────────────────────────────────────────────────────
 
@@ -61,9 +63,21 @@ export function FanHeroCard({ trpc, deviceId, features }: DeviceControlProps): R
 
   const runCommand = useDeviceCommand()
 
+  const stateKind = useControlState(deviceId, sw.cap !== undefined, sw.slice !== undefined)
+
   // Cap-gate on switch — a Fan always exposes on/off.
   if (sw.cap === undefined) return null
-  if (sw.slice === undefined) return null
+  if (stateKind === 'loading') return null
+  if (sw.slice === undefined) {
+    return (
+      <UnknownPower
+        testId="fan-hero"
+        busy={!sw.online}
+        icon={<Fan className="h-16 w-16" aria-hidden="true" />}
+        onPower={(next) => runCommand(() => sw.cap?.setState({ on: next }))}
+      />
+    )
+  }
 
   const on = sw.slice.on === true
   const swBusy = !sw.available

@@ -5,11 +5,17 @@ import { useDeviceCapability } from '../../hooks/use-device-capability'
 import { useDeviceCommand } from '../../hooks/use-device-command'
 import { cn } from '../../lib/cn'
 import { useUiText } from '../../contexts/ui-text'
+import { useControlState } from './use-unknown-state'
 import type { ControlPanelProps } from './types'
 
 export function CoverPanel({ trpc, deviceId, features, layout }: ControlPanelProps): ReactNode {
   const t = useUiText()
-  const { cap, slice, available } = useDeviceCapability({
+  const {
+    cap,
+    slice,
+    available: sliceAvailable,
+    online,
+  } = useDeviceCapability({
     trpc,
     deviceId,
     cap: (d) => d.cover,
@@ -18,11 +24,13 @@ export function CoverPanel({ trpc, deviceId, features, layout }: ControlPanelPro
   const runCommand = useDeviceCommand()
   // Gate on the slice/availability, NOT just `cap` (the proxy facade is always
   // present). A device without the cover cap bound has no slice → render nothing.
-  if (slice === undefined) return null
+  // A bound cover with no state yet keeps its three commands (planning#1465).
+  const stateKind = useControlState(deviceId, cap !== undefined, slice !== undefined)
+  if (slice === undefined && stateKind !== 'unknown') return null
 
   const positionable = (features ?? []).includes('cover-positionable')
-  const busy = !available
-  const position = slice.position
+  const busy = !(slice === undefined ? online : sliceAvailable)
+  const position = slice?.position ?? null
 
   const press = (fn?: (input: Record<string, never>) => Promise<void>): void => {
     if (busy || !fn) return
@@ -59,7 +67,7 @@ export function CoverPanel({ trpc, deviceId, features, layout }: ControlPanelPro
           <ChevronDown className="h-3.5 w-3.5" />
         </CoverButton>
       </div>
-      {positionable && layout === 'full' && (
+      {positionable && layout === 'full' && position !== null && (
         <label className="flex items-center gap-2 text-xs text-foreground-subtle">
           <span>{t('uiLibrary.coverPanel.position', 'Position')}</span>
           <CommandSlider
@@ -67,16 +75,12 @@ export function CoverPanel({ trpc, deviceId, features, layout }: ControlPanelPro
             min={0}
             max={100}
             step={1}
-            value={position ?? 0}
+            value={position}
             disabled={busy}
             onCommit={(next) => {
               if (!busy) runCommand(() => cap?.setPosition({ position: next }))
             }}
-            valueLabel={(shown) => (
-              <span className="tabular-nums w-8 text-right">
-                {position === null && shown === 0 ? '—' : shown}%
-              </span>
-            )}
+            valueLabel={(shown) => <span className="tabular-nums w-8 text-right">{shown}%</span>}
           />
         </label>
       )}

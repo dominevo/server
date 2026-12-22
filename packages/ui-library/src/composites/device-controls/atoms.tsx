@@ -121,19 +121,28 @@ interface SlideToggleProps {
   readonly on: boolean
   readonly targetLabel: string
   readonly onConfirm: () => void
+  /** The state is unknown: no green or amber side, the slide only names what it does. */
+  readonly neutral?: boolean
 }
 
 /** Safety slide: onConfirm fires only after the thumb is dragged past threshold, never on a plain tap. */
-export function SlideToggle({ on, targetLabel, onConfirm }: SlideToggleProps): ReactNode {
+export function SlideToggle({
+  on,
+  targetLabel,
+  onConfirm,
+  neutral = false,
+}: SlideToggleProps): ReactNode {
   const startX = useRef<number | null>(null)
   const draggedRef = useRef(false)
   return (
     <div
       className={cn(
         'relative h-12 w-full rounded-full border flex items-center',
-        on
-          ? 'bg-emerald-50 border-emerald-200 pl-4'
-          : 'bg-amber-50 border-amber-200 justify-end pr-4',
+        neutral
+          ? cn('bg-surface-hover border-border', on ? 'pl-4' : 'justify-end pr-4')
+          : on
+            ? 'bg-success/10 border-success/30 pl-4'
+            : 'bg-warning/10 border-warning/30 justify-end pr-4',
       )}
     >
       <span className="text-xs font-semibold opacity-60">{targetLabel}</span>

@@ -6,8 +6,11 @@ import { useDeviceCapability } from '../../hooks/use-device-capability'
 import { useDeviceCommand } from '../../hooks/use-device-command'
 import { useOneShotCommand } from '../../hooks/use-one-shot-command'
 import { cn } from '../../lib/cn'
+import { Button } from '../../primitives/button'
 import { formatLocaleDate } from '../../lib/format-locale'
+import { unknownStateLabel } from '../device-card/shell/unknown-state'
 import type { DeviceControlProps } from './control-registry'
+import { type ControlStateKind, useControlState } from './use-unknown-state'
 
 /**
  * Script and Automation controls.
@@ -114,10 +117,14 @@ function LastError({ error }: LastErrorProps): ReactNode {
 interface UseScriptControl {
   readonly display: ScriptRunnerStatus | undefined
   readonly capPresent: boolean
+  readonly stateKind: ControlStateKind
   readonly busy: boolean
   readonly running: boolean
   readonly run: () => void
   readonly stop: () => void
+  /** Stop and Run without a state to judge them by (the state is unknown). */
+  readonly runAnyway: () => void
+  readonly stopAnyway: () => void
 }
 
 /**
@@ -125,7 +132,10 @@ interface UseScriptControl {
  * double-subscribe. Mirrors `useAlarmControl`.
  */
 function useScriptControl(trpc: DeviceControlProps['trpc'], deviceId: number): UseScriptControl {
-  const { cap, slice, available } = useDeviceCapability<ScriptRunnerCap, ScriptRunnerStatus>({
+  const { cap, slice, available, online } = useDeviceCapability<
+    ScriptRunnerCap,
+    ScriptRunnerStatus
+  >({
     trpc,
     deviceId,
     cap: (d) => d.scriptRunner as ScriptRunnerCap | undefined,
@@ -135,13 +145,24 @@ function useScriptControl(trpc: DeviceControlProps['trpc'], deviceId: number): U
   const runCommand = useDeviceCommand()
   // Run is one-shot: a double tap must not run the script twice (D1061).
   const runShot = useOneShotCommand()
-  const busy = !available || runShot.inFlight
+  const stateKind = useControlState(deviceId, cap !== undefined, display !== undefined)
+  const busy = !(display === undefined ? online : available) || runShot.inFlight
   const running = display?.isRunning === true
 
   return {
     display,
     capPresent: cap !== undefined,
+    stateKind,
     busy,
+    runAnyway: () => {
+      if (cap === undefined || busy) return
+      const command = runShot.claim(() => cap.run({}))
+      if (command !== null) runCommand(command)
+    },
+    stopAnyway: () => {
+      if (cap === undefined || busy) return
+      runCommand(() => cap.stop({}))
+    },
     running,
     run: () => {
       if (cap === undefined || busy || running) return
@@ -207,11 +228,92 @@ function RunButton({ running, busy, large, onRun, onStop }: RunButtonProps): Rea
   )
 }
 
+interface UnknownActionProps {
+  readonly label: string
+  readonly testId: string
+  readonly onPress: () => void
+}
+
+interface UnknownActionsProps {
+  readonly testId: string
+  readonly glyph: ReactNode
+  readonly busy: boolean
+  readonly first: UnknownActionProps
+  readonly second: UnknownActionProps
+  readonly trigger?: ReactNode
+}
+
+/**
+ * Script or automation bound but with no state (planning#1465): the faded
+ * glyph, the state word and two explicit commands, neither drawn as current.
+ */
+function UnknownActions({
+  testId,
+  glyph,
+  busy,
+  first,
+  second,
+  trigger,
+}: UnknownActionsProps): ReactNode {
+  const t = useUiText()
+  return (
+    <div
+      data-testid={`${testId}-unknown`}
+      className="flex flex-col items-stretch gap-4 rounded-lg border border-border bg-surface p-6"
+    >
+      <div className="flex flex-col items-center gap-2">
+        <div className="flex h-16 w-16 items-center justify-center rounded-full border-2 border-border text-foreground-subtle opacity-45">
+          {glyph}
+        </div>
+        <span className="text-sm font-medium text-foreground-muted">{unknownStateLabel(t)}</span>
+      </div>
+      <div className="flex items-center justify-center gap-3">
+        {[first, second].map((action) => (
+          <Button
+            key={action.testId}
+            type="button"
+            variant="outline"
+            size="sm"
+            data-testid={action.testId}
+            disabled={busy}
+            onClick={(e) => {
+              e.stopPropagation()
+              action.onPress()
+            }}
+          >
+            {action.label}
+          </Button>
+        ))}
+        {trigger}
+      </div>
+    </div>
+  )
+}
+
 export function ScriptHeroCard({ trpc, deviceId }: DeviceControlProps): ReactNode {
   const t = useUiText()
-  const { display, capPresent, busy, running, run, stop } = useScriptControl(trpc, deviceId)
-  if (!capPresent) return null
-  if (display === undefined) return null
+  const { display, capPresent, stateKind, busy, running, run, stop, runAnyway, stopAnyway } =
+    useScriptControl(trpc, deviceId)
+  if (!capPresent || stateKind === 'loading') return null
+  if (display === undefined) {
+    return (
+      <UnknownActions
+        testId="script-hero"
+        glyph={<Play className="h-8 w-8" aria-hidden="true" />}
+        busy={busy}
+        first={{
+          label: t('uiLibrary.scriptAutomationControls.run', 'Run'),
+          testId: 'script-run',
+          onPress: runAnyway,
+        }}
+        second={{
+          label: t('uiLibrary.scriptAutomationControls.stop', 'Stop'),
+          testId: 'script-stop',
+          onPress: stopAnyway,
+        }}
+      />
+    )
+  }
 
   return (
     <div className="flex flex-col items-stretch gap-4 rounded-lg border border-border bg-surface p-6">
@@ -251,6 +353,7 @@ export function ScriptHeroCard({ trpc, deviceId }: DeviceControlProps): ReactNod
 interface UseAutomationControl {
   readonly display: AutomationControlStatus | undefined
   readonly capPresent: boolean
+  readonly stateKind: ControlStateKind
   readonly busy: boolean
   readonly setEnabled: (next: boolean) => void
   readonly trigger: () => void
@@ -260,7 +363,7 @@ function useAutomationControl(
   trpc: DeviceControlProps['trpc'],
   deviceId: number,
 ): UseAutomationControl {
-  const { cap, slice, available } = useDeviceCapability<
+  const { cap, slice, available, online } = useDeviceCapability<
     AutomationControlCap,
     AutomationControlStatus
   >({
@@ -271,11 +374,13 @@ function useAutomationControl(
   })
   const display = slice
   const runCommand = useDeviceCommand()
-  const busy = !available
+  const stateKind = useControlState(deviceId, cap !== undefined, display !== undefined)
+  const busy = !(display === undefined ? online : available)
 
   return {
     display,
     capPresent: cap !== undefined,
+    stateKind,
     busy,
     setEnabled: (next) => {
       if (cap === undefined || busy) return
@@ -365,9 +470,31 @@ function TriggerButton({ busy, large, onTrigger }: TriggerButtonProps): ReactNod
 
 export function AutomationHeroCard({ trpc, deviceId }: DeviceControlProps): ReactNode {
   const t = useUiText()
-  const { display, capPresent, busy, setEnabled, trigger } = useAutomationControl(trpc, deviceId)
-  if (!capPresent) return null
-  if (display === undefined) return null
+  const { display, capPresent, stateKind, busy, setEnabled, trigger } = useAutomationControl(
+    trpc,
+    deviceId,
+  )
+  if (!capPresent || stateKind === 'loading') return null
+  if (display === undefined) {
+    return (
+      <UnknownActions
+        testId="automation-hero"
+        glyph={<Zap className="h-8 w-8" aria-hidden="true" />}
+        busy={busy}
+        first={{
+          label: t('uiLibrary.deviceCard.powerOnShort', 'On'),
+          testId: 'automation-enable',
+          onPress: () => setEnabled(true),
+        }}
+        second={{
+          label: t('uiLibrary.deviceCard.powerOffShort', 'Off'),
+          testId: 'automation-disable',
+          onPress: () => setEnabled(false),
+        }}
+        trigger={<TriggerButton busy={busy} large={true} onTrigger={trigger} />}
+      />
+    )
+  }
 
   return (
     <div className="flex flex-col items-stretch gap-4 rounded-lg border border-border bg-surface p-6">
