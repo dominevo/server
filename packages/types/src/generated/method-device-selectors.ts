@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 752 methods carry a device reference, of which
- * 270 are on SYSTEM-scope caps.
+ * Coverage: 755 methods carry a device reference, of which
+ * 271 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -156,6 +156,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'deviceManager.getDevice': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.getDeviceAggregate': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.getDeviceLiveInfoAggregate': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'deviceManager.getDeviceReport': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.getDeviceSettingsAggregate': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.getDeviceStatusAggregate': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.getDeviceStatusAggregateBatch': [{ name: "deviceIds", form: "array", optional: false }] as const,
@@ -492,6 +493,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'pipelineAnalytics.getTrack': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.getTrackMedia': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.getTrackMediaAudit': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'pipelineAnalytics.getTrackReport': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.getTrackReviewTriage': [{ name: "deviceIds", form: "array", optional: true }] as const,
   'pipelineAnalytics.getTrainingExportSummary': [{ name: "deviceIds", form: "array", optional: true }] as const,
   'pipelineAnalytics.getTrainingExportUrl': [{ name: "deviceIds", form: "array", optional: true }] as const,
@@ -523,6 +525,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'pipelineAnalytics.reconcileFromDisk': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.restageRetrainTrack': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.saveRetrainAnnotations': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'pipelineAnalytics.searchEvents': [{ name: "deviceId", form: "single", optional: true }] as const,
   'pipelineAnalytics.searchObjectEvents': [{ name: "deviceId", form: "single", optional: true }] as const,
   'pipelineAnalytics.selectRetrainFrames': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.setRetrainFrameComplete': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -835,6 +838,7 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "deviceManager.getDevice",
   "deviceManager.getDeviceAggregate",
   "deviceManager.getDeviceLiveInfoAggregate",
+  "deviceManager.getDeviceReport",
   "deviceManager.getDeviceSettingsAggregate",
   "deviceManager.getDeviceStatusAggregate",
   "deviceManager.getDeviceStatusAggregateBatch",

@@ -6,7 +6,10 @@ import {
   OccupancyAuditResultSchema,
 } from '../interfaces/occupancy-audit.js'
 import { TrackFunnelInputSchema, TrackFunnelResultSchema } from '../interfaces/track-funnel.js'
+import { TRACK_FINDING_CODES } from './schemas/track-finding-codes.js'
+import { EventSearchInputSchema, EventSearchResultSchema } from '../interfaces/event-search.js'
 import { TimelineAuditInputSchema, TimelineAuditResultSchema } from '../interfaces/timeline-audit.js'
+import { TrackReportInputSchema, TrackReportResultSchema } from '../interfaces/track-report.js'
 import {
   TrackReviewTriageInputSchema,
   TrackReviewTriageResultSchema,
@@ -1444,24 +1447,7 @@ export type MediaFileInfo = z.infer<typeof MediaFileInfoSchema>
  * that groups or sorts by code (the CLI, the operator MCP, an admin view) must
  * not meet a code it has never heard of.
  */
-export const TRACK_FINDING_CODES = [
-  'ZERO_MEDIA',
-  'MISSING_FIRSTFRAME',
-  'MISSING_LASTFRAME',
-  'MISSING_THUMBNAIL',
-  'FF_EQ_LF',
-  'LASTFRAME_STALE',
-  'MEDIA_STOPPED_EARLY',
-  'BEST_SHOT_STALE',
-  'BEST_AT_EDGE',
-  'ENDED_MID_FRAME',
-  'FRAGMENT_SUSPECT',
-  'FACE_EXPECTED_MISSING',
-  'PLATE_EXPECTED_MISSING',
-  'MEDIA_UNREADABLE',
-  'UNVERIFIED',
-  'DEVICE_AUDIT_ERROR',
-] as const
+export { TRACK_FINDING_CODES }
 const TrackFindingCodeSchema = z.enum(TRACK_FINDING_CODES)
 export type TrackFindingCode = z.infer<typeof TrackFindingCodeSchema>
 
@@ -4519,6 +4505,29 @@ export const pipelineAnalyticsCapability = {
     getTimelineAudit: method(TimelineAuditInputSchema, TimelineAuditResultSchema, {
       auth: 'admin',
       mcp: { tool: 'timeline_audit', effect: 'read', toolset: 'ops' },
+    }),
+    /**
+     * One track with its media audit: the best shot, which keyframes exist, every missing
+     * media kind with the reason the track recorded for it, and the media-contract findings of
+     * {@link getTrackMediaAudit} (cut at 15, the cut is counted), with links to the admin UI and
+     * the viewer built on the address flagged for app connections. A track that was not found is
+     * `found: false`; a part that could not be read is `null` with its reason in `unavailable`
+     * (never "no media" or "no findings").
+     */
+    getTrackReport: method(TrackReportInputSchema, TrackReportResultSchema, {
+      auth: 'admin',
+      mcp: { tool: 'ops_track', effect: 'read', toolset: 'ops' },
+    }),
+    /**
+     * Find tracks (and, for one camera, its object events) by camera, class, zone, time window
+     * and free text. The newest 200 tracks of the window are scanned, at most `limit` (default 20,
+     * max 50) are returned and the answer says how many matches were left out and whether the
+     * window held more than was scanned. Each hit carries an admin-UI link and a viewer link. A read
+     * that failed is `null` with its reason in `unavailable`, never an empty list.
+     */
+    searchEvents: method(EventSearchInputSchema, EventSearchResultSchema, {
+      auth: 'admin',
+      mcp: { tool: 'ops_events', effect: 'read', toolset: 'ops' },
     }),
     /**
      * What media an EVENT has, without any of it — the twin `getEventMedia`

@@ -1130,6 +1130,9 @@ export const useDeviceManagerListAll: typeof trpc.deviceManager.listAll.useQuery
 /** Generated alias around `trpc.deviceManager.search.useQuery`. */
 export const useDeviceManagerSearch: typeof trpc.deviceManager.search.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.search.useQuery)
 
+/** Generated alias around `trpc.deviceManager.getDeviceReport.useQuery`. */
+export const useDeviceManagerGetDeviceReport: typeof trpc.deviceManager.getDeviceReport.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.getDeviceReport.useQuery)
+
 /** Generated alias around `trpc.deviceManager.getDevice.useQuery`. */
 export const useDeviceManagerGetDevice: typeof trpc.deviceManager.getDevice.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.getDevice.useQuery)
 
@@ -3380,6 +3383,12 @@ export const usePipelineAnalyticsGetTrackReviewTriage: typeof trpc.pipelineAnaly
 /** Generated alias around `trpc.pipelineAnalytics.getTimelineAudit.useQuery`. */
 export const usePipelineAnalyticsGetTimelineAudit: typeof trpc.pipelineAnalytics.getTimelineAudit.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.getTimelineAudit.useQuery)
 
+/** Generated alias around `trpc.pipelineAnalytics.getTrackReport.useQuery`. */
+export const usePipelineAnalyticsGetTrackReport: typeof trpc.pipelineAnalytics.getTrackReport.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.getTrackReport.useQuery)
+
+/** Generated alias around `trpc.pipelineAnalytics.searchEvents.useQuery`. */
+export const usePipelineAnalyticsSearchEvents: typeof trpc.pipelineAnalytics.searchEvents.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.searchEvents.useQuery)
+
 /** Generated alias around `trpc.pipelineAnalytics.listEventMedia.useQuery`. */
 export const usePipelineAnalyticsListEventMedia: typeof trpc.pipelineAnalytics.listEventMedia.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.listEventMedia.useQuery)
 
@@ -3628,6 +3637,9 @@ export const usePipelineOrchestratorGetPlacementStats: typeof trpc.pipelineOrche
 
 /** Generated alias around `trpc.pipelineOrchestrator.getHealthDigest.useQuery`. */
 export const usePipelineOrchestratorGetHealthDigest: typeof trpc.pipelineOrchestrator.getHealthDigest.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineOrchestrator.getHealthDigest.useQuery)
+
+/** Generated alias around `trpc.pipelineOrchestrator.getUnhealthyDevices.useQuery`. */
+export const usePipelineOrchestratorGetUnhealthyDevices: typeof trpc.pipelineOrchestrator.getUnhealthyDevices.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineOrchestrator.getUnhealthyDevices.useQuery)
 
 /** Generated alias around `trpc.pipelineOrchestrator.suggestShares.useQuery`. */
 export const usePipelineOrchestratorSuggestShares: typeof trpc.pipelineOrchestrator.suggestShares.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineOrchestrator.suggestShares.useQuery)

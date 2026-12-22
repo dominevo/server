@@ -46,6 +46,7 @@ import {
   DeviceTemplateSchema,
   DeviceTemplateThisDeviceSchema,
 } from '../expression/device-template.js'
+import { DeviceReportInputSchema, DeviceReportResultSchema } from '../interfaces/device-report.js'
 import { AdoptionJobSchema } from '../interfaces/adoption-job.js'
 import { CameraSwitchIdSchema } from '../interfaces/camera-switches.js'
 import { TagColorIdSchema, TagsFieldSchema } from '../tags/tag.js'
@@ -1710,6 +1711,20 @@ export const deviceManagerCapability = {
      */
     search: method(DeviceSearchInputSchema, DeviceSearchResultSchema, {
       role: 'baseline',
+    }),
+
+    /**
+     * One device, and why it is or is not doing its job: online state, provider addon and node,
+     * the capabilities it is bound to (cut at 40, the cut is counted), how old its runtime state
+     * is and, for a camera, its pipeline (nodes, detection phase, broker profiles), recording
+     * state, the functions an operator switched off (named as off, never as faults) and its
+     * latest object events. A device that is not found is `found: false`; a part that could not be
+     * read is `null` with its reason in `unavailable`, and a camera stage the status could not
+     * read is in `unknownStages`, never healthy or absent. Per device, through its own bindings.
+     */
+    getDeviceReport: method(DeviceReportInputSchema, DeviceReportResultSchema, {
+      auth: 'admin',
+      mcp: { tool: 'ops_device', effect: 'read', toolset: 'ops' },
     }),
 
     /** Get a single device by numeric deviceId. */

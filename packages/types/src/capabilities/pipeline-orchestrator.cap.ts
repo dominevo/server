@@ -27,6 +27,7 @@ import {
   HealthDigestAnswerSchema,
   HealthDigestInputSchema,
 } from '../pipeline/health-digest/schemas.js'
+import { UnhealthyDevicesResultSchema } from '../interfaces/unhealthy-devices.js'
 import { CameraSensorsConfigSchema, CameraSensorsStatusSchema } from '../pipeline/camera-sensors.js'
 import {
   GetNodeCapacityVerdictInputSchema,
@@ -1433,6 +1434,18 @@ export const pipelineOrchestratorCapability = {
     getHealthDigest: method(HealthDigestInputSchema, HealthDigestAnswerSchema, {
       auth: 'admin',
       mcp: { tool: 'hub_health_digest', effect: 'read', toolset: 'ops' },
+    }),
+    /**
+     * Every enabled device that is unhealthy, each with a typed reason: the health digest's camera
+     * findings plus the four reasons the digest (in-memory state only) cannot hold: offline,
+     * detection provisioning failed, detection not assigned, continuous recording not recording.
+     * A function an operator switched off is never listed; a camera whose status could not be
+     * fully read is under `unknown`; a source that failed is `null` with its reason in
+     * `unavailable`. Cut at 50 and the cut is counted.
+     */
+    getUnhealthyDevices: method(z.object({}), UnhealthyDevicesResultSchema, {
+      auth: 'admin',
+      mcp: { tool: 'ops_unhealthy_devices', effect: 'read', toolset: 'ops' },
     }),
     /**
      * Load balancing (D748, D755) — shares proportional to each node's

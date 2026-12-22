@@ -5073,6 +5073,16 @@ export function createCapRouter_deviceManager(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.search(methodInput as any)
       }),
+    getDeviceReport: adminProcedure
+      .input(deviceManagerCapability.methods.getDeviceReport.input.loose())
+      .output(deviceManagerCapability.methods.getDeviceReport.output)
+      .query(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getDeviceReport(methodInput as any)
+      }),
     getDevice: protectedProcedure
       .input(deviceManagerCapability.methods.getDevice.input.loose())
       .output(deviceManagerCapability.methods.getDevice.output)
@@ -14250,6 +14260,24 @@ export function createCapRouter_pipelineAnalytics(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getTimelineAudit(methodInput as any)
       }),
+    getTrackReport: adminProcedure
+      .input(pipelineAnalyticsCapability.methods.getTrackReport.input.loose())
+      .output(pipelineAnalyticsCapability.methods.getTrackReport.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('pipeline-analytics', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getTrackReport(methodInput as any)
+      }),
+    searchEvents: adminProcedure
+      .input(pipelineAnalyticsCapability.methods.searchEvents.input.loose())
+      .output(pipelineAnalyticsCapability.methods.searchEvents.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('pipeline-analytics', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.searchEvents(methodInput as any)
+      }),
     listEventMedia: protectedProcedure
       .input(pipelineAnalyticsCapability.methods.listEventMedia.input.loose())
       .output(pipelineAnalyticsCapability.methods.listEventMedia.output)
@@ -14952,6 +14980,14 @@ export function createCapRouter_pipelineOrchestrator(
         const p = requireCapProvider('pipeline-orchestrator', () => getProvider(ctx))
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getHealthDigest(input as any)
+      }),
+    getUnhealthyDevices: adminProcedure
+      .input(pipelineOrchestratorCapability.methods.getUnhealthyDevices.input.loose())
+      .output(pipelineOrchestratorCapability.methods.getUnhealthyDevices.output)
+      .query(async ({ input, ctx }) => {
+        const p = requireCapProvider('pipeline-orchestrator', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getUnhealthyDevices(input as any)
       }),
     suggestShares: adminProcedure
       .input(pipelineOrchestratorCapability.methods.suggestShares.input.loose())

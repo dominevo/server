@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1900 method paths across 256 capabilities.
+ * Coverage: 1904 method paths across 256 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -413,6 +413,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.getDevice': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.getDeviceAggregate': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.getDeviceLiveInfoAggregate': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'deviceManager.getDeviceReport': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.getDeviceSettingsAggregate': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.getDeviceStatusAggregate': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.getDeviceStatusAggregateBatch': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
@@ -1229,6 +1230,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineAnalytics.getTrackFunnel': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineAnalytics.getTrackMedia': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.getTrackMediaAudit': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'pipelineAnalytics.getTrackReport': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineAnalytics.getTrackReviewTriage': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineAnalytics.getTrainingExportSummary': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineAnalytics.getTrainingExportUrl': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
@@ -1275,6 +1277,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineAnalytics.restageRetrainTrack': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "feature", featureId: "analytics.retrain" } as const,
   'pipelineAnalytics.resumeForStorageMigration': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'pipelineAnalytics.saveRetrainAnnotations': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "feature", featureId: "analytics.retrain" } as const,
+  'pipelineAnalytics.searchEvents': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineAnalytics.searchObjectEvents': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.selectRetrainFrames': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "feature", featureId: "analytics.retrain" } as const,
   'pipelineAnalytics.setRetrainFrameComplete': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "feature", featureId: "analytics.retrain" } as const,
@@ -1355,6 +1358,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineOrchestrator.getPlacementStats': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineOrchestrator.getReconcileFromDiskStatus': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineOrchestrator.getStepSwitches': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'pipelineOrchestrator.getUnhealthyDevices': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineOrchestrator.listAgentSettings': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineOrchestrator.listNodeBenchmarkResults': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineOrchestrator.pauseForStorageMigration': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,

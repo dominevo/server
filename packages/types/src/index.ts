@@ -317,6 +317,10 @@ export * from './interfaces/occupancy-audit.js'
 export * from './interfaces/parked-registry-event.js'
 export * from './interfaces/track-review-triage.js'
 export * from './interfaces/timeline-audit.js'
+export * from './interfaces/track-report.js'
+export * from './interfaces/event-search.js'
+export * from './interfaces/device-report.js'
+export * from './interfaces/unhealthy-devices.js'
 export * from './interfaces/debug-note-archive.js'
 export * from './interfaces/track-relations.js'
 export type * from './interfaces/detection-addon.js'
@@ -1834,6 +1838,13 @@ export {
   devicePath,
   type DevicePathOptions,
 } from './device/device-path.js'
+export {
+  opsLinksFor,
+  pickLinkBase,
+  type LinkAddresses,
+  type OpsLinkBase,
+  type OpsLinks,
+} from './device/ops-links.js'
 export type {
   SliceEventBus,
   SliceHandle,

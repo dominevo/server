@@ -1,0 +1,73 @@
+/**
+ * `pipelineAnalytics.searchEvents`: find tracks (and, for one camera, object events) by camera,
+ * class, zone, time window and free text. Each hit carries an admin-UI link and a viewer link built
+ * on the hub address flagged for app connections.
+ *
+ * Bounded: the newest {@link EVENT_SEARCH_SCAN} tracks of the window are scanned and filtered, at
+ * most `limit` are returned, and the answer says how many matches were left out
+ * (`tracksTruncated`) and whether the window held more than was scanned
+ * (`moreTracksAvailable`). A read that failed is `null` with its reason in `unavailable`: never an
+ * empty list (D393).
+ */
+import { z } from 'zod'
+import { OpsLinksSchema } from './track-report.js'
+
+export const EVENT_SEARCH_DEFAULT_WINDOW_MINUTES = 60
+export const EVENT_SEARCH_MAX_WINDOW_MINUTES = 7 * 24 * 60
+export const EVENT_SEARCH_DEFAULT_LIMIT = 20
+export const EVENT_SEARCH_MAX_LIMIT = 50
+/** Tracks fetched from the window before the zone and text filters run. */
+export const EVENT_SEARCH_SCAN = 200
+
+export const EventSearchInputSchema = z.object({
+  deviceId: z.number().int().optional(),
+  className: z.string().max(64).optional(),
+  /** Substring of a zone name the track visited. */
+  zone: z.string().max(200).optional(),
+  /** Free text over track id, class, zones and the camera's name. */
+  text: z.string().max(200).optional(),
+  /** Window length ending now (default 60, max 10080). */
+  windowMinutes: z.number().int().min(1).max(EVENT_SEARCH_MAX_WINDOW_MINUTES).optional(),
+  /** Default 20, max 50. */
+  limit: z.number().int().min(1).max(EVENT_SEARCH_MAX_LIMIT).optional(),
+})
+export type EventSearchInput = z.infer<typeof EventSearchInputSchema>
+
+export const EventSearchTrackHitSchema = z.object({
+  deviceId: z.number(),
+  deviceName: z.string().nullable(),
+  trackId: z.string(),
+  className: z.string(),
+  firstSeen: z.number(),
+  lastSeen: z.number(),
+  durationMs: z.number(),
+  state: z.string().nullable(),
+  active: z.boolean().nullable(),
+  zonesVisited: z.array(z.string()),
+  links: OpsLinksSchema,
+})
+
+export const EventSearchEventHitSchema = z.object({
+  id: z.number(),
+  timestamp: z.number(),
+  className: z.string().nullable(),
+  trackId: z.string().nullable(),
+  links: OpsLinksSchema,
+})
+
+export const EventSearchResultSchema = z.object({
+  window: z.object({ sinceMs: z.number(), untilMs: z.number() }),
+  /** `null` when the tracks (or the camera list they need) could not be read. */
+  tracks: z.array(EventSearchTrackHitSchema).nullable(),
+  /** Matches left out because of `limit`. */
+  tracksTruncated: z.number().int().nonnegative(),
+  /** True when the window holds more tracks than were scanned; `null` when unknown. */
+  moreTracksAvailable: z.boolean().nullable(),
+  /** Only for a single camera: its object events in the window; `null` when unreadable. */
+  events: z.array(EventSearchEventHitSchema).nullable(),
+  /** True when the camera's events filled `limit`, so more may exist; `null` when they were not read. */
+  eventsMayBeCut: z.boolean().nullable(),
+  linksUnavailable: z.string().nullable(),
+  unavailable: z.record(z.string(), z.string()),
+})
+export type EventSearchResult = z.infer<typeof EventSearchResultSchema>
