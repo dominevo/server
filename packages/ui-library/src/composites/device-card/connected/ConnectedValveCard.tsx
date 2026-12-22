@@ -10,7 +10,7 @@ import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
-import { CardStateShell } from './CardStateShell'
+import { useCardStateGate } from './use-card-state-gate'
 
 /**
  * A valve (`valve`): open, close, stop and — when the device declares
@@ -32,8 +32,13 @@ export function ConnectedValveCard({
   const runCommand = useDeviceCommand()
   const cap = dev?.valve
   useAgeTick(display?.lastChangedAt)
-  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
-  if (display === undefined) return <CardStateShell deviceId={deviceId} />
+  const gate = useCardStateGate({
+    deviceId,
+    bound: cap !== undefined,
+    known: display !== undefined,
+    canActuate,
+  })
+  if (gate.shell !== null || cap === undefined) return gate.shell
   const send = reportedCommand(runCommand, {
     fail: card.fail,
     succeed: card.succeed,
@@ -45,10 +50,12 @@ export function ConnectedValveCard({
       showName={showName}
       model={{
         common: card.common,
-        activity: display.state,
+        activity: display?.state ?? 'unknown',
         since:
-          display.lastChangedAt > 0 ? coarseDuration(Date.now() - display.lastChangedAt, t) : null,
-        position: display.position,
+          display !== undefined && display.lastChangedAt > 0
+            ? coarseDuration(Date.now() - display.lastChangedAt, t)
+            : null,
+        position: display?.position ?? null,
         positionable: card.features.includes(DeviceFeature.ValvePositionable),
         canOpen: has('open'),
         canClose: has('close'),

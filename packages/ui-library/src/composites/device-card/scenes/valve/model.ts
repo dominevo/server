@@ -1,7 +1,7 @@
 import type { CardCommon, CardCommonActions } from '../../shell/model'
 
-/** What the valve is doing: the cap's own state. */
-export type ValveActivity = 'open' | 'opening' | 'closing' | 'closed' | 'stopped'
+/** What the valve is doing: the cap's own state, or `unknown` when none is reported. */
+export type ValveActivity = 'open' | 'opening' | 'closing' | 'closed' | 'stopped' | 'unknown'
 
 export interface ValveCardModel {
   readonly common: CardCommon

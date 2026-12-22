@@ -15,6 +15,7 @@ import { ConnectedCoverCard } from '../connected/ConnectedCoverCard'
 import { ConnectedLightCard } from '../connected/ConnectedLightCard'
 import { ConnectedLockCard } from '../connected/ConnectedLockCard'
 import { ConnectedPlugCard } from '../connected/ConnectedPlugCard'
+import { ConnectedValveCard } from '../connected/ConnectedValveCard'
 import { ConnectedVacuumCard } from '../connected/ConnectedRobotCard'
 
 const fn = (): ReturnType<typeof vi.fn> => vi.fn().mockResolvedValue(undefined)
@@ -257,5 +258,23 @@ describe('a vacuum with an unknown state', () => {
     expect(dock.disabled).toBe(false)
     fireEvent.click(dock)
     expect(returnToBase).toHaveBeenCalled()
+  })
+})
+
+describe('a valve with an unknown state', () => {
+  it('offers open, stop and close, no position slider, and does not say closed', () => {
+    const open = fn()
+    const close = fn()
+    hub.caps = { valve: { open, close, stop: fn(), setPosition: fn() } }
+    hub.features = [DeviceFeature.ValvePositionable]
+    render(<ConnectedValveCard deviceId={1} />)
+    waitOut()
+    expect(screen.getByText('State unknown')).toBeTruthy()
+    expect(screen.queryByText('Closed')).toBeNull()
+    expect(screen.queryByTestId('dc-valve-position')).toBeNull()
+    fireEvent.click(screen.getByTestId('dc-valve-open'))
+    expect(open).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId('dc-valve-close')).toBeTruthy()
+    expect(screen.getByTestId('dc-valve-stop')).toBeTruthy()
   })
 })

@@ -1,7 +1,9 @@
 import type { ReactElement } from 'react'
+import { cn } from '../../../../lib/cn'
 import { type UiTextFn, useUiText } from '../../../../contexts/ui-text'
 import { ValveIllustration } from '../../illustrations/ValveIllustration'
 import { type ColumnItem, columnButton, columnSlider } from '../../shell/column-items'
+import { unknownStateLabel } from '../../shell/unknown-state'
 import { DeviceCard } from '../../shell/DeviceCard'
 import type { CardOrientation, CardTone } from '../../shell/model'
 import { SCENE_DRAWING_CLASS } from '../../shell/scene-layout'
@@ -20,10 +22,13 @@ const TONE: Readonly<Record<ValveActivity, CardTone>> = {
   closing: 'info',
   closed: 'muted',
   stopped: 'warning',
+  unknown: 'muted',
 }
 
 export function valveStateLabel(model: ValveCardModel, t: UiTextFn): string {
   switch (model.activity) {
+    case 'unknown':
+      return unknownStateLabel(t)
     case 'open':
       return model.position !== null && model.position < 100
         ? `${t('uiLibrary.deviceCard.valve.open', 'Open')} ${Math.round(model.position)}%`
@@ -54,7 +59,44 @@ function rightColumn(
   actions: ValveCardActions,
   t: UiTextFn,
 ): readonly ColumnItem[] {
+  const unknown = model.activity === 'unknown'
   const moving = model.activity === 'opening' || model.activity === 'closing'
+  if (unknown) {
+    // No state: offer every direction the valve implements, never one inferred.
+    return [
+      ...(model.canOpen
+        ? [
+            columnButton('open', {
+              glyph: 'water',
+              tone: 'primary',
+              label: t('uiLibrary.deviceCard.valve.openAction', 'Open'),
+              testId: 'dc-valve-open',
+              onPress: actions.onOpen,
+            }),
+          ]
+        : []),
+      ...(model.canStop
+        ? [
+            columnButton('stop', {
+              glyph: 'stop',
+              label: t('uiLibrary.deviceCard.valve.stop', 'Stop'),
+              testId: 'dc-valve-stop',
+              onPress: actions.onStop,
+            }),
+          ]
+        : []),
+      ...(model.canClose
+        ? [
+            columnButton('close', {
+              glyph: 'stop',
+              label: t('uiLibrary.deviceCard.valve.closeAction', 'Close'),
+              testId: 'dc-valve-close',
+              onPress: actions.onClose,
+            }),
+          ]
+        : []),
+    ]
+  }
   if (moving && model.canStop) {
     return [
       columnButton('stop', {
@@ -124,26 +166,27 @@ export function ValveCard({
       }}
       scene={{
         columns: {
-          left: model.positionable
-            ? [
-                columnSlider('position', {
-                  value: model.position ?? 0,
-                  min: 0,
-                  max: 100,
-                  step: 5,
-                  ariaLabel: t('uiLibrary.deviceCard.valve.position', 'Opening'),
-                  testId: 'dc-valve-position',
-                  onCommit: actions.onPosition,
-                }),
-              ]
-            : [],
+          left:
+            model.positionable && model.activity !== 'unknown'
+              ? [
+                  columnSlider('position', {
+                    value: model.position ?? 0,
+                    min: 0,
+                    max: 100,
+                    step: 5,
+                    ariaLabel: t('uiLibrary.deviceCard.valve.position', 'Opening'),
+                    testId: 'dc-valve-position',
+                    onCommit: actions.onPosition,
+                  }),
+                ]
+              : [],
           right: rightColumn(model, actions, t),
         },
         image: (
           <ValveIllustration
             openness={openness}
             flowing={openness !== null && openness > 0}
-            className={SCENE_DRAWING_CLASS}
+            className={cn(SCENE_DRAWING_CLASS, model.activity === 'unknown' && 'opacity-45')}
           />
         ),
       }}
