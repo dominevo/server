@@ -4,12 +4,13 @@
  * round trip; the hub storage (`useKitHubStorage('calendar')`, key `prefs`) carries it across a restart. Unreadable
  * storage is "nothing remembered", never a throw.
  *
- * DEVICE level on purpose, for now: which calendars are hidden and which colour each wears is NOT written to the
+ * Hub level storage: which calendars are hidden and which colour each wears is NOT written to the
  * hub, because the hub's per-calendar preference call (`setCalendarPreference`) exists only on the administrators'
  * `calendars` cap, not on the `calendars-read` cap a viewer holds.
  */
 import { logger } from '@dominevo/viewer-kit'
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import type { KitStorage } from '@dominevo/viewer-kit'
 import { useKitHubStorage } from './kit-parts.js'
 import type { CalendarPaletteSlot } from './calendar-palette.js'
 import {
@@ -47,49 +48,91 @@ export function readStoredPrefs(raw: string | null): CalendarPrefs {
   }
 }
 
+type PrefsChange = (prefs: CalendarPrefs) => CalendarPrefs
+
+/**
+ * What the provider knows about the storage it reads from. `storage` is the hub's store (the kit hands a new object
+ * when the hub changes); `loaded` is true once its document was read and merged; `readFailed` forbids writing over a
+ * document that could not be read; `pending` are the choices made before the document arrived.
+ */
+interface StoreState {
+  storage: KitStorage | null
+  loaded: boolean
+  readFailed: boolean
+  pending: PrefsChange[]
+  generation: number
+}
+
 export function CalendarPrefsProvider({ children }: { readonly children: React.ReactNode }): React.JSX.Element {
   const storage = useKitHubStorage(STORAGE_NAMESPACE)
   const [prefs, setPrefs] = useState<CalendarPrefs>(CALENDAR_PREFS_DEFAULTS)
   const prefsRef = useRef(prefs)
-  const loaded = useRef(false)
-  const touched = useRef(false)
-  const { ready, getItem, setItem } = storage
+  const store = useRef<StoreState>({ storage: null, loaded: false, readFailed: false, pending: [], generation: 0 })
+
+  const persist = useCallback((target: KitStorage, next: CalendarPrefs): void => {
+    void target.setItem(CALENDAR_PREFS_STORAGE_KEY, JSON.stringify(next)).catch((error: unknown) =>
+      logger.warn('calendar', 'preferences not saved', { error: String(error) }),
+    )
+  }, [])
 
   useEffect(() => {
-    if (!ready || loaded.current) return
-    loaded.current = true
-    void getItem(CALENDAR_PREFS_STORAGE_KEY).then(
-      (raw) => {
-        // A choice made before the stored copy arrived wins: the person already acted on what they saw.
-        if (touched.current) return
-        const stored = readStoredPrefs(raw)
-        prefsRef.current = stored
-        setPrefs(stored)
+    const state = store.current
+    if (state.storage !== null && state.storage !== storage) {
+      // Another hub: nothing of the previous one is shown, kept for later or written under this one.
+      state.generation += 1
+      state.loaded = false
+      state.readFailed = false
+      state.pending = []
+      state.storage = null
+      prefsRef.current = CALENDAR_PREFS_DEFAULTS
+      setPrefs(CALENDAR_PREFS_DEFAULTS)
+    }
+    if (!storage.ready) return
+    state.storage = storage
+    const generation = ++state.generation
+    const settle = (stored: CalendarPrefs, failed: boolean): void => {
+      if (generation !== state.generation) return
+      // The person already acted on what they saw: their choices go on top of what the hub holds.
+      const queue = state.pending
+      state.pending = []
+      const merged = queue.reduce<CalendarPrefs>((current, change) => change(current), stored)
+      state.loaded = true
+      state.readFailed = failed
+      prefsRef.current = merged
+      setPrefs(merged)
+      if (queue.length > 0 && !failed) persist(storage, merged)
+    }
+    void storage.getItem(CALENDAR_PREFS_STORAGE_KEY).then(
+      (raw) => settle(readStoredPrefs(raw), false),
+      (error: unknown) => {
+        logger.warn('calendar', 'stored preferences unreadable', { error: String(error) })
+        settle(prefsRef.current, true)
       },
-      (error: unknown) => logger.warn('calendar', 'stored preferences unreadable', { error: String(error) }),
     )
-  }, [ready, getItem])
+    return () => {
+      state.generation += 1
+    }
+  }, [storage, persist])
 
   const commit = useCallback(
-    (next: CalendarPrefs): void => {
-      touched.current = true
+    (change: PrefsChange): void => {
+      const state = store.current
+      const next = change(prefsRef.current)
       prefsRef.current = next
       setPrefs(next)
-      if (!ready) return
-      void setItem(CALENDAR_PREFS_STORAGE_KEY, JSON.stringify(next)).catch((error: unknown) =>
-        logger.warn('calendar', 'preferences not saved', { error: String(error) }),
-      )
+      if (!state.loaded) state.pending.push(change)
+      else if (state.storage !== null && !state.readFailed) persist(state.storage, next)
     },
-    [ready, setItem],
+    [persist],
   )
 
   const api = useMemo<CalendarPrefsApi>(
     () => ({
       prefs,
-      setHidden: (calendarId, hidden) => commit(withHidden(prefsRef.current, calendarId, hidden)),
-      setSlot: (calendarId, slot) => commit(withSlot(prefsRef.current, calendarId, slot)),
-      setView: (view) => commit(withView(prefsRef.current, view)),
-      setMonthMode: (mode) => commit(withMonthMode(prefsRef.current, mode)),
+      setHidden: (calendarId, hidden) => commit((current) => withHidden(current, calendarId, hidden)),
+      setSlot: (calendarId, slot) => commit((current) => withSlot(current, calendarId, slot)),
+      setView: (view) => commit((current) => withView(current, view)),
+      setMonthMode: (mode) => commit((current) => withMonthMode(current, mode)),
     }),
     [prefs, commit],
   )

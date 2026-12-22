@@ -63,6 +63,7 @@ function OpenEventForm({ initial, editing, calendars, locale, saving, deleting, 
     <SheetModal
       visible
       onClose={onClose}
+      dialogLabel={editing ? t('v2.calendarApp.form.editTitle') : t('v2.calendarApp.form.newTitle')}
       sheetStyle={[styles.sheet, { backgroundColor: colors.backgroundElevated, paddingBottom: insets.bottom + SPACING.xl }]}
     >
       <SheetHeader title={editing ? t('v2.calendarApp.form.editTitle') : t('v2.calendarApp.form.newTitle')} onClose={onClose} />

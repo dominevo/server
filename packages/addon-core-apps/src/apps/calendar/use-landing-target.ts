@@ -1,7 +1,7 @@
 /**
  * use-landing-target — the landing target an app link carries (`day:YYYY-MM-DD` / `event:<id>`, planning#1440), as the
- * `target` launch param. It is applied once per launch: the launch params are one object for one launch and a new one
- * when the app is launched again, so the same value launched twice is two navigations. An unreadable target is
+ * `target` launch param. It is applied once per params object: the host hands the previous object back when the new
+ * params are equal, so the same value launched twice is ONE navigation until the host says otherwise. An unreadable target is
  * logged and ignored; an event target waits for the hub's answer and for the events of the window, and is judged by
  * them (an event outside the loaded window is logged, never invented).
  */

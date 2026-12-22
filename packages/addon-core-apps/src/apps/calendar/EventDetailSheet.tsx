@@ -45,6 +45,7 @@ export function EventDetailSheet({ event, calendar, color, locale, canDelete, re
     <SheetModal
       visible={event !== null}
       onClose={onClose}
+      dialogLabel={event?.title ?? t('v2.calendarApp.title')}
       sheetStyle={[styles.sheet, { backgroundColor: colors.backgroundElevated, paddingBottom: insets.bottom + SPACING.xl }]}
     >
       {event === null ? null : (

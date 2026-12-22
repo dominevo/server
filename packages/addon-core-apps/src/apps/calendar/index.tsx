@@ -14,6 +14,7 @@ import { NavigationContainer, type NavigationContainerRefHandle } from '@react-n
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { ErrorState, useKitFeature } from './kit-parts.js'
 import { CalendarScreen } from './CalendarScreen.js'
+import { gateView } from './calendar-gate.js'
 import { CalendarsScreen } from './CalendarsScreen.js'
 import { CalendarPrefsProvider } from './calendar-prefs-context.js'
 import { popStack } from './calendar-back.js'
@@ -40,11 +41,12 @@ function CalendarGate({ children }: { readonly children: React.ReactNode }): Rea
   const t = useCalendarText()
   const { colors } = useKitTheme()
   const state = useKitFeature(CALENDARS_VIEW_FEATURE)
-  if (state === 'granted') return <>{children}</>
+  const view = gateView(state)
+  if (view === 'content') return <>{children}</>
   return (
     <View style={[styles.gate, { backgroundColor: colors.background }]}>
-      {state === 'denied' ? <EmptyState icon="lock" title={t('v2.access.notForYourAccount')} /> : null}
-      {state === 'unavailable' ? <ErrorState title={t('v2.calendarApp.error.title')} body={t('v2.calendarApp.error.body')} /> : null}
+      {view === 'denied' ? <EmptyState icon="lock" title={t('v2.access.notForYourAccount')} /> : null}
+      {view === 'error' ? <ErrorState title={t('v2.calendarApp.error.title')} body={t('v2.calendarApp.error.body')} /> : null}
     </View>
   )
 }

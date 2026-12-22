@@ -57,6 +57,7 @@ export function CalendarsList({ calendars }: { readonly calendars: readonly Cale
       <SheetModal
         visible={coloring !== null}
         onClose={() => setColoring(null)}
+        dialogLabel={t('v2.calendarApp.colour')}
         sheetStyle={[styles.sheet, { backgroundColor: colors.backgroundElevated, paddingBottom: insets.bottom + SPACING.xl }]}
       >
         <SheetHeader title={coloring?.name ?? t('v2.calendarApp.colour')} onClose={() => setColoring(null)} />

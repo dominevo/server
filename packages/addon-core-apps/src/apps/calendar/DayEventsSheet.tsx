@@ -33,6 +33,7 @@ export function DayEventsSheet({ dayMs, events, locale, colorOf, onOpenEvent, on
     <SheetModal
       visible={dayMs !== null}
       onClose={onClose}
+      dialogLabel={title}
       sheetStyle={[styles.sheet, { backgroundColor: colors.background, paddingBottom: insets.bottom + SPACING.xl }]}
     >
       {dayMs === null ? null : (

@@ -47,6 +47,7 @@ function OpenDateTimeSheet({ title, valueMs, withTime, locale, onConfirm, onClos
     <SheetModal
       visible
       onClose={onClose}
+      dialogLabel={title}
       sheetStyle={[styles.sheet, { backgroundColor: colors.backgroundElevated, paddingBottom: insets.bottom + SPACING.xl }]}
     >
       <SheetHeader title={title} onClose={onClose} />
