@@ -157,7 +157,7 @@ function Harness({ device }: { readonly device: typeof CAMERA }): ReactNode {
     <div>
       {state.lines.map((line, i) => (
         <div key={`${line.kind}-${String(i)}`} data-testid="line">
-          <LinkedDeviceItem line={line} />
+          <LinkedDeviceItem line={line} reorder={state.reorder} />
           <LinkedDeviceValue line={line} />
           <LinkedDeviceSource line={line} state={state} />
           <LinkedDeviceButtons line={line} state={state} />
@@ -446,5 +446,87 @@ describe('Linked devices rows (spec U7)', () => {
     // The stored picks and the structurally implied device are locked; the free one is not.
     expect(lockedToPicker.current).toEqual(expect.arrayContaining([701, 702, 710]))
     expect(lockedToPicker.current).not.toContain(703)
+  })
+})
+
+describe('Linked devices rows order (planning#1461)', () => {
+  const handleNames = (): string[] =>
+    screen
+      .queryAllByRole('button', { name: /^Reorder / })
+      .map((b) => b.getAttribute('aria-label') ?? '')
+  const shownOrder = (): string[] =>
+    screen
+      .getAllByTestId('line')
+      .map((l) => l.textContent ?? '')
+      .filter((t) => /Spotlight|Luce|Sirena/.test(t))
+      .map((t) => /Spotlight|Luce|Sirena/.exec(t)?.[0] ?? '')
+  const move = (name: string, key: string): void => {
+    const handle = screen.getByRole('button', { name: `Reorder ${name}` })
+    fireEvent.keyDown(handle, { key: ' ' })
+    fireEvent.keyDown(handle, { key })
+    fireEvent.keyDown(handle, { key: ' ' })
+  }
+
+  it('the camera`s own device leads and has no handle; each pick has one', () => {
+    render(wrap(<Harness device={CAMERA} />))
+    expect(shownOrder()).toEqual(['Spotlight', 'Luce', 'Sirena'])
+    expect(handleNames()).toEqual(['Reorder Luce porch', 'Reorder Sirena esterna'])
+  })
+
+  it('a pure reorder enables Save and writes the new order, the opt-ins and the stamp untouched', async () => {
+    render(wrap(<Harness device={CAMERA} />))
+    expect(screen.queryByRole('button', { name: /^Save$/i })).toBeNull()
+    move('Sirena esterna', 'ArrowUp')
+    expect(shownOrder()).toEqual(['Spotlight', 'Sirena', 'Luce'])
+    expect(setSlot).not.toHaveBeenCalled()
+    await pressSave()
+    await waitFor(() => expect(setSlot).toHaveBeenCalledTimes(1))
+    expect(setSlot).toHaveBeenCalledWith({
+      deviceId: 103,
+      slotRef: 'device-manager:linked-devices',
+      value: { slot: 'linked-devices', deviceIds: [702, 701], trackedDeviceIds: [702] },
+      expectedUpdatedAt: 500,
+    })
+  })
+
+  it('a device linked after a reorder lands last, behind the order the operator made', async () => {
+    render(wrap(<Harness device={CAMERA} />))
+    move('Sirena esterna', 'ArrowUp')
+    fireEvent.click(screen.getByRole('button', { name: /Link/ }))
+    fireEvent.click(await screen.findByText('pick-gate'))
+    await pressSave()
+    await waitFor(() => expect(setSlot).toHaveBeenCalledTimes(1))
+    expect(setSlot.mock.calls[0]?.[0]).toMatchObject({
+      value: { deviceIds: [702, 701, 703] },
+    })
+  })
+
+  it('a slot that is not read yet draws no handle and saves nothing', () => {
+    slots.current = { status: 'pending' }
+    render(wrap(<Harness device={CAMERA} />))
+    expect(handleNames()).toEqual([])
+    expect(screen.queryByRole('button', { name: /^Save$/i })).toBeNull()
+  })
+
+  it('a read that failed draws no handle and offers no Save', () => {
+    slots.current = { status: 'error', error: { message: 'unreachable' } }
+    render(wrap(<Harness device={CAMERA} />))
+    expect(handleNames()).toEqual([])
+    expect(screen.queryByRole('button', { name: /^Save$/i })).toBeNull()
+  })
+
+  it('a table filtered down to part of the list passes no list: no handle', () => {
+    function Filtered(): ReactNode {
+      const state = useLinkedDevices(CAMERA)
+      return (
+        <div>
+          {state.lines.map((line, i) => (
+            <LinkedDeviceItem key={`${line.kind}-${String(i)}`} line={line} reorder={null} />
+          ))}
+        </div>
+      )
+    }
+    render(wrap(<Filtered />))
+    expect(handleNames()).toEqual([])
   })
 })

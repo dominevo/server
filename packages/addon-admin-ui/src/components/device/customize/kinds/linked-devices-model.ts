@@ -4,6 +4,7 @@
  * unknown id — D648 rule 4; tracked outside the linked set — D655); this file
  * only builds values the owner would accept from what it READ (D49).
  */
+import { reorderSubset } from '@dominevo/ui-library'
 import {
   isPickable,
   EXTENSION_SLOTS,
@@ -91,11 +92,16 @@ export function slotForValue(
   value: LinkedSlotValue,
   nameOf: (deviceId: number) => string | null,
 ): ExtensionSlotState {
-  const kept = slot.sources.filter((s) => value.deviceIds.includes(s.deviceId))
-  const added = value.deviceIds
-    .filter((id) => !slot.sources.some((s) => s.deviceId === id))
-    .map((id) => ({ deviceId: id, name: nameOf(id) ?? `#${String(id)}`, health: 'ok' as const }))
-  return { ...slot, sources: [...kept, ...added] }
+  // In the order of the draft's list: that order is what the operator edits (planning#1461).
+  const sources = value.deviceIds.map(
+    (id) =>
+      slot.sources.find((s) => s.deviceId === id) ?? {
+        deviceId: id,
+        name: nameOf(id) ?? `#${String(id)}`,
+        health: 'ok' as const,
+      },
+  )
+  return { ...slot, sources }
 }
 
 export function linkedRows(slot: ExtensionSlotState, value: LinkedSlotValue): readonly LinkedRow[] {
@@ -109,7 +115,9 @@ export function linkedRows(slot: ExtensionSlotState, value: LinkedSlotValue): re
       implied,
       tracked: tracked.includes(s.deviceId),
     })
-  return [...slot.sources.map(row(false)), ...(slot.impliedSources ?? []).map(row(true))]
+  // The camera's own accessories first, then the picks in the operator's order: the Viewer draws
+  // the same order (`getLinkedDevices`: children, then the stored list).
+  return [...(slot.impliedSources ?? []).map(row(true)), ...slot.sources.map(row(false))]
 }
 
 /**
@@ -131,6 +139,15 @@ export function withLinked(value: LinkedSlotValue, ids: readonly number[]): Link
     ...value,
     deviceIds: [...value.deviceIds, ...ids.filter((id) => !value.deviceIds.includes(id))],
   }
+}
+
+/**
+ * The list with the picks in a new order. `order` names the picks the table showed (a filtered
+ * table shows a few): they take each other's places and every other pick stays where it was.
+ * Tracked and notification choices are lists of their own and are not touched.
+ */
+export function withLinkedOrder(value: LinkedSlotValue, order: readonly number[]): LinkedSlotValue {
+  return { ...value, deviceIds: [...reorderSubset(value.deviceIds, order)] }
 }
 
 export function withoutLinked(value: LinkedSlotValue, id: number): LinkedSlotValue {

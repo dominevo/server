@@ -3500,6 +3500,14 @@
       "never": "Mai attivato",
       "unknown": "Cronologia non leggibile",
       "last": "Ultima: {{when}}"
+    },
+    "reorder": {
+      "handle": "Riordina {{name}}",
+      "hint": "Spazio solleva, le frecce spostano, Spazio rilascia, Esc annulla",
+      "pickedUp": "{{name}} sollevato, posizione {{position}} di {{total}}. Le frecce lo spostano, Spazio lo rilascia, Esc annulla.",
+      "moved": "{{name}} spostato in posizione {{position}} di {{total}}",
+      "dropped": "{{name}} rilasciato in posizione {{position}} di {{total}}",
+      "cancelled": "Spostamento di {{name}} annullato"
     }
   },
   "compositionEditor": {

@@ -7,10 +7,12 @@ import {
   linkedSlotOf,
   linksDevice,
   orphanTrackedIds,
+  slotForValue,
   slotRelationOf,
   withLinkToggled,
   withLinked,
   withoutLinked,
+  withLinkedOrder,
   withTracked,
 } from '../linked-devices-model'
 
@@ -53,12 +55,28 @@ describe('linkedSlotOf — D315 / D648 rule 5', () => {
 })
 
 describe('linked rows and writes', () => {
-  it('picks then implied devices; tracked from the stored opt-in', () => {
+  it('the camera`s own devices first, then the picks; tracked from the stored opt-in', () => {
     expect(linkedRows(SLOT, VALUE)).toEqual([
+      { deviceId: 710, name: 'Spotlight 1', health: 'ok', implied: true, tracked: false },
       { deviceId: 701, name: 'Luce porch', health: 'ok', implied: false, tracked: false },
       { deviceId: 702, name: 'Sirena esterna', health: 'ok', implied: false, tracked: true },
-      { deviceId: 710, name: 'Spotlight 1', health: 'ok', implied: true, tracked: false },
     ])
+  })
+  it('a reorder changes the list`s order only: nothing else the camera stores moves (planning#1461)', () => {
+    const wide = { ...VALUE, deviceIds: [701, 702, 703, 704] }
+    expect(withLinkedOrder(wide, [702, 701])).toEqual({
+      ...wide,
+      deviceIds: [702, 701, 703, 704],
+    })
+    // The table showed a filtered subset: the hidden picks keep their places.
+    expect(withLinkedOrder(wide, [704, 702])).toEqual({ ...wide, deviceIds: [701, 704, 703, 702] })
+    expect(withLinkedOrder(wide, [704, 702]).trackedDeviceIds).toEqual(wide.trackedDeviceIds)
+  })
+  it('the table draws the picks in the order of the draft, an added one last', () => {
+    const draft = { ...VALUE, deviceIds: [702, 703, 701] }
+    const shown = slotForValue(SLOT, draft, () => 'Cancello')
+    expect(shown.sources.map((s) => s.deviceId)).toEqual([702, 703, 701])
+    expect(shown.sources[1]?.name).toBe('Cancello')
   })
   it('unlinking a pick also drops its tracked opt-in (D655 refuses one outside the linked set)', () => {
     expect(withoutLinked(VALUE, 702)).toEqual({

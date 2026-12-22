@@ -21,7 +21,7 @@ export function LinkedNameCell({
 }: LinkedNameCellProps): ReactNode {
   return (
     <div className="flex flex-col min-w-0">
-      <span className="truncate text-xs">
+      <span className="break-words text-xs sm:truncate">
         <DeviceLink deviceId={deviceId > 0 ? deviceId : null}>{name ?? `#${deviceId}`}</DeviceLink>
       </span>
       {detail !== null && (

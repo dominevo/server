@@ -3425,6 +3425,14 @@
       "never": "Never fired",
       "unknown": "History could not be read",
       "last": "Last: {{when}}"
+    },
+    "reorder": {
+      "handle": "Reorder {{name}}",
+      "hint": "Space picks up, the arrow keys move, Space drops, Escape cancels",
+      "pickedUp": "{{name}} picked up, position {{position}} of {{total}}. Arrow keys move it, Space drops it, Escape cancels.",
+      "moved": "{{name}} moved to position {{position}} of {{total}}",
+      "dropped": "{{name}} dropped at position {{position}} of {{total}}",
+      "cancelled": "{{name}} move cancelled"
     }
   },
   "compositionEditor": {

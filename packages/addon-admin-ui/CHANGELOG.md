@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Customize: drag the linked devices and linked actions of a camera into the order the viewer app shows them; Save writes the order. Linked actions stay listed (ticked, locked) in the Add picker.
+
 ### Changed
 
 - The Link devices and Link to cameras pickers on a device's Customize tab now list what is already linked, ticked and greyed out with "Already linked", instead of hiding it

@@ -86,7 +86,7 @@ function Rows(): ReactElement {
       key: 'item',
       header: 'Item',
       notSortableReason: 'item',
-      render: (line) => <LinkedActionItem line={line} />,
+      render: (line) => <LinkedActionItem line={line} reorder={state.reorder} />,
     },
     {
       mobile: 'keep',
@@ -262,9 +262,96 @@ describe('LinkedActionsCard', () => {
 })
 
 describe('sameIds', () => {
-  it('is order-insensitive: a reorder is not a change', async () => {
+  it('is order-sensitive: the order is what the Viewer draws, so a reorder is a change', async () => {
     const { sameIds } = await import('../LinkedActionsCard')
-    expect(sameIds(['a', 'b'], ['b', 'a'])).toBe(true)
+    expect(sameIds(['a', 'b'], ['a', 'b'])).toBe(true)
+    expect(sameIds(['a', 'b'], ['b', 'a'])).toBe(false)
     expect(sameIds(['a'], ['a', 'b'])).toBe(false)
+  })
+})
+
+describe('LinkedActionsCard order and picker (planning#1461)', () => {
+  beforeEach(() => {
+    setLinks.mockClear()
+    linkedIds.current = ['internal:feed', 'internal:lock', 'ha:movie']
+    unreadable.current = []
+    stamp.current = 321
+  })
+
+  const names = (): string[] =>
+    ['Feed the dog', 'Lock up', 'Movie night'].filter((n) => screen.queryByText(n) !== null)
+
+  it('a pure reorder, from the keyboard, enables Save and writes the new order once', async () => {
+    renderCard()
+    expect(screen.queryByRole('button', { name: /^Save$/i })).toBeNull()
+    const handle = screen.getByRole('button', { name: 'Reorder Lock up' })
+    fireEvent.keyDown(handle, { key: ' ' })
+    fireEvent.keyDown(handle, { key: 'ArrowUp' })
+    fireEvent.keyDown(handle, { key: ' ' })
+    expect(setLinks).not.toHaveBeenCalled()
+    await pressSave()
+    await waitFor(() =>
+      expect(setLinks).toHaveBeenCalledWith({
+        deviceId: 103,
+        actionIds: ['internal:lock', 'internal:feed', 'ha:movie'],
+        expectedUpdatedAt: 321,
+      }),
+    )
+  })
+
+  it('moving a row back to where it was is no edit: no Save, Discard has nothing to undo', () => {
+    renderCard()
+    const handle = screen.getByRole('button', { name: 'Reorder Lock up' })
+    fireEvent.keyDown(handle, { key: ' ' })
+    fireEvent.keyDown(handle, { key: 'ArrowUp' })
+    expect(screen.queryByRole('button', { name: /^Save$/i })).not.toBeNull()
+    fireEvent.keyDown(handle, { key: 'ArrowDown' })
+    fireEvent.keyDown(handle, { key: ' ' })
+    expect(screen.queryByRole('button', { name: /^Save$/i })).toBeNull()
+  })
+
+  it('Discard puts a reordered list back', async () => {
+    renderCard()
+    const handle = screen.getByRole('button', { name: 'Reorder Feed the dog' })
+    fireEvent.keyDown(handle, { key: ' ' })
+    fireEvent.keyDown(handle, { key: 'ArrowDown' })
+    fireEvent.keyDown(handle, { key: ' ' })
+    fireEvent.click(await screen.findByRole('button', { name: /^Discard$/i }))
+    expect(
+      screen.getAllByRole('button', { name: /^Reorder / }).map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Reorder Feed the dog', 'Reorder Lock up', 'Reorder Movie night'])
+  })
+
+  it('a single linked action has nothing to order: no handle', () => {
+    linkedIds.current = ['internal:feed']
+    renderCard()
+    expect(screen.queryByRole('button', { name: /^Reorder / })).toBeNull()
+    expect(names()).toEqual(['Feed the dog'])
+  })
+
+  it('the picker lists the linked actions ticked and disabled, "Already linked"; only a new one can be added', async () => {
+    linkedIds.current = ['internal:feed']
+    renderCard()
+    fireEvent.click(screen.getByRole('button', { name: /^Add$/ }))
+    const dialog = await screen.findByRole('dialog')
+    const linked = within(dialog).getByRole('checkbox', { name: /Feed the dog/ })
+    expect(linked).toHaveProperty('checked', true)
+    expect(linked).toHaveProperty('disabled', true)
+    expect(dialog.textContent).toContain('Already linked')
+    fireEvent.click(within(dialog).getByText('Movie night'))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add 1 action' }))
+    await pressSave()
+    await waitFor(() =>
+      expect(setLinks).toHaveBeenCalledWith({
+        deviceId: 103,
+        actionIds: ['internal:feed', 'ha:movie'],
+        expectedUpdatedAt: 321,
+      }),
+    )
+  })
+
+  it('every action linked: the section offers no Add (the count is of what can still be added)', () => {
+    renderCard()
+    expect(screen.queryByRole('button', { name: /^Add$/ })).toBeNull()
   })
 })

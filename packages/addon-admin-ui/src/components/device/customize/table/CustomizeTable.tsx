@@ -560,9 +560,21 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
       notSortableReason: t('customize.table.col.item'),
       nowrap: false,
       render: (line) => {
-        if (isLinkedActionLine(line)) return <LinkedActionItem line={line} />
+        if (isLinkedActionLine(line)) {
+          return <LinkedActionItem line={line} reorder={actions?.reorder ?? null} />
+        }
         if (isLinkedCameraLine(line)) return <LinkedCameraItem line={line} />
-        if (isLinkedDeviceLine(line)) return <LinkedDeviceItem line={line} />
+        if (isLinkedDeviceLine(line)) {
+          // A filtered list hides rows a step would silently pass over: no handle until the filter is cleared.
+          return (
+            <LinkedDeviceItem
+              line={line}
+              reorder={
+                deviceLines.length === allDeviceLines.length ? (devices?.reorder ?? null) : null
+              }
+            />
+          )
+        }
         if (isTriggerLine(line)) return <TriggerItem line={line} />
         if (isUsedByLine(line)) return <UsedByItem line={line} />
         if (isProviderLine(line)) return <ProviderItem line={line} />
@@ -928,16 +940,20 @@ function CustomizeTableBody(props: CustomizeTableBodyProps): ReactNode {
             bordered={false}
             minWidthPx={320}
             rowClassName={(line) =>
-              line.kind === 'section' ||
-              line.kind === 'capSection' ||
-              line.kind === 'actionSection' ||
-              line.kind === 'cameraSection' ||
-              line.kind === 'deviceSection' ||
-              line.kind === 'triggerSection' ||
-              line.kind === 'providerSection' ||
-              line.kind === 'usedBySection'
-                ? 'bg-surface-hover'
-                : undefined
+              line.kind === 'actionEntry'
+                ? actions?.reorder.rowClassName(line.entry.actionId)
+                : line.kind === 'deviceEntry'
+                  ? devices?.reorder.rowClassName(line.row.deviceId)
+                  : line.kind === 'section' ||
+                      line.kind === 'capSection' ||
+                      line.kind === 'actionSection' ||
+                      line.kind === 'cameraSection' ||
+                      line.kind === 'deviceSection' ||
+                      line.kind === 'triggerSection' ||
+                      line.kind === 'providerSection' ||
+                      line.kind === 'usedBySection'
+                    ? 'bg-surface-hover'
+                    : undefined
             }
           />
         )}

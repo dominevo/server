@@ -12,6 +12,9 @@ import {
   useActionsSetLinks,
   usePickableEntitiesList,
   InfoHint,
+  type ReorderList,
+  reorderSubset,
+  useReorderList,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { Play, X } from 'lucide-react'
@@ -20,6 +23,8 @@ import { useTranslation } from 'react-i18next'
 import { useDraftSection } from '../customize-draft'
 import { SourceSelectorActionsDialog } from '../source-selector/SourceSelectorActionsDialog'
 import { useConfirmRemove } from '../use-confirm-remove'
+import { LinkedRowHandle } from './LinkedRowHandle'
+import { reorderLabelsOf } from './reorder-labels'
 
 /** An action as the picker source returns it (planning#1348). */
 export type LinkedAction = Extract<PickableEntity, { kind: 'action' }>
@@ -27,7 +32,12 @@ export type LinkedAction = Extract<PickableEntity, { kind: 'action' }>
 export interface LinkedActionsState {
   readonly ready: boolean
   readonly rows: readonly LinkedAction[]
+  /** The actions that can still be linked: the section's Add offers one only while this is not empty. */
   readonly available: readonly LinkedAction[]
+  /** Every action the picker lists, the linked ones included (drawn ticked and disabled). */
+  readonly pickable: readonly LinkedAction[]
+  /** The order of the linked actions, by hand: the handle of each row. */
+  readonly reorder: ReorderList<string>
   /** The action list could not be read: an unanswered list, never "no actions" (D315). */
   readonly unreadable: boolean
   readonly error: string | null
@@ -75,9 +85,9 @@ export function isLinkedActionLine(line: { readonly kind: string }): line is Lin
   )
 }
 
-/** Same actions, in any order: a reorder is not a change. */
+/** The same actions in the same order: the order is what the Viewer draws, so a reorder is a change. */
 export function sameIds(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((id) => b.includes(id))
+  return a.length === b.length && a.every((id, index) => b[index] === id)
 }
 
 /** `enabled` false: the device gets no linked-actions section, so nothing is read for it. */
@@ -102,12 +112,20 @@ export function useLinkedActions(device: DeviceInfo, enabled = true): LinkedActi
   const rows = linkedIds.flatMap((id) => entries.filter((entry) => entry.actionId === id))
   // An unreadable list offers nothing to link: the picker would claim "nothing left".
   const available = unreadable ? [] : entries.filter((entry) => !linkedIds.includes(entry.actionId))
+  // The picker lists everything that exists; what is linked already is drawn ticked and disabled.
+  const pickable = unreadable ? [] : entries
   const ready = links.data !== undefined && actions.data !== undefined
   const stamp = links.data?.updatedAt
   // An edit that lands back on the stored list is no edit: the draft is dropped.
   const write = (actionIds: readonly string[]): void =>
     setPending(sameIds(actionIds, storedIds) ? null : actionIds)
   // The one write: the stamp the list was read with; a record not read yet is not written (D1098).
+  const reorder = useReorderList({
+    ids: rows.map((row) => row.actionId),
+    labels: reorderLabelsOf(t),
+    disabled: !ready || unreadable || save.isPending,
+    onReorder: (order) => write([...reorderSubset(linkedIds, order)]),
+  })
   const commit = async (): Promise<string | null> => {
     if (pending === null) return null
     if (stamp === undefined) return t('customize.linkedActions.notRead')
@@ -138,6 +156,8 @@ export function useLinkedActions(device: DeviceInfo, enabled = true): LinkedActi
     ready,
     rows,
     available,
+    pickable,
+    reorder,
     unreadable,
     error,
     saving: save.isPending,
@@ -152,17 +172,22 @@ export function useLinkedActions(device: DeviceInfo, enabled = true): LinkedActi
     },
     run: (id) => run.mutate({ actionId: id, deviceId: device.id }),
     dialog: (
-      <SourceSelectorActionsDialog
-        open={picking}
-        title={t('customize.linkedActions.pickTitle', { name: device.name })}
-        entries={available}
-        busy={save.isPending}
-        onConfirm={(ids) => {
-          write([...linkedIds, ...ids])
-          setPicking(false)
-        }}
-        onClose={() => setPicking(false)}
-      />
+      <>
+        {reorder.liveRegion}
+        <SourceSelectorActionsDialog
+          open={picking}
+          title={t('customize.linkedActions.pickTitle', { name: device.name })}
+          entries={pickable}
+          lockedIds={linkedIds}
+          lockedNote={t('customize.linked.alreadyLinked')}
+          busy={save.isPending}
+          onConfirm={(ids) => {
+            write([...linkedIds, ...ids.filter((id) => !linkedIds.includes(id))])
+            setPicking(false)
+          }}
+          onClose={() => setPicking(false)}
+        />
+      </>
     ),
   }
 }
@@ -180,7 +205,14 @@ function Muted({ children }: { readonly children: ReactNode }): ReactNode {
   return <span className="text-xs text-foreground-subtle">{children}</span>
 }
 
-export function LinkedActionItem({ line }: { readonly line: LinkedActionTableLine }): ReactNode {
+export function LinkedActionItem({
+  line,
+  reorder,
+}: {
+  readonly line: LinkedActionTableLine
+  /** The list to order by hand; null while the table is filtered. */
+  readonly reorder?: ReorderList<string> | null
+}): ReactNode {
   const { t } = useTranslation()
   switch (line.kind) {
     case 'actionSection':
@@ -207,7 +239,17 @@ export function LinkedActionItem({ line }: { readonly line: LinkedActionTableLin
         </span>
       )
     case 'actionEntry':
-      return <span className="text-xs text-foreground">{line.entry.name}</span>
+      return (
+        <span className="flex items-center gap-1">
+          <LinkedRowHandle
+            reorder={reorder}
+            id={line.entry.actionId}
+            name={line.entry.name}
+            fixed={false}
+          />
+          <span className="text-xs text-foreground">{line.entry.name}</span>
+        </span>
+      )
   }
 }
 

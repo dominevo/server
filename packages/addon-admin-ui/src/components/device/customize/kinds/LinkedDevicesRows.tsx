@@ -12,12 +12,14 @@ import {
   deviceTypeMetaOf,
   IconButton,
   InfoHint,
+  type ReorderList,
   Switch,
   useDeviceExtensionListCandidates,
   useDeviceExtensionListSlots,
   useDeviceExtensionSetSlot,
   useUiText,
   useModalUrlOpenState,
+  useReorderList,
 } from '@dominevo/ui-library'
 import { useQueryClient } from '@tanstack/react-query'
 import { Sparkles, X } from 'lucide-react'
@@ -37,6 +39,8 @@ import { SourceSelectorDevicesDialog } from '../source-selector/SourceSelectorDe
 import { useConfirmRemove } from '../use-confirm-remove'
 import { EmptyCollectionCell } from './EmptyCollectionCell'
 import { LinkedNameCell } from './LinkedNameCell'
+import { LinkedRowHandle } from './LinkedRowHandle'
+import { reorderLabelsOf } from './reorder-labels'
 import {
   type LinkedRow,
   type LinkedSlotValue,
@@ -47,6 +51,7 @@ import {
   slotForValue,
   slotRelationOf,
   withLinked,
+  withLinkedOrder,
   withoutLinked,
   withTracked,
 } from './linked-devices-model'
@@ -87,6 +92,8 @@ export interface LinkedDevicesState {
   readonly trackable: boolean
   /** The room's suggestions among the offered devices, drawn on the section line. */
   readonly suggestion: { readonly count: number; readonly location: string } | null
+  /** The order of the picks, by hand: the handle of each row that can move. */
+  readonly reorder: ReorderList<number>
   readonly openPicker: () => void
   readonly setTracked: (deviceId: number, tracked: boolean) => void
   /** Asks first, then drops the device from the draft. */
@@ -199,6 +206,17 @@ export function useLinkedDevices(device: DeviceInfo, enabled = true): LinkedDevi
         })()
       : []
 
+  // The picks the operator can move, in the order shown. The camera's own accessories lead the
+  // list and an orphaned opt-in trails it; neither is part of the order (planning#1461).
+  const reorder = useReorderList({
+    ids: rows.filter((r) => !r.implied && !r.orphan).map((r) => r.deviceId),
+    labels: reorderLabelsOf(t),
+    disabled: read.kind !== 'present' || busy,
+    onReorder: (order) => {
+      if (value !== null) setDraft(withLinkedOrder(value, order))
+    },
+  })
+
   /** The one write: the stamp the slot was read at, then the refetch that hands the next write its own. */
   commitRef.current = async (): Promise<string | null> => {
     if (draft === null || read.kind !== 'present') return null
@@ -269,6 +287,7 @@ export function useLinkedDevices(device: DeviceInfo, enabled = true): LinkedDevi
             count: suggestedCount(candidates, room, (c) => c.deviceId),
             location: room.location,
           },
+    reorder,
     openPicker: () => setPicking(true),
     setTracked: (deviceId, tracked) => {
       if (value !== null) setDraft(withTracked(value, deviceId, tracked))
@@ -281,27 +300,30 @@ export function useLinkedDevices(device: DeviceInfo, enabled = true): LinkedDevi
       })
     },
     dialog: (
-      <SourceSelectorDevicesDialog
-        open={picking}
-        title={t('customize.linked.pickTitle')}
-        candidates={pickerCandidates}
-        lockedIds={[...linkedIds]}
-        lockedNote={t('customize.linked.alreadyLinked')}
-        room={room}
-        confirmLabel={(count) => t('customize.assign.addCount', { count })}
-        onConfirm={(picked) => {
-          setPicking(false)
-          if (value !== null) {
-            setDraft(
-              withLinked(
-                value,
-                picked.map((c) => c.deviceId),
-              ),
-            )
-          }
-        }}
-        onClose={() => setPicking(false)}
-      />
+      <>
+        {reorder.liveRegion}
+        <SourceSelectorDevicesDialog
+          open={picking}
+          title={t('customize.linked.pickTitle')}
+          candidates={pickerCandidates}
+          lockedIds={[...linkedIds]}
+          lockedNote={t('customize.linked.alreadyLinked')}
+          room={room}
+          confirmLabel={(count) => t('customize.assign.addCount', { count })}
+          onConfirm={(picked) => {
+            setPicking(false)
+            if (value !== null) {
+              setDraft(
+                withLinked(
+                  value,
+                  picked.map((c) => c.deviceId),
+                ),
+              )
+            }
+          }}
+          onClose={() => setPicking(false)}
+        />
+      </>
     ),
   }
 }
@@ -310,7 +332,14 @@ function Muted({ children }: { readonly children: ReactNode }): ReactNode {
   return <span className="text-xs text-foreground-subtle">{children}</span>
 }
 
-export function LinkedDeviceItem({ line }: { readonly line: LinkedDeviceTableLine }): ReactNode {
+export function LinkedDeviceItem({
+  line,
+  reorder,
+}: {
+  readonly line: LinkedDeviceTableLine
+  /** The list to order by hand; null while the table is filtered (a hidden row cannot be stepped over). */
+  readonly reorder?: ReorderList<number> | null
+}): ReactNode {
   const { t } = useTranslation()
   switch (line.kind) {
     case 'deviceSection':
@@ -342,24 +371,36 @@ export function LinkedDeviceItem({ line }: { readonly line: LinkedDeviceTableLin
       )
     case 'deviceEntry':
       return (
-        <LinkedNameCell name={line.row.name} deviceId={line.row.deviceId} detail={line.row.detail}>
-          {line.row.orphan && (
-            <span className="text-caption text-foreground-subtle">
-              {t('customize.linked.notLinked')}
-            </span>
-          )}
-          <span
-            className="text-caption text-foreground-subtle"
-            data-testid={`linked-controls-${line.row.deviceId}`}
+        <div className="flex min-w-0 items-start gap-1">
+          <LinkedRowHandle
+            reorder={reorder}
+            id={line.row.deviceId}
+            name={line.row.name ?? `#${line.row.deviceId}`}
+            fixed={line.row.implied || line.row.orphan}
+          />
+          <LinkedNameCell
+            name={line.row.name}
+            deviceId={line.row.deviceId}
+            detail={line.row.detail}
           >
-            {t('customize.linked.controls')}: {line.row.orphan ? '—' : t('customize.linked.yes')}
-          </span>
-          {line.row.health !== 'ok' && (
-            <span role="alert" className="text-caption text-warning">
-              {t(`customize.linked.health.${line.row.health}`)}
+            {line.row.orphan && (
+              <span className="text-caption text-foreground-subtle">
+                {t('customize.linked.notLinked')}
+              </span>
+            )}
+            <span
+              className="text-caption text-foreground-subtle"
+              data-testid={`linked-controls-${line.row.deviceId}`}
+            >
+              {t('customize.linked.controls')}: {line.row.orphan ? '—' : t('customize.linked.yes')}
             </span>
-          )}
-        </LinkedNameCell>
+            {line.row.health !== 'ok' && (
+              <span role="alert" className="text-caption text-warning">
+                {t(`customize.linked.health.${line.row.health}`)}
+              </span>
+            )}
+          </LinkedNameCell>
+        </div>
       )
   }
 }

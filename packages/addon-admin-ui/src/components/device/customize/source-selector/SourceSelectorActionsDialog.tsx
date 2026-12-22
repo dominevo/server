@@ -12,8 +12,12 @@ import { useTranslation } from 'react-i18next'
 export interface SourceSelectorActionsDialogProps {
   readonly open: boolean
   readonly title: string
-  /** The actions on offer: every one that is not linked yet. */
+  /** The actions on offer: every one that exists, the linked ones included. */
   readonly entries: readonly LinkedAction[]
+  /** Actions already linked: drawn ticked and disabled, never returned. */
+  readonly lockedIds?: readonly string[]
+  /** Why those rows are locked ("Already linked"). */
+  readonly lockedNote?: string
   readonly busy?: boolean
   readonly onConfirm: (ids: readonly string[]) => void
   readonly onClose: () => void
@@ -23,6 +27,8 @@ export function SourceSelectorActionsDialog({
   open,
   title,
   entries,
+  lockedIds,
+  lockedNote,
   busy = false,
   onConfirm,
   onClose,
@@ -41,6 +47,8 @@ export function SourceSelectorActionsDialog({
       open={open}
       title={title}
       items={items}
+      {...(lockedIds !== undefined ? { lockedIds } : {})}
+      {...(lockedNote !== undefined ? { lockedNote } : {})}
       listState="answered"
       emptyMessage={t('customize.linkedActions.nothingToLink')}
       note={t('customize.linkedActions.pickHint')}
