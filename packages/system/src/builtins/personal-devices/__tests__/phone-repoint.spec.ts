@@ -216,7 +216,8 @@ describe('phone re-point', () => {
 
   it('a doorbell store that has not answered is a failed read, never "nothing"', async () => {
     const settings = backend()
-    const callLists = new DoorbellCallSettingsStore({ settings, logger })
+    const down = { ...settings, listDeviceStoreIds: failing }
+    const callLists = new DoorbellCallSettingsStore({ settings: down, logger })
     const hook = withPhoneRepoint(
       { onDeviceRemoved: async () => ({ counts: {} }), listDeviceData: async () => [] },
       {
@@ -287,7 +288,12 @@ describe('phone re-point', () => {
   })
 
   it('a mirror whose both load attempts failed stays unloaded', async () => {
-    const settings = { ...backend(), listDeviceStoreIds: async () => { throw new Error('down') } }
+    const settings = {
+      ...backend(),
+      listDeviceStoreIds: async () => {
+        throw new Error('down')
+      },
+    }
     const mutes = new PhoneMuteStore({ settings, logger, now: () => NOW })
     await mutes.load()
     await expect(mutes.merge(FROM, TO, true)).rejects.toThrow(/not loaded/)
