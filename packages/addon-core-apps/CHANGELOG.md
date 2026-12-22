@@ -12,3 +12,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - New addon: the bundles and drawer entries of the core apps, Calendar and Intercom (not shown until their screens ship).
+- Calendar is now a bundle served by the hub: same screens, texts and gestures, with its preferences kept on the hub.

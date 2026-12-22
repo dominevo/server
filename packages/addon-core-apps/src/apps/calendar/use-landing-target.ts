@@ -1,0 +1,50 @@
+/**
+ * use-landing-target — the landing target an app link carries (`day:YYYY-MM-DD` / `event:<id>`, planning#1440), as the
+ * `target` launch param. It is applied once per launch: the launch params are one object for one launch and a new one
+ * when the app is launched again, so the same value launched twice is two navigations. An unreadable target is
+ * logged and ignored; an event target waits for the hub's answer and for the events of the window, and is judged by
+ * them (an event outside the loaded window is logged, never invented).
+ */
+import { logger, useKitLaunchParams } from '@dominevo/viewer-kit'
+import { useEffect, useRef } from 'react'
+import type { AnswerState } from './calendar-answers.js'
+import { startOfDay } from './calendar-dates.js'
+import { eventLocalSpan } from './calendar-layout.js'
+import { findTargetEvent, parseCalendarTarget } from './calendar-target.js'
+import type { CalendarEvent } from './calendar-types.js'
+
+export interface LandingTargetDeps {
+  readonly events: readonly CalendarEvent[] | undefined
+  readonly answers: AnswerState
+  readonly goTo: (dayMs: number) => void
+  readonly requestEvent: (event: CalendarEvent) => void
+}
+
+export function useLandingTarget({ events, answers, goTo, requestEvent }: LandingTargetDeps): void {
+  const params = useKitLaunchParams()
+  const rawTarget = params['target']
+  const appliedFor = useRef<object | null>(null)
+  useEffect(() => {
+    if (rawTarget === undefined || appliedFor.current === params) return
+    const target = parseCalendarTarget(rawTarget)
+    if (target === null) {
+      appliedFor.current = params
+      logger.warn('calendar', 'landing target ignored: unreadable', { target: rawTarget })
+    } else if (target.kind === 'day') {
+      appliedFor.current = params
+      goTo(target.dayMs)
+    } else if (events !== undefined && answers !== 'pending') {
+      appliedFor.current = params
+      const event = findTargetEvent(events, target.eventId)
+      if (answers === 'unavailable') {
+        logger.warn('calendar', 'landing target opened read-only: the calendars or the session could not be checked', { target: rawTarget })
+      }
+      if (event === undefined) {
+        logger.warn('calendar', 'landing target ignored: event not in the loaded window', { target: rawTarget })
+      } else {
+        goTo(startOfDay(eventLocalSpan(event).startMs))
+        requestEvent(event)
+      }
+    }
+  }, [params, rawTarget, events, answers, goTo, requestEvent])
+}

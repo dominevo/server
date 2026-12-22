@@ -367,12 +367,18 @@ targets and icons are those of the builtin `native` declarations.
   `dist/rn-app/`; the entry's `native` / `web` paths name the app's own directory, so the viewer's
   cache key (hub, addon id, asset) differs per app, and each app's `version` hashes only its own
   bundle. There is no one-bundle-per-addon limit on the server.
-- **Switched on by one flag.** Until its screens exist an app is not declared: `ready: false` in
-  `src/core-apps.ts` (also needs the built bundle). The Viewer replaces the placeholder
-  `src/apps/<appId>/index.tsx` (keeping `export const hostApi` equal to the app's `hostApi` in
-  `core-apps.ts`, which a spec checks), sets `ready: true`, and publishes the addon.
+- **Switched on by one flag.** An app is declared only when `ready: true` in `src/core-apps.ts`
+  (and its bundle is built); an app whose screens do not exist yet stays `ready: false` and lists
+  nothing. Calendar is ready: its screens live in `src/apps/calendar/` (entry `index.tsx`, keeping
+  `export const hostApi` equal to the app's `hostApi` in `core-apps.ts`, which a spec checks).
   Flip `ready` only AFTER the viewer release that supports that `hostApi` is out: the list keeps
   one entry per app id, so a viewer that cannot run the bundle no longer gets the builtin screen.
+- **Calendar's stack and preferences.** The bundle carries its own navigation stack (month and
+  calendars), reads and writes through `useCapQuery` / `useCapMutation` on `calendars-read` /
+  `calendars-edit`, gates on `useKitFeature('calendars.view')`, and keeps view, month mode, hidden
+  calendars and colour choices in `useKitHubStorage('calendar')` under `prefs`. The sheet hand-over
+  (close, wait the dismissal out, present) is in `use-sheet-requests.ts`: two native modals at once
+  leave an invisible one swallowing touches on iOS.
 - **Installed everywhere.** A runtime dependency of `@dominevo/server` plus `protected: true`: a
   fresh hub and an existing hub that applied the new closure both install it at the next boot.
 - **One entry per app id.** While the builtin `native` declaration and this addon's `rn-plugin` one

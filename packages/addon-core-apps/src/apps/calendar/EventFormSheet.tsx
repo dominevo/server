@@ -1,0 +1,152 @@
+/**
+ * EventFormSheet — create or change an event: title, all-day, start and end, calendar, place and notes. Save is disabled
+ * until `problemsOf` is empty; a refusal from the hub is printed under the form and the sheet stays open. Reminders,
+ * repeat and links are not here: the hub's event has no such fields yet (`calendar-types.ts`).
+ */
+import React, { useEffect, useMemo, useState } from 'react'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { SheetHeader, SheetModal, ToggleRow, useKitTheme } from '@dominevo/viewer-kit'
+import { ActionSheet, Button, Row, TextField } from './kit-parts.js'
+import { useCalendarText } from './use-calendar-text.js'
+import { SPACING, TYPOGRAPHY } from './tokens.js'
+import { clockLabel, shortDayTitle } from './calendar-format.js'
+import { isFormDirty, problemsOf, withAllDay, withEnd, withStart, writableCalendars, type EventFormState, type FormProblem } from './calendar-form-model.js'
+import { SOURCE_KEYS } from './calendar-messages.js'
+import type { CalendarEntry } from './calendar-types.js'
+import { DateTimeSheet } from './DateTimeSheet.js'
+
+export interface EventFormSheetProps {
+  readonly visible: boolean
+  /** The state to start from: `newEventState` or `stateFromEvent`. Read when the sheet opens. */
+  readonly initial: EventFormState
+  /** True when changing an existing event: its calendar cannot be moved. */
+  readonly editing: boolean
+  readonly calendars: readonly CalendarEntry[]
+  readonly locale: string
+  readonly saving: boolean
+  /** A delete is in flight: Save is off meanwhile, as Delete is while a save is. */
+  readonly deleting: boolean
+  /** The hub's refusal or the transport failure, already translated. */
+  readonly error: string | null
+  /** Editing only, and only when the calendar lists `delete`: a danger button asks the screen to delete. */
+  readonly onDelete?: () => void
+  readonly onSave: (state: EventFormState) => void
+  /** Told whenever the form differs from what it opened with, so the screen can ask before another sheet replaces it. */
+  readonly onDirtyChange?: (dirty: boolean) => void
+  readonly onClose: () => void
+}
+
+type Picking = 'start' | 'end' | 'calendar' | null
+
+export function EventFormSheet(props: EventFormSheetProps): React.JSX.Element {
+  return props.visible ? <OpenEventForm {...props} /> : <></>
+}
+
+function OpenEventForm({ initial, editing, calendars, locale, saving, deleting, error, onDelete, onSave, onDirtyChange, onClose }: EventFormSheetProps): React.JSX.Element {
+  const t = useCalendarText()
+  const { colors } = useKitTheme()
+  const insets = useSafeAreaInsets()
+  const [state, setState] = useState(initial)
+  const [picking, setPicking] = useState<Picking>(null)
+  const problems = problemsOf(state)
+  const dirty = isFormDirty(initial, state)
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+    return () => onDirtyChange?.(false)
+  }, [dirty, onDirtyChange])
+  const writable = useMemo(() => writableCalendars(calendars), [calendars])
+  const chosen = calendars.find((calendar) => calendar.id === state.calendarId)
+  const when = (ms: number): string => (state.allDay ? shortDayTitle(ms, locale) : `${shortDayTitle(ms, locale)}  ${clockLabel(ms, locale)}`)
+  const hint = problemHint(problems, t)
+  return (
+    <SheetModal
+      visible
+      onClose={onClose}
+      sheetStyle={[styles.sheet, { backgroundColor: colors.backgroundElevated, paddingBottom: insets.bottom + SPACING.xl }]}
+    >
+      <SheetHeader title={editing ? t('v2.calendarApp.form.editTitle') : t('v2.calendarApp.form.newTitle')} onClose={onClose} />
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+        <TextField label={t('v2.calendarApp.form.title')} placeholder={t('v2.calendarApp.form.titlePlaceholder')} value={state.title} onChangeText={(title) => setState({ ...state, title })} testID="calendar-form-title" />
+        {/* Plain groups, not `Section bare`: that one is `flex: 1`, which has no height inside a scroll body on the web. */}
+        <View>
+          <ToggleRow label={t('v2.calendarApp.form.allDay')} value={state.allDay} onValueChange={(allDay) => setState(withAllDay(state, allDay))} />
+          <Row label={t('v2.calendarApp.form.starts')} value={when(state.startMs)} onPress={() => setPicking('start')} testID="calendar-form-starts" />
+          <Row label={t('v2.calendarApp.form.ends')} value={when(state.endMs)} onPress={() => setPicking('end')} testID="calendar-form-ends" last />
+        </View>
+        <View>
+          <Row
+            label={t('v2.calendarApp.form.calendar')}
+            value={chosen?.name ?? t('v2.calendarApp.form.chooseCalendar')}
+            onPress={editing ? undefined : () => setPicking('calendar')}
+            testID="calendar-form-calendar"
+            last
+          />
+        </View>
+        {!editing && writable.length === 0 ? <Text style={[styles.note, { color: colors.foregroundMuted }]}>{t('v2.calendarApp.form.noWritable')}</Text> : null}
+        <TextField label={t('v2.calendarApp.form.location')} placeholder={t('v2.calendarApp.form.location')} value={state.location} onChangeText={(location) => setState({ ...state, location })} />
+        <TextField label={t('v2.calendarApp.form.notes')} placeholder={t('v2.calendarApp.form.notes')} value={state.notes} onChangeText={(notes) => setState({ ...state, notes })} />
+        {hint !== null && state.title.trim() !== '' ? <Text style={[styles.note, { color: colors.danger }]}>{hint}</Text> : null}
+        {error !== null ? (
+          <Text style={[styles.note, { color: colors.danger }]} testID="calendar-form-error">
+            {error}
+          </Text>
+        ) : null}
+        {editing && onDelete !== undefined ? <Button label={t('v2.common.delete')} kind="danger" disabled={saving} busy={deleting} onPress={onDelete} testID="calendar-form-delete" /> : null}
+      </ScrollView>
+      <View style={styles.actions}>
+        <Button label={t('v2.common.cancel')} kind="secondary" grow onPress={onClose} />
+        <Button label={t('common.save')} grow disabled={problems.length > 0 || deleting} busy={saving} onPress={() => onSave(state)} testID="calendar-form-save" />
+      </View>
+      <DateTimeSheet
+        visible={picking === 'start'}
+        title={t('v2.calendarApp.form.starts')}
+        valueMs={state.startMs}
+        withTime={!state.allDay}
+        locale={locale}
+        onConfirm={(ms) => {
+          setState(withStart(state, ms))
+          setPicking(null)
+        }}
+        onClose={() => setPicking(null)}
+      />
+      <DateTimeSheet
+        visible={picking === 'end'}
+        title={t('v2.calendarApp.form.ends')}
+        valueMs={state.endMs}
+        withTime={!state.allDay}
+        locale={locale}
+        onConfirm={(ms) => {
+          setState(withEnd(state, ms))
+          setPicking(null)
+        }}
+        onClose={() => setPicking(null)}
+      />
+      <ActionSheet
+        visible={picking === 'calendar'}
+        title={t('v2.calendarApp.form.calendar')}
+        actions={writable.map((calendar) => ({
+          id: calendar.id,
+          label: calendar.name,
+          description: t(SOURCE_KEYS[calendar.source]),
+          onPress: () => {
+            setState({ ...state, calendarId: calendar.id })
+            setPicking(null)
+          },
+        }))}
+        onClose={() => setPicking(null)}
+      />
+    </SheetModal>
+  )
+}
+
+function problemHint(problems: readonly FormProblem[], t: (key: string) => string): string | null {
+  return problems.includes('ends-before-start') ? t('v2.calendarApp.form.endsBeforeStart') : null
+}
+
+const styles = StyleSheet.create({
+  sheet: { paddingHorizontal: SPACING.xl, paddingTop: SPACING.xl, gap: SPACING.lg },
+  body: { gap: SPACING.lg },
+  note: { fontSize: TYPOGRAPHY.size.sm, fontWeight: TYPOGRAPHY.weight.regular },
+  actions: { flexDirection: 'row', gap: SPACING.lg },
+})

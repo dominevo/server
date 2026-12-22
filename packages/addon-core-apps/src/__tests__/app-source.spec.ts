@@ -17,8 +17,8 @@ describe('the core apps declarations', () => {
     expect(CORE_APPS.map((app) => app.id)).toEqual(['intercom', 'calendar'])
   })
 
-  it('declares nothing while an app is not ready, even with its bundle built', () => {
-    expect(buildCoreApps(CORE_APPS, () => '1.0.0+abc')).toEqual([])
+  it('declares only the ready apps, even with every bundle built', () => {
+    expect(buildCoreApps(CORE_APPS, () => '1.0.0+abc').map((app) => app.id)).toEqual(['calendar'])
   })
 
   it('declares nothing for a ready app whose bundle is not built', () => {
@@ -74,8 +74,8 @@ describe('the core apps declarations', () => {
     }
   })
 
-  it('has no app switched on before the Viewer ships its screens', () => {
+  it('switches on an app only once its screens ship', () => {
     expect(INTERCOM?.ready).toBe(false)
-    expect(CALENDAR?.ready).toBe(false)
+    expect(CALENDAR?.ready).toBe(true)
   })
 })
