@@ -9,7 +9,7 @@
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (278)
+## Enforced by CI checks (279)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -183,6 +183,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-no-literal-addon-process-mode.ts` | Addon-process guard (D877) - `addons.list` never reports a LITERAL process mode. |
 | `scripts/check-no-native-form-controls.ts` | Admin and addon pages use the library's form controls, never the browser's. |
 | `scripts/check-no-native-select.ts` | A native `<select>` is written NOWHERE in the admin UI or the library: the `Select` primitive (`packages/ui-library/src/primitives/select.tsx`) renders our own list, so a raw `<select>` would bring back the browser's popup. |
+| `scripts/check-no-notification-buckets.ts` | The notification bucket stays deleted (planning#1259, D1195 supersedes D1174). |
 | `scripts/check-no-private-lan-scan.ts` | An addon does not scan the LAN itself (D977). |
 | `scripts/check-no-provider-call-in-registry-read.ts` | An integrations read never calls an addon (D1066). |
 | `scripts/check-no-provider-poll-loops.ts` | A provider migrated to the core state refresh (D1062) owns no poll timer. |
@@ -309,7 +310,7 @@ violation the guard was written for, so a broken guard cannot pass in silence.
 | `packages/addon-pipeline/src/__tests__/guards/per-macro-slider-reaches-the-pool.guard.ts` | A per-macro confidence slider must be able to LOWER the detector. |
 | `server/backend/src/__tests__/guards/core-router-classification.guard.ts` | GUARD: every hand-written CORE (non-cap) tRPC router is explicitly classified, and its source agrees with the classification. |
 
-## Available but not wired into CI (10)
+## Available but not wired into CI (9)
 
 Run manually, from a hook, or via another script. If one of these encodes a
 rule that matters, wiring it into `checks.yml` is a one-line change.
@@ -321,7 +322,6 @@ rule that matters, wiring it into `checks.yml` is a one-line change.
 | `scripts/check-device-local-state-schema-free.ts` | The generated device-local-state table is schema-free (D1074, amends D28). |
 | `scripts/check-hosted-model-revisions.ts` | Hosted-revision guard — every artefact on the Dominevo model mirror has a revision, and that revision is the sha256 the mirror holds for its weight file (D743, D744). |
 | `scripts/check-i18n-fences.ts` | The six pinned translation fences in one walk of the tree, for the pre-commit run (D1111). Each fence is also its own script, with its rule in the header and `--update` to lower its pin; this one only says WHICH fence a staged change mov… |
-| `scripts/check-no-notification-buckets.ts` | The notification bucket stays deleted (planning#1259, D1195 supersedes D1174). |
 | `scripts/check-public-docs-staleness.ts` | Public-docs staleness reminder — lists public docs pages whose described server code changed after they were verified. |
 | `scripts/check-runner-dist-barrel-free.ts` | Runner-footprint guard on the BUILT output (D28) — the twin of `check-runner-barrel-free.ts`, which reads SOURCE. |
 | `scripts/check-trainer-vendor.ts` | The trainer's vendored code must be byte-identical to its source. |
