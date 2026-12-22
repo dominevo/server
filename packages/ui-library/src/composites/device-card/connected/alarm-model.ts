@@ -1,9 +1,4 @@
-import {
-  type AlarmArmMode,
-  AlarmArmModeSchema,
-  type AlarmPanelStatus,
-  type AlarmState,
-} from '@dominevo/types'
+import { type AlarmArmMode, type AlarmPanelStatus, type AlarmState } from '@dominevo/types'
 import type { AlarmActivity } from '../scenes/alarm/model'
 
 export interface AlarmReading {
