@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Two entries of the same phone can be merged into one: rules, widgets, automations and lists that named the old entry follow the one that stays
+
 ## [0.1.133] - 2026-12-22
 
 ### Changed
