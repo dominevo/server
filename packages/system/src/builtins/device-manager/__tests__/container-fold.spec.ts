@@ -309,6 +309,16 @@ describe('container fold, automatic', () => {
     expect(await metaOf(h, child)).not.toBeNull()
   })
 
+  it('the provider-homematic that cannot re-point its settings blocks the fold', async () => {
+    const owner = fakeHook('provider-homematic')
+    const { h, parent, child } = await fixture(owner)
+
+    await vi.waitFor(() => expect(warnsOf(h, parent)).toHaveLength(1))
+
+    expect(JSON.stringify(warnsOf(h, parent)[0]?.[1])).toContain('provider-homematic')
+    expect(await metaOf(h, child)).not.toBeNull()
+  })
+
   it('resumes after a crash between the re-point and the removal, on the next register', async () => {
     const owner = fakeHook('core-blocks')
     owner.repoint = MOVED

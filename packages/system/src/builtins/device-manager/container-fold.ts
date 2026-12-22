@@ -56,6 +56,8 @@ export const REPOINT_REQUIRED: ReadonlySet<string> = new Set([
   'homeassistant-export',
   // Carries an endpoint child's per-device settings onto the node that folds into it.
   'matter-broker',
+  // Carries an actuator child's per-device settings onto the container that folds into it.
+  'provider-homematic',
 ])
 
 export interface ContainerFoldDeps {
