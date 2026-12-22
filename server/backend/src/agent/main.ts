@@ -207,6 +207,15 @@ const DATA_NODEID_CAPS: ReadonlySet<string> = new Set(
   ALL_CAPABILITY_DEFINITIONS.filter((c) => c.nodeIdMode === 'data').map((c) => c.name),
 )
 
+/** `cap.method` of every method declared `viaWrapper`: the agent forwards those to the hub. */
+const VIA_WRAPPER_METHODS: ReadonlySet<string> = new Set(
+  ALL_CAPABILITY_DEFINITIONS.flatMap((c) =>
+    Object.entries(c.methods)
+      .filter(([, m]) => m.viaWrapper === true)
+      .map(([name]) => `${c.name}.${name}`),
+  ),
+)
+
 // ---------------------------------------------------------------------------
 // Main
 // ---------------------------------------------------------------------------
@@ -848,6 +857,8 @@ async function startAgent(configPath?: string): Promise<void> {
       // suppressing the pin lets the call forward unpinned to the hub's
       // singleton resolution, with `args.nodeId` intact for the provider.
       isDataNodeIdCap: (capName) => DATA_NODEID_CAPS.has(capName),
+      // A `viaWrapper` method is the hub's to route to the wrapper provider (D1212).
+      isViaWrapperMethod: (capName, method) => VIA_WRAPPER_METHODS.has(`${capName}.${method}`),
       // AGENT → HUB forward: a cap no agent-local child owns is routed to the
       // hub's `$hub-cap-fwd.forward`, which runs it through the hub's own
       // routing. Only the hub registers `$hub-cap-fwd`, so the undirected

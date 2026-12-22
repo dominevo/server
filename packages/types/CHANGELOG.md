@@ -29,6 +29,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - searchEvents takes deviceIds (1-50) beside deviceId.
 - ops_device is served at the device's own scope, and ops_events returns its object events as an explicit read / not-asked / failed state
 
+### Fixed
+
+- A notification still taken by an addon is now captured through the snapshot service, so a fresh door-open picture is no longer dropped as stale.
+
 ## [0.1.131] - 2026-12-22
 
 ### Changed

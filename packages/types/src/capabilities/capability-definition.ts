@@ -177,6 +177,16 @@ export interface CapabilityMethodSchema<
    */
   readonly systemOnly?: boolean
   /**
+   * When true, a NON-native call to this method from an ADDON (`ctx.api`) is routed to the
+   * cap's wrapper provider, with the `deviceId` kept as an argument, instead of to the
+   * device-native owner the `deviceId` would select. The wrapper owns the cache and the sleep
+   * gates and reaches the native itself with `native: true`, so a caller that went round it
+   * stored nothing and read an overview of a different frame. No wrapper provider: the call
+   * falls to the native, as before. The hub's own tRPC mount is not changed by this flag
+   * (D1212). Unlike {@link systemOnly}, the native still implements the method.
+   */
+  readonly viaWrapper?: boolean
+  /**
    * When true the method is OPTIONAL on `InferProvider` — a source of a
    * COLLECTION cap may legitimately not serve it.
    *
@@ -1707,6 +1717,8 @@ export interface CapabilityMethodOptions<
   readonly internal?: boolean
   /** What this method is for a viewer (D921). See {@link CapabilityMethodSchema.role}. */
   readonly role?: MethodRoleDecl
+  /** See {@link CapabilityMethodSchema.viaWrapper}. */
+  readonly viaWrapper?: true
   /** Moleculer action timeout override (ms). Overrides broker global requestTimeout for this action only. */
   readonly timeoutMs?: number
   /**
@@ -1796,6 +1808,7 @@ export function method<
     ...(options?.role !== undefined ? { role: options.role } : {}),
     ...(options?.caller !== undefined ? { caller: options.caller } : {}),
     ...(options?.systemCaller === true ? { systemCaller: true as const } : {}),
+    ...(options?.viaWrapper === true ? { viaWrapper: true as const } : {}),
     ...(options?.actions !== undefined ? { actions: options.actions } : {}),
     ...(options?.notOperatorFacing !== undefined
       ? { notOperatorFacing: options.notOperatorFacing }

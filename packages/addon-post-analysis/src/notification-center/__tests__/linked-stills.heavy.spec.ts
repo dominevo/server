@@ -297,6 +297,36 @@ describe('NcLinkedStillShelf — waking a sleeping battery camera (D998)', () =>
     })
   })
 
+  // The wrapper owns the frame cache the judge reads: a forced capture that goes
+  // THROUGH it stamps the cache, one that bypasses it leaves another frame's date.
+  it('keeps a forced frame the wrapper stamped, whatever date its cache held before (D1212)', async () => {
+    const cache = new Map<number, number>([[101, 1_000 - 135_933]])
+    const shelf = shelfWith({
+      getSnapshot: async (id, opts) => {
+        if (opts?.force === true) cache.set(id, 1_000)
+        return jpeg()
+      },
+      getFrameCapturedAt: async () => new Map(cache),
+    })
+    const set = shelf.captureSet(3243, [101], 1_000, { wakeSleeping: true })
+    const mosaic = await until(() => shelf.get(set.mosaicOwnerId))
+    expect(await widthOf(mosaic[0]!.base64)).toBe(64)
+  })
+
+  it('drops the picture when the forced capture failed and the wrapper served its old cached frame', async () => {
+    const cache = new Map<number, number>([[101, 1_000 - 135_933]])
+    const lines: MetaLine[] = []
+    const shelf = shelfWith({
+      // The wrapper falls back to its cached frame and leaves the cache date alone.
+      getSnapshot: async () => jpeg(),
+      getFrameCapturedAt: async () => new Map(cache),
+      logger: metaLogger(lines),
+    })
+    const set = shelf.captureSet(3243, [101], 1_000, { wakeSleeping: true })
+    await until(() => lines.find((l) => l.msg.startsWith('sensor notification has no linked')))
+    expect(shelf.get(set.mosaicOwnerId)).toEqual([])
+  })
+
   it('a woken camera whose frame is still stale gets ONE more forced capture, and the fresh frame lands', async () => {
     const calls: boolean[] = []
     const lines: MetaLine[] = []

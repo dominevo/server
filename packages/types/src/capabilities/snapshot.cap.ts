@@ -93,6 +93,7 @@ export const snapshotCapability = {
         force: z.boolean().optional(),
       }),
       SnapshotImageSchema.nullable(),
+      { viaWrapper: true },
     ),
     /** Drop a camera's cached snapshot. */
     invalidateCache: method(z.object({ deviceId: z.number() }), z.void(), {

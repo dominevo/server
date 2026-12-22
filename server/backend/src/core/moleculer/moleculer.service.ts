@@ -506,6 +506,9 @@ export class MoleculerService {
         // A `systemMethod()` routes to the cap's system/wrapper provider, never
         // the device-native owner its `deviceId` argument would select.
         isSystemOnlyMethod: (capName, method) => this.isSystemOnlyMethod(capName, method),
+        // A `viaWrapper` method (`snapshot.getSnapshot`) reaches the wrapper provider, not the
+        // device-native owner its deviceId selects (D1212).
+        isViaWrapperMethod: (capName, method) => this.isViaWrapperMethod(capName, method),
         // `native: true` route — a forked WRAPPER asking for the per-device
         // native behind its own cap name (the snapshot wrapper, once it moved
         // out of hub-main). `getNativeProvider` is the single authority that
@@ -1104,6 +1107,27 @@ export class MoleculerService {
     }
   }
 
+  /** Does a provider serve `capName` on `nodeId` by name alone (no device)? */
+  private wrapperProviderServes(
+    resolver: CapRouteResolver,
+    capName: string,
+    nodeId: string,
+  ): boolean {
+    try {
+      resolver.resolveCapRoute(capName, { nodeId })
+      return true
+    } catch (err) {
+      if (err instanceof CapRouteError && err.reason === 'no-provider') return false
+      throw err
+    }
+  }
+
+  /** True when `(capName, method)` declares `viaWrapper` (D1212). */
+  private isViaWrapperMethod(capName: string, method: string): boolean {
+    const def = this.capabilityService.getRegistry()?.getDefinition(capName)
+    return def?.methods[method]?.viaWrapper === true
+  }
+
   /** True when `(capName, method)` is declared with `systemMethod()`. */
   private isSystemOnlyMethod(capName: string, method: string): boolean {
     const def = this.capabilityService.getRegistry()?.getDefinition(capName)
@@ -1132,6 +1156,12 @@ export class MoleculerService {
     capabilityName: string,
     methodName: string,
     params: unknown,
+    /**
+     * `addonCall`: the call is an ADDON's `ctx.api` call (not the hub's own tRPC mount, which
+     * keeps resolving the device-native first). Only then does a `viaWrapper` method route to
+     * the wrapper provider (D1212).
+     */
+    origin?: { readonly addonCall: true },
   ): Promise<unknown> {
     // `getStatus` of a CLAIMED cap — the hub mirror answers (D663, S3). This is
     // the third entry that resolves a cap call by name (the hub's own tRPC with
@@ -1160,8 +1190,14 @@ export class MoleculerService {
         params !== null && typeof params === 'object' ? Reflect.get(params, 'deviceId') : undefined
       // A `systemMethod()` names its device in the args only — it routes to the
       // cap's system/wrapper provider, not to the device-native owner.
+      const wrapperRouted =
+        origin?.addonCall === true &&
+        this.isViaWrapperMethod(capabilityName, methodName) &&
+        this.wrapperProviderServes(resolver, capabilityName, nodeId)
       const routeDeviceId: number | undefined =
-        typeof rawDeviceId === 'number' && !this.isSystemOnlyMethod(capabilityName, methodName)
+        typeof rawDeviceId === 'number' &&
+        !this.isSystemOnlyMethod(capabilityName, methodName) &&
+        !wrapperRouted
           ? rawDeviceId
           : undefined
       try {

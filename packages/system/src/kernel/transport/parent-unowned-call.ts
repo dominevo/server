@@ -112,6 +112,15 @@ export interface ParentUnownedCallDeps {
    */
   readonly isSystemOnlyMethod?: (capName: string, method: string) => boolean
   /**
+   * Optional predicate — returns `true` when `(capName, method)` declares `viaWrapper`: a
+   * non-native call from an addon goes to the cap's WRAPPER provider, with the `deviceId`
+   * kept as an argument, because the route resolver would otherwise pick the exact
+   * device-native owner and skip the wrapper's cache and sleep gates (D1212). When the
+   * resolver sees no wrapper provider the call keeps its deviceId and reaches the native, as
+   * it always did. `native: true` is never rerouted. Omitted ⇒ every method routes by its deviceId.
+   */
+  readonly isViaWrapperMethod?: (capName: string, method: string) => boolean
+  /**
    * Optional predicate — returns `true` when `capName` declares
    * `nodeIdMode: 'data'` in its `CapabilityDefinition` (`addon-settings`,
    * `addons`, `nodes`, `pipeline-orchestrator`): an inline `nodeId` in the
@@ -358,6 +367,29 @@ function dispatchInbound(
   return resolver.dispatch(route, input.method, input.args)
 }
 
+/**
+ * A `viaWrapper` call goes to the wrapper only when a wrapper provider exists. The resolver
+ * answers the question without a deviceId (it throws `no-provider` when nothing serves the
+ * cap by name); an AGENT has no resolver and hands the call to the hub, whose own entry asks
+ * the same question.
+ */
+function wrapperServes(deps: ParentUnownedCallDeps, input: CapCallInput): boolean {
+  if (input.native === true || deps.isViaWrapperMethod?.(input.capName, input.method) !== true) {
+    return false
+  }
+  const resolver = deps.getResolver()
+  if (resolver === null) return deps.forwardToHub !== undefined
+  try {
+    resolver.resolveCapRoute(input.capName, {
+      ...(input.nodeId !== undefined ? { nodeId: input.nodeId } : {}),
+    })
+    return true
+  } catch (err) {
+    if (err instanceof CapRouteError && err.reason === 'no-provider') return false
+    throw err
+  }
+}
+
 export function createParentUnownedCallHandler(
   deps: ParentUnownedCallDeps,
 ): (input: CapCallInput) => Promise<unknown> {
@@ -370,7 +402,9 @@ export function createParentUnownedCallHandler(
     // A `systemOnly` method names its device in the ARGS only; the route is the
     // cap's system/wrapper provider, never the device-native owner.
     const deviceId =
-      input.native !== true && deps.isSystemOnlyMethod?.(input.capName, input.method) === true
+      input.native !== true &&
+      (deps.isSystemOnlyMethod?.(input.capName, input.method) === true ||
+        wrapperServes(deps, input))
         ? undefined
         : argDeviceId
 

@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The camera controls version now changes when the linked order changes, so the viewer app refreshes its list after a reorder.
 - A person restricted to some cameras sees ops_events in the MCP catalog, and the call still needs named cameras inside the grants
 
+### Fixed
+
+- A notification still taken by an addon is now captured through the snapshot service, so a fresh door-open picture is no longer dropped as stale.
+
 ## [0.1.200] - 2026-12-22
 
 ### Changed

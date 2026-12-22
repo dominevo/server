@@ -647,7 +647,9 @@ export class AddonRegistryService {
     const links = [
       deviceCapResolverLink(
         (capName: string, method: string, input: unknown) =>
-          this.moleculer.callCapabilityOnNode(this.moleculer.broker.nodeID, capName, method, input),
+          this.moleculer.callCapabilityOnNode(this.moleculer.broker.nodeID, capName, method, input, {
+            addonCall: true,
+          }),
         isDeviceScopedCapName,
       ),
       brokerTransportLink(this.moleculer.broker),
