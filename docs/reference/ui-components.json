@@ -170,6 +170,24 @@
       "light": "#ffffff"
     },
     {
+      "name": "category-a",
+      "viewerKey": "categoryA",
+      "dark": "#60a5fa",
+      "light": "#2563eb"
+    },
+    {
+      "name": "category-b",
+      "viewerKey": "categoryB",
+      "dark": "#e879f9",
+      "light": "#a21caf"
+    },
+    {
+      "name": "category-c",
+      "viewerKey": "categoryC",
+      "dark": "#d6d3d1",
+      "light": "#57534e"
+    },
+    {
       "name": "section-devices",
       "viewerKey": "sectionDevices",
       "dark": "#f59e42",

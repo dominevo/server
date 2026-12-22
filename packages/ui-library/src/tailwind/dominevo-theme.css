@@ -49,6 +49,11 @@
   --color-info-fill: #60a5fa;
   --color-info-on: #0c0a09;
 
+  /* Neutral categories for app content (word classes, groups); never a status. */
+  --color-category-a: #60a5fa;
+  --color-category-b: #e879f9;
+  --color-category-c: #d6d3d1;
+
   /* Sidebar section accents (web only): one per section, tuned for >= 3:1 on surface. */
   --color-section-devices: #f59e42;
   --color-section-detection: #a78bfa;
@@ -183,6 +188,9 @@ option:checked {
   --color-info-on: #0c0a09;
 
   /* Sidebar section accents (web only): one per section, tuned for >= 3:1 on surface. */
+  --color-category-a: #60a5fa;
+  --color-category-b: #e879f9;
+  --color-category-c: #d6d3d1;
   --color-section-devices: #f59e42;
   --color-section-detection: #a78bfa;
   --color-section-cluster: #2dd4bf;
@@ -242,6 +250,9 @@ option:checked {
   --color-info-on: #ffffff;
 
   /* Sidebar section accents (web only): one per section, tuned for >= 3:1 on surface. */
+  --color-category-a: #2563eb;
+  --color-category-b: #a21caf;
+  --color-category-c: #57534e;
   --color-section-devices: #b45309;
   --color-section-detection: #6d28d9;
   --color-section-cluster: #0f766e;
@@ -302,6 +313,9 @@ option:checked {
     --color-info-on: #ffffff;
 
     /* Sidebar section accents (web only): one per section, tuned for >= 3:1 on surface. */
+    --color-category-a: #2563eb;
+    --color-category-b: #a21caf;
+    --color-category-c: #57534e;
     --color-section-devices: #b45309;
     --color-section-detection: #6d28d9;
     --color-section-cluster: #0f766e;

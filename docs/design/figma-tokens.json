@@ -363,6 +363,36 @@
           }
         }
       },
+      "category-a": {
+        "$value": "#60a5fa",
+        "$type": "color",
+        "$extensions": {
+          "mode": {
+            "dark": "#60a5fa",
+            "light": "#2563eb"
+          }
+        }
+      },
+      "category-b": {
+        "$value": "#e879f9",
+        "$type": "color",
+        "$extensions": {
+          "mode": {
+            "dark": "#e879f9",
+            "light": "#a21caf"
+          }
+        }
+      },
+      "category-c": {
+        "$value": "#d6d3d1",
+        "$type": "color",
+        "$extensions": {
+          "mode": {
+            "dark": "#d6d3d1",
+            "light": "#57534e"
+          }
+        }
+      },
       "section-devices": {
         "$value": "#f59e42",
         "$type": "color",
