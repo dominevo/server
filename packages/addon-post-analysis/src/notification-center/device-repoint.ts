@@ -9,13 +9,16 @@
  * `deviceReading`, `scene`) follow. A scoped rule stays scoped. No I/O here:
  * the pruner re-reads each row fresh and writes it.
  */
-import type {
-  NcAlarmSettings,
-  NcConditions,
-  NcRule,
-  NcRulePatch,
-  TimelapseRule,
-  TimelapseRulePatch,
+import {
+  appTargetId,
+  type NcAlarmSettings,
+  type NcConditions,
+  type NcRule,
+  type NcRulePatch,
+  type NcRuleTarget,
+  type NcTargetOverrides,
+  type TimelapseRule,
+  type TimelapseRulePatch,
 } from '@dominevo/types'
 import type { NcPruneAlarmView, NcPruneSnapshot } from './device-prune.js'
 import type { NcSummaryRule, NcSummaryRulePatch } from './summary/summary-rule.js'
@@ -48,6 +51,8 @@ export interface NcAlarmRepointEdit {
   readonly nonBlocking?: NcAlarmSettings['nonBlocking']
   readonly blocking?: NcAlarmSettings['blocking']
   readonly secureOnArmOff?: NcAlarmSettings['secureOnArmOff']
+  /** The target ids the panel announces to: a merged phone's app target moves with it. */
+  readonly announceTargets?: readonly string[]
   readonly merged: boolean
 }
 
@@ -129,13 +134,108 @@ function conditionsMove(
   return changed ? next : null
 }
 
+/** The app target ids of the two phones: a phone is addressed as a target, not as a device. */
+interface TargetPair {
+  readonly from: string
+  readonly to: string
+}
+
+function targetPair(from: number, to: number): TargetPair {
+  return { from: appTargetId(from), to: appTargetId(to) }
+}
+
+interface TargetListMove<T> {
+  readonly next: readonly T[]
+  readonly outcome: NcRepointKind
+}
+
+/** `targets` with the removed phone's entry moved onto the survivor's; the survivor's own entry wins when both are named. */
+function moveTargets(
+  targets: readonly NcRuleTarget[],
+  pair: TargetPair,
+): TargetListMove<NcRuleTarget> | null {
+  const at = targets.findIndex((t) => t.targetId === pair.from)
+  if (at < 0) return null
+  if (targets.some((t) => t.targetId === pair.to)) {
+    return { next: targets.filter((t) => t.targetId !== pair.from), outcome: 'merged' }
+  }
+  return {
+    next: targets.map((t) => (t.targetId === pair.from ? { ...t, targetId: pair.to } : t)),
+    outcome: 'repointed',
+  }
+}
+
+function moveTargetIds(ids: readonly string[], pair: TargetPair): TargetListMove<string> | null {
+  if (!ids.includes(pair.from)) return null
+  if (ids.includes(pair.to)) {
+    return { next: ids.filter((id) => id !== pair.from), outcome: 'merged' }
+  }
+  return { next: ids.map((id) => (id === pair.from ? pair.to : id)), outcome: 'repointed' }
+}
+
+function moveOverrides(
+  overrides: NcTargetOverrides,
+  pair: TargetPair,
+): { readonly next: NcTargetOverrides; readonly outcome: NcRepointKind } | null {
+  if (!(pair.from in overrides)) return null
+  const { [pair.from]: moved, ...rest } = overrides
+  if (pair.to in overrides || moved === undefined) return { next: rest, outcome: 'merged' }
+  return { next: { ...rest, [pair.to]: moved }, outcome: 'repointed' }
+}
+
 function planRule(rule: NcRule, from: number, to: number): NcRuleRepointEdit | null {
   const notes: NcRepointNote[] = []
-  const conditions = conditionsMove(rule.conditions, from, to, (field, outcome) =>
-    notes.push({ kind: 'rule', ruleId: rule.id, field, outcome }),
-  )
-  if (conditions === null) return null
-  return { ruleId: rule.id, patch: { conditions }, notes }
+  const note = (field: string, outcome: NcRepointKind): void => {
+    notes.push({ kind: 'rule', ruleId: rule.id, field, outcome })
+  }
+  const pair = targetPair(from, to)
+  const conditions = conditionsMove(rule.conditions, from, to, note)
+  const targets = moveTargets(rule.targets, pair)
+  if (targets !== null) note('targets', targets.outcome)
+  const overrides =
+    rule.targetOverrides === undefined ? null : moveOverrides(rule.targetOverrides, pair)
+  if (overrides !== null) note('targetOverrides', overrides.outcome)
+  const optOuts = moveTargetIds(rule.disabledTargetIds, pair)
+  if (optOuts !== null) note('disabledTargetIds', optOuts.outcome)
+  if (notes.length === 0) return null
+  const patch: NcRulePatch = {
+    ...(conditions === null ? {} : { conditions }),
+    ...(targets === null ? {} : { targets: [...targets.next] }),
+    ...(overrides === null ? {} : { targetOverrides: overrides.next }),
+    ...(optOuts === null ? {} : { disabledTargetIds: [...optOuts.next] }),
+  }
+  return { ruleId: rule.id, patch, notes }
+}
+
+/** The edit of a timelapse or summary rule: its devices, then its target list. */
+function planDeviceAndTargets(
+  kind: 'timelapse' | 'summary',
+  rule: {
+    readonly id: string
+    readonly deviceIds: readonly number[]
+    readonly targets: readonly NcRuleTarget[]
+  },
+  from: number,
+  to: number,
+): {
+  readonly patch: { deviceIds?: number[]; targets?: NcRuleTarget[] }
+  readonly notes: readonly NcRepointNote[]
+} | null {
+  const notes: NcRepointNote[] = []
+  const devices = moveInList(rule.deviceIds, from, to)
+  if (devices !== null)
+    notes.push({ kind, ruleId: rule.id, field: 'deviceIds', outcome: devices.outcome })
+  const targets = moveTargets(rule.targets, targetPair(from, to))
+  if (targets !== null)
+    notes.push({ kind, ruleId: rule.id, field: 'targets', outcome: targets.outcome })
+  if (notes.length === 0) return null
+  return {
+    patch: {
+      ...(devices === null ? {} : { deviceIds: [...devices.next] }),
+      ...(targets === null ? {} : { targets: [...targets.next] }),
+    },
+    notes,
+  }
 }
 
 function planTimelapse(
@@ -143,23 +243,13 @@ function planTimelapse(
   from: number,
   to: number,
 ): NcTimelapseRepointEdit | null {
-  const move = moveInList(rule.deviceIds, from, to)
-  if (move === null) return null
-  return {
-    ruleId: rule.id,
-    patch: { deviceIds: [...move.next] },
-    notes: [{ kind: 'timelapse', ruleId: rule.id, field: 'deviceIds', outcome: move.outcome }],
-  }
+  const plan = planDeviceAndTargets('timelapse', rule, from, to)
+  return plan === null ? null : { ruleId: rule.id, ...plan }
 }
 
 function planSummary(rule: NcSummaryRule, from: number, to: number): NcSummaryRepointEdit | null {
-  const move = moveInList(rule.deviceIds, from, to)
-  if (move === null) return null
-  return {
-    ruleId: rule.id,
-    patch: { deviceIds: [...move.next] },
-    notes: [{ kind: 'summary', ruleId: rule.id, field: 'deviceIds', outcome: move.outcome }],
-  }
+  const plan = planDeviceAndTargets('summary', rule, from, to)
+  return plan === null ? null : { ruleId: rule.id, ...plan }
 }
 
 function moveAlarmLists(
@@ -186,13 +276,17 @@ function planAlarm(
   const nonBlocking = moveAlarmLists(alarm.nonBlocking, from, to)
   const blocking = moveAlarmLists(alarm.blocking, from, to)
   const secure = moveAlarmLists(alarm.secureOnArmOff, from, to)
+  const announce = moveTargetIds(alarm.announceTargets, targetPair(from, to))
   const moves = [...nonBlocking.moves, ...blocking.moves, ...secure.moves]
-  if (moves.length === 0) return null
+  if (moves.length === 0 && announce === null) return null
   return {
-    merged: moves.some((m) => m.outcome === 'merged'),
+    merged: [...moves.map((m) => m.outcome), ...(announce === null ? [] : [announce.outcome])].some(
+      (outcome) => outcome === 'merged',
+    ),
     ...(nonBlocking.moves.length > 0 ? { nonBlocking: nonBlocking.next } : {}),
     ...(blocking.moves.length > 0 ? { blocking: blocking.next } : {}),
     ...(secure.moves.length > 0 ? { secureOnArmOff: secure.next } : {}),
+    ...(announce === null ? {} : { announceTargets: announce.next }),
   }
 }
 

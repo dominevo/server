@@ -363,6 +363,9 @@ export class NcDeletedSubjectPruner {
             ...(again.nonBlocking !== undefined ? { nonBlocking: again.nonBlocking } : {}),
             ...(again.blocking !== undefined ? { blocking: again.blocking } : {}),
             ...(again.secureOnArmOff !== undefined ? { secureOnArmOff: again.secureOnArmOff } : {}),
+            ...(again.announceTargets !== undefined
+              ? { announceTargets: [...again.announceTargets] }
+              : {}),
           })
           return true
         },
