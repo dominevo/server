@@ -1768,7 +1768,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
         if (foldFilter === 'unknown') return
         const specs = read.children.filter((spec) => {
           if (!foldFilter.has(spec.stableIdSuffix)) return true
-          opts.logger.warn('accessory child skipped: its container folded it into itself', {
+          opts.logger.debug('accessory child skipped: its container folded it into itself', {
             tags: { deviceId: device.id },
             meta: { childKey: spec.stableIdSuffix },
           })
