@@ -32,9 +32,8 @@ export type NotificationOwnHistoryInput = z.infer<typeof NotificationOwnHistoryI
  * credential was minted for), so another person's rows are unreachable by construction, and an
  * administrator reads their own like anyone else.
  *
- * What reaches a person: the delivered rows of the targets they own, of a notifier group any of
- * whose members is one of those targets, of a bucket that reaches them, and of an audience they
- * belong to. A row folded into a group summary, a row still pending or dead and a deleted one are
+ * What reaches a person: the delivered rows of the targets they own and of a notifier group any of
+ * whose members is one of those targets. A row folded into a group summary, a row still pending or dead and a deleted one are
  * not listed.
  */
 export const notificationOwnHistoryCapability = {

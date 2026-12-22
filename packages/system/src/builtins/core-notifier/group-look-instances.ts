@@ -11,6 +11,7 @@
  */
 import {
   DOMINEVO_APP_TARGET_KIND,
+  GroupImageSchema,
   GroupMemberSchema,
   type IIntegrationInstancesProvider,
   type IntegrationInstance,
@@ -41,6 +42,16 @@ function onWrite(values: Values | undefined): Record<string, unknown> | undefine
   const { image: _image, [DERIVED_KEY]: _derived, ...rest } = values
   const color = rest['color']
   return typeof color === 'string' ? { ...rest, color: color.toUpperCase() } : rest
+}
+
+/** A stored image that is not an artifact reference (the retired `{hash,mime}` shape) reads as no image. */
+function withoutLegacyImage(instance: IntegrationInstance): IntegrationInstance {
+  const image = instance.formValues['image']
+  if (image === undefined || image === null || GroupImageSchema.safeParse(image).success) {
+    return instance
+  }
+  const { image: _legacy, ...rest } = instance.formValues
+  return { ...instance, formValues: rest }
 }
 
 function memberIds(values: Values): readonly string[] {
@@ -77,11 +88,11 @@ export function withGroupLook(
       (id) => read.kinds.get(id) === DOMINEVO_APP_TARGET_KIND,
     )
     // A member already known to be an app keeps the look shown; "no app" is only claimed from a full read.
-    if (!hasAppMember && !read.complete) return instance
-    return {
+    if (!hasAppMember && !read.complete) return withoutLegacyImage(instance)
+    return withoutLegacyImage({
       ...instance,
       formValues: { ...instance.formValues, [DERIVED_KEY]: hasAppMember },
-    }
+    })
   }
   return {
     ...provider,

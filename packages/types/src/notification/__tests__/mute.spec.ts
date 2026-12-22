@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MuteInputSchema, muteAt } from '../mute.js'
 
-const row = { bucketId: 'b', userId: 'u', customName: null } as const
+const row = { userId: 'u', customName: null } as const
 
 describe('muteAt', () => {
   it('reads a legacy row (muted, no mutedUntil) as muted forever', () => {

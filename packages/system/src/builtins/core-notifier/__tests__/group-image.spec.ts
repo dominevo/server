@@ -202,6 +202,24 @@ describe('group image service', () => {
     expect(w.upsert).not.toHaveBeenCalled()
   })
 
+  it('a group whose stored image is the legacy {hash,mime} shape: setImage replaces it, clear drops it', async () => {
+    const legacy = { hash: '0123456789ab', mime: 'image/png' }
+    const w = world({ image: legacy, glyph: 'camera' })
+    const original = row(id('orig'))
+    w.store.set(original.id, original)
+    const set = await w.service.setImage('grp-1', original.id, CROP, ADMIN)
+    expect(set.ok).toBe(true)
+    expect(w.group.current.config['image']).toMatchObject({
+      original: { artifactId: original.id },
+    })
+    expect(w.group.current.config['glyph']).toBe('camera')
+
+    const legacyOnly = world({ image: legacy })
+    const cleared = await legacyOnly.service.clear('grp-1', ADMIN)
+    expect(cleared.ok).toBe(true)
+    expect(legacyOnly.group.current.config['image']).toBeUndefined()
+  })
+
   it('clear removes the config image and empties the owner record', async () => {
     const w = world()
     const original = row(id('orig'))

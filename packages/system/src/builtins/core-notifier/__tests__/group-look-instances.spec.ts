@@ -200,6 +200,25 @@ describe('the generic save and the look image', () => {
     expect(after?.config['color']).toBe('#AABBCC')
   })
 
+  it('a group whose stored image is the legacy {hash,mime} shape can still be renamed and edited, and reads without it', async () => {
+    const w = await world({})
+    await w.provider.createInstance({ name: 'G', kind: 'group' })
+    const stored = await w.store.getById('g-1')
+    if (stored === null) throw new Error('no group')
+    const legacy = { hash: '0123456789ab', mime: 'image/png' }
+    await w.store.upsert({ ...stored, config: { ...stored.config, image: legacy } })
+    expect((await w.provider.getInstance({ id: 'g-1' }))?.formValues['image']).toBeUndefined()
+    expect(
+      (await w.provider.listInstances({}))[0]?.formValues['image'],
+    ).toBeUndefined()
+    await w.provider.updateInstance({ id: 'g-1', name: 'Renamed', values: { color: '#aabbcc' } })
+    await w.provider.updateInstance({ id: 'g-1', values: { glyph: 'camera' } })
+    await w.provider.updateInstance({ id: 'g-1', values: { members: [] } })
+    const after = await w.store.getById('g-1')
+    expect(after?.name).toBe('Renamed')
+    expect(after?.config['glyph']).toBe('camera')
+  })
+
   it('stores the colour upper-case on update too', async () => {
     const w = await world({})
     await w.provider.createInstance({ name: 'G', kind: 'group' })

@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, existsSync, rmSync, symlinkSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { IScopedLogger } from '@dominevo/types'
-import { purgeRetiredBuckets, type RetiredKindPort } from '../retired/retired-bucket-purge.js'
+import type { IScopedLogger, RecordsAccess } from '@dominevo/types'
+import { purgeRetiredBuckets, retiredKindPorts, type RetiredKindPort } from '../retired/retired-bucket-purge.js'
 
 function logger(): IScopedLogger {
   const log = {
@@ -141,5 +141,66 @@ describe('purgeRetiredBuckets', () => {
       logger: log,
     })
     expect(log.warn).toHaveBeenCalledWith(expect.stringContaining('rows remain'), expect.anything())
+  })
+
+  it('a rejecting deleteMany warns with the kind and never reaches the caller; other kinds and the assets still run', async () => {
+    const dir = dataDir()
+    mkdirSync(join(dir, 'bucket-assets'))
+    const log = logger()
+    const bad = memoryKind('notification-buckets', ['b1'])
+    bad.deleteMany = async () => {
+      throw new Error('disk full')
+    }
+    const good = memoryKind('notification-bucket-posts', ['p1', 'p2'])
+    const report = await purgeRetiredBuckets({ kinds: [bad, good], dataDir: dir, logger: log })
+    expect(good.rows).toEqual([])
+    expect(existsSync(join(dir, 'bucket-assets'))).toBe(false)
+    expect(report.deleted).toBe(2)
+    expect(log.warn).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        meta: expect.objectContaining({ kind: 'notification-buckets', error: 'disk full' }),
+      }),
+    )
+  })
+
+  it('a records handle whose kind() throws warns per kind and does not throw', async () => {
+    const dir = dataDir()
+    const log = logger()
+    const records = {
+      kind: () => {
+        throw new Error('kind not declared')
+      },
+    } as unknown as RecordsAccess
+    const report = await purgeRetiredBuckets({
+      kinds: retiredKindPorts(records),
+      dataDir: dir,
+      logger: log,
+    })
+    expect(report).toEqual({ deleted: 0, assetsRemoved: false })
+    expect(log.warn).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        meta: expect.objectContaining({ error: 'kind not declared' }),
+      }),
+    )
+  })
+
+  it('a delete that removes nothing from a non-empty page stops that kind at once and warns with the remaining count', async () => {
+    const dir = dataDir()
+    const log = logger()
+    const stuck = memoryKind('notification-buckets', ['b1', 'b2', 'b3'])
+    stuck.deleteMany = async () => {
+      stuck.deleteCalls += 1
+      return 0
+    }
+    await purgeRetiredBuckets({ kinds: [stuck], dataDir: dir, logger: log })
+    expect(stuck.deleteCalls).toBe(1)
+    expect(log.warn).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        meta: expect.objectContaining({ kind: 'notification-buckets', left: 3 }),
+      }),
+    )
   })
 })

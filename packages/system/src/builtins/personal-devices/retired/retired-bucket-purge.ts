@@ -89,20 +89,27 @@ export interface RetiredBucketPurgeReport {
   readonly assetsRemoved: boolean
 }
 
-/** The kinds of a records handle, as ports. */
+/**
+ * The kinds of a records handle, as ports. The handle is taken on first use, so a `kind()` that
+ * throws surfaces inside the purge's per-kind guard, never in the caller's init.
+ */
 export function retiredKindPorts(records: RecordsAccess): readonly RetiredKindPort[] {
   const kinds: {
     readonly [K in keyof typeof retiredBucketRecordKinds]: DefinedRecordKind
   } = retiredBucketRecordKinds
   return Object.entries(kinds).map(([name, def]) => {
-    const handle = records.kind(def)
+    const handle = () => records.kind(def)
     return {
       name,
-      ids: async (limit) => (await handle.query({ limit })).records.map((row) => row.id),
-      deleteMany: (ids) => handle.deleteMany(ids),
-      count: () => handle.count({}),
+      ids: async (limit) => (await handle().query({ limit })).records.map((row) => row.id),
+      deleteMany: (ids) => handle().deleteMany(ids),
+      count: () => handle().count({}),
     }
   })
+}
+
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
 }
 
 async function purgeKind(port: RetiredKindPort, logger: IScopedLogger): Promise<number> {
@@ -112,16 +119,29 @@ async function purgeKind(port: RetiredKindPort, logger: IScopedLogger): Promise<
     try {
       ids = await port.ids(PAGE)
     } catch (err) {
-      logger.warn('retired bucket purge: read failed, nothing deleted from this kind', {
-        meta: {
-          kind: port.name,
-          error: err instanceof Error ? err.message : String(err),
-        },
+      logger.warn('retired bucket purge: read failed, nothing more deleted from this kind', {
+        meta: { kind: port.name, error: errorText(err) },
       })
       return deleted
     }
     if (ids.length === 0) break
-    deleted += await port.deleteMany(ids)
+    let removed: number
+    try {
+      removed = await port.deleteMany(ids)
+    } catch (err) {
+      logger.warn('retired bucket purge: delete failed; the next boot retries this kind', {
+        meta: { kind: port.name, error: errorText(err) },
+      })
+      return deleted
+    }
+    deleted += removed
+    if (removed === 0) {
+      const left = await port.count().catch(() => null)
+      logger.warn('retired bucket purge: a delete removed nothing; stopping this kind', {
+        meta: { kind: port.name, left: left ?? ids.length },
+      })
+      return deleted
+    }
   }
   if (deleted === 0) return 0
   try {
@@ -133,10 +153,7 @@ async function purgeKind(port: RetiredKindPort, logger: IScopedLogger): Promise<
     }
   } catch (err) {
     logger.warn('retired bucket purge: the confirming count failed', {
-      meta: {
-        kind: port.name,
-        error: err instanceof Error ? err.message : String(err),
-      },
+      meta: { kind: port.name, error: errorText(err) },
     })
   }
   return deleted
