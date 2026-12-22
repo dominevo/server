@@ -17,6 +17,7 @@ import { guardPatchDevicesExclude, guardRuleDevicesExclude } from './device-scop
 import { withGroupPosts } from './group-post-history.js'
 import { buildTemplateVars, renderRowTitle } from './dispatcher.js'
 import { guardPatchGrouping, guardRuleGrouping } from './grouping-guard.js'
+import { guardPatchReplaces, guardRuleReplaces } from './replaces-guard.js'
 import { guardPatchMedia, guardRuleMedia } from './media-guard.js'
 import { assertPatchKeepsAddressee, assertRuleHasAddressee } from './nc-actions.js'
 import type { NcOutboxEntry, NcOutboxPayload, NcOutboxRecordKind } from './outbox.js'
@@ -180,6 +181,14 @@ export function outboxEntryToHistory(texts: NcTextCatalog, entry: NcOutboxEntry)
     ...(entry.payload.renderedTitle !== undefined ? { title: entry.payload.renderedTitle } : {}),
     ...(entry.payload.renderedBody !== undefined ? { body: entry.payload.renderedBody } : {}),
     ...(entry.payload.groupedInto !== undefined ? { groupedInto: entry.payload.groupedInto } : {}),
+    ...(entry.payload.replacedBy !== undefined
+      ? {
+          replacedBy: {
+            ruleId: entry.payload.replacedBy.ruleId,
+            ruleName: entry.payload.replacedBy.ruleName,
+          },
+        }
+      : {}),
     ...(entry.payload.liveOmitted !== undefined ? { liveOmitted: entry.payload.liveOmitted } : {}),
   }
 }
@@ -315,6 +324,7 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
       guardRulePackageDelivery(rule, { logger: host.logger, by: caller.userId })
       // D692: only an immediate detection rule may be grouped (shared with nc.createRule).
       guardRuleGrouping(rule, { logger: host.logger, by: caller.userId })
+      guardRuleReplaces(rule, { logger: host.logger, by: caller.userId }, host.rules.list())
       // D897: the picture mode and the trigger-zone flag the rule can honour.
       guardRuleMedia(rule, { logger: host.logger, by: caller.userId })
       // D641: a device exclusion belongs where `devices` does (shared with nc.createRule).
@@ -376,6 +386,13 @@ export function buildProvider(host: RulesProviderHost): INotificationRulesProvid
         by: caller.userId,
         ruleId,
       })
+      guardPatchReplaces(
+        existing ?? undefined,
+        patch,
+        clear ?? [],
+        { logger: host.logger, by: caller.userId, ruleId },
+        host.rules.list(),
+      )
       guardPatchMedia(existing, patch, { logger: host.logger, by: caller.userId, ruleId })
       guardPatchDevicesExclude(existing, patch, {
         logger: host.logger,

@@ -247,6 +247,11 @@ export interface NcRuleFormState {
    * an unset rule stays unset through an admin save.
    */
   readonly cooldownGranularity: NcThrottleGranularity | undefined
+  /** Rules this one replaces when it fires for the same camera and recipient. */
+  readonly replacesRuleIds: readonly string[]
+  /** Wait / silence of the link, in seconds; `undefined` reads as the default. */
+  readonly replacesWaitSec: number | undefined
+  readonly replacesSilenceSec: number | undefined
 }
 
 /**
@@ -452,6 +457,9 @@ export function emptyRuleForm(
     // across classes.
     cooldownScope: 'rule-device',
     cooldownGranularity: undefined,
+    replacesRuleIds: [],
+    replacesWaitSec: undefined,
+    replacesSilenceSec: undefined,
   }
 }
 
@@ -503,6 +511,9 @@ export function ruleToForm(rule: NcRule): NcRuleFormState {
     cooldownSec: rule.throttle.cooldownSec,
     cooldownScope: rule.throttle.scope,
     cooldownGranularity: rule.throttle.granularity,
+    replacesRuleIds: rule.replaces?.ruleIds ?? [],
+    replacesWaitSec: rule.replaces?.waitSec,
+    replacesSilenceSec: rule.replaces?.silenceSec,
   }
 }
 

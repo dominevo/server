@@ -594,7 +594,15 @@
       "attachTheAudioOfTheEvent": "Attach the audio of the event",
       "audioUnsupported": "None of the selected targets supports audio.",
       "linkedDevices": "Linked devices",
-      "linkedDevicesHelp": "The notification lists the camera’s linked devices for 24 hours, independent of the live view. Only targets that support it receive it."
+      "linkedDevicesHelp": "The notification lists the camera’s linked devices for 24 hours, independent of the live view. Only targets that support it receive it.",
+      "replacesRules": "Replaces these rules",
+      "replacesRulesHelp": "Example: a person walks to the door and rings. Make the doorbell rule replace the person rule, and only the doorbell notification arrives. A replaced notification is dropped only when this rule really notified the same recipient about the same camera.",
+      "noOtherRules": "No other rules.",
+      "replacesWait": "Wait for this rule (seconds)",
+      "replacesWaitHelp": "A replaced rule that matches waits this long for this rule to fire, then is sent.",
+      "replacesSilence": "Quiet after this rule (seconds)",
+      "replacesSilenceHelp": "After this rule fired, replaced rules stay unsent on that camera for this long.",
+      "replacedBy": "Replaced by:"
     },
     "notificationSimulate": {
       "simulateAnEvent": "Simulate an event",

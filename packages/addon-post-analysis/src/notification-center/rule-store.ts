@@ -731,6 +731,28 @@ export class NcRuleStore {
       })
       throw err instanceof Error ? err : new Error(String(err))
     }
+    await this.dropReplacesOf(ruleId)
+  }
+
+  /**
+   * A deleted rule leaves every `replaces` list that named it (planning#1481): a link to a rule
+   * that is gone would otherwise be refused the next time its owner is saved. An emptied list is
+   * cleared. A failed write is logged and left: the link is inert (an unknown rule covers nothing).
+   */
+  private async dropReplacesOf(ruleId: string): Promise<void> {
+    for (const rule of [...this.byId.values()]) {
+      const links = rule.replaces
+      if (links === undefined || !links.ruleIds.includes(ruleId)) continue
+      const rest = links.ruleIds.filter((id) => id !== ruleId)
+      try {
+        if (rest.length === 0) await this.update(rule.id, {}, ['replaces'])
+        else await this.update(rule.id, { replaces: { ...links, ruleIds: rest } })
+      } catch (err) {
+        this.logger.warn('notification rule kept a link to a deleted rule', {
+          meta: { ruleId: rule.id, deleted: ruleId, error: String(err) },
+        })
+      }
+    }
   }
 
   private async write(rule: NcRule): Promise<void> {

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1554 shared schemas.**
+**1555 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -6229,6 +6229,7 @@ Enum: `"gt" \| "gte" \| "lt" \| "lte" \| "between" \| "outside"`
 - `body?`: `string`
 - `artifactIds?`: `string[]`
 - `groupedInto?`: `string`
+- `replacedBy?`: `{ ruleId: string; ruleName: string }`
 - `liveOmitted?`: `NcLiveOmittedReasonSchema`
 - `groupPost?`: `{ groupId: string; groupName: string; priority: number; senderUserId: string; members: ({ targetId: string; status: string; reason?: string })[] }`
 
@@ -6376,6 +6377,12 @@ Enum: `"unknown-notification" \| "expired" \| "not-allowed" \| "bad-value"`
 - `{ ok: true }`
 - `{ ok: false; reason: NcPushActionRefusalSchema }`
 
+### `NcReplacesSchema`
+
+- `ruleIds`: `string[]`
+- `waitSec?`: `number`
+- `silenceSec?`: `number`
+
 ### `NcRuleActionsSchema`
 
 - `onActivation?`: `NcHookActionIdsSchema`
@@ -6386,7 +6393,7 @@ Enum: `"unknown-notification" \| "expired" \| "not-allowed" \| "bad-value"`
 
 ### `NcRuleClearableKeySchema`
 
-Enum: `"template" \| "schedule" \| "targetUsers" \| "snoozeOptions" \| "snoozeAllowGlobal" \| "actions" \| "confirm" \| "groupingSec" \| "waitForEnhancement" \| "groupIdleSec"`
+Enum: `"template" \| "schedule" \| "targetUsers" \| "snoozeOptions" \| "snoozeAllowGlobal" \| "actions" \| "confirm" \| "groupingSec" \| "replaces" \| "waitForEnhancement" \| "groupIdleSec"`
 
 ### `NcRuleInputSchema`
 
@@ -6401,6 +6408,7 @@ Enum: `"template" \| "schedule" \| "targetUsers" \| "snoozeOptions" \| "snoozeAl
 - `targetOverrides?`: `NcTargetOverridesSchema`
 - `media?`: `NcMediaPolicySchema = {}`
 - `throttle?`: `NcThrottleSchema = {"cooldownSec":60,"scope":"rule-device"}`
+- `replaces?`: `NcReplacesSchema`
 - `template?`: `{ title?: string; body?: string }`
 - `priority?`: `number = 3`
 - `ownerUserId?`: `string`
@@ -6453,6 +6461,7 @@ Enum: `"detection" \| "sensor" \| "occupancy" \| "sound" \| "device-events" \| "
 - `targetOverrides?`: `NcTargetOverridesSchema`
 - `media?`: `NcMediaPolicySchema`
 - `throttle?`: `NcThrottleSchema`
+- `replaces?`: `NcReplacesSchema`
 - `template?`: `{ title?: string; body?: string }`
 - `priority?`: `number`
 - `ownerUserId?`: `string`
@@ -6481,6 +6490,7 @@ Enum: `"detection" \| "sensor" \| "occupancy" \| "sound" \| "device-events" \| "
 - `targetOverrides?`: `NcTargetOverridesSchema`
 - `media?`: `NcMediaPolicySchema = {}`
 - `throttle?`: `NcThrottleSchema = {"cooldownSec":60,"scope":"rule-device"}`
+- `replaces?`: `NcReplacesSchema`
 - `template?`: `{ title?: string; body?: string }`
 - `priority?`: `number = 3`
 - `ownerUserId?`: `string`

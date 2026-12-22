@@ -33,6 +33,7 @@ import { useActionsList } from '../editor-data.js'
 import { SPACING } from '../../nc-tokens.js'
 
 import { Hint } from './SectionHint.js'
+import { ReplacesFields } from './ReplacesFields.js'
 import { SnoozeButtonsFields } from './SnoozeButtonsFields.js'
 import type { RuleSectionProps } from './section-props.js'
 
@@ -61,6 +62,8 @@ export function AdvancedSection(props: RuleSectionProps) {
         />
         <Hint text={t(`${EDITOR}.cooldownHint`)} last />
       </Section>
+
+      <ReplacesFields {...props} />
 
       <SnoozeButtonsFields
         snoozeOptions={form.snoozeOptions}

@@ -61,6 +61,8 @@ import {
 import type { NcRuleAiLanguage, NcRuleAiShape } from './rule-ai.js'
 import type { NcPackagePhase, NcRuleFireRef, NcSensorDwellFact } from './rule-engine.js'
 import type { NcLastRunRead, NcLastRunRow } from './rule-last-runs.js'
+import type { NcCoverCandidate, NcCoverVerdict, NcCoverWinner } from './replace-cover.js'
+import { coverHoldMs, judgeCover } from './replace-cover.js'
 import type { NcOutboxTargetSettings } from './target-settings.js'
 
 /**
@@ -85,6 +87,10 @@ export const NC_OUTBOX_COLLECTION = 'notification-center:outbox'
  * cooldown reseed). Newest first, so a read that hits it drops the OLDEST rows — and says so.
  */
 export const NC_OUTBOX_RECENT_QUERY_LIMIT = 10_000
+/** Most rows of one winner rule read for one covered row (a camera and a minute holds a handful). */
+const NC_COVER_QUERY_LIMIT = 200
+/** How long a real send stays in the in-memory ledger (the store write is long done by then). */
+const NC_COVER_LEDGER_TTL_MS = 5 * 60_000
 
 /**
  * @durable class=ledger owner=notification-center
@@ -518,6 +524,20 @@ export interface NcOutboxPayload {
   /** The gate's verdict, written back after it ran. Absent = it has not. */
   readonly confirmVerdict?: NcOutboxConfirmVerdict
   /**
+   * The rules that may cover this row (planning#1481), frozen at enqueue with their times: the
+   * row is held for the longest wait and judged at drain (`coverVerdict`). Absent = never held.
+   */
+  readonly replacers?: readonly NcCoverWinner[]
+  /** Set by the one real send (the dispatcher's `delivered`). A winner covers only with it. */
+  readonly deliveredAt?: number
+  /** This row was not sent: the winner named here reached the same recipient (planning#1481). */
+  readonly replacedBy?: {
+    readonly ruleId: string
+    readonly ruleName: string
+    readonly winnerRowId: string
+    readonly at: number
+  }
+  /**
    * The cooldown window this fire CONSUMED, frozen only when a confirm gate
    * could later cancel the delivery.
    *
@@ -759,6 +779,11 @@ export interface NcOutboxEnqueueInput {
    * exactly-once. Bounded: ONE row per (rule, window, target).
    */
   readonly dedupRef?: string
+  /**
+   * Hold the row this long before its first attempt (a covered row waits for its winner,
+   * planning#1481). Durable: it is the row's own `nextAttemptAt`, so a restart keeps the wait.
+   */
+  readonly holdMs?: number
   readonly payload: NcOutboxPayload
 }
 
@@ -837,6 +862,8 @@ export type NcDeliverResult =
    */
   | {
       readonly ok: true
+      /** The notifier took a real send. Absent on every benign skip (snooze, opt-out, suppress). */
+      readonly delivered?: true
       readonly liveOmitted?: NcLiveOmittedReason
       readonly confirm?: NcOutboxConfirmVerdict
       readonly artifactIds?: readonly string[]
@@ -976,6 +1003,8 @@ export class NcOutbox {
   private readonly ruleGone: (entry: NcOutboxEntry) => boolean | Promise<boolean>
   /** Row id -> when its last retry was logged. Evicted when the row settles. */
   private readonly retryLoggedAt = new Map<string, number>()
+  /** Rows really delivered a moment ago: row id to delivery time (planning#1481). */
+  private readonly deliveredLedger = new Map<string, number>()
   private readonly prepareDrain: (() => Promise<void>) | null
   private readonly deliveryAbandonMs: number
   private readonly deliveryDeadlineMs: number
@@ -2070,6 +2099,124 @@ export class NcOutbox {
     })
   }
 
+  /**
+   * planning#1481: judge a covered row before its first send. Returns true when the row was
+   * settled here (replaced) or put back to wait; false = go on and deliver.
+   *
+   * The judgement reads the winners' own rows. A read that fails sends (D49).
+   */
+  private mayBeCovered(entry: NcOutboxEntry): boolean {
+    return (entry.payload.replacers?.length ?? 0) > 0 && entry.attempts === 0
+  }
+
+  private async settleCovered(entry: NcOutboxEntry): Promise<boolean> {
+    const winners = entry.payload.replacers
+    if (winners === undefined || winners.length === 0 || entry.attempts > 0) return false
+    const now = this.now()
+    let verdict: NcCoverVerdict
+    try {
+      const rows = await this.coverCandidates(entry, winners)
+      verdict = judgeCover({
+        winners,
+        firedAt: entry.createdAt,
+        holdEndsAt: entry.createdAt + coverHoldMs(winners),
+        now,
+        rows,
+      })
+    } catch (err) {
+      this.logger.warn('outbox cover check failed — the notification is sent', {
+        tags: { deviceId: entry.deviceId },
+        meta: { id: entry.id, ruleId: entry.ruleId, targetId: entry.targetId, error: String(err) },
+      })
+      return false
+    }
+    if (verdict.kind === 'send') return false
+    if (verdict.kind === 'wait') {
+      const waiting: NcOutboxEntry = { ...entry, nextAttemptAt: verdict.until, updatedAt: now }
+      this.pending.set(entry.id, waiting)
+      await this.mutate(waiting)
+      return true
+    }
+    const replaced: NcOutboxEntry = {
+      ...entry,
+      status: 'sent',
+      updatedAt: now,
+      payload: {
+        ...entry.payload,
+        replacedBy: {
+          ruleId: verdict.by.ruleId,
+          ruleName: verdict.by.ruleName,
+          winnerRowId: verdict.winnerRowId,
+          at: now,
+        },
+      },
+    }
+    this.pending.delete(entry.id)
+    this.retryLoggedAt.delete(entry.id)
+    await this.mutate(replaced)
+    await this.resolveFolded(entry.id, { kind: 'sent' })
+    this.logger.info('notification replaced by another rule', {
+      tags: { deviceId: entry.deviceId },
+      meta: {
+        id: entry.id,
+        ruleId: entry.ruleId,
+        rule: entry.payload.ruleName,
+        replacedByRuleId: verdict.by.ruleId,
+        replacedByRule: verdict.by.ruleName,
+        targetId: entry.targetId,
+        winnerRowId: verdict.winnerRowId,
+      },
+    })
+    return true
+  }
+
+  /** The winner rules' rows for the same camera and recipient, inside the widest window. */
+  private async coverCandidates(
+    entry: NcOutboxEntry,
+    winners: readonly NcCoverWinner[],
+  ): Promise<readonly NcCoverCandidate[]> {
+    // Read memory BEFORE the store: a row settling while the query runs is then seen as unsettled
+    // (one more look), never as a durable row that does not yet say it was delivered.
+    const unsettled = new Set(this.pending.keys())
+    const candidates = new Map<string, NcCoverCandidate>()
+    for (const w of winners) {
+      const { entries } = await this.collectEntries(
+        {
+          where: {
+            ruleId: w.ruleId,
+            deviceId: entry.deviceId,
+            createdAt: {
+              gte: entry.createdAt - w.silenceMs,
+              lte: entry.createdAt + w.waitMs,
+            },
+          },
+          desc: true,
+        },
+        NC_COVER_QUERY_LIMIT,
+      )
+      for (const row of entries) {
+        if (row.targetId !== entry.targetId) continue
+        const deliveredAt = this.deliveredLedger.get(row.id) ?? row.payload.deliveredAt
+        candidates.set(row.id, {
+          id: row.id,
+          ruleId: row.ruleId,
+          createdAt: row.createdAt,
+          ...(deliveredAt !== undefined ? { deliveredAt } : {}),
+          unsettled: unsettled.has(row.id) && deliveredAt === undefined,
+        })
+      }
+    }
+    return [...candidates.values()]
+  }
+
+  /** A real send, remembered synchronously: the row's own write lands a moment later. */
+  private noteDelivered(id: string, at: number): void {
+    this.deliveredLedger.set(id, at)
+    for (const [key, when] of this.deliveredLedger) {
+      if (at - when > NC_COVER_LEDGER_TTL_MS) this.deliveredLedger.delete(key)
+    }
+  }
+
   private async attempt(entry: NcOutboxEntry): Promise<void> {
     if (await this.ruleGone(entry)) {
       const cancelled: NcOutboxEntry = {
@@ -2094,6 +2241,9 @@ export class NcOutbox {
       })
       return
     }
+    // A row nobody can cover skips the judge without a microtask hop: the drain's start order
+    // is pinned tick by tick.
+    if (this.mayBeCovered(entry) && (await this.settleCovered(entry))) return
     let result: NcDeliverResult
     try {
       result = await this.deliverWithin(entry)
@@ -2112,6 +2262,7 @@ export class NcOutbox {
     const now = this.now()
     if (result.ok) {
       const payloadPatch = {
+        ...(result.delivered === true ? { deliveredAt: now } : {}),
         // The gate's verdict lands on the row it decided about — including
         // when it SUPPRESSED, which is still `ok` (benign, like a snooze). A
         // row that says `sent` with `confirmVerdict.decision: 'suppressed'` is
@@ -2137,6 +2288,7 @@ export class NcOutbox {
           ? { payload: { ...entry.payload, ...payloadPatch } }
           : {}),
       }
+      if (result.delivered === true) this.noteDelivered(entry.id, now)
       this.pending.delete(entry.id)
       this.retryLoggedAt.delete(entry.id)
       await this.mutate(sent)
@@ -2343,7 +2495,7 @@ function pendingFrom(input: NcOutboxEnqueueInput, now: number): NcOutboxEntry {
     ...(input.trackId !== undefined ? { trackId: input.trackId } : {}),
     status: 'pending',
     attempts: 0,
-    nextAttemptAt: now,
+    nextAttemptAt: now + (input.holdMs ?? 0),
     createdAt: now,
     updatedAt: now,
     payload: input.payload,

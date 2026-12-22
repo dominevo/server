@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Two entries of the same phone can be merged into one: rules, widgets, automations and lists that named the old entry follow the one that stays
+### Changed
+
+- A notification rule can replace other rules: only the winning rule's notification is sent when it really reaches the same recipient for the same camera
 
 ### Changed
 

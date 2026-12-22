@@ -1672,6 +1672,39 @@ export const NcThrottleSchema = z.object({
 export type NcThrottle = z.infer<typeof NcThrottleSchema>
 
 /**
+ * REPLACES — one rule covers others (planning#1481). The link lives on the WINNING rule: a
+ * person walks to the door and rings, the doorbell rule names the person rule, and only the
+ * doorbell arrives.
+ *
+ * A match of a covered rule on a camera the winning rule also covers is held up to `waitSec`;
+ * a winning delivery to the SAME recipient in that time, or in the `silenceSec` before it,
+ * covers it. Judged per recipient on what was really delivered: a winner that was disabled,
+ * snoozed, throttled, refused or failed covers nothing. `.optional()` and never defaulted
+ * (absent = today's behaviour; a Zod default does not run on the addon cap path), so the two
+ * times carry their defaults in the schema only when a block is sent.
+ */
+export const NC_REPLACES_MAX_RULES = 20
+export const NC_REPLACES_WAIT_DEFAULT_SEC = 10
+export const NC_REPLACES_WAIT_MAX_SEC = 120
+export const NC_REPLACES_SILENCE_DEFAULT_SEC = 60
+export const NC_REPLACES_SILENCE_MAX_SEC = 3600
+export const NcReplacesSchema = z.object({
+  /** The rules this one covers. Never itself, never a loop; an unknown id is refused at save. */
+  ruleIds: z.array(z.string().min(1)).min(1).max(NC_REPLACES_MAX_RULES),
+  /** How long a covered match waits for this rule to fire. Absent = the default. */
+  waitSec: z.number().int().min(1).max(NC_REPLACES_WAIT_MAX_SEC).optional(),
+  /** After this rule fired, covered matches on that camera are not sent for this long. */
+  silenceSec: z.number().int().min(0).max(NC_REPLACES_SILENCE_MAX_SEC).optional(),
+})
+export type NcReplaces = z.infer<typeof NcReplacesSchema>
+export function replacesWaitSec(replaces: Pick<NcReplaces, 'waitSec'>): number {
+  return replaces.waitSec ?? NC_REPLACES_WAIT_DEFAULT_SEC
+}
+export function replacesSilenceSec(replaces: Pick<NcReplaces, 'silenceSec'>): number {
+  return replaces.silenceSec ?? NC_REPLACES_SILENCE_DEFAULT_SEC
+}
+
+/**
  * How long the confirm gate may hold ONE notification, and how big the picture
  * it judges may be.
  *
@@ -1809,6 +1842,8 @@ export const NcRuleInputSchema = z.object({
    *  detection, the clean scene for a sensor or a sound. Set explicitly on save (D897). */
   media: NcMediaPolicySchema.default({}),
   throttle: NcThrottleSchema.default({ cooldownSec: 60, scope: 'rule-device' }),
+  /** Rules this one replaces (planning#1481). Absent = none. */
+  replaces: NcReplacesSchema.optional(),
   /** `{{var}}` title/body. The variables are declared in `NC_TEMPLATE_VARS` (@dominevo/types) and depend on the rule kind — see `templateVarsFor`. */
   template: z
     .object({
@@ -2032,6 +2067,7 @@ export const NC_RULE_CLEARABLE_KEYS = [
   'actions',
   'confirm',
   'groupingSec',
+  'replaces',
   // The retired keys, spelled out (not spread) so the viewer-mirror guard can read the
   // list as literals; the grouping spec pins that this tail EQUALS NC_RULE_RETIRED_CLEAR_KEYS.
   'waitForEnhancement',
@@ -3180,6 +3216,11 @@ export const NcHistoryEntrySchema = z.object({
    * that one notification. Absent on a row that was sent as itself.
    */
   groupedInto: z.string().min(1).optional(),
+  /**
+   * Set on a row that was NOT sent because another rule's notification to the same recipient
+   * covered it (planning#1481). The name is the winner's, frozen at the time.
+   */
+  replacedBy: z.object({ ruleId: z.string(), ruleName: z.string() }).optional(),
   /** The rule asked for a live view and this delivery went without it: why. */
   liveOmitted: NcLiveOmittedReasonSchema.optional(),
   /**

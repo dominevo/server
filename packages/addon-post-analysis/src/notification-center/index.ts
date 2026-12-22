@@ -3488,6 +3488,9 @@ export class NotificationCenter implements NcEventConsumer {
   private buildEntriesHost(): BuildEntriesHost {
     const self = this
     return {
+      get actionStepsOf() {
+        return self.actionStepsOf
+      },
       get deps() {
         return self.deps
       },

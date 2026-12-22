@@ -403,6 +403,17 @@ export function buildRuleInput(
     // value left on the form by a trigger the operator moved away from never
     // reaches the hub's save guard. `buildRuleClears` removes a stored one.
     ...(groupingIsSent(form) ? { groupingSec: form.groupingSec } : {}),
+    ...(form.replacesRuleIds.length > 0
+      ? {
+          replaces: {
+            ruleIds: [...form.replacesRuleIds],
+            ...(form.replacesWaitSec !== undefined ? { waitSec: form.replacesWaitSec } : {}),
+            ...(form.replacesSilenceSec !== undefined
+              ? { silenceSec: form.replacesSilenceSec }
+              : {}),
+          },
+        }
+      : {}),
     // Always a number. Absence would mean "the kind's default", and a later
     // change of that default would rewrite a rule the operator already saved.
     groupWithinSec: form.groupWithinSec,
@@ -460,6 +471,7 @@ export function buildRuleClears(
     'snoozeOptions',
     'snoozeAllowGlobal',
     'groupingSec',
+    'replaces',
     'actions',
   ]
   return authored.filter((key) => input[key] === undefined)

@@ -325,6 +325,12 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.cooldownHint':
     'Dopo un avviso, la stessa regola tace per questi secondi. 0 = nessuna pausa.',
   'v2.nc.rules.editor.cooldownLabel': 'Pausa (s)',
+  'v2.nc.rules.editor.replacesLabel': 'Sostituisce queste regole',
+  'v2.nc.rules.editor.replacesWaitLabel': 'Attesa di questa regola (s)',
+  'v2.nc.rules.editor.replacesSilenceLabel': 'Silenzio dopo questa regola (s)',
+  'v2.nc.rules.editor.replacesHint':
+    'Esempio: una persona arriva alla porta e suona. Fai sostituire la regola della persona alla regola del campanello e arriva solo la notifica del campanello. Una notifica sostituita viene scartata solo se questa regola ha davvero notificato lo stesso destinatario per la stessa telecamera.',
+  'v2.nc.rules.editor.replacedBy': 'Sostituita da: {{names}}',
   'v2.nc.prune.device':
     'Disattivata il {{date}}: il suo ultimo dispositivo (#{{id}}) è stato eliminato.',
   'v2.nc.prune.target':

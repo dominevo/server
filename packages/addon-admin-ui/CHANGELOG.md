@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The Ask me to confirm detections option is now available on package rules
+- The rule editor has Replaces these rules (with wait and quiet times) and shows which rule replaces this one
 
 ## [0.1.161] - 2026-12-22
 

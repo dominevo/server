@@ -16,6 +16,8 @@ import type { NcEventOrigin, NcRuleOutcome } from './event-intake.js'
 import { linkedCameraMode, linkedMediaOwners } from './linked-camera-media.js'
 import { noMatchReportKey } from './no-match-report-key.js'
 import type { NcOutboxEnqueueInput, NcOutboxOccupancySubject, NcOutboxPayload } from './outbox.js'
+import { coverHoldMs, coverWinnersFor } from './replace-cover.js'
+import type { ActionStepsOf } from './snooze-exempt.js'
 import { frozenRuleAiPolicy } from './rule-ai-policy.js'
 import { NcRuleAiStore } from './rule-ai-store.js'
 import type {
@@ -164,6 +166,8 @@ export function matchedTriggerZoneIds(
 }
 
 export interface BuildEntriesHost {
+  /** The Actions mirror: an alarm-actuating rule is never held (planning#1481). */
+  readonly actionStepsOf?: ActionStepsOf
   readonly deps: NotificationCenterDeps
   readonly deviceMutes: NcDeviceMuteStore
   readonly lastMutedReportAt: Map<string, number>
@@ -401,7 +405,22 @@ export function buildEntries(
     // the WORD CAP is the one part the target decides, and it is resolved
     // at send time for that reason.
     const aiPolicy = frozenRuleAiPolicy(host.ruleAi.get(rule.id), base, isSystemEvent)
-    const payload: NcOutboxPayload = aiPolicy === undefined ? base : { ...base, ai: aiPolicy }
+    const withAi: NcOutboxPayload = aiPolicy === undefined ? base : { ...base, ai: aiPolicy }
+    // planning#1481: the rules that may cover this row freeze on it, and the row waits for them.
+    // A combined alarm row (a system event carrying its source) is never held.
+    const winners =
+      subject.systemEvent?.alarmSource !== undefined
+        ? []
+        : coverWinnersFor({
+            rule,
+            rules: host.rules.list(),
+            targetId: target.targetId,
+            deviceId: subject.deviceId,
+            priority: own.priority,
+            ...(host.actionStepsOf !== undefined ? { actionStepsOf: host.actionStepsOf } : {}),
+          })
+    const payload: NcOutboxPayload =
+      winners.length === 0 ? withAi : { ...withAi, replacers: winners }
     return {
       ruleId: rule.id,
       targetId: target.targetId,
@@ -414,6 +433,7 @@ export function buildEntries(
       // D692: a grouped row's dedup reference is its window key. Passed through, never
       // spelled here: `outboxEntryId` builds the id as for every other row (D694).
       ...(extras?.dedupRef !== undefined ? { dedupRef: extras.dedupRef } : {}),
+      ...(winners.length > 0 ? { holdMs: coverHoldMs(winners) } : {}),
       payload,
     }
   })

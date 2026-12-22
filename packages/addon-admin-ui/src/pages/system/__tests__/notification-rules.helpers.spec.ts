@@ -1148,6 +1148,7 @@ describe('buildRuleClears — what an edit empties', () => {
         'targetUsers',
         'template',
         'groupingSec',
+        'replaces',
       ].sort(),
     )
   })

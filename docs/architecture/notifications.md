@@ -1,6 +1,8 @@
 ---
 title: Notifications
 applies-to:
+  - packages/addon-post-analysis/src/notification-center/replace-cover.ts
+  - packages/addon-post-analysis/src/notification-center/replaces-guard.ts
   - packages/addon-post-analysis/src/notification-center/alarm/alarm-state-machine.ts
   - packages/addon-post-analysis/src/notification-center/audio-rule-matcher.ts
   - packages/addon-post-analysis/src/notification-center/default-tap-url.ts
@@ -2344,6 +2346,16 @@ carrying the retired keys are projected on read and never written back
 retired `clear` keys for one release. Track-end delivery stays: it already carries the
 name. `runRuleActions` still fires on each subject's own match, before any window, and
 occupancy still counts subjects.
+
+## One rule replaces another — `replaces` (planning#1481)
+
+A person walks to the door and rings: the person rule and the doorbell rule both match, and two notifications arrive. The winning rule (the doorbell) lists the rules it covers: `replaces: { ruleIds, waitSec, silenceSec }` (defaults 10 s and 60 s, bounds in `notification-rules.cap.ts`; absent = no link). The link lives on the winner; the covered rule shows "Replaced by" read-only in both editors.
+
+**The hold is the outbox, not a new timer.** At enqueue `coverWinnersFor` (`replace-cover.ts`) names the winners that could cover THIS row: enabled, naming the rule, covering the camera, not opted out of this target, addressing this target (or users). The row is enqueued with `holdMs` (its own `nextAttemptAt`, so a restart keeps the wait) and the winners frozen in `payload.replacers`. At drain, before the FIRST attempt, `settleCovered` judges: a winner row of the same rule, camera and recipient that carries `payload.deliveredAt` and lies in `[fire - silenceSec, fire + waitSec]` covers it. `deliveredAt` is stamped only by the dispatcher's one real send (`delivered: true`): a snoozed, opted-out, throttled, refused or failed winner covers nothing. A winner still pending in memory makes the covered row wait (re-checked every 3 s, at most 60 s past the hold). A failed read sends (D49).
+
+A covered row ends `sent` with `payload.replacedBy`; history shows `replacedBy { ruleId, ruleName }`, and the drop is logged with `tags: { deviceId }` naming both rules. Never held or covered: priority 5 (critical), alarm rules and alarm-source rows. A winner folded into a group summary has no `deliveredAt`, so it covers nothing. The cooldown of a replaced row stays consumed.
+
+Saving refuses (both routes, `replaces-guard.ts`): a rule naming itself, an unknown id, a loop (direct or through other rules; the message names the rules) and times out of bounds. Deleting a rule removes it from the `replaces` of the others.
 
 ## Snooze — what a cooldown is not
 

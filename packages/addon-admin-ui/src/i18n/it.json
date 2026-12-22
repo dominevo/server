@@ -594,7 +594,15 @@
       "attachTheAudioOfTheEvent": "Allega l'audio dell'evento",
       "audioUnsupported": "Nessuna delle destinazioni selezionate supporta l'audio.",
       "linkedDevices": "Dispositivi collegati",
-      "linkedDevicesHelp": "La notifica elenca i dispositivi collegati alla telecamera per 24 ore, indipendentemente dalla vista live. Solo i target che lo supportano la ricevono."
+      "linkedDevicesHelp": "La notifica elenca i dispositivi collegati alla telecamera per 24 ore, indipendentemente dalla vista live. Solo i target che lo supportano la ricevono.",
+      "replacesRules": "Sostituisce queste regole",
+      "replacesRulesHelp": "Esempio: una persona arriva alla porta e suona. Fai sostituire la regola della persona alla regola del campanello e arriva solo la notifica del campanello. Una notifica sostituita viene scartata solo se questa regola ha davvero notificato lo stesso destinatario per la stessa telecamera.",
+      "noOtherRules": "Nessun'altra regola.",
+      "replacesWait": "Attesa di questa regola (secondi)",
+      "replacesWaitHelp": "Una regola sostituita che scatta aspetta questo tempo che scatti questa regola, poi viene inviata.",
+      "replacesSilence": "Silenzio dopo questa regola (secondi)",
+      "replacesSilenceHelp": "Dopo che questa regola è scattata, le regole sostituite non vengono inviate su quella telecamera per questo tempo.",
+      "replacedBy": "Sostituita da:"
     },
     "notificationSimulate": {
       "simulateAnEvent": "Simula un evento",

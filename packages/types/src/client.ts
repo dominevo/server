@@ -125,6 +125,7 @@ export {
   NcTemplateVarDescriptorSchema,
   NcTemplateVarGroupSchema,
   NcTemplateVarKindSchema,
+  NcReplacesSchema,
   NcThrottleGranularitySchema,
   NcThrottleSchema,
   NcZoneConditionSchema,

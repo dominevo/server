@@ -1523,6 +1523,7 @@ export class NcDispatcher {
       })
       return {
         ok: true,
+        delivered: true,
         ...(verdict !== null ? { confirm: verdict } : {}),
         // The ids THIS send actually shipped — never re-derived, so a row can
         // only ever name an artefact its own delivery produced.

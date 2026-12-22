@@ -103,6 +103,7 @@ import {
 } from './NotificationRuleConditions'
 import { NotificationRuleDeviceScope } from './NotificationRuleDevices'
 import { useRuleLastRuns } from './NotificationRuleLastRun'
+import { NotificationRuleReplaces } from './NotificationRuleReplaces'
 import { NotificationRuleSnoozeControl } from './NotificationRuleSnoozeControl'
 import { useRuleSnoozes } from './NotificationRuleSnoozeSwitch'
 import { NotificationRuleStatus } from './NotificationRuleStatus'
@@ -754,6 +755,8 @@ export function NotificationRulesPage({
             fleet={fleetView}
             actions={actions}
             actionsAnswered={actionsQuery.data !== undefined}
+            allRules={rules}
+            onOpenRule={openEditor}
             // Plus what this build can author against a hub whose train predates
             // the descriptor — otherwise `buildConditions` prunes to the served
             // catalog and an open-and-save STRIPS the condition from a rule the
@@ -856,6 +859,9 @@ interface RuleFormDialogProps {
   /** The Actions the hub lists; {@link RuleFormDialogProps.actionsAnswered} says whether it answered. */
   readonly actions: readonly import('@dominevo/types').ActionEntry[]
   readonly actionsAnswered: boolean
+  /** Every rule, for the "Replaces these rules" picker and the reverse link. */
+  readonly allRules: readonly NcRule[]
+  readonly onOpenRule: (rule: NcRule) => void
   readonly initialEditTab?: NcRuleTabKey
   readonly onEditTabChange?: (tab: NcRuleTabKey) => void
   readonly onSaved: () => void
@@ -877,6 +883,8 @@ function RuleFormDialog({
   fleet,
   actions,
   actionsAnswered,
+  allRules,
+  onOpenRule,
   initialEditTab = DEFAULT_NC_RULE_TAB,
   onEditTabChange,
   onSaved,
@@ -1545,6 +1553,14 @@ function RuleFormDialog({
               </p>
             </div>
           </div>
+
+          <NotificationRuleReplaces
+            form={form}
+            ownId={isExisting ? rule?.id : undefined}
+            rules={allRules}
+            onChange={patch}
+            onOpenRule={onOpenRule}
+          />
 
           {/* Snooze — the one setting on a rule that can silence OTHER people */}
           <div>

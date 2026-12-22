@@ -966,6 +966,9 @@ export type NcRuleEditorCommonField =
   | 'systemEventDelivery'
   | 'actions'
   | 'cooldownSec'
+  | 'replacesRuleIds'
+  | 'replacesWaitSec'
+  | 'replacesSilenceSec'
   | 'snoozeOptions'
   | 'snoozeAllowGlobal'
   | 'askVerdict'
@@ -993,6 +996,9 @@ export const NC_RULE_EDITOR_COMMON_FIELD_SECTION: Readonly<
   cooldownSec: 'advanced',
   snoozeOptions: 'advanced',
   snoozeAllowGlobal: 'advanced',
+  replacesRuleIds: 'advanced',
+  replacesWaitSec: 'advanced',
+  replacesSilenceSec: 'advanced',
   askVerdict: 'advanced',
 }
 

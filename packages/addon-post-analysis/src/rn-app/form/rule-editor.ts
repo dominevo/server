@@ -147,6 +147,10 @@ export interface NcRuleFormState {
   readonly targetUsers: readonly string[]
   /** `throttle.cooldownSec` — the scope and granularity ride along unauthored. */
   readonly cooldownSec: number
+  /** `replaces` — the rules this one stands in for, and the link's times (`undefined` = default). */
+  readonly replacesRuleIds: readonly string[]
+  readonly replacesWaitSec: number | undefined
+  readonly replacesSilenceSec: number | undefined
   /** The snooze buttons. `undefined` = the hub's defaults, `[]` = none. */
   readonly snoozeOptions: readonly number[] | undefined
   /** May a non-admin snooze this rule for everyone. Absent and `false` agree. */
@@ -203,6 +207,9 @@ export function emptyRuleForm(): NcRuleFormState {
     systemEventDelivery: undefined,
     targetUsers: [],
     cooldownSec: NC_DEFAULT_COOLDOWN_SEC,
+    replacesRuleIds: [],
+    replacesWaitSec: undefined,
+    replacesSilenceSec: undefined,
     snoozeOptions: undefined,
     snoozeAllowGlobal: false,
     askVerdict: undefined,
@@ -237,6 +244,9 @@ export function inputToForm(rule: NcRule): NcRuleFormState {
     systemEventDelivery: rule.systemEventDelivery,
     targetUsers: rule.targetUsers ?? [],
     cooldownSec: rule.throttle.cooldownSec,
+    replacesRuleIds: rule.replaces?.ruleIds ?? [],
+    replacesWaitSec: rule.replaces?.waitSec,
+    replacesSilenceSec: rule.replaces?.silenceSec,
     snoozeOptions: rule.snoozeOptions,
     snoozeAllowGlobal: rule.snoozeAllowGlobal === true,
     askVerdict: rule.askVerdict,
@@ -774,6 +784,17 @@ export function formToInput(form: NcRuleFormState, options: FormToInputOptions =
     // `!== undefined`, never truthiness, or "no buttons" becomes "the hub's".
     ...(form.snoozeOptions !== undefined ? { snoozeOptions: [...form.snoozeOptions] } : {}),
     ...(form.snoozeAllowGlobal ? { snoozeAllowGlobal: true } : {}),
+    ...(form.replacesRuleIds.length > 0
+      ? {
+          replaces: {
+            ruleIds: [...form.replacesRuleIds],
+            ...(form.replacesWaitSec !== undefined ? { waitSec: form.replacesWaitSec } : {}),
+            ...(form.replacesSilenceSec !== undefined
+              ? { silenceSec: form.replacesSilenceSec }
+              : {}),
+          },
+        }
+      : {}),
     ...(form.askVerdict !== undefined && verdictApplies(form)
       ? { askVerdict: form.askVerdict }
       : {}),
@@ -821,6 +842,7 @@ const RULE_CLEARS_AUTHORED_KEYS = [
   'snoozeOptions',
   'snoozeAllowGlobal',
   'groupingSec',
+  'replaces',
   'confirm',
 ] as const satisfies readonly NcRuleClearableKey[]
 /** Authored — and so cleared — only by an admin (the hub refuses the rest). */
@@ -882,6 +904,8 @@ function storedValueIsMeaningful(
       return stored.snoozeAllowGlobal === true
     case 'groupingSec':
       return stored.groupingSec !== undefined
+    case 'replaces':
+      return stored.replaces !== undefined
     case 'confirm':
       return (
         stored.confirm !== undefined && formToConfirm(confirmToForm(stored.confirm)) !== undefined

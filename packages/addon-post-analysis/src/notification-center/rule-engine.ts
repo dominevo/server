@@ -2292,7 +2292,10 @@ function systemEventCooldownScope(systemEvent: {
  * opted-in camera that is not the primary still fires its own. The other
  * linked cameras ride `linkedCameraIds` for the MEDIA only.
  */
-function matchesDeviceScope(scope: readonly number[], subject: NcRuleSubject): boolean {
+export function matchesDeviceScope(
+  scope: readonly number[],
+  subject: NcDeviceScopeSubject,
+): boolean {
   if (subject.linkedSensorId !== undefined) {
     return (
       scope.includes(subject.linkedSensorId) ||

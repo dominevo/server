@@ -322,6 +322,12 @@ export const EDITOR_EN: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.cooldownHint':
     'After a notification, the same rule stays quiet for this many seconds. 0 = no pause.',
   'v2.nc.rules.editor.cooldownLabel': 'Cooldown (s)',
+  'v2.nc.rules.editor.replacesLabel': 'Replaces these rules',
+  'v2.nc.rules.editor.replacesWaitLabel': 'Wait for this rule (s)',
+  'v2.nc.rules.editor.replacesSilenceLabel': 'Quiet after this rule (s)',
+  'v2.nc.rules.editor.replacesHint':
+    'Example: a person walks to the door and rings. Make the doorbell rule replace the person rule and only the doorbell notification arrives. A replaced notification is dropped only when this rule really notified the same recipient about the same camera.',
+  'v2.nc.rules.editor.replacedBy': 'Replaced by: {{names}}',
   'v2.nc.prune.device': 'Disabled on {{date}}: its last device (#{{id}}) was deleted.',
   'v2.nc.prune.target': 'Disabled on {{date}}: its last delivery target ({{id}}) was deleted.',
   'v2.nc.rules.editor.create': 'Create rule',
