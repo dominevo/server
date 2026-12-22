@@ -17,6 +17,8 @@ export interface WalkieDndStoreDeps {
 export class WalkieDndStore {
   private readonly byDevice = new Map<number, boolean>()
   private readonly written = new Set<number>()
+  /** True once a load ANSWERED: before that an empty mirror is not known, and is not "no do-not-disturb" (D49). */
+  private loaded = false
 
   constructor(private readonly deps: WalkieDndStoreDeps) {}
 
@@ -30,6 +32,7 @@ export class WalkieDndStore {
           const parsed = z.boolean().safeParse(blob[WALKIE_DND_KEY])
           if (parsed.success) this.byDevice.set(deviceId, parsed.data)
         }
+        this.loaded = true
         return
       } catch (err: unknown) {
         this.deps.logger.warn('walkie dnd not loaded', {
@@ -69,6 +72,10 @@ export class WalkieDndStore {
     to: number,
     dryRun: boolean,
   ): Promise<'none' | 'repointed' | 'merged'> {
+    // Not known is not none: an unloaded mirror would let the duplicate's setting go with it.
+    // The boot load is fire-and-forget and gives up, so the fold asks once more.
+    if (!this.loaded) await this.load()
+    if (!this.loaded) throw new Error('the walkie do-not-disturb mirror is not loaded yet')
     if (!this.byDevice.has(from)) return 'none'
     const outcome = this.byDevice.has(to) ? 'merged' : 'repointed'
     if (dryRun) return outcome

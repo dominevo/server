@@ -80,6 +80,8 @@ async function world(handles: readonly ReturnType<typeof handle>[]) {
   const dnd = new WalkieDndStore({ settings, logger })
   const callLists = new DoorbellCallSettingsStore({ settings, logger })
   await callLists.load()
+  await mutes.load()
+  await dnd.load()
   const hook = withPhoneRepoint(
     { onDeviceRemoved: async () => ({ counts: {} }), listDeviceData: async () => [] },
     {
@@ -94,6 +96,9 @@ async function world(handles: readonly ReturnType<typeof handle>[]) {
   return { settings, mutes, dnd, callLists, hook }
 }
 
+const failing = async (): Promise<readonly number[]> => {
+  throw new Error('down')
+}
 const run = { fromDeviceId: FROM, toDeviceId: TO, dryRun: false }
 const standard = () => [handle(FROM), handle(TO)]
 
@@ -224,5 +229,67 @@ describe('phone re-point', () => {
       },
     )
     expect((await hook.repointDeviceReferences(run)).read).toBe('failed')
+  })
+
+  it('a mute mirror that has not loaded is a failed read: the duplicate keeps its mutes', async () => {
+    const settings = backend()
+    await settings.writeDeviceStore(FROM, { groupMutes: { g1: { until: null } } })
+    const down = { ...settings, listDeviceStoreIds: failing }
+    const callLists = new DoorbellCallSettingsStore({ settings, logger })
+    await callLists.load()
+    const dnd = new WalkieDndStore({ settings, logger })
+    await dnd.load()
+    const hook = withPhoneRepoint(
+      { onDeviceRemoved: async () => ({ counts: {} }), listDeviceData: async () => [] },
+      {
+        logger,
+        handles: () => standard().map((h) => h.live),
+        handle: (id) => standard().find((h) => h.live.deviceId === id)?.live ?? null,
+        mutes: new PhoneMuteStore({ settings: down, logger, now: () => NOW }),
+        dnd,
+        callLists,
+      },
+    )
+    const out = await hook.repointDeviceReferences(run)
+    expect(out.read).toBe('failed')
+    expect(settings.blobs.get(FROM)?.['groupMutes']).toBeDefined()
+  })
+
+  it('a do-not-disturb mirror that has not loaded is a failed read', async () => {
+    const settings = backend()
+    await settings.writeDeviceStore(FROM, { walkieDnd: true })
+    const down = { ...settings, listDeviceStoreIds: failing }
+    const callLists = new DoorbellCallSettingsStore({ settings, logger })
+    await callLists.load()
+    const mutes = new PhoneMuteStore({ settings, logger, now: () => NOW })
+    await mutes.load()
+    const hook = withPhoneRepoint(
+      { onDeviceRemoved: async () => ({ counts: {} }), listDeviceData: async () => [] },
+      {
+        logger,
+        handles: () => standard().map((h) => h.live),
+        handle: (id) => standard().find((h) => h.live.deviceId === id)?.live ?? null,
+        mutes,
+        dnd: new WalkieDndStore({ settings: down, logger }),
+        callLists,
+      },
+    )
+    const out = await hook.repointDeviceReferences(run)
+    expect(out.read).toBe('failed')
+    expect(settings.blobs.get(FROM)?.['walkieDnd']).toBe(true)
+  })
+
+  it('a fold asks the mirror to load once more, and goes on when that answers', async () => {
+    const settings = backend()
+    await settings.writeDeviceStore(FROM, { groupMutes: { g1: { until: null } } })
+    const mutes = new PhoneMuteStore({ settings, logger, now: () => NOW })
+    await expect(mutes.merge(FROM, TO, true)).resolves.toBe('repointed')
+  })
+
+  it('a mirror whose both load attempts failed stays unloaded', async () => {
+    const settings = { ...backend(), listDeviceStoreIds: async () => { throw new Error('down') } }
+    const mutes = new PhoneMuteStore({ settings, logger, now: () => NOW })
+    await mutes.load()
+    await expect(mutes.merge(FROM, TO, true)).rejects.toThrow(/not loaded/)
   })
 })

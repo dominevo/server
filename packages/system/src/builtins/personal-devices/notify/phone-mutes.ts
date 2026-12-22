@@ -51,6 +51,8 @@ export class PhoneMuteStore implements PhoneMutes {
   /** Devices written by `set` since this store was made: a load that lands later does not replace them. */
   private readonly written = new Set<number>()
   private readonly chains = new Map<number, Promise<unknown>>()
+  /** True once a load ANSWERED: before that an empty mirror is not known, and is not "no mutes" (D49). */
+  private loaded = false
 
   constructor(private readonly deps: PhoneMuteStoreDeps) {}
 
@@ -59,6 +61,7 @@ export class PhoneMuteStore implements PhoneMutes {
     for (let attempt = 1; attempt <= 2; attempt += 1) {
       try {
         await this.loadOnce()
+        this.loaded = true
         return
       } catch (err: unknown) {
         this.deps.logger.warn(
@@ -126,6 +129,10 @@ export class PhoneMuteStore implements PhoneMutes {
   }
 
   private async mergeNow(from: number, to: number, dryRun: boolean): Promise<MutesMove> {
+    // Not known is not none: an unloaded mirror would let the duplicate's mutes go with it.
+    // The boot load is fire-and-forget and gives up, so the fold asks once more.
+    if (!this.loaded) await this.load()
+    if (!this.loaded) throw new Error('the phone mutes are not loaded yet')
     const source = this.liveMutes(from)
     if (source.size === 0) return 'none'
     const target = this.liveMutes(to)
