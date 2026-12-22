@@ -78,6 +78,9 @@ const REFINED: ReadonlySet<string> = new Set([
   'device-tiles.deleteGridPreset',
   // Exactly one of groupId / magicCode names the group (a refine); the seed names neither.
   'notification-groups.post',
+  // At least one device to link or to unlink (a refine); the seed names none.
+  'device-manager.previewLinkDevices',
+  'device-manager.linkDevices',
 ])
 
 interface AuditResult {
