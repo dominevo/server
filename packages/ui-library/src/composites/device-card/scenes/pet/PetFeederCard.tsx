@@ -221,7 +221,7 @@ export function PetFeederCard({
                 ? [
                     columnButton('feed', {
                       glyph: 'feed',
-                      tone: 'primary',
+                      tone: model.activity === 'unknown' ? 'default' : 'primary',
                       disabled: fault || feeding || model.feedPending === true,
                       label: t('uiLibrary.deviceCard.petFeeder.feed', 'Feed'),
                       testId: 'dc-feeder-feed',

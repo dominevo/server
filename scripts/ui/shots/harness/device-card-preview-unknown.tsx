@@ -7,6 +7,17 @@
 import type { ReactElement, ReactNode } from 'react'
 import {
   AlarmCard,
+  AutomationCard,
+  ApplianceCard,
+  FanCard,
+  HeaterCard,
+  HumidifierCard,
+  MediaPlayerCard,
+  PetFeederCard,
+  PlugCard,
+  ScriptCard,
+  ValveCard,
+  WaterHeaterCard,
   ClimateCard,
   CoverCard,
   EmptyState,
@@ -15,11 +26,18 @@ import {
   RobotCard,
 } from '@dominevo/ui-library'
 import { AlertTriangle } from 'lucide-react'
-import { unknownStateFixtures } from '../../../../packages/ui-library/src/composites/device-card/__fixtures__/unknown-state'
+import {
+  unknownStateFixtures,
+  unknownStateMoreFixtures,
+} from '../../../../packages/ui-library/src/composites/device-card/__fixtures__/unknown-state'
 
 const noop = (): void => undefined
 
-export const UNKNOWN_TYPES: ReadonlySet<string> = new Set(['unknown', 'unknown-before'])
+export const UNKNOWN_TYPES: ReadonlySet<string> = new Set([
+  'unknown',
+  'unknown-more',
+  'unknown-before',
+])
 
 export interface UnknownCellProps {
   readonly id: string
@@ -56,6 +74,7 @@ export function UnknownScene({ type, Cell }: UnknownSceneProps): ReactElement {
       </>
     )
   }
+  if (type === 'unknown-more') return <MoreScene Cell={Cell} />
   const m = unknownStateFixtures()
   const cell = (kind: (typeof KINDS)[number], card: ReactElement): ReactElement => (
     <Cell key={kind} id={`unknown-${kind}`} caption={`${kind} (state unknown)`} wide={false}>
@@ -113,6 +132,124 @@ export function UnknownScene({ type, Cell }: UnknownSceneProps): ReactElement {
             onSuction: noop,
           }}
         />,
+      )}
+    </>
+  )
+}
+
+/** Every function the card's actions ask for, doing nothing. */
+function actionsOf<K extends string>(...keys: readonly K[]): Record<K, () => void> {
+  return Object.fromEntries(keys.map((key) => [key, noop])) as Record<K, () => void>
+}
+
+function MoreScene({ Cell }: { readonly Cell: UnknownSceneProps['Cell'] }): ReactElement {
+  const m = unknownStateMoreFixtures()
+  const timer = ['onTimerStart', 'onTimerStop', 'onTimerSave'] as const
+  const cell = (kind: string, card: ReactElement): ReactElement => (
+    <Cell key={kind} id={`unknown-${kind}`} caption={`${kind} (state unknown)`} wide={false}>
+      {card}
+    </Cell>
+  )
+  return (
+    <>
+      {cell(
+        'plug',
+        <PlugCard model={m.plug} actions={actionsOf('onPower', 'onPowerCycle', ...timer)} />,
+      )}
+      {cell('heater', <HeaterCard model={m.heater} actions={actionsOf('onPower', ...timer)} />)}
+      {cell(
+        'valve',
+        <ValveCard
+          model={m.valve}
+          actions={actionsOf('onOpen', 'onClose', 'onStop', 'onPosition')}
+        />,
+      )}
+      {cell(
+        'fan',
+        <FanCard
+          model={m.fan}
+          actions={actionsOf(
+            'onPower',
+            'onSpeed',
+            'onPreset',
+            'onDirection',
+            'onOscillating',
+            'onAxis',
+            ...timer,
+          )}
+        />,
+      )}
+      {cell(
+        'humidifier',
+        <HumidifierCard
+          model={m.humidifier}
+          actions={actionsOf('onPower', 'onTarget', 'onMode')}
+        />,
+      )}
+      {cell(
+        'water-heater',
+        <WaterHeaterCard
+          model={m.waterHeater}
+          actions={actionsOf('onPower', 'onTarget', 'onMode', 'onAway')}
+        />,
+      )}
+      {cell(
+        'media',
+        <MediaPlayerCard
+          model={m.media}
+          actions={actionsOf(
+            'onPower',
+            'onVolumeUp',
+            'onVolumeDown',
+            'onVolume',
+            'onMute',
+            'onSource',
+            'onSeek',
+            'onPlay',
+            'onPause',
+            'onStop',
+            'onNext',
+            'onPrevious',
+            'onShuffle',
+            'onRepeat',
+          )}
+        />,
+      )}
+      {cell(
+        'dishwasher',
+        <ApplianceCard
+          model={m.dishwasher}
+          actions={actionsOf(
+            'onPower',
+            'onProgram',
+            'onStart',
+            'onPause',
+            'onResume',
+            'onStop',
+            ...timer,
+          )}
+        />,
+      )}
+      {cell(
+        'pet-feeder',
+        <PetFeederCard
+          model={m.petFeeder}
+          actions={actionsOf(
+            'onFeed',
+            'onCancelFeed',
+            'onCallPet',
+            'onMarkRefilled',
+            'onChildLock',
+            'onLight',
+            'onFeedSound',
+            'onVolume',
+          )}
+        />,
+      )}
+      {cell('script', <ScriptCard model={m.script} actions={actionsOf('onRun', 'onStop')} />)}
+      {cell(
+        'automation',
+        <AutomationCard model={m.automation} actions={actionsOf('onEnabled', 'onTrigger')} />,
       )}
     </>
   )

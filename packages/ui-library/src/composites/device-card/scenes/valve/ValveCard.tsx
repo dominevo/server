@@ -68,7 +68,6 @@ function rightColumn(
         ? [
             columnButton('open', {
               glyph: 'water',
-              tone: 'primary',
               label: t('uiLibrary.deviceCard.valve.openAction', 'Open'),
               testId: 'dc-valve-open',
               onPress: actions.onOpen,

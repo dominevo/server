@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A reorder handle (useReorderList, ReorderHandle): drag a row by mouse, touch or keyboard, announced to screen readers, without taking page scroll on a phone.
 - A device a saved item names but that no longer exists is marked in place, with Remove and Replace (MissingDeviceMarker, ReplaceDeviceDialog, useMissingDeviceIds)
 - A device card whose capability is bound but whose state is unknown now keeps its commands (lock, cover, alarm, climate, plug, heater, light, vacuum, mower, valve) instead of showing unavailable
+- Device cards for a fan, humidifier, water heater, media player, dishwasher, pet feeder, script and automation keep their commands when the state is unknown, and the lock, cover, climate, vacuum and valve unknown looks are faded and neutral
 
 ## [0.1.95] - 2026-12-22
 

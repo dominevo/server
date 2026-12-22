@@ -129,6 +129,7 @@ export function ScriptCard({
             className={cn(
               SCENE_ICON_CLASS,
               model.running === true ? 'animate-pulse text-primary-text' : 'text-foreground-muted',
+              unknown && 'opacity-45',
             )}
           />
         ),
@@ -205,6 +206,7 @@ export function AutomationCard({
             className={cn(
               SCENE_ICON_CLASS,
               model.enabled === true ? 'text-primary-text' : 'text-foreground-subtle',
+              unknown && 'opacity-45',
             )}
           />
         ),
@@ -214,12 +216,14 @@ export function AutomationCard({
               ? [
                   columnButton('enable', {
                     glyph: 'power',
+                    caption: t('uiLibrary.deviceCard.powerOnShort', 'On'),
                     label: t('uiLibrary.deviceCard.automation.enable', 'Enable'),
                     testId: 'dc-automation-enable',
                     onPress: () => actions.onEnabled(true),
                   }),
                   columnButton('disable', {
                     glyph: 'power',
+                    caption: t('uiLibrary.deviceCard.powerOffShort', 'Off'),
                     label: t('uiLibrary.deviceCard.automation.disable', 'Disable'),
                     testId: 'dc-automation-disable',
                     onPress: () => actions.onEnabled(false),
