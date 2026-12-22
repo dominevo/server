@@ -1,0 +1,400 @@
+import {
+  type AutomationRecipeInput,
+  AutomationRecipeSchema,
+  AutomationTemplatePayloadSchema,
+  instantiateAutomationTemplate,
+  type CoreBlock,
+  generateAutomationBlock,
+  readRecipeLiteral,
+} from '@dominevo/types'
+import { describe, expect, it } from 'vitest'
+import { codeNamesDevice } from '../recipe-device-refs.js'
+import { createCoreBlocksRemovalHook, memoryComposedDevices } from '../device-removal.js'
+import { createSchedulerDevices } from '../scheduler/scheduler-devices.js'
+import { ALL_DAYS, at, harness } from './scheduler-support.js'
+import { recordingLogger } from './fixtures.js'
+
+const OLD = 41
+const NEW = 52
+const OTHER = 7
+
+function recipeBlock(id: string, input: AutomationRecipeInput): CoreBlock {
+  const recipe = AutomationRecipeSchema.parse(input)
+  return {
+    id,
+    name: `automation ${id}`,
+    code: generateAutomationBlock({ name: `automation ${id}`, recipe }),
+    enabled: true,
+    createdAt: 1,
+    updatedAt: 1,
+    createdBy: 'test',
+    status: 'running',
+    lastChangedAt: 1,
+  }
+}
+
+const becomes = (deviceId: number) => ({
+  kind: 'device-becomes' as const,
+  deviceId,
+  cap: 'motion',
+  fieldPath: 'detected',
+  becomes: true,
+})
+const isOn = (deviceId: number) => ({
+  kind: 'device-is' as const,
+  deviceId,
+  cap: 'switch',
+  fieldPath: 'on',
+  operator: 'eq' as const,
+  value: true,
+})
+const press = (...ids: number[]) => ({
+  kind: 'command' as const,
+  target: { kind: 'devices' as const, ids },
+  actionId: 'cover.open',
+  args: {},
+})
+
+/** Trigger, a nested condition and a step, all on the device. */
+function wide(id: string): CoreBlock {
+  return recipeBlock(id, {
+    when: { kind: 'all', children: [becomes(OLD), { kind: 'not', child: isOn(OLD) }] },
+    actions: [press(OLD, OTHER), { kind: 'wait', seconds: 1, if: isOn(OLD) }],
+  })
+}
+
+const MOTION = AutomationTemplatePayloadSchema.parse({
+  version: 1,
+  body: {
+    when: { kind: 'device-becomes', cap: 'motion', fieldPath: 'detected', becomes: true },
+    actions: [{ kind: 'command', actionId: 'switch.on' }],
+  },
+  inputs: [
+    { kind: 'device', key: 'sensor', label: 'Sensor' },
+    { kind: 'device', key: 'lights', label: 'Lights', multiple: true },
+  ],
+  bindings: [
+    { kind: 'value', input: 'sensor', path: ['when', 'deviceId'] },
+    { kind: 'value', input: 'lights', path: ['actions', 0, 'target'], as: 'target' },
+  ],
+})
+
+function instance(id: string, sensor: number, lights: number[]): CoreBlock {
+  const made = instantiateAutomationTemplate('tpl', MOTION, { sensor, lights })
+  if (!made.ok) throw new Error('setup: the instance does not expand')
+  const name = `automation ${id}`
+  return {
+    id,
+    name,
+    code: generateAutomationBlock({ name, recipe: made.recipe }),
+    enabled: true,
+    createdAt: 1,
+    updatedAt: 1,
+    createdBy: 'test',
+    status: 'running',
+    lastChangedAt: 1,
+  }
+}
+
+async function world(blocks: CoreBlock[], payloads: Record<string, typeof MOTION> = {}) {
+  const w = await harness({
+    start: at('2026-03-09T23:00:00Z'),
+    devices: [{ id: OLD }, { id: NEW }],
+  })
+  const saved = new Map<string, string>()
+  const log = recordingLogger()
+  const schedulers = createSchedulerDevices({
+    store: w.store,
+    reload: async () => {},
+    logger: log.logger,
+  })
+  const hook = createCoreBlocksRemovalHook({
+    blocks: () => blocks,
+    composed: memoryComposedDevices(new Map()),
+    removeBlock: async () => {},
+    retireClaims: async () => {},
+    saveCode: async (id, code) => {
+      saved.set(id, code)
+      const at = blocks.findIndex((b) => b.id === id)
+      const current = blocks[at]
+      if (current !== undefined) blocks[at] = { ...current, code }
+    },
+    refOfDevice: async (id) => ({ addonId: 'x', stableId: `d${id}` }),
+    checkComposition: async () => {},
+    rewriteComposition: async () => {},
+    actions: { repointStepDevices: async () => [], repointLinks: async () => null },
+    schedulers,
+    templatePayload: async (id) => payloads[id] ?? null,
+    logger: log.logger,
+  })
+  return { hook, blocks, saved, log, w }
+}
+
+const recipeOf = (blocks: readonly CoreBlock[], id: string) => {
+  const found = blocks.find((b) => b.id === id)
+  const read = found === undefined ? null : readRecipeLiteral(found.code)
+  return read?.status === 'recipe' ? read.recipe : null
+}
+
+describe('codeNamesDevice — hand-written code is read by position, never by a bare number', () => {
+  it('finds a device id in a device position', () => {
+    expect(codeNamesDevice('await ctx.api.devices.get({ deviceId: 41 })', 41)).toBe(true)
+    expect(codeNamesDevice('const ids = [3, 41]', 41)).toBe(true)
+  })
+  it('ignores a comment, a longer number, a decimal and a limit', () => {
+    expect(codeNamesDevice('// see D41 and deviceId: 41', 41)).toBe(false)
+    expect(codeNamesDevice('const deviceId = 410', 41)).toBe(false)
+    expect(codeNamesDevice('const timeoutMs = 41', 41)).toBe(false)
+    expect(codeNamesDevice('deviceId: 1.41', 41)).toBe(false)
+  })
+})
+
+describe('recipe automations — the fold', () => {
+  it('re-points a trigger, a nested condition and a step, and nothing else', async () => {
+    const w = await world([
+      wide('r1'),
+      recipeBlock('other', { when: becomes(OTHER), actions: [press(OTHER)] }),
+    ])
+    const out = await w.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+    })
+    expect(out?.error).toBeNull()
+    expect(out?.references.map((r) => [r.refId, r.kind, r.outcome])).toEqual([
+      ['r1', 'automation', 'repointed'],
+    ])
+    expect(JSON.stringify(recipeOf(w.blocks, 'r1'))).not.toContain(`:${OLD}`)
+    expect(JSON.stringify(recipeOf(w.blocks, 'r1'))).toContain(`${NEW}`)
+    expect(w.saved.has('other')).toBe(false)
+    // A second run finds nothing left.
+    const again = await w.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+    })
+    expect(again?.references).toEqual([])
+  })
+
+  it('re-expands an instance of a template with the device moved in its values', async () => {
+    const w = await world([instance('t1', OLD, [OTHER])], { tpl: MOTION })
+    const out = await w.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+    })
+    expect(out?.references.map((r) => r.outcome)).toEqual(['repointed'])
+    const recipe = recipeOf(w.blocks, 't1')
+    expect(recipe?.template?.values).toMatchObject({ sensor: NEW, lights: [OTHER] })
+    expect(recipe?.when).toMatchObject({ deviceId: NEW })
+  })
+
+  it('a dry run writes nothing and says would-repoint', async () => {
+    const w = await world([wide('r1')])
+    const out = await w.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: true,
+    })
+    expect(out?.references.map((r) => r.outcome)).toEqual(['would-repoint'])
+    expect(w.saved.size).toBe(0)
+  })
+
+  it('a hand-edited block that names the device is cannot-repoint and left as it is', async () => {
+    const edited = wide('r1')
+    const w = await world([{ ...edited, code: `${edited.code}\n// hand edit` }])
+    const out = await w.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+    })
+    expect(out?.references.map((r) => r.outcome)).toEqual(['cannot-repoint'])
+    expect(w.saved.size).toBe(0)
+    expect(w.log.lines.some((l) => l.extras?.tags?.deviceId === OLD)).toBe(true)
+  })
+
+  it('hand-written code naming the device is refused; code that does not is left alone', async () => {
+    const code = (body: string): CoreBlock => ({ ...wide('c'), id: 'c', code: body })
+    const named = await world([
+      code(`export default async (ctx) => { await ctx.api.x({ deviceId: ${OLD} }) }`),
+    ])
+    const refused = await named.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+    })
+    expect(refused?.references.map((r) => r.outcome)).toEqual(['cannot-repoint'])
+    const quiet = await world([
+      code(`// D${OLD}\nexport default async () => { const limitMs = ${OLD} }`),
+    ])
+    const none = await quiet.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+    })
+    expect(none?.references).toEqual([])
+  })
+
+  it('describeDeviceUse lists the scheduler and the automation that name the device', async () => {
+    const w = await world([wide('r1')])
+    await w.w.store.create({
+      name: 'Blinds',
+      enabled: true,
+      priority: 0,
+      maxLateMs: 600_000,
+      profiles: [
+        {
+          id: 'p',
+          name: 'P',
+          enabled: true,
+          days: [...ALL_DAYS],
+          points: [
+            {
+              id: 'a',
+              at: { kind: 'clock', hh: 8, mm: 0 },
+              mode: 'edge',
+              steps: [
+                {
+                  kind: 'command',
+                  target: { kind: 'devices', ids: [OLD] },
+                  actionId: 'cover.open',
+                  args: {},
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    const use = await w.hook.describeDeviceUse?.({ deviceId: OLD })
+    expect(use?.read).toBe('ok')
+    expect(use?.references.map((r) => r.kind).sort()).toEqual(['automation', 'scheduler'])
+  })
+
+  it('end to end: one fold moves a scheduler and a recipe automation together', async () => {
+    const w = await world([wide('r1')])
+    const made = await w.w.store.create({
+      name: 'Blinds',
+      enabled: true,
+      priority: 0,
+      maxLateMs: 600_000,
+      profiles: [
+        {
+          id: 'p',
+          name: 'P',
+          enabled: true,
+          days: [...ALL_DAYS],
+          points: [
+            {
+              id: 'a',
+              at: { kind: 'clock', hh: 8, mm: 0 },
+              mode: 'edge',
+              steps: [
+                {
+                  kind: 'command',
+                  target: { kind: 'devices', ids: [OLD] },
+                  actionId: 'cover.open',
+                  args: {},
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    const out = await w.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+    })
+    expect(out?.references.map((r) => [r.kind, r.outcome]).sort()).toEqual([
+      ['automation', 'repointed'],
+      ['scheduler', 'repointed'],
+    ])
+    expect(JSON.stringify(await w.w.store.get(made.id))).not.toContain(`[${OLD}]`)
+    expect(JSON.stringify(recipeOf(w.blocks, 'r1'))).not.toContain(`:${OLD}`)
+  })
+})
+
+describe('recipe automations — the deletion', () => {
+  const input = { deviceId: OLD, deletedAt: 1, providerAddonId: 'x' }
+
+  it('drops only the dead id from a command that keeps other targets, and keeps the trigger', async () => {
+    const w = await world([wide('r1')])
+    const result = await w.hook.onDeviceRemoved(input)
+    expect(result.counts['automations-trimmed']).toBe(1)
+    const recipe = recipeOf(w.blocks, 'r1')
+    expect(JSON.stringify(recipe?.actions)).toContain(`[${OTHER}]`)
+    expect(JSON.stringify(recipe?.actions)).not.toContain(`[${OLD},`)
+    // the trigger and condition still name it: kept, logged with the tag
+    expect(JSON.stringify(recipe?.when)).toContain(`${OLD}`)
+    expect(
+      w.log.lines.some(
+        (l) => l.message.includes('still names') && l.extras?.tags?.deviceId === OLD,
+      ),
+    ).toBe(true)
+    // idempotent: a second run writes nothing
+    const before = w.saved.size
+    const again = await w.hook.onDeviceRemoved(input)
+    expect(again.counts['automations-trimmed']).toBe(0)
+    expect(w.saved.size).toBe(before)
+  })
+
+  it('keeps a recipe whose only action would be lost', async () => {
+    const w = await world([recipeBlock('r2', { when: becomes(OTHER), actions: [press(OLD)] })])
+    const result = await w.hook.onDeviceRemoved(input)
+    expect(result.counts['automations-trimmed']).toBe(0)
+    expect(w.saved.size).toBe(0)
+    expect(
+      w.log.lines.some(
+        (l) => l.message.includes('kept as it is') && l.extras?.tags?.deviceId === OLD,
+      ),
+    ).toBe(true)
+  })
+
+  it('a hand-edited block is left untouched and reported', async () => {
+    const edited = wide('r1')
+    const w = await world([{ ...edited, code: `${edited.code}\n// hand edit` }])
+    await w.hook.onDeviceRemoved(input)
+    expect(w.saved.size).toBe(0)
+    expect(w.log.lines.some((l) => l.extras?.meta?.['reason'] === 'hand-edited')).toBe(true)
+  })
+
+  it('a schedule left with no step is switched off and counted', async () => {
+    const w = await world([])
+    const made = await w.w.store.create({
+      name: 'Blinds',
+      enabled: true,
+      priority: 0,
+      maxLateMs: 600_000,
+      profiles: [
+        {
+          id: 'p',
+          name: 'P',
+          enabled: true,
+          days: [...ALL_DAYS],
+          points: [
+            {
+              id: 'a',
+              at: { kind: 'clock', hh: 8, mm: 0 },
+              mode: 'edge',
+              steps: [
+                {
+                  kind: 'command',
+                  target: { kind: 'devices', ids: [OLD] },
+                  actionId: 'cover.open',
+                  args: {},
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    const result = await w.hook.onDeviceRemoved(input)
+    expect(result.counts['schedulers-switched-off']).toBe(1)
+    expect((await w.w.store.get(made.id))?.enabled).toBe(false)
+    const again = await w.hook.onDeviceRemoved(input)
+    expect(again.counts['schedulers-trimmed']).toBe(0)
+  })
+})

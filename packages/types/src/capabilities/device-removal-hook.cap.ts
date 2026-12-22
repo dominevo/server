@@ -85,6 +85,7 @@ export type DeviceDataEntry = z.infer<typeof DeviceDataEntrySchema>
 /** What kind of thing refers to a device. */
 export const DEVICE_REFERENCE_KINDS = [
   'automation',
+  'scheduler',
   'action',
   'composition',
   'template-instance',

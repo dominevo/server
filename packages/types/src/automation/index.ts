@@ -276,6 +276,8 @@ export {
   EVENT_LEAF_ID_RE,
   TRIGGERED_BY_MAX_IDS,
   forEachLeaf,
+  LEAF_DEVICE_ID_FIELD,
+  leafDeviceIdField,
   hasEventLeaves,
   isEventLeaf,
   isLeaf,
@@ -316,6 +318,15 @@ export {
 export * from './action.js'
 export * from './action-target.js'
 export { assertStepsOffered, type BoundCapsReader } from './offered.js'
+export {
+  type DeviceIdWalk,
+  deviceIdsNamedIn,
+  mapDeviceIds,
+  namesDeviceId,
+  removeDeviceFromSteps,
+  type StepsRemoval,
+  repointDeviceIds,
+} from './device-ids.js'
 export * from './step-condition.js'
 export * from './step-runner.js'
 export * from './action-steps.js'

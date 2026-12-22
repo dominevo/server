@@ -90,6 +90,28 @@ export class SchedulersStore {
   }
 
   /**
+   * Write `next` over the row `existing` was read from, for a change that is not an edit of the
+   * timeline (a device swapped for another): the processed-until stamp is left as it is, so a
+   * point already run is not replayed. False when the row changed since it was read: nothing is
+   * written and the caller reports it (D49: never overwrite an edit that landed meanwhile).
+   */
+  async replaceBody(existing: Scheduler, next: SchedulerRowBody): Promise<boolean> {
+    const row = await this.schedulers.get(existing.id)
+    if (row === null) return false
+    const { id: _id, ...stored } = existing
+    if (JSON.stringify(row.data) !== JSON.stringify(stored)) return false
+    await this.schedulers.put({
+      id: existing.id,
+      data: {
+        ...next,
+        createdAt: existing.createdAt,
+        updatedAt: Math.max(this.now(), existing.updatedAt + 1),
+      },
+    })
+    return true
+  }
+
+  /**
    * Replace the tags of a scheduler without touching its timeline: no
    * processed-until reset (a tag is not an edit of the timeline) and the same
    * `updatedAt`.

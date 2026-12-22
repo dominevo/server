@@ -1127,6 +1127,8 @@ export {
   stepGuardSiteIssues,
   whenSiteIssues,
   forEachLeaf,
+  LEAF_DEVICE_ID_FIELD,
+  leafDeviceIdField,
   BecomesOperatorSchema,
   BecomesWatch,
   HoldCore,
@@ -1206,6 +1208,13 @@ export {
 export {
   UnitWarningSchema,
   assertStepsOffered,
+  type DeviceIdWalk,
+  deviceIdsNamedIn,
+  mapDeviceIds,
+  namesDeviceId,
+  removeDeviceFromSteps,
+  type StepsRemoval,
+  repointDeviceIds,
   type BoundCapsReader,
   capUnitResolver,
   normalizeActionUnits,
@@ -1262,6 +1271,7 @@ export * from './template/template-kinds.js'
 export * from './template/automation-template.js'
 export * from './template/builtin-automation-templates.js'
 export * from './template/linked-trigger.js'
+export * from './template/template-device-values.js'
 export * from './automation/template-link.js'
 export * from './automation/recipe-literal.js'
 export * from './running-state/from-operation.js'

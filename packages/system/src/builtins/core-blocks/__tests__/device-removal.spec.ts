@@ -25,6 +25,14 @@ import {
 } from '../device-removal.js'
 import { coreBlocksRecordKinds } from '../record-kinds.js'
 import { type RecordingLogger, recordingLogger } from './fixtures.js'
+import type { SchedulerDevices } from '../scheduler/scheduler-devices.js'
+
+const noSchedulers: SchedulerDevices = {
+  naming: async () => [],
+  countByDevice: async () => new Map(),
+  repoint: async () => [],
+  drop: async () => [],
+}
 
 function block(id: string, name: string, code: string): CoreBlock {
   return {
@@ -146,6 +154,8 @@ function world(
       rewritten.set(found.id, composition)
     },
     actions: { repointStepDevices: async () => [], repointLinks: async () => null },
+    schedulers: noSchedulers,
+    templatePayload: async () => null,
     logger: log.logger,
   })
   return {
@@ -372,6 +382,8 @@ describe('core-blocks device-removal-hook', () => {
         checkComposition: async () => {},
         rewriteComposition: async () => {},
         actions: { repointStepDevices: async () => [], repointLinks: async () => null },
+        schedulers: noSchedulers,
+        templatePayload: async () => null,
         logger: w.log.logger,
       })
       const result = await hook.describeDeviceUse?.({ deviceId: 32 })

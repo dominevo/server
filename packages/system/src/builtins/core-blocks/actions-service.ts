@@ -1131,11 +1131,24 @@ export class ActionsService implements IActionsProvider {
       await assertStepsOffered(steps, this.boundCaps)
     } catch (err: unknown) {
       if (err instanceof VocabActionError) {
-        this.logger.warn('action save refused — a device does not offer the action', {
-          ...(err.deviceId === undefined ? {} : { tags: { deviceId: err.deviceId } }),
-          meta: { action: actionName, actionId: err.actionId, reason: err.reason },
-        })
-        throw new ActionError('invalid-steps', err.message)
+        this.logger.warn(
+          err.reason === 'device-missing'
+            ? 'action save refused — a step names a device that no longer exists'
+            : 'action save refused — a device does not offer the action',
+          {
+            ...(err.deviceId === undefined ? {} : { tags: { deviceId: err.deviceId } }),
+            meta: {
+              action: actionName,
+              actionId: err.actionId,
+              reason: err.reason,
+              ...(err.stepIndex === undefined ? {} : { stepIndex: err.stepIndex }),
+            },
+          },
+        )
+        throw new ActionError(
+          'invalid-steps',
+          err.stepIndex === undefined ? err.message : `steps.${err.stepIndex}: ${err.message}`,
+        )
       }
       throw err
     }

@@ -130,6 +130,16 @@ export function boundCapsOver(api: () => AddonApi | undefined): BoundCapsReader 
       const rows = await current.deviceManager.getBindingsBatch.query({ deviceIds: [...deviceIds] })
       return new Map(rows.map((row) => [row.deviceId, row.entries.map((entry) => entry.capName)]))
     },
+    deviceExists: async (deviceId) => {
+      const current = api()
+      if (current === undefined) return null
+      try {
+        return (await current.deviceManager.getDevice.query({ deviceId })) !== null
+      } catch {
+        // An unanswered read is "unknown", never "gone".
+        return null
+      }
+    },
   }
 }
 

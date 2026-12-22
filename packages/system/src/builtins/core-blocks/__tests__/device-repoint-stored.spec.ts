@@ -4,14 +4,23 @@ import {
   type CoreBlock,
   createRecordsAccess,
   type DeviceRepointResult,
+  repointDeviceIds,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { makeRecordsWorld } from '../../sqlite-storage/__tests__/support/records-world.js'
 import { ActionsStore } from '../actions-store.js'
 import { createCoreBlocksRemovalHook, memoryComposedDevices } from '../device-removal.js'
 import { coreBlocksRecordKinds } from '../record-kinds.js'
-import { compositionRepointFate, repointStepDeviceIds } from '../repoint-references.js'
+import { compositionRepointFate } from '../repoint-references.js'
 import { block, HOST_REF, logger, METER_REF } from './cap-links-fixtures.js'
+import type { SchedulerDevices } from '../scheduler/scheduler-devices.js'
+
+const noSchedulers: SchedulerDevices = {
+  naming: async () => [],
+  countByDevice: async () => new Map(),
+  repoint: async () => [],
+  drop: async () => [],
+}
 
 const FROM = 32
 const TO = 40
@@ -58,7 +67,7 @@ describe('compositionRepointFate', () => {
   })
 })
 
-describe('repointStepDeviceIds', () => {
+describe('repointDeviceIds on an action', () => {
   it('rewrites a devices target, an else branch and a notification button, deduplicating', () => {
     const steps = [
       { kind: 'command', target: { kind: 'devices', ids: [FROM, TO] }, actionId: 'a.b' },
@@ -69,7 +78,7 @@ describe('repointStepDeviceIds', () => {
       { kind: 'notify', buttons: [{ label: 'x', deviceId: FROM, actionId: 'a.b' }] },
       { kind: 'command', target: { kind: 'devices', ids: [7] }, actionId: 'a.b' },
     ]
-    const out = repointStepDeviceIds(steps, FROM, TO)
+    const out = repointDeviceIds(steps, FROM, TO)
     expect(out.changed).toBe(true)
     expect(JSON.stringify(out.value)).toBe(
       JSON.stringify([
@@ -204,6 +213,8 @@ function hookWorld(blocks: CoreBlock[], opts: { refuse?: string } = {}) {
         return { outcome: 'repointed', moved: 2 }
       },
     },
+    schedulers: noSchedulers,
+    templatePayload: async () => null,
     logger: logger(),
   })
   const run = async (dryRun: boolean): Promise<DeviceRepointResult | undefined> =>
@@ -278,6 +289,8 @@ describe('core-blocks re-points compositions and actions', () => {
         repointStepDevices: async () => [],
         repointLinks: async () => null,
       },
+      schedulers: noSchedulers,
+      templatePayload: async () => null,
       logger: logger(),
     })
     const result = await hook.repointDeviceReferences?.({

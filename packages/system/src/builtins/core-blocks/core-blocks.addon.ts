@@ -12,6 +12,7 @@
 import { randomUUID } from 'node:crypto'
 import * as path from 'node:path'
 import {
+  AutomationTemplatePayloadSchema,
   type AddonApi,
   ALL_CAPABILITY_DEFINITIONS,
   actionSourceCapability,
@@ -134,6 +135,7 @@ import {
   hostOver,
   type SchedulersRuntime,
 } from './scheduler/scheduler-wiring.js'
+import { createSchedulerDevices, type SchedulerDevices } from './scheduler/scheduler-devices.js'
 import { SiteModesService } from './site-modes/site-modes-service.js'
 import { readComposedDeviceNames, writeComposedDeviceName } from './sync-composed-device-name.js'
 import type { TagsService } from './tags-service.js'
@@ -1492,6 +1494,17 @@ export class CoreBlocksAddon extends BaseAddon {
     }
   }
 
+  /** The schedulers as the removal hook reads and rewrites them (the store, then an engine reload). */
+  private removalSchedulers(logger: IScopedLogger): SchedulerDevices {
+    const runtime = this.schedulers
+    if (runtime === null) throw new Error('core-blocks: the schedulers are not built yet')
+    return createSchedulerDevices({
+      store: runtime.store,
+      reload: () => runtime.engine.reload(),
+      logger: logger.child('schedulers'),
+    })
+  }
+
   /**
    * The `device-removal-hook` (D865, #706): a deleted device retires the composition
    * it owned and drops itself from the triggers that name it. Caught up from
@@ -1558,6 +1571,12 @@ export class CoreBlocksAddon extends BaseAddon {
         })
       },
       actions: this.requireActions().store,
+      schedulers: this.removalSchedulers(log),
+      templatePayload: async (templateId) => {
+        const record = await this.remoteRuntime?.templates.get({ id: templateId })
+        const parsed = AutomationTemplatePayloadSchema.safeParse(record?.payload)
+        return parsed.success ? parsed.data : null
+      },
       logger: log,
     })
     const hook = this.withClimateWindowRemoval(baseHook)

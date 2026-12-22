@@ -437,6 +437,38 @@ export type ExpressionLeaf = Extract<AutomationStateLeaf, { kind: 'expression' }
 export type TimeIsLeaf = Extract<AutomationStateLeaf, { kind: 'time-is' }>
 export type TriggeredByLeaf = Extract<AutomationStateLeaf, { kind: 'triggered-by' }>
 
+/**
+ * Which field of each leaf kind names devices by numeric id. Exhaustive over the leaf union on
+ * purpose: a leaf kind added later does not compile until it says whether it names a device, so
+ * the re-pointing of a deleted or absorbed device cannot silently miss it. An `expression` leaf
+ * names devices by stable identity (its bindings), never by numeric id, so it has none.
+ */
+export const LEAF_DEVICE_ID_FIELD = {
+  'device-becomes': 'deviceId',
+  'device-event': 'deviceId',
+  'device-fired': 'deviceId',
+  'device-fault-raised': 'deviceId',
+  schedule: null,
+  manual: null,
+  interval: null,
+  detection: 'deviceIds',
+  stationary: 'deviceIds',
+  audio: 'deviceId',
+  'device-is': 'deviceId',
+  'device-fault-is': 'deviceId',
+  'stationary-present': 'deviceId',
+  expression: null,
+  'time-is': null,
+  'triggered-by': null,
+} as const satisfies Record<AutomationLeaf['kind'], 'deviceId' | 'deviceIds' | null>
+
+/** The field a `when` leaf of this kind names devices in; null for a kind that names none, or is not a leaf kind. */
+export function leafDeviceIdField(kind: unknown): 'deviceId' | 'deviceIds' | null {
+  if (typeof kind !== 'string') return null
+  const known = Object.entries(LEAF_DEVICE_ID_FIELD).find(([name]) => name === kind)
+  return known === undefined ? null : known[1]
+}
+
 export interface AutomationAll {
   readonly kind: 'all'
   readonly children: readonly AutomationWhen[]

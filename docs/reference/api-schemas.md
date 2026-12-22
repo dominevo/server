@@ -2303,7 +2303,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 
 ### `DeviceReferenceSchema`
 
-- `kind`: `"automation" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export"`
+- `kind`: `"automation" \| "scheduler" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export"`
 - `owner`: `string`
 - `refId`: `string`
 - `label`: `string`
@@ -2321,7 +2321,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 
 ### `DeviceRepointedReferenceSchema`
 
-- `kind`: `"automation" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export"`
+- `kind`: `"automation" \| "scheduler" \| "action" \| "composition" \| "template-instance" \| "notification-rule" \| "notification-mute" \| "device-link" \| "export"`
 - `owner`: `string`
 - `refId`: `string`
 - `label`: `string`

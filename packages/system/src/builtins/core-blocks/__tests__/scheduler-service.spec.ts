@@ -79,6 +79,7 @@ async function service(boundCaps?: BoundCapsReader) {
     boundCaps: boundCaps ?? {
       boundCapsOf: async (ids) =>
         new Map(ids.map((id) => [id, ALL_CAPABILITY_DEFINITIONS.map((def) => def.name)])),
+      deviceExists: async () => true,
     },
     units: capUnitResolver(ALL_CAPABILITY_DEFINITIONS),
     logger: w.logs.logger,
@@ -122,12 +123,50 @@ describe('schedulers service', () => {
   it('refuses a step naming a device that does not offer the action, with the device tagged, and stores nothing', async () => {
     const { w, svc } = await service({
       boundCapsOf: async (ids) => new Map(ids.map((id) => [id, []])),
+      deviceExists: async () => true,
     })
     await expect(svc.create({ scheduler: holdScheduler(true, 0) })).rejects.toBeInstanceOf(
       SchedulerError,
     )
     expect(await w.store.list()).toHaveLength(0)
     expect(w.logs.lines.some((l) => l.extras?.tags?.['deviceId'] === 1)).toBe(true)
+  })
+
+  it('a device that no longer exists is reported as gone, with its id and the step that names it, and a device that exists is not blamed', async () => {
+    const GONE = 1982
+    const { w, svc } = await service({
+      boundCapsOf: async (ids) => new Map(ids.map((id) => [id, id === GONE ? [] : ['switch']])),
+      deviceExists: async (id) => id !== GONE,
+    })
+    const base = holdScheduler(true, 0)
+    const [profile] = base.profiles
+    const [hold] = profile?.points ?? []
+    if (profile === undefined || hold === undefined) throw new Error('fixture has no point')
+    const input: SchedulerInput = {
+      ...base,
+      profiles: [
+        {
+          ...profile,
+          points: [
+            { ...hold, steps: [turn(true, 1), turn(true, GONE)] },
+            ...profile.points.slice(1),
+          ],
+        },
+      ],
+    }
+    const error = await svc.create({ scheduler: input }).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(SchedulerError)
+    const message = error instanceof Error ? error.message : ''
+    expect(message).toContain(`device ${GONE} no longer exists`)
+    expect(message).toContain('profiles.0.points.0.steps.1')
+    expect(message).not.toContain('does not offer')
+    expect(await w.store.list()).toHaveLength(0)
+    expect(
+      w.logs.lines.some(
+        (l) =>
+          l.extras?.tags?.['deviceId'] === GONE && l.extras?.meta?.['reason'] === 'device-missing',
+      ),
+    ).toBe(true)
   })
 
   it('update: an edit without tags keeps them, tags replace, [] clears', async () => {

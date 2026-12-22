@@ -129,18 +129,39 @@ export class SchedulersService implements ISchedulersProvider {
     return prepared
   }
 
-  /** A step naming a device whose own bindings lack its action's cap is refused at save (D12). */
+  /** A step naming a device whose own bindings lack its action's cap is refused at save (D12); a device that is gone is said to be gone. */
   private async requireOffered(scheduler: SchedulerInput): Promise<void> {
-    const steps = scheduler.profiles.flatMap((p) => p.points.flatMap((point) => point.steps))
+    const located = scheduler.profiles.flatMap((profile, pi) =>
+      profile.points.flatMap((point, qi) =>
+        point.steps.map((step, si) => ({ step, path: `profiles.${pi}.points.${qi}.steps.${si}` })),
+      ),
+    )
     try {
-      await assertStepsOffered(steps, this.deps.boundCaps)
+      await assertStepsOffered(
+        located.map((entry) => entry.step),
+        this.deps.boundCaps,
+      )
     } catch (err: unknown) {
       if (err instanceof VocabActionError) {
-        this.deps.logger.warn('scheduler save refused — a device does not offer the action', {
-          ...(err.deviceId === undefined ? {} : { tags: { deviceId: err.deviceId } }),
-          meta: { scheduler: scheduler.name, actionId: err.actionId, reason: err.reason },
-        })
-        throw new SchedulerError('invalid-scheduler', err.message)
+        const path = err.stepIndex === undefined ? undefined : located[err.stepIndex]?.path
+        this.deps.logger.warn(
+          err.reason === 'device-missing'
+            ? 'scheduler save refused — a step names a device that no longer exists'
+            : 'scheduler save refused — a device does not offer the action',
+          {
+            ...(err.deviceId === undefined ? {} : { tags: { deviceId: err.deviceId } }),
+            meta: {
+              scheduler: scheduler.name,
+              actionId: err.actionId,
+              reason: err.reason,
+              ...(path === undefined ? {} : { path }),
+            },
+          },
+        )
+        throw new SchedulerError(
+          'invalid-scheduler',
+          path === undefined ? err.message : `${path}: ${err.message}`,
+        )
       }
       throw err
     }

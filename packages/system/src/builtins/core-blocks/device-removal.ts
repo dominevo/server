@@ -58,6 +58,17 @@ import { isGeneratedCode } from './automation-template-instances.js'
 import type { ComposedDeviceRowBody } from './record-kinds.js'
 import type { PostFoldTarget } from './composition-api.js'
 import { compositionRepointFate } from './repoint-references.js'
+import {
+  type RecipeBlockRead,
+  recipeDeviceIds,
+  recipeBlocks,
+  recipeNamesDevice,
+  recipeRepointed,
+  recipeWithoutDevice,
+  type TemplatePayloadOf,
+} from './recipe-device-refs.js'
+import { schedulerWithoutDevice } from './scheduler/scheduler-devices.js'
+import type { SchedulerDevices } from './scheduler/scheduler-devices.js'
 
 /** One composer device as a slim listing answers it. */
 export interface ComposedDeviceRow {
@@ -161,6 +172,10 @@ export interface CoreBlocksRemovalDeps {
   ) => Promise<void>
   /** The internal actions and the camera links. */
   readonly actions: Pick<ActionsStore, 'repointStepDevices' | 'repointLinks'>
+  /** The schedulers: the same walker of device references, written through the scheduler store. */
+  readonly schedulers: SchedulerDevices
+  /** The payload a template instance was made from (built in or stored); null when it is gone. */
+  readonly templatePayload: TemplatePayloadOf
   readonly logger: IScopedLogger
   readonly units?: UnitResolver
 }
@@ -447,6 +462,106 @@ async function repointActions(
   }
 }
 
+type RecipeFound = { readonly read: RecipeBlockRead }
+
+/** The recipe automations and code blocks that name the device (an unknown read is logged, never "no"). */
+async function recipesNaming(
+  deps: CoreBlocksRemovalDeps,
+  deviceId: number,
+): Promise<readonly RecipeFound[]> {
+  const found: RecipeFound[] = []
+  for (const read of recipeBlocks(deps.blocks())) {
+    const names = await recipeNamesDevice(read, deviceId, deps.templatePayload)
+    if (names === 'unknown') {
+      deps.logger.warn(
+        'core-blocks: an automation made from a missing template may name a device and was not read',
+        { tags: { deviceId }, meta: { blockId: read.block.id } },
+      )
+      continue
+    }
+    if (names) found.push({ read })
+  }
+  return found
+}
+
+/** The recipe automations of the fold: one reference per block that names `from`. */
+async function repointRecipes(
+  deps: CoreBlocksRemovalDeps,
+  units: UnitResolver,
+  from: number,
+  to: number,
+  dryRun: boolean,
+  out: DeviceRepointedReference[],
+): Promise<void> {
+  for (const { read } of await recipesNaming(deps, from)) {
+    const base = {
+      kind: 'automation' as const,
+      owner: CORE_BLOCKS_ADDON_ID,
+      refId: read.block.id,
+      label: read.block.name,
+    }
+    if (read.kind === 'code') {
+      const detail = 'hand-written code names this device: re-point it yourself'
+      deps.logger.warn('core-blocks: a code block was not re-pointed', {
+        tags: { deviceId: from },
+        meta: { blockId: read.block.id, to, reason: 'hand-written' },
+      })
+      out.push({ ...base, outcome: 'cannot-repoint', detail })
+      continue
+    }
+    const plan = await recipeRepointed(read, from, to, deps.templatePayload, units)
+    if (plan.kind === 'cannot') {
+      deps.logger.warn('core-blocks: an automation was not re-pointed', {
+        tags: { deviceId: from },
+        meta: { blockId: read.block.id, to, reason: plan.why, detail: plan.detail },
+      })
+      out.push({ ...base, outcome: 'cannot-repoint', detail: plan.detail })
+      continue
+    }
+    if (dryRun) {
+      out.push({ ...base, outcome: 'would-repoint', detail: `device ${from} becomes ${to}` })
+      continue
+    }
+    try {
+      await deps.saveCode(read.block.id, plan.code)
+      deps.logger.info('core-blocks: an automation was re-pointed', {
+        tags: { deviceId: from },
+        meta: { blockId: read.block.id, to },
+      })
+      out.push({ ...base, outcome: 'repointed', detail: `device ${from} became ${to}` })
+    } catch (error: unknown) {
+      deps.logger.warn('core-blocks: an automation could not be re-pointed', {
+        tags: { deviceId: from },
+        meta: { blockId: read.block.id, to, error: errorText(error) },
+      })
+      out.push({ ...base, outcome: 'cannot-repoint', detail: errorText(error) })
+    }
+  }
+}
+
+/** The schedulers of the fold. */
+async function repointSchedulers(
+  deps: CoreBlocksRemovalDeps,
+  from: number,
+  to: number,
+  dryRun: boolean,
+  out: DeviceRepointedReference[],
+): Promise<void> {
+  for (const change of await deps.schedulers.repoint(from, to, dryRun)) {
+    out.push({
+      kind: 'scheduler',
+      owner: CORE_BLOCKS_ADDON_ID,
+      refId: change.schedulerId,
+      label: change.name,
+      outcome:
+        change.outcome === 'unreadable' || change.outcome === 'changed-meanwhile'
+          ? 'cannot-repoint'
+          : change.outcome,
+      detail: change.detail,
+    })
+  }
+}
+
 export function createCoreBlocksRemovalHook(
   deps: CoreBlocksRemovalDeps,
 ): IDeviceRemovalHookProvider {
@@ -571,6 +686,61 @@ export function createCoreBlocksRemovalHook(
           throw error
         }
       }
+      // Schedulers and recipe automations: the device leaves the command targets that name it. A
+      // trigger or condition that names it is kept (removing it would change when the rule runs)
+      // and logged, so the editor can mark it missing.
+      let schedulersTrimmed = 0
+      let schedulersSwitchedOff = 0
+      for (const dropped of await deps.schedulers.drop(deviceId)) {
+        if (dropped.written) schedulersTrimmed += 1
+        if (dropped.written && dropped.switchedOff) schedulersSwitchedOff += 1
+      }
+      let recipesTrimmed = 0
+      for (const { read } of await recipesNaming(deps, deviceId)) {
+        const blockId = read.block.id
+        if (read.kind === 'code') {
+          deps.logger.warn(
+            'core-blocks: hand-written code still names a deleted device and was left as it is',
+            { tags: { deviceId }, meta: { blockId } },
+          )
+          continue
+        }
+        const plan = recipeWithoutDevice(read, deviceId, units)
+        if (plan.kind === 'untouched') continue
+        if (plan.kind === 'kept') {
+          deps.logger.warn(
+            'core-blocks: an automation still names a deleted device, kept as it is',
+            {
+              tags: { deviceId },
+              meta: { blockId, reason: plan.why, detail: plan.detail },
+            },
+          )
+          continue
+        }
+        try {
+          await deps.saveCode(blockId, plan.code)
+          recipesTrimmed += 1
+          deps.logger.info('core-blocks: a deleted device was taken out of an automation', {
+            tags: { deviceId },
+            meta: { blockId },
+          })
+          if (plan.stillNames) {
+            deps.logger.warn(
+              'core-blocks: a trigger or condition still names a deleted device, kept as it is',
+              { tags: { deviceId }, meta: { blockId } },
+            )
+          }
+        } catch (error: unknown) {
+          deps.logger.warn(
+            'core-blocks: an automation could not be rewritten without a deleted device',
+            {
+              tags: { deviceId },
+              meta: { blockId, error: errorText(error) },
+            },
+          )
+          throw error
+        }
+      }
       if (unresolved) {
         throw new Error(`core-blocks: no composition is known for composed device ${deviceId}`)
       }
@@ -579,6 +749,9 @@ export function createCoreBlocksRemovalHook(
           compositions,
           'automations-deleted': automationsDeleted,
           'automations-unlinked': automationsUnlinked,
+          'automations-trimmed': recipesTrimmed,
+          'schedulers-trimmed': schedulersTrimmed,
+          'schedulers-switched-off': schedulersSwitchedOff,
         },
       }
     },
@@ -621,6 +794,30 @@ export function createCoreBlocksRemovalHook(
                 : fate.kind === 'rewrite'
                   ? 'rewritten'
                   : 'dropped',
+          })
+        }
+        for (const scheduler of await deps.schedulers.naming(deviceId)) {
+          const change = schedulerWithoutDevice(scheduler, deviceId)
+          const trims =
+            change !== null &&
+            !('error' in change) &&
+            change.report.narrowedTargets + change.report.removedSteps > 0
+          references.push({
+            kind: 'scheduler',
+            owner: CORE_BLOCKS_ADDON_ID,
+            refId: scheduler.id,
+            label: scheduler.name,
+            effect: trims ? 'rewritten' : 'dropped',
+          })
+        }
+        for (const { read } of await recipesNaming(deps, deviceId)) {
+          const plan = read.kind === 'recipe' ? recipeWithoutDevice(read, deviceId, units) : null
+          references.push({
+            kind: 'automation',
+            owner: CORE_BLOCKS_ADDON_ID,
+            refId: read.block.id,
+            label: read.block.name,
+            effect: plan?.kind === 'rewrite' ? 'rewritten' : 'dropped',
           })
         }
       } catch (error: unknown) {
@@ -686,6 +883,8 @@ export function createCoreBlocksRemovalHook(
         }
         await repointCompositions(deps, fromDeviceId, toDeviceId, dryRun, targetBecomes, references)
         await repointActions(deps, fromDeviceId, toDeviceId, dryRun, references)
+        await repointSchedulers(deps, fromDeviceId, toDeviceId, dryRun, references)
+        await repointRecipes(deps, units, fromDeviceId, toDeviceId, dryRun, references)
       } catch (error: unknown) {
         // What was already written stays reported: a failure after earlier writes is partial.
         return { read: 'failed', error: errorText(error), references }
@@ -701,9 +900,17 @@ export function createCoreBlocksRemovalHook(
         ]
         for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1)
       }
+      for (const read of recipeBlocks(deps.blocks())) {
+        for (const id of await recipeDeviceIds(read, deps.templatePayload)) {
+          counts.set(id, (counts.get(id) ?? 0) + 1)
+        }
+      }
       const out: DeviceDataEntry[] = []
       for (const [deviceId, count] of counts) {
         if (deviceId > 0) out.push({ store: 'automations', deviceId, count })
+      }
+      for (const [deviceId, count] of await deps.schedulers.countByDevice()) {
+        if (deviceId > 0) out.push({ store: 'schedulers', deviceId, count })
       }
       for (const [deviceId] of await deps.composed.entries()) {
         out.push({ store: 'compositions', deviceId, count: 1 })

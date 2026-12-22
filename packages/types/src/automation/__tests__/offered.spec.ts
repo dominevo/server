@@ -4,15 +4,23 @@ import { assertStepsOffered, type BoundCapsReader } from '../offered.js'
 import type { AutomationAction } from '../recipe.js'
 
 /** Each device's own binding map, as `getBindingsBatch` answers for the ids asked. */
-function bindings(bound: Readonly<Record<number, readonly string[]>>) {
+function bindings(
+  bound: Readonly<Record<number, readonly string[]>>,
+  existence: Readonly<Record<number, boolean | null>> = {},
+) {
   const asked: (readonly number[])[] = []
+  const existenceAsked: number[] = []
   const reader: BoundCapsReader = {
     boundCapsOf: async (ids) => {
       asked.push(ids)
       return new Map(ids.map((id) => [id, bound[id] ?? []]))
     },
+    deviceExists: async (id) => {
+      existenceAsked.push(id)
+      return existence[id] ?? true
+    },
   }
-  return { asked, reader }
+  return { asked, existenceAsked, reader }
 }
 
 const open = (ids: number[]): AutomationAction => ({
@@ -32,6 +40,40 @@ describe('assertStepsOffered — the save-boundary check of a command step', () 
     const err = await assertStepsOffered([open([1, 9])], reader).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(VocabActionError)
     expect(err).toMatchObject({ reason: 'not-offered', actionId: 'cover.open', deviceId: 9 })
+  })
+
+  it('says a device that no longer exists is gone, by its id and its action, not that it does not offer it', async () => {
+    const { reader } = bindings({ 1: ['cover'] }, { 9: false })
+    const err = await assertStepsOffered([open([1]), open([9])], reader).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(VocabActionError)
+    expect(err).toMatchObject({
+      reason: 'device-missing',
+      actionId: 'cover.open',
+      deviceId: 9,
+      stepIndex: 1,
+    })
+    const message = err instanceof Error ? err.message : ''
+    expect(message).toContain('device 9 no longer exists')
+    expect(message).toContain('cover.open')
+    expect(message).toContain('remove it or replace it')
+    expect(message).not.toContain('does not offer')
+  })
+
+  it('keeps "does not offer" for a device that exists, and asks existence only of a device it would refuse', async () => {
+    const { reader, existenceAsked } = bindings({ 1: ['cover'], 9: ['switch'] })
+    await expect(assertStepsOffered([open([1, 9])], reader)).rejects.toMatchObject({
+      reason: 'not-offered',
+      deviceId: 9,
+    })
+    expect(existenceAsked).toEqual([9])
+  })
+
+  it('an existence read that could not answer is not "missing": the device is refused as not offering the action', async () => {
+    const { reader } = bindings({ 9: [] }, { 9: null })
+    await expect(assertStepsOffered([open([9])], reader)).rejects.toMatchObject({
+      reason: 'not-offered',
+      deviceId: 9,
+    })
   })
 
   it('refuses an unknown action even when the target names no device yet', async () => {

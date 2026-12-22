@@ -23,11 +23,11 @@ import {
   isInternalActionId,
   normalizeTags,
   type RecordKindHandle,
+  repointDeviceIds,
   StaleStampError,
 } from '@dominevo/types'
 import { KeyedSerialiser } from '../shared/serialise-per-key.js'
 import { type ActionLinksRowBody, type ActionRowBody, ActionRowBodySchema } from './record-kinds.js'
-import { repointStepDeviceIds } from './repoint-references.js'
 
 /** What a camera's links row says, with its absent fields read as empty. */
 export interface LinksState {
@@ -249,9 +249,7 @@ export class ActionsStore {
     do {
       const page = await this.actions.query({ ...(cursor === undefined ? {} : { cursor }) })
       for (const listed of page.records) {
-        if (
-          !repointStepDeviceIds(canonicalStoredStepTargets(listed.data.steps), from, to).changed
-        ) {
+        if (!repointDeviceIds(canonicalStoredStepTargets(listed.data.steps), from, to).changed) {
           continue
         }
         if (dryRun) {
@@ -272,7 +270,7 @@ export class ActionsStore {
                 detail: 'the action was edited while it was being re-pointed: re-point it yourself',
               }
             }
-            const steps = repointStepDeviceIds(canonicalStoredStepTargets(row.data.steps), from, to)
+            const steps = repointDeviceIds(canonicalStoredStepTargets(row.data.steps), from, to)
             if (!steps.changed)
               return this.repointedRow(row.id, row.data.name, 'repointed', from, to)
             const parsed = ActionRowBodySchema.safeParse({

@@ -124,7 +124,7 @@ export function actionEffect(
 }
 
 /** Why a step's vocabulary action cannot be performed. */
-export type VocabActionRefusal = 'unknown-action' | 'not-offered'
+export type VocabActionRefusal = 'unknown-action' | 'not-offered' | 'device-missing'
 
 /**
  * A command step names an action that does not exist, or a device that does
@@ -136,6 +136,8 @@ export class VocabActionError extends Error {
     readonly actionId: string,
     message: string,
     readonly deviceId?: number,
+    /** Position, in the list the check was handed, of the top-level step that names the device. */
+    readonly stepIndex?: number,
   ) {
     super(message)
     this.name = 'VocabActionError'
@@ -184,6 +186,7 @@ export function assertDeviceOffers(
   actionId: string,
   deviceId: number,
   deviceCaps: readonly string[],
+  stepIndex?: number,
 ): void {
   const { cap } = vocabCall(actionId, undefined)
   if (!deviceCaps.includes(cap)) {
@@ -192,6 +195,22 @@ export function assertDeviceOffers(
       actionId,
       `device ${deviceId} does not offer ${actionId} (needs cap "${cap}")`,
       deviceId,
+      stepIndex,
     )
   }
+}
+
+/** The refusal for a step naming a device that is no longer in the registry. */
+export function deviceMissingError(
+  actionId: string,
+  deviceId: number,
+  stepIndex?: number,
+): VocabActionError {
+  return new VocabActionError(
+    'device-missing',
+    actionId,
+    `device ${deviceId} no longer exists (named by a ${actionId} step): remove it or replace it`,
+    deviceId,
+    stepIndex,
+  )
 }

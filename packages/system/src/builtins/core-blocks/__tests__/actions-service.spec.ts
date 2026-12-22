@@ -55,6 +55,7 @@ const OFFERS_ALL: DeviceDirectory = {
 const BOUND_TO_ALL: BoundCapsReader = {
   boundCapsOf: async (ids) =>
     new Map(ids.map((id) => [id, ALL_CAPABILITY_DEFINITIONS.map((def) => def.name)])),
+  deviceExists: async () => true,
 }
 
 async function world(options?: {
@@ -1140,6 +1141,7 @@ describe('actions — a device must offer the action it is told to run', () => {
   const NO_COVER: BoundCapsReader = {
     boundCapsOf: async (ids) =>
       new Map(ids.map((id) => [id, id === 616 ? ['button', 'switch'] : []])),
+    deviceExists: async () => true,
   }
   const OPEN: ActionStep = {
     kind: 'command',

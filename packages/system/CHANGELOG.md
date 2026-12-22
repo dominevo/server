@@ -239,6 +239,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The app push names a hub artifact as <TYPE>:artifact:<id> instead of a path
 - Homematic devices with a single actuator can fold into it; the Homematic provider carries the actuator's settings across before the fold applies
 - A camera's own devices are listed in one stable order (by id), then the operator's picks in their stored order.
+- Folding a container re-points schedulers and recipe automations that named the child, and deleting a device trims them (a schedule left with no step is switched off, never deleted)
 
 ### Removed
 

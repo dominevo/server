@@ -25,6 +25,7 @@ const NO_DEVICES: DeviceDirectory = {
 const BOUND_TO_ALL: BoundCapsReader = {
   boundCapsOf: async (ids) =>
     new Map(ids.map((id) => [id, ALL_CAPABILITY_DEFINITIONS.map((def) => def.name)])),
+  deviceExists: async () => true,
 }
 
 interface Sent {
