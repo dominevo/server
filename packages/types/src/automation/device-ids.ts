@@ -7,10 +7,12 @@
  * Where a device id sits is decided by the shape, never by a number's value:
  * a `devices` target's `ids`, a `when` leaf's own device field
  * (`LEAF_DEVICE_ID_FIELD`, exhaustive over the leaf kinds) and a notification
- * button's `deviceId`. A device named by stable identity (an expression
+ * button's `deviceId`, and a notify step's `dominevo-app-<deviceId>` target (a phone is addressed
+ * through its app target, planning#1301). A device named by stable identity (an expression
  * binding) or by free text (a `code` step) is not a numeric reference and is
  * not seen here.
  */
+import { appTargetId, deviceIdOfAppTarget } from '../notification/notifier-group.js'
 import { leafDeviceIdField } from './when.js'
 
 export interface DeviceIdWalk {
@@ -21,6 +23,31 @@ export interface DeviceIdWalk {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** A value with its keys in a fixed order, so two equal notifications compare equal as text. */
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
+  if (!isRecord(value)) return JSON.stringify(value) ?? 'undefined'
+  return `{${Object.keys(value)
+    .toSorted()
+    .map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`)
+    .join(',')}}`
+}
+
+/**
+ * A step list that named both a phone and the phone it is folded into would now notify the survivor
+ * twice with the same message: a notify step that MOVED and equals one that did not is dropped, so
+ * the survivor is named once. A different message stays (two notifications are two notifications).
+ */
+function withoutRepeatedNotifies(parts: readonly DeviceIdWalk[]): readonly DeviceIdWalk[] {
+  if (!parts.some((p) => p.changed)) return parts
+  const isNotify = (p: DeviceIdWalk): boolean => isRecord(p.value) && p.value['kind'] === 'notify'
+  const unmoved = new Set(
+    parts.filter((p) => isNotify(p) && !p.changed).map((p) => canonical(p.value)),
+  )
+  if (unmoved.size === 0) return parts
+  return parts.filter((p) => !(isNotify(p) && p.changed && unmoved.has(canonical(p.value))))
 }
 
 /** The list with `map` applied to its numbers; a list that moved keeps one entry per device. */
@@ -38,7 +65,8 @@ function mapIdList(ids: readonly unknown[], map: (id: number) => number): Device
 export function mapDeviceIds(node: unknown, map: (id: number) => number): DeviceIdWalk {
   if (Array.isArray(node)) {
     const parts = node.map((item) => mapDeviceIds(item, map))
-    return { value: parts.map((p) => p.value), changed: parts.some((p) => p.changed) }
+    const kept = withoutRepeatedNotifies(parts)
+    return { value: kept.map((p) => p.value), changed: parts.some((p) => p.changed) }
   }
   if (!isRecord(node)) return { value: node, changed: false }
   const out: Record<string, unknown> = {}
@@ -65,6 +93,14 @@ export function mapDeviceIds(node: unknown, map: (id: number) => number): Device
     const mapped = mapIdList(named, map)
     out['deviceIds'] = mapped.value
     changed = changed || mapped.changed
+  }
+  const target = node['targetId']
+  const phone =
+    node['kind'] === 'notify' && typeof target === 'string' ? deviceIdOfAppTarget(target) : null
+  if (phone !== null) {
+    const to = map(phone)
+    out['targetId'] = to === phone ? target : appTargetId(to)
+    changed = changed || to !== phone
   }
   const button = node['deviceId']
   if (

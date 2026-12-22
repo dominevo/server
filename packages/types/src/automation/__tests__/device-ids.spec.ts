@@ -112,3 +112,45 @@ describe('removeDeviceFromSteps — a deleted device leaves the command targets 
     expect(namesDeviceId(out.value, FROM)).toBe(true)
   })
 })
+
+describe('a notify step names a phone through its app target (planning#1301)', () => {
+  const to = (id: number): string => `dominevo-app-${id}`
+  const notify = (id: number | string, body = 'hi') => ({
+    kind: 'notify',
+    targetId: typeof id === 'number' ? to(id) : id,
+    body,
+  })
+
+  it('moves the target, at any depth, and reads the phone as named', () => {
+    const steps = [
+      { kind: 'if', then: [notify(FROM)], else: [{ kind: 'if', then: [notify(FROM)] }] },
+    ]
+    expect(namesDeviceId(steps, FROM)).toBe(true)
+    const out = repointDeviceIds(steps, FROM, TO)
+    expect(out.changed).toBe(true)
+    expect(JSON.stringify(out.value)).not.toContain(to(FROM))
+    expect(JSON.stringify(out.value).split(to(TO)).length - 1).toBe(2)
+    expect(namesDeviceId(out.value, FROM)).toBe(false)
+  })
+
+  it('leaves a target that is not an app target alone', () => {
+    const steps = [notify('email-1'), notify('dominevo-app-x'), notify('dominevo-app-')]
+    expect(repointDeviceIds(steps, FROM, TO).changed).toBe(false)
+    expect(deviceIdsNamedIn(steps)).toEqual([])
+  })
+
+  it('a list that names both phones keeps one identical notification', () => {
+    const out = repointDeviceIds([notify(FROM), notify(TO)], FROM, TO)
+    expect(out.value).toEqual([notify(TO)])
+  })
+
+  it('a list that names both phones keeps a notification that says something else', () => {
+    const out = repointDeviceIds([notify(FROM, 'a'), notify(TO, 'b')], FROM, TO)
+    expect(out.value).toEqual([notify(TO, 'a'), notify(TO, 'b')])
+  })
+
+  it('does not collapse two identical notifications that never named the duplicate', () => {
+    const out = repointDeviceIds([notify(TO), notify(TO), notify(FROM, 'x')], FROM, TO)
+    expect(out.value).toEqual([notify(TO), notify(TO), notify(TO, 'x')])
+  })
+})

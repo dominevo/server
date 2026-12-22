@@ -172,6 +172,46 @@ describe('ActionsStore re-pointing', () => {
     expect(await store.repointStepDevices(FROM, TO, false)).toEqual([])
   })
 
+  it('moves a notify step that names the phone, nested, and names the survivor once', async () => {
+    const store = await storeWorld()
+    const tell = (id: number) => ({
+      kind: 'notify' as const,
+      targetId: `dominevo-app-${id}`,
+      body: 'hi',
+    })
+    const made = await store.create({
+      name: 'ring',
+      steps: [
+        tell(FROM),
+        tell(TO),
+        {
+          kind: 'choose',
+          branches: [
+            {
+              if: {
+                kind: 'device-is',
+                deviceId: 7,
+                cap: 'switch',
+                fieldPath: 'on',
+                operator: 'eq',
+                value: true,
+              },
+              steps: [tell(FROM), tell(TO)],
+            },
+          ],
+        },
+      ],
+    })
+    const dry = await store.repointStepDevices(FROM, TO, true)
+    expect(dry.map((r) => r.outcome)).toEqual(['would-repoint'])
+    const real = await store.repointStepDevices(FROM, TO, false)
+    expect(real.map((r) => [r.actionId, r.outcome])).toEqual([[made.id, 'repointed']])
+    const text = JSON.stringify((await store.get(made.id))?.steps)
+    expect(text).not.toContain(`dominevo-app-${FROM}`)
+    expect(text.split(`dominevo-app-${TO}`).length - 1).toBe(2)
+    expect(await store.repointStepDevices(FROM, TO, false)).toEqual([])
+  })
+
   it('moves the camera links onto the target, merged with the ones it has', async () => {
     const store = await storeWorld()
     await store.setLinks(FROM, ['internal:x', 'internal:shared'], 0)

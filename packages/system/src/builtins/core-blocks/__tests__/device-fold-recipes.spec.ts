@@ -380,6 +380,47 @@ describe('recipe automations — the fold', () => {
   })
 })
 
+describe('recipe automations — a phone is named by its app target (planning#1301)', () => {
+  const app = (id: number): string => `dominevo-app-${id}`
+  const tell = (id: number, body = 'Door open') => ({
+    kind: 'notify' as const,
+    targetId: app(id),
+    body,
+  })
+  const phoneOnly = (id: string): CoreBlock =>
+    recipeBlock(id, { when: becomes(OTHER), actions: [tell(OLD), tell(OLD, 'again'), tell(NEW)] })
+
+  it('a recipe that only notifies the phone is counted by a dry run and re-pointed on a real run', async () => {
+    const w = await world([
+      phoneOnly('n1'),
+      recipeBlock('o', { when: becomes(OTHER), actions: [press(OTHER)] }),
+    ])
+    const dry = await w.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: true,
+    })
+    expect(dry?.references.map((r) => [r.refId, r.outcome])).toEqual([['n1', 'would-repoint']])
+    expect(w.saved.size).toBe(0)
+    const real = await w.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+    })
+    expect(real?.references.map((r) => r.outcome)).toEqual(['repointed'])
+    const text = JSON.stringify(recipeOf(w.blocks, 'n1'))
+    expect(text).not.toContain(app(OLD))
+    // The list named both phones: the message that differs stays, the equal one is named once.
+    expect(text.split(app(NEW)).length - 1).toBe(2)
+    const again = await w.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+    })
+    expect(again?.references).toEqual([])
+  })
+})
+
 describe('recipe automations — the deletion', () => {
   const input = { deviceId: OLD, deletedAt: 1, providerAddonId: 'x' }
 
