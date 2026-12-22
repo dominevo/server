@@ -47,6 +47,7 @@ import { frameworkCatalogLookup } from '@dominevo/types/node'
 import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
 import type { NcVerdictSourceMedia } from './action-token.js'
 import { collectMediaReaders } from './media-readers.js'
+import { deliveredEverywhere } from './replace-cover.js'
 import { deliverableNotification } from './deliverable-fields.js'
 import { isVerdictAction, verdictLinkLines } from './detection-verdict-buttons.js'
 import { KEYED_LABEL_RESERVED_PARAMS } from './keyed-label-params.js'
@@ -1523,7 +1524,8 @@ export class NcDispatcher {
       })
       return {
         ok: true,
-        delivered: true,
+        // planning#1481: only a send that reached every recipient covers another rule's row.
+        ...(deliveredEverywhere(result) ? { delivered: true } : {}),
         ...(verdict !== null ? { confirm: verdict } : {}),
         // The ids THIS send actually shipped — never re-derived, so a row can
         // only ever name an artefact its own delivery produced.

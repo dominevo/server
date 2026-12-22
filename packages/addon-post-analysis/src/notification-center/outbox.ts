@@ -62,7 +62,7 @@ import type { NcRuleAiLanguage, NcRuleAiShape } from './rule-ai.js'
 import type { NcPackagePhase, NcRuleFireRef, NcSensorDwellFact } from './rule-engine.js'
 import type { NcLastRunRead, NcLastRunRow } from './rule-last-runs.js'
 import type { NcCoverCandidate, NcCoverVerdict, NcCoverWinner } from './replace-cover.js'
-import { coverHoldMs, judgeCover } from './replace-cover.js'
+import { commonWinners, coverHoldMs, judgeCoverAll } from './replace-cover.js'
 import type { NcOutboxTargetSettings } from './target-settings.js'
 
 /**
@@ -530,6 +530,11 @@ export interface NcOutboxPayload {
   readonly replacers?: readonly NcCoverWinner[]
   /** Set by the one real send (the dispatcher's `delivered`). A winner covers only with it. */
   readonly deliveredAt?: number
+  /**
+   * A group summary stands for several fires: the time of each one (planning#1481). The
+   * summary is replaced only when every one of them is covered. Absent = one fire, `createdAt`.
+   */
+  readonly coverFiredAts?: readonly number[]
   /** This row was not sent: the winner named here reached the same recipient (planning#1481). */
   readonly replacedBy?: {
     readonly ruleId: string
@@ -946,6 +951,7 @@ const DELIVERY_ABANDON_MS = 600_000
 /** Where a folded member's summary stands. */
 type SummaryState =
   | { readonly kind: 'sent' }
+  | { readonly kind: 'replaced'; readonly by: NonNullable<NcOutboxPayload['replacedBy']> }
   | { readonly kind: 'dead'; readonly error?: string }
   | { readonly kind: 'waiting' }
   | { readonly kind: 'missing' }
@@ -1213,7 +1219,12 @@ export class NcOutbox {
     ]
     const now = this.now()
     const toInsert: NcOutboxEntry[] = []
-    for (const input of summaries) {
+    const held = heldIds.flatMap((id) => {
+      const row = this.pending.get(id)
+      return row === undefined ? [] : [row]
+    })
+    for (const raw of summaries) {
+      const input = coveredSummary(raw, held, now)
       const id = outboxEntryId(input)
       if (this.knownIds.has(id)) continue
       if (!this.horizonLoaded && (await this.alreadyStored(id, input))) {
@@ -1247,10 +1258,12 @@ export class NcOutbox {
     const entry = this.pending.get(id)
     if (entry === undefined || entry.payload.groupHold === undefined) return
     const { groupHold: _held, ...payload } = entry.payload
+    // planning#1481: the window ending never shortens a replace hold - the later of the two wins.
+    const holdEnds = entry.createdAt + coverHoldMs(entry.payload.replacers ?? [])
     const released: NcOutboxEntry = {
       ...entry,
       payload,
-      nextAttemptAt: this.now(),
+      nextAttemptAt: Math.max(this.now(), holdEnds),
       updatedAt: this.now(),
     }
     this.pending.set(id, released)
@@ -1291,7 +1304,11 @@ export class NcOutbox {
       return { kind: 'unreadable' }
     }
     if (row === null) return { kind: 'missing' }
-    if (row.status === 'sent') return { kind: 'sent' }
+    if (row.status === 'sent') {
+      return row.payload.replacedBy !== undefined
+        ? { kind: 'replaced', by: row.payload.replacedBy }
+        : { kind: 'sent' }
+    }
     if (row.status === 'dead') {
       return row.lastError !== undefined ? { kind: 'dead', error: row.lastError } : { kind: 'dead' }
     }
@@ -1336,11 +1353,15 @@ export class NcOutbox {
           meta: { id: member.id, ruleId: member.ruleId, targetId: member.targetId },
         })
       }
+      const replaced = states.find((st) => st.kind === 'replaced')
       const done: NcOutboxEntry = {
         ...member,
         status: failed === undefined ? 'sent' : 'dead',
         updatedAt: this.now(),
         ...(error !== undefined ? { lastError: error } : {}),
+        ...(failed === undefined && replaced?.kind === 'replaced'
+          ? { payload: { ...member.payload, replacedBy: replaced.by } }
+          : {}),
       }
       this.pending.delete(member.id)
       await this.mutate(done)
@@ -2115,11 +2136,12 @@ export class NcOutbox {
     const now = this.now()
     let verdict: NcCoverVerdict
     try {
-      const rows = await this.coverCandidates(entry, winners)
-      verdict = judgeCover({
+      const firedAts = entry.payload.coverFiredAts ?? [entry.createdAt]
+      const rows = await this.coverCandidates(entry, winners, firedAts)
+      verdict = judgeCoverAll({
         winners,
-        firedAt: entry.createdAt,
-        holdEndsAt: entry.createdAt + coverHoldMs(winners),
+        firedAts,
+        holdEndsAt: Math.max(...firedAts) + coverHoldMs(winners),
         now,
         rows,
       })
@@ -2137,24 +2159,22 @@ export class NcOutbox {
       await this.mutate(waiting)
       return true
     }
+    const replacedBy = {
+      ruleId: verdict.by.ruleId,
+      ruleName: verdict.by.ruleName,
+      winnerRowId: verdict.winnerRowId,
+      at: now,
+    }
     const replaced: NcOutboxEntry = {
       ...entry,
       status: 'sent',
       updatedAt: now,
-      payload: {
-        ...entry.payload,
-        replacedBy: {
-          ruleId: verdict.by.ruleId,
-          ruleName: verdict.by.ruleName,
-          winnerRowId: verdict.winnerRowId,
-          at: now,
-        },
-      },
+      payload: { ...entry.payload, replacedBy },
     }
     this.pending.delete(entry.id)
     this.retryLoggedAt.delete(entry.id)
     await this.mutate(replaced)
-    await this.resolveFolded(entry.id, { kind: 'sent' })
+    await this.resolveFolded(entry.id, { kind: 'replaced', by: replacedBy })
     this.logger.info('notification replaced by another rule', {
       tags: { deviceId: entry.deviceId },
       meta: {
@@ -2174,7 +2194,10 @@ export class NcOutbox {
   private async coverCandidates(
     entry: NcOutboxEntry,
     winners: readonly NcCoverWinner[],
+    firedAts: readonly number[],
   ): Promise<readonly NcCoverCandidate[]> {
+    const earliest = Math.min(...firedAts)
+    const latest = Math.max(...firedAts)
     // Read memory BEFORE the store: a row settling while the query runs is then seen as unsettled
     // (one more look), never as a durable row that does not yet say it was delivered.
     const unsettled = new Set(this.pending.keys())
@@ -2186,8 +2209,8 @@ export class NcOutbox {
             ruleId: w.ruleId,
             deviceId: entry.deviceId,
             createdAt: {
-              gte: entry.createdAt - w.silenceMs,
-              lte: entry.createdAt + w.waitMs,
+              gte: earliest - w.silenceMs,
+              lte: latest + w.waitMs,
             },
           },
           desc: true,
@@ -2481,6 +2504,28 @@ export class NcOutbox {
         meta: { id: entry.id, error: String(err) },
       })
     }
+  }
+}
+
+/**
+ * A group summary inherits the cover of the rows it folds (planning#1481): the winners EVERY
+ * member names, each member's fire time, and the wait that runs from the latest fire. A member
+ * no winner can cover makes the summary uncovered, so the group is sent.
+ */
+function coveredSummary(
+  input: NcOutboxEnqueueInput,
+  held: readonly NcOutboxEntry[],
+  now: number,
+): NcOutboxEnqueueInput {
+  if (held.length === 0 || held.every((m) => m.payload.replacers === undefined)) return input
+  const winners = commonWinners(held.map((m) => m.payload.replacers))
+  if (winners.length === 0) return input
+  const firedAts = held.map((m) => m.createdAt)
+  const holdEnds = Math.max(...firedAts) + coverHoldMs(winners)
+  return {
+    ...input,
+    holdMs: Math.max(0, holdEnds - now),
+    payload: { ...input.payload, replacers: winners, coverFiredAts: firedAts },
   }
 }
 

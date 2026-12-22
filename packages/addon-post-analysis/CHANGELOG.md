@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device re-point also moves a phone's notification target in rules, timelapse and summary rules and the alarm announce list.
 - Internal: the app's theme sizes match the viewer's full type scale; nothing changes on screen.
 - A covered notification waits for the replacing rule and is dropped only if that rule really notified the same recipient; History shows it as replaced by the rule; the Notifications app editor can set Replaces these rules
+- A notification a rule replaces now waits out the replacing rule's wait in a group window too, and is dropped only when every folded notification is covered
 
 ## [0.1.87] - 2026-12-22
 

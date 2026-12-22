@@ -327,3 +327,41 @@ describe('clip retention asks', () => {
     expect(buildClipRetentionPlan([], true)).toEqual({ rulesLoaded: true, asks: [] })
   })
 })
+
+describe('a rule another rule replaces is held, so the ring holds that much longer (planning#1481)', () => {
+  const covered = rule({ id: 'person', media: { attach: 'best', gif: true } })
+  const winner = (waitSec?: number): NcRule =>
+    rule({
+      id: 'door',
+      replaces: { ruleIds: ['person'], ...(waitSec !== undefined ? { waitSec } : {}) },
+    })
+
+  it('adds the default wait (10 s) to the covered rule only', () => {
+    const asks = deriveClipRetentionAsks([covered, winner()])
+    expect(asks.find((a) => a.ruleId === 'person')?.seconds).toBe(WINDOW_SEC + 10)
+  })
+
+  it('adds the longest wait among the rules that name it', () => {
+    const asks = deriveClipRetentionAsks([
+      covered,
+      winner(25),
+      rule({ id: 'x', replaces: { ruleIds: ['person'], waitSec: 5 } }),
+    ])
+    expect(asks.find((a) => a.ruleId === 'person')?.seconds).toBe(WINDOW_SEC + 25)
+  })
+
+  it('asks nothing extra of the winner, nor when the winner is disabled', () => {
+    const asks = deriveClipRetentionAsks([
+      { ...covered },
+      { ...winner(), enabled: false },
+      rule({ id: 'w2', media: { attach: 'best', gif: true } }),
+    ])
+    expect(asks.find((a) => a.ruleId === 'person')?.seconds).toBe(WINDOW_SEC)
+    expect(asks.find((a) => a.ruleId === 'w2')?.seconds).toBe(WINDOW_SEC)
+  })
+
+  it('is capped at the ring ceiling', () => {
+    const asks = deriveClipRetentionAsks([covered, winner(120)])
+    expect(asks.find((a) => a.ruleId === 'person')?.seconds).toBe(60)
+  })
+})

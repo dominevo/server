@@ -2355,6 +2355,10 @@ A person walks to the door and rings: the person rule and the doorbell rule both
 
 A covered row ends `sent` with `payload.replacedBy`; history shows `replacedBy { ruleId, ruleName }`, and the drop is logged with `tags: { deviceId }` naming both rules. Never held or covered: priority 5 (critical), alarm rules and alarm-source rows. A winner folded into a group summary has no `deliveredAt`, so it covers nothing. The cooldown of a replaced row stays consumed.
 
+A group window keeps the hold: releasing a single held row never shortens it, and a group summary carries the winners common to all its members plus each member's fire time. The summary is replaced only when every member is covered; one uncovered member sends the whole group, and the members of a replaced group record who replaced them. `delivered` is stamped only by a send that reached every recipient (a skipped, muted, throttled or partly failed send never covers). A rule at priority 5 (its own, not a fault tier's lowered delivery) is never held, and a rule another rule replaces asks the clip ring to hold the longest covering wait on top of its usual window (settle time past the wait is not asked for).
+
+A person who is not an administrator may name only rules they own; any other id is refused with the message of an unknown id.
+
 Saving refuses (both routes, `replaces-guard.ts`): a rule naming itself, an unknown id, a loop (direct or through other rules; the message names the rules) and times out of bounds. Deleting a rule removes it from the `replaces` of the others.
 
 ## Snooze — what a cooldown is not

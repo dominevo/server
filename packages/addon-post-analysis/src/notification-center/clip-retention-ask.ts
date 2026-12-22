@@ -16,6 +16,7 @@
  * | neither `media.gif` nor `media.clip` | **nothing** |
  * | a `package-event` rule drawing or cropping the parcel (`scene-boxes` / `crop`), gif or not | {@link NC_PARCEL_RING_ASK_SEC} (11 s), or the window below when that is more |
  * | grouped (`ruleGroupingApplies`: immediate detection; sound and track-end excluded), with gif/clip | `preRoll + postRoll + `{@link NC_CLIP_DISPATCH_MARGIN_SEC}` + groupingSec`, capped at {@link NC_CLIP_RETENTION_MAX_SEC} |
+ * | a rule another enabled rule `replaces` (planning#1481), with gif/clip | the row above `+` the longest wait that names it (10 s by default) |
  * | anything else | `preRoll + postRoll + `{@link NC_CLIP_DISPATCH_MARGIN_SEC} |
  *
  * **Occupancy is the one exception to "a still asks nothing"** (D691). The
@@ -68,6 +69,7 @@ import {
   NC_CLIP_RETENTION_MAX_SEC,
   type NcMediaPolicy,
   type NcRule,
+  replacesWaitSec,
   ruleGroupingApplies,
 } from '@dominevo/types'
 import { NC_RING_STILL_HALF_WINDOW_SEC } from './ring-still.js'
@@ -108,8 +110,21 @@ function wantsFootage(media: NcMediaPolicy): boolean {
   return media.gif === true || media.clip === true || media.audio === true
 }
 
+/** How long other (enabled) rules make this rule's rows wait: the longest wait that names it. */
+function coverHoldSecOf(rule: NcRule, rules: readonly NcRule[]): number {
+  let hold = 0
+  for (const w of rules) {
+    if (w.id === rule.id || !w.enabled || w.replaces === undefined) continue
+    if (w.replaces.ruleIds.includes(rule.id)) hold = Math.max(hold, replacesWaitSec(w.replaces))
+  }
+  return hold
+}
+
 /** The ask ONE rule makes, or `null` when it needs no retained footage. */
-function askSecondsFor(rule: NcRule): { seconds: number; reason: 'window' | 'occupancy' } | null {
+function askSecondsFor(
+  rule: NcRule,
+  coverHoldSec: number,
+): { seconds: number; reason: 'window' | 'occupancy' } | null {
   if (!rule.enabled) return null
   // BEFORE the footage gate (D691): a camera an occupancy rule follows holds
   // the full minute whatever the rule attaches.
@@ -131,8 +146,11 @@ function askSecondsFor(rule: NcRule): { seconds: number; reason: 'window' | 'occ
   // that still outlives the ring falls through to the recordings path, which is the
   // designed overflow, so this ask is not padded further.
   const grouped = rule.groupingSec !== undefined && ruleGroupingApplies(rule) ? rule.groupingSec : 0
+  // planning#1481: a rule another rule replaces is HELD for that rule's wait before it is cut,
+  // so the ring holds that much longer. The settle bound past the wait is not asked for: a cut
+  // that outlives the ring falls through to the recordings path, like a grouped one.
   const seconds = Math.min(
-    pre + post + NC_CLIP_DISPATCH_MARGIN_SEC + grouped,
+    pre + post + NC_CLIP_DISPATCH_MARGIN_SEC + grouped + coverHoldSec,
     NC_CLIP_RETENTION_MAX_SEC,
   )
   return {
@@ -152,7 +170,7 @@ function askSecondsFor(rule: NcRule): { seconds: number; reason: 'window' | 'occ
 export function deriveClipRetentionAsks(rules: readonly NcRule[]): readonly NcClipRetentionAsk[] {
   const asks: NcClipRetentionAsk[] = []
   for (const rule of rules) {
-    const ask = askSecondsFor(rule)
+    const ask = askSecondsFor(rule, coverHoldSecOf(rule, rules))
     if (ask === null) continue
     const profile = effectiveMediaPolicyForRule(rule).profile
     const base = {

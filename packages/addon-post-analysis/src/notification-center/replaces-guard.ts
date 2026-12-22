@@ -12,7 +12,19 @@ import type { NcReplaces, NcRule, NcRuleClearableKey, NcRulePatch } from '@domin
 import type { NcRuleFamilyGuardContext } from './rule-family-guard.js'
 
 /** What the guard reads of a rule. */
-export type NcReplacesRule = Pick<NcRule, 'id' | 'name' | 'replaces'>
+export type NcReplacesRule = Pick<NcRule, 'id' | 'name' | 'replaces' | 'ownerUserId'>
+
+/** Which rules a caller may name: an admin any, anybody else only the rules they could edit. */
+export type NcMayName = (ruleId: string) => boolean
+
+export function mayNameFor(
+  caller: { readonly userId: string; readonly isAdmin: boolean },
+  rules: readonly NcReplacesRule[],
+): NcMayName | undefined {
+  if (caller.isAdmin) return undefined
+  const owned = new Set(rules.filter((r) => r.ownerUserId === caller.userId).map((r) => r.id))
+  return (id) => owned.has(id)
+}
 
 export class NcReplacesRefusal extends Error {
   readonly reason: 'self' | 'unknown' | 'loop'
@@ -39,8 +51,10 @@ export function assertReplaces(input: {
   readonly ownName: string
   readonly replaces: NcReplaces | undefined
   readonly rules: readonly NcReplacesRule[]
+  /** Absent = any rule may be named (an admin). A rule it refuses reads as one that is not there. */
+  readonly mayName?: NcMayName
 }): void {
-  const { ownId, ownName, replaces, rules } = input
+  const { ownId, ownName, replaces, rules, mayName } = input
   if (replaces === undefined) return
   const known = new Set(rules.map((r) => r.id))
   if (ownId !== undefined && replaces.ruleIds.includes(ownId)) {
@@ -50,7 +64,9 @@ export function assertReplaces(input: {
       `rule refused: "${ownName}" cannot replace itself`,
     )
   }
-  const unknown = replaces.ruleIds.filter((id) => !known.has(id))
+  const unknown = replaces.ruleIds.filter(
+    (id) => !known.has(id) || (mayName !== undefined && !mayName(id)),
+  )
   if (unknown.length > 0) {
     throw new NcReplacesRefusal(
       'unknown',
@@ -118,8 +134,18 @@ export function guardRuleReplaces(
   rule: { readonly name: string; readonly replaces?: NcReplaces },
   ctx: NcRuleFamilyGuardContext,
   rules: readonly NcReplacesRule[],
+  mayName?: NcMayName,
 ): void {
-  logRefusal(() => assertReplaces({ ownName: rule.name, replaces: rule.replaces, rules }), ctx)
+  logRefusal(
+    () =>
+      assertReplaces({
+        ownName: rule.name,
+        replaces: rule.replaces,
+        rules,
+        ...(mayName !== undefined ? { mayName } : {}),
+      }),
+    ctx,
+  )
 }
 
 /** The update path of both routes: only a patch that sets `replaces` is judged. */
@@ -129,6 +155,7 @@ export function guardPatchReplaces(
   clear: readonly NcRuleClearableKey[],
   ctx: NcRuleFamilyGuardContext,
   rules: readonly NcReplacesRule[],
+  mayName?: NcMayName,
 ): void {
   if (patch.replaces === undefined || clear.includes('replaces') || existing === undefined) return
   logRefusal(
@@ -138,6 +165,7 @@ export function guardPatchReplaces(
         ownName: patch.name ?? existing.name,
         replaces: patch.replaces,
         rules,
+        ...(mayName !== undefined ? { mayName } : {}),
       }),
     ctx,
   )

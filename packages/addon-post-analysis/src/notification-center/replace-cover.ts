@@ -16,7 +16,7 @@
  * Alarm and critical-priority rows are never held and never covered. A read that fails
  * sends (D49): the judge is only ever handed rows it could read.
  */
-import type { NcRule } from '@dominevo/types'
+import type { NcRule, SendResult } from '@dominevo/types'
 import { replacesSilenceSec, replacesWaitSec } from '@dominevo/types'
 import { deviceScopeExcludes, matchesDeviceScope } from './rule-engine.js'
 import type { ActionStepsOf } from './snooze-exempt.js'
@@ -141,4 +141,56 @@ export function judgeCover(input: {
     }
   }
   return waitUntil === null ? { kind: 'send' } : { kind: 'wait', until: waitUntil }
+}
+
+/**
+ * Judge a row that stands for SEVERAL fires (a group summary): it is replaced only when EVERY
+ * fire falls inside a winner's window and was delivered by it; one fire the winners did not
+ * cover sends the whole group, and one still unsettled makes it wait.
+ */
+export function judgeCoverAll(input: {
+  readonly winners: readonly NcCoverWinner[]
+  readonly firedAts: readonly number[]
+  readonly holdEndsAt: number
+  readonly now: number
+  readonly rows: readonly NcCoverCandidate[]
+}): NcCoverVerdict {
+  let first: NcCoverVerdict | null = null
+  let wait: NcCoverVerdict | null = null
+  for (const firedAt of input.firedAts) {
+    const v = judgeCover({ ...input, firedAt })
+    if (v.kind === 'send') return v
+    if (v.kind === 'wait') wait = v
+    else first = first ?? v
+  }
+  return wait ?? first ?? { kind: 'send' }
+}
+
+/** The winners every one of these rows names (by rule id), keeping the first row's times. */
+export function commonWinners(
+  rows: readonly (readonly NcCoverWinner[] | undefined)[],
+): readonly NcCoverWinner[] {
+  const lead = rows[0]
+  if (lead === undefined) return []
+  return lead.filter((w) => rows.every((r) => r?.some((o) => o.ruleId === w.ruleId) === true))
+}
+
+/**
+ * Did a send REACH its recipient? `success` only says the kind did not fail: a kind that
+ * accepted the notification and deliberately sent nothing (`skipped`), or a group where a
+ * member was skipped, failed or still pending, also answers `success: true`. A row only
+ * covers another when the whole send arrived, so the stamp is withheld unless every member
+ * did (a fallback member that was not needed does not count against it).
+ */
+export function deliveredEverywhere(result: SendResult): boolean {
+  if (!result.success || result.skipped !== undefined) return false
+  const members = result.members
+  if (members === undefined) return true
+  return (
+    members.length > 0 &&
+    members.every(
+      (m) =>
+        m.status === 'sent' || (m.status === 'skipped' && m.reason === 'escalation-not-needed'),
+    )
+  )
 }

@@ -118,7 +118,7 @@ import { guardPatchSensorTransition, guardRuleSensorTransition } from './sensor-
 import { guardPatchDetectionAudio, guardRuleDetectionAudio } from './detection-audio-guard.js'
 import { guardPatchPackageDelivery, guardRulePackageDelivery } from './package-delivery-guard.js'
 import { guardPatchGrouping, guardRuleGrouping } from './grouping-guard.js'
-import { guardPatchReplaces, guardRuleReplaces } from './replaces-guard.js'
+import { guardPatchReplaces, guardRuleReplaces, mayNameFor } from './replaces-guard.js'
 import { guardPatchMedia, guardRuleMedia } from './media-guard.js'
 import { type NcRuleStatus, NcRuleStatusSchema } from './rule-status.js'
 import type { NcRuleStore } from './rule-store.js'
@@ -1771,7 +1771,12 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
       guardRuleDetectionAudio(parsed, { logger: deps.logger, by: c.userId })
       guardRulePackageDelivery(parsed, { logger: deps.logger, by: c.userId })
       guardRuleGrouping(parsed, { logger: deps.logger, by: c.userId })
-      guardRuleReplaces(parsed, { logger: deps.logger, by: c.userId }, deps.ruleStore.list())
+      guardRuleReplaces(
+        parsed,
+        { logger: deps.logger, by: c.userId },
+        deps.ruleStore.list(),
+        mayNameFor(c, deps.ruleStore.list()),
+      )
       guardRuleMedia(parsed, { logger: deps.logger, by: c.userId })
       guardRuleDevicesExclude(parsed, { logger: deps.logger, by: c.userId })
       await guardRuleDeviceCompat(parsed, {
@@ -1836,6 +1841,7 @@ export function makeNcActionHandlers(deps: NcActionDeps): NcActionHandlers {
         clear,
         { logger: deps.logger, by: c.userId, ruleId: input.ruleId },
         deps.ruleStore.list(),
+        mayNameFor(c, deps.ruleStore.list()),
       )
       guardPatchMedia(existing, patch, {
         logger: deps.logger,

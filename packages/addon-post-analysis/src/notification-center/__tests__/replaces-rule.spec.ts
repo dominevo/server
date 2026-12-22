@@ -10,7 +10,7 @@ import { NcRuleInputSchema } from '@dominevo/types'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { ncRecordKinds } from '../record-kinds.js'
-import { assertReplaces, NcReplacesRefusal } from '../replaces-guard.js'
+import { assertReplaces, mayNameFor, NcReplacesRefusal } from '../replaces-guard.js'
 import { coverHoldMs, coverWinnersFor } from '../replace-cover.js'
 import { NcRuleStore } from '../rule-store.js'
 import { makeNcRecords } from './support/nc-test-deps.js'
@@ -202,5 +202,47 @@ describe('coverWinnersFor', () => {
   it('two winners for one rule are both named', () => {
     const second = winner({ id: 'w2', name: 'Bell 2' })
     expect(ask([base, winner(), second]).map((w) => w.ruleId)).toEqual(['w', 'w2'])
+  })
+})
+
+describe('who may name a rule (a non-admin only names rules they could edit)', () => {
+  const rules = [
+    { id: 'mine', name: 'Mine', ownerUserId: 'u1' },
+    { id: 'theirs', name: 'Theirs', ownerUserId: 'u2' },
+    { id: 'global', name: 'Global' },
+  ]
+  const messageOf = (fn: () => void): string | undefined => {
+    try {
+      fn()
+    } catch (err) {
+      return err instanceof Error ? err.message : undefined
+    }
+    return undefined
+  }
+  const save = (ids: string[], who: { userId: string; isAdmin: boolean }) =>
+    messageOf(() =>
+      assertReplaces({
+        ownName: 'New',
+        replaces: { ruleIds: ids },
+        rules,
+        ...(mayNameFor(who, rules) !== undefined ? { mayName: mayNameFor(who, rules) } : {}),
+      }),
+    )
+
+  it('lets an admin name any rule', () => {
+    expect(save(['theirs', 'global', 'mine'], { userId: 'root', isAdmin: true })).toBeUndefined()
+  })
+  it('lets a user name their own rule', () => {
+    expect(save(['mine'], { userId: 'u1', isAdmin: false })).toBeUndefined()
+  })
+  it("refuses another user's rule and a global rule with the message of an unknown id", () => {
+    const unknown = save(['ghost'], { userId: 'u1', isAdmin: false })
+    expect(unknown).toContain('does not exist')
+    expect(save(['theirs'], { userId: 'u1', isAdmin: false })).toBe(
+      unknown?.replace('ghost', 'theirs'),
+    )
+    expect(save(['global'], { userId: 'u1', isAdmin: false })).toBe(
+      unknown?.replace('ghost', 'global'),
+    )
   })
 })

@@ -416,7 +416,12 @@ export function buildEntries(
             rules: host.rules.list(),
             targetId: target.targetId,
             deviceId: subject.deviceId,
-            priority: own.priority,
+            // the rule's OWN priority (or the operator's per-target choice): a fault tier lowers
+            // the delivery's, never the rule's, and a critical rule is never held
+            priority: Math.max(
+              rule.priority,
+              rule.targetOverrides?.[target.targetId]?.priority ?? 0,
+            ),
             ...(host.actionStepsOf !== undefined ? { actionStepsOf: host.actionStepsOf } : {}),
           })
     const payload: NcOutboxPayload =
