@@ -16980,6 +16980,42 @@ export function createCapRouter_resync(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.resync(methodInput as any)
       }),
+    getForms: adminProcedure
+      .input(resyncCapability.methods.getForms.input.loose())
+      .output(resyncCapability.methods.getForms.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('resync', nodeId, () => getProvider(ctx), createRemoteProxy)
+        const fn = p.getForms
+        if (typeof fn !== 'function') {
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'resync', method: 'getForms' },
+            'Capability "resync" provider does not implement "getForms"',
+          )
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return fn.call(p, methodInput as any)
+      }),
+    setForm: adminProcedure
+      .input(resyncCapability.methods.setForm.input.loose())
+      .output(resyncCapability.methods.setForm.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('resync', nodeId, () => getProvider(ctx), createRemoteProxy)
+        const fn = p.setForm
+        if (typeof fn !== 'function') {
+          throw trpcUserError(
+            'NOT_IMPLEMENTED',
+            'cap.method-not-implemented',
+            { cap: 'resync', method: 'setForm' },
+            'Capability "resync" provider does not implement "setForm"',
+          )
+        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return fn.call(p, methodInput as any)
+      }),
   })
 }
 

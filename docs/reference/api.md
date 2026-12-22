@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**256 capabilities · 1908 methods.**
+**256 capabilities · 1910 methods.**
 
 ## Method index
 
@@ -1550,6 +1550,8 @@
 | `remote.sendMediaCommand` | mutation | protected | remote |
 | `remoteLayoutComponents.listComponents` | query | protected | remote-layout-components |
 | `resync.resync` | mutation | admin | resync |
+| `resync.getForms` | query | admin | resync |
+| `resync.setForm` | mutation | admin | resync |
 | `retentionSource.listRetentionKnobs` | query | admin | retention-source |
 | `runningState.getStatus` | query | protected | running-state (auto) |
 | `sceneMonitor.getStatus` | query | protected | scene-monitor (auto) |
@@ -2989,7 +2991,7 @@
 
 ### `device-manager` → `deviceManager.*`
 
-- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:783`
+- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:831`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceManagerProvider`
@@ -5564,14 +5566,16 @@
 
 ### `resync` → `resync.*`
 
-- **Source:** `packages/types/src/capabilities/resync.cap.ts:23`
-- **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `container, workload, weather-station`
+- **Source:** `packages/types/src/capabilities/resync.cap.ts:43`
+- **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `container, workload, weather-station, lock, cover, fan, light, switch, climate, valve, siren`
 - **Archetypes:** —
 - **Provider interface:** `IResyncProvider`
 
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | resync | `resync.resync` | mutation | admin | `ResyncDeviceInputSchema` | `{ changed: boolean; rebuiltChildren: number; removedChildren?: number }` |
+| getForms | `resync.getForms` | query | admin | `{ deviceId: number }` | `{ forms: ({ key: string; type: "camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"; label: string })[]; automatic: string; current: string; choice: string \| null; changeable: boolean; reason: string \| null } \| null` |
+| setForm | `resync.setForm` | mutation | admin | `{ deviceId: number; key: string; dryRun: boolean }` | `{ status: "dry-run" \| "refused" \| "applied"; choice: string \| null; refusals: string[]; report: { deviceId: number; status: "dry-run" \| "refused" \| "child-missing" \| "applied" \| "reload-pending" \| "already-applied"; childDeviceId: number \| null; declaredType: string \| null; typeMatches: boolean \| null; refusals: string[]; repoint: { from: number; to: number; dryRun: boolean; providers: ({ addonId: string; read: "ok" \| "failed" \| "not-implemented"; error: string \| null })[]; references: DeviceRepointedReferenceSchema[]; settingsLost: string[]; externalIdentityChange: string[] } \| null } \| null }` |
 
 ### `retention-source` → `retentionSource.*`
 

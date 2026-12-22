@@ -6,7 +6,7 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 756 methods carry a device reference, of which
+ * Coverage: 758 methods carry a device reference, of which
  * 272 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
@@ -655,7 +655,9 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'remote.sendCommand': [{ name: "deviceId", form: "single", optional: false }] as const,
   'remote.sendMediaCommand': [{ name: "deviceId", form: "single", optional: false }] as const,
   'remote.setConfig': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'resync.getForms': [{ name: "deviceId", form: "single", optional: false }] as const,
   'resync.resync': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'resync.setForm': [{ name: "deviceId", form: "single", optional: false }] as const,
   'retentionSource.listRetentionKnobs': [{ name: "deviceId", form: "single", optional: true }] as const,
   'runningState.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'sceneMonitor.captureReference': [{ name: "deviceId", form: "single", optional: false }] as const,

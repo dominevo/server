@@ -64,7 +64,7 @@ export function isCollectionArrayMethodName(capName: string, method: string): bo
  * Per capability, the methods declared `optionalMethod` — the ones whose
  * ABSENCE on a provider is a fact about that provider, not a bug.
  *
- * Coverage: 18 caps, 71 methods.
+ * Coverage: 19 caps, 73 methods.
  */
 export const PROVIDER_OPTIONAL_METHODS: Readonly<Record<string, readonly string[]>> =
   Object.freeze({
@@ -81,6 +81,7 @@ export const PROVIDER_OPTIONAL_METHODS: Readonly<Record<string, readonly string[
   "lock-control": ["open"],
   "log-destination": ["cancelRead", "describeRead", "read"],
   "media-player": ["channelDown", "channelUp", "getAcceptedFormats", "listKeys", "next", "playMedia", "previous", "seek", "selectSource", "sendKey", "setMute", "setRepeat", "setShuffle", "setVolume", "stop", "turnOff", "turnOn", "volumeDown", "volumeUp"],
+  "resync": ["getForms", "setForm"],
   "switch": ["getOptions", "powerCycle", "toggle"],
   "valve": ["setPosition"],
   "vehicle": ["requestRefresh"],

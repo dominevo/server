@@ -620,6 +620,54 @@ export const DeviceRepointReportSchema = z.object({
 
 export type DeviceRepointReport = z.infer<typeof DeviceRepointReportSchema>
 
+/**
+ * What one run of the container fold did (planning#1204). `refused` carries every
+ * reason. `child-missing`: the declaration is there but the child it absorbs has not
+ * registered yet (or is gone), not a block: the child's own register runs it again.
+ * `reload-pending`: the child is folded and removed, but the provider still answered
+ * the old type (an older build); the type follows once it is updated and reloaded.
+ */
+export const CONTAINER_FOLD_STATUSES = [
+  'dry-run',
+  'refused',
+  'child-missing',
+  'applied',
+  'reload-pending',
+  'already-applied',
+] as const
+
+export const ContainerFoldReportSchema = z.object({
+  deviceId: z.number().int().positive(),
+  status: z.enum(CONTAINER_FOLD_STATUSES),
+  /** The child the parent absorbs; `null` when it was already gone or never found. */
+  childDeviceId: z.number().int().positive().nullable(),
+  /** The type the fold makes the parent; `null` without a declaration. */
+  declaredType: z.string().nullable(),
+  /** After the reload: does the parent carry the declared type? `null` before an apply. */
+  typeMatches: z.boolean().nullable(),
+  refusals: z.array(z.string()).readonly(),
+  /** The dry-run or real re-point of the child's references; `null` when no child was resolved. */
+  repoint: DeviceRepointReportSchema.nullable(),
+})
+
+export type ContainerFoldReport = z.infer<typeof ContainerFoldReportSchema>
+
+/**
+ * What `setForm` answers (planning#1459). `refused` carries every reason, the
+ * fold's own and the form's, and nothing was stored. `dry-run` stored nothing by
+ * construction. `applied` stored the choice.
+ */
+export const SetDeviceFormResultSchema = z.object({
+  status: z.enum(['dry-run', 'refused', 'applied']),
+  /** The choice now stored: the key asked for once applied, what was there before otherwise. */
+  choice: z.string().nullable(),
+  refusals: z.array(z.string()).readonly(),
+  /** The fold's report: what moves, what is lost, what refuses. `null` when no fold was judged. */
+  report: ContainerFoldReportSchema.nullable(),
+})
+
+export type SetDeviceFormResult = z.infer<typeof SetDeviceFormResultSchema>
+
 export const DeviceRemovePayloadSchema = z.object({
   deviceId: z.number(),
 })

@@ -4181,6 +4181,12 @@ export const useRemoteLayoutComponentsListComponents: typeof trpc.remoteLayoutCo
 /** Generated alias around `trpc.resync.resync.useMutation`. */
 export const useResyncResync: typeof trpc.resync.resync.useMutation = /*#__PURE__*/ alias(() => trpc.resync.resync.useMutation)
 
+/** Generated alias around `trpc.resync.getForms.useQuery`. */
+export const useResyncGetForms: typeof trpc.resync.getForms.useQuery = /*#__PURE__*/ alias(() => trpc.resync.getForms.useQuery)
+
+/** Generated alias around `trpc.resync.setForm.useMutation`. */
+export const useResyncSetForm: typeof trpc.resync.setForm.useMutation = /*#__PURE__*/ alias(() => trpc.resync.setForm.useMutation)
+
 /** Generated alias around `trpc.runningState.getStatus.useQuery`. */
 export const useRunningStateGetStatus: typeof trpc.runningState.getStatus.useQuery = /*#__PURE__*/ alias(() => trpc.runningState.getStatus.useQuery)
 

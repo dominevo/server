@@ -74,6 +74,8 @@ const EXEMPT_MEASUREMENT_CAPS: ReadonlySet<string> = new Set([
   'siren',
   // A lock's user table (D1182): management data, not an event the alarm reacts to.
   'lock-credentials',
+  // Re-sync and the forms of a device (planning#1459): management, offered on whatever a fold makes of a container.
+  'resync',
 ])
 
 interface CapInfo {

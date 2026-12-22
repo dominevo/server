@@ -28,6 +28,7 @@
  */
 import {
   type ContainerFoldRecord,
+  type ContainerFoldReport,
   type DeviceRepointInput,
   type DeviceRepointReport,
   errMsg,
@@ -84,36 +85,6 @@ export interface ContainerFoldDeps {
 export interface ContainerFoldInput {
   readonly deviceId: number
   readonly dryRun: boolean
-}
-
-/**
- * What one run did. `refused` carries every reason. `child-missing`: the
- * declaration is there but the child it absorbs has not registered yet (or is
- * gone) — not a block, the child's own register runs it again. `reload-pending`:
- * the child is folded and removed, but the provider still answered the old type
- * (an older build); the type follows once it is updated and reloaded.
- */
-export const CONTAINER_FOLD_STATUSES = [
-  'dry-run',
-  'refused',
-  'child-missing',
-  'applied',
-  'reload-pending',
-  'already-applied',
-] as const
-
-export interface ContainerFoldReport {
-  readonly deviceId: number
-  readonly status: (typeof CONTAINER_FOLD_STATUSES)[number]
-  /** The child the parent absorbs; `null` when it was already gone or never found. */
-  readonly childDeviceId: number | null
-  /** The type the provider declared it becomes; `null` without a declaration. */
-  readonly declaredType: string | null
-  /** After the reload: does the parent carry the declared type? `null` before an apply. */
-  readonly typeMatches: boolean | null
-  readonly refusals: readonly string[]
-  /** The dry-run or real re-point of the child's references; `null` when no child was resolved. */
-  readonly repoint: DeviceRepointReport | null
 }
 
 interface ChildRow {

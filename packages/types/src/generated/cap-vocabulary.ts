@@ -5653,6 +5653,8 @@ export const CAP_VOCABULARY: CapVocabularyMap = {
     noun: { key: 'caps:resync.noun', en: 'Re-sync' },
     notOperatorFacing: {
       resync: 'device adoption — re-aligning a device with its source is an onboarding step, not an automation action',
+      getForms: 'device adoption — the form of a device is an onboarding choice, not an automation action',
+      setForm: 'device adoption — the form of a device is an onboarding choice, not an automation action',
     },
   },
   'device-state-refresh': {

@@ -1172,6 +1172,8 @@ export function createDeviceProxy(
 
   const resyncInterface = {
     resync: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('resync', 'resync', 'resync', 'mutation', input, undefined, options),
+    getForms: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('resync', 'resync', 'getForms', 'query', input, undefined, options),
+    setForm: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('resync', 'resync', 'setForm', 'mutation', input, undefined, options),
   }
 
   const runningStateInterface = {

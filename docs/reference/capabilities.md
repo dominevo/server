@@ -111,7 +111,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `recording` | 5 | — | — | — | — | `recorder` |
 | `recording-onboard` | 3 | ✓ | ✓ | none | — | `provider-amcrest` `provider-hikvision` `provider-reolink` |
 | `recording-signal` | 1 | ✓ | ✓ | none | — | `provider-dreame` |
-| `resync` | 1 | — | — | — | — | — |
+| `resync` | 3 | — | — | — | — | — |
 | `running-state` | 1 | ✓ | ✓ | 1 series | — | `bosch-home-connect` `provider-dreame` `provider-homeassistant` |
 | `scene-monitor` | 10 | ✓ | ✓ | none | — | `pipeline-analytics` |
 | `script-runner` | 3 | ✓ | ✓ | none | — | — |

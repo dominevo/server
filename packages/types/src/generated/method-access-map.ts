@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1908 method paths across 256 capabilities.
+ * Coverage: 1910 method paths across 256 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1560,7 +1560,9 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'remote.sendMediaCommand': { capName: "remote", capScope: "system", addonId: null, access: "create", role: "feature", featureId: "device.remote" } as const,
   'remote.setConfig': { capName: "remote", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'remoteLayoutComponents.listComponents': { capName: "remote-layout-components", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'resync.getForms': { capName: "resync", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'resync.resync': { capName: "resync", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'resync.setForm': { capName: "resync", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'retentionSource.listRetentionKnobs': { capName: "retention-source", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'runningState.getStatus': { capName: "running-state", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'sceneMonitor.captureReference': { capName: "scene-monitor", capScope: "device", addonId: null, access: "create", role: "feature", featureId: "analytics.scenes" } as const,

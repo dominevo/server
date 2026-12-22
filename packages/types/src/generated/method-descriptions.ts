@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1892 of 1908 methods.
+ * Coverage: 1894 of 1910 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1530,7 +1530,9 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "remote.sendMediaCommand": "Send a media command (play, pause, volume, source, channel) to the device's remote.",
   "remote.setConfig": "Save the remote-control button layout of a device.",
   "remoteLayoutComponents.listComponents": "List the components offered by the remote layout editor's palette.",
+  "resync.getForms": "The forms this device can take: what its provider lists, the one its own rule picks, the one it is in, and the operator's choice. A provider that lists no forms does not implement it.",
   "resync.resync": "Re-align a device with its upstream source.",
+  "resync.setForm": "Take another form: judged first with dryRun, then applied through the container fold.",
   "retentionSource.listRetentionKnobs": "List the retention knobs this addon owns; with deviceId, the device-scoped ones for that device.",
   "runningState.getStatus": "The device's current status as reported by this capability; null when unknown.",
   "sceneMonitor.captureReference": "Capture a reference image of the region for one of the monitor's states.",
