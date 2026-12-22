@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A notification still taken by an addon is now captured through the snapshot service, so a fresh door-open picture is no longer dropped as stale.
+
 ## [0.1.132] - 2026-12-22
 
 ### Changed
@@ -31,7 +35,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- A notification still taken by an addon is now captured through the snapshot service, so a fresh door-open picture is no longer dropped as stale.
 
 ## [0.1.131] - 2026-12-22
 
