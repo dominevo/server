@@ -61,7 +61,12 @@ import {
 import type { NcRuleAiLanguage, NcRuleAiShape } from './rule-ai.js'
 import type { NcPackagePhase, NcRuleFireRef, NcSensorDwellFact } from './rule-engine.js'
 import type { NcLastRunRead, NcLastRunRow } from './rule-last-runs.js'
-import type { NcCoverCandidate, NcCoverVerdict, NcCoverWinner } from './replace-cover.js'
+import type {
+  NcCoverCandidate,
+  NcCoverFire,
+  NcCoverVerdict,
+  NcCoverWinner,
+} from './replace-cover.js'
 import { commonWinners, coverHoldMs, judgeCoverAll } from './replace-cover.js'
 import type { NcOutboxTargetSettings } from './target-settings.js'
 
@@ -531,10 +536,11 @@ export interface NcOutboxPayload {
   /** Set by the one real send (the dispatcher's `delivered`). A winner covers only with it. */
   readonly deliveredAt?: number
   /**
-   * A group summary stands for several fires: the time of each one (planning#1481). The
-   * summary is replaced only when every one of them is covered. Absent = one fire, `createdAt`.
+   * A group summary stands for several fires: the time and camera of each one (planning#1481).
+   * The summary's own `deviceId` is the system's, so the winners are looked up by THESE. It is
+   * replaced only when every one of them is covered. Absent = one fire, `createdAt` on `deviceId`.
    */
-  readonly coverFiredAts?: readonly number[]
+  readonly coverFires?: readonly NcCoverFire[]
   /** This row was not sent: the winner named here reached the same recipient (planning#1481). */
   readonly replacedBy?: {
     readonly ruleId: string
@@ -1969,6 +1975,9 @@ export class NcOutbox {
       // A deleted delivery's tombstone is not malformed and not a run: it is skipped silently, so
       // a rule's last run is its newest NON-deleted row (the person removed the others).
       if (row.data['status'] === NC_OUTBOX_TOMBSTONE_STATUS) continue
+      // A row another rule replaced ended `sent` but nothing reached the person (planning#1481):
+      // it is no run, so a rule whose only rows were replaced is absent, never "sent".
+      if (isReplacedPayload(row.data['payload'])) continue
       const parsed = lastRunRow(row.data)
       if (parsed === null) malformed += 1
       else out.push(parsed)
@@ -2136,12 +2145,12 @@ export class NcOutbox {
     const now = this.now()
     let verdict: NcCoverVerdict
     try {
-      const firedAts = entry.payload.coverFiredAts ?? [entry.createdAt]
-      const rows = await this.coverCandidates(entry, winners, firedAts)
+      const fires = entry.payload.coverFires ?? [{ at: entry.createdAt, deviceId: entry.deviceId }]
+      const rows = await this.coverCandidates(entry, winners, fires)
       verdict = judgeCoverAll({
         winners,
-        firedAts,
-        holdEndsAt: Math.max(...firedAts) + coverHoldMs(winners),
+        fires,
+        holdEndsAt: Math.max(...fires.map((f) => f.at)) + coverHoldMs(winners),
         now,
         rows,
       })
@@ -2194,41 +2203,44 @@ export class NcOutbox {
   private async coverCandidates(
     entry: NcOutboxEntry,
     winners: readonly NcCoverWinner[],
-    firedAts: readonly number[],
+    fires: readonly NcCoverFire[],
   ): Promise<readonly NcCoverCandidate[]> {
-    const earliest = Math.min(...firedAts)
-    const latest = Math.max(...firedAts)
+    const devices = [...new Set(fires.map((f) => f.deviceId))]
+    const earliest = Math.min(...fires.map((f) => f.at))
+    const latest = Math.max(...fires.map((f) => f.at))
     // Read memory BEFORE the store: a row settling while the query runs is then seen as unsettled
     // (one more look), never as a durable row that does not yet say it was delivered.
     const unsettled = new Set(this.pending.keys())
     const candidates = new Map<string, NcCoverCandidate>()
-    for (const w of winners) {
-      const { entries } = await this.collectEntries(
-        {
-          where: {
-            ruleId: w.ruleId,
-            deviceId: entry.deviceId,
-            createdAt: {
-              gte: earliest - w.silenceMs,
-              lte: latest + w.waitMs,
+    for (const w of winners)
+      for (const deviceId of devices) {
+        const { entries } = await this.collectEntries(
+          {
+            where: {
+              ruleId: w.ruleId,
+              deviceId,
+              createdAt: {
+                gte: earliest - w.silenceMs,
+                lte: latest + w.waitMs,
+              },
             },
+            desc: true,
           },
-          desc: true,
-        },
-        NC_COVER_QUERY_LIMIT,
-      )
-      for (const row of entries) {
-        if (row.targetId !== entry.targetId) continue
-        const deliveredAt = this.deliveredLedger.get(row.id) ?? row.payload.deliveredAt
-        candidates.set(row.id, {
-          id: row.id,
-          ruleId: row.ruleId,
-          createdAt: row.createdAt,
-          ...(deliveredAt !== undefined ? { deliveredAt } : {}),
-          unsettled: unsettled.has(row.id) && deliveredAt === undefined,
-        })
+          NC_COVER_QUERY_LIMIT,
+        )
+        for (const row of entries) {
+          if (row.targetId !== entry.targetId) continue
+          const deliveredAt = this.deliveredLedger.get(row.id) ?? row.payload.deliveredAt
+          candidates.set(row.id, {
+            id: row.id,
+            ruleId: row.ruleId,
+            createdAt: row.createdAt,
+            deviceId: row.deviceId,
+            ...(deliveredAt !== undefined ? { deliveredAt } : {}),
+            unsettled: unsettled.has(row.id) && deliveredAt === undefined,
+          })
+        }
       }
-    }
     return [...candidates.values()]
   }
 
@@ -2517,15 +2529,17 @@ function coveredSummary(
   held: readonly NcOutboxEntry[],
   now: number,
 ): NcOutboxEnqueueInput {
-  if (held.length === 0 || held.every((m) => m.payload.replacers === undefined)) return input
-  const winners = commonWinners(held.map((m) => m.payload.replacers))
-  if (winners.length === 0) return input
-  const firedAts = held.map((m) => m.createdAt)
-  const holdEnds = Math.max(...firedAts) + coverHoldMs(winners)
+  // The summary's own row never names winners (its camera is the system's): only its members do.
+  const { replacers: _own, ...payload } = input.payload
+  const { holdMs: _ownHold, ...plain } = input
+  const winners = held.length === 0 ? [] : commonWinners(held.map((m) => m.payload.replacers))
+  if (winners.length === 0) return { ...plain, payload }
+  const fires = held.map((m) => ({ at: m.createdAt, deviceId: m.deviceId }))
+  const holdEnds = Math.max(...fires.map((f) => f.at)) + coverHoldMs(winners)
   return {
-    ...input,
+    ...plain,
     holdMs: Math.max(0, holdEnds - now),
-    payload: { ...input.payload, replacers: winners, coverFiredAts: firedAts },
+    payload: { ...payload, replacers: winners, coverFires: fires },
   }
 }
 
@@ -2739,6 +2753,11 @@ export function rowToEntry(id: string, data: Record<string, unknown>): NcOutboxE
     // and consumed defensively by the dispatcher.
     payload: payload as NcOutboxPayload,
   }
+}
+
+/** Does this stored payload carry a `replacedBy` stamp? A guard on unknown data, never a cast. */
+function isReplacedPayload(payload: unknown): boolean {
+  return typeof payload === 'object' && payload !== null && 'replacedBy' in payload
 }
 
 /** A projected row back to a {@link NcLastRunRow} — a guard, never a cast. */

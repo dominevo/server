@@ -10,7 +10,12 @@ import { NcRuleInputSchema } from '@dominevo/types'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { ncRecordKinds } from '../record-kinds.js'
-import { assertReplaces, mayNameFor, NcReplacesRefusal } from '../replaces-guard.js'
+import {
+  assertReplaces,
+  guardPatchReplaces,
+  mayNameFor,
+  NcReplacesRefusal,
+} from '../replaces-guard.js'
 import { coverHoldMs, coverWinnersFor } from '../replace-cover.js'
 import { NcRuleStore } from '../rule-store.js'
 import { makeNcRecords } from './support/nc-test-deps.js'
@@ -244,5 +249,85 @@ describe('who may name a rule (a non-admin only names rules they could edit)', (
     expect(save(['global'], { userId: 'u1', isAdmin: false })).toBe(
       unknown?.replace('ghost', 'global'),
     )
+  })
+})
+
+describe('a non-admin saving a rule that carries links an admin set', () => {
+  const rules = [
+    { id: 'mine', name: 'Mine', ownerUserId: 'u1', replaces: { ruleIds: ['theirs'] } },
+    { id: 'theirs', name: 'Theirs Secret', ownerUserId: 'u2', replaces: { ruleIds: ['x'] } },
+    { id: 'x', name: 'Other Secret', ownerUserId: 'u2' },
+    { id: 'mine2', name: 'Mine Two', ownerUserId: 'u1' },
+  ]
+  const u1 = { userId: 'u1', isAdmin: false }
+  const messageOf = (fn: () => void): string | undefined => {
+    try {
+      fn()
+    } catch (err) {
+      return err instanceof Error ? err.message : undefined
+    }
+    return undefined
+  }
+  const save = (ids: string[], stored: string[]) =>
+    messageOf(() =>
+      assertReplaces({
+        ownId: 'mine',
+        ownName: 'Mine',
+        replaces: { ruleIds: ids },
+        rules,
+        ...(mayNameFor(u1, rules) !== undefined ? { mayName: mayNameFor(u1, rules) } : {}),
+        keep: stored,
+      }),
+    )
+
+  it('keeps a link already stored on the rule, whoever owns the target', () => {
+    expect(save(['theirs', 'mine2'], ['theirs'])).toBeUndefined()
+  })
+  it('still refuses a link to a rule they do not own that this save adds', () => {
+    expect(save(['theirs', 'x'], ['theirs'])).toContain('does not exist')
+  })
+  it('does not name a rule they do not own in the loop message', () => {
+    // mine -> mine2 -> mine would be fine for names; mine -> theirs -> x -> mine is not.
+    const loopy = [
+      ...rules.filter((r) => r.id !== 'x'),
+      { id: 'x', name: 'Other Secret', ownerUserId: 'u2', replaces: { ruleIds: ['mine'] } },
+    ]
+    const msg = messageOf(() =>
+      assertReplaces({
+        ownId: 'mine',
+        ownName: 'Mine',
+        replaces: { ruleIds: ['theirs'] },
+        rules: loopy,
+        mayName: mayNameFor(u1, loopy),
+        keep: ['theirs'],
+      }),
+    )
+    expect(msg).toContain('circle')
+    expect(msg).not.toContain('Secret')
+  })
+  it('the update path hands the stored links to the guard', () => {
+    const ctx = { logger: makeSilentLogger(), by: 'u1', ruleId: 'mine' }
+    const stored = rules[0]
+    if (stored === undefined) throw new Error('fixture')
+    expect(() =>
+      guardPatchReplaces(
+        stored,
+        { replaces: { ruleIds: ['theirs'], waitSec: 3 } },
+        [],
+        ctx,
+        rules,
+        mayNameFor(u1, rules),
+      ),
+    ).not.toThrow()
+    expect(() =>
+      guardPatchReplaces(
+        stored,
+        { replaces: { ruleIds: ['theirs', 'x'] } },
+        [],
+        ctx,
+        rules,
+        mayNameFor(u1, rules),
+      ),
+    ).toThrow(/does not exist/)
   })
 })

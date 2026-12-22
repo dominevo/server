@@ -243,3 +243,14 @@ describe('the row picture', () => {
     expect(without?.artifactId).toBeUndefined()
   })
 })
+
+describe('a replaced delivery (planning#1481)', () => {
+  it('carries the name of the rule that took its place, and a sent one carries none', () => {
+    const [replaced, plain] = buildHistoryRows(
+      [entry('r', { replacedBy: { ruleId: 'door', ruleName: 'Doorbell' } }), entry('p')],
+      NOW,
+    )
+    expect(replaced?.replacedByRule).toBe('Doorbell')
+    expect(plain?.replacedByRule).toBeUndefined()
+  })
+})

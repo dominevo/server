@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A notification rule can replace other rules: only the winning rule's notification is sent when it really reaches the same recipient for the same camera
+- The wait before a replaced notification may not be 0 s (minimum 1 s).
 
 ### Changed
 

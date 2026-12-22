@@ -268,6 +268,28 @@ describe('getOwnHistory: whose rows', () => {
     expect(idsOf(w, await w.read(PERSON_ALICE))).toEqual([kept])
   })
 
+  it('does not list a delivery another rule replaced (planning#1481)', async () => {
+    const w = await world()
+    const kept = await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1_000)
+    const replaced = await w.deliver('ev2', appTargetId(ALICE_PHONE), T0 + 2_000)
+    const rows = w.records.records.kind(ncDurableRecordKinds.outbox)
+    const row = await rows.get(replaced)
+    if (row === null) throw new Error('the row is stored')
+    const payload = row.data['payload']
+    await rows.put({
+      id: replaced,
+      deviceId: 104,
+      data: {
+        ...row.data,
+        payload: {
+          ...(typeof payload === 'object' ? payload : {}),
+          replacedBy: { ruleId: 'door', ruleName: 'Door', winnerRowId: 'w', at: T0 },
+        },
+      },
+    })
+    expect(idsOf(w, await w.read(PERSON_ALICE))).toEqual([kept])
+  })
+
   it('lists neither a deleted, a dead nor a still pending delivery', async () => {
     const w = await world()
     const kept = await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1_000)

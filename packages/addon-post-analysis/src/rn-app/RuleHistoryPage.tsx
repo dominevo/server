@@ -167,7 +167,13 @@ function HistoryRow({
       }}
       status={tone}
       badges={[
-        { label: t(deliveryStatusKey(entry.status)), tone },
+        {
+          label:
+            entry.replacedBy === undefined
+              ? t(deliveryStatusKey(entry.status))
+              : t('v2.nc.rules.history.replacedBy', { rule: entry.replacedBy.ruleName }),
+          tone,
+        },
         ...(entry.error === undefined || entry.error === ''
           ? []
           : [{ label: entry.error, tone: 'danger' as const }]),

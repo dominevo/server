@@ -1774,6 +1774,7 @@ export {
   NC_REPLACES_SILENCE_MAX_SEC,
   NC_REPLACES_WAIT_DEFAULT_SEC,
   NC_REPLACES_WAIT_MAX_SEC,
+  NC_REPLACES_WAIT_MIN_SEC,
   type NcReplaces,
   NcReplacesSchema,
   replacesSilenceSec,

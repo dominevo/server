@@ -136,7 +136,13 @@ function askSecondsFor(
   // asking the ring to hold history for them is history nobody cuts.
   const media = effectiveMediaPolicyForRule(rule)
   if (!wantsFootage(media)) {
-    return wantsParcelRingFrame(rule) ? { seconds: NC_PARCEL_RING_ASK_SEC, reason: 'window' } : null
+    if (!wantsParcelRingFrame(rule)) return null
+    // A held parcel rule is cut after the wait of the rule that replaces it: the ring keeps that
+    // much longer (same cap as the footage ask).
+    return {
+      seconds: Math.min(NC_PARCEL_RING_ASK_SEC + coverHoldSec, NC_CLIP_RETENTION_MAX_SEC),
+      reason: 'window',
+    }
   }
   const pre = media.clipPreRollSec ?? NC_CLIP_PRE_ROLL_DEFAULT_SEC
   const post = media.clipPostRollSec ?? NC_CLIP_POST_ROLL_DEFAULT_SEC

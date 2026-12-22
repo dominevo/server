@@ -218,7 +218,13 @@ function HistoryDeliveryDialog({
                 <dt className="font-medium text-foreground-subtle">
                   {t('system.notificationHistory.status', 'Status')}
                 </dt>
-                <dd className="text-foreground">{entry.status}</dd>
+                <dd className="text-foreground">
+                  {entry.replacedBy !== undefined
+                    ? t('system.notificationHistory.replacedByRule', 'Replaced by {{rule}}', {
+                        rule: entry.replacedBy.ruleName,
+                      })
+                    : entry.status}
+                </dd>
               </div>
               <div>
                 <dt className="font-medium text-foreground-subtle">
@@ -562,7 +568,15 @@ function historyColumns(
       nowrap: true,
       render: (e) => (
         <span className="flex items-center gap-1.5">
-          <Badge variant={statusVariant(e.status)}>{e.status}</Badge>
+          {e.replacedBy !== undefined ? (
+            <Badge variant="neutral">
+              {i18n.t('system.notificationHistory.replacedByRule', 'Replaced by {{rule}}', {
+                rule: e.replacedBy.ruleName,
+              })}
+            </Badge>
+          ) : (
+            <Badge variant={statusVariant(e.status)}>{e.status}</Badge>
+          )}
           {e.attempts > 1 ? (
             <span className="text-caption text-foreground-subtle">×{e.attempts}</span>
           ) : null}

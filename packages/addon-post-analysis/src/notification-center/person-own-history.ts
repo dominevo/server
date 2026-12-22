@@ -194,8 +194,11 @@ export async function readPersonOwnHistory(
     })
     throw err
   }
-  // A row folded into a group summary was never a notification of its own.
-  const rows = page.entries.filter((row) => row.groupedInto === undefined)
+  // A row folded into a group summary was never a notification of its own, and a row another
+  // rule replaced ended `sent` without anything reaching the person (planning#1481).
+  const rows = page.entries.filter(
+    (row) => row.groupedInto === undefined && row.replacedBy === undefined,
+  )
   const held = rows.slice(0, limit)
   const entries: NcOwnHistoryEntry[] = held.map((row) => {
     const sys = row.subject.systemEvent

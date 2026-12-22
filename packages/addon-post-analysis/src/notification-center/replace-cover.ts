@@ -101,11 +101,18 @@ export function coverHoldMs(winners: readonly NcCoverWinner[]): number {
   return winners.reduce((longest, w) => Math.max(longest, w.waitMs), 0)
 }
 
+/** One fire a covered row stands for: when, and on which camera. */
+export interface NcCoverFire {
+  readonly at: number
+  readonly deviceId: number
+}
+
 /** One row of a winner rule, as the judge reads it. */
 export interface NcCoverCandidate {
   readonly id: string
   readonly ruleId: string
   readonly createdAt: number
+  readonly deviceId: number
   /** Stamped by the one real send; absent on every other outcome. */
   readonly deliveredAt?: number
   /** Still pending in this process (in flight, backing off, or held). */
@@ -124,6 +131,8 @@ export type NcCoverVerdict =
 export function judgeCover(input: {
   readonly winners: readonly NcCoverWinner[]
   readonly firedAt: number
+  /** The camera the row fired for: only a winner row on the same camera covers it. */
+  readonly deviceId: number
   readonly holdEndsAt: number
   readonly now: number
   readonly rows: readonly NcCoverCandidate[]
@@ -133,7 +142,13 @@ export function judgeCover(input: {
     const from = input.firedAt - w.silenceMs
     const to = input.firedAt + w.waitMs
     for (const row of input.rows) {
-      if (row.ruleId !== w.ruleId || row.createdAt < from || row.createdAt > to) continue
+      if (
+        row.ruleId !== w.ruleId ||
+        row.deviceId !== input.deviceId ||
+        row.createdAt < from ||
+        row.createdAt > to
+      )
+        continue
       if (row.deliveredAt !== undefined) return { kind: 'covered', by: w, winnerRowId: row.id }
       if (row.unsettled && input.now < input.holdEndsAt + NC_COVER_SETTLE_MS) {
         waitUntil = input.now + NC_COVER_RECHECK_MS
@@ -150,15 +165,15 @@ export function judgeCover(input: {
  */
 export function judgeCoverAll(input: {
   readonly winners: readonly NcCoverWinner[]
-  readonly firedAts: readonly number[]
+  readonly fires: readonly NcCoverFire[]
   readonly holdEndsAt: number
   readonly now: number
   readonly rows: readonly NcCoverCandidate[]
 }): NcCoverVerdict {
   let first: NcCoverVerdict | null = null
   let wait: NcCoverVerdict | null = null
-  for (const firedAt of input.firedAts) {
-    const v = judgeCover({ ...input, firedAt })
+  for (const fire of input.fires) {
+    const v = judgeCover({ ...input, firedAt: fire.at, deviceId: fire.deviceId })
     if (v.kind === 'send') return v
     if (v.kind === 'wait') wait = v
     else first = first ?? v

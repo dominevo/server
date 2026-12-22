@@ -53,8 +53,13 @@ export function assertReplaces(input: {
   readonly rules: readonly NcReplacesRule[]
   /** Absent = any rule may be named (an admin). A rule it refuses reads as one that is not there. */
   readonly mayName?: NcMayName
+  /**
+   * Links the rule already stores: an administrator may have set them, so saving the rule keeps
+   * them without `mayName` judging them again. Only an id ADDED by this save is judged.
+   */
+  readonly keep?: readonly string[]
 }): void {
-  const { ownId, ownName, replaces, rules, mayName } = input
+  const { ownId, ownName, replaces, rules, mayName, keep = [] } = input
   if (replaces === undefined) return
   const known = new Set(rules.map((r) => r.id))
   if (ownId !== undefined && replaces.ruleIds.includes(ownId)) {
@@ -65,7 +70,7 @@ export function assertReplaces(input: {
     )
   }
   const unknown = replaces.ruleIds.filter(
-    (id) => !known.has(id) || (mayName !== undefined && !mayName(id)),
+    (id) => !known.has(id) || (mayName !== undefined && !keep.includes(id) && !mayName(id)),
   )
   if (unknown.length > 0) {
     throw new NcReplacesRefusal(
@@ -82,6 +87,14 @@ export function assertReplaces(input: {
   for (const start of replaces.ruleIds) {
     const path = pathBackTo(edges, start, ownId)
     if (path === null) continue
+    // A caller who may not name a rule on the circle is not told its name either.
+    if (mayName !== undefined && path.some((id) => id !== ownId && !mayName(id))) {
+      throw new NcReplacesRefusal(
+        'loop',
+        [ownName],
+        `rule refused: "${ownName}" would close a circle of replaced rules`,
+      )
+    }
     const names = [ownName, ...path.map((id) => nameOf(rules, id))]
     throw new NcReplacesRefusal(
       'loop',
@@ -165,6 +178,7 @@ export function guardPatchReplaces(
         ownName: patch.name ?? existing.name,
         replaces: patch.replaces,
         rules,
+        ...(existing.replaces !== undefined ? { keep: existing.replaces.ruleIds } : {}),
         ...(mayName !== undefined ? { mayName } : {}),
       }),
     ctx,

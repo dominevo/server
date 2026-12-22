@@ -55,6 +55,7 @@ import {
   type HistoryTableLabels,
 } from './history-table.js'
 import { SPACING } from './nc-tokens.js'
+import type { Translate } from './i18n/index.js'
 import { useNcT } from './use-nc-t.js'
 import { useNow } from './use-now.js'
 
@@ -241,7 +242,7 @@ export function HistoryTab({
             <HistoryListRow
               row={row}
               detail={fold.detail}
-              statusLabel={t(`app.history.status.${row.status}`)}
+              statusLabel={statusText(t, row)}
               onOpen={setOpened}
             />
           )}
@@ -284,10 +285,7 @@ export function HistoryTab({
             label={t('app.history.filterBy.kind')}
             value={t(`app.history.recordKind.${opened.recordKind}`)}
           />
-          <DetailRow
-            label={t('app.history.col.status')}
-            value={t(`app.history.status.${opened.status}`)}
-          />
+          <DetailRow label={t('app.history.col.status')} value={statusText(t, opened)} />
           {opened.error === undefined ? null : <Muted text={opened.error} />}
         </SheetFrame>
       )}
@@ -300,6 +298,13 @@ export function HistoryTab({
  * address and credential of the host), else the bell. A missing record, a video without a poster or an image
  * that fails to load falls back to the bell, never to a broken-image glyph.
  */
+/** The row's status as the person reads it: a replaced delivery says by which rule. */
+function statusText(t: Translate, row: HistoryRow): string {
+  return row.replacedByRule === undefined
+    ? t(`app.history.status.${row.status}`)
+    : t('app.history.replacedBy', { rule: row.replacedByRule })
+}
+
 function HistoryListRow({
   row,
   detail,

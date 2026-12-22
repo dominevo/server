@@ -11,6 +11,7 @@ import {
   NC_REPLACES_SILENCE_MAX_SEC,
   NC_REPLACES_WAIT_DEFAULT_SEC,
   NC_REPLACES_WAIT_MAX_SEC,
+  NC_REPLACES_WAIT_MIN_SEC,
 } from '@dominevo/types'
 import { useNcT } from '../../use-nc-t.js'
 import { ChipMultiselect } from '../../ui/ChipMultiselect.js'
@@ -28,7 +29,11 @@ export function ReplacesFields({ draft, patch, rule }: RuleSectionProps) {
   const form = draft.form
   const rules = useNcRuleList().data ?? []
   const ownId = rule?.id
-  const options = rules.filter((r) => r.id !== ownId).map((r) => ({ value: r.id, label: r.name }))
+  // A rule this person may not edit (an admin's, shared) is not offered; one already linked stays
+  // listed so it can be seen and kept or dropped.
+  const options = rules
+    .filter((r) => r.id !== ownId && (r.readOnly !== true || form.replacesRuleIds.includes(r.id)))
+    .map((r) => ({ value: r.id, label: r.name }))
   const replacedBy =
     ownId === undefined ? [] : rules.filter((r) => r.replaces?.ruleIds.includes(ownId))
   if (options.length === 0 && replacedBy.length === 0) return null
@@ -54,7 +59,7 @@ export function ReplacesFields({ draft, patch, rule }: RuleSectionProps) {
           <StepperRow
             label={t(`${EDITOR}.replacesWaitLabel`)}
             value={form.replacesWaitSec ?? NC_REPLACES_WAIT_DEFAULT_SEC}
-            min={0}
+            min={NC_REPLACES_WAIT_MIN_SEC}
             max={NC_REPLACES_WAIT_MAX_SEC}
             step={TIME_STEP_SEC}
             onChange={(next) => patch({ replacesWaitSec: next })}

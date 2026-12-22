@@ -75,6 +75,8 @@ export interface HistoryRow {
   readonly groupName: string | undefined
   readonly recordKind: NcHistoryEntry['recordKind']
   readonly status: NcHistoryEntry['status']
+  /** The name of the rule whose notification took this one's place; the row then reads as replaced. */
+  readonly replacedByRule: string | undefined
   readonly createdAt: number
   readonly error: string | undefined
   /** The first artifact the delivery carried: its still is the row's picture. */
@@ -98,6 +100,7 @@ export function buildHistoryRows(
     groupName: e.groupPost?.groupName,
     recordKind: e.recordKind,
     status: e.status,
+    replacedByRule: e.replacedBy?.ruleName,
     createdAt: e.createdAt,
     error: e.error,
     artifactId: e.artifactIds?.[0],

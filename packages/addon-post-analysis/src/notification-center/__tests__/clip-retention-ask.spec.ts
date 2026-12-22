@@ -364,4 +364,18 @@ describe('a rule another rule replaces is held, so the ring holds that much long
     const asks = deriveClipRetentionAsks([covered, winner(120)])
     expect(asks.find((a) => a.ruleId === 'person')?.seconds).toBe(60)
   })
+
+  it('a held parcel rule that only boxes the picture is held too, same cap', () => {
+    const parcel = rule({
+      id: 'person',
+      delivery: 'package-event',
+      media: { attach: 'best', image: 'crop' },
+    })
+    expect(
+      deriveClipRetentionAsks([parcel, winner()]).find((a) => a.ruleId === 'person')?.seconds,
+    ).toBe(NC_PARCEL_RING_ASK_SEC + 10)
+    expect(
+      deriveClipRetentionAsks([parcel, winner(120)]).find((a) => a.ruleId === 'person')?.seconds,
+    ).toBe(60)
+  })
 })

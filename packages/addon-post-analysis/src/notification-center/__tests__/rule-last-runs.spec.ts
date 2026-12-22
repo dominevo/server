@@ -238,6 +238,34 @@ describe('summariseRuleLastRuns — a truncated scan never claims the full windo
   })
 })
 
+describe('queryLastRunRows — a replaced row is not a run (planning#1481)', () => {
+  it('skips a row another rule replaced, so the rule is not reported as having sent', async () => {
+    const world = makeNcRecords()
+    const outbox = new NcOutbox({
+      records: world.records,
+      logger: makeSilentLogger(),
+      deliver: async () => ({ ok: true }),
+      now: () => NOW,
+    })
+    world.seed('outbox', {
+      id: 'replaced',
+      data: {
+        ruleId: 'r-a',
+        createdAt: NOW - 1_000,
+        status: 'sent',
+        deviceId: 1,
+        payload: { replacedBy: { ruleId: 'r-w', ruleName: 'Door', winnerRowId: 'w', at: NOW } },
+      },
+    })
+    world.seed('outbox', {
+      id: 'real',
+      data: { ruleId: 'r-b', createdAt: NOW - 2_000, status: 'sent', deviceId: 1, payload: {} },
+    })
+    const read = await outbox.queryLastRunRows(null, 10)
+    expect(read.rows.map((r) => r.ruleId)).toEqual(['r-b'])
+  })
+})
+
 describe('queryLastRunRows — truncation is judged on what the STORE returned', () => {
   it('a truncated read with a malformed row still shrinks the horizon', async () => {
     const world = makeNcRecords()

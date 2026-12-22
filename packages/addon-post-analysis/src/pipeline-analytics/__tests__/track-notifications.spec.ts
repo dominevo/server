@@ -92,6 +92,22 @@ describe('listTrackNotifications', () => {
     ])
   })
 
+  it('a delivery another rule replaced is not a notification of the track (planning#1481)', async () => {
+    const { deps: d } = deps({
+      entries: [
+        entry({
+          ruleId: 'r2',
+          ruleName: 'Person',
+          replacedBy: { ruleId: 'door', ruleName: 'Door' },
+        }),
+        entry({}),
+      ],
+    })
+    const out = await listTrackNotifications(d, { deviceId: 7, trackId: 'piece-a' })
+    if (out.outcome !== 'ok') throw new Error('expected ok')
+    expect(out.notifications.map((n) => n.ruleName)).toEqual(['Person at gate'])
+  })
+
   it('a notification centre that cannot answer is unavailable, not an empty list', async () => {
     const { deps: d } = deps({ getHistoryError: new Error('nc down') })
     expect(await listTrackNotifications(d, { deviceId: 7, trackId: 'x' })).toEqual({

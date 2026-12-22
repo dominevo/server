@@ -1685,6 +1685,7 @@ export type NcThrottle = z.infer<typeof NcThrottleSchema>
  */
 export const NC_REPLACES_MAX_RULES = 20
 export const NC_REPLACES_WAIT_DEFAULT_SEC = 10
+export const NC_REPLACES_WAIT_MIN_SEC = 1
 export const NC_REPLACES_WAIT_MAX_SEC = 120
 export const NC_REPLACES_SILENCE_DEFAULT_SEC = 60
 export const NC_REPLACES_SILENCE_MAX_SEC = 3600
@@ -1692,7 +1693,7 @@ export const NcReplacesSchema = z.object({
   /** The rules this one covers. Never itself, never a loop; an unknown id is refused at save. */
   ruleIds: z.array(z.string().min(1)).min(1).max(NC_REPLACES_MAX_RULES),
   /** How long a covered match waits for this rule to fire. Absent = the default. */
-  waitSec: z.number().int().min(1).max(NC_REPLACES_WAIT_MAX_SEC).optional(),
+  waitSec: z.number().int().min(NC_REPLACES_WAIT_MIN_SEC).max(NC_REPLACES_WAIT_MAX_SEC).optional(),
   /** After this rule fired, covered matches on that camera are not sent for this long. */
   silenceSec: z.number().int().min(0).max(NC_REPLACES_SILENCE_MAX_SEC).optional(),
 })

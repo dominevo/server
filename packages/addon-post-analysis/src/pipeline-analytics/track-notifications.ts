@@ -96,7 +96,8 @@ export async function listTrackNotifications(
     }
   }
   const notifications: TrackNotification[] = []
-  for (const group of groupDeliveries(entries)) {
+  // A row another rule replaced reached nobody (planning#1481): not a notification of the track.
+  for (const group of groupDeliveries(entries.filter((e) => e.replacedBy === undefined))) {
     const first = group[0]
     if (first === undefined) continue
     const artifactIds = [...new Set(group.flatMap((e) => e.artifactIds ?? []))]

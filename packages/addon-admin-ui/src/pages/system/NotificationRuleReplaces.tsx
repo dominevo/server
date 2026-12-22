@@ -11,6 +11,7 @@ import {
   NC_REPLACES_SILENCE_MAX_SEC,
   NC_REPLACES_WAIT_DEFAULT_SEC,
   NC_REPLACES_WAIT_MAX_SEC,
+  NC_REPLACES_WAIT_MIN_SEC,
   type NcRule,
 } from '@dominevo/types'
 import { Button, DurationInput, OptionSelect } from '@dominevo/ui-library'
@@ -80,7 +81,7 @@ export function NotificationRuleReplaces({
                 'Wait for this rule (seconds)',
               )}
               value={form.replacesWaitSec ?? NC_REPLACES_WAIT_DEFAULT_SEC}
-              min={0}
+              min={NC_REPLACES_WAIT_MIN_SEC}
               max={NC_REPLACES_WAIT_MAX_SEC}
               testIdPrefix="rule-replaces-wait"
               onChange={(seconds) => onChange({ replacesWaitSec: seconds })}
