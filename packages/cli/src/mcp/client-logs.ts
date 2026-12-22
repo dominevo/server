@@ -15,7 +15,7 @@ import type { HubClient } from '@dominevo/develop'
 import type { McpContext } from './context.js'
 import { parseSince } from './debug-logs.js'
 import { withHub, type NoSessionResult, type RefusedResult } from './ops-hub.js'
-import { FETCH_LIMIT, makeTierQuery, type LogEntry } from './ops-logs.js'
+import { FETCH_LIMIT, makeTierQuery, type LogEntry } from './log-tiers.js'
 import { adminRefusal } from './setup-assist-common.js'
 
 export const VIEWER_LEVELS = ['debug', 'info', 'warn', 'error'] as const

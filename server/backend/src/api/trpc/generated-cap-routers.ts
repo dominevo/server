@@ -19104,6 +19104,15 @@ export function createCapRouter_system(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.debugWatch(methodInput as any)
       }),
+    readLogs: adminProcedure
+      .input(systemCapability.methods.readLogs.input.loose())
+      .output(systemCapability.methods.readLogs.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('system', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.readLogs(methodInput as any)
+      }),
   })
 }
 

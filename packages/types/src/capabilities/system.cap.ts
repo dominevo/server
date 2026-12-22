@@ -5,6 +5,7 @@ import { LogChannelDescriptorSchema } from '../logging/log-channel.js'
 import { ServerNameInfoSchema } from '../system/server-name.js'
 import { ContentLanguageSchema } from '../i18n/content-languages.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
+import { OpsLogsArgsSchema, OpsLogsResultSchema } from '../interfaces/ops-logs.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 
 /**
@@ -776,6 +777,18 @@ export const systemCapability = {
     debugWatch: method(DebugWatchInputSchema, DebugWatchResultSchema, {
       kind: 'mutation',
       auth: 'admin',
+    }),
+
+    /**
+     * The hub's recent log lines for a device, addon, node, level or text, grouped with counts, or
+     * the lines around the first mention of an id. The in-memory ring answers when it reaches the
+     * window start, else the persisted default destination; the answer says which tier, how far
+     * back each reaches, and what it could not read. Bounded in window (24 h), rows (500), bytes
+     * (a cut message says so) and time. Lines were scrubbed when logged; `meta` is never returned.
+     */
+    readLogs: method(OpsLogsArgsSchema, OpsLogsResultSchema, {
+      auth: 'admin',
+      mcp: { tool: 'ops_logs', effect: 'read', toolset: 'ops' },
     }),
   },
   /** BIG PLAN 2: declarative mount hint — read by `@dominevo/server/system` `buildCapRouters`. */

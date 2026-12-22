@@ -4703,6 +4703,9 @@ export const useSystemSetLoggingSettings: typeof trpc.system.setLoggingSettings.
 /** Generated alias around `trpc.system.debugWatch.useMutation`. */
 export const useSystemDebugWatch: typeof trpc.system.debugWatch.useMutation = /*#__PURE__*/ alias(() => trpc.system.debugWatch.useMutation)
 
+/** Generated alias around `trpc.system.readLogs.useQuery`. */
+export const useSystemReadLogs: typeof trpc.system.readLogs.useQuery = /*#__PURE__*/ alias(() => trpc.system.readLogs.useQuery)
+
 /** Generated alias around `trpc.tags.ensureTag.useMutation`. */
 export const useTagsEnsureTag: typeof trpc.tags.ensureTag.useMutation = /*#__PURE__*/ alias(() => trpc.tags.ensureTag.useMutation)
 

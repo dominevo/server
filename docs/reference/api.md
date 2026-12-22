@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**256 capabilities · 1907 methods.**
+**256 capabilities · 1908 methods.**
 
 ## Method index
 
@@ -1755,6 +1755,7 @@
 | `system.getLoggingSettings` | query | admin | system |
 | `system.setLoggingSettings` | mutation | admin | system |
 | `system.debugWatch` | mutation | admin | system |
+| `system.readLogs` | query | admin | system |
 | `tags.ensureTag` | mutation | admin | tags |
 | `tags.listTags` | query | protected | tags |
 | `tags.updateTag` | mutation | admin | tags |
@@ -6023,7 +6024,7 @@
 
 ### `system` → `system.*`
 
-- **Source:** `packages/types/src/capabilities/system.cap.ts:625`
+- **Source:** `packages/types/src/capabilities/system.cap.ts:626`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `server-provided`
 - **Archetypes:** —
 - **Provider interface:** `ISystemProvider`
@@ -6047,6 +6048,7 @@
 | getLoggingSettings | `system.getLoggingSettings` | query | admin | `GetLoggingSettingsInputSchema` | `LoggingSettingsStateSchema` |
 | setLoggingSettings | `system.setLoggingSettings` | mutation | admin | `SetLoggingSettingsInputSchema` | `LoggingSettingsStateSchema` |
 | debugWatch | `system.debugWatch` | mutation | admin | `{ action: "list" \| "start" \| "rearm" \| "stop"; channels?: string[] = []; deviceIds?: number[] = [] }` | `{ nowMs: number; watches: ({ channel: string; deviceIds: number[]; startedAtMs: number; untilMs: number; capAtMs: number })[]; lapsed: string[] }` |
+| readLogs | `system.readLogs` | query | admin | `{ deviceId?: number; addonId?: string; nodeId?: string; level?: "debug" \| "info" \| "warn" \| "error"; windowMinutes?: number; text?: string; around?: string; contextLines?: number }` | `{ tier: string; tiersTried: string[]; window: { sinceMs: number; untilMs: number }; reach: { ringOldestAt: string \| null; persistedRetentionDays: number \| null }; scanned: number; scannedBytes: number; partial: boolean; groups?: ({ count: number; level: string; scope: string \| null; message: string; firstAt: string; lastAt: string; deviceId: string \| null; addonId: string \| null; nodeId: string \| null })[]; groupsTruncated?: number; messagesTruncated: number; context?: { around: string; matchedAt: string \| null; lines: ({ at: string; level: string; scope: string \| null; message: string; deviceId: string \| null })[] }; unavailable: Record<string, "timeout" \| "unavailable" \| "failed"> }` |
 
 ### `tags` → `tags.*`
 

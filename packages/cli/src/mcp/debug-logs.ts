@@ -5,7 +5,7 @@
  * rate and the gap between them, plus the notable lines themselves, scrubbed.
  */
 import { scrubSecrets } from '@dominevo/develop'
-import type { LogEntry } from './ops-logs.js'
+import type { LogEntry } from './log-tiers.js'
 
 interface ChurnPattern {
   readonly id: string

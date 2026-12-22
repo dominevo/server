@@ -127,7 +127,6 @@ const OPS_TOOLS = [
   'client_logs',
   'debug_report',
   'hub_tools',
-  'ops_logs',
   'ops_logs_export',
   'ops_update_apply',
   'ops_whoami',

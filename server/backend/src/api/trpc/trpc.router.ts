@@ -89,6 +89,7 @@ import { createLogsRouter } from '../core/logs.router.js'
 import { createNotificationsRouter } from '../core/notifications.router.js'
 import { createPreferencesRouter, preferencesFromRegistry } from '../core/preferences.router.js'
 import { createReplRouter } from '../core/repl.router.js'
+import { buildOpsLogsPorts } from '../core/ops-logs.provider.js'
 import { buildClusterUpdateProvider } from '../core/cluster-update.provider.js'
 import { buildServerManagementProvider } from '../core/server-management.provider.js'
 import { createStreamProbeRouter } from '../core/stream-probe.router.js'
@@ -361,7 +362,10 @@ export function wrapWebrtcSessionProviderWithRelay(
           enrichInputWithRelayClass(
             enrichInputWithUserAgent(
               stripTalkbackFromRequest(
-                enrichInputWithClientNetwork(enrichInputWithClientKind(input, clientFacts), clientNetwork),
+                enrichInputWithClientNetwork(
+                  enrichInputWithClientKind(input, clientFacts),
+                  clientNetwork,
+                ),
                 clientClass,
               ),
               userAgent,
@@ -422,6 +426,12 @@ function buildServerProviders(
         services.featureService,
         services.capabilityRegistry,
         services.loggingService.createLogger('site-location'),
+        undefined,
+        buildOpsLogsPorts({
+          logging: services.loggingService,
+          registry: services.capabilityRegistry,
+          logger: services.loggingService.createLogger('ops-logs'),
+        }),
       ),
     ),
     toast: wrap((ctx) => buildToastProvider(services.toastService, ctx)),

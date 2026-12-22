@@ -9,12 +9,12 @@
  * that fails is a section that says so, never an empty one (D393).
  */
 import type { HubClient } from '@dominevo/develop'
+import { groupLogEntries } from '@dominevo/types'
 import type { McpContext } from './context.js'
 import { readViewerLines, VIEWER_LEVELS } from './client-logs.js'
 import { debugReport, type DebugIssue } from './debug-report.js'
-import { groupEntries } from './ops-logs.js'
 import { toolLines, type ReportTool } from './report-tool-sections.js'
-import { makeTierQuery, FETCH_LIMIT, type LogEntry, type LogLevel } from './ops-logs.js'
+import { makeTierQuery, FETCH_LIMIT, type LogEntry, type LogLevel } from './log-tiers.js'
 
 export const REPORT_KINDS = [
   'streams',
@@ -281,7 +281,7 @@ async function hubSection(
       `not read: ${Object.values(unavailable)[0] ?? 'no log tier answered'}`,
     )
   }
-  const lines = groupEntries(entries).map(
+  const lines = groupLogEntries(entries).map(
     (g) =>
       `${g.count > 1 ? `${String(g.count)}x ` : ''}[${g.level}${g.scope ? ` ${g.scope}` : ''}] ${g.message} (last ${g.lastAt})`,
   )

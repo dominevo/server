@@ -15,7 +15,6 @@ import { text } from './tool-result.js'
 import type { McpContext, ToolTextResult } from './context.js'
 import { noSessionResult, type NoSessionResult } from './ops-hub.js'
 import { registerApiTools } from './api-tools.js'
-import { opsLogs } from './ops-logs.js'
 import { opsLogsExport } from './ops-logs-export.js'
 import { opsUpdateApply, UPDATE_APPLY_TOOL } from './ops-update-apply.js'
 import { registerSetupReadTools } from './setup-register.js'
@@ -114,34 +113,6 @@ export function registerOpsTools(
     LogsExportArgsSchema.shape,
     async (args): Promise<ToolTextResult> =>
       text(await opsLogsExport(ctx, LogsExportArgsSchema.parse(args))),
-  )
-
-  server.tool(
-    'ops_logs',
-    'Hub logs scoped by deviceId, addon, node, level, window and free text, grouped and deduplicated with counts. Says which tier answered (ring = recent in-RAM; persisted = the default log destination). With `around` (a track or event id) returns `contextLines` lines on each side of its first mention. Needs an admin `dominevo login`.',
-    {
-      deviceId: z.number().int().optional(),
-      addonId: z.string().optional(),
-      nodeId: z.string().optional(),
-      level: z.enum(['debug', 'info', 'warn', 'error']).optional(),
-      windowMinutes: z.number().int().min(1).max(1440).optional(),
-      text: z.string().max(200).optional(),
-      around: z.string().max(200).optional(),
-      contextLines: z.number().int().min(1).max(50).optional(),
-    },
-    async (args): Promise<ToolTextResult> =>
-      text(
-        await opsLogs(ctx, {
-          ...(args.deviceId !== undefined ? { deviceId: args.deviceId } : {}),
-          ...(args.addonId ? { addonId: args.addonId } : {}),
-          ...(args.nodeId ? { nodeId: args.nodeId } : {}),
-          ...(args.level ? { level: args.level } : {}),
-          ...(args.windowMinutes !== undefined ? { windowMinutes: args.windowMinutes } : {}),
-          ...(args.text ? { text: args.text } : {}),
-          ...(args.around ? { around: args.around } : {}),
-          ...(args.contextLines !== undefined ? { contextLines: args.contextLines } : {}),
-        }),
-      ),
   )
 
   server.tool(

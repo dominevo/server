@@ -197,7 +197,7 @@ export interface SystemProxy {
   readonly storage: Pick<InferProvider<typeof storageCapability>, 'resolve' | 'write' | 'read' | 'exists' | 'list' | 'delete' | 'getAvailableSpace' | 'beginUpload' | 'writeChunk' | 'finalizeUpload' | 'abortUpload' | 'beginDownload' | 'readChunk' | 'endDownload' | 'listLocations' | 'listLocationDeclarations' | 'listDrainProgress'>
   readonly storageMigration: Pick<InferProvider<typeof storageMigrationCapability>, 'plan' | 'start' | 'status' | 'cancel' | 'movers' | 'moverClearance' | 'residue' | 'drain' | 'cleanupStart' | 'cleanupStatus' | 'cleanupCancel' | 'history'>
   readonly streamBroker: Pick<InferProvider<typeof streamBrokerCapability>, 'fetchEventMedia' | 'listAllCameraStreams' | 'listAllProfileSlots' | 'getBrokerStats' | 'probeStream' | 'listClients' | 'offerJpegRelay' | 'offerHlsRelay' | 'getLiveViewerCounts' | 'listRecentWebrtcConnectFailures' | 'killClient' | 'getStreamUrl' | 'getStreamWithCodec' | 'releaseStreamWithCodec' | 'acquireEgressTranscode' | 'releaseEgressTranscode' | 'subscribeAudioChunks' | 'pullAudioChunks' | 'unsubscribeAudioChunks' | 'setPreBufferDuration' | 'getPreBufferInfo' | 'getRtspPort' | 'getAllRtspEntries' | 'getRtspEntry' | 'regenerateRtspToken' | 'setRtspEnabled' | 'isRtspEnabled'>
-  readonly system: Pick<InferProvider<typeof systemCapability>, 'info' | 'getVersion' | 'health' | 'featureFlags' | 'networkAddresses' | 'getRetentionConfig' | 'setRetentionConfig' | 'forceRetentionCleanup' | 'getSiteLocation' | 'setSiteLocation' | 'detectSiteLocation' | 'getRequestCensus' | 'getLoadContributions' | 'getFailureContributions' | 'getLoggingSettings' | 'setLoggingSettings' | 'debugWatch'>
+  readonly system: Pick<InferProvider<typeof systemCapability>, 'info' | 'getVersion' | 'health' | 'featureFlags' | 'networkAddresses' | 'getRetentionConfig' | 'setRetentionConfig' | 'forceRetentionCleanup' | 'getSiteLocation' | 'setSiteLocation' | 'detectSiteLocation' | 'getRequestCensus' | 'getLoadContributions' | 'getFailureContributions' | 'getLoggingSettings' | 'setLoggingSettings' | 'debugWatch' | 'readLogs'>
   readonly tags: Pick<InferProvider<typeof tagsCapability>, 'ensureTag' | 'listTags' | 'updateTag' | 'deleteTag' | 'list' | 'setStyle' | 'rename' | 'remove'>
   readonly template: Pick<InferProvider<typeof templateCapability>, 'list' | 'get' | 'create' | 'update' | 'delete'>
   readonly terminalSession: Pick<InferProvider<typeof terminalSessionCapability>, 'listProfiles' | 'listSessions' | 'serverShellStatus' | 'openSession' | 'resize' | 'pullOutput' | 'writeInput' | 'close'>
@@ -1428,6 +1428,7 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     getLoggingSettings: (input?: unknown) => dispatch('system', 'getLoggingSettings', 'query', input),
     setLoggingSettings: (input?: unknown) => dispatch('system', 'setLoggingSettings', 'mutation', input),
     debugWatch: (input?: unknown) => dispatch('system', 'debugWatch', 'mutation', input),
+    readLogs: (input?: unknown) => dispatch('system', 'readLogs', 'query', input),
   }
 
   const tagsInterface = {

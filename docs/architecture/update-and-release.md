@@ -360,6 +360,29 @@ goes to the hub log). The verdict and partition functions live in
 `@dominevo/types` and are shared with `ops_update_apply`, so the tools cannot
 disagree about what is pending.
 
+### Reading logs and accelerators: `ops_logs` and `ops_accelerators`
+
+Two more tools of the public MCP are the hub's (planning#1392), both admin tier.
+`system.readLogs` (`ops_logs`) answers from the in-memory ring when it reaches
+back to the start of the window and from the persisted default destination
+otherwise, through the same `readLogHistory` as `logs.query`. The answer names
+the tier that answered, the tiers tried, how far back each reaches (the ring's
+oldest line, the destination's retention days) and, per tier that could not be
+read, a fixed reason code (the original text goes to the hub log, tagged).
+Scrubbing is the one that already existed: a line is redacted when it is
+logged, before the ring or any destination sees it, so both tiers hold
+scrubbed lines; the answer adds `redactLogText` once more and never returns
+`meta`. It is bounded: a window of at most 24 hours, 500 rows per tier read
+inside a time budget, a message cut at 600 characters (the number cut is
+reported), 40 groups (the rest is counted) and 50 context lines a side. The
+grouping rules (`messageKey`, `groupLogEntries`) live in `@dominevo/types`;
+the CLI keeps only a tiered raw read for `client_logs` and the reports.
+`pipelineOrchestrator.getAcceleratorReport` (`ops_accelerators`) lists each
+node's hardware class and inference devices with the measured or estimated
+benchmark row (`DETECTOR_PERF`); it reads the node registry, not the topology
+walk, an offline node is reported as offline and never probed, and the list is
+cut at 30 nodes and says so.
+
 The job is stored on the hub and survives the restart the hub step causes.
 A read that fails during that restart is "the hub is restarting": the last
 steps stay on screen and the next successful read continues the same job.

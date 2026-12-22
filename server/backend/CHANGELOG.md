@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A person restricted to some cameras sees ops_events in the MCP catalog, and the call still needs named cameras inside the grants
 - ops_status and ops_update_check moved to the hub: the node list comes from the cheap registry, a failed read answers a fixed reason code, and the latest CLI version is read from npm by the hub (timeout, cached)
 - Hub-side accelerator report method
+- The hub answers ops_logs: ring first, then the persisted destination, grouped with counts, around-an-id context, scrubbed, bounded in window, rows and bytes
 
 ## [0.1.200] - 2026-12-22
 

@@ -24,6 +24,7 @@
  * nodes,integrations,addons}.router.ts`.
  */
 
+import { readOpsLogs, type OpsLogsPorts } from '../../core/logging/ops-logs.js'
 import {
   createExportInstance,
   type ExportInstanceDeps,
@@ -128,6 +129,7 @@ export function buildSystemProvider(
   registry: CapabilityRegistry | null,
   logger?: IScopedLogger,
   census: HttpRequestCensus = getHttpRequestCensus(),
+  opsLogs: OpsLogsPorts | null = null,
 ): ISystemProvider {
   const siteLocation = buildSiteLocationService(registry, logger)
   const store = buildSettingsStoreGateway(registry)
@@ -242,6 +244,23 @@ export function buildSystemProvider(
     setLoggingSettings: async (input) =>
       loggingSettings.set(input.patch, input.scopeNodeId, input.scopeComponent),
     debugWatch: async (input) => loggingSettings.debugWatch(input),
+    readLogs: async (input) => {
+      if (opsLogs === null) {
+        // A hub with no log wiring says so, with the same shape as a read that failed.
+        return {
+          tier: 'none',
+          tiersTried: [],
+          window: { sinceMs: Date.now(), untilMs: Date.now() },
+          reach: { ringOldestAt: null, persistedRetentionDays: null },
+          scanned: 0,
+          scannedBytes: 0,
+          partial: false,
+          messagesTruncated: 0,
+          unavailable: { ring: 'unavailable' },
+        }
+      }
+      return readOpsLogs(opsLogs, input)
+    },
   }
 }
 

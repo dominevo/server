@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1891 of 1907 methods.
+ * Coverage: 1892 of 1908 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1732,6 +1732,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "system.health": "The overall health status of the system.",
   "system.info": "Basic information about the system (version, platform, uptime).",
   "system.networkAddresses": "The network addresses of this hub's interfaces.",
+  "system.readLogs": "The hub's recent log lines for a device, addon, node, level or text, grouped with counts, or the lines around the first mention of an id. The in-memory ring answers when it reaches the window start, else the persisted default destination; the answer says which tier, how far back each reaches, and what it could not read. Bounded in window (24 h), rows (500), bytes (a cut message says so) and time. Lines were scrubbed when logged; meta is never returned.",
   "system.setLoggingSettings": "Write the logging settings document. The ONLY write authority over log levels and diagnostic windows — arming the request census went through system.setRequestCensus until 2026-08-27 and no longer does, because two writes that disagree about the same window is exactly the defect this document exists to remove (D245).",
   "system.setRetentionConfig": "Change the analytics data retention settings.",
   "system.setSiteLocation": "Operator input. Always lands as source: 'operator-set'.",
