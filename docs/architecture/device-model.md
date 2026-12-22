@@ -1276,6 +1276,8 @@ A node declared foldable at its very FIRST register has no child and nothing tha
 
 The provider reads `foldApplied()` and builds the parent as the declared type with the child's caps. The spawn path drops any child spec whose key is in `foldedChildKeys` (a warning, not an error), so a folded child is not respawned by a provider restart; a failed read of the keys spawns nothing that round. A folded parent passes its room to its descendants (`passesRoomToChildren`): a structural container or a parent with folded keys, never merely "has children", so a camera stays out.
 
+**Providers that fold.** The Matter broker folds a single-lock node (D1204 P1); the Homematic provider folds a device with exactly one actuator into a cover, switch, light, climate or lock (P2). Homematic persists the actuator facts on the container (`config.actuators`) because the child is gone after the fold, and restores a folded row by the shape of its stable id (`deviceClassForRow`), since the row carries the actuator's type.
+
 ## Matter and the device mesh: adding and removing nodes
 
 Matter lives in `packages/addon-matter-broker`; the Zigbee mesh in `packages/addon-provider-zigbee-z2m`.

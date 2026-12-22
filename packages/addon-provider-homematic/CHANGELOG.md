@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A Homematic device with exactly one actuator (a cover, switch, light, thermostat or lock) now appears as that single device instead of a container with one child; buttons and diagnostics stay under it
+
 ## [0.1.23] - 2026-12-17
 
 ### Changed

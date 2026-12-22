@@ -120,6 +120,8 @@ export interface FacadeHandle {
   readonly facade: Homematic
   readonly calls: FacadeCall[]
   readonly emit: (event: ValueChangedEvent) => void
+  /** How many listeners are attached to an event right now. */
+  readonly listenerCount: (name: string) => number
 }
 
 type Listener = (event: ValueChangedEvent) => void
@@ -161,6 +163,7 @@ export function makeFacade(device: HmDevice, entities: readonly HmCustomEntity[]
     emit: (event) => {
       for (const listener of listeners.get('valueChanged') ?? []) listener(event)
     },
+    listenerCount: (name) => listeners.get(name)?.length ?? 0,
   }
 }
 

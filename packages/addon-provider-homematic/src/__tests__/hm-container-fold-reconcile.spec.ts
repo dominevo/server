@@ -22,7 +22,16 @@ import {
 const ACTUATOR_KEY = `act-${ACTUATOR_CHANNEL}`
 const BASE = { address: ADDRESS, integrationId: INTEGRATION_ID, system: 'homematic' as const }
 
-afterEach(() => {
+/** Every device a spec builds, so each one lets go of the shared facade registry afterwards. */
+const built: HmContainerDevice[] = []
+
+function track(device: HmContainerDevice): HmContainerDevice {
+  built.push(device)
+  return device
+}
+
+afterEach(async () => {
+  for (const device of built.splice(0)) await device.removeDevice()
   homematicFacades.set(INTEGRATION_ID, null)
 })
 
@@ -49,7 +58,7 @@ describe('a container persists the facts its fold is built from', () => {
     const fixture = kindFixture('cover')
     homematicFacades.set(INTEGRATION_ID, makeFacade(fixture.device, fixture.entities).facade)
     const harness = makeDeviceCtx({ type: DeviceType.Container, config: { ...BASE } })
-    await new HmContainerDevice(harness.ctx).onActivate()
+    await track(new HmContainerDevice(harness.ctx)).onActivate()
     expect(harness.derivedSpecs).toHaveLength(1)
     expect(harness.derivedSpecs[0]?.config).toEqual({
       actuators: [
@@ -68,7 +77,7 @@ describe('a container persists the facts its fold is built from', () => {
     const fixture = twoSwitchesFixture()
     homematicFacades.set(INTEGRATION_ID, makeFacade(fixture.device, fixture.entities).facade)
     const harness = makeDeviceCtx({ type: DeviceType.Container, config: { ...BASE } })
-    await new HmContainerDevice(harness.ctx).onActivate()
+    await track(new HmContainerDevice(harness.ctx)).onActivate()
     expect(harness.derivedSpecs).toEqual([])
   })
 
@@ -82,7 +91,7 @@ describe('a container persists the facts its fold is built from', () => {
       type: DeviceType.Container,
       config: { ...BASE, actuators: stale },
     })
-    await new HmContainerDevice(harness.ctx).onActivate()
+    await track(new HmContainerDevice(harness.ctx)).onActivate()
     expect(harness.derivedSpecs).toHaveLength(1)
     expect(harness.derivedSpecs[0]?.config?.['actuators']).toHaveLength(2)
   })
@@ -97,7 +106,7 @@ describe('a container persists the facts its fold is built from', () => {
         actuators: hmActuatorFactsOf(deriveHmEntitySpecs(fixture.device, fixture.entities)),
       },
     })
-    await new HmContainerDevice(harness.ctx).onActivate()
+    await track(new HmContainerDevice(harness.ctx)).onActivate()
     expect(harness.derivedSpecs).toEqual([])
   })
 })
@@ -116,7 +125,7 @@ describe('the reconcile of a folded device', () => {
       fold: { type: DeviceType.Switch, primaryChildKey: ACTUATOR_KEY, appliedAt: 1 },
       api,
     })
-    const device = new HmContainerDevice(harness.ctx)
+    const device = track(new HmContainerDevice(harness.ctx))
     await device.onActivate()
     expect(primaryWrites).toEqual([])
     const keys = device.getAccessoryChildren().map((spec) => spec.stableIdSuffix)
@@ -137,7 +146,7 @@ describe('the reconcile of a folded device', () => {
       },
       api,
     })
-    await new HmContainerDevice(harness.ctx).onActivate()
+    await track(new HmContainerDevice(harness.ctx)).onActivate()
     expect(primaryWrites).toHaveLength(1)
   })
 
@@ -154,7 +163,7 @@ describe('the reconcile of a folded device', () => {
       config: { ...BASE, actuators: stored },
       fold: { type: DeviceType.Switch, primaryChildKey: ACTUATOR_KEY, appliedAt: 1 },
     })
-    await new HmContainerDevice(harness.ctx).onActivate()
+    await track(new HmContainerDevice(harness.ctx)).onActivate()
     expect(harness.derivedSpecs).toHaveLength(1)
     expect(harness.derivedSpecs[0]?.config).toEqual({ actuators: live })
   })
@@ -171,7 +180,7 @@ describe('a folded device restored before the CCU library is connected', () => {
       },
       fold: { type: DeviceType.Switch, primaryChildKey: ACTUATOR_KEY, appliedAt: 1 },
     })
-    const device = new HmContainerDevice(harness.ctx)
+    const device = track(new HmContainerDevice(harness.ctx))
     await device.onActivate()
     // Typed from the stored fold alone: the cap exists, no value yet.
     expect(device.type).toBe(DeviceType.Switch)
@@ -185,5 +194,47 @@ describe('a folded device restored before the CCU library is connected', () => {
     handle.emit(valueEvent(ACTUATOR_CHANNEL, 'STATE', false))
     expect(harness.runtime().getCapState('switch')).toMatchObject({ on: false })
     expect(device.features).toContain(DeviceFeature.Resyncable)
+  })
+
+  it('follows the reachability of the device once the library arrives', async () => {
+    const fixture = kindFixture('switch')
+    const harness = makeDeviceCtx({
+      type: DeviceType.Switch,
+      config: {
+        ...BASE,
+        actuators: hmActuatorFactsOf(deriveHmEntitySpecs(fixture.device, fixture.entities)),
+      },
+      fold: { type: DeviceType.Switch, primaryChildKey: ACTUATOR_KEY, appliedAt: 1 },
+    })
+    const device = track(new HmContainerDevice(harness.ctx))
+    await device.onActivate()
+    const handle = makeFacade(fixture.device, fixture.entities)
+    homematicFacades.set(INTEGRATION_ID, handle.facade)
+    homematicFacades.emitSnapshot(INTEGRATION_ID)
+    handle.emit(valueEvent(`${ADDRESS}:0`, 'UNREACH', true))
+    expect(device.online).toBe(false)
+    handle.emit(valueEvent(`${ADDRESS}:0`, 'UNREACH', false))
+    expect(device.online).toBe(true)
+  })
+
+  it('attaches once per library, however many snapshots arrive', async () => {
+    const fixture = kindFixture('switch')
+    const harness = makeDeviceCtx({
+      type: DeviceType.Switch,
+      config: {
+        ...BASE,
+        actuators: hmActuatorFactsOf(deriveHmEntitySpecs(fixture.device, fixture.entities)),
+      },
+      fold: { type: DeviceType.Switch, primaryChildKey: ACTUATOR_KEY, appliedAt: 1 },
+    })
+    await track(new HmContainerDevice(harness.ctx)).onActivate()
+    const handle = makeFacade(fixture.device, fixture.entities)
+    homematicFacades.set(INTEGRATION_ID, handle.facade)
+    homematicFacades.emitSnapshot(INTEGRATION_ID)
+    const afterFirst = handle.listenerCount('valueChanged')
+    homematicFacades.emitSnapshot(INTEGRATION_ID)
+    homematicFacades.emitSnapshot(INTEGRATION_ID)
+    expect(afterFirst).toBe(2)
+    expect(handle.listenerCount('valueChanged')).toBe(afterFirst)
   })
 })
