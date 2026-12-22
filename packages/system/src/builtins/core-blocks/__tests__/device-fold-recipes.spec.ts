@@ -13,7 +13,7 @@ import {
 import { describe, expect, it } from 'vitest'
 import { codeNamesDevice } from '../recipe-device-refs.js'
 import { createCoreBlocksRemovalHook, memoryComposedDevices } from '../device-removal.js'
-import { createSchedulerDevices } from '../scheduler/scheduler-devices.js'
+import { createSchedulerDevices, type SchedulerDevices } from '../scheduler/scheduler-devices.js'
 import { ALL_DAYS, at, harness } from './scheduler-support.js'
 import { recordingLogger } from './fixtures.js'
 
@@ -117,6 +117,7 @@ async function world(
   blocks: CoreBlock[],
   payloads: Record<string, typeof MOTION> = {},
   payloadOf?: (id: string) => Promise<typeof MOTION | null>,
+  wrapSchedulers: (inner: SchedulerDevices) => SchedulerDevices = (inner) => inner,
 ) {
   const w = await harness({
     start: at('2026-03-09T23:00:00Z'),
@@ -144,7 +145,7 @@ async function world(
     checkComposition: async () => {},
     rewriteComposition: async () => {},
     actions: { repointStepDevices: async () => [], repointLinks: async () => null },
-    schedulers,
+    schedulers: wrapSchedulers(schedulers),
     templatePayload: payloadOf ?? (async (id) => payloads[id] ?? null),
     logger: log.logger,
   })
@@ -170,6 +171,25 @@ describe('codeNamesDevice — hand-written code is read by position, never by a 
     expect(names('const deviceId = 410')).toBe('no')
     expect(names('await x({ deviceId: 1.41 })')).toBe('no')
     expect(names('const limit = 41\nawait x({ deviceId: 5 })')).toBe('no')
+  })
+  it('finds a device id passed as an argument or kept in a constant list', () => {
+    expect(names("await readCapSlice(41, 'cover')")).toBe('names')
+    expect(names("const r = await readField(41, 'switch', 'on')")).toBe('names')
+    expect(names('await ctx.api.cover.open.call(41)')).toBe('names')
+    expect(names('if (!lockPrincipalPasses(p, 41, who)) return')).toBe('names')
+    expect(names('const L = [41, 8]\nawait x({ ids: L })')).toBe('names')
+    expect(names('if (event.deviceId === 41) run()')).toBe('names')
+  })
+  it('a number in a provably non-device position does not refuse', () => {
+    expect(names('await x({ delay: 41 })')).toBe('no')
+    expect(names('if (read.value > 41) run()')).toBe('no')
+    expect(names('await sleep(41)')).toBe('no')
+    expect(names('const t = now + 41')).toBe('no')
+  })
+  it('a bare number no known position explains is unclear, not no', () => {
+    expect(codeNamesDevice('await mystery(41)', 41).kind).toBe('unclear')
+    expect(codeNamesDevice('const L = [41]\nawait mystery(L)', 41).kind).toBe('unclear')
+    expect(codeNamesDevice('await x({ target: 41 })', 41).kind).toBe('unclear')
   })
   it('an unresolvable device position next to the number is unclear, with the reason', () => {
     const out = codeNamesDevice('const n = 41\nawait x({ deviceId: pick(n) })', 41)
@@ -578,6 +598,90 @@ describe('recipe automations — what could not be judged is never "no"', () => 
         (l) => l.extras?.tags?.deviceId === OLD && l.extras?.meta?.['reason'] !== undefined,
       ),
     ).toBe(true)
+  })
+})
+
+describe('recipe automations — an orphan template, one id inside another, a store not ready, a second run', () => {
+  const input = { deviceId: OLD, deletedAt: 1, providerAddonId: 'x' }
+
+  it('an instance whose template is gone but whose values do not hold the id does not block the fold', async () => {
+    const orphan = instance('orphan', OTHER, [OTHER])
+    const w = await world([wide('r1'), orphan])
+    const out = await w.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+    })
+    expect(out?.references.map((r) => `${r.refId}:${r.outcome}`)).toEqual(['r1:repointed'])
+  })
+
+  it('an instance whose template is gone and whose values hold the id is refused', async () => {
+    const w = await world([wide('r1'), staleInstance('orphan')])
+    const out = await w.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+    })
+    expect(out?.references.map((r) => `${r.refId}:${r.outcome}`).sort()).toEqual([
+      'orphan:cannot-repoint',
+      'r1:repointed',
+    ])
+  })
+
+  it('an id that is the start of another id never moves the other', async () => {
+    const longer = OLD * 10
+    const w = await world([
+      recipeBlock('long', { when: becomes(longer), actions: [press(longer, OTHER)] }),
+      {
+        ...recipeBlock('code', { when: becomes(OTHER), actions: [press(OTHER)] }),
+        code: `await x({ deviceId: ${longer} })`,
+      },
+    ])
+    const out = await w.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+    })
+    expect(out?.references).toEqual([])
+    expect(w.saved.size).toBe(0)
+    const result = await w.hook.onDeviceRemoved(input)
+    expect(result.counts['automations-trimmed']).toBe(0)
+    expect(w.saved.size).toBe(0)
+  })
+
+  it('a scheduler store that is not ready fails the fold and the deletion, then both complete', async () => {
+    let ready = false
+    const w = await world([wide('r1')], {}, undefined, (inner) => ({
+      ...inner,
+      repoint: async (from, to, dryRun) => {
+        if (!ready) throw new Error('the scheduler store is not ready yet')
+        return inner.repoint(from, to, dryRun)
+      },
+      drop: async (deviceId) => {
+        if (!ready) throw new Error('the scheduler store is not ready yet')
+        return inner.drop(deviceId)
+      },
+    }))
+    const fold = { fromDeviceId: OLD, toDeviceId: NEW, dryRun: false }
+    const failed = await w.hook.repointDeviceReferences?.(fold)
+    expect(failed?.read).toBe('failed')
+    expect(failed?.error).toContain('not ready')
+    await expect(w.hook.onDeviceRemoved(input)).rejects.toThrow('not ready')
+    expect(w.saved.size).toBe(0)
+    ready = true
+    const out = await w.hook.repointDeviceReferences?.(fold)
+    expect(out?.references.map((r) => r.outcome)).toEqual(['repointed'])
+  })
+
+  it('the same fold run twice moves it once and the second run changes nothing', async () => {
+    const w = await world([wide('r1'), instance('t1', OLD, [OTHER])], { tpl: MOTION })
+    const fold = { fromDeviceId: OLD, toDeviceId: NEW, dryRun: false }
+    const first = await w.hook.repointDeviceReferences?.(fold)
+    expect(first?.references.map((r) => r.outcome)).toEqual(['repointed', 'repointed'])
+    const codes = w.blocks.map((b) => b.code)
+    const second = await w.hook.repointDeviceReferences?.(fold)
+    expect(second?.references).toEqual([])
+    expect(w.blocks.map((b) => b.code)).toEqual(codes)
   })
 })
 

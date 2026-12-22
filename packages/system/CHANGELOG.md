@@ -242,6 +242,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Folding a container re-points schedulers and recipe automations that named the child, and deleting a device trims them (a schedule left with no step is switched off, never deleted)
 - Deleting a device lists a schedule or automation that still names it in a trigger or condition as kept, next to what is rewritten
 - A fold or deletion no longer misreads hand-written code by a bare number, refuses what it cannot judge (unreadable template, unresolvable device position) and says why, and a template store not ready is retried
+- A container fold no longer misses a device passed as a plain argument in hand-written automation code, a template whose instance is gone no longer blocks other folds, and a fold that waited for a store that was not ready is retried when it becomes ready
 
 ### Removed
 

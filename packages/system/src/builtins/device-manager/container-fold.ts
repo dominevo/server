@@ -132,6 +132,12 @@ export const CHILD_HAS_CHILDREN = 'child-has-children'
 /** The refusal prefix for a required owner that is installed but has not registered its hook yet. */
 export const OWNER_NOT_READY = 'owner-not-ready'
 
+/**
+ * The refusal prefix for a required owner that answered `failed` or `cannot`: it is there but could
+ * not judge (its template store is not ready, say). Its readiness is the retry, as for `owner-not-ready`.
+ */
+export const OWNER_FAILED = 'owner-failed'
+
 /** The refusal prefix for per-device settings that could not be listed: unknown is not nothing (D315). */
 export const SETTINGS_UNKNOWN = 'settings-unknown'
 
@@ -160,7 +166,7 @@ export function refusalsOf(
     if (provider.read !== 'ok' && REPOINT_REQUIRED.has(provider.addonId)) {
       const why =
         provider.read === 'failed' ? (provider.error ?? 'it failed') : 'it cannot re-point'
-      out.push(`${provider.addonId} could not answer (${provider.read}): ${why}`)
+      out.push(`${OWNER_FAILED}:${provider.addonId} could not answer (${provider.read}): ${why}`)
     }
   }
   for (const ref of report.references) {
@@ -413,8 +419,11 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
       return
     }
     if (result.status === 'refused') {
-      if (result.refusals.some((r) => r.startsWith(OWNER_NOT_READY))) waitingForOwner.add(deviceId)
-      else waitingForOwner.delete(deviceId)
+      if (
+        result.refusals.some((r) => r.startsWith(OWNER_NOT_READY) || r.startsWith(OWNER_FAILED))
+      ) {
+        waitingForOwner.add(deviceId)
+      } else waitingForOwner.delete(deviceId)
       const signature = [...result.refusals].sort().join('\n')
       if (warned.get(deviceId) === signature) return
       warned.set(deviceId, signature)

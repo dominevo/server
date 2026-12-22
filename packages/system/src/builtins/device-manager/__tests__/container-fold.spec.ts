@@ -420,6 +420,24 @@ describe('container fold, automatic', () => {
     expect((await metaOf(h, parent))?.foldedChildKeys).toEqual(['ep1'])
   })
 
+  it('an owner that answered failed (its store was not ready) is retried when the owner becomes ready, not at the next boot', async () => {
+    const core = fakeHook('core-blocks')
+    core.repoint = MOVED
+    core.repointThrows = new Error('the template store is not ready yet')
+    const h = await setup({ hooks: [core], reloadableProviders: [ADDON] })
+    const { parent, child } = await pair(h)
+
+    await vi.waitFor(() => expect(warnsOf(h, parent)).toHaveLength(1))
+    expect(JSON.stringify(warnsOf(h, parent)[0]?.[1])).toContain('owner-failed:core-blocks')
+    expect(await metaOf(h, child)).not.toBeNull()
+
+    core.repointThrows = undefined
+    h.emitBusEvent('system.ready-state', { capName: 'device-removal-hook', state: 'ready' })
+
+    await vi.waitFor(async () => expect(await metaOf(h, child)).toBeNull())
+    expect(core.repointCalls.map((c) => c.dryRun)).toContain(false)
+  })
+
   it('another capability becoming ready does not re-judge a parent that waits for an owner', async () => {
     const core = fakeHook('core-blocks')
     core.repoint = MOVED
