@@ -7,12 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
+## [0.1.130] - 2026-12-22
 
-- A device's level and position can be stepped from the Row, S and M tiles, a level reading shows beside the state, M shows up to six groups, and a toggle in a device row now turns on and off
 ### Added
 
 - The client entry carries the grid preset input, limits and check, so an app can validate a preset before saving it
+
+### Changed
+
+- A device's level and position can be stepped from the Row, S and M tiles, a level reading shows beside the state, M shows up to six groups, and a toggle in a device row now turns on and off
 
 ## [0.1.129] - 2026-12-22
 
