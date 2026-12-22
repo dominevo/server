@@ -230,7 +230,7 @@ describe('LinkedActionsCard', () => {
     )
   })
 
-  it('a stale refusal keeps the draft and shows the reason; the next Save chains the new stamp', async () => {
+  it('a stale refusal keeps the draft and says why; the draft stays on the stamp it was built on until Discard', async () => {
     linkedIds.current = ['internal:feed', 'internal:lock']
     stamp.current = 321
     setLinks.mockRejectedValueOnce(new Error('[stale-stamp] changed since you read it'))
@@ -245,6 +245,7 @@ describe('LinkedActionsCard', () => {
     await pressSave()
     expect((await screen.findAllByText(/stale-stamp/))[0]).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Unlink Feed the dog' })).toBeNull()
+    // The list is read again under a new stamp: the draft is NOT re-based on it (no silent merge).
     stamp.current = 400
     view.rerender(
       <QueryClientProvider client={new QueryClient()}>
@@ -257,7 +258,33 @@ describe('LinkedActionsCard', () => {
     )
     await pressSave()
     await waitFor(() => expect(setLinks).toHaveBeenCalledTimes(2))
-    expect(setLinks.mock.calls[1]?.[0]).toMatchObject({ expectedUpdatedAt: 400 })
+    expect(setLinks.mock.calls[1]?.[0]).toMatchObject({ expectedUpdatedAt: 321 })
+  })
+
+  it('Save sends the stamp the draft was built from, not the one of a later refetch', async () => {
+    linkedIds.current = ['internal:feed', 'internal:lock']
+    stamp.current = 321
+    const view = renderCard()
+    fireEvent.click(screen.getByRole('button', { name: 'Unlink Feed the dog' }))
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: /remove/i }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Unlink Feed the dog' })).toBeNull(),
+    )
+    stamp.current = 400
+    view.rerender(
+      <QueryClientProvider client={new QueryClient()}>
+        <ConfirmDialogProvider>
+          <CustomizeDraftProvider order={['linked-actions']}>
+            <Rows />
+          </CustomizeDraftProvider>
+        </ConfirmDialogProvider>
+      </QueryClientProvider>,
+    )
+    await pressSave()
+    await waitFor(() => expect(setLinks).toHaveBeenCalledTimes(1))
+    expect(setLinks.mock.calls[0]?.[0]).toMatchObject({ expectedUpdatedAt: 321 })
   })
 })
 

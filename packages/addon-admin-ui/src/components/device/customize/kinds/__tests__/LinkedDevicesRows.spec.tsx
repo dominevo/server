@@ -461,10 +461,11 @@ describe('Linked devices rows order (planning#1461)', () => {
       .filter((t) => /Spotlight|Luce|Sirena/.test(t))
       .map((t) => /Spotlight|Luce|Sirena/.exec(t)?.[0] ?? '')
   const move = (name: string, key: string): void => {
-    const handle = screen.getByRole('button', { name: `Reorder ${name}` })
-    fireEvent.keyDown(handle, { key: ' ' })
-    fireEvent.keyDown(handle, { key })
-    fireEvent.keyDown(handle, { key: ' ' })
+    // The row moves, and a node is reused by position: ask for the handle again at each key.
+    const handle = (): HTMLElement => screen.getByRole('button', { name: `Reorder ${name}` })
+    fireEvent.keyDown(handle(), { key: ' ' })
+    fireEvent.keyDown(handle(), { key })
+    fireEvent.keyDown(handle(), { key: ' ' })
   }
 
   it('the camera`s own device leads and has no handle; each pick has one', () => {
@@ -528,5 +529,65 @@ describe('Linked devices rows order (planning#1461)', () => {
     }
     render(wrap(<Filtered />))
     expect(handleNames()).toEqual([])
+  })
+
+  it('Save sends the stamp the draft was built from, not the one of a later refetch', async () => {
+    const view = render(wrap(<Harness device={CAMERA} />))
+    move('Sirena esterna', 'ArrowUp')
+    // Someone else links a device meanwhile: the slot is read again under a new stamp.
+    slots.current = {
+      status: 'success',
+      data: [
+        {
+          ...SLOT,
+          updatedAt: 600,
+          value: { slot: 'linked-devices', deviceIds: [701, 702, 703], trackedDeviceIds: [702] },
+        },
+      ],
+    }
+    view.rerender(wrap(<Harness device={CAMERA} />))
+    await pressSave()
+    await waitFor(() => expect(setSlot).toHaveBeenCalledTimes(1))
+    expect(setSlot.mock.calls[0]?.[0]).toMatchObject({ expectedUpdatedAt: 500 })
+  })
+
+  it('a refused write (changed elsewhere) keeps the draft and shows the refusal; Discard reloads', async () => {
+    setSlot.mockRejectedValueOnce(new Error('[stale-stamp] changed since you read it'))
+    render(wrap(<Harness device={CAMERA} />))
+    move('Sirena esterna', 'ArrowUp')
+    await pressSave()
+    expect((await screen.findAllByText(/stale-stamp/))[0]).toBeTruthy()
+    expect(shownOrder()).toEqual(['Spotlight', 'Sirena', 'Luce'])
+    fireEvent.click(screen.getByRole('button', { name: /^Discard$/i }))
+    await waitFor(() => expect(shownOrder()).toEqual(['Spotlight', 'Luce', 'Sirena']))
+  })
+
+  it('moving a pick back to where it was drops the draft: no Save bar', () => {
+    render(wrap(<Harness device={CAMERA} />))
+    move('Sirena esterna', 'ArrowUp')
+    expect(screen.getByRole('button', { name: /^Save$/i })).toBeTruthy()
+    move('Sirena esterna', 'ArrowDown')
+    expect(shownOrder()).toEqual(['Spotlight', 'Luce', 'Sirena'])
+    expect(screen.queryByRole('button', { name: /^Save$/i })).toBeNull()
+  })
+
+  it('Escape on the keyboard path returns to the stored order and drops the draft', () => {
+    render(wrap(<Harness device={CAMERA} />))
+    const handle = (): HTMLElement => screen.getByRole('button', { name: 'Reorder Sirena esterna' })
+    fireEvent.keyDown(handle(), { key: ' ' })
+    fireEvent.keyDown(handle(), { key: 'ArrowUp' })
+    expect(screen.getByRole('button', { name: /^Save$/i })).toBeTruthy()
+    fireEvent.keyDown(handle(), { key: 'Escape' })
+    expect(shownOrder()).toEqual(['Spotlight', 'Luce', 'Sirena'])
+    expect(screen.queryByRole('button', { name: /^Save$/i })).toBeNull()
+  })
+
+  it('an order that returns to the stored one but carries another edit keeps the draft', () => {
+    render(wrap(<Harness device={CAMERA} />))
+    fireEvent.click(screen.getByRole('button', { name: /Link/ }))
+    fireEvent.click(screen.getByText('pick-gate'))
+    move('Cancello', 'ArrowUp')
+    move('Cancello', 'ArrowDown')
+    expect(screen.getByRole('button', { name: /^Save$/i })).toBeTruthy()
   })
 })

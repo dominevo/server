@@ -80,8 +80,18 @@ export function useReorderList<Id extends ReorderId>(
   const [message, setMessage] = useState('')
   const handles = useRef(new Map<Id, HTMLButtonElement>())
   const names = useRef(new Map<Id, string>())
-  const latest = useRef({ ids, onReorder, labels, gesture, targetId })
-  latest.current = { ids, onReorder, labels, gesture, targetId }
+  const latest = useRef({ ids, onReorder, labels, gesture, targetId, disabled })
+  latest.current = { ids, onReorder, labels, gesture, targetId, disabled }
+
+  // A list that is disabled mid-gesture (a save started) ends the gesture: nothing more is
+  // reordered by it, whichever way it was held.
+  const holding = gesture !== null
+  useEffect(() => {
+    if (disabled && holding) {
+      setGesture(null)
+      setTargetId(null)
+    }
+  }, [disabled, holding])
 
   const nameOf = (id: Id): string => names.current.get(id) ?? String(id)
   const say = (text: string): void => setMessage(text)
@@ -120,6 +130,7 @@ export function useReorderList<Id extends ReorderId>(
     const position = ids.indexOf(id) + 1
     const at = (): number => latest.current.ids.indexOf(id)
     const keyboardStep = (delta: number): void => {
+      if (latest.current.disabled) return
       const from = at()
       const next = moveItem(latest.current.ids, from, from + delta)
       if (next === latest.current.ids) return
@@ -157,7 +168,7 @@ export function useReorderList<Id extends ReorderId>(
           e.currentTarget.releasePointerCapture(e.pointerId)
         const target = targetAt(e.clientY)
         finish()
-        if (target === null || target === id) return
+        if (latest.current.disabled || target === null || target === id) return
         const next = moveItem(latest.current.ids, at(), latest.current.ids.indexOf(target))
         latest.current.onReorder(next)
         say(latest.current.labels.dropped(nameOf(id), next.indexOf(id) + 1, next.length))
@@ -199,7 +210,7 @@ export function useReorderList<Id extends ReorderId>(
         } else if (e.key === 'Escape') {
           e.preventDefault()
           e.stopPropagation()
-          latest.current.onReorder(g.origin)
+          if (!latest.current.disabled) latest.current.onReorder(g.origin)
           finish()
           say(latest.current.labels.cancelled(nameOf(id)))
         }

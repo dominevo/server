@@ -217,4 +217,40 @@ describe('useReorderList by pointer', () => {
     fireEvent.pointerDown(handle, { pointerId: 1, pointerType: 'mouse', button: 2, clientY: 3 })
     expect(handle.getAttribute('aria-pressed')).toBe('false')
   })
+
+  it('a list disabled mid-drag (a save started) drops nothing: pointer', () => {
+    const spy = vi.fn()
+    const view = render(<Harness spy={spy} />)
+    layOutRows()
+    const handle = screen.getByTestId('reorder-handle-a')
+    handle.setPointerCapture = vi.fn()
+    handle.hasPointerCapture = () => false
+    fireEvent.pointerDown(handle, { pointerId: 1, pointerType: 'mouse', button: 0, clientY: 3 })
+    fireEvent.pointerMove(handle, { pointerId: 1, pointerType: 'mouse', clientY: 25 })
+    view.rerender(<Harness spy={spy} disabled />)
+    // The gesture is over: the handle is no longer pressed, and a late pointer-up reorders nothing.
+    expect(screen.getByTestId('reorder-handle-a').getAttribute('aria-pressed')).toBe('false')
+    fireEvent.pointerUp(screen.getByTestId('reorder-handle-a'), {
+      pointerId: 1,
+      pointerType: 'mouse',
+      button: 0,
+      clientY: 25,
+    })
+    expect(spy).not.toHaveBeenCalled()
+    expect(order()).toEqual(['Alpha', 'Bravo', 'Charlie'])
+  })
+
+  it('a list disabled mid-drag drops nothing more: keyboard', () => {
+    const spy = vi.fn()
+    const view = render(<Harness spy={spy} />)
+    const handle = (): HTMLElement => screen.getByTestId('reorder-handle-a')
+    fireEvent.keyDown(handle(), { key: ' ' })
+    fireEvent.keyDown(handle(), { key: 'ArrowDown' })
+    expect(spy).toHaveBeenCalledTimes(1)
+    view.rerender(<Harness spy={spy} disabled />)
+    expect(handle().getAttribute('aria-pressed')).toBe('false')
+    fireEvent.keyDown(handle(), { key: 'ArrowDown' })
+    fireEvent.keyDown(handle(), { key: 'Escape' })
+    expect(spy).toHaveBeenCalledTimes(1)
+  })
 })

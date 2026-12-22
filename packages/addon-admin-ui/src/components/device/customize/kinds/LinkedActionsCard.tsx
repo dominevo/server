@@ -106,7 +106,22 @@ export function useLinkedActions(device: DeviceInfo, enabled = true): LinkedActi
   )
   const storedIds: readonly string[] = links.data?.actionIds ?? []
   // The edited list, held until the tab's Save (planning#675); null = what the server holds.
-  const [pending, setPending] = useState<readonly string[] | null>(null)
+  // It keeps the stamp the list was read at when the first edit was made: a refetch that brings
+  // someone else's change is refused by the hub on Save, never overwritten (D1098).
+  const [edit, setEdit] = useState<{
+    readonly ids: readonly string[]
+    readonly stamp: number
+  } | null>(null)
+  const pending: readonly string[] | null = edit === null ? null : edit.ids
+  const setPending = (ids: readonly string[] | null): void => {
+    if (ids === null) {
+      setEdit(null)
+      return
+    }
+    const readAt = links.data?.updatedAt
+    if (readAt === undefined) return
+    setEdit((prev) => ({ ids, stamp: prev === null ? readAt : prev.stamp }))
+  }
   const linkedIds: readonly string[] = pending ?? storedIds
   const confirmRemove = useConfirmRemove()
   const rows = linkedIds.flatMap((id) => entries.filter((entry) => entry.actionId === id))
@@ -115,25 +130,22 @@ export function useLinkedActions(device: DeviceInfo, enabled = true): LinkedActi
   // The picker lists everything that exists; what is linked already is drawn ticked and disabled.
   const pickable = unreadable ? [] : entries
   const ready = links.data !== undefined && actions.data !== undefined
-  const stamp = links.data?.updatedAt
   // An edit that lands back on the stored list is no edit: the draft is dropped.
   const write = (actionIds: readonly string[]): void =>
     setPending(sameIds(actionIds, storedIds) ? null : actionIds)
-  // The one write: the stamp the list was read with; a record not read yet is not written (D1098).
-  const reorder = useReorderList({
+    const reorder = useReorderList({
     ids: rows.map((row) => row.actionId),
     labels: reorderLabelsOf(t),
     disabled: !ready || unreadable || save.isPending,
     onReorder: (order) => write([...reorderSubset(linkedIds, order)]),
   })
   const commit = async (): Promise<string | null> => {
-    if (pending === null) return null
-    if (stamp === undefined) return t('customize.linkedActions.notRead')
+    if (edit === null) return null
     try {
       await save.mutateAsync({
         deviceId: device.id,
-        actionIds: [...pending],
-        expectedUpdatedAt: stamp,
+        actionIds: [...edit.ids],
+        expectedUpdatedAt: edit.stamp,
       })
       await links.refetch()
       setPending(null)

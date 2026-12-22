@@ -42,6 +42,17 @@ export function slotRelationOf(slotId: ExtensionSlotId, deviceType: string): Slo
 
 export type LinkedSlotValue = Extract<ExtensionSlotValue, { readonly slot: 'linked-devices' }>
 
+/** Is the draft the stored value, order included? Then it is no edit at all (planning#1461). */
+export function sameLinkedValue(a: LinkedSlotValue, b: LinkedSlotValue): boolean {
+  const same = (x: readonly number[], y: readonly number[]): boolean =>
+    x.length === y.length && x.every((id, i) => id === y[i])
+  return (
+    same(a.deviceIds, b.deviceIds) &&
+    same(a.trackedDeviceIds ?? [], b.trackedDeviceIds ?? []) &&
+    (a.trackedDeviceIds === undefined) === (b.trackedDeviceIds === undefined)
+  )
+}
+
 export type LinkedSlotRead =
   | { readonly kind: 'pending' }
   | { readonly kind: 'unknown'; readonly reason: string }

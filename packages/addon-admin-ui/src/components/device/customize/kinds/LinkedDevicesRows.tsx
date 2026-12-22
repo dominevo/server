@@ -48,6 +48,7 @@ import {
   linkedRows,
   linkedSlotOf,
   orphanTrackedIds,
+  sameLinkedValue,
   slotForValue,
   slotRelationOf,
   withLinked,
@@ -118,7 +119,13 @@ export function useLinkedDevices(device: DeviceInfo, enabled = true): LinkedDevi
   const [picking, setPicking] = useModalUrlOpenState('sub', 'linked-devices')
   const [busy, setBusy] = useState(false)
   // The edited list, held until the tab's Save (planning#675); null = what the server holds.
-  const [draft, setDraft] = useState<LinkedSlotValue | null>(null)
+  // The stamp is the one the list was read at when the first edit was made: a refetch that
+  // brings someone else's change must be refused by the hub, not overwritten (D1098).
+  const [edit, setEdit] = useState<{
+    readonly value: LinkedSlotValue
+    readonly stamp: number
+  } | null>(null)
+  const draft = edit === null ? null : edit.value
   const slots = useDeviceExtensionListSlots({ deviceId: device.id }, { enabled })
   const read = linkedSlotOf({
     status: slots.status,
@@ -135,6 +142,16 @@ export function useLinkedDevices(device: DeviceInfo, enabled = true): LinkedDevi
           ...orphanTrackedIds(shownSlot ?? read.slot, draft ?? read.value),
         ]
       : []
+  /** Holds an edit; one that equals the stored list is no edit, and a first edit pins the stamp. */
+  const setDraft = (next: LinkedSlotValue | null): void => {
+    if (next === null || (read.kind === 'present' && sameLinkedValue(next, read.value))) {
+      setEdit(null)
+      return
+    }
+    if (read.kind !== 'present') return
+    const stamp = read.slot.updatedAt
+    setEdit((prev) => ({ value: next, stamp: prev === null ? stamp : prev.stamp }))
+  }
   const setSlot = useDeviceExtensionSetSlot()
   const commitRef = useRef<() => Promise<string | null>>(async () => null)
   useDraftSection('linked-devices', {
@@ -217,7 +234,7 @@ export function useLinkedDevices(device: DeviceInfo, enabled = true): LinkedDevi
     },
   })
 
-  /** The one write: the stamp the slot was read at, then the refetch that hands the next write its own. */
+  /** The one write: the stamp the draft was built on, then the refetch that hands the next write its own. */
   commitRef.current = async (): Promise<string | null> => {
     if (draft === null || read.kind !== 'present') return null
     if (busy) return t('customize.saveInFlight')
@@ -227,7 +244,7 @@ export function useLinkedDevices(device: DeviceInfo, enabled = true): LinkedDevi
         deviceId: device.id,
         slotRef: read.slot.slotRef,
         value: draft,
-        expectedUpdatedAt: read.slot.updatedAt,
+        expectedUpdatedAt: edit?.stamp ?? read.slot.updatedAt,
       })
       await slots.refetch()
       await queryClient.invalidateQueries({ queryKey: [['deviceManager']] })
