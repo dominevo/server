@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Three neutral category colours (category-a, category-b, category-c) for app content, matching the viewer's kit
+- Generated hooks for the hub log read and the accelerator report
 
 ## [0.1.96] - 2026-12-22
 

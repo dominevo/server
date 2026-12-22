@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A notification still taken by an addon is now captured through the snapshot service (also when the camera driver runs on the same node), so a fresh door-open picture is no longer dropped as stale.
 - The addon entry now also exports the instance-switch, debug-interest and log-channel helpers, so a bundled code block shares them with its wrapper.
+- ops_status and ops_update_check are served by the hub (clusterUpdate.getClusterStatus / checkClusterUpdates), read from the node registry instead of the topology walk; the CLI copies are gone
+- A cluster accelerator report (pipelineOrchestrator.getAcceleratorReport, tool ops_accelerators) with the benchmark lookup per device
+- A hub-side log read (system.readLogs, tool ops_logs) with tier, reach and bounds in its answer; the grouping rules are shared
 
 ## [0.1.132] - 2026-12-22
 
@@ -33,9 +36,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hub serves ops_track, ops_events, ops_unhealthy_devices and ops_device from its MCP catalog: pipelineAnalytics.getTrackReport and searchEvents, pipelineOrchestrator.getUnhealthyDevices, deviceManager.getDeviceReport.
 - searchEvents takes deviceIds (1-50) beside deviceId.
 - ops_device is served at the device's own scope, and ops_events returns its object events as an explicit read / not-asked / failed state
-- ops_status and ops_update_check are served by the hub (clusterUpdate.getClusterStatus / checkClusterUpdates), read from the node registry instead of the topology walk; the CLI copies are gone
-- A cluster accelerator report (pipelineOrchestrator.getAcceleratorReport, tool ops_accelerators) with the benchmark lookup per device
-- A hub-side log read (system.readLogs, tool ops_logs) with tier, reach and bounds in its answer; the grouping rules are shared
 
 ## [0.1.131] - 2026-12-22
 

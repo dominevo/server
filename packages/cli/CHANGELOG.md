@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- ops_status and ops_update_check are now served by the hub (same tool names); every node still reports its platform and capability count (null when unread), and the latest CLI version comes from the hub; the installed-version check stays in `dominevo doctor` and `version_check`
+- ops_accelerators is served by the hub; setup tools read the same report
+- ops_logs is served by the hub; the CLI keeps only the tiered raw read for client_logs and the reports
+
 ## [0.1.73] - 2026-12-22
 
 ### Changed
@@ -18,9 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - api catalogue: occupancy audit and track review triage result fields
 - The API catalogue lists the assistant refresh of adoption candidates as its own method
 - ops_track, ops_events, ops_unhealthy_devices and ops_device are no longer computed in the MCP server: the hub serves them from its tool catalog under the same names.
-- ops_status and ops_update_check are now served by the hub (same tool names); every node still reports its platform and capability count (null when unread), and the latest CLI version comes from the hub; the installed-version check stays in `dominevo doctor` and `version_check`
-- ops_accelerators is served by the hub; setup tools read the same report
-- ops_logs is served by the hub; the CLI keeps only the tiered raw read for client_logs and the reports
 
 ## [0.1.72] - 2026-12-22
 
