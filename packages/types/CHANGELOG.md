@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.131] - 2026-12-22
+
 ### Changed
 
 - Phones can declare a widget push token, so the hub can ask a phone's home-screen widgets to reload

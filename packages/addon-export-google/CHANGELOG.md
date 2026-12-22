@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-12-22
+
 ### Changed
 
 - A device-export read without an instance id now answers for every enabled instance (linked if any is, distinct devices) instead of refusing with export-instance-unknown on a hub whose instance id was minted

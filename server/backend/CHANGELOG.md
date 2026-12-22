@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.200] - 2026-12-22
+
 ### Changed
 
 - A phone's home-screen widgets now reload when a device they show changes state (door, light, lock), within a per-phone push ration
