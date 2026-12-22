@@ -4,7 +4,7 @@
 
 # Decisions
 
-1179 architecture decision records. One file per decision, never
+1180 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1193,6 +1193,7 @@ that rots.
 | D1213 | [The default Alexa skill is resolved from the enabled skills, not from the literal id export-alexa](adr-1213-the-default-alexa-skill-is-resolved-from-the-enabled-skills-not-from-the-literal-id-export-alexa.md) | ✅ accepted | 2026-12-22 |
 | D1214 | [Blocks are bundled against the per-module types build, and process-wide state lives in /addon](adr-1214-blocks-are-bundled-and-shared-state-lives-in-addon.md) | ✅ accepted | 2026-12-22 |
 | D1215 | [The core native apps ship in one addon of their own, installed by default](adr-1215-core-apps-addon.md) | ✅ accepted | 2026-12-22 |
+| D1216 | [The operator picks the form a device takes; the core keeps the pick and a register never changes it](adr-1216-the-operator-picks-the-form-a-device-takes-the-core-keeps-the-pick-and-a-register-never-changes-it.md) | ✅ accepted | 2026-12-22 |
 | D1217 | [Two records of one phone become one on the next registration, references first](adr-1217-two-records-of-one-phone-become-one-on-the-next-registration.md) | ✅ accepted | 2026-12-22 |
 
 Conventions, and why the numbering looks the way it does:
