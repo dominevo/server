@@ -245,6 +245,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A container fold no longer misses a device passed as a plain argument in hand-written automation code, a template whose instance is gone no longer blocks other folds, and a fold that waited for a store that was not ready is retried when it becomes ready
 - deviceManager.getDeviceReport answers ops_device: freshness, typed reasons why a function is off, the pipeline summary.
 - pipelineAnalytics.searchEvents (ops_events) is device tier: a caller who is not an administrator must name the cameras, each one is checked against its grants, and naming none is refused.
+- Registering a phone that already has several records of the same installation now folds them into one: notifier groups, rules, mutes, call lists and watches move to the kept record, then the duplicate is removed.
 
 ### Removed
 

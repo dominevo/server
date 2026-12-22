@@ -44,7 +44,7 @@ this column exists to stop.
 | `console-logging` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `log-destination` |
 | `core-apps` | `@dominevo/addon-core-apps` | system | own runner | `hub-only` | — | unique | `app-source` |
 | `core-blocks` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `action-source` `actions` `ai-actions` `core-blocks` `daylight-phase` `device-removal-hook` `fan-presets` `hero-layout` `integration-instances` `ir-library` `media-player-commands` `pickable-entities` `power-source` `remote` `remote-layout-components` `schedulers` `site-modes` `tags` `template` `timed-run` |
-| `core-notifier` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `integration-instances` `notification-groups` `notification-output` |
+| `core-notifier` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `device-removal-hook` `integration-instances` `notification-groups` `notification-output` |
 | `decoder-nodeav` | `@dominevo/addon-decoder-nodeav` | pipeline | own runner | `any-node` | — | — | `audio-codec` `decoder` |
 | `detection-pipeline` | `@dominevo/addon-pipeline` | pipeline | own runner | `any-node` | `detection` | — | `detection-pipeline` `load-contribution` `pipeline-executor` |
 | `device-history` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `device-history` `device-removal-hook` `device-runs` `device-transitions` `node-removal-hook` `retention-source` |
