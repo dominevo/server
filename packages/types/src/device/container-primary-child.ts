@@ -35,6 +35,12 @@
 import { DeviceType } from './device-type.js'
 
 /**
+ * The key of the form "stay a container" (planning#1459): it folds nothing.
+ * Here and not in `device-forms.ts`, so the runner can read it without a schema (D28).
+ */
+export const CONTAINER_FORM_KEY = 'container'
+
+/**
  * What a device type stands for, when it says so itself.
  *
  * `'self'` — the device's own surface is the hero; resolution returns no

@@ -1509,8 +1509,8 @@ export {
   type ContainerPrimaryDeclaration,
   resolveContainerPrimaryChild,
 } from './device/container-primary-child.js'
+export { CONTAINER_FORM_KEY } from './device/container-primary-child.js'
 export {
-  CONTAINER_FORM_KEY,
   DeviceFormSchema,
   DeviceFormsDeclarationSchema,
   DeviceFormsSchema,

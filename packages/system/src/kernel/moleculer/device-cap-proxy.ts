@@ -20,7 +20,7 @@
 
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { containerIdOf } from '@dominevo/types/addon'
+import { CONTAINER_FORM_KEY, containerIdOf } from '@dominevo/types/addon'
 import { implementedMethodsOf } from '@dominevo/types/node'
 import { DoublePressDevice } from './double-press-settings.js'
 import { withDefaultRelativeActions } from './relative-actions.js'
@@ -46,7 +46,6 @@ import type {
   NativeCapOptions,
   StateRefreshPolicy,
 } from '@dominevo/types'
-import { CONTAINER_FORM_KEY } from '@dominevo/types'
 import {
   addonSliceHandleApi,
   BOOT_RECOVERY_BACKOFF_MS,

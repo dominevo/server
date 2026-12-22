@@ -4,13 +4,13 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
-  CONTAINER_FORM_KEY,
   DeviceFormsDeclarationSchema,
   DeviceFormsSchema,
   foldForChoice,
   withContainerForm,
   type DeviceForm,
 } from '../device-forms.js'
+import { CONTAINER_FORM_KEY } from '../container-primary-child.js'
 import { DeviceType } from '../device-type.js'
 
 const COVER: DeviceForm = { key: 'cover-1', type: DeviceType.Cover, label: 'Shutter' }

@@ -126,6 +126,7 @@ export { COMPOSED_DEVICE_STABLE_ID_PREFIX } from './composition/composed-stable-
 export { DeviceType } from './device/device-type.js'
 // The container predicates (planning#1204). Schema-free (DeviceType + the primary-child rules).
 export { containerIdOf } from './device/device-grouping.js'
+export { CONTAINER_FORM_KEY } from './device/container-primary-child.js'
 // D783 — the runner reports a device's declared secret config paths at
 // `registerDevice`. Schema-free: reads `z.globalRegistry`, builds no schema.
 export { collectZodSecretPaths, isZodSecret } from './device/zod-secret.js'

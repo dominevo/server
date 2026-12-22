@@ -15,11 +15,8 @@
  */
 
 import { z } from 'zod'
-import type { ContainerFoldDeclaration } from './container-primary-child.js'
+import { CONTAINER_FORM_KEY, type ContainerFoldDeclaration } from './container-primary-child.js'
 import { DeviceType } from './device-type.js'
-
-/** The key of the form "stay a container": it folds nothing. */
-export const CONTAINER_FORM_KEY = 'container'
 
 export const DeviceFormSchema = z.object({
   /** The accessory `childKey` the parent absorbs, or {@link CONTAINER_FORM_KEY}. */
