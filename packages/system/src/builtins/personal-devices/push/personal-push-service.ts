@@ -663,6 +663,7 @@ export class PersonalPushService {
         })
         return { status: 'failed', reason: 'no-voip-token' }
       case 'no-watch-token':
+      case 'no-widget-token':
       case 'invalid-token-kind':
         // Walkie answers: an alert is never routed to those tokens. Treated as a failed send.
         this.ports.logger.warn('personal device push failed at the relay', {
@@ -726,6 +727,21 @@ export class PersonalPushService {
       await this.ports.store.patch(deviceId, { voipToken: null, updatedAt: this.ports.now() })
       this.ports.logger.warn('personal device call token dropped: APNs declared it dead', {
         tags: { deviceId },
+      })
+      this.ports.emit({ deviceId, change: 'updated' })
+    })
+  }
+
+  /**
+   * The relay has no widget token for this phone, or APNs declared it dead (410 `widgets`, 422
+   * `no-widget-token`): clear just the flag. The alert and call tokens are untouched.
+   */
+  widgetTokenLost(deviceId: number, why: 'gone' | 'no-widget-token'): Promise<void> {
+    return this.serialised(deviceId, async () => {
+      await this.ports.store.patch(deviceId, { widgetPush: null, updatedAt: this.ports.now() })
+      this.ports.logger.warn('personal device widget token dropped', {
+        tags: { deviceId },
+        meta: { why },
       })
       this.ports.emit({ deviceId, change: 'updated' })
     })
@@ -825,6 +841,7 @@ export class PersonalPushService {
       keyFingerprint: input.keyFingerprint,
       apnsToken: input.apnsToken,
       ...(input.voipToken === undefined ? {} : { voipToken: input.voipToken }),
+      ...(input.widgetPush === true ? { widgetPush: true } : {}),
       ...(input.watch === undefined
         ? {}
         : {
@@ -946,6 +963,8 @@ export class PersonalPushService {
     if (input.apnsToken !== undefined) partial.apnsToken = input.apnsToken
     // `null` withdraws the call token: the phone can no longer be rung as a call (D1160).
     if (input.voipToken !== undefined) partial.voipToken = input.voipToken
+    // `false` withdraws the widget token's flag; the relay holds the token itself.
+    if (input.widgetPush !== undefined) partial.widgetPush = input.widgetPush
     if (input.watch !== undefined) {
       partial.watchVoipToken = input.watch === null ? null : input.watch.voipToken
       partial.watchPublicKeyJwk = input.watch === null ? null : input.watch.publicKeyJwk
@@ -974,6 +993,7 @@ export class PersonalPushService {
         watch: input.watch === undefined ? 'kept' : input.watch === null ? 'removed' : 'set',
         key: input.publicKeyJwk !== undefined,
         credential: input.sendCredential !== undefined,
+        widgetPush: input.widgetPush === undefined ? 'kept' : input.widgetPush,
       },
     })
     this.ports.emit({ deviceId, change: 'updated' })

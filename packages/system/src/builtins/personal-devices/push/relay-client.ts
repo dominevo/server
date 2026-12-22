@@ -17,6 +17,11 @@
  *    never registered a PushKit token with the relay) and 410 `gone` with a `tokenKind`
  *    (`voip` | `alert`) naming WHICH token APNs declared dead. A relay that does not know the type
  *    answers 400; an older relay's 410 carries no `tokenKind`.
+ *  - `POST push` with `pushType: 'widgets'` (planning#1443): `{ payload: { aps: { 'content-changed':
+ *    true } }, priority: 5, pushType: 'widgets' }` and no other key: the sealed envelope does not
+ *    apply, the system carries no data for a widget reload. Besides the answers above it says 422
+ *    `no-widget-token` and 410 `gone` with `tokenKind: 'widgets'`, 429 with its own bucket. A relay
+ *    that does not know the type answers 400.
  *  - `DELETE devices/:id` Bearer credential: 200 revoked, 401 wrong credential, 404 unknown or off.
  */
 
@@ -78,8 +83,13 @@ export interface RelaySendRequest {
  * Which token a `gone` answer is about: the phone's alert or call token, or the Watch app's own
  * call token (planning#1305).
  */
-export const RELAY_TOKEN_KINDS = ['voip', 'alert', 'watch-voip'] as const
+export const RELAY_TOKEN_KINDS = ['voip', 'alert', 'watch-voip', 'widgets'] as const
 export type RelayTokenKind = (typeof RELAY_TOKEN_KINDS)[number]
+
+export interface RelayWidgetReloadRequest {
+  readonly baseUrl: string
+  readonly credential: string
+}
 
 /** A walkie wake: a call push to the phone's call token, or to the Watch app's call token. */
 export type RelayWakeTarget = 'voip' | 'watch-voip'
@@ -103,6 +113,8 @@ export type RelaySendOutcome =
   | { readonly kind: 'no-voip-token' }
   /** The relay has no Watch call token for this device (planning#1305): the hub's copy is stale. */
   | { readonly kind: 'no-watch-token' }
+  /** The relay has no widget token for this device (planning#1443): the hub's flag is stale. */
+  | { readonly kind: 'no-widget-token' }
   | { readonly kind: 'invalid-token-kind' }
   | { readonly kind: 'refused'; readonly reason: string }
   | { readonly kind: 'invalid-payload'; readonly problems: readonly string[] }
@@ -247,6 +259,18 @@ export class RelayClient {
     })
   }
 
+  /**
+   * A widget reload (planning#1443): the one fixed body the relay validates, priority 5 (the
+   * system budgets widget pushes and a higher one would not be sent sooner).
+   */
+  sendWidgetReload(request: RelayWidgetReloadRequest): Promise<RelaySendOutcome> {
+    return this.post(request.baseUrl, request.credential, {
+      payload: { aps: { 'content-changed': true } },
+      priority: 5,
+      pushType: 'widgets',
+    })
+  }
+
   private async post(
     baseUrl: string,
     credential: string,
@@ -302,6 +326,8 @@ export class RelayClient {
             return { kind: 'no-voip-token' }
           case 'no-watch-token':
             return { kind: 'no-watch-token' }
+          case 'no-widget-token':
+            return { kind: 'no-widget-token' }
           case 'invalid-token-kind':
             return { kind: 'invalid-token-kind' }
           default:

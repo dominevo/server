@@ -195,6 +195,9 @@ export class WalkieWakeSender {
         // device stops reading as reachable.
         await this.ports.walkieTokenLost(registrationDeviceId, 'watch-voip')
         return drop('relay-has-no-token', outcome.kind)
+      case 'no-widget-token':
+        // A widget answer: a walkie wake is never routed to that token.
+        return drop('relay-failed', outcome.kind)
       case 'invalid-token-kind':
         return drop('relay-rejected-token-kind', endpoint.target)
       case 'rate-limited':

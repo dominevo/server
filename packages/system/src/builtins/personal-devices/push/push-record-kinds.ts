@@ -29,6 +29,7 @@ export type PushRegistrationBody = {
   readonly watchVoipToken?: string | undefined;
   readonly watchPublicKeyJwk?: string | undefined;
   readonly watchKeyFingerprint?: string | undefined;
+  readonly widgetPush?: boolean | undefined;
   readonly state: PushState;
   readonly lostReason?: string | undefined;
   readonly revokeAttempts?: number | undefined;
@@ -63,6 +64,11 @@ export const PushRegistrationBodySchema: z.ZodType<PushRegistrationBody> =
     pttToken: z.string().optional().meta({ secret: true }),
     watchPublicKeyJwk: z.string().optional(),
     watchKeyFingerprint: z.string().optional(),
+    /**
+     * The relay holds this phone's widget token (planning#1443). A flag, not the token: the hub
+     * never sees it. A 410 or 422 for that token clears this and nothing else.
+     */
+    widgetPush: z.boolean().optional(),
     state: PushStateSchema,
     /** Why push was lost; present only while `state` is `lost`. */
     lostReason: z.string().optional(),

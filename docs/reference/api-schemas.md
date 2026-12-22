@@ -7749,6 +7749,7 @@ Enum: `"group" \| "category"`
 - `apnsToken`: `string`
 - `voipToken?`: `string`
 - `watch?`: `{ publicKeyJwk: string; keyFingerprint: string; voipToken: string }`
+- `widgetPush?`: `boolean`
 - `relay`: `PersonalDevicePushRelaySchema`
 - `extensionCredential?`: `"missing"`
 
@@ -7860,6 +7861,7 @@ Enum: `"no-access" \| "camera-not-found" \| "not-a-camera" \| "no-snapshot" \| "
 - `apnsToken?`: `string`
 - `voipToken?`: `string \| null`
 - `watch?`: `{ publicKeyJwk: string; keyFingerprint: string; voipToken: string } \| null`
+- `widgetPush?`: `boolean`
 - `publicKeyJwk?`: `string`
 - `keyFingerprint?`: `string`
 - `sendCredential?`: `string`

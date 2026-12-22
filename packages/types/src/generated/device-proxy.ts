@@ -143,6 +143,7 @@ import type { mediaCastCapability } from '../capabilities/media-cast.cap.js'
 import type { networkQualityCapability } from '../capabilities/network-quality.cap.js'
 import type { notificationRulesCapability } from '../capabilities/notification-rules.cap.js'
 import type { osdManagerCapability } from '../capabilities/osd-manager.cap.js'
+import type { personalDeviceAppCapability } from '../capabilities/personal-device-app.cap.js'
 import type { pipelineExecutorCapability } from '../capabilities/pipeline-executor.cap.js'
 import type { pipelineOrchestratorCapability } from '../capabilities/pipeline-orchestrator.cap.js'
 import type { pipelineRunnerCapability } from '../capabilities/pipeline-runner.cap.js'
@@ -402,6 +403,7 @@ export interface DeviceProxy {
   readonly networkQuality: Pick<InferDeviceProxyCap<typeof networkQualityCapability>, 'getDeviceStats' | 'reportClientStats'>
   readonly notificationRules: Pick<InferDeviceProxyCap<typeof notificationRulesCapability>, 'setDeviceMuted'>
   readonly osdManager: Pick<InferDeviceProxyCap<typeof osdManagerCapability>, 'getDeviceOsd' | 'setSlotBinding' | 'clearSlotBinding' | 'setSlotCameraEnabled' | 'previewSlot' | 'previewTemplate' | 'renderDevice' | 'setVirtualLayer' | 'removeVirtualLayer' | 'getVirtualOsd'>
+  readonly personalDeviceApp: Pick<InferDeviceProxyCap<typeof personalDeviceAppCapability>, 'reloadWidgets'>
   readonly pipelineExecutor: Pick<InferDeviceProxyCap<typeof pipelineExecutorCapability>, 'runPipeline' | 'runPipelineBatch'>
   readonly pipelineOrchestrator: Pick<InferDeviceProxyCap<typeof pipelineOrchestratorCapability>, 'assignPipeline' | 'unassignPipeline' | 'setPipelineDevicePin' | 'getPipelineDevicePin' | 'getPipelineAssignment' | 'getCameraMetrics' | 'assignAudio' | 'unassignAudio' | 'getAudioAssignment' | 'getCameraSettings' | 'setCameraStepToggle' | 'getCameraDetectionSource' | 'setCameraDetectionSource' | 'setCameraStepSettings' | 'resolvePipeline' | 'getCameraSwitches' | 'setCameraSwitch' | 'getCameraStatus' | 'getDeviceSettingsContribution' | 'getDeviceLiveContribution' | 'applyDeviceSettingsPatch'>
   readonly pipelineRunner: Pick<InferDeviceProxyCap<typeof pipelineRunnerCapability>, 'detachCamera' | 'getCameraMetrics' | 'requestOccupancyBurst' | 'runDetailSubtree' | 'parkTrackFrame' | 'getParkedTrackFrame' | 'releaseParkedTrackFrames'>
@@ -1504,6 +1506,10 @@ export function createDeviceProxy(
     getVirtualOsd: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('osdManager', 'getVirtualOsd', 'query', input, undefined, options),
   }
 
+  const personalDeviceAppInterface = {
+    reloadWidgets: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('personalDeviceApp', 'reloadWidgets', 'mutation', input, undefined, options),
+  }
+
   const pipelineExecutorInterface = {
     runPipeline: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('pipelineExecutor', 'runPipeline', 'mutation', input, undefined, options),
     runPipelineBatch: (input?: unknown, options?: CommandOriginRequestOptions) => dispatchSystem('pipelineExecutor', 'runPipelineBatch', 'mutation', input, undefined, options),
@@ -1819,6 +1825,7 @@ export function createDeviceProxy(
     networkQuality: networkQualityInterface,
     notificationRules: notificationRulesInterface,
     osdManager: osdManagerInterface,
+    personalDeviceApp: personalDeviceAppInterface,
     pipelineExecutor: pipelineExecutorInterface,
     pipelineOrchestrator: pipelineOrchestratorInterface,
     pipelineRunner: pipelineRunnerInterface,

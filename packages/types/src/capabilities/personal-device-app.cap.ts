@@ -194,6 +194,11 @@ export const PersonalDeviceRegisterPushInputSchema = PushPublicKeySchema.extend(
   voipToken: VoipTokenSchema.optional(),
   /** The independent Watch app's own call token and key; the walkie wake to the watch is sealed for ITS key. */
   watch: PersonalDeviceWatchPushSchema.optional(),
+  /**
+   * The phone gave the relay its widget token (planning#1443), so the hub may tell the widgets to
+   * reload. A flag, not the token: the relay holds the token it sends to. Absent: no widget push.
+   */
+  widgetPush: z.boolean().optional(),
   relay: PersonalDevicePushRelaySchema,
   /**
    * The app sends `'missing'` when its app-group slot holds no extension credential, or holds
@@ -213,6 +218,8 @@ export const PersonalDeviceUpdatePushInputSchema = z.object({
   voipToken: VoipTokenSchema.nullable().optional(),
   /** The watch's token and key; `null` withdraws the watch. */
   watch: PersonalDeviceWatchPushSchema.nullable().optional(),
+  /** `true` once the relay holds the phone's widget token; `false` withdraws it. */
+  widgetPush: z.boolean().optional(),
   publicKeyJwk: PushPublicKeySchema.shape.publicKeyJwk.optional(),
   keyFingerprint: PushPublicKeySchema.shape.keyFingerprint.optional(),
   /** A rotated send credential (the relay minted a new one). */
@@ -242,6 +249,44 @@ export const PersonalDeviceExtensionCredentialSchema = z.object({
 })
 export type PersonalDeviceExtensionCredential = z.infer<
   typeof PersonalDeviceExtensionCredentialSchema
+>
+
+/**
+ * Why a widget reload push to one phone did not leave. The first group means the phone cannot take
+ * one now (the caller stops reading for it for a while); the rest are transient or the relay's.
+ */
+export const PERSONAL_DEVICE_WIDGET_RELOAD_DROPS = [
+  'no-registration',
+  'push-lost',
+  'no-widget-push',
+  'no-transport',
+  'widget-token-dead',
+  'no-widget-token',
+  'relay-disabled',
+  'rate-limited',
+  'relay-refused',
+  'relay-rejected-payload',
+  'relay-failed',
+] as const
+export type PersonalDeviceWidgetReloadDrop = (typeof PERSONAL_DEVICE_WIDGET_RELOAD_DROPS)[number]
+
+/** The drops after which this phone cannot take a widget reload until something changes. */
+export const PERSONAL_DEVICE_WIDGET_RELOAD_UNREACHABLE: readonly PersonalDeviceWidgetReloadDrop[] =
+  [
+    'no-registration',
+    'push-lost',
+    'no-widget-push',
+    'no-transport',
+    'widget-token-dead',
+    'no-widget-token',
+  ]
+
+export const PersonalDeviceReloadWidgetsResultSchema = z.discriminatedUnion('status', [
+  z.object({ status: z.literal('sent') }),
+  z.object({ status: z.literal('dropped'), reason: z.enum(PERSONAL_DEVICE_WIDGET_RELOAD_DROPS) }),
+])
+export type PersonalDeviceReloadWidgetsResult = z.infer<
+  typeof PersonalDeviceReloadWidgetsResultSchema
 >
 
 export const PersonalDevicePushResultSchema = z.object({
@@ -754,6 +799,17 @@ export const personalDeviceAppCapability = {
       access: 'create',
       caller: 'required',
     }),
+    /**
+     * Tell one phone's widgets to reload (planning#1443): a silent push of the `widgets` type to
+     * the token the phone registered for them. Server-internal: the device-tiles watch calls it
+     * through the provider, so no user and no device credential can. It carries only the phone,
+     * never a reason or a payload; what changed is not told to the relay.
+     */
+    reloadWidgets: method(
+      z.object({ deviceId: z.number().int().positive() }),
+      PersonalDeviceReloadWidgetsResultSchema,
+      { role: 'baseline', auth: 'admin', kind: 'mutation', internal: true },
+    ),
     /** Stop pushing to this phone: revoke its relay device and forget the credential. */
     unregisterPush: method(PersonalDeviceRefSchema, PersonalDeviceUnregisterPushResultSchema, {
       role: 'baseline',

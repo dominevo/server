@@ -35,6 +35,7 @@ import {
   retiredKindPorts,
 } from './retired/retired-bucket-purge.js'
 import { CallPushSender } from './call/call-push-sender.js'
+import { WidgetReloadSender } from './widgets/widget-reload-sender.js'
 import { serverCatalogLookup } from './call/server-catalog-lookup.js'
 import { createIntercomAppSource } from './app-source.js'
 import { buildDoorbellCallProvider } from './call/doorbell-call-provider.js'
@@ -188,6 +189,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
           .map((row) => ({ id: row.id, name: row.name, config: row.formValues })),
     })
     const callSender = this.buildCallSender(pushStore, relay, push)
+    const widgetSender = this.buildWidgetSender(pushStore, relay, push)
     const calls = this.buildCalls(callLists, callSender, hubId, push)
     armDoorbellCalls({
       eventBus: this.ctx.eventBus,
@@ -248,6 +250,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       registerPush: (input) => push.registerPush(input),
       updatePush: (input) => push.updatePush(input),
       unregisterPush: (input) => push.unregisterPush(input),
+      reloadWidgets: (input) => widgetSender.send(input.deviceId),
       sendTestPush: (input) => push.sendTest(input),
       sendSelfTestPush: (input) => push.sendSelfTest(input),
       sendSelfTestCall: (input) => selfTestCall.send(input),
@@ -631,6 +634,26 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
       },
       pushLost: (deviceId, reason) => push.pushLost(deviceId, reason),
       callTokenLost: (deviceId) => push.callTokenLost(deviceId),
+    })
+  }
+
+  private buildWidgetSender(
+    store: PushRegistrationStore,
+    relay: RelayClient,
+    push: PersonalPushService,
+  ): WidgetReloadSender {
+    return new WidgetReloadSender({
+      logger: this.ctx.logger,
+      store,
+      // Only iOS has a widget push transport; any other platform is refused by name.
+      transports: {
+        ios: {
+          send: (credential) =>
+            relay.sendWidgetReload({ baseUrl: PUBLIC_RELAY_BASE_URL, credential }),
+        },
+      },
+      pushLost: (deviceId, reason) => push.pushLost(deviceId, reason),
+      widgetTokenLost: (deviceId, why) => push.widgetTokenLost(deviceId, why),
     })
   }
 
