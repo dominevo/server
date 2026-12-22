@@ -44,7 +44,7 @@ describe('the fold a Homematic container declares', () => {
       homematicFacades.set(INTEGRATION_ID, makeFacade(fixture.device, fixture.entities).facade)
       const { ctx } = makeDeviceCtx({
         type: DeviceType.Container,
-        config: { ...BASE, actuators: factsOf(fixture) },
+        config: { ...BASE, actuators: factsOf(fixture), actuatorsConfirmed: true },
       })
       expect(new HmContainerDevice(ctx).getContainerFold()).toEqual({
         type: fixture.deviceType,

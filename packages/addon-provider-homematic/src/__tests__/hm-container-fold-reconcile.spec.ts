@@ -70,6 +70,7 @@ describe('a container persists the facts its fold is built from', () => {
           role: 'cover-shutter',
         },
       ],
+      actuatorsConfirmed: false,
     })
   })
 
@@ -104,6 +105,7 @@ describe('a container persists the facts its fold is built from', () => {
       config: {
         ...BASE,
         actuators: hmActuatorFactsOf(deriveHmEntitySpecs(fixture.device, fixture.entities)),
+        actuatorsConfirmed: true,
       },
     })
     await track(new HmContainerDevice(harness.ctx)).onActivate()

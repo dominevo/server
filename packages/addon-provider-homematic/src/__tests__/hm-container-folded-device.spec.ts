@@ -88,6 +88,14 @@ const PROBES: Record<FoldKind, KindProbe> = {
     seeded: 50,
     decoded: 25,
   },
+  light: {
+    command: (provider) => call(provider, 'setState', { on: true }),
+    expectedCall: 'switchTurnOn',
+    event: { parameter: 'STATE', value: false },
+    read: (slice) => field(slice, 'on'),
+    seeded: true,
+    decoded: false,
+  },
   lock: {
     command: (provider) => call(provider, 'lock'),
     expectedCall: 'lockLock',

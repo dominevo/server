@@ -212,7 +212,7 @@ describe('a non-primary child loses a battery persisted by the earlier release',
         CONTAINER_ID,
         DeviceType.Container,
         null,
-        { address: ADDRESS, integrationId: INTEGRATION_ID, actuators },
+        { address: ADDRESS, integrationId: INTEGRATION_ID, actuators, actuatorsConfirmed: true },
         devices.api,
       ),
     )

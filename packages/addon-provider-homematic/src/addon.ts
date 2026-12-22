@@ -267,7 +267,7 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
    * register can declare the fold and the child is never built (planning#1445). Empty when
    * the facade is down or the device has no single actuator.
    */
-  private soleActuatorFacts(integrationId: string, address: string) {
+  protected soleActuatorFacts(integrationId: string, address: string) {
     const facade = homematicFacades.get(integrationId)
     if (facade === null) return []
     const device = facade.devices().find((candidate) => candidate.address === address)
@@ -278,7 +278,7 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
   }
 
   /** The `device-removal-hook` provider: it carries a folded child's settings onto its container. */
-  private buildRemovalHook(): IDeviceRemovalHookProvider {
+  protected buildRemovalHook(): IDeviceRemovalHookProvider {
     return createHmRemovalHook({
       addonId: this.addonId,
       logger: this.ctx.logger,
@@ -699,6 +699,47 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
   // ── device-adoption cap provider ───────────────────────────────────────
 
   /**
+   * Create the Container parent of one adopted CCU device, with the facts of its only actuator
+   * stamped into the config when the live facade shows exactly one (planning#1445).
+   */
+  protected async adoptContainerDevice(input: {
+    readonly hmAddress: string
+    readonly integrationId: string
+    readonly name: string
+  }): Promise<{ deviceId: number; accessoryDeviceIds: number[] }> {
+    const { hmAddress, integrationId, name } = input
+    const devices = this.ctx.kernel.devices
+    if (!devices) {
+      throw new Error('homematic adopt: kernel.devices unavailable')
+    }
+    // Adoption ALWAYS creates a Container parent; the inferred `type` is for
+    // the candidate icon only. Stamp both `address` (read by HmContainerDevice)
+    // and `hmAddress` (the adopted-state scan + cascade key).
+    const actuators = this.soleActuatorFacts(integrationId, hmAddress)
+    const config = {
+      address: hmAddress,
+      hmAddress,
+      system: 'homematic',
+      integrationId,
+      name,
+      ...(actuators.length > 0 ? { actuators } : {}),
+    }
+    const stableId = this.generateStableId(DeviceType.Container, config)
+    const primaryChildPreference = this.primaryChildPreference(integrationId, hmAddress)
+    const device = await devices.create(stableId, HmContainerDevice, config, null, {
+      type: DeviceType.Container,
+      name,
+      integrationId,
+      ...(primaryChildPreference.length > 0 ? { primaryChildPreference } : {}),
+    })
+    const children = await devices.getChildren(device.id)
+    return {
+      deviceId: device.id,
+      accessoryDeviceIds: children.map((c) => c.id),
+    }
+  }
+
+  /**
    * Build the `device-adoption` cap provider. The operator picks the CCU box
    * and which enumerated CCU devices to adopt; nothing is auto-created.
    * `adoptDevice` creates a {@link DeviceType.Container} parent whose
@@ -742,37 +783,7 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
         })
         return { deviceId: device.id }
       },
-      adoptDevice: async ({ hmAddress, integrationId, name }) => {
-        const devices = this.ctx.kernel.devices
-        if (!devices) {
-          throw new Error('homematic adopt: kernel.devices unavailable')
-        }
-        // Adoption ALWAYS creates a Container parent; the inferred `type` is for
-        // the candidate icon only. Stamp both `address` (read by HmContainerDevice)
-        // and `hmAddress` (the adopted-state scan + cascade key).
-        const actuators = this.soleActuatorFacts(integrationId, hmAddress)
-        const config = {
-          address: hmAddress,
-          hmAddress,
-          system: 'homematic',
-          integrationId,
-          name,
-          ...(actuators.length > 0 ? { actuators } : {}),
-        }
-        const stableId = this.generateStableId(DeviceType.Container, config)
-        const primaryChildPreference = this.primaryChildPreference(integrationId, hmAddress)
-        const device = await devices.create(stableId, HmContainerDevice, config, null, {
-          type: DeviceType.Container,
-          name,
-          integrationId,
-          ...(primaryChildPreference.length > 0 ? { primaryChildPreference } : {}),
-        })
-        const children = await devices.getChildren(device.id)
-        return {
-          deviceId: device.id,
-          accessoryDeviceIds: children.map((c) => c.id),
-        }
-      },
+      adoptDevice: (input) => this.adoptContainerDevice(input),
       adoptStandaloneEntity: async ({ deviceType, role, name, integrationId, config }) => {
         const devices = this.ctx.kernel.devices
         if (!devices) {

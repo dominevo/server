@@ -29,6 +29,8 @@ export interface DeviceHarness {
   readonly warnings: LoggedLine[]
   readonly derivedSpecs: Array<{ deviceId: number; config: Record<string, unknown> | undefined }>
   readonly runtime: () => IDeviceRuntimeState
+  /** How many times this instance read its children (a reconcile that ran). */
+  readonly reads: { children: number }
 }
 
 export interface CtxOptions {
@@ -39,6 +41,11 @@ export interface CtxOptions {
   readonly fold?: ContainerFoldRecord
   /** The `ctx.api` the device sees (default: none). */
   readonly api?: Record<string, unknown>
+  /** Runs inside `applyDerivedSpec`: the kernel's rebuild (remove this instance, register another). */
+  readonly onApplyDerived?: (
+    deviceId: number,
+    derived: { config?: Record<string, unknown> },
+  ) => Promise<void>
 }
 
 export function makeDeviceCtx(options: CtxOptions): DeviceHarness {
@@ -48,6 +55,7 @@ export function makeDeviceCtx(options: CtxOptions): DeviceHarness {
   const providers = new Map<string, unknown>()
   const warnings: LoggedLine[] = []
   const derivedSpecs: Array<{ deviceId: number; config: Record<string, unknown> | undefined }> = []
+  const reads = { children: 0 }
   const logger = {
     debug: () => undefined,
     info: () => undefined,
@@ -93,10 +101,14 @@ export function makeDeviceCtx(options: CtxOptions): DeviceHarness {
     logger,
     api: options.api ?? {},
     devices: {
-      getChildren: async () => [],
+      getChildren: async () => {
+        reads.children += 1
+        return []
+      },
       loadConfig: async () => options.config,
       applyDerivedSpec: async (deviceId: number, derived: { config?: Record<string, unknown> }) => {
         derivedSpecs.push({ deviceId, config: derived.config })
+        await options.onApplyDerived?.(deviceId, derived)
       },
     },
   } as unknown as DeviceContext
@@ -105,6 +117,7 @@ export function makeDeviceCtx(options: CtxOptions): DeviceHarness {
     providers,
     warnings,
     derivedSpecs,
+    reads,
     runtime: () => {
       if (runtimeRef === null) throw new Error('runtime state not bound')
       return runtimeRef
@@ -185,7 +198,7 @@ export function valueEvent(
 
 // ── one fixture device per actuator kind ────────────────────────────────────
 
-export type FoldKind = 'switch' | 'cover' | 'lock' | 'climate'
+export type FoldKind = 'switch' | 'cover' | 'light' | 'lock' | 'climate'
 
 export interface KindFixture {
   readonly kind: FoldKind
@@ -249,6 +262,28 @@ const FIXTURES: Record<FoldKind, KindFixture> = {
     }),
     entities: [entity('cover')],
   },
+  light: {
+    kind: 'light',
+    deviceType: DeviceType.Light,
+    capName: 'switch',
+    device: hmDevice({
+      address: ADDRESS,
+      type: 'HmIP-BDT',
+      channels: [
+        keyChannel(),
+        {
+          address: ACTUATOR_CHANNEL,
+          index: 3,
+          type: 'DIMMER_VIRTUAL_RECEIVER',
+          dataPoints: [
+            hmDataPoint({ parameter: 'STATE', type: 'BOOL', value: true }),
+            hmDataPoint({ parameter: 'LEVEL', value: 1 }),
+          ],
+        },
+      ],
+    }),
+    entities: [entity('light')],
+  },
   lock: {
     kind: 'lock',
     deviceType: DeviceType.Lock,
@@ -291,7 +326,7 @@ export function kindFixture(kind: FoldKind): KindFixture {
   return FIXTURES[kind]
 }
 
-export const FOLD_KINDS: readonly FoldKind[] = ['switch', 'cover', 'lock', 'climate']
+export const FOLD_KINDS: readonly FoldKind[] = ['switch', 'cover', 'light', 'lock', 'climate']
 
 /** Two relays and a key channel: the device that must stay a container. */
 export function twoSwitchesFixture(): { device: HmDevice; entities: readonly HmCustomEntity[] } {
