@@ -1142,6 +1142,12 @@ export const useDeviceManagerGetChildrenBatch: typeof trpc.deviceManager.getChil
 /** Generated alias around `trpc.deviceManager.getLinkedDevices.useQuery`. */
 export const useDeviceManagerGetLinkedDevices: typeof trpc.deviceManager.getLinkedDevices.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.getLinkedDevices.useQuery)
 
+/** Generated alias around `trpc.deviceManager.previewLinkDevices.useQuery`. */
+export const useDeviceManagerPreviewLinkDevices: typeof trpc.deviceManager.previewLinkDevices.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.previewLinkDevices.useQuery)
+
+/** Generated alias around `trpc.deviceManager.linkDevices.useMutation`. */
+export const useDeviceManagerLinkDevices: typeof trpc.deviceManager.linkDevices.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.linkDevices.useMutation)
+
 /** Generated alias around `trpc.deviceManager.getLinkedDevicesBatch.useQuery`. */
 export const useDeviceManagerGetLinkedDevicesBatch: typeof trpc.deviceManager.getLinkedDevicesBatch.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.getLinkedDevicesBatch.useQuery)
 

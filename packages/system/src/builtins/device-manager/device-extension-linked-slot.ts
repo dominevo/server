@@ -77,7 +77,7 @@ interface PickedDevice extends LinkedPickDevice {
  * own store (`rows.getMany`) — never the whole fleet to label a handful of ids.
  * An id no device has is absent from the map.
  */
-function pickedFrom(
+export function pickedFrom(
   rows: ReadonlyMap<number, DeviceRow>,
   host: Pick<ProviderContext['host'], 'resolveHasFunctionCap' | 'resolveDeviceProbed'>,
 ): ReadonlyMap<number, PickedDevice> {
@@ -270,6 +270,102 @@ function candidatesFor(
   )
 }
 
+/**
+ * THE write of the linked-devices slot: validates the picks (never the camera itself, a
+ * container, a diagnostic-only or unknown device) and the per-pick lists, then lands in
+ * `applyLinkedDevicesPatch`. The slot's `set` and the assistant's narrow link method both
+ * come here, so there is one gate.
+ */
+export async function writeLinkedDevices(
+  pctx: ProviderContext,
+  deviceId: number,
+  value: ExtensionSlotValueOf<'linked-devices'>,
+  expectedUpdatedAt: number,
+): Promise<ExtensionSetResult> {
+  const [pickedRows, blob] = await Promise.all([
+    pctx.metaStore.rows.getMany(value.deviceIds),
+    pctx.settings.readDeviceStore(deviceId),
+  ])
+  const byId = pickedFrom(pickedRows, pctx.host)
+  const refused = refusedLinkedPicks({
+    selfId: deviceId,
+    picked: value.deviceIds,
+    persisted: parseLinkedDevicesConfig(blob).manualIds,
+    fleet: byId,
+  })
+  if (refused.length > 0) {
+    pctx.host.ctx.logger.warn('linked-devices: write refused — nothing persisted', {
+      tags: { deviceId },
+      meta: { refused },
+    })
+    throw new Error(
+      `linked-devices on ${deviceId}: refused — ` +
+        refused.map((r) => describeRefusal(r.deviceId, r.reason)).join('; '),
+    )
+  }
+  const patch: Record<string, unknown> = {
+    [LINKED_IDS_CONFIG_KEY]: value.deviceIds,
+  }
+  // A card built before D655 / planning#1282 sends the pick list only: the
+  // lists it does not carry stay as stored.
+  const lists = [
+    {
+      key: LINKED_TRACKED_IDS_CONFIG_KEY,
+      written: value.trackedDeviceIds,
+      what: 'tracked events',
+    },
+    {
+      key: LINKED_NOTIFICATION_SHOWN_CONFIG_KEY,
+      written: value.notificationShownIds,
+      what: 'show in notification',
+    },
+    {
+      key: LINKED_NOTIFICATION_HIDDEN_CONFIG_KEY,
+      written: value.notificationHiddenIds,
+      what: 'hide in notification',
+    },
+  ]
+  if (lists.some((l) => l.written !== undefined)) {
+    const implied = await impliedLinks(pctx, deviceId, value.deviceIds, pickedRows)
+    for (const l of lists) {
+      if (l.written === undefined) continue
+      const notLinked = refusedTrackedOptIns({
+        tracked: l.written,
+        picked: value.deviceIds,
+        implied: implied.map((s) => s.deviceId),
+        stored: parseIdList(blob, l.key),
+      })
+      if (notLinked.length > 0) {
+        pctx.host.ctx.logger.warn('linked-devices: write refused — nothing persisted', {
+          tags: { deviceId },
+          meta: { notLinked, list: l.key },
+        })
+        throw new Error(
+          `linked-devices on ${deviceId}: refused — ${l.what} can only be set for a ` +
+            `linked device, not ${notLinked.join(', ')}`,
+        )
+      }
+      patch[l.key] = [...new Set(l.written)]
+    }
+    const both = overlappingNotificationIds(
+      value.notificationShownIds ?? parseIdList(blob, LINKED_NOTIFICATION_SHOWN_CONFIG_KEY),
+      value.notificationHiddenIds ?? parseIdList(blob, LINKED_NOTIFICATION_HIDDEN_CONFIG_KEY),
+    )
+    if (both.length > 0) {
+      pctx.host.ctx.logger.warn('linked-devices: write refused — nothing persisted', {
+        tags: { deviceId },
+        meta: { shownAndHidden: both },
+      })
+      throw new Error(
+        `linked-devices on ${deviceId}: refused — ${both.join(', ')} cannot be both shown and ` +
+          'hidden in the notification',
+      )
+    }
+  }
+  const saved = await applyLinkedDevicesPatch(pctx, deviceId, patch, expectedUpdatedAt)
+  return { applied: true, reload: 'none', updatedAt: saved.updatedAt }
+}
+
 /** Build the `device-extension` provider the device manager registers. */
 export function createDeviceManagerExtensionProvider(
   pctx: ProviderContext,
@@ -298,7 +394,7 @@ export function createDeviceManagerExtensionProvider(
     },
     set: async (deviceId, value, expectedUpdatedAt) => {
       try {
-        return await writeLinked(deviceId, value, expectedUpdatedAt)
+        return await writeLinkedDevices(pctx, deviceId, value, expectedUpdatedAt)
       } catch (err: unknown) {
         if (err instanceof StaleStampError) {
           pctx.host.ctx.logger.warn('linked-devices: write refused — changed since read', {
@@ -311,95 +407,6 @@ export function createDeviceManagerExtensionProvider(
     },
     candidates: async (deviceId) => candidatesFor(deviceId, await fleetOf(pctx)),
   })
-
-  async function writeLinked(
-    deviceId: number,
-    value: ExtensionSlotValueOf<'linked-devices'>,
-    expectedUpdatedAt: number,
-  ): Promise<ExtensionSetResult> {
-    const [pickedRows, blob] = await Promise.all([
-      pctx.metaStore.rows.getMany(value.deviceIds),
-      pctx.settings.readDeviceStore(deviceId),
-    ])
-    const byId = pickedFrom(pickedRows, pctx.host)
-    const refused = refusedLinkedPicks({
-      selfId: deviceId,
-      picked: value.deviceIds,
-      persisted: parseLinkedDevicesConfig(blob).manualIds,
-      fleet: byId,
-    })
-    if (refused.length > 0) {
-      pctx.host.ctx.logger.warn('linked-devices: write refused — nothing persisted', {
-        tags: { deviceId },
-        meta: { refused },
-      })
-      throw new Error(
-        `linked-devices on ${deviceId}: refused — ` +
-          refused.map((r) => describeRefusal(r.deviceId, r.reason)).join('; '),
-      )
-    }
-    const patch: Record<string, unknown> = {
-      [LINKED_IDS_CONFIG_KEY]: value.deviceIds,
-    }
-    // A card built before D655 / planning#1282 sends the pick list only: the
-    // lists it does not carry stay as stored.
-    const lists = [
-      {
-        key: LINKED_TRACKED_IDS_CONFIG_KEY,
-        written: value.trackedDeviceIds,
-        what: 'tracked events',
-      },
-      {
-        key: LINKED_NOTIFICATION_SHOWN_CONFIG_KEY,
-        written: value.notificationShownIds,
-        what: 'show in notification',
-      },
-      {
-        key: LINKED_NOTIFICATION_HIDDEN_CONFIG_KEY,
-        written: value.notificationHiddenIds,
-        what: 'hide in notification',
-      },
-    ]
-    if (lists.some((l) => l.written !== undefined)) {
-      const implied = await impliedLinks(pctx, deviceId, value.deviceIds, pickedRows)
-      for (const l of lists) {
-        if (l.written === undefined) continue
-        const notLinked = refusedTrackedOptIns({
-          tracked: l.written,
-          picked: value.deviceIds,
-          implied: implied.map((s) => s.deviceId),
-          stored: parseIdList(blob, l.key),
-        })
-        if (notLinked.length > 0) {
-          pctx.host.ctx.logger.warn('linked-devices: write refused — nothing persisted', {
-            tags: { deviceId },
-            meta: { notLinked, list: l.key },
-          })
-          throw new Error(
-            `linked-devices on ${deviceId}: refused — ${l.what} can only be set for a ` +
-              `linked device, not ${notLinked.join(', ')}`,
-          )
-        }
-        patch[l.key] = [...new Set(l.written)]
-      }
-      const both = overlappingNotificationIds(
-        value.notificationShownIds ?? parseIdList(blob, LINKED_NOTIFICATION_SHOWN_CONFIG_KEY),
-        value.notificationHiddenIds ?? parseIdList(blob, LINKED_NOTIFICATION_HIDDEN_CONFIG_KEY),
-      )
-      if (both.length > 0) {
-        pctx.host.ctx.logger.warn('linked-devices: write refused — nothing persisted', {
-          tags: { deviceId },
-          meta: { shownAndHidden: both },
-        })
-        throw new Error(
-          `linked-devices on ${deviceId}: refused — ${both.join(', ')} cannot be both shown and ` +
-            'hidden in the notification',
-        )
-      }
-    }
-    const saved = await applyLinkedDevicesPatch(pctx, deviceId, patch, expectedUpdatedAt)
-    return { applied: true, reload: 'none', updatedAt: saved.updatedAt }
-  }
 
   return createDeviceExtensionProvider({
     source: DEVICE_MANAGER_EXTENSION_SOURCE,

@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1551 shared schemas.**
+**1554 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -4628,6 +4628,25 @@ Enum: `"idle" \| "mowing" \| "paused" \| "docked" \| "error"`
 - `height`: `number \| null`
 - `isDefault`: `boolean`
 - `isForced`: `boolean`
+
+### `LinkDevicesInputSchema`
+
+- `cameraId`: `number`
+- `add?`: `number[] = []`
+- `remove?`: `number[] = []`
+
+### `LinkDevicesPreviewSchema`
+
+- `summary`: `string`
+- `cameraName`: `string`
+- `adds`: `({ deviceId: number; name: string })[]`
+- `removes`: `({ deviceId: number; name: string })[]`
+- `alreadyLinked`: `number[]`
+- `notLinked`: `number[]`
+
+### `LinkDevicesResultSchema`
+
+- `linkedDeviceIds`: `number[]`
 
 ### `LinkedDeviceSchema`
 

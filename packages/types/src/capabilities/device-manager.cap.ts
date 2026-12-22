@@ -683,6 +683,34 @@ export const DEVICE_TEMPLATES_PER_CALL_MAX = 64
 export type MigrateDeviceResult = z.infer<typeof MigrateDeviceResultSchema>
 
 /** Devices an assistant may adopt in one call: a pick, never a bulk import (planning#1455). */
+/** How many devices one camera-link call may add or remove (planning#1455). */
+export const LINK_PICK_LIMIT = 20
+
+/** Devices added to / removed from ONE camera's linked set, by explicit id. Only what is named
+ *  is linked: a container is refused (its linkable children are listed), never expanded. */
+export const LinkDevicesInputSchema = z
+  .object({
+    cameraId: z.number().int().positive(),
+    add: z.array(z.number().int().positive()).max(LINK_PICK_LIMIT).default([]),
+    remove: z.array(z.number().int().positive()).max(LINK_PICK_LIMIT).default([]),
+  })
+  .refine((v) => v.add.length + v.remove.length > 0, { message: 'name at least one device' })
+export type LinkDevicesInput = z.input<typeof LinkDevicesInputSchema>
+
+const LinkedPickNameSchema = z.object({ deviceId: z.number(), name: z.string() })
+
+export const LinkDevicesPreviewSchema = z.object({
+  summary: z.string(),
+  cameraName: z.string(),
+  adds: z.array(LinkedPickNameSchema),
+  removes: z.array(LinkedPickNameSchema),
+  alreadyLinked: z.array(z.number()),
+  notLinked: z.array(z.number()),
+})
+export type LinkDevicesPreview = z.infer<typeof LinkDevicesPreviewSchema>
+
+export const LinkDevicesResultSchema = z.object({ linkedDeviceIds: z.array(z.number()) })
+
 /** A device placed in an area, by area name or id (planning#1455). `create` is the explicit ask to
  *  MAKE the area when no area has that name; without it an unknown name is refused. */
 export const PlaceDeviceInputSchema = z.object({
@@ -1749,8 +1777,34 @@ export const deviceManagerCapability = {
         mode: LinkedDevicesModeSchema,
         devices: z.array(LinkedDeviceSchema),
       }),
-      { role: 'baseline' },
+      {
+        role: 'baseline',
+        mcp: { tool: 'configure_get_camera_links', effect: 'read', toolset: 'configure' },
+      },
     ),
+
+    /** Dry run of `linkDevices`: the camera, the devices that would be linked and unlinked by
+     *  name, and the ids already linked or not linked. A container, the camera itself, an unknown
+     *  device or a diagnostic-only one is refused; a container's linkable children are listed in
+     *  the refusal so the user can pick them. */
+    previewLinkDevices: method(LinkDevicesInputSchema, LinkDevicesPreviewSchema, {
+      auth: 'admin',
+    }),
+
+    /** Link devices to ONE camera, or unlink some, by explicit id (at most `LINK_PICK_LIMIT`
+     *  each way). Show the preview to the user and wait for their yes before confirming. Only
+     *  the ids named are linked; same-location devices are suggestions the user picks from,
+     *  never linked on their own. Writes the same linked-devices list the camera's page edits. */
+    linkDevices: method(LinkDevicesInputSchema, LinkDevicesResultSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+      mcp: {
+        tool: 'configure_link_devices',
+        effect: 'write',
+        toolset: 'configure',
+        preview: { method: 'previewLinkDevices' },
+      },
+    }),
 
     /**
      * `getLinkedDevices` for MANY cameras, in one call.

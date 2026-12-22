@@ -95,6 +95,7 @@ import { createDeviceManagerExtensionProvider } from './device-extension-linked-
 import { setAttachedIdentifiers, setIdentifiers } from './device-identifiers-action.js'
 import { DeviceIdentityIndex } from './device-identity-index.js'
 import { getLinkedDevices, getLinkedDevicesBatch } from './device-linked-devices.js'
+import * as linkedPicks from './device-linked-picks.js'
 import {
   createDeviceManagerCallCensus,
   DEVICE_MANAGER_CALL_CENSUS_WINDOW_MS,
@@ -1228,6 +1229,8 @@ export class DeviceManagerAddon extends BaseAddon {
       updateArea: (input) => areaActions.updateArea(pctx, input),
       deleteArea: (input) => areaActions.deleteArea(pctx, input),
       setDeviceArea: (input) => areaActions.setDeviceArea(pctx, input),
+      previewLinkDevices: (input) => linkedPicks.previewLinkDevices(pctx, input),
+      linkDevices: (input) => linkedPicks.linkDevices(pctx, input),
       previewPlaceDevice: (input) => areaPlacement.previewPlaceDevice(pctx, input),
       placeDeviceInArea: (input) => areaPlacement.placeDeviceInArea(pctx, input),
       previewPlaceArea: (input) => areaPlacement.previewPlaceArea(pctx, input),

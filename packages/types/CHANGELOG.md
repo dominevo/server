@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Assistant tools: list and create export instances (Alexa, Google Home, ONVIF, HomeKit) with a preview, never with a secret
 - An assistant can list areas and place a device or a room by name after the user confirms the preview.
+- An assistant can read a camera's linked devices and link or unlink picked devices after the user confirms the preview.
 
 ## [0.1.130] - 2026-12-22
 
