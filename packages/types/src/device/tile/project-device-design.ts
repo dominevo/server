@@ -23,6 +23,10 @@
  *     refreshes with `getTiles` and `readValues` only, and a detail control has no `readValues`
  *     path today. It is emitted without `valueBind` / `selectedBind` and the renderer draws a
  *     placeholder. There is no `detail.*` bind in any design.
+ *   - A `slider` control in S, M and Row is drawn as - / + buttons: the renderer moves the value it
+ *     reads by `buttonStep` (absent = `step`), clamps it to `min` / `max` and stamps it; no value
+ *     read = the buttons are disabled. A `value` node whose bind reads null draws nothing, the
+ *     separator of its row included.
  *   - `<readingId>`: a `device` source over a wired `(cap, path)` (`deviceTiles.readValues`).
  *   - `commands.<id>` / `controls.<id>`: the maps the same answer carries (state-free as well).
  *
@@ -77,7 +81,7 @@ export function wiredKey(cap: string, path: string): string {
   return `${cap}/${path}`
 }
 
-/** The most the M level draws of the extras (a slider is L only). */
+/** The most the M level draws of the extras (a tile slider is a stepper in S, M and Row, a slider in L). */
 const M_EXTRAS_MAX = 2
 /** The most readings the Row's strip carries before the renderer's own drop. */
 const ROW_SEGMENTS_MAX = 3
@@ -448,10 +452,10 @@ class Builder {
           control.icon,
           control.label.text,
         )
-      case 'toggle':
+      case 'toggle': {
         // A design is state-free, so it cannot know which way the toggle flips: it names both, with
-        // the operands `resolveControlCall` takes.
-        return controls({
+        // the operands `resolveControlCall` takes. The control's own name stays beside its pair.
+        const pair = controls({
           kind: 'buttons',
           buttons: [
             {
@@ -466,6 +470,17 @@ class Builder {
             },
           ],
         })
+        return {
+          kind: 'row',
+          space: 's',
+          align: 'center',
+          children: [
+            literal(control.label.text, { size: 's', lines: 1, shrink: true, ...keep }),
+            { kind: 'spacer', ...keep },
+            { ...pair, ...keep },
+          ],
+        }
+      }
       case 'slider':
         return level === 'l'
           ? controls({
@@ -813,7 +828,10 @@ export function projectDeviceDesign(input: DeviceDesignInput): DeviceDesignResul
               text('tile.stateText', { size: 's', ink: 'muted', lines: 1, ...keep }),
               ...(levelReading !== null ? [withPriority(levelReading, 1)] : []),
               ...segments.map((s, i) =>
-                withPriority({ ...valueNode(s.id, 's'), ink: 'muted' }, i + 2),
+                withPriority(
+                  { ...valueNode(s.id, 's'), ink: 'muted' },
+                  i + (levelReading !== null ? 2 : 1),
+                ),
               ),
             ],
           },

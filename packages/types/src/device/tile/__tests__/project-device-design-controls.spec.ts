@@ -77,7 +77,7 @@ function synthetic(
       tile: {
         ...detail.tile,
         kind,
-        role: kind,
+        role: kind === 'control' ? 'number' : kind,
         secondary,
         value: headlineValue ? text('21') : null,
       },
@@ -380,5 +380,53 @@ describe('every control the projection emits resolves through the real resolver'
     expect(seen.has('slider')).toBe(true)
     expect(seen.has('buttons:text')).toBe(true)
     expect(seen.has('chips')).toBe(true)
+  })
+})
+
+describe('a detail-row toggle keeps its own name', () => {
+  const toggleRow = (id: string, name: string): DetailRow => ({
+    id: `r-${id}`,
+    icon: 'sliders-horizontal',
+    label: null,
+    status: null,
+    pills: [],
+    controls: [{ kind: 'toggle', id, label: text(name), on: null }],
+  })
+
+  it('two toggles show both names, each in the same row as its own On / Off pair', () => {
+    const result = synthetic('control', [], false, [
+      toggleRow('a', 'Pump'),
+      toggleRow('b', 'Valve'),
+    ])
+    for (const size of ['m', 'l'] as const) {
+      const root = result.design.sizes[size]
+      if (root === undefined) throw new Error(size)
+      const pairs = widgetNodeChildren(root).filter((n) =>
+        widgetNodeChildren(n).some((c) => c.kind === 'controls'),
+      )
+      const names = pairs.map((p) =>
+        widgetNodeChildren(p)
+          .filter((c) => c.kind === 'text')
+          .map((c) => (c.kind === 'text' ? c.text : undefined)),
+      )
+      expect(names, size).toEqual([['Pump'], ['Valve']])
+      expect(nodesOf(result, size).length).toBeLessThanOrEqual(WIDGET_MAX_NODES)
+      expect(WidgetDesignSchema.safeParse(result.design).success).toBe(true)
+    }
+  })
+})
+
+describe('Row segment priorities', () => {
+  it('shift only when a level reading is there', () => {
+    const rowPriorities = (secondary: DeviceDetail['tile']['secondary']): number[] => {
+      const r = synthetic('light', secondary, false)
+      return nodesOf(r, 'row')
+        .filter((n) => n.kind === 'value' && n.priority !== undefined && n.slot === undefined)
+        .map((n) => n.priority ?? 0)
+    }
+    const without = rowPriorities([])
+    const withLevel = rowPriorities([{ type: 'level', value: 1, step: 1 }])
+    expect(without[0]).toBe(1)
+    expect(withLevel.slice(0, 2)).toEqual([1, 2])
   })
 })

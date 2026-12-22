@@ -355,6 +355,10 @@ export interface WidgetIconNode extends WidgetNodeBase {
   size?: WidgetSize
   ink?: WidgetInk
 }
+/**
+ * A bound number with an optional unit. A null (unread) value draws nothing: neither the number, the
+ * unit, nor the separator a row joins its segments with.
+ */
 export interface WidgetValueNode extends WidgetNodeBase {
   kind: 'value'
   bind: string

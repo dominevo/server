@@ -65,7 +65,9 @@ export const WidgetControlSchema = z.discriminatedUnion('kind', [
   /**
    * A value the person slides (a level, a speed, a position, a setpoint). `command` carries the
    * action with no operand: the viewer stamps the chosen number. A widget cannot slide, so it turns
-   * the slider into step buttons of `step`. It carries no current value (a device design is
+   * the slider into - / + buttons that move `buttonStep` (absent = `step`): the renderer takes the
+   * value it reads, adds or subtracts that, clamps it to `min` / `max` and stamps the result. No
+   * value read (no `valueBind`, or the read is null) = the buttons are disabled. It carries no current value (a device design is
    * state-free): `valueBind` names where it is read, `tile.secondary.<type>.value`
    * (`deviceTiles.getTiles`) or a `readValues` source key. Absent when the value has no such read:
    * the renderer draws a placeholder.
