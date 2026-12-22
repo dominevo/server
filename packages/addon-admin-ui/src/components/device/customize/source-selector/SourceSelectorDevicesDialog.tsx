@@ -18,6 +18,10 @@ export interface SourceSelectorDevicesDialogProps {
   readonly candidates: Known<readonly AssignmentCandidate[]>
   readonly filters?: readonly AssignmentFilter[]
   readonly room?: RoomSuggestions | null
+  /** Candidates already part of what is edited: drawn checked and disabled, never returned. */
+  readonly lockedIds?: readonly number[]
+  /** Why those rows are locked ("Already linked"). */
+  readonly lockedNote?: string
   readonly confirmLabel: (count: number) => string
   readonly onConfirm: (picked: readonly AssignmentCandidate[]) => void
   readonly onClose: () => void
@@ -29,6 +33,8 @@ export function SourceSelectorDevicesDialog({
   candidates,
   filters = [],
   room = null,
+  lockedIds,
+  lockedNote,
   confirmLabel,
   onConfirm,
   onClose,
@@ -41,6 +47,8 @@ export function SourceSelectorDevicesDialog({
       items={listing.items}
       listState={listing.listState}
       {...(listing.failedMessage !== undefined ? { failedMessage: listing.failedMessage } : {})}
+      {...(lockedIds !== undefined ? { lockedIds } : {})}
+      {...(lockedNote !== undefined ? { lockedNote } : {})}
       suggestions={listing.suggestions}
       filters={listing.filters}
       {...(listing.filterId !== undefined ? { filterId: listing.filterId } : {})}

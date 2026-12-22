@@ -153,24 +153,31 @@ export function useLinkedCameras(device: DeviceInfo, enabled = true): LinkedCame
   const linkedIds = new Set(
     linkedCameras.kind === 'known' ? linkedCameras.value.map((c) => c.id) : [],
   )
-  const candidates: Known<readonly AssignmentCandidate[]> =
+  // Every camera that can link this device, the linked ones included: the picker draws those locked.
+  const pickerCandidates: Known<readonly AssignmentCandidate[]> =
     linkedCameras.kind !== 'known'
       ? linkedCameras
       : {
           kind: 'known',
-          value: cameras
-            .filter((c) => !linkedIds.has(c.id))
-            .map((c) => ({
-              deviceId: c.id,
-              ref: { addonId: c.addonId, stableId: c.stableId },
-              name: c.name,
-              detail: candidateDetail(c.integration, c.location),
-              meta: deviceTypeMetaOf(c.type, uiText).label,
-              ...candidateFacts(c),
-              caps: [],
-              value: null,
-            })),
+          value: cameras.map((c) => ({
+            deviceId: c.id,
+            ref: { addonId: c.addonId, stableId: c.stableId },
+            name: c.name,
+            detail: candidateDetail(c.integration, c.location),
+            meta: deviceTypeMetaOf(c.type, uiText).label,
+            ...candidateFacts(c),
+            caps: [],
+            value: null,
+          })),
         }
+  // What can still be added: the section's Add looks at these only.
+  const candidates: Known<readonly AssignmentCandidate[]> =
+    pickerCandidates.kind === 'known'
+      ? {
+          kind: 'known',
+          value: pickerCandidates.value.filter((c) => !linkedIds.has(c.deviceId)),
+        }
+      : pickerCandidates
 
   // ONE read for the table: every stored linked camera's own slot, for the implied flag
   // (a link the structure implies cannot be removed). A camera whose read failed is its own
@@ -312,7 +319,9 @@ export function useLinkedCameras(device: DeviceInfo, enabled = true): LinkedCame
       <SourceSelectorDevicesDialog
         open={picking}
         title={t('customize.linked.pickCameraTitle')}
-        candidates={candidates}
+        candidates={pickerCandidates}
+        lockedIds={[...linkedIds]}
+        lockedNote={t('customize.linked.alreadyLinked')}
         confirmLabel={(count) => t('customize.assign.addCount', { count })}
         onConfirm={(picked) => {
           setPicking(false)

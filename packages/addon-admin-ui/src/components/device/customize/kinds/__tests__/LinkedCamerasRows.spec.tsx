@@ -97,15 +97,21 @@ vi.mock('../../source-selector/SourceSelectorDevicesDialog', () => ({
       kind: string
       value?: readonly { deviceId: number; name: string }[]
     }
+    readonly lockedIds?: readonly number[]
+    readonly lockedNote?: string
     onConfirm: (picked: readonly unknown[]) => void
   }) =>
     props.open && props.candidates.kind === 'known' ? (
       <div role="dialog">
-        {(props.candidates.value ?? []).map((c) => (
-          <button key={c.deviceId} onClick={() => props.onConfirm([c])}>
-            {`pick ${c.name}`}
-          </button>
-        ))}
+        {(props.candidates.value ?? []).map((c) =>
+          props.lockedIds?.includes(c.deviceId) ? (
+            <span key={c.deviceId}>{`${c.name}: ${props.lockedNote ?? ''}`}</span>
+          ) : (
+            <button key={c.deviceId} onClick={() => props.onConfirm([c])}>
+              {`pick ${c.name}`}
+            </button>
+          ),
+        )}
       </div>
     ) : null,
 }))
@@ -203,13 +209,28 @@ describe('Linked cameras rows on a device a camera can link', () => {
     expect(screen.getByRole('button', { name: 'open picker' })).toBeTruthy()
   })
 
-  it('the picker offers the host cameras not yet linked, and nothing else', () => {
+  it('the picker offers the host cameras not yet linked, shows the linked one locked, and nothing else', () => {
     render(wrap(<Harness device={GATE} />))
     fireEvent.click(screen.getByRole('button', { name: 'open picker' }))
     expect(screen.getByRole('button', { name: 'pick Camera garden' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'pick Camera shed' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'pick Camera porch' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'pick Luce porch' })).toBeNull()
+    expect(screen.getByText('Camera porch: Already linked')).toBeTruthy()
+    expect(screen.queryByText(/Luce porch/)).toBeNull()
+  })
+
+  it('the lock follows the draft: a camera just added is locked, one whose removal is pending is selectable again', async () => {
+    render(wrap(<Harness device={GATE} />))
+    fireEvent.click(screen.getByRole('button', { name: 'open picker' }))
+    fireEvent.click(screen.getByRole('button', { name: 'pick Camera garden' }))
+    const remove = await screen.findByRole('button', { name: 'Remove Camera porch' })
+    await waitFor(() => expect(remove.hasAttribute('disabled')).toBe(false))
+    fireEvent.click(remove)
+    await waitFor(() => expect(screen.queryByText('Camera porch')).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: 'open picker' }))
+    expect(screen.getByText('Camera garden: Already linked')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'pick Camera porch' })).toBeTruthy()
+    expect(screen.queryByText('Camera porch: Already linked')).toBeNull()
   })
 
   it('adding is a draft line: nothing is written until Save, then the camera slot is read fresh and written with its stamp', async () => {

@@ -2994,7 +2994,8 @@
       "camerasUnreadable": "Impossibile leggere le telecamere collegate: {{reason}}",
       "someFailed": "Non collegate: {{failures}}",
       "cameraOption": "Telecamera collegata",
-      "deviceOption": "Dispositivo collegato"
+      "deviceOption": "Dispositivo collegato",
+      "alreadyLinked": "Già collegato"
     },
     "advancedLink": "Avanzate — editor delle espressioni",
     "suggest": {

@@ -147,7 +147,8 @@ export function useLinkedDevices(device: DeviceInfo, enabled = true): LinkedDevi
     fleet.kind === 'known' ? fleet.value.map((d) => [d.id, d]) : [],
   )
   const linkedIds = new Set(shownIds)
-  const candidates: Known<readonly AssignmentCandidate[]> =
+  // Every candidate the owner offers, the linked ones included: the picker draws those locked.
+  const pickerCandidates: Known<readonly AssignmentCandidate[]> =
     fleet.kind === 'unknown'
       ? fleet
       : offered.status === 'error'
@@ -159,8 +160,16 @@ export function useLinkedDevices(device: DeviceInfo, enabled = true): LinkedDevi
           ? { kind: 'pending' }
           : {
               kind: 'known',
-              value: linkedCandidates(offered.data.candidates, fleetById, linkedIds),
+              value: linkedCandidates(offered.data.candidates, fleetById),
             }
+  // What can still be added: the room's count and the section's Add look at these only.
+  const candidates: Known<readonly AssignmentCandidate[]> =
+    pickerCandidates.kind === 'known'
+      ? {
+          kind: 'known',
+          value: pickerCandidates.value.filter((c) => !linkedIds.has(c.deviceId)),
+        }
+      : pickerCandidates
 
   const value = read.kind === 'present' ? (draft ?? read.value) : null
   const trackable = value?.trackedDeviceIds !== undefined
@@ -275,7 +284,9 @@ export function useLinkedDevices(device: DeviceInfo, enabled = true): LinkedDevi
       <SourceSelectorDevicesDialog
         open={picking}
         title={t('customize.linked.pickTitle')}
-        candidates={candidates}
+        candidates={pickerCandidates}
+        lockedIds={[...linkedIds]}
+        lockedNote={t('customize.linked.alreadyLinked')}
         room={room}
         confirmLabel={(count) => t('customize.assign.addCount', { count })}
         onConfirm={(picked) => {

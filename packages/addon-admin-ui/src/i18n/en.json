@@ -2919,7 +2919,8 @@
       "camerasUnreadable": "Linked cameras could not be read: {{reason}}",
       "someFailed": "Not linked: {{failures}}",
       "cameraOption": "Linked camera",
-      "deviceOption": "Linked device"
+      "deviceOption": "Linked device",
+      "alreadyLinked": "Already linked"
     },
     "advancedLink": "Advanced — expression editor",
     "suggest": {

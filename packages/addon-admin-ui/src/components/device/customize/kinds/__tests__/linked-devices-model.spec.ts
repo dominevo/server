@@ -78,7 +78,7 @@ describe('linked rows and writes', () => {
     expect(withTracked(VALUE, 710, true).trackedDeviceIds).toEqual([702, 710])
     expect(withTracked(VALUE, 702, false).trackedDeviceIds).toEqual([])
   })
-  it('candidates: not already linked, named from the fleet, the owner`s `suggested` flag ignored', () => {
+  it('candidates: every offered one the fleet knows (the linked stay, locked by the dialog), named from the fleet, the owner`s `suggested` flag ignored', () => {
     const devices = new Map([
       [
         703,
@@ -116,8 +116,8 @@ describe('linked rows and writes', () => {
         },
       ],
       devices,
-      new Set([701, 702]),
     )
+    // 701 is offered but the fleet read does not know it: it is not invented in the list.
     expect(out.map((c) => [c.deviceId, c.detail, c.meta])).toEqual([
       [703, 'Zigbee · Garden', 'switch'],
     ])

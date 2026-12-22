@@ -57,6 +57,9 @@ const slots = vi.hoisted((): { current: SlotsAnswer } => ({
 const candidatesAnswer = vi.hoisted((): { current: readonly unknown[] } => ({ current: [] }))
 /** What the (mocked) picker was handed — the card's candidates, as the picker would see them. */
 const offeredToPicker = vi.hoisted((): { current: unknown } => ({ current: null }))
+const lockedToPicker = vi.hoisted((): { current: readonly number[] | undefined } => ({
+  current: undefined,
+}))
 const setSlot = vi.fn(async (_input: unknown) => ({ applied: true, reload: 'none' }))
 const confirmAnswer = vi.hoisted((): { current: boolean } => ({ current: true }))
 vi.mock('@dominevo/ui-library', async (importOriginal) => {
@@ -126,9 +129,11 @@ vi.mock('../../source-selector/SourceSelectorDevicesDialog', () => ({
   SourceSelectorDevicesDialog: (p: {
     open: boolean
     candidates: unknown
+    lockedIds?: readonly number[]
     onConfirm: (c: readonly unknown[]) => void
   }) => {
     offeredToPicker.current = p.candidates
+    lockedToPicker.current = p.lockedIds
     return p.open ? (
       <button type="button" onClick={() => p.onConfirm([CANDIDATE])}>
         pick-gate
@@ -188,6 +193,7 @@ beforeEach(() => {
   slots.current = { status: 'success', data: [SLOT] }
   setSlot.mockClear()
   offeredToPicker.current = null
+  lockedToPicker.current = undefined
   candidatesAnswer.current = [
     {
       deviceId: 703,
@@ -302,6 +308,21 @@ describe('Linked devices rows (spec U7)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Link/ }))
     expect(screen.queryByText(/Suggested|same location/)).toBeNull()
   })
+  it('a device just added in the draft is locked the next time the picker opens', async () => {
+    render(wrap(<Harness device={CAMERA} />))
+    fireEvent.click(screen.getByRole('button', { name: /Link/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'pick-gate' }))
+    fireEvent.click(screen.getByRole('button', { name: /Link/ }))
+    await waitFor(() => expect(lockedToPicker.current).toContain(703))
+  })
+  it('a pending removal unlocks the device again', async () => {
+    render(wrap(<Harness device={CAMERA} />))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Sirena esterna' }))
+    await waitFor(() => expect(screen.queryByText('Sirena esterna')).toBeNull())
+    fireEvent.click(screen.getByRole('button', { name: /Link/ }))
+    expect(lockedToPicker.current).not.toContain(702)
+    expect(lockedToPicker.current).toContain(701)
+  })
   it('a pending slot read says Checking — never an empty table (D315)', () => {
     slots.current = { status: 'pending' }
     render(wrap(<Harness device={CAMERA} />))
@@ -389,7 +410,7 @@ describe('Linked devices rows (spec U7)', () => {
     release()
     await waitFor(() => expect(screen.getByRole('button', { name: /Link/ })).toBeTruthy())
   })
-  it('an implied device is never offered as a pick (review M4)', async () => {
+  it('an implied device is shown in the picker locked, never selectable (review M4)', async () => {
     candidatesAnswer.current = [
       {
         deviceId: 710,
@@ -421,6 +442,9 @@ describe('Linked devices rows (spec U7)', () => {
       Array.isArray(offered.value)
         ? offered.value.map((c: { deviceId: number }) => c.deviceId)
         : null
-    expect(ids).toEqual([703])
+    expect(ids).toEqual([710, 703])
+    // The stored picks and the structurally implied device are locked; the free one is not.
+    expect(lockedToPicker.current).toEqual(expect.arrayContaining([701, 702, 710]))
+    expect(lockedToPicker.current).not.toContain(703)
   })
 })

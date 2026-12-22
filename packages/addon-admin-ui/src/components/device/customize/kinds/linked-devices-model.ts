@@ -149,14 +149,18 @@ export function withTracked(value: LinkedSlotValue, id: number, on: boolean): Li
   return { ...value, trackedDeviceIds: next }
 }
 
+/**
+ * The picker's rows: every candidate the owner offers whose device the fleet read knows. Devices
+ * already linked are KEPT (the dialog draws them checked and locked); one the owner no longer
+ * offers is never invented here.
+ */
 export function linkedCandidates(
   candidates: readonly ExtensionCandidate[],
   devices: ReadonlyMap<number, CandidateDevice>,
-  linked: ReadonlySet<number>,
 ): readonly AssignmentCandidate[] {
   return candidates.flatMap((c) => {
     const device = devices.get(c.deviceId)
-    if (linked.has(c.deviceId) || device === undefined) return []
+    if (device === undefined) return []
     return [
       {
         deviceId: c.deviceId,
