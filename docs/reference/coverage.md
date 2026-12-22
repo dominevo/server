@@ -14,14 +14,14 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**285 units · 10931 source files · 278 units claimed by at least one document (10911 files).**
+**285 units · 10938 source files · 278 units claimed by at least one document (10918 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
 | `packages/addon-waste-collections` | 1031 | — | `addons/addon-waste-collections.md` _(covers)_, `decisions/adr-0827-waste-schedules-use-vendored-hacs-python-core-full-catalog.md`, `decisions/adr-1013-one-instance-model.md`, +2 more | 2026-10-18 |
+| `scripts` | 802 | `tooling` | `architecture/benchmark.md` _(covers)_, `decisions/adr-0863-settings-texts-and-user-facing-errors-are-translated-by-the-hub-from-catalogs-the-english-text-always-travels-beside-the-key.md`, `ui/design-workflow.md` _(covers)_, +174 more, 14 ADRs | 2026-12-17 |
 | `packages/addon-admin-ui/src/components` | 800 | `admin-ui` | `architecture/ui.md`, `decisions/adr-0946-one-device-name.md`, `decisions/adr-1013-one-instance-model.md`, +94 more, 3 ADRs | 2026-12-10 |
-| `scripts` | 800 | `tooling` | `architecture/benchmark.md` _(covers)_, `decisions/adr-0863-settings-texts-and-user-facing-errors-are-translated-by-the-hub-from-catalogs-the-english-text-always-travels-beside-the-key.md`, `ui/design-workflow.md` _(covers)_, +174 more, 14 ADRs | 2026-12-17 |
-| `packages/ui-library/src/composites` | 772 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +71 more, 4 ADRs | 2026-12-10 |
+| `packages/ui-library/src/composites` | 777 | `admin-ui`, `secrets` | `architecture/ui.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `ui/common-components.md` _(covers)_, +71 more, 4 ADRs | 2026-12-10 |
 | `packages/system/src/builtins` | 733 | `alerts-and-health`, `auth`, `automations`, `device-model`, `device-surfaces`, `logging`, `remote-access`, `secrets`, `storage` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0989-one-published-framework-package-and-every-delivery-declares-the-server-it-needs.md`, `decisions/adr-1054-a-tag-lives-on-the-record-it-labels-and-only-its-style-is-registered.md`, +260 more, 23 ADRs | 2026-12-16 |
 | `packages/addon-post-analysis/src/pipeline-analytics` | 507 | `post-analysis`, `recognition` | `architecture/post-analysis.md`, `decisions/adr-1013-one-instance-model.md`, `design/2026-08-13-native-lease-two-tier-redesign.md` _(covers)_, +176 more, 27 ADRs | 2026-12-02 |
 | `packages/types/src/capabilities` | 300 | `capabilities`, `cloud-training`, `secrets` | `architecture/capabilities.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0957-a-device-value-field-names-its-quantity-never-its-unit.md`, +294 more, 41 ADRs | 2026-12-17 |

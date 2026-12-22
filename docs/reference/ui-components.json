@@ -19343,9 +19343,9 @@
       "props": [
         {
           "name": "on",
-          "type": "boolean",
+          "type": "boolean | null",
           "optional": false,
-          "doc": ""
+          "doc": "Null when the state is unknown: the drawing is faded and does not toggle (the scene offers On and Off)."
         },
         {
           "name": "label",
@@ -21552,6 +21552,12 @@
           "type": "() => void",
           "optional": false,
           "doc": ""
+        },
+        {
+          "name": "neutral",
+          "type": "boolean",
+          "optional": true,
+          "doc": "The state is unknown: no green or amber side, the slide only names what it does."
         }
       ]
     },
@@ -24551,6 +24557,34 @@
       "summary": "The signed-in user's unit preferences, published by context so every reading renders in the same units without a query of its own. Without a provider (a spec, a standalone addon page) the default applies: metric, °C."
     },
     {
+      "name": "UNKNOWN_ALARM",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/connected/alarm-model.ts",
+      "summary": "A panel whose state is not known: nothing is armed or disarmed."
+    },
+    {
+      "name": "UNKNOWN_ARM_MODES",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/connected/alarm-model.ts",
+      "summary": "Without a slice the declared modes are unknown too: the three every panel family has are offered (a wider row does not fit the card); the real list replaces them with the first state."
+    },
+    {
+      "name": "UNKNOWN_LOCK",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/connected/lock-model.ts",
+      "summary": "A lock whose state is not known: neither locked nor unlocked is drawn."
+    },
+    {
+      "name": "UNKNOWN_ROBOT",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/device-card/connected/robot-model.ts",
+      "summary": "A robot whose state is not known: neither docked, idle nor cleaning is drawn."
+    },
+    {
       "name": "UNTAGGED_GROUP_KEY",
       "kind": "constant",
       "area": "composites",
@@ -25852,7 +25886,7 @@
           "name": "openness",
           "type": "number | null",
           "optional": false,
-          "doc": "0 closed .. 1 open; null when the position is not known."
+          "doc": "0 closed .. 1 open; null when the position is not known (a neutral lever, no angle)."
         },
         {
           "name": "flowing",
