@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ops_status and ops_update_check are served by the hub (clusterUpdate.getClusterStatus / checkClusterUpdates), read from the node registry instead of the topology walk; the CLI copies are gone
 - A cluster accelerator report (pipelineOrchestrator.getAcceleratorReport, tool ops_accelerators) with the benchmark lookup per device
 - A hub-side log read (system.readLogs, tool ops_logs) with tier, reach and bounds in its answer; the grouping rules are shared
+- The automation device walker reads a notify step's app target as the phone it addresses, so folding a phone moves the automations and Actions that notify it
 
 ## [0.1.132] - 2026-12-22
 
