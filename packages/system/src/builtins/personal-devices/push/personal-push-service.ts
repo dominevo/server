@@ -1093,6 +1093,20 @@ export class PersonalPushService {
     credential: string,
     reason: string,
   ): Promise<void> {
+    // A phone folded into another record shares its relay device with the survivor until the move
+    // finishes: revoking it here would silence the survivor (planning#1301).
+    const sharedWith = await this.otherRowOf(deviceId, body.relayDeviceId)
+    if (sharedWith !== null) {
+      this.ports.logger.warn(
+        'personal device push: the relay device is still used by another record, so it is not revoked',
+        {
+          tags: { deviceId },
+          meta: { relayDeviceId: body.relayDeviceId, usedByDeviceId: sharedWith, reason },
+        },
+      )
+      await this.forget(deviceId, 'shared', reason)
+      return
+    }
     let outcome: Awaited<ReturnType<RelayClient['revoke']>>
     try {
       outcome = await this.ports.relay.revoke({
@@ -1128,6 +1142,15 @@ export class PersonalPushService {
       )
     }
     await this.forget(deviceId, outcome, reason)
+  }
+
+  /** The device id of ANOTHER row that holds this relay device, or null. A failed read throws: not known is not none. */
+  private async otherRowOf(deviceId: number, relayDeviceId: string): Promise<number | null> {
+    const rows = await this.ports.store.list()
+    return (
+      rows.find((row) => row.deviceId !== deviceId && row.body.relayDeviceId === relayDeviceId)
+        ?.deviceId ?? null
+    )
   }
 
   private async forget(deviceId: number, outcome: string, reason: string): Promise<void> {

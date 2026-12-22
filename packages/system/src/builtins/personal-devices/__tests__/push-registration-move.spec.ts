@@ -94,6 +94,19 @@ describe('moving a push registration onto the survivor', () => {
     expect(w.relay.revoke).not.toHaveBeenCalled()
   })
 
+  it('a removal in the window between the move and its finish revokes nothing the survivor uses', async () => {
+    const w = await setup()
+    await w.store.put(FROM, body(RELAY_A, CRED_A, T0 + 5))
+    await w.service.moveRegistration(FROM, TO)
+    expect(await w.service.revokeForRemoval(FROM)).toBe(1)
+    expect(w.relay.revoke).not.toHaveBeenCalled()
+    expect(await w.store.get(FROM)).toBeNull()
+    expect((await w.store.getResolved(TO))?.sendCredential).toBe(CRED_A)
+    // The survivor's own removal, with nobody else holding the relay device, still revokes it.
+    expect(await w.service.revokeForRemoval(TO)).toBe(1)
+    expect(w.relay.revoke).toHaveBeenCalledTimes(1)
+  })
+
   it('an interrupted move is completed by the next one', async () => {
     const w = await setup()
     await w.store.put(FROM, body(RELAY_A, CRED_A, T0 + 5))
