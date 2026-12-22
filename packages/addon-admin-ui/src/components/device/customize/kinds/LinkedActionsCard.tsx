@@ -133,7 +133,7 @@ export function useLinkedActions(device: DeviceInfo, enabled = true): LinkedActi
   // An edit that lands back on the stored list is no edit: the draft is dropped.
   const write = (actionIds: readonly string[]): void =>
     setPending(sameIds(actionIds, storedIds) ? null : actionIds)
-    const reorder = useReorderList({
+  const reorder = useReorderList({
     ids: rows.map((row) => row.actionId),
     labels: reorderLabelsOf(t),
     disabled: !ready || unreadable || save.isPending,
