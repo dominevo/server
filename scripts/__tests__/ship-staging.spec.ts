@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 // @ts-expect-error plain .mjs script, no declaration file
 import {
   activeStagingRuns,
@@ -13,6 +13,10 @@ import {
   stagingBranchName,
   waitForIdleStaging,
 } from '../ship-staging.mjs'
+
+// Every case waits on real git and bash processes: on a loaded machine the wait, not the
+// result, passes the default 10 s.
+vi.setConfig({ testTimeout: 60_000 })
 
 const promote = join(import.meta.dirname, '../ci/promote-staging.sh')
 

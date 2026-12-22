@@ -1,6 +1,10 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+// Every case waits on real git and bash processes: on a loaded machine the wait, not the
+// result, passes the default 10 s.
+vi.setConfig({ testTimeout: 60_000 })
 
 /**
  * The test shards live in two places: the matrix of ci.yml (what runs) and

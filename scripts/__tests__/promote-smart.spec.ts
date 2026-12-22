@@ -2,9 +2,13 @@ import { execFileSync } from 'node:child_process'
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 // @ts-expect-error plain .mjs script, no declaration file
 import { decide, globalReason } from '../ci/promote-decision.mjs'
+
+// Every case waits on real git and bash processes: on a loaded machine the wait, not the
+// result, passes the default 10 s.
+vi.setConfig({ testTimeout: 60_000 })
 
 const promote = join(import.meta.dirname, '../ci/promote-staging.sh')
 
