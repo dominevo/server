@@ -1298,8 +1298,10 @@ export function buildIntegrationsProvider(
       return { success: true, deletedId: input.id }
     },
     listExportInstanceKinds: async () => listExportInstanceKinds(exportInstanceDeps(ar, logger)),
-    previewExportInstance: async (input) => previewExportInstance(exportInstanceDeps(ar, logger), input),
-    createExportInstance: async (input) => createExportInstance(exportInstanceDeps(ar, logger), input),
+    previewExportInstance: async (input) =>
+      previewExportInstance(exportInstanceDeps(ar, logger), input),
+    createExportInstance: async (input) =>
+      createExportInstance(exportInstanceDeps(ar, logger), input),
     getAvailableTypes: async () => {
       const reg = requireIntegrationRegistry(ar)
       const addons = ar.listAddons()
