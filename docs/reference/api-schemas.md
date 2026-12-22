@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1543 shared schemas.**
+**1554 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -161,6 +161,23 @@ Enum: `"operator" \| "auto"`
 - `totalCount`: `number`
 - `page`: `number`
 - `pageSize`: `number`
+
+### `AdoptionPickInputSchema`
+
+- `addonId`: `string`
+- `integrationId`: `string`
+- `childNativeIds`: `string[]`
+- `filter?`: `string`
+
+### `AdoptionPickPreviewSchema`
+
+- `integrationId`: `string`
+- `items`: `({ childNativeId: string; name: string; type: string; status: "adoptable" \| "already-adopted"; deviceId: number \| null })[]`
+
+### `AdoptionPickResultSchema`
+
+- `adopted`: `({ childNativeId: string; parentDeviceId: number; accessoryDeviceIds: number[] })[]`
+- `alreadyAdopted`: `string[]`
 
 ### `AdoptionRecordSchema`
 
@@ -4612,6 +4629,25 @@ Enum: `"idle" \| "mowing" \| "paused" \| "docked" \| "error"`
 - `isDefault`: `boolean`
 - `isForced`: `boolean`
 
+### `LinkDevicesInputSchema`
+
+- `cameraId`: `number`
+- `add?`: `number[] = []`
+- `remove?`: `number[] = []`
+
+### `LinkDevicesPreviewSchema`
+
+- `summary`: `string`
+- `cameraName`: `string`
+- `adds`: `({ deviceId: number; name: string })[]`
+- `removes`: `({ deviceId: number; name: string })[]`
+- `alreadyLinked`: `number[]`
+- `notLinked`: `number[]`
+
+### `LinkDevicesResultSchema`
+
+- `linkedDeviceIds`: `number[]`
+
 ### `LinkedDeviceSchema`
 
 - `deviceId`: `number`
@@ -8000,6 +8036,37 @@ Enum: `"device" \| "action" \| "notifier"`
 - `issues`: `PipelineValidationIssueSchema[]`
 - `substitutions`: `ModelSubstitutionSchema[]`
 - `format`: `string`
+
+### `PlaceAreaInputSchema`
+
+- `area`: `string`
+- `parent`: `string \| null`
+
+### `PlaceAreaPreviewSchema`
+
+- `summary`: `string`
+- `from`: `string`
+- `to`: `string`
+
+### `PlaceDeviceInputSchema`
+
+- `deviceId`: `number`
+- `area`: `string`
+- `create?`: `{ parent: string \| null }`
+
+### `PlaceDevicePreviewSchema`
+
+- `summary`: `string`
+- `deviceName`: `string`
+- `from`: `string \| null`
+- `to`: `string`
+- `createsArea`: `boolean`
+- `cascadesToDevices`: `number`
+
+### `PlaceDeviceResultSchema`
+
+- `areaId`: `string`
+- `createdArea`: `boolean`
 
 ### `PlaceInputSchema`
 

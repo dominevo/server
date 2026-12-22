@@ -19,7 +19,7 @@ describe('exporter tools', () => {
       preview: { method: 'previewExportInstance' },
     })
     expect(
-      (integrationInstancesCapability.methods.createInstance as { mcp?: unknown }).mcp,
+      Reflect.get(integrationInstancesCapability.methods.createInstance, 'mcp'),
     ).toBeUndefined()
   })
 

@@ -1,6 +1,6 @@
 ---
 id: D1211
-title: An assistant writes through narrow catalog methods that enforce the rule on the hub
+title: An assistant writes through narrow catalog methods whose rules the hub enforces
 status: accepted
 date: 2026-12-22
 supersedes:
@@ -29,12 +29,15 @@ only.
 ## Decision
 
 An assistant's write is a NEW narrow method on the capability that owns the thing, declared
-as a catalog tool with a preview method, and the rule is enforced in the method on the hub:
+as a catalog tool with a preview method. The method's own rules are enforced on the hub (the confirmation is not: its token lives in the MCP process, `mutation-gate.ts`):
 
 - adoption by explicit ids only, at most 20 per call, unknown ids refuse, adopted ids are
-  reported; a failed candidate read is an error;
+  reported; a failed candidate read is an error; a cut candidate list is named as cut; the
+  assistant's refresh (`adoptionRefreshCandidates`) refuses while auto-adopt is armed, because
+  the admin UI's refresh (`adoptionRefresh`, no tool) would adopt with no preview;
 - an exporter is created only for an export integration, and a value for a secret field, or
-  a form that requires one, is refused with a pointer to the admin UI;
+  a form that requires one, is refused with a pointer to the admin UI (a secret is recognised
+  only by the form's field type, never by a name);
 - a device or room is placed by name over the current area model (a zone is a root area, a
   room a child), an unknown name is refused with the closest names, creating needs an
   explicit input; the legacy room, site-zone and location writes carry no tool;
