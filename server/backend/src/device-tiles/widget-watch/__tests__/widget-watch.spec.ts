@@ -13,13 +13,23 @@ import type {
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { tileFingerprint, valueFingerprint } from '../fingerprint.js'
-import { ReloadBudget } from '../reload-budget.js'
+import { ReloadBudget, type ReloadBudgetLimits } from '../reload-budget.js'
 import { WidgetWatch, type WidgetReader } from '../widget-watch.js'
 
 const PHONE = 900
 const OTHER_PHONE = 901
 const LIGHT = 10
 const THERMO = 11
+const SWITCH = 12
+
+/** A phone-only ration: each device's share is as wide as the phone's own, so only the phone limits. */
+const phoneOnly = (capacity: number, refillMs: number, minGapMs: number): ReloadBudgetLimits => ({
+  capacity,
+  refillMs,
+  minGapMs,
+  deviceCapacity: capacity,
+  deviceRefillMs: refillMs,
+})
 
 const caller = (deviceBinding?: number, userId = 'u-ann'): CapCaller => ({
   userId,
@@ -121,16 +131,22 @@ class FakeBus {
   }
 }
 
-const logger = (): IScopedLogger & { lines: { level: string; msg: string }[] } => {
-  const lines: { level: string; msg: string }[] = []
-  const at = (level: string) => (msg: string) => {
-    lines.push({ level, msg })
+interface LogLine {
+  level: string
+  msg: string
+  meta: Record<string, unknown>
+}
+
+const logger = (): IScopedLogger & { lines: LogLine[] } => {
+  const lines: LogLine[] = []
+  const at = (level: string) => (msg: string, ctx?: { meta?: Record<string, unknown> }) => {
+    lines.push({ level, msg, meta: ctx?.meta ?? {} })
   }
   // The watch only logs; the rest of the surface is never used by it.
   return Object.assign(
     { debug: at('debug'), info: at('info'), warn: at('warn'), error: at('error') },
     { lines },
-  ) as unknown as IScopedLogger & { lines: { level: string; msg: string }[] }
+  ) as unknown as IScopedLogger & { lines: LogLine[] }
 }
 
 interface World {
@@ -141,11 +157,13 @@ interface World {
   valueReads: number
   failTiles: boolean
   reloads: number[]
+  /** The state of the chatty switch at each reload. */
+  reloadStates: string[]
   reloadThrows: boolean
   reloadAnswer: PersonalDeviceReloadWidgetsResult
 }
 
-function setup(over: { limits?: ConstructorParameters<typeof WidgetWatch>[0]['limits'] } = {}) {
+function setup(over: { limits?: ReloadBudgetLimits } = {}) {
   const clock = new FakeClock()
   const bus = new FakeBus()
   const log = logger()
@@ -153,12 +171,14 @@ function setup(over: { limits?: ConstructorParameters<typeof WidgetWatch>[0]['li
     tiles: new Map([
       [LIGHT, tileOf(LIGHT, { state: 'off', primary: null })],
       [THERMO, tileOf(THERMO, { kind: 'climate', role: 'climate', state: 'heat' })],
+      [SWITCH, tileOf(SWITCH, { state: 'off' })],
     ]),
     values: new Map([[THERMO, reading(21.5, { quantity: 'temperature' })]]),
     reads: [],
     valueReads: 0,
     failTiles: false,
     reloads: [],
+    reloadStates: [],
     reloadThrows: false,
     reloadAnswer: { status: 'sent' },
   }
@@ -179,6 +199,7 @@ function setup(over: { limits?: ConstructorParameters<typeof WidgetWatch>[0]['li
     eventBus: bus,
     reload: async (id) => {
       world.reloads.push(id)
+      world.reloadStates.push(world.tiles.get(SWITCH)?.state ?? '')
       if (world.reloadThrows) throw new Error('personal devices is down')
       return world.reloadAnswer
     },
@@ -197,7 +218,15 @@ function setup(over: { limits?: ConstructorParameters<typeof WidgetWatch>[0]['li
   const lightOn = (): void => {
     world.tiles.set(LIGHT, tileOf(LIGHT, { state: 'on', primary: null }))
   }
-  return { clock, bus, log, world, watch, phoneReads, lightOn }
+  /** The phone's widgets also read the chatty switch. */
+  const readsSwitch = (): void => {
+    watch.recordTiles(caller(PHONE), 'en', [SWITCH], [world.tiles.get(SWITCH) ?? null])
+  }
+  const flipSwitch = (on: boolean): void => {
+    world.tiles.set(SWITCH, tileOf(SWITCH, { state: on ? 'on' : 'off' }))
+    bus.changed(SWITCH)
+  }
+  return { clock, bus, log, world, watch, phoneReads, lightOn, readsSwitch, flipSwitch }
 }
 
 describe('fingerprints: discrete facts only', () => {
@@ -500,7 +529,7 @@ describe('an unknown baseline', () => {
 
 describe('the ration', () => {
   it('a flapping device drains the bucket and one trailing push follows with the final state', async () => {
-    const s = setup({ limits: { capacity: 3, refillMs: 600_000, minGapMs: 0 } })
+    const s = setup({ limits: phoneOnly(3, 600_000, 0) })
     s.phoneReads()
     // Flap: every settle the light is on, then off again, ... ending ON.
     for (let i = 0; i < 6; i += 1) {
@@ -522,7 +551,7 @@ describe('the ration', () => {
   })
 
   it('a trailing push is re-checked: a change that flapped back sends nothing', async () => {
-    const s = setup({ limits: { capacity: 1, refillMs: 600_000, minGapMs: 0 } })
+    const s = setup({ limits: phoneOnly(1, 600_000, 0) })
     s.phoneReads()
     s.lightOn()
     s.bus.changed(LIGHT)
@@ -540,7 +569,7 @@ describe('the ration', () => {
   })
 
   it('no two pushes closer than the minimum gap', async () => {
-    const s = setup({ limits: { capacity: 10, refillMs: 600_000, minGapMs: 20_000 } })
+    const s = setup({ limits: phoneOnly(10, 600_000, 20_000) })
     s.phoneReads()
     s.lightOn()
     s.bus.changed(LIGHT)
@@ -554,27 +583,27 @@ describe('the ration', () => {
   })
 
   it('a bucket refills one token per interval, never above capacity', () => {
-    const b = new ReloadBudget({ capacity: 2, refillMs: 1_000, minGapMs: 0 }, 0)
-    b.spend(0)
-    b.spend(0)
-    expect(b.waitMs(0)).toBe(1_000)
-    expect(b.waitMs(1_000)).toBe(0)
-    expect(b.waitMs(10_000)).toBe(0)
-    b.spend(10_000)
-    b.spend(10_000)
-    b.spend(10_000)
-    expect(b.waitMs(10_000)).toBe(1_000)
+    const b = new ReloadBudget(phoneOnly(2, 1_000, 0), 0)
+    b.spend(0, [])
+    b.spend(0, [])
+    expect(b.waitMs(0, [])).toBe(1_000)
+    expect(b.waitMs(1_000, [])).toBe(0)
+    expect(b.waitMs(10_000, [])).toBe(0)
+    b.spend(10_000, [])
+    b.spend(10_000, [])
+    b.spend(10_000, [])
+    expect(b.waitMs(10_000, [])).toBe(1_000)
   })
 })
 
 describe('a refunded token', () => {
   it('gives the token back but does not reset the minimum gap', () => {
-    const budget = new ReloadBudget({ capacity: 2, refillMs: 600_000, minGapMs: 20_000 }, 0)
-    budget.spend(1_000)
-    budget.spend(30_000)
-    budget.refund()
+    const budget = new ReloadBudget(phoneOnly(2, 600_000, 20_000), 0)
+    budget.spend(1_000, [])
+    budget.spend(30_000, [])
+    budget.refund([])
     // The refused attempt is still an attempt: the gap counts from it.
-    expect(budget.waitMs(31_000)).toBe(19_000)
+    expect(budget.waitMs(31_000, [])).toBe(19_000)
   })
 })
 
@@ -621,5 +650,135 @@ describe('bounds and shutdown', () => {
     expect(s.world.reloads).toEqual([])
     s.phoneReads()
     expect(s.clock.pending).toBe(0)
+  })
+})
+
+describe('a chatty device does not spend the phone ration', () => {
+  const MIN = 60_000
+
+  it('a switch that changes every 2 minutes for 6 hours does not hold a light back, and ends on its final state', async () => {
+    const s = setup()
+    s.phoneReads()
+    s.readsSwitch()
+    let on = false
+    for (let i = 0; i < 180; i += 1) {
+      on = !on
+      s.flipSwitch(on)
+      await s.clock.advance(2 * MIN)
+    }
+    const before = s.world.reloads.length
+    // The switch's own share bounds its pushes: 3 in the burst and one back every 30 minutes.
+    expect(before).toBeLessThanOrEqual(3 + 12)
+    s.lightOn()
+    s.bus.changed(LIGHT)
+    await s.clock.advance(2_100)
+    // The light's own push goes after the settle, not after the phone's refill interval.
+    expect(s.world.reloads.length).toBe(before + 1)
+    // The last state of the switch always arrives, and nothing is left waiting.
+    await s.clock.advance(2 * 60 * MIN)
+    expect(s.world.reloadStates.at(-1)).toBe(on ? 'on' : 'off')
+    expect(s.clock.pending).toBe(0)
+  })
+
+  it('an earlier need replaces a later trailing timer; the push carries the device without share for free', async () => {
+    const s = setup({
+      limits: {
+        capacity: 10,
+        refillMs: 10 * MIN,
+        minGapMs: 0,
+        deviceCapacity: 1,
+        deviceRefillMs: 30 * MIN,
+      },
+    })
+    s.phoneReads()
+    s.readsSwitch()
+    s.flipSwitch(true)
+    await s.clock.advance(2_100) // the switch spends its only share
+    expect(s.world.reloads).toHaveLength(1)
+    s.flipSwitch(false)
+    await s.clock.advance(2_100) // out of share: one timer, about 30 minutes away
+    expect(s.world.reloads).toHaveLength(1)
+    expect(s.clock.pending).toBe(1)
+    s.lightOn()
+    s.bus.changed(LIGHT)
+    await s.clock.advance(2_100)
+    expect(s.world.reloads).toHaveLength(2)
+    expect(s.world.reloadStates.at(-1)).toBe('off')
+    const line = s.log.lines.filter((l) => l.msg === 'widget reload push requested').at(-1)
+    expect(line?.meta['chargedDevices']).toEqual([LIGHT])
+    expect(line?.meta['rodeAlongDevices']).toEqual([SWITCH])
+    // The ride-along did not give the switch a share back: it still waits for its own.
+    s.flipSwitch(true)
+    await s.clock.advance(20 * MIN)
+    expect(s.world.reloads).toHaveLength(2)
+    await s.clock.advance(11 * MIN)
+    expect(s.world.reloads).toHaveLength(3)
+    expect(s.world.reloadStates.at(-1)).toBe('on')
+  })
+
+  it('a later need never pushes the trailing timer back', async () => {
+    const s = setup({
+      limits: {
+        capacity: 10,
+        refillMs: 10 * MIN,
+        minGapMs: 0,
+        deviceCapacity: 1,
+        deviceRefillMs: 30 * MIN,
+      },
+    })
+    s.phoneReads()
+    s.readsSwitch()
+    s.flipSwitch(true)
+    await s.clock.advance(2_100)
+    s.flipSwitch(false)
+    await s.clock.advance(10 * MIN)
+    s.flipSwitch(true)
+    s.flipSwitch(false)
+    await s.clock.advance(20 * MIN)
+    // 30 minutes after the first push, not 30 after the last change.
+    expect(s.world.reloads).toHaveLength(2)
+    expect(s.world.reloadStates.at(-1)).toBe('off')
+  })
+
+  it('a push that could not leave gives back what it charged, and a phone with quiet devices is unchanged', () => {
+    const budget = new ReloadBudget(
+      {
+        capacity: 10,
+        refillMs: 10 * MIN,
+        minGapMs: 0,
+        deviceCapacity: 1,
+        deviceRefillMs: 30 * MIN,
+      },
+      0,
+    )
+    const first = budget.spend(0, [LIGHT, SWITCH])
+    expect(first.charged).toEqual([LIGHT, SWITCH])
+    expect(budget.waitMs(0, [LIGHT])).toBe(30 * MIN)
+    // One device with share left is enough; the other rides along uncharged.
+    const second = budget.spend(0, [LIGHT, THERMO])
+    expect(second.charged).toEqual([THERMO])
+    expect(second.rodeAlong).toEqual([LIGHT])
+    expect(budget.waitMs(0, [LIGHT, SWITCH])).toBe(30 * MIN)
+    budget.refund(first.charged)
+    expect(budget.waitMs(0, [LIGHT, SWITCH])).toBe(0)
+  })
+
+  it('a share is forgotten once it is full again and nothing watches it', () => {
+    const budget = new ReloadBudget(
+      {
+        capacity: 10,
+        refillMs: 10 * MIN,
+        minGapMs: 0,
+        deviceCapacity: 3,
+        deviceRefillMs: 30 * MIN,
+      },
+      0,
+    )
+    budget.spend(0, [LIGHT, SWITCH])
+    expect(budget.shareCount()).toBe(2)
+    budget.forgetIdle(31 * MIN, new Set([SWITCH]))
+    expect(budget.shareCount()).toBe(1) // the light is full and unwatched, the switch is watched
+    budget.forgetIdle(100 * MIN, new Set())
+    expect(budget.shareCount()).toBe(0)
   })
 })

@@ -25,6 +25,12 @@
  * A phone's pushes are rationed (`ReloadBudget`). When the ration is empty the change is kept and
  * ONE trailing push goes when it allows, re-checked right before, so the last state arrives and
  * a flapping device that settles where the phone already is sends nothing.
+ *
+ * A phone also keeps a small share per device: a push needs the phone's ration AND one stale
+ * device with share left, so a device that changes every few minutes spends its own share and
+ * never the ration a light needs. A push tells the phone everything stale; only the devices with
+ * share left are charged, one without rides along free. A device out of share is delayed, never
+ * dropped, and an earlier need replaces the trailing timer (a later one never pushes it back).
  */
 import { EventCategory } from '@dominevo/types'
 import type {
@@ -136,6 +142,8 @@ interface Phone {
   /** When the settle timer fires. */
   readonly settleAt: number
   readonly cancelTrailing: (() => void) | null
+  /** When the trailing timer fires. */
+  readonly trailingAt: number
   readonly sending: boolean
 }
 
@@ -280,6 +288,7 @@ export class WidgetWatch implements WidgetWatchTap {
       cancelSettle: before?.cancelSettle ?? null,
       settleAt: before?.settleAt ?? 0,
       cancelTrailing: before?.cancelTrailing ?? null,
+      trailingAt: before?.trailingAt ?? 0,
       sending: before?.sending ?? false,
     })
   }
@@ -375,7 +384,7 @@ export class WidgetWatch implements WidgetWatchTap {
 
   /** The trailing timer fired: re-check what is still believed stale, then send if it still is. */
   private async trail(phoneId: number): Promise<void> {
-    const phone = this.patch(phoneId, { cancelTrailing: null })
+    const phone = this.patch(phoneId, { cancelTrailing: null, trailingAt: 0 })
     if (phone === null) return
     await this.recheck(phoneId, new Set(phone.stale.keys()))
   }
@@ -482,19 +491,42 @@ export class WidgetWatch implements WidgetWatchTap {
   private consider(phoneId: number): void {
     const phone = this.phones.get(phoneId)
     if (phone === undefined || this.disposed || phone.stale.size === 0 || phone.sending) return
-    if (phone.cancelTrailing !== null) return
-    const wait = this.budgetOf(phoneId).waitMs(this.deps.clock.now())
+    const now = this.deps.clock.now()
+    const wait = this.budgetOf(phoneId).waitMs(now, this.staleDevices(phone))
     if (wait > 0) {
-      this.scheduleTrailing(phoneId, wait)
+      this.scheduleTrailing(phoneId, phone, now + wait)
       return
     }
+    // The ration allows it now: a timer set for later is not needed.
+    phone.cancelTrailing?.()
+    this.patch(phoneId, { cancelTrailing: null, trailingAt: 0 })
     void this.send(phoneId, phone)
   }
 
-  /** The one retry timer of a phone; it never reschedules itself, `consider` decides again. */
-  private scheduleTrailing(phoneId: number, waitMs: number): void {
-    const cancelTrailing = this.deps.clock.schedule(() => void this.trail(phoneId), waitMs)
-    this.patch(phoneId, { cancelTrailing })
+  /** The devices of the entries that differ from what the phone shows. */
+  private staleDevices(phone: Phone): readonly number[] {
+    const ids = new Set<number>()
+    for (const key of phone.stale.keys()) {
+      const entry = phone.entries.get(key)
+      if (entry !== undefined) ids.add(entry.deviceId)
+    }
+    return [...ids]
+  }
+
+  /**
+   * The one retry timer of a phone; it never reschedules itself, `consider` decides again. An
+   * earlier need replaces a later timer (as `armSettle` does); a later one never pushes it back.
+   */
+  private scheduleTrailing(phoneId: number, phone: Phone, at: number): void {
+    if (phone.cancelTrailing !== null) {
+      if (phone.trailingAt <= at) return
+      phone.cancelTrailing()
+    }
+    const cancelTrailing = this.deps.clock.schedule(
+      () => void this.trail(phoneId),
+      Math.max(0, at - this.deps.clock.now()),
+    )
+    this.patch(phoneId, { cancelTrailing, trailingAt: at })
   }
 
   private budgetOf(phoneId: number): ReloadBudget {
@@ -507,14 +539,19 @@ export class WidgetWatch implements WidgetWatchTap {
 
   private async send(phoneId: number, phone: Phone): Promise<void> {
     const budget = this.budgetOf(phoneId)
-    budget.spend(this.deps.clock.now())
     // What the phone is told, kept until the push is known to have left.
     const told = new Map(phone.stale)
     const changed = [...told.keys()].flatMap((key) => phone.entries.get(key)?.deviceId ?? [])
+    const charge = budget.spend(this.deps.clock.now(), this.staleDevices(phone))
     this.patch(phoneId, { sending: true })
     this.deps.logger.info('widget reload push requested', {
       tags: { deviceId: phoneId },
-      meta: { cause: 'discrete-state-change', changedDevices: changed },
+      meta: {
+        cause: 'discrete-state-change',
+        changedDevices: changed,
+        chargedDevices: charge.charged,
+        rodeAlongDevices: charge.rodeAlong,
+      },
     })
     let result: PersonalDeviceReloadWidgetsResult | null = null
     try {
@@ -528,7 +565,8 @@ export class WidgetWatch implements WidgetWatchTap {
     if (this.disposed) return
     if (result?.status === 'dropped' && this.cannotTakeReload(result.reason)) {
       // Nothing can heal without the phone acting; its next tile read adds it back.
-      budget.refund()
+      budget.refund(charge.charged)
+      budget.dropShares()
       this.evict(phoneId, result.reason)
       return
     }
@@ -537,6 +575,7 @@ export class WidgetWatch implements WidgetWatchTap {
     if (latest === undefined) return
     if (sent) this.told(phoneId, latest, told)
     this.patch(phoneId, { sending: false })
+    budget.forgetIdle(this.deps.clock.now(), this.watchedDevices(latest))
     // A push that did not leave keeps the phone stale against its old baseline and the token
     // spent: `consider` sets the one trailing timer for when the ration and the gap allow.
     this.consider(phoneId)
@@ -554,6 +593,11 @@ export class WidgetWatch implements WidgetWatchTap {
       if (stale.get(key) === fp) stale.delete(key)
     }
     this.patch(phoneId, { entries, stale })
+  }
+
+  /** Every device an entry of the phone is about. */
+  private watchedDevices(phone: Phone): ReadonlySet<number> {
+    return new Set([...phone.entries.values()].map((e) => e.deviceId))
   }
 
   private cannotTakeReload(reason: string): boolean {

@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A container device can be changed to another form it lists, or adopted in one; the choice survives every register and a refused change stores nothing (planning#1459)
 - A device that offers several forms now keeps the operator's choice even when the provider registers with an older reading of it, and a form change racing an automatic fold can no longer overwrite an applied fold
 - A device whose container folded a child into itself no longer logs a warning on every probe for the skipped child
+- A device that changes every few minutes no longer uses up a phone's widget refresh allowance: each device has its own small share, so a light still refreshes in seconds
 
 ## [0.1.202] - 2026-12-22
 

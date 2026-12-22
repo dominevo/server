@@ -1782,6 +1782,10 @@ app, and the system budgets it, so the hub sends it rarely and only for a change
   delay doubles from 2 s to 30 s, a found change resets it); an event is delayed, never lost.
 - **Each phone has a ration.** A bucket of 10, one push back every 10 minutes, at least 20 s between
   two. When it is empty one trailing push is kept and re-checked right before it goes.
+  A phone also keeps a share per device (3, one back every 30 minutes): a push needs the phone's
+  ration AND one stale device with share left, so a device that changes every few minutes spends
+  its own share, not the ration a light needs. Only devices with share left are charged; the others
+  ride along free, and the last state of a device out of share is delayed, never dropped.
 - **A push that did not leave is retried, not forgotten.** The baseline moves only once the send
   succeeded; after a relay failure, rate limit, disabled relay, refusal or a thrown call the phone
   stays stale against its old baseline (token spent) and the one trailing timer retries it. A phone
