@@ -1,6 +1,8 @@
 /** The picture a reviewer looks at for one track, size-bounded. */
+
+import type { TriageFeatures } from '@dominevo/types'
+import { extractFeatures } from './features.js'
 import type { MediaKind, ReviewHub } from './hub-api.js'
-import { extractFeatures, type TriageFeatures } from './triage.js'
 
 export const DEFAULT_IMAGE_MAX_BYTES = 1_500_000
 export const HARD_IMAGE_MAX_BYTES = 4_000_000

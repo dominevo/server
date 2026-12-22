@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1870 of 1886 methods.
+ * Coverage: 1871 of 1887 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1186,6 +1186,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineAnalytics.getTrackFunnel": "Why do a camera's events not become tracks: the funnel per class (object events, birth candidates, gate verdicts, tracks born, media complete), the ranked gate reasons with the setting that governs each, motion episodes matched to tracks and to the nearest decision, a comparison with the other cameras' median, and a drill-down of one notification.",
   "pipelineAnalytics.getTrackMedia": "All media rows owned by a track. kinds narrows to a kind subset so a client can fetch the SMALL display variants on open and pull the multi-MB native variants only on demand (mirrors getEventMedia.kind). Absent ⇒ every kind (back-compat).",
   "pipelineAnalytics.getTrackMediaAudit": "The media-contract audit of ONE track: which of the contract kinds it is missing, whether the thumbnail is the best shot, whether the captures stopped early, and so on (the finding codes are {@link TRACK_FINDING_CODES}).",
+  "pipelineAnalytics.getTrackReviewTriage": "Rank the recent tracks of the enabled cameras by how likely their class is wrong (label/class mismatch, weak label score, confusable label, very short, tiny or static subject, class changed), and sample a random control group of non-suspects for the miss-rate check. Each row carries the camera name and inTraining (the collections that already hold a frame of the track); suspects already in the retrain corpus are skipped unless excludeInTraining: false. A track that scores zero is NOT \"correct\". Reads one camera at a time, up to 20000 tracks or 60 s: when a bound hits, warning says the result is PARTIAL (the oldest tracks unread). few-observations is not evaluated here (slim rows carry no positions; see signalsNotEvaluated). A corpus that could not be read is training.read: false: nothing is marked or skipped and inTraining: null means unknown.",
   "pipelineAnalytics.getTrainingExportSummary": "The CHEAP QUESTION, asked before any media moves: how big is the dataset the marked (markForTrain) tracks would produce?",
   "pipelineAnalytics.getTrainingExportUrl": "Where to download the dataset archive.",
   "pipelineAnalytics.labelDiscardedTrack": "\"It was real\" / \"Correct discard\" on ONE discarded track; label: null clears it. A was-real record leaves with the track retention, not the discarded one. Never promotes the record to a track. Answers the updated record, null when the track is unknown.",

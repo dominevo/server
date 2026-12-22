@@ -6,7 +6,7 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 748 methods carry a device reference, of which
+ * Coverage: 749 methods carry a device reference, of which
  * 268 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
@@ -489,6 +489,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'pipelineAnalytics.getTrack': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.getTrackMedia': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.getTrackMediaAudit': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'pipelineAnalytics.getTrackReviewTriage': [{ name: "deviceIds", form: "array", optional: true }] as const,
   'pipelineAnalytics.getTrainingExportSummary': [{ name: "deviceIds", form: "array", optional: true }] as const,
   'pipelineAnalytics.getTrainingExportUrl': [{ name: "deviceIds", form: "array", optional: true }] as const,
   'pipelineAnalytics.labelDiscardedTrack': [{ name: "deviceId", form: "single", optional: false }] as const,

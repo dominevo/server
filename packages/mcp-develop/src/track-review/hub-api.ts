@@ -7,9 +7,9 @@
  * of feeding a half-shaped value into a decision. The interface exists so the
  * tools can be exercised against a fake with no socket.
  */
-import { z } from 'zod'
+
+import type { HubClient } from '@dominevo/develop'
 import {
-  DeviceInfoSchema,
   MediaFileSchema,
   RetrainAnnotationDraftSchema,
   RetrainAnnotationSchema,
@@ -24,7 +24,7 @@ import {
   TrackFlagsSchema,
   TrackSchema,
 } from '@dominevo/types'
-import type { HubClient } from '@dominevo/develop'
+import { z } from 'zod'
 
 /** The Track fields triage reads — a pick of the hub's own schema. */
 export const TriageTrackSchema = TrackSchema.pick({
@@ -47,14 +47,6 @@ export const TriageTrackSchema = TrackSchema.pick({
   bestEventId: true,
 }).extend({ positions: TrackSchema.shape.positions.optional() })
 export type TriageTrack = z.infer<typeof TriageTrackSchema>
-
-export const CameraSchema = DeviceInfoSchema.pick({
-  id: true,
-  name: true,
-  type: true,
-  disabled: true,
-})
-export type Camera = z.infer<typeof CameraSchema>
 
 export type RetrainFrame = z.infer<typeof RetrainFrameSchema>
 export type RetrainFrameList = z.infer<typeof RetrainFrameListSchema>
@@ -89,20 +81,6 @@ export type MediaKind = MediaFile['kind']
 export type TrackFlags = z.infer<typeof TrackFlagsSchema>
 export type CollectionCreateResult = z.infer<typeof RetrainCollectionCreateResultSchema>
 
-export interface RecentTracksQuery {
-  readonly deviceIds: readonly number[]
-  readonly since: number
-  readonly until: number
-  readonly limit: number
-  readonly cursor?: string
-  readonly classes?: readonly string[]
-}
-
-export interface RecentTracksPage {
-  readonly tracks: readonly TriageTrack[]
-  readonly nextCursor: string | null
-}
-
 export interface AddToCollectionResult {
   readonly added: number
   readonly alreadyMember: number
@@ -111,8 +89,6 @@ export interface AddToCollectionResult {
 
 /** Reads and writes in one place; `track_review_apply` and `track_review_backfill_origin` are the only callers of the writes. */
 export interface ReviewHub {
-  listCameras(): Promise<readonly Camera[]>
-  listRecentTracks(query: RecentTracksQuery): Promise<RecentTracksPage>
   getTrack(deviceId: number, trackId: string): Promise<TriageTrack | null>
   listTrackMedia(deviceId: number, trackId: string): Promise<readonly Omit<MediaFile, 'base64'>[]>
   getTrackMedia(
@@ -172,39 +148,12 @@ const AddResult = z.object({
   unknownFrameIds: z.array(z.string()),
 })
 const MediaInfoList = z.array(MediaFileSchema.omit({ base64: true }))
-const Cameras = z.array(CameraSchema)
-const RecentPage = z.object({
-  tracks: z.array(TriageTrackSchema),
-  nextCursor: z.string().nullable(),
-})
 
 /** The production adapter over the hub's tRPC client. */
 export function createReviewHub(client: HubClient): ReviewHub {
   const read = (path: string, input?: unknown): Promise<unknown> => client.call('GET', path, input)
   const write = (path: string, input: unknown): Promise<unknown> => client.call('POST', path, input)
   return {
-    async listCameras() {
-      const all = Cameras.parse(
-        await read('deviceManager.listAll', {
-          isCamera: true,
-          projection: 'slim',
-        }),
-      )
-      return all.filter((d) => !d.disabled)
-    },
-    async listRecentTracks(q) {
-      return RecentPage.parse(
-        await read('pipelineAnalytics.listRecentTracks', {
-          deviceIds: [...q.deviceIds],
-          since: q.since,
-          until: q.until,
-          limit: q.limit,
-          projection: 'slim',
-          ...(q.cursor !== undefined ? { cursor: q.cursor } : {}),
-          ...(q.classes !== undefined && q.classes.length > 0 ? { classes: [...q.classes] } : {}),
-        }),
-      )
-    },
     async getTrack(deviceId, trackId) {
       return NullableTrack.parse(await read('pipelineAnalytics.getTrack', { deviceId, trackId }))
     },

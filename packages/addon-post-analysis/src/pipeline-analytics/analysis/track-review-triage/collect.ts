@@ -1,16 +1,13 @@
-/** Page through the hub's tracks for a window — bounded in hours, tracks and wall time. */
-import type { ReviewHub, TriageTrack } from './hub-api.js'
+/** Page through this addon's tracks for a window — bounded in hours, tracks and wall time. */
+import type { TriageTrack } from './triage.js'
 
 export const MAX_WINDOW_HOURS = 24 * 14
 export const DEFAULT_WINDOW_HOURS = 72
 /**
- * The server's own page ceiling for `listRecentTracks`
- * (`RECENT_TRACKS_MAX_LIMIT`, packages/types/src/capabilities/pipeline-analytics.cap.ts:1863).
- * A page is further cut to `floor(2000 / deviceCount)` rows by the fan-out budget
- * (`RECENT_FANOUT_ROW_BUDGET`, packages/addon-post-analysis/src/pipeline-analytics/store/track-store.ts:357),
- * so a merged 32-camera query was served 62 rows a page. We therefore walk ONE camera
- * per call, the only shape served the full page, and interleave the cameras
- * round-robin so a bound cuts every camera at the same age, not the last ones.
+ * One camera per call: a merged multi-camera page is cut to `floor(2000 / deviceCount)` rows by
+ * the store's fan-out budget (`RECENT_FANOUT_ROW_BUDGET`), and a single camera is the only shape
+ * served the full page. The cameras are interleaved round-robin so a bound cuts every camera at
+ * the same age, not the last ones.
  */
 export const PAGE_SIZE = 1000
 /** Stop after this many tracks, however many pages that is. */
@@ -18,6 +15,25 @@ export const MAX_TRACKS = 20_000
 /** Stop after this much wall time. */
 export const MAX_WALK_MS = 60_000
 const HOUR_MS = 3_600_000
+
+export interface CollectCamera {
+  readonly id: number
+  readonly name: string
+}
+
+export interface CollectPorts {
+  /** The enabled cameras. */
+  readonly listCameras: () => Promise<readonly CollectCamera[]>
+  readonly listRecentTracks: (query: {
+    deviceIds: number[]
+    since: number
+    until: number
+    limit: number
+    cursor?: string
+    classes?: readonly string[]
+    projection: 'slim'
+  }) => Promise<{ readonly tracks: readonly TriageTrack[]; readonly nextCursor: string | null }>
+}
 
 export interface CollectRequest {
   readonly hours: number
@@ -51,8 +67,11 @@ export function clampHours(hours: number | undefined): number {
   return Math.min(hours, MAX_WINDOW_HOURS)
 }
 
-export async function collectTracks(hub: ReviewHub, req: CollectRequest): Promise<CollectedTracks> {
-  const cameras = await hub.listCameras()
+export async function collectTracks(
+  ports: CollectPorts,
+  req: CollectRequest,
+): Promise<CollectedTracks> {
+  const cameras = await ports.listCameras()
   const known = new Set(cameras.map((c) => c.id))
   const deviceIds =
     req.deviceIds !== undefined && req.deviceIds.length > 0
@@ -88,11 +107,12 @@ export async function collectTracks(hub: ReviewHub, req: CollectRequest): Promis
         next.set(deviceId, cursor)
         continue
       }
-      const page = await hub.listRecentTracks({
+      const page = await ports.listRecentTracks({
         deviceIds: [deviceId],
         since,
         until: req.now,
         limit: PAGE_SIZE,
+        projection: 'slim',
         ...(cursor !== undefined ? { cursor } : {}),
         ...(req.classes !== undefined ? { classes: req.classes } : {}),
       })

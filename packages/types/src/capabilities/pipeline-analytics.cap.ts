@@ -7,6 +7,10 @@ import {
 } from '../interfaces/occupancy-audit.js'
 import { TrackFunnelInputSchema, TrackFunnelResultSchema } from '../interfaces/track-funnel.js'
 import {
+  TrackReviewTriageInputSchema,
+  TrackReviewTriageResultSchema,
+} from '../interfaces/track-review-triage.js'
+import {
   BirthDecisionQueryInputSchema,
   BirthDecisionRecordSchema,
 } from '../interfaces/birth-decision-ledger.js'
@@ -4478,6 +4482,22 @@ export const pipelineAnalyticsCapability = {
     getOccupancyAudit: method(OccupancyAuditInputSchema, OccupancyAuditResultSchema, {
       auth: 'admin',
       mcp: { tool: 'occupancy_audit', effect: 'read', toolset: 'ops' },
+    }),
+    /**
+     * Rank the recent tracks of the enabled cameras by how likely their class is wrong
+     * (label/class mismatch, weak label score, confusable label, very short, tiny or static
+     * subject, class changed), and sample a random control group of non-suspects for the
+     * miss-rate check. Each row carries the camera name and `inTraining` (the collections that
+     * already hold a frame of the track); suspects already in the retrain corpus are skipped
+     * unless `excludeInTraining: false`. A track that scores zero is NOT "correct". Reads one
+     * camera at a time, up to 20000 tracks or 60 s: when a bound hits, `warning` says the result
+     * is PARTIAL (the oldest tracks unread). `few-observations` is not evaluated here (slim rows
+     * carry no positions; see `signalsNotEvaluated`). A corpus that could not be read is
+     * `training.read: false`: nothing is marked or skipped and `inTraining: null` means unknown.
+     */
+    getTrackReviewTriage: method(TrackReviewTriageInputSchema, TrackReviewTriageResultSchema, {
+      auth: 'admin',
+      mcp: { tool: 'track_review_triage', effect: 'read', toolset: 'ops' },
     }),
     /**
      * What media an EVENT has, without any of it — the twin `getEventMedia`

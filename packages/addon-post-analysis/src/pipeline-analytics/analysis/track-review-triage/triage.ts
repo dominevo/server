@@ -1,27 +1,38 @@
 /**
  * Triage: turn a window of tracks into a ranked list of suspects.
  *
- * Pure. The scoring looks only at what the track record already carries — it
- * never decides a track is wrong, it ranks which ones a reviewer should LOOK
- * at first. A track that scores zero is not "correct", which is why every run
- * also returns a random control sample of non-suspects: the reviewer looks at
- * those too, and the share that turns out wrong is the miss rate of the signals.
+ * Pure. The scoring looks only at what the track record already carries — it never decides a
+ * track is wrong, it ranks which ones a reviewer should LOOK at first. A track that scores zero
+ * is not "correct", which is why every run also returns a random control sample of non-suspects:
+ * the reviewer looks at those too, and the share that turns out wrong is the miss rate.
  */
-import { COCO_TO_MACRO } from '@dominevo/types'
-import type { TriageTrack } from './hub-api.js'
-import { inTrainingOf, type InTraining, type TrainingMembership } from './training.js'
+import {
+  COCO_TO_MACRO,
+  type ScoredTrack,
+  type Track,
+  type TrackReviewTriageResult,
+  type TriageFeatures,
+  type TriageSignal,
+} from '@dominevo/types'
 
-export const TRIAGE_SIGNALS = [
-  'class-label-mismatch',
-  'low-label-score',
-  'suspect-label',
-  'very-short',
-  'few-observations',
-  'tiny-subject',
-  'static-subject',
-  'class-changed',
-] as const
-export type TriageSignal = (typeof TRIAGE_SIGNALS)[number]
+/** What triage reads of a track: the slim row. */
+export type TriageTrack = Pick<
+  Track,
+  | 'trackId'
+  | 'deviceId'
+  | 'className'
+  | 'label'
+  | 'labelScore'
+  | 'source'
+  | 'firstSeen'
+  | 'lastSeen'
+  | 'classes'
+  | 'totalDistance'
+  | 'envelope'
+  | 'hasFace'
+  | 'hasRider'
+  | 'positions'
+>
 
 /** Points each signal adds to a track's score. */
 export const SIGNAL_WEIGHTS: Readonly<Record<TriageSignal, number>> = {
@@ -59,32 +70,6 @@ export const DEFAULT_TRIAGE_OPTIONS: TriageOptions = {
   minScore: 3,
 }
 
-export interface TriageFeatures {
-  readonly trackId: string
-  readonly deviceId: number
-  readonly className: string
-  readonly label: string | null
-  readonly labelScore: number | null
-  readonly durationMs: number
-  readonly observations: number | null
-  readonly moved: boolean
-  readonly envelopeArea: number | null
-  readonly classes: readonly string[]
-  readonly hasFace: boolean
-  readonly hasRider: boolean
-  readonly firstSeen: number
-}
-
-export interface ScoredTrack {
-  readonly features: TriageFeatures
-  /** The camera's display name; absent when the camera list did not name it. */
-  readonly cameraName?: string
-  /** Already has a frame in the retrain corpus, and in which collections. */
-  readonly inTraining: InTraining | null
-  readonly score: number
-  readonly signals: readonly TriageSignal[]
-}
-
 const MOVED_DISTANCE = 0.05
 
 function macroOfLabel(label: string): string | undefined {
@@ -107,14 +92,14 @@ export function extractFeatures(track: TriageTrack): TriageFeatures {
     observations: samples > 0 ? samples : null,
     moved: track.totalDistance >= MOVED_DISTANCE,
     envelopeArea: area,
-    classes: track.classes ?? [track.className],
+    classes: [...(track.classes ?? [track.className])],
     hasFace: track.hasFace === true,
     hasRider: track.hasRider === true,
     firstSeen: track.firstSeen,
   }
 }
 
-/** The signals one track raises. Each has a stated reason in the skill. */
+/** The signals one track raises. */
 export function detectSignals(f: TriageFeatures, o: TriageOptions): readonly TriageSignal[] {
   const out: TriageSignal[] = []
   if (f.label !== null) {
@@ -126,8 +111,8 @@ export function detectSignals(f: TriageFeatures, o: TriageOptions): readonly Tri
   if (f.durationMs < o.shortMs) out.push('very-short')
   if (f.observations !== null && f.observations < o.fewObservations) out.push('few-observations')
   if (f.envelopeArea !== null && f.envelopeArea < o.tinyAreaFraction) out.push('tiny-subject')
-  // A person or vehicle that never moves and was not parked is the profile of
-  // a picture of one (a screen, a poster) — worth a look, not a verdict.
+  // A person or vehicle that never moves and was not parked is the profile of a picture of one
+  // (a screen, a poster) — worth a look, not a verdict.
   if (!f.moved && (f.className === 'vehicle' || f.className === 'person') && f.durationMs > 0) {
     out.push('static-subject')
   }
@@ -137,9 +122,18 @@ export function detectSignals(f: TriageFeatures, o: TriageOptions): readonly Tri
 
 export function scoreTrack(track: TriageTrack, o: TriageOptions): ScoredTrack {
   const features = extractFeatures(track)
-  const signals = detectSignals(features, o)
+  const signals = [...detectSignals(features, o)]
   const score = signals.reduce((sum, s) => sum + SIGNAL_WEIGHTS[s], 0)
   return { features, inTraining: null, score, signals }
+}
+
+/** Which tracks have a frame in the retrain corpus. */
+export interface TrainingMembership {
+  /** trackId to the names of the collections its frames are in (may be empty). */
+  readonly byTrack: ReadonlyMap<string, readonly string[]>
+  /** The corpus had more frames than were read: absence is then not proof. */
+  readonly truncated: boolean
+  readonly framesRead: number
 }
 
 /** What triage knows besides the tracks themselves. */
@@ -151,45 +145,34 @@ export interface TriageContext {
   readonly excludeInTraining: boolean
 }
 
-const NO_CONTEXT: TriageContext = { cameraNames: {}, excludeInTraining: false }
-
-export interface TriageResult {
-  readonly examined: number
-  readonly suspectCount: number
-  /** Highest score first, ties by newest; capped at `maxSuspects`. */
-  readonly suspects: readonly ScoredTrack[]
-  /** Random non-suspects, for the miss-rate check. */
-  readonly control: readonly ScoredTrack[]
-  /** The class/label combinations most often flagged, to guide the reviewer. */
-  readonly bySuspectLabel: Readonly<Record<string, number>>
-  /** Suspects left out because they already have a frame in the corpus. */
-  readonly skippedInTraining: number
-  /** The corpus read stopped early: `inTraining: null` is then not proof. */
-  readonly trainingTruncated: boolean
-  /**
-   * Signals NOT evaluated here. The slim rows triage reads carry no position
-   * history, so `few-observations` cannot be computed without a call per
-   * track, which triage never makes. `track_review_frame` evaluates it.
-   */
-  readonly signalsNotEvaluated: readonly TriageSignal[]
-}
-
 export interface TriageLimits {
   readonly maxSuspects: number
   readonly controlSize: number
 }
 
+type TriageRanking = Pick<
+  TrackReviewTriageResult,
+  | 'examined'
+  | 'suspectCount'
+  | 'suspects'
+  | 'control'
+  | 'bySuspectLabel'
+  | 'skippedInTraining'
+  | 'trainingTruncated'
+  | 'signalsNotEvaluated'
+>
+
 /**
- * Partition into suspects and the rest, rank, and sample a control group.
- * `random` is injected so a test (or a reproducible audit) can fix the sample.
+ * Partition into suspects and the rest, rank, and sample a control group. `random` is injected
+ * so a test (or a reproducible audit) can fix the sample.
  */
 export function triageTracks(
   tracks: readonly TriageTrack[],
   options: TriageOptions,
   limits: TriageLimits,
   random: () => number,
-  context: TriageContext = NO_CONTEXT,
-): TriageResult {
+  context: TriageContext,
+): TriageRanking {
   const seen = new Set<string>()
   const scored: ScoredTrack[] = []
   for (const t of tracks) {
@@ -199,15 +182,16 @@ export function triageTracks(
     if (t.source !== undefined && t.source !== 'pipeline') continue
     const base = scoreTrack(t, options)
     const name = context.cameraNames[t.deviceId]
+    const collections = context.training?.byTrack.get(t.trackId)
     scored.push({
       ...base,
       ...(name !== undefined ? { cameraName: name } : {}),
-      inTraining: context.training ? inTrainingOf(t.trackId, context.training) : null,
+      inTraining: collections === undefined ? null : { collections: [...collections] },
     })
   }
   const flagged = scored
     .filter((s) => s.score >= options.minScore)
-    .sort((a, b) => b.score - a.score || b.features.firstSeen - a.features.firstSeen)
+    .toSorted((a, b) => b.score - a.score || b.features.firstSeen - a.features.firstSeen)
   const suspects = context.excludeInTraining
     ? flagged.filter((s) => s.inTraining === null)
     : flagged
@@ -221,7 +205,7 @@ export function triageTracks(
     examined: scored.length,
     suspectCount: suspects.length,
     suspects: suspects.slice(0, limits.maxSuspects),
-    control: sample(rest, limits.controlSize, random),
+    control: [...sample(rest, limits.controlSize, random)],
     bySuspectLabel,
     skippedInTraining: flagged.length - suspects.length,
     trainingTruncated: context.training?.truncated === true,
@@ -237,8 +221,10 @@ export function sample<T>(items: readonly T[], n: number, random: () => number):
   const take = Math.min(Math.max(0, n), pool.length)
   for (let i = 0; i < take; i++) {
     const j = i + Math.floor(random() * (pool.length - i))
-    const a = pool[i]!
-    pool[i] = pool[j]!
+    const a = pool[i]
+    const b = pool[j]
+    if (a === undefined || b === undefined) continue
+    pool[i] = b
     pool[j] = a
   }
   return pool.slice(0, take)

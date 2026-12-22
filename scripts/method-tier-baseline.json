@@ -1107,6 +1107,7 @@
   "pipelineAnalytics.getTrack": "protected",
   "pipelineAnalytics.getOccupancyAudit": "admin",
   "pipelineAnalytics.getTrackFunnel": "admin",
+  "pipelineAnalytics.getTrackReviewTriage": "admin",
   "pipelineAnalytics.getTrackMedia": "protected",
   "pipelineAnalytics.getTrackMediaAudit": "admin",
   "pipelineAnalytics.getTrainingExportSummary": "admin",

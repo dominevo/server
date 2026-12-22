@@ -1,10 +1,9 @@
 /** Builders and a recording in-memory hub for the track-review specs. */
-import { DeviceType } from '@dominevo/types'
 import type {
   AddToCollectionResult,
-  OriginBackfill,
   MediaFile,
   MediaKind,
+  OriginBackfill,
   RetrainAnnotation,
   RetrainAnnotationDraft,
   RetrainCollection,
@@ -121,14 +120,6 @@ export class FakeHub implements ReviewHub {
     return this.calls.filter((c) => writeNames.has(c))
   }
 
-  async listCameras() {
-    this.hit('listCameras')
-    return [{ id: 1, name: 'cam', type: DeviceType.Camera, disabled: false }]
-  }
-  async listRecentTracks() {
-    this.hit('listRecentTracks')
-    return { tracks: [], nextCursor: null }
-  }
   async getTrack(_d: number, _t: string): Promise<TriageTrack | null> {
     this.hit('getTrack')
     return null

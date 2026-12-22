@@ -107,6 +107,8 @@ import type {
   TrackMediaAudit,
   OccupancyAuditInput,
   OccupancyAuditResult,
+  TrackReviewTriageInput,
+  TrackReviewTriageResult,
   TrackFunnelInput,
   TrackFunnelResult,
   TrackProjection,
@@ -578,6 +580,7 @@ import {
   resolveLifecycleUpdateLabel,
 } from './track-lifecycle.js'
 import { type OccupancyAuditPorts, occupancyAudit } from './analysis/occupancy-audit/audit.js'
+import { trackReviewTriage } from './analysis/track-review-triage/run.js'
 import {
   REGISTRY_EVENT_READ_LIMIT,
   toAuditRegistryEvent,
@@ -12550,6 +12553,23 @@ export default class PipelineAnalyticsAddon
   /** Why a zone's occupancy flipped (`analysis/occupancy-audit`); reads this addon's stores plus the zones, the live snapshot and the notification outbox through `ctx.api`. */
   async getOccupancyAudit(input: OccupancyAuditInput): Promise<OccupancyAuditResult> {
     return occupancyAudit(this.occupancyAuditPorts(), input)
+  }
+
+  /** Rank recent tracks by how likely their class is wrong (`analysis/track-review-triage`); reads this addon's tracks and retrain corpus and the camera list through `ctx.api`. */
+  async getTrackReviewTriage(input: TrackReviewTriageInput): Promise<TrackReviewTriageResult> {
+    return trackReviewTriage(
+      {
+        listCameras: async () =>
+          (await this.ctx.api.deviceManager.listAll.query({ isCamera: true, projection: 'slim' }))
+            .filter((d) => !d.disabled)
+            .map((d) => ({ id: d.id, name: d.name })),
+        listRecentTracks: (i) => this.listRecentTracks(i),
+        listCollections: () => this.listRetrainCollections({}),
+        listCorpusPage: (i) => this.listRetrainCorpusPage(i),
+      },
+      input,
+      { now: () => Date.now(), random: () => Math.random() },
+    )
   }
 
   private occupancyAuditPorts(): OccupancyAuditPorts {

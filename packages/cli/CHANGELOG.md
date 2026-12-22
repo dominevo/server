@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - the hub's tool catalog gains track_funnel (why a camera's events do not become tracks), served from pipelineAnalytics.getTrackFunnel
 - The API catalogue lists pipelineAnalytics.getOccupancyAudit.
+- The API catalogue lists pipelineAnalytics.getTrackReviewTriage (the track_review_triage tool)
 
 ## [0.1.71] - 2026-12-22
 

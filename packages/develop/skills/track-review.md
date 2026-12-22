@@ -39,16 +39,19 @@ up front, before any hub call, when the credential is not admin. Tokens are neve
 
 ## 1. Triage — rank, do not judge
 
-`track_review_triage { hours, deviceIds?, classes?, excludeInTraining? }` pages the
-window (default 72 h, at most 14 days), scores every video track, and returns the
-top suspects with their features and `cameraName`, plus a **random control sample**
-of tracks that scored low.
+`track_review_triage { hours, deviceIds?, classes?, excludeInTraining? }` (a hub tool,
+`pipelineAnalytics.getTrackReviewTriage`) pages the window (default 72 h, at most 14
+days), scores every video track, and returns the top suspects with their features and
+`cameraName`, plus a **random control sample** of tracks that scored low. A window the
+walk did not finish (20000 tracks or 60 s) is announced in `warning` and
+`fetched.truncatedBy`.
 
 Each row carries `inTraining: { collections } | null`, read from the retrain corpus
 in one bounded pass (never per track). Suspects already in the corpus are skipped
 by default and counted in `skippedInTraining`; pass `excludeInTraining: false` to
 see them anyway. If `trainingTruncated` is true the corpus was only partly read, so
-`null` is not proof.
+`null` is not proof. If `training.read` is false the corpus could not be read at all: nothing is marked
+or skipped and `inTraining: null` means unknown.
 
 `few-observations` is **not evaluated by triage**: the slim rows it reads carry no
 position history and fetching it would cost a call per track. The result says so in

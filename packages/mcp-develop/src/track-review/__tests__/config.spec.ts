@@ -1,7 +1,7 @@
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { saveSession, type HubTransport, type HubTransportRequest } from '@dominevo/develop'
+import { type HubTransport, type HubTransportRequest, saveSession } from '@dominevo/develop'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
@@ -58,7 +58,7 @@ describe('review hub resolution', () => {
   it('(a) a cached login session alone resolves, hub address included', async () => {
     session('sess-token', true)
     const hub = await provider()('write')
-    await hub.listCameras().catch(() => undefined)
+    await hub.getCorpusKpi().catch(() => undefined)
     expect(requests[0]?.url).toContain('hub.example.test:4443')
     expect(sentHeaders()).toContain('sess-token')
   })
@@ -72,7 +72,7 @@ describe('review hub resolution', () => {
       DOMINEVO_HUB_TOKEN: 'env-token',
       DOMINEVO_HUB_TOKEN_FILE: file,
     })('read')
-    await hub.listCameras().catch(() => undefined)
+    await hub.getCorpusKpi().catch(() => undefined)
     expect(sentHeaders()).toContain('sess-token')
     expect(sentHeaders()).not.toContain('env-token')
     expect(sentHeaders()).not.toContain('file-token')
@@ -118,7 +118,7 @@ describe('review hub resolution', () => {
   it('a read tool works with a non-admin session', async () => {
     session(jwt({ isAdmin: false }), false)
     const hub = await provider()('read')
-    await hub.listCameras().catch(() => undefined)
+    await hub.getCorpusKpi().catch(() => undefined)
     expect(requests).toHaveLength(1)
   })
 
