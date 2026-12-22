@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.221] - 2026-12-22
+
 ### Changed
 
 - ops_unhealthy_devices is answered by the hub: offline, detection provisioning failed, detection not assigned and recording inactive, plus the health digest's camera findings; a function an operator switched off is never listed.
