@@ -1573,7 +1573,11 @@ export class CoreBlocksAddon extends BaseAddon {
       actions: this.requireActions().store,
       schedulers: this.removalSchedulers(log),
       templatePayload: async (templateId) => {
-        const record = await this.remoteRuntime?.templates.get({ id: templateId })
+        const runtime = this.remoteRuntime
+        // Not ready is not "no such template": it throws, so the caller retries instead of
+        // reading a missing template (planning#1464).
+        if (runtime === null) throw new Error('the template store is not ready yet')
+        const record = await runtime.templates.get({ id: templateId })
         const parsed = AutomationTemplatePayloadSchema.safeParse(record?.payload)
         return parsed.success ? parsed.data : null
       },

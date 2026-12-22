@@ -299,6 +299,12 @@ export const CoreBlockSchema = z.object({
   lastChangedAt: z.number(),
   /** What the block is. Absent means `code` (D659). */
   source: CoreBlockSourceSchema.optional(),
+  /**
+   * The fingerprint of `code` when the generator wrote it for the recipe it carries (set on save,
+   * backfilled at boot). The code still having it means nobody edited it by hand, even when a later
+   * generator would write different text: the recipe may be re-pointed (planning#1464).
+   */
+  generatedHash: z.string().optional(),
 })
 export type CoreBlock = z.infer<typeof CoreBlockSchema>
 

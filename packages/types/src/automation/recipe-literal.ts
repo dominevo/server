@@ -85,6 +85,11 @@ function fnv1a(text: string): string {
   return hash.toString(16).padStart(8, '0')
 }
 
+/** The fingerprint of a block's whole code (literal included): "the code is still what it was saved as". */
+export function codeFingerprint(code: string): string {
+  return fnv1a(code)
+}
+
 /**
  * The fingerprint of a block's code with its recipe literal blanked, so the
  * hash a literal carries does not change the hash. Null when there is no literal.

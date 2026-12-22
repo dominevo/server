@@ -7232,6 +7232,10 @@
     },
     "rowActions": {
       "actionsFor": "Azioni per {{name}}"
+    },
+    "stepRefusal": {
+      "inPoint": "Profilo \"{{profile}}\", punto {{point}}, passo {{step}}: {{text}}",
+      "inStep": "Passo {{step}}: {{text}}"
     }
   },
   "automation": {

@@ -22,8 +22,12 @@ import type {
   IScopedLogger,
   RecordKindHandle,
   RecordsAccess,
+  UnitResolver,
 } from '@dominevo/types'
 import {
+  ALL_CAPABILITY_DEFINITIONS,
+  capUnitResolver,
+  codeFingerprint,
   CoreBlockSchema,
   coreBlockSourceKind,
   normalizeCoreBlockWrite,
@@ -31,6 +35,7 @@ import {
   resolveCoreBlockEntry,
 } from '@dominevo/types'
 import { coreBlocksRecordKinds, type CoreBlockRowBodySchema } from './record-kinds.js'
+import { generatedHashOf } from './recipe-device-refs.js'
 import type { z } from 'zod'
 
 type CoreBlockRowBody = z.infer<typeof CoreBlockRowBodySchema>
@@ -109,6 +114,8 @@ export interface CoreBlockStoreDeps {
   readonly logger: IScopedLogger
   readonly now?: () => number
   readonly newId?: () => string
+  /** The cap unit knowledge the generator stamps a recipe with; the shipped caps by default. */
+  readonly units?: UnitResolver
 }
 
 export class CoreBlockStore {
@@ -120,6 +127,7 @@ export class CoreBlockStore {
   private readonly now: () => number
   private readonly newId: () => string
   private loaded = false
+  private readonly units: UnitResolver
   /** Consecutive failed reads — the warn is once per run of them, not once per retry. */
   private failedLoads = 0
 
@@ -128,6 +136,7 @@ export class CoreBlockStore {
     this.logger = deps.logger
     this.now = deps.now ?? ((): number => Date.now())
     this.newId = deps.newId ?? ((): string => randomUUID())
+    this.units = deps.units ?? capUnitResolver(ALL_CAPABILITY_DEFINITIONS)
   }
 
   static of(records: Pick<RecordsAccess, 'kind'>, logger: IScopedLogger): CoreBlockStore {
@@ -196,6 +205,7 @@ export class CoreBlockStore {
         this.byId.set(parsed.data.id, parsed.data)
       }
       this.unreadable = unreadable
+      await this.backfillGeneratedHashes()
       if (skipped > 0) {
         this.logger.warn('core blocks skipped as unreadable — left on disk, not repaired', {
           meta: { skipped, heldForComposer: unreadable.map((u) => u.id) },
@@ -218,6 +228,50 @@ export class CoreBlockStore {
     }
   }
 
+  /**
+   * The `generatedHash` a write stores: the fingerprint of the code when it is exactly what the
+   * generator writes for the recipe it carries, absent when it is not (a hand edit clears it).
+   */
+  private generatedStamp(
+    name: string,
+    code: string,
+    previous: string | undefined,
+  ): { generatedHash: string | undefined } {
+    const hash = generatedHashOf(name, code, this.units)
+    // An unchanged code keeps its stamp even when today's generator would write other text.
+    if (hash === null && previous !== undefined && previous === codeFingerprint(code)) {
+      return { generatedHash: previous }
+    }
+    return { generatedHash: hash ?? undefined }
+  }
+
+  /**
+   * Boot backfill: a recipe block saved before the stamp existed whose code IS what today's
+   * generator writes gets its fingerprint. Rows that differ are left alone: they cannot be told
+   * from a hand edit. `updatedAt` does not move (an open editor holds it as its version).
+   */
+  private async backfillGeneratedHashes(): Promise<void> {
+    let stamped = 0
+    for (const block of [...this.byId.values()]) {
+      if (block.generatedHash !== undefined || coreBlockSourceKind(block) !== 'code') continue
+      const hash = generatedHashOf(block.name, block.code, this.units)
+      if (hash === null) continue
+      const next = { ...block, generatedHash: hash }
+      try {
+        await this.persist(next)
+        this.byId.set(block.id, next)
+        stamped += 1
+      } catch (err) {
+        this.logger.warn('core block generated-code stamp not written, retried at the next load', {
+          meta: { blockId: block.id, error: String(err) },
+        })
+      }
+    }
+    if (stamped > 0) {
+      this.logger.info('core blocks stamped as generated', { meta: { stamped } })
+    }
+  }
+
   list(): readonly CoreBlock[] {
     return [...this.byId.values()].toSorted((a, b) => a.name.localeCompare(b.name))
   }
@@ -234,6 +288,7 @@ export class CoreBlockStore {
       ...input,
       ...normalized,
       ...(input.tags === undefined ? {} : { tags: normalizeTags(input.tags) }),
+      ...this.generatedStamp(input.name, normalized.code, undefined),
       id: this.newId(),
       createdBy,
       createdAt: now,
@@ -288,6 +343,9 @@ export class CoreBlockStore {
       ...patch,
       ...(sourcePatch !== null ? { code: nextCode, files: nextFiles, entry: nextEntry } : {}),
       ...(patch.tags === undefined ? {} : { tags: normalizeTags(patch.tags) }),
+      ...(codeChanged || patch.name !== undefined
+        ? this.generatedStamp(patch.name ?? existing.name, nextCode, existing.generatedHash)
+        : {}),
       id: existing.id,
       createdBy: existing.createdBy,
       createdAt: existing.createdAt,

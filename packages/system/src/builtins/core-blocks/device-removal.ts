@@ -479,24 +479,50 @@ async function repointActions(
 
 type RecipeFound = { readonly read: RecipeBlockRead }
 
-/** The recipe automations and code blocks that name the device (an unknown read is logged, never "no"). */
+interface RecipesNaming {
+  readonly found: readonly RecipeFound[]
+  /** Blocks that MAY name the device and could not be judged (template unreadable, code unclear): never "no". */
+  readonly unknown: readonly { readonly read: RecipeBlockRead; readonly detail: string }[]
+}
+
+const UNKNOWN_TEMPLATE_DETAIL =
+  'made from a template that could not be read, so it may name this device: nothing was changed, it is judged again on the next attempt'
+
+/**
+ * The recipe automations and code blocks that name the device. A template that cannot be read is
+ * reported in `unknown` (and logged with the device tag), never counted as "does not name it". A
+ * template store that is not ready throws: the caller fails and is retried.
+ */
 async function recipesNaming(
   deps: CoreBlocksRemovalDeps,
   deviceId: number,
-): Promise<readonly RecipeFound[]> {
+): Promise<RecipesNaming> {
   const found: RecipeFound[] = []
+  const unknown: { read: RecipeBlockRead; detail: string }[] = []
   for (const read of recipeBlocks(deps.blocks())) {
     const names = await recipeNamesDevice(read, deviceId, deps.templatePayload)
     if (names === 'unknown') {
       deps.logger.warn(
-        'core-blocks: an automation made from a missing template may name a device and was not read',
+        'core-blocks: an automation made from an unreadable template may name a device and was not judged',
         { tags: { deviceId }, meta: { blockId: read.block.id } },
       )
+      unknown.push({ read, detail: UNKNOWN_TEMPLATE_DETAIL })
+      continue
+    }
+    if (typeof names === 'object') {
+      deps.logger.warn('core-blocks: hand-written code may name a device and was not judged', {
+        tags: { deviceId },
+        meta: { blockId: read.block.id, reason: names.unclear },
+      })
+      unknown.push({
+        read,
+        detail: `hand-written code may name this device (${names.unclear}): check it yourself`,
+      })
       continue
     }
     if (names) found.push({ read })
   }
-  return found
+  return { found, unknown }
 }
 
 /** The recipe automations of the fold: one reference per block that names `from`. */
@@ -508,7 +534,18 @@ async function repointRecipes(
   dryRun: boolean,
   out: DeviceRepointedReference[],
 ): Promise<void> {
-  for (const { read } of await recipesNaming(deps, from)) {
+  const naming = await recipesNaming(deps, from)
+  for (const { read, detail } of naming.unknown) {
+    out.push({
+      kind: 'automation',
+      owner: CORE_BLOCKS_ADDON_ID,
+      refId: read.block.id,
+      label: read.block.name,
+      outcome: 'cannot-repoint',
+      detail,
+    })
+  }
+  for (const { read } of naming.found) {
     const base = {
       kind: 'automation' as const,
       owner: CORE_BLOCKS_ADDON_ID,
@@ -711,7 +748,8 @@ export function createCoreBlocksRemovalHook(
         if (dropped.written && dropped.switchedOff) schedulersSwitchedOff += 1
       }
       let recipesTrimmed = 0
-      for (const { read } of await recipesNaming(deps, deviceId)) {
+      const naming = await recipesNaming(deps, deviceId)
+      for (const { read } of naming.found) {
         const blockId = read.block.id
         if (read.kind === 'code') {
           deps.logger.warn(
@@ -831,7 +869,17 @@ export function createCoreBlocksRemovalHook(
             ),
           )
         }
-        for (const { read } of await recipesNaming(deps, deviceId)) {
+        const naming = await recipesNaming(deps, deviceId)
+        for (const { read } of naming.unknown) {
+          references.push({
+            kind: 'automation',
+            owner: CORE_BLOCKS_ADDON_ID,
+            refId: read.block.id,
+            label: read.block.name,
+            effect: 'kept',
+          })
+        }
+        for (const { read } of naming.found) {
           const plan = read.kind === 'recipe' ? recipeWithoutDevice(read, deviceId, units) : null
           references.push(
             ...trimmedAndKept(

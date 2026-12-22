@@ -2,11 +2,13 @@ import {
   type AutomationRecipeInput,
   AutomationRecipeSchema,
   AutomationTemplatePayloadSchema,
+  codeFingerprint,
   instantiateAutomationTemplate,
   type CoreBlock,
   type SchedulerPoint,
   generateAutomationBlock,
   readRecipeLiteral,
+  replaceRecipeLiteral,
 } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { codeNamesDevice } from '../recipe-device-refs.js'
@@ -97,7 +99,25 @@ function instance(id: string, sensor: number, lights: number[]): CoreBlock {
   }
 }
 
-async function world(blocks: CoreBlock[], payloads: Record<string, typeof MOTION> = {}) {
+/** An instance whose stored values name `OLD` while its expansion does not: only its template can tell. */
+function staleInstance(id: string): CoreBlock {
+  const base = instance(id, OTHER, [OTHER])
+  const read = readRecipeLiteral(base.code)
+  if (read.status !== 'recipe' || read.recipe.template === undefined) throw new Error('setup')
+  const link = read.recipe.template
+  const code = replaceRecipeLiteral(base.code, {
+    ...read.recipe,
+    template: { ...link, values: { ...link.values, lights: [OLD] } },
+  })
+  if (code === null) throw new Error('setup')
+  return { ...base, code }
+}
+
+async function world(
+  blocks: CoreBlock[],
+  payloads: Record<string, typeof MOTION> = {},
+  payloadOf?: (id: string) => Promise<typeof MOTION | null>,
+) {
   const w = await harness({
     start: at('2026-03-09T23:00:00Z'),
     devices: [{ id: OLD }, { id: NEW }],
@@ -125,7 +145,7 @@ async function world(blocks: CoreBlock[], payloads: Record<string, typeof MOTION
     rewriteComposition: async () => {},
     actions: { repointStepDevices: async () => [], repointLinks: async () => null },
     schedulers,
-    templatePayload: async (id) => payloads[id] ?? null,
+    templatePayload: payloadOf ?? (async (id) => payloads[id] ?? null),
     logger: log.logger,
   })
   return { hook, blocks, saved, log, w }
@@ -138,15 +158,25 @@ const recipeOf = (blocks: readonly CoreBlock[], id: string) => {
 }
 
 describe('codeNamesDevice — hand-written code is read by position, never by a bare number', () => {
-  it('finds a device id in a device position', () => {
-    expect(codeNamesDevice('await ctx.api.devices.get({ deviceId: 41 })', 41)).toBe(true)
-    expect(codeNamesDevice('const ids = [3, 41]', 41)).toBe(true)
+  const names = (code: string) => codeNamesDevice(code, 41).kind
+  it('finds a device id in a device position, a list, or a constant used in one', () => {
+    expect(names('await ctx.api.devices.get({ deviceId: 41 })')).toBe('names')
+    expect(names('await x({ ids: [3, 41] })')).toBe('names')
+    expect(names('const LAMP = 41\nawait x({ deviceId: LAMP })')).toBe('names')
   })
-  it('ignores a comment, a longer number, a decimal and a limit', () => {
-    expect(codeNamesDevice('// see D41 and deviceId: 41', 41)).toBe(false)
-    expect(codeNamesDevice('const deviceId = 410', 41)).toBe(false)
-    expect(codeNamesDevice('const timeoutMs = 41', 41)).toBe(false)
-    expect(codeNamesDevice('deviceId: 1.41', 41)).toBe(false)
+  it('a plain number equal to the id does not refuse', () => {
+    expect(names('const timeoutMs = 41')).toBe('no')
+    expect(names('// see D41 and deviceId: 41')).toBe('no')
+    expect(names('const deviceId = 410')).toBe('no')
+    expect(names('await x({ deviceId: 1.41 })')).toBe('no')
+    expect(names('const limit = 41\nawait x({ deviceId: 5 })')).toBe('no')
+  })
+  it('an unresolvable device position next to the number is unclear, with the reason', () => {
+    const out = codeNamesDevice('const n = 41\nawait x({ deviceId: pick(n) })', 41)
+    expect(out.kind).toBe('unclear')
+    expect(out.kind === 'unclear' && out.reason).toContain('pick')
+    // Without the number anywhere, a dynamic id says nothing about this device.
+    expect(names('await x({ deviceId: pick() })')).toBe('no')
   })
 })
 
@@ -467,5 +497,120 @@ describe('describeDeviceUse — what a deletion leaves in place is kept, not dro
   it('a trimmed recipe that still names the device in a trigger says rewritten and kept', async () => {
     const w = await world([wide('r1')])
     expect(await effectsOf(w)).toEqual(['automation r1:kept', 'automation r1:rewritten'])
+  })
+})
+
+describe('recipe automations — what could not be judged is never "no"', () => {
+  const input = { deviceId: OLD, deletedAt: 1, providerAddonId: 'x' }
+
+  it('the fold refuses an instance whose template cannot be read, and applies once it can', async () => {
+    const w = await world([staleInstance('t1')])
+    const refused = await w.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+    })
+    expect(refused?.references.map((r) => [r.refId, r.outcome])).toEqual([['t1', 'cannot-repoint']])
+    expect(w.saved.size).toBe(0)
+    const ready = await world([staleInstance('t1')], { tpl: MOTION })
+    const done = await ready.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+    })
+    expect(done?.references.map((r) => r.outcome)).toEqual(['repointed'])
+  })
+
+  it('a template store that is not ready fails the fold (refused, retried), not an empty answer', async () => {
+    const w = await world([staleInstance('t1')], {}, async () => {
+      throw new Error('the template store is not ready yet')
+    })
+    const out = await w.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+    })
+    expect(out?.read).toBe('failed')
+    expect(w.saved.size).toBe(0)
+  })
+
+  it('a deletion with the template store not ready throws so it is retried, then completes', async () => {
+    let ready = false
+    const blocks = [wide('r1'), staleInstance('t1')]
+    const w = await world(blocks, {}, async (id) => {
+      if (!ready) throw new Error('the template store is not ready yet')
+      return id === 'tpl' ? MOTION : null
+    })
+    await expect(w.hook.onDeviceRemoved(input)).rejects.toThrow('not ready')
+    ready = true
+    const result = await w.hook.onDeviceRemoved(input)
+    expect(result.counts['automations-trimmed']).toBe(1)
+    const again = await w.hook.onDeviceRemoved(input)
+    expect(again.counts['automations-trimmed']).toBe(0)
+  })
+
+  it('a deletion reports an automation of an unknown template in the log with the device tag', async () => {
+    const w = await world([staleInstance('t1')])
+    await w.hook.onDeviceRemoved(input)
+    expect(
+      w.log.lines.some(
+        (l) => l.message.includes('may name a device') && l.extras?.tags?.deviceId === OLD,
+      ),
+    ).toBe(true)
+  })
+
+  it('hand-written code with an unresolvable device position refuses the fold and names why', async () => {
+    const code: CoreBlock = {
+      ...wide('c'),
+      id: 'c',
+      code: `const n = ${OLD}\nexport default async (ctx) => { await ctx.api.x({ deviceId: pick(n) }) }`,
+    }
+    const w = await world([code])
+    const out = await w.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+    })
+    expect(out?.references.map((r) => r.outcome)).toEqual(['cannot-repoint'])
+    expect(out?.references[0]?.detail).toContain('pick')
+    expect(
+      w.log.lines.some(
+        (l) => l.extras?.tags?.deviceId === OLD && l.extras?.meta?.['reason'] !== undefined,
+      ),
+    ).toBe(true)
+  })
+})
+
+describe('recipe automations — written by an older generator', () => {
+  it("a block that still has the fingerprint stored at save is re-pointed even when today's generator writes other text", async () => {
+    const fresh = wide('r1')
+    const older = `${fresh.code}\n// text an older generator wrote`
+    const block: CoreBlock = { ...fresh, code: older, generatedHash: codeFingerprint(older) }
+    const w = await world([block])
+    const out = await w.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+    })
+    expect(out?.references.map((r) => r.outcome)).toEqual(['repointed'])
+    expect(JSON.stringify(recipeOf(w.blocks, 'r1'))).toContain(`${NEW}`)
+  })
+
+  it('a record whose code changed after the fingerprint was stored is hand-edited and never touched', async () => {
+    const fresh = wide('r1')
+    const block: CoreBlock = {
+      ...fresh,
+      code: `${fresh.code}\n// edited`,
+      generatedHash: codeFingerprint(fresh.code),
+    }
+    const w = await world([block])
+    const out = await w.hook.repointDeviceReferences?.({
+      fromDeviceId: OLD,
+      toDeviceId: NEW,
+      dryRun: false,
+    })
+    expect(out?.references.map((r) => r.outcome)).toEqual(['cannot-repoint'])
+    await w.hook.onDeviceRemoved({ deviceId: OLD, deletedAt: 1, providerAddonId: 'x' })
+    expect(w.saved.size).toBe(0)
   })
 })

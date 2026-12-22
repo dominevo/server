@@ -37,7 +37,7 @@ import { DraftNumberInput } from '../flow/DraftNumberInput'
 import { BuildEditorFrame } from '../shared/BuildEditorFrame'
 import { RunsPanel } from '../flow/RunsPanel'
 import { ActiveWhenField } from './ActiveWhenField'
-import { stepRefusalOf } from '../shared/step-refusal'
+import { refusalSentence, stepRefusalOf } from '../shared/step-refusal'
 import { PointEditor } from './PointEditor'
 import {
   ALL_WEEKDAYS,
@@ -110,6 +110,7 @@ export function SchedulerEditor({ entry, onClose, onSaved, onQuickEdit }: Schedu
   const [runId, setRunId] = useState<string | null>(() => searchParams.get('run'))
 
   // A refused save that names a step is kept with the draft it refused; any edit lets it go.
+  const [sentInput, setSentInput] = useState<SchedulerInput | null>(null)
   const [refusal, setRefusal] = useState<{
     readonly draft: SchedulerInput
     readonly pointId: string
@@ -260,6 +261,7 @@ export function SchedulerEditor({ entry, onClose, onSaved, onQuickEdit }: Schedu
   const save = (): void => {
     if (!check.ok) return
     const sent = check.input
+    setSentInput(sent)
     const onError = (error: unknown): void => noteRefusal(error, sent)
     setRefusal(null)
     if (entry === null) create.mutate({ scheduler: sent }, { onError })
@@ -280,7 +282,11 @@ export function SchedulerEditor({ entry, onClose, onSaved, onQuickEdit }: Schedu
       onSave={save}
       saveDisabled={!check.ok || siteQuery.data === undefined}
       saving={saving}
-      notices={saveError === null ? null : <ErrorBox message={errorMessage(saveError)} />}
+      notices={
+        saveError === null ? null : (
+          <ErrorBox message={refusalSentence(errorMessage(saveError), t, sentInput)} />
+        )
+      }
       footerActions={
         entry === null ? null : (
           <Button

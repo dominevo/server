@@ -21,6 +21,7 @@ import {
   AutomationRecipeSchema,
   type AutomationTemplatePayload,
   type CoreBlock,
+  codeFingerprint,
   coreBlockComposition,
   deviceIdsNamedIn,
   generateAutomationBlock,
@@ -36,6 +37,7 @@ import {
   templateValueDeviceIds,
   type UnitResolver,
 } from '@dominevo/types'
+import { isGeneratedCode } from './automation-template-instances.js'
 
 /** What a block is, for the purpose of finding the devices it names. */
 export type RecipeBlockRead =
@@ -94,22 +96,55 @@ function withoutComments(code: string): string {
   return out
 }
 
-const DEVICE_CONTEXT = /device|\bids?\b|\bdev\b/i
+/** A property that holds one device id: `deviceId`, `sourceDeviceId`, `device`, quoted or not. */
+const ID_PROPERTY = /["']?\b(?:\w*[dD]eviceId|device)["']?\s*:\s*([\w$.]+)/g
+/** A property that holds a list of device ids: `deviceIds`, `ids`, `devices`. */
+const LIST_PROPERTY = /["']?\b(?:\w*[dD]eviceIds|ids|devices)["']?\s*:\s*\[([^\]]*)\]/g
+const NUMBER = /^\d+$/
+
+/** What reading hand-written code for a device id can answer. */
+export type CodeNaming =
+  | { readonly kind: 'names' }
+  | { readonly kind: 'no' }
+  /** A device position holds something this reader cannot resolve, and the id occurs elsewhere. */
+  | { readonly kind: 'unclear'; readonly reason: string }
 
 /**
- * True when `code` has the number `deviceId` in a device position: the number is a whole token
- * (not part of a longer number, a name or a decimal) AND the text before it on its line speaks of
- * a device (`deviceId: 5`, `getDevice(5)`, `ids: [1, 5]`). A bare number elsewhere (a limit in ms,
- * a coordinate, a version in a comment) is not a device.
+ * Whether hand-written code names `deviceId`, judged only by the positions the generator and the
+ * scripting API put a device in (`deviceId: N`, `ids: [..]`, `deviceIds: [..]`), with a constant
+ * (`const LAMP = N`) followed to its use. A plain number that is not in such a position (a limit in
+ * ms, a comment, a coordinate) never counts. Where a device position holds an expression this cannot
+ * resolve AND the number occurs elsewhere in the code, it says `unclear` with the reason, so the
+ * caller refuses instead of guessing.
  */
-export function codeNamesDevice(code: string, deviceId: number): boolean {
+export function codeNamesDevice(code: string, deviceId: number): CodeNaming {
   const text = withoutComments(code)
-  const token = new RegExp(`(?<![\\w$.])${deviceId}(?![\\w$]|\\.\\d)`, 'g')
-  for (const match of text.matchAll(token)) {
-    const lineStart = text.lastIndexOf('\n', match.index) + 1
-    if (DEVICE_CONTEXT.test(text.slice(lineStart, match.index))) return true
+  const constants = new Map<string, number>()
+  for (const m of text.matchAll(/\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*(\d+)\s*[;,\n]/g)) {
+    const [, name, value] = m
+    if (name !== undefined && value !== undefined) constants.set(name, Number(value))
   }
-  return false
+  const values: string[] = []
+  for (const m of text.matchAll(ID_PROPERTY)) if (m[1] !== undefined) values.push(m[1])
+  for (const m of text.matchAll(LIST_PROPERTY)) {
+    for (const part of (m[1] ?? '').split(',')) if (part.trim() !== '') values.push(part.trim())
+  }
+  let unresolved: string | null = null
+  for (const value of values) {
+    const resolved = NUMBER.test(value) ? Number(value) : constants.get(value)
+    if (resolved === undefined) unresolved = unresolved ?? value
+    else if (resolved === deviceId) return { kind: 'names' }
+  }
+  if (unresolved !== null) {
+    const token = new RegExp(`(?<![\\w$.])${deviceId}(?![\\w$]|\\.\\d)`)
+    if (token.test(text)) {
+      return {
+        kind: 'unclear',
+        reason: `a device position holds \`${unresolved}\`, which cannot be resolved, and the number ${deviceId} appears elsewhere in the code`,
+      }
+    }
+  }
+  return { kind: 'no' }
 }
 
 // ── what a recipe block names ──────────────────────────────────────────────
@@ -118,8 +153,11 @@ export async function recipeNamesDevice(
   read: RecipeBlockRead,
   deviceId: number,
   payloadOf: TemplatePayloadOf,
-): Promise<boolean | 'unknown'> {
-  if (read.kind === 'code') return codeNamesDevice(read.block.code, deviceId)
+): Promise<boolean | 'unknown' | { readonly unclear: string }> {
+  if (read.kind === 'code') {
+    const naming = codeNamesDevice(read.block.code, deviceId)
+    return naming.kind === 'unclear' ? { unclear: naming.reason } : naming.kind === 'names'
+  }
   if (deviceIdsNamedIn(read.recipe).includes(deviceId)) return true
   const link = read.recipe.template
   if (link === undefined) return false
@@ -152,12 +190,31 @@ function generated(name: string, recipe: AutomationRecipe, units: UnitResolver):
   return generateAutomationBlock({ name, recipe: prepared.recipe })
 }
 
-/** True when the block's code is exactly what the generator writes for its own recipe. */
+/**
+ * The fingerprint to store on a block whose `code` is exactly what the generator writes for the
+ * recipe it carries; null when the code has no recipe or was edited.
+ */
+export function generatedHashOf(name: string, code: string, units: UnitResolver): string | null {
+  const read = readRecipeLiteral(code)
+  if (read.status !== 'recipe') return null
+  return generated(name, read.recipe, units) === code ? codeFingerprint(code) : null
+}
+
+/**
+ * True when nobody edited the block's code: it still has the fingerprint stored when it was saved
+ * (even if a later generator would write other text), or an instance of a template still has its
+ * own stamp, or it is exactly what today's generator writes for its recipe.
+ */
 export function isRegenerable(
   read: RecipeBlockRead & { kind: 'recipe' },
   units: UnitResolver,
 ): boolean {
-  return generated(read.block.name, read.recipe, units) === read.block.code
+  const { block } = read
+  if (block.generatedHash !== undefined && block.generatedHash === codeFingerprint(block.code)) {
+    return true
+  }
+  if (isGeneratedCode(block.code, read.recipe)) return true
+  return generated(block.name, read.recipe, units) === block.code
 }
 
 export type RecipeRewrite =

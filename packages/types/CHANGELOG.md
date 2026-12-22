@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An assistant can read a camera's linked devices and link or unlink picked devices after the user confirms the preview.
 - A scheduler or recipe automation that names a device is re-pointed when a container folds it, and a deleted device is taken out of schedules and automation commands; a save naming a deleted device says it no longer exists
 - A device reference can have the effect kept (stays, marked as missing)
+- A recipe automation stores a fingerprint of its generated code, so a record saved by an older generator can still be re-pointed when a container folds a device
 
 ## [0.1.131] - 2026-12-22
 

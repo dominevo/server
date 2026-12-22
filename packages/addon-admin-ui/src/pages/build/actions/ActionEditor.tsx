@@ -32,7 +32,7 @@ import { ListChecks, Play, Trash2 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BuildEditorFrame } from '../shared/BuildEditorFrame'
-import { useStepIssues } from '../shared/step-refusal'
+import { refusalSentence, useStepIssues } from '../shared/step-refusal'
 import { ActionList } from '../automation/ActionList'
 import { useAutomationDevices } from '../automation/automation-data'
 import { RunsPanel, TraceBlock } from '../flow/RunsPanel'
@@ -207,7 +207,7 @@ export function ActionEditor({
           {problemText(check.reason)}
         </p>
       )}
-      {saveError !== null && <ErrorBox message={errorMessage(saveError)} />}
+      {saveError !== null && <ErrorBox message={refusalSentence(errorMessage(saveError), t)} />}
     </>
   )
 

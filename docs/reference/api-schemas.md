@@ -1872,6 +1872,7 @@ Enum: `"numeric" \| "select" \| "text" \| "datetime"`
 - `lastError?`: `string`
 - `lastChangedAt`: `number`
 - `source?`: `CoreBlockSourceSchema`
+- `generatedHash?`: `string`
 
 ### `CoreBlockSourceSchema`
 

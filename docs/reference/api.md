@@ -2710,7 +2710,7 @@
 
 ### `core-blocks` → `coreBlocks.*`
 
-- **Source:** `packages/types/src/capabilities/core-blocks.cap.ts:456`
+- **Source:** `packages/types/src/capabilities/core-blocks.cap.ts:462`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `ICoreBlocksProvider`

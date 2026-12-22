@@ -46,7 +46,7 @@ import { RunsPanel, TraceBlock } from '../flow/RunsPanel'
 import { whenScopeVariables } from '../flow/scope-variables'
 import { stepToneAt, traceDetails, traceView, whenRunView } from '../flow/trace-view'
 import { BuildEditorFrame } from '../shared/BuildEditorFrame'
-import { useStepIssues } from '../shared/step-refusal'
+import { refusalSentence, useStepIssues } from '../shared/step-refusal'
 import { ActionList } from './ActionList'
 import { useAutomationDevices } from './automation-data'
 import { GeneratedCodePanel } from './GeneratedCodePanel'
@@ -199,7 +199,7 @@ export function AutomationEditor({
       )}
       {saveError !== null && (
         <p className="rounded border border-danger/40 bg-danger/10 p-3 text-xs text-danger">
-          {saveError}
+          {refusalSentence(saveError, t)}
         </p>
       )}
     </>
