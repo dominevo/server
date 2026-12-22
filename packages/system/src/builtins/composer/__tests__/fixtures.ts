@@ -190,7 +190,13 @@ export class FakeHub {
           owner: input.owner,
           mode: input.mode,
           fields: [...input.fields],
-          values: { ...existing?.values, ...input.values },
+          // Ruling S1b: a re-claim keeps the values of the fields it still claims only.
+          values: {
+            ...Object.fromEntries(
+              Object.entries(existing?.values ?? {}).filter(([key]) => input.fields.includes(key)),
+            ),
+            ...input.values,
+          },
         })
         if (this.beforeClaimReturns !== null) await this.beforeClaimReturns(input)
         return { ok: true, changed: true }

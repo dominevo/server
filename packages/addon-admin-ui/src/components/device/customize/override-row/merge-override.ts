@@ -8,6 +8,7 @@ import {
   type CompositionFieldSource,
   type CompositionFieldsFeature,
   type CompositionSourceRef,
+  dropFieldPaths,
   unitCompanionField,
 } from '@dominevo/types'
 import { featureOf, withFeature, withoutFeature } from '../customization-save'
@@ -44,11 +45,11 @@ export function compositionWithField(
 ): Composition {
   const feature = featureOf(current, cap)
   const base: CompositionFieldsFeature = feature ?? { kind: 'fields', cap, fields: {} }
-  const fields = { ...base.fields, [fieldPath]: source }
-  const nextFields = Object.fromEntries(
-    Object.entries(fields).filter(([path]) => !dropPaths.includes(path)),
+  const next = dropFieldPaths(
+    { ...base, fields: { ...base.fields, [fieldPath]: source } },
+    dropPaths,
   )
-  return withFeature(current, target, { ...base, fields: nextFields })
+  return withFeature(current, target, next)
 }
 
 /** Paths to drop when a convert-unit entry is replaced or removed. */
@@ -79,12 +80,9 @@ export function compositionWithoutFields(
 ): Composition | null {
   const feature = featureOf(current, cap)
   if (feature === null) return current
-  const drop = new Set(paths)
-  const fields = Object.fromEntries(
-    Object.entries(feature.fields).filter(([path]) => !drop.has(path)),
-  )
+  const next = dropFieldPaths(feature, paths)
   // A built cap's commands and items are not fields: the feature stays while it serves any.
   const serves = feature.commands !== undefined || feature.items !== undefined
-  if (Object.keys(fields).length === 0 && !serves) return withoutFeature(current, cap)
-  return withFeature(current, target, { ...feature, fields })
+  if (Object.keys(next.fields).length === 0 && !serves) return withoutFeature(current, cap)
+  return withFeature(current, target, next)
 }

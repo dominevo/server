@@ -1,7 +1,6 @@
 /**
  * The ONE reading of a `fields` feature's switches: the feature-level `enabled`
- * (the whole capability) and the per-reading marks (`offFields`, an item's own
- * `enabled`). Every consumer asks `compositionActiveFeature`, never the flag.
+ * (the whole capability) and the per-reading marks (`offFields`). Every consumer asks `compositionActiveFeature`, never the flag.
  */
 import { describe, expect, it } from 'vitest'
 import {
@@ -49,21 +48,6 @@ describe('compositionActiveFeature', () => {
     ).toBeNull()
   })
 
-  it('drops an item switched off and keeps the others', () => {
-    const item = (enabled?: boolean) => ({
-      label: 'x',
-      fields: { 'remaining.value': from('r') },
-      ...(enabled === undefined ? {} : { enabled }),
-    })
-    const active = compositionActiveFeature({
-      kind: 'fields',
-      cap: 'consumables',
-      fields: {},
-      items: { a: item(false), b: item() },
-    })
-    expect(active?.kind === 'fields' ? Object.keys(active.items ?? {}) : []).toEqual(['b'])
-  })
-
   it('keeps a feature with no reading at all (a marker) as it is', () => {
     const marker = feature({ fields: {} })
     expect(compositionActiveFeature(marker)).toBe(marker)
@@ -81,7 +65,7 @@ describe('compositionActiveFeature', () => {
     expect(compositionFeatureActive(link)).toBe(false)
   })
 
-  it('the schema accepts offFields and an item flag', () => {
+  it('the schema accepts offFields', () => {
     expect(
       CompositionFieldsFeatureSchema.safeParse(feature({ offFields: ['voltage.value'] })).success,
     ).toBe(true)

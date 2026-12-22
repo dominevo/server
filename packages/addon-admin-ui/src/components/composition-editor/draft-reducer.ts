@@ -13,6 +13,7 @@ import {
   type CompositionTarget,
   type DeviceRole,
   type DeviceType,
+  dropFieldPaths,
 } from '@dominevo/types'
 
 export interface EditorDraft {
@@ -109,10 +110,7 @@ export function editorReducer(draft: EditorDraft, action: EditorAction): EditorD
         fields: { ...f.fields, [action.path]: action.source },
       }))
     case 'clear-field':
-      return mapFeature(draft, action.cap, (f) => ({
-        ...f,
-        fields: withoutKey(f.fields, action.path),
-      }))
+      return mapFeature(draft, action.cap, (f) => dropFieldPaths(f, [action.path]))
     case 'remove-binding':
       return mapFeature(draft, action.cap, (f) => {
         const field = f.fields[action.path]

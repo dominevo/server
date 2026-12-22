@@ -16,6 +16,7 @@ import {
   type CompositionFeature,
   type CompositionFieldsFeature,
   compositionSourceKey,
+  dropFieldPaths,
   fieldReads,
 } from './composition.js'
 import type { CompositionSourceRef } from './source-ref.js'
@@ -153,10 +154,9 @@ function withoutEntries(
   const commands = dropped('commands')
   const keptItems = Object.entries(feature.items ?? {}).filter(([key]) => !items.has(key))
   const keptCommands = Object.entries(feature.commands ?? {}).filter(([key]) => !commands.has(key))
-  const { items: _items, commands: _commands, ...rest } = feature
+  const { items: _items, commands: _commands, ...rest } = dropFieldPaths(feature, [...fields])
   return {
     ...rest,
-    fields: Object.fromEntries(Object.entries(feature.fields).filter(([key]) => !fields.has(key))),
     ...(keptItems.length > 0 ? { items: Object.fromEntries(keptItems) } : {}),
     ...(keptCommands.length > 0 ? { commands: Object.fromEntries(keptCommands) } : {}),
   }

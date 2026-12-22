@@ -29,6 +29,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   useDeviceLabel: () => 'label',
 }))
 
+import { useState } from 'react'
 import { useScalarRow } from '../scalar/use-scalar-row'
 
 const HOST: CompositionSourceRef = { addonId: 'provider-x', stableId: 'plug-1' }
@@ -126,5 +127,40 @@ describe('the activation switch of one scalar row', () => {
     const after = saved[0] ?? both()
     expect(rowOf(after, 'power').result.current.enabled).toBe(true)
     expect(rowOf(after, 'energy').result.current.enabled).toBe(false)
+  })
+
+  it('two rows switched one after the other: both changes are kept', async () => {
+    // A handle whose state really moves with each save, as the query refetch does.
+    const { result } = renderHook(() => {
+      const [composition, setComposition] = useState<Composition>(both())
+      const handle: CustomizationHandle = {
+        target: HOST,
+        state: { kind: 'none', draft: composition },
+        saving: false,
+        save: async (next) => {
+          if (next !== null) setComposition(next)
+          return { kind: 'saved' }
+        },
+      }
+      return {
+        power: useScalarRow(DEVICE, handle, 'power-meter', target('power')),
+        energy: useScalarRow(DEVICE, handle, 'power-meter', target('energy')),
+      }
+    })
+    await act(async () => {
+      await result.current.power.setEnabled(false)
+    })
+    expect(result.current.power.enabled).toBe(false)
+    expect(result.current.energy.enabled).toBe(true)
+    await act(async () => {
+      await result.current.energy.setEnabled(false)
+    })
+    expect(result.current.power.enabled).toBe(false)
+    expect(result.current.energy.enabled).toBe(false)
+    await act(async () => {
+      await result.current.power.setEnabled(true)
+    })
+    expect(result.current.power.enabled).toBe(true)
+    expect(result.current.energy.enabled).toBe(false)
   })
 })

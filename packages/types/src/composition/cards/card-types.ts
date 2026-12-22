@@ -50,6 +50,8 @@ export interface CompositionFieldsCard {
   readonly cardKind: 'fields'
   readonly cap: string
   readonly enabled: boolean | undefined
+  /** The readings switched off, carried through an edit so saving the card keeps them off. */
+  readonly offFields?: readonly string[]
   readonly entries: Readonly<Record<string, CompositionCardFieldEntry>>
   readonly items: CompositionFieldsFeature['items']
 }

@@ -95,6 +95,7 @@ export function mergeKeyedArrayItem(
     kind: 'fields',
     cap: compiled.cap,
     ...(current?.enabled === undefined ? {} : { enabled: current.enabled }),
+    ...(current?.offFields === undefined ? {} : { offFields: current.offFields }),
     fields: current === null ? compiled.fields : current.fields,
     items: { ...current?.items, [key]: item },
   }

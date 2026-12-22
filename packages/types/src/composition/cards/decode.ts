@@ -125,6 +125,7 @@ function fieldsCard(feature: CompositionFieldsFeature): CompositionFieldsCard {
     cardKind: 'fields',
     cap: feature.cap,
     enabled: feature.enabled,
+    ...(feature.offFields === undefined ? {} : { offFields: feature.offFields }),
     entries,
     items: feature.items,
   }

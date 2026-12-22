@@ -241,8 +241,6 @@ export const COMPOSITION_ITEM_ARRAY_PATH = 'items'
  */
 export const CompositionItemEntrySchema = z.object({
   label: z.string().min(1).max(80),
-  /** The operator's switch of THIS item: only an explicit `false` turns it off. */
-  enabled: z.boolean().optional(),
   fields: z.record(z.string().min(1), CompositionFieldSourceSchema),
   /**
    * What the cap's `reset` does for THIS item (consumables). Present = the item
@@ -349,7 +347,7 @@ export function compositionFeatureEnabled(feature: CompositionFeature): boolean 
 
 /**
  * The part of a feature that is switched on, the ONE reading of every switch
- * (the whole-feature `enabled`, `offFields`, an item's own `enabled`). Null when
+ * (the whole-feature `enabled` and `offFields`). Null when
  * nothing is left: the feature is off, or every reading it holds is. A feature
  * that holds no reading at all (a marker, commands only) stays as stored.
  * Every consumer of a `fields` feature goes through here, never `.enabled`.
@@ -359,19 +357,12 @@ export function compositionActiveFeature(feature: CompositionFeature): Compositi
   if (feature.kind !== 'fields') return feature
   const { offFields, ...rest } = feature
   const off = new Set(offFields ?? [])
-  const items = Object.entries(feature.items ?? {})
   const fieldEntries = Object.entries(feature.fields)
-  const itemsOff = items.filter(([, item]) => item.enabled === false)
   const fieldsOff = fieldEntries.filter(([path]) => off.has(path))
-  if (itemsOff.length === 0 && fieldsOff.length === 0) return feature
+  if (fieldsOff.length === 0) return feature
   const fields = Object.fromEntries(fieldEntries.filter(([path]) => !off.has(path)))
-  const keptItems = items.filter(([, item]) => item.enabled !== false)
-  if (Object.keys(fields).length === 0 && keptItems.length === 0) return null
-  return {
-    ...rest,
-    fields,
-    ...(feature.items === undefined ? {} : { items: Object.fromEntries(keptItems) }),
-  }
+  if (Object.keys(fields).length === 0 && Object.keys(feature.items ?? {}).length === 0) return null
+  return { ...rest, fields }
 }
 
 /** True when the reading at `fieldPath` is switched on: the feature is, and the path is not marked off. */
@@ -379,9 +370,23 @@ export function compositionFieldOn(feature: CompositionFieldsFeature, fieldPath:
   return compositionFeatureEnabled(feature) && !(feature.offFields ?? []).includes(fieldPath)
 }
 
-/** True when the item `key` is switched on: the feature is, and the item's own flag is not `false`. */
-export function compositionItemOn(feature: CompositionFieldsFeature, key: string): boolean {
-  return compositionFeatureEnabled(feature) && feature.items?.[key]?.enabled !== false
+/**
+ * The feature without the readings at `paths`: the fields go, and so do their
+ * `offFields` marks (a mark of a path the feature no longer writes is refused by
+ * validation). The ONE place that removes field paths from a stored feature.
+ */
+export function dropFieldPaths(
+  feature: CompositionFieldsFeature,
+  paths: readonly string[],
+): CompositionFieldsFeature {
+  const drop = new Set(paths)
+  const { offFields, ...rest } = feature
+  const marks = (offFields ?? []).filter((path) => !drop.has(path))
+  return {
+    ...rest,
+    fields: Object.fromEntries(Object.entries(feature.fields).filter(([path]) => !drop.has(path))),
+    ...(marks.length === 0 ? {} : { offFields: marks }),
+  }
 }
 
 /**

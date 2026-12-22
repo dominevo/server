@@ -16,8 +16,8 @@ import {
   type CompositionFieldState,
   type CompositionFieldsFeature,
   type CompositionStateRead,
+  compositionFeatureEnabled,
   compositionFieldOn,
-  compositionItemOn,
   compositionItemFieldPath,
   compositionSourceKey,
   type ExpressionValue,
@@ -148,7 +148,7 @@ function itemRows(ctx: FeatureContext): readonly FieldsTableRow[] {
           f.path === path &&
           f.item?.arrayPath === COMPOSITION_ITEM_ARRAY_PATH &&
           f.item.key === key,
-        compositionItemOn(ctx.feature, key),
+        compositionFeatureEnabled(ctx.feature),
       ),
     ),
   )

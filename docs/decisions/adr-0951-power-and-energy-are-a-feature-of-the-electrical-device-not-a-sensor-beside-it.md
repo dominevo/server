@@ -79,8 +79,7 @@ with no hint that the right answer sat in the same container.
 
 The cap's targets share ONE stored feature, but the activation switch of a row
 is that row's own. The feature keeps `enabled` for the whole capability; a
-reading switched off is listed in `offFields` (a keyed item has its own
-`enabled`). `compositionActiveFeature` is the one function that turns a stored
+reading switched off is listed in `offFields`. `compositionActiveFeature` is the one function that turns a stored
 feature into the part that is on, and every consumer of a `fields` feature (the
 composer plan and its claims, cap links, the fan forward, the composition graph,
 validation, the power-source link, the running rule) reads through it: a reading

@@ -21,6 +21,7 @@ import {
   type CompositionFieldsFeature,
   compositionFeatureEnabled,
   compositionFieldOn,
+  dropFieldPaths,
   setFieldsOn,
 } from '../composition.js'
 
@@ -74,7 +75,17 @@ export function mergeScalarTarget(
   const target = find(cap, targetId)
   if (current === null || target === null || scalarTargetCount(cap) < 2) return compiled
   const kept = without(current.fields, new Set(ownedPaths(target)))
-  return { ...unstamped(current), ...compiled, fields: { ...kept, ...compiled.fields } }
+  const fields = { ...kept, ...compiled.fields }
+  const merged = { ...unstamped(current), ...compiled, fields }
+  // A row added to a feature stored whole-off is ON; the rows already there stay off.
+  if (current.enabled === false && current.fields[valuePath(target)] === undefined) {
+    const marks = Object.keys(kept)
+    return { ...merged, enabled: true, ...(marks.length === 0 ? {} : { offFields: marks }) }
+  }
+  // A re-point that keeps a path keeps its mark; a path the feature no longer writes loses it.
+  const marks = (current.offFields ?? []).filter((path) => fields[path] !== undefined)
+  const { offFields: _stale, ...rest } = merged
+  return marks.length === 0 ? rest : { ...rest, offFields: marks }
 }
 
 /** The cap's feature without `targetId`'s paths; null when no target value is left. */
@@ -91,12 +102,7 @@ export function removeScalarTarget(
   if (stillAssigned.length === 0) return null
   const needed = new Set(stillAssigned.flatMap((row) => ownedPaths(row)))
   const drop = new Set(ownedPaths(target).filter((path) => !needed.has(path)))
-  const marks = (current.offFields ?? []).filter((path) => !drop.has(path))
-  return {
-    ...unstamped(current),
-    fields: without(current.fields, drop),
-    ...(marks.length === 0 ? { offFields: undefined } : { offFields: marks }),
-  }
+  return unstamped(dropFieldPaths(current, [...drop]))
 }
 
 /**

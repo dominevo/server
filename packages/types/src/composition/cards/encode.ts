@@ -51,10 +51,12 @@ function encodeFieldsCard(
     if (entry === undefined) continue
     fields[path] = fieldEntryToSource(entry, undefined)
   }
+  const marks = (card.offFields ?? []).filter((path) => fields[path] !== undefined)
   return {
     kind: 'fields',
     cap: card.cap,
     ...(card.enabled !== undefined ? { enabled: card.enabled } : {}),
+    ...(marks.length === 0 ? {} : { offFields: marks }),
     fields,
     ...(card.items !== undefined ? { items: card.items } : {}),
     ...(original.commands !== undefined ? { commands: original.commands } : {}),

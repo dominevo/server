@@ -551,6 +551,33 @@ describe('planning#1485 — one reading switched off returns to the native value
     expect(hub.claim(METER_ID, 'heat-pump-status')?.owner).toBe('b1')
     expect(hub.claim(METER_ID, 'heat-pump-status')?.fields).toEqual(['power.electricalW'])
   })
+
+  it('a reading switched off publishes nothing more: its last value is gone, as for a reading never linked', async () => {
+    await composer.apply(input([block({ composition: meterOf() })]))
+    await flush()
+    const tick = { power: { electricalW: 31 }, energy: { electricalKwh: 0 } }
+    hub.setSlice(72, 'heat-pump-status', tick)
+    await composer.onStateChanged({ deviceId: 72, capName: 'heat-pump-status', slice: tick })
+    await flush()
+    const kwhTick = { power: { electricalW: 0 }, energy: { electricalKwh: 10 } }
+    hub.setSlice(73, 'heat-pump-status', kwhTick)
+    await composer.onStateChanged({ deviceId: 73, capName: 'heat-pump-status', slice: kwhTick })
+    await flush()
+    expect(hub.claim(METER_ID, 'heat-pump-status')?.values).toMatchObject({
+      'energy.electricalKwh': 10,
+    })
+
+    await composer.apply(
+      input([
+        block({ composition: meterOf({ offFields: ['energy.electricalKwh'] }), updatedAt: 2 }),
+      ]),
+    )
+    await flush()
+    const off = hub.claim(METER_ID, 'heat-pump-status')
+    expect(off?.fields).toEqual(['power.electricalW'])
+    expect(off?.values).not.toHaveProperty('energy.electricalKwh')
+    expect(JSON.stringify(off?.values)).not.toContain('10')
+  })
 })
 
 describe('rule 1 — the target is resolved and described once per plan change', () => {
