@@ -1759,6 +1759,33 @@ send to it answers `success: false` with `push-lost: <reason>`.
 - A phone that is also a Home Assistant or Zentik target gets one notification per target; a rule
   that must reach it once names one of them.
 
+## Reloading a phone's widgets — `WidgetWatch` ([D1209](../decisions/adr-1209-a-phones-widgets-are-reloaded-by-what-the-phone-itself-read-on-discrete-facts-within-a-ration.md), planning#1443)
+
+A phone's home-screen widgets refresh on a system timeline; the hub can also tell them to reload
+with a silent `widgets` push. The push carries no data and reloads every push-enabled widget of the
+app, and the system budgets it, so the hub sends it rarely and only for a change a person would see.
+
+- **What a phone shows is learned from its own reads.** `device-tiles` hands each `getTiles` and
+  `readValues` answer of a device credential (`caller.deviceBinding`) to `WidgetWatch`
+  (`server/backend/src/device-tiles/widget-watch/`): per phone, in memory, the devices read and a
+  fingerprint of what was served (256 entries per phone, 24 hours since the last read; lost on a
+  restart and rebuilt by the next timeline).
+- **A change is a discrete fact.** After a `DeviceStateChanged` of a shown device and a 2 s settle,
+  the watch re-reads the phone's entries as the SAME caller and compares fingerprints: tile state, the
+  offered primary action, whether it is gated, a mode's current value, whether something runs, a word
+  or flag of a value read. Numbers and rendered text never count. Same: nothing is sent, which also
+  covers the phone's own tap (its reload already read the new state). A failed re-read is not a change.
+- **Each phone has a ration.** A bucket of 10, one push back every 10 minutes, at least 20 s between
+  two. When it is empty one trailing push is kept and re-checked right before it goes.
+- **The send** is `personal-device-app.reloadWidgets({ deviceId })`, server-internal (not mounted on
+  the router), implemented by `WidgetReloadSender`: the relay's `pushType: 'widgets'`, body
+  `{ aps: { 'content-changed': true } }`, to a registration that declared `widgetPush` (set through
+  `registerPush` / `updatePush`). A 410 with `tokenKind: widgets` or a 422 `no-widget-token` clears
+  that flag only; the alert and call tokens are untouched. A relay that answers 400 (it does not know
+  the type) is logged once per hub run and the flag stays.
+- **Every push is logged** with the phone's `deviceId` and the devices that changed
+  (`widget reload push requested`); every refusal by name (`widget reload push dropped: <reason>`).
+
 ## The push face — `bid` / `bn` / `bi` / `bc` ([D1195](../decisions/adr-1195-an-external-sender-posts-to-a-notifier-group-and-the-bucket-it-replaces-goes-away.md))
 
 The notification bucket (D1174) is deleted: a group is the one audience a sender posts to, and the

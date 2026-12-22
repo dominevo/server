@@ -4,7 +4,7 @@
 
 # Decisions
 
-1171 architecture decision records. One file per decision, never
+1172 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1186,6 +1186,7 @@ that rots.
 | D1206 | [The hub serves the MCP tool catalog, and MCP clients are generic](adr-1206-the-hub-serves-the-mcp-tool-catalog-and-mcp-clients-are-generic.md) | ✅ accepted | 2026-12-20 |
 | D1207 | [A node whose decode produces no frames is reported and excluded on a capped backoff, never masked by a software fallback](adr-1207-a-node-whose-decode-produces-no-frames-is-reported-and-excluded-never-masked-by-a-software-fallback.md) | ✅ accepted | 2026-12-21 |
 | D1208 | [A notification hands out only opaque references — the hub artifact store is the only home of its media, and no internal id is spelled into a path](adr-1208-a-notification-hands-out-only-opaque-references-the-hub-artifact-store-is-the-only-media-home.md) | ✅ accepted (supersedes the signed-link plane and the artefact index of D139, and the notification-centre media shelf of D341) | 2026-12-21 |
+| D1209 | [A phone's widgets are reloaded by what the phone itself read, on discrete facts only, within a per-phone ration](adr-1209-a-phones-widgets-are-reloaded-by-what-the-phone-itself-read-on-discrete-facts-within-a-ration.md) | ✅ accepted | 2026-12-22 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next
