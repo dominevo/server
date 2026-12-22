@@ -1797,6 +1797,22 @@ export interface SwatchGridProps<T extends string> {
 /** Host API 24: a grid of colour swatches, one selected. Absent on an older viewer. */
 export declare const SwatchGrid: (<T extends string>(props: SwatchGridProps<T>) => ReactElement) | undefined
 
+/** React Native's `KeyboardTypeOptions`. */
+export type TextFieldKeyboardType =
+  | 'default'
+  | 'number-pad'
+  | 'decimal-pad'
+  | 'numeric'
+  | 'email-address'
+  | 'phone-pad'
+  | 'url'
+  | 'ascii-capable'
+  | 'numbers-and-punctuation'
+  | 'name-phone-pad'
+  | 'twitter'
+  | 'web-search'
+  | 'visible-password'
+
 export interface TextFieldProps {
   readonly value: string
   readonly onChangeText: (next: string) => void
@@ -1807,8 +1823,7 @@ export interface TextFieldProps {
   readonly error?: string
   /** Text after the value, inside the field (a unit). */
   readonly suffix?: string
-  /** A React Native `keyboardType` value (`default`, `numeric`, `email-address`, ...). */
-  readonly keyboardType?: string
+  readonly keyboardType?: TextFieldKeyboardType
   readonly maxLength?: number
   readonly disabled?: boolean
   readonly testID?: string

@@ -9,7 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- The typings now describe host API 24: the media gallery, the shell pieces (Button, Row, ProgressRing, OptionRow), useKitFiles, speech, TimeGrid, useKitWalkie, useKitFeature and the other additions of APIs 19 to 24, each typed as present-or-undefined so a bundle can detect an older viewer.
+- The typings now describe host API 24: the media gallery, the shell pieces (Button, Row, ProgressRing, OptionRow), useKitFiles, speech, TimeGrid, useKitWalkie, useKitFeature and the other additions of APIs 19 to 24, with every new component and hook typed as possibly undefined, so a bundle can detect an older viewer.
+
+### Changed
+
+- The theme types require `colors.categoryA/B/C` and `typography.size.xl/xxl/xxxl` (host API 21): add them to a hand-written token object, and expect `undefined` on a viewer older than 21.
 
 ## [0.1.13] - 2026-12-22
 

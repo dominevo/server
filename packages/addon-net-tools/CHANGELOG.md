@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Internal: the app's theme sizes match the viewer's full type scale; nothing changes on screen.
+
 ## [0.1.14] - 2026-12-17
 
 ### Changed
