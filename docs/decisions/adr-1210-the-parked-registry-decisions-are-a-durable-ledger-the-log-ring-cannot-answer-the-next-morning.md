@@ -44,9 +44,16 @@ the read cap was not reached; otherwise `incompleteReasons` names each cause. La
 rows carry a past `at` (a promotion is stamped with the time the object became
 stationary), so coverage is judged by the markers, never by the oldest row. The
 trim deletes exactly the rows over the ceiling, by id, so rows tied on `at` are
-not over-deleted. Appends not yet landed are bounded (a small in-flight cap drops
-and logs, tagged with the device, and counts as a failed append), and a coalescing
-memo is set only after its row landed.
+not over-deleted, one trim runs at a time, and the watermark is raised BEFORE the
+rows go (a failed watermark write deletes nothing). The watermark is read by its
+own key and the other markers newest first from the window start, so a long marker
+history cannot hide the newest; a cut read is itself an incomplete reason. The boot
+marker is written only on the node that owns the ledger (the designated
+post-processing node), so time before a later designation reads as incomplete.
+Appends not yet landed are bounded (a small in-flight cap drops and logs, tagged
+with the device, and counts as a failed append), a coalescing memo is set only
+after its row landed, and a same-key append in flight is a repeat (its key is
+freed when the insert settles, failed or not).
 
 ## Consequences
 

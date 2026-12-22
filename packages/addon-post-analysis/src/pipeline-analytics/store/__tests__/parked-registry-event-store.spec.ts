@@ -296,6 +296,136 @@ describe('ParkedRegistryEventStore', () => {
     expect(events.map((e) => e.entryId)).toHaveLength(4)
   })
 
+  const retiredAt = (at: number, deviceId = 3, entryId = `e${at}`) =>
+    buildParkedRegistryEvent({ kind: 'retired', at, deviceId, entryId })
+  const markerRows = (kind: string) =>
+    kindRows(world, 'parked-registry-events').filter((r) => r.data['kind'] === kind)
+
+  it('a trim whose watermark cannot be written deletes nothing, and names that cause', async () => {
+    const ledger = wireParkedRegistryEventLedger({ records: world.records })
+    const store = new ParkedRegistryEventStore({
+      logger: recorder.logger,
+      ledger,
+      maxRows: 2,
+      trimEvery: 1,
+      now: () => T0,
+    })
+    await store.markOpen()
+    vi.spyOn(ledger, 'upsertRow').mockRejectedValue(new Error('disk'))
+    for (let i = 1; i <= 5; i++) await store.append(retiredAt(T0 + i * 1000))
+    expect(held()).toBe(5)
+    expect(recorder.entries.some((e) => e.level === 'warn' && /watermark/.test(e.message))).toBe(
+      true,
+    )
+    const w = await store.window({ deviceId: 3, from: T0, to: T0 + 9000, limit: 50 })
+    expect(w.events).toHaveLength(5)
+  })
+
+  it('two overlapping trims run one at a time', async () => {
+    const ledger = wireParkedRegistryEventLedger({ records: world.records })
+    const store = new ParkedRegistryEventStore({
+      logger: recorder.logger,
+      ledger,
+      maxRows: 2,
+      trimEvery: 1,
+      now: () => T0,
+    })
+    const realCount = ledger.count.bind(ledger)
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let calls = 0
+    vi.spyOn(ledger, 'count').mockImplementation(async (...args) => {
+      calls += 1
+      if (calls === 1) await gate
+      return realCount(...args)
+    })
+    const first = store.append(retiredAt(T0 + 1000))
+    // The first trim is now waiting on its size read.
+    while (calls < 1) await new Promise((resolve) => setTimeout(resolve, 1))
+    await store.append(retiredAt(T0 + 2000))
+    release()
+    await first
+    // One trim reads the size twice (markers, total); a second concurrent trim would add two more.
+    expect(calls).toBe(2)
+  })
+
+  it('a second append of one coalesced key while the first is in flight is a repeat; a failure frees the key', async () => {
+    const ledger = wireParkedRegistryEventLedger({ records: world.records })
+    const store = new ParkedRegistryEventStore({ logger: recorder.logger, ledger })
+    const armed = (at: number) =>
+      buildParkedRegistryEvent({
+        kind: 'strike-armed',
+        at,
+        deviceId: 5,
+        entryId: 'e1',
+        armedBy: 'departing-read',
+      })
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const real = ledger.insert.bind(ledger)
+    const spy = vi.spyOn(ledger, 'insert').mockImplementationOnce(async (r) => {
+      await gate
+      return real(r)
+    })
+    const a = store.append(armed(T0))
+    const b = store.append(armed(T0 + 10))
+    expect(await b).toBe(false)
+    release()
+    expect(await a).toBe(true)
+    expect(markerRows('strike-armed')).toHaveLength(1)
+    spy.mockRestore()
+    // A failed in-flight insert releases its key so the retry can land.
+    const other = (at: number) =>
+      buildParkedRegistryEvent({
+        kind: 'strike-armed',
+        at,
+        deviceId: 5,
+        entryId: 'e2',
+        armedBy: 'departing-read',
+      })
+    vi.spyOn(ledger, 'insert').mockRejectedValueOnce(new Error('busy'))
+    expect(await store.append(other(T0 + 100_000))).toBe(false)
+    expect(await store.append(other(T0 + 100_010))).toBe(true)
+  })
+
+  it('two appends that follow a failure write one failure marker', async () => {
+    const ledger = wireParkedRegistryEventLedger({ records: world.records })
+    const store = new ParkedRegistryEventStore({ logger: recorder.logger, ledger, now: () => T0 })
+    const real = ledger.insert.bind(ledger)
+    vi.spyOn(ledger, 'insert').mockRejectedValueOnce(new Error('busy'))
+    await store.append(retiredAt(T0 + 1))
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    vi.spyOn(ledger, 'insert').mockImplementation(async (r) => {
+      if (r.kind === 'append-failed') await gate
+      return real(r)
+    })
+    const both = Promise.all([store.append(retiredAt(T0 + 2)), store.append(retiredAt(T0 + 3))])
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    release()
+    await both
+    expect(markerRows('append-failed')).toHaveLength(1)
+  })
+
+  it('more markers than one read holds: the trim watermark is still read, and the cut is named', async () => {
+    let clock = T0
+    const store = open({ maxRows: 1, trimEvery: 1, now: () => ++clock })
+    for (let i = 0; i < 520; i++) await store.markOpen()
+    await store.append(retiredAt(T0 + 1, 3, 'a'))
+    await store.append(retiredAt(T0 + 2, 3, 'b'))
+    const w = await store.window({ deviceId: 3, from: T0, to: T0 + 5000, limit: 50 })
+    expect(w.complete).toBe(false)
+    const reasons = w.incompleteReasons.join(' ')
+    expect(reasons).toContain('marker rows fall after the window start')
+    expect(reasons).toContain('row-count ceiling')
+  })
+
   it('removeDevice deletes only that camera and the census counts per camera', async () => {
     const store = open()
     for (const deviceId of [1, 1, 2]) {

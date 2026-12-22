@@ -59,7 +59,10 @@ const COALESCED_KINDS: ReadonlySet<ParkedRegistryEventDraft['kind']> = new Set([
 const MEMO_PRUNE_AT = 2000
 /** Marker rows carry no camera. */
 const MARKER_DEVICE_ID = 0
-const MARKER_READ_LIMIT = 2000
+/** Marker rows read for one window, newest first; a cut is an incomplete reason. */
+const MARKER_READ_LIMIT = 500
+/** The oldest markers read to find the first boot marker. */
+const FIRST_MARKER_READ = 20
 const TRIM_WATERMARK_ID = 'trim-watermark'
 /** A dropped-append warning is logged for the first drop and every Nth after it. */
 const DROP_LOG_EVERY = 100
@@ -90,6 +93,14 @@ interface FailedAppends {
   readonly count: number
 }
 
+interface MarkerRead {
+  readonly watermark: EventLedgerRow | null
+  readonly firstOpen: EventLedgerRow | null
+  readonly inWindow: readonly EventLedgerRow[]
+  /** The newest-first read hit its limit, so the oldest markers in the window are missing. */
+  readonly cut: boolean
+}
+
 const iso = (ms: number): string => new Date(ms).toISOString()
 
 function numberField(data: Record<string, unknown>, key: string): number | null {
@@ -113,6 +124,12 @@ export class ParkedRegistryEventStore {
   private readonly maxInFlight: number
   private readonly now: () => number
   private sinceTrim = 0
+  /** One trim at a time: the watermark is read, raised and written without a lock. */
+  private trimming = false
+  /** One failure marker write at a time. */
+  private flushing = false
+  /** Coalesced keys whose insert has not settled: a second same-key append is a repeat. */
+  private readonly pendingKeys = new Set<string>()
   private inFlight = 0
   private dropped = 0
   /** Appends that did not land and are not yet recorded as a marker row. */
@@ -158,6 +175,7 @@ export class ParkedRegistryEventStore {
     const memo = this.coalesceMemo(draft)
     if (memo === 'repeat') return false
     if (this.inFlight >= this.maxInFlight) {
+      memo.release()
       this.dropped += 1
       this.noteFailure(this.now())
       if (this.dropped === 1 || this.dropped % DROP_LOG_EVERY === 0) {
@@ -195,6 +213,7 @@ export class ParkedRegistryEventStore {
       })
       return false
     } finally {
+      memo.release()
       this.inFlight -= 1
     }
   }
@@ -207,7 +226,8 @@ export class ParkedRegistryEventStore {
   /** The next successful write records the failures it follows, durably. */
   private async flushFailure(): Promise<void> {
     const f = this.failed
-    if (f === null) return
+    if (f === null || this.flushing) return
+    this.flushing = true
     try {
       await this.ledger.insert({
         id: this.newId(),
@@ -219,16 +239,26 @@ export class ParkedRegistryEventStore {
       if (this.failed === f) this.failed = null
     } catch {
       // Kept in memory; the next successful append tries again.
+    } finally {
+      this.flushing = false
     }
   }
 
   /** `repeat` when the key was written inside the window; otherwise a memo that is set only once the row landed. */
-  private coalesceMemo(draft: ParkedRegistryEventDraft): 'repeat' | { commit: () => void } {
-    if (!COALESCED_KINDS.has(draft.kind)) return { commit: () => undefined }
+  private coalesceMemo(
+    draft: ParkedRegistryEventDraft,
+  ): 'repeat' | { commit: () => void; release: () => void } {
+    if (!COALESCED_KINDS.has(draft.kind))
+      return { commit: () => undefined, release: () => undefined }
     const key = `${String(draft.deviceId)}:${draft.entryId ?? ''}:${draft.kind}`
     const last = this.coalesced.get(key)
     if (last !== undefined && draft.at - last < PARKED_REGISTRY_EVENT_COALESCE_MS) return 'repeat'
+    if (this.pendingKeys.has(key)) return 'repeat'
+    this.pendingKeys.add(key)
     return {
+      release: () => {
+        this.pendingKeys.delete(key)
+      },
       commit: () => {
         if (this.coalesced.size >= MEMO_PRUNE_AT) {
           for (const [k, at] of this.coalesced) {
@@ -241,7 +271,8 @@ export class ParkedRegistryEventStore {
   }
 
   private async trim(): Promise<void> {
-    if (this.sinceTrim < this.trimEvery) return
+    if (this.trimming || this.sinceTrim < this.trimEvery) return
+    this.trimming = true
     this.sinceTrim = 0
     try {
       const markers = await this.ledger.count({ where: { deviceId: MARKER_DEVICE_ID } })
@@ -259,15 +290,47 @@ export class ParkedRegistryEventStore {
         .slice(0, excess)
       if (victims.length === 0) return
       const through = victims.reduce((acc, r) => Math.max(acc, numberField(r.data, 'at') ?? 0), 0)
-      const deleted = await this.ledger.deleteByIds(victims.map((r) => r.id))
-      await this.raiseWatermark(through)
-      this.logger.info('parked-registry event ledger trimmed to its ceiling', {
-        meta: { held, ceiling: this.maxRows, deleted, through },
-      })
+      // The watermark lands BEFORE the rows go: a window must never be called complete over a gap.
+      try {
+        await this.raiseWatermark(through)
+      } catch (err) {
+        this.logger.warn(
+          'parked-registry event ledger could not record its trim watermark — nothing was deleted, the ledger keeps growing',
+          {
+            meta: {
+              ceiling: this.maxRows,
+              error: err instanceof Error ? err.message : String(err),
+            },
+          },
+        )
+        return
+      }
+      try {
+        const deleted = await this.ledger.deleteByIds(victims.map((r) => r.id))
+        this.logger.info('parked-registry event ledger trimmed to its ceiling', {
+          meta: { held, ceiling: this.maxRows, deleted, through },
+        })
+      } catch (err) {
+        this.logger.warn(
+          'parked-registry event ledger trim could not delete rows after recording its watermark — windows to that point read as incomplete',
+          {
+            meta: {
+              ceiling: this.maxRows,
+              through,
+              error: err instanceof Error ? err.message : String(err),
+            },
+          },
+        )
+      }
     } catch (err) {
-      this.logger.warn('parked-registry event ledger trim failed — the ledger will keep growing', {
-        meta: { ceiling: this.maxRows, error: err instanceof Error ? err.message : String(err) },
-      })
+      this.logger.warn(
+        'parked-registry event ledger trim could not read its size — the ledger will keep growing',
+        {
+          meta: { ceiling: this.maxRows, error: err instanceof Error ? err.message : String(err) },
+        },
+      )
+    } finally {
+      this.trimming = false
     }
   }
 
@@ -284,13 +347,30 @@ export class ParkedRegistryEventStore {
     })
   }
 
-  /** The marker rows, oldest first. */
-  private async markers(): Promise<readonly EventLedgerRow[]> {
-    return this.ledger.query({
+  /**
+   * What the window needs of the marker rows: the trim watermark by its own key,
+   * the oldest boot marker, and the markers from the window start on, newest
+   * first. A cut of the last read is returned so it can be named.
+   */
+  private async markers(window: { from: number }): Promise<MarkerRead> {
+    const watermark = await this.ledger.get(TRIM_WATERMARK_ID)
+    const oldest = await this.ledger.query({
       where: { deviceId: MARKER_DEVICE_ID },
       orderBy: { field: 'at', direction: 'asc' },
+      limit: FIRST_MARKER_READ,
+    })
+    const inWindow = await this.ledger.query({
+      where: { deviceId: MARKER_DEVICE_ID },
+      whereBetween: { at: [window.from, Number.MAX_SAFE_INTEGER] },
+      orderBy: { field: 'at', direction: 'desc' },
       limit: MARKER_READ_LIMIT,
     })
+    return {
+      watermark,
+      firstOpen: oldest.find((m) => m.data['kind'] === 'ledger-open') ?? null,
+      inWindow: inWindow.filter((m) => m.id !== TRIM_WATERMARK_ID),
+      cut: inWindow.length >= MARKER_READ_LIMIT,
+    }
   }
 
   /**
@@ -307,7 +387,7 @@ export class ParkedRegistryEventStore {
     to: number
     limit: number
   }): Promise<ParkedRegistryEventWindow> {
-    const markers = await this.markers()
+    const markers = await this.markers(input)
     const rows = await this.ledger.query({
       where: { deviceId: input.deviceId },
       whereBetween: { at: [input.from, input.to] },
@@ -322,6 +402,11 @@ export class ParkedRegistryEventStore {
         this.logger.debug('parked-registry ledger: skipped a malformed row', { meta: { id: r.id } })
     }
     const reasons = this.incompleteReasons(markers, input)
+    if (markers.cut) {
+      reasons.push(
+        `more than ${String(MARKER_READ_LIMIT)} marker rows fall after the window start; the oldest of them are not read`,
+      )
+    }
     if (rows.length >= input.limit) {
       reasons.push(
         `the read cap of ${String(input.limit)} rows was reached; the newest part of the window is not read`,
@@ -330,34 +415,29 @@ export class ParkedRegistryEventStore {
     return { events, complete: reasons.length === 0, incompleteReasons: reasons }
   }
 
-  private incompleteReasons(
-    markers: readonly EventLedgerRow[],
-    window: { from: number; to: number },
-  ): string[] {
+  private incompleteReasons(markers: MarkerRead, window: { from: number; to: number }): string[] {
     const reasons: string[] = []
-    const opens = markers
-      .filter((m) => m.data['kind'] === 'ledger-open')
-      .map((m) => numberField(m.data, 'at'))
-      .filter((at): at is number => at !== null)
-    const first = opens[0]
-    if (first === undefined) {
+    const first = markers.firstOpen === null ? null : numberField(markers.firstOpen.data, 'at')
+    if (first === null) {
       reasons.push('the ledger has no start marker: when it began writing is unknown')
     } else if (first > window.from) {
       reasons.push(`the ledger began at ${iso(first)}, after the window start`)
     }
-    for (const at of opens.slice(1)) {
-      if (at > window.from && at <= window.to) {
+    for (const m of markers.inWindow) {
+      if (m.data['kind'] !== 'ledger-open') continue
+      const at = numberField(m.data, 'at')
+      if (at !== null && at !== first && at > window.from && at <= window.to) {
         reasons.push(
           `the runner restarted at ${iso(at)}; registry decisions between its stop and that start were not recorded`,
         )
       }
     }
-    const watermark = markers.find((m) => m.id === TRIM_WATERMARK_ID)
-    const through = watermark === undefined ? null : detailNumber(watermark.data, 'through')
+    const through =
+      markers.watermark === null ? null : detailNumber(markers.watermark.data, 'through')
     if (through !== null && through >= window.from) {
       reasons.push(`rows up to ${iso(through)} were deleted by the row-count ceiling`)
     }
-    for (const m of markers) {
+    for (const m of markers.inWindow) {
       if (m.data['kind'] !== 'append-failed') continue
       const last = numberField(m.data, 'at')
       const firstFailed = detailNumber(m.data, 'firstFailedAt') ?? last

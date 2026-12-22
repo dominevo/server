@@ -3622,8 +3622,6 @@ export default class PipelineAnalyticsAddon
       logger: logger.child('parked-registry-events'),
       ledger: wireParkedRegistryEventLedger(ledgerWiring),
     })
-    // A boot marker: decisions between the previous run's stop and now were never seen.
-    await this.parkedRegistryEvents.markOpen()
 
     // Discarded tracks (planning#1377): a retracted birth kept for review.
     this.discardedTrackStore = DiscardedTrackStore.of(this.requireRecords())
@@ -3651,6 +3649,10 @@ export default class PipelineAnalyticsAddon
         logger.info('pipeline-analytics INERT on this node — post-processing assigned elsewhere', {
           meta: { ownNodeId, designatedNode: designated },
         })
+      } else {
+        // The boot marker belongs to the node that owns the ledger, written when it becomes the
+        // owner: an inert node feeds nothing, and time before a later designation stays incomplete.
+        await this.parkedRegistryEvents.markOpen()
       }
     }
 
