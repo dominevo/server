@@ -122,10 +122,6 @@ export class HmActuatorBehavior {
     }
   }
 
-  get features(): readonly DeviceFeature[] {
-    return actuatorFeatures(this.facts.kind)
-  }
-
   /** Start reading values: attach the feed (it seeds from the cached datapoints at once). */
   start(): void {
     this.feed.attach((event, origin) => this.handleValueChanged(event, origin))
