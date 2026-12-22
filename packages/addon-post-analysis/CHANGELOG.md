@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The parked-object registry's decisions (retired, promoted, strikes, confirmation looks) are kept in a bounded ledger, so the occupancy audit answers why a zone read free the morning after; the audit keeps its occlusion, registry-churn and registry-promotion verdicts
 - track_review_triage is served by the hub (pipelineAnalytics.getTrackReviewTriage): the same ranking, control sample and corpus skip for every MCP client; an unreadable retrain corpus is reported instead of failing the call
 - A new admin method answers whether each Timeline event of chosen cameras has its images and a recording under it (the timeline_audit tool)
+- The parked-registry ledger now says why an occupancy audit window is incomplete (runner restart, dropped appends, trimmed rows, another node), bounds un-awaited writes, and trims exactly the rows over its ceiling; track review triage names requested cameras it skipped
 
 ## [0.1.86] - 2026-12-22
 

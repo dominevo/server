@@ -2274,39 +2274,39 @@ const ObjectEventQueryInput = DeviceEventQueryInput.extend({
 
 /** The input of `listTracks`; `listDiscardedTracks` takes it plus `notifiedOnly`. */
 const ListTracksInputSchema = z.object({
-  deviceId: z.number(),
-  since: z.number().optional(),
-  until: z.number().optional(),
-  limit: z.number().optional(),
-  /** Spatial filter — only tracks whose trajectory intersects the zone
-   *  (normalized 0..1 rect or polygon). SQL-prefiltered on the persisted
-   *  envelope columns, then precisely tested per position. Tracks with
-   *  an unknown envelope (no frame dims at persist time) always match. */
-  zone: TrackZoneFilterSchema.optional(),
-  /** See {@link TrackProjectionSchema}. Default `full` (backward
-   *  compatible — omitting the field keeps today's exact behaviour). */
-  projection: TrackProjectionSchema.optional(),
-  /** Include stationary-promoted rows (parked objects handed to the
-   *  stationary registry). Default false: the timeline lists passages,
-   *  not parking records (operator decision, 2026-08-15). */
-  includeStationary: z.boolean().optional(),
-  /**
-   * Restrict to these track classes. ABSENT or EMPTY means no filter.
-   *
-   * Added 2026-09-03: the timeline's class chips filtered in the CLIENT,
-   * on a day of rows already downloaded. The zone filter had been moved
-   * here for exactly that reason — and it is also what lets the rows come
-   * back `slim` — but the class filter was left behind, so a narrow
-   * selection was still a wide read followed by a wide discard.
-   *
-   * Empty is "show all", not "nothing matches": a chip row with nothing
-   * selected is an operator who has not narrowed anything, and an empty
-   * timeline would read as a camera that saw nothing.
-   */
-  classes: z.array(z.string()).optional(),
-  /** See {@link ExcludeSourcesDoc}. */
-  excludeSources: z.array(TrackSourceSchema).optional(),
-})
+    deviceId: z.number(),
+    since: z.number().optional(),
+    until: z.number().optional(),
+    limit: z.number().optional(),
+    /** Spatial filter — only tracks whose trajectory intersects the zone
+     *  (normalized 0..1 rect or polygon). SQL-prefiltered on the persisted
+     *  envelope columns, then precisely tested per position. Tracks with
+     *  an unknown envelope (no frame dims at persist time) always match. */
+    zone: TrackZoneFilterSchema.optional(),
+    /** See {@link TrackProjectionSchema}. Default `full` (backward
+     *  compatible — omitting the field keeps today's exact behaviour). */
+    projection: TrackProjectionSchema.optional(),
+    /** Include stationary-promoted rows (parked objects handed to the
+     *  stationary registry). Default false: the timeline lists passages,
+     *  not parking records (operator decision, 2026-08-15). */
+    includeStationary: z.boolean().optional(),
+    /**
+     * Restrict to these track classes. ABSENT or EMPTY means no filter.
+     *
+     * Added 2026-09-03: the timeline's class chips filtered in the CLIENT,
+     * on a day of rows already downloaded. The zone filter had been moved
+     * here for exactly that reason — and it is also what lets the rows come
+     * back `slim` — but the class filter was left behind, so a narrow
+     * selection was still a wide read followed by a wide discard.
+     *
+     * Empty is "show all", not "nothing matches": a chip row with nothing
+     * selected is an operator who has not narrowed anything, and an empty
+     * timeline would read as a camera that saw nothing.
+     */
+    classes: z.array(z.string()).optional(),
+    /** See {@link ExcludeSourcesDoc}. */
+    excludeSources: z.array(TrackSourceSchema).optional(),
+  })
 
 const RECENT_TRACKS_DEFAULT_LIMIT = 200
 const RECENT_TRACKS_MAX_LIMIT = 1000
@@ -3063,7 +3063,10 @@ export const pipelineAnalyticsCapability = {
     /** Historical completed tracks for a device. Queried from the
      *  persisted `pipeline-analytics:tracks` collection; active tracks
      *  still in RAM are not included. */
-    listTracks: method(ListTracksInputSchema, z.array(TrackSchema).readonly()),
+    listTracks: method(
+      ListTracksInputSchema,
+      z.array(TrackSchema).readonly(),
+    ),
     /**
      * Batched cluster-wide track listing — ONE call for the events page /
      * reel first paint instead of a per-camera `listTracks` fan-out. Merges
@@ -4474,8 +4477,10 @@ export const pipelineAnalyticsCapability = {
      * edges the notification outbox kept (exact) and from the 5-minute occupancy series (a
      * bucket); each gets a verdict from facts only, with the evidence and what was missing.
      * The parked-object registry's past is read from its durable event ledger (D1210); a window
-     * that begins before the ledger's first row reports `registryEvents.complete: false`, which
-     * means "not recorded", never "no events". Server log lines are not served here: read the
+     * the ledger cannot vouch for (it began later, the runner restarted or dropped appends inside
+     * it, old rows were trimmed, the read was cut, or this is not the post-processing node)
+     * reports `registryEvents.complete: false` with `incompleteReasons`, which means "not
+     * recorded", never "no events". Server log lines are not served here: read the
      * `hub_logs` tool for the deviceId around each flip time. What no read exposes is listed
      * under `notAvailable`, a failed read is named in `unreadable`, never filled in. It reports
      * facts and proposes no change.
