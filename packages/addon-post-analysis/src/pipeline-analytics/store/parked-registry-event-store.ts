@@ -16,6 +16,15 @@
  *
  * MEASUREMENT ONLY: nothing gates on it, and an append never throws.
  *
+ * What a reader may trust: the ledger also keeps device-less MARKER rows
+ * (`deviceId` 0, never returned as events, never trimmed): one `ledger-open`
+ * per boot of the writing runner, one `append-failed` per episode of dropped
+ * appends (written on the next successful write; kept in memory meanwhile),
+ * and one `ledger-trimmed` watermark row naming the newest `at` the ceiling
+ * ever deleted. {@link ParkedRegistryEventStore.window} reads them, so a window
+ * is `complete` only when the ledger demonstrably covered all of it, and says
+ * why when it is not.
+ *
  * @durable class=ledger owner=pipeline-analytics database=events
  *   write="one row per registry decision (retired, promoted, promotion-absorbed,
  *     departure-strikes sweep summary) plus coalesced strike-armed and
@@ -26,19 +35,21 @@
  *     leave with it through the device-removal hook (D865)."
  */
 import {
+  type IScopedLogger,
   MAX_PARKED_REGISTRY_EVENT_RECORDS,
   PARKED_REGISTRY_EVENT_COALESCE_MS,
-  type IScopedLogger,
   type ParkedRegistryEventDraft,
   type ParkedRegistryEventRecord,
   ParkedRegistryEventRecordSchema,
 } from '@dominevo/types'
-import type { EventLedgerCollection } from './event-ledger-collection.js'
+import type { EventLedgerCollection, EventLedgerRow } from './event-ledger-collection.js'
 
 export const PARKED_REGISTRY_EVENTS_COLLECTION = 'pipeline-analytics:parked-registry-events'
 
 /** Appends between ceiling checks, as the birth-decision ledger. */
 const DEFAULT_TRIM_EVERY = 100
+/** Appends that may be waiting on the database at once; more are dropped and counted as failed. */
+const DEFAULT_MAX_IN_FLIGHT = 64
 /** Kinds that repeat on one entry and are written once per window. */
 const COALESCED_KINDS: ReadonlySet<ParkedRegistryEventDraft['kind']> = new Set([
   'strike-armed',
@@ -46,6 +57,12 @@ const COALESCED_KINDS: ReadonlySet<ParkedRegistryEventDraft['kind']> = new Set([
 ])
 /** The coalescing memo is cleared of expired keys past this size. */
 const MEMO_PRUNE_AT = 2000
+/** Marker rows carry no camera. */
+const MARKER_DEVICE_ID = 0
+const MARKER_READ_LIMIT = 2000
+const TRIM_WATERMARK_ID = 'trim-watermark'
+/** A dropped-append warning is logged for the first drop and every Nth after it. */
+const DROP_LOG_EVERY = 100
 
 export interface ParkedRegistryEventStoreDeps {
   readonly logger: IScopedLogger
@@ -54,13 +71,37 @@ export interface ParkedRegistryEventStoreDeps {
   /** Injectable so the bound's behaviour is testable; production never passes it. */
   readonly maxRows?: number
   readonly trimEvery?: number
+  readonly maxInFlight?: number
+  readonly now?: () => number
 }
 
 /** What a window read answers. */
 export interface ParkedRegistryEventWindow {
   readonly events: readonly ParkedRegistryEventRecord[]
-  /** `false`: the window starts before the ledger's first row, or hit the read cap — silence there is "not recorded". */
+  /** `false`: the ledger cannot vouch for the whole window, so silence in it is "not recorded". */
   readonly complete: boolean
+  /** Why `complete` is false (empty when it is true), one sentence each. */
+  readonly incompleteReasons: readonly string[]
+}
+
+interface FailedAppends {
+  readonly firstAt: number
+  readonly lastAt: number
+  readonly count: number
+}
+
+const iso = (ms: number): string => new Date(ms).toISOString()
+
+function numberField(data: Record<string, unknown>, key: string): number | null {
+  const v = data[key]
+  return typeof v === 'number' ? v : null
+}
+
+function detailNumber(data: Record<string, unknown>, key: string): number | null {
+  const detail = data['detail']
+  if (typeof detail !== 'object' || detail === null) return null
+  const v = (detail as Record<string, unknown>)[key]
+  return typeof v === 'number' ? v : null
 }
 
 export class ParkedRegistryEventStore {
@@ -69,7 +110,13 @@ export class ParkedRegistryEventStore {
   private readonly newId: () => string
   private readonly maxRows: number
   private readonly trimEvery: number
+  private readonly maxInFlight: number
+  private readonly now: () => number
   private sinceTrim = 0
+  private inFlight = 0
+  private dropped = 0
+  /** Appends that did not land and are not yet recorded as a marker row. */
+  private failed: FailedAppends | null = null
   private readonly coalesced = new Map<string, number>()
 
   constructor(deps: ParkedRegistryEventStoreDeps) {
@@ -78,19 +125,66 @@ export class ParkedRegistryEventStore {
     this.newId = deps.newId ?? ((): string => globalThis.crypto.randomUUID())
     this.maxRows = deps.maxRows ?? MAX_PARKED_REGISTRY_EVENT_RECORDS
     this.trimEvery = deps.trimEvery ?? DEFAULT_TRIM_EVERY
+    this.maxInFlight = deps.maxInFlight ?? DEFAULT_MAX_IN_FLIGHT
+    this.now = deps.now ?? ((): number => Date.now())
   }
 
-  /** Append one event. NEVER THROWS. Returns whether a row was written (a coalesced repeat is not). */
+  /**
+   * Record that the writing runner started: events between the previous run's
+   * stop and this moment were never seen. Call once per boot. NEVER THROWS.
+   */
+  async markOpen(): Promise<void> {
+    try {
+      await this.ledger.insert({
+        id: this.newId(),
+        at: this.now(),
+        deviceId: MARKER_DEVICE_ID,
+        kind: 'ledger-open',
+        detail: {},
+      })
+    } catch (err) {
+      this.noteFailure(this.now())
+      this.logger.warn(
+        'parked-registry ledger could not record its start — windows cannot be vouched for',
+        {
+          meta: { error: err instanceof Error ? err.message : String(err) },
+        },
+      )
+    }
+  }
+
+  /** Append one event. NEVER THROWS. Returns whether a row was written (a coalesced repeat or a dropped one is not). */
   async append(draft: ParkedRegistryEventDraft): Promise<boolean> {
-    if (this.isCoalesced(draft)) return false
+    const memo = this.coalesceMemo(draft)
+    if (memo === 'repeat') return false
+    if (this.inFlight >= this.maxInFlight) {
+      this.dropped += 1
+      this.noteFailure(this.now())
+      if (this.dropped === 1 || this.dropped % DROP_LOG_EVERY === 0) {
+        this.logger.warn('parked-registry event ledger is behind — this event is not recorded', {
+          tags: { deviceId: draft.deviceId },
+          meta: {
+            kind: draft.kind,
+            entryId: draft.entryId,
+            dropped: this.dropped,
+            inFlight: this.inFlight,
+          },
+        })
+      }
+      return false
+    }
+    this.inFlight += 1
     try {
       const row = ParkedRegistryEventRecordSchema.parse({ id: this.newId(), ...draft })
       const { id, at, deviceId, ...rest } = row
       await this.ledger.insert({ id, at, deviceId, ...rest })
+      memo.commit()
       this.sinceTrim += 1
+      await this.flushFailure()
       await this.trim()
       return true
     } catch (err) {
+      this.noteFailure(this.now())
       this.logger.warn('parked-registry event ledger append failed — this event is not recorded', {
         tags: { deviceId: draft.deviceId },
         meta: {
@@ -100,42 +194,75 @@ export class ParkedRegistryEventStore {
         },
       })
       return false
+    } finally {
+      this.inFlight -= 1
     }
   }
 
-  private isCoalesced(draft: ParkedRegistryEventDraft): boolean {
-    if (!COALESCED_KINDS.has(draft.kind)) return false
+  private noteFailure(at: number): void {
+    const f = this.failed
+    this.failed = { firstAt: f?.firstAt ?? at, lastAt: at, count: (f?.count ?? 0) + 1 }
+  }
+
+  /** The next successful write records the failures it follows, durably. */
+  private async flushFailure(): Promise<void> {
+    const f = this.failed
+    if (f === null) return
+    try {
+      await this.ledger.insert({
+        id: this.newId(),
+        at: f.lastAt,
+        deviceId: MARKER_DEVICE_ID,
+        kind: 'append-failed',
+        detail: { firstFailedAt: f.firstAt, count: f.count },
+      })
+      if (this.failed === f) this.failed = null
+    } catch {
+      // Kept in memory; the next successful append tries again.
+    }
+  }
+
+  /** `repeat` when the key was written inside the window; otherwise a memo that is set only once the row landed. */
+  private coalesceMemo(draft: ParkedRegistryEventDraft): 'repeat' | { commit: () => void } {
+    if (!COALESCED_KINDS.has(draft.kind)) return { commit: () => undefined }
     const key = `${String(draft.deviceId)}:${draft.entryId ?? ''}:${draft.kind}`
     const last = this.coalesced.get(key)
-    if (last !== undefined && draft.at - last < PARKED_REGISTRY_EVENT_COALESCE_MS) return true
-    if (this.coalesced.size >= MEMO_PRUNE_AT) {
-      for (const [k, at] of this.coalesced) {
-        if (draft.at - at >= PARKED_REGISTRY_EVENT_COALESCE_MS) this.coalesced.delete(k)
-      }
+    if (last !== undefined && draft.at - last < PARKED_REGISTRY_EVENT_COALESCE_MS) return 'repeat'
+    return {
+      commit: () => {
+        if (this.coalesced.size >= MEMO_PRUNE_AT) {
+          for (const [k, at] of this.coalesced) {
+            if (draft.at - at >= PARKED_REGISTRY_EVENT_COALESCE_MS) this.coalesced.delete(k)
+          }
+        }
+        this.coalesced.set(key, draft.at)
+      },
     }
-    this.coalesced.set(key, draft.at)
-    return false
   }
 
   private async trim(): Promise<void> {
     if (this.sinceTrim < this.trimEvery) return
     this.sinceTrim = 0
     try {
-      const held = await this.ledger.count()
+      const markers = await this.ledger.count({ where: { deviceId: MARKER_DEVICE_ID } })
+      const held = (await this.ledger.count()) - markers
       const excess = held - this.maxRows
       if (excess <= 0) return
+      // Oldest rows by `at`, skipping the marker rows; delete exactly those ids, so rows
+      // tied on `at` with the last one deleted are not over-deleted.
       const oldest = await this.ledger.query({
         orderBy: { field: 'at', direction: 'asc' },
-        limit: excess,
+        limit: excess + markers,
       })
-      const boundary = oldest.reduce<number>((acc, r) => {
-        const at = r.data['at']
-        return typeof at === 'number' && at > acc ? at : acc
-      }, 0)
-      if (boundary === 0) return
-      const deleted = await this.ledger.deleteWhere({ whereBetween: { at: [0, boundary] } })
+      const victims = oldest
+        .filter((r) => numberField(r.data, 'deviceId') !== MARKER_DEVICE_ID)
+        .slice(0, excess)
+      if (victims.length === 0) return
+      const through = victims.reduce((acc, r) => Math.max(acc, numberField(r.data, 'at') ?? 0), 0)
+      const deleted = await this.ledger.deleteByIds(victims.map((r) => r.id))
+      await this.raiseWatermark(through)
       this.logger.info('parked-registry event ledger trimmed to its ceiling', {
-        meta: { held, ceiling: this.maxRows, deleted },
+        meta: { held, ceiling: this.maxRows, deleted, through },
       })
     } catch (err) {
       this.logger.warn('parked-registry event ledger trim failed — the ledger will keep growing', {
@@ -144,17 +271,35 @@ export class ParkedRegistryEventStore {
     }
   }
 
-  /** The oldest row's time, or `null` when the ledger holds nothing. */
-  async firstAt(): Promise<number | null> {
-    const rows = await this.ledger.query({ orderBy: { field: 'at', direction: 'asc' }, limit: 1 })
-    const at = rows[0]?.data['at']
-    return typeof at === 'number' ? at : null
+  /** The newest `at` the ceiling ever deleted: a window starting at or before it is not complete. */
+  private async raiseWatermark(through: number): Promise<void> {
+    const existing = await this.ledger.get(TRIM_WATERMARK_ID)
+    const previous = existing === null ? 0 : (detailNumber(existing.data, 'through') ?? 0)
+    await this.ledger.upsertRow(TRIM_WATERMARK_ID, {
+      id: TRIM_WATERMARK_ID,
+      at: this.now(),
+      deviceId: MARKER_DEVICE_ID,
+      kind: 'ledger-trimmed',
+      detail: { through: Math.max(previous, through) },
+    })
+  }
+
+  /** The marker rows, oldest first. */
+  private async markers(): Promise<readonly EventLedgerRow[]> {
+    return this.ledger.query({
+      where: { deviceId: MARKER_DEVICE_ID },
+      orderBy: { field: 'at', direction: 'asc' },
+      limit: MARKER_READ_LIMIT,
+    })
   }
 
   /**
-   * One camera's events in `[from, to]`, oldest first. Complete only when the
-   * ledger had begun by `from` and the read cap was not reached: a window that
-   * predates the ledger is "not recorded", never "no events".
+   * One camera's events in `[from, to]`, oldest first, and whether the ledger
+   * can vouch for all of it. Complete only when: a boot marker at or before
+   * `from` proves the ledger was being written, no boot (so no gap between two
+   * runs) and no failed append falls inside the window, the ceiling never
+   * deleted rows from it, and the read cap was not reached. Otherwise the reasons
+   * say which: silence there is "not recorded", never "no events".
    */
   async window(input: {
     deviceId: number
@@ -162,7 +307,7 @@ export class ParkedRegistryEventStore {
     to: number
     limit: number
   }): Promise<ParkedRegistryEventWindow> {
-    const first = await this.firstAt()
+    const markers = await this.markers()
     const rows = await this.ledger.query({
       where: { deviceId: input.deviceId },
       whereBetween: { at: [input.from, input.to] },
@@ -176,19 +321,72 @@ export class ParkedRegistryEventStore {
       else
         this.logger.debug('parked-registry ledger: skipped a malformed row', { meta: { id: r.id } })
     }
-    return {
-      events,
-      complete: first !== null && first <= input.from && rows.length < input.limit,
+    const reasons = this.incompleteReasons(markers, input)
+    if (rows.length >= input.limit) {
+      reasons.push(
+        `the read cap of ${String(input.limit)} rows was reached; the newest part of the window is not read`,
+      )
     }
+    return { events, complete: reasons.length === 0, incompleteReasons: reasons }
+  }
+
+  private incompleteReasons(
+    markers: readonly EventLedgerRow[],
+    window: { from: number; to: number },
+  ): string[] {
+    const reasons: string[] = []
+    const opens = markers
+      .filter((m) => m.data['kind'] === 'ledger-open')
+      .map((m) => numberField(m.data, 'at'))
+      .filter((at): at is number => at !== null)
+    const first = opens[0]
+    if (first === undefined) {
+      reasons.push('the ledger has no start marker: when it began writing is unknown')
+    } else if (first > window.from) {
+      reasons.push(`the ledger began at ${iso(first)}, after the window start`)
+    }
+    for (const at of opens.slice(1)) {
+      if (at > window.from && at <= window.to) {
+        reasons.push(
+          `the runner restarted at ${iso(at)}; registry decisions between its stop and that start were not recorded`,
+        )
+      }
+    }
+    const watermark = markers.find((m) => m.id === TRIM_WATERMARK_ID)
+    const through = watermark === undefined ? null : detailNumber(watermark.data, 'through')
+    if (through !== null && through >= window.from) {
+      reasons.push(`rows up to ${iso(through)} were deleted by the row-count ceiling`)
+    }
+    for (const m of markers) {
+      if (m.data['kind'] !== 'append-failed') continue
+      const last = numberField(m.data, 'at')
+      const firstFailed = detailNumber(m.data, 'firstFailedAt') ?? last
+      if (last === null || firstFailed === null) continue
+      if (last >= window.from && firstFailed <= window.to) {
+        reasons.push(
+          `${String(detailNumber(m.data, 'count') ?? 'some')} appends failed between ${iso(firstFailed)} and ${iso(last)}`,
+        )
+      }
+    }
+    const pending = this.failed
+    if (pending !== null && pending.lastAt >= window.from && pending.firstAt <= window.to) {
+      reasons.push(
+        `${String(pending.count)} appends failed between ${iso(pending.firstAt)} and ${iso(pending.lastAt)} and are not yet recorded`,
+      )
+    }
+    return reasons
   }
 
   /** A deleted camera's rows leave with it (D865). Returns the rows removed. */
   async removeDevice(deviceId: number): Promise<number> {
+    if (deviceId === MARKER_DEVICE_ID) return 0
     return this.ledger.deleteWhere({ where: { deviceId } })
   }
 
-  /** Rows per camera, for the removal census. */
+  /** Rows per camera, for the removal census (marker rows are not a camera's). */
   async countByDevice(): Promise<ReadonlyMap<number, number>> {
-    return new Map(await this.ledger.histogramDevice())
+    const all = new Map(await this.ledger.histogramDevice())
+    all.delete(MARKER_DEVICE_ID)
+    return all
   }
 }

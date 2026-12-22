@@ -20,13 +20,16 @@ const T0 = 1_800_000_000_000
 describe('ParkedRegistryEventStore', () => {
   let world: FakeRecords
   let recorder: ReturnType<typeof makeLogRecorder>
-  const open = (extra: { maxRows?: number; trimEvery?: number } = {}): ParkedRegistryEventStore =>
+  const open = (
+    extra: { maxRows?: number; trimEvery?: number; maxInFlight?: number; now?: () => number } = {},
+  ): ParkedRegistryEventStore =>
     new ParkedRegistryEventStore({
       logger: recorder.logger,
       ledger: wireParkedRegistryEventLedger({ records: world.records }),
       ...extra,
     })
-  const held = (): number => kindRows(world, 'parked-registry-events').length
+  const held = (): number =>
+    kindRows(world, 'parked-registry-events').filter((r) => r.data['deviceId'] !== 0).length
 
   beforeEach(async () => {
     world = await makeAnalyticsRecords()
@@ -132,11 +135,14 @@ describe('ParkedRegistryEventStore', () => {
     expect(events.some((e) => e.entryId === 'e0')).toBe(false)
   })
 
-  it('a window that predates the first row is not complete; one after it is; a cut read is not', async () => {
-    const store = open()
-    expect((await store.window({ deviceId: 3, from: T0, to: T0 + 10, limit: 5 })).complete).toBe(
-      false,
-    )
+  it('a window is complete only when a boot marker precedes it; a cut read is not complete', async () => {
+    const empty = open()
+    const noMarker = await empty.window({ deviceId: 3, from: T0, to: T0 + 10, limit: 5 })
+    expect(noMarker.complete).toBe(false)
+    expect(noMarker.incompleteReasons.join(' ')).toContain('no start marker')
+
+    const store = open({ now: () => T0 + 500 })
+    await store.markOpen()
     for (let i = 0; i < 3; i++) {
       await store.append(
         buildParkedRegistryEvent({
@@ -147,15 +153,147 @@ describe('ParkedRegistryEventStore', () => {
         }),
       )
     }
-    expect((await store.window({ deviceId: 3, from: T0, to: T0 + 5000, limit: 5 })).complete).toBe(
-      false,
-    )
+    const before = await store.window({ deviceId: 3, from: T0, to: T0 + 5000, limit: 5 })
+    expect(before.complete).toBe(false)
+    expect(before.incompleteReasons.join(' ')).toContain('began at')
     expect(
       (await store.window({ deviceId: 3, from: T0 + 1000, to: T0 + 5000, limit: 5 })).complete,
     ).toBe(true)
+    const cut = await store.window({ deviceId: 3, from: T0 + 1000, to: T0 + 5000, limit: 3 })
+    expect(cut.complete).toBe(false)
+    expect(cut.incompleteReasons.join(' ')).toContain('read cap')
+  })
+
+  it('a restart inside the window is a hole, and a marker row is never returned as an event', async () => {
+    let clock = T0
+    const store = open({ now: () => clock })
+    await store.markOpen()
+    clock = T0 + 60_000
+    await store.markOpen()
+    const spanning = await store.window({ deviceId: 3, from: T0 + 10, to: T0 + 120_000, limit: 50 })
+    expect(spanning.complete).toBe(false)
+    expect(spanning.incompleteReasons.join(' ')).toContain('restarted at')
+    expect(spanning.events).toEqual([])
+    // A window that starts after the restart is whole again.
     expect(
-      (await store.window({ deviceId: 3, from: T0 + 1000, to: T0 + 5000, limit: 3 })).complete,
+      (await store.window({ deviceId: 3, from: T0 + 60_001, to: T0 + 120_000, limit: 50 }))
+        .complete,
+    ).toBe(true)
+  })
+
+  it('a failed append is remembered durably and makes the windows around it incomplete', async () => {
+    const ledger = wireParkedRegistryEventLedger({ records: world.records })
+    const store = new ParkedRegistryEventStore({
+      logger: recorder.logger,
+      ledger,
+      now: () => T0 + 5000,
+    })
+    await store.markOpen()
+    const real = ledger.insert.bind(ledger)
+    vi.spyOn(ledger, 'insert').mockRejectedValueOnce(new Error('disk full'))
+    expect(
+      await store.append(buildParkedRegistryEvent({ kind: 'retired', at: T0 + 6000, deviceId: 8 })),
     ).toBe(false)
+    // In memory until a write lands.
+    const pending = await store.window({ deviceId: 8, from: T0 + 4000, to: T0 + 9000, limit: 9 })
+    expect(pending.complete).toBe(false)
+    expect(pending.incompleteReasons.join(' ')).toContain('not yet recorded')
+
+    vi.spyOn(ledger, 'insert').mockImplementation(real)
+    expect(
+      await store.append(buildParkedRegistryEvent({ kind: 'retired', at: T0 + 7000, deviceId: 8 })),
+    ).toBe(true)
+    // Now it is a row: a fresh store over the same ledger still knows.
+    const reopened = new ParkedRegistryEventStore({ logger: recorder.logger, ledger })
+    const w = await reopened.window({ deviceId: 8, from: T0 + 4000, to: T0 + 9000, limit: 9 })
+    expect(w.complete).toBe(false)
+    expect(w.incompleteReasons.join(' ')).toContain('appends failed')
+    expect(w.events.map((e) => e.at)).toEqual([T0 + 7000])
+  })
+
+  it('a late insert with a past `at` after a trim cannot make a trimmed window look complete', async () => {
+    const store = open({ maxRows: 3, trimEvery: 1, now: () => T0 })
+    await store.markOpen()
+    for (let i = 0; i < 6; i++) {
+      await store.append(
+        buildParkedRegistryEvent({
+          kind: 'retired',
+          at: T0 + 1000 * (i + 1),
+          deviceId: 3,
+          entryId: `e${i}`,
+        }),
+      )
+    }
+    // A promotion that carries the time the object became stationary arrives late.
+    await store.append(
+      buildParkedRegistryEvent({ kind: 'promoted', at: T0 + 100, deviceId: 3, entryId: 'late' }),
+    )
+    const trimmedAway = await store.window({ deviceId: 3, from: T0 + 50, to: T0 + 9000, limit: 50 })
+    expect(trimmedAway.complete).toBe(false)
+    expect(trimmedAway.incompleteReasons.join(' ')).toContain('row-count ceiling')
+    // Past the newest deleted row the ledger is whole again.
+    expect(
+      (await store.window({ deviceId: 3, from: T0 + 6000, to: T0 + 9000, limit: 50 })).complete,
+    ).toBe(true)
+  })
+
+  it('a repeat is coalesced only after the first row landed: a failed insert does not swallow the retry', async () => {
+    const ledger = wireParkedRegistryEventLedger({ records: world.records })
+    const store = new ParkedRegistryEventStore({ logger: recorder.logger, ledger })
+    const armed = (at: number) =>
+      buildParkedRegistryEvent({
+        kind: 'strike-armed',
+        at,
+        deviceId: 5,
+        entryId: 'e1',
+        armedBy: 'departing-read',
+      })
+    vi.spyOn(ledger, 'insert').mockRejectedValueOnce(new Error('busy'))
+    expect(await store.append(armed(T0))).toBe(false)
+    expect(await store.append(armed(T0 + 1000))).toBe(true)
+    expect(await store.append(armed(T0 + 2000))).toBe(false)
+  })
+
+  it('appends beyond the in-flight cap are dropped, logged with the device tag, and count as failed', async () => {
+    const ledger = wireParkedRegistryEventLedger({ records: world.records })
+    let release: () => void = () => undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const real = ledger.insert.bind(ledger)
+    vi.spyOn(ledger, 'insert').mockImplementation(async (r) => {
+      await gate
+      return real(r)
+    })
+    const store = new ParkedRegistryEventStore({
+      logger: recorder.logger,
+      ledger,
+      maxInFlight: 2,
+      now: () => T0,
+    })
+    const draft = (n: number) =>
+      buildParkedRegistryEvent({ kind: 'retired', at: T0 + n, deviceId: 6, entryId: `e${n}` })
+    const first = [store.append(draft(1)), store.append(draft(2))]
+    expect(await store.append(draft(3))).toBe(false)
+    const warn = recorder.entries.find((e) => e.level === 'warn')
+    expect(warn?.extras?.tags).toEqual({ deviceId: 6 })
+    release()
+    expect(await Promise.all(first)).toEqual([true, true])
+    const w = await store.window({ deviceId: 6, from: T0, to: T0 + 10, limit: 9 })
+    expect(w.complete).toBe(false)
+    expect(w.incompleteReasons.join(' ')).toContain('appends failed')
+  })
+
+  it('a trim deletes exactly the rows over the ceiling even when rows tie on `at`', async () => {
+    const store = open({ maxRows: 4, trimEvery: 1 })
+    for (let i = 0; i < 8; i++) {
+      await store.append(
+        buildParkedRegistryEvent({ kind: 'retired', at: T0, deviceId: 3, entryId: `e${i}` }),
+      )
+    }
+    expect(held()).toBe(4)
+    const { events } = await store.window({ deviceId: 3, from: 0, to: T0 + 1, limit: 50 })
+    expect(events.map((e) => e.entryId)).toHaveLength(4)
   })
 
   it('removeDevice deletes only that camera and the census counts per camera', async () => {

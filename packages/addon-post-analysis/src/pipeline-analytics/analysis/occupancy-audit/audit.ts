@@ -88,11 +88,14 @@ export interface OccupancyAuditPorts {
     zone: TrackZoneFilter
   }) => Promise<readonly TrackSlice[]>
   /** The registry's past, from the parked-registry event ledger (D1210). A reason when it cannot be read. */
-  readonly registryEvents: (input: {
-    deviceId: number
-    from: number
-    to: number
-  }) => Promise<Read<{ readonly events: readonly RegistryEvent[]; readonly complete: boolean }>>
+  readonly registryEvents: (input: { deviceId: number; from: number; to: number }) => Promise<
+    Read<{
+      readonly events: readonly RegistryEvent[]
+      readonly complete: boolean
+      /** Why `complete` is false, one sentence each. */
+      readonly incompleteReasons: readonly string[]
+    }>
+  >
 }
 
 const isMovingTrack = (t: Pick<TrackSlice, 'trackId' | 'className' | 'source'>): boolean =>
@@ -238,6 +241,7 @@ export async function occupancyAudit(
   const registryOutcome = registryRead.ok ? registryRead.value : null
   const registry: readonly RegistryEvent[] = registryOutcome?.events ?? []
   const registryComplete = registryOutcome?.complete ?? false
+  const registryReasons = registryOutcome?.incompleteReasons ?? []
 
   const allFlips: OccupancyFlip[] = [...notified, ...seriesEdges].toSorted(
     (a, b) => a.atMs - b.atMs,
@@ -327,12 +331,12 @@ export async function occupancyAudit(
   ]
   const notAvailable = [
     'Occupancy edges that no notification rule listens to: only the 5-minute series is kept, so those flips are bucket-accurate (source "series").',
-    'The registry history is read from the parked-registry event ledger; a row carries no zone, so registry events are scoped to the camera and class, not to the zone. A window that begins before the ledger\'s first row reports registryEvents.complete=false: that part is "not recorded", not "no events".',
+    'The registry history is read from the parked-registry event ledger; a row carries no zone, so registry events are scoped to the camera and class, not to the zone. A window the ledger cannot vouch for (it began later, the runner restarted or dropped appends inside it, or old rows were trimmed) reports registryEvents.complete=false with registryEvents.incompleteReasons: that part is "not recorded", not "no events".',
     'A strike being armed and a confirmation look are recorded at most once per entry per minute, so their absence near an edge may mean a repeat was coalesced, never that the strike or the look did not happen.',
     'Tracks are read with the zone as a spatial filter and a slim projection: overlap in time and space is shown, an occlusion of the parked subject is inferred, never observed.',
     ...(registryOutcome !== null && !registryComplete
       ? [
-          'registry history: read in part; the window predates the ledger or was cut, so events of that part may be missing',
+          `registry history: read in part, so events of that part may be missing (${registryReasons.join('; ')})`,
         ]
       : []),
     ...(tracksTruncated
@@ -375,6 +379,7 @@ export async function occupancyAudit(
     registryEvents: {
       read: registryOutcome !== null,
       complete: registryComplete,
+      incompleteReasons: [...registryReasons],
       count: registry.length,
     },
     logs: {

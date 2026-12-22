@@ -32,18 +32,37 @@ structured fields the log line carries (`entryId`, `className`, `cause`, `reason
 `absentReads`, `strikeAgeMs`, `parkedForMs`, `armedBy`, `look`); the log lines stay.
 `strike-armed` and `confirmation-look` repeat on one entry (a flickering detector
 re-arms every few frames), so they are written once per entry and kind per minute.
-A read says whether it is complete: a window that begins before the ledger's first
-row is "not recorded", never "no events".
+A read says whether it is complete, and why not: a window the ledger cannot vouch
+for is "not recorded", never "no events". The ledger vouches through device-less
+marker rows (`deviceId` 0, never returned as events, never trimmed): a `ledger-open`
+row per boot of the writing runner, an `append-failed` row per episode of dropped
+appends (kept in memory until the next successful write persists it), and one
+`ledger-trimmed` watermark naming the newest `at` the ceiling ever deleted. A window
+is complete only when a boot marker precedes it, no boot or failed append falls
+inside it (a clean short restart is still a hole), the watermark is before it and
+the read cap was not reached; otherwise `incompleteReasons` names each cause. Late
+rows carry a past `at` (a promotion is stamped with the time the object became
+stationary), so coverage is judged by the markers, never by the oldest row. The
+trim deletes exactly the rows over the ceiling, by id, so rows tied on `at` are
+not over-deleted. Appends not yet landed are bounded (a small in-flight cap drops
+and logs, tagged with the device, and counts as a failed append), and a coalescing
+memo is set only after its row landed.
 
 ## Consequences
 
 A runner without the ledger says so once and records nothing. A coalesced
 `strike-armed` or `confirmation-look` row means "at least once in that minute", so
-its absence near an edge is weak evidence. The ledger's first row is fleet-wide:
-a gap inside the ledger (a runner down) is not detected.
+its absence near an edge is weak evidence. The registry is fed only on the
+post-processing node and `ctx.records` is node-local, so the occupancy audit
+answered on any other node reports the registry history unreadable and names the
+node that holds it, instead of reading an empty ledger. Marker rows are a few per
+boot and per failure episode and stay outside the row-count ceiling.
 
 ## Enforcement
 
 `check-collection-database-placement`, `check-durable-state-declared`, the record
 kind and the retention classification; specs read the three verdicts through the
-real store, and pin coalescing, the completeness rule and the device removal.
+real store, and pin coalescing, each completeness reason (restart, failed append,
+trim watermark, late insert, cap), the in-flight bound, the tie-safe trim, the
+non-post-processing node answer, the device removal and an EXPLAIN of the window
+read over the real records engine.

@@ -9,7 +9,7 @@ import { makeLogRecorder } from '../../../__tests__/test-helpers.js'
 import { buildParkedRegistryEvent } from '../../../pipeline/stationary/registry-event-recorder.js'
 import { wireParkedRegistryEventLedger } from '../../../store/event-ledger-wiring.js'
 import { ParkedRegistryEventStore } from '../../../store/parked-registry-event-store.js'
-import { REGISTRY_EVENT_READ_LIMIT, toAuditRegistryEvent } from '../registry-events.js'
+import { type OccupancyAuditPorts, occupancyAudit } from '../audit.js'
 import {
   BUCKET_MS,
   edgesFromHistory,
@@ -17,7 +17,7 @@ import {
   type HistoryEntry,
   unexplainedSeriesEdges,
 } from '../edges.js'
-import { type OccupancyAuditPorts, occupancyAudit } from '../audit.js'
+import { readRegistryEvents } from '../registry-events.js'
 import { judgeFlip, type RegistryEvent } from '../verdict.js'
 
 const NOW = 1_800_000_000_000
@@ -115,14 +115,13 @@ let registryLedger: ParkedRegistryEventStore
 
 async function openRegistryLedger(): Promise<ParkedRegistryEventStore> {
   const world = await makeAnalyticsRecords()
+  // The ledger had begun two days before the audited window.
   const store = new ParkedRegistryEventStore({
     logger: makeLogRecorder().logger,
     ledger: wireParkedRegistryEventLedger({ records: world.records }),
+    now: () => NOW - 48 * 60 * MIN,
   })
-  // The ledger had begun two days before the audited window.
-  await store.append(
-    buildParkedRegistryEvent({ kind: 'departure-strikes', at: NOW - 48 * 60 * MIN, deviceId: 99 }),
-  )
+  await store.markOpen()
   for (const e of REGISTRY) {
     await store.append(
       buildParkedRegistryEvent({
@@ -276,11 +275,17 @@ function fakePorts(opts: FakeOptions = {}): OccupancyAuditPorts & { calls: strin
     registryEvents: async (i) => {
       if (opts.noRegistry)
         return note('registry', { ok: false as const, reason: 'logs unreachable' })
-      const window = await registryLedger.window({ ...i, limit: REGISTRY_EVENT_READ_LIMIT })
-      return note('registry', {
-        ok: true as const,
-        value: { events: window.events.map(toAuditRegistryEvent), complete: window.complete },
-      })
+      return note(
+        'registry',
+        await readRegistryEvents(
+          {
+            store: registryLedger,
+            isPostProcessingNode: true,
+            designatedNode: async () => 'hub',
+          },
+          i,
+        ),
+      )
     },
   }
 }
@@ -395,7 +400,12 @@ describe('getOccupancyAudit', () => {
       { camera: CAM, zone: 'Bay', timeZone: TZ, hours: 24 },
       NOW,
     )
-    expect(result.registryEvents).toEqual({ read: true, complete: true, count: REGISTRY.length })
+    expect(result.registryEvents).toEqual({
+      read: true,
+      complete: true,
+      incompleteReasons: [],
+      count: REGISTRY.length,
+    })
   })
 
   it('a window that predates the ledger is NOT recorded: incomplete, and no verdict reads the silence as "no events"', async () => {
@@ -403,24 +413,17 @@ describe('getOccupancyAudit', () => {
     registryLedger = new ParkedRegistryEventStore({
       logger: makeLogRecorder().logger,
       ledger: wireParkedRegistryEventLedger({ records: world.records }),
+      // The ledger began only minutes before the first flip: it did not cover the window.
+      now: () => T_FREE_1 - 5000,
     })
-    // The ledger's first row is only minutes before the first flip: it did not cover the window.
-    await registryLedger.append(
-      buildParkedRegistryEvent({
-        kind: 'retired',
-        at: T_FREE_1 - 5000,
-        deviceId: CAM,
-        entryId: 'e1',
-        className: 'vehicle',
-        cause: 'sustained-absence',
-      }),
-    )
+    await registryLedger.markOpen()
     const result = await occupancyAudit(
       fakePorts(),
       { camera: CAM, zone: 'Bay', timeZone: TZ, hours: 24 },
       NOW,
     )
     expect(result.registryEvents).toMatchObject({ read: true, complete: false })
+    expect(result.registryEvents.incompleteReasons.join(' ')).toContain('began at')
     for (const f of result.flips.items) {
       expect(f.verdict.missing.join(' ')).toContain('registry events')
     }
@@ -443,7 +446,12 @@ describe('getOccupancyAudit', () => {
       NOW,
     )
     expect(result.unreadable.join(' ')).toContain('registry history: logs unreachable')
-    expect(result.registryEvents).toEqual({ read: false, complete: false, count: 0 })
+    expect(result.registryEvents).toEqual({
+      read: false,
+      complete: false,
+      incompleteReasons: [],
+      count: 0,
+    })
     const first = result.flips.items.find((f) => f.atMs === T_FREE_1)
     expect(first?.verdict.verdict).not.toBe('occlusion')
     expect(first?.verdict.missing.join(' ')).toContain('registry events')

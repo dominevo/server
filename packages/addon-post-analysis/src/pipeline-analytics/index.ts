@@ -584,10 +584,7 @@ import {
 import { type OccupancyAuditPorts, occupancyAudit } from './analysis/occupancy-audit/audit.js'
 import { timelineAudit } from './analysis/timeline-audit/run.js'
 import { trackReviewTriage } from './analysis/track-review-triage/run.js'
-import {
-  REGISTRY_EVENT_READ_LIMIT,
-  toAuditRegistryEvent,
-} from './analysis/occupancy-audit/registry-events.js'
+import { readRegistryEvents } from './analysis/occupancy-audit/registry-events.js'
 import { trackFunnel, type TrackFunnelPorts } from './analysis/track-funnel/funnel.js'
 import { TrackMediaAuditor } from './track-media-audit.js'
 import { exportGroundTruth } from './tracking-bench/ground-truth.js'
@@ -3625,6 +3622,8 @@ export default class PipelineAnalyticsAddon
       logger: logger.child('parked-registry-events'),
       ledger: wireParkedRegistryEventLedger(ledgerWiring),
     })
+    // A boot marker: decisions between the previous run's stop and now were never seen.
+    await this.parkedRegistryEvents.markOpen()
 
     // Discarded tracks (planning#1377): a retracted birth kept for review.
     this.discardedTrackStore = DiscardedTrackStore.of(this.requireRecords())
@@ -12608,26 +12607,15 @@ export default class PipelineAnalyticsAddon
       readSeries: (i) => this.readLongTermSeries({ ...i, series: 'occupancy' }),
       listZoneTracks: (i) =>
         this.listTracks({ ...i, projection: 'slim', includeStationary: false }),
-      registryEvents: async (i) => {
-        const store = this.parkedRegistryEvents
-        if (store === null)
-          return {
-            ok: false,
-            reason: 'the parked-registry event ledger is not open on this runner',
-          }
-        try {
-          const window = await store.window({ ...i, limit: REGISTRY_EVENT_READ_LIMIT })
-          return {
-            ok: true,
-            value: { events: window.events.map(toAuditRegistryEvent), complete: window.complete },
-          }
-        } catch (err) {
-          return {
-            ok: false,
-            reason: `the parked-registry event ledger could not be read: ${err instanceof Error ? err.message : String(err)}`,
-          }
-        }
-      },
+      registryEvents: (i) =>
+        readRegistryEvents(
+          {
+            store: this.parkedRegistryEvents,
+            isPostProcessingNode: this.isPostProcessingNode,
+            designatedNode: () => this.postProcessingNodeState.get(),
+          },
+          i,
+        ),
     }
   }
 

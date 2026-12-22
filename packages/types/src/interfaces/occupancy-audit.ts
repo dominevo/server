@@ -142,8 +142,14 @@ export const OccupancyAuditResultSchema = z.object({
     truncatedByMaxFlips: z.boolean(),
     items: z.array(OccupancyFlipSchema),
   }),
-  /** The parked-object registry's past, from its durable event ledger; `complete: false` = the window predates the ledger or was cut (not recorded, not "no events"). */
-  registryEvents: z.object({ read: z.boolean(), complete: z.boolean(), count: z.number() }),
+  /** The parked-object registry's past, from its durable event ledger; `complete: false` = the ledger cannot vouch for the window (not recorded, not "no events"), with the reasons. */
+  registryEvents: z.object({
+    read: z.boolean(),
+    complete: z.boolean(),
+    /** Why `complete` is false (restart or dropped appends in the window, trimmed rows, a later ledger start, a cut read, another node); empty when complete. */
+    incompleteReasons: z.array(z.string()),
+    count: z.number(),
+  }),
   /** Server log excerpts are not served by this method: ask the hub_logs tool by deviceId and time. */
   logs: z.object({ notAvailable: z.string() }),
   notAvailable: z.array(z.string()),
