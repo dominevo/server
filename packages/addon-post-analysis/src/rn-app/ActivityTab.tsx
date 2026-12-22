@@ -66,7 +66,7 @@ const MAX_DAYS = 30
 /** An empty list looks this many days back by itself before it leaves the rest to the button. */
 const EMPTY_AUTOLOAD_DAYS = 7
 
-const STATUS_ORDER = ['sent', 'pending', 'dead', 'gone'] as const
+const STATUS_ORDER = ['sent', 'replaced', 'pending', 'dead', 'gone'] as const
 
 export function ActivityTab({
   notifiers,

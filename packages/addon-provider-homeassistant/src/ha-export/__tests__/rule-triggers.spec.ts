@@ -101,3 +101,16 @@ describe('reduceLastTriggers', () => {
     expect(reduceLastTriggers(fewCamerasManyRules).byRule.size).toBe(40)
   })
 })
+
+describe('a replaced delivery (planning#1481)', () => {
+  it('is neither the overall last trigger nor the rule one', () => {
+    const rows: HistoryRow[] = [
+      row({ ruleId: 'r1', createdAt: 300, replacedBy: { ruleId: 'r2', ruleName: 'Bell' } }),
+      row({ ruleId: 'r2', createdAt: 250 }),
+      row({ ruleId: 'r1', createdAt: 100 }),
+    ]
+    const { overall, byRule } = reduceLastTriggers(rows)
+    expect(overall?.at).toBe(250)
+    expect(byRule.get('r1')?.at).toBe(100)
+  })
+})

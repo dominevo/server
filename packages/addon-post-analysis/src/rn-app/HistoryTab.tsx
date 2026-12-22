@@ -293,11 +293,6 @@ export function HistoryTab({
   )
 }
 
-/**
- * One row: the delivery's still when it carried an artifact (read over `nc.getArtifact`, drawn with the hub
- * address and credential of the host), else the bell. A missing record, a video without a poster or an image
- * that fails to load falls back to the bell, never to a broken-image glyph.
- */
 /** The row's status as the person reads it: a replaced delivery says by which rule. */
 function statusText(t: Translate, row: HistoryRow): string {
   return row.replacedByRule === undefined
@@ -305,6 +300,11 @@ function statusText(t: Translate, row: HistoryRow): string {
     : t('app.history.replacedBy', { rule: row.replacedByRule })
 }
 
+/**
+ * One row: the delivery's still when it carried an artifact (read over `nc.getArtifact`, drawn with the hub
+ * address and credential of the host), else the bell. A missing record, a video without a poster or an image
+ * that fails to load falls back to the bell, never to a broken-image glyph.
+ */
 function HistoryListRow({
   row,
   detail,

@@ -600,9 +600,9 @@
       "replacesRulesHelp": "Example: a person walks to the door and rings. Make the doorbell rule replace the person rule, and only the doorbell notification arrives. A replaced notification is dropped only when this rule really notified the same recipient about the same camera.",
       "noOtherRules": "No other rules.",
       "replacesWait": "Wait for this rule (seconds)",
-      "replacesWaitHelp": "A replaced rule that matches waits this long for this rule to fire, then is sent.",
+      "replacesWaitHelp": "A replaced rule that matches waits up to this long for this rule to send; if this rule does not send, the notification goes out.",
       "replacesSilence": "Quiet after this rule (seconds)",
-      "replacesSilenceHelp": "After this rule fired, replaced rules stay unsent on that camera for this long.",
+      "replacesSilenceHelp": "After this rule has sent, replaced rules stay unsent on that camera for this long.",
       "replacedBy": "Replaced by:"
     },
     "notificationSimulate": {

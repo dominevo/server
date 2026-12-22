@@ -322,6 +322,27 @@ describe('the day readers', () => {
   })
 })
 
+describe('a replaced delivery in the Activity tab (planning#1481)', () => {
+  const view = joinActivity(
+    reads({
+      history: [
+        answered({
+          entries: [entry('a', 3), entry('r', 2, { replacedBy: { ruleId: 'bell', ruleName: 'Doorbell' } })],
+          cut: false,
+        }),
+      ],
+    }),
+  )
+
+  it('is its own status, names the rule that replaced it, and a sent filter does not match it', () => {
+    const replaced = view.items.find((i) => i.id === 'delivery:r')
+    expect(replaced?.status).toBe('replaced')
+    expect(replaced?.replacedByRule).toBe('Doorbell')
+    const sent = applyActivityFilters(view.items, { ...NO_ACTIVITY_FILTERS, statuses: ['sent'] })
+    expect(sent.map((i) => i.id)).toEqual(['delivery:a'])
+  })
+})
+
 describe('applyActivityFilters', () => {
   const view = joinActivity(
     reads({

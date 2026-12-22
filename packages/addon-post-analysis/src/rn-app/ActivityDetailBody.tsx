@@ -48,6 +48,8 @@ function kindText(item: ActivityItem, t: Tr): string {
 export function statusText(item: ActivityItem, t: Tr): string {
   if (item.export !== undefined) return t(`app.activity.exportState.${item.export.state}`)
   if (item.type === 'file') return t('app.activity.fileStatus.sent')
+  if (item.replacedByRule !== undefined)
+    return t('app.history.replacedBy', { rule: item.replacedByRule })
   return t(`app.activity.status.${item.status}`)
 }
 

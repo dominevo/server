@@ -90,7 +90,7 @@ export const ACTIVITY_FILE_KINDS: readonly string[] = [
 
 // ── Items ─────────────────────────────────────────────────────────────────────
 
-export type ActivityStatus = 'sent' | 'pending' | 'dead' | 'gone'
+export type ActivityStatus = 'sent' | 'pending' | 'dead' | 'gone' | 'replaced'
 export type ActivityType = 'delivery' | 'export' | 'file'
 
 export interface ActivityDayRead {
@@ -120,6 +120,8 @@ export interface ActivityItem {
   readonly ruleName: string | undefined
   readonly targetId: string | undefined
   readonly status: ActivityStatus
+  /** The name of the rule whose notification took this delivery's place (status `replaced`). */
+  readonly replacedByRule?: string
   readonly error: string | undefined
   /** The files the card shows, in the delivery's order; a video's poster is shown through the video. */
   readonly files: readonly ActivityFile[]
@@ -247,7 +249,8 @@ export function joinActivity(reads: ActivityReads, scope: 'mine' | 'everyone' = 
       ruleId: e.ruleId,
       ruleName: e.ruleName,
       targetId: e.targetId,
-      status: e.status,
+      status: e.replacedBy === undefined ? e.status : 'replaced',
+      ...(e.replacedBy === undefined ? {} : { replacedByRule: e.replacedBy.ruleName }),
       error: e.error,
       files: cardFiles(own),
       missingFileIds: filesKnown ? missing : [],

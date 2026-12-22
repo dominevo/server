@@ -41,6 +41,8 @@ export interface HistoryRow {
   readonly subject: { readonly className: string; readonly label?: string }
   /** `NcHistoryEntry.artifactIds` — absent on a row with no indexed artefact. */
   readonly artifactIds?: readonly string[]
+  /** Set on a delivery another rule replaced: it reached nobody, so it is no trigger. */
+  readonly replacedBy?: { readonly ruleId: string; readonly ruleName: string }
 }
 
 /** One row, reduced to what an entity needs — before URL resolution. */
@@ -91,6 +93,8 @@ export function reduceLastTriggers(rows: readonly HistoryRow[]): ReducedTriggers
   const byRule = new Map<string, ReducedTrigger>()
   let overall: ReducedTrigger | null = null
   for (const row of rows) {
+    // A replaced row ended `sent` but nothing reached the person (planning#1481).
+    if (row.replacedBy !== undefined) continue
     if (overall === null) overall = reduceOne(row)
     if (!byRule.has(row.ruleId)) byRule.set(row.ruleId, reduceOne(row))
   }

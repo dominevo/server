@@ -110,7 +110,9 @@ function Row({
       ? t(`app.activity.exportState.${item.export.state}`)
       : item.type === 'file'
         ? t('app.activity.fileStatus.sent')
-        : t(`app.activity.status.${row.status}`)
+        : item.replacedByRule !== undefined
+          ? t('app.history.replacedBy', { rule: item.replacedByRule })
+          : t(`app.activity.status.${row.status}`)
   return (
     <View
       style={[
