@@ -13,19 +13,23 @@ export const TRACK_REVIEW_MAX_HOURS = 24 * 14
 export const TRACK_REVIEW_DEFAULT_HOURS = 72
 export const TRACK_REVIEW_MAX_SUSPECTS = 100
 export const TRACK_REVIEW_MAX_CONTROL = 50
+/** Most camera ids one call may name. */
+export const TRACK_REVIEW_MAX_IDS = 200
+/** Most classes or sub-labels one call may name. */
+export const TRACK_REVIEW_MAX_LIST = 50
 
 export const TrackReviewTriageInputSchema = z.object({
   /** Window length ending now (default 72, capped at 336). */
-  hours: z.number().optional(),
-  deviceIds: z.array(z.number().int()).optional(),
+  hours: z.number().positive().max(TRACK_REVIEW_MAX_HOURS).optional(),
+  deviceIds: z.array(z.number().int()).max(TRACK_REVIEW_MAX_IDS).optional(),
   /** Restrict to these track classes. */
-  classes: z.array(z.string()).optional(),
+  classes: z.array(z.string().max(64)).max(TRACK_REVIEW_MAX_LIST).optional(),
   /** Default 40, max 100. */
   maxSuspects: z.number().int().optional(),
   /** Default 15, max 50. */
   controlSize: z.number().int().optional(),
   /** Sub-labels to treat as confusable. */
-  suspectLabels: z.array(z.string()).optional(),
+  suspectLabels: z.array(z.string().max(64)).max(TRACK_REVIEW_MAX_LIST).optional(),
   /** Suspect threshold, default 3. */
   minScore: z.number().optional(),
   /** Default true: skip suspects that already have a frame in the retrain corpus. */
@@ -83,6 +87,8 @@ export const TrackReviewTriageResultSchema = z.object({
     truncatedBy: z.enum(['max-tracks', 'max-wall-time']).optional(),
     camerasComplete: z.number(),
   }),
+  /** Requested `deviceIds` that are not enabled cameras: they were NOT read, named here instead of dropped silently. */
+  skippedDeviceIds: z.array(z.number()),
   /** Set when the window was not walked whole: the ranking covers only what was read. */
   warning: z.string().nullable(),
   examined: z.number(),

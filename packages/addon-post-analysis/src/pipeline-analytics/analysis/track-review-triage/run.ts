@@ -10,9 +10,9 @@ import type { TrackReviewTriageInput, TrackReviewTriageResult } from '@dominevo/
 import { TRACK_REVIEW_MAX_CONTROL, TRACK_REVIEW_MAX_SUSPECTS } from '@dominevo/types'
 import { attempt } from '../read.js'
 import {
-  clampHours,
   type CollectedTracks,
   type CollectPorts,
+  clampHours,
   collectTracks,
   MAX_TRACKS,
   MAX_WALK_MS,
@@ -87,6 +87,7 @@ export async function trackReviewTriage(
       ...(collected.truncatedBy !== undefined ? { truncatedBy: collected.truncatedBy } : {}),
       camerasComplete: collected.camerasComplete,
     },
+    skippedDeviceIds: [...collected.skippedDeviceIds],
     warning: truncationNotice(collected, hours),
     ...ranking,
     training: trainingRead.ok

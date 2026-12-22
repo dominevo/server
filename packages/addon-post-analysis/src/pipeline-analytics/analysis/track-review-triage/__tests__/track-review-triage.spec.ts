@@ -3,9 +3,10 @@
  * membership and the unknown-is-null contract. Ports answer like the real reads: one camera per
  * page, a page cut by the fan-out budget.
  */
+import { TrackReviewTriageInputSchema } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { collectTracks, MAX_TRACKS, PAGE_SIZE } from '../collect.js'
-import { trackReviewTriage, type TrackReviewTriagePorts } from '../run.js'
+import { type TrackReviewTriagePorts, trackReviewTriage } from '../run.js'
 import { loadTrainingMembership } from '../training.js'
 import {
   DEFAULT_TRIAGE_OPTIONS,
@@ -13,8 +14,8 @@ import {
   extractFeatures,
   sample,
   scoreTrack,
-  triageTracks,
   type TriageTrack,
+  triageTracks,
 } from '../triage.js'
 
 const O = DEFAULT_TRIAGE_OPTIONS
@@ -285,6 +286,31 @@ describe('trackReviewTriage', () => {
     expect(r.training).toEqual({ read: false, framesRead: null, unreadable: 'corpus offline' })
     expect(r.skippedInTraining).toBe(0)
     expect(r.suspects.map((s) => s.features.trackId).toSorted()).toEqual(['curated', 'wrong'])
+  })
+
+  it('requested ids that are not enabled cameras are named, not dropped silently', async () => {
+    const r = await trackReviewTriage(ports(), { deviceIds: [1, 77, 78] }, clock)
+    expect(r.skippedDeviceIds).toEqual([77, 78])
+    expect(r.window.cameras).toBe(1)
+    const none = await trackReviewTriage(ports(), { deviceIds: [77] }, clock)
+    expect(none.window.cameras).toBe(0)
+    expect(none.skippedDeviceIds).toEqual([77])
+  })
+
+  it('the input schema bounds the lists and the window', () => {
+    expect(TrackReviewTriageInputSchema.safeParse({ hours: 400 }).success).toBe(false)
+    expect(
+      TrackReviewTriageInputSchema.safeParse({
+        deviceIds: Array.from({ length: 201 }, (_, i) => i),
+      }).success,
+    ).toBe(false)
+    expect(TrackReviewTriageInputSchema.safeParse({ classes: Array(51).fill('x') }).success).toBe(
+      false,
+    )
+    expect(
+      TrackReviewTriageInputSchema.safeParse({ suspectLabels: Array(51).fill('x') }).success,
+    ).toBe(false)
+    expect(TrackReviewTriageInputSchema.safeParse({ hours: 72, deviceIds: [1] }).success).toBe(true)
   })
 
   it('a partial walk puts the warning first and names the bound', async () => {

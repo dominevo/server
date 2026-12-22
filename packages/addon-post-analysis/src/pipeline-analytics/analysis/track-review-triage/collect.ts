@@ -54,6 +54,8 @@ export interface CollectedTracks {
   /** Camera id to display name, for the cameras that were walked. */
   readonly cameraNames: Readonly<Record<number, string>>
   readonly pages: number
+  /** Requested ids that are not enabled cameras. */
+  readonly skippedDeviceIds: readonly number[]
   /** A bound stopped the walk before the window was exhausted. */
   readonly truncated: boolean
   /** Which bound hit; absent when the window was walked whole. */
@@ -77,11 +79,13 @@ export async function collectTracks(
     req.deviceIds !== undefined && req.deviceIds.length > 0
       ? req.deviceIds.filter((id) => known.has(id))
       : cameras.map((c) => c.id)
+  const skippedDeviceIds = (req.deviceIds ?? []).filter((id) => !known.has(id))
   if (deviceIds.length === 0) {
     return {
       tracks: [],
       cameras: 0,
       cameraNames: {},
+      skippedDeviceIds,
       pages: 0,
       truncated: false,
       camerasComplete: 0,
@@ -125,6 +129,7 @@ export async function collectTracks(
   return {
     tracks,
     cameras: deviceIds.length,
+    skippedDeviceIds,
     cameraNames: Object.fromEntries(
       cameras.filter((c) => deviceIds.includes(c.id)).map((c) => [c.id, c.name]),
     ),
