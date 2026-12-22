@@ -2,6 +2,7 @@ import type { HeroAction, HeroCall } from '@dominevo/types'
 import { type ReactNode, useCallback, useEffect, useState } from 'react'
 import { DeviceLocationButton, useHasLocationBinding } from '../device-location-dialog'
 import { useTrpcClient } from '../../contexts/system-context'
+import { capRefusalMessage } from '../../lib/cap-refusal'
 import { Skeleton } from '../../primitives/skeleton'
 import {
   useDeviceManagerGetBindings,
@@ -63,28 +64,28 @@ export function ModelHero({
 
   const run = useCallback(
     (call: HeroCall, action: HeroAction | null): void => {
+      const show = (message: string): Promise<void> | undefined =>
+        alert?.({ title: labels.callFailed, message, variant: 'danger' })
       void (async () => {
-        if (action?.confirm != null) {
-          const copy = labels.confirm[action.confirm]
-          const ok = await confirm({
-            title: copy.title,
-            message: copy.message,
-            confirmLabel: copy.confirm,
-            variant: action.confirm === 'press' ? 'default' : 'danger',
-          })
-          if (!ok) return
-        }
-        const nodeId = bindings.data?.entries.find((e) => e.capName === call.cap)?.providerNodeId
-        setBusy(true)
         try {
-          await callHeroAction(client, call, deviceId, nodeId)
+          if (action?.confirm != null) {
+            const copy = labels.confirm[action.confirm]
+            const ok = await confirm({
+              title: copy.title,
+              message: copy.message,
+              confirmLabel: copy.confirm,
+              variant: action.confirm === 'press' ? 'default' : 'danger',
+            })
+            if (!ok) return
+          }
+          const nodeId = bindings.data?.entries.find((e) => e.capName === call.cap)?.providerNodeId
+          setBusy(true)
+          const answer = await callHeroAction(client, call, deviceId, nodeId)
           await model.refetch()
+          const refusal = capRefusalMessage(answer)
+          if (refusal !== null) await show(refusal)
         } catch (err) {
-          await alert?.({
-            title: labels.callFailed,
-            message: err instanceof Error ? err.message : String(err),
-            variant: 'danger',
-          })
+          await show(err instanceof Error ? err.message : String(err))
         } finally {
           setBusy(false)
         }

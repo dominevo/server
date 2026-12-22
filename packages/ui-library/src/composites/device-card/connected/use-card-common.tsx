@@ -8,6 +8,7 @@
 import { useAgeTick } from './use-age-tick'
 import { useMemo } from 'react'
 import { useOptionalSystem, useTrpcClient } from '../../../contexts/system-context'
+import { capRefusalMessage } from '../../../lib/cap-refusal'
 import { formatNumeric } from '../../../lib/format-numeric'
 import { useUiText } from '../../../contexts/ui-text'
 import { useUnitPreferences } from '../../../contexts/unit-preferences'
@@ -297,7 +298,12 @@ export function useCardCommon({ deviceId, canActuate }: CardCommonInput): CardCo
       call.mutate(
         { deviceId },
         {
-          onSuccess: succeed,
+          // A refusal is an answer, not an error: it reaches the reason line like a failure.
+          onSuccess: (answer) => {
+            const refusal = capRefusalMessage(answer)
+            if (refusal === null) succeed()
+            else fail(new Error(refusal))
+          },
           onError: fail,
           onSettled: () => void supply.refetch(),
         },
