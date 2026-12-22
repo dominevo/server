@@ -5,7 +5,7 @@
  * `useDeviceCapability` is mocked per capability name; the first-push wait is
  * a switch (`waited`).
  */
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 interface CapResult {
@@ -40,13 +40,6 @@ import { LockHeroCard } from '../lock-hero-card'
 import { LockPanel } from '../lock-panel'
 import { AutomationHeroCard, ScriptHeroCard } from '../script-automation-controls'
 import { SwitchPanel } from '../switch-panel'
-
-/** A tap, then the microtasks the command's settling needs: a single-flight control reopens after it. */
-const tap = async (el: HTMLElement): Promise<void> => {
-  await act(async () => {
-    fireEvent.click(el)
-  })
-}
 
 const trpc = {} as never
 const noSlice = (cap: unknown): CapResult => ({
@@ -143,27 +136,27 @@ describe('an unknown state keeps the commands (planning#1465)', () => {
     expect(lock).not.toHaveBeenCalled()
   })
 
-  it('fan hero: On and Off as two commands, no speed readout', async () => {
+  it('fan hero: On and Off as two commands, no speed readout', () => {
     render(<FanHeroCard trpc={trpc} deviceId={1} features={[]} />)
     expect(screen.getByText('State unknown')).toBeTruthy()
     expect(screen.queryByTestId('speed-readout')).toBeNull()
-    await tap(screen.getByTestId('fan-hero-on'))
-    await tap(screen.getByTestId('fan-hero-off'))
+    fireEvent.click(screen.getByTestId('fan-hero-on'))
+    fireEvent.click(screen.getByTestId('fan-hero-off'))
     expect(setState.mock.calls.map((c) => c[0])).toEqual([{ on: true }, { on: false }])
   })
 
-  it('light hero: On and Off as two commands, no brightness readout', async () => {
+  it('light hero: On and Off as two commands, no brightness readout', () => {
     render(<LightHeroCard trpc={trpc} deviceId={1} features={[]} />)
     expect(screen.queryByTestId('brightness-readout')).toBeNull()
-    await tap(screen.getByTestId('light-hero-off'))
-    await tap(screen.getByTestId('light-hero-on'))
+    fireEvent.click(screen.getByTestId('light-hero-off'))
+    fireEvent.click(screen.getByTestId('light-hero-on'))
     expect(setState.mock.calls.map((c) => c[0])).toEqual([{ on: false }, { on: true }])
   })
 
-  it('humidifier hero and inline: On and Off, no target', async () => {
+  it('humidifier hero and inline: On and Off, no target', () => {
     const hero = render(<HumidifierHeroCard trpc={trpc} deviceId={1} features={[]} />)
-    await tap(screen.getByTestId('humidifier-hero-on'))
-    await tap(screen.getByTestId('humidifier-hero-off'))
+    fireEvent.click(screen.getByTestId('humidifier-hero-on'))
+    fireEvent.click(screen.getByTestId('humidifier-hero-off'))
     expect(setOn.mock.calls.map((c) => c[0])).toEqual([{ on: true }, { on: false }])
     hero.unmount()
     render(<HumidifierInlineControl trpc={trpc} deviceId={1} features={[]} />)
@@ -171,11 +164,11 @@ describe('an unknown state keeps the commands (planning#1465)', () => {
     expect(screen.getByTestId('humidifier-inline-off')).toBeTruthy()
   })
 
-  it('heater hero, heater inline and switch panel: On and Off, no switch drawn checked or not', async () => {
+  it('heater hero, heater inline and switch panel: On and Off, no switch drawn checked or not', () => {
     results.switch = noSlice({ setState })
     results.timedRun = noSlice(undefined)
     const hero = render(<HeaterHeroCard trpc={trpc} deviceId={1} features={[]} />)
-    await tap(screen.getByTestId('heater-hero-on'))
+    fireEvent.click(screen.getByTestId('heater-hero-on'))
     expect(setState).toHaveBeenCalledWith({ on: true })
     expect(screen.queryByRole('switch')).toBeNull()
     hero.unmount()
@@ -183,7 +176,7 @@ describe('an unknown state keeps the commands (planning#1465)', () => {
     expect(screen.getByTestId('heater-inline-off')).toBeTruthy()
     inline.unmount()
     render(<SwitchPanel trpc={trpc} deviceId={1} layout="compact" features={[]} />)
-    await tap(screen.getByTestId('switch-panel-off'))
+    fireEvent.click(screen.getByTestId('switch-panel-off'))
     expect(setState).toHaveBeenLastCalledWith({ on: false })
   })
 
@@ -195,34 +188,34 @@ describe('an unknown state keeps the commands (planning#1465)', () => {
     expect(close).toHaveBeenCalledTimes(1)
   })
 
-  it('alarm hero and inline: Disarm and every arm mode, none pressed', async () => {
+  it('alarm hero and inline: Disarm and every arm mode, none pressed', () => {
     const hero = render(<AlarmHeroCard trpc={trpc} deviceId={1} features={[]} />)
     expect(screen.getByText('State unknown')).toBeTruthy()
     for (const name of ['Disarm', 'Home', 'Away', 'Night']) {
       expect(screen.getByLabelText(name).getAttribute('aria-pressed')).toBe('false')
     }
-    await tap(screen.getByLabelText('Away'))
+    fireEvent.click(screen.getByLabelText('Away'))
     expect(arm).toHaveBeenCalledWith({ mode: 'away' })
-    await tap(screen.getByLabelText('Disarm'))
+    fireEvent.click(screen.getByLabelText('Disarm'))
     expect(disarm).toHaveBeenCalledTimes(1)
     hero.unmount()
     render(<AlarmInlineControl trpc={trpc} deviceId={1} features={[]} />)
     expect(screen.getByTestId('alarm-inline-unknown')).toBeTruthy()
   })
 
-  it('script hero: Run and Stop both offered, Stop not blocked by an assumed idle', async () => {
+  it('script hero: Run and Stop both offered, Stop not blocked by an assumed idle', () => {
     render(<ScriptHeroCard trpc={trpc} deviceId={1} features={[]} />)
-    await tap(screen.getByTestId('script-stop'))
+    fireEvent.click(screen.getByTestId('script-stop'))
     expect(stop).toHaveBeenCalledTimes(1)
-    await tap(screen.getByTestId('script-run'))
+    fireEvent.click(screen.getByTestId('script-run'))
     expect(run).toHaveBeenCalledTimes(1)
     expect(screen.queryByText('never run')).toBeNull()
   })
 
-  it('automation hero: Enable and Disable, no "disabled" claimed', async () => {
+  it('automation hero: Enable and Disable, no "disabled" claimed', () => {
     render(<AutomationHeroCard trpc={trpc} deviceId={1} features={[]} />)
-    await tap(screen.getByTestId('automation-enable'))
-    await tap(screen.getByTestId('automation-disable'))
+    fireEvent.click(screen.getByTestId('automation-enable'))
+    fireEvent.click(screen.getByTestId('automation-disable'))
     expect(enable).toHaveBeenCalledTimes(1)
     expect(disable).toHaveBeenCalledTimes(1)
     expect(screen.queryByText('Disabled')).toBeNull()

@@ -1,6 +1,6 @@
 import { useFirstPushWait } from '../device-card/connected/CardStateShell'
 import { useDeviceCommand } from '../../hooks/use-device-command'
-import { useOneShotCommand } from '../../hooks/use-one-shot-command'
+import { useRef } from 'react'
 
 /**
  * Where a control surface stands on its state (planning#1465):
@@ -35,20 +35,46 @@ export function unknownBusy(slice: unknown, available: boolean, online: boolean)
 }
 
 /**
- * One command at a time through the shared refusal alert: a second tap while the first is in
- * flight sends nothing (`send` is then a no-op), and a refusal is shown as the readable alert.
+ * Sends a command through the shared refusal alert. A command in flight blocks only a REPEAT of
+ * itself (same `key`: method and payload): a different command always goes through at once, so
+ * Stop, Pause, Cancel, Disarm, Off and Lock are never held back by the command before them.
+ * A late refusal of an older command is dropped when a newer command was sent since, so it
+ * never overwrites what the newer one shows.
  */
-export function useSingleFlightCommand(): {
-  readonly inFlight: boolean
-  readonly send: (command: () => PromiseLike<unknown> | undefined) => void
+export function useKeyedCommand(): {
+  readonly send: (
+    key: string,
+    command: () => PromiseLike<unknown> | undefined,
+    onError?: (error: unknown) => void,
+  ) => void
 } {
   const runCommand = useDeviceCommand()
-  const shot = useOneShotCommand()
+  const flying = useRef(new Set<string>())
+  const latest = useRef(0)
   return {
-    inFlight: shot.inFlight,
-    send: (command) => {
-      const claimed = shot.claim(command)
-      if (claimed !== null) runCommand(claimed)
+    send: (key, command, onError) => {
+      if (flying.current.has(key)) return
+      flying.current.add(key)
+      const seq = ++latest.current
+      runCommand(() => {
+        let pending: PromiseLike<unknown> | undefined
+        try {
+          pending = command()
+        } catch (err) {
+          flying.current.delete(key)
+          throw err
+        }
+        if (pending === undefined) {
+          flying.current.delete(key)
+          return undefined
+        }
+        return Promise.resolve(pending)
+          .catch((err: unknown) => {
+            if (seq === latest.current) throw err
+            return undefined
+          })
+          .finally(() => flying.current.delete(key))
+      }, onError)
     },
   }
 }

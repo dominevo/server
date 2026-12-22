@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { Pause, Play, SkipBack, SkipForward } from 'lucide-react'
 import { Button } from '../../primitives/button'
 import { unknownStateLabel } from '../device-card/shell/unknown-state'
-import { useControlState, useSingleFlightCommand } from './use-unknown-state'
+import { useControlState, useKeyedCommand } from './use-unknown-state'
 import { useDeviceCapability } from '../../hooks/use-device-capability.js'
 import { useDeviceCommand } from '../../hooks/use-device-command.js'
 import { DeviceFeature, deriveMediaPlayerView } from '@dominevo/types'
@@ -79,14 +79,14 @@ export function MediaPlayerPanel({
 
   const display = slice
   const runCommand = useDeviceCommand()
-  const shot = useSingleFlightCommand()
+  const keyed = useKeyedCommand()
 
   const stateKind = useControlState(deviceId, cap !== undefined, display !== undefined)
   if (display === undefined) {
     if (stateKind !== 'unknown' || cap === undefined) return null
     // No state read: only absolute commands (Play, Pause, Previous, Next); the toggle,
     // the mute and the volume would each need a value that was never read (planning#1465).
-    const off = !online || shot.inFlight
+    const off = !online
     // Previous / Next are declared on the device (its features), which needs no state. A device
     // that declares no media feature at all keeps both: the hub refuses a command it cannot
     // run and that refusal reaches the operator as the readable alert.
@@ -96,10 +96,10 @@ export function MediaPlayerPanel({
     const offersNext =
       !declaresTransport || features?.includes(DeviceFeature.MediaPlayerNext) === true
     const send =
-      (fn: (input: Record<string, never>) => Promise<unknown>) =>
+      (key: string, fn: (input: Record<string, never>) => Promise<unknown>) =>
       (e: { stopPropagation(): void }) => {
         e.stopPropagation()
-        if (!off) shot.send(() => fn({}))
+        if (!off) keyed.send(key, () => fn({}))
       }
     return (
       <div
@@ -122,7 +122,7 @@ export function MediaPlayerPanel({
               disabled={off}
               data-testid="media-player-previous"
               aria-label={t('uiLibrary.mediaPlayerPanel.previous', 'Previous')}
-              onClick={send(cap.previous)}
+              onClick={send('previous', cap.previous)}
             >
               <SkipBack className="h-3 w-3" />
             </Button>
@@ -134,7 +134,7 @@ export function MediaPlayerPanel({
             disabled={off}
             data-testid="media-player-play"
             aria-label={t('uiLibrary.mediaPlayerPanel.play', 'Play')}
-            onClick={send(cap.play)}
+            onClick={send('play', cap.play)}
           >
             <Play className="h-3 w-3" />
           </Button>
@@ -145,7 +145,7 @@ export function MediaPlayerPanel({
             disabled={off}
             data-testid="media-player-pause"
             aria-label={t('uiLibrary.mediaPlayerPanel.pause', 'Pause')}
-            onClick={send(cap.pause)}
+            onClick={send('pause', cap.pause)}
           >
             <Pause className="h-3 w-3" />
           </Button>
@@ -157,7 +157,7 @@ export function MediaPlayerPanel({
               disabled={off}
               data-testid="media-player-next"
               aria-label={t('uiLibrary.mediaPlayerPanel.next', 'Next')}
-              onClick={send(cap.next)}
+              onClick={send('next', cap.next)}
             >
               <SkipForward className="h-3 w-3" />
             </Button>

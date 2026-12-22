@@ -6,6 +6,7 @@
  * in flight sends nothing.
  */
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import type { ReactElement } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 interface CapResult {
@@ -34,6 +35,7 @@ vi.mock('../../confirm-dialog', async (importOriginal) => ({
 }))
 
 import { AlarmHeroCard } from '../alarm-hero-card'
+import { AutomationHeroCard, ScriptHeroCard } from '../script-automation-controls'
 import { CoverHeroCard } from '../cover-hero-card'
 import { CoverPanel } from '../cover-panel'
 import { DishwasherInlineControl } from '../dishwasher-control'
@@ -137,12 +139,15 @@ describe('a slice whose main value is null is unknown, not off', () => {
     }
   })
 
-  it('a command in flight blocks a second one while the slice is present', () => {
+  it('a command in flight blocks only its own repeat while the slice is present', () => {
     setState.mockReturnValue(new Promise(() => undefined))
     render(<SwitchPanel trpc={trpc} deviceId={1} layout="compact" features={[]} />)
     fireEvent.click(screen.getByTestId('switch-panel-on'))
-    fireEvent.click(screen.getByTestId('switch-panel-off'))
+    fireEvent.click(screen.getByTestId('switch-panel-on'))
     expect(setState).toHaveBeenCalledTimes(1)
+    fireEvent.click(screen.getByTestId('switch-panel-off'))
+    expect(setState).toHaveBeenCalledTimes(2)
+    expect(setState).toHaveBeenLastCalledWith({ on: false })
   })
 })
 
@@ -193,43 +198,144 @@ describe('a refusal reaches the operator', () => {
   })
 })
 
-describe('a second tap while a command is in flight does nothing', () => {
+describe('a command in flight blocks only a repeat of itself', () => {
   const pending = (): Promise<void> => new Promise(() => undefined)
+  const never = vi.fn()
 
-  it('lock panel with no state', () => {
-    lock.mockReturnValue(pending())
-    results.lockControl = noSlice({ lock, unlock, open: vi.fn() })
-    render(<LockPanel trpc={trpc} deviceId={1} layout="full" features={undefined} />)
-    fireEvent.click(screen.getByTestId('lock-panel-lock'))
-    fireEvent.click(screen.getByTestId('lock-panel-lock'))
-    fireEvent.click(screen.getByTestId('lock-panel-unlock'))
-    expect(lock).toHaveBeenCalledTimes(1)
-    expect(unlock).not.toHaveBeenCalled()
+  interface Row {
+    readonly name: string
+    readonly setup: () => { first: () => HTMLElement; other: () => HTMLElement }
+    readonly spies: () => { first: ReturnType<typeof vi.fn>; other: ReturnType<typeof vi.fn> }
+    readonly render: () => ReactElement
+  }
+  const lockOther = vi.fn()
+  const rows: readonly Row[] = [
+    {
+      name: 'lock panel: Lock then Unlock',
+      setup: () => {
+        results.lockControl = noSlice({ lock, unlock, open: never })
+        return {
+          first: () => screen.getByTestId('lock-panel-lock'),
+          other: () => screen.getByTestId('lock-panel-unlock'),
+        }
+      },
+      spies: () => ({ first: lock, other: unlock }),
+      render: () => <LockPanel trpc={trpc} deviceId={1} layout="full" features={undefined} />,
+    },
+    {
+      name: 'fan hero: On then Off',
+      setup: () => {
+        results.switch = noSlice({ setState })
+        results.fanControl = noSlice({})
+        return {
+          first: () => screen.getByTestId('fan-hero-on'),
+          other: () => screen.getByTestId('fan-hero-off'),
+        }
+      },
+      spies: () => ({ first: setState, other: setState }),
+      render: () => <FanHeroCard trpc={trpc} deviceId={1} features={[]} />,
+    },
+    {
+      name: 'dishwasher: Start then Pause',
+      setup: () => {
+        results.dishwasher = noSlice({ start, pause: lockOther })
+        return {
+          first: () => screen.getByLabelText('Start'),
+          other: () => screen.getByLabelText('Pause'),
+        }
+      },
+      spies: () => ({ first: start, other: lockOther }),
+      render: () => <DishwasherInlineControl trpc={trpc} deviceId={1} features={[]} />,
+    },
+    {
+      name: 'alarm: Arm then Disarm',
+      setup: () => {
+        results.alarmPanel = noSlice({ arm, disarm: lockOther })
+        return {
+          first: () => screen.getByLabelText('Away'),
+          other: () => screen.getByLabelText('Disarm'),
+        }
+      },
+      spies: () => ({ first: arm, other: lockOther }),
+      render: () => <AlarmHeroCard trpc={trpc} deviceId={1} features={[]} />,
+    },
+    {
+      name: 'media player: Play then Pause',
+      setup: () => {
+        results.mediaPlayer = noSlice({ play, pause: lockOther, previous, next })
+        return {
+          first: () => screen.getByTestId('media-player-play'),
+          other: () => screen.getByTestId('media-player-pause'),
+        }
+      },
+      spies: () => ({ first: play, other: lockOther }),
+      render: () => <MediaPlayerPanel trpc={trpc} deviceId={1} layout="compact" features={[]} />,
+    },
+    {
+      name: 'script: Stop then Run',
+      setup: () => {
+        results.scriptRunner = noSlice({ stop: lockOther, run: start })
+        return {
+          first: () => screen.getByTestId('script-stop'),
+          other: () => screen.getByTestId('script-run'),
+        }
+      },
+      spies: () => ({ first: lockOther, other: start }),
+      render: () => <ScriptHeroCard trpc={trpc} deviceId={1} features={[]} />,
+    },
+    {
+      name: 'automation: Enable then Disable',
+      setup: () => {
+        results.automationControl = noSlice({ enable: start, disable: lockOther, trigger: never })
+        return {
+          first: () => screen.getByTestId('automation-enable'),
+          other: () => screen.getByTestId('automation-disable'),
+        }
+      },
+      spies: () => ({ first: start, other: lockOther }),
+      render: () => <AutomationHeroCard trpc={trpc} deviceId={1} features={[]} />,
+    },
+  ]
+
+  beforeEach(() => {
+    lockOther.mockReset()
+    never.mockReset()
   })
 
-  it('power buttons, dishwasher and alarm with no state', () => {
-    setState.mockReturnValue(pending())
-    results.switch = noSlice({ setState })
-    results.fanControl = noSlice({})
-    const fan = render(<FanHeroCard trpc={trpc} deviceId={1} features={[]} />)
-    fireEvent.click(screen.getByTestId('fan-hero-on'))
-    fireEvent.click(screen.getByTestId('fan-hero-on'))
-    expect(setState).toHaveBeenCalledTimes(1)
-    fan.unmount()
+  it.each(rows)('$name: the opposite command goes through while the first is pending', (row) => {
+    const { first, other } = row.setup()
+    const { first: firstSpy, other: otherSpy } = row.spies()
+    firstSpy.mockReturnValue(pending())
+    otherSpy.mockReturnValue(pending())
+    render(row.render())
+    fireEvent.click(first())
+    fireEvent.click(other())
+    const sent = firstSpy === otherSpy ? 2 : 1
+    expect(firstSpy).toHaveBeenCalledTimes(sent)
+    if (firstSpy !== otherSpy) expect(otherSpy).toHaveBeenCalledTimes(1)
+  })
 
-    start.mockReturnValue(pending())
-    results.dishwasher = noSlice({ start, pause: vi.fn() })
-    const dish = render(<DishwasherInlineControl trpc={trpc} deviceId={1} features={[]} />)
-    fireEvent.click(screen.getByLabelText('Start'))
-    fireEvent.click(screen.getByLabelText('Start'))
-    expect(start).toHaveBeenCalledTimes(1)
-    dish.unmount()
+  it.each(rows)('$name: the same command twice sends once', (row) => {
+    const { first } = row.setup()
+    const { first: firstSpy } = row.spies()
+    firstSpy.mockReturnValue(pending())
+    render(row.render())
+    fireEvent.click(first())
+    fireEvent.click(first())
+    expect(firstSpy).toHaveBeenCalledTimes(1)
+  })
 
-    arm.mockReturnValue(pending())
-    results.alarmPanel = noSlice({ arm, disarm: vi.fn() })
-    render(<AlarmHeroCard trpc={trpc} deviceId={1} features={[]} />)
-    fireEvent.click(screen.getByLabelText('Away'))
-    fireEvent.click(screen.getByLabelText('Home'))
-    expect(arm).toHaveBeenCalledTimes(1)
+  it('an older refusal is not shown once a newer command was sent', async () => {
+    let rejectFirst: (e: Error) => void = () => undefined
+    start.mockReturnValue(new Promise((_r, rej) => (rejectFirst = rej)))
+    lockOther.mockReturnValue(new Promise(() => undefined))
+    results.dishwasher = noSlice({ start, pause: lockOther })
+    render(<DishwasherInlineControl trpc={trpc} deviceId={1} features={[]} />)
+    fireEvent.click(screen.getByLabelText('Start'))
+    fireEvent.click(screen.getByLabelText('Pause'))
+    await act(async () => {
+      rejectFirst(new Error('too late'))
+    })
+    expect(alertSpy).not.toHaveBeenCalled()
   })
 })

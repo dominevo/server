@@ -1,6 +1,7 @@
 import { useUiText } from '../../contexts/ui-text'
 import { unknownStateLabel } from '../device-card/shell/unknown-state'
-import { useControlState, useSingleFlightCommand } from './use-unknown-state'
+import { useDeviceCommand } from '../../hooks/use-device-command'
+import { useControlState, useKeyedCommand } from './use-unknown-state'
 import { useState, type MouseEvent, type ReactNode } from 'react'
 import { Lock, LockOpen, DoorOpen, Loader2 } from 'lucide-react'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
@@ -49,7 +50,8 @@ export function LockPanel({ trpc, deviceId, layout, features }: ControlPanelProp
     slice: (d) => d.state.lockControl,
   })
   const display = slice
-  const { send, inFlight } = useSingleFlightCommand()
+  const runCommand = useDeviceCommand()
+  const keyed = useKeyedCommand()
   const [pending, setPending] = useState<PendingAction>(null)
   const [running, setRunning] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -68,16 +70,23 @@ export function LockPanel({ trpc, deviceId, layout, features }: ControlPanelProp
   // security-sensitive actions; the full (detail) layout fires immediately.
   const requiresConfirm = layout === 'compact'
 
+  // With no state, a repeat of the command in flight is dropped (the opposite one is not);
+  // with a state the control sends exactly what it always did.
+  const dispatch = (key: string, command: () => PromiseLike<unknown> | undefined): void => {
+    if (state === null) keyed.send(key, command)
+    else runCommand(command)
+  }
+
   const doLock = (): void => {
-    send(() => cap?.lock({}))
+    dispatch('lock', () => cap?.lock({}))
   }
 
   const doUnlock = (): void => {
-    send(() => cap?.unlock({}))
+    dispatch('unlock', () => cap?.unlock({}))
   }
 
   const doOpen = (): void => {
-    send(() => cap?.open({}))
+    dispatch('open', () => cap?.open({}))
   }
 
   const unlockWithConfirm = (): void => {
@@ -172,7 +181,7 @@ export function LockPanel({ trpc, deviceId, layout, features }: ControlPanelProp
             aria-label={t('uiLibrary.lockPanel.lock', 'Lock')}
             title={`${unknownStateLabel(t)}: ${t('uiLibrary.lockPanel.lock', 'Lock')}`}
             data-testid="lock-panel-lock"
-            disabled={!available || inFlight}
+            disabled={!available}
             onClick={(e) => {
               e.stopPropagation()
               doLock()
@@ -192,7 +201,7 @@ export function LockPanel({ trpc, deviceId, layout, features }: ControlPanelProp
             aria-label={t('uiLibrary.lockPanel.unlock', 'Unlock')}
             title={`${unknownStateLabel(t)}: ${t('uiLibrary.lockPanel.unlock', 'Unlock')}`}
             data-testid="lock-panel-unlock"
-            disabled={!available || inFlight}
+            disabled={!available}
             onClick={(e) => {
               e.stopPropagation()
               unlockWithConfirm()

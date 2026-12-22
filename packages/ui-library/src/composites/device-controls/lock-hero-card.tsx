@@ -3,7 +3,7 @@ import { Lock, LockOpen, DoorOpen } from 'lucide-react'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
 import { useUiText } from '../../contexts/ui-text'
 import { unknownStateLabel } from '../device-card/shell/unknown-state'
-import { useControlState, useSingleFlightCommand } from './use-unknown-state'
+import { useControlState, useKeyedCommand } from './use-unknown-state'
 import { useDeviceCommand } from '../../hooks/use-device-command'
 import { cn } from '../../lib/cn'
 import type { LockControlStatus, LockState } from '@dominevo/types'
@@ -207,10 +207,10 @@ interface UnknownLockHeroProps {
  * whose direction is guessed. Open stays when the device implements it.
  */
 function UnknownLockHero({ cap, available, features }: UnknownLockHeroProps): ReactNode {
-  // One command at a time; a refusal reaches the operator as the shared alert.
-  const { send, inFlight } = useSingleFlightCommand()
+  // A repeat of the command in flight is dropped; a refusal reaches the operator as the shared alert.
+  const { send } = useKeyedCommand()
   const t = useUiText()
-  const busy = !available || inFlight
+  const busy = !available
   const supportsOpen = features?.includes(DeviceFeature.LockOpen) === true
   return (
     <div
@@ -234,7 +234,7 @@ function UnknownLockHero({ cap, available, features }: UnknownLockHeroProps): Re
           neutral
           on={false}
           targetLabel={t('uiLibrary.lockPanel.lock', 'Lock')}
-          onConfirm={() => send(() => cap.lock({}))}
+          onConfirm={() => send('lock', () => cap.lock({}))}
         />
       </div>
       <div className={cn(busy && 'pointer-events-none opacity-40')}>
@@ -242,12 +242,12 @@ function UnknownLockHero({ cap, available, features }: UnknownLockHeroProps): Re
           neutral
           on
           targetLabel={t('uiLibrary.lockPanel.unlock', 'Unlock')}
-          onConfirm={() => send(() => cap.unlock({}))}
+          onConfirm={() => send('unlock', () => cap.unlock({}))}
         />
       </div>
       {supportsOpen && (
         <div className="flex justify-center">
-          <OpenButton busy={busy} onOpen={() => send(() => cap.open({}))} />
+          <OpenButton busy={busy} onOpen={() => send('open', () => cap.open({}))} />
         </div>
       )}
     </div>

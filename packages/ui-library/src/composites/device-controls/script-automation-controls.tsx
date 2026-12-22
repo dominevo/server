@@ -10,7 +10,7 @@ import { Button } from '../../primitives/button'
 import { formatLocaleDate } from '../../lib/format-locale'
 import { unknownStateLabel } from '../device-card/shell/unknown-state'
 import type { DeviceControlProps } from './control-registry'
-import { type ControlStateKind, useControlState } from './use-unknown-state'
+import { type ControlStateKind, useControlState, useKeyedCommand } from './use-unknown-state'
 
 /**
  * Script and Automation controls.
@@ -145,11 +145,11 @@ function useScriptControl(trpc: DeviceControlProps['trpc'], deviceId: number): U
   const runCommand = useDeviceCommand()
   // Run is one-shot: a double tap must not run the script twice (D1061).
   const runShot = useOneShotCommand()
-  // So is Stop: a second tap while one is in flight sends nothing.
-  const stopShot = useOneShotCommand()
   const stateKind = useControlState(deviceId, cap !== undefined, display !== undefined)
-  const busy =
-    !(display === undefined ? online : available) || runShot.inFlight || stopShot.inFlight
+  const reachable = display === undefined ? online : available
+  const busy = !reachable || runShot.inFlight
+  // With no state, a repeat of Stop in flight is dropped; Stop is never held back by Run.
+  const keyed = useKeyedCommand()
   const running = display?.isRunning === true
 
   return {
@@ -163,9 +163,8 @@ function useScriptControl(trpc: DeviceControlProps['trpc'], deviceId: number): U
       if (command !== null) runCommand(command)
     },
     stopAnyway: () => {
-      if (cap === undefined || busy) return
-      const command = stopShot.claim(() => cap.stop({}))
-      if (command !== null) runCommand(command)
+      if (cap === undefined || !reachable) return
+      keyed.send('stop', () => cap.stop({}))
     },
     running,
     run: () => {
@@ -175,8 +174,7 @@ function useScriptControl(trpc: DeviceControlProps['trpc'], deviceId: number): U
     },
     stop: () => {
       if (cap === undefined || busy || !running) return
-      const command = stopShot.claim(() => cap.stop({}))
-      if (command !== null) runCommand(command)
+      runCommand(() => cap.stop({}))
     },
   }
 }
@@ -379,9 +377,14 @@ function useAutomationControl(
   })
   const display = slice
   const runCommand = useDeviceCommand()
-  const shot = useOneShotCommand()
+  const keyed = useKeyedCommand()
   const stateKind = useControlState(deviceId, cap !== undefined, display !== undefined)
-  const busy = !(display === undefined ? online : available) || shot.inFlight
+  const busy = !(display === undefined ? online : available)
+  // With no state, a repeat of the command in flight is dropped; a different one goes through.
+  const dispatch = (key: string, command: () => PromiseLike<unknown> | undefined): void => {
+    if (display === undefined) keyed.send(key, command)
+    else runCommand(command)
+  }
 
   return {
     display,
@@ -390,13 +393,11 @@ function useAutomationControl(
     busy,
     setEnabled: (next) => {
       if (cap === undefined || busy) return
-      const command = shot.claim(() => (next ? cap.enable({}) : cap.disable({})))
-      if (command !== null) runCommand(command)
+      dispatch(next ? 'enable' : 'disable', () => (next ? cap.enable({}) : cap.disable({})))
     },
     trigger: () => {
       if (cap === undefined || busy) return
-      const command = shot.claim(() => cap.trigger({}))
-      if (command !== null) runCommand(command)
+      dispatch('trigger', () => cap.trigger({}))
     },
   }
 }

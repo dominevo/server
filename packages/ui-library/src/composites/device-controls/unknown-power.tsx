@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { useUiText } from '../../contexts/ui-text'
 import { cn } from '../../lib/cn'
 import { Button } from '../../primitives/button'
-import { useSingleFlightCommand } from './use-unknown-state'
+import { useKeyedCommand } from './use-unknown-state'
 import { unknownStateLabel } from '../device-card/shell/unknown-state'
 
 export interface UnknownPowerProps {
@@ -33,9 +33,9 @@ export function UnknownPower({
   layout = 'hero',
 }: UnknownPowerProps): ReactNode {
   const t = useUiText()
-  // One command at a time: a second tap while the first is in flight does nothing.
-  const shot = useSingleFlightCommand()
-  const send = (next: boolean): void => shot.send(() => onPower(next))
+  // A repeat of the command in flight is dropped; the opposite direction goes through at once.
+  const shot = useKeyedCommand()
+  const send = (next: boolean): void => shot.send(next ? 'on' : 'off', () => onPower(next))
   const buttons = (
     <div className="flex items-center justify-center gap-2">
       <Button
@@ -44,7 +44,7 @@ export function UnknownPower({
         size={layout === 'inline' ? 'xs' : 'sm'}
         data-testid={`${testId}-on`}
         aria-label={t('uiLibrary.deviceCard.turnOn', 'Turn on')}
-        disabled={busy || shot.inFlight}
+        disabled={busy}
         onClick={(e) => {
           e.stopPropagation()
           send(true)
@@ -61,7 +61,7 @@ export function UnknownPower({
         size={layout === 'inline' ? 'xs' : 'sm'}
         data-testid={`${testId}-off`}
         aria-label={t('uiLibrary.deviceCard.turnOff', 'Turn off')}
-        disabled={busy || shot.inFlight}
+        disabled={busy}
         onClick={(e) => {
           e.stopPropagation()
           send(false)
