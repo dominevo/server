@@ -95,6 +95,51 @@ describe('AddManyDialog', () => {
     expect(onConfirm).toHaveBeenCalledWith([1])
   })
 
+  it('says why a row is locked, readable in its accessible name, and confirm stays off with only locked rows', () => {
+    render(
+      <AddManyDialog<number>
+        open
+        title="Add devices"
+        items={ITEMS}
+        listState="answered"
+        lockedIds={[1, 2, 3]}
+        lockedNote="Already linked"
+        confirmLabel={(n) => `Add ${String(n)}`}
+        onConfirm={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    )
+    const locked = screen.getByRole('checkbox', { name: /Sensor.*Already linked/ })
+    expect(isOn(locked)).toBe(true)
+    expect(isOff(locked)).toBe(true)
+    expect(
+      screen.getAllByRole('button', { name: 'Add 0' }).every((b) => b.hasAttribute('disabled')),
+    ).toBe(true)
+  })
+
+  it('a group All never ticks a locked row and a locked row is never suggested', () => {
+    const onConfirm = vi.fn()
+    render(
+      <AddManyDialog<number>
+        open
+        title="Add devices"
+        items={ITEMS}
+        listState="answered"
+        lockedIds={[2]}
+        suggestions={{ heading: 'In this room', ids: [2, 3] }}
+        confirmLabel={(n) => `Add ${String(n)}`}
+        onConfirm={onConfirm}
+        onClose={vi.fn()}
+      />,
+    )
+    const suggested = screen.getByRole('region', { name: 'In this room' })
+    expect(suggested.textContent).toContain('Blind')
+    expect(suggested.textContent).not.toContain('Sensor')
+    fireEvent.click(screen.getByRole('button', { name: 'Select all in Hall' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add 1' })[0] as HTMLElement)
+    expect(onConfirm).toHaveBeenCalledWith([1])
+  })
+
   it('keeps a ticked item in the tray while the search hides it, and removes it from the tray', () => {
     const onConfirm = open()
     fireEvent.click(screen.getByRole('checkbox', { name: /Lamp/ }))
