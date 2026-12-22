@@ -2293,6 +2293,8 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `primaryChildPreference?`: `string[]`
 - `fold?`: `ContainerFoldRecordSchema`
 - `foldedChildKeys?`: `string[]`
+- `formOptions?`: `{ forms: ({ key: string; type: "camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"; label: string })[]; automatic: string }`
+- `formChoice?`: `string`
 - `role?`: `string \| null`
 - `display?`: `{ icon?: string; label?: string; unit?: string; precision?: number; hidden?: boolean; perCap?: Record<string, { unit?: string; precision?: number }> }`
 

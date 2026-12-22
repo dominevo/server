@@ -3,6 +3,7 @@ import type { z } from 'zod'
 import type { IDevice } from './device.js'
 import type { DeviceType } from './device-type.js'
 import type { ContainerFoldRecord } from './container-primary-child.js'
+import type { DeviceFormsDeclaration } from './device-forms.js'
 import type { SourceInfo } from './source-info.js'
 
 export interface DeviceManualCreation {
@@ -220,6 +221,10 @@ export interface DeviceMeta {
   /** The accessory `childKey`s this device absorbed through a fold: the child is
    *  gone and must not be spawned again, whatever the provider still lists. */
   readonly foldedChildKeys?: readonly string[]
+  /** The forms the provider listed at its last register, and its own pick (planning#1459). */
+  readonly formOptions?: DeviceFormsDeclaration
+  /** The operator's pick among those forms; absent = the provider's own rule. Core-owned. */
+  readonly formChoice?: string
   /** Operator-authored per-device display override (icon/label/unit/precision/
    *  hidden). Same create/persist/project/restore lifecycle as `childLayout`.
    *  Absent ⇒ no override; the renderer falls back to role default → live slice

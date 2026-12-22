@@ -19,6 +19,7 @@
 import { z } from 'zod'
 import { DEVICE_CHILDREN_BATCH_MAX } from '../device/children-batch-max.js'
 import { DeviceAliasSchema } from '../device/device-alias.js'
+import { DeviceFormsDeclarationSchema } from '../device/device-forms.js'
 import { DeviceIdentifierKeySchema, DeviceIdentifiersSchema } from '../device/device-identifiers.js'
 import { IdentityCandidatesSchema } from '../device/device-identity-candidates.js'
 import { DeviceType } from '../device/device-type.js'
@@ -489,6 +490,10 @@ export const DeviceMetaSchema = z.object({
   fold: ContainerFoldRecordSchema.optional(),
   /** The accessory `childKey`s this device absorbed through a fold: never spawned again. */
   foldedChildKeys: z.array(z.string()).readonly().optional(),
+  /** The forms the provider listed at its last register (planning#1459). */
+  formOptions: DeviceFormsDeclarationSchema.optional(),
+  /** The operator's pick among them; absent = the provider's own rule. Core-owned. */
+  formChoice: z.string().optional(),
   /** Semantic role string (`DeviceRole`) — propagated from the spawn pre-seed.
    *  Optional: only present for accessory children that carry a known role. */
   role: z.string().nullable().optional(),

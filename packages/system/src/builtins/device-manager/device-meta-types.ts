@@ -10,6 +10,7 @@
 import type {
   ChildLayout,
   ContainerFoldRecord,
+  DeviceFormsDeclaration,
   DeviceDisplayOverride,
   DeviceIdentifierKey,
   DeviceIdentifiers,
@@ -192,6 +193,10 @@ export interface PersistedDeviceMeta {
   fold?: ContainerFoldRecord
   /** The accessory `childKey`s a fold absorbed: the child is removed and must not be spawned again. */
   foldedChildKeys?: readonly string[]
+  /** The forms the provider listed at its last register (planning#1459). */
+  formOptions?: DeviceFormsDeclaration
+  /** The operator's pick: an accessory `childKey` or `container`. Core-owned; a register never writes it. Absent = the provider's own rule. */
+  formChoice?: string
   /** Semantic role string (`DeviceRole`), stamped at create via `setRole`.
    *  Optional: only present for accessory children that carry a known role
    *  (e.g. 'numeric-sensor', 'binary-sensor'). `null` clears a previous role. */

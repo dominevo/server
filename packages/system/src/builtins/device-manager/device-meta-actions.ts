@@ -1247,6 +1247,8 @@ export async function loadMeta(
     ...(m.attachedIdentifiers !== undefined ? { attachedIdentifiers: m.attachedIdentifiers } : {}),
     ...(m.fold !== undefined ? { fold: m.fold } : {}),
     ...(m.foldedChildKeys !== undefined ? { foldedChildKeys: m.foldedChildKeys } : {}),
+    ...(m.formOptions !== undefined ? { formOptions: m.formOptions } : {}),
+    ...(m.formChoice !== undefined ? { formChoice: m.formChoice } : {}),
   }
 }
 

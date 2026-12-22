@@ -54,6 +54,7 @@
 import {
   canonicalStoredDeviceType,
   ContainerFoldRecordSchema,
+  DeviceFormsDeclarationSchema,
   DeviceIdentifierKeySchema,
   DeviceIdentifiersSchema,
 } from '@dominevo/types'
@@ -61,6 +62,7 @@ import type {
   ChildLayout,
   CollectionColumn,
   ContainerFoldRecord,
+  DeviceFormsDeclaration,
   CollectionIndex,
   DeviceDisplayOverride,
   DeviceIdentifierKey,
@@ -161,6 +163,10 @@ export const DEVICE_ROWS_COLUMNS: readonly CollectionColumn[] = [
   // Nullable JSON: additive ALTERs.
   { name: 'fold', type: 'JSON' },
   { name: 'foldedChildKeys', type: 'JSON' },
+  // The forms a device can take (planning#1459): what the provider listed at its last register, and the
+  // operator's pick. Core-owned: NOT in the registration statement, so a register never touches the pick.
+  { name: 'formOptions', type: 'JSON' },
+  { name: 'formChoice', type: 'TEXT' },
   { name: 'role', type: 'TEXT' },
   { name: 'display', type: 'JSON' },
   { name: 'metadata', type: 'JSON' },
@@ -309,6 +315,8 @@ export interface DeviceRowPatch {
   readonly primaryChildPreference?: readonly string[] | null
   readonly fold?: ContainerFoldRecord | null
   readonly foldedChildKeys?: readonly string[] | null
+  readonly formOptions?: DeviceFormsDeclaration | null
+  readonly formChoice?: string | null
   readonly role?: string | null
   readonly display?: DeviceDisplayOverride | null
   readonly identifiers?: DeviceIdentifiers | null
@@ -328,7 +336,7 @@ export interface DeviceRowPatch {
  * required here, and the type is what keeps it that way.
  *
  * Columns NOT listed — `integrationId`, `linkDeviceId`, `ownerUserId`, `primaryChildEntityId`,
- * `childLayout`, `primaryChildPreference`, `fold`, `foldedChildKeys`, `role`, `display`, `identifiers`, `attachedIdentifiers`, `metadata` — are not in the statement at
+ * `childLayout`, `primaryChildPreference`, `fold`, `foldedChildKeys`, `formOptions`, `formChoice`, `role`, `display`, `identifiers`, `attachedIdentifiers`, `metadata` — are not in the statement at
  * all, so re-registering preserves them. The blob shape had to re-state each
  * one to avoid clobbering it, and every field added since has been one more
  * spread somebody had to remember.
@@ -494,6 +502,8 @@ export function decodeDeviceRow(
   const primaryChildPreference = readStringArray(data['primaryChildPreference'])
   const fold = ContainerFoldRecordSchema.safeParse(data['fold'])
   const foldedChildKeys = readStringArray(data['foldedChildKeys'])
+  const formOptions = DeviceFormsDeclarationSchema.safeParse(data['formOptions'])
+  const formChoice = readString(data['formChoice'])
   const rawDisplay = data['display']
   const rawMetadata = data['metadata']
   const identifiers = DeviceIdentifiersSchema.safeParse(data['identifiers'])
@@ -532,6 +542,8 @@ export function decodeDeviceRow(
     ...(primaryChildPreference !== undefined ? { primaryChildPreference } : {}),
     ...(fold.success ? { fold: fold.data } : {}),
     ...(foldedChildKeys !== undefined && foldedChildKeys.length > 0 ? { foldedChildKeys } : {}),
+    ...(formOptions.success ? { formOptions: formOptions.data } : {}),
+    ...(formChoice !== undefined ? { formChoice } : {}),
     ...(role !== undefined ? { role } : {}),
     ...(isPlainObject(rawDisplay) ? { display: toDisplayOverride(rawDisplay) } : {}),
     // The writer validated it; a value that no longer parses (a key the schema
@@ -598,6 +610,8 @@ export function encodeDeviceRow(
       meta.primaryChildPreference === undefined ? null : [...meta.primaryChildPreference],
     fold: meta.fold ?? null,
     foldedChildKeys: meta.foldedChildKeys === undefined ? null : [...meta.foldedChildKeys],
+    formOptions: meta.formOptions ?? null,
+    formChoice: meta.formChoice ?? null,
     role: meta.role ?? null,
     display: meta.display ?? null,
     identifiers: meta.identifiers ?? null,
