@@ -4,7 +4,7 @@
 
 # Addons
 
-108 addon manifests across 56 packages.
+109 addon manifests across 57 packages.
 
 One addon = one `addon-runner` process by default. A shared `execution.group`
 collapses its members into ONE process so their cap calls resolve in-process
@@ -42,6 +42,7 @@ this column exists to stop.
 | `cloudflare-turn` | `@dominevo/addon-cloudflare` | networking | own runner | `hub-only` | `net-access` | — | `integration-instances` `turn-provider` |
 | `composer` | `@dominevo/server-framework` | system | own runner | `hub-only` | `composer` | — | `composer` |
 | `console-logging` | `@dominevo/server-framework` | system | own runner | `any-node` | — | — | `log-destination` |
+| `core-apps` | `@dominevo/addon-core-apps` | system | own runner | `hub-only` | — | unique | `app-source` |
 | `core-blocks` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `action-source` `actions` `ai-actions` `core-blocks` `daylight-phase` `device-removal-hook` `fan-presets` `hero-layout` `integration-instances` `ir-library` `media-player-commands` `pickable-entities` `power-source` `remote` `remote-layout-components` `schedulers` `site-modes` `tags` `template` `timed-run` |
 | `core-notifier` | `@dominevo/server-framework` | system | own runner | `hub-only` | — | — | `integration-instances` `notification-groups` `notification-output` |
 | `decoder-nodeav` | `@dominevo/addon-decoder-nodeav` | pipeline | own runner | `any-node` | — | — | `audio-codec` `decoder` |
@@ -135,4 +136,4 @@ this column exists to stop.
 - `networking` — 5
 - `pipeline` — 8
 - `providers` — 30
-- `system` — 51
+- `system` — 52

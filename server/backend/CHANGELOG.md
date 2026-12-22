@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ops_status and ops_update_check moved to the hub: the node list comes from the cheap registry, a failed read answers a fixed reason code, and the latest CLI version is read from npm by the hub (timeout, cached)
 - Hub-side accelerator report method
 - The hub answers ops_logs: ring first, then the persisted destination, grouped with counts, around-an-id context, scrubbed, bounded in window, rows and bytes
+- The Calendar and Intercom apps get their own default addon, which carries their bundles once the apps are ready; nothing changes for the operator yet.
+- The app list shows one entry per app id; a hub-served app wins over a built-in one, whatever the load order.
 
 ## [0.1.201] - 2026-12-22
 

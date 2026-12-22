@@ -4,7 +4,7 @@
 
 # Packages
 
-68 workspace packages. Roles are derived: `dominevo.system: true` →
+69 workspace packages. Roles are derived: `dominevo.system: true` →
 framework; a `dominevo.addons[]` entry → addon; `server/*` → the root app;
 everything else → tooling.
 
@@ -27,7 +27,7 @@ Host-provided: addons do NOT bundle these, they resolve them from the running cl
 | `@dominevo/types` | `packages/types` | 0.1.133 | `@dominevo/server` closure | Shared types, interfaces, and model catalogs for the Dominevo detection ecosystem |
 | `@dominevo/ui-library` | `packages/ui-library` | 0.1.97 | `@dominevo/server` closure | — |
 
-## Addons (56)
+## Addons (57)
 
 Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/addons/`. Updated with `dominevo deploy` (or the Addons page) — NOT by a root-package update. The ones marked _image-seeded_ are also dependencies of the root package: the image copies them into the addons dir on first boot, after which the addons-dir copy is what loads and the closure copy is inert.
 
@@ -39,6 +39,7 @@ Each declares one or more `dominevo.addons[]` entries and lives in `<dataDir>/ad
 | `@dominevo/addon-auth` | `packages/addon-auth` | 0.1.9 | addons dir (image-seeded) | Authentication bundle — OIDC and WebAuthn/passkey. Multi-entry npm package shipping 2 addons under a single bundle; each addon keeps its own id, capabilities, and runner. |
 | `@dominevo/addon-benchmark` | `packages/addon-benchmark` | 0.1.7 | addons dir (image-seeded) | Benchmark page: measure what one node can carry (the orchestrator's node benchmark), inspect one image or one sound |
 | `@dominevo/addon-cloudflare` | `packages/addon-cloudflare` | 0.1.7 | addons dir | Cloudflare bundle — Tunnel (network-access) + TURN relay (turn-provider). Multi-entry npm package shipping 2 addons under a single bundle. |
+| `@dominevo/addon-core-apps` | `packages/addon-core-apps` | 0.1.0 | addons dir (image-seeded) | The core native apps of the shell drawer: Calendar and Intercom. |
 | `@dominevo/addon-decoder-nodeav` | `packages/addon-decoder-nodeav` | 0.1.3 | addons dir (image-seeded) | Standalone in-process node-av decoder addon for Dominevo |
 | `@dominevo/addon-export-alexa` | `packages/addon-export-alexa` | 0.1.18 | addons dir | Alexa Smart Home Skill export — hub-side OAuth provider + directive handler. The companion AWS Lambda forwards Alexa directives to this addon's /addon/export-alexa/directive endpoint. |
 | `@dominevo/addon-export-google` | `packages/addon-export-google` | 0.1.6 | addons dir | Google Home Export — hub-side smart-home fulfillment (SYNC / QUERY / EXECUTE / DISCONNECT) for the non-camera fleet, served over the hub's own OAuth account link. No Google credential is stored, sent or required. |

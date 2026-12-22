@@ -4,7 +4,7 @@
 
 # Decisions
 
-1177 architecture decision records. One file per decision, never
+1178 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1192,6 +1192,7 @@ that rots.
 | D1212 | [An addon call to snapshot.getSnapshot goes through the snapshot wrapper, not the device-native owner](adr-1212-an-addon-call-to-snapshot-getsnapshot-goes-through-the-snapshot-wrapper-not-the-device-native-owner.md) | ✅ accepted | 2026-12-22 |
 | D1213 | [The default Alexa skill is resolved from the enabled skills, not from the literal id export-alexa](adr-1213-the-default-alexa-skill-is-resolved-from-the-enabled-skills-not-from-the-literal-id-export-alexa.md) | ✅ accepted | 2026-12-22 |
 | D1214 | [Blocks are bundled against the per-module types build, and process-wide state lives in /addon](adr-1214-blocks-are-bundled-and-shared-state-lives-in-addon.md) | ✅ accepted | 2026-12-22 |
+| D1215 | [The core native apps ship in one addon of their own, installed by default](adr-1215-core-apps-addon.md) | ✅ accepted | 2026-12-22 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

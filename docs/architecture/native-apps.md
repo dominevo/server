@@ -7,6 +7,7 @@ covers:
   - packages/develop/templates/rn-plugin-react-shim.js
   - packages/viewer-kit/index.d.ts
   - packages/addon-net-tools/src/app-source.ts
+  - packages/addon-core-apps/src/**
   - packages/addon-net-tools/src/rn-app/**
   - server/backend/src/api/static/addon-asset-response.ts
   - scripts/check-viewer-kit-parity.ts
@@ -353,6 +354,28 @@ runs that source. There is no second copy. Why each step exists:
 9. Anything stored on the device is keyed with the app id.
 10. `package.json` `files` includes `dist`; the build script runs the bundle build after the server
     build.
+
+## Core apps (`@dominevo/addon-core-apps`)
+
+Calendar and Intercom are core apps, shipped by ONE addon of their own (D1215): the addon holds the
+bundles and the `app-source` declarations, while the capabilities, data and permissions stay in the
+builtins that own them (`calendars`, `personal-devices`). App ids, order, required feature, link
+targets and icons are those of the builtin `native` declarations.
+
+- **Two bundles in one addon.** Each app builds to `dist/rn-app/<appId>/index.{native,web}.js`
+  (`src/apps/<appId>/index.tsx`, one `build-rn-plugin` run each). The hub serves any file under
+  `dist/rn-app/`; the entry's `native` / `web` paths name the app's own directory, so the viewer's
+  cache key (hub, addon id, asset) differs per app, and each app's `version` hashes only its own
+  bundle. There is no one-bundle-per-addon limit on the server.
+- **Switched on by one flag.** Until its screens exist an app is not declared: `ready: false` in
+  `src/core-apps.ts` (also needs the built bundle). The Viewer replaces the placeholder
+  `src/apps/<appId>/index.tsx` (keeping `export const hostApi` equal to the app's `hostApi` in
+  `core-apps.ts`, which a spec checks), sets `ready: true`, and publishes the addon.
+- **Installed everywhere.** A runtime dependency of `@dominevo/server` plus `protected: true`: a
+  fresh hub and an existing hub that applied the new closure both install it at the next boot.
+- **One entry per app id.** While the builtin `native` declaration and this addon's `rn-plugin` one
+  both exist, `aggregateApps` lists the `rn-plugin` one (then the lower addon id), whatever the load
+  order.
 
 ## How to test
 
