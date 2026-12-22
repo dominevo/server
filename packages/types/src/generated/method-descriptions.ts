@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1872 of 1888 methods.
+ * Coverage: 1884 of 1900 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -353,13 +353,16 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.addLocation": "Add a label to the curated location registry. No-op when the label (case-insensitive, trimmed) is already present. Empty / whitespace-only inputs throw.",
   "deviceManager.adoptDevice": "Adopt a discovered device via the device-provider capability.",
   "deviceManager.adoptionAdopt": "Adopt one or more discovered candidates via the device-adoption provider.",
+  "deviceManager.adoptionAdoptPicked": "Adopt the devices the user picked by id, at most ADOPTION_PICK_LIMIT per call, never \"all\". Show the preview to the user and wait for their yes before confirming. An id the integration does not offer refuses the whole call; an id that is already adopted is skipped and reported. Removing or releasing a device is not an assistant's.",
   "deviceManager.adoptionCancelJob": "Cooperative cancel: the in-flight candidate finishes, the rest never start.",
   "deviceManager.adoptionGetMode": "The adopt mode of an integration instance (D1090): the operator's stored choice, else the default its provider declares, else manual. stored says which — a UI shows \"default\" until a person has chosen. The declared default is learned from the instance's refresh answer, so after a restart it reads manual until the first refresh.",
   "deviceManager.adoptionListCandidateFilters": "List candidate filter chips for an integration via its device-adoption provider — addonId-routed via the collection pin.",
   "deviceManager.adoptionListCandidates": "List adoption candidates for an integration via its device-adoption provider.",
   "deviceManager.adoptionListJobs": "Adoption jobs for an integration, newest first. This is the answer to \"which of my 25 landed?\" — results carries one entry per candidate, every one of them in a named bucket.",
   "deviceManager.adoptionListRecords": "What the device manager knows about the adopted candidates of an integration: who adopted each, and whether the source still offers it.",
-  "deviceManager.adoptionRefresh": "Trigger a discovery refresh on the integration's device-adoption provider.",
+  "deviceManager.adoptionPreviewPicked": "What adopting THESE ids would do, in the user's words: each id with its name and type, whether it is already adopted, and the ids the integration does not offer (a throw naming them). Reads the whole candidate list, so a source that fails to answer is an error, never an empty answer (planning#1455).",
+  "deviceManager.adoptionRefresh": "The admin UI's refresh: the integration looks again for devices it could offer, and an instance whose adopt mode is auto then adopts what it found (D1090). Not an assistant tool: an assistant refreshes through adoptionRefreshCandidates.",
+  "deviceManager.adoptionRefreshCandidates": "The assistant's refresh: the integration looks again for devices it could offer and nothing is adopted. It REFUSES while auto-adopt is armed for that integration (stored mode, or the default the integration declares), because the refresh would adopt every new device with no preview; the refusal points at configure_list_adoption_candidates, which reads the list without refreshing. A manual integration refreshes exactly as adoptionRefresh does. Show the preview to the user and wait for their yes before confirming.",
   "deviceManager.adoptionRelease": "Release an adopted parent device via the device-adoption provider.",
   "deviceManager.adoptionResync": "Re-sync a device with its source via the device-adoption provider of the device's OWNING addon (resolved from camDeviceId). Unlike the singleton device-adoption.resync, this routes to the correct integration so a Dreame / Matter / … device never hits another integration's provider.",
   "deviceManager.adoptionSetMode": "Store the adopt mode of an integration instance; applied after each refresh.",
@@ -404,6 +407,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.getStreamSources": "Get stream sources for a camera device.",
   "deviceManager.getWireableFields": "The per-cap catalog of readable status-schema fields for one device. This is the SOURCE PICKER — it outlived the Wiring tab that first needed it (deleted 2026-08-08) and becomes the picker of a composition recipe: every field the old tab could target, a composed device can read. Caps without a status schema are omitted. Item-array caps (status.itemArray, e.g. consumables) also emit their per-item fields tagged item: true plus the cap-level itemArray descriptor. includeSynthesizable: true unions in unbound device-scoped caps that declare status.empty and match the device's type.",
   "deviceManager.getWrapperActivation": "The STORED wrapper activation for one (device, capName) pair, three-way (value / missing / failed, see {@link WrapperActivationReadSchema}).",
+  "deviceManager.linkDevices": "Link devices to ONE camera, or unlink some, by explicit id (at most LINK_PICK_LIMIT each way). Show the preview to the user and wait for their yes before confirming. Only the ids named are linked; same-location devices are suggestions the user picks from, never linked on their own. Writes the same linked-devices list the camera's page edits.",
   "deviceManager.listAll": "List all devices (live registry), optionally filtered by addonId.",
   "deviceManager.listAreas": "Every area, sorted by order then name. An area with no device is listed.",
   "deviceManager.listBindableCapsForDeviceType": "Return every device-scoped capability name that applies to a deviceType (scope:'device' + deviceTypes includes the given type), paired with the wrappers that can provide it. Backs the device bindings UI so it can show rows for bindable caps even when no native is registered yet — the user can still activate a wrapper to light the cap up (e.g. snapshot via ffmpeg fallback for a camera without snapshotUrl).",
@@ -424,6 +428,11 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.loadRuntimeState": "Load persisted runtime state. Called at device adopt time.",
   "deviceManager.migrateDevice": "Replace a camera: the new hardware inherits the number the system knows.",
   "deviceManager.persistConfig": "Persist device config blob. Called by DeviceConfig.set/setAll().",
+  "deviceManager.placeAreaUnder": "Move an existing area (a room) under another existing area (a zone), or make it a root with parent: null. Show the preview to the user and wait for their yes before confirming. Names resolve against existing areas only, a cycle is refused.",
+  "deviceManager.placeDeviceInArea": "Put ONE device in an area (a zone or a room) by the area's name or id. Show the preview to the user and wait for their yes before confirming. An unknown area is refused with the closest names; making one needs the explicit create input shown in the preview.",
+  "deviceManager.previewLinkDevices": "Dry run of linkDevices: the camera, the devices that would be linked and unlinked by name, and the ids already linked or not linked. A container, the camera itself, an unknown device or a diagnostic-only one is refused; a container's linkable children are listed in the refusal so the user can pick them.",
+  "deviceManager.previewPlaceArea": "Dry run of placeAreaUnder: the area's path now and after the move; a cycle or an unknown area or parent is refused.",
+  "deviceManager.previewPlaceDevice": "Dry run of placeDeviceInArea: the device, where it is now, where it would go, whether an area would be made and how many descendant devices move with it. An unknown area name is refused with the closest existing names, unless create was asked for.",
   "deviceManager.probeStreams": "Run ffprobe on each stream source URL and return metadata. No-op if stream probe unavailable.",
   "deviceManager.providerCreationType": "The device type a provider creates via manual add (Camera/Container/Hub), so the Add-Device dialog uses the right type instead of assuming Camera.",
   "deviceManager.providerDiscoveryParamsSchema": "A provider's extra per-scan param form (ConfigUISchema) for the per-integration scan, or null when it takes none.",
@@ -457,7 +466,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "deviceManager.setLocationIcon": "Set (or clear) the icon of a location label. icon: null removes the assignment. The label need NOT be registered — the registry is a suggestion list and devices carry labels nobody registered — but an empty / whitespace-only label throws. Idempotent.",
   "deviceManager.setLocationZone": "Put a location in a zone, or take it out with zone: null.",
   "deviceManager.setMetadata": "Patch the device's hardware-identity metadata blob. Merges patch over the current blob (shallow). Value null for a given key removes that key. Drivers populate factual fields on first probe (model / firmware / mac / sn / uid); operators can override or augment via the Device Info tab.",
-  "deviceManager.setName": "Update the operator-edited display name. Persists to the meta row + emits EventCategory.DeviceMetaChanged.",
+  "deviceManager.setName": "Update the operator-edited display name. Persists to the meta row + emits EventCategory.DeviceMetaChanged. As an assistant tool: show the preview to the user and wait for their yes before confirming.",
   "deviceManager.setOwner": "Set (or clear, userId: null) the owner of a device (planning#946). An owned device is visible only to its owner, admins and sharing grantees.",
   "deviceManager.setPrimaryChildEntityId": "Set (or clear) the durable primary-child override on a CONTAINER device's meta row, keyed on the chosen child's re-sync/rename-stable entityId. Unlike setLinkDeviceId (numeric child id, goes stale on re-sync), this survives a re-sync that reallocates the child's numeric id. null clears the override → priority default. Idempotent.",
   "deviceManager.setPrimaryChildPreference": "Set (or replace) a container's provider-declared primary-child preference: accessory childKeys, most preferred first. Mirrors setChildLayout; the operator's primaryChildEntityId still wins. Persisted, projected, and preserved across re-register/restore. Idempotent.",
@@ -671,12 +680,15 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "integrationInstances.testInstance": "Test an instance's connection with the given values before saving.",
   "integrationInstances.updateInstance": "Create or change an integration instance.",
   "integrations.adoptInstanceRows": "The one-time move of an addon's switches into the registry (D1066): for each instance record the addon holds, an absent row is created as a services row under the addon-minted id, and a row that disagrees with a STATED body switch is corrected (a body that states nothing never moves an existing row). A row that belongs to another addon is left alone and returned in conflicts (the caller keeps its own copy of that state), and an addon naming another addon's id is refused FORBIDDEN. Idempotent: a rerun changes nothing. It never notifies the addon.",
+  "integrations.createExportInstance": "Create and enable an export instance through the addon's own create path. Show the preview to the user and wait for their yes before confirming. A secret is never a value here, and a form that requires one is refused with a pointer to the admin UI; linking an account stays with the person.",
   "integrations.delete": "Delete an integration from the hub side: its devices, its registry row and its record, and announce it. It works while the addon that owns the instance is down (installed but crashed), where integration-instances.deleteInstance has no provider to route to; with the provider up the record is removed through it as well. A fixed builtin and an instance a link names are refused first.",
   "integrations.get": "Fetch one integration with its state.",
   "integrations.getAvailableTypes": "List the integration types that can be added.",
   "integrations.getByAddonId": "The devices-role row of an addon; a services instance row never answers for its addon.",
   "integrations.list": "List the integrations with their current state.",
   "integrations.listByAddon": "Every registry row of one addon, services instances included: the addon reads its own switches with it at boot (D1066). A pure registry read; the Integrations list (list) hides the rows of a services instance, this does not.",
+  "integrations.listExportInstanceKinds": "The export kinds an instance can be created for (Alexa, Google Home, ONVIF, HomeKit), what exists, the form's fields, and why an assistant cannot create one right now. Exports only.",
+  "integrations.previewExportInstance": "What creating this export instance would do, in the user's words. Refuses what the create would refuse: a kind that is not an export, a form that needs a secret, a value for a secret or unknown field, a single-instance addon that already has its instance.",
   "integrations.update": "Change an integration's settings.",
   "intercom.endTalkSession": "Close the raw-PCM talk session. Idempotent.",
   "intercom.getStatus": "The device's current status as reported by this capability; null when unknown.",

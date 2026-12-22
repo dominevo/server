@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1888 method paths across 256 capabilities.
+ * Coverage: 1900 method paths across 256 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -371,13 +371,16 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.addLocation': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.adoptDevice': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.adoptionAdopt': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'deviceManager.adoptionAdoptPicked': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.adoptionCancelJob': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.adoptionGetMode': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.adoptionListCandidateFilters': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.adoptionListCandidates': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.adoptionListJobs': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.adoptionListRecords': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'deviceManager.adoptionPreviewPicked': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.adoptionRefresh': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'deviceManager.adoptionRefreshCandidates': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.adoptionRelease': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.adoptionResync': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.adoptionSetMode': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
@@ -422,6 +425,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.getStreamSources': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.getWireableFields': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.getWrapperActivation': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'deviceManager.linkDevices': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.listAll': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'deviceManager.listAreas': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'deviceManager.listBindableCapsForDeviceType': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
@@ -442,6 +446,11 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.loadRuntimeState': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.migrateDevice': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.persistConfig': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'deviceManager.placeAreaUnder': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'deviceManager.placeDeviceInArea': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'deviceManager.previewLinkDevices': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'deviceManager.previewPlaceArea': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'deviceManager.previewPlaceDevice': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.probeStreams': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.providerCreationType': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.providerDiscoveryParamsSchema': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
@@ -690,12 +699,15 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'integrationInstances.testInstance': { capName: "integration-instances", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'integrationInstances.updateInstance': { capName: "integration-instances", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'integrations.adoptInstanceRows': { capName: "integrations", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'integrations.createExportInstance': { capName: "integrations", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'integrations.delete': { capName: "integrations", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'integrations.get': { capName: "integrations", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'integrations.getAvailableTypes': { capName: "integrations", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'integrations.getByAddonId': { capName: "integrations", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'integrations.list': { capName: "integrations", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'integrations.listByAddon': { capName: "integrations", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'integrations.listExportInstanceKinds': { capName: "integrations", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'integrations.previewExportInstance': { capName: "integrations", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'integrations.update': { capName: "integrations", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'intercom.endTalkSession': { capName: "intercom", capScope: "device", addonId: null, access: "create", role: "device", featureId: null } as const,
   'intercom.getStatus': { capName: "intercom", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,

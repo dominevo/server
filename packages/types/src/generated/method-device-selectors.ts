@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 750 methods carry a device reference, of which
- * 268 are on SYSTEM-scope caps.
+ * Coverage: 752 methods carry a device reference, of which
+ * 270 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -173,6 +173,8 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'deviceManager.loadMeta': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.loadRuntimeState': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.persistConfig': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'deviceManager.placeDeviceInArea': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'deviceManager.previewPlaceDevice': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.probeStreams': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.registerDevice': [{ name: "parentDeviceId", form: "single", optional: true }] as const,
   'deviceManager.remove': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -850,6 +852,8 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "deviceManager.loadMeta",
   "deviceManager.loadRuntimeState",
   "deviceManager.persistConfig",
+  "deviceManager.placeDeviceInArea",
+  "deviceManager.previewPlaceDevice",
   "deviceManager.probeStreams",
   "deviceManager.registerDevice",
   "deviceManager.remove",

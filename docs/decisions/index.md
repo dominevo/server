@@ -4,7 +4,7 @@
 
 # Decisions
 
-1173 architecture decision records. One file per decision, never
+1174 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1188,6 +1188,7 @@ that rots.
 | D1208 | [A notification hands out only opaque references — the hub artifact store is the only home of its media, and no internal id is spelled into a path](adr-1208-a-notification-hands-out-only-opaque-references-the-hub-artifact-store-is-the-only-media-home.md) | ✅ accepted (supersedes the signed-link plane and the artefact index of D139, and the notification-centre media shelf of D341) | 2026-12-21 |
 | D1209 | [A phone's widgets are reloaded by what the phone itself read, on discrete facts only, within a per-phone ration](adr-1209-a-phones-widgets-are-reloaded-by-what-the-phone-itself-read-on-discrete-facts-within-a-ration.md) | ✅ accepted | 2026-12-22 |
 | D1210 | [The parked registry's decisions are a bounded ledger, not log lines only](adr-1210-the-parked-registry-decisions-are-a-durable-ledger-the-log-ring-cannot-answer-the-next-morning.md) | ✅ accepted | 2026-12-22 |
+| D1211 | [An assistant writes through narrow catalog methods whose rules the hub enforces](adr-1211-an-assistant-writes-through-narrow-catalog-methods-whose-rules-the-hub-enforces.md) | ✅ accepted | 2026-12-22 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next

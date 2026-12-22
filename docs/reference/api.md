@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**256 capabilities · 1888 methods.**
+**256 capabilities · 1900 methods.**
 
 ## Method index
 
@@ -399,6 +399,10 @@
 | `deviceManager.updateRoom` | mutation | admin | device-manager |
 | `deviceManager.deleteRoom` | mutation | admin | device-manager |
 | `deviceManager.listAreas` | query | protected | device-manager |
+| `deviceManager.previewPlaceDevice` | query | admin | device-manager |
+| `deviceManager.placeDeviceInArea` | mutation | admin | device-manager |
+| `deviceManager.previewPlaceArea` | query | admin | device-manager |
+| `deviceManager.placeAreaUnder` | mutation | admin | device-manager |
 | `deviceManager.ensureArea` | mutation | admin | device-manager |
 | `deviceManager.updateArea` | mutation | admin | device-manager |
 | `deviceManager.deleteArea` | mutation | admin | device-manager |
@@ -424,6 +428,8 @@
 | `deviceManager.getChildren` | query | protected | device-manager |
 | `deviceManager.getChildrenBatch` | query | protected | device-manager |
 | `deviceManager.getLinkedDevices` | query | protected | device-manager |
+| `deviceManager.previewLinkDevices` | query | admin | device-manager |
+| `deviceManager.linkDevices` | mutation | admin | device-manager |
 | `deviceManager.getLinkedDevicesBatch` | query | protected | device-manager |
 | `deviceManager.getStreamSources` | query | protected | device-manager |
 | `deviceManager.getConfigSchema` | query | protected | device-manager |
@@ -462,7 +468,10 @@
 | `deviceManager.adoptionListCandidateFilters` | query | admin | device-manager |
 | `deviceManager.adoptionListCandidates` | query | admin | device-manager |
 | `deviceManager.adoptionRefresh` | mutation | admin | device-manager |
+| `deviceManager.adoptionRefreshCandidates` | mutation | admin | device-manager |
 | `deviceManager.adoptionAdopt` | mutation | admin | device-manager |
+| `deviceManager.adoptionPreviewPicked` | query | admin | device-manager |
+| `deviceManager.adoptionAdoptPicked` | mutation | admin | device-manager |
 | `deviceManager.adoptionRelease` | mutation | admin | device-manager |
 | `deviceManager.adoptionStartJob` | mutation | admin | device-manager |
 | `deviceManager.adoptionListJobs` | query | admin | device-manager |
@@ -685,6 +694,9 @@
 | `integrations.adoptInstanceRows` | mutation | admin | integrations |
 | `integrations.update` | mutation | admin | integrations |
 | `integrations.delete` | mutation | admin | integrations |
+| `integrations.listExportInstanceKinds` | query | admin | integrations |
+| `integrations.previewExportInstance` | query | admin | integrations |
+| `integrations.createExportInstance` | mutation | admin | integrations |
 | `integrations.getAvailableTypes` | query | admin | integrations |
 | `intercom.getStatus` | query | protected | intercom (auto) |
 | `intercom.startSession` | mutation | protected | intercom |
@@ -2967,7 +2979,7 @@
 
 ### `device-manager` → `deviceManager.*`
 
-- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:685`
+- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:782`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceManagerProvider`
@@ -3016,6 +3028,10 @@
 | updateRoom | `deviceManager.updateRoom` | mutation | admin | `{ id: string; patch: { name?: string; icon?: <custom> \| null; description?: string \| null; zoneId?: string \| null; colour?: "tag-a" \| "tag-b" \| "tag-c" \| "tag-d" \| "tag-e" \| "tag-f" \| "tag-g" \| "tag-h" \| null; order?: number \| null } }` | `{ name: string; icon?: <custom>; description?: string; zoneId?: string; colour?: "tag-a" \| "tag-b" \| "tag-c" \| "tag-d" \| "tag-e" \| "tag-f" \| "tag-g" \| "tag-h"; order?: number; id: string }` |
 | deleteRoom | `deviceManager.deleteRoom` | mutation | admin | `{ id: string }` | `{ cleared: number }` |
 | listAreas | `deviceManager.listAreas` | query | protected | `void` | `({ name: string; icon?: <custom>; description?: string; colour?: "tag-a" \| "tag-b" \| "tag-c" \| "tag-d" \| "tag-e" \| "tag-f" \| "tag-g" \| "tag-h"; order?: number; parentId: string \| null; id: string })[]` |
+| previewPlaceDevice | `deviceManager.previewPlaceDevice` | query | admin | `PlaceDeviceInputSchema` | `PlaceDevicePreviewSchema` |
+| placeDeviceInArea | `deviceManager.placeDeviceInArea` | mutation | admin | `PlaceDeviceInputSchema` | `PlaceDeviceResultSchema` |
+| previewPlaceArea | `deviceManager.previewPlaceArea` | query | admin | `PlaceAreaInputSchema` | `PlaceAreaPreviewSchema` |
+| placeAreaUnder | `deviceManager.placeAreaUnder` | mutation | admin | `PlaceAreaInputSchema` | `{ name: string; icon?: <custom>; description?: string; colour?: "tag-a" \| "tag-b" \| "tag-c" \| "tag-d" \| "tag-e" \| "tag-f" \| "tag-g" \| "tag-h"; order?: number; parentId: string \| null; id: string }` |
 | ensureArea | `deviceManager.ensureArea` | mutation | admin | `{ name: string; parentId: string \| null; icon?: <custom>; description?: string; colour?: "tag-a" \| "tag-b" \| "tag-c" \| "tag-d" \| "tag-e" \| "tag-f" \| "tag-g" \| "tag-h" }` | `{ name: string; icon?: <custom>; description?: string; colour?: "tag-a" \| "tag-b" \| "tag-c" \| "tag-d" \| "tag-e" \| "tag-f" \| "tag-g" \| "tag-h"; order?: number; parentId: string \| null; id: string }` |
 | updateArea | `deviceManager.updateArea` | mutation | admin | `{ id: string; patch: { name?: string; icon?: <custom> \| null; description?: string \| null; colour?: "tag-a" \| "tag-b" \| "tag-c" \| "tag-d" \| "tag-e" \| "tag-f" \| "tag-g" \| "tag-h" \| null; order?: number \| null; parentId?: string \| null } }` | `{ name: string; icon?: <custom>; description?: string; colour?: "tag-a" \| "tag-b" \| "tag-c" \| "tag-d" \| "tag-e" \| "tag-f" \| "tag-g" \| "tag-h"; order?: number; parentId: string \| null; id: string }` |
 | deleteArea | `deviceManager.deleteArea` | mutation | admin | `{ id: string }` | `{ movedAreas: number; movedDevices: number }` |
@@ -3041,6 +3057,8 @@
 | getChildren | `deviceManager.getChildren` | query | protected | `{ parentDeviceId: number }` | `DeviceInfoSchema[]` |
 | getChildrenBatch | `deviceManager.getChildrenBatch` | query | protected | `{ parentDeviceIds: number[] }` | `Record<string, DeviceInfoSchema[]>` |
 | getLinkedDevices | `deviceManager.getLinkedDevices` | query | protected | `{ deviceId: number }` | `{ mode: LinkedDevicesModeSchema; devices: LinkedDeviceSchema[] }` |
+| previewLinkDevices | `deviceManager.previewLinkDevices` | query | admin | `LinkDevicesInputSchema` | `LinkDevicesPreviewSchema` |
+| linkDevices | `deviceManager.linkDevices` | mutation | admin | `LinkDevicesInputSchema` | `LinkDevicesResultSchema` |
 | getLinkedDevicesBatch | `deviceManager.getLinkedDevicesBatch` | query | protected | `{ deviceIds: number[] }` | `({ deviceId: number; mode: LinkedDevicesModeSchema; devices: LinkedDeviceSchema[] })[]` |
 | getStreamSources | `deviceManager.getStreamSources` | query | protected | `{ deviceId: number }` | `StreamSourceEntrySchema[]` |
 | getConfigSchema | `deviceManager.getConfigSchema` | query | protected | `{ deviceId: number }` | `ConfigEntrySchema[]` |
@@ -3079,7 +3097,10 @@
 | adoptionListCandidateFilters | `deviceManager.adoptionListCandidateFilters` | query | admin | `{ addonId: string; integrationId: string }` | `{ filters: AdoptionFilterSchema[] }` |
 | adoptionListCandidates | `deviceManager.adoptionListCandidates` | query | admin | `{ addonId: string; integrationId: string; page?: number = 1; pageSize?: number = 50; filter?: string; filterText?: CandidateQueryFilterSchema }` | `AdoptionListCandidatesOutputSchema` |
 | adoptionRefresh | `deviceManager.adoptionRefresh` | mutation | admin | `{ addonId: string; integrationId: string }` | `AdoptionStatusSchema` |
+| adoptionRefreshCandidates | `deviceManager.adoptionRefreshCandidates` | mutation | admin | `{ addonId: string; integrationId: string }` | `AdoptionStatusSchema` |
 | adoptionAdopt | `deviceManager.adoptionAdopt` | mutation | admin | `{ addonId: string; integrationId: string; childNativeIds: string[]; filter?: string; importLocations?: boolean; perCandidate?: Record<string, { name?: string; hiddenChildIds?: string[] }> }` | `AdoptionAdoptResultSchema` |
+| adoptionPreviewPicked | `deviceManager.adoptionPreviewPicked` | query | admin | `AdoptionPickInputSchema` | `AdoptionPickPreviewSchema` |
+| adoptionAdoptPicked | `deviceManager.adoptionAdoptPicked` | mutation | admin | `AdoptionPickInputSchema` | `AdoptionPickResultSchema` |
 | adoptionRelease | `deviceManager.adoptionRelease` | mutation | admin | `{ addonId: string; integrationId: string; camDeviceId: number }` | `void` |
 | adoptionStartJob | `deviceManager.adoptionStartJob` | mutation | admin | `{ addonId: string; integrationId: string; childNativeIds: string[]; filter?: string; importLocations?: boolean; perCandidate?: Record<string, { name?: string; hiddenChildIds?: string[] }> }` | `{ jobId: string }` |
 | adoptionListJobs | `deviceManager.adoptionListJobs` | query | admin | `{ addonId: string; integrationId?: string }` | `({ jobId: string; addonId: string; integrationId: string; state: "running" \| "done" \| "failed" \| "cancelled"; total: number; processed: number; adopted: number; alreadyAdopted: number; failed: number; accessoriesCreated: number; currentChildNativeId: string \| null; results: ({ childNativeId: string; outcome: "adopted" \| "already-adopted" \| "failed" \| "cancelled"; parentDeviceId: number \| null; accessoryCount: number; error: string \| null })[]; startedAt: number; finishedAt: number \| null; error: string \| null })[]` |
@@ -3734,7 +3755,7 @@
 
 ### `integrations` → `integrations.*`
 
-- **Source:** `packages/types/src/capabilities/integrations.cap.ts:155`
+- **Source:** `packages/types/src/capabilities/integrations.cap.ts:206`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `server-provided`
 - **Archetypes:** —
 - **Provider interface:** `IIntegrationsProvider`
@@ -3748,6 +3769,9 @@
 | adoptInstanceRows | `integrations.adoptInstanceRows` | mutation | admin | `{ addonId: string; rows: ({ id: string; name: string; enabled: boolean; stated: boolean })[] }` | `{ created: number; updated: number; conflicts: ({ id: string; ownerAddonId: string })[] }` |
 | update | `integrations.update` | mutation | admin | `UpdateIntegrationInputSchema` | `IntegrationLiteSchema` |
 | delete | `integrations.delete` | mutation | admin | `{ id: string }` | `DeleteIntegrationResultSchema` |
+| listExportInstanceKinds | `integrations.listExportInstanceKinds` | query | admin | `void` | `ExportInstanceKindSchema[]` |
+| previewExportInstance | `integrations.previewExportInstance` | query | admin | `CreateExportInstanceInputSchema` | `ExportInstancePreviewSchema` |
+| createExportInstance | `integrations.createExportInstance` | mutation | admin | `CreateExportInstanceInputSchema` | `CreateExportInstanceResultSchema` |
 | getAvailableTypes | `integrations.getAvailableTypes` | query | admin | `void` | `AvailableIntegrationTypeSchema[]` |
 
 ### `intercom` → `intercom.*`
