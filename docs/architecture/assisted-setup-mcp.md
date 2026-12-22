@@ -158,6 +158,23 @@ CLI was built is `unknown` with "update the CLI", never guessed.
 The server also sends `instructions` and a `get-started` prompt that both say
 one thing: call `setup_wizard` first, and again after each step.
 
+### Devices, exporters, rooms and camera links (`configure`, after your yes)
+
+An assistant may add devices, create an exporter, place devices and link devices to a
+camera. Each write is two steps: the tool shows what it would do in plain words, and only
+after you said yes is it confirmed.
+
+| Read | Write | What it does and refuses |
+| --- | --- | --- |
+| `configure_list_adoption_candidates` | `configure_refresh_adoption_candidates`, `configure_adopt_devices` | Adopts the devices you picked by id, at most 20 per call, never "all". An id the integration does not offer refuses the call; one already adopted is skipped and reported. A candidate list that cannot be read is an error, never an empty list. |
+| `configure_list_exporters` | `configure_create_exporter` | Creates an instance of a device exporter (Alexa, Google, ONVIF, HomeKit). It refuses a value for a password or token field and a form that REQUIRES one: the credential and the account linking stay with you, in the admin UI. |
+| `configure_list_areas` | `configure_place_device`, `configure_place_area` | Places a device in a zone or room by name, or moves a room under a zone. An unknown name is refused with the closest existing names; making an area needs an explicit create input shown in the preview. Moving a device moves its child devices too, and the preview says how many. |
+| `configure_get_camera_links` | `configure_link_devices` | Links or unlinks devices on ONE camera by id (at most 20 each way). Only what you named is linked: a container is refused and its linkable children are listed, and a shared location links nothing. |
+
+Not offered to an assistant: removing devices, releasing an adoption, deleting an
+instance, deleting an area, unlinking an account. Each write is a narrow method on its
+capability that enforces the rule on the hub; the tool cannot be widened by the client.
+
 ### Reading and applying a setup area (`ops` reads, `configure` applies)
 
 | Read | Apply | What it covers |
