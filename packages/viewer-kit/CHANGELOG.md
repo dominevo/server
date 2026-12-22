@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The theme types require `colors.categoryA/B/C` and `typography.size.xl/xxl/xxxl` (host API 21): add them to a hand-written token object, and expect `undefined` on a viewer older than 21.
+- Host API 25 typings: useKitCatalog, useKitFeatureRetry, KIT_THEME, and dialogLabel on SheetModal.
 
 ## [0.1.13] - 2026-12-22
 
