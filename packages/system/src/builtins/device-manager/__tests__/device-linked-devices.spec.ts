@@ -644,6 +644,59 @@ describe('pure helpers', () => {
   })
 
   /**
+   * The Viewer draws the linked devices in the order this answers (planning#1461): the camera's
+   * own children first, then the operator's picks in the order they stored them. The order of
+   * the manual list is the operator's, so it must survive; the order of the children must not
+   * depend on how the fleet happened to be listed (live registry first, ledger after), or the
+   * phone's cached notification chips would be invalidated by a restart.
+   */
+  it('resolveLinkedDeviceIds: children first, then the stored picks in their stored order', () => {
+    const sensor = DeviceType.Sensor
+    const candidates: LinkCandidate[] = [
+      { id: 1, stableId: 's1', parentDeviceId: null, location: null, type: DeviceType.Camera },
+      { id: 2, stableId: 's2', parentDeviceId: 1, location: null, type: sensor },
+      { id: 3, stableId: 's3', parentDeviceId: null, location: null, type: sensor },
+      { id: 4, stableId: 's4', parentDeviceId: null, location: null, type: sensor },
+      { id: 5, stableId: 's5', parentDeviceId: null, location: null, type: sensor },
+    ]
+    const resolve = (manualIds: readonly number[]): readonly number[] =>
+      resolveLinkedDeviceIds({ selfId: 1, config: { mode: 'manual', manualIds }, candidates })
+    expect(resolve([5, 3, 4])).toEqual([2, 5, 3, 4])
+    expect(resolve([4, 5, 3])).toEqual([2, 4, 5, 3])
+  })
+
+  it('resolveLinkedDeviceIds: the children come in one order however the fleet was listed', () => {
+    const sensor = DeviceType.Sensor
+    const camera: LinkCandidate = {
+      id: 1,
+      stableId: 's1',
+      parentDeviceId: null,
+      location: null,
+      type: DeviceType.Camera,
+    }
+    const child = (id: number): LinkCandidate => ({
+      id,
+      stableId: `s${String(id)}`,
+      parentDeviceId: 1,
+      location: null,
+      type: sensor,
+    })
+    const config = { mode: 'manual', manualIds: [] } as const
+    const forward = resolveLinkedDeviceIds({
+      selfId: 1,
+      config,
+      candidates: [camera, child(7), child(3), child(5)],
+    })
+    const reversed = resolveLinkedDeviceIds({
+      selfId: 1,
+      config,
+      candidates: [child(5), child(3), child(7), camera],
+    })
+    expect(forward).toEqual([3, 5, 7])
+    expect(reversed).toEqual(forward)
+  })
+
+  /**
    * The live bug this task exists for: `getBindings(container)` is empty by
    * construction, `getBindings(child)` has the capability. Excluding the
    * container WITHOUT substituting the child would leave the operator with

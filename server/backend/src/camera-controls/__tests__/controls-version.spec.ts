@@ -1,7 +1,10 @@
 /**
  * The controls version a notification carries (planning#1438) is the STATE-FREE shape of the
- * list: it moves when a target id, a name, an icon, a guard or an input moves, and never with
- * what a device is doing.
+ * list: it moves when a target id, a name, an icon, a guard, an input or the ORDER moves, and
+ * never with what a device is doing.
+ *
+ * The order is part of the structure (planning#1461): the operator orders the linked devices and
+ * the phone draws and caches the chips in the order it is told.
  *
  * Disarm: hash `state` or `control` into the shape and the "stable" cases fail; leave a target
  * id or the camera id out and the "moves" cases fail.
@@ -36,7 +39,7 @@ describe('controlsVersionOf', () => {
     expect(v).toMatch(/^[A-Za-z0-9_-]+$/)
   })
 
-  it('stays put while the world changes: state flipping, control unknown, order', () => {
+  it('stays put while the world changes: state flipping, control unknown', () => {
     const base = controlsVersionOf(10, [lock, action])
     const unlocked: CameraControlDeviceEntry = {
       ...lock,
@@ -46,7 +49,15 @@ describe('controlsVersionOf', () => {
     const unknown: CameraControlDeviceEntry = { ...lock, state: { known: false }, control: null }
     expect(controlsVersionOf(10, [unlocked, action])).toBe(base)
     expect(controlsVersionOf(10, [unknown, action])).toBe(base)
-    expect(controlsVersionOf(10, [action, lock])).toBe(base)
+  })
+
+  it('moves when the order moves: the phone draws the list in that order (planning#1461)', () => {
+    const base = controlsVersionOf(10, [lock, action])
+    expect(controlsVersionOf(10, [action, lock])).not.toBe(base)
+  })
+
+  it('is one value for one list, read twice', () => {
+    expect(controlsVersionOf(10, [lock, action])).toBe(controlsVersionOf(10, [lock, action]))
   })
 
   it('moves when a target id changes', () => {

@@ -5,7 +5,7 @@
  * family, guards and inputs, and every id a tap would run (the camera's own, each action's, each
  * linked device's) — and nothing the world does: not a device's state, not whether a control is
  * known yet, not which way a lock or a cover flips. So it moves when a linked device is added,
- * renamed, re-iconed or removed, and stays put while the door opens and closes.
+ * renamed, re-iconed, removed or moved in the list, and stays put while the door opens and closes.
  *
  * One function, used by the `controls/<dlv>` answer and by the push that carries the reference
  * (`cameraControls.listFor`): the two cannot disagree.
@@ -33,12 +33,16 @@ function shapeOf(entry: CameraControlEntry): EntryShape {
   ]
 }
 
-/** Order-independent: the list's order is the provider's, and a reorder alone is not a change of structure. */
+/**
+ * Order-sensitive (planning#1461): the list's order is the operator's (the camera's linked-device
+ * and linked-action order) and the phone draws and caches the chips in it, so a reorder alone is a
+ * new version. The provider's order is stable between two reads of one configuration.
+ */
 export function controlsVersionOf(
   cameraDeviceId: number,
   entries: readonly CameraControlEntry[],
 ): string {
-  const shapes = entries.map((entry) => JSON.stringify(shapeOf(entry))).sort()
+  const shapes = entries.map((entry) => JSON.stringify(shapeOf(entry)))
   return createHash('sha1')
     .update(JSON.stringify([cameraDeviceId, shapes]))
     .digest('base64url')

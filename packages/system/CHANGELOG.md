@@ -238,6 +238,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Core block processes no longer load every capability schema at start, cutting each block's memory by roughly 230 MB
 - The app push names a hub artifact as <TYPE>:artifact:<id> instead of a path
 - Homematic devices with a single actuator can fold into it; the Homematic provider carries the actuator's settings across before the fold applies
+- A camera's own devices are listed in one stable order (by id), then the operator's picks in their stored order.
 
 ### Removed
 

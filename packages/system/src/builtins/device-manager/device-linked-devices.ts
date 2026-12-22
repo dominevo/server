@@ -133,14 +133,17 @@ export function parseLinkedDevicesConfig(blob: Record<string, unknown>): LinkedD
 /**
  * Pure resolution core: children ∪ (auto → same-location | manual → list),
  * minus self, deduped, CONTAINERS expanded to their children (see file
- * header). Order: children first, then mode additions.
+ * header). Order: children first (by id), then the operator's picks in the order stored.
  */
 export function resolveLinkedDeviceIds(params: {
   readonly selfId: number
   readonly config: LinkedDevicesConfig
   readonly candidates: readonly LinkCandidate[]
 }): readonly number[] {
-  const { selfId, config, candidates } = params
+  const { selfId, config } = params
+  // The fleet is listed live registry first, ledger after: a restart reorders it. The children
+  // are placed by id, so the Viewer's order (children, then the operator's picks) is one order.
+  const candidates = [...params.candidates].sort((a, b) => a.id - b.id)
   const byId = new Map<number, LinkCandidate>(candidates.map((c) => [c.id, c]))
   const byParent = new Map<number, LinkCandidate[]>()
   for (const c of candidates) {
