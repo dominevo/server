@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The Link devices and Link to cameras pickers on a device's Customize tab now list what is already linked, ticked and greyed out with "Already linked", instead of hiding it
+- Schedulers, actions and automations mark a device that no longer exists on its step, trigger or condition with Remove and Replace, and a refused save is shown on the step it names
 
 ## [0.1.159] - 2026-12-22
 

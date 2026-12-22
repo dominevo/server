@@ -46,6 +46,7 @@ import { RunsPanel, TraceBlock } from '../flow/RunsPanel'
 import { whenScopeVariables } from '../flow/scope-variables'
 import { stepToneAt, traceDetails, traceView, whenRunView } from '../flow/trace-view'
 import { BuildEditorFrame } from '../shared/BuildEditorFrame'
+import { useStepIssues } from '../shared/step-refusal'
 import { ActionList } from './ActionList'
 import { useAutomationDevices } from './automation-data'
 import { GeneratedCodePanel } from './GeneratedCodePanel'
@@ -113,6 +114,7 @@ export function AutomationEditor({
     if (storedName !== undefined) setName(storedName)
   }, [storedName])
   const [recipe, setRecipeState] = useState<AutomationRecipe>(() => normalizeRecipe(initialRecipe))
+  const stepIssues = useStepIssues(saveError, recipe)
   // A row that asks which trigger fired names trigger rows by id: every edit leaves them all named.
   const setRecipe = (next: AutomationRecipe): void => setRecipeState(ensureTriggerIds(next))
   const [showLogs, setShowLogs] = useState(false)
@@ -302,6 +304,7 @@ export function AutomationEditor({
             actions={recipe.actions}
             devices={devices}
             variables={scope}
+            {...(stepIssues === undefined ? {} : { stepIssues })}
             stepTones={
               view === null
                 ? undefined

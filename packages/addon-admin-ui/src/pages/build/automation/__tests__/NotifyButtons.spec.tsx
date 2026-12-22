@@ -12,6 +12,7 @@ import type { AutomationDevice } from '../automation-data'
 
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
+  useMissingDeviceIds: () => [],
   ItemFormDialog: (props: { readonly children: ReactNode; readonly footer: ReactNode }) => (
     <div data-testid="dialog">
       {props.children}

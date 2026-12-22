@@ -32,6 +32,8 @@ export interface PointEditorProps {
   readonly site: SiteView
   readonly localDate: string
   readonly issues: readonly SchedulerIssue[]
+  /** What a refused save said about a step, by index. */
+  readonly stepIssues?: ReadonlyMap<number, string>
   readonly onChange: (next: SchedulerPoint) => void
   readonly onRemove: () => void
 }
@@ -72,6 +74,7 @@ export function PointEditor({
   site,
   localDate,
   issues,
+  stepIssues,
   onChange,
   onRemove,
 }: PointEditorProps) {
@@ -149,6 +152,7 @@ export function PointEditor({
           actions={point.steps}
           devices={devices}
           allowedKinds={POINT_STEP_KINDS}
+          {...(stepIssues === undefined ? {} : { stepIssues })}
           onChange={(steps) => onChange({ ...point, steps: steps.filter(isActionStep) })}
         />
       )}

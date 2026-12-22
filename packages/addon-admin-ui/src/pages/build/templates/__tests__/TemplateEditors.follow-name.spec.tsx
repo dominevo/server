@@ -12,6 +12,11 @@ import {
   type AutomationTemplateTarget,
 } from '../AutomationTemplateEditor'
 
+vi.mock('@dominevo/ui-library', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
+  useMissingDeviceIds: () => [],
+}))
+
 vi.mock('../../automation/automation-data', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../automation/automation-data')>()),
   useAutomationDevices: () => [],

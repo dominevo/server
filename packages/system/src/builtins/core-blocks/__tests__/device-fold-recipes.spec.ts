@@ -4,6 +4,7 @@ import {
   AutomationTemplatePayloadSchema,
   instantiateAutomationTemplate,
   type CoreBlock,
+  type SchedulerPoint,
   generateAutomationBlock,
   readRecipeLiteral,
 } from '@dominevo/types'
@@ -404,7 +405,11 @@ describe('recipe automations — the deletion', () => {
 })
 
 describe('describeDeviceUse — what a deletion leaves in place is kept, not dropped', () => {
-  const createScheduler = (w: Awaited<ReturnType<typeof world>>, name: string, steps: unknown[]) =>
+  const createScheduler = (
+    w: Awaited<ReturnType<typeof world>>,
+    name: string,
+    steps: SchedulerPoint['steps'],
+  ) =>
     w.w.store.create({
       name,
       enabled: true,

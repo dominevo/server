@@ -11,7 +11,12 @@
 
 import type { ActionTarget, Locale, ResolvedVocabAction } from '@dominevo/types'
 import { vocabTextFor } from '@dominevo/types'
-import { Button, ItemFormDialog } from '@dominevo/ui-library'
+import {
+  Button,
+  ItemFormDialog,
+  MissingDeviceMarker,
+  useMissingDeviceIds,
+} from '@dominevo/ui-library'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -52,6 +57,8 @@ export interface CommandStepProps {
    * False = an empty "Choose" row that opens only on click (a selected remote button).
    */
   readonly autoOpen?: boolean
+  /** Takes the whole step out of its list: the way to remove its last missing device. */
+  readonly onRemoveStep?: () => void
   readonly onChange: (next: CommandStepValue) => void
 }
 
@@ -72,13 +79,27 @@ export function CommandStep({
   roundDevices,
   singleTarget = false,
   autoOpen = true,
+  onRemoveStep,
   onChange,
 }: CommandStepProps) {
   const { t, i18n } = useTranslation()
   const locale = vocabLocale(i18n.language)
   const words = useTargetWords(devices)
   const [open, setOpen] = useState(autoOpen && step.actionId === '')
+  const named = step.target.kind === 'devices' ? step.target.ids : []
+  const missing = useMissingDeviceIds(named)
   const sentence = describeCommandTokens(step, locale, words, deviceTypeOf(step.target, devices))
+  // A missing device is taken out before the picker opens: it can never be picked again.
+  const withoutMissing: CommandStepValue =
+    step.target.kind === 'devices'
+      ? { ...step, target: { ...step.target, ids: named.filter((id) => !missing.includes(id)) } }
+      : step
+  const removeMissing = (id: number): void => {
+    const left = named.filter((other) => other !== id)
+    if (left.length === 0 && onRemoveStep !== undefined) onRemoveStep()
+    else if (step.target.kind === 'devices')
+      onChange({ ...step, target: { ...step.target, ids: left } })
+  }
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid="command-step">
       <p className="min-w-0 flex-1 text-sm text-foreground" data-testid="command-step-phrase">
@@ -96,9 +117,21 @@ export function CommandStep({
       >
         {step.actionId === '' ? t('flow.command.choose') : t('flow.command.change')}
       </Button>
+      {missing.length > 0 && (
+        <div className="w-full space-y-1">
+          {missing.map((id) => (
+            <MissingDeviceMarker
+              key={id}
+              deviceId={id}
+              onReplace={() => setOpen(true)}
+              onRemove={() => removeMissing(id)}
+            />
+          ))}
+        </div>
+      )}
       {open && (
         <CommandPickerDialog
-          step={step}
+          step={withoutMissing}
           devices={devices}
           variables={variables}
           singleTarget={singleTarget}

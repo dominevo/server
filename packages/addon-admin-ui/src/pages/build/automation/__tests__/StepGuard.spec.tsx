@@ -9,6 +9,11 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@dominevo/ui-library', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
+  useMissingDeviceIds: () => [],
+}))
+
 vi.mock('../FieldPicker', async () => {
   const actual = await vi.importActual<typeof import('../FieldPicker')>('../FieldPicker')
   return { ...actual, FieldPicker: () => null, useFieldDescriptor: () => undefined }

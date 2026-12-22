@@ -21,7 +21,15 @@
 
 import type { AutomationAction } from '@dominevo/types'
 import { AutomationCodeEditor } from '../../../components/code/AutomationCodeEditor'
-import { Badge, Button, Input, Select, Switch, type DeviceListState } from '@dominevo/ui-library'
+import {
+  Badge,
+  Button,
+  ErrorBox,
+  Input,
+  Select,
+  Switch,
+  type DeviceListState,
+} from '@dominevo/ui-library'
 import { PARALLEL_STEPS_MAX, STOP_REASON_MAX, WAIT_MAX_SECONDS } from '@dominevo/types'
 import { Trash2 } from 'lucide-react'
 import { CommandStep } from '../flow/CommandStep'
@@ -117,6 +125,8 @@ export interface ActionListProps {
   readonly stepTones?: readonly BlockTone[]
   /** What the selected run recorded per step, by index; shown inside the card. */
   readonly stepResults?: readonly (StepDetailView | undefined)[]
+  /** What a refused save said about a step, by index: shown inside that step's card. */
+  readonly stepIssues?: ReadonlyMap<number, string>
   /** An else list or a branch of a choose: its steps carry no `if` of their own. */
   readonly nested?: boolean
   /**
@@ -145,6 +155,7 @@ export function ActionList({
   variables = [],
   stepTones,
   stepResults,
+  stepIssues,
   nested = false,
   flowControl = false,
   maxSteps,
@@ -490,6 +501,7 @@ export function ActionList({
               devices={devices}
               variables={variables}
               {...(roundDevices === undefined ? {} : { roundDevices })}
+              onRemoveStep={() => onChange(actions.filter((_, at) => at !== index))}
               onChange={(next) =>
                 onChange(
                   replaceAt(actions, index, {
@@ -576,6 +588,12 @@ export function ActionList({
               variables={variables}
               onChange={(next) => onChange(replaceAt(actions, index, next))}
             />
+          )}
+
+          {stepIssues?.get(index) !== undefined && (
+            <div data-testid={`step-issue-${String(index)}`}>
+              <ErrorBox message={stepIssues.get(index)} />
+            </div>
           )}
 
           {stepResults?.[index] !== undefined && (

@@ -37,6 +37,7 @@ import { DraftNumberInput } from '../flow/DraftNumberInput'
 import { BuildEditorFrame } from '../shared/BuildEditorFrame'
 import { RunsPanel } from '../flow/RunsPanel'
 import { ActiveWhenField } from './ActiveWhenField'
+import { stepRefusalOf } from '../shared/step-refusal'
 import { PointEditor } from './PointEditor'
 import {
   ALL_WEEKDAYS,
@@ -107,6 +108,14 @@ export function SchedulerEditor({ entry, onClose, onSaved, onQuickEdit }: Schedu
   // A quick-modal link arrives with `?run=`, so the editor opens on that run.
   const [searchParams] = useSearchParams()
   const [runId, setRunId] = useState<string | null>(() => searchParams.get('run'))
+
+  // A refused save that names a step is kept with the draft it refused; any edit lets it go.
+  const [refusal, setRefusal] = useState<{
+    readonly draft: SchedulerInput
+    readonly pointId: string
+    readonly step: number
+    readonly text: string
+  } | null>(null)
 
   const refresh = (): void => {
     void queryClient.invalidateQueries({ queryKey: [['schedulers']] })
@@ -234,11 +243,32 @@ export function SchedulerEditor({ entry, onClose, onSaved, onQuickEdit }: Schedu
 
   const saving = create.isPending || update.isPending
   const saveError = create.error ?? update.error ?? remove.error
+  // The server counts profiles and points as sent: find the refused step's point and open it.
+  const noteRefusal = (error: unknown, sent: SchedulerInput): void => {
+    const hit = stepRefusalOf(errorMessage(error))
+    const at = hit?.profile === undefined || hit.point === undefined ? undefined : hit
+    const sentProfile = at?.profile === undefined ? undefined : sent.profiles[at.profile]
+    const sentPoint = at?.point === undefined ? undefined : sentProfile?.points[at.point]
+    if (at === undefined || sentProfile === undefined || sentPoint === undefined) {
+      setRefusal(null)
+      return
+    }
+    setRefusal({ draft, pointId: sentPoint.id, step: at.step, text: at.text })
+    setProfileId(sentProfile.id)
+    setPointId(sentPoint.id)
+  }
   const save = (): void => {
     if (!check.ok) return
-    if (entry === null) create.mutate({ scheduler: check.input })
-    else update.mutate({ schedulerId: entry.id, scheduler: check.input })
+    const sent = check.input
+    const onError = (error: unknown): void => noteRefusal(error, sent)
+    setRefusal(null)
+    if (entry === null) create.mutate({ scheduler: sent }, { onError })
+    else update.mutate({ schedulerId: entry.id, scheduler: sent }, { onError })
   }
+  const stepIssues =
+    refusal !== null && refusal.draft === draft && refusal.pointId === pointId
+      ? new Map([[refusal.step, refusal.text]])
+      : undefined
 
   return (
     <BuildEditorFrame
@@ -489,6 +519,7 @@ export function SchedulerEditor({ entry, onClose, onSaved, onQuickEdit }: Schedu
                     issues={issuesAt(
                       `profiles.${String(profileIndex)}.points.${String(pointIndex)}`,
                     )}
+                    {...(stepIssues === undefined ? {} : { stepIssues })}
                     onChange={setPoint}
                     onRemove={() => {
                       setProfile({

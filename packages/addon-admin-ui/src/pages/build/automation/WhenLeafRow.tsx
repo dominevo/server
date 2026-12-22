@@ -11,7 +11,13 @@
 
 import type { AutomationLeaf, AutomationLeafContext } from '@dominevo/types'
 import { isEventLeaf } from '@dominevo/types'
-import { Badge, Button } from '@dominevo/ui-library'
+import {
+  Badge,
+  Button,
+  MissingDeviceMarker,
+  ReplaceDeviceDialog,
+  useMissingDeviceIds,
+} from '@dominevo/ui-library'
 import { Trash2 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -35,6 +41,7 @@ import {
 } from './SceneFields'
 import { TimeIsFields } from './TimeIsFields'
 import { TriggeredByFields } from './TriggeredByFields'
+import { leafDeviceIds, leafWithDeviceRemoved, leafWithDeviceReplaced } from './missing-leaf-device'
 import { convertLeafKind } from './when-ops'
 
 export interface WhenLeafRowProps {
@@ -69,7 +76,15 @@ export function WhenLeafRow({
 }: WhenLeafRowProps) {
   const { t } = useTranslation()
   const [changing, setChanging] = useState(false)
+  const [replacing, setReplacing] = useState<number | null>(null)
   const event = isEventLeaf(leaf)
+  const missing = useMissingDeviceIds(leafDeviceIds(leaf))
+  // A leaf left with no device goes as a row; one that watches several keeps the others.
+  const removeMissing = (id: number): void => {
+    const trimmed = leafWithDeviceRemoved(leaf, id)
+    if (trimmed === null) onRemove()
+    else onChange(trimmed)
+  }
   return (
     <div className={`rounded border p-2 ${toneClass}`} data-testid="when-row" data-kind={leaf.kind}>
       <div className="flex flex-wrap items-end gap-2">
@@ -126,6 +141,29 @@ export function WhenLeafRow({
           </Button>
         </span>
       </div>
+      {missing.length > 0 && (
+        <div className="mt-2 space-y-1">
+          {missing.map((id) => (
+            <MissingDeviceMarker
+              key={id}
+              deviceId={id}
+              onReplace={() => setReplacing(id)}
+              onRemove={() => removeMissing(id)}
+            />
+          ))}
+        </div>
+      )}
+      {replacing !== null && (
+        <ReplaceDeviceDialog
+          deviceId={replacing}
+          onCancel={() => setReplacing(null)}
+          onPick={(to) => {
+            const next = leafWithDeviceReplaced(leaf, replacing, to)
+            if (next !== null) onChange(next)
+            setReplacing(null)
+          }}
+        />
+      )}
       <div className="mt-2 flex flex-wrap items-end gap-2">
         <LeafFields leaf={leaf} devices={devices} onChange={onChange} />
       </div>

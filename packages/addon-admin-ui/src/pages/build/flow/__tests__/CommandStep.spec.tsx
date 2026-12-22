@@ -10,8 +10,12 @@ import type { AutomationDevice } from '../../automation/automation-data'
 import type { CommandStep as CommandStepValue } from '../command-vocab'
 import type { ActionPickDraft } from '../../../../components/device-do-action/ActionPicker'
 
+const missingNow: { ids: readonly number[] } = { ids: [] }
+
 vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@dominevo/ui-library')>()),
+  useMissingDeviceIds: (named: readonly number[]) =>
+    named.filter((id) => missingNow.ids.includes(id)),
   ItemFormDialog: (props: { readonly children: ReactNode; readonly footer: ReactNode }) => (
     <div data-testid="dialog">
       {props.children}
@@ -158,5 +162,64 @@ describe('CommandStep', () => {
     fireEvent.click(screen.getByTestId('command-step-change'))
     expect(screen.getByTestId('dialog')).toBeTruthy()
     expect(roundSeen.value).toEqual([11, 12])
+  })
+
+  describe('a device that no longer exists', () => {
+    const STEP: CommandStepValue = {
+      kind: 'command',
+      target: { kind: 'devices', ids: [12, 99] },
+      actionId: 'cover.position',
+      args: { position: 40 },
+    }
+
+    it('is marked in place, with Remove and Replace, and a present device is not', () => {
+      missingNow.ids = [99]
+      mount(STEP)
+      const markers = screen.getAllByTestId('missing-device')
+      expect(markers).toHaveLength(1)
+      expect(markers[0]?.textContent).toContain('99')
+      missingNow.ids = []
+    })
+
+    it('marks nothing when no device is missing', () => {
+      missingNow.ids = []
+      mount(STEP)
+      expect(screen.queryByTestId('missing-device')).toBeNull()
+    })
+
+    it('Remove drops only the missing id from the target', () => {
+      missingNow.ids = [99]
+      const onChange = mount(STEP)
+      fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+      expect(onChange).toHaveBeenCalledWith({ ...STEP, target: { kind: 'devices', ids: [12] } })
+      missingNow.ids = []
+    })
+
+    it('Remove of the last device takes the whole step out of its list', () => {
+      missingNow.ids = [99]
+      const onChange = vi.fn<(next: CommandStepValue) => void>()
+      const onRemoveStep = vi.fn<() => void>()
+      render(
+        <CommandStep
+          step={{ ...STEP, target: { kind: 'devices', ids: [99] } }}
+          devices={DEVICES}
+          variables={[]}
+          onChange={onChange}
+          onRemoveStep={onRemoveStep}
+        />,
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+      expect(onRemoveStep).toHaveBeenCalledTimes(1)
+      expect(onChange).not.toHaveBeenCalled()
+      missingNow.ids = []
+    })
+
+    it('Replace opens the picker without the missing id', () => {
+      missingNow.ids = [99]
+      mount(STEP)
+      fireEvent.click(screen.getByRole('button', { name: 'Replace' }))
+      expect(screen.getByTestId('dialog')).toBeTruthy()
+      missingNow.ids = []
+    })
   })
 })
