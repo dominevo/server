@@ -36,7 +36,7 @@ import {
   type Composition,
   type CompositionFieldRead,
   type CompositionSourceRef,
-  compositionFeatureEnabled,
+  compositionActiveFeature,
   compositionReadKey,
   compositionSourceKey,
   featureFieldEntries,
@@ -66,11 +66,12 @@ type Edge = readonly [string, readonly string[]]
 /** `"cap.field"` of every field a peer writes — the same spelling as `compositionFieldKey`. */
 function writtenFields(peer: CompositionPeer): ReadonlySet<string> {
   return new Set(
-    peer.composition.features.flatMap((feature) =>
-      !compositionFeatureEnabled(feature) || feature.kind !== 'fields'
+    peer.composition.features.flatMap((stored) => {
+      const feature = compositionActiveFeature(stored)
+      return feature === null || feature.kind !== 'fields'
         ? []
-        : featureFieldEntries(feature).map(({ fieldPath }) => `${feature.cap}.${fieldPath}`),
-    ),
+        : featureFieldEntries(feature).map(({ fieldPath }) => `${feature.cap}.${fieldPath}`)
+    }),
   )
 }
 
@@ -87,8 +88,9 @@ function readsComposedValue(
 
 function peerEdges(peer: CompositionPeer): readonly Edge[] {
   const written = writtenFields(peer)
-  return peer.composition.features.flatMap((feature): readonly Edge[] =>
-    !compositionFeatureEnabled(feature) || feature.kind !== 'fields'
+  return peer.composition.features.flatMap((stored): readonly Edge[] => {
+    const feature = compositionActiveFeature(stored)
+    return feature === null || feature.kind !== 'fields'
       ? []
       : featureFieldEntries(feature).map(
           ({ fieldPath, source }): Edge => [
@@ -97,8 +99,8 @@ function peerEdges(peer: CompositionPeer): readonly Edge[] {
               .filter((read) => readsComposedValue(peer, written, read))
               .map(compositionReadKey),
           ],
-        ),
-  )
+        )
+  })
 }
 
 /**

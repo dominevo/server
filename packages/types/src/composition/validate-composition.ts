@@ -25,6 +25,7 @@ import {
   type CompositionFieldSource,
   type CompositionFieldsFeature,
   type CompositionSourceRef,
+  compositionActiveFeature,
   compositionFeatureEnabled,
   compositionSourceKey,
   featureSources,
@@ -409,6 +410,22 @@ function commandProblems(
   ]
 }
 
+/** A switched-off path that is not one of the feature's fields: refused by name. */
+function offFieldProblems(
+  feature: CompositionFieldsFeature,
+  at: string,
+): readonly CompositionProblem[] {
+  return (feature.offFields ?? [])
+    .filter((path) => feature.fields[path] === undefined)
+    .map((path) =>
+      problem(
+        'not-composable',
+        `${at}.offFields`,
+        `\`${path}\` is switched off but \`${feature.cap}\` does not write it`,
+      ),
+    )
+}
+
 function planFeature(
   feature: CompositionFieldsFeature,
   featureIndex: number,
@@ -510,10 +527,9 @@ function overlapProblems(
   at: string,
   served: ReadonlySet<string>,
 ): readonly CompositionProblem[] {
-  return composition.features.flatMap((other, index): readonly CompositionProblem[] => {
-    if (other.kind !== 'fields' || other.cap !== feature.cap || !compositionFeatureEnabled(other)) {
-      return []
-    }
+  return composition.features.flatMap((stored, index): readonly CompositionProblem[] => {
+    const other = compositionActiveFeature(stored)
+    if (other === null || other.kind !== 'fields' || other.cap !== feature.cap) return []
     const paths = Object.keys(other.fields).filter((path) => served.has(path.split('.')[0] ?? path))
     return paths.length === 0
       ? []
@@ -661,13 +677,19 @@ export function planComposition(
     if (feature.kind === 'capLink') {
       return planCapLinkFeature(composition, feature, index, planTarget, lookupCap, servedCommands)
     }
-    const featureTarget = featureTargetOf(planTarget, feature, at)
+    const offProblems = offFieldProblems(feature, at)
+    if (offProblems.length > 0) return refused(...offProblems)
+    // Only the readings that are switched on are planned and claimed: a reading
+    // switched off is not written, so the device's own value returns.
+    const active = compositionActiveFeature(feature)
+    const planFrom = active !== null && active.kind === 'fields' ? active : feature
+    const featureTarget = featureTargetOf(planTarget, planFrom, at)
     if (isPlanProblem(featureTarget)) {
-      if (!compositionFeatureEnabled(feature) || planTarget.kind !== 'existing') {
+      if (active === null || planTarget.kind !== 'existing') {
         return { problems: [], fields: [], features: [], events: [] }
       }
       const probed = planFeature(
-        feature,
+        planFrom,
         index,
         { mode: 'add', deviceType: planTarget.found.type },
         lookupCap,
@@ -675,7 +697,7 @@ export function planComposition(
       )
       return nativeReplaceOrBlock(featureTarget, probed)
     }
-    const planned = planFeature(feature, index, featureTarget, lookupCap, servedCommands)
+    const planned = planFeature(planFrom, index, featureTarget, lookupCap, servedCommands)
     // An input helper's own cap has no source and no forward: the composer
     // serves its commands and seeds its slice from the held value
     // (planning#982). Any other feature on the block is checked as usual.
@@ -692,7 +714,7 @@ export function planComposition(
             ),
           }
         : planned
-    if (compositionFeatureEnabled(feature)) return result
+    if (active !== null) return result
     // A disabled feature with no field at all is a marker (the running opt-out),
     // not a half-written cap: it owes no required field. Anything else stays checked.
     const marker = Object.keys(feature.fields).length === 0
@@ -714,8 +736,9 @@ export function planComposition(
 }
 
 export function compositionSourceRefs(composition: Composition): readonly CompositionSourceRef[] {
-  const refs = composition.features.flatMap((f) => {
-    if (!compositionFeatureEnabled(f)) return []
+  const refs = composition.features.flatMap((stored) => {
+    const f = compositionActiveFeature(stored)
+    if (f === null) return []
     if (f.kind === 'capLink') return [f.source]
     return f.kind === 'fields'
       ? featureSources(f)
@@ -739,8 +762,9 @@ export function compositionUnionReads(
   composition: Composition,
   lookupCap: CapabilityLookup,
 ): readonly CompositionFieldRead[] {
-  return composition.features.flatMap((f) =>
-    compositionFeatureEnabled(f) && f.kind === 'fields'
+  return composition.features.flatMap((stored) => {
+    const f = compositionActiveFeature(stored)
+    return f !== null && f.kind === 'fields'
       ? featureSources(f).flatMap((source) => {
           if (source.kind !== 'from') return []
           const def = lookupCap(source.cap)
@@ -748,8 +772,8 @@ export function compositionUnionReads(
           if (schema === undefined) return []
           return describeStateField(schema, source.fieldPath)?.kind === 'union' ? [source] : []
         })
-      : [],
-  )
+      : []
+  })
 }
 
 /** The device the candidate writes, and what its own reads of that device mean. */

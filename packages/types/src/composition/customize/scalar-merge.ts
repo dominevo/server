@@ -16,7 +16,13 @@ import type {
   CustomizeCatalogTarget,
 } from '../../capabilities/customize-catalog.js'
 import { CAP_CUSTOMIZE_CATALOG } from '../../generated/customize-catalog.js'
-import type { CompositionFieldSource, CompositionFieldsFeature } from '../composition.js'
+import {
+  type CompositionFieldSource,
+  type CompositionFieldsFeature,
+  compositionFeatureEnabled,
+  compositionFieldOn,
+  setFieldsOn,
+} from '../composition.js'
 
 type FieldMap = Readonly<Record<string, CompositionFieldSource>>
 
@@ -85,7 +91,38 @@ export function removeScalarTarget(
   if (stillAssigned.length === 0) return null
   const needed = new Set(stillAssigned.flatMap((row) => ownedPaths(row)))
   const drop = new Set(ownedPaths(target).filter((path) => !needed.has(path)))
-  return { ...unstamped(current), fields: without(current.fields, drop) }
+  const marks = (current.offFields ?? []).filter((path) => !drop.has(path))
+  return {
+    ...unstamped(current),
+    fields: without(current.fields, drop),
+    ...(marks.length === 0 ? { offFields: undefined } : { offFields: marks }),
+  }
+}
+
+/**
+ * Whether the row of `targetId` is switched on. A cap with one target has one
+ * switch, the feature's; with several, each row reads only its own value path.
+ */
+export function scalarRowOn(
+  stored: CompositionFieldsFeature,
+  cap: string,
+  targetId: string,
+): boolean {
+  const target = find(cap, targetId)
+  if (target === null || scalarTargetCount(cap) < 2) return compositionFeatureEnabled(stored)
+  return compositionFieldOn(stored, valuePath(target))
+}
+
+/** The feature with the row of `targetId` switched on or off; its neighbours' switches are untouched. */
+export function setScalarRowOn(
+  stored: CompositionFieldsFeature,
+  cap: string,
+  targetId: string,
+  on: boolean,
+): CompositionFieldsFeature {
+  const target = find(cap, targetId)
+  if (target === null || scalarTargetCount(cap) < 2) return { ...stored, enabled: on }
+  return setFieldsOn(stored, ownedPaths(target), on)
 }
 
 /**

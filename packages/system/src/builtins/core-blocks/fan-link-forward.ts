@@ -18,7 +18,7 @@ import {
   type ControlSetValueInput,
   type CoreBlock,
   coreBlockComposition,
-  compositionFeatureEnabled,
+  compositionActiveFeature,
   type DeviceCall,
   type DeviceCallAnswer,
   type DeviceCallRedirect,
@@ -79,8 +79,9 @@ function linksOfBlock(block: Pick<CoreBlock, 'source'>): {
   const composition = coreBlockComposition(block)
   if (composition === null || composition.target.kind !== 'existing') return null
   const links = new Map<string, CompositionFieldRead>()
-  for (const feature of composition.features) {
-    if (!compositionFeatureEnabled(feature) || feature.kind !== 'fields') continue
+  for (const stored of composition.features) {
+    const feature = compositionActiveFeature(stored)
+    if (feature === null || feature.kind !== 'fields') continue
     if (feature.cap !== FAN_CONTROL) continue
     for (const [path, source] of Object.entries(feature.fields)) {
       if (source.kind !== 'from') continue

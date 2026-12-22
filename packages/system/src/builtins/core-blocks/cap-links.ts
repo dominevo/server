@@ -21,6 +21,7 @@ import {
   type MigratedCapLink,
   type MigrateCapLinksReport,
   type MixedCapLink,
+  compositionActiveFeature,
   compositionFeatureEnabled,
   capLinkServedFields,
   compositionSourceKey,
@@ -169,8 +170,10 @@ export class CapLinksService {
       const plain = next.features.filter(
         (f): f is CompositionFieldsFeature => f.kind === 'fields' && f.cap === cap,
       )
+      // Whole and switched on: a feature with a reading switched off is not
+      // folded into a link, which would drop that switch.
       const candidates = plain.filter(
-        (f) => f.contributedBy === undefined && compositionFeatureEnabled(f),
+        (f) => f.contributedBy === undefined && compositionActiveFeature(f) === f,
       )
       report.skipped += plain.length - candidates.length
       if (candidates.length === 0) continue
@@ -237,8 +240,10 @@ function widening(
   const missing = served.filter((path) => !carried.includes(path))
   if (missing.length > 0) reasons.push(`partial-set: would also take ${missing.join(', ')}`)
   const taken = new Set<CompositionFeature>(candidates)
-  for (const other of next.features) {
-    if (other.kind !== 'fields' || taken.has(other) || !compositionFeatureEnabled(other)) continue
+  for (const stored of next.features) {
+    if (stored.kind !== 'fields' || taken.has(stored)) continue
+    const other = compositionActiveFeature(stored)
+    if (other === null || other.kind !== 'fields') continue
     const clash = Object.keys(other.fields).filter((path) => served.includes(path))
     if (clash.length > 0) {
       const by =

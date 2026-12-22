@@ -241,6 +241,8 @@ export const COMPOSITION_ITEM_ARRAY_PATH = 'items'
  */
 export const CompositionItemEntrySchema = z.object({
   label: z.string().min(1).max(80),
+  /** The operator's switch of THIS item: only an explicit `false` turns it off. */
+  enabled: z.boolean().optional(),
   fields: z.record(z.string().min(1), CompositionFieldSourceSchema),
   /**
    * What the cap's `reset` does for THIS item (consumables). Present = the item
@@ -273,6 +275,13 @@ export const CompositionFieldsFeatureSchema = z.object({
   kind: z.literal('fields'),
   cap: z.string().min(1),
   enabled: z.boolean().optional(),
+  /**
+   * The field paths of `fields` the operator switched off, one reading at a
+   * time. `enabled` stays the switch of the whole capability; a reading listed
+   * here is not claimed and the device's own value returns. A path that is not
+   * in `fields` is refused by validation.
+   */
+  offFields: z.array(z.string().min(1)).optional(),
   /** The discriminant of a power source, a lock door sensor or a follow-switch opt-out (D1098). */
   customizeKind: CompositionCustomizeKindSchema.optional(),
   fields: z
@@ -336,6 +345,81 @@ export type CompositionFeature = z.infer<typeof CompositionFeatureSchema>
 /** Only an explicit `false` disables a feature; omitted preserves the existing wire default. */
 export function compositionFeatureEnabled(feature: CompositionFeature): boolean {
   return feature.enabled !== false
+}
+
+/**
+ * The part of a feature that is switched on, the ONE reading of every switch
+ * (the whole-feature `enabled`, `offFields`, an item's own `enabled`). Null when
+ * nothing is left: the feature is off, or every reading it holds is. A feature
+ * that holds no reading at all (a marker, commands only) stays as stored.
+ * Every consumer of a `fields` feature goes through here, never `.enabled`.
+ */
+export function compositionActiveFeature(feature: CompositionFeature): CompositionFeature | null {
+  if (!compositionFeatureEnabled(feature)) return null
+  if (feature.kind !== 'fields') return feature
+  const { offFields, ...rest } = feature
+  const off = new Set(offFields ?? [])
+  const items = Object.entries(feature.items ?? {})
+  const fieldEntries = Object.entries(feature.fields)
+  const itemsOff = items.filter(([, item]) => item.enabled === false)
+  const fieldsOff = fieldEntries.filter(([path]) => off.has(path))
+  if (itemsOff.length === 0 && fieldsOff.length === 0) return feature
+  const fields = Object.fromEntries(fieldEntries.filter(([path]) => !off.has(path)))
+  const keptItems = items.filter(([, item]) => item.enabled !== false)
+  if (Object.keys(fields).length === 0 && keptItems.length === 0) return null
+  return {
+    ...rest,
+    fields,
+    ...(feature.items === undefined ? {} : { items: Object.fromEntries(keptItems) }),
+  }
+}
+
+/** True when the reading at `fieldPath` is switched on: the feature is, and the path is not marked off. */
+export function compositionFieldOn(feature: CompositionFieldsFeature, fieldPath: string): boolean {
+  return compositionFeatureEnabled(feature) && !(feature.offFields ?? []).includes(fieldPath)
+}
+
+/** True when the item `key` is switched on: the feature is, and the item's own flag is not `false`. */
+export function compositionItemOn(feature: CompositionFieldsFeature, key: string): boolean {
+  return compositionFeatureEnabled(feature) && feature.items?.[key]?.enabled !== false
+}
+
+/**
+ * The feature with the readings at `paths` switched on or off, and no other
+ * reading touched (a row switch writes its own paths only). A feature whose
+ * every reading is `paths` keeps the whole-capability flag, as before. A
+ * feature stored whole-off (`enabled: false`) that holds several readings
+ * keeps the others off when one is switched on: the flag is dropped and the
+ * rest are marked.
+ */
+export function setFieldsOn(
+  feature: CompositionFieldsFeature,
+  paths: readonly string[],
+  on: boolean,
+): CompositionFieldsFeature {
+  const keys = Object.keys(feature.fields)
+  const mine = new Set(paths.filter((path) => keys.includes(path)))
+  const others = keys.filter((path) => !mine.has(path))
+  if (others.length === 0) {
+    const kept = (feature.offFields ?? []).filter((path) => !mine.has(path))
+    return {
+      ...feature,
+      enabled: on,
+      ...(kept.length === 0 ? { offFields: undefined } : { offFields: kept }),
+    }
+  }
+  const off = new Set(feature.enabled === false ? keys : (feature.offFields ?? []))
+  for (const path of mine) {
+    if (on) off.delete(path)
+    else off.add(path)
+  }
+  const marks = keys.filter((path) => off.has(path))
+  return { ...feature, enabled: true, offFields: marks.length === 0 ? undefined : marks }
+}
+
+/** True when something of the feature is switched on. */
+export function compositionFeatureActive(feature: CompositionFeature): boolean {
+  return compositionActiveFeature(feature) !== null
 }
 
 /**

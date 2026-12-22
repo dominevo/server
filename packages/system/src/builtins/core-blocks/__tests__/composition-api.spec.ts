@@ -1060,7 +1060,10 @@ describe('customizing an existing device (D663, D944)', () => {
         { id: 70, stableId: PARENT.stableId, type: DeviceType.Container },
         { id: 71, stableId: CHILD.stableId, type: DeviceType.Lock },
       ])
-      rows.set(HA, [...(rows.get(HA) ?? []), { id: 72, stableId: CONTACT.stableId, type: DeviceType.Sensor }])
+      rows.set(HA, [
+        ...(rows.get(HA) ?? []),
+        { id: 72, stableId: CONTACT.stableId, type: DeviceType.Sensor },
+      ])
       bindings.set(70, [])
       bindings.set(71, [{ capName: 'lock-control', nativeAddonId: MATTER }])
       bindings.set(72, [{ capName: 'contact', nativeAddonId: HA }])

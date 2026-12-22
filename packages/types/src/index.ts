@@ -2402,7 +2402,9 @@ export {
   targetFeature,
   ownedSlice,
   removeScalarTarget,
+  scalarRowOn,
   scalarTargetCount,
+  setScalarRowOn,
 } from './composition/customize/scalar-merge.js'
 export {
   projectScalarAssignment,

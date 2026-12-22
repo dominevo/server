@@ -32,7 +32,7 @@ import {
   type CompositionNewTarget,
   type CompositionSourceRef,
   composedDeviceStableId,
-  compositionFeatureEnabled,
+  compositionFeatureActive,
   compositionSourceKey,
   type DeviceDeclaration,
   type DeviceType,
@@ -204,7 +204,7 @@ export function planNew(
     }
   }
   const caps = composition.features.flatMap((f): readonly CapabilityDefinition[] => {
-    if (!compositionFeatureEnabled(f)) return []
+    if (!compositionFeatureActive(f)) return []
     const def = lookupCap(f.cap)
     return def === null ? [] : [def]
   })
@@ -364,7 +364,7 @@ function unboundNativeCaps(
     ...new Set(
       composition.features.flatMap((feature) => {
         const def = lookupCap(feature.cap)
-        return compositionFeatureEnabled(feature) &&
+        return compositionFeatureActive(feature) &&
           def !== null &&
           commandedMethods(def).length > 0 &&
           !description.nativeCaps.has(feature.cap)

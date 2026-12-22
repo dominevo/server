@@ -14,7 +14,9 @@ import {
   type ScalarSourcePresence,
   isRunningOptOut,
   targetFeature,
+  scalarRowOn,
   scalarTargetCount,
+  setScalarRowOn,
 } from '@dominevo/types'
 import { type DeviceNameFields, useDeviceLabel } from '@dominevo/ui-library'
 import { useTranslation } from 'react-i18next'
@@ -232,10 +234,12 @@ export function useScalarRow(
       save(withScalarTarget(current, handle.target, feature, cap, target.id)),
     remove,
     linkStamp: storedFeature?.contributedBy?.linkId ?? null,
-    enabled: storedFeature?.enabled !== false,
+    enabled: storedFeature === null || scalarRowOn(storedFeature, cap, target.id),
     setEnabled: async (on) =>
       storedFeature === null
         ? null
-        : save(withFeature(current, handle.target, { ...storedFeature, enabled: on })),
+        : save(
+            withFeature(current, handle.target, setScalarRowOn(storedFeature, cap, target.id, on)),
+          ),
   }
 }

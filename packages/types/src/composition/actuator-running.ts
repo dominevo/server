@@ -17,7 +17,7 @@ import {
   type CompositionFieldsFeature,
   type CompositionSourceRef,
   composedDeviceRef,
-  compositionFeatureEnabled,
+  compositionActiveFeature,
 } from './composition.js'
 import { compileScalarOverride } from './customize/scalar-compile.js'
 
@@ -31,22 +31,28 @@ function fieldsFeatureOf(composition: Composition, cap: string): CompositionFiel
   return feature !== undefined && feature.kind === 'fields' ? feature : null
 }
 
+/** The stored feature with its switched-off readings left out; null when nothing is left. */
+function activeFieldsFeatureOf(
+  composition: Composition,
+  cap: string,
+): CompositionFieldsFeature | null {
+  const stored = fieldsFeatureOf(composition, cap)
+  const active = stored === null ? null : compositionActiveFeature(stored)
+  return active !== null && active.kind === 'fields' ? active : null
+}
+
 /** The device switch the composed `switch.on` reads, when it is one plain `from` of a switch. */
 export function actuatorSwitchRead(composition: Composition): CompositionFieldRead | null {
-  const feature = fieldsFeatureOf(composition, SWITCH_CAP)
-  if (feature === null || !compositionFeatureEnabled(feature)) return null
+  const feature = activeFieldsFeatureOf(composition, SWITCH_CAP)
+  if (feature === null) return null
   const field = feature.fields[ON_FIELD]
   if (field === undefined || field.kind !== 'from' || field.cap !== SWITCH_CAP) return null
   return { source: field.source, cap: field.cap, fieldPath: field.fieldPath }
 }
 
 function hasSupplyRelation(composition: Composition): boolean {
-  const feature = fieldsFeatureOf(composition, 'power-source')
-  return (
-    feature !== null &&
-    compositionFeatureEnabled(feature) &&
-    feature.fields['switchOn'] !== undefined
-  )
+  const feature = activeFieldsFeatureOf(composition, 'power-source')
+  return feature !== null && feature.fields['switchOn'] !== undefined
 }
 
 /**

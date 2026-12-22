@@ -28,6 +28,7 @@ import {
   type CompositionSourceRef,
   type CompositionView,
   composedDeviceRef,
+  compositionFeatureActive,
   compositionSourceKey,
   fieldReads,
   LINKED_TRIGGER_TARGET_INPUT,
@@ -344,7 +345,7 @@ function toRow(view: CompositionView, fleet: FleetLookup): CompositionRow | null
     .filter((ref) => compositionSourceKey(ref) !== selfKey)
     .map((ref) => toRowSource(ref, fleet))
   const features = composition.features.map((feature) =>
-    feature.enabled === false
+    !compositionFeatureActive(feature)
       ? i18n.t('helpers.compositionRows.featureOff', { cap: feature.cap })
       : feature.cap,
   )

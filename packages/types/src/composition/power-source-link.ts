@@ -12,11 +12,12 @@ import {
 } from '../capabilities/power-source.cap.js'
 import {
   composedDeviceRef,
-  compositionFeatureEnabled,
+  compositionActiveFeature,
   compositionSourceKey,
   featureSources,
   fieldReads,
   type Composition,
+  type CompositionFieldsFeature,
 } from './composition.js'
 import type { CompositionSourceRef } from './source-ref.js'
 import { featureForwards } from './validate-forward.js'
@@ -75,10 +76,8 @@ export function powerSourceLinkOfComposition(
   if (composition.target.kind === 'existing') device = composition.target.device
   else if (blockId !== undefined) device = composedDeviceRef(blockId)
   else return null
-  const feature = composition.features.find(
-    (f) => f.kind === 'fields' && f.customizeKind === 'power-source',
-  )
-  if (feature === undefined || feature.kind !== 'fields' || feature.enabled === false) return null
+  const feature = activePowerSourceFeature(composition)
+  if (feature === null) return null
   const field = feature.fields['switchOn']
   if (field === undefined) return null
   const read = fieldReads(field).find((r) => r.cap === 'switch')
@@ -89,6 +88,15 @@ export function powerSourceLinkOfComposition(
     offSeconds: normalizeOffSeconds(storedOffSeconds(composition)),
     ...(feature.contributedBy === undefined ? {} : { contributedBy: feature.contributedBy }),
   }
+}
+
+/** The power-source feature with its switched-off readings left out, or null. */
+function activePowerSourceFeature(composition: Composition): CompositionFieldsFeature | null {
+  const stored = composition.features.find(
+    (f) => f.kind === 'fields' && f.customizeKind === 'power-source',
+  )
+  const active = stored === undefined ? null : compositionActiveFeature(stored)
+  return active !== null && active.kind === 'fields' ? active : null
 }
 
 /** A power-source link that names one of the device's own actuators: the field, and the switch it names. */
@@ -113,11 +121,12 @@ function actuatorKeys(composition: Composition): ReadonlySet<string> {
   }
   composition.features.forEach((feature, index) => {
     if (feature.kind !== 'fields' || feature.cap !== ACTUATOR_CAP) return
-    if (!compositionFeatureEnabled(feature)) return
-    for (const source of featureSources(feature)) {
+    const active = compositionActiveFeature(feature)
+    if (active === null || active.kind !== 'fields') return
+    for (const source of featureSources(active)) {
       for (const read of fieldReads(source)) keys.add(compositionSourceKey(read.source))
     }
-    for (const forward of featureForwards(feature, index)) {
+    for (const forward of featureForwards(active, index)) {
       keys.add(compositionSourceKey(forward.command.source))
     }
   })
@@ -137,8 +146,9 @@ export function powerSourceActuatorConflicts(
   const index = composition.features.findIndex(
     (f) => f.kind === 'fields' && f.customizeKind === 'power-source',
   )
-  const feature = composition.features[index]
-  if (feature === undefined || feature.kind !== 'fields' || feature.enabled === false) return []
+  const stored = composition.features[index]
+  const feature = stored === undefined ? null : compositionActiveFeature(stored)
+  if (feature === null || feature.kind !== 'fields') return []
   const field = feature.fields['switchOn']
   if (field === undefined) return []
   const actuators = actuatorKeys(composition)

@@ -75,6 +75,21 @@ with no hint that the right answer sat in the same container.
 - A live hub needs `@dominevo/system` and `@dominevo/server` published (cap
   change), then the Home Assistant addon and the admin UI deployed.
 
+## Amendment: one switch per reading (planning#1485)
+
+The cap's targets share ONE stored feature, but the activation switch of a row
+is that row's own. The feature keeps `enabled` for the whole capability; a
+reading switched off is listed in `offFields` (a keyed item has its own
+`enabled`). `compositionActiveFeature` is the one function that turns a stored
+feature into the part that is on, and every consumer of a `fields` feature (the
+composer plan and its claims, cap links, the fan forward, the composition graph,
+validation, the power-source link, the running rule) reads through it: a reading
+off is not claimed and the device's own value returns. A row switch writes only
+its own target's paths (`setScalarRowOn`); a feature stored whole-off that holds
+several readings keeps the others off when one row is switched on. A cap with
+one target behaves as before. An `offFields` path the feature does not write is
+refused by validation.
+
 ## Enforcement
 
 `power-extension.spec.ts` (merge, owned slice, removal), `ha-meter-fold.spec.ts`
@@ -82,3 +97,4 @@ and `ha-meter-fold-child.spec.ts` (switch plus sensors give one device with a
 power-meter), `source-selector-siblings.spec.ts` (ranking, fit, no kind literal
 in the function), `scalar-target-save.spec.ts` and `power-extension-fit.spec.ts`
 (admin-ui). Provider coverage beyond Home Assistant: review only.
+`active-feature.spec.ts` and `reading-switch.spec.ts` (types), `composer-existing.spec.ts` (the claim narrows) and `scalar-row-switch.spec.tsx` (admin-ui) pin the per-reading switch.

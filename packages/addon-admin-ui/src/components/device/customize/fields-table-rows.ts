@@ -16,7 +16,8 @@ import {
   type CompositionFieldState,
   type CompositionFieldsFeature,
   type CompositionStateRead,
-  compositionFeatureEnabled,
+  compositionFieldOn,
+  compositionItemOn,
   compositionItemFieldPath,
   compositionSourceKey,
   type ExpressionValue,
@@ -100,7 +101,6 @@ function composedValue(state: CompositionStateRead, match: FieldStateMatch): Fie
 interface FeatureContext {
   readonly feature: CompositionFieldsFeature
   readonly mode: FieldsTableMode
-  readonly enabled: boolean
   readonly input: FieldsTableInput
 }
 
@@ -109,6 +109,7 @@ function composedRow(
   field: string,
   source: CompositionFieldSource,
   match: FieldStateMatch,
+  on: boolean,
 ): FieldsTableRow {
   return {
     key: `${ctx.feature.cap}.${field}`,
@@ -117,14 +118,20 @@ function composedRow(
     origin: 'composed',
     mode: ctx.mode,
     from: describeFieldSource(source, ctx.input.sourceNames),
-    value: ctx.enabled ? composedValue(ctx.input.state, match) : { kind: 'off' },
+    value: on ? composedValue(ctx.input.state, match) : { kind: 'off' },
   }
 }
 
 function topLevelRows(ctx: FeatureContext): readonly FieldsTableRow[] {
   const cap = ctx.feature.cap
   return Object.entries(ctx.feature.fields).map(([path, source]) =>
-    composedRow(ctx, path, source, (f) => f.cap === cap && f.path === path && f.item === undefined),
+    composedRow(
+      ctx,
+      path,
+      source,
+      (f) => f.cap === cap && f.path === path && f.item === undefined,
+      compositionFieldOn(ctx.feature, path),
+    ),
   )
 }
 
@@ -141,6 +148,7 @@ function itemRows(ctx: FeatureContext): readonly FieldsTableRow[] {
           f.path === path &&
           f.item?.arrayPath === COMPOSITION_ITEM_ARRAY_PATH &&
           f.item.key === key,
+        compositionItemOn(ctx.feature, key),
       ),
     ),
   )
@@ -160,7 +168,9 @@ function nativeValue(snapshot: DeviceSnapshot | null, cap: string, path: string)
 function nativeRows(ctx: FeatureContext): readonly FieldsTableRow[] {
   if (ctx.mode !== 'replace') return []
   const cap = ctx.feature.cap
-  const owned = new Set(Object.keys(ctx.feature.fields))
+  const owned = new Set(
+    Object.keys(ctx.feature.fields).filter((path) => !(ctx.feature.offFields ?? []).includes(path)),
+  )
   return (ctx.input.nativeFields.get(cap) ?? [])
     .filter((path) => !owned.has(path))
     .map((path) => ({
@@ -180,7 +190,6 @@ export function buildFieldsTableRows(input: FieldsTableInput): readonly FieldsTa
     const ctx: FeatureContext = {
       feature,
       mode: input.nativeCaps.has(feature.cap) ? 'replace' : 'add',
-      enabled: compositionFeatureEnabled(feature),
       input,
     }
     return [...topLevelRows(ctx), ...itemRows(ctx), ...nativeRows(ctx)]

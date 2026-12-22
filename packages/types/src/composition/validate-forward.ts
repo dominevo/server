@@ -22,7 +22,7 @@ import {
   type CompositionForwardArg,
   type CompositionForwardCommand,
   type CompositionSourceRef,
-  compositionFeatureEnabled,
+  compositionActiveFeature,
   compositionSourceKey,
   isForwardInputRef,
 } from './composition.js'
@@ -73,11 +73,12 @@ export function featureForwards(
 
 /** Every source a forward of an enabled feature calls, once. */
 export function forwardSourceRefs(composition: Composition): readonly CompositionSourceRef[] {
-  const refs = composition.features.flatMap((feature, index) =>
-    feature.kind === 'fields' && compositionFeatureEnabled(feature)
+  const refs = composition.features.flatMap((stored, index) => {
+    const feature = compositionActiveFeature(stored)
+    return feature !== null && feature.kind === 'fields'
       ? featureForwards(feature, index).map((forward) => forward.command.source)
-      : [],
-  )
+      : []
+  })
   return [...new Map(refs.map((ref) => [compositionSourceKey(ref), ref])).values()]
 }
 
@@ -350,8 +351,9 @@ export function forwardSourceProblems(
   composition: Composition,
   sources: ReadonlyMap<string, CompositionSourceDescription>,
 ): readonly CompositionProblem[] {
-  return composition.features.flatMap((feature, index): readonly CompositionProblem[] => {
-    if (feature.kind !== 'fields' || !compositionFeatureEnabled(feature)) return []
+  return composition.features.flatMap((stored, index): readonly CompositionProblem[] => {
+    const feature = compositionActiveFeature(stored)
+    if (feature === null || feature.kind !== 'fields') return []
     return featureForwards(feature, index).flatMap((forward): readonly CompositionProblem[] => {
       const key = compositionSourceKey(forward.command.source)
       const desc = sources.get(key)

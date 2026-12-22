@@ -59,7 +59,7 @@ import {
   type CompositionBlockState,
   type CompositionFieldState,
   composedDeviceStableId,
-  compositionFeatureEnabled,
+  compositionActiveFeature,
   type DeviceDeclaration,
   type DeviceFeature,
   featuresOfBoundCaps,
@@ -1180,9 +1180,10 @@ const unattachedInvoke: NonNullable<ComposerDeps['invokeActuator']> = async () =
 function forwardBlocksOf(blocks: readonly ComposerBlock[]): readonly ForwardBlock[] {
   return blocks.flatMap((block): readonly ForwardBlock[] => {
     if (!block.enabled || block.composition.target.kind !== 'new') return []
-    const features = block.composition.features.flatMap((feature) =>
-      feature.kind === 'fields' && compositionFeatureEnabled(feature) ? [feature] : [],
-    )
+    const features = block.composition.features.flatMap((stored) => {
+      const feature = compositionActiveFeature(stored)
+      return feature !== null && feature.kind === 'fields' ? [feature] : []
+    })
     return [{ id: block.id, features }]
   })
 }

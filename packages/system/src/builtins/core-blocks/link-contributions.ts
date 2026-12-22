@@ -307,8 +307,12 @@ export class LinkContributionReconciler {
       }
       const merged = mergeScalarTarget(current, compiled, cap, owed.contribution.targetId)
       // The operator's toggle is theirs (D62): a refresh never flips it.
-      const refreshed: CompositionFieldsFeature =
-        current.enabled === undefined ? merged : { ...merged, enabled: current.enabled }
+      const kept = (current.offFields ?? []).filter((path) => merged.fields[path] !== undefined)
+      const refreshed: CompositionFieldsFeature = {
+        ...merged,
+        ...(current.enabled === undefined ? {} : { enabled: current.enabled }),
+        ...(kept.length === 0 ? {} : { offFields: kept }),
+      }
       if (JSON.stringify(refreshed) === JSON.stringify(current)) continue
       features = features.map((f, i) => (i === index ? refreshed : f))
       this.log('identity-link contribution refreshed', owed)

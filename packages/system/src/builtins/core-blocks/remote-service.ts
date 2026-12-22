@@ -757,10 +757,13 @@ export class RemoteService implements IRemoteProvider {
     }
     const steps = remoteSourceDigitRoles(source)
     if (steps.length === 0) {
-      this.deps.logger.warn('remote: the source has neither a binding nor a number, nothing was sent', {
-        tags: { deviceId },
-        meta: { source: source.name },
-      })
+      this.deps.logger.warn(
+        'remote: the source has neither a binding nor a number, nothing was sent',
+        {
+          tags: { deviceId },
+          meta: { source: source.name },
+        },
+      )
       return {
         status: 'refused',
         reason: 'unbound-step',

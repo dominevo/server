@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A device can list the forms it can take, the operator's pick is kept by the core, and an adoption can name the form (planning#1459)
+### Changed
+
+- Customization: the switch of one linked reading turns off only that reading; its neighbours of the same capability keep their links, and a reading switched off shows the device's own value again
 
 ## [0.1.133] - 2026-12-22
 

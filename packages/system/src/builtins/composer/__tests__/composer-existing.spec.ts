@@ -497,6 +497,62 @@ describe('D670 — disabled features produce no runtime work', () => {
   })
 })
 
+describe('planning#1485 — one reading switched off returns to the native value', () => {
+  const METER: CompositionSourceRef = { addonId: HA, stableId: 'ha:meter' }
+  const WATTS: CompositionSourceRef = { addonId: HA, stableId: 'ha:watts' }
+  const KWH: CompositionSourceRef = { addonId: HA, stableId: 'ha:kwh' }
+  const METER_ID = 71
+  const meterOf = (extra: Record<string, unknown> = {}): Composition =>
+    CompositionSchema.parse({
+      target: { kind: 'existing', device: METER },
+      features: [
+        {
+          kind: 'fields',
+          cap: 'heat-pump-status',
+          ...extra,
+          fields: {
+            'power.electricalW': from(WATTS, 'heat-pump-status', 'power.electricalW'),
+            'energy.electricalKwh': from(KWH, 'heat-pump-status', 'energy.electricalKwh'),
+          },
+        },
+      ],
+    })
+
+  beforeEach(() => {
+    hub.add(METER, METER_ID, {
+      'heat-pump-status': { power: { electricalW: 1 }, energy: { electricalKwh: 2 } },
+    })
+    hub.add(WATTS, 72, {
+      'heat-pump-status': { power: { electricalW: 30 }, energy: { electricalKwh: 0 } },
+    })
+    hub.add(KWH, 73, {
+      'heat-pump-status': { power: { electricalW: 0 }, energy: { electricalKwh: 9 } },
+    })
+  })
+
+  it('claims both readings, then only the one that stays on', async () => {
+    await composer.apply(input([block({ composition: meterOf() })]))
+    await flush()
+    expect(hub.claim(METER_ID, 'heat-pump-status')?.fields).toEqual([
+      'power.electricalW',
+      'energy.electricalKwh',
+    ])
+
+    await composer.apply(
+      input([
+        block({ composition: meterOf({ offFields: ['energy.electricalKwh'] }), updatedAt: 2 }),
+      ]),
+    )
+    const tick = { power: { electricalW: 31 }, energy: { electricalKwh: 0 } }
+    hub.setSlice(72, 'heat-pump-status', tick)
+    await composer.onStateChanged({ deviceId: 72, capName: 'heat-pump-status', slice: tick })
+    await flush()
+
+    expect(hub.claim(METER_ID, 'heat-pump-status')?.owner).toBe('b1')
+    expect(hub.claim(METER_ID, 'heat-pump-status')?.fields).toEqual(['power.electricalW'])
+  })
+})
+
 describe('rule 1 — the target is resolved and described once per plan change', () => {
   it('a described target plans, its fields are claimed under the block id, and unchanged applies read nothing more', async () => {
     const result = await composer.apply(input([block({ composition: ADD_BATTERY })]))
