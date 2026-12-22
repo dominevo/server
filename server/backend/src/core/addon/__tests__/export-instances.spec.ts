@@ -3,11 +3,12 @@
  * value, a form that needs one is refused with a pointer to the admin UI, and the create goes
  * through the addon's own path. Fakes only.
  */
-import type { ConfigUISchema, IIntegrationInstancesProvider } from '@dominevo/types'
-import { describe, expect, it, vi } from 'vitest'
+import type { ConfigField, ConfigUISchema, IScopedLogger } from '@dominevo/types'
+import { describe, expect, it } from 'vitest'
 import {
   createExportInstance,
   type ExportInstanceDeps,
+  type ExportInstanceProvider,
   listExportInstanceKinds,
   previewExportInstance,
 } from '../export-instances.js'
@@ -25,8 +26,8 @@ const OPEN_FORM: ConfigUISchema = {
   ],
 }
 
-function formWith(...fields: Record<string, unknown>[]): ConfigUISchema {
-  return { sections: [{ id: 'main', title: 'Main', fields }] } as unknown as ConfigUISchema
+function formWith(...fields: ConfigField[]): ConfigUISchema {
+  return { sections: [{ id: 'main', title: 'Main', fields }] }
 }
 
 interface FakeOptions {
@@ -34,12 +35,13 @@ interface FakeOptions {
   readonly instanceMode?: 'single' | 'multiple'
   readonly kinds?: readonly { id: string; functionCap: string }[]
   readonly existing?: readonly { id: string; name: string; kind: string }[]
+  readonly enableFails?: string
 }
 
 function fakeProvider(options: FakeOptions = {}) {
   const created: unknown[] = []
   const enabled: unknown[] = []
-  const provider = {
+  const provider: ExportInstanceProvider = {
     describe: async () => ({
       role: 'services',
       instanceMode: options.instanceMode ?? 'multiple',
@@ -54,23 +56,26 @@ function fakeProvider(options: FakeOptions = {}) {
     instanceFormSchema: async () => options.form ?? OPEN_FORM,
     listInstances: async () =>
       (options.existing ?? []).map((e) => ({ ...e, configured: true, formValues: {} })),
-    createInstance: vi.fn(async (input: unknown) => {
+    createInstance: async (input) => {
       created.push(input)
       return { id: 'new_1' }
-    }),
-    setInstanceEnabled: vi.fn(async (input: unknown) => {
+    },
+    setInstanceEnabled: async (input) => {
+      if (options.enableFails !== undefined) throw new Error(options.enableFails)
       enabled.push(input)
       return { ok: true as const }
-    }),
+    },
   }
-  return { provider: provider as unknown as IIntegrationInstancesProvider, created, enabled }
+  return { provider, created, enabled }
 }
 
 function depsOf(
-  provider: IIntegrationInstancesProvider,
+  provider: ExportInstanceProvider,
   addonId = 'export-alexa',
+  logger?: IScopedLogger,
 ): ExportInstanceDeps {
   return {
+    ...(logger !== undefined ? { logger } : {}),
     addonIds: () => [addonId, 'provider-hue'],
     providerOf: (id) => (id === addonId ? provider : null),
   }
@@ -109,6 +114,31 @@ describe('createExportInstance', () => {
     expect(created).toEqual([{ name: 'Living room', kind: 'homes', values: { host: 'h' } }])
     expect(enabled).toEqual([{ id: 'new_1', enabled: true }])
     expect(result).toMatchObject({ id: 'new_1', kind: 'homes', enabled: true })
+  })
+
+  it('names the created id and says it is NOT enabled when the enable throws, and logs it', async () => {
+    const { provider, created } = fakeProvider({ enableFails: 'store busy' })
+    const errors: { message: string; extras: unknown }[] = []
+    const logger: IScopedLogger = {
+      debug: () => {},
+      info: () => {},
+      warn: () => {},
+      error: (message, extras) => errors.push({ message, extras }),
+      child: () => logger,
+      withTags: () => logger,
+    }
+    const attempt = createExportInstance(depsOf(provider, 'export-alexa', logger), {
+      addonId: 'export-alexa',
+      name: 'Kitchen',
+    })
+    await expect(attempt).rejects.toThrow(/new_1.*NOT enabled/)
+    await expect(attempt).rejects.toThrow(/do not create another/)
+    expect(created).toHaveLength(1)
+    expect(errors).toHaveLength(1)
+    expect(errors[0]?.extras).toMatchObject({
+      tags: { addonId: 'export-alexa' },
+      meta: { instanceId: 'new_1' },
+    })
   })
 
   it('refuses a value for a secret field and creates nothing', async () => {

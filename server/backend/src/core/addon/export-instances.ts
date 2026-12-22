@@ -12,6 +12,7 @@ import {
   type ExportInstanceKind,
   type IIntegrationInstancesProvider,
   type IntegrationInstanceKind,
+  type IScopedLogger,
   summarizeConfigFields,
 } from '@dominevo/types'
 
@@ -20,10 +21,17 @@ const EXPORT_FUNCTION_CAP = 'device-export'
 
 const ADMIN_UI = 'create it in the admin UI, which also handles its secrets and its sign-in'
 
+/** The part of an integration-instances provider the export door uses. */
+export type ExportInstanceProvider = Pick<
+  IIntegrationInstancesProvider,
+  'describe' | 'instanceFormSchema' | 'listInstances' | 'createInstance' | 'setInstanceEnabled'
+>
+
 export interface ExportInstanceDeps {
   /** The addons that may hold an integration-instances provider. */
   readonly addonIds: () => readonly string[]
-  readonly providerOf: (addonId: string) => IIntegrationInstancesProvider | null
+  readonly providerOf: (addonId: string) => ExportInstanceProvider | null
+  readonly logger?: IScopedLogger
 }
 
 export interface CreateExportInstanceArgs {
@@ -34,7 +42,7 @@ export interface CreateExportInstanceArgs {
 }
 
 interface Resolved {
-  readonly provider: IIntegrationInstancesProvider
+  readonly provider: ExportInstanceProvider
   readonly kind: IntegrationInstanceKind
   readonly fields: readonly ConfigFieldSummary[]
   readonly existing: readonly { readonly id: string; readonly name: string }[]
@@ -42,13 +50,13 @@ interface Resolved {
 }
 
 function exportKindsOf(
-  description: Awaited<ReturnType<IIntegrationInstancesProvider['describe']>>,
+  description: Awaited<ReturnType<ExportInstanceProvider['describe']>>,
 ): readonly IntegrationInstanceKind[] {
   return (description.kinds ?? []).filter((k) => k.functionCap === EXPORT_FUNCTION_CAP)
 }
 
 async function formOf(
-  provider: IIntegrationInstancesProvider,
+  provider: ExportInstanceProvider,
   kind: IntegrationInstanceKind,
 ): Promise<readonly ConfigFieldSummary[]> {
   return summarizeConfigFields(await provider.instanceFormSchema({ id: null, kind: kind.id }))
@@ -182,7 +190,18 @@ export async function createExportInstance(
     kind: resolved.kind.id,
     ...(args.values !== undefined ? { values: { ...args.values } } : {}),
   })
-  await resolved.provider.setInstanceEnabled({ id: created.id, enabled: true })
+  try {
+    await resolved.provider.setInstanceEnabled({ id: created.id, enabled: true })
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err)
+    deps.logger?.error('export instance created but not enabled', {
+      tags: { addonId: args.addonId },
+      meta: { instanceId: created.id, kind: resolved.kind.id, reason },
+    })
+    throw new Error(
+      `the ${resolved.kind.label} "${args.name}" was created as ${created.id} but is NOT enabled (${reason}): it already exists, so do not create another; enable ${created.id} in the admin UI or retry the enable`,
+    )
+  }
   return {
     id: created.id,
     addonId: args.addonId,

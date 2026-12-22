@@ -1104,8 +1104,9 @@ function getInstancesProvider(
 }
 
 /** The addons that hold instances, for the assistant's export-creation door (`export-instances.ts`). */
-function exportInstanceDeps(ar: AddonRegistryService): ExportInstanceDeps {
+function exportInstanceDeps(ar: AddonRegistryService, logger: IScopedLogger): ExportInstanceDeps {
   return {
+    logger,
     addonIds: () =>
       ar
         .listAddons()
@@ -1296,9 +1297,9 @@ export function buildIntegrationsProvider(
       )
       return { success: true, deletedId: input.id }
     },
-    listExportInstanceKinds: async () => listExportInstanceKinds(exportInstanceDeps(ar)),
-    previewExportInstance: async (input) => previewExportInstance(exportInstanceDeps(ar), input),
-    createExportInstance: async (input) => createExportInstance(exportInstanceDeps(ar), input),
+    listExportInstanceKinds: async () => listExportInstanceKinds(exportInstanceDeps(ar, logger)),
+    previewExportInstance: async (input) => previewExportInstance(exportInstanceDeps(ar, logger), input),
+    createExportInstance: async (input) => createExportInstance(exportInstanceDeps(ar, logger), input),
     getAvailableTypes: async () => {
       const reg = requireIntegrationRegistry(ar)
       const addons = ar.listAddons()
