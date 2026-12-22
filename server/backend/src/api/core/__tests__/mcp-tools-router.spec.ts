@@ -12,9 +12,12 @@
  */
 import { z } from 'zod'
 import { describe, expect, it } from 'vitest'
-import type { McpToolDecl } from '@dominevo/types'
+import type { GrantItem, McpToolDecl } from '@dominevo/types'
 import type { AuthenticatedAgent } from '../../trpc/trpc.context.js'
 import { adminProcedure, protectedProcedure, trpcRouter } from '../../trpc/trpc.middleware.js'
+import { TRPCError } from '@trpc/server'
+import { afterEach, beforeEach } from 'vitest'
+import { installPolicy, removePolicy } from '../../../__tests__/feature-policy-fixture.js'
 import { createMcpToolsRouter } from '../mcp-tools.router.js'
 
 const admin: AuthenticatedAgent = {
@@ -82,6 +85,8 @@ const TOOLS: Readonly<Record<string, McpToolDecl>> = {
   'addonPages.listPages': { tool: 'widget_ping', effect: 'read', toolset: 'ops' },
   // The cap declares a write tool on a query: never listed.
   'actions.listForCamera': { tool: 'widget_mismatch', effect: 'write', toolset: 'configure' },
+  // A device-role method whose cameras must be named unless the caller is unrestricted.
+  'pipelineAnalytics.searchEvents': { tool: 'widget_search', effect: 'read', toolset: 'ops' },
   // Declared, but the hub does not serve it.
   'actions.nothing': { tool: 'widget_gone', effect: 'read', toolset: 'ops' },
 }
@@ -103,6 +108,13 @@ function buildApp() {
       getOne: adminProcedure.input(z.object({ id: z.string() })).query(() => ({ id: 'x' })),
       rename: adminProcedure.input(z.object({ id: z.string() })).mutation(() => true),
     }),
+    pipelineAnalytics: trpcRouter({
+      searchEvents: protectedProcedure
+        .input(
+          z.object({ deviceId: z.number().optional(), deviceIds: z.array(z.number()).optional() }),
+        )
+        .query(() => 'ok'),
+    }),
     switch: trpcRouter({
       getStatus: protectedProcedure.input(z.object({ deviceId: z.number() })).query(() => 1),
     }),
@@ -119,6 +131,7 @@ describe('mcp.listTools', () => {
     expect([...byTool.keys()].toSorted()).toEqual([
       'widget_list',
       'widget_ping',
+      'widget_search',
       'widget_switch',
       'widget_wipe',
     ])
@@ -163,7 +176,7 @@ describe('mcp.listTools', () => {
 
   it('lists a device-scoped method for a per-device grant, and not for a caller with no grant', async () => {
     const plug = await buildApp().createCaller({ user: plugToken }).mcp.listTools()
-    expect(plug.tools.map((t) => t.tool)).toEqual(['widget_switch'])
+    expect(plug.tools.map((t) => t.tool)).toEqual(['widget_search', 'widget_switch'])
     const none = await buildApp().createCaller({ user: emptyToken }).mcp.listTools()
     expect(none.tools.map((t) => t.tool)).not.toContain('widget_switch')
   })
@@ -183,5 +196,43 @@ describe('mcp.listTools', () => {
   it('never lists a write tool whose preview the hub does not serve', async () => {
     const { tools } = await buildApp().createCaller({ user: admin }).mcp.listTools()
     expect(tools.map((t) => t.tool)).not.toContain('widget_rename')
+  })
+})
+
+describe('mcp.listTools: a method whose cameras must be named', () => {
+  beforeEach(async () => {
+    await installPolicy()
+  })
+  afterEach(removePolicy)
+
+  const person = (...items: GrantItem[]): AuthenticatedAgent => ({
+    ...admin,
+    id: 'u-person',
+    username: 'person',
+    isAdmin: false,
+    isApiKey: false,
+    permissions: { isAdmin: false, allowedProviders: '*', allowedDevices: {} },
+    scopes: [{ type: 'grants', items }],
+  })
+  const restricted = person({ kind: 'device', deviceId: 7 })
+  const unrestricted = person({ kind: 'all-devices' })
+  const toolsOf = async (user: AuthenticatedAgent): Promise<string[]> =>
+    (await buildApp().createCaller({ user }).mcp.listTools()).tools.map((t) => t.tool)
+
+  it('lists it for a person restricted to some cameras, an unrestricted person and an admin', async () => {
+    expect(await toolsOf(restricted)).toContain('widget_search')
+    expect(await toolsOf(unrestricted)).toContain('widget_search')
+    expect(await toolsOf(admin)).toContain('widget_search')
+  })
+
+  it('does not list it for a person with no cameras', async () => {
+    expect(await toolsOf(person())).not.toContain('widget_search')
+  })
+
+  it('still refuses the call itself: none named, or one camera outside the grants', async () => {
+    const call = buildApp().createCaller({ user: restricted }).pipelineAnalytics.searchEvents
+    await expect(call({})).rejects.toBeInstanceOf(TRPCError)
+    await expect(call({ deviceIds: [7, 8] })).rejects.toBeInstanceOf(TRPCError)
+    await expect(call({ deviceIds: [7] })).resolves.toBe('ok')
   })
 })

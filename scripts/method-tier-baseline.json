@@ -349,7 +349,7 @@
   "deviceManager.getDevice": "protected",
   "deviceManager.getDeviceAggregate": "protected",
   "deviceManager.getDeviceLiveInfoAggregate": "protected",
-  "deviceManager.getDeviceReport": "admin",
+  "deviceManager.getDeviceReport": "protected",
   "deviceManager.getDeviceSettingsAggregate": "protected",
   "deviceManager.getDeviceStatusAggregate": "protected",
   "deviceManager.getDeviceStatusAggregateBatch": "protected",

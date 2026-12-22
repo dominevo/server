@@ -17,8 +17,12 @@ import type {
   ApiCatalogListOutput,
   CredentialScope,
 } from '@dominevo/types'
-import { capabilityScopesOf } from '@dominevo/types'
-import { authorize, METHOD_ACCESS_MAP } from '@dominevo/server/system'
+import { capabilityScopesOf, grantItemsOf } from '@dominevo/types'
+import {
+  authorize,
+  DEVICES_MUST_BE_NAMED_METHODS,
+  METHOD_ACCESS_MAP,
+} from '@dominevo/server/system'
 import { z } from 'zod'
 import type { AuthenticatedAgent } from '../trpc/trpc.context.js'
 import { authPrincipalOf, enforcedScopesOf } from '../trpc/device-access.js'
@@ -36,13 +40,27 @@ const InputSchemaInput = z.object({ path: z.string().min(1) })
 /**
  * A device-scoped cap method refused at path level, for a principal holding a
  * device grant at the method's access: the matcher refuses only because no
- * device is named (`checkScopeAccess`), so the real call is decided per device.
+ * device is named (`checkScopeAccess`), so the real call is decided per device. A method that
+ * must name its cameras (`DEVICES_MUST_BE_NAMED_METHODS`) is reached per device by a person's
+ * device items and by a capability grant on its cap, since the unnamed catalog probe is refused
+ * by that very rule.
  */
 function reachedPerDevice(scopes: readonly CredentialScope[], path: string): boolean {
   const meta = METHOD_ACCESS_MAP[path]
   if (meta === undefined || meta.capScope !== 'device') return false
-  return capabilityScopesOf(scopes).some(
-    (s) => s.type === 'device' && s.access.includes(meta.access),
+  const held = capabilityScopesOf(scopes)
+  const mustName = DEVICES_MUST_BE_NAMED_METHODS.has(path)
+  // A person's device items reach a method whose cameras must be named: the call is decided on the
+  // cameras it names (a person with no device item reaches none).
+  const items = grantItemsOf(held)
+  if (items !== null) return mustName && items.some((item) => item.kind === 'device')
+  return held.some(
+    (s) =>
+      (s.type === 'device' && s.access.includes(meta.access)) ||
+      (mustName &&
+        s.type === 'capability' &&
+        s.target === meta.capName &&
+        s.access.includes(meta.access)),
   )
 }
 

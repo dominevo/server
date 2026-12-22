@@ -65,6 +65,7 @@ export { CORE_ROUTE_TIERS, type CoreRouteTier } from './auth/core-route-tiers.js
 export {
   checkScopeAccess,
   DEVICE_ENUMERATION_METHODS,
+  DEVICES_MUST_BE_NAMED_METHODS,
   isOwnedDeviceVisible,
   referencedDeviceIds,
   type DeviceAncestorLookup,

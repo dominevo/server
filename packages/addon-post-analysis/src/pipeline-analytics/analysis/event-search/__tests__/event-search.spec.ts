@@ -162,13 +162,20 @@ describe('searchEvents', () => {
     const f = fake()
     const out = await searchEvents(f.ports, { deviceId: 7, className: 'person', limit: 1 }, NOW)
     expect(f.eventCalls[0]).toMatchObject({ deviceId: 7, limit: 1, classFilter: 'person' })
-    expect(out.events).toHaveLength(1)
-    expect(out.eventsMayBeCut).toBe(true)
+    expect(out.events).toMatchObject({ state: 'read', mayBeCut: true })
     const wide = await searchEvents(f.ports, { deviceId: 7 }, NOW)
-    expect(wide.eventsMayBeCut).toBe(false)
+    expect(wide.events).toMatchObject({ state: 'read', mayBeCut: false })
     const fleet = await searchEvents(f.ports, {}, NOW)
-    expect(fleet.events).toBeNull()
-    expect(fleet.eventsMayBeCut).toBeNull()
+    expect(fleet.events).toEqual({ state: 'not-asked' })
+    const two = await searchEvents(f.ports, { deviceIds: [7, 8] }, NOW)
+    expect(two.events).toEqual({ state: 'not-asked' })
+  })
+
+  it('never returns a track, id or link of a camera that was not named', async () => {
+    const f = fake({}, [row('mine'), row('other', { deviceId: 99 })])
+    const out = await searchEvents(f.ports, { deviceId: 7 }, NOW)
+    expect(out.tracks?.map((t) => t.trackId)).toEqual(['mine'])
+    expect(JSON.stringify(out)).not.toContain('/devices/99')
   })
 
   it('an object-event read that failed is null with a reason', async () => {
@@ -181,14 +188,16 @@ describe('searchEvents', () => {
       { deviceId: 7 },
       NOW,
     )
-    expect(out.events).toBeNull()
+    expect(out.events).toEqual({ state: 'failed', reason: 'events down' })
     expect(out.unavailable['events']).toBe('events down')
   })
 
   it('links come from the palette; no usable address is null links with the reason', async () => {
     const ok = await searchEvents(fake().ports, { deviceId: 7 }, NOW)
     expect(ok.tracks?.[0]?.links.admin).toBe('https://hub.example/devices/7')
-    expect(ok.events?.[0]?.links.viewer).toContain('https://hub.example')
+    expect(ok.events.state === 'read' ? ok.events.items[0]?.links.viewer : null).toContain(
+      'https://hub.example',
+    )
     const loop = await searchEvents(
       fake({
         readAddresses: async () => ({

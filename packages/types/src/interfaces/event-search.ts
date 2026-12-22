@@ -64,6 +64,18 @@ export const EventSearchEventHitSchema = z.object({
   links: OpsLinksSchema,
 })
 
+export const EventSearchEventsStateSchema = z.discriminatedUnion('state', [
+  z.object({ state: z.literal('not-asked') }),
+  z.object({
+    state: z.literal('read'),
+    items: z.array(EventSearchEventHitSchema),
+    /** True when the camera's events filled `limit`, so more may exist. */
+    mayBeCut: z.boolean(),
+  }),
+  z.object({ state: z.literal('failed'), reason: z.string() }),
+])
+export type EventSearchEventsState = z.infer<typeof EventSearchEventsStateSchema>
+
 export const EventSearchResultSchema = z.object({
   window: z.object({ sinceMs: z.number(), untilMs: z.number() }),
   /** `null` when the tracks (or the camera list they need) could not be read. */
@@ -72,10 +84,11 @@ export const EventSearchResultSchema = z.object({
   tracksTruncated: z.number().int().nonnegative(),
   /** True when the window holds more tracks than were scanned; `null` when unknown. */
   moreTracksAvailable: z.boolean().nullable(),
-  /** Only for a single camera: its object events in the window; `null` when unreadable. */
-  events: z.array(EventSearchEventHitSchema).nullable(),
-  /** True when the camera's events filled `limit`, so more may exist; `null` when they were not read. */
-  eventsMayBeCut: z.boolean().nullable(),
+  /**
+   * Object events, for exactly one named camera. `not-asked` when none or several cameras were
+   * named; `failed` carries the reason the read did not answer (never an empty list).
+   */
+  events: EventSearchEventsStateSchema,
   linksUnavailable: z.string().nullable(),
   unavailable: z.record(z.string(), z.string()),
 })

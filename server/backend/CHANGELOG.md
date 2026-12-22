@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An assistant can place a device in a zone or room, or move a room under a zone, by name, after the user confirms.
 - An assistant can link or unlink picked devices on one camera, by id, after the user confirms; a container is refused and its children listed.
 - The camera controls version now changes when the linked order changes, so the viewer app refreshes its list after a reorder.
+- A person restricted to some cameras sees ops_events in the MCP catalog, and the call still needs named cameras inside the grants
 
 ## [0.1.200] - 2026-12-22
 

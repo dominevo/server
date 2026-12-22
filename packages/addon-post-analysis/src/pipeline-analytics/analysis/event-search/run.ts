@@ -144,7 +144,9 @@ export async function searchEvents(
     )
     if (read.ok) {
       more = read.value.nextCursor !== null
+      const inScope = new Set(deviceIds)
       const hits = read.value.tracks
+        .filter((t) => inScope.has(t.deviceId))
         .filter((t) => (input.className ? t.className === input.className : true))
         .filter((t) => eventSearchTrackMatches(t, names.get(t.deviceId) ?? null, input))
         .map((t) => ({
@@ -165,8 +167,7 @@ export async function searchEvents(
     } else unavailable['tracks'] = read.reason
   }
 
-  let events: EventSearchResult['events'] = null
-  let eventsMayBeCut: boolean | null = null
+  let events: EventSearchResult['events'] = { state: 'not-asked' }
   // Object events are read for exactly one named camera.
   const single = named.length === 1 ? named[0] : undefined
   if (single !== undefined) {
@@ -182,8 +183,7 @@ export async function searchEvents(
       }),
     )
     if (read.ok) {
-      eventsMayBeCut = read.value.length >= limit
-      events = read.value
+      const items = read.value
         .filter((e) =>
           input.text ? includes([e.trackId ?? '', e.className ?? ''], input.text) : true,
         )
@@ -194,7 +194,11 @@ export async function searchEvents(
           trackId: e.trackId ?? null,
           links: linksOf(deviceId, e.timestamp),
         }))
-    } else unavailable['events'] = read.reason
+      events = { state: 'read', items, mayBeCut: read.value.length >= limit }
+    } else {
+      events = { state: 'failed', reason: read.reason }
+      unavailable['events'] = read.reason
+    }
   }
 
   return {
@@ -203,7 +207,6 @@ export async function searchEvents(
     tracksTruncated,
     moreTracksAvailable: more,
     events,
-    eventsMayBeCut,
     linksUnavailable,
     unavailable,
   }
