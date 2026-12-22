@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Account linking with the built-in Alexa skill works on a hub whose skill was created after the move to several skills: the skill the shared Lambda reaches is now resolved from the enabled skills instead of the id export-alexa.
+
 ## [0.1.17] - 2026-12-22
 
 ### Changed

@@ -5,14 +5,58 @@
 import { describe, expect, it } from 'vitest'
 import type { AddonHttpReply, AddonHttpRequest } from '@dominevo/types'
 import { buildRoutes, type HttpRouteDeps } from '../http-server.js'
-import { LEGACY_SKILL_ID, pickSkill, type RoutableSkill } from '../instance-routing.js'
+import type { SkillMode } from '../alexa-settings.js'
+import {
+  LEGACY_SKILL_ID,
+  pickSkill,
+  pickSkillOutcome,
+  resolveDefaultSkill,
+  type RoutableSkill,
+} from '../instance-routing.js'
 
-const skill = (id: string, ingressToken: string, enabled = true): RoutableSkill => ({
+const skill = (
+  id: string,
+  ingressToken: string,
+  enabled = true,
+  skillMode: SkillMode = 'custom',
+): RoutableSkill => ({
   id,
   enabled,
   ingressToken,
+  skillMode,
 })
 const SKILLS = [skill('export-alexa', 'tok-legacy'), skill('alexa-skill-2', 'tok-two')]
+
+describe('resolveDefaultSkill (planning#1469)', () => {
+  const c = (id: string, skillMode: SkillMode) => ({ id, skillMode })
+  it('an enabled export-alexa wins over everything, public or not', () => {
+    expect(
+      resolveDefaultSkill([c('alexa-skill-2', 'public'), c('export-alexa', 'custom')]),
+    ).toEqual({ kind: 'resolved', id: 'export-alexa' })
+  })
+  it('else the only enabled skill, whatever its mode', () => {
+    expect(resolveDefaultSkill([c('alexa-skill-2', 'custom')])).toEqual({
+      kind: 'resolved',
+      id: 'alexa-skill-2',
+    })
+  })
+  it('else the only public one among several', () => {
+    expect(
+      resolveDefaultSkill([c('alexa-skill-1', 'custom'), c('alexa-skill-2', 'public')]),
+    ).toEqual({ kind: 'resolved', id: 'alexa-skill-2' })
+  })
+  it('else none, naming why', () => {
+    expect(resolveDefaultSkill([c('a', 'public'), c('b', 'public')])).toEqual({
+      kind: 'none',
+      reason: 'ambiguous-default-skill',
+    })
+    expect(resolveDefaultSkill([c('a', 'custom'), c('b', 'custom')])).toEqual({
+      kind: 'none',
+      reason: 'ambiguous-default-skill',
+    })
+    expect(resolveDefaultSkill([])).toEqual({ kind: 'none', reason: 'no-enabled-skill' })
+  })
+})
 
 describe('pickSkill', () => {
   it('the path names the skill, whatever the header says', () => {
@@ -50,11 +94,32 @@ describe('pickSkill', () => {
     )
   })
 
-  it('the legacy fallback never reaches a later skill, and not a disabled export-alexa', () => {
+  it('with export-alexa disabled, the only enabled skill answers the un-segmented URLs (planning#1469)', () => {
     const later = [skill('alexa-skill-2', 'tok-two')]
-    expect(pickSkill(later, { pathInstanceId: undefined, ingressHeader: undefined })).toBeNull()
-    const off = [skill('export-alexa', 'a', false), skill('alexa-skill-2', 'b')]
-    expect(pickSkill(off, { pathInstanceId: undefined, ingressHeader: undefined })).toBeNull()
+    expect(pickSkill(later, { pathInstanceId: undefined, ingressHeader: undefined })?.id).toBe(
+      'alexa-skill-2',
+    )
+    const off = [skill('export-alexa', 'a', false), skill('alexa-skill-2', 'b', true, 'public')]
+    expect(pickSkill(off, { pathInstanceId: undefined, ingressHeader: undefined })?.id).toBe(
+      'alexa-skill-2',
+    )
+  })
+
+  it('two enabled custom skills are ambiguous: refused with that reason; none enabled is its own reason', () => {
+    const two = [skill('alexa-skill-1', 'a'), skill('alexa-skill-2', 'b')]
+    expect(pickSkillOutcome(two, { pathInstanceId: undefined, ingressHeader: undefined })).toEqual({
+      kind: 'none',
+      reason: 'ambiguous-default-skill',
+    })
+    expect(pickSkillOutcome([], { pathInstanceId: undefined, ingressHeader: undefined })).toEqual({
+      kind: 'none',
+      reason: 'no-enabled-skill',
+    })
+  })
+
+  it('an explicit path id never falls through to the default skill', () => {
+    const only = [skill('alexa-skill-2', 'b', true, 'public')]
+    expect(pickSkill(only, { pathInstanceId: 'nope', ingressHeader: undefined })).toBeNull()
   })
 
   it('a skill with no token yet is never matched by an empty header', () => {

@@ -13,11 +13,10 @@ import { ExportAlexaAddon } from '../export-alexa.addon.js'
 import { buildAlexaInstanceSections } from '../settings-schema.js'
 import { ALEXA_SKILL_DEFAULT_BODY } from '../skill-records.js'
 
-function form(opts: { id: string | null; legacy: boolean }): ConfigSection[] {
+function form(opts: { id: string | null }): ConfigSection[] {
   return buildAlexaInstanceSections({
     defaults: ALEXA_SKILL_DEFAULT_BODY,
     instanceId: opts.id,
-    legacy: opts.legacy,
     linkedAccounts: [],
     tokens: [],
     now: 0,
@@ -36,7 +35,7 @@ describe('Alexa skill form', () => {
   const CUSTOM_ONLY = { field: 'skillMode', equals: 'custom' }
 
   it('the create form is the fields only: no action can name a skill that does not exist yet', () => {
-    const sections = form({ id: null, legacy: false })
+    const sections = form({ id: null })
     expect(sections.map((s) => s.title)).toEqual([
       'Connection',
       'Features',
@@ -46,7 +45,7 @@ describe('Alexa skill form', () => {
   })
 
   it('a saved skill adds Account link, collapsed Troubleshooting and the ingress token', () => {
-    const sections = form({ id: 'alexa-skill-1', legacy: false })
+    const sections = form({ id: 'alexa-skill-1' })
     expect(sections.map((s) => s.title)).toEqual([
       'Connection',
       'Features',
@@ -71,29 +70,26 @@ describe('Alexa skill form', () => {
     ])
   })
 
-  it('the first skill gates its custom-skill rows on skillMode; a later skill gates only the audience', () => {
-    const first = fieldsOf(form({ id: 'export-alexa', legacy: true }))
-    const gatedFirst = first.flatMap((f) =>
-      'showWhen' in f && f.showWhen && !('key' in f && f.key === '__alexa-enable-skill') ? [f] : [],
-    )
-    expect(gatedFirst.map((f) => ('key' in f ? f.key : ''))).toEqual([
-      'expectedAudience',
-      'enforceIngressToken',
-      '__ingress-token-info',
-      '__reveal-ingress-token',
-      '__regenerate-ingress-token',
-    ])
-    for (const f of gatedFirst) expect('showWhen' in f ? f.showWhen : null).toEqual(CUSTOM_ONLY)
-
-    const later = fieldsOf(form({ id: 'alexa-skill-1', legacy: false }))
-    const gatedLater = later.flatMap((f) =>
-      'showWhen' in f && f.showWhen && !('key' in f && f.key === '__alexa-enable-skill') ? [f] : [],
-    )
-    expect(gatedLater.map((f) => ('key' in f ? f.key : ''))).toEqual(['expectedAudience'])
+  it('every skill gates its custom-skill rows, the ingress switch included, on skillMode (planning#1469)', () => {
+    for (const id of ['export-alexa', 'alexa-skill-1']) {
+      const gated = fieldsOf(form({ id })).flatMap((f) =>
+        'showWhen' in f && f.showWhen && !('key' in f && f.key === '__alexa-enable-skill')
+          ? [f]
+          : [],
+      )
+      expect(gated.map((f) => ('key' in f ? f.key : ''))).toEqual([
+        'expectedAudience',
+        'enforceIngressToken',
+        '__ingress-token-info',
+        '__reveal-ingress-token',
+        '__regenerate-ingress-token',
+      ])
+      for (const f of gated) expect('showWhen' in f ? f.showWhen : null).toEqual(CUSTOM_ONLY)
+    }
   })
 
   it('the beta invitation is a clickable link shown for the public skill only', () => {
-    const link = fieldsOf(form({ id: 'export-alexa', legacy: true })).find(
+    const link = fieldsOf(form({ id: 'export-alexa' })).find(
       (f) => 'key' in f && f.key === '__alexa-enable-skill',
     )
     expect(link).toMatchObject({
@@ -107,14 +103,12 @@ describe('Alexa skill form', () => {
   })
 
   it('holds no external-address picker: the public origin is the Network page role', () => {
-    const keys = fieldsOf(form({ id: 'alexa-skill-1', legacy: false })).flatMap((f) =>
-      'key' in f ? [f.key] : [],
-    )
+    const keys = fieldsOf(form({ id: 'alexa-skill-1' })).flatMap((f) => ('key' in f ? [f.key] : []))
     expect(keys).not.toContain('publicHubUrl')
   })
 
   it('every action says what happened and acts on THIS skill', () => {
-    const fields = fieldsOf(form({ id: 'alexa-skill-1', legacy: false }))
+    const fields = fieldsOf(form({ id: 'alexa-skill-1' }))
     expect(fields.filter((f) => f.type === 'button')).toEqual([])
     const buttons = fields.filter((f) => f.type === 'addon-action-button')
     expect(buttons.length).toBe(6)
@@ -127,7 +121,7 @@ describe('Alexa skill form', () => {
   })
 
   it('"Remove ids from Alexa" asks for the ids instead of reading a saved field', () => {
-    const remove = fieldsOf(form({ id: 'alexa-skill-1', legacy: false })).find(
+    const remove = fieldsOf(form({ id: 'alexa-skill-1' })).find(
       (f) => 'key' in f && f.key === '__remove-alexa-endpoints',
     )
     expect(remove?.type).toBe('addon-action-button')

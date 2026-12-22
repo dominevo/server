@@ -142,20 +142,17 @@ export const DEFAULT_CONFIG: AlexaSettings = {
 
 /**
  * Settings as the runtime reads them. In `skillMode: 'public'` the skill id is the built-in
- * skill's, and the ingress token is never required of the DEFAULT instance: the public skill's
+ * skill's, and the ingress token is never required, whatever the skill's id: the public skill's
  * Lambda is shared by every hub and sends one `HUB_INGRESS_TOKEN` for all of them, so enforcing a
- * per-hub token would refuse every directive. A skill added later (`legacyInstance` false) is
- * reached through its own URL or its own token, and keeps the enforcement stored on it. The
- * persisted values stay untouched, so switching back to `custom` restores them.
+ * per-hub token would refuse every directive. A new skill still starts with the enforcement on, so
+ * it applies the moment the skill is switched to `custom`. The persisted values stay untouched,
+ * so switching back to `custom` restores them.
  */
-export function effectiveAlexaSettings(
-  config: AlexaSettings,
-  legacyInstance: boolean = true,
-): AlexaSettings {
+export function effectiveAlexaSettings(config: AlexaSettings): AlexaSettings {
   if (config.skillMode !== 'public') return config
   return {
     ...config,
     expectedAudience: PUBLIC_SKILL_ID,
-    enforceIngressToken: legacyInstance ? false : config.enforceIngressToken,
+    enforceIngressToken: false,
   }
 }

@@ -152,7 +152,7 @@ const LINKS_NAME = 'Alexa account links'
 const BOOT_RECONCILE_DELAY_MS = 60_000
 
 /** The legacy ledger keys of the addon settings, until the migrations have moved them. Only the
- *  default instance has them. */
+ *  `export-alexa` instance has them. */
 export interface LegacyLedgerPort {
   read(): Pick<AlexaSettings, 'linkedAccounts' | 'tokens'>
   write(patch: {
@@ -175,7 +175,9 @@ export interface SkillRuntimeHost {
     readonly exports: RecordKindHandle<SkillExportsBody>
     readonly state: RecordKindHandle<SkillStateBody>
   }
-  /** The legacy ledger port for the default instance; null for every other. */
+  /** Whether `instanceId` is the default skill NOW (`resolveDefaultSkill` over the enabled skills). Never cache it. */
+  isDefaultSkill(instanceId: string): boolean
+  /** The legacy ledger port for the `export-alexa` instance; null for every other. */
   legacyLedger(instanceId: string): LegacyLedgerPort | null
   /** Users linked in an instance OTHER than `instanceId`: their sessions are shared with it. */
   linkedUserIdsElsewhere(instanceId: string): Promise<ReadonlySet<string>>
@@ -241,9 +243,14 @@ export class SkillRuntime {
     return this.host.accessGate
   }
 
-  /** The default instance keeps the pre-multi URLs and the legacy ledger keys. */
-  get isDefault(): boolean {
-    return this.instanceId === ALEXA_INSTANCE_ID
+  /**
+   * Whether this skill is the default one right now: the un-segmented URLs answer it and a link
+   * naming no instance is its. Decided over the enabled skills at every call (D1213); the stored
+   * identity (`ALEXA_INSTANCE_ID`: the legacy ledger keys, the contribution id) is a different
+   * question and stays literal.
+   */
+  isDefaultSkill(): boolean {
+    return this.host.isDefaultSkill(this.instanceId)
   }
 
   private addDisposer(fn: () => Promise<void> | void): void {
@@ -284,7 +291,7 @@ export class SkillRuntime {
 
   /** The settings as the routes read them (the public-skill overlay applied). */
   effectiveSettings(): AlexaSettings {
-    return effectiveAlexaSettings(this.view, this.isDefault)
+    return effectiveAlexaSettings(this.view)
   }
 
   /** What the link ledger shows right now (the form's status block). */
@@ -678,6 +685,7 @@ export class SkillRuntime {
       getSettings: () => this.effectiveSettings(),
       directiveDeps: this.directiveDeps(),
       hasLinkedUser,
+      isDefaultSkill: () => this.isDefaultSkill(),
       lwaTokensCallbackDeps: {
         ctx: this.ctx,
         logger: this.ctx.logger,
@@ -685,7 +693,11 @@ export class SkillRuntime {
         recordLinkedAccount: (input) => this.recordLinkedAccount(input),
         instanceId: this.instanceId,
         judgeInstance: (caller) =>
-          judgeTokenInstance(caller, { id: this.instanceId, hasLinkedUser }),
+          judgeTokenInstance(caller, {
+            id: this.instanceId,
+            isDefaultSkill: () => this.isDefaultSkill(),
+            hasLinkedUser,
+          }),
       },
       onBrokerAdvertised: (raw) => this.rememberAdvertisedBroker(raw),
     }
@@ -1417,7 +1429,7 @@ export class SkillRuntime {
       ingressToken: this.view.ingressToken,
       skillMode: this.view.skillMode,
       instanceId: this.instanceId,
-      legacyUrls: this.isDefault,
+      legacyUrls: this.isDefaultSkill(),
     })
   }
 
@@ -1515,7 +1527,9 @@ export class SkillRuntime {
         ? `${linkedCount} linked Alexa account(s) — device not exposed`
         : 'Not exposed'
     return {
-      id: this.isDefault ? 'export-alexa' : `export-alexa:${this.instanceId}`,
+      // A stored identity (the contribution id the form patches come back on), not the default skill.
+      id:
+        this.instanceId === ALEXA_INSTANCE_ID ? 'export-alexa' : `export-alexa:${this.instanceId}`,
       title: opts.title,
       description:
         kind === 'camera'

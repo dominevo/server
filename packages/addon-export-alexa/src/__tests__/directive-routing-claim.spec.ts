@@ -73,6 +73,7 @@ async function post(
         }) as never,
       directiveDeps: {} as RoutedSkill['directiveDeps'],
       hasLinkedUser: () => false,
+      isDefaultSkill: () => true,
       lwaTokensCallbackDeps: {} as never,
       onBrokerAdvertised: (url: string) => advertised.push(url),
     }),

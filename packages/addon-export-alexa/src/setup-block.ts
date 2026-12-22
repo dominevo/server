@@ -23,7 +23,7 @@ export interface SetupBlockInput {
   readonly skillMode: 'public' | 'custom'
   /** The skill this block describes. */
   readonly instanceId: string
-  /** The first skill keeps the pre-multi URLs (`/directive`); every other one has its id in the path. */
+  /** The default skill (`resolveDefaultSkill`) answers the un-segmented URLs (`/directive`); every other one has its id in the path. */
   readonly legacyUrls: boolean
 }
 

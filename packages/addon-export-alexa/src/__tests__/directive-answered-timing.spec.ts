@@ -94,6 +94,7 @@ async function run(options: { mutateMs: number; reportMs: number; failCommand?: 
         ({ enforceIngressToken: false, ingressToken: '', expectedAudience: 'skill' }) as never,
       directiveDeps,
       hasLinkedUser: () => false,
+      isDefaultSkill: () => true,
       lwaTokensCallbackDeps: {} as never,
     }),
     snapshotRoute: {} as never,

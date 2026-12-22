@@ -67,7 +67,11 @@ function makeDeps(oauthResult: unknown): LwaTokensCallbackDeps {
     recordLinkedAccount: vi.fn().mockResolvedValue(undefined),
     instanceId: 'export-alexa',
     judgeInstance: (caller) =>
-      judgeTokenInstance(caller, { id: 'export-alexa', hasLinkedUser: () => false }),
+      judgeTokenInstance(caller, {
+        id: 'export-alexa',
+        isDefaultSkill: () => true,
+        hasLinkedUser: () => false,
+      }),
   }
 }
 

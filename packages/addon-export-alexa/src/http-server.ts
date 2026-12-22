@@ -80,6 +80,8 @@ export interface RoutedSkill {
   readonly lwaTokensCallbackDeps: LwaTokensCallbackDeps
   /** Whether this skill's link ledger already lists the user (a link made before D1047). */
   readonly hasLinkedUser: (userId: string) => boolean
+  /** Whether this skill is the default one now (`resolveDefaultSkill`); read per request, never cached. */
+  readonly isDefaultSkill: () => boolean
   /**
    * The skill Lambda advertised its token broker (`x-dominevo-broker`) on a
    * directive whose bearer verified. Called with the raw header value; the
@@ -91,8 +93,10 @@ export interface RoutedSkill {
 export interface HttpRouteDeps {
   readonly ctx: AddonContext
   readonly logger: IScopedLogger
-  /** The skill a request is for (path, then ingress header, then the legacy skill), or null. */
+  /** The skill a request is for (path, then ingress header, then the default skill), or null. */
   readonly resolveSkill: (lookup: SkillLookup) => RoutedSkill | null
+  /** Why `resolveSkill` answered null, for the log line; absent = no reason known. */
+  readonly noSkillReason?: (lookup: SkillLookup) => string | undefined
   /** The hub's `publicEndpoint` role, read on every use. A directive token's routing claim is judged against it. */
   readonly publicEndpoint: PublicEndpointReader
   /** Every origin this hub knows as its own; a directive claim naming one is never stale. */
@@ -195,14 +199,14 @@ async function routeToSkill(
   pathInstanceId: string | undefined,
   handler: (req: AddonHttpRequest, reply: AddonHttpReply, skill: RoutedSkill) => Promise<void>,
 ): Promise<void> {
-  const skill = deps.resolveSkill({
-    pathInstanceId,
-    ingressHeader: readIngressHeader(request.headers),
-  })
+  const lookup: SkillLookup = { pathInstanceId, ingressHeader: readIngressHeader(request.headers) }
+  const skill = deps.resolveSkill(lookup)
   if (skill === null) {
-    deps.logger.warn('alexa: no enabled skill instance for this request', {
-      meta: { instanceId: pathInstanceId ?? null },
-    })
+    const reason = deps.noSkillReason?.(lookup)
+    deps.logger.warn(
+      `alexa: no enabled skill instance for this request${reason !== undefined ? ` (${reason})` : ''}`,
+      { meta: { instanceId: pathInstanceId ?? null, reason: reason ?? null } },
+    )
     if (isDirectiveBody(request.body)) {
       reply
         .code(200)

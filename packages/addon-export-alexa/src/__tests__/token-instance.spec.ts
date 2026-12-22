@@ -85,6 +85,7 @@ function world(opts: {
       }) as never,
     directiveDeps: {} as RoutedSkill['directiveDeps'],
     hasLinkedUser,
+    isDefaultSkill: () => opts.skillId === 'export-alexa',
     lwaTokensCallbackDeps: {
       ctx,
       logger,
@@ -93,7 +94,12 @@ function world(opts: {
       },
       recordLinkedAccount: async () => {},
       instanceId: opts.skillId,
-      judgeInstance: (caller) => judgeTokenInstance(caller, { id: opts.skillId, hasLinkedUser }),
+      judgeInstance: (caller) =>
+        judgeTokenInstance(caller, {
+          id: opts.skillId,
+          isDefaultSkill: () => opts.skillId === 'export-alexa',
+          hasLinkedUser,
+        }),
     },
     onBrokerAdvertised: (url: string) => advertised.push(url),
   }

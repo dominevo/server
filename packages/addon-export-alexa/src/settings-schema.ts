@@ -47,8 +47,6 @@ export interface AlexaInstanceFormInput {
   }
   /** The skill the form is for; null on the create form, which has no actions. */
   readonly instanceId: string | null
-  /** The first skill (`export-alexa`): it keeps the pre-multi behaviour (public mode never enforces the token). */
-  readonly legacy: boolean
   /** Who is linked to this skill (the status block). */
   readonly linkedAccounts: readonly LinkedAccount[]
   readonly tokens: readonly LwaTokenEntry[]
@@ -332,17 +330,17 @@ function instanceSecuritySection(input: AlexaInstanceFormInput): ConfigSection {
         descriptionKey:
           'export-alexa:instanceSecuritySection.s_export-alexa-custom-security.enforceIngressToken.description',
         default: input.defaults.enforceIngressToken,
-        // The first skill never enforces in public mode (its shared Lambda sends one token for
-        // every hub); a later skill always has its own Lambda and enforces.
-        ...(input.legacy ? { showWhen: CUSTOM_SKILL_ONLY } : {}),
+        // A public skill never enforces it, whatever its id (its shared Lambda sends one token
+        // for every hub), so the switch is for a custom skill only.
+        showWhen: CUSTOM_SKILL_ONLY,
       },
     ],
   }
 }
 
-/** The ingress token. The first skill's public mode shares one Lambda across every hub, so a
- *  per-hub token cannot apply to it and the rows show for `custom` only; a later skill has its own. */
-function ingressTokenSection(input: AlexaInstanceFormInput, params: ActionParams): ConfigSection {
+/** The ingress token. A public skill shares one Lambda across every hub, so a per-hub token
+ *  cannot apply to it and the rows show for `custom` only. */
+function ingressTokenSection(params: ActionParams): ConfigSection {
   return {
     id: 'export-alexa-custom-security-token',
     title: 'Ingress token',
@@ -353,7 +351,7 @@ function ingressTokenSection(input: AlexaInstanceFormInput, params: ActionParams
     fields: [
       {
         type: 'info',
-        ...(input.legacy ? { showWhen: CUSTOM_SKILL_ONLY } : {}),
+        showWhen: CUSTOM_SKILL_ONLY,
         key: '__ingress-token-info',
         label: 'Ingress token',
         labelKey:
@@ -366,7 +364,7 @@ function ingressTokenSection(input: AlexaInstanceFormInput, params: ActionParams
         type: 'addon-action-button',
         addonId: ADDON_ID,
         paramsStatic: params,
-        ...(input.legacy ? { showWhen: CUSTOM_SKILL_ONLY } : {}),
+        showWhen: CUSTOM_SKILL_ONLY,
         key: '__reveal-ingress-token',
         label: 'Show ingress token',
         labelKey:
@@ -383,7 +381,7 @@ function ingressTokenSection(input: AlexaInstanceFormInput, params: ActionParams
         type: 'addon-action-button',
         addonId: ADDON_ID,
         paramsStatic: params,
-        ...(input.legacy ? { showWhen: CUSTOM_SKILL_ONLY } : {}),
+        showWhen: CUSTOM_SKILL_ONLY,
         key: '__regenerate-ingress-token',
         label: 'Rotate ingress token',
         labelKey:
@@ -415,6 +413,6 @@ export function buildAlexaInstanceSections(input: AlexaInstanceFormInput): Confi
     ...fields,
     accountLinkSection(input, params),
     troubleshootingSection(params),
-    ingressTokenSection(input, params),
+    ingressTokenSection(params),
   ]
 }

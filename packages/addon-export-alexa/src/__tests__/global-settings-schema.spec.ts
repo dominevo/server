@@ -13,7 +13,6 @@ describe('export-alexa skill form', () => {
     const field = buildAlexaInstanceSections({
       defaults: ALEXA_SKILL_DEFAULT_BODY,
       instanceId: null,
-      legacy: true,
       linkedAccounts: [],
       tokens: [],
       now: 0,

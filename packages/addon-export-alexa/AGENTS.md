@@ -5,6 +5,10 @@ on this hub. Account linking is the core OAuth server's
 (`/api/oauth2/authorize?integration=export-alexa`); this addon only declares the
 descriptor (`oauth-integration.ts`).
 
+The skill the un-segmented URLs and a link naming no instance belong to is never "the id
+`export-alexa`": it is `resolveDefaultSkill` over the ENABLED skills, read per request (D1213). The
+shared public Lambda never names an instance, and a skill on a fresh hub has a minted id.
+
 ## Skills for this package
 
 <!-- dominevo-skills-pointer:begin — written by `npx tsx scripts/skills/gen-skill-pointers.ts`; edit the generator, not this block -->

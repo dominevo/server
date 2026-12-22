@@ -5,7 +5,10 @@
  * refuses a token made for another one, with a named reason.
  *
  * A token that names NO instance was made before links named one, or through a Lambda that
- * does not pass `instance=`. It is the default instance's (D1047). Before D1047 every link was
+ * does not pass `instance=` (the shared public Lambda never does). It is the DEFAULT skill's
+ * (D1047), the one `resolveDefaultSkill` names at request time: `export-alexa` on an upgraded hub,
+ * the only (public) skill on a hub that minted its id (D1213). A token that names an instance is
+ * matched strictly. Before D1047 every link was
  * made that way, also for a second skill — and that skill's own ledger recorded the user when
  * its Lambda delivered the grant. So such a token is also served by a non-default skill whose
  * ledger already lists the user: those links keep working, nothing is re-linked. A NEW user on a
@@ -13,7 +16,7 @@
  */
 import { oauthLinkServesInstance } from '@dominevo/types'
 
-/** The addon id, which is also the id of the default instance. */
+/** The addon id: an upgraded hub's first skill keeps it as its id. A token naming it is matched strictly like any id. */
 export const ALEXA_ADDON_ID = 'export-alexa'
 
 /** What a verified token says about the instance it was linked to. */
@@ -36,6 +39,11 @@ export type TokenInstanceVerdict =
 
 export interface TokenInstanceSkill {
   readonly id: string
+  /**
+   * Whether this skill is the default one RIGHT NOW (`resolveDefaultSkill` over the enabled
+   * skills). A function, because skills are enabled and disabled at run time.
+   */
+  readonly isDefaultSkill: () => boolean
   /** Whether this skill's link ledger already lists the user. */
   readonly hasLinkedUser: (userId: string) => boolean
 }
@@ -49,7 +57,7 @@ export function judgeTokenInstance(
       ? { kind: 'serves' }
       : { kind: 'refused', reason: 'token-instance-mismatch' }
   }
-  if (skill.id === ALEXA_ADDON_ID) return { kind: 'serves' }
+  if (skill.isDefaultSkill()) return { kind: 'serves' }
   return skill.hasLinkedUser(token.userId)
     ? { kind: 'serves' }
     : { kind: 'refused', reason: 'token-instance-unstated' }

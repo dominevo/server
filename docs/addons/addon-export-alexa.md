@@ -139,7 +139,7 @@ The addon is multi-instance: each skill is an integration instance (a `skills` r
 
 - **A `device-export` READ with no `instanceId`** is the whole addon, whatever the skill ids are
   (a hub that minted its id has no `export-alexa`): linked if any running skill is, distinct
-  devices, the first skill's setup, and a device name only when every skill holding the device agrees
+  devices, the default skill's setup, and a device name only when every skill holding the device agrees
   on it (`device-export-reads.ts`). A disabled skill is not running, so it is not part of the answer;
   no skill answers unlinked and empty; a named unknown id is refused. A WRITE and every custom action
   (`regenerateIngressToken`, `revealIngressToken`, `resyncDiscovery`, `removeAlexaEndpoints`,
@@ -149,28 +149,32 @@ The addon is multi-instance: each skill is an integration instance (a `skills` r
   `perInstance` routes (D1046), so `/addon/export-alexa/instances/<id>/directive` names the skill.
   The pre-D1046 addresses `/directive/:instanceId` (and the two callbacks) stay: a Lambda built with
   `HUB_INSTANCE_ID` calls them. Without an id (or with the addon id): the `X-Dominevo-Ingress` header
-  picks the skill that owns the token, else the canonical URL answers `export-alexa` (its own
-  ingress check still applies). A path naming an unknown or disabled skill never falls through to
+  picks the skill that owns the token, else the canonical URL answers the DEFAULT skill (D1213,
+  `resolveDefaultSkill`, read on every request): an enabled `export-alexa`; else the only enabled
+  skill; else the only enabled public skill; else the request is refused and the log names
+  `no-enabled-skill` or `ambiguous-default-skill`. The shared public Lambda never names a skill, so
+  this is how it reaches a skill with a minted id. A path naming an unknown or disabled skill never falls through to
   another one. `/snapshot/:file` and `snapshotSigningKey` are global: the signed URL names no skill.
 - **A token is served only by the skill it was linked to** (`token-instance.ts`, D1047). A token
   naming another instance is refused (`token-instance-mismatch`: the Alexa error envelope on a
   directive, 403 on a callback, a warn line with `instanceId`, `tokenInstanceId`, `userId`). A
-  token naming none (every link made before D1047) is the default skill's, and is also served by a
+  token naming none (every link made before D1047, and every link made through the public Lambda) is the default skill's, and is also served by a
   skill whose ledger already lists the user, so those links need no re-link; a NEW user of a second
   skill needs a token that names it (`token-instance-unstated` otherwise). The OAuth descriptor
-  lists the running skills other than the default one, so `instance=<id>` is accepted; the Lambda
+  lists every running skill except `export-alexa` (whose wire spelling is "no instance"), so `instance=<id>` is accepted, a minted default skill included; the Lambda
   sends it from `/authorize` when `HUB_INSTANCE_ID` is set, and routes a token carrying the
   `instanceId` claim to `/instances/<id>/…`.
 - **The first skill keeps its history**: id `export-alexa`, the legacy ledger keys until the
-  migrations have moved them, public mode never enforcing the token. A skill added later enforces its
-  ingress token from creation (public mode too) and its Lambda sets `HUB_INSTANCE_ID`.
+  migrations have moved them. Public mode never enforces the ingress token, whatever the skill's id
+  (D1213); a skill starts with the enforcement on, so it applies once the skill is switched to custom,
+  and a second skill's Lambda sets `HUB_INSTANCE_ID`.
 - **Unlink is scoped, but the OAuth client is one per addon.** Sessions carry the user id only, so
   unlinking a skill revokes the active sessions EXCEPT those of users also linked to another skill
   (`selectAlexaSessionIdsToRevoke(sessions, keep)`). A user linked to two skills is therefore signed
   out of neither by unlinking one; unlink both to end the session.
 - **Device keys carry the skill**: `alexa:<instanceId>:<deviceId>:<field>` (`device-keys.ts`), because
   the device form flattens keys across exporters. The detection classes are the DEVICE's, drawn
-  once (by the first skill) and saved once; the Alexa name is per skill (D1049).
+  once (by the default skill) and saved once; the Alexa name is per skill (D1049).
 - **Deleting a skill** stops its runtime and deletes its links, exposure and state rows
   (`skill-cleanup.ts`). The addon has no settings page of its own: the skills ARE the page.
 - `ingressToken` stays in `secretStatePaths` only so migration seq 7 can resolve a legacy keychain

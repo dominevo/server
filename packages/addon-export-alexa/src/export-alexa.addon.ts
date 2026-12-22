@@ -9,7 +9,9 @@
  * `skills` record) with its own account links, exposure and hidden state, run by one
  * {@link SkillRuntime}. This file is the shell they share: the instances provider, the
  * `device-export` provider, the routes, the OAuth client, the snapshot store and the access gate.
- * The first skill, `export-alexa`, keeps the URLs and the legacy ledger keys it had before.
+ * The skill `export-alexa` (an upgraded hub's first) keeps the legacy ledger keys it had before; the
+ * un-segmented URLs answer the DEFAULT skill (`resolveDefaultSkill`), which is `export-alexa` when it
+ * runs and otherwise the only (or only public) running one (planning#1469).
  *
  * Capabilities registered:
  *   - `device-export` (collection)      — operator picks which devices to
@@ -71,7 +73,7 @@ import { ALEXA_NAME_RULE } from './endpoints/alexa-name.js'
 import { forgetEgressHandle, heldEgressHandles } from './handlers/rtc-session.js'
 import { buildRoutes } from './http-server.js'
 import { generateIngressToken } from './ingress-token.js'
-import { pickSkill } from './instance-routing.js'
+import { pickSkillOutcome, resolveDefaultSkill, type SkillLookup } from './instance-routing.js'
 import { ADDON_MIGRATIONS, type AlexaCataloguePorts } from './migrations/index.js'
 import { type AlexaLinkableInstance, buildAlexaOauthIntegration } from './oauth-integration.js'
 import {
@@ -189,10 +191,11 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
     return runtime
   }
 
-  /** The first skill first, then the rest in id order: the section that draws the shared fields. */
+  /** The default skill first, then the rest in id order: the section that draws the shared fields. */
   private orderedRuntimes(): readonly SkillRuntime[] {
     return [...this.runtimes.values()].sort((a, b) => {
-      if (a.isDefault !== b.isDefault) return a.isDefault ? -1 : 1
+      const aDefault = a.isDefaultSkill()
+      if (aDefault !== b.isDefaultSkill()) return aDefault ? -1 : 1
       return a.instanceId.localeCompare(b.instanceId)
     })
   }
@@ -205,6 +208,7 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
       accessGate: this.requireGate(),
       settings: () => this.config,
       handles: this.requireHandles(),
+      isDefaultSkill: (instanceId) => this.defaultSkillId() === instanceId,
       legacyLedger: (instanceId): LegacyLedgerPort | null =>
         instanceId === ALEXA_INSTANCE_ID ? this.legacyLedgerPort() : null,
       linkedUserIdsElsewhere: async (instanceId) => {
@@ -381,16 +385,12 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
       ctx: this.ctx,
       logger: this.ctx.logger,
       resolveSkill: (lookup) => {
-        const skill = pickSkill(
-          [...this.runtimes.values()].map((r) => ({
-            id: r.instanceId,
-            enabled: true,
-            ingressToken: r.ingressToken,
-            runtime: r,
-          })),
-          lookup,
-        )
-        return skill === null ? null : skill.runtime.routed()
+        const outcome = this.pickRuntime(lookup)
+        return outcome.kind === 'picked' ? outcome.skill.runtime.routed() : null
+      },
+      noSkillReason: (lookup) => {
+        const outcome = this.pickRuntime(lookup)
+        return outcome.kind === 'none' ? outcome.reason : undefined
       },
       publicEndpoint: this.publicEndpoint,
       knownOrigins: this.knownOrigins,
@@ -488,10 +488,38 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
 
   // ── Skills ──────────────────────────────────────────────────────
 
-  /** The running skills an account may be linked to with `instance=` (all but the default). */
+  private pickRuntime(lookup: SkillLookup) {
+    return pickSkillOutcome(
+      [...this.runtimes.values()].map((r) => ({
+        id: r.instanceId,
+        enabled: true,
+        ingressToken: r.ingressToken,
+        skillMode: r.effectiveSettings().skillMode,
+        runtime: r,
+      })),
+      lookup,
+    )
+  }
+
+  /** The id of the default skill over the skills running right now, or null (`resolveDefaultSkill`). */
+  private defaultSkillId(): string | null {
+    const resolved = resolveDefaultSkill(
+      [...this.runtimes.values()].map((r) => ({
+        id: r.instanceId,
+        skillMode: r.effectiveSettings().skillMode,
+      })),
+    )
+    return resolved.kind === 'resolved' ? resolved.id : null
+  }
+
+  /**
+   * The running skills an account may be linked to with `instance=`: every one but `export-alexa`,
+   * whose spelling on the wire is "no instance". A skill with a minted id that is also the default
+   * stays listed, so a Lambda that names it keeps linking.
+   */
   private linkableInstances(): readonly AlexaLinkableInstance[] {
     return [...this.runtimes.values()]
-      .filter((r) => !r.isDefault)
+      .filter((r) => r.instanceId !== EXPORT_ALEXA_ADDON_ID)
       .map((r) => ({ id: r.instanceId, displayName: r.skillName }))
   }
 
@@ -661,7 +689,6 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
       sections: buildAlexaInstanceSections({
         defaults: ALEXA_SKILL_DEFAULT_BODY,
         instanceId: id,
-        legacy: id === null || id === ALEXA_INSTANCE_ID,
         now: Date.now(),
         ...this.formState(id),
       }),
@@ -808,7 +835,7 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
   //
   // The per-device "Alexa Export" panel: one section per running skill, so a device can be
   // exposed to each skill separately. The device's own preferences (Alexa name, detection
-  // classes) are drawn once, by the first skill.
+  // classes) are drawn once, by the default skill.
 
   private async buildDeviceSettingsContribution(
     deviceId: number,

@@ -325,7 +325,11 @@ function callbackDeps(verified: unknown) {
     recordLinkedAccount: async (i) => void linked.push(i.userId),
     instanceId: 'export-alexa',
     judgeInstance: (caller) =>
-      judgeTokenInstance(caller, { id: 'export-alexa', hasLinkedUser: () => false }),
+      judgeTokenInstance(caller, {
+        id: 'export-alexa',
+        isDefaultSkill: () => true,
+        hasLinkedUser: () => false,
+      }),
   }
   return { deps, upserts, linked }
 }
@@ -413,6 +417,7 @@ describe('broker advertisement', () => {
           }) as never,
         directiveDeps: {} as RoutedSkill['directiveDeps'],
         hasLinkedUser: () => false,
+        isDefaultSkill: () => true,
         lwaTokensCallbackDeps: c.deps,
         onBrokerAdvertised,
       }),
