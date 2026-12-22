@@ -27,6 +27,8 @@
 import { randomUUID } from 'node:crypto'
 import type {
   DeviceBindingEntry,
+  DeviceReportInput,
+  DeviceReportResult,
   ICapabilityRegistry,
   IDeviceAdoptionProvider,
   IDeviceOpsProvider,
@@ -44,6 +46,7 @@ import {
   SECRET_CLEAR,
 } from '@dominevo/types'
 import { purgeRetiredSettingsRows } from '../sqlite-storage/retired-settings-keys.js'
+import { deviceReport } from './device-report.js'
 import { AdoptionAutopilot } from './adoption-autopilot.js'
 import { AdoptionJobEngine } from './adoption-job-engine.js'
 import { RecordsAdoptionLedger } from './adoption-ledger.js'
@@ -638,6 +641,31 @@ export class DeviceManagerAddon extends BaseAddon {
     kind: 'settings' | 'live',
   ): Promise<ContributionShape | null> {
     return getDeviceAggregate(this.aggregationDeps, deviceId, kind)
+  }
+
+  /** `getDeviceReport` (ops_device): the ports are the existing reads; the orchestrator is joined through `ctx.api`. */
+  private async getDeviceReport(
+    pctx: ProviderContext,
+    input: DeviceReportInput,
+  ): Promise<DeviceReportResult> {
+    const api = this.ctx.api
+    return deviceReport(
+      {
+        getDevice: (deviceId) => queries.getDevice(pctx, { deviceId }),
+        getBindings: (deviceId) => this.getBindings({ deviceId }),
+        getStatusAggregate: (deviceId) => this.getDeviceStatusAggregate({ deviceId }),
+        getCameraStatus: async (deviceId) => {
+          if (!api) throw new Error('the cluster API is not available in this process')
+          return api.pipelineOrchestrator.getCameraStatus.query({ deviceId })
+        },
+        getObjectEvents: async (deviceId, limit) => {
+          if (!api) throw new Error('the cluster API is not available in this process')
+          return api.pipelineAnalytics.getObjectEvents.query({ deviceId, limit, projection: 'slim' })
+        },
+      },
+      input,
+      Date.now(),
+    )
   }
 
   private async getDeviceStatusAggregate(input: {
@@ -1258,6 +1286,7 @@ export class DeviceManagerAddon extends BaseAddon {
       listPersistedByAddon: (input) => queries.listPersistedByAddon(pctx, input),
       listAll: (input) => queries.listAll(pctx, input),
       getDevice: (input) => queries.getDevice(pctx, input),
+      getDeviceReport: (input) => this.getDeviceReport(pctx, input),
       getChildren: (input) => queries.getChildren(pctx, input),
       getChildrenBatch: (input) => queries.getChildrenBatch(pctx, input),
 
