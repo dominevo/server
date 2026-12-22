@@ -16,6 +16,7 @@ vi.mock('@dominevo/ui-library', async (importOriginal) => ({
   ItemFormDialog: (props: { readonly children: ReactNode }) => (
     <div data-testid="command-picker-dialog">{props.children}</div>
   ),
+  useMissingDeviceIds: () => [],
   // the hub reads behind the suggestion, the footer and the ways (no file is remembered here)
   useIrLibraryDescribe: () => ({ data: undefined, status: 'pending' }),
   useIrLibraryReadFile: () => ({ data: undefined, status: 'pending' }),

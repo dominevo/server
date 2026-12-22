@@ -700,6 +700,12 @@
       "notes": "Backed by `deviceManager.search`: only compatible devices, one generic \"No device provides {capability}\" message (`capabilityLabel`), failed is not empty. A device with several values opens a second level. A form stores the device id string as before; a `deviceFilter`'s clauses all hold (AND). `contextDeviceId` suggests the host's room and never lists the host. `variant=\"embedded\"` keeps the list open in a modal step; `emptyMeansAll` / `savedHadDevices` for an \"every device\" scope. The Customize source column (`DeviceValueField`) is the same panel"
     },
     {
+      "need": "Show that a device a saved item names no longer exists, with Remove and Replace",
+      "admin": "`MissingDeviceMarker` + `useMissingDeviceIds(named)` (marks only when the fleet list ANSWERED without the id); `ReplaceDeviceDialog` for the replacement",
+      "viewer": "A \"#id\" label with no way out; a page-local warning box; marking from `data ?? []`",
+      "notes": "An unanswered or failed fleet read marks nothing (D315). Remove and Replace edit the local draft; Save writes it. Used by the command step and the `when` row, so schedulers, actions and automations share it"
+    },
+    {
       "need": "Pick an EVENT: a device and one event it declares (an automation trigger, a Customize pulse / span source, template inputs of `device-fired` leaves)",
       "admin": "`EventField` (numbered columns device / event / options on `ColumnsShell`; `onOrderChange` draws the device ⇄ event toggle; `picks` lists several removable events), `EventOptionList` for the radio rows; `DeviceFiredField` is the closed field of `device-fired` entries",
       "viewer": "A device `Select` plus an event `Select`; the removed `DeviceEventPicker`",
@@ -15019,6 +15025,40 @@
       "summary": "The binding does not offer this method. A call that skipped it used to resolve as a success (`fn?.()` is `undefined`, and a resolved `undefined` is not a refusal). Callers report this instead."
     },
     {
+      "name": "missingDeviceIds",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/missing-device/missing-devices.ts",
+      "summary": "`named` without the ids `fleet` holds; none while `fleet` is `null` (not answered). Each id once."
+    },
+    {
+      "name": "MissingDeviceMarker",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/missing-device/MissingDeviceMarker.tsx",
+      "summary": "\"Device #N no longer exists\" with Replace and Remove, drawn where a rule still names a device the registry lost (a step target, a trigger, a condition). The rule is kept as it is until the operator picks one of the tw…",
+      "props": [
+        {
+          "name": "deviceId",
+          "type": "number",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onReplace",
+          "type": "() => void",
+          "optional": false,
+          "doc": "Opens the picker that chooses the device to take its place."
+        },
+        {
+          "name": "onRemove",
+          "type": "() => void",
+          "optional": false,
+          "doc": "Takes the device out of the rule."
+        }
+      ]
+    },
+    {
       "name": "MobileDrawer",
       "kind": "component",
       "area": "primitives",
@@ -18356,6 +18396,33 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/reorder-list/move.ts",
       "summary": "`all` with the items of `ordered` put in the order `ordered` gives, each into a position the subset already held; the items outside the subset stay where they are. Items of `ordered` that `all` does not hold are ignor…"
+    },
+    {
+      "name": "ReplaceDeviceDialog",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/missing-device/ReplaceDeviceDialog.tsx",
+      "summary": "The device picker in a dialog: one row picks the device that takes the place of a missing one.",
+      "props": [
+        {
+          "name": "deviceId",
+          "type": "number",
+          "optional": false,
+          "doc": "The device that is gone, kept out of the choices."
+        },
+        {
+          "name": "onCancel",
+          "type": "() => void",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "onPick",
+          "type": "(deviceId: number) => void",
+          "optional": false,
+          "doc": ""
+        }
+      ]
     },
     {
       "name": "reportedCall",
@@ -25194,6 +25261,13 @@
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-mesh/mesh-labels.ts",
       "summary": ""
+    },
+    {
+      "name": "useMissingDeviceIds",
+      "kind": "hook",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/missing-device/missing-devices.ts",
+      "summary": "The ids in `named` the shared slim fleet answered without. Same query as the device names: no second fetch."
     },
     {
       "name": "useModalUrlFlag",
