@@ -7,14 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The generated API routers serve pipelineAnalytics.getTrackFunnel and getOccupancyAudit.
+
 ## [0.1.200] - 2026-12-22
 
 ### Changed
 
 - A phone's home-screen widgets now reload when a device they show changes state (door, light, lock), within a per-phone push ration
-### Changed
-
-- The generated API routers serve pipelineAnalytics.getTrackFunnel and getOccupancyAudit.
 
 ## [0.1.199] - 2026-12-22
 

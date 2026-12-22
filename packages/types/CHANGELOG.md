@@ -7,11 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.131] - 2026-12-22
-
-### Changed
-
-- Phones can declare a widget push token, so the hub can ask a phone's home-screen widgets to reload
 ### Changed
 
 - pipelineAnalytics.getTrackFunnel input and result schemas
@@ -21,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - pipelineAnalytics.getTimelineAudit and its input and result types
 - occupancy audit registryEvents.incompleteReasons; track review triage input bounds and skippedDeviceIds
 - track_review_triage states its hours bound (above 336 or not positive is refused)
+
+## [0.1.131] - 2026-12-22
+
+### Changed
+
+- Phones can declare a widget push token, so the hub can ask a phone's home-screen widgets to reload
 
 ## [0.1.130] - 2026-12-22
 
