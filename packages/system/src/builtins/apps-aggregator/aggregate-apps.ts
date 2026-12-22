@@ -20,6 +20,27 @@ export interface AppsLogger {
 
 export type AppSourceEntry = IAppSourceProvider & { readonly id: string }
 
+/** The registry read the app sources come from. */
+export interface AppSourceRegistry {
+  getCollectionEntries<T = unknown>(capability: string): readonly (readonly [string, T])[]
+}
+
+/**
+ * Every `app-source` provider with the id of the addon that registered it, read from the registry
+ * key. The provider object is no source for it: one that runs in the hub process carries no `id`.
+ * A key of another node reads `<addonId>@<nodeId>`; the apps carry the bare addon id.
+ */
+export function appSourcesOf(registry: AppSourceRegistry | null | undefined): AppSourceEntry[] {
+  const entries = registry?.getCollectionEntries<IAppSourceProvider>('app-source') ?? []
+  return entries.map(([registryKey, source]) => {
+    const at = registryKey.indexOf('@')
+    return {
+      id: at === -1 ? registryKey : registryKey.slice(0, at),
+      listApps: () => source.listApps(),
+    }
+  })
+}
+
 function offeredTo(app: AppDeclaration, caller: AppsCaller): boolean {
   if (app.adminOnly && !caller.isAdmin) return false
   if (app.requiresFeature !== undefined && !caller.isAdmin) {

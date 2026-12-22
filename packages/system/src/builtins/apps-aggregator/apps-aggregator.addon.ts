@@ -14,7 +14,7 @@ import {
   type IAppsAggregatorProvider,
   type ProviderRegistration,
 } from '@dominevo/types'
-import { aggregateApps, type AppSourceEntry } from './aggregate-apps.js'
+import { aggregateApps, appSourcesOf } from './aggregate-apps.js'
 
 export class AppsAggregatorAddon extends BaseAddon {
   readonly id = 'apps-aggregator'
@@ -44,7 +44,7 @@ export class AppsAggregatorAddon extends BaseAddon {
   protected async onInitialize(): Promise<ProviderRegistration[]> {
     const provider: IAppsAggregatorProvider = {
       listApps: async (input): Promise<readonly AppInfo[]> => {
-        const sources = this.capabilities?.getCollection<AppSourceEntry>('app-source') ?? []
+        const sources = appSourcesOf(this.capabilities)
         const versions = await this.addonVersions()
         return aggregateApps(sources, input.caller, this.ctx.logger, this.lastGood, (addonId) =>
           versions.get(addonId),

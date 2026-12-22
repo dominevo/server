@@ -2,6 +2,7 @@ import {
   type AddonContext,
   type AppDeclaration,
   type IScopedLogger,
+  type IAppSourceProvider,
   type IAppsAggregatorProvider,
 } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
@@ -10,7 +11,6 @@ import {
   registrationsOf,
 } from '../device-manager/__tests__/typed-addon-context.js'
 import { AppsAggregatorAddon } from './apps-aggregator.addon.js'
-import type { AppSourceEntry } from './aggregate-apps.js'
 
 const APP: AppDeclaration = {
   id: 'one',
@@ -32,7 +32,7 @@ function isAppsProvider(value: unknown): value is IAppsAggregatorProvider {
   )
 }
 
-async function bootWith(list: () => Promise<unknown>) {
+async function bootWith(list: () => Promise<unknown>, keys: readonly string[] = ['esphome']) {
   const warn = vi.fn()
   const logger: IScopedLogger = {
     debug: vi.fn(),
@@ -42,7 +42,8 @@ async function bootWith(list: () => Promise<unknown>) {
     child: () => logger,
     withTags: () => logger,
   }
-  const source: AppSourceEntry = { id: 'esphome', listApps: async () => [APP] }
+  // As a provider in the hub process registers: no `id` on the object, only the registry key.
+  const source: IAppSourceProvider = { listApps: async () => [APP] }
   const base = makeAddonContext({
     id: 'apps-aggregator',
     logger,
@@ -62,7 +63,12 @@ async function bootWith(list: () => Promise<unknown>) {
     },
     api: { addons: { list: { query: list } } },
   })
-  const ctx: AddonContext = Object.assign(base, { capabilities: { getCollection: () => [source] } })
+  const ctx: AddonContext = Object.assign(base, {
+    capabilities: {
+      getCollection: () => keys.map(() => source),
+      getCollectionEntries: () => keys.map((key) => [key, source] as const),
+    },
+  })
   const addon = new AppsAggregatorAddon()
   const provider = registrationsOf(await addon.initialize(ctx))
     .map((r) => r.provider)
@@ -91,5 +97,19 @@ describe('apps-aggregator: addonVersion from the addon roster', () => {
       'addon roster unavailable, apps carry no addonVersion',
       expect.objectContaining({ meta: { error: 'roster down' } }),
     )
+  })
+})
+
+describe('apps-aggregator: the addon id comes from the registry key', () => {
+  it('a provider with no id of its own is listed under the addon that registered it', async () => {
+    const { provider } = await bootWith(async () => [], ['calendars'])
+    const apps = await provider.listApps({ caller: { userId: 'u1', isAdmin: true } })
+    expect(apps.map((a) => a.addonId)).toEqual(['calendars'])
+  })
+
+  it('the same addon on another node is the same app, under its bare id', async () => {
+    const { provider } = await bootWith(async () => [], ['esphome', 'esphome@node-b'])
+    const apps = await provider.listApps({ caller: { userId: 'u1', isAdmin: true } })
+    expect(apps.map((a) => a.addonId)).toEqual(['esphome'])
   })
 })
