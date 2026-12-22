@@ -26,7 +26,6 @@ function alexaForm(stored: Record<string, unknown>): ConfigUISchemaWithValues {
       sections: buildAlexaInstanceSections({
         defaults: ALEXA_SKILL_DEFAULT_BODY,
         instanceId: 'export-alexa',
-        legacy: true,
         linkedAccounts: [],
         tokens: [],
         now: 0,
