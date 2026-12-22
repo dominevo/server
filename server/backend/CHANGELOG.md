@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The app list shows one entry per app id; a hub-served app wins over a built-in one, whatever the load order.
 - A container that folds into its child now also takes the child's room, area, name and icon when the container has none of its own; the child's history and per-device settings are dropped with it
 - A container device can be changed to another form it lists, or adopted in one; the choice survives every register and a refused change stores nothing (planning#1459)
+- A device that offers several forms now keeps the operator's choice even when the provider registers with an older reading of it, and a form change racing an automatic fold can no longer overwrite an applied fold
 
 ## [0.1.201] - 2026-12-22
 

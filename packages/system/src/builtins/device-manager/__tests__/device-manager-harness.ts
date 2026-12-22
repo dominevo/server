@@ -65,6 +65,8 @@ export interface FakeHook {
   repointHangs?: boolean
   /** Every `repointDeviceReferences` call that reached the hook. */
   readonly repointCalls: DeviceRepointInput[]
+  /** Runs inside each `repointDeviceReferences` call, after it was counted: a spec holds a call open here. */
+  onRepoint?: (input: DeviceRepointInput) => Promise<void>
 }
 
 export function fakeHook(addonId: string, data: readonly DeviceDataEntry[] = []): FakeHook {
@@ -461,12 +463,14 @@ export async function setup(opts: SetupOptions = {}): Promise<Harness> {
           mutate: async (input: DeviceRepointInput & { addonId: string }) => {
             const hook = (opts.hooks ?? []).find((h) => h.addonId === input.addonId)
             if (hook === undefined) throw new Error(`no hook ${input.addonId}`)
-            hook.repointCalls.push({
+            const call: DeviceRepointInput = {
               fromDeviceId: input.fromDeviceId,
               toDeviceId: input.toDeviceId,
               dryRun: input.dryRun,
               ...(input.targetBecomes === undefined ? {} : { targetBecomes: input.targetBecomes }),
-            })
+            }
+            hook.repointCalls.push(call)
+            if (hook.onRepoint !== undefined) await hook.onRepoint(call)
             if (hook.repointHangs === true) return new Promise<never>(() => {})
             if (hook.repointThrows !== undefined) throw hook.repointThrows
             if (hook.repoint === undefined) {

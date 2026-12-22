@@ -27,6 +27,7 @@
  *     `reload-pending`: the fold is applied, the type follows its update.
  */
 import {
+  CONTAINER_FORM_KEY,
   type ContainerFoldDeclaration,
   type ContainerFoldRecord,
   type ContainerFoldRepointed,
@@ -188,11 +189,13 @@ async function recordFold(
   parentId: number,
   childKey: string,
   repointed: ContainerFoldRepointed,
-): Promise<ContainerFoldRecord | undefined> {
+): Promise<ContainerFoldRecord | 'withdrawn'> {
   return await pctx.metaStore.withMetaWriteLock(async () => {
     const row = await pctx.metaStore.rows.get(parentId)
     const fold = row?.meta.fold
-    if (row === null || row === undefined || fold === undefined) return undefined
+    // The stamp is the commit point: it is decided on the row as it is NOW, under the lock.
+    if (row === null || row === undefined || fold === undefined || disagreesWithChoice(row.meta))
+      return 'withdrawn'
     const keys = row.meta.foldedChildKeys ?? []
     const next: ContainerFoldRecord = {
       ...fold,
@@ -206,6 +209,50 @@ async function recordFold(
     return next
   })
 }
+
+/**
+ * An unapplied fold the operator's choice of form does not allow (planning#1459): the container
+ * form allows none, a listed key allows only its own, no choice allows what the provider declared.
+ * Whatever wrote it (a register built before the pick, an older provider), it is never applied.
+ */
+function disagreesWithChoice(meta: PersistedDeviceMeta): boolean {
+  const fold = meta.fold
+  const choice = meta.formChoice
+  if (fold === undefined || fold.appliedAt !== undefined) return false
+  if (choice === undefined || choice === null) return false
+  return choice === CONTAINER_FORM_KEY || fold.primaryChildKey !== choice
+}
+
+/**
+ * Stop a run whose stored fold is gone or the choice does not allow, under the lock: the declaration
+ * is re-read on the row as it is now, not on the copy the run started with. A disagreeing fold is
+ * dropped; true when the run must not go on.
+ */
+async function dropDisagreeingFold(
+  pctx: ProviderContext,
+  parentId: number,
+  stage: string,
+): Promise<boolean> {
+  return await pctx.metaStore.withMetaWriteLock(async () => {
+    const row = await pctx.metaStore.rows.get(parentId)
+    if (row === null || row === undefined) return true
+    const stored = row.meta.fold
+    const disagrees = disagreesWithChoice(row.meta)
+    if (stored !== undefined && !disagrees) return false
+    if (disagrees) await pctx.metaStore.rows.patch(parentId, { fold: null })
+    pctx.host.ctx.logger.warn(
+      "container fold: the stored fold was withdrawn or disagrees with the operator's choice of form, nothing is applied",
+      {
+        tags: { deviceId: parentId },
+        meta: { stage, choice: row.meta.formChoice ?? null, fold: stored?.primaryChildKey ?? null },
+      },
+    )
+    return true
+  })
+}
+
+const CHOICE_OVERTOOK =
+  "the operator's choice of form changed while the fold was being applied: nothing was applied"
 
 /**
  * What the operator set on the child that the parent has no answer for: the
@@ -304,6 +351,10 @@ export async function runContainerFold(
       refusals: ['the provider declared no fold for this device'],
     })
   }
+  const writes = !input.dryRun && input.foldOverride === undefined
+  if (writes && (await dropDisagreeingFold(pctx, parent.id, 'start'))) {
+    return report(parent, fold, { status: 'refused', refusals: [CHOICE_OVERTOOK] })
+  }
   const child = await resolveChild(pctx, parent, fold.primaryChildKey)
 
   if (child === null) {
@@ -366,6 +417,14 @@ export async function runContainerFold(
     })
   }
 
+  // The judging took time: the pick may have changed since, and a re-point is not undone.
+  if (writes && (await dropDisagreeingFold(pctx, parent.id, 'before-repoint'))) {
+    return report(parent, fold, {
+      status: 'refused',
+      childDeviceId: child.id,
+      refusals: [CHOICE_OVERTOOK],
+    })
+  }
   // Re-point first: the child's removal hooks delete what still points at it.
   const done = await deps.repoint({
     fromDeviceId: child.id,
@@ -397,8 +456,18 @@ export async function runContainerFold(
       })),
     settingsLost: [...done.settingsLost],
   })
-  if (recorded === undefined)
-    throw new Error(`container fold: device ${parent.id} lost its declaration`)
+  if (recorded === 'withdrawn') {
+    pctx.host.ctx.logger.warn(
+      'container fold: the declaration was withdrawn while it was being applied, the child is kept',
+      { tags: { deviceId: parent.id }, meta: { childDeviceId: child.id } },
+    )
+    return report(parent, fold, {
+      status: 'refused',
+      childDeviceId: child.id,
+      refusals: [CHOICE_OVERTOOK],
+      repoint: done,
+    })
+  }
   logger.info('container fold: re-pointed, removing the folded child', {
     tags: { deviceId: parent.id },
     meta: { childDeviceId: child.id, childKey: fold.primaryChildKey },

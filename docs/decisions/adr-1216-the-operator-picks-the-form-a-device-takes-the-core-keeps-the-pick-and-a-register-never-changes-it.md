@@ -26,10 +26,14 @@ A provider LISTS the forms its device can take (`getContainerForms`, sent with e
 as `forms`) and says which one its own rule resolves to (`automatic`, from `getContainerFold`).
 A form is `{ key, type, label }`; `key` is an accessory `childKey`, or `container`, which the
 core adds and a provider never lists. The operator's pick is the CHOICE: a core-owned column
-(`formChoice`) that no register touches, like the list itself (`formOptions`). The register
-declares the fold the choice resolves to (`foldForChoice`): no choice is the provider's rule
+(`formChoice`) that no register touches, like the list itself (`formOptions`). The provider sends
+its OWN rule as `fold` next to the list, and the core resolves what is stored from its own
+choice under the device lock at the register (`foldForChoice`): no choice is the provider's rule
 exactly as before, `container` folds nothing, a key folds that form, and a key the provider no
-longer lists folds nothing and warns once, never another key.
+longer lists folds nothing and warns once, never another key. A register built before a pick
+therefore cannot beat it, and the provider never reads the choice (a failed read cannot withdraw
+anything). The apply checks the stored fold against the choice again before it re-points and at
+the stamp that commits it, and a pick is read, checked and written in one lock section.
 
 Changing a device's form (`deviceManager.setDeviceForm`, reached by the `resync` cap's optional
 `getForms` / `setForm`) is judged by the dry run the automatic fold already uses and applied by

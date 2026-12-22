@@ -1,8 +1,8 @@
 /**
- * The fold a device declares at register honours the operator's choice of form
- * (planning#1459): the provider lists its forms and its own rule, the core keeps
- * the pick, and the declaration sent is the pick's. A pick the provider no longer
- * lists folds nothing, warns once, and never becomes another key.
+ * What a device declares at register (planning#1459): the provider lists its forms
+ * and sends its own rule; the core keeps the pick and resolves the two under the
+ * device lock (device-forms-register.spec.ts). The payload never depends on a read
+ * of the choice, so a stale or failed read cannot make it disagree with the core.
  */
 import {
   CONTAINER_FORM_KEY,
@@ -144,75 +144,49 @@ async function run(setup: Setup): Promise<Calls> {
   return calls
 }
 
-const withChoice = (choice: string | undefined, forms = [COVER, SWITCH]): Setup => ({
-  forms,
-  rule: AUTOMATIC,
-  loadMeta: () => (choice === undefined ? {} : { formChoice: choice }),
+const listing = (rule: ContainerFoldDeclaration | null = AUTOMATIC): Setup => ({
+  forms: [COVER, SWITCH],
+  rule,
+  loadMeta: () => ({}),
 })
 
 const foldsOf = (calls: Calls): unknown[] => calls.registers.map((r) => r['fold'])
 
-describe('the declared fold honours the choice of form', () => {
-  it('a choice of another listed key declares THAT key, never the automatic one', async () => {
-    const calls = await run(withChoice('switch-1'))
+describe('what a device that lists forms sends at register', () => {
+  it("its own rule and its forms: the choice is the core's to resolve, so it is never read here", async () => {
+    const loadMeta = vi.fn(() => ({ formChoice: 'switch-1' }))
+    const calls = await run({ ...listing(), loadMeta })
 
     expect(calls.registers.length).toBeGreaterThan(0)
-    for (const fold of foldsOf(calls)) {
-      expect(fold).toEqual({ type: DeviceType.Switch, primaryChildKey: 'switch-1' })
-    }
-  })
-
-  it('the container choice declares no fold at all', async () => {
-    const calls = await run(withChoice(CONTAINER_FORM_KEY))
-
-    expect(foldsOf(calls).every((fold) => fold === undefined)).toBe(true)
-  })
-
-  it('no choice is the provider rule, exactly as today', async () => {
-    const calls = await run(withChoice(undefined))
-
-    for (const fold of foldsOf(calls)) expect(fold).toEqual(AUTOMATIC)
-  })
-
-  it('a rule that picks no fold stays a container when nothing is chosen', async () => {
-    const calls = await run({ ...withChoice(undefined), rule: null })
-
-    expect(foldsOf(calls).every((fold) => fold === undefined)).toBe(true)
-  })
-
-  it('a choice the provider no longer lists folds nothing, warns once, and is never another key', async () => {
-    const calls = await run(withChoice('gone'))
-
-    expect(calls.registers.length).toBeGreaterThan(1)
-    expect(foldsOf(calls).every((fold) => fold === undefined)).toBe(true)
-    const warns = vi
-      .mocked(calls.logger.warn)
-      .mock.calls.filter(([message]) => message.includes('form choice'))
-    expect(warns).toHaveLength(1)
-    expect(warns[0]?.[1]).toMatchObject({ tags: { deviceId: PARENT_ID } })
-  })
-
-  it('every register carries the forms and the key the rule picks, so the core can list them', async () => {
-    const calls = await run(withChoice('switch-1'))
-
     for (const register of calls.registers) {
+      expect(register['fold']).toEqual(AUTOMATIC)
       expect(register['forms']).toEqual({ forms: [COVER, SWITCH], automatic: 'cover-1' })
     }
-    const none = await run({ ...withChoice(undefined), rule: null })
-    for (const register of none.registers) {
+    // The spawn filter reads the folded keys; the declaration is the same whatever the read says.
+    expect(loadMeta).toHaveBeenCalled()
+  })
+
+  it('a rule that picks no fold sends the forms and no fold', async () => {
+    const calls = await run(listing(null))
+
+    expect(foldsOf(calls).every((fold) => fold === undefined)).toBe(true)
+    for (const register of calls.registers) {
       expect(register['forms']).toEqual({ forms: [COVER, SWITCH], automatic: CONTAINER_FORM_KEY })
     }
   })
 
-  it('a choice that cannot be read declares no fold and does not guess one', async () => {
+  it('a hub that cannot answer loadMeta changes nothing in the payload, so no unapplied fold is withdrawn by a failed read (D49)', async () => {
     const calls = await run({
-      ...withChoice(undefined),
+      ...listing(),
       loadMeta: () => {
         throw new Error('hub busy')
       },
     })
 
-    expect(foldsOf(calls).every((fold) => fold === undefined)).toBe(true)
+    for (const register of calls.registers) {
+      expect(register['fold']).toEqual(AUTOMATIC)
+      expect(register['forms']).toEqual({ forms: [COVER, SWITCH], automatic: 'cover-1' })
+    }
   })
 
   it('a provider that lists no forms sends none and keeps its rule whatever a stale choice says', async () => {

@@ -59,6 +59,7 @@ import type { PersistedDeviceMeta } from './device-meta-types.js'
 import type { ProviderContext } from './device-provider-context.js'
 import { removalHookStep } from './device-removal-hooks.js'
 import { splitRuntimeBlob } from './field-ownership.js'
+import { resolveDeclaredFold } from './device-forms.js'
 import { resolveInheritedAreaId, resolveInheritedLocation } from './location-alignment.js'
 import { migrateDevice as runMigrateDevice } from './migrate-device.js'
 import {
@@ -599,12 +600,19 @@ export async function registerDevice(
     // the record is frozen: the type and the absorbed child key are what the apply
     // recorded, so a later declaration (another endpoint now qualifies) cannot
     // re-aim the fold at a different child.
-    if (input.fold !== undefined) {
+    // A device that lists forms sends its own rule as `fold`; what takes effect is the operator's
+    // choice, which only the core holds, resolved here under the lock (a register built before the
+    // pick must not beat it). One that lists none sends its declaration, which is final.
+    const declaredFold =
+      input.forms === undefined
+        ? input.fold
+        : resolveDeclaredFold(pctx, id, input.forms, input.fold, existingMeta?.formChoice)
+    if (declaredFold !== undefined) {
       const prior = existingMeta?.fold
       const declared =
         prior?.appliedAt !== undefined
           ? prior
-          : { type: input.fold.type, primaryChildKey: input.fold.primaryChildKey }
+          : { type: declaredFold.type, primaryChildKey: declaredFold.primaryChildKey }
       if (prior?.type !== declared.type || prior.primaryChildKey !== declared.primaryChildKey) {
         await pctx.metaStore.rows.patch(id, { fold: declared })
       }
@@ -627,7 +635,7 @@ export async function registerDevice(
     // (the operator chose another form, or the provider no longer qualifies) withdraws a declaration
     // that was not applied yet: left standing, the autopilot would fold it. An applied fold is frozen.
     if (
-      input.fold === undefined &&
+      declaredFold === undefined &&
       input.forms !== undefined &&
       existingMeta?.fold !== undefined &&
       existingMeta.fold.appliedAt === undefined

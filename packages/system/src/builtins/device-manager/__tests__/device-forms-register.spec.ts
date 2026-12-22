@@ -8,7 +8,7 @@ import {
   DeviceType,
   type DeviceFormsDeclaration,
 } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, type Mock } from 'vitest'
 import { asDevice, FakeDevice, type Harness, setup } from './device-manager-harness.js'
 
 const ADDON = 'provider-esphome'
@@ -20,13 +20,26 @@ const FORMS = {
   automatic: 'cover-1',
 } as const
 
-async function allocate(h: Harness): Promise<number> {
+async function allocate(h: Harness, formChoice?: string): Promise<number> {
   const dev = new FakeDevice('board-1')
   dev.type = 'container'
   h.registry.register(ADDON, asDevice(dev))
-  await h.provider.allocateDeviceId({ addonId: ADDON, stableId: 'board-1' })
-  return dev.id
+  const { id } = await h.provider.allocateDeviceId({
+    addonId: ADDON,
+    stableId: 'board-1',
+    ...(formChoice === undefined ? {} : { formChoice }),
+  })
+  return id
 }
+
+const COVER_RULE: ContainerFoldDeclaration = { type: DeviceType.Cover, primaryChildKey: 'cover-1' }
+
+const droppedFoldLogs = (h: Harness, id: number): unknown[][] =>
+  (h.logger.warn as Mock).mock.calls.filter(
+    (call) =>
+      String(call[0]).includes('declared fold') &&
+      (call[1] as { tags?: { deviceId?: number } } | undefined)?.tags?.deviceId === id,
+  )
 
 const register = (
   h: Harness,
@@ -103,5 +116,72 @@ describe('the forms of a device', () => {
     await register(h, id)
 
     expect((await h.provider.loadMeta({ deviceId: id }))?.fold).toEqual(fold)
+  })
+
+  describe('the core resolves the declared fold against its OWN choice, under the device lock', () => {
+    it('a register built before the operator chose the container form does not store the automatic fold', async () => {
+      const h = await setup()
+      const id = await allocate(h)
+      await register(h, id, FORMS)
+      // The provider read "no choice" and built this payload; then the operator chose.
+      const stale = { forms: FORMS, fold: COVER_RULE }
+      expect(
+        await h.provider.setDeviceForm({ deviceId: id, key: 'container', dryRun: false }),
+      ).toMatchObject({ status: 'applied' })
+
+      await register(h, id, stale.forms, stale.fold)
+
+      const meta = await h.provider.loadMeta({ deviceId: id })
+      expect(meta?.fold).toBeUndefined()
+      expect(meta?.formChoice).toBe('container')
+      expect(droppedFoldLogs(h, id)).toHaveLength(1)
+    })
+
+    it('a stale automatic fold is replaced by the fold of the form the operator chose', async () => {
+      const h = await setup()
+      const id = await allocate(h, 'switch-1')
+      await register(h, id)
+
+      await register(h, id, FORMS, COVER_RULE)
+
+      expect((await h.provider.loadMeta({ deviceId: id }))?.fold).toEqual({
+        type: DeviceType.Switch,
+        primaryChildKey: 'switch-1',
+      })
+    })
+
+    it('no choice keeps the provider rule, and says nothing', async () => {
+      const h = await setup()
+      const id = await allocate(h)
+      await register(h, id)
+
+      await register(h, id, FORMS, COVER_RULE)
+
+      expect((await h.provider.loadMeta({ deviceId: id }))?.fold).toEqual(COVER_RULE)
+      expect(droppedFoldLogs(h, id)).toEqual([])
+    })
+
+    it('a choice the provider no longer lists folds nothing and is never another key', async () => {
+      const h = await setup()
+      const id = await allocate(h, 'gone')
+      await register(h, id)
+
+      await register(h, id, FORMS, COVER_RULE)
+
+      expect((await h.provider.loadMeta({ deviceId: id }))?.fold).toBeUndefined()
+      expect(droppedFoldLogs(h, id)).toHaveLength(1)
+    })
+
+    it('no choice and a provider rule that is now none withdraws the unapplied declaration', async () => {
+      const h = await setup()
+      const id = await allocate(h)
+      await register(h, id)
+      await register(h, id, FORMS, COVER_RULE)
+
+      await register(h, id, FORMS)
+
+      // No choice: the provider's rule is now "none", so the unapplied declaration goes.
+      expect((await h.provider.loadMeta({ deviceId: id }))?.fold).toBeUndefined()
+    })
   })
 })

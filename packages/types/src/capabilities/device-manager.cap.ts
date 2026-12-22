@@ -571,7 +571,9 @@ export const DeviceRegisterPayloadSchema = z.object({
    *  omits it and the keyword backstop applies. */
   secretConfigPaths: z.array(z.string()).optional(),
   /** The fold this container declares (planning#1204), re-sent on every register.
-   *  The device manager keeps it on the meta; `appliedAt` is never taken from here. */
+   *  The device manager keeps it on the meta; `appliedAt` is never taken from here.
+   *  Together with `forms` it is the provider's OWN rule: the operator's choice of form,
+   *  held by the core, decides what is stored (planning#1459). */
   fold: ContainerFoldDeclarationSchema.optional(),
   /** The forms this device can take and the key its own rule picks (planning#1459), re-sent on every
    *  register. Absent ⇒ the device lists none; the device manager then keeps what it knew. */
