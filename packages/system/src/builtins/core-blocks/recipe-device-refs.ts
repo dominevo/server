@@ -12,9 +12,9 @@
  * reference.
  *
  * A block with no recipe is hand-written code. It is touched never; it is only
- * READ for a numeric device id, by the shape of the code (a number in a device
- * position), never by the bare number: a comment like `D1021` or a limit in
- * milliseconds does not name a device.
+ * READ for a numeric device id. Comments and known durations or levels do not
+ * count; an occurrence that cannot be explained is `unclear`, never "no", so
+ * the caller refuses instead of losing a reference (`codeNamesDevice`).
  */
 import {
   type AutomationRecipe,
