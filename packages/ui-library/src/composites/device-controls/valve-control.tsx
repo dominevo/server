@@ -156,7 +156,7 @@ function ValveCtrlButton({
  */
 export function ValveInlineControl({ trpc, deviceId }: DeviceControlProps): ReactNode {
   const t = useUiText()
-  const { cap, slice, available } = useValve(trpc, deviceId)
+  const { cap, slice, available, online } = useValve(trpc, deviceId)
   const display = slice
   const runCommand = useDeviceCommand()
 
@@ -164,7 +164,8 @@ export function ValveInlineControl({ trpc, deviceId }: DeviceControlProps): Reac
   // undefined slice must NOT remove the buttons.
   if (cap === undefined) return null
 
-  const busy = !available
+  // No slice yet: the device's own reachability decides, so the commands stay (planning#1465).
+  const busy = !(slice === undefined ? online : available)
   const hl = coverHighlight(display?.state)
 
   const press = (fn?: (input: Record<string, never>) => Promise<void>): void => {
@@ -580,14 +581,15 @@ function ValveHeroButton({
  */
 export function ValveHeroCard({ trpc, deviceId, features }: DeviceControlProps): ReactNode {
   const t = useUiText()
-  const { cap, slice, available } = useValve(trpc, deviceId)
+  const { cap, slice, available, online } = useValve(trpc, deviceId)
   const display = slice
   const runCommand = useDeviceCommand()
 
   // Only hide entirely when the device has no valve cap at all.
   if (cap === undefined) return null
 
-  const busy = !available
+  // No slice yet: the device's own reachability decides, so the commands stay (planning#1465).
+  const busy = !(slice === undefined ? online : available)
   const positionable = (features ?? []).includes(DeviceFeature.ValvePositionable)
   const hl = coverHighlight(display?.state)
   const meta = valveStateMeta(display?.state, t)
@@ -668,11 +670,10 @@ export function ValveHeroCard({ trpc, deviceId, features }: DeviceControlProps):
       </div>
 
       {/* ── Position slider (ValvePositionable) ─────────────────────────── */}
-      {/* Gated on `positionable` alone (matches cover): a positionable valve
-          shows the editable slider immediately, even before the first
-          `current_position` push lands. The drag surface stays gated on a
-          known numeric position (dragging needs a position to set). */}
-      {positionable && (
+      {/* A positionable valve whose state arrived shows the editable slider even before the
+          first position push; with NO state at all no slider is drawn at an assumed value
+          (planning#1465), and Open / Stop / Close stay. */}
+      {positionable && display !== undefined && (
         <label className="flex items-center gap-2 text-xs text-foreground-subtle">
           <span className="w-12 shrink-0">{t('uiLibrary.valveControl.position', 'Position')}</span>
           <CommandSlider

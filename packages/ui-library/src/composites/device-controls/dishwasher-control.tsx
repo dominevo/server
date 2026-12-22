@@ -26,6 +26,8 @@ import { defaultUiText, type UiTextFn, useUiText } from '../../contexts/ui-text'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
 import { cn } from '../../lib/cn'
 import type { DeviceControlProps } from './control-registry'
+import { useControlState } from './use-unknown-state'
+import { unknownStateLabel } from '../device-card/shell/unknown-state'
 
 interface DishwasherCap {
   readonly start: (input: Record<string, never>) => Promise<void>
@@ -197,10 +199,47 @@ function DishwasherIconButton({
 
 function DishwasherPanel({ trpc, deviceId }: DeviceControlProps): ReactNode {
   const t = useUiText()
-  const { cap, slice, available } = useDishwasher(trpc, deviceId)
+  const { cap, slice, available, online } = useDishwasher(trpc, deviceId)
+  const stateKind = useControlState(deviceId, cap !== undefined, slice !== undefined)
 
   if (cap === undefined) return null
-  if (slice === undefined) return null
+  if (slice === undefined) {
+    if (stateKind !== 'unknown') return null
+    // No state read: Start and Pause are absolute commands; whether a program is selected,
+    // or the cycle runs, is not known (planning#1465).
+    const off = !online
+    return (
+      <div
+        data-testid="dishwasher-unknown"
+        title={unknownStateLabel(t)}
+        className="inline-flex items-center gap-1.5 max-w-full"
+      >
+        <span className="hidden text-xs text-foreground-muted sm:inline">
+          {unknownStateLabel(t)}
+        </span>
+        <DishwasherIconButton
+          label={t('uiLibrary.dishwasher.start', 'Start')}
+          busy={off}
+          active={false}
+          onClick={() => {
+            if (!off) void cap.start({})
+          }}
+        >
+          <Play className="h-3 w-3" />
+        </DishwasherIconButton>
+        <DishwasherIconButton
+          label={t('uiLibrary.dishwasher.pause', 'Pause')}
+          busy={off}
+          active={false}
+          onClick={() => {
+            if (!off) void cap.pause({})
+          }}
+        >
+          <Pause className="h-3 w-3" />
+        </DishwasherIconButton>
+      </div>
+    )
+  }
 
   const display = slice
   const link = display.availability === 'available'

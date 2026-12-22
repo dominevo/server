@@ -35,8 +35,13 @@ const DEVICES = [
   device(976, 'Allarme casa', 'alarm-panel'),
   device(977, 'Buonanotte', 'script'),
   device(978, 'Luci al tramonto', 'automation'),
-  device(979, 'Stufa veranda', 'heater'),
+  device(979, 'Stufa veranda', 'switch', 'switch-heater'),
   device(980, 'Presa studio', 'switch'),
+  device(981, 'Rubinetto orto', 'valve'),
+  device(982, 'Lettore salotto', 'media-player'),
+  device(983, 'Clima camera', 'climate'),
+  device(984, 'Lavastoviglie', 'dishwasher'),
+  device(985, 'Ciotola gatto', 'pet-feeder'),
 ]
 
 const bind = (caps: readonly string[]) =>
@@ -59,6 +64,11 @@ const CAPS: Record<number, readonly string[]> = {
   978: ['automation-control', 'device-status'],
   979: ['switch', 'device-status'],
   980: ['switch', 'device-status'],
+  981: ['valve', 'device-status'],
+  982: ['media-player', 'device-status'],
+  983: ['climate-control', 'device-status'],
+  984: ['dishwasher', 'device-status'],
+  985: ['pet-feeder', 'device-status'],
 }
 
 export default defineFixtures({

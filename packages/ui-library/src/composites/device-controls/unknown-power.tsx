@@ -1,3 +1,4 @@
+import { Power, PowerOff } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useUiText } from '../../contexts/ui-text'
 import { cn } from '../../lib/cn'
@@ -35,28 +36,36 @@ export function UnknownPower({
       <Button
         type="button"
         variant="outline"
-        size="sm"
+        size={layout === 'inline' ? 'xs' : 'sm'}
         data-testid={`${testId}-on`}
+        aria-label={t('uiLibrary.deviceCard.turnOn', 'Turn on')}
         disabled={busy}
         onClick={(e) => {
           e.stopPropagation()
           onPower(true)
         }}
       >
-        {t('uiLibrary.deviceCard.turnOn', 'Turn on')}
+        {layout === 'inline' && <Power className="h-3.5 w-3.5 sm:hidden" aria-hidden />}
+        <span className={layout === 'inline' ? 'hidden sm:inline' : undefined}>
+          {t('uiLibrary.deviceCard.turnOn', 'Turn on')}
+        </span>
       </Button>
       <Button
         type="button"
         variant="outline"
-        size="sm"
+        size={layout === 'inline' ? 'xs' : 'sm'}
         data-testid={`${testId}-off`}
+        aria-label={t('uiLibrary.deviceCard.turnOff', 'Turn off')}
         disabled={busy}
         onClick={(e) => {
           e.stopPropagation()
           onPower(false)
         }}
       >
-        {t('uiLibrary.deviceCard.turnOff', 'Turn off')}
+        {layout === 'inline' && <PowerOff className="h-3.5 w-3.5 sm:hidden" aria-hidden />}
+        <span className={layout === 'inline' ? 'hidden sm:inline' : undefined}>
+          {t('uiLibrary.deviceCard.turnOff', 'Turn off')}
+        </span>
       </Button>
     </div>
   )

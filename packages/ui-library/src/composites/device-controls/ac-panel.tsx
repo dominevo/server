@@ -1,11 +1,14 @@
 import { Select } from '../../primitives/select'
 import { useUiText, type UiTextFn } from '../../contexts/ui-text'
 import { type CSSProperties, type ReactNode } from 'react'
+import { Thermometer } from 'lucide-react'
 import type { ClimateControlStatus, HvacMode } from '@dominevo/types'
 import { useDeviceCapability } from '../../hooks/use-device-capability.js'
 import { useDeviceCommand } from '../../hooks/use-device-command.js'
 import { cn } from '../../lib/cn.js'
 import type { ControlPanelProps } from './types.js'
+import { UnknownPower } from './unknown-power'
+import { useControlState } from './use-unknown-state'
 import { climateOffersCooling } from './climate-offers-cooling.js'
 import { MODE_TEXT_COLOR, nextClimateTarget, resolveClimateTempStep } from './climate-panel.js'
 
@@ -73,7 +76,7 @@ export const KEYFRAMES = `
 
 export function AcPanel({ trpc, deviceId }: ControlPanelProps): ReactNode {
   const t = useUiText()
-  const { cap, slice, available } = useDeviceCapability({
+  const { cap, slice, available, online } = useDeviceCapability({
     trpc,
     deviceId,
     cap: (d) => d.climateControl,
@@ -83,8 +86,21 @@ export function AcPanel({ trpc, deviceId }: ControlPanelProps): ReactNode {
   const display = slice
   const runCommand = useDeviceCommand()
 
+  const stateKind = useControlState(deviceId, cap !== undefined, display !== undefined)
   if (cap === undefined) return null
-  if (display === undefined) return null
+  if (display === undefined) {
+    if (stateKind !== 'unknown') return null
+    // Power is the one absolute pair: the step buttons and the mode list need a read state.
+    return (
+      <UnknownPower
+        layout="inline"
+        testId="ac-panel"
+        busy={!online}
+        icon={<Thermometer className="h-4 w-4" aria-hidden />}
+        onPower={(next) => runCommand(() => cap.setMode({ mode: next ? 'auto' : 'off' }))}
+      />
+    )
+  }
 
   const busy = !available
 

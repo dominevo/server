@@ -1,11 +1,14 @@
 import { CommandSlider } from '../command-slider'
 import { Select } from '../../primitives/select'
 import type { ReactNode } from 'react'
+import { Thermometer } from 'lucide-react'
 import { useDeviceCapability } from '../../hooks/use-device-capability.js'
 import { useDeviceCommand } from '../../hooks/use-device-command.js'
 import { cn } from '../../lib/cn.js'
 import { useUiText } from '../../contexts/ui-text.js'
 import type { ControlPanelProps } from './types.js'
+import { UnknownPower } from './unknown-power'
+import { useControlState } from './use-unknown-state'
 import type { ClimateControlStatus, HvacMode } from '@dominevo/types'
 
 /** Step size for target ± buttons; defaults to 1 °C when unset or invalid. */
@@ -131,7 +134,7 @@ export function ClimatePanel({
   layout,
 }: ControlPanelProps): ReactNode {
   const t = useUiText()
-  const { cap, slice, available } = useDeviceCapability({
+  const { cap, slice, available, online } = useDeviceCapability({
     trpc,
     deviceId,
     cap: (d) => d.climateControl,
@@ -141,8 +144,22 @@ export function ClimatePanel({
   const display = slice
   const runCommand = useDeviceCommand()
 
+  const stateKind = useControlState(deviceId, cap !== undefined, display !== undefined)
   if (cap === undefined) return null
-  if (display === undefined) return null
+  if (display === undefined) {
+    if (stateKind !== 'unknown') return null
+    // Power is the one absolute pair: the target steppers, the sliders and the mode list
+    // need a read state (planning#1465).
+    return (
+      <UnknownPower
+        layout="inline"
+        testId="climate-panel"
+        busy={!online}
+        icon={<Thermometer className="h-4 w-4" aria-hidden />}
+        onPower={(next) => runCommand(() => cap.setMode({ mode: next ? 'auto' : 'off' }))}
+      />
+    )
+  }
 
   const busy = !available
 

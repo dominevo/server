@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device card whose capability is bound but whose state is unknown now keeps its commands (lock, cover, alarm, climate, plug, heater, light, vacuum, mower, valve) instead of showing unavailable
 - Device cards for a fan, humidifier, water heater, media player, dishwasher, pet feeder, script and automation keep their commands when the state is unknown, and the lock, cover, climate, vacuum and valve unknown looks are faded and neutral
 - Device hero cards, panels and row controls keep their commands when the state is unknown: lock, fan, light, humidifier, heater, switch, cover, alarm, script and automation show a neutral State unknown and both directions instead of hiding or guessing a position.
+- Valve, media player, air conditioner and climate panels, dishwasher and pet feeder keep their absolute commands when the state is unknown, and the unknown-state row controls fit a phone row.
 
 ## [0.1.95] - 2026-12-22
 

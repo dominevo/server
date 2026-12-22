@@ -48,6 +48,8 @@ import { resolveSensorDisplay } from '../../lib/resolve-sensor-display.js'
 import { Button } from '../../primitives/button'
 import { useOneShotCommand } from '../../hooks/use-one-shot-command.js'
 import type { ControlPanelProps } from './types.js'
+import { useControlState } from './use-unknown-state'
+import { unknownStateLabel } from '../device-card/shell/unknown-state'
 
 /** Default one-tap manual-feed portion (grams) — the low end of the
  *  hardware range, a safe snack-sized dispense. */
@@ -127,7 +129,7 @@ const KEYFRAMES = `
 
 export function PetFeederPanel({ trpc, deviceId, layout }: ControlPanelProps): ReactNode {
   const t = useUiText()
-  const { cap, slice, available } = useDeviceCapability({
+  const { cap, slice, available, online } = useDeviceCapability({
     trpc,
     deviceId,
     cap: (d) => d.petFeeder,
@@ -147,8 +149,55 @@ export function PetFeederPanel({ trpc, deviceId, layout }: ControlPanelProps): R
   const [hopper2, setHopper2] = usePortion(display?.lastFeedHopper2 ?? null)
   const bowl = resolveBowlReading(display?.bowlFood ?? null, useUnitPreferences().system)
 
+  const stateKind = useControlState(deviceId, cap !== undefined, display !== undefined)
   if (cap === undefined) return null
-  if (display === undefined) return null
+  if (display === undefined) {
+    if (stateKind !== 'unknown') return null
+    // No state read: no bowl level, no battery, no portion remembered. Feed (the default
+    // portion) and Cancel are the absolute commands (planning#1465).
+    const off = !online
+    return (
+      <div
+        data-testid="pet-feeder-unknown"
+        title={unknownStateLabel(t)}
+        className="inline-flex items-center gap-2"
+      >
+        <span className="hidden text-xs text-foreground-muted sm:inline">
+          {unknownStateLabel(t)}
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="pet-feeder-feed"
+          aria-label={t('uiLibrary.petFeeder.feedNow', 'Feed now')}
+          disabled={off || feedShot.inFlight}
+          onClick={(e) => {
+            e.stopPropagation()
+            if (off) return
+            const command = feedShot.claim(() => cap.feed({ grams: DEFAULT_PORTION }))
+            if (command !== null) runCommand(command)
+          }}
+        >
+          <PawPrint className="h-3.5 w-3.5" aria-hidden />
+          <span className="hidden sm:inline">{t('uiLibrary.petFeeder.feed', 'Feed')}</span>
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          data-testid="pet-feeder-cancel"
+          aria-label={t('uiLibrary.petFeeder.cancelFeed', 'Cancel feed')}
+          disabled={off}
+          onClick={(e) => {
+            e.stopPropagation()
+            if (!off) runCommand(() => cap.cancelFeed({}))
+          }}
+        >
+          <Ban className="h-3.5 w-3.5" aria-hidden />
+          <span className="hidden sm:inline">{t('uiLibrary.petFeeder.cancel', 'Cancel')}</span>
+        </Button>
+      </div>
+    )
+  }
 
   const busy = !available
   const feedBusy = busy || feedShot.inFlight
@@ -519,7 +568,7 @@ function BowlGauge({
   readonly eating: boolean
 }): ReactNode {
   const t = useUiText()
-  const frac = Math.min(1, Math.max(0, (grams ?? 0) / PET_FEEDER_MANUAL_FEED_MAX))
+  const frac = grams === null ? 0 : Math.min(1, Math.max(0, grams / PET_FEEDER_MANUAL_FEED_MAX))
   const fill = low ? KIBBLE_LOW : KIBBLE
   // Bowl interior spans y=26..52; kibble surface rises as frac grows.
   const surfaceY = 52 - frac * 24
@@ -544,15 +593,18 @@ function BowlGauge({
         </clipPath>
       </defs>
       {/* Kibble fill (clipped to the bowl interior) */}
-      <g
-        clipPath="url(#pf-bowl-clip)"
-        className={eating ? 'pf-eat' : undefined}
-        style={eating ? { animation: 'pf-eat 1.1s ease-in-out infinite' } : undefined}
-      >
-        <rect x="14" y={surfaceY} width="44" height="34" fill={fill} opacity={0.9} />
-        {/* Kibble mound crown */}
-        <ellipse cx="36" cy={surfaceY} rx="22" ry="4" fill={fill} />
-      </g>
+      {/* No kibble is drawn for a level that was not read (an empty bowl would claim it). */}
+      {grams !== null && (
+        <g
+          clipPath="url(#pf-bowl-clip)"
+          className={eating ? 'pf-eat' : undefined}
+          style={eating ? { animation: 'pf-eat 1.1s ease-in-out infinite' } : undefined}
+        >
+          <rect x="14" y={surfaceY} width="44" height="34" fill={fill} opacity={0.9} />
+          {/* Kibble mound crown */}
+          <ellipse cx="36" cy={surfaceY} rx="22" ry="4" fill={fill} />
+        </g>
+      )}
       {/* Bowl outline */}
       <path
         d="M14 26 H58 L52 54 A6 6 0 0 1 46 58 H26 A6 6 0 0 1 20 54 Z"

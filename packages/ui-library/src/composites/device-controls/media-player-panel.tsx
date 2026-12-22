@@ -2,7 +2,10 @@ import { CommandSlider } from '../command-slider'
 import { Select } from '../../primitives/select'
 import { useUiText, type UiTextFn } from '../../contexts/ui-text'
 import type { ReactNode } from 'react'
-import { Pause, Play } from 'lucide-react'
+import { Pause, Play, SkipBack, SkipForward } from 'lucide-react'
+import { Button } from '../../primitives/button'
+import { unknownStateLabel } from '../device-card/shell/unknown-state'
+import { useControlState } from './use-unknown-state'
 import { useDeviceCapability } from '../../hooks/use-device-capability.js'
 import { useDeviceCommand } from '../../hooks/use-device-command.js'
 import { deriveMediaPlayerView } from '@dominevo/types'
@@ -67,7 +70,7 @@ export function MediaPlayerPanel({
   layout,
 }: ControlPanelProps): ReactNode {
   const t = useUiText()
-  const { cap, slice, available } = useDeviceCapability({
+  const { cap, slice, available, online } = useDeviceCapability({
     trpc,
     deviceId,
     cap: (d) => d.mediaPlayer,
@@ -77,7 +80,79 @@ export function MediaPlayerPanel({
   const display = slice
   const runCommand = useDeviceCommand()
 
-  if (display === undefined) return null
+  const stateKind = useControlState(deviceId, cap !== undefined, display !== undefined)
+  if (display === undefined) {
+    if (stateKind !== 'unknown' || cap === undefined) return null
+    // No state read: only absolute commands (Play, Pause, Previous, Next); the toggle,
+    // the mute and the volume would each need a value that was never read (planning#1465).
+    const off = !online
+    const send =
+      (fn: (input: Record<string, never>) => Promise<unknown>) =>
+      (e: { stopPropagation(): void }) => {
+        e.stopPropagation()
+        if (!off) runCommand(() => fn({}))
+      }
+    return (
+      <div
+        data-testid="media-player-unknown"
+        title={unknownStateLabel(t)}
+        className={cn(
+          'inline-flex items-center gap-1 rounded border border-border px-2 py-1',
+          layout === 'full' && 'flex-col items-stretch gap-3',
+        )}
+      >
+        <span className="hidden text-xs text-foreground-muted sm:inline">
+          {unknownStateLabel(t)}
+        </span>
+        <div className="inline-flex items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={off}
+            data-testid="media-player-previous"
+            aria-label={t('uiLibrary.mediaPlayerPanel.previous', 'Previous')}
+            onClick={send(cap.previous)}
+          >
+            <SkipBack className="h-3 w-3" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={off}
+            data-testid="media-player-play"
+            aria-label={t('uiLibrary.mediaPlayerPanel.play', 'Play')}
+            onClick={send(cap.play)}
+          >
+            <Play className="h-3 w-3" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={off}
+            data-testid="media-player-pause"
+            aria-label={t('uiLibrary.mediaPlayerPanel.pause', 'Pause')}
+            onClick={send(cap.pause)}
+          >
+            <Pause className="h-3 w-3" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={off}
+            data-testid="media-player-next"
+            aria-label={t('uiLibrary.mediaPlayerPanel.next', 'Next')}
+            onClick={send(cap.next)}
+          >
+            <SkipForward className="h-3 w-3" />
+          </Button>
+        </div>
+      </div>
+    )
+  }
   const declared = deriveMediaPlayerView(display, features, {})
 
   const busy = !available

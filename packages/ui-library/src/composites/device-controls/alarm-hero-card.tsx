@@ -144,9 +144,11 @@ interface SegmentProps {
   readonly active: boolean
   readonly busy: boolean
   readonly onSelect: () => void
+  /** Row-sized: tighter padding and type, so the strip fits a table row on a phone. */
+  readonly compact?: boolean
 }
 
-function Segment({ label, active, busy, onSelect }: SegmentProps): ReactNode {
+function Segment({ label, active, busy, onSelect, compact = false }: SegmentProps): ReactNode {
   return (
     <button
       type="button"
@@ -158,7 +160,8 @@ function Segment({ label, active, busy, onSelect }: SegmentProps): ReactNode {
         if (!busy) onSelect()
       }}
       className={cn(
-        'flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors',
+        'flex-1 rounded-md font-medium transition-colors',
+        compact ? 'px-1.5 py-1 text-xs' : 'px-3 py-2 text-sm',
         active
           ? 'bg-primary text-primary-foreground shadow-sm'
           : 'text-foreground-muted hover:bg-surface-hover',
@@ -181,6 +184,7 @@ interface AlarmSegmentsProps {
   readonly busy: boolean
   readonly onDisarm: () => void
   readonly onArm: (mode: AlarmArmMode) => void
+  readonly compact?: boolean
 }
 
 /**
@@ -195,6 +199,7 @@ function AlarmSegments({
   busy,
   onDisarm,
   onArm,
+  compact = false,
 }: AlarmSegmentsProps): ReactNode {
   const t = useUiText()
   // No state (null): nothing is highlighted, Disarm is not drawn as the current one.
@@ -211,6 +216,7 @@ function AlarmSegments({
         label={t('uiLibrary.alarmHeroCard.disarm', 'Disarm')}
         active={!unknown && !armed && !transitioning}
         busy={busy}
+        compact={compact}
         onSelect={onDisarm}
       />
       {availableModes.map((mode) => (
@@ -219,6 +225,7 @@ function AlarmSegments({
           label={armModeLabel(mode, t)}
           active={!transitioning && state === `armed_${mode}`}
           busy={busy}
+          compact={compact}
           onSelect={() => onArm(mode)}
         />
       ))}
@@ -355,10 +362,17 @@ export function AlarmInlineControl({ trpc, deviceId }: DeviceControlProps): Reac
   if (!capPresent || loading) return null
   if (display === undefined) {
     return stateUnknown ? (
-      <div className="flex min-w-0 items-center gap-2" data-testid="alarm-inline-unknown">
-        <span className="shrink-0 text-xs text-foreground-muted">{unknownStateLabel(t)}</span>
+      <div
+        className="flex min-w-0 items-center gap-2"
+        data-testid="alarm-inline-unknown"
+        title={unknownStateLabel(t)}
+      >
+        <span className="hidden shrink-0 text-xs text-foreground-muted sm:inline">
+          {unknownStateLabel(t)}
+        </span>
         <AlarmSegments
           state={null}
+          compact
           availableModes={UNKNOWN_ARM_MODES}
           busy={busy}
           onDisarm={handleDisarm}
