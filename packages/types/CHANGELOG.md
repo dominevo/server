@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hub serves ops_track, ops_events, ops_unhealthy_devices and ops_device from its MCP catalog: pipelineAnalytics.getTrackReport and searchEvents, pipelineOrchestrator.getUnhealthyDevices, deviceManager.getDeviceReport.
 - searchEvents takes deviceIds (1-50) beside deviceId.
 - ops_device is served at the device's own scope, and ops_events returns its object events as an explicit read / not-asked / failed state
+- ops_status and ops_update_check are served by the hub (clusterUpdate.getClusterStatus / checkClusterUpdates), read from the node registry instead of the topology walk; the CLI copies are gone
 
 ## [0.1.131] - 2026-12-22
 

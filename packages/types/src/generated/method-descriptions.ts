@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1888 of 1904 methods.
+ * Coverage: 1890 of 1906 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -216,6 +216,8 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "climateWindow.getWindowContacts": "The contact devices the operator linked to this climate.",
   "climateWindow.setWindowAlertMinutes": "Set that threshold; below 1 is refused by the input.",
   "climateWindow.setWindowContacts": "Replace the linked contacts (duplicates collapse, order kept).",
+  "clusterUpdate.checkClusterUpdates": "Per node: the server closure verdict, the wrapper (image or app) verdict, and the addon versions that differ from the hub's; plus the hub's addon updates and the latest published CLI version, which the hub reads from the npm registry (timeout, cached, only the package name is sent).",
+  "clusterUpdate.getClusterStatus": "What an operator asks first: every node the hub knows (online, restart/update pending, wrapper behind, online but capless), the active alerts and the hub's addon updates. Read from the hub's node registry, never from the per-node topology walk. Bounded; a part that could not be read says why in unavailable and is null, never empty.",
   "clusterUpdate.getClusterUpdateJob": "A job's state. Without jobId: the latest job, or null when none ever ran. Survives the hub restart the job itself causes.",
   "clusterUpdate.previewClusterUpdate": "What startClusterUpdate would do now, and whether it can start. Reads only.",
   "clusterUpdate.startClusterUpdate": "Start the job and return at once with its id; the job runs on the hub (minutes to hours, across the hub's own restart). Refused, with a blocker, when the plan cannot start — one job at a time.",

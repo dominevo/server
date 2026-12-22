@@ -28,6 +28,8 @@ import {
   type ClusterNodeView,
   type ClusterUpdateSeams,
 } from '../../core/cluster-update/cluster-update-seams.js'
+import { createCliLatestReader } from '../../core/cluster-update/cli-latest.js'
+import type { ClusterOpsPorts } from '../../core/cluster-update/cluster-ops.js'
 import type { TrpcContext } from '../trpc/trpc.context.js'
 import {
   buildAddonsProvider,
@@ -159,6 +161,60 @@ export function buildClusterUpdateSeams(deps: ClusterUpdateSeamDeps): ClusterUpd
   }
 }
 
+/**
+ * The reads behind `ops_status` / `ops_update_check`: the cheap node registry (never the topology
+ * walk), the hub's own status reads, the alerts singleton, the unfiltered addon update list and
+ * the npm read of the CLI version. Every failure text goes to the hub log, tagged.
+ */
+export function buildClusterOpsPorts(deps: ClusterUpdateSeamDeps): ClusterOpsPorts {
+  const logger = deps.loggingService.createLogger('ClusterOps')
+  const addons = () =>
+    buildAddonsProvider(
+      deps.addonRegistry,
+      deps.addonPackages,
+      deps.loggingService,
+      deps.moleculer,
+      deps.configService,
+      SYSTEM_CONTEXT,
+      deps.agentRegistry,
+    )
+  const cliLatest = createCliLatestReader({ fetch: globalThis.fetch, now: Date.now })
+  return {
+    readDirectory: () => deps.agentRegistry.listNodeDirectory(),
+    isNodeRegistered: (nodeId) => deps.moleculer.isNodeRegistered(nodeId),
+    readServerStatus: async (nodeId) =>
+      nodeId === null
+        ? deps.serverUpdate.getServerPackageStatus()
+        : ServerPackageStatusSchema.parse(
+            await callProxy(
+              serverManagementProxy(deps.moleculer, nodeId),
+              'getServerPackageStatus',
+              {},
+            ),
+          ),
+    readAlerts: async () => {
+      const alerts = deps.addonRegistry.getCapabilityRegistry().getSingleton('alerts')
+      return alerts === null ? null : alerts.list({})
+    },
+    listAddonUpdates: () => deps.addonPackages.checkUpdates(),
+    readInstallations: async () => {
+      const read = await addons().listInstallations({})
+      return {
+        installations: read.installations,
+        unreachableNodeIds: read.unreachable.map((u) => u.nodeId),
+      }
+    },
+    readCliLatest: cliLatest,
+    logFailure: (part, error) =>
+      logger.warn(
+        `ops read failed: ${part}: ${error instanceof Error ? error.message : String(error)}`,
+        {
+          tags: { part },
+        },
+      ),
+  }
+}
+
 export function buildClusterUpdateProvider(
   service: ClusterUpdateService | null,
   ctx: TrpcContext,
@@ -169,5 +225,7 @@ export function buildClusterUpdateProvider(
     startClusterUpdate: (input) =>
       service.start(input, ctx.user?.username ?? ctx.user?.id ?? 'system'),
     getClusterUpdateJob: async (input) => service.getJob(input.jobId),
+    getClusterStatus: () => service.status(),
+    checkClusterUpdates: () => service.checkUpdates(),
   }
 }

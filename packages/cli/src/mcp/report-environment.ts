@@ -16,7 +16,7 @@ import type { HubClient } from '@dominevo/develop'
 import { z } from 'zod'
 import type { McpContext } from './context.js'
 import { readQuery, type Read } from './ops-hub.js'
-import { opsStatus, type NodeSummary } from './ops-status.js'
+import { ClusterStatusResultSchema, type ClusterStatusNode } from '@dominevo/types'
 import { mapLimit, READ_CONCURRENCY } from './setup-assist-common.js'
 import { readProbe } from './support-accelerator.js'
 import type { KnownName } from './report-scrub.js'
@@ -191,7 +191,7 @@ async function readConfigured(client: HubClient, addonId: string): Promise<boole
 
 async function nodeFacts(
   client: HubClient,
-  nodes: readonly NodeSummary[],
+  nodes: readonly ClusterStatusNode[],
   unavailable: { [part: string]: string },
 ): Promise<NodeFact[]> {
   return mapLimit(nodes.slice(0, NODE_CAP), READ_CONCURRENCY, async (n) => {
@@ -203,7 +203,7 @@ async function nodeFacts(
       label: '',
       isHub: n.isHub,
       online: n.online,
-      platform: safeWord(probe.ok ? probe.value.platform : n.platform),
+      platform: safeWord(probe.ok ? probe.value.platform : null),
       arch: safeWord(probe.ok ? probe.value.arch : null),
       serverVersion: safeVersion(n.serverVersion),
     }
@@ -219,11 +219,18 @@ export async function collectEnvironment(
   },
 ): Promise<EnvironmentFacts> {
   const unavailable: { [part: string]: string } = {}
-  const status = await opsStatus(ctx)
-  const summaries: readonly NodeSummary[] =
-    status.status === 'ok' && status.nodes !== null ? status.nodes : []
-  if (status.status !== 'ok') unavailable['nodes'] = status.message
-  else if (status.nodes === null) unavailable['nodes'] = status.unavailable['nodes'] ?? 'unreadable'
+  const status = await readQuery(
+    client,
+    'clusterUpdate.getClusterStatus',
+    {},
+    ClusterStatusResultSchema,
+  )
+  const summaries: readonly ClusterStatusNode[] =
+    status.ok && status.value.nodes !== null ? status.value.nodes : []
+  if (!status.ok) unavailable['nodes'] = status.reason
+  else if (status.value.nodes === null) {
+    unavailable['nodes'] = status.value.unavailable['nodes'] ?? 'unreadable'
+  }
 
   const nodes = await nodeFacts(client, summaries, unavailable)
   const knownNames: KnownName[] = []

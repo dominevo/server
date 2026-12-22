@@ -187,6 +187,8 @@
   "climateWindow.getWindowContacts": "protected",
   "climateWindow.setWindowAlertMinutes": "admin",
   "climateWindow.setWindowContacts": "admin",
+  "clusterUpdate.checkClusterUpdates": "admin",
+  "clusterUpdate.getClusterStatus": "admin",
   "clusterUpdate.getClusterUpdateJob": "admin",
   "clusterUpdate.previewClusterUpdate": "admin",
   "clusterUpdate.startClusterUpdate": "admin",

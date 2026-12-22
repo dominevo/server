@@ -1,32 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { opsUpdateCheck } from '../mcp/ops-update-check.js'
 import { opsUpdateApply, type UpdateApplyDeps } from '../mcp/ops-update-apply.js'
 import { detectCliInstall } from '../mcp/ops-update-cli.js'
 import type { McpContext } from '../mcp/context.js'
 import { fakeHub, type RecordedCall } from './ops-fake-hub.js'
 import { withWrites } from './configure-gate-ctx.js'
-
-const CheckView = z.looseObject({
-  status: z.literal('ok'),
-  nodes: z.array(
-    z.looseObject({
-      id: z.string(),
-      serverNeedsUpdate: z.boolean().nullable(),
-      wrapper: z
-        .looseObject({
-          behind: z.boolean().nullable(),
-          kind: z.string().nullable(),
-          instructions: z.array(z.string()),
-        })
-        .nullable(),
-      addonsBehindHub: z.array(z.looseObject({})),
-      flags: z.array(z.string()),
-    }),
-  ),
-  summary: z.looseObject({}),
-  cli: z.looseObject({}),
-})
 
 const ApplyView = z.looseObject({
   status: z.string(),
@@ -138,71 +116,6 @@ async function confirmed(ctx: McpContext, args: object, deps: UpdateApplyDeps): 
     throw new Error(`preview was not confirmable: ${JSON.stringify(preview)}`)
   return ApplyView.parse(await opsUpdateApply(ctx, args, preview.confirm_token, deps))
 }
-
-describe('ops_update_check', () => {
-  it('aggregates every node: hub, agent behind, offline agent and capless agent', async () => {
-    const w = world({
-      versions: { hub: '2.0.0', a1: '1.0.0', a2: '1.0.0', a3: '1.0.0' },
-      topology: [
-        node('hub'),
-        node('a1'),
-        node('a2', { isOnline: false }),
-        node('a3', { addons: [], capabilitiesRegistered: false }),
-      ],
-      installs: [
-        {
-          packageName: 'p',
-          nodeId: 'hub',
-          isHub: true,
-          isOnline: true,
-          version: '3.0.0',
-        },
-        {
-          packageName: 'p',
-          nodeId: 'a1',
-          isHub: false,
-          isOnline: true,
-          version: '2.0.0',
-        },
-      ],
-    })
-    const { ctx } = ctxFor(w, async () => new Response(JSON.stringify({ version: '9.9.10' })))
-    const r = CheckView.parse(
-      await opsUpdateCheck(ctx, {
-        entryPath: '/x/lib/node_modules/dominevo/cli.js',
-      }),
-    )
-    expect(r.status).toBe('ok')
-    expect(r.nodes.map((n) => n.id)).toEqual(['hub', 'a1', 'a2', 'a3'])
-    const byId = Object.fromEntries(r.nodes.map((n) => [n.id, n]))
-    expect(byId['hub'].serverNeedsUpdate).toBe(false)
-    expect(byId['a1'].serverNeedsUpdate).toBe(true)
-    expect(byId['a1'].wrapper).toMatchObject({ behind: true, kind: 'docker' })
-    expect(byId['a1'].wrapper?.instructions.join(' ')).toContain('RECREATE')
-    expect(byId['a1'].addonsBehindHub).toEqual([
-      {
-        packageName: 'p',
-        nodeId: 'a1',
-        hubVersion: '3.0.0',
-        nodeVersion: '2.0.0',
-      },
-    ])
-    expect(byId['a2']).toMatchObject({
-      online: false,
-      server: null,
-      unreadable: 'node is offline',
-    })
-    expect(byId['a3'].flags).toEqual(['online-but-capless'])
-    expect(r.summary.offline).toEqual(['a2'])
-    expect(r.summary.capless).toEqual(['a3'])
-    expect(r.cli).toMatchObject({
-      installed: '9.9.9',
-      latest: '9.9.10',
-      updateAvailable: true,
-    })
-    expect(r.summary.cliUpdateNeeded).toBe(true)
-  })
-})
 
 /** One step of the hub's job, as `clusterUpdate.*` answers it. */
 function step(kind: string, status: string, over: object = {}): object {

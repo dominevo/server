@@ -2850,6 +2850,24 @@ export function createCapRouter_clusterUpdate(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getClusterUpdateJob(methodInput as any)
       }),
+    getClusterStatus: adminProcedure
+      .input(clusterUpdateCapability.methods.getClusterStatus.input.loose())
+      .output(clusterUpdateCapability.methods.getClusterStatus.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('cluster-update', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getClusterStatus(methodInput as any)
+      }),
+    checkClusterUpdates: adminProcedure
+      .input(clusterUpdateCapability.methods.checkClusterUpdates.input.loose())
+      .output(clusterUpdateCapability.methods.checkClusterUpdates.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('cluster-update', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.checkClusterUpdates(methodInput as any)
+      }),
   })
 }
 

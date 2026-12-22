@@ -608,6 +608,12 @@ export const useClusterUpdateStartClusterUpdate: typeof trpc.clusterUpdate.start
 /** Generated alias around `trpc.clusterUpdate.getClusterUpdateJob.useQuery`. */
 export const useClusterUpdateGetClusterUpdateJob: typeof trpc.clusterUpdate.getClusterUpdateJob.useQuery = /*#__PURE__*/ alias(() => trpc.clusterUpdate.getClusterUpdateJob.useQuery)
 
+/** Generated alias around `trpc.clusterUpdate.getClusterStatus.useQuery`. */
+export const useClusterUpdateGetClusterStatus: typeof trpc.clusterUpdate.getClusterStatus.useQuery = /*#__PURE__*/ alias(() => trpc.clusterUpdate.getClusterStatus.useQuery)
+
+/** Generated alias around `trpc.clusterUpdate.checkClusterUpdates.useQuery`. */
+export const useClusterUpdateCheckClusterUpdates: typeof trpc.clusterUpdate.checkClusterUpdates.useQuery = /*#__PURE__*/ alias(() => trpc.clusterUpdate.checkClusterUpdates.useQuery)
+
 /** Generated alias around `trpc.color.setColor.useMutation`. */
 export const useColorSetColor: typeof trpc.color.setColor.useMutation = /*#__PURE__*/ alias(() => trpc.color.setColor.useMutation)
 

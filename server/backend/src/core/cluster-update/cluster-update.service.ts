@@ -17,10 +17,13 @@ import type {
   ClusterUpdateFailureReason,
   ClusterUpdateJob,
   ClusterUpdateOptions,
+  ClusterStatusResult,
   ClusterUpdatePlan,
   ClusterUpdateStep,
   StartClusterUpdateResult,
+  UpdateCheckResult,
 } from '@dominevo/types'
+import { checkClusterUpdates, readClusterStatus, type ClusterOpsPorts } from './cluster-ops.js'
 import { readClusterUpdatePlan } from './cluster-update-plan.js'
 import { errText, type ClusterUpdateSeams } from './cluster-update-seams.js'
 import {
@@ -40,7 +43,22 @@ export class ClusterUpdateService {
   private running: Promise<void> | null = null
   private resumed = false
 
-  constructor(private readonly seams: ClusterUpdateSeams) {}
+  constructor(
+    private readonly seams: ClusterUpdateSeams,
+    private readonly ops: ClusterOpsPorts | null = null,
+  ) {}
+
+  /** `ops_status`: nodes, alerts and pending addon updates, from the hub's cheap registry. */
+  async status(): Promise<ClusterStatusResult> {
+    if (this.ops === null) throw new Error('cluster ops reads are not wired')
+    return readClusterStatus(this.ops)
+  }
+
+  /** `ops_update_check`: per-node server and wrapper verdicts, addon drift, latest CLI. */
+  async checkUpdates(): Promise<UpdateCheckResult> {
+    if (this.ops === null) throw new Error('cluster ops reads are not wired')
+    return checkClusterUpdates(this.ops)
+  }
 
   /** What a start would do now. */
   async preview(options: ClusterUpdateOptions): Promise<ClusterUpdatePlan> {

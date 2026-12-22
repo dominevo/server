@@ -19,7 +19,7 @@ import { analyzeLogs, parseSince, type LogAnalysis } from './debug-logs.js'
 import { resolveLinkBase, type LinkBase } from './link-base.js'
 import { readQuery, withHub, type NoSessionResult, type RefusedResult } from './ops-hub.js'
 import { readLogWindow, type LogWindow } from './ops-logs.js'
-import { opsStatus, type NodeSummary } from './ops-status.js'
+import { ClusterStatusResultSchema, type ClusterStatusNode } from '@dominevo/types'
 import { mapLimit, adminRefusal, READ_CONCURRENCY } from './setup-assist-common.js'
 import { readCameraRows, readCameraStatuses } from './setup-camera-reads.js'
 import { cameraStreamsView, type CameraStreamsView } from './setup-streams.js'
@@ -128,7 +128,7 @@ const NodeAddonsSchema = z.array(
 
 async function nodeVersions(
   client: HubClient,
-  nodes: readonly NodeSummary[],
+  nodes: readonly ClusterStatusNode[],
   unavailable: { [part: string]: string },
 ): Promise<NodeVersions[]> {
   return mapLimit(nodes.slice(0, NODE_LIMIT), READ_CONCURRENCY, async (n) => {
@@ -283,15 +283,19 @@ export async function debugReport(
     const wants = (part: DebugIssue): boolean => args.issue === undefined || args.issue === part
     const notes: string[] = []
 
-    const status = await opsStatus(ctx)
+    const status = await readQuery(
+      client,
+      'clusterUpdate.getClusterStatus',
+      {},
+      ClusterStatusResultSchema,
+    )
     let versions: NodeVersions[] | null = null
-    if (status.status === 'ok' && status.nodes !== null) {
-      versions = await nodeVersions(client, status.nodes, unavailable)
+    if (status.ok && status.value.nodes !== null) {
+      versions = await nodeVersions(client, status.value.nodes, unavailable)
     } else {
-      unavailable['versions'] =
-        status.status === 'ok'
-          ? (status.unavailable['nodes'] ?? 'node list unavailable')
-          : status.message
+      unavailable['versions'] = status.ok
+        ? (status.value.unavailable['nodes'] ?? 'node list unavailable')
+        : status.reason
     }
 
     const base = {

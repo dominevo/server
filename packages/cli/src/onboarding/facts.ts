@@ -15,7 +15,7 @@ import { readCameras, type CameraRef } from '../mcp/configure-common.js'
 import { readTargets, type TargetRef } from '../mcp/configure-hub-reads.js'
 import type { McpContext } from '../mcp/context.js'
 import { ADMIN_ONLY_NOTE, readQuery, reasonOf, type Read } from '../mcp/ops-hub.js'
-import { TopologySchema } from '../mcp/ops-status.js'
+import { TopologySchema } from '../mcp/ops-update-model.js'
 import {
   assessCoreAddons,
   toolServed,

@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1904 method paths across 256 capabilities.
+ * Coverage: 1906 method paths across 256 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -234,6 +234,8 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'climateWindow.getWindowContacts': { capName: "climate-window", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'climateWindow.setWindowAlertMinutes': { capName: "climate-window", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'climateWindow.setWindowContacts': { capName: "climate-window", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'clusterUpdate.checkClusterUpdates': { capName: "cluster-update", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'clusterUpdate.getClusterStatus': { capName: "cluster-update", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'clusterUpdate.getClusterUpdateJob': { capName: "cluster-update", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'clusterUpdate.previewClusterUpdate': { capName: "cluster-update", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'clusterUpdate.startClusterUpdate': { capName: "cluster-update", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,

@@ -72,3 +72,37 @@ export function noSessionContext(): McpContext {
     fetch: async () => new Response('{}'),
   }
 }
+
+/** What `clusterUpdate.getClusterStatus` answers for a node list (the node rows only carry what a spec names). */
+export function clusterStatusAnswer(
+  nodes: readonly {
+    readonly id: string
+    readonly name?: string
+    readonly isHub?: boolean
+    readonly isOnline?: boolean
+    readonly serverVersion?: string | null
+  }[],
+): object {
+  return {
+    nodes: nodes.map((n) => ({
+      id: n.id,
+      name: n.name ?? n.id,
+      online: n.isOnline ?? true,
+      isHub: n.isHub ?? false,
+      capabilitiesRegistered: null,
+      flags: [],
+      serverVersion: n.serverVersion ?? '1.2.523',
+      restartRequired: false,
+      updateAvailable: false,
+      wrapperUpdateAvailable: null,
+      wrapperFrom: null,
+      wrapperTo: null,
+      unreadable: null,
+    })),
+    nodesComplete: true,
+    nodesTruncated: 0,
+    alerts: null,
+    addonsNeedingUpdate: null,
+    unavailable: {},
+  }
+}

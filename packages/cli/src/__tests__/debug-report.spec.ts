@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { analyzeLogs, parseSince } from '../mcp/debug-logs.js'
 import { debugReport } from '../mcp/debug-report.js'
 import { asProtectedTier, ADDRESSES } from './configure-fixtures.js'
-import { fakeHub, noSessionContext } from './ops-fake-hub.js'
+import { clusterStatusAnswer, fakeHub, noSessionContext } from './ops-fake-hub.js'
 
 const NOW = Date.parse('2026-11-03T12:00:00Z')
 const iso = (minAgo: number): string => new Date(NOW - minAgo * 60_000).toISOString()
@@ -63,7 +63,7 @@ const media = (kinds: readonly string[]): readonly { [k: string]: unknown }[] =>
   kinds.map((kind, i) => ({ mediaId: 100 + i, kind, timestamp: NOW }))
 
 const answers = (extra: { [path: string]: unknown } = {}): { [path: string]: unknown } => ({
-  'nodes.topology': [{ id: 'hub', isHub: true, isOnline: true, addons: [] }],
+  'clusterUpdate.getClusterStatus': clusterStatusAnswer([{ id: 'hub', isHub: true }]),
   'serverManagement.getServerPackageStatus': { runningVersion: '1.2.523' },
   'alerts.list': [],
   'addons.listUpdates': [],

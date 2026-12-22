@@ -14,6 +14,7 @@
  * empty list (D393).
  */
 import { z } from 'zod'
+import { ReadFailureCodeSchema } from './read-failure.js'
 import { OpsLinksSchema } from './track-report.js'
 
 export const EVENT_SEARCH_DEFAULT_WINDOW_MINUTES = 60
@@ -63,13 +64,6 @@ export const EventSearchEventHitSchema = z.object({
   trackId: z.string().nullable(),
   links: OpsLinksSchema,
 })
-
-/**
- * Why a read did not answer, as a closed set: the caller of a device-tier method never sees the raw
- * error text (it can name nodes, paths or devices); the original is logged on the hub.
- */
-export const ReadFailureCodeSchema = z.enum(['timeout', 'unavailable', 'failed'])
-export type ReadFailureCode = z.infer<typeof ReadFailureCodeSchema>
 
 export const EventSearchEventsStateSchema = z.discriminatedUnion('state', [
   z.object({ state: z.literal('not-asked') }),

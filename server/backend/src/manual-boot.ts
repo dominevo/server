@@ -59,7 +59,7 @@ import { ToastServiceWrapper } from './core/notification/toast-wrapper.service'
 import { ReplEngineService } from './core/repl/repl-engine.service'
 import { ServerUpdateService } from './core/server-update/server-update.service'
 import { ClusterUpdateService } from './core/cluster-update/cluster-update.service'
-import { buildClusterUpdateSeams } from './api/core/cluster-update.provider'
+import { buildClusterOpsPorts, buildClusterUpdateSeams } from './api/core/cluster-update.provider'
 import {
   describeRunnerBootCheck,
   isRunnerBootCheckDegraded,
@@ -482,17 +482,19 @@ export async function bootManual(opts: BootOptions): Promise<BootedApp> {
   // The one cluster update flow (planning#493). Its job survives the hub's own
   // restart: it is resumed once the addons are up (below), and by any RPC that
   // reads it first, so a dropped boot event cannot leave it "running".
+  const clusterUpdateDeps = {
+    dataDir: availabilityDataDir,
+    serverUpdate: serverUpdateService,
+    moleculer: moleculerService,
+    agentRegistry: agentRegistryService,
+    addonRegistry: addonRegistryService,
+    addonPackages: addonPackageService,
+    configService,
+    loggingService,
+  }
   const clusterUpdateService = new ClusterUpdateService(
-    buildClusterUpdateSeams({
-      dataDir: availabilityDataDir,
-      serverUpdate: serverUpdateService,
-      moleculer: moleculerService,
-      agentRegistry: agentRegistryService,
-      addonRegistry: addonRegistryService,
-      addonPackages: addonPackageService,
-      configService,
-      loggingService,
-    }),
+    buildClusterUpdateSeams(clusterUpdateDeps),
+    buildClusterOpsPorts(clusterUpdateDeps),
   )
   const topologyEmitterService = new TopologyEmitterService(
     eventBusService,

@@ -3,7 +3,7 @@ import {
   installedIsNewerDevBuild,
   INSTALLED_NEWER_NOTE,
   partitionAddonUpdates,
-} from '../mcp/addon-update-partition.js'
+} from '../cluster-ops.js'
 
 describe('partitionAddonUpdates', () => {
   it('does not offer 1.2.681 over a 1.2.942 dev build and says the install is newer', () => {

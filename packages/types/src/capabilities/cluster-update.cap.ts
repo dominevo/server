@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+import { ClusterStatusResultSchema, UpdateCheckResultSchema } from '../interfaces/cluster-ops.js'
 
 /**
  * cluster-update — the ONE flow that brings the whole cluster to a release
@@ -173,6 +174,26 @@ export const clusterUpdateCapability = {
       ClusterUpdateJobSchema.nullable(),
       { auth: 'admin' },
     ),
+    /**
+     * What an operator asks first: every node the hub knows (online, restart/update pending,
+     * wrapper behind, online but capless), the active alerts and the hub's addon updates. Read
+     * from the hub's node registry, never from the per-node topology walk. Bounded; a part that
+     * could not be read says why in `unavailable` and is `null`, never empty.
+     */
+    getClusterStatus: method(z.object({}), ClusterStatusResultSchema, {
+      auth: 'admin',
+      mcp: { tool: 'ops_status', effect: 'read', toolset: 'ops' },
+    }),
+    /**
+     * Per node: the server closure verdict, the wrapper (image or app) verdict, and the addon
+     * versions that differ from the hub's; plus the hub's addon updates and the latest published
+     * CLI version, which the hub reads from the npm registry (timeout, cached, only the package
+     * name is sent).
+     */
+    checkClusterUpdates: method(z.object({}), UpdateCheckResultSchema, {
+      auth: 'admin',
+      mcp: { tool: 'ops_update_check', effect: 'read', toolset: 'ops' },
+    }),
   },
   mount: { kind: 'server-provided' },
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.CLUSTER },
@@ -204,25 +225,7 @@ export {
   StartClusterUpdateResultSchema,
 }
 
-/** The fields of an addon update entry that decide whether the cluster job applies it. */
-export interface ClusterAddonUpdateCandidate {
-  readonly name: string
-  readonly category?: string
-  readonly blockedBy?: readonly unknown[]
-}
-
-/**
- * The ONE rule for which addon updates the one-job cluster update applies: an
- * ordinary addon (`category === 'addon'`, so a missing category is not one),
- * never the server package itself (the framework travels with its closure) and
- * never one held for a server minimum (`blockedBy` present, even empty).
- * The hub's plan and every read-only tool that reports "pending" call this.
- */
-export function isClusterApplicableAddonUpdate(
-  update: ClusterAddonUpdateCandidate,
-  systemPackage: string,
-): boolean {
-  return (
-    update.category === 'addon' && update.name !== systemPackage && update.blockedBy === undefined
-  )
-}
+export {
+  isClusterApplicableAddonUpdate,
+  type ClusterAddonUpdateCandidate,
+} from '../interfaces/cluster-ops.js'

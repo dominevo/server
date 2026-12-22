@@ -176,7 +176,7 @@ Singleton or collection providers, addressed without a device.
 | `calendars-read` | 2 | — | — | — | — | `calendars` |
 | `camera-controls` | 4 | — | — | — | — | — |
 | `climate-window` | 4 | — | — | — | — | — |
-| `cluster-update` | 3 | — | — | — | — | — |
+| `cluster-update` | 5 | — | — | — | — | — |
 | `composer` | 2 | — | — | — | ✓ | `composer` |
 | `core-blocks` | 28 | — | — | — | — | `core-blocks` |
 | `custom-model-registry` | 2 | — | — | — | ✓ | `model-studio` |

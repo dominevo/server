@@ -13,6 +13,7 @@ import {
 import { RECIPES, REPORT_KINDS } from '../mcp/report-recipes.js'
 import type { ProcessResult, SupportDeps } from '../mcp/support-deps.js'
 import { dryRunOf, gatedHub } from './configure-fixtures.js'
+import { clusterStatusAnswer } from './ops-fake-hub.js'
 
 const NOW = Date.parse('2026-11-03T12:00:00Z')
 const iso = (minAgo: number): string => new Date(NOW - minAgo * 60_000).toISOString()
@@ -51,16 +52,9 @@ function answers(extra: { [path: string]: unknown } = {}): {
   [path: string]: unknown
 } {
   return {
-    'nodes.topology': [
-      {
-        id: HOSTNAME,
-        name: 'Home Hub',
-        isHub: true,
-        isOnline: true,
-        platform: 'linux',
-        addons: [],
-      },
-    ],
+    'clusterUpdate.getClusterStatus': clusterStatusAnswer([
+      { id: HOSTNAME, name: 'Home Hub', isHub: true },
+    ]),
     'serverManagement.getServerPackageStatus': { runningVersion: '1.2.523' },
     'alerts.list': [],
     'addons.listUpdates': [],
@@ -267,16 +261,9 @@ describe('report_issue: the draft', () => {
     const d = dry(await reportIssue(ctx, fakeGh().deps, ARGS, undefined, NOW))
     expect(d.markdown).not.toContain('node#1 (node#1)')
     const hubNamed = ctxOf({
-      'nodes.topology': [
-        {
-          id: 'hub',
-          name: 'hub',
-          isHub: true,
-          isOnline: true,
-          platform: 'linux',
-          addons: [],
-        },
-      ],
+      'clusterUpdate.getClusterStatus': clusterStatusAnswer([
+        { id: 'hub', name: 'hub', isHub: true },
+      ]),
     })
     const d2 = dry(await reportIssue(hubNamed.ctx, fakeGh().deps, ARGS, undefined, NOW))
     expect(d2.markdown).toContain('- node#1 (hub): server')
@@ -284,16 +271,10 @@ describe('report_issue: the draft', () => {
 
   it('collapses an identical addon across nodes into one row', async () => {
     const two = ctxOf({
-      'nodes.topology': [
-        { id: 'a', isHub: true, isOnline: true, platform: 'linux', addons: [] },
-        {
-          id: 'b',
-          isHub: false,
-          isOnline: true,
-          platform: 'linux',
-          addons: [],
-        },
-      ],
+      'clusterUpdate.getClusterStatus': clusterStatusAnswer([
+        { id: 'a', isHub: true },
+        { id: 'b' },
+      ]),
     })
     const d = dry(await reportIssue(two.ctx, fakeGh().deps, ARGS, undefined, NOW))
     const rows = d.markdown.split('\n').filter((l) => l.startsWith('| stream-broker'))

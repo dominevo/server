@@ -131,7 +131,7 @@ export interface SystemProxy {
   readonly calendarsRead: Pick<InferProvider<typeof calendarsReadCapability>, 'listCalendars' | 'listEvents'>
   readonly cameraControls: Pick<InferProvider<typeof cameraControlsCapability>, 'list' | 'listFor' | 'hasLinked' | 'run'>
   readonly climateWindow: Pick<InferProvider<typeof climateWindowCapability>, 'getWindowAlertMinutes' | 'setWindowAlertMinutes' | 'getWindowContacts' | 'setWindowContacts'>
-  readonly clusterUpdate: Pick<InferProvider<typeof clusterUpdateCapability>, 'previewClusterUpdate' | 'startClusterUpdate' | 'getClusterUpdateJob'>
+  readonly clusterUpdate: Pick<InferProvider<typeof clusterUpdateCapability>, 'previewClusterUpdate' | 'startClusterUpdate' | 'getClusterUpdateJob' | 'getClusterStatus' | 'checkClusterUpdates'>
   readonly coreBlocks: Pick<InferProvider<typeof coreBlocksCapability>, 'list' | 'get' | 'create' | 'update' | 'delete' | 'setEnabled' | 'restart' | 'compile' | 'getBlockSettings' | 'updateBlockSettings' | 'migrateRawSecrets' | 'getTypeDefs' | 'createComposition' | 'updateComposition' | 'getComposition' | 'listTemplateInstances' | 'listCompositions' | 'getCustomization' | 'migrateCapLinks' | 'listComposableCaps' | 'validateComposition' | 'reportAutomationRun' | 'getAutomationRunState' | 'runNow' | 'claimManualRuns' | 'getTraces'>
   readonly daylightPhase: Pick<InferProvider<typeof daylightPhaseCapability>, 'getPhase' | 'getSettings' | 'setSettings'>
   readonly decoder: Pick<InferProvider<typeof decoderCapability>, 'getInfo' | 'reprobeHwaccel'>
@@ -425,6 +425,8 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
     previewClusterUpdate: (input?: unknown) => dispatch('clusterUpdate', 'previewClusterUpdate', 'query', input),
     startClusterUpdate: (input?: unknown) => dispatch('clusterUpdate', 'startClusterUpdate', 'mutation', input),
     getClusterUpdateJob: (input?: unknown) => dispatch('clusterUpdate', 'getClusterUpdateJob', 'query', input),
+    getClusterStatus: (input?: unknown) => dispatch('clusterUpdate', 'getClusterStatus', 'query', input),
+    checkClusterUpdates: (input?: unknown) => dispatch('clusterUpdate', 'checkClusterUpdates', 'query', input),
   }
 
   const coreBlocksInterface = {

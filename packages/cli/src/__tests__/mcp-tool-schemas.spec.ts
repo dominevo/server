@@ -1,5 +1,6 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js'
+import { METHOD_MCP_TOOLS } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { createPublicServer } from '../mcp/server.js'
 import type { Toolset } from '../mcp/toolsets.js'
@@ -58,7 +59,11 @@ describe('dominevo mcp: what the tool list advertises', () => {
 
   it('every tool a description tells the caller to use is served by the same toolsets', async () => {
     const tools = await listTools()
-    const served = new Set(tools.map((t) => t.name))
+    // A tool the hub serves by its own metadata (`mcp:` on a cap method) joins the list at run time.
+    const served = new Set([
+      ...tools.map((t) => t.name),
+      ...Object.values(METHOD_MCP_TOOLS).map((t) => t.tool),
+    ])
     const missing = tools.flatMap((t) =>
       [...t.description.matchAll(/\b((?:configure|ops|setup)_[a-z][a-z_]*[a-z])\b/g)]
         .map((m) => m[1] ?? '')

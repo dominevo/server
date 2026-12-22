@@ -340,6 +340,26 @@ agent that comes back on the target version with no capabilities registered
 is `node-capless` — failed, not done. Agents that were offline when the plan
 was read are listed and not touched.
 
+### Reading the cluster's state: `ops_status` and `ops_update_check`
+
+The same capability serves the two read tools of the public MCP, so the
+rules live on the hub and the CLI keeps no copy (planning#1392).
+`getClusterStatus` (`ops_status`) lists every node the hub knows, the active
+alerts and the hub's addon updates. It reads the node registry
+(`nodes.directory` plus whether an agent's capabilities are registered), never
+the per-node topology walk, so it answers in seconds; an online agent with no
+capabilities is flagged `online-but-capless`, and the hub and an offline node
+carry no claim (`capabilitiesRegistered: null`). `checkClusterUpdates`
+(`ops_update_check`) adds the per-node server and wrapper verdicts, the addon
+versions that differ from the hub's, and `cliLatest`, the newest published
+CLI version, which the hub reads from the npm registry (5 s timeout, cached
+for 10 minutes, the request carries the package name only). Both are admin
+tier; every list is cut and says by how much, and a part that could not be
+read is `null` with a fixed reason code in `unavailable` (the original text
+goes to the hub log). The verdict and partition functions live in
+`@dominevo/types` and are shared with `ops_update_apply`, so the tools cannot
+disagree about what is pending.
+
 The job is stored on the hub and survives the restart the hub step causes.
 A read that fails during that restart is "the hub is restarting": the last
 steps stay on screen and the next successful read continues the same job.

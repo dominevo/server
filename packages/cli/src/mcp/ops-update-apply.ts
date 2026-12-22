@@ -25,6 +25,10 @@ import {
   type ClusterUpdateJob,
   type ClusterUpdateOptions,
   type ClusterUpdatePlan,
+  type HeldAddonUpdate,
+  heldReasonOf,
+  partitionAddonUpdates,
+  splitClusterApplicable,
 } from '@dominevo/types'
 import type { McpContext } from './context.js'
 import { noSessionResult, readQuery, reasonOf, type NoSessionResult } from './ops-hub.js'
@@ -36,12 +40,6 @@ import {
   readTopology,
   wrapperVerdict,
 } from './ops-update-model.js'
-import {
-  partitionAddonUpdates,
-  heldReasonOf,
-  splitClusterApplicable,
-  type HeldAddonUpdate,
-} from './addon-update-partition.js'
 import {
   cliVerdict,
   runCommand,

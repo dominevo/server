@@ -18,9 +18,7 @@ import { registerApiTools } from './api-tools.js'
 import { opsAccelerators } from './ops-accelerators.js'
 import { opsLogs } from './ops-logs.js'
 import { opsLogsExport } from './ops-logs-export.js'
-import { opsStatus } from './ops-status.js'
 import { opsUpdateApply, UPDATE_APPLY_TOOL } from './ops-update-apply.js'
-import { opsUpdateCheck } from './ops-update-check.js'
 import { registerSetupReadTools } from './setup-register.js'
 import {
   allCurrent,
@@ -112,13 +110,6 @@ export function registerOpsTools(
   )
 
   server.tool(
-    'ops_status',
-    'Cluster summary: every node (online, platform, server version, capability count, "online-but-capless" flag), the active alerts and the addons with an update. A part the hub did not answer is null with its reason in `unavailable`, never zero. Node list and updates need an admin `dominevo login`.',
-    {},
-    async (): Promise<ToolTextResult> => text(await opsStatus(ctx)),
-  )
-
-  server.tool(
     'ops_logs_export',
     'The Logs page export: logs of chosen components (addonIds) and/or devices over a time range, as one NDJSON file under ~/.dominevo/exports/logs/ (tags kept, deviceId included). Omit components and deviceIds to export the whole system log. Default everything over the last 6 hours. `zip: true` saves it as one .zip instead (compressed by the hub; the summary still describes the lines). Returns the path and a bounded summary (lines, span, busiest devices/components, truncated). Needs an admin `dominevo login`.',
     LogsExportArgsSchema.shape,
@@ -159,13 +150,6 @@ export function registerOpsTools(
     'Per node: the inference devices it has, the Auto-tune hardware class the node maps to, and whether the measured detector-latency table has a row for that class and accelerator. A node that could not be read is null with a reason, never "no accelerator". Needs an admin `dominevo login`.',
     {},
     async (): Promise<ToolTextResult> => text(await opsAccelerators(ctx)),
-  )
-
-  server.tool(
-    'ops_update_check',
-    'Read-only update report for the whole cluster. Every node from the topology: running vs installed vs latest @dominevo/server, restartRequired / updateState / rolledBack, the wrapper (Docker image / desktop app) verdict, and whether its addon versions match the hub; the hub\'s addon updates; the viewer (not exposed by any API, said so); and this CLI/MCP against npm. A node that cannot be read is null with a reason, never "up to date". Needs an admin `dominevo login`.',
-    {},
-    async (): Promise<ToolTextResult> => text(await opsUpdateCheck(ctx)),
   )
 
   server.tool(

@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**256 capabilities · 1904 methods.**
+**256 capabilities · 1906 methods.**
 
 ## Method index
 
@@ -226,6 +226,8 @@
 | `clusterUpdate.previewClusterUpdate` | query | admin | cluster-update |
 | `clusterUpdate.startClusterUpdate` | mutation | admin | cluster-update |
 | `clusterUpdate.getClusterUpdateJob` | query | admin | cluster-update |
+| `clusterUpdate.getClusterStatus` | query | admin | cluster-update |
+| `clusterUpdate.checkClusterUpdates` | query | admin | cluster-update |
 | `color.getStatus` | query | protected | color (auto) |
 | `color.setColor` | mutation | protected | color |
 | `composer.applyBlocks` | mutation | admin | composer |
@@ -2621,7 +2623,7 @@
 
 ### `cluster-update` → `clusterUpdate.*`
 
-- **Source:** `packages/types/src/capabilities/cluster-update.cap.ts:149`
+- **Source:** `packages/types/src/capabilities/cluster-update.cap.ts:150`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `server-provided`
 - **Archetypes:** —
 - **Provider interface:** `IClusterUpdateProvider`
@@ -2631,6 +2633,8 @@
 | previewClusterUpdate | `clusterUpdate.previewClusterUpdate` | query | admin | `ClusterUpdateOptionsSchema` | `ClusterUpdatePlanSchema` |
 | startClusterUpdate | `clusterUpdate.startClusterUpdate` | mutation | admin | `ClusterUpdateOptionsSchema` | `StartClusterUpdateResultSchema` |
 | getClusterUpdateJob | `clusterUpdate.getClusterUpdateJob` | query | admin | `{ jobId?: string }` | `ClusterUpdateJobSchema \| null` |
+| getClusterStatus | `clusterUpdate.getClusterStatus` | query | admin | `{}` | `{ nodes: ({ id: string; name: string; online: boolean; isHub: boolean; capabilitiesRegistered: boolean \| null; flags: "online-but-capless"[]; serverVersion: string \| null; restartRequired: boolean \| null; updateAvailable: boolean \| null; wrapperUpdateAvailable: boolean \| null; wrapperFrom: string \| null; wrapperTo: string \| null; unreadable: "offline" \| "timeout" \| "unavailable" \| "failed" \| null })[] \| null; nodesComplete: boolean \| null; nodesTruncated: number; alerts: { active: number; bySeverity: Record<string, number>; top: ({ severity: string; title: string })[]; truncated: number } \| null; addonsNeedingUpdate: { items: ({ name: string; from: string; to: string; framework: boolean })[]; truncated: number; installedNewer: ({ name: string; installed: string; registry: string; note: "installed is newer (dev build); not an update" })[]; heldWithServer: ({ name: string; from: string; to: string; reason: "ships-with-server" \| "blocked-by-requirement" })[]; node: "hub" } \| null; unavailable: Record<string, "timeout" \| "unavailable" \| "failed"> }` |
+| checkClusterUpdates | `clusterUpdate.checkClusterUpdates` | query | admin | `{}` | `{ nodes: ({ id: string; name: string; isHub: boolean; online: boolean; capabilitiesRegistered: boolean \| null; flags: "online-but-capless"[]; server: { running: string \| null; installed: string \| null; latest: string \| null; pending: string \| null; updateAvailable: boolean \| null; restartRequired: boolean \| null; updateState: string \| null; rolledBack: { from: string; to: string \| null; reason: string } \| null; latestCheckedAt: string \| null } \| null; serverNeedsUpdate: boolean \| null; wrapper: { kind: WrapperKindSchema \| null; behind: boolean \| null; state: string \| null; from: string \| null; to: string \| null; message: string \| null; instructions: string[] } \| null; unreadable: "offline" \| "timeout" \| "unavailable" \| "failed" \| null; addonsBehindHub: ({ packageName: string; nodeId: string; hubVersion: string; nodeVersion: string \| null })[] })[] \| null; nodesTruncated: number; hubAddons: { items: ({ name: string; from: string; to: string; framework: boolean })[]; truncated: number; installedNewer: ({ name: string; installed: string; registry: string; note: "installed is newer (dev build); not an update" })[]; heldWithServer: ({ name: string; from: string; to: string; reason: "ships-with-server" \| "blocked-by-requirement" })[]; node: "hub" } \| null; cliLatest: { package: string; latest: string \| null; checkedAt: string \| null }; summary: { serverUpdateNeeded: string[]; wrapperUpdateNeeded: string[]; offline: string[]; capless: string[]; nodesWithAddonDrift: string[] }; unavailable: Record<string, "timeout" \| "unavailable" \| "failed">; note: string }` |
 
 ### `color` → `color.*`
 

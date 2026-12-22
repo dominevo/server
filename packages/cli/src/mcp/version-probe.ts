@@ -13,7 +13,7 @@ import type { McpContext } from './context.js'
 import { readQuery } from './ops-hub.js'
 import { AddonUpdateShape, readNodeStatus, wrapperVerdict } from './ops-update-model.js'
 import { cliVerdict, isOlder } from './ops-update-cli.js'
-import { partitionAddonUpdates, splitClusterApplicable } from './addon-update-partition.js'
+import { partitionAddonUpdates, splitClusterApplicable } from '@dominevo/types'
 
 export interface ServerParts {
   readonly running: string

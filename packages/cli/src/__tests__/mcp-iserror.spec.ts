@@ -37,7 +37,7 @@ async function connect(ctx: McpContext): Promise<Client> {
 describe('MCP tool failures carry isError', () => {
   it('a no-session answer is an error result with a readable message', async () => {
     const client = await connect(context(async () => NO_SESSION))
-    const res = await client.callTool({ name: 'ops_status', arguments: {} })
+    const res = await client.callTool({ name: 'ops_logs_export', arguments: {} })
     expect(res.isError).toBe(true)
     expect(JSON.stringify(res.content)).toContain('dominevo login')
   })
@@ -48,7 +48,7 @@ describe('MCP tool failures carry isError', () => {
         throw new Error('hub exploded')
       }),
     )
-    const res = await client.callTool({ name: 'ops_status', arguments: {} })
+    const res = await client.callTool({ name: 'ops_logs_export', arguments: {} })
     expect(res.isError).toBe(true)
     expect(JSON.stringify(res.content)).toContain('hub exploded')
   })

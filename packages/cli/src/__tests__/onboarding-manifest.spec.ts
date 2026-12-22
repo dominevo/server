@@ -5,6 +5,7 @@
  * not serve by design. This is where that is caught.
  */
 import { readFileSync } from 'node:fs'
+import { METHOD_MCP_TOOLS } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { STEP_EVALUATORS } from '../onboarding/evaluators.js'
@@ -48,8 +49,13 @@ describe('the bundled onboarding manifest against this CLI', () => {
       ]),
     )
 
+    const hubServed = new Set(Object.values(METHOD_MCP_TOOLS).map((t) => t.tool))
     const problems = toolActions.flatMap(({ where, tool, args }) => {
       const accepted = tools.get(tool)
+      // Served by the hub's own metadata at run time: its inputs are the cap method's.
+      if (accepted === undefined && hubServed.has(tool)) {
+        return Object.keys(args).map((key) => `${where}: ${tool} takes no argument ${key}`)
+      }
       if (accepted === undefined) return [`${where}: no tool ${tool}`]
       return Object.keys(args)
         .filter((key) => !accepted.has(key))
