@@ -8,9 +8,16 @@ import { classifyDreoModel } from './dreo-domain-mapping.js'
  * families keep their container, and so does a model the addon does not support.
  */
 export function dreoFoldOf(model: string): ContainerFoldDeclaration | null {
-  return classifyDreoModel(model) === 'fan'
-    ? { type: DeviceType.Fan, primaryChildKey: 'fan' }
-    : null
+  return classifyDreoModel(model) === 'fan' ? DREO_FAN_FOLD : null
+}
+
+/**
+ * The one fold a Dreo container has. The folded fan declares it from here, not from the stored
+ * record: a meta read that did not answer must not change what an already folded device is.
+ */
+export const DREO_FAN_FOLD: ContainerFoldDeclaration = {
+  type: DeviceType.Fan,
+  primaryChildKey: 'fan',
 }
 
 /**

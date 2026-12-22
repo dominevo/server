@@ -5,6 +5,7 @@ import {
   switchCapability,
   temperatureSensorCapability,
   type DeviceContext,
+  type DeviceType,
   type FanControlStatus,
   type FanOscillationAxes,
   type FanOscillationAxis,
@@ -119,8 +120,8 @@ export class DreoFanDevice extends DreoChildDevice {
   // Widens the base's `protected` constructor to public so `dreoChildFactory`
   // can `new` it. The forward is required for the visibility change.
   // oxlint-disable-next-line no-useless-constructor
-  constructor(ctx: DeviceContext) {
-    super(ctx)
+  constructor(ctx: DeviceContext, foldedType?: DeviceType) {
+    super(ctx, foldedType)
   }
 
   protected override registerCaps(): void {

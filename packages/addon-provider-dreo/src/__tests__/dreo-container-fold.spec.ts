@@ -312,10 +312,10 @@ function row(
 }
 
 describe('Dreo restore: a folded container is rebuilt before any cloud answer', () => {
-  it('a fan-typed row of the container shape is rebuilt with the container class', async () => {
+  it('a fan-typed row of the container shape is rebuilt as the folded fan', async () => {
     const addon = new RestoreProbe()
     await addon.restore([row({ stableId: STABLE_ID, type: DeviceType.Fan })])
-    expect(addon.created).toEqual([{ stableId: STABLE_ID, Class: dreoContainerClass }])
+    expect(addon.created).toEqual([{ stableId: STABLE_ID, Class: DreoFoldedFanDevice }])
   })
 
   it('a container that is still a container', async () => {
@@ -331,5 +331,66 @@ describe('Dreo restore: a folded container is rebuilt before any cloud answer', 
       row({ id: 101, stableId: `${STABLE_ID}-fan`, type: DeviceType.Fan, parentDeviceId: 100 }),
     ])
     expect(addon.created.map((entry) => entry.stableId)).toEqual([STABLE_ID])
+  })
+})
+
+/**
+ * A meta read that did not answer (a starved hub at boot) builds the device with the kernel's
+ * placeholder meta: type generic, no fold. The class must come from the ROW then, or the build
+ * would write a different type or class to it for good.
+ */
+describe('Dreo restore: a meta read that failed never changes the row', () => {
+  const unreadable = (): DeviceContext =>
+    contextFor({ model: FAN_MODEL, type: DeviceType.Generic }).ctx
+
+  it('a folded row (fan type) is still built as the folded fan', async () => {
+    const addon = new RestoreProbe()
+    await addon.restore([row({ stableId: STABLE_ID, type: DeviceType.Fan })])
+    const first = addon.created[0]
+    if (first === undefined) throw new Error('the restore created nothing')
+    const device = new first.Class(unreadable())
+    expect(device).toBeInstanceOf(DreoFoldedFanDevice)
+    expect(device.type).toBe(DeviceType.Fan)
+  })
+
+  it('a container row is still built as the container', async () => {
+    const addon = new RestoreProbe()
+    await addon.restore([row({ stableId: STABLE_ID, type: DeviceType.Container })])
+    const first = addon.created[0]
+    if (first === undefined) throw new Error('the restore created nothing')
+    const device = new first.Class(unreadable())
+    expect(device).toBeInstanceOf(DreoContainerDevice)
+    expect(device.type).toBe(DeviceType.Container)
+  })
+
+  it('the folded fan keeps its declaration and its remaining children without the stored fold', () => {
+    const device = new DreoFoldedFanDevice(unreadable())
+    expect(device.getContainerFold()).toEqual({ type: DeviceType.Fan, primaryChildKey: 'fan' })
+    expect(device.getAccessoryChildren()).toEqual([])
+  })
+})
+
+/** A crash between stamping the fold and removing the absorbed child leaves both rows at the next boot. */
+describe('Dreo restore: the fold is stamped but the child row still exists', () => {
+  it('a container row with the stored fold is rebuilt as the folded fan, the child row is not restored', async () => {
+    const addon = new RestoreProbe()
+    await addon.restore([
+      row({ id: 100, stableId: STABLE_ID, type: DeviceType.Container }),
+      row({ id: 101, stableId: `${STABLE_ID}-fan`, type: DeviceType.Fan, parentDeviceId: 100 }),
+    ])
+    expect(addon.created.map((entry) => entry.stableId)).toEqual([STABLE_ID])
+    const first = addon.created[0]
+    if (first === undefined) throw new Error('the restore created nothing')
+    const { ctx } = contextFor({ model: FAN_MODEL, type: DeviceType.Container, fold: FOLD })
+    expect(new first.Class(ctx)).toBeInstanceOf(DreoFoldedFanDevice)
+  })
+
+  it('a row already of the fan type with its child still there restores the folded fan alone', async () => {
+    const addon = new RestoreProbe()
+    await addon.restore([
+      row({ id: 100, stableId: STABLE_ID, type: DeviceType.Fan }),
+      row({ id: 101, stableId: `${STABLE_ID}-fan`, type: DeviceType.Fan, parentDeviceId: 100 }),
+    ])
+    expect(addon.created).toEqual([{ stableId: STABLE_ID, Class: DreoFoldedFanDevice }])
   })
 })

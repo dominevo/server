@@ -7,7 +7,7 @@ import {
   resyncThroughAdoption,
 } from '@dominevo/types'
 import { dreoIdentifiers } from '../dreo-identifiers.js'
-import { remainingAccessoryChildren } from '../dreo-fold.js'
+import { DREO_FAN_FOLD, remainingAccessoryChildren } from '../dreo-fold.js'
 import { DREO_FAN_FEATURES, DreoFanDevice } from './dreo-fan-device.js'
 import { dreoAccessorySpecsOf } from './dreo-container-device.js'
 
@@ -16,7 +16,8 @@ import { dreoAccessorySpecsOf } from './dreo-container-device.js'
  * keeps the container's id and stable id. It is the fan child's class (the same caps, status,
  * commands and live listeners) on the container's own row, plus what only the container did:
  * the re-sync binding, the cloud device identifier and the offline sweep's `online`. It is built
- * from the stored fold and the persisted config alone, so a restore needs no cloud answer.
+ * from the persisted config alone (the row's type says it is folded), so a restore needs neither a
+ * cloud answer nor a readable meta.
  */
 export class DreoFoldedFanDevice extends DreoFanDevice {
   override readonly features: readonly DeviceFeature[] = [
@@ -25,7 +26,7 @@ export class DreoFoldedFanDevice extends DreoFanDevice {
   ]
 
   constructor(ctx: DeviceContext) {
-    super(ctx)
+    super(ctx, DREO_FAN_FOLD.type)
     // Re-sync with the source (#459, Q6): this binding is what makes Resyncable true.
     this.ctx.registerNativeCap(
       resyncCapability,
@@ -43,25 +44,20 @@ export class DreoFoldedFanDevice extends DreoFanDevice {
     }
   }
 
-  /** Frozen once applied: the stored declaration, never a fresh one. */
+  /** The fold it IS: constant, so a meta read that failed cannot change the device. */
   override getContainerFold(): ContainerFoldDeclaration | null {
-    const stored = this.ctx.deviceMeta.fold
-    return stored === undefined
-      ? null
-      : { type: stored.type, primaryChildKey: stored.primaryChildKey }
+    return DREO_FAN_FOLD
   }
 
   /** Whatever else the container carried stays a child of the folded device. */
   override getAccessoryChildren(): readonly AccessoryChildSpec[] {
-    const fold = this.ctx.deviceMeta.fold
-    if (fold === undefined) return []
     return remainingAccessoryChildren(
       dreoAccessorySpecsOf({
         config: this.config.values,
         name: this.name,
         deviceId: this.id,
       }),
-      fold.primaryChildKey,
+      DREO_FAN_FOLD.primaryChildKey,
     )
   }
 }

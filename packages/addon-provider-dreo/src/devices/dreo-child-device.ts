@@ -1,5 +1,11 @@
 import { z } from 'zod'
-import { BaseDevice, errMsg, type DeviceContext, type DeviceFeature } from '@dominevo/types'
+import {
+  BaseDevice,
+  errMsg,
+  type DeviceContext,
+  type DeviceFeature,
+  type DeviceType,
+} from '@dominevo/types'
 import type { DreoDeviceHandle } from '../dreo-device-handle.js'
 import { dreoConnections } from '../dreo-gateway.js'
 import { registerDreoStateRefresh } from '../dreo-state-refresh.js'
@@ -44,13 +50,15 @@ export abstract class DreoChildDevice extends BaseDevice<typeof dreoChildSchema>
   /** Disposers for the handle's change and reconnect listeners. */
   private readonly handleUnsubs: Array<() => void> = []
 
-  protected constructor(ctx: DeviceContext) {
+  protected constructor(ctx: DeviceContext, foldedType?: DeviceType) {
     const persisted = dreoChildSchema.parse(ctx.persistedConfig ?? {})
     // A container folded into this device (planning#1458) is stored as the container it was
     // registered as until the reload that builds it: the stored fold names the type it becomes.
+    // The folded device itself passes its type, so a meta read that failed (a placeholder
+    // type) cannot be what the row is registered with.
     const fold = ctx.deviceMeta.fold
     super(ctx, dreoChildSchema, {
-      type: fold?.appliedAt !== undefined ? fold.type : ctx.deviceMeta.type,
+      type: foldedType ?? (fold?.appliedAt !== undefined ? fold.type : ctx.deviceMeta.type),
     })
     this.dreoDeviceId = persisted.dreoDeviceId
     this.integrationId = persisted.brokerId

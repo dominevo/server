@@ -19,6 +19,7 @@ import {
 } from '@dominevo/types'
 import { DreoReconciler, type IntegrationLifecycleKind } from './dreo-reconciler.js'
 import { dreoContainerClass } from './devices/dreo-container-class.js'
+import { DreoFoldedFanDevice } from './devices/dreo-folded-fan-device.js'
 import { isDreoContainerStableId } from './dreo-fold.js'
 import { buildDreoAdoptionProvider } from './dreo-adoption-provider.js'
 import { DreoClientRegistry } from './dreo-client-registry.js'
@@ -83,13 +84,16 @@ export class DreoProviderAddon extends BaseDeviceProvider {
   /**
    * A container folded into its fan is stored with the fan's type, which is no key of
    * {@link deviceClasses} and is the type of an unfolded container's accessory child: the
-   * shape of the stable id names the container (planning#1458), so the restore rebuilds it
-   * from the row alone, before any cloud answer.
+   * shape of the stable id names the container (planning#1458), and the fan type says it folded,
+   * so the restore rebuilds it from the row alone: no cloud answer and no readable meta, which
+   * a starved hub at boot may not give.
    */
   protected override deviceClassForRow(
     row: DeviceClassRow,
   ): DeviceConstructor<IDevice> | undefined {
-    if (isDreoContainerStableId(row.stableId)) return dreoContainerClass
+    if (isDreoContainerStableId(row.stableId)) {
+      return row.type === DeviceType.Fan ? DreoFoldedFanDevice : dreoContainerClass
+    }
     return super.deviceClassForRow(row)
   }
 

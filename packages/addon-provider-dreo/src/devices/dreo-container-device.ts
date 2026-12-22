@@ -35,7 +35,9 @@ export type DreoContainerConfig = z.infer<typeof dreoContainerSchema>
 
 /**
  * Parent Container device for a single Dreo cloud device. Owns no control caps
- * itself — it declares `getAccessoryChildren()` so the kernel auto-spawns the
+ * itself (true of this unfolded class only: a fan family container that folded is the
+ * `DreoFoldedFanDevice`, which IS the fan and carries its caps) — it declares
+ * `getAccessoryChildren()` so the kernel auto-spawns the
  * single typed accessory child (fan / purifier / heater / humidifier) and
  * reconciles it across reboots. Mirrors `DreameContainerDevice`.
  *

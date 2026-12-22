@@ -9,10 +9,12 @@ function modelOf(config: Record<string, unknown> | undefined): string {
 }
 
 /**
- * The class a Dreo container row is built with, decided from the STORED fold and the persisted
+ * The class a Dreo row of the CONTAINER type is built with, decided from the STORED fold and the persisted
  * model only (planning#1458): a restore, a reload after the fold applied and a config rebuild
  * all reach the same answer without a cloud call. A fold the stored record says was applied
- * builds the folded fan; anything else is the container.
+ * builds the folded fan; anything else, an unreadable stored fold included, is the container, which
+ * keeps the row's type. A row already of the fan type never reaches this class: the addon's
+ * `deviceClassForRow` builds the folded fan from the row alone.
  *
  * A JS constructor that returns an object replaces the `new` result, so `new DreoContainerClass(ctx)`
  * yields a real device. TS types the `new` as the shim's own (member-less) instance, so the export
