@@ -3982,6 +3982,21 @@ camera). A parcel gets Correct / Wrong and nothing else, never the person /
 vehicle / animal choices. The id the row names is the parcel's source track or its
 stationary entry; an entry id (or a track gone at tap time) is answered
 `unknown-track`, so the recording fallback lands the frame with class `package`.
+On a parcel **Wrong means there is no package in that spot**. It is a review
+input, not a label: the frame arrives in the Library as a draft `package` box
+flagged `wrong-class` (`retrain-verdict-review.ts`, `applyVerdictToDraft`), and
+nothing is saved until the operator accepts or removes it. A person always
+confirms; no wrong mark trains a negative on its own.
+
+The picture of a delivery is the stored frame NEAREST the moment the parcel was
+settled (the row's `timestamp`), across the track and the stationary entry, not
+the first frame of the source track (that one can show the parcel in a hand). The
+row's own box is drawn only when that frame lies within
+`NC_PARCEL_BOX_BEFORE_MS` (5 s) before or `NC_PARCEL_BOX_AFTER_MS` (60 s) after the
+delivery. Outside it the image is the whole scene with no box, and the branch logs
+`parcel box not drawn` with the camera and the distance. A crop draws no box; for
+a delivery it is now cut around the parcel when the frame is near, and is the
+whole scene when it is not.
 
 A subject that carries a label (a dog, a postman) also gets **Wrong label, class
 OK** (`detection-verdict-wrong-label`, verdict `wrong-label`), third after Correct

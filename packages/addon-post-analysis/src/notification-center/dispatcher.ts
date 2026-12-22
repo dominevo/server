@@ -4348,6 +4348,38 @@ export class NcDispatcher {
   }
 
   /**
+   * Every stored frame of a delivered parcel, across owners, nearest the
+   * delivery first; the ladder's own order breaks a tie (the track's frames,
+   * then the event's, each by kind). Empty when no owner holds one.
+   */
+  private async deliveredParcelFrames(
+    owners: readonly { readonly kind: 'object' | 'track'; readonly id: string }[],
+    subject: NcOutboxPayload['subject'],
+  ): Promise<MediaFileBytes[]> {
+    const ranked: Array<{ file: MediaFileBytes; rank: number }> = []
+    for (const owner of owners) {
+      try {
+        const files =
+          owner.kind === 'object'
+            ? await this.deps.getMediaForOwner(owner.kind, owner.id, eventMediaScopeOf(subject))
+            : await this.deps.getMediaForOwner(owner.kind, owner.id)
+        let rank = ranked.length
+        for (const kind of cleanSourcePreference(owner.kind)) {
+          for (const file of files) if (file.kind === kind) ranked.push({ file, rank: rank++ })
+        }
+      } catch (err) {
+        this.deps.logger.debug('attachment media read failed', {
+          meta: { owner: owner.kind, ownerId: owner.id, error: String(err) },
+        })
+      }
+    }
+    const distance = (file: MediaFileBytes): number => Math.abs(file.timestamp - subject.timestamp)
+    return ranked
+      .sort((a, b) => distance(a.file) - distance(b.file) || a.rank - b.rank)
+      .map((r) => r.file)
+  }
+
+  /**
    * The row's still: the CLEAN source frame of the trigger moment, rendered by
    * the row's picture mode (D897, `notification-image.ts`).
    *
@@ -4374,21 +4406,34 @@ export class NcDispatcher {
     const owners: Array<{ kind: 'object' | 'track'; id: string }> = []
     if (subject.trackId !== undefined) owners.push({ kind: 'track', id: subject.trackId })
     if (subject.eventId !== undefined) owners.push({ kind: 'object', id: subject.eventId })
-    for (const owner of owners) {
+    // A delivered parcel is at rest: the frame to show is the one NEAREST the
+    // delivery, whichever owner holds it. The track owner leads the ladder, and
+    // its best frame can be minutes older than the delivery (the parcel in a
+    // hand) — a package-event rule has no trigger-instant gate to refuse it.
+    const parcelPool = isDeliveredParcel(subject)
+      ? await this.deliveredParcelFrames(owners, subject)
+      : null
+    for (const owner of parcelPool !== null ? owners.slice(0, 1) : owners) {
       try {
-        // D694: an event id is a reusable rowid — read THIS record's generation.
-        const files =
-          owner.kind === 'object'
-            ? await this.deps.getMediaForOwner(owner.kind, owner.id, eventMediaScopeOf(subject))
-            : await this.deps.getMediaForOwner(owner.kind, owner.id)
-        if (files.length === 0) continue
-        // The ladder, flattened: every file whose kind the preference names, in
-        // preference order and — within one kind — in the order the store
-        // returned them.
-        const ordered: MediaFileBytes[] = []
-        for (const kind of cleanSourcePreference(owner.kind)) {
-          for (const file of files) if (file.kind === kind) ordered.push(file)
+        let ordered: MediaFileBytes[]
+        if (parcelPool !== null) {
+          ordered = parcelPool
+        } else {
+          // D694: an event id is a reusable rowid — read THIS record's generation.
+          const files =
+            owner.kind === 'object'
+              ? await this.deps.getMediaForOwner(owner.kind, owner.id, eventMediaScopeOf(subject))
+              : await this.deps.getMediaForOwner(owner.kind, owner.id)
+          if (files.length === 0) continue
+          // The ladder, flattened: every file whose kind the preference names, in
+          // preference order and — within one kind — in the order the store
+          // returned them.
+          ordered = []
+          for (const kind of cleanSourcePreference(owner.kind)) {
+            for (const file of files) if (file.kind === kind) ordered.push(file)
+          }
         }
+        if (ordered.length === 0) continue
         // MOMENT first, then PLACE, then KIND. The age gate empties the pool
         // when nothing is about the trigger yet, which is what lets the poll
         // keep waiting instead of settling for a later frame.
@@ -5139,6 +5184,11 @@ function copyBytes(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
   const out = new Uint8Array(bytes.byteLength)
   out.set(bytes)
   return out
+}
+
+/** A delivered package row: its parcel is at rest, so its picture is chosen by nearness to the delivery. */
+function isDeliveredParcel(subject: NcOutboxPayload['subject']): boolean {
+  return subject.packagePhase === 'delivered'
 }
 
 /** One still attachment as `resolveAttachments` builds it. */

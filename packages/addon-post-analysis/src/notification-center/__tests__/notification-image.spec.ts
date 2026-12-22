@@ -15,6 +15,8 @@ import {
   NC_IMAGE_OTHER_COLOR,
   NC_IMAGE_SUBJECT_COLOR,
   NC_IMAGE_ZONE_COLOR,
+  NC_PARCEL_BOX_AFTER_MS,
+  NC_PARCEL_BOX_BEFORE_MS,
   type NcImageRenderRequest,
   NcNotificationImageStage,
   type NcRenderedImage,
@@ -989,35 +991,77 @@ describe('NcNotificationImageStage — where the captions go', () => {
 describe('NcNotificationImageStage — a parked parcel with no trail at the frame (planning#1480)', () => {
   const ROW_BOX = { x: 0.3, y: 0.7, w: 0.15, h: 0.17 }
 
-  async function boxFor(
+  /** The subject box handed to the renderer, and what the stage said, for a frame at `sourceTs`. */
+  async function stageFor(
     subject: Partial<NcOutboxPayload['subject']>,
     trail: { timestamp: number; bbox: typeof ROW_BOX }[],
-  ): Promise<NcImageRenderRequest['subject']> {
+    sourceTs: number = SOURCE_TS,
+    mode: 'scene-boxes' | 'crop' = 'scene-boxes',
+  ): Promise<{ subject: NcImageRenderRequest['subject']; lines: Line[] }> {
     const requests: NcImageRenderRequest[] = []
+    const { logger, lines } = recordingLogger()
     const stage = new NcNotificationImageStage({
-      logger: recordingLogger().logger,
+      logger,
       now: () => T0,
       getSubjectTrail: async () => trail,
       getTracksAt: async () => [],
       render: async (req) => {
         requests.push(req)
-        return { bytes: req.bytes, name: 'scene-boxes.jpg', rendered: 'scene-boxes' }
+        return { bytes: req.bytes, name: `${mode}.jpg`, rendered: mode }
       },
     })
-    const base = payload({ mediaImage: 'scene-boxes' })
+    const base = payload({ mediaImage: mode })
     await stage.notificationImage({
-      entry: entry({ mediaImage: 'scene-boxes', subject: { ...base.subject, ...subject } }),
+      entry: entry({ mediaImage: mode, subject: { ...base.subject, ...subject } }),
       source: {
         bytes: await solidJpeg(0, 0, 0),
         kind: 'keyFrame',
-        timestamp: SOURCE_TS,
+        timestamp: sourceTs,
         annotated: false,
       },
       camera: 101,
       withSubject: true,
     })
-    return requests[0]?.subject ?? null
+    return { subject: requests[0]?.subject ?? null, lines }
   }
+  const boxFor = async (
+    subject: Partial<NcOutboxPayload['subject']>,
+    trail: { timestamp: number; bbox: typeof ROW_BOX }[],
+  ): Promise<NcImageRenderRequest['subject']> => (await stageFor(subject, trail)).subject
+  const PARCEL = { className: 'package', packagePhase: 'delivered', bbox: ROW_BOX } as const
+
+  it.each([
+    ['at the delivery moment', 0],
+    ['at the last ms after', NC_PARCEL_BOX_AFTER_MS],
+    ['at the last ms before', -NC_PARCEL_BOX_BEFORE_MS],
+  ])('the row box is drawn on a frame %s', async (_label, offset) => {
+    const out = await stageFor(PARCEL, [], T0 + offset)
+    expect(out.subject).toMatchObject({ ...ROW_BOX, className: 'package' })
+    expect(out.lines.filter((l) => l.message.includes('parcel box not drawn'))).toEqual([])
+  })
+
+  it.each([
+    ['one ms after the bound', NC_PARCEL_BOX_AFTER_MS + 1],
+    ['one ms before the bound', -NC_PARCEL_BOX_BEFORE_MS - 1],
+    ["minutes away (the track's first frame)", -300_000],
+  ])('no box on a frame %s: the whole scene, and the distance is logged', async (_label, offset) => {
+    const out = await stageFor(PARCEL, [], T0 + offset)
+    expect(out.subject).toBeNull()
+    const said = out.lines.filter((l) => l.message.includes('parcel box not drawn'))
+    expect(said).toHaveLength(1)
+    expect(said[0]?.tags).toEqual({ deviceId: 101 })
+    expect(said[0]?.meta).toMatchObject({ offsetMs: offset, reason: 'frame-too-far-from-delivery' })
+  })
+
+  it('a crop on a distant frame has no subject to cut: the whole scene', async () => {
+    const out = await stageFor(PARCEL, [], T0 - 300_000, 'crop')
+    expect(out.subject).toBeNull()
+  })
+
+  it('a crop on a near frame is cut around the parcel', async () => {
+    const out = await stageFor(PARCEL, [], T0 + 500, 'crop')
+    expect(out.subject).toMatchObject(ROW_BOX)
+  })
 
   it('a delivered parcel falls back to the row box, captioned as a package', async () => {
     const subject = await boxFor(

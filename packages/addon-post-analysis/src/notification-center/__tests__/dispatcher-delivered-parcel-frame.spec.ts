@@ -1,0 +1,192 @@
+/**
+ * A delivered parcel's picture (planning#1480): which stored frame it is cut
+ * from, and when its own box may be drawn on it.
+ *
+ * A package-event rule has no trigger-instant gate (`narrowToTriggerInstant`
+ * is for `immediate`), and the ladder reads the source TRACK first: its best
+ * frame can be minutes older than the delivery, when the parcel was in a
+ * hand. The row's box is true only near the delivery, so the frame nearest the
+ * delivery wins across owners, and a frame past the bound ships as the whole
+ * scene with the distance said.
+ */
+import type { IScopedLogger, MediaFile } from '@dominevo/types'
+import sharp from 'sharp'
+import { describe, expect, it } from 'vitest'
+import { makeTestMediaFile } from '../../__tests__/support/media-file.js'
+import { NcDispatcher, type NcSendInput, type NcTargetRef } from '../dispatcher.js'
+import type { NcOutboxEntry } from '../outbox.js'
+
+const T0 = 1_792_593_648_000
+const W = 640
+const H = 360
+const GREY = [128, 128, 128] as const
+const GREEN = [20, 200, 20] as const
+/** x 64..160, y 36..97 px — clear of the pixel the colour is sampled at. */
+const PARCEL_BOX = { x: 0.1, y: 0.1, w: 0.15, h: 0.17 }
+
+async function jpeg(rgb: readonly [number, number, number]): Promise<string> {
+  const buf = await sharp({
+    create: { width: W, height: H, channels: 3, background: { r: rgb[0], g: rgb[1], b: rgb[2] } },
+  })
+    .jpeg({ quality: 95 })
+    .toBuffer()
+  return buf.toString('base64')
+}
+
+async function file(
+  kind: MediaFile['kind'],
+  rgb: readonly [number, number, number],
+  timestamp: number,
+): Promise<MediaFile> {
+  return makeTestMediaFile({ kind, base64: await jpeg(rgb), sizeBytes: 1, timestamp })
+}
+
+const TARGETS: readonly NcTargetRef[] = [
+  { id: 'tgt-1', addonId: 'notifiers', name: 'phone', kind: 'zentik', enabled: true },
+]
+
+interface Line {
+  readonly message: string
+  readonly tags: Record<string, unknown>
+  readonly meta: Record<string, unknown>
+}
+
+function recordingLogger(): { logger: IScopedLogger; lines: Line[] } {
+  const lines: Line[] = []
+  const at =
+    () =>
+    (
+      message: string,
+      extras?: { tags?: Record<string, unknown>; meta?: Record<string, unknown> },
+    ) =>
+      void lines.push({ message, tags: extras?.tags ?? {}, meta: extras?.meta ?? {} })
+  const logger: IScopedLogger = {
+    debug: at(),
+    info: at(),
+    warn: at(),
+    error: at(),
+    child: () => logger,
+    withTags: () => logger,
+  }
+  return { logger, lines }
+}
+
+function entry(mediaImage: 'scene-boxes' | 'crop'): NcOutboxEntry {
+  return {
+    id: 'rule-1:ev-1:tgt-1',
+    ruleId: 'rule-1',
+    targetId: 'tgt-1',
+    deviceId: 101,
+    recordKind: 'object-event',
+    recordId: 'ev-1',
+    trackId: 'trk-parcel',
+    status: 'pending',
+    attempts: 0,
+    nextAttemptAt: 0,
+    createdAt: T0,
+    updatedAt: T0,
+    payload: {
+      ruleName: 'Consegna pacco',
+      delivery: 'package-event',
+      priority: 3,
+      media: 'best',
+      mediaImage,
+      mediaGif: true,
+      subject: {
+        deviceId: 101,
+        trackId: 'trk-parcel',
+        eventId: 'ev-1',
+        className: 'package',
+        packagePhase: 'delivered',
+        bbox: PARCEL_BOX,
+        zones: [],
+        timestamp: T0,
+      },
+    },
+  }
+}
+
+async function ship(
+  mediaImage: 'scene-boxes' | 'crop',
+  frames: { track: readonly MediaFile[]; object: readonly MediaFile[] },
+): Promise<{ bytes: Uint8Array; lines: Line[]; sends: NcSendInput[] }> {
+  const { logger, lines } = recordingLogger()
+  const sends: NcSendInput[] = []
+  const dispatcher = new NcDispatcher({
+    logger,
+    listTargets: async () => TARGETS,
+    send: async (input) => {
+      sends.push(input)
+      return { success: true }
+    },
+    getMediaForOwner: async (ownerKind) => (ownerKind === 'track' ? frames.track : frames.object),
+    // A parked parcel has no trail near the frame.
+    getSubjectTrail: async () => [],
+    getTracksAt: async () => [],
+    getDeviceName: async () => 'Camera front door',
+    now: () => T0,
+    sleep: async () => {},
+  })
+  await dispatcher.deliver(entry(mediaImage))
+  const bytes = sends[0]?.notification.attachments?.find((a) => a.mediaType === 'image')?.bytes
+  return { bytes: bytes ?? new Uint8Array(), lines, sends }
+}
+
+async function pixel(bytes: Uint8Array, x: number, y: number): Promise<readonly number[]> {
+  const { data, info } = await sharp(Buffer.from(bytes)).raw().toBuffer({ resolveWithObject: true })
+  const i = (y * info.width + x) * info.channels
+  return [data[i] ?? 0, data[i + 1] ?? 0, data[i + 2] ?? 0]
+}
+
+const close = (px: readonly number[], rgb: readonly number[], tol = 40): boolean =>
+  px.every((v, i) => Math.abs(v - (rgb[i] ?? 0)) <= tol)
+
+/** On the parcel box's left edge, and on a spot the box never touches. */
+const EDGE = { x: 64, y: 66 }
+const ELSEWHERE = { x: 320, y: 270 }
+
+describe('a delivered parcel, scene-boxes + gif', () => {
+  it('is cut from the frame nearest the delivery, across owners, with its box drawn', async () => {
+    const out = await ship('scene-boxes', {
+      track: [await file('keyFrame', GREY, T0 - 300_000)],
+      object: [await file('fullFrame', GREEN, T0 + 500)],
+    })
+    expect(close(await pixel(out.bytes, ELSEWHERE.x, ELSEWHERE.y), GREEN)).toBe(true)
+    // The stroke is not the frame's green (JPEG chroma blends its exact hue on a green ground).
+    expect(close(await pixel(out.bytes, EDGE.x, EDGE.y), GREEN)).toBe(false)
+  })
+
+  it('with only a distant frame ships the whole scene, no box, and says how far it was', async () => {
+    const out = await ship('scene-boxes', {
+      track: [await file('keyFrame', GREY, T0 - 300_000)],
+      object: [],
+    })
+    expect(close(await pixel(out.bytes, EDGE.x, EDGE.y), GREY)).toBe(true)
+    const said = out.lines.filter((l) => l.message.includes('parcel box not drawn'))
+    expect(said).toHaveLength(1)
+    expect(said[0]?.tags).toEqual({ deviceId: 101 })
+    expect(said[0]?.meta).toMatchObject({ offsetMs: -300_000 })
+  })
+})
+
+describe('a delivered parcel, crop + gif', () => {
+  it('a near frame gives a crop on the parcel', async () => {
+    const out = await ship('crop', {
+      track: [await file('keyFrame', GREY, T0 - 300_000)],
+      object: [await file('fullFrame', GREEN, T0 + 500)],
+    })
+    const meta = await sharp(Buffer.from(out.bytes)).metadata()
+    expect(meta.width).toBeLessThan(W)
+    expect(out.sends[0]?.notification.attachments?.[0]?.name).toBe('crop.jpg')
+  })
+
+  it('a distant frame gives the whole scene', async () => {
+    const out = await ship('crop', {
+      track: [await file('keyFrame', GREY, T0 - 300_000)],
+      object: [],
+    })
+    const meta = await sharp(Buffer.from(out.bytes)).metadata()
+    expect(meta.width).toBe(W)
+    expect(meta.height).toBe(H)
+  })
+})

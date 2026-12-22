@@ -9,7 +9,13 @@
  */
 
 import type { ServerResponse } from 'node:http'
-import { NcRuleInputSchema, type ObjectEvent, type RetrainVerdictSubject } from '@dominevo/types'
+import {
+  type IScopedLogger,
+  type LogExtras,
+  NcRuleInputSchema,
+  type ObjectEvent,
+  type RetrainVerdictSubject,
+} from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeTestObjectEvent } from '../../__tests__/support/events.js'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
@@ -59,6 +65,11 @@ interface HarnessOptions {
 const centers: NotificationCenter[] = []
 
 /** A 640x360 frame: the parcel is 100x60 px at (200, 250). */
+interface WarnLine {
+  readonly message: string
+  readonly extras?: LogExtras
+}
+
 const PARCEL_BOX = { x: 200, y: 250, w: 100, h: 60 }
 
 function fakeRes(): { res: ServerResponse; body: () => string } {
@@ -72,7 +83,21 @@ function fakeRes(): { res: ServerResponse; body: () => string } {
   return { res: res as unknown as ServerResponse, body: () => body }
 }
 
+/** A silent logger that keeps what `warn` was given. */
+function warnLogger(into: WarnLine[]): IScopedLogger {
+  const logger: IScopedLogger = {
+    ...makeSilentLogger(),
+    warn: (message, extras) => {
+      into.push({ message, extras })
+    },
+    child: () => logger,
+    withTags: () => logger,
+  }
+  return logger
+}
+
 async function makeHarness(options: HarnessOptions = {}) {
+  const warnings: WarnLine[] = []
   const world = makeNcRecords()
   const maxActions = options.maxActions ?? 3
   const targets: readonly NcTargetRef[] = [
@@ -100,7 +125,7 @@ async function makeHarness(options: HarnessOptions = {}) {
   const center = new NotificationCenter({
     deviceSettings: makeFakeDeviceSettings(),
     records: world.records,
-    logger: makeSilentLogger(),
+    logger: warnLogger(warnings),
     pruneWindows: ncPruneWindowsPort(),
     dispatcher: {
       listTargets: async () => targets,
@@ -181,6 +206,7 @@ async function makeHarness(options: HarnessOptions = {}) {
     now: () => now,
   })
   return {
+    warnings,
     center,
     world,
     sends,
@@ -594,7 +620,8 @@ describe('a tap lands the training frame, not only the mark', () => {
 
 describe('a package delivery asks for the same mark (planning#1480)', () => {
   const GONE: MarkOutcome = { ok: false, reason: 'unknown-track' }
-  const ids = (h: Harness): string[] => (h.sends.at(-1)?.notification.actions ?? []).map((a) => a.id)
+  const ids = (h: Harness): string[] =>
+    (h.sends.at(-1)?.notification.actions ?? []).map((a) => a.id)
 
   it('offers only Correct and Wrong on a delivery, even on a channel with room for class choices', async () => {
     const h = await makeHarness({ packageRule: true, maxActions: 5 })
@@ -640,6 +667,14 @@ describe('a package delivery asks for the same mark (planning#1480)', () => {
     const page = await tap(h, button(h, 'detection-verdict-correct')!.url!)
     expect(page).toContain('Nothing was done')
     expect(verdictRows(h)).toHaveLength(0)
+    const dropped = h.warnings.filter((w) => w.message.includes('the recording refused'))
+    expect(dropped).toHaveLength(1)
+    expect(dropped[0]?.extras?.tags).toEqual({ deviceId: 101 })
+    expect(dropped[0]?.extras?.meta).toMatchObject({
+      trackId: 'trk-parcel',
+      verdict: 'correct',
+      reason: 'still-unavailable',
+    })
   })
 
   it('the track is gone at tap time: Correct lands the recording frame as a package', async () => {

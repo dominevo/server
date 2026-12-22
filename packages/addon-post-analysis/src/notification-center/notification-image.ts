@@ -663,18 +663,50 @@ interface MemoEntry {
 }
 
 /**
+ * How far a frame may be from the delivery and still show the parcel where the
+ * row says it is. The row is dated when the parcel had stood still long enough
+ * to be delivered, so a frame just before it still shows the parcel at rest;
+ * one much earlier can show it in a hand. After it the parcel stays put until
+ * a pick-up, which is a row of its own and is only concluded after five minutes
+ * unseen, so a minute after is safe.
+ */
+export const NC_PARCEL_BOX_BEFORE_MS = 5_000
+export const NC_PARCEL_BOX_AFTER_MS = 60_000
+
+interface ParcelBoxRead {
+  readonly box: NcNormBox | null
+  /** Set only when the frame was refused for its distance from the delivery. */
+  readonly offsetMs?: number
+}
+
+/**
  * The box of a DELIVERED parcel when its trail has none at the frame's instant.
  *
  * A parcel is parked: its stationary entry has no trail near the delivery
  * frame, so the trail read answers nothing and the picture shipped without its
  * subject box. The row froze the parcel's own box, in the same normalised space
- * (`subjectFromPackageEvent`), so it stands in. Only a delivery: a pick-up's
- * subject is the person who took it, and the parcel's old box is not theirs.
- * Every other kind of row keeps reading the trail alone.
+ * (`subjectFromPackageEvent`), so it stands in, but only for a frame within
+ * {@link NC_PARCEL_BOX_BEFORE_MS} / {@link NC_PARCEL_BOX_AFTER_MS} of the
+ * delivery: the source track's first frame can be minutes older, and the box
+ * would land on an empty spot. Outside the bound there is no box (the scene
+ * ships whole) and the distance is said. A pick-up's subject is the person who
+ * took the parcel, so it never borrows the parcel's box. Every other kind of
+ * row keeps reading the trail alone.
  */
-function deliveredParcelBox(payload: NcOutboxPayload, withSubject: boolean): NcNormBox | null {
-  if (!withSubject || payload.subject.packagePhase !== 'delivered') return null
-  return payload.subject.bbox ?? null
+function deliveredParcelBox(
+  payload: NcOutboxPayload,
+  withSubject: boolean,
+  frameAt: number,
+): ParcelBoxRead {
+  const subject = payload.subject
+  if (!withSubject || subject.packagePhase !== 'delivered' || subject.bbox === undefined) {
+    return { box: null }
+  }
+  const offsetMs = frameAt - subject.timestamp
+  if (offsetMs < -NC_PARCEL_BOX_BEFORE_MS || offsetMs > NC_PARCEL_BOX_AFTER_MS) {
+    return { box: null, offsetMs }
+  }
+  return { box: subject.bbox }
 }
 
 export class NcNotificationImageStage {
@@ -765,9 +797,25 @@ export class NcNotificationImageStage {
     const trail = hasTrackedSubject(subjectTrackId)
       ? await this.subjectTrail(camera, subjectTrackId)
       : []
-    const subjectBox =
-      trailAt(trail, source.timestamp, NC_IMAGE_BOX_MATCH_MAX_MS)?.bbox ??
-      deliveredParcelBox(payload, input.withSubject)
+    const trailBox = trailAt(trail, source.timestamp, NC_IMAGE_BOX_MATCH_MAX_MS)?.bbox ?? null
+    const parcel: ParcelBoxRead =
+      trailBox === null
+        ? deliveredParcelBox(payload, input.withSubject, source.timestamp)
+        : { box: null }
+    const subjectBox = trailBox ?? parcel.box
+    if (parcel.offsetMs !== undefined) {
+      this.deps.logger.info('parcel box not drawn — the frame is too far from the delivery', {
+        tags: { deviceId: camera },
+        meta: {
+          ruleId: entry.ruleId,
+          recordId: entry.recordId,
+          reason: 'frame-too-far-from-delivery',
+          offsetMs: parcel.offsetMs,
+          beforeMs: NC_PARCEL_BOX_BEFORE_MS,
+          afterMs: NC_PARCEL_BOX_AFTER_MS,
+        },
+      })
+    }
     const path = withPath ? this.subjectPath(input, trail) : []
     const locale = input.locale ?? 'en'
     const subject =

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- A package delivery notification can ask Correct / Wrong like a detection (never on a pick-up), and its picture draws the parcel box even when the parcel has no track near the frame
+- A package delivery notification can ask Correct / Wrong like a detection (never on a pick-up; Wrong means there is no package there), and its picture is the stored frame nearest the delivery, drawing the parcel box only within 5 s before or 60 s after it (a crop of a delivery is now cut around the parcel on a near frame, the whole scene on a distant one)
 
 ## [0.1.87] - 2026-12-22
 
