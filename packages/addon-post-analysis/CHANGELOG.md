@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - pipelineAnalytics.getTrackFunnel: why a camera's events do not become tracks, answered by the hub (the track_funnel tool); server log lines are not part of the answer
+- Post-analysis answers the occupancy audit itself (pipelineAnalytics.getOccupancyAudit), bounded reads; the parked-object registry history stays unavailable without server logs.
 
 ## [0.1.86] - 2026-12-22
 

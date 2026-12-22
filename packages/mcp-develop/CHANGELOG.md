@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - track_funnel is no longer a local tool: the hub serves it from its tool catalog (pipelineAnalytics.getTrackFunnel)
+- occupancy_audit and the analysis option are removed: the hub serves the occupancy_audit tool from its catalog.
 
 ## [0.1.5] - 2026-12-20
 

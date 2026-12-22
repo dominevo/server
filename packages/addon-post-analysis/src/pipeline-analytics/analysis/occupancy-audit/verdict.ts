@@ -4,16 +4,37 @@
  * `undetermined`, never a guess. The verdict names what the facts say: it does
  * not say what to change.
  */
+import type { OccupancyFlipVerdictKind } from '@dominevo/types'
 import type { OccupancyFlip } from './edges.js'
-import type { RegistryEvent } from './registry.js'
 
-export type FlipVerdictKind =
-  | 'occlusion'
-  | 'registry-churn'
-  | 'short-track'
-  | 'registry-promotion'
-  | 'likely-real'
-  | 'undetermined'
+/** One registry event as the registry's own log lines carry it. */
+export type RegistryEventKind =
+  | 'promoted'
+  | 'retired'
+  | 'departure-strikes'
+  | 'strike-armed'
+  | 'confirmation-look'
+  | 'promotion-absorbed'
+
+export interface RegistryEvent {
+  readonly kind: RegistryEventKind
+  readonly atMs: number
+  readonly entryId: string | null
+  readonly className: string | null
+  /** Retirement: the recorded cause and the facts behind it. */
+  readonly cause: string | null
+  readonly reason: string | null
+  readonly absentReads: number | null
+  readonly strikeAgeMs: number | null
+  readonly parkedForMs: number | null
+  /** What armed a strike, when the line says so (debug lines only). */
+  readonly armedBy: string | null
+  /** A confirmation look: answered, refused, or not-answered; the line's own words. */
+  readonly look: string | null
+  readonly message: string
+}
+
+export type FlipVerdictKind = OccupancyFlipVerdictKind
 
 export interface ZoneTrack {
   readonly trackId: string
@@ -35,6 +56,8 @@ export interface VerdictInput {
   readonly registry: readonly RegistryEvent[]
   /** `false`: the registry log lines could not be read (or were cut), so absence of an event proves nothing. */
   readonly registryRead: boolean
+  /** `false`: the zone's tracks could not be read, so the absence of an occluder proves nothing. */
+  readonly tracksRead: boolean
   readonly tracks: readonly ZoneTrack[]
   /** The next flip of the same zone, when there is one. */
   readonly nextFlipAtMs: number | null
@@ -57,6 +80,7 @@ export function judgeFlip(i: VerdictInput): FlipVerdict {
   const missing: string[] = []
   if (i.flip.source === 'series')
     missing.push('exact edge time (a bucket of 5 minutes only: no rule listens to this edge)')
+  if (!i.tracksRead) missing.push('tracks of the zone (not read, or cut at the read cap)')
   if (!i.registryRead) missing.push('registry log lines for the window (not readable or cut)')
   if (!i.registry.some((e) => e.kind === 'strike-armed')) {
     missing.push(
@@ -115,7 +139,11 @@ export function judgeFlip(i: VerdictInput): FlipVerdict {
             : i.nextFlipAtMs === null
               ? 'the zone stayed free to the end of the window'
               : `the zone stayed free for ${seconds(i.nextFlipAtMs - at)}`,
-          occluders.length === 0 ? 'no other-class track overlapped the zone' : occluderText(),
+          !i.tracksRead
+            ? 'the zone tracks were not read: an occluder cannot be ruled out'
+            : occluders.length === 0
+              ? 'no other-class track overlapped the zone'
+              : occluderText(),
         ],
         missing,
       }

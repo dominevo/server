@@ -3335,6 +3335,9 @@ export const usePipelineAnalyticsAuditTracksMedia: typeof trpc.pipelineAnalytics
 /** Generated alias around `trpc.pipelineAnalytics.getTrackFunnel.useQuery`. */
 export const usePipelineAnalyticsGetTrackFunnel: typeof trpc.pipelineAnalytics.getTrackFunnel.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.getTrackFunnel.useQuery)
 
+/** Generated alias around `trpc.pipelineAnalytics.getOccupancyAudit.useQuery`. */
+export const usePipelineAnalyticsGetOccupancyAudit: typeof trpc.pipelineAnalytics.getOccupancyAudit.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.getOccupancyAudit.useQuery)
+
 /** Generated alias around `trpc.pipelineAnalytics.listEventMedia.useQuery`. */
 export const usePipelineAnalyticsListEventMedia: typeof trpc.pipelineAnalytics.listEventMedia.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineAnalytics.listEventMedia.useQuery)
 

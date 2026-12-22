@@ -1,6 +1,10 @@
 import { z } from 'zod'
 import { DeviceType } from '../device/device-type.js'
 import { PeerBytesTicketSchema } from '../interfaces/addon-peer-bytes.js'
+import {
+  OccupancyAuditInputSchema,
+  OccupancyAuditResultSchema,
+} from '../interfaces/occupancy-audit.js'
 import { TrackFunnelInputSchema, TrackFunnelResultSchema } from '../interfaces/track-funnel.js'
 import {
   BirthDecisionQueryInputSchema,
@@ -4459,6 +4463,18 @@ export const pipelineAnalyticsCapability = {
     getTrackFunnel: method(TrackFunnelInputSchema, TrackFunnelResultSchema, {
       auth: 'admin',
       mcp: { tool: 'track_funnel', effect: 'read', toolset: 'ops' },
+    }),
+    /**
+     * Why a zone's occupancy flipped, and whether it was real. Flips come from the committed
+     * edges the notification outbox kept (exact) and from the 5-minute occupancy series (a
+     * bucket); each gets a verdict from facts only, with the evidence and what was missing.
+     * What no read exposes is listed under `notAvailable` (the parked-object registry's past
+     * lives only in server logs, which this method cannot reach), a failed read is named in
+     * `unreadable`, never filled in. It reports facts and proposes no change.
+     */
+    getOccupancyAudit: method(OccupancyAuditInputSchema, OccupancyAuditResultSchema, {
+      auth: 'admin',
+      mcp: { tool: 'occupancy_audit', effect: 'read', toolset: 'ops' },
     }),
     /**
      * What media an EVENT has, without any of it — the twin `getEventMedia`

@@ -8,7 +8,7 @@
  * read here and kept apart: a notification edge is exact, a series edge is a
  * bucket and says so.
  */
-import { z } from 'zod'
+import type { LtsBucket, NcHistoryEntry } from '@dominevo/types'
 
 export const OCCUPANCY_RECORD = /^occ:(\d+):([^:]+):(.*):t(\d+):(occ|free):(\d+)$/
 
@@ -38,17 +38,11 @@ export function parseOccupancyRecord(recordId: string): ParsedOccupancyRecord | 
   }
 }
 
-export const HistoryEntrySchema = z.looseObject({
-  id: z.string(),
-  ruleId: z.string(),
-  ruleName: z.string(),
-  deviceId: z.number(),
-  recordKind: z.string(),
-  recordId: z.string(),
-  status: z.string(),
-  createdAt: z.number(),
-})
-export type HistoryEntry = z.infer<typeof HistoryEntrySchema>
+/** The slice of a delivery row the audit reads. */
+export type HistoryEntry = Pick<
+  NcHistoryEntry,
+  'id' | 'ruleId' | 'ruleName' | 'deviceId' | 'recordKind' | 'recordId' | 'status' | 'createdAt'
+>
 
 export interface RuleDelivery {
   readonly ruleId: string
@@ -115,10 +109,7 @@ export function edgesFromHistory(
     .toSorted((a, b) => a.atMs - b.atMs)
 }
 
-export const LtsBucketsSchema = z.array(
-  z.looseObject({ bucketStart: z.number(), samples: z.number(), min: z.number(), max: z.number() }),
-)
-export type LtsBuckets = z.infer<typeof LtsBucketsSchema>
+export type LtsBuckets = readonly Pick<LtsBucket, 'bucketStart' | 'samples' | 'min' | 'max'>[]
 
 type BucketState = 'occupied' | 'free' | 'mixed'
 

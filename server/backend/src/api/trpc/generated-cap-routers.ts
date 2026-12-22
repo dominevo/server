@@ -14106,6 +14106,15 @@ export function createCapRouter_pipelineAnalytics(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getTrackFunnel(methodInput as any)
       }),
+    getOccupancyAudit: adminProcedure
+      .input(pipelineAnalyticsCapability.methods.getOccupancyAudit.input.loose())
+      .output(pipelineAnalyticsCapability.methods.getOccupancyAudit.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('pipeline-analytics', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getOccupancyAudit(methodInput as any)
+      }),
     listEventMedia: protectedProcedure
       .input(pipelineAnalyticsCapability.methods.listEventMedia.input.loose())
       .output(pipelineAnalyticsCapability.methods.listEventMedia.output)

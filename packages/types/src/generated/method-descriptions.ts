@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1869 of 1885 methods.
+ * Coverage: 1870 of 1886 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1176,6 +1176,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineAnalytics.getMotionEvents": "Query a camera's recorded motion events in a time window.",
   "pipelineAnalytics.getObjectEmbeddingRebuildStatus": "Progress of the object-embedding rebuild.",
   "pipelineAnalytics.getObjectEvents": "Query a camera's recorded object-detection events in a time window.",
+  "pipelineAnalytics.getOccupancyAudit": "Why a zone's occupancy flipped, and whether it was real. Flips come from the committed edges the notification outbox kept (exact) and from the 5-minute occupancy series (a bucket); each gets a verdict from facts only, with the evidence and what was missing. What no read exposes is listed under notAvailable (the parked-object registry's past lives only in server logs, which this method cannot reach), a failed read is named in unreadable, never filled in. It reports facts and proposes no change.",
   "pipelineAnalytics.getRetrainCorpusKpi": "Global + per-camera corpus KPI. Unfiltered totals; % on a camera row is complete(camera) / corpus total, or null when the corpus is empty.",
   "pipelineAnalytics.getRetrainExportUrl": "Where to download the ANNOTATED dataset.",
   "pipelineAnalytics.getRetrainFrameImage": "The pixels of ONE copied frame, base64.",

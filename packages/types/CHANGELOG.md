@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - pipelineAnalytics.getTrackFunnel input and result schemas
+- pipelineAnalytics.getOccupancyAudit is the hub's occupancy_audit tool: why a zone's occupancy flipped, with a verdict per flip.
 
 ## [0.1.130] - 2026-12-22
 

@@ -311,6 +311,7 @@ export {
 export type * from './interfaces/context.js'
 export * from './interfaces/birth-decision-ledger.js'
 export * from './interfaces/track-funnel.js'
+export * from './interfaces/occupancy-audit.js'
 export * from './interfaces/debug-note-archive.js'
 export * from './interfaces/track-relations.js'
 export type * from './interfaces/detection-addon.js'

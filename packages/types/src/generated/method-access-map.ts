@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1885 method paths across 256 capabilities.
+ * Coverage: 1886 method paths across 256 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1206,6 +1206,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineAnalytics.getMotionEvents': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.getObjectEmbeddingRebuildStatus': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.getObjectEvents': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
+  'pipelineAnalytics.getOccupancyAudit': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineAnalytics.getRetrainCorpusKpi': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "feature", featureId: "analytics.retrain" } as const,
   'pipelineAnalytics.getRetrainExportUrl': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineAnalytics.getRetrainFrameImage': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "feature", featureId: "analytics.retrain" } as const,

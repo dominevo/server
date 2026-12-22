@@ -19,13 +19,9 @@ Operate on the local Dominevo workspace only (no hub): `list_addons`,
 with `hub` also reads that hub's server version through the saved login session
 (read-only on both).
 
-## Analysis tools (read-only, hub)
+## Analysis tools
 
-`occupancy_audit` answers with a structured result and a `report` field: issue-ready markdown (problem, timeline, findings, verdict, what could not be determined) with chronological server log excerpts (timestamp, node, addon, device tag), capped per event. They report facts and never propose a change. They use the hub's public API only, through the `dominevo login` session; the log and notification-rule reads need an admin login, and when one is refused the report says "not available from the hub API" with the reason instead of leaving the section empty.
-
-| Tool | What it answers |
-| --- | --- |
-| `occupancy_audit` | Why did a zone's occupancy flip, and was it real? Per flip in the window: the time, the notifications it fired (from the outbox record ids; an edge no rule listens to is read from the 5-minute series and marked bucket-accurate), the parked-object registry events (promotion, retirement cause, absent reads, strike age), the tracks overlapping the zone, and a verdict (`occlusion`, `registry-churn`, `short-track`, `registry-promotion`, `likely-real`, `undetermined`) with its evidence and what was missing. Hub methods: `zones.listZones`, `zoneAnalytics.getCurrentSnapshot`, `notificationRules.{getHistory,listRules}`, `pipelineAnalytics.{readLongTermSeries,listTracks}`, `logs.{sources,query}`. What the API does not expose is listed in the result under `notAvailable`. |
+`track_funnel` and `occupancy_audit` are not registered here: the hub serves them from its tool catalog (`mcp.listTools`, `pipelineAnalytics.getTrackFunnel` / `getOccupancyAudit`), so every MCP client gets one answer.
 
 ## Track review tools
 

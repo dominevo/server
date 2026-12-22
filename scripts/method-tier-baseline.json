@@ -1105,6 +1105,7 @@
   "pipelineAnalytics.getSensorEvents": "protected",
   "pipelineAnalytics.getStorageMigrationMoveStatus": "admin",
   "pipelineAnalytics.getTrack": "protected",
+  "pipelineAnalytics.getOccupancyAudit": "admin",
   "pipelineAnalytics.getTrackFunnel": "admin",
   "pipelineAnalytics.getTrackMedia": "protected",
   "pipelineAnalytics.getTrackMediaAudit": "admin",

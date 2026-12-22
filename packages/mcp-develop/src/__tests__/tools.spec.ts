@@ -54,12 +54,6 @@ describe('registerDevelopTools options', () => {
     expect(all).toContain('addon_gate')
     expect(all.some((n) => n.startsWith('track_review_'))).toBe(true)
     expect(all).not.toContain('track_funnel')
-    expect(all).toContain('occupancy_audit')
-  })
-
-  it('registers the analysis tool alone when only it is asked for', async () => {
-    expect(await toolNames({ only: ['occupancy_audit'], analysis: true })).toEqual([
-      'occupancy_audit',
-    ])
+    expect(all).not.toContain('occupancy_audit')
   })
 })

@@ -105,6 +105,8 @@ import type {
   Track,
   TrackedDetection,
   TrackMediaAudit,
+  OccupancyAuditInput,
+  OccupancyAuditResult,
   TrackFunnelInput,
   TrackFunnelResult,
   TrackProjection,
@@ -574,6 +576,7 @@ import {
   evaluateTrackLifecycleUpdate,
   resolveLifecycleUpdateLabel,
 } from './track-lifecycle.js'
+import { type OccupancyAuditPorts, occupancyAudit } from './analysis/occupancy-audit/audit.js'
 import { trackFunnel, type TrackFunnelPorts } from './analysis/track-funnel/funnel.js'
 import { TrackMediaAuditor } from './track-media-audit.js'
 import { exportGroundTruth } from './tracking-bench/ground-truth.js'
@@ -12500,6 +12503,36 @@ export default class PipelineAnalyticsAddon
         api.pipelineOrchestrator.getDeviceSettingsContribution.query({ deviceId }),
       getHistory: (filter) => api.notificationRules.getHistory.query({ filter }),
       getRule: (ruleId) => api.notificationRules.getRule.query({ ruleId }),
+    }
+  }
+
+  /** Why a zone's occupancy flipped (`analysis/occupancy-audit`); reads this addon's stores plus the zones, the live snapshot and the notification outbox through `ctx.api`. */
+  async getOccupancyAudit(input: OccupancyAuditInput): Promise<OccupancyAuditResult> {
+    return occupancyAudit(this.occupancyAuditPorts(), input)
+  }
+
+  private occupancyAuditPorts(): OccupancyAuditPorts {
+    const api = this.ctx.api
+    return {
+      searchCameras: async (text) =>
+        (
+          await api.deviceManager.search.query({
+            text,
+            filters: { types: ['camera'] },
+            limit: 20,
+          })
+        ).items,
+      listZones: (deviceId) => api.zones.listZones.query({ deviceId }),
+      getSnapshot: (deviceId) => api.zoneAnalytics.getCurrentSnapshot.query({ deviceId }),
+      getHistory: (filter) => api.notificationRules.getHistory.query({ filter }),
+      listRules: () => api.notificationRules.listRules.query({}),
+      readSeries: (i) => this.readLongTermSeries({ ...i, series: 'occupancy' }),
+      listZoneTracks: (i) =>
+        this.listTracks({ ...i, projection: 'slim', includeStationary: false }),
+      registryEvents: async () => ({
+        ok: false,
+        reason: 'the registry history lives in server log lines, which this addon cannot read',
+      }),
     }
   }
 
