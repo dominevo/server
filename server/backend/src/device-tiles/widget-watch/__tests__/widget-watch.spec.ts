@@ -601,7 +601,7 @@ describe('a refunded token', () => {
     const budget = new ReloadBudget(phoneOnly(2, 600_000, 20_000), 0)
     budget.spend(1_000, [])
     budget.spend(30_000, [])
-    budget.refund([])
+    budget.refundPhone()
     // The refused attempt is still an attempt: the gap counts from it.
     expect(budget.waitMs(31_000, [])).toBe(19_000)
   })
@@ -759,7 +759,8 @@ describe('a chatty device does not spend the phone ration', () => {
     expect(second.charged).toEqual([THERMO])
     expect(second.rodeAlong).toEqual([LIGHT])
     expect(budget.waitMs(0, [LIGHT, SWITCH])).toBe(30 * MIN)
-    budget.refund(first.charged)
+    budget.refundPhone()
+    budget.refundShares(first.charged)
     expect(budget.waitMs(0, [LIGHT, SWITCH])).toBe(0)
   })
 

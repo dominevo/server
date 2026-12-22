@@ -133,18 +133,12 @@ export class ReloadBudget {
     for (const id of charged) this.shares.get(id)?.give()
   }
 
-  /** A push the phone could not take gives its token back; see `refund`. */
-  refundPhone(): void {
-    this.phone.give()
-  }
-
   /**
-   * A push the phone could not take gives its charges back. The gap stays: it is measured from the
+   * A push the phone could not take gives its token back. The gap stays: it is measured from the
    * attempt, so a refused phone cannot be tried again in a tight loop.
    */
-  refund(charged: readonly number[]): void {
-    this.refundPhone()
-    this.refundShares(charged)
+  refundPhone(): void {
+    this.phone.give()
   }
 
   /** Forgets the shares that are full again and that no entry of the phone watches. */
