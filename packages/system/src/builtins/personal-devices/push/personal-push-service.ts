@@ -73,7 +73,10 @@ export interface PushDeviceView {
 
 export interface PersonalPushPorts {
   readonly logger: IScopedLogger
-  readonly store: Pick<PushRegistrationStore, 'get' | 'getResolved' | 'put' | 'patch' | 'delete'>
+  readonly store: Pick<
+    PushRegistrationStore,
+    'get' | 'getResolved' | 'put' | 'patch' | 'delete' | 'list'
+  >
   readonly relay: Pick<RelayClient, 'send' | 'revoke'>
   /** The one relay the hub sends through (https); never supplied by a phone. */
   readonly relayBaseUrl: string
