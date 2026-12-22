@@ -1,8 +1,7 @@
 /** Page through this addon's tracks for a window — bounded in hours, tracks and wall time. */
+import { TRACK_REVIEW_DEFAULT_HOURS } from '@dominevo/types'
 import type { TriageTrack } from './triage.js'
 
-export const MAX_WINDOW_HOURS = 24 * 14
-export const DEFAULT_WINDOW_HOURS = 72
 /**
  * One camera per call: a merged multi-camera page is cut to `floor(2000 / deviceCount)` rows by
  * the store's fan-out budget (`RECENT_FANOUT_ROW_BUDGET`), and a single camera is the only shape
@@ -64,9 +63,9 @@ export interface CollectedTracks {
   readonly camerasComplete: number
 }
 
-export function clampHours(hours: number | undefined): number {
-  if (hours === undefined || !Number.isFinite(hours) || hours <= 0) return DEFAULT_WINDOW_HOURS
-  return Math.min(hours, MAX_WINDOW_HOURS)
+/** The window length: the schema already rejected a non-positive or over-long value, so only the default is left. */
+export function windowHours(hours: number | undefined): number {
+  return hours ?? TRACK_REVIEW_DEFAULT_HOURS
 }
 
 export async function collectTracks(
@@ -94,7 +93,7 @@ export async function collectTracks(
   const clock = req.clock ?? Date.now
   const maxTracks = req.maxTracks ?? MAX_TRACKS
   const deadline = clock() + (req.maxWalkMs ?? MAX_WALK_MS)
-  const since = req.now - clampHours(req.hours) * HOUR_MS
+  const since = req.now - windowHours(req.hours) * HOUR_MS
   const tracks: TriageTrack[] = []
   // Camera -> next cursor; a camera leaves the map when its window is exhausted.
   let open = new Map<number, string | undefined>(deviceIds.map((id) => [id, undefined]))

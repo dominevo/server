@@ -19,7 +19,7 @@ export const TRACK_REVIEW_MAX_IDS = 200
 export const TRACK_REVIEW_MAX_LIST = 50
 
 export const TrackReviewTriageInputSchema = z.object({
-  /** Window length ending now (default 72, capped at 336). */
+  /** Window length ending now (default 72; a value over 336, or not positive, is REFUSED, not clamped). */
   hours: z.number().positive().max(TRACK_REVIEW_MAX_HOURS).optional(),
   deviceIds: z.array(z.number().int()).max(TRACK_REVIEW_MAX_IDS).optional(),
   /** Restrict to these track classes. */

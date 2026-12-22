@@ -12,7 +12,7 @@ import { attempt } from '../read.js'
 import {
   type CollectedTracks,
   type CollectPorts,
-  clampHours,
+  windowHours,
   collectTracks,
   MAX_TRACKS,
   MAX_WALK_MS,
@@ -54,7 +54,7 @@ export async function trackReviewTriage(
       : {}),
     ...(input.minScore !== undefined ? { minScore: input.minScore } : {}),
   }
-  const hours = clampHours(input.hours)
+  const hours = windowHours(input.hours)
   const collected = await collectTracks(ports, {
     hours,
     now: clock.now(),

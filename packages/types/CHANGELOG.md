@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - pipelineAnalytics.getTrackReviewTriage: the track_review_triage tool as a hub method
 - pipelineAnalytics.getTimelineAudit and its input and result types
 - occupancy audit registryEvents.incompleteReasons; track review triage input bounds and skippedDeviceIds
+- track_review_triage states its hours bound (above 336 or not positive is refused)
 
 ## [0.1.130] - 2026-12-22
 

@@ -4496,7 +4496,8 @@ export const pipelineAnalyticsCapability = {
      * miss-rate check. Each row carries the camera name and `inTraining` (the collections that
      * already hold a frame of the track); suspects already in the retrain corpus are skipped
      * unless `excludeInTraining: false`. A track that scores zero is NOT "correct". Reads one
-     * camera at a time, up to 20000 tracks or 60 s: when a bound hits, `warning` says the result
+     * camera at a time over the last `hours` (default 72; above 336 or not positive is refused),
+     * up to 20000 tracks or 60 s: when a bound hits, `warning` says the result
      * is PARTIAL (the oldest tracks unread). `few-observations` is not evaluated here (slim rows
      * carry no positions; see `signalsNotEvaluated`). A corpus that could not be read is
      * `training.read: false`: nothing is marked or skipped and `inTraining: null` means unknown.
