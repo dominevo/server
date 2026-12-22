@@ -1,0 +1,285 @@
+import type { DeviceContext } from '@dominevo/types'
+import type { HmChannel, HmDevice, Homematic, ValueChangedEvent } from 'nodehomematic'
+import { homematicFacades } from '../homematic-facade-resolver.js'
+import type { HmValueOrigin } from './hm-change-stamp.js'
+
+/**
+ * A value handler. `origin` says whether the value is a live CCU event or a replay of
+ * the cached value (`seed`) — the one fact a decoder needs to know whether it may stamp
+ * a CHANGE time (`hm-change-stamp.ts`).
+ */
+export type HmValueHandler = (event: ValueChangedEvent, origin: HmValueOrigin) => void
+
+/** What a value feed needs to know about the device that mounts it. */
+export interface HmValueFeedOptions {
+  readonly ctx: DeviceContext
+  /** CCU device address — dispatch + event-filter key. */
+  readonly address: string
+  /** Integration (CCU session) id; undefined resolves no facade. */
+  readonly integrationId: string | undefined
+  /** The channel the owner commands (undefined for multi/no-channel kinds: the feed then accepts every channel). */
+  readonly channel: string | undefined
+  /**
+   * A (channel, parameter) outside the entity's channels that the owner still reads: the
+   * maintenance battery datapoints, a climate's floor-relay `STATE`. Called per event, so
+   * the owner may answer from state it sets after the feed is built.
+   */
+  readonly readsForeignDatapoint: (channel: HmChannel, parameter: string) => boolean
+}
+
+/**
+ * The value feed of one Homematic entity: facade and device resolution, the
+ * `valueChanged` listener scoped to the entity's channels, the seed replay on
+ * `ready` / `connection`, and the preferred status source. It is mounted by every
+ * accessory child (`HmChildDevice`) and, once a container folds into its actuator
+ * (planning#1445), by the container itself.
+ */
+export class HmValueFeed {
+  private valueChangedUnsub: (() => void) | null = null
+  private seedTriggerUnsubs: ReadonlyArray<() => void> = []
+  /** The owner's value handler — replayed over current cached values when the library finishes initial-value seeding (`ready`) or reconnects. */
+  private valueHandler: HmValueHandler | null = null
+
+  constructor(private readonly options: HmValueFeedOptions) {}
+
+  /** The live facade for this device's CCU, or null when disconnected. */
+  get facade(): Homematic | null {
+    return homematicFacades.get(this.options.integrationId)
+  }
+
+  /** Resolve this entity's current `HmDevice` snapshot from the facade. */
+  resolveHmDevice(): HmDevice | null {
+    const facade = this.facade
+    if (!facade) return null
+    return facade.devices().find((d) => d.address === this.options.address) ?? null
+  }
+
+  /** Narrow the optional facade to a present one or throw a clear error. */
+  requireFacade(): Homematic {
+    const facade = this.facade
+    if (!facade) {
+      throw new Error(
+        `HmChildDevice: CCU connection unavailable (address=${this.options.address})`,
+      )
+    }
+    return facade
+  }
+
+  /**
+   * Attach a facade `valueChanged` listener filtered to this entity's device address AND —
+   * when it owns one — to its channel. The handler runs only for matching events. No-ops
+   * when no facade is present (the owner reconnects on next reconcile).
+   */
+  attach(handle: HmValueHandler): void {
+    const { ctx, address } = this.options
+    this.valueHandler = handle
+    const facade = this.facade
+    if (!facade) return
+    this.valueChangedUnsub = facade.on('valueChanged', (event) => {
+      if (event.device !== address) return
+      if (!this.ownsEventChannel(event)) return
+      ctx.logger.debug('Homematic value change accepted', {
+        tags: { deviceId: ctx.id },
+        meta: { address, channel: event.channel, parameter: event.parameter },
+      })
+      handle(event, 'live')
+    })
+    // The library seeds current values at startup SILENTLY (no `valueChanged`),
+    // then publishes `ready`; it re-seeds on reconnect (`connection`). An entity
+    // that only listens to `valueChanged` would otherwise show nothing until a
+    // value actually CHANGES (e.g. until the operator actuates the cover). So we
+    // replay the current cached values through the same handler on `ready` /
+    // `connection`, plus once immediately in case seeding already completed.
+    this.seedTriggerUnsubs = [
+      facade.on('ready', () => this.seed()),
+      facade.on('connection', () => this.seed()),
+    ]
+    this.seed()
+  }
+
+  /** Unsubscribe every listener, best-effort. */
+  detach(): void {
+    for (const unsub of [this.valueChangedUnsub, ...this.seedTriggerUnsubs]) {
+      if (!unsub) continue
+      try {
+        unsub()
+      } catch {
+        // best-effort — device is being torn down regardless
+      }
+    }
+    this.valueChangedUnsub = null
+    this.seedTriggerUnsubs = []
+  }
+
+  /**
+   * Every channel this entity may accept, ASKED OF THE LIBRARY.
+   *
+   * An HmIP cover reports its position on the SHUTTER_TRANSMITTER channel and
+   * is commanded on a SHUTTER_VIRTUAL_RECEIVER, so the command channel alone
+   * drops exactly the reports the entity exists to expose — measured: the
+   * receiver held 100 % while the slat sat at 47.5 %, and the library's own fix
+   * was invisible here because these events never got past the filter.
+   *
+   * `HmCustomEntity.channels` is the library's answer, so the `-1` offset lives
+   * in ONE place (the profile) rather than being re-spelled here. Falls back to
+   * the command channel alone when the entity cannot be resolved — a narrower
+   * filter is the safe direction: it costs a report, where a wider one lets a
+   * sibling relay write this entity's slice.
+   */
+  private ownedChannels(): readonly string[] {
+    const owned = this.options.channel
+    if (owned === undefined) return []
+    const declared = this.entityChannels()
+    return declared.all.length > 0 ? declared.all : [owned]
+  }
+
+  /**
+   * The entity's channels, split into all-of-them and the STATUS ones.
+   *
+   * Both are needed and they answer different questions. `all` is what may be
+   * accepted at all; `status` is where a parameter must be taken FROM when it
+   * exists in both places — `LEVEL` is on an HmIP cover's transmitter AND its
+   * virtual receiver, so merely accepting both and letting the last arrival
+   * win is a coin toss the receiver keeps winning: 100 % against a slat at
+   * 47.5 %. Measured, after widening the filter and before this.
+   */
+  private entityChannels(): { all: readonly string[]; status: readonly string[] } {
+    const owned = this.options.channel
+    const entities = this.facade?.customEntities() ?? []
+    const mine = entities.find((e) => e.device === this.options.address && e.channel === owned)
+    if (mine === undefined) return { all: [], status: [] }
+    const all = 'channels' in mine ? mine.channels : []
+    const status = 'statusChannels' in mine ? mine.statusChannels : []
+    return { all, status }
+  }
+
+  /**
+   * Is this (channel, parameter) the one to believe?
+   *
+   * A parameter carried by a STATUS channel is taken only from there. Anything
+   * else passes — a command-only datapoint (`STOP`) has no status twin, and a
+   * device with no split has no status channels at all.
+   */
+  private isPreferredSource(event: ValueChangedEvent): boolean {
+    const { status } = this.entityChannels()
+    if (status.length === 0) return true
+    if (status.includes(event.channel)) return true
+    const device = this.resolveHmDevice()
+    const onStatus = device?.channels.some(
+      (c) =>
+        status.includes(c.address) &&
+        (c.dataPoints ?? []).some((d) => d.parameter === event.parameter),
+    )
+    return onStatus !== true
+  }
+
+  /** A value change the filter refused — named, per reason, on the record. */
+  private logValueDropped(event: ValueChangedEvent, reason: string): void {
+    this.options.ctx.logger.debug('Homematic value change dropped', {
+      tags: { deviceId: this.options.ctx.id },
+      meta: {
+        address: this.options.address,
+        ownedChannel: this.options.channel,
+        channel: event.channel,
+        parameter: event.parameter,
+        reason,
+      },
+    })
+  }
+
+  private readsForeignEvent(event: ValueChangedEvent): boolean {
+    const channel = this.resolveHmDevice()?.channels.find((c) => c.address === event.channel)
+    return channel !== undefined && this.options.readsForeignDatapoint(channel, event.parameter)
+  }
+
+  /**
+   * Whether an inbound value event belongs to THIS entity's channel.
+   *
+   * One CCU device address can host SEVERAL independent functional entities —
+   * an HmIP-BS2 carries two unrelated relays, on `<addr>:4` and `<addr>:8`, and
+   * BOTH emit `STATE`. Filtering on the device address alone let either relay's
+   * event write the other's slice: actuating one made both report ON while only
+   * one was physically on. The seed path (`seed`) has always been channel-scoped;
+   * this makes the live path agree with it.
+   *
+   * Channel-less entities (event-emitter, firmware update) span the whole
+   * device by design and accept every channel.
+   */
+  private ownsEventChannel(event: ValueChangedEvent): boolean {
+    const owned = this.options.channel
+    if (owned === undefined) return true
+    const channel = event.channel
+    if (typeof channel === 'string' && channel.length > 0) {
+      if (!this.ownedChannels().includes(channel)) {
+        if (this.readsForeignEvent(event)) return true
+        this.logValueDropped(event, 'foreign-channel')
+        return false
+      }
+      if (!this.isPreferredSource(event)) {
+        this.logValueDropped(event, 'not-status-source')
+        return false
+      }
+      return true
+    }
+    // Unmappable: we cannot tell which entity of a multi-entity device this
+    // belongs to, and defaulting to "all channels" is exactly the collapse
+    // above. Drop it — loudly, never silently.
+    this.options.ctx.logger.warn('Homematic value event without a channel — dropped', {
+      tags: { deviceId: this.options.ctx.id },
+      meta: {
+        address: this.options.address,
+        ownedChannel: owned,
+        parameter: event.parameter,
+      },
+    })
+    return false
+  }
+
+  /**
+   * Replay this entity's CURRENT cached datapoint values through the registered
+   * value handler. Reads the live `HmDevice` snapshot (the library backfills the
+   * seeded values onto its datapoints) and feeds each non-null value on THIS
+   * entity's channel as a synthetic change — reusing the owner's decoders so the
+   * slice reflects reality without waiting for a live change.
+   *
+   * A replay is a KNOWN value with an UNKNOWN change time, so it reaches the
+   * handler as `origin: 'seed'` and the decoders never stamp it as a change
+   * that happened now (`hm-change-stamp.ts`). `ts` stays the read time: it is
+   * the truth for a measurement's `lastFetchedAt`.
+   *
+   * Channel-less entities (event-emitter, update) are skipped: an event-emitter
+   * would otherwise fire a spurious button press from a non-null `PRESS_*`
+   * datapoint, and the update child reads firmware live in `getStatus`.
+   */
+  seed(): void {
+    const handle = this.valueHandler
+    if (handle === null || this.options.channel === undefined) return
+    const device = this.resolveHmDevice()
+    if (device === null) return
+    const now = Date.now()
+    // The SAME channel set the live path accepts. Seeding only the command
+    // channel is why a restart left the cover reading its last commanded
+    // extreme — 100 % against a CCU that said 47.5 % — until somebody moved it.
+    const accepted = this.ownedChannels()
+    for (const channel of device.channels) {
+      const ownedChannel = accepted.includes(channel.address)
+      for (const dp of channel.dataPoints ?? []) {
+        if (!ownedChannel && !this.options.readsForeignDatapoint(channel, dp.parameter)) continue
+        if (dp.value === null || dp.value === undefined) continue
+        const event: ValueChangedEvent = {
+          dpId: dp.id,
+          device: this.options.address,
+          channel: channel.address,
+          parameter: dp.parameter,
+          value: dp.value,
+          prevValue: null,
+          ts: now,
+        }
+        // Same preference as the live path, or the seed would replay the
+        // receiver's LEVEL over the transmitter's and undo itself.
+        if (!this.isPreferredSource(event)) continue
+        handle(event, 'seed')
+      }
+    }
+  }
+}
