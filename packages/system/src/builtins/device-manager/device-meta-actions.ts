@@ -619,6 +619,26 @@ export async function registerDevice(
         })
       }
     }
+    // A device that lists forms states its fold on every register, so one that declares none now
+    // (the operator chose another form, or the provider no longer qualifies) withdraws a declaration
+    // that was not applied yet: left standing, the autopilot would fold it. An applied fold is frozen.
+    if (
+      input.fold === undefined &&
+      input.forms !== undefined &&
+      existingMeta?.fold !== undefined &&
+      existingMeta.fold.appliedAt === undefined
+    ) {
+      await pctx.metaStore.rows.patch(id, { fold: null })
+    }
+    // The forms the provider lists (planning#1459) are the provider's to state on every register: a
+    // changed list lands, a register that names none keeps what was known. The CHOICE among them is
+    // the core's and is not in the registration statement, so nothing here can change it.
+    if (
+      input.forms !== undefined &&
+      JSON.stringify(input.forms) !== JSON.stringify(existingMeta?.formOptions)
+    ) {
+      await pctx.metaStore.rows.patch(id, { formOptions: input.forms })
+    }
     // The template alias (D1021) is stamped ONCE, from the name known at the
     // first registration, and never follows a rename. A row that already carries
     // one (operator-set, backfilled) is left exactly as it is.

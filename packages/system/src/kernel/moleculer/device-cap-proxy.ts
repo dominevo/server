@@ -30,6 +30,7 @@ import type {
   CapabilityDefinition,
   CommandHoldOptions,
   ContainerFoldDeclaration,
+  DeviceFormsDeclaration,
   DeviceConstructor,
   DeviceContext,
   DeviceManagerApi,
@@ -45,6 +46,7 @@ import type {
   NativeCapOptions,
   StateRefreshPolicy,
 } from '@dominevo/types'
+import { CONTAINER_FORM_KEY, foldForChoice } from '@dominevo/types'
 import {
   addonSliceHandleApi,
   BOOT_RECOVERY_BACKOFF_MS,
@@ -595,6 +597,17 @@ function declaredSecretConfigPaths(device: { readonly config?: unknown }): strin
   return [...collectZodSecretPaths(schema as Parameters<typeof collectZodSecretPaths>[0])]
 }
 
+/** The one field of `loadMeta` the form choice is read from (planning#1459). */
+const FormChoiceSchema = z.object({
+  formChoice: z.string().optional(),
+})
+
+/** What a register payload carries of the fold and the forms. */
+interface RegisterFormFields {
+  readonly fold?: ContainerFoldDeclaration
+  readonly forms?: DeviceFormsDeclaration
+}
+
 /** The one field of `loadMeta` the spawn filter reads. */
 const FoldedKeysSchema = z.object({
   foldedChildKeys: z.array(z.string()).optional(),
@@ -1060,12 +1073,68 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
     return parentMeta?.integrationId ?? undefined
   }
 
-  /** The `fold` field of a register payload: present only for a device that declares one. */
-  const foldDeclarationOf = (
-    device: IDevice,
-  ): { readonly fold: ContainerFoldDeclaration } | Record<string, never> => {
-    const declared = device.getContainerFold?.() ?? null
-    return declared === null ? {} : { fold: declared }
+  /** The choices already warned about, so a probe's every register says it once. */
+  const warnedUnlistedChoices = new Set<string>()
+
+  /**
+   * The form fields of a register payload (planning#1459). A device that lists no
+   * forms sends its own rule's `fold` and nothing else, exactly as before. One that
+   * lists forms also sends them, and the declared fold is the operator's CHOICE,
+   * which the core keeps and a register never changes: another listed key folds that
+   * key, `container` folds nothing, no choice is the provider's rule. A choice the
+   * provider no longer lists folds nothing and is said once; it never becomes another
+   * key. A choice that cannot be read declares no fold either (D49).
+   */
+  const foldDeclarationOf = async (device: IDevice): Promise<RegisterFormFields> => {
+    const rule = device.getContainerFold?.() ?? null
+    const forms = device.getContainerForms?.() ?? []
+    if (forms.length === 0) return rule === null ? {} : { fold: rule }
+    const declaration: DeviceFormsDeclaration = {
+      forms,
+      automatic: rule === null ? CONTAINER_FORM_KEY : rule.primaryChildKey,
+    }
+    const choice = await readFormChoice(device)
+    if (choice === 'unknown') return { forms: declaration }
+    const resolved = foldForChoice(forms, choice)
+    switch (resolved.kind) {
+      case 'automatic':
+        return rule === null ? { forms: declaration } : { fold: rule, forms: declaration }
+      case 'container':
+        return { forms: declaration }
+      case 'fold':
+        return { fold: resolved.fold, forms: declaration }
+      case 'unlisted': {
+        const once = `${device.id}:${resolved.key}`
+        if (!warnedUnlistedChoices.has(once)) {
+          warnedUnlistedChoices.add(once)
+          opts.logger.warn(
+            'form choice is not listed by the provider any more: nothing is folded',
+            {
+              tags: { deviceId: device.id },
+              meta: { choice: resolved.key, listed: forms.map((form) => form.key) },
+            },
+          )
+        }
+        return { forms: declaration }
+      }
+    }
+  }
+
+  /** The operator's form choice from the hub; `'unknown'` when it could not be read. */
+  const readFormChoice = async (device: IDevice): Promise<string | undefined | 'unknown'> => {
+    try {
+      const raw = await callDeviceManager(api, 'loadMeta', { deviceId: device.id })
+      if (raw === null || raw === undefined) return undefined
+      const parsed = FormChoiceSchema.safeParse(raw)
+      if (!parsed.success) throw new Error('loadMeta answered an unreadable meta')
+      return parsed.data.formChoice
+    } catch (err: unknown) {
+      opts.logger.warn('form choice could not be read: no fold is declared this round', {
+        tags: { deviceId: device.id },
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+      return 'unknown'
+    }
   }
 
   /**
@@ -1691,7 +1760,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
           // D783 — the paths this device's own schema declares secret, so
           // the hub can withhold them from non-admins at any depth.
           secretConfigPaths: declaredSecretConfigPaths(device),
-          ...foldDeclarationOf(device),
+          ...(await foldDeclarationOf(device)),
         })
       } catch (err) {
         registry.remove(device.id)
@@ -1744,7 +1813,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
             // D783 — the paths this device's own schema declares secret, so
             // the hub can withhold them from non-admins at any depth.
             secretConfigPaths: declaredSecretConfigPaths(device),
-            ...foldDeclarationOf(device),
+            ...(await foldDeclarationOf(device)),
           })
         } catch (err) {
           opts.logger.debug('post-probe features meta refresh failed (non-fatal)', {

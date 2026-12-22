@@ -549,6 +549,9 @@ export const DeviceRegisterPayloadSchema = z.object({
   /** The fold this container declares (planning#1204), re-sent on every register.
    *  The device manager keeps it on the meta; `appliedAt` is never taken from here. */
   fold: ContainerFoldDeclarationSchema.optional(),
+  /** The forms this device can take and the key its own rule picks (planning#1459), re-sent on every
+   *  register. Absent ⇒ the device lists none; the device manager then keeps what it knew. */
+  forms: DeviceFormsDeclarationSchema.optional(),
 })
 
 /** One deleted device, kept by device-manager so an addon that missed the

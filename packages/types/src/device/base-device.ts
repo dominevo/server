@@ -6,6 +6,7 @@ import type { IDeviceRuntimeState } from './device-runtime-state.js'
 import type { DeviceType, DeviceFeature, DeviceRole } from './device-type.js'
 import type { DeviceContext } from './device-context.js'
 import type { ContainerFoldDeclaration } from './container-primary-child.js'
+import type { DeviceForm } from './device-forms.js'
 import type { IDevice } from './device.js'
 import type { ConfigUISchemaWithValues } from '../interfaces/config-ui.js'
 import { deviceStatusCapability, type DeviceStatus } from '../capabilities/device-status.cap.js'
@@ -1029,6 +1030,19 @@ export abstract class BaseDevice<
    */
   getContainerFold(): ContainerFoldDeclaration | null {
     return null
+  }
+
+  /**
+   * The forms this container can take (planning#1459): one per accessory child it
+   * could absorb, as `{ key, type, label }`. {@link getContainerFold} stays the
+   * provider's own rule (the AUTOMATIC form); the operator's choice, kept by the
+   * core, wins over it at register. The container form is the core's and is never
+   * listed here.
+   *
+   * Default: none.
+   */
+  getContainerForms(): readonly DeviceForm[] {
+    return []
   }
 
   /**

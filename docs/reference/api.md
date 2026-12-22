@@ -2991,7 +2991,7 @@
 
 ### `device-manager` → `deviceManager.*`
 
-- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:836`
+- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:839`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceManagerProvider`
@@ -3001,7 +3001,7 @@
 | allocateDeviceId | `deviceManager.allocateDeviceId` | mutation | protected | `{ addonId: string; stableId: string }` | `{ id: number }` |
 | migrateDevice | `deviceManager.migrateDevice` | mutation | admin | `{ sourceId: number; targetId: number }` | `MigrateDeviceResultSchema` |
 | repairMigrationSecrets | `deviceManager.repairMigrationSecrets` | mutation | admin | `{ deviceA: number; deviceB: number; apply?: boolean = false }` | `{ outcome: "repaired" \| "would-repair" \| "nothing-to-repair"; markersRepointedAtA: number; markersRepointedAtB: number; refsNowAtA: string[]; refsNowAtB: string[] }` |
-| registerDevice | `deviceManager.registerDevice` | mutation | protected | `{ addonId: string; stableId: string; id: number; type: string; name: string; location?: string \| null; disabled?: boolean; parentDeviceId: number \| null; role?: string \| null; features?: string[]; config: Record<string, unknown>; secretConfigPaths?: string[]; fold?: ContainerFoldDeclarationSchema }` | `void` |
+| registerDevice | `deviceManager.registerDevice` | mutation | protected | `{ addonId: string; stableId: string; id: number; type: string; name: string; location?: string \| null; disabled?: boolean; parentDeviceId: number \| null; role?: string \| null; features?: string[]; config: Record<string, unknown>; secretConfigPaths?: string[]; fold?: ContainerFoldDeclarationSchema; forms?: { forms: ({ key: string; type: "camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"; label: string })[]; automatic: string } }` | `void` |
 | removeDevice | `deviceManager.removeDevice` | mutation | protected | `{ deviceId: number }` | `void` |
 | persistConfig | `deviceManager.persistConfig` | mutation | admin | `{ deviceId: number; data: Record<string, unknown>; secretConfigPaths?: string[] }` | `void` |
 | loadConfig | `deviceManager.loadConfig` | query | admin | `{ deviceId: number }` | `Record<string, unknown>` |
