@@ -106,6 +106,7 @@ export function ConnectedCameraCard({
   return (
     <CameraCard
       common={{ ...card.common, history }}
+      actions={card.actions}
       state={state}
       scene={scene}
       showName={showName}

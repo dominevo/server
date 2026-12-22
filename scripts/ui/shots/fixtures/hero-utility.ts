@@ -38,6 +38,28 @@ const SPECS: Readonly<Record<number, Spec>> = {
       },
       'power-meter': { power: 412, energy: 18.42, lastFetchedAt: NOW },
       'power-source': { switchOn: true, offSeconds: 20, lastFetchedAt: NOW },
+      consumables: {
+        items: [
+          {
+            key: 'detergent',
+            label: 'Detergent',
+            level: 12,
+            status: 'low',
+            lastResetAt: null,
+            resettable: false,
+          },
+        ],
+        lastChangedAt: NOW,
+      },
+    },
+  },
+  983: {
+    name: 'Mini server',
+    type: 'generic',
+    caps: ['device-status', 'power-meter', 'power-source'],
+    slices: {
+      'power-meter': { power: 38, energy: 2.1, lastFetchedAt: NOW },
+      'power-source': { switchOn: true, offSeconds: 20, lastFetchedAt: NOW },
     },
   },
 }
@@ -70,7 +92,7 @@ const specOf = (id: number | undefined): Spec | undefined => SPECS[id ?? 0]
 export default defineFixtures({
   area: 'hero-utility',
   description:
-    'Model-driven hero: a blind (981) and a washer with power source and consumables (982)',
+    'Model-driven hero: a blind (981) and a washer with power source and consumables (982), a generic mini server on a power source (983)',
   handlers: {
     'deviceManager.listAll': (i: unknown) => [
       ...(base('deviceManager.listAll')(i) as unknown[]),
@@ -97,6 +119,19 @@ export default defineFixtures({
             })),
           }
     },
+    'powerSource.getStatus': {
+      linked: true,
+      switchDeviceId: 990,
+      switchName: 'Wall plug',
+      switchOn: true,
+      switchOnline: true,
+      switchSettable: true,
+      restartInProgress: false,
+      offSeconds: 20,
+    },
+    'mut:powerSource.powerOff': { accepted: true },
+    'mut:powerSource.powerOn': { accepted: true },
+    'mut:powerSource.forceRestart': { accepted: true },
     'coreBlocks.getCustomization': { state: 'loaded', view: null },
     'deviceManager.getChildren': [],
     'preferences.get': { rows: [] },

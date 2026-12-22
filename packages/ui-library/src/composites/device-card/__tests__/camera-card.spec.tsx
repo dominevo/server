@@ -8,6 +8,8 @@ const slices = vi.hoisted(() => ({
   motion: undefined as unknown,
   seriesCount: 0,
   cardBattery: null as null | { level: number },
+  supply: null as null | { name: string; state: 'on' | 'off' | 'restarting' },
+  onSupply: vi.fn(),
 }))
 
 vi.mock('../../../contexts/system-context', () => ({ useTrpcClient: () => ({}) }))
@@ -35,11 +37,12 @@ vi.mock('../connected/use-card-common', () => ({
       readOnly: false,
       power: null,
       battery: slices.cardBattery,
-      supply: null,
+      supply: slices.supply,
       consumables: null,
       deviceId: 7,
       history: null,
     },
+    actions: { onSupply: slices.onSupply },
   }),
 }))
 vi.mock('../../device-history/use-device-history', () => ({
@@ -71,6 +74,8 @@ afterEach(() => {
   slices.motion = undefined
   slices.seriesCount = 0
   slices.cardBattery = null
+  slices.supply = null
+  slices.onSupply.mockReset()
 })
 
 describe('ConnectedCameraCard', () => {
@@ -137,5 +142,13 @@ describe('ConnectedCameraCard', () => {
       </DeviceCardFrameProvider>,
     )
     expect(screen.getByTestId('dc-state').tagName).not.toBe('BUTTON')
+  })
+
+  it("hands the card's commands to the shell: a press on the upstream supply's Restart reaches the supply command", () => {
+    slices.supply = { name: 'Wall plug', state: 'on' }
+    draw()
+    fireEvent.click(screen.getByRole('button', { name: /Wall plug/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Restart' }))
+    expect(slices.onSupply).toHaveBeenCalledWith('restart')
   })
 })

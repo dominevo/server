@@ -1,9 +1,11 @@
 import type { ReactElement, ReactNode } from 'react'
 import { DeviceCard } from '../../shell/DeviceCard'
-import type { CardCommon, CardOrientation, CardState } from '../../shell/model'
+import type { CardCommonActions, CardCommon, CardOrientation, CardState } from '../../shell/model'
 
 export interface CameraCardProps {
   readonly common: CardCommon
+  /** The card's commands (upstream supply, consumables, motion trigger); a card without them draws their controls inert. */
+  readonly actions?: CardCommonActions
   /** What the camera is doing: asleep, motion now, awake (the base card's state line). */
   readonly state: CardState
   /** The camera's live / snapshot view, owned by the host (the device page's player). */
@@ -22,6 +24,7 @@ export interface CameraCardProps {
  */
 export function CameraCard({
   common,
+  actions,
   state,
   scene,
   orientation = 'horizontal',
@@ -32,6 +35,7 @@ export function CameraCard({
     <DeviceCard
       kind="camera"
       common={common}
+      {...(actions === undefined ? {} : { actions })}
       state={state}
       orientation={orientation}
       showName={showName}

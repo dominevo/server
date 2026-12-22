@@ -20,7 +20,9 @@ window.__uiShotsCalls = window.__uiShotsCalls ?? []
 let client: SystemTrpcClient | null = null
 export function fakeClient(): SystemTrpcClient {
   client ??= fakeSystemClient((call) => {
-    window.__uiShotsCalls.push(`${call.mutation ? 'mut:' : ''}${call.path}`)
+    window.__uiShotsCalls.push(
+      `${call.mutation ? 'mut:' : ''}${call.path}${call.mutation ? ` ${JSON.stringify(call.input)}` : ''}`,
+    )
     const r = resolveFixture(call.path, call.input, call.mutation)
     if (!r.found && !call.mutation) window.__uiShotsMissing.add(call.path)
     if (r.hang === true) return { kind: 'hang' }

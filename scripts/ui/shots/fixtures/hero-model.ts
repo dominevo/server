@@ -145,6 +145,16 @@ const SPECS: Readonly<Record<number, Spec>> = {
       },
     },
   },
+  983: {
+    name: 'Mini server',
+    type: 'generic',
+    caps: ['device-status', 'power-meter', 'power-source'],
+    features: [],
+    slices: {
+      'power-meter': { power: 38, energy: 2.1, lastFetchedAt: NOW },
+      'power-source': { switchOn: true, offSeconds: 20, lastFetchedAt: NOW },
+    },
+  },
   971: {
     name: 'Washer plug',
     type: 'switch',
