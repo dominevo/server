@@ -682,6 +682,40 @@ export const DEVICE_TEMPLATES_PER_CALL_MAX = 64
  *  rather than restated so a client cannot drift from the report it displays. */
 export type MigrateDeviceResult = z.infer<typeof MigrateDeviceResultSchema>
 
+/** Devices an assistant may adopt in one call: a pick, never a bulk import (planning#1455). */
+export const ADOPTION_PICK_LIMIT = 20
+
+/** The devices a person picked in an integration's candidate list, by their native ids. */
+export const AdoptionPickInputSchema = z.object({
+  addonId: z.string().min(1),
+  integrationId: z.string().min(1),
+  /** Explicit ids only; the list is bounded and there is no "all". */
+  childNativeIds: z.array(z.string().min(1)).min(1).max(ADOPTION_PICK_LIMIT),
+  /** The discovery granularity the ids belong to; absent = devices. */
+  filter: z.string().optional(),
+})
+export type AdoptionPickInput = z.infer<typeof AdoptionPickInputSchema>
+
+/** One picked id, as the person would read it. */
+export const AdoptionPickPreviewItemSchema = z.object({
+  childNativeId: z.string(),
+  name: z.string(),
+  type: z.string(),
+  /** `already-adopted` ids are skipped by the adoption, not an error. */
+  status: z.enum(['adoptable', 'already-adopted']),
+  /** The Dominevo device of an already adopted id. */
+  deviceId: z.number().int().nonnegative().nullable(),
+})
+export const AdoptionPickPreviewSchema = z.object({
+  integrationId: z.string(),
+  items: z.array(AdoptionPickPreviewItemSchema).readonly(),
+})
+
+export const AdoptionPickResultSchema = AdoptionAdoptResultSchema.extend({
+  /** Picked ids that were already adopted and so were left alone. */
+  alreadyAdopted: z.array(z.string()).readonly(),
+})
+
 export const deviceManagerCapability = {
   name: 'device-manager',
   scope: 'system',
@@ -818,7 +852,8 @@ export const deviceManagerCapability = {
     loadMeta: method(z.object({ deviceId: z.number() }), DeviceMetaSchema.nullable()),
 
     /** Update the operator-edited display name. Persists to the meta
-     *  row + emits `EventCategory.DeviceMetaChanged`. */
+     *  row + emits `EventCategory.DeviceMetaChanged`. As an assistant tool: show the
+     *  preview to the user and wait for their yes before confirming. */
     setName: method(
       z.object({
         deviceId: z.number(),
@@ -2141,14 +2176,34 @@ export const deviceManagerCapability = {
     adoptionListCandidates: method(
       AdoptionListCandidatesInputSchema.extend({ addonId: z.string() }),
       AdoptionListCandidatesOutputSchema,
-      { auth: 'admin' },
+      {
+        auth: 'admin',
+        mcp: {
+          tool: 'configure_list_adoption_candidates',
+          effect: 'read',
+          toolset: 'configure',
+          // The page size stays the default (50): an assistant pages, it never pulls thousands of rows.
+          omit: ['pageSize'],
+        },
+      },
     ),
 
-    /** Trigger a discovery refresh on the integration's device-adoption provider. */
+    /**
+     * Ask the integration to look again for devices it could offer; nothing is adopted. Show
+     * the preview to the user and wait for their yes before confirming.
+     */
     adoptionRefresh: method(
       z.object({ addonId: z.string(), integrationId: z.string() }),
       AdoptionStatusSchema,
-      { kind: 'mutation', auth: 'admin' },
+      {
+        kind: 'mutation',
+        auth: 'admin',
+        mcp: {
+          tool: 'configure_refresh_adoption_candidates',
+          effect: 'write',
+          toolset: 'configure',
+        },
+      },
     ),
 
     /** Adopt one or more discovered candidates via the device-adoption provider. */
@@ -2157,6 +2212,33 @@ export const deviceManagerCapability = {
       AdoptionAdoptResultSchema,
       { kind: 'mutation', auth: 'admin' },
     ),
+
+    /**
+     * What adopting THESE ids would do, in the user's words: each id with its name and type,
+     * whether it is already adopted, and the ids the integration does not offer (a throw naming
+     * them). Reads the whole candidate list, so a source that fails to answer is an error, never
+     * an empty answer (planning#1455).
+     */
+    adoptionPreviewPicked: method(AdoptionPickInputSchema, AdoptionPickPreviewSchema, {
+      auth: 'admin',
+    }),
+
+    /**
+     * Adopt the devices the user picked by id, at most `ADOPTION_PICK_LIMIT` per call, never
+     * "all". Show the preview to the user and wait for their yes before confirming. An id the
+     * integration does not offer refuses the whole call; an id that is already adopted is
+     * skipped and reported. Removing or releasing a device is not an assistant's.
+     */
+    adoptionAdoptPicked: method(AdoptionPickInputSchema, AdoptionPickResultSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+      mcp: {
+        tool: 'configure_adopt_devices',
+        effect: 'write',
+        toolset: 'configure',
+        preview: { method: 'adoptionPreviewPicked' },
+      },
+    }),
 
     /** Release an adopted parent device via the device-adoption provider. */
     adoptionRelease: method(AdoptionReleaseInputSchema.extend({ addonId: z.string() }), z.void(), {

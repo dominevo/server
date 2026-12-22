@@ -5463,6 +5463,26 @@ export function createCapRouter_deviceManager(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.adoptionAdopt(methodInput as any)
       }),
+    adoptionPreviewPicked: adminProcedure
+      .input(deviceManagerCapability.methods.adoptionPreviewPicked.input.loose())
+      .output(deviceManagerCapability.methods.adoptionPreviewPicked.output)
+      .query(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.adoptionPreviewPicked(methodInput as any)
+      }),
+    adoptionAdoptPicked: adminProcedure
+      .input(deviceManagerCapability.methods.adoptionAdoptPicked.input.loose())
+      .output(deviceManagerCapability.methods.adoptionAdoptPicked.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.adoptionAdoptPicked(methodInput as any)
+      }),
     adoptionRelease: adminProcedure
       .input(deviceManagerCapability.methods.adoptionRelease.input.loose())
       .output(deviceManagerCapability.methods.adoptionRelease.output)

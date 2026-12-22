@@ -1247,6 +1247,12 @@ export const useDeviceManagerAdoptionRefresh: typeof trpc.deviceManager.adoption
 /** Generated alias around `trpc.deviceManager.adoptionAdopt.useMutation`. */
 export const useDeviceManagerAdoptionAdopt: typeof trpc.deviceManager.adoptionAdopt.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.adoptionAdopt.useMutation)
 
+/** Generated alias around `trpc.deviceManager.adoptionPreviewPicked.useQuery`. */
+export const useDeviceManagerAdoptionPreviewPicked: typeof trpc.deviceManager.adoptionPreviewPicked.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.adoptionPreviewPicked.useQuery)
+
+/** Generated alias around `trpc.deviceManager.adoptionAdoptPicked.useMutation`. */
+export const useDeviceManagerAdoptionAdoptPicked: typeof trpc.deviceManager.adoptionAdoptPicked.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.adoptionAdoptPicked.useMutation)
+
 /** Generated alias around `trpc.deviceManager.adoptionRelease.useMutation`. */
 export const useDeviceManagerAdoptionRelease: typeof trpc.deviceManager.adoptionRelease.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.adoptionRelease.useMutation)
 

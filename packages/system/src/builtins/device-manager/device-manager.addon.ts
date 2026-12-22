@@ -47,11 +47,13 @@ import { purgeRetiredSettingsRows } from '../sqlite-storage/retired-settings-key
 import { AdoptionAutopilot } from './adoption-autopilot.js'
 import { AdoptionJobEngine } from './adoption-job-engine.js'
 import { RecordsAdoptionLedger } from './adoption-ledger.js'
+import * as adoptionPicked from './adoption-picked.js'
 import * as areaActions from './area-actions.js'
 import { AreaStore } from './area-store.js'
 import { type BindingsStoreMemo, createBindingsStoreMemo } from './bindings-store-memo.js'
 import { installClaimedStatusOverlay } from './claimed-status-overlay.js'
 import { startCommandHolds } from './command-holds-wiring.js'
+import { createFoldAutopilot, type FoldAutopilot } from './container-fold.js'
 import {
   type AggregationDeps,
   type DeviceFormSecretsDeps,
@@ -110,7 +112,6 @@ import {
   type SettingsScopeAccess,
   settingsScopes,
 } from './device-removal-hooks.js'
-import { createFoldAutopilot, type FoldAutopilot } from './container-fold.js'
 import { repointDeviceReferences } from './device-repoint.js'
 import { DeviceRowStore, deviceRowBackendOf } from './device-row-store.js'
 import { searchDevices } from './device-search.js'
@@ -1280,6 +1281,8 @@ export class DeviceManagerAddon extends BaseAddon {
       adoptionListCandidates: (input) => queries.adoptionListCandidates(pctx, input),
       adoptionRefresh: (input) => queries.adoptionRefresh(pctx, input),
       adoptionAdopt: (input) => queries.adoptionAdopt(pctx, input),
+      adoptionPreviewPicked: (input) => adoptionPicked.adoptionPreviewPicked(pctx, input),
+      adoptionAdoptPicked: (input) => adoptionPicked.adoptionAdoptPicked(pctx, input),
       adoptionRelease: (input) => queries.adoptionRelease(pctx, input),
       adoptionStartJob: (input) => queries.adoptionStartJob(pctx, input),
       adoptionListJobs: (input) => queries.adoptionListJobs(pctx, input),

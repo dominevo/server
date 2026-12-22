@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A phone's home-screen widgets now reload when a device they show changes state (door, light, lock), within a per-phone push ration
+### Changed
+
+- An assistant can list an integration's adoption candidates (bounded page), refresh them, and adopt devices a person picked by id (at most 20 per call, with a preview)
 
 ## [0.1.199] - 2026-12-22
 
