@@ -201,6 +201,9 @@ function errorText(err: unknown): string {
  * `unregisterPush`), the revoke the removal hook runs, and the send to one phone. The relay
  * credential is read only to send or revoke, and never reaches a log line or an event.
  */
+/** What moving a duplicate's push registration onto the survivor did. */
+export type PushMove = 'none' | 'already-moved' | 'moved' | 'kept-survivor'
+
 export class PersonalPushService {
   /** The relay answers 404 while its feature flag is off: say so once per phone until a send succeeds. */
   private readonly relayDisabledLogged = new Set<number>()
@@ -254,6 +257,69 @@ export class PersonalPushService {
       await this.revokeAndForget(deviceId, row.body, row.sendCredential, 'device-removed')
       return 1
     })
+  }
+
+  /**
+   * A duplicate phone record is being folded into the survivor (planning#1301): the survivor must
+   * hold a working registration BEFORE the duplicate goes. The duplicate's row is copied onto the
+   * survivor when it is the one the phone registered last (or the survivor's is lost), and the
+   * survivor's older relay device is revoked with its own credential. The duplicate's row stays until
+   * `finishMove`: an interruption between the two leaves both rows, and the next call is
+   * `already-moved`. Nothing here revokes the relay device the survivor now uses.
+   */
+  async moveRegistration(from: number, to: number): Promise<PushMove> {
+    return this.serialised(to, () => this.serialised(from, () => this.moveNow(from, to)))
+  }
+
+  /** The move held and the references moved: drop the duplicate's row, never revoking the shared relay device. */
+  async finishMove(from: number, to: number): Promise<void> {
+    return this.serialised(to, () =>
+      this.serialised(from, async () => {
+        const moved = await this.ports.store.get(from)
+        const kept = await this.ports.store.get(to)
+        if (moved === null || kept === null || moved.relayDeviceId !== kept.relayDeviceId) return
+        this.selfTests.forget(from)
+        await this.forget(from, 'moved', 'merged')
+        this.ports.logger.info(
+          'personal device push registration moved onto the surviving record',
+          {
+            tags: { deviceId: from },
+            meta: { survivorDeviceId: to, relayDeviceId: kept.relayDeviceId },
+          },
+        )
+      }),
+    )
+  }
+
+  private async moveNow(from: number, to: number): Promise<PushMove> {
+    const source = await this.ports.store.getResolved(from)
+    if (source === null) return 'none'
+    const target = await this.ports.store.getResolved(to)
+    if (target !== null && target.body.relayDeviceId === source.body.relayDeviceId) {
+      return 'already-moved'
+    }
+    const targetUsable = target !== null && target.body.state === 'active'
+    const sourceUsable = source.body.state === 'active'
+    const survivorNewer = targetUsable && target.body.updatedAt >= source.body.updatedAt
+    if (!sourceUsable || survivorNewer) {
+      this.ports.logger.info(
+        'personal device push move: the surviving record keeps its own registration',
+        {
+          tags: { deviceId: from },
+          meta: { survivorDeviceId: to },
+        },
+      )
+      return 'kept-survivor'
+    }
+    await this.ports.store.put(to, {
+      ...source.body,
+      sendCredential: source.sendCredential,
+      registeredAt: target?.body.registeredAt ?? source.body.registeredAt,
+      updatedAt: this.ports.now(),
+    })
+    this.ports.emit({ deviceId: to, change: 'registered' })
+    if (target !== null) await this.revokeReplaced(to, target.body, target.sendCredential)
+    return 'moved'
   }
 
   /**
