@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The generated hooks cover the device form methods
+
 ## [0.1.97] - 2026-12-22
 
 ### Changed
