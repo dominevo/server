@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.87] - 2026-12-22
+
 ### Changed
 
 - pipelineAnalytics.getTrackFunnel: why a camera's events do not become tracks, answered by the hub (the track_funnel tool); server log lines are not part of the answer

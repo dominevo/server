@@ -7,12 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
+## [0.1.96] - 2026-12-22
 
-- The generated system hooks include pipelineAnalytics.getTrackFunnel and getOccupancyAudit.
-- Generated hooks for the assistant adoption and exporter methods
-- Generated hooks for the assistant placement methods.
-- Generated hooks for the assistant camera-link methods.
 ### Added
 
 - A reorder handle (useReorderList, ReorderHandle): drag a row by mouse, touch or keyboard, announced to screen readers, without taking page scroll on a phone.
@@ -21,6 +17,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Device cards for a fan, humidifier, water heater, media player, dishwasher, pet feeder, script and automation keep their commands when the state is unknown, and the lock, cover, climate, vacuum and valve unknown looks are faded and neutral
 - Device hero cards, panels and row controls keep their commands when the state is unknown: lock, fan, light, humidifier, heater, switch, cover, alarm, script and automation show a neutral State unknown and both directions instead of hiding or guessing a position.
 - Valve, media player, air conditioner and climate panels, dishwasher and pet feeder keep their absolute commands when the state is unknown, and the unknown-state row controls fit a phone row.
+
+### Changed
+
+- The generated system hooks include pipelineAnalytics.getTrackFunnel and getOccupancyAudit.
+- Generated hooks for the assistant adoption and exporter methods
+- Generated hooks for the assistant placement methods.
+- Generated hooks for the assistant camera-link methods.
 
 ## [0.1.95] - 2026-12-22
 
