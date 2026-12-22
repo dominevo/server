@@ -760,6 +760,12 @@
       "notes": "A number with a unit select, or a bare seconds field, is what it replaced"
     },
     {
+      "need": "Let the operator put a list in their own order (linked devices, linked actions)",
+      "admin": "`useReorderList` + `ReorderHandle`: a grip per row that works by mouse, touch and keyboard (Space picks up, arrows move, Space drops, Escape puts it back), announced through the hook's live region; `touch-none` is on the handle only, so a phone still scrolls. The drop calls `onReorder(ids)` and edits the DRAFT; the surface's Save writes it. `reorderSubset` for a filtered list",
+      "viewer": "—",
+      "notes": "A page-local up/down button pair, or a drag library"
+    },
+    {
       "need": "Enter a time of day or a daily window (a clock time, sunrise / sunset ± minutes, a range over midnight, Day / Night, weekdays)",
       "admin": "`TimeWindowInput` (value is a `TimeWindow`; shows the schema refusals inline; `siteHasNoLocation` disables sun choices with a reason) and `TimeSpecInput` for one moment (`allowDate` for a one-off date); a settings form declares it as `type: 'time-window'`",
       "viewer": "—",
@@ -9572,6 +9578,13 @@
       "summary": "Which device-aggregate sections a surface hosts, in what order, and who may edit them. Platform-free (no DOM): the Config tab, the Export tab, the Extensions card, the role check."
     },
     {
+      "name": "ENGLISH_REORDER_LABELS",
+      "kind": "constant",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/reorder-list/labels.ts",
+      "summary": "What the live region says while a row is moved; English by default, an app passes its own."
+    },
+    {
       "name": "ensureMfHostInit",
       "kind": "function",
       "area": "lib",
@@ -15197,6 +15210,13 @@
       "summary": "Moves one handle toward `target`. Asymmetric: the other end stays. Symmetric: both ends follow around the centre, snapped to the grid (an off-grid centre moves to the nearest half step, the nearest centre on which bot…"
     },
     {
+      "name": "moveItem",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/reorder-list/move.ts",
+      "summary": "`ids` with the item at `from` taken out and put back at `to` (both clamped); a new array."
+    },
+    {
       "name": "moveRangeHandle",
       "kind": "function",
       "area": "composites",
@@ -18296,6 +18316,46 @@
       "area": "contexts",
       "file": "packages/ui-library/src/contexts/ui-text.tsx",
       "summary": "Split `a <0>b</0> c` into text and `components[0]` wrapped around `b`."
+    },
+    {
+      "name": "ReorderHandle",
+      "kind": "component",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/reorder-list/ReorderHandle.tsx",
+      "summary": "The grip of a row that can be ordered by hand. It sets `touch-action: none` on itself only, so a finger dragging the handle moves the row and a finger anywhere else scrolls the page.",
+      "props": [
+        {
+          "name": "list",
+          "type": "ReorderList<Id>",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "id",
+          "type": "Id",
+          "optional": false,
+          "doc": ""
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "doc": "What the row is called, in the screen reader's announcements."
+        },
+        {
+          "name": "className",
+          "type": "string",
+          "optional": true,
+          "doc": ""
+        }
+      ]
+    },
+    {
+      "name": "reorderSubset",
+      "kind": "function",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/reorder-list/move.ts",
+      "summary": "`all` with the items of `ordered` put in the order `ordered` gives, each into a position the subset already held; the items outside the subset stay where they are. Items of `ordered` that `all` does not hold are ignor…"
     },
     {
       "name": "reportedCall",
@@ -25288,6 +25348,13 @@
       "area": "contexts",
       "file": "packages/ui-library/src/contexts/widget-registry.tsx",
       "summary": "Resolve a `kind:'remote'` `UiContributionRemote` descriptor to a React component. Drives the unified `ContributionRenderer` `kind:'remote'` path — both device-detail contributions and dashboard widgets resolve through…"
+    },
+    {
+      "name": "useReorderList",
+      "kind": "hook",
+      "area": "composites",
+      "file": "packages/ui-library/src/composites/reorder-list/use-reorder-list.tsx",
+      "summary": "Ordering a list of rows by hand (planning#1461): a handle per row that works by mouse, by touch and from the keyboard, announced to screen readers. The hook owns the gesture; the list's owner owns the order and decide…"
     },
     {
       "name": "useResolvedAddress",

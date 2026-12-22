@@ -299,6 +299,7 @@
     "RemoteCorner",
     "RemoteGrid",
     "RemoteView",
+    "ReorderHandle",
     "ResponseLog",
     "RetrainReviewBadge",
     "RobotCard",
