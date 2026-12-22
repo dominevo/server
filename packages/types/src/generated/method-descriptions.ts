@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1890 of 1906 methods.
+ * Coverage: 1891 of 1907 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1300,6 +1300,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineOrchestrator.assignPipeline": "Pin a camera's pipeline to a specific agent (L1 affinity). The orchestrator re-evaluates the assignment immediately and persists the pin under the canonical pipelineNodeId device-store key (the legacy preferredAgent key is nulled on write and kept only as a read-only fallback for stores written before the unification).",
   "pipelineOrchestrator.deleteNodeBenchmarkResult": "Node benchmark — delete one result; Auto tune and the shares stop reading it.",
   "pipelineOrchestrator.forgetInferenceDevice": "Delete ONE stored device entry of a node — the \"forget\" of a device the node no longer has (D919). Refused unless the node's probe ANSWERED and did not report the key: a present device is switched off, not forgotten, and an unreachable node proves nothing about its hardware. The rest of the node's map is kept as stored.",
+  "pipelineOrchestrator.getAcceleratorReport": "Per node: the inference devices it has, the Auto-tune hardware class it maps to, and whether the measured detector-latency table holds a row for that class and accelerator. The node list is the hub's registry (no topology walk), cut at 30 and saying by how many. A node that is offline or could not be read is unknown with a fixed reason code, never \"no accelerator\".",
   "pipelineOrchestrator.getAgentLoad": "Get per-agent load summaries used by the load balancer + dashboards.",
   "pipelineOrchestrator.getAgentSettings": "Read one agent's settings. Null when not yet seeded.",
   "pipelineOrchestrator.getAudioAssignment": "Get the current audio assignment for one device, or null if not yet assigned.",

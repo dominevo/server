@@ -31,6 +31,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The web viewer ships 0.1.200.
+- The hub answers the accelerator read: per node hardware class, devices and the measured or estimated benchmark row, bounded and with a reason for a node it could not read
 
 ## [0.1.217] - 2026-12-22
 

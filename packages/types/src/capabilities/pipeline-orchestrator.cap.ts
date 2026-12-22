@@ -27,6 +27,7 @@ import {
   HealthDigestAnswerSchema,
   HealthDigestInputSchema,
 } from '../pipeline/health-digest/schemas.js'
+import { AcceleratorReportSchema } from '../interfaces/accelerator-report.js'
 import { UnhealthyDevicesResultSchema } from '../interfaces/unhealthy-devices.js'
 import { CameraSensorsConfigSchema, CameraSensorsStatusSchema } from '../pipeline/camera-sensors.js'
 import {
@@ -1434,6 +1435,16 @@ export const pipelineOrchestratorCapability = {
     getHealthDigest: method(HealthDigestInputSchema, HealthDigestAnswerSchema, {
       auth: 'admin',
       mcp: { tool: 'hub_health_digest', effect: 'read', toolset: 'ops' },
+    }),
+    /**
+     * Per node: the inference devices it has, the Auto-tune hardware class it maps to, and whether
+     * the measured detector-latency table holds a row for that class and accelerator. The node list
+     * is the hub's registry (no topology walk), cut at 30 and saying by how many. A node that is
+     * offline or could not be read is unknown with a fixed reason code, never "no accelerator".
+     */
+    getAcceleratorReport: method(z.object({}), AcceleratorReportSchema, {
+      auth: 'admin',
+      mcp: { tool: 'ops_accelerators', effect: 'read', toolset: 'ops' },
     }),
     /**
      * Every enabled device that is unhealthy, each with a typed reason: the health digest's camera

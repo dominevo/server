@@ -67,6 +67,7 @@ import type {
   LoadBalancingSharesInput,
   PlacementStats,
   HealthDigest,
+  AcceleratorReport,
   UnhealthyDevicesResult,
   SessionPlacementPolicy,
   ShareSource,
@@ -266,6 +267,7 @@ import { DetectionDefaultsService } from './detection-defaults-service.js'
 import { SessionPlacementStats } from './session-placement-stats.js'
 import { HEALTH_DIGEST_INTERVAL_MS } from './health-digest.js'
 import { HealthDigestTick, type CameraMetricsMirror } from './health-digest-tick.js'
+import { readAcceleratorReport } from './accelerator-report.js'
 import { unhealthyDevices } from './unhealthy-devices.js'
 import type { DetectionBlindMonitor } from './detection-blind-monitor.js'
 import { applyLoadBalancingShares } from './load-balancing-shares.js'
@@ -2966,6 +2968,29 @@ export default class PipelineOrchestratorAddon
   }): Promise<{ latest: HealthDigest | null; previous: readonly HealthDigest[] }> {
     const digests = this.healthDigest?.recent(input.history) ?? []
     return { latest: digests[0] ?? null, previous: digests.slice(1) }
+  }
+
+  /** Per node: inference devices, hardware class, DETECTOR_PERF row (`accelerator-report.ts`). */
+  async getAcceleratorReport(): Promise<AcceleratorReport> {
+    const api = this.ctx.api
+    return readAcceleratorReport({
+      listNodes: async () => {
+        if (!api) throw new Error('ctx.api unavailable')
+        return (await api.nodes.directory.query()).nodes
+      },
+      readHardware: async (nodeId) => {
+        if (!api) throw new Error('ctx.api unavailable')
+        return nodeId === this.localNodeId
+          ? api.platformProbe.getHardware.query()
+          : api.platformProbe.getHardware.query({ nodeId })
+      },
+      readDevices: (nodeId) => this.getNodeInferenceDevices({ nodeId }),
+      logFailure: (part, nodeId, error) =>
+        this.ctx.logger.warn(
+          `accelerator report: ${part} read failed: ${error instanceof Error ? error.message : String(error)}`,
+          { tags: { part, ...(nodeId === null ? {} : { nodeId }) } },
+        ),
+    })
   }
 
   /** Unhealthy devices with typed reasons: the digest's camera findings plus the status reasons it cannot hold (`unhealthy-devices.ts`). */

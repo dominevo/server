@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1906 method paths across 256 capabilities.
+ * Coverage: 1907 method paths across 256 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -1330,6 +1330,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineOrchestrator.assignPipeline': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'pipelineOrchestrator.deleteNodeBenchmarkResult': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
   'pipelineOrchestrator.forgetInferenceDevice': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "delete", role: "admin", featureId: null } as const,
+  'pipelineOrchestrator.getAcceleratorReport': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineOrchestrator.getAgentLoad': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineOrchestrator.getAgentSettings': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'pipelineOrchestrator.getAudioAssignment': { capName: "pipeline-orchestrator", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,

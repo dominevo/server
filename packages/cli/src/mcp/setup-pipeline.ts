@@ -22,7 +22,8 @@ import { disabledDeviceSteps } from './inference-device-step.js'
 import { adminGated, type AdminGatedResult } from './configure-common.js'
 import type { McpContext } from './context.js'
 import { cap, readQuery, withHub, type NoSessionResult, type RefusedResult } from './ops-hub.js'
-import { opsAccelerators, type NodeAccelerators } from './ops-accelerators.js'
+import type { NodeAccelerators } from '@dominevo/types'
+import { readAccelerators } from './accelerator-read.js'
 import { readCameraRows, readCameraStatuses } from './setup-camera-reads.js'
 import { adminRefusal } from './setup-assist-common.js'
 
@@ -75,7 +76,7 @@ export async function setupPipeline(
   ctx: McpContext,
   args: Partial<AutoTuneOptions> = {},
 ): Promise<SetupPipelineResult | NoSessionResult | RefusedResult> {
-  const nodesResult = await opsAccelerators(ctx)
+  const nodesResult = await readAccelerators(ctx)
   if (nodesResult.status !== 'ok') return nodesResult
   return withHub(ctx, async (connection): Promise<SetupPipelineResult | RefusedResult> => {
     const refused = adminRefusal(connection, 'pipelineOrchestrator.planAutoTune')

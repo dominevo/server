@@ -15,7 +15,6 @@ import { text } from './tool-result.js'
 import type { McpContext, ToolTextResult } from './context.js'
 import { noSessionResult, type NoSessionResult } from './ops-hub.js'
 import { registerApiTools } from './api-tools.js'
-import { opsAccelerators } from './ops-accelerators.js'
 import { opsLogs } from './ops-logs.js'
 import { opsLogsExport } from './ops-logs-export.js'
 import { opsUpdateApply, UPDATE_APPLY_TOOL } from './ops-update-apply.js'
@@ -143,13 +142,6 @@ export function registerOpsTools(
           ...(args.contextLines !== undefined ? { contextLines: args.contextLines } : {}),
         }),
       ),
-  )
-
-  server.tool(
-    'ops_accelerators',
-    'Per node: the inference devices it has, the Auto-tune hardware class the node maps to, and whether the measured detector-latency table has a row for that class and accelerator. A node that could not be read is null with a reason, never "no accelerator". Needs an admin `dominevo login`.',
-    {},
-    async (): Promise<ToolTextResult> => text(await opsAccelerators(ctx)),
   )
 
   server.tool(

@@ -293,4 +293,39 @@ describe('setup_benchmark', () => {
     const out = await setupBenchmark(ctx, {})
     expect(JSON.stringify(out)).not.toContain('"proposal":{"runs":[]}')
   })
+
+  it('reads the hub accelerator report: an estimated-only device is proposed for a measurement', async () => {
+    const { ctx, calls } = fakeHub({
+      'pipelineOrchestrator.getAcceleratorReport': {
+        nodes: [
+          {
+            nodeId: 'hub',
+            online: true,
+            hardwareClass: 'intel-core-ultra',
+            cpuModel: 'cpu',
+            devices: [
+              {
+                key: 'coral',
+                backend: 'coral',
+                device: 'usb',
+                available: true,
+                presence: 'present',
+                enabled: true,
+                exclusion: null,
+                defaultModelId: 'm',
+                acceleratorKind: 'coral',
+                benchmark: { state: 'estimated-only', estimatedCells: 2 },
+              },
+            ],
+            unavailable: {},
+          },
+        ],
+        nodesTruncated: 0,
+        unavailable: {},
+      },
+    })
+    const out = await setupBenchmark(ctx, {})
+    expect(calls.map((c) => c.path)).toContain('pipelineOrchestrator.getAcceleratorReport')
+    expect(JSON.stringify(out)).toContain('"deviceKey":"coral"')
+  })
 })

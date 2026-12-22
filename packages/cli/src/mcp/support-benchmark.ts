@@ -32,7 +32,7 @@ import {
 } from '@dominevo/develop'
 import { z } from 'zod'
 import type { McpContext } from './context.js'
-import { benchmarkRowFor, type BenchmarkRow } from './ops-accelerators.js'
+import { benchmarkRowFor, type BenchmarkRow } from '@dominevo/types'
 import {
   readQuery,
   reasonOf,

@@ -3644,6 +3644,9 @@ export const usePipelineOrchestratorGetPlacementStats: typeof trpc.pipelineOrche
 /** Generated alias around `trpc.pipelineOrchestrator.getHealthDigest.useQuery`. */
 export const usePipelineOrchestratorGetHealthDigest: typeof trpc.pipelineOrchestrator.getHealthDigest.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineOrchestrator.getHealthDigest.useQuery)
 
+/** Generated alias around `trpc.pipelineOrchestrator.getAcceleratorReport.useQuery`. */
+export const usePipelineOrchestratorGetAcceleratorReport: typeof trpc.pipelineOrchestrator.getAcceleratorReport.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineOrchestrator.getAcceleratorReport.useQuery)
+
 /** Generated alias around `trpc.pipelineOrchestrator.getUnhealthyDevices.useQuery`. */
 export const usePipelineOrchestratorGetUnhealthyDevices: typeof trpc.pipelineOrchestrator.getUnhealthyDevices.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineOrchestrator.getUnhealthyDevices.useQuery)
 

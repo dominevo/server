@@ -14999,6 +14999,14 @@ export function createCapRouter_pipelineOrchestrator(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getHealthDigest(input as any)
       }),
+    getAcceleratorReport: adminProcedure
+      .input(pipelineOrchestratorCapability.methods.getAcceleratorReport.input.loose())
+      .output(pipelineOrchestratorCapability.methods.getAcceleratorReport.output)
+      .query(async ({ input, ctx }) => {
+        const p = requireCapProvider('pipeline-orchestrator', () => getProvider(ctx))
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getAcceleratorReport(input as any)
+      }),
     getUnhealthyDevices: adminProcedure
       .input(pipelineOrchestratorCapability.methods.getUnhealthyDevices.input.loose())
       .output(pipelineOrchestratorCapability.methods.getUnhealthyDevices.output)

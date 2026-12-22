@@ -12,7 +12,8 @@ import { NodeCapacitySchema, type NodeCapacity } from '../onboarding/facts.js'
 import type { McpContext } from './context.js'
 import type { NoSessionResult, RefusedResult } from './ops-hub.js'
 import { readQuery, withHub } from './ops-hub.js'
-import { opsAccelerators, type NodeAccelerators } from './ops-accelerators.js'
+import type { NodeAccelerators } from '@dominevo/types'
+import { readAccelerators } from './accelerator-read.js'
 import {
   supportBenchmarkStatus,
   BENCHMARK_RUN_TOOL,
@@ -127,7 +128,7 @@ export async function setupBenchmark(
 ): Promise<SetupBenchmarkResult | NoSessionResult | RefusedResult> {
   const [status, accelerators, capacity] = await Promise.all([
     supportBenchmarkStatus(ctx, args.nodeId !== undefined ? { nodeId: args.nodeId } : {}),
-    opsAccelerators(ctx),
+    readAccelerators(ctx),
     withHub(ctx, async (connection) =>
       readQuery(
         connection.client,

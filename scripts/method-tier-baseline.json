@@ -1210,6 +1210,7 @@
   "pipelineOrchestrator.assignPipeline": "admin",
   "pipelineOrchestrator.deleteNodeBenchmarkResult": "admin",
   "pipelineOrchestrator.forgetInferenceDevice": "admin",
+  "pipelineOrchestrator.getAcceleratorReport": "admin",
   "pipelineOrchestrator.getAgentLoad": "protected",
   "pipelineOrchestrator.getAgentSettings": "protected",
   "pipelineOrchestrator.getAudioAssignment": "protected",
