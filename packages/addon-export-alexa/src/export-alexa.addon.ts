@@ -38,7 +38,6 @@ import {
   createExportRemovalHook,
   defineAddonMigrations,
   deviceExportCapability,
-  deviceExportStatusInstanceOf,
   deviceRemovalHookCapability,
   type ExportExposure,
   ExportInstanceUnknownError,
@@ -61,6 +60,7 @@ import type { AlexaAccessGate } from './access/access-gate.js'
 import { createHubAccessGate } from './access/hub-access-source.js'
 import { type AlexaSettings, DEFAULT_CONFIG } from './alexa-settings.js'
 import { type ExportAlexaActions, exportAlexaActions } from './custom-actions.js'
+import { createDeviceExportReads } from './device-export-reads.js'
 import { releaseAlexaEgress } from './egress/alexa-rtc-egress.js'
 import {
   EGRESS_REAP_INTERVAL_MS,
@@ -181,9 +181,14 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
 
   /** The runtime of a skill, or a typed refusal naming it: a device-export call never guesses one. */
   private runtimeOf(instanceId: string | undefined): SkillRuntime {
-    const id = instanceId ?? ALEXA_INSTANCE_ID
-    const runtime = this.runtimes.get(id)
-    if (runtime === undefined) throw new ExportInstanceUnknownError(EXPORT_ALEXA_ADDON_ID, id)
+    // No constant fallback: a hub that minted its skill id has no `export-alexa`. A write names
+    // its skill (the schema requires it); a read without one aggregates (`device-export-reads.ts`).
+    // An action with no id (a single-skill caller) means the default skill, the first one running.
+    const id = instanceId ?? this.orderedRuntimes()[0]?.instanceId
+    const runtime = id === undefined ? undefined : this.runtimes.get(id)
+    if (runtime === undefined) {
+      throw new ExportInstanceUnknownError(EXPORT_ALEXA_ADDON_ID, id ?? '')
+    }
     return runtime
   }
 
@@ -325,16 +330,13 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
     }
 
     const ownInstance = (instanceId: string | undefined): SkillRuntime => this.runtimeOf(instanceId)
+    const reads = createDeviceExportReads(
+      EXPORT_ALEXA_ADDON_ID,
+      () => this.orderedRuntimes().map((r) => r.asReadableSkill()),
+      SUPPORTED_KINDS,
+    )
     const deviceExportProvider: IDeviceExportProvider = {
-      getStatus: async (input) => {
-        const runtime = ownInstance(deviceExportStatusInstanceOf(input))
-        return {
-          linkState: runtime.ledgers().linkedAccounts.length > 0 ? 'linked' : 'unlinked',
-          push: runtime.pushStatus(),
-          exposedDeviceCount: runtime.exposedDevices.length,
-          setup: await runtime.buildSetupBlock(),
-        }
-      },
+      ...reads,
       listInstances: async () => {
         const rows = await this.requireInstances().listResolved()
         return rows.map((row) => ({
@@ -344,22 +346,6 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
           kind: 'alexa-skill',
           nameRule: ALEXA_NAME_RULE,
         }))
-      },
-      listSupportedDeviceKinds: async ({ instanceId }) => {
-        ownInstance(instanceId)
-        return [...SUPPORTED_KINDS]
-      },
-      listExposedDevices: async ({ instanceId }) => {
-        const runtime = ownInstance(instanceId)
-        return Promise.all(
-          runtime.exposedDevices.map(async (e) => {
-            const exposedName = await runtime.exposedNameOf(e.deviceId)
-            return {
-              deviceId: String(e.deviceId),
-              ...(exposedName !== null ? { exposedName } : {}),
-            }
-          }),
-        )
       },
       exposeDevice: async ({ instanceId, deviceId, exposedName }) => {
         const runtime = ownInstance(instanceId)
@@ -372,16 +358,6 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
       unexposeDevice: async ({ instanceId, deviceId }) =>
         ownInstance(instanceId).unexposeDevice(deviceId),
       listSupportedEntityKinds: async () => ['device', 'action'],
-      listExposedEntities: async ({ instanceId }) => {
-        const runtime = ownInstance(instanceId)
-        await runtime.scenes.reconcile()
-        return [
-          ...runtime.exposedDevices.map((e) => ({
-            entity: { kind: 'device' as const, deviceId: String(e.deviceId) },
-          })),
-          ...runtime.scenes.list(),
-        ]
-      },
       exposeEntity: async ({ instanceId, entity }) => {
         const runtime = ownInstance(instanceId)
         if (entity.kind === 'device') return runtime.exposeDevice(entity.deviceId)

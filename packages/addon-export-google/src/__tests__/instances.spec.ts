@@ -5,12 +5,12 @@
  */
 import {
   type AddonContext,
-  type IAddonRouteProvider,
-  type IDeviceExportProvider,
-  type IIntegrationInstancesProvider,
   addonRoutesCapability,
   clearInstanceSwitches,
   deviceExportCapability,
+  type IAddonRouteProvider,
+  type IDeviceExportProvider,
+  type IIntegrationInstancesProvider,
   integrationInstancesCapability,
   makeInMemoryRecords,
 } from '@dominevo/types'
@@ -315,6 +315,64 @@ describe('export-google multi-instance', () => {
     addons.push(w.addon)
     await expect(w.deviceExport.listExposedDevices({ instanceId: 'nope' })).rejects.toMatchObject({
       name: 'ExportInstanceUnknownError',
+    })
+  })
+
+  describe('a read without an instance id (planning#1454)', () => {
+    it('answers for a hub whose only home has a minted id, never export-instance-unknown', async () => {
+      const w = await boot({ seedHome: false })
+      addons.push(w.addon)
+      const created = await w.instances.createInstance({ name: 'Home' })
+      expect(created.id).not.toBe(GOOGLE_INSTANCE_ID)
+      await w.deviceExport.exposeDevice({ instanceId: created.id, deviceId: '101' })
+      expect((await w.deviceExport.listExposedDevices({})).map((d) => d.deviceId)).toEqual(['101'])
+      await expect(w.deviceExport.listSupportedDeviceKinds({})).resolves.toContain('light')
+      await expect(w.deviceExport.getStatus({})).resolves.toMatchObject({
+        linkState: 'unlinked',
+        exposedDeviceCount: 1,
+      })
+      expect((await w.deviceExport.listExposedEntities?.({}))?.length).toBe(1)
+    })
+
+    it('aggregates two homes: linked if any is, distinct devices; a disabled home is left out', async () => {
+      const w = await boot()
+      addons.push(w.addon)
+      const second = await w.instances.createInstance({ name: 'Second' })
+      const third = await w.instances.createInstance({ name: 'Third' })
+      await w.deviceExport.exposeDevice({ instanceId: second.id, deviceId: '101' })
+      await w.deviceExport.exposeDevice({ instanceId: second.id, deviceId: '7' })
+      await w.deviceExport.exposeDevice({ instanceId: third.id, deviceId: '55' })
+      // The migrated home exposes 7 and is linked; the second repeats 7 and adds 101.
+      await expect(w.deviceExport.getStatus({})).resolves.toMatchObject({
+        linkState: 'linked',
+        exposedDeviceCount: 3,
+      })
+      expect(
+        (await w.deviceExport.listExposedDevices({})).map((d) => d.deviceId).toSorted(),
+      ).toEqual(['101', '55', '7'])
+      await w.instances.setInstanceEnabled({ id: third.id, enabled: false })
+      expect(
+        (await w.deviceExport.listExposedDevices({})).map((d) => d.deviceId).toSorted(),
+      ).toEqual(['101', '7'])
+      // A named home still answers for itself only.
+      expect(
+        (await w.deviceExport.listExposedDevices({ instanceId: second.id })).map((d) => d.deviceId),
+      ).toEqual(['101', '7'])
+    })
+
+    it('no enabled home answers unlinked and empty; a named unknown id is still refused', async () => {
+      const w = await boot({ seedHome: false })
+      addons.push(w.addon)
+      await expect(w.deviceExport.listExposedDevices({})).resolves.toEqual([])
+      await expect(w.deviceExport.getStatus({})).resolves.toMatchObject({
+        linkState: 'unlinked',
+        exposedDeviceCount: 0,
+      })
+      await expect(w.deviceExport.listExposedDevices({ instanceId: 'nope' })).rejects.toMatchObject(
+        {
+          name: 'ExportInstanceUnknownError',
+        },
+      )
     })
   })
 })

@@ -5,8 +5,8 @@
  * unknown instance refused by name.
  */
 import {
-  ExportInstanceUnknownError,
   deviceExportStatusInstanceOf,
+  ExportInstanceUnknownError,
   type IDeviceExportProvider,
   type IScopedLogger,
 } from '@dominevo/types'
@@ -57,11 +57,18 @@ function parseDeviceId(deviceId: string): number {
 }
 
 export function createOnvifExportProvider(deps: OnvifProviderDeps): IDeviceExportProvider {
-  const requireInstance = async (instanceId: string | undefined): Promise<OnvifInstanceRow> => {
-    const rows = await deps.listInstances()
-    const row = instanceId === undefined ? rows[0] : rows.find((r) => r.id === instanceId)
-    if (row === undefined) throw new ExportInstanceUnknownError(deps.addonId, instanceId ?? '')
+  const requireInstance = async (instanceId: string): Promise<OnvifInstanceRow> => {
+    const row = (await deps.listInstances()).find((r) => r.id === instanceId)
+    if (row === undefined) throw new ExportInstanceUnknownError(deps.addonId, instanceId)
     return row
+  }
+
+  /** The instances a READ names: the one asked for, or every enabled one (no id). A write names its own. */
+  const instancesForRead = async (
+    instanceId: string | undefined,
+  ): Promise<readonly OnvifInstanceRow[]> => {
+    if (instanceId !== undefined) return [await requireInstance(instanceId)]
+    return (await deps.listInstances()).filter((r) => deps.isOn?.(r.id) ?? true)
   }
 
   const expose = async (instance: OnvifInstanceRow, rawDeviceId: string): Promise<void> => {
@@ -91,23 +98,25 @@ export function createOnvifExportProvider(deps: OnvifProviderDeps): IDeviceExpor
 
   return {
     getStatus: async (input) => {
-      const requested = deviceExportStatusInstanceOf(input)
-      const rows = await deps.listInstances()
-      const row = requested === undefined ? rows[0] : rows.find((r) => r.id === requested)
-      if (requested !== undefined && row === undefined) {
-        throw new ExportInstanceUnknownError(deps.addonId, requested)
-      }
-      if (row === undefined) return { linkState: 'unlinked', exposedDeviceCount: 0 }
-      const exposed = deps.book.list(row.id).filter((e) => e.exposed)
-      const runtime = deps.runtimeStatus(row.id)
-      const fields = exposed.flatMap((e) => {
+      const rows = await instancesForRead(deviceExportStatusInstanceOf(input))
+      const first = rows[0]
+      if (first === undefined) return { linkState: 'unlinked', exposedDeviceCount: 0 }
+      const perInstance = rows.map((row) => ({
+        row,
+        exposed: deps.book.list(row.id).filter((e) => e.exposed),
+        runtime: deps.runtimeStatus(row.id),
+      }))
+      const failed = perInstance.find((p) => p.runtime.state === 'error')
+      const devices = new Set(perInstance.flatMap((p) => p.exposed.map((e) => e.deviceId)))
+      const firstExposed = perInstance[0]?.exposed ?? []
+      const fields = firstExposed.flatMap((e) => {
         const address = deps.addressOf(e)
         return address === null ? [] : [{ label: e.name, value: address }]
       })
       return {
-        linkState: runtime.state === 'error' ? 'error' : exposed.length > 0 ? 'linked' : 'unlinked',
-        exposedDeviceCount: exposed.length,
-        ...(runtime.error !== undefined ? { error: runtime.error } : {}),
+        linkState: failed !== undefined ? 'error' : devices.size > 0 ? 'linked' : 'unlinked',
+        exposedDeviceCount: devices.size,
+        ...(failed?.runtime.error !== undefined ? { error: failed.runtime.error } : {}),
         setup: {
           note: 'Add each address below to the NVR as an ONVIF camera, with this target username and password.',
           fields,
@@ -122,19 +131,22 @@ export function createOnvifExportProvider(deps: OnvifProviderDeps): IDeviceExpor
         kind: 'onvif',
       })),
     listSupportedDeviceKinds: async ({ instanceId }) => {
-      await requireInstance(instanceId)
+      await instancesForRead(instanceId)
       return [...CAMERA_KINDS]
     },
     listExposedDevices: async ({ instanceId }) => {
-      const instance = await requireInstance(instanceId)
+      const seen = new Set<number>()
       const out = []
-      for (const endpoint of deps.book.list(instance.id)) {
-        if (!endpoint.exposed) continue
-        const exposedName = await deps.exposedNameOf(instance.id, endpoint.deviceId)
-        out.push({
-          deviceId: String(endpoint.deviceId),
-          ...(exposedName !== null ? { exposedName } : {}),
-        })
+      for (const instance of await instancesForRead(instanceId)) {
+        for (const endpoint of deps.book.list(instance.id)) {
+          if (!endpoint.exposed || seen.has(endpoint.deviceId)) continue
+          seen.add(endpoint.deviceId)
+          const exposedName = await deps.exposedNameOf(instance.id, endpoint.deviceId)
+          out.push({
+            deviceId: String(endpoint.deviceId),
+            ...(exposedName !== null ? { exposedName } : {}),
+          })
+        }
       }
       return out
     },

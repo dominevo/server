@@ -57,6 +57,7 @@ import {
   type ExportExposure,
   ExportInstanceUnknownError,
   type ExportRemovalHook,
+  type ExposedEntity,
   errMsg,
   exposedNameStoreOf,
   freeTextNameValidator,
@@ -133,6 +134,25 @@ export class ExportGoogleAddon extends BaseAddon<GoogleExportSettings> {
     const instance = await this.requireRegistry().get(instanceId)
     if (instance === null) throw new ExportInstanceUnknownError(ADDON_ID, instanceId)
     return instance
+  }
+
+  /**
+   * The homes a READ names: the one asked for (refused when nobody serves it), or, with no id,
+   * every enabled home with the default first. A hub that minted its home ids has no
+   * `export-google`, so an absent id never means a constant one. A WRITE names its home.
+   */
+  private async instancesForRead(
+    instanceId: string | undefined,
+  ): Promise<readonly GoogleInstance[]> {
+    if (instanceId !== undefined) return [await this.requireInstance(instanceId)]
+    const rows = (await this.requireRegistry().list())
+      .filter((row) => isInstanceOn(row.id))
+      .toSorted(
+        (a, b) =>
+          Number(b.id === GOOGLE_INSTANCE_ID) - Number(a.id === GOOGLE_INSTANCE_ID) ||
+          a.id.localeCompare(b.id),
+      )
+    return Promise.all(rows.map((row) => this.requireInstance(row.id)))
   }
 
   protected async onInitialize(): Promise<ProviderRegistration[]> {
@@ -447,21 +467,20 @@ export class ExportGoogleAddon extends BaseAddon<GoogleExportSettings> {
   private buildDeviceExportProvider(): IDeviceExportProvider {
     return {
       getStatus: async (input) => {
-        const requested = deviceExportStatusInstanceOf(input)
-        const rows = await this.requireRegistry().list()
-        const target = requested ?? rows[0]?.id
-        if (target === undefined) {
+        const instances = await this.instancesForRead(deviceExportStatusInstanceOf(input))
+        const first = instances[0]
+        if (first === undefined) {
           return {
             linkState: 'unlinked',
             exposedDeviceCount: 0,
             setup: await this.buildSetupBlock(undefined, 0),
           }
         }
-        const instance = await this.requireInstance(target)
+        const devices = new Set(instances.flatMap((i) => i.devices.map((d) => d.deviceId)))
         return {
-          linkState: instance.linkedAccounts.length > 0 ? 'linked' : 'unlinked',
-          exposedDeviceCount: instance.devices.length,
-          setup: await this.buildSetupBlock(instance.id, instance.linkedAccounts.length),
+          linkState: instances.some((i) => i.linkedAccounts.length > 0) ? 'linked' : 'unlinked',
+          exposedDeviceCount: devices.size,
+          setup: await this.buildSetupBlock(first.id, first.linkedAccounts.length),
         }
       },
       listInstances: async () =>
@@ -473,23 +492,27 @@ export class ExportGoogleAddon extends BaseAddon<GoogleExportSettings> {
           nameRule: GOOGLE_NAME_RULE,
         })),
       listSupportedDeviceKinds: async ({ instanceId }) => {
-        await this.requireInstance(instanceId ?? GOOGLE_INSTANCE_ID)
+        await this.instancesForRead(instanceId)
         return [...SUPPORTED_DEVICE_KINDS]
       },
       listExposedDevices: async ({ instanceId }) => {
-        const instance = await this.requireInstance(instanceId ?? GOOGLE_INSTANCE_ID)
+        const seen = new Set<number>()
         const out = []
-        for (const entry of instance.devices) {
-          const exposedName = await this.exposedNameOf(instance.id, entry.deviceId)
-          out.push({
-            deviceId: String(entry.deviceId),
-            ...(exposedName !== null ? { exposedName } : {}),
-          })
+        for (const instance of await this.instancesForRead(instanceId)) {
+          for (const entry of instance.devices) {
+            if (seen.has(entry.deviceId)) continue
+            seen.add(entry.deviceId)
+            const exposedName = await this.exposedNameOf(instance.id, entry.deviceId)
+            out.push({
+              deviceId: String(entry.deviceId),
+              ...(exposedName !== null ? { exposedName } : {}),
+            })
+          }
         }
         return out
       },
       exposeDevice: async ({ instanceId, deviceId, exposedName }) => {
-        const instance = await this.requireInstance(instanceId ?? GOOGLE_INSTANCE_ID)
+        const instance = await this.requireInstance(instanceId)
         if (exposedName !== undefined) await this.setExposedName(instance, deviceId, exposedName)
         return this.exposeDevice(instance, deviceId)
       },
@@ -501,26 +524,36 @@ export class ExportGoogleAddon extends BaseAddon<GoogleExportSettings> {
           dryRun === true,
         ),
       unexposeDevice: async ({ instanceId, deviceId }) =>
-        this.unexposeDevice(await this.requireInstance(instanceId ?? GOOGLE_INSTANCE_ID), deviceId),
+        this.unexposeDevice(await this.requireInstance(instanceId), deviceId),
       listSupportedEntityKinds: async () => ['device', 'action'],
       listExposedEntities: async ({ instanceId }) => {
-        const instance = await this.requireInstance(instanceId ?? GOOGLE_INSTANCE_ID)
-        await instance.scenes.reconcile()
-        return [
-          ...instance.devices.map((entry) => ({
-            entity: { kind: 'device' as const, deviceId: String(entry.deviceId) },
-          })),
-          ...instance.scenes.list(),
-        ]
+        const seen = new Set<string>()
+        const out: ExposedEntity[] = []
+        for (const instance of await this.instancesForRead(instanceId)) {
+          await instance.scenes.reconcile()
+          const entities: readonly ExposedEntity[] = [
+            ...instance.devices.map((entry) => ({
+              entity: { kind: 'device' as const, deviceId: String(entry.deviceId) },
+            })),
+            ...instance.scenes.list(),
+          ]
+          for (const entity of entities) {
+            const key = JSON.stringify(entity.entity)
+            if (seen.has(key)) continue
+            seen.add(key)
+            out.push(entity)
+          }
+        }
+        return out
       },
       exposeEntity: async ({ instanceId, entity }) => {
-        const instance = await this.requireInstance(instanceId ?? GOOGLE_INSTANCE_ID)
+        const instance = await this.requireInstance(instanceId)
         if (entity.kind === 'device') return this.exposeDevice(instance, entity.deviceId)
         if (entity.kind === 'action') return instance.scenes.expose(entity.actionId)
         throw new Error('export-google: a notification target cannot be exported to Google Home')
       },
       unexposeEntity: async ({ instanceId, entity }) => {
-        const instance = await this.requireInstance(instanceId ?? GOOGLE_INSTANCE_ID)
+        const instance = await this.requireInstance(instanceId)
         if (entity.kind === 'device') return this.unexposeDevice(instance, entity.deviceId)
         if (entity.kind === 'action') return instance.scenes.unexpose(entity.actionId)
         throw new Error('export-google: a notification target cannot be exported to Google Home')

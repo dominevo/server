@@ -9,8 +9,8 @@ import { createOnvifExportProvider, type InstanceRuntimeStatus } from '../device
 import { EndpointBook } from '../endpoint-book.js'
 import {
   OnvifEndpointsKind,
-  OnvifInstancesKind,
   type OnvifInstanceBody,
+  OnvifInstancesKind,
 } from '../settings-schema.js'
 import { RecordingLogger } from './fakes.js'
 
@@ -50,7 +50,7 @@ async function boot() {
     exposedNameOf: async () => null,
     setExposedName: async () => undefined,
   })
-  return { world, endpoints, book, provider, served, logger }
+  return { world, endpoints, book, provider, served, logger, instances }
 }
 
 describe('export-onvif device-export provider', () => {
@@ -132,5 +132,33 @@ describe('export-onvif device-export provider', () => {
     const { provider } = await boot()
     const status = await provider.getStatus({ instanceId: 'onvif_001' })
     expect(status.linkState).toBe('unlinked')
+  })
+
+  it('a read without an instance id covers every enabled instance, not the first only (planning#1454)', async () => {
+    const { provider, instances } = await boot()
+    await instances.put(
+      { id: 'onvif_002', data: { ...PORT_INSTANCE, name: 'Second', basePort: 8200 } },
+      { ifRev: 0 },
+    )
+    await provider.exposeDevice({ instanceId: 'onvif_001', deviceId: '11' })
+    await provider.exposeDevice({ instanceId: 'onvif_002', deviceId: '11' })
+    await provider.exposeDevice({ instanceId: 'onvif_002', deviceId: '12' })
+    const all = await provider.listExposedDevices({})
+    expect(all.map((d) => d.deviceId).sort()).toEqual(['11', '12'])
+    await expect(provider.getStatus({})).resolves.toMatchObject({
+      linkState: 'linked',
+      exposedDeviceCount: 2,
+    })
+    expect(await provider.listExposedDevices({ instanceId: 'onvif_001' })).toHaveLength(1)
+  })
+
+  it('a read with no instance at all answers unlinked and empty', async () => {
+    const { provider, instances } = await boot()
+    await instances.delete('onvif_001')
+    await expect(provider.listExposedDevices({})).resolves.toEqual([])
+    await expect(provider.getStatus({})).resolves.toMatchObject({
+      linkState: 'unlinked',
+      exposedDeviceCount: 0,
+    })
   })
 })

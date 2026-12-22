@@ -14,28 +14,27 @@ import {
   type AddonContext,
   type ConfigSectionWithValues,
   DeviceType,
-  errMsg,
   EventCategory,
   type ExportSetupSchema,
+  errMsg,
+  exposedNameStoreOf,
   type RecordKindHandle,
   RecordSecretUnavailableError,
   readExposedName,
-  exposedNameStoreOf,
 } from '@dominevo/types'
 import type { z } from 'zod'
-
-import { ActionSceneExports } from './action-scenes.js'
 import type { AlexaAccessGate } from './access/access-gate.js'
 import { AccountVisibilityMirror } from './access/account-visibility.js'
 import { type EndpointAccessDeps, filterEndpointsForPrincipal } from './access/endpoint-access.js'
 import { applyVisibilityChanges } from './access/visibility-sync.js'
+import { ActionSceneExports } from './action-scenes.js'
+import { type AlexaSettings, effectiveAlexaSettings } from './alexa-settings.js'
 import {
   BrokerError,
   normaliseBrokerUrl,
   revokeBrokerCredential,
   rotateBrokerCredential,
 } from './broker-client.js'
-import { deviceSettingKey } from './device-keys.js'
 import { DetectionClassSource } from './detection-sensors/detection-classes.js'
 import { DetectionSensorFeed } from './detection-sensors/detection-feed.js'
 import {
@@ -46,18 +45,19 @@ import {
   sensorSelectionFromPatch,
   sensorSelectionKey,
 } from './detection-sensors/sensor-selection.js'
+import type { ReadableSkill } from './device-export-reads.js'
+import { deviceSettingKey } from './device-keys.js'
+import type { DirectiveRouterDeps } from './directive-router.js'
 import { AlexaEgressPrewarm } from './egress/alexa-egress-prewarm.js'
-import { renameOnSkill } from './exposed-name-rename.js'
-import { alexaNameValidator } from './endpoints/alexa-name.js'
-import type { AlexaEndpoint } from './endpoints/types.js'
-import { GENERIC_DEVICE_TYPES } from './endpoints/generic-device.js'
-import { type AlexaSettings, effectiveAlexaSettings } from './alexa-settings.js'
-import { STREAM_PREFERENCE_OPTIONS } from './stream-preference.js'
 import {
   changedExportDeviceIds,
   ENDPOINT_CACHE_TTL_MS,
   EndpointBuildCache,
 } from './endpoint-cache.js'
+import { alexaNameValidator } from './endpoints/alexa-name.js'
+import { GENERIC_DEVICE_TYPES } from './endpoints/generic-device.js'
+import type { AlexaEndpoint } from './endpoints/types.js'
+import { renameOnSkill } from './exposed-name-rename.js'
 import { buildEndpointsForExposedDevice } from './handlers/discovery.js'
 import {
   type DetectionSensorClass,
@@ -65,9 +65,7 @@ import {
   parseCameraEndpointId,
 } from './handlers/endpoint-id.js'
 import { heldEgressHandles } from './handlers/rtc-session.js'
-import type { DirectiveRouterDeps } from './directive-router.js'
 import type { RoutedSkill } from './http-server.js'
-import { judgeTokenInstance } from './token-instance.js'
 import { generateIngressToken } from './ingress-token.js'
 import { OauthSessionListSchema, selectAlexaSessionIdsToRevoke } from './link-status.js'
 import {
@@ -91,10 +89,12 @@ import {
 } from './skill-records.js'
 import { SkillStateStore } from './skill-state-store.js'
 import type { SnapshotStore } from './snapshots/snapshot-store.js'
+import { type SpokenNameEntry, spokenNameClashes } from './spoken-name-clash.js'
 import { StateChangeReporter } from './state-reports/state-change-reporter.js'
 import { StateReconciler } from './state-reports/state-reconciler.js'
-import { spokenNameClashes, type SpokenNameEntry } from './spoken-name-clash.js'
+import { STREAM_PREFERENCE_OPTIONS } from './stream-preference.js'
 import { type ResyncResult, SyncEngine } from './sync-engine.js'
+import { judgeTokenInstance } from './token-instance.js'
 import {
   DEFAULT_DEVICE_SETTINGS,
   type ExportDeviceSettings,
@@ -257,6 +257,20 @@ export class SkillRuntime {
 
   get exposedDevices(): readonly ExposedDeviceEntry[] {
     return this.exportsRow.devices
+  }
+
+  /** The read surface of `device-export` over this skill (`device-export-reads.ts`). */
+  asReadableSkill(): ReadableSkill {
+    return {
+      instanceId: this.instanceId,
+      exposedDevices: this.exposedDevices,
+      isLinked: () => this.ledgers().linkedAccounts.length > 0,
+      pushStatus: () => this.pushStatus(),
+      buildSetupBlock: () => this.buildSetupBlock(),
+      exposedNameOf: (deviceId) => this.exposedNameOf(deviceId),
+      reconcileScenes: () => this.scenes.reconcile(),
+      listScenes: () => this.scenes.list(),
+    }
   }
 
   get skillName(): string {
