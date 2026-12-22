@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1546 shared schemas.**
+**1551 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -8017,6 +8017,37 @@ Enum: `"device" \| "action" \| "notifier"`
 - `issues`: `PipelineValidationIssueSchema[]`
 - `substitutions`: `ModelSubstitutionSchema[]`
 - `format`: `string`
+
+### `PlaceAreaInputSchema`
+
+- `area`: `string`
+- `parent`: `string \| null`
+
+### `PlaceAreaPreviewSchema`
+
+- `summary`: `string`
+- `from`: `string`
+- `to`: `string`
+
+### `PlaceDeviceInputSchema`
+
+- `deviceId`: `number`
+- `area`: `string`
+- `create?`: `{ parent: string \| null }`
+
+### `PlaceDevicePreviewSchema`
+
+- `summary`: `string`
+- `deviceName`: `string`
+- `from`: `string \| null`
+- `to`: `string`
+- `createsArea`: `boolean`
+- `cascadesToDevices`: `number`
+
+### `PlaceDeviceResultSchema`
+
+- `areaId`: `string`
+- `createdArea`: `boolean`
 
 ### `PlaceInputSchema`
 

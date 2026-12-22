@@ -49,6 +49,7 @@ import { AdoptionJobEngine } from './adoption-job-engine.js'
 import { RecordsAdoptionLedger } from './adoption-ledger.js'
 import * as adoptionPicked from './adoption-picked.js'
 import * as areaActions from './area-actions.js'
+import * as areaPlacement from './area-placement.js'
 import { AreaStore } from './area-store.js'
 import { type BindingsStoreMemo, createBindingsStoreMemo } from './bindings-store-memo.js'
 import { installClaimedStatusOverlay } from './claimed-status-overlay.js'
@@ -1227,6 +1228,10 @@ export class DeviceManagerAddon extends BaseAddon {
       updateArea: (input) => areaActions.updateArea(pctx, input),
       deleteArea: (input) => areaActions.deleteArea(pctx, input),
       setDeviceArea: (input) => areaActions.setDeviceArea(pctx, input),
+      previewPlaceDevice: (input) => areaPlacement.previewPlaceDevice(pctx, input),
+      placeDeviceInArea: (input) => areaPlacement.placeDeviceInArea(pctx, input),
+      previewPlaceArea: (input) => areaPlacement.previewPlaceArea(pctx, input),
+      placeAreaUnder: (input) => areaPlacement.placeAreaUnder(pctx, input),
       ensureRoom: (input) => roomActions.ensureRoom(pctx, input),
       listRooms: () => roomActions.listRooms(pctx),
       updateRoom: (input) => roomActions.updateRoom(pctx, input),

@@ -683,6 +683,41 @@ export const DEVICE_TEMPLATES_PER_CALL_MAX = 64
 export type MigrateDeviceResult = z.infer<typeof MigrateDeviceResultSchema>
 
 /** Devices an assistant may adopt in one call: a pick, never a bulk import (planning#1455). */
+/** A device placed in an area, by area name or id (planning#1455). `create` is the explicit ask to
+ *  MAKE the area when no area has that name; without it an unknown name is refused. */
+export const PlaceDeviceInputSchema = z.object({
+  deviceId: z.number(),
+  area: z.string().trim().min(1),
+  create: z.object({ parent: z.string().trim().min(1).nullable() }).optional(),
+})
+export type PlaceDeviceInput = z.infer<typeof PlaceDeviceInputSchema>
+
+export const PlaceDevicePreviewSchema = z.object({
+  summary: z.string(),
+  deviceName: z.string(),
+  from: z.string().nullable(),
+  to: z.string(),
+  createsArea: z.boolean(),
+  cascadesToDevices: z.number(),
+})
+export type PlaceDevicePreview = z.infer<typeof PlaceDevicePreviewSchema>
+
+export const PlaceDeviceResultSchema = z.object({ areaId: z.string(), createdArea: z.boolean() })
+
+/** An existing area moved under another existing area (a zone), or made a root with `parent: null`. */
+export const PlaceAreaInputSchema = z.object({
+  area: z.string().trim().min(1),
+  parent: z.string().trim().min(1).nullable(),
+})
+export type PlaceAreaInput = z.infer<typeof PlaceAreaInputSchema>
+
+export const PlaceAreaPreviewSchema = z.object({
+  summary: z.string(),
+  from: z.string(),
+  to: z.string(),
+})
+export type PlaceAreaPreview = z.infer<typeof PlaceAreaPreviewSchema>
+
 export const ADOPTION_PICK_LIMIT = 20
 
 /** The devices a person picked in an integration's candidate list, by their native ids. */
@@ -1313,7 +1348,49 @@ export const deviceManagerCapability = {
     }),
 
     /** Every area, sorted by `order` then name. An area with no device is listed. */
-    listAreas: method(z.void(), z.array(AreaSchema), { role: 'baseline' }),
+    listAreas: method(z.void(), z.array(AreaSchema), {
+      role: 'baseline',
+      mcp: { tool: 'configure_list_areas', effect: 'read', toolset: 'configure' },
+    }),
+
+    /** Dry run of `placeDeviceInArea`: the device, where it is now, where it would go, whether an
+     *  area would be made and how many descendant devices move with it. An unknown area name is
+     *  refused with the closest existing names, unless `create` was asked for. */
+    previewPlaceDevice: method(PlaceDeviceInputSchema, PlaceDevicePreviewSchema, {
+      auth: 'admin',
+    }),
+
+    /** Put ONE device in an area (a zone or a room) by the area's name or id. Show the preview to
+     *  the user and wait for their yes before confirming. An unknown area is refused with the
+     *  closest names; making one needs the explicit `create` input shown in the preview. */
+    placeDeviceInArea: method(PlaceDeviceInputSchema, PlaceDeviceResultSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+      mcp: {
+        tool: 'configure_place_device',
+        effect: 'write',
+        toolset: 'configure',
+        preview: { method: 'previewPlaceDevice' },
+      },
+    }),
+
+    /** Dry run of `placeAreaUnder`: the area's path now and after the move; a cycle or an unknown
+     *  area or parent is refused. */
+    previewPlaceArea: method(PlaceAreaInputSchema, PlaceAreaPreviewSchema, { auth: 'admin' }),
+
+    /** Move an existing area (a room) under another existing area (a zone), or make it a root
+     *  with `parent: null`. Show the preview to the user and wait for their yes before
+     *  confirming. Names resolve against existing areas only, a cycle is refused. */
+    placeAreaUnder: method(PlaceAreaInputSchema, AreaSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+      mcp: {
+        tool: 'configure_place_area',
+        effect: 'write',
+        toolset: 'configure',
+        preview: { method: 'previewPlaceArea' },
+      },
+    }),
 
     /** Create the area named `name` under `parentId` (`null` = a root), or return the one
      *  that already has that name under that parent (trimmed, case-insensitive). A name is

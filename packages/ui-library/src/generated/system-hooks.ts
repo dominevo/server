@@ -1055,6 +1055,18 @@ export const useDeviceManagerDeleteRoom: typeof trpc.deviceManager.deleteRoom.us
 /** Generated alias around `trpc.deviceManager.listAreas.useQuery`. */
 export const useDeviceManagerListAreas: typeof trpc.deviceManager.listAreas.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.listAreas.useQuery)
 
+/** Generated alias around `trpc.deviceManager.previewPlaceDevice.useQuery`. */
+export const useDeviceManagerPreviewPlaceDevice: typeof trpc.deviceManager.previewPlaceDevice.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.previewPlaceDevice.useQuery)
+
+/** Generated alias around `trpc.deviceManager.placeDeviceInArea.useMutation`. */
+export const useDeviceManagerPlaceDeviceInArea: typeof trpc.deviceManager.placeDeviceInArea.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.placeDeviceInArea.useMutation)
+
+/** Generated alias around `trpc.deviceManager.previewPlaceArea.useQuery`. */
+export const useDeviceManagerPreviewPlaceArea: typeof trpc.deviceManager.previewPlaceArea.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.previewPlaceArea.useQuery)
+
+/** Generated alias around `trpc.deviceManager.placeAreaUnder.useMutation`. */
+export const useDeviceManagerPlaceAreaUnder: typeof trpc.deviceManager.placeAreaUnder.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.placeAreaUnder.useMutation)
+
 /** Generated alias around `trpc.deviceManager.ensureArea.useMutation`. */
 export const useDeviceManagerEnsureArea: typeof trpc.deviceManager.ensureArea.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.ensureArea.useMutation)
 

@@ -4835,6 +4835,46 @@ export function createCapRouter_deviceManager(
         const p = resolveProvider('device-manager', input?.nodeId, () => getProvider(ctx), createRemoteProxy)
         return p.listAreas()
       }),
+    previewPlaceDevice: adminProcedure
+      .input(deviceManagerCapability.methods.previewPlaceDevice.input.loose())
+      .output(deviceManagerCapability.methods.previewPlaceDevice.output)
+      .query(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.previewPlaceDevice(methodInput as any)
+      }),
+    placeDeviceInArea: adminProcedure
+      .input(deviceManagerCapability.methods.placeDeviceInArea.input.loose())
+      .output(deviceManagerCapability.methods.placeDeviceInArea.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.placeDeviceInArea(methodInput as any)
+      }),
+    previewPlaceArea: adminProcedure
+      .input(deviceManagerCapability.methods.previewPlaceArea.input.loose())
+      .output(deviceManagerCapability.methods.previewPlaceArea.output)
+      .query(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.previewPlaceArea(methodInput as any)
+      }),
+    placeAreaUnder: adminProcedure
+      .input(deviceManagerCapability.methods.placeAreaUnder.input.loose())
+      .output(deviceManagerCapability.methods.placeAreaUnder.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.placeAreaUnder(methodInput as any)
+      }),
     ensureArea: adminProcedure
       .input(deviceManagerCapability.methods.ensureArea.input.loose())
       .output(deviceManagerCapability.methods.ensureArea.output)

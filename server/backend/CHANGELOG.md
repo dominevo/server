@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - An assistant can list an integration's adoption candidates (bounded page), refresh them, and adopt devices a person picked by id (at most 20 per call, with a preview)
+- An assistant can place a device in a zone or room, or move a room under a zone, by name, after the user confirms.
 
 ## [0.1.199] - 2026-12-22
 

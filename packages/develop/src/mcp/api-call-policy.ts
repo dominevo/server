@@ -67,6 +67,8 @@ export const CURATED_OWNERS: ReadonlyMap<string, string> = new Map([
   ['deviceManager.testCreationField', 'configure_camera_probe'],
   ['deviceManager.setName', 'configure_rename_device'],
   ['deviceManager.adoptionAdoptPicked', 'configure_adopt_devices'],
+  ['deviceManager.placeDeviceInArea', 'configure_place_device'],
+  ['deviceManager.placeAreaUnder', 'configure_place_area'],
   ['deviceManager.adoptionRefresh', 'configure_refresh_adoption_candidates'],
   ['integrations.createExportInstance', 'configure_create_exporter'],
   ['integrationInstances.createInstance', 'configure_notification_target_upsert'],
