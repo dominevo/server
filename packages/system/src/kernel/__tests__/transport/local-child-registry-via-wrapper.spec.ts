@@ -79,7 +79,7 @@ describe('a forked addon calling a viaWrapper method (real cap-call-out)', () =>
       : null
     const caller = await startChild(nodeId, 'notification-center', [])
     clients.push(camera.client, caller.client, ...(wrapper !== null ? [wrapper.client] : []))
-    return { nodeId, camera, wrapper, caller }
+    return { nodeId, reg, camera, wrapper, caller }
   }
 
   // The sender lifts the device onto the envelope (`deviceId`) as well as keeping it in the args.
@@ -164,5 +164,17 @@ describe('a forked addon calling a viaWrapper method (real cap-call-out)', () =>
     const res = await caller.client.callOut({ ...call, method: 'invalidateCache' })
     expect(res).toEqual({ servedBy: 'camera-driver' })
     expect(camera.received).toHaveLength(1)
+  })
+
+  it('forwards the payload RAW to the wrapper child: no envelope deviceId, the device still in the decoded args', async () => {
+    const { reg, camera, wrapper, caller } = await setup({ wrapper: true, viaWrapper: true })
+    const res = await caller.client.callOut(call)
+    expect(res).toEqual({ servedBy: 'snapshot' })
+    // The parent decoded nothing: this was an opaque forward, not the decoded path.
+    expect(reg.readForwardCensus()).toEqual({ raw: 1, decoded: 0 })
+    expect(camera.received).toHaveLength(0)
+    expect(wrapper?.received).toHaveLength(1)
+    expect(wrapper?.received[0]?.deviceId).toBeUndefined()
+    expect(wrapper?.received[0]?.args).toMatchObject({ deviceId: DEVICE, force: true })
   })
 })

@@ -49,7 +49,7 @@ wrapper serves any device regardless of its activation (`setWrapperActive`), so 
 device still returns a picture, and its sleeping and battery gates apply: a non-forced call
 never wakes a sleeping camera. A dispatch failure on the wrapper is logged with the device and
 thrown, never silently turned into a native call. Claimed-status and device-call-redirect hooks
-read the device from the args, so a covered device is still redirected.
+already read the device from the args for `systemOnly` methods, so passing the args' deviceId to them changes nothing: a covered device is still redirected.
 
 Only `snapshot.getSnapshot` declares it. The snapshot wrapper is an `execution.isolate`
 builtin, i.e. a forked runner child of the hub, like the camera drivers and the notification
