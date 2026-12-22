@@ -8,6 +8,8 @@ import { type DeviceContext, DeviceType, type IDeviceRuntimeState } from '@domin
 import type { Homematic, HmCustomEntity } from 'nodehomematic'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { HmContainerDevice } from '../devices/hm-container-device.js'
+import { hmActuatorFactsOf } from '../devices/hm-container-fold.js'
+import { deriveHmEntitySpecs } from '../devices/hm-entity-spec.js'
 import { HmSensorDevice } from '../devices/hm-sensor-device.js'
 import { homematicFacades } from '../homematic-facade-resolver.js'
 import { hmDataPoint, hmDevice } from './hm-test-fixtures.js'
@@ -202,12 +204,15 @@ describe('a non-primary child loses a battery persisted by the earlier release',
   }
 
   async function reconcile(devices: DevicesStub): Promise<void> {
+    // The container's own actuator facts are already persisted, so only the CHILD writes are
+    // under test (a first activation would persist them: hm-container-fold-reconcile.spec.ts).
+    const actuators = hmActuatorFactsOf(deriveHmEntitySpecs(thermostat(), [climateEntity()]))
     const container = new HmContainerDevice(
       makeCtx(
         CONTAINER_ID,
         DeviceType.Container,
         null,
-        { address: ADDRESS, integrationId: INTEGRATION_ID },
+        { address: ADDRESS, integrationId: INTEGRATION_ID, actuators },
         devices.api,
       ),
     )

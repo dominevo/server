@@ -1,35 +1,46 @@
-import { z } from 'zod'
 import {
+  type AccessoryChildSpec,
   type AcknowledgeFaultResult,
   BaseDevice,
+  type ConfigUISchemaWithValues,
+  type ContainerFoldDeclaration,
+  type DeviceContext,
   DeviceFeature,
   DeviceType,
   errMsg,
-  type AccessoryChildSpec,
-  type ConfigUISchemaWithValues,
-  type DeviceContext,
   resyncCapability,
   resyncThroughAdoption,
 } from '@dominevo/types'
-import type { Homematic, HmDevice, HmValue, ValueChangedEvent } from 'nodehomematic'
+import type { HmDevice, HmValue, Homematic, ValueChangedEvent } from 'nodehomematic'
+import { z } from 'zod'
 import { acknowledgeDeviceMessages } from '../ccu/ccu-fault-writes.js'
+import { mapMaintenanceChannel, readReachability } from '../homematic-diagnostics-mapping.js'
 import { homematicFacades } from '../homematic-facade-resolver.js'
-import { hmName } from './hm-name.js'
-import { buttonEventsSection } from './hm-button-events-section.js'
-import { devicePanelSection } from './hm-device-panel-section.js'
-import { publishKeyLinkStates, storedKeyLinkStates } from './hm-key-link-states.js'
 import {
   BATTERY_FAULT_KEYS,
   deviceFaultReading,
   maintenanceFaultTypes,
 } from '../homematic-fault-mapping.js'
-import { mapMaintenanceChannel, readReachability } from '../homematic-diagnostics-mapping.js'
-import { deriveHmEntitySpecs, type HmEntitySpec } from './hm-entity-spec.js'
-import { hmChildFactoryForSpec } from './hm-child-class-factory.js'
-import { channelIndexFromAddress } from './hm-cold-start.js'
-import { actuatorNameWrite, legacyActuatorName, multiActuatorChildName } from './hm-child-name.js'
-import { hmPrimaryChildKeys, preferenceToStamp } from './hm-primary-child.js'
+import { actuatorFeatures, HmActuatorBehavior } from './hm-actuator-behavior.js'
 import { migrateBatteryConfig } from './hm-battery-migration.js'
+import { buttonEventsSection } from './hm-button-events-section.js'
+import { hmChildFactoryForSpec } from './hm-child-class-factory.js'
+import { actuatorNameWrite, legacyActuatorName, multiActuatorChildName } from './hm-child-name.js'
+import { channelIndexFromAddress } from './hm-cold-start.js'
+import {
+  certainFold,
+  foldedActuatorOf,
+  type HmActuatorFact,
+  hmActuatorFactSchema,
+  hmActuatorFactsOf,
+  sameActuatorFacts,
+} from './hm-container-fold.js'
+import { devicePanelSection } from './hm-device-panel-section.js'
+import { deriveHmEntitySpecs, type HmEntitySpec } from './hm-entity-spec.js'
+import { publishKeyLinkStates, storedKeyLinkStates } from './hm-key-link-states.js'
+import { hmName } from './hm-name.js'
+import { hmPrimaryChildKeys, preferenceToStamp } from './hm-primary-child.js'
+import { HmValueFeed } from './hm-value-feed.js'
 
 /**
  * Persisted config for a Homematic Container (the parent of one physical CCU
@@ -46,6 +57,13 @@ export const hmContainerSchema = z.object({
   /** Adoption provenance markers (kept for cascade-remove + offline filter). */
   system: z.literal('homematic').optional(),
   hmAddress: z.string().optional(),
+  /**
+   * The actuators this device is made of, persisted from the live device so the fold
+   * (planning#1445) is decided and built from stored facts: once the only actuator folds
+   * into the container its child is gone, and the type, channel and kind live here.
+   * Absent until the device was read live with exactly one actuator.
+   */
+  actuators: z.array(hmActuatorFactSchema).optional(),
 })
 
 export type HmContainerConfig = z.infer<typeof hmContainerSchema>
@@ -69,6 +87,15 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
   private readonly address: string
   private readonly integrationId: string
 
+  /** The fold was applied: this device IS its only actuator (planning#1445). */
+  private readonly folded: boolean
+  /** The actuator the stored fold absorbed, mounted here; null for a container or a gone actuator. */
+  private readonly actuator: HmActuatorBehavior | null
+  private readonly actuatorFeed: HmValueFeed | null
+  /** The fold was applied but the actuator it absorbed is no longer in the persisted facts. */
+  private readonly absorbedGone: boolean
+  private reachabilityFacade: Homematic | null = null
+
   /** MAINTENANCE channel address and its last known flag values; null when the device has no such channel. */
   private maintenanceChannel: string | null = null
   private readonly maintenanceValues = new Map<string, HmValue>()
@@ -81,7 +108,17 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
 
   constructor(ctx: DeviceContext) {
     const cfg = hmContainerSchema.parse(ctx.persistedConfig ?? {})
-    super(ctx, hmContainerSchema, { type: DeviceType.Container })
+    // The type written at register is the instance's: once the fold was applied the device
+    // is built as the type it declared, from the STORED fold and persisted facts only.
+    const fold = ctx.deviceMeta.fold
+    const folded = fold?.appliedAt !== undefined
+    const absorbed = folded
+      ? foldedActuatorOf(cfg.address, cfg.actuators, fold?.primaryChildKey)
+      : null
+    super(ctx, hmContainerSchema, {
+      type: folded && fold !== undefined ? fold.type : DeviceType.Container,
+      ...(absorbed?.fact.role !== undefined ? { role: absorbed.fact.role } : {}),
+    })
     // Re-sync with the source (#459, Q6): this binding is what makes Resyncable true.
     this.ctx.registerNativeCap(
       resyncCapability,
@@ -90,12 +127,39 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
     this.address = cfg.address
     this.integrationId = cfg.integrationId
 
+    this.folded = folded
     const hmDevice = this.resolveHmDevice()
-    this.features = HmContainerDevice.deriveFeatures(hmDevice)
+    if (absorbed !== null) {
+      this.actuatorFeed = new HmValueFeed({
+        ctx,
+        address: cfg.address,
+        integrationId: cfg.integrationId,
+        channel: absorbed.facts.channel,
+        readsForeignDatapoint: (channel, parameter) =>
+          this.actuator?.readsForeignDatapoint(channel, parameter) ?? false,
+      })
+      this.actuator = new HmActuatorBehavior(this, this.actuatorFeed, absorbed.facts)
+    } else {
+      this.actuatorFeed = null
+      this.actuator = null
+    }
+    this.absorbedGone = folded && absorbed === null
+    this.features = [
+      ...HmContainerDevice.deriveFeatures(hmDevice),
+      ...(absorbed !== null ? actuatorFeatures(absorbed.fact.kind) : []),
+    ]
+    if (this.absorbedGone) {
+      // Never a guessed type: the device keeps the one it folded into and says it is unavailable.
+      ctx.logger.warn('Homematic device folded into its actuator but the actuator is gone', {
+        tags: { deviceId: this.id },
+        meta: { address: cfg.address, primaryChildKey: fold?.primaryChildKey },
+      })
+    }
 
     // Cold start: derive online from the current reachability snapshot; if the
     // device is present but reachability is unknown, default online=true.
-    this.online = this.deriveOnline(hmDevice)
+    this.online = this.absorbedGone ? false : this.deriveOnline(hmDevice)
+    this.actuator?.start()
     this.attachReachabilityListener()
     this.attachErrorCap(hmDevice)
     void this.refreshButtonEvents()
@@ -234,14 +298,22 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
     })
   }
 
+  /** A folded actuator whose absorbed fact is gone never reports online (the integration sweep included). */
+  override markOnline(online: boolean): void {
+    super.markOnline(this.absorbedGone ? false : online)
+  }
+
   private attachReachabilityListener(): void {
     const facade = this.facade
-    if (!facade) return
+    if (!facade || this.reachabilityFacade === facade) return
+    this.valueChangedUnsub?.()
+    this.reachabilityFacade = facade
     this.valueChangedUnsub = facade.on('valueChanged', (event: ValueChangedEvent) => {
       if (event.device !== this.address) return
       this.onMaintenanceEvent(event)
       if (!REACHABILITY_PARAMS.has(event.parameter.toUpperCase())) return
       const next = !event.value
+      if (this.absorbedGone) return
       if (this.online !== next) this.markOnline(next)
     })
   }
@@ -277,6 +349,9 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
     await super.onActivate()
     await this.reconcileDerived()
     this.reconcileUnsub = homematicFacades.onSnapshot(this.integrationId, () => {
+      // A restore with the library not yet connected built the device without a facade: bind now.
+      this.attachReachabilityListener()
+      this.actuatorFeed?.reattach()
       void this.reconcileDerived()
       void this.refreshButtonEvents()
     })
@@ -292,7 +367,36 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
         // best-effort
       }
       this.valueChangedUnsub = null
+      this.reachabilityFacade = null
     }
+    this.actuatorFeed?.detach()
+  }
+
+  /**
+   * The fold this device declares (planning#1445). Once applied it is the stored one, frozen.
+   * Before that it is declared only when the actuator set is CERTAIN: persisted, read live,
+   * the two agreeing, exactly one actuator. Buttons only, two actuators, or an unconfirmed
+   * set stay a container.
+   */
+  override getContainerFold(): ContainerFoldDeclaration | null {
+    const stored = this.ctx.deviceMeta.fold
+    if (stored?.appliedAt !== undefined) {
+      return { type: stored.type, primaryChildKey: stored.primaryChildKey }
+    }
+    const hmDevice = this.resolveHmDevice()
+    if (hmDevice === null) return null
+    return certainFold(this.config.values.actuators, hmActuatorFactsOf(this.liveSpecs(hmDevice)))
+  }
+
+  private liveSpecs(hmDevice: HmDevice): readonly HmEntitySpec[] {
+    const custom =
+      this.facade?.customEntities()?.filter((entity) => entity.device === this.address) ?? []
+    return deriveHmEntitySpecs(hmDevice, custom)
+  }
+
+  /** The accessory key the stored fold absorbed, or null while this is a container. */
+  private foldedKey(): string | null {
+    return this.folded ? (this.ctx.deviceMeta.fold?.primaryChildKey ?? null) : null
   }
 
   /**
@@ -326,9 +430,8 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
       })
       return []
     }
-    const customEntities =
-      this.facade?.customEntities()?.filter((e) => e.device === this.address) ?? []
-    const specs = deriveHmEntitySpecs(hmDevice, customEntities)
+    // The absorbed actuator is this device itself: it is never a child again.
+    const specs = this.childSpecsOf(hmDevice)
     // The PRIMARY (actuator) entity inherits the device's display name — like
     // Home Assistant, where the main entity shares the device name (e.g. the
     // cover shows "Tapparella", not "cover 00111BE992A8E5:4"). Support entities
@@ -342,6 +445,12 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
       }
       return this.childSpec(spec, this.actuatorName(hmDevice, spec))
     })
+  }
+
+  /** The derived specs that are children: the absorbed actuator of a folded device is not one. */
+  private childSpecsOf(hmDevice: HmDevice): readonly HmEntitySpec[] {
+    const absorbed = this.foldedKey()
+    return this.liveSpecs(hmDevice).filter((spec) => spec.key !== absorbed)
   }
 
   /** CCU channel name, else `"<container> ch<index>"`. Never the raw address. */
@@ -361,15 +470,63 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
     const hmDevice = this.resolveHmDevice()
     if (hmDevice === null) return
     try {
-      await this.stampPrimaryPreference(hmDevice)
+      // A folded device has no primary child to prefer: the kernel's stored fold is the answer.
+      if (!this.folded) await this.stampPrimaryPreference(hmDevice)
       await this.refreshActuatorNames(hmDevice)
       await this.migrateChildBattery(hmDevice)
+      // Last: a real change rebuilds this instance, so nothing may run after it.
+      await this.persistActuatorFacts(hmDevice)
     } catch (err: unknown) {
       this.ctx.logger.warn('HmContainerDevice: could not refresh derived child meta', {
         tags: { deviceId: this.id },
         meta: { address: this.address, error: errMsg(err) },
       })
     }
+  }
+
+  /**
+   * Persist the actuator facts the fold is built from, while the live device is read
+   * (planning#1445). Written only when the device derives exactly one actuator or the stored
+   * list went stale; never an empty list for every container. A folded device refreshes only
+   * the absorbed actuator's capabilities (a battery gained or lost): its type, channel and
+   * kind are what the fold recorded. A real change rebuilds this instance, whose reconcile
+   * then finds the facts current.
+   */
+  private async persistActuatorFacts(hmDevice: HmDevice): Promise<void> {
+    const stored = this.config.values.actuators
+    const live = hmActuatorFactsOf(this.liveSpecs(hmDevice))
+    const next = this.folded ? this.refreshedAbsorbed(stored, live) : this.nextFacts(stored, live)
+    if (next === null) return
+    await this.ctx.devices.applyDerivedSpec(this.id, { config: { actuators: next } })
+    this.ctx.logger.info('Homematic container persisted its actuator facts', {
+      tags: { deviceId: this.id },
+      meta: { address: this.address, actuators: next.map((fact) => fact.key) },
+    })
+  }
+
+  private nextFacts(
+    stored: readonly HmActuatorFact[] | undefined,
+    live: readonly HmActuatorFact[],
+  ): readonly HmActuatorFact[] | null {
+    if (stored === undefined) return live.length === 1 ? live : null
+    return sameActuatorFacts(stored, live) ? null : live
+  }
+
+  private refreshedAbsorbed(
+    stored: readonly HmActuatorFact[] | undefined,
+    live: readonly HmActuatorFact[],
+  ): readonly HmActuatorFact[] | null {
+    const key = this.foldedKey()
+    const kept = stored?.find((fact) => fact.key === key)
+    const now = live.find((fact) => fact.key === key)
+    if (stored === undefined || kept === undefined || now === undefined) return null
+    const same =
+      kept.capabilities.length === now.capabilities.length &&
+      kept.capabilities.every((cap, index) => cap === now.capabilities[index])
+    if (same) return null
+    return stored.map((fact) =>
+      fact.key === key ? { ...fact, capabilities: now.capabilities } : fact,
+    )
   }
 
   /**
@@ -382,7 +539,7 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
     const custom =
       this.facade?.customEntities()?.filter((entity) => entity.device === this.address) ?? []
     const children = await devices.getChildren(this.id)
-    for (const spec of deriveHmEntitySpecs(hmDevice, custom)) {
+    for (const spec of this.childSpecsOf(hmDevice)) {
       const child = children.find((candidate) => candidate.stableId.endsWith(`-${spec.key}`))
       if (child === undefined) continue
       await migrateBatteryConfig({
@@ -417,11 +574,7 @@ export class HmContainerDevice extends BaseDevice<typeof hmContainerSchema> {
   private async refreshActuatorNames(hmDevice: HmDevice): Promise<void> {
     const manager = this.ctx.api?.deviceManager
     if (manager === undefined) return
-    const custom =
-      this.facade?.customEntities()?.filter((entity) => entity.device === this.address) ?? []
-    const specs = deriveHmEntitySpecs(hmDevice, custom).filter((spec) =>
-      spec.key.startsWith('act-'),
-    )
+    const specs = this.childSpecsOf(hmDevice).filter((spec) => spec.key.startsWith('act-'))
     if (specs.length < 2) return
     const children = await manager.getChildren.query({ parentDeviceId: this.id })
     for (const spec of specs) {

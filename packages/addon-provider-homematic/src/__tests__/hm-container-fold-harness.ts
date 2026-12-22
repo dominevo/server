@@ -1,0 +1,329 @@
+/**
+ * Shared harness of the Homematic container-fold specs (planning#1445): a hand-built
+ * `DeviceContext` (the one documented widening, as every homematic spec does), a facade
+ * stub that records the commands it receives, and one fixture device per actuator kind.
+ */
+import {
+  type ContainerFoldRecord,
+  type DeviceContext,
+  DeviceType,
+  type IDeviceRuntimeState,
+} from '@dominevo/types'
+import type { HmCustomEntity, HmDevice, Homematic, ValueChangedEvent } from 'nodehomematic'
+import { hmClimateEntity, hmDataPoint, hmDevice, hmSwitchEntity } from './hm-test-fixtures.js'
+
+export const INTEGRATION_ID = 'hm_fold'
+export const ADDRESS = 'FOLD0000000001'
+/** The actuator's command channel on every fixture device. */
+export const ACTUATOR_CHANNEL = `${ADDRESS}:3`
+export const KEY_CHANNEL = `${ADDRESS}:1`
+
+export interface LoggedLine {
+  readonly message: string
+  readonly extras: unknown
+}
+
+export interface DeviceHarness {
+  readonly ctx: DeviceContext
+  readonly providers: Map<string, unknown>
+  readonly warnings: LoggedLine[]
+  readonly derivedSpecs: Array<{ deviceId: number; config: Record<string, unknown> | undefined }>
+  readonly runtime: () => IDeviceRuntimeState
+}
+
+export interface CtxOptions {
+  readonly id?: number
+  readonly stableId?: string
+  readonly type: DeviceType
+  readonly config: Record<string, unknown>
+  readonly fold?: ContainerFoldRecord
+  /** The `ctx.api` the device sees (default: none). */
+  readonly api?: Record<string, unknown>
+}
+
+export function makeDeviceCtx(options: CtxOptions): DeviceHarness {
+  const id = options.id ?? 7
+  const stableId = options.stableId ?? `hm:${INTEGRATION_ID}:${ADDRESS}`
+  let runtimeRef: IDeviceRuntimeState | null = null
+  const providers = new Map<string, unknown>()
+  const warnings: LoggedLine[] = []
+  const derivedSpecs: Array<{ deviceId: number; config: Record<string, unknown> | undefined }> = []
+  const logger = {
+    debug: () => undefined,
+    info: () => undefined,
+    warn: (message: string, extras?: unknown) => {
+      warnings.push({ message, extras })
+    },
+    error: () => undefined,
+    child: () => logger,
+    withTags: () => logger,
+  }
+  const ctx = {
+    id,
+    stableId,
+    parentDeviceId: null,
+    deviceMeta: {
+      id,
+      stableId,
+      addonId: 'provider-homematic',
+      type: options.type,
+      name: 'Fold Device',
+      location: null,
+      disabled: false,
+      parentDeviceId: null,
+      metadata: null,
+      ...(options.fold !== undefined ? { fold: options.fold } : {}),
+    },
+    persistedConfig: options.config,
+    initialRuntimeState: {},
+    eventBus: { emit: () => {}, subscribe: () => () => {}, getRecent: () => [] },
+    persistConfig: async () => {},
+    bindRuntimeState: (rs: IDeviceRuntimeState) => {
+      runtimeRef = rs
+    },
+    registerNativeCap: (cap: { name: string; runtimeState?: unknown }, provider: unknown) => {
+      providers.set(cap.name, provider)
+      if (cap.runtimeState && runtimeRef) {
+        runtimeRef.installCapSchema(
+          cap.name,
+          cap.runtimeState as Parameters<IDeviceRuntimeState['installCapSchema']>[1],
+        )
+      }
+    },
+    logger,
+    api: options.api ?? {},
+    devices: {
+      getChildren: async () => [],
+      loadConfig: async () => options.config,
+      applyDerivedSpec: async (deviceId: number, derived: { config?: Record<string, unknown> }) => {
+        derivedSpecs.push({ deviceId, config: derived.config })
+      },
+    },
+  } as unknown as DeviceContext
+  return {
+    ctx,
+    providers,
+    warnings,
+    derivedSpecs,
+    runtime: () => {
+      if (runtimeRef === null) throw new Error('runtime state not bound')
+      return runtimeRef
+    },
+  }
+}
+
+// ── facade ────────────────────────────────────────────────────────────────
+
+export type FacadeCall = readonly [method: string, address: string, channel: string]
+
+export interface FacadeHandle {
+  readonly facade: Homematic
+  readonly calls: FacadeCall[]
+  readonly emit: (event: ValueChangedEvent) => void
+}
+
+type Listener = (event: ValueChangedEvent) => void
+
+export function makeFacade(device: HmDevice, entities: readonly HmCustomEntity[]): FacadeHandle {
+  const calls: FacadeCall[] = []
+  const listeners = new Map<string, Listener[]>()
+  const record =
+    (method: string) =>
+    async (address: string, channel: string): Promise<void> => {
+      calls.push([method, address, channel])
+    }
+  const stub = {
+    devices: () => [device],
+    customEntities: () => [...entities],
+    on: (name: string, listener: Listener) => {
+      const list = listeners.get(name) ?? []
+      list.push(listener)
+      listeners.set(name, list)
+      return () => {
+        const index = list.indexOf(listener)
+        if (index !== -1) list.splice(index, 1)
+      }
+    },
+    switchTurnOn: record('switchTurnOn'),
+    switchTurnOff: record('switchTurnOff'),
+    coverOpen: record('coverOpen'),
+    coverClose: record('coverClose'),
+    coverStop: record('coverStop'),
+    lockLock: record('lockLock'),
+    lockUnlock: record('lockUnlock'),
+    climateSetTemperature: async (address: string, channel: string): Promise<void> => {
+      calls.push(['climateSetTemperature', address, channel])
+    },
+  }
+  return {
+    facade: stub as unknown as Homematic,
+    calls,
+    emit: (event) => {
+      for (const listener of listeners.get('valueChanged') ?? []) listener(event)
+    },
+  }
+}
+
+export function valueEvent(
+  channel: string,
+  parameter: string,
+  value: ValueChangedEvent['value'],
+): ValueChangedEvent {
+  return {
+    dpId: `${INTEGRATION_ID}:${channel}:VALUES:${parameter}`,
+    device: ADDRESS,
+    channel,
+    parameter,
+    value,
+    prevValue: null,
+    ts: 1_000,
+  }
+}
+
+// ── one fixture device per actuator kind ────────────────────────────────────
+
+export type FoldKind = 'switch' | 'cover' | 'lock' | 'climate'
+
+export interface KindFixture {
+  readonly kind: FoldKind
+  readonly deviceType: DeviceType
+  readonly capName: string
+  readonly device: HmDevice
+  readonly entities: readonly HmCustomEntity[]
+}
+
+function keyChannel() {
+  return {
+    address: KEY_CHANNEL,
+    index: 1,
+    type: 'KEY_TRANSCEIVER',
+    dataPoints: [hmDataPoint({ parameter: 'PRESS_SHORT', type: 'ACTION' })],
+  }
+}
+
+function entity(kind: HmCustomEntity['kind'], extra: Record<string, unknown> = {}): HmCustomEntity {
+  // The library's custom-entity union is wide; a kind-and-channel record is all the
+  // derivation reads. Widened at this one boundary, as `hm-entity-spec.spec.ts` does.
+  return { kind, device: ADDRESS, channel: ACTUATOR_CHANNEL, ...extra } as unknown as HmCustomEntity
+}
+
+const FIXTURES: Record<FoldKind, KindFixture> = {
+  switch: {
+    kind: 'switch',
+    deviceType: DeviceType.Switch,
+    capName: 'switch',
+    device: hmDevice({
+      address: ADDRESS,
+      type: 'HmIP-BSM',
+      channels: [
+        keyChannel(),
+        {
+          address: ACTUATOR_CHANNEL,
+          index: 3,
+          type: 'SWITCH_VIRTUAL_RECEIVER',
+          dataPoints: [hmDataPoint({ parameter: 'STATE', type: 'BOOL', value: true })],
+        },
+      ],
+    }),
+    entities: [hmSwitchEntity({ device: ADDRESS, channel: ACTUATOR_CHANNEL })],
+  },
+  cover: {
+    kind: 'cover',
+    deviceType: DeviceType.Cover,
+    capName: 'cover',
+    device: hmDevice({
+      address: ADDRESS,
+      type: 'HmIP-BROLL',
+      channels: [
+        keyChannel(),
+        {
+          address: ACTUATOR_CHANNEL,
+          index: 3,
+          type: 'SHUTTER_VIRTUAL_RECEIVER',
+          dataPoints: [hmDataPoint({ parameter: 'LEVEL', value: 0.5 })],
+        },
+      ],
+    }),
+    entities: [entity('cover')],
+  },
+  lock: {
+    kind: 'lock',
+    deviceType: DeviceType.Lock,
+    capName: 'lock-control',
+    device: hmDevice({
+      address: ADDRESS,
+      type: 'HmIP-DLD',
+      channels: [
+        {
+          address: ACTUATOR_CHANNEL,
+          index: 3,
+          type: 'DOOR_LOCK_STATE_TRANSMITTER',
+          dataPoints: [hmDataPoint({ parameter: 'LOCK_STATE', type: 'ENUM', value: 'LOCKED' })],
+        },
+      ],
+    }),
+    entities: [entity('lock')],
+  },
+  climate: {
+    kind: 'climate',
+    deviceType: DeviceType.Climate,
+    capName: 'climate-control',
+    device: hmDevice({
+      address: ADDRESS,
+      type: 'HmIP-eTRV-2',
+      channels: [
+        {
+          address: ACTUATOR_CHANNEL,
+          index: 3,
+          type: 'HEATING_CLIMATECONTROL_TRANSCEIVER',
+          dataPoints: [hmDataPoint({ parameter: 'SET_POINT_TEMPERATURE', value: 19 })],
+        },
+      ],
+    }),
+    entities: [hmClimateEntity({ device: ADDRESS, channel: ACTUATOR_CHANNEL })],
+  },
+}
+
+export function kindFixture(kind: FoldKind): KindFixture {
+  return FIXTURES[kind]
+}
+
+export const FOLD_KINDS: readonly FoldKind[] = ['switch', 'cover', 'lock', 'climate']
+
+/** Two relays and a key channel: the device that must stay a container. */
+export function twoSwitchesFixture(): { device: HmDevice; entities: readonly HmCustomEntity[] } {
+  const second = `${ADDRESS}:4`
+  return {
+    device: hmDevice({
+      address: ADDRESS,
+      type: 'HmIP-BS2',
+      channels: [
+        keyChannel(),
+        {
+          address: ACTUATOR_CHANNEL,
+          index: 3,
+          type: 'SWITCH_VIRTUAL_RECEIVER',
+          dataPoints: [hmDataPoint({ parameter: 'STATE', type: 'BOOL', value: false })],
+        },
+        {
+          address: second,
+          index: 4,
+          type: 'SWITCH_VIRTUAL_RECEIVER',
+          dataPoints: [hmDataPoint({ parameter: 'STATE', type: 'BOOL', value: false })],
+        },
+      ],
+    }),
+    entities: [
+      hmSwitchEntity({ device: ADDRESS, channel: ACTUATOR_CHANNEL }),
+      hmSwitchEntity({ device: ADDRESS, channel: second }),
+    ],
+  }
+}
+
+/** Buttons only: no actuator. */
+export function buttonsOnlyFixture(): { device: HmDevice; entities: readonly HmCustomEntity[] } {
+  return {
+    device: hmDevice({ address: ADDRESS, type: 'HmIP-WRC2', channels: [keyChannel()] }),
+    entities: [],
+  }
+}

@@ -36,6 +36,7 @@ export interface HmValueFeedOptions {
  */
 export class HmValueFeed {
   private valueChangedUnsub: (() => void) | null = null
+  private attachedFacade: Homematic | null = null
   private seedTriggerUnsubs: ReadonlyArray<() => void> = []
   /** The owner's value handler — replayed over current cached values when the library finishes initial-value seeding (`ready`) or reconnects. */
   private valueHandler: HmValueHandler | null = null
@@ -58,9 +59,7 @@ export class HmValueFeed {
   requireFacade(): Homematic {
     const facade = this.facade
     if (!facade) {
-      throw new Error(
-        `HmChildDevice: CCU connection unavailable (address=${this.options.address})`,
-      )
+      throw new Error(`HmChildDevice: CCU connection unavailable (address=${this.options.address})`)
     }
     return facade
   }
@@ -75,6 +74,11 @@ export class HmValueFeed {
     this.valueHandler = handle
     const facade = this.facade
     if (!facade) return
+    // Re-attaching onto the same facade is a no-op; onto a new one (the library connected
+    // after a restore) the old listeners go first.
+    if (this.attachedFacade === facade) return
+    this.detach()
+    this.attachedFacade = facade
     this.valueChangedUnsub = facade.on('valueChanged', (event) => {
       if (event.device !== address) return
       if (!this.ownsEventChannel(event)) return
@@ -109,6 +113,12 @@ export class HmValueFeed {
     }
     this.valueChangedUnsub = null
     this.seedTriggerUnsubs = []
+    this.attachedFacade = null
+  }
+
+  /** Attach to the facade that has arrived since the last attach (a restore with the library not yet connected). */
+  reattach(): void {
+    if (this.valueHandler !== null) this.attach(this.valueHandler)
   }
 
   /**

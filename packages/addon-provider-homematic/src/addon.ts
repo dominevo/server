@@ -1,14 +1,16 @@
 import { join } from 'node:path'
 import {
+  type AddonContext,
   type AddonInitResult,
   addonPagesSourceCapability,
-  appSourceCapability,
   addonWidgetsSourceCapability,
+  appSourceCapability,
   BaseDeviceProvider,
   bestLocationMatch,
   type ConfigUISchema,
   type CreateDeviceSpec,
   collectOwnerIntegrationIds,
+  type DeviceClassRow,
   type DeviceConstructor,
   type DeviceSummary,
   DeviceType,
@@ -16,6 +18,7 @@ import {
   type DiscoveryHit,
   type DiscoveryMode,
   deviceAdoptionCapability,
+  deviceRemovalHookCapability,
   EventCategory,
   errMsg,
   type IAddonPageProvider,
@@ -24,6 +27,7 @@ import {
   type IConnectionProbe,
   type IDevice,
   type IDeviceAdoptionProvider,
+  type IDeviceRemovalHookProvider,
   integrationInstancesCapability,
   type RecordIntegrationInstances,
   type SavedDevice,
@@ -31,29 +35,32 @@ import {
 } from '@dominevo/types'
 import { buildHomematicApps } from './app-source.js'
 import { buildButtonEventHandlers } from './ccu/ccu-button-events.js'
-import type { SysVarOption } from './ccu/ccu-system-variables.js'
 import { buildCcuConfigHandlers } from './ccu/ccu-config-actions.js'
 import { buildCcuDeviceStateHandlers } from './ccu/ccu-device-state-actions.js'
 import { buildCcuDevicesHandlers } from './ccu/ccu-devices-actions.js'
-import { ccuImages } from './ccu/ccu-images.js'
-import { buildCcuFaultHandlers } from './ccu/ccu-faults-actions.js'
 import type { CcuActionDeps } from './ccu/ccu-facade.js'
+import { buildCcuFaultHandlers } from './ccu/ccu-faults-actions.js'
 import { buildCcuHeatingHandlers } from './ccu/ccu-heating-actions.js'
+import { ccuImages } from './ccu/ccu-images.js'
+import { buildCcuInboxHandlers } from './ccu/ccu-inbox-actions.js'
 import { buildCcuLinkHandlers } from './ccu/ccu-links-actions.js'
 import { buildCcuOverviewHandlers } from './ccu/ccu-overview-actions.js'
 import { HOMEMATIC_PAGES } from './ccu/ccu-page.js'
 import { buildCcuPairingHandlers } from './ccu/ccu-pairing-actions.js'
 import { buildCcuProgramHandlers } from './ccu/ccu-programs-actions.js'
-import { buildCcuInboxHandlers } from './ccu/ccu-inbox-actions.js'
 import { buildCcuRenameHandlers } from './ccu/ccu-rename-actions.js'
 import { buildCcuRoomHandlers } from './ccu/ccu-rooms-actions.js'
+import type { SysVarOption } from './ccu/ccu-system-variables.js'
 import { homematicActions } from './custom-actions.js'
 import { hmChildDeviceClass } from './devices/hm-child-class-factory.js'
 import { HmContainerDevice } from './devices/hm-container-device.js'
+import { hmActuatorFactsOf } from './devices/hm-container-fold.js'
 import { deriveHmEntitySpecs } from './devices/hm-entity-spec.js'
 import { hmPrimaryChildKeys } from './devices/hm-primary-child.js'
 import { isStandaloneEntitySaved } from './devices/hm-standalone-entity.js'
 import { HomematicGatewayDevice } from './devices/homematic-gateway-device.js'
+import { isHmContainerStableId } from './hm-container-stable-id.js'
+import { createHmRemovalHook } from './hm-removal-hook.js'
 import { buildHmAdoptionProvider } from './homematic-adoption-provider.js'
 import {
   ccusFromHits,
@@ -181,6 +188,10 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
           provider: this.buildAdoptionProvider(),
         },
         {
+          capability: deviceRemovalHookCapability,
+          provider: this.buildRemovalHook(),
+        },
+        {
           capability: addonPagesSourceCapability,
           provider: this.buildPagesProvider(),
         },
@@ -249,6 +260,40 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
     if (device === undefined) return []
     const custom = facade.customEntities().filter((entity) => entity.device === address)
     return hmPrimaryChildKeys(deriveHmEntitySpecs(device, custom))
+  }
+
+  /**
+   * The persisted facts of the only actuator the device has on the live facade, so the first
+   * register can declare the fold and the child is never built (planning#1445). Empty when
+   * the facade is down or the device has no single actuator.
+   */
+  private soleActuatorFacts(integrationId: string, address: string) {
+    const facade = homematicFacades.get(integrationId)
+    if (facade === null) return []
+    const device = facade.devices().find((candidate) => candidate.address === address)
+    if (device === undefined) return []
+    const custom = facade.customEntities().filter((entity) => entity.device === address)
+    const facts = hmActuatorFactsOf(deriveHmEntitySpecs(device, custom))
+    return facts.length === 1 ? facts : []
+  }
+
+  /** The `device-removal-hook` provider: it carries a folded child's settings onto its container. */
+  private buildRemovalHook(): IDeviceRemovalHookProvider {
+    return createHmRemovalHook({
+      addonId: this.addonId,
+      logger: this.ctx.logger,
+      listRows: () =>
+        this.ctx.api.deviceManager.listPersistedByAddon.query({ addonId: this.addonId }),
+      readStore: (deviceId) => this.requireSettings().readDeviceStore(deviceId),
+      writeStore: (deviceId, patch) => this.requireSettings().writeDeviceStore(deviceId, patch),
+    })
+  }
+
+  private requireSettings(): NonNullable<AddonContext['settings']> {
+    const settings = this.ctx.settings
+    if (settings === undefined)
+      throw new Error('provider-homematic: no settings store on this context')
+    return settings
   }
 
   /** A connected session's facade, or null while the integration is down. */
@@ -489,6 +534,19 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
    * `deviceClasses`, so the default Pass 2 cleanly skips them and the parent
    * Container's `getAccessoryChildren()` rebuilds them.
    */
+  /**
+   * A container folded into its only actuator is stored with the actuator's type, which is no
+   * key of {@link deviceClasses}: the default lookup would skip it and the device would vanish
+   * at the next boot. The container's stable-id shape names it (planning#1445); the gateway,
+   * a standalone entity and an accessory child have other shapes and keep their own paths.
+   */
+  protected override deviceClassForRow(
+    row: DeviceClassRow,
+  ): DeviceConstructor<IDevice> | undefined {
+    if (isHmContainerStableId(row.stableId)) return HmContainerDevice
+    return super.deviceClassForRow(row)
+  }
+
   protected override async onRestoreDevices(savedDevices: readonly SavedDevice[]): Promise<void> {
     const standalone: SavedDevice[] = []
     const rest: SavedDevice[] = []
@@ -692,12 +750,14 @@ export class HomematicProviderAddon extends BaseDeviceProvider {
         // Adoption ALWAYS creates a Container parent; the inferred `type` is for
         // the candidate icon only. Stamp both `address` (read by HmContainerDevice)
         // and `hmAddress` (the adopted-state scan + cascade key).
+        const actuators = this.soleActuatorFacts(integrationId, hmAddress)
         const config = {
           address: hmAddress,
           hmAddress,
           system: 'homematic',
           integrationId,
           name,
+          ...(actuators.length > 0 ? { actuators } : {}),
         }
         const stableId = this.generateStableId(DeviceType.Container, config)
         const primaryChildPreference = this.primaryChildPreference(integrationId, hmAddress)
