@@ -10,13 +10,18 @@ import {
   DeviceType,
   isPickable,
   type IDeviceManagerProvider,
+  StaleStampError,
   type LinkDevicesInput,
   type LinkDevicesPreview,
 } from '@dominevo/types'
 import { pickedFrom, writeLinkedDevices } from './device-extension-linked-slot.js'
 import {
+  LINKED_NOTIFICATION_HIDDEN_CONFIG_KEY,
+  LINKED_NOTIFICATION_SHOWN_CONFIG_KEY,
   linkedDevicesStamp,
+  parseIdList,
   parseLinkedDevicesConfig,
+  parseTrackedOptIn,
   refusedLinkedPicks,
   type LinkedPickRefusal,
 } from './device-linked-devices.js'
@@ -30,6 +35,11 @@ interface LinkPlan {
   readonly removes: readonly { deviceId: number; name: string }[]
   readonly alreadyLinked: readonly number[]
   readonly notLinked: readonly number[]
+  /** The tracked-event opt-in list as stored, and which removed ids are on it. */
+  readonly tracked: readonly number[]
+  readonly removedTracked: readonly number[]
+  /** Removed ids that carry a show/hide-in-notification choice, which an unlink leaves stored. */
+  readonly keptNotificationChoices: readonly { deviceId: number; name: string }[]
 }
 
 async function linkableChildren(pctx: ProviderContext, containerId: number): Promise<string[]> {
@@ -87,10 +97,18 @@ async function planLinks(pctx: ProviderContext, input: LinkDevicesInput): Promis
         `${alreadyLinked.join(', ') || 'none'}; not linked: ${notLinked.join(', ') || 'none'}`,
     )
   }
+  const tracked = parseTrackedOptIn(blob)
+  const notificationChoices = new Set([
+    ...parseIdList(blob, LINKED_NOTIFICATION_SHOWN_CONFIG_KEY),
+    ...parseIdList(blob, LINKED_NOTIFICATION_HIDDEN_CONFIG_KEY),
+  ])
   return {
     cameraName: camera.meta.name,
     current,
     stamp: linkedDevicesStamp(blob),
+    tracked,
+    removedTracked: removes.map((r) => r.deviceId).filter((id) => tracked.includes(id)),
+    keptNotificationChoices: removes.filter((r) => notificationChoices.has(r.deviceId)),
     adds,
     removes,
     alreadyLinked,
@@ -110,8 +128,19 @@ export async function previewLinkDevices(
   const parts: string[] = []
   if (plan.adds.length > 0) parts.push(`link ${listed(plan.adds)}`)
   if (plan.removes.length > 0) parts.push(`unlink ${listed(plan.removes)}`)
+  // The camera page's unlink drops the tracked-event opt-in with the pick and leaves a
+  // show/hide-in-notification choice stored; the assistant's unlink does the same, and says so.
+  const notes: string[] = []
+  if (plan.removedTracked.length > 0) {
+    notes.push('Unlinking also turns off the tracked events of those devices.')
+  }
+  if (plan.keptNotificationChoices.length > 0) {
+    notes.push(
+      `The show/hide-in-notification choice of ${listed(plan.keptNotificationChoices)} stays stored and applies again if it is linked later.`,
+    )
+  }
   return {
-    summary: `On "${plan.cameraName}": ${parts.join(' and ')}.`,
+    summary: `On "${plan.cameraName}": ${parts.join(' and ')}.${notes.length > 0 ? ` ${notes.join(' ')}` : ''}`,
     cameraName: plan.cameraName,
     adds: [...plan.adds],
     removes: [...plan.removes],
@@ -132,6 +161,28 @@ export async function linkDevices(
       ...plan.adds.map((a) => a.deviceId),
     ]),
   ]
-  await writeLinkedDevices(pctx, input.cameraId, { slot: 'linked-devices', deviceIds }, plan.stamp)
+  const trackedDeviceIds =
+    plan.removedTracked.length > 0 ? plan.tracked.filter((id) => !dropped.has(id)) : undefined
+  try {
+    await writeLinkedDevices(
+      pctx,
+      input.cameraId,
+      {
+        slot: 'linked-devices',
+        deviceIds,
+        ...(trackedDeviceIds !== undefined ? { trackedDeviceIds } : {}),
+      },
+      plan.stamp,
+    )
+  } catch (err) {
+    if (!(err instanceof StaleStampError)) throw err
+    pctx.host.ctx.logger.warn('linked-devices: write refused — changed since read', {
+      tags: { deviceId: input.cameraId },
+      meta: { stored: err.stored, expected: err.expected },
+    })
+    throw new Error(
+      `the linked devices of "${plan.cameraName}" were changed by someone else while this was being applied: nothing was written, ask for a new preview and confirm again`,
+    )
+  }
   return { linkedDeviceIds: deviceIds }
 }

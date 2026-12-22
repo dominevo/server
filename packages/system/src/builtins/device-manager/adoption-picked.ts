@@ -36,6 +36,11 @@ async function resolvePicked(
   const byId = new Map(listed.candidates.map((c) => [c.childNativeId, c]))
   const ids = uniqueIds(input.childNativeIds)
   const unknown = ids.filter((id) => !byId.has(id))
+  if (unknown.length > 0 && listed.totalCount > listed.candidates.length) {
+    throw new Error(
+      `the candidate list of ${input.integrationId} was cut: it holds ${listed.totalCount} and ${listed.candidates.length} were read, so ${unknown.map((id) => `"${id}"`).join(', ')} may exist but cannot be checked; narrow the list with a filter`,
+    )
+  }
   if (unknown.length > 0) {
     throw new Error(
       `${input.integrationId} does not offer ${unknown.map((id) => `"${id}"`).join(', ')}: list the candidates and pick from them`,

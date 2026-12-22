@@ -3,92 +3,20 @@
  * words, an unknown name refused with the closest ones, creating only on the explicit `create`.
  * Real addon over a real records world, like area-actions.spec.
  */
-import { DeviceRegistry } from '@dominevo/server/system'
-import type {
-  AddonContext,
-  IDeviceManagerProvider,
-  IEventBus,
-  IScopedLogger,
-  ProviderRegistration,
-} from '@dominevo/types'
+import type { IDeviceManagerProvider } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import { makeRecordsAccessForOwner } from '../../sqlite-storage/__tests__/support/records-world.js'
-import { DeviceManagerAddon } from '../device-manager.addon.js'
-import { makeFakeTagsApi } from './fake-tags-api.js'
-import type { FakeSettingsStore } from './settings-store-api.js'
-import { makeSettingsStoreApi } from './settings-store-api.js'
+import * as areaActions from '../area-actions.js'
+import { setup as harness } from './device-manager-harness.js'
 
-function makeLogger(): IScopedLogger {
-  const l: IScopedLogger = {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    child: vi.fn(() => l),
-    withTags: vi.fn(() => l),
-  }
-  return l
-}
+// Everything passes through to the real module; one test makes `setDeviceArea` throw once.
+vi.mock('../area-actions.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../area-actions.js')>()
+  return { ...actual, setDeviceArea: vi.fn(actual.setDeviceArea) }
+})
 
-function makeSettings() {
-  let addonStore: Record<string, unknown> = {}
-  const deviceStores: Record<number, Record<string, unknown>> = {}
-  return {
-    readAddonStore: async (): Promise<Record<string, unknown>> => ({
-      ...addonStore,
-    }),
-    writeAddonStore: async (patch: Record<string, unknown>): Promise<void> => {
-      addonStore = { ...addonStore, ...patch }
-    },
-    readDeviceStore: async (id: number): Promise<Record<string, unknown>> => ({
-      ...deviceStores[id],
-    }),
-    readDeviceStoreBatch: async (
-      ids: readonly number[],
-    ): Promise<Map<number, Record<string, unknown>>> =>
-      new Map(ids.map((id) => [id, { ...deviceStores[id] }])),
-    listDeviceStoreIds: async (): Promise<number[]> => Object.keys(deviceStores).map(Number),
-    writeDeviceStore: async (id: number, data: Record<string, unknown>): Promise<void> => {
-      deviceStores[id] = { ...data }
-    },
-    clearDeviceStore: async (id: number): Promise<void> => {
-      delete deviceStores[id]
-    },
-    readDeviceRuntimeState: async (): Promise<Record<string, unknown>> => ({}),
-    writeDeviceRuntimeState: async (): Promise<void> => {},
-    clearDeviceRuntimeState: async (): Promise<void> => {},
-  }
-}
-
-async function setup(): Promise<{
-  provider: IDeviceManagerProvider
-  store: FakeSettingsStore
-}> {
-  const addon = new DeviceManagerAddon()
-  const store = await makeSettingsStoreApi()
-  const bus: IEventBus = {
-    emit: vi.fn(),
-    subscribe: () => () => {},
-    getRecent: () => [],
-  } as unknown as IEventBus
-  const ctx = {
-    api: { settingsStore: store.api, tags: makeFakeTagsApi() },
-    id: 'device-manager',
-    logger: makeLogger(),
-    eventBus: bus,
-    addonConfig: {},
-    dataDir: '/tmp',
-    settings: makeSettings(),
-    records: await makeRecordsAccessForOwner('device-manager'),
-    kernel: { deviceRegistry: new DeviceRegistry() },
-  }
-  const initResult = await addon.initialize(ctx as unknown as AddonContext)
-  const providers: readonly ProviderRegistration[] | undefined = Array.isArray(initResult)
-    ? initResult
-    : initResult?.providers
-  const first = providers?.[0]
-  if (!first) throw new Error('DeviceManagerAddon did not return provider registrations')
-  return { provider: first.provider as IDeviceManagerProvider, store }
+async function setup(): Promise<{ provider: IDeviceManagerProvider }> {
+  const h = await harness()
+  return { provider: h.provider }
 }
 
 async function registerDevice(
@@ -119,11 +47,11 @@ async function refusal(promise: Promise<unknown>): Promise<string> {
 }
 
 async function world() {
-  const { provider, store } = await setup()
+  const { provider } = await setup()
   const casa = await provider.ensureArea({ name: 'Casa', parentId: null })
   const cucina = await provider.ensureArea({ name: 'Cucina', parentId: casa.id })
   const deviceId = await registerDevice(provider, 'cam-1')
-  return { provider, store, casa, cucina, deviceId }
+  return { provider, casa, cucina, deviceId }
 }
 
 describe('placeDeviceInArea', () => {
@@ -162,6 +90,18 @@ describe('placeDeviceInArea', () => {
     expect(done.createdArea).toBe(true)
     const studio = (await provider.listAreas()).find((a) => a.name === 'Studio')
     expect(studio?.parentId).toBe(casa.id)
+  })
+
+  it('says the area was created and the device NOT placed when the placement fails after the create', async () => {
+    const { provider, deviceId } = await world()
+    vi.mocked(areaActions.setDeviceArea).mockRejectedValueOnce(new Error('store busy'))
+    const message = await refusal(
+      provider.placeDeviceInArea({ deviceId, area: 'Studio', create: { parent: 'Casa' } }),
+    )
+    expect(message).toMatch(/"Studio" was created/)
+    expect(message).toMatch(/NOT placed/)
+    expect(message).toContain('store busy')
+    expect((await provider.listAreas()).some((a) => a.name === 'Studio')).toBe(true)
   })
 
   it('refuses to create under a parent that does not exist, and an unknown device', async () => {

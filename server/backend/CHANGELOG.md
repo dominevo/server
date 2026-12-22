@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The generated API routers serve pipelineAnalytics.getTrackFunnel and getOccupancyAudit.
+- An assistant's refresh of adoption candidates refuses while auto-adopt is on for the integration; a half-finished exporter creation, room placement or camera link edit names what was done and what was not, and a candidate list cut at the page cap says so
 
 ## [0.1.200] - 2026-12-22
 

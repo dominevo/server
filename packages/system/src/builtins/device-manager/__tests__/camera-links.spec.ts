@@ -3,92 +3,13 @@
  * by name; a container, the camera itself and an unknown id are refused, nothing else is linked.
  * Real addon over a real records world, like area-actions.spec.
  */
-import { DeviceRegistry } from '@dominevo/server/system'
-import type {
-  AddonContext,
-  IDeviceManagerProvider,
-  IEventBus,
-  IScopedLogger,
-  ProviderRegistration,
-} from '@dominevo/types'
-import { describe, expect, it, vi } from 'vitest'
-import { makeRecordsAccessForOwner } from '../../sqlite-storage/__tests__/support/records-world.js'
-import { DeviceManagerAddon } from '../device-manager.addon.js'
-import { makeFakeTagsApi } from './fake-tags-api.js'
-import type { FakeSettingsStore } from './settings-store-api.js'
-import { makeSettingsStoreApi } from './settings-store-api.js'
+import type { IDeviceManagerProvider } from '@dominevo/types'
+import { describe, expect, it } from 'vitest'
+import { setup as harness } from './device-manager-harness.js'
 
-function makeLogger(): IScopedLogger {
-  const l: IScopedLogger = {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    child: vi.fn(() => l),
-    withTags: vi.fn(() => l),
-  }
-  return l
-}
-
-function makeSettings() {
-  let addonStore: Record<string, unknown> = {}
-  const deviceStores: Record<number, Record<string, unknown>> = {}
-  return {
-    readAddonStore: async (): Promise<Record<string, unknown>> => ({
-      ...addonStore,
-    }),
-    writeAddonStore: async (patch: Record<string, unknown>): Promise<void> => {
-      addonStore = { ...addonStore, ...patch }
-    },
-    readDeviceStore: async (id: number): Promise<Record<string, unknown>> => ({
-      ...deviceStores[id],
-    }),
-    readDeviceStoreBatch: async (
-      ids: readonly number[],
-    ): Promise<Map<number, Record<string, unknown>>> =>
-      new Map(ids.map((id) => [id, { ...deviceStores[id] }])),
-    listDeviceStoreIds: async (): Promise<number[]> => Object.keys(deviceStores).map(Number),
-    writeDeviceStore: async (id: number, data: Record<string, unknown>): Promise<void> => {
-      deviceStores[id] = { ...data }
-    },
-    clearDeviceStore: async (id: number): Promise<void> => {
-      delete deviceStores[id]
-    },
-    readDeviceRuntimeState: async (): Promise<Record<string, unknown>> => ({}),
-    writeDeviceRuntimeState: async (): Promise<void> => {},
-    clearDeviceRuntimeState: async (): Promise<void> => {},
-  }
-}
-
-async function setup(): Promise<{
-  provider: IDeviceManagerProvider
-  store: FakeSettingsStore
-}> {
-  const addon = new DeviceManagerAddon()
-  const store = await makeSettingsStoreApi()
-  const bus: IEventBus = {
-    emit: vi.fn(),
-    subscribe: () => () => {},
-    getRecent: () => [],
-  } as unknown as IEventBus
-  const ctx = {
-    api: { settingsStore: store.api, tags: makeFakeTagsApi() },
-    id: 'device-manager',
-    logger: makeLogger(),
-    eventBus: bus,
-    addonConfig: {},
-    dataDir: '/tmp',
-    settings: makeSettings(),
-    records: await makeRecordsAccessForOwner('device-manager'),
-    kernel: { deviceRegistry: new DeviceRegistry() },
-  }
-  const initResult = await addon.initialize(ctx as unknown as AddonContext)
-  const providers: readonly ProviderRegistration[] | undefined = Array.isArray(initResult)
-    ? initResult
-    : initResult?.providers
-  const first = providers?.[0]
-  if (!first) throw new Error('DeviceManagerAddon did not return provider registrations')
-  return { provider: first.provider as IDeviceManagerProvider, store }
+async function setup() {
+  const h = await harness()
+  return { provider: h.provider, settings: h.settings }
 }
 
 async function registerDevice(
@@ -120,13 +41,13 @@ async function refusal(promise: Promise<unknown>): Promise<string> {
 }
 
 async function world() {
-  const { provider } = await setup()
+  const { provider, settings } = await setup()
   const camera = await registerDevice(provider, 'cam-1', 'camera')
   const lamp = await registerDevice(provider, 'lamp', 'light')
   const siren = await registerDevice(provider, 'siren', 'switch')
   const box = await registerDevice(provider, 'box', 'container')
   const boxChild = await registerDevice(provider, 'box-child', 'sensor', box)
-  return { provider, camera, lamp, siren, box, boxChild }
+  return { provider, settings, camera, lamp, siren, box, boxChild }
 }
 
 async function linkedIds(provider: IDeviceManagerProvider, deviceId: number) {
@@ -170,5 +91,65 @@ describe('linkDevices', () => {
     expect(
       await refusal(provider.linkDevices({ cameraId: lamp, add: [camera], remove: [] })),
     ).toContain('camera')
+  })
+
+  it('drops the unlinked device from the tracked events like the camera page, and says so in the preview', async () => {
+    const { provider, settings, camera, lamp, siren } = await world()
+    await provider.linkDevices({ cameraId: camera, add: [lamp, siren], remove: [] })
+    const blob = await settings.readDeviceStore(camera)
+    await settings.writeDeviceStore(camera, {
+      ...blob,
+      _linkedDeviceTrackedIds: [lamp, siren],
+      _linkedDeviceNotificationShownIds: [lamp],
+    })
+    // The camera page reads its own stamp; the direct store write above does not change it.
+    const input = { cameraId: camera, add: [], remove: [lamp] }
+    const preview = await provider.previewLinkDevices(input)
+    expect(preview.summary).toMatch(/tracked events/)
+    expect(preview.summary).toMatch(/show\/hide-in-notification choice of "lamp" stays stored/)
+    await provider.linkDevices(input)
+    const after = await settings.readDeviceStore(camera)
+    expect(after._linkedDeviceTrackedIds).toEqual([siren])
+    expect(after._linkedDeviceNotificationShownIds).toEqual([lamp])
+    expect(await linkedIds(provider, camera)).toEqual([siren])
+  })
+
+  it('re-plans on the stored list: an edit between preview and confirm leaves only the delta', async () => {
+    const { provider, camera, lamp, siren } = await world()
+    const input = { cameraId: camera, add: [lamp, siren], remove: [] }
+    await provider.previewLinkDevices(input)
+    await provider.linkDevices({ cameraId: camera, add: [lamp], remove: [] })
+    const done = await provider.linkDevices(input)
+    expect(done.linkedDeviceIds.sort()).toEqual([lamp, siren].sort())
+    expect(await refusal(provider.linkDevices(input))).toMatch(/nothing to change/)
+  })
+
+  it('says in plain words that nothing was written when the list changes under the write', async () => {
+    const { provider, settings, camera, lamp } = await world()
+    const read = settings.readDeviceStore.getMockImplementation()
+    if (read === undefined) throw new Error('the harness store has no implementation')
+    let reads = 0
+    // The plan reads the camera's store once, the write twice more (picks, then the stamp check):
+    // the third read is where another editor lands.
+    settings.readDeviceStore.mockImplementation(async (id: number) => {
+      const blob = await read(id)
+      if (id !== camera) return blob
+      reads += 1
+      if (reads !== 3) return blob
+      const bumped = {
+        ...blob,
+        _linkedDevicesUpdatedAt: (Number(blob._linkedDevicesUpdatedAt) || 0) + 1,
+      }
+      await settings.writeDeviceStore(id, bumped)
+      return bumped
+    })
+    const message = await refusal(
+      provider.linkDevices({ cameraId: camera, add: [lamp], remove: [] }),
+    )
+    settings.readDeviceStore.mockImplementation(read)
+    expect(message).toMatch(/changed by someone else/)
+    expect(message).toMatch(/nothing was written/)
+    expect(message).not.toMatch(/stale-stamp/)
+    expect(await linkedIds(provider, camera)).toEqual([])
   })
 })

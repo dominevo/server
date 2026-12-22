@@ -2,10 +2,10 @@
  * An assistant adopts devices a person PICKED (planning#1455): explicit ids, a bounded count,
  * unknown ids refused, already adopted ids skipped, and a source that cannot answer is an error.
  */
-import type { DiscoveredChildDevice, ICapabilityRegistry } from '@dominevo/types'
+import type { DiscoveredChildDevice } from '@dominevo/types'
 import { ADOPTION_PICK_LIMIT, AdoptionPickInputSchema, DeviceType } from '@dominevo/types'
-import { describe, expect, it, vi } from 'vitest'
-import { setup } from './device-manager-harness.js'
+import { describe, expect, it } from 'vitest'
+import { registryServing, setup } from './device-manager-harness.js'
 
 const ADDON = 'provider-hub'
 const INTEGRATION = 'int_1'
@@ -13,10 +13,22 @@ const INTEGRATION = 'int_1'
 class Source {
   listed: DiscoveredChildDevice[] = []
   failList = false
+  /** What the source says it holds in total; absent means it answered everything. */
+  totalCount: number | undefined = undefined
   readonly adoptCalls: string[][] = []
-  async listCandidates(): Promise<{ candidates: DiscoveredChildDevice[] }> {
+  async listCandidates(): Promise<{
+    candidates: DiscoveredChildDevice[]
+    totalCount: number
+    page: number
+    pageSize: number
+  }> {
     if (this.failList) throw new Error('integration offline')
-    return { candidates: this.listed }
+    return {
+      candidates: this.listed,
+      totalCount: this.totalCount ?? this.listed.length,
+      page: 1,
+      pageSize: 20_000,
+    }
   }
   async adopt(input: { childNativeIds: readonly string[] }): Promise<{
     adopted: { childNativeId: string; parentDeviceId: number; accessoryDeviceIds: number[] }[]
@@ -46,12 +58,7 @@ function candidate(id: string, adopted = false): DiscoveredChildDevice {
 
 async function world(): Promise<{ h: Awaited<ReturnType<typeof setup>>; source: Source }> {
   const source = new Source()
-  const registry = {
-    waitForProvider: async () => source,
-    unregisterAllNativeForDevice: vi.fn(),
-    setStatusOverlay: vi.fn(),
-  }
-  const h = await setup({ capabilityRegistry: registry as unknown as ICapabilityRegistry })
+  const h = await setup({ capabilityRegistry: registryServing(source) })
   return { h, source }
 }
 
@@ -70,6 +77,20 @@ describe('adoptionPreviewPicked', () => {
       ['a', 'Name of a', 'adoptable'],
       ['b', 'Name of b', 'already-adopted'],
     ])
+  })
+
+  it('says the list was cut, not that the id is not offered, when the source holds more than it returned', async () => {
+    const { h, source } = await world()
+    source.listed = [candidate('a')]
+    source.totalCount = 25_000
+    const error = await h.provider.adoptionPreviewPicked(pick(['a', 'late'])).then(
+      () => null,
+      (err: unknown) => err,
+    )
+    if (!(error instanceof Error)) throw new Error('expected a refusal')
+    expect(error.message).toMatch(/cut/)
+    expect(error.message).toMatch(/25000/)
+    expect(error.message).not.toMatch(/does not offer/)
   })
 
   it('refuses an id the integration does not offer, naming it', async () => {

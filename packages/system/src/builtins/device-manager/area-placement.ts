@@ -169,7 +169,22 @@ export async function placeDeviceInArea(
       name: input.area.trim(),
       parentId: plan.parent?.id ?? null,
     }))
-  await areaActions.setDeviceArea(pctx, { deviceId: input.deviceId, areaId: area.id })
+  try {
+    await areaActions.setDeviceArea(pctx, { deviceId: input.deviceId, areaId: area.id })
+  } catch (err) {
+    if (plan.existing !== null) throw err
+    const reason = err instanceof Error ? err.message : String(err)
+    pctx.host.ctx.logger.error(
+      'placeDeviceInArea: the area was created, the device was not placed',
+      {
+        tags: { deviceId: input.deviceId },
+        meta: { areaId: area.id, reason },
+      },
+    )
+    throw new Error(
+      `the area "${area.name}" was created (${area.id}) but device ${input.deviceId} was NOT placed in it (${reason}): the area exists now, so retry the placement without creating it`,
+    )
+  }
   return { areaId: area.id, createdArea: plan.existing === null }
 }
 
