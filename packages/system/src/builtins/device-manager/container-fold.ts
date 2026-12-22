@@ -230,6 +230,48 @@ async function recordFold(
   })
 }
 
+/**
+ * What the operator set on the child that the parent has no answer for: the
+ * room (with its area), the name they typed and the icon they chose. Fills what
+ * is EMPTY on the parent only — whatever the operator set on the parent wins.
+ * Idempotent, so a resumed run writes nothing twice. The child's history,
+ * per-device settings and tags are not carried (the settings are listed as lost
+ * by the re-point).
+ */
+async function carryChildIdentity(
+  pctx: ProviderContext,
+  parentId: number,
+  childId: number,
+): Promise<void> {
+  await pctx.metaStore.withMetaWriteLock(async () => {
+    const rows = await pctx.metaStore.rows.getMany([parentId, childId])
+    const parent = rows.get(parentId)?.meta
+    const child = rows.get(childId)?.meta
+    if (parent === undefined || child === undefined) return
+    const patch: Partial<PersistedDeviceMeta> = {}
+    const parentHasRoom =
+      (parent.locationId !== undefined && parent.locationId !== null) ||
+      (parent.location !== null && parent.location !== '')
+    const childHasRoom =
+      (child.locationId !== undefined && child.locationId !== null) ||
+      (child.location !== null && child.location !== '')
+    if (!parentHasRoom && childHasRoom) {
+      patch.location = child.location
+      if (child.locationId !== undefined) patch.locationId = child.locationId
+    }
+    if ((parent.areaId === undefined || parent.areaId === null) && child.areaId)
+      patch.areaId = child.areaId
+    if (child.userNamed === true && parent.userNamed !== true) {
+      patch.name = child.name
+      patch.userNamed = true
+    }
+    if (parent.display?.icon === undefined && child.display?.icon !== undefined)
+      patch.display = { ...parent.display, icon: child.display.icon }
+    if (Object.keys(patch).length === 0) return
+    await pctx.metaStore.rows.patch(parentId, patch)
+  })
+}
+
 /** Reload the parent at its provider and say whether it now carries the declared type. */
 async function reloadAndCheck(
   pctx: ProviderContext,
@@ -371,6 +413,7 @@ export async function runContainerFold(
     tags: { deviceId: parent.id },
     meta: { childDeviceId: child.id, childKey: fold.primaryChildKey },
   })
+  await carryChildIdentity(pctx, parent.id, child.id)
   await remove(pctx, { deviceId: child.id })
 
   return await reloadAndCheck(pctx, parent, recorded, child.id, done)

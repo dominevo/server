@@ -151,6 +151,78 @@ describe('container fold, automatic', () => {
     expect(warnsOf(h, parent)).toEqual([])
   })
 
+  it("the parent takes the child's room, operator name and icon when it has none of its own, and keeps what it has", async () => {
+    const owner = fakeHook('core-blocks')
+    owner.repoint = HAND_EDITED
+    const h = await setup({ hooks: [owner], reloadableProviders: [ADDON] })
+    const parent = await registerParent(h)
+    const childDevice = new FakeDevice('node-1-ep1')
+    childDevice.parentDeviceId = parent
+    childDevice.type = 'lock'
+    h.registry.register(ADDON, asDevice(childDevice))
+    await h.provider.allocateDeviceId({ addonId: ADDON, stableId: 'node-1-ep1' })
+    // The fold is declared, but the child registers last: its own room, name and icon are set first.
+    await h.provider.registerDevice({
+      addonId: ADDON,
+      stableId: 'node-1-ep1',
+      id: childDevice.id,
+      type: 'lock',
+      name: 'Lock',
+      parentDeviceId: parent,
+      config: {},
+    })
+    await h.provider.setLocation({ deviceId: childDevice.id, location: 'Hall' })
+    await h.provider.setName({ deviceId: childDevice.id, name: 'Front door' })
+    await h.provider.setDisplay({ deviceId: childDevice.id, display: { icon: 'door-open' } })
+    await h.provider.setLinkDeviceId({ deviceId: childDevice.id, linkDeviceId: parent })
+
+    // Held back until the child is set up, so the fold runs on a settled pair.
+    owner.repoint = MOVED
+    await registerAgain(h, parent)
+    await vi.waitFor(async () => expect(await metaOf(h, childDevice.id)).toBeNull())
+
+    const meta = await metaOf(h, parent)
+    expect(meta?.location).toBe('Hall')
+    expect(meta?.name).toBe('Front door')
+    expect(meta?.userNamed).toBe(true)
+    expect((await h.provider.getDevice({ deviceId: parent }))?.display?.icon).toBe('door-open')
+  })
+
+  it('the parent keeps its own room and operator name when the child has others', async () => {
+    const owner = fakeHook('core-blocks')
+    owner.repoint = HAND_EDITED
+    const h = await setup({ hooks: [owner], reloadableProviders: [ADDON] })
+    const parent = await registerParent(h)
+    await h.provider.setLocation({ deviceId: parent, location: 'Garage' })
+    await h.provider.setName({ deviceId: parent, name: 'Side door' })
+    const childDevice = new FakeDevice('node-1-ep1')
+    childDevice.parentDeviceId = parent
+    childDevice.type = 'lock'
+    h.registry.register(ADDON, asDevice(childDevice))
+    await h.provider.allocateDeviceId({ addonId: ADDON, stableId: 'node-1-ep1' })
+    await h.provider.registerDevice({
+      addonId: ADDON,
+      stableId: 'node-1-ep1',
+      id: childDevice.id,
+      type: 'lock',
+      name: 'Lock',
+      parentDeviceId: parent,
+      config: {},
+    })
+    await h.provider.setLocation({ deviceId: childDevice.id, location: 'Hall' })
+    await h.provider.setName({ deviceId: childDevice.id, name: 'Front door' })
+    await h.provider.setLinkDeviceId({ deviceId: childDevice.id, linkDeviceId: parent })
+
+    // Held back until the child is set up, so the fold runs on a settled pair.
+    owner.repoint = MOVED
+    await registerAgain(h, parent)
+    await vi.waitFor(async () => expect(await metaOf(h, childDevice.id)).toBeNull())
+
+    const meta = await metaOf(h, parent)
+    expect(meta?.location).toBe('Garage')
+    expect(meta?.name).toBe('Side door')
+  })
+
   it('a blocked fold applies nothing, warns once naming the blocker, and keeps the child', async () => {
     const owner = fakeHook('core-blocks')
     owner.repoint = HAND_EDITED

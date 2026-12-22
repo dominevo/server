@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hub answers ops_logs: ring first, then the persisted destination, grouped with counts, around-an-id context, scrubbed, bounded in window, rows and bytes
 - The Calendar and Intercom apps get their own default addon, which carries their bundles once the apps are ready; nothing changes for the operator yet.
 - The app list shows one entry per app id; a hub-served app wins over a built-in one, whatever the load order.
+- A container that folds into its child now also takes the child's room, area, name and icon when the container has none of its own; the child's history and per-device settings are dropped with it
 
 ## [0.1.201] - 2026-12-22
 

@@ -42,8 +42,10 @@ class VeluxWindowRowDispatcher {
  * stored as a cover under the container's own stable id, which a plain cover has too, so neither
  * the type nor the id tells them apart: only the stored fold does. Without a readable meta the
  * answer is unknown, and a guess would build a plain cover over a folded window (its rain sensor
- * orphaned for good): the build is refused, and the restore's bounded retry builds it once the
- * meta answers.
+ * orphaned for good): the build is refused, and the base provider's restore retry (D347: the kernel
+ * re-reads the meta on every attempt, at 10 s, 30 s and 90 s) builds it once the meta answers.
+ * After those three rounds the device stays failed, visibly, until the provider restarts: the
+ * same policy as every other device whose build is refused.
  */
 // oxlint-disable-next-line typescript/no-extraneous-class -- intentional dispatch shim, see above
 class VeluxCoverRowDispatcher {
