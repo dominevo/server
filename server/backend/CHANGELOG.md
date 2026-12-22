@@ -11,12 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - New hubs and updated hubs install the core native apps addon by default; the apps it carries stay off until the viewer supports them.
 
-## [0.1.202] - 2026-12-22
-
 ### Changed
 
 - A personal push now carries a neutral visible line (New notification, open the app to see it, in the hub language) under Dominevo, so a banner shown when the phone could not open the sealed content is never empty.
 - A personal push whose rule or event id has a space or a non-ASCII character is collapsed by a hashed id, so the relay no longer refuses it and switches collapsing off.
+- A container that folds into its child now also takes the child's room, area, name and icon when the container has none of its own; the child's history and per-device settings are dropped with it
+- A container device can be changed to another form it lists, or adopted in one; the choice survives every register and a refused change stores nothing (planning#1459)
+- A device that offers several forms now keeps the operator's choice even when the provider registers with an older reading of it, and a form change racing an automatic fold can no longer overwrite an applied fold
+- A device whose container folded a child into itself no longer logs a warning on every probe for the skipped child
 
 ## [0.1.202] - 2026-12-22
 
@@ -30,10 +32,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hub answers ops_logs: ring first, then the persisted destination, grouped with counts, around-an-id context, scrubbed, bounded in window, rows and bytes
 - The Calendar and Intercom apps get their own default addon, which carries their bundles once the apps are ready; nothing changes for the operator yet.
 - The app list shows one entry per app id; a hub-served app wins over a built-in one, whatever the load order.
-- A container that folds into its child now also takes the child's room, area, name and icon when the container has none of its own; the child's history and per-device settings are dropped with it
-- A container device can be changed to another form it lists, or adopted in one; the choice survives every register and a refused change stores nothing (planning#1459)
-- A device that offers several forms now keeps the operator's choice even when the provider registers with an older reading of it, and a form change racing an automatic fold can no longer overwrite an applied fold
-- A personal push now carries a neutral visible line (New notification, open the app to see it, in the hub language) under Dominevo, so a banner shown when the phone could not open the sealed content is never empty.
 
 ## [0.1.201] - 2026-12-22
 
@@ -46,7 +44,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An assistant can link or unlink picked devices on one camera, by id, after the user confirms; a container is refused and its children listed.
 - The camera controls version now changes when the linked order changes, so the viewer app refreshes its list after a reorder.
 - A person restricted to some cameras sees ops_events in the MCP catalog, and the call still needs named cameras inside the grants
-- A device whose container folded a child into itself no longer logs a warning on every probe for the skipped child
 
 ## [0.1.200] - 2026-12-22
 

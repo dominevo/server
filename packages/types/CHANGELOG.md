@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Two entries of the same phone can be merged into one: rules, widgets, automations and lists that named the old entry follow the one that stays
 
+### Changed
+
+- A device can list the forms it can take, the operator's pick is kept by the core, and an adoption can name the form (planning#1459)
+
 ## [0.1.133] - 2026-12-22
 
 ### Changed
@@ -21,7 +25,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A cluster accelerator report (pipelineOrchestrator.getAcceleratorReport, tool ops_accelerators) with the benchmark lookup per device
 - A hub-side log read (system.readLogs, tool ops_logs) with tier, reach and bounds in its answer; the grouping rules are shared
 - The automation device walker reads a notify step's app target as the phone it addresses, so folding a phone moves the automations and Actions that notify it
-- A device can list the forms it can take, the operator's pick is kept by the core, and an adoption can name the form (planning#1459)
 
 ## [0.1.132] - 2026-12-22
 
