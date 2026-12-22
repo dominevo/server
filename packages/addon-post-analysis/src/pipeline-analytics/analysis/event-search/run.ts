@@ -12,6 +12,7 @@ import type {
   EventSearchResult,
   LinkAddresses,
   OpsLinkBase,
+  ReadFailureCode,
   Track,
 } from '@dominevo/types'
 import {
@@ -23,7 +24,7 @@ import {
   opsLinksFor,
   pickLinkBase,
 } from '@dominevo/types'
-import { attempt } from '../read.js'
+import { attempt, failureCodeOf } from '../read.js'
 
 export type SearchedTrack = Pick<
   Track,
@@ -59,6 +60,8 @@ export interface EventSearchPorts {
     classFilter?: string
   }) => Promise<readonly SearchedEvent[]>
   readonly readAddresses: () => Promise<LinkAddresses>
+  /** Logs the original failure text on the hub (tagged with the device when one is known). */
+  readonly logFailure: (part: string, deviceId: number | undefined, message: string) => void
 }
 
 const includes = (haystack: readonly string[], needle: string): boolean => {
@@ -92,7 +95,13 @@ export async function searchEvents(
   input: EventSearchInput,
   now: number,
 ): Promise<EventSearchResult> {
-  const unavailable: { [part: string]: string } = {}
+  const unavailable: { [part: string]: ReadFailureCode } = {}
+  const fail = (part: string, deviceId: number | undefined, reason: string): ReadFailureCode => {
+    ports.logFailure(part, deviceId, reason)
+    const code = failureCodeOf(reason)
+    unavailable[part] = code
+    return code
+  }
   const windowMinutes = Math.min(
     input.windowMinutes ?? EVENT_SEARCH_DEFAULT_WINDOW_MINUTES,
     EVENT_SEARCH_MAX_WINDOW_MINUTES,
@@ -107,11 +116,15 @@ export async function searchEvents(
   ])
   const names = new Map<number, string>()
   if (camerasRead.ok) for (const c of camerasRead.value) names.set(c.id, c.name)
-  else unavailable['cameras'] = camerasRead.reason
+  else fail('cameras', undefined, camerasRead.reason)
   let link: OpsLinkBase | null = null
   if (addressRead.ok) link = pickLinkBase(addressRead.value)
   const linksUnavailable =
-    link === null ? (addressRead.ok ? null : addressRead.reason) : (link.reason ?? null)
+    link === null
+      ? addressRead.ok
+        ? null
+        : fail('addresses', undefined, addressRead.reason)
+      : (link.reason ?? null)
   const linksOf = (deviceId: number, atMs: number) =>
     link === null ? { admin: null, viewer: null } : opsLinksFor(link, deviceId, atMs)
 
@@ -164,7 +177,9 @@ export async function searchEvents(
         }))
       tracks = hits.slice(0, limit)
       tracksTruncated = Math.max(0, hits.length - limit)
-    } else unavailable['tracks'] = read.reason
+    } else {
+      for (const id of named.length > 0 ? named : [undefined]) fail('tracks', id, read.reason)
+    }
   }
 
   let events: EventSearchResult['events'] = { state: 'not-asked' }
@@ -196,8 +211,7 @@ export async function searchEvents(
         }))
       events = { state: 'read', items, mayBeCut: read.value.length >= limit }
     } else {
-      events = { state: 'failed', reason: read.reason }
-      unavailable['events'] = read.reason
+      events = { state: 'failed', reason: fail('events', deviceId, read.reason) }
     }
   }
 

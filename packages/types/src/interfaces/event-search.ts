@@ -64,6 +64,13 @@ export const EventSearchEventHitSchema = z.object({
   links: OpsLinksSchema,
 })
 
+/**
+ * Why a read did not answer, as a closed set: the caller of a device-tier method never sees the raw
+ * error text (it can name nodes, paths or devices); the original is logged on the hub.
+ */
+export const ReadFailureCodeSchema = z.enum(['timeout', 'unavailable', 'failed'])
+export type ReadFailureCode = z.infer<typeof ReadFailureCodeSchema>
+
 export const EventSearchEventsStateSchema = z.discriminatedUnion('state', [
   z.object({ state: z.literal('not-asked') }),
   z.object({
@@ -72,7 +79,7 @@ export const EventSearchEventsStateSchema = z.discriminatedUnion('state', [
     /** True when the camera's events filled `limit`, so more may exist. */
     mayBeCut: z.boolean(),
   }),
-  z.object({ state: z.literal('failed'), reason: z.string() }),
+  z.object({ state: z.literal('failed'), reason: ReadFailureCodeSchema }),
 ])
 export type EventSearchEventsState = z.infer<typeof EventSearchEventsStateSchema>
 
@@ -90,6 +97,6 @@ export const EventSearchResultSchema = z.object({
    */
   events: EventSearchEventsStateSchema,
   linksUnavailable: z.string().nullable(),
-  unavailable: z.record(z.string(), z.string()),
+  unavailable: z.record(z.string(), ReadFailureCodeSchema),
 })
 export type EventSearchResult = z.infer<typeof EventSearchResultSchema>

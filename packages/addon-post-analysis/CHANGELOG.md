@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A new admin method answers whether each Timeline event of chosen cameras has its images and a recording under it (the timeline_audit tool)
 - The parked-registry ledger now says why an occupancy audit window is incomplete (runner restart, dropped appends, trimmed rows, another node), bounds un-awaited writes, and trims exactly the rows over its ceiling; track review triage names requested cameras it skipped
 - ops_track and ops_events are answered by the hub: a track's media audit with every missing kind and its reason, and a bounded search over tracks and events with links on the flagged app address.
+- ops_events answers a failed read with a fixed reason (timeout, unavailable or failed) instead of the raw error text, and never returns a track outside the named cameras
 
 ## [0.1.86] - 2026-12-22
 

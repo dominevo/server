@@ -53,3 +53,13 @@ export async function resolveCamera(
   const list = pool.map((i) => `${i.id} "${i.name}"`).join(', ')
   throw new Error(`"${camera}" matches ${pool.length} devices (${list}); pass the id`)
 }
+
+/** A raw error message reduced to a code the caller may see; the message itself is never returned. */
+export function failureCodeOf(reason: string): 'timeout' | 'unavailable' | 'failed' {
+  if (/time(d)?[ -]?out|ETIMEDOUT|deadline/i.test(reason)) return 'timeout'
+  if (
+    /unavailable|not available|no provider|offline|ECONNREFUSED|ECONNRESET|not found/i.test(reason)
+  )
+    return 'unavailable'
+  return 'failed'
+}

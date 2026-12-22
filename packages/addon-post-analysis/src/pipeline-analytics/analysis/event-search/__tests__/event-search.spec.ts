@@ -40,6 +40,7 @@ interface Fake {
     until: number
   }[]
   readonly eventCalls: { deviceId: number; limit: number; classFilter?: string }[]
+  readonly logged: { part: string; deviceId: number | undefined; message: string }[]
 }
 
 function fake(
@@ -48,6 +49,7 @@ function fake(
 ): Fake {
   const trackCalls: Fake['trackCalls'] = []
   const eventCalls: Fake['eventCalls'] = []
+  const logged: Fake['logged'] = []
   const ports: EventSearchPorts = {
     listCameras: async () => [
       { id: 7, name: 'Front', disabled: false },
@@ -65,9 +67,10 @@ function fake(
     readAddresses: async () => ({
       roles: { appConnections: { resolved: ['https://hub.example'] } },
     }),
+    logFailure: (part, deviceId, message) => logged.push({ part, deviceId, message }),
     ...over,
   }
-  return { ports, trackCalls, eventCalls }
+  return { ports, trackCalls, eventCalls, logged }
 }
 
 describe('searchEvents', () => {
@@ -128,7 +131,7 @@ describe('searchEvents', () => {
       NOW,
     )
     expect(out.tracks).toBeNull()
-    expect(out.unavailable['cameras']).toBe('registry down')
+    expect(out.unavailable['cameras']).toBe('failed')
     expect(out.moreTracksAvailable).toBeNull()
   })
 
@@ -141,7 +144,7 @@ describe('searchEvents', () => {
     const out = await searchEvents(f.ports, { deviceId: 7 }, NOW)
     expect(f.trackCalls[0]?.deviceIds).toEqual([7])
     expect(out.tracks?.[0]?.deviceName).toBeNull()
-    expect(out.unavailable['cameras']).toBe('registry down')
+    expect(out.unavailable['cameras']).toBe('failed')
   })
 
   it('a track read that failed is null with its reason, never an empty list', async () => {
@@ -155,7 +158,7 @@ describe('searchEvents', () => {
       NOW,
     )
     expect(out.tracks).toBeNull()
-    expect(out.unavailable['tracks']).toBe('page read failed')
+    expect(out.unavailable['tracks']).toBe('failed')
   })
 
   it("reads a single camera's object events and says when they filled the limit", async () => {
@@ -188,8 +191,30 @@ describe('searchEvents', () => {
       { deviceId: 7 },
       NOW,
     )
-    expect(out.events).toEqual({ state: 'failed', reason: 'events down' })
-    expect(out.unavailable['events']).toBe('events down')
+    expect(out.events).toEqual({ state: 'failed', reason: 'failed' })
+    expect(out.unavailable['events']).toBe('failed')
+  })
+
+  it('a failed read returns a fixed code, never the raw message, and logs the message with the device', async () => {
+    const secret = 'ECONNREFUSED node-7 /data/addons/x token=abc'
+    const f = fake({
+      getObjectEvents: async () => {
+        throw new Error(secret)
+      },
+      listCameras: async () => {
+        throw new Error('request timed out for device 12')
+      },
+      readAddresses: async () => {
+        throw new Error('addr failure at 10.0.0.9')
+      },
+    })
+    const out = await searchEvents(f.ports, { deviceId: 7 }, NOW)
+    expect(out.events).toEqual({ state: 'failed', reason: 'unavailable' })
+    expect(out.unavailable['cameras']).toBe('timeout')
+    const shown = JSON.stringify(out)
+    for (const leak of ['node-7', '/data/addons', 'token=abc', 'device 12', '10.0.0.9'])
+      expect(shown).not.toContain(leak)
+    expect(f.logged).toContainEqual({ part: 'events', deviceId: 7, message: secret })
   })
 
   it('links come from the palette; no usable address is null links with the reason', async () => {

@@ -12619,6 +12619,11 @@ export default class PipelineAnalyticsAddon
         listRecentTracks: (q) => this.listRecentTracks(q),
         getObjectEvents: (q) => this.getObjectEvents(q),
         readAddresses: () => api.localNetwork.getAddresses.query(),
+        logFailure: (part, deviceId, message) =>
+          this.ctx.logger.warn(`searchEvents: the ${part} read failed`, {
+            ...(deviceId !== undefined ? { tags: { deviceId } } : {}),
+            meta: { error: message },
+          }),
       },
       input,
       Date.now(),

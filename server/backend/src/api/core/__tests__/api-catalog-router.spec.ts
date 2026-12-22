@@ -186,6 +186,25 @@ function capEntry(path: string, tier: ApiCatalogEntry['tier']): ApiCatalogEntry 
   }
 }
 
+describe('callableBy: ops_device (deviceManager.getDeviceReport) is admin tier', () => {
+  const report = capEntry('deviceManager.getDeviceReport', 'admin')
+  const person = (): AuthenticatedAgent => ({
+    ...viewer,
+    scopes: [{ type: 'grants', items: [{ kind: 'device', deviceId: 7 }] }],
+  })
+
+  it('is callable by an admin', () => {
+    expect(callableBy(admin, report)).toBe('yes')
+  })
+  it('is refused to a person with a grant on the device', () => {
+    expect(callableBy(person(), report)).toBe('no')
+  })
+  it('is refused to a device-scoped token', () => {
+    const plug = token([{ type: 'device', selector: { kind: 'ids', ids: [7] }, access: ['view'] }])
+    expect(callableBy(plug, report)).toBe('no')
+  })
+})
+
 describe('callableBy', () => {
   const getStatus = capEntry('switch.getStatus', 'protected')
 

@@ -1723,6 +1723,7 @@ export const deviceManagerCapability = {
      * read is in `unknownStages`, never healthy or absent. Per device, through its own bindings.
      */
     getDeviceReport: method(DeviceReportInputSchema, DeviceReportResultSchema, {
+      auth: 'admin',
       mcp: { tool: 'ops_device', effect: 'read', toolset: 'ops' },
     }),
 

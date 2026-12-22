@@ -5073,7 +5073,7 @@ export function createCapRouter_deviceManager(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.search(methodInput as any)
       }),
-    getDeviceReport: protectedProcedure
+    getDeviceReport: adminProcedure
       .input(deviceManagerCapability.methods.getDeviceReport.input.loose())
       .output(deviceManagerCapability.methods.getDeviceReport.output)
       .query(async ({ input, ctx }) => {
