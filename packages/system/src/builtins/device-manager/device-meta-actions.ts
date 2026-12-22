@@ -116,7 +116,7 @@ export async function allocateDeviceId(
   pctx: ProviderContext,
   input: Parameters<IDeviceManagerProvider['allocateDeviceId']>[0],
 ): ReturnType<IDeviceManagerProvider['allocateDeviceId']> {
-  const { addonId, stableId } = input
+  const { addonId, stableId, formChoice } = input
   return await pctx.metaStore.withMetaWriteLock(async () => {
     // `(addonId, stableId)` is the addon-facing identity and it is an INDEXED
     // pair on the row (`idx_dm_devices_addon_stable`) — the fleet scan this
@@ -157,6 +157,10 @@ export async function allocateDeviceId(
       // FIRST registration (emit `DeviceRegistered`) from a meta refresh.
       { registered: false, metadata: null },
     )
+    // The operator's pick at adoption (planning#1459) lands on the row it was adopted into,
+    // BEFORE the first register reads it: the register then declares that form's fold and
+    // the child is never built.
+    if (formChoice !== undefined) await pctx.metaStore.rows.patch(id, { formChoice })
     return { id }
   })
 }

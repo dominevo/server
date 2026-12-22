@@ -74,7 +74,7 @@ export interface AdoptionJobProvider {
     childNativeIds: readonly string[]
     filter?: string
     importLocations?: boolean
-    perCandidate?: Record<string, { name?: string; hiddenChildIds?: string[] }>
+    perCandidate?: Record<string, { name?: string; hiddenChildIds?: string[]; form?: string }>
   }): Promise<AdoptResult>
 }
 
@@ -135,7 +135,7 @@ export interface StartAdoptionJobInput {
   readonly childNativeIds: readonly string[]
   readonly filter?: string
   readonly importLocations?: boolean
-  readonly perCandidate?: Record<string, { name?: string; hiddenChildIds?: string[] }>
+  readonly perCandidate?: Record<string, { name?: string; hiddenChildIds?: string[]; form?: string }>
   /** Who started the job; omitted = a person's pick. The `auto` mode passes `auto`. */
   readonly adoptedBy?: AdoptedBy
 }

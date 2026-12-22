@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { method, type CapabilityDefinition, type InferProvider } from './capability-definition.js'
+import { type DeviceForm, DeviceFormSchema } from '../device/device-forms.js'
 import { DeviceType } from '../device/device-type.js'
 import { SourceInfoSchema } from '../device/source-info.js'
 import type { SourceInfo } from '../device/source-info.js'
@@ -76,6 +77,13 @@ export type DiscoveredChildDevice = {
   children?: readonly DiscoveredChildDevice[]
   /** `childNativeId` of the gateway candidate (in the same list) this device sits behind. */
   parentStableId?: string
+  /**
+   * The forms the device can take once adopted (planning#1459), the container form NOT included:
+   * the core adds it. Absent = the provider lists none, and no form can be chosen.
+   */
+  forms?: readonly DeviceForm[]
+  /** The key the provider's own rule resolves to for this candidate: a listed key, or `container`. */
+  automaticForm?: string
 }
 
 export const DiscoveredChildDeviceSchema: z.ZodType<DiscoveredChildDevice> = z.lazy(() =>
@@ -129,6 +137,10 @@ export const DiscoveredChildDeviceSchema: z.ZodType<DiscoveredChildDevice> = z.l
     children: z.array(DiscoveredChildDeviceSchema).readonly().optional(),
     /** `childNativeId` of the gateway candidate in the same list this device sits behind. */
     parentStableId: z.string().optional(),
+    /** The forms the device can take once adopted; absent when the provider lists none. */
+    forms: z.array(DeviceFormSchema).readonly().optional(),
+    /** The key the provider's own rule resolves to for this candidate. */
+    automaticForm: z.string().min(1).optional(),
   }),
 )
 
@@ -298,6 +310,12 @@ const PerCandidateSchema = z.object({
   /** Pre-hide a subset of entity-children — created (state still flows)
    *  but listed in the parent's `accessories.hiddenChildIds`. */
   hiddenChildIds: z.array(z.string()).optional(),
+  /**
+   * The form to adopt it in (planning#1459): one of its candidate's `forms`, or `container`.
+   * Absent = automatic. The core refuses an unknown key before anything is adopted; the
+   * provider hands it to `allocateDeviceId` so it is known at the device's FIRST register.
+   */
+  form: z.string().min(1).optional(),
 })
 export const AdoptInputSchema = z.object({
   ...AddonPinShape,

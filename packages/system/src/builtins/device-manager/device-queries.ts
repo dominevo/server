@@ -41,6 +41,7 @@ import {
   toDeviceInfo,
   toDeviceRole,
 } from './device-projection.js'
+import { refuseUnknownForms } from './adoption-forms.js'
 import { persistedOnlineFallback } from './device-online-fallback.js'
 import { secretConfigPathsField } from './secret-config-paths.js'
 import type { ProviderContext } from './device-provider-context.js'
@@ -1416,6 +1417,7 @@ export async function adoptionAdopt(
 ): ReturnType<IDeviceManagerProvider['adoptionAdopt']> {
   const { addonId, ...rest } = input
   const adoptionProvider = await pctx.host.requireDeviceAdoptionProvider(addonId)
+  await refuseUnknownForms(pctx, input)
   // Same operator-action bypass as `adoptDevice` (D376). The provider calls
   // `allocateDeviceId` itself, and that is the call the fence refuses. The
   // lookup stays outside the window so a missing provider does not suspend
@@ -1493,6 +1495,7 @@ export async function adoptionStartJob(
   input: Parameters<IDeviceManagerProvider['adoptionStartJob']>[0],
 ): ReturnType<IDeviceManagerProvider['adoptionStartJob']> {
   const { addonId, integrationId, childNativeIds, filter, importLocations, perCandidate } = input
+  await refuseUnknownForms(pctx, input)
   return pctx.host.adoptionJobs.start({
     addonId,
     integrationId,

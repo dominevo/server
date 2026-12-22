@@ -875,7 +875,16 @@ export const deviceManagerCapability = {
      *  pair. Callers invoke this before `registerDevice` so the live IDevice
      *  can bind `id` at construction time through `DeviceContext.id`. */
     allocateDeviceId: method(
-      z.object({ addonId: z.string(), stableId: z.string() }),
+      z.object({
+        addonId: z.string(),
+        stableId: z.string(),
+        /**
+         * The form the operator picked when adopting this device (planning#1459): stored on a
+         * row that is CREATED here, so it is known at the device's first register and the
+         * child is never built. Ignored for a device that already exists: its pick is its own.
+         */
+        formChoice: z.string().min(1).optional(),
+      }),
       z.object({ id: z.number() }),
       { kind: 'mutation' },
     ),
