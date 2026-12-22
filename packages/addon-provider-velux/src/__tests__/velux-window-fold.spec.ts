@@ -18,7 +18,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { VeluxProviderAddon } from '../addon.js'
 import { VeluxCoverDevice } from '../devices/velux-cover-device.js'
 import { VeluxFoldedWindowDevice } from '../devices/velux-folded-window-device.js'
-import { veluxProductClass } from '../devices/velux-product-class.js'
+import { veluxCoverRowClass, veluxWindowRowClass } from '../devices/velux-product-class.js'
 import { VeluxWindowDevice } from '../devices/velux-window-device.js'
 import type { VeluxGatewayClient, VeluxNode } from '../velux-client-contract.js'
 import { VeluxClientRegistry } from '../velux-client-registry.js'
@@ -162,21 +162,21 @@ describe('the fold a Velux window declares', () => {
 describe('the class a Velux row is built with', () => {
   it('an unfolded container is the window container', () => {
     const { ctx } = contextFor(DeviceType.Container)
-    expect(new veluxProductClass(ctx)).toBeInstanceOf(VeluxWindowDevice)
+    expect(new veluxWindowRowClass(ctx)).toBeInstanceOf(VeluxWindowDevice)
   })
 
   it('an unfolded cover is a plain cover, not a folded window', () => {
     const { ctx } = contextFor(DeviceType.Cover)
-    const device = new veluxProductClass(ctx)
+    const device = new veluxCoverRowClass(ctx)
     expect(device).toBeInstanceOf(VeluxCoverDevice)
     expect(device).not.toBeInstanceOf(VeluxFoldedWindowDevice)
   })
 
   it('a folded row is the folded window, whether it still says container or already cover', () => {
-    for (const type of [DeviceType.Container, DeviceType.Cover]) {
-      const { ctx } = contextFor(type, FOLD)
-      expect(new veluxProductClass(ctx)).toBeInstanceOf(VeluxFoldedWindowDevice)
-    }
+    const { ctx: asContainer } = contextFor(DeviceType.Container, FOLD)
+    expect(new veluxWindowRowClass(asContainer)).toBeInstanceOf(VeluxFoldedWindowDevice)
+    const { ctx: asCover } = contextFor(DeviceType.Cover, FOLD)
+    expect(new veluxCoverRowClass(asCover)).toBeInstanceOf(VeluxFoldedWindowDevice)
   })
 })
 
@@ -270,10 +270,93 @@ describe('Velux restore: a folded window is rebuilt before any gateway answer', 
         config: { integrationId: 'int-1', system: 'velux', nodeId: 3, serial: NODE.serial },
       },
     ])
-    expect(addon.created).toEqual([{ stableId: STABLE_ID, Class: veluxProductClass }])
+    expect(addon.created).toEqual([{ stableId: STABLE_ID, Class: veluxCoverRowClass }])
     const { ctx } = contextFor(DeviceType.Cover, FOLD)
     const first = addon.created[0]
     if (first === undefined) throw new Error('the restore created nothing')
     expect(new first.Class(ctx)).toBeInstanceOf(VeluxFoldedWindowDevice)
+  })
+})
+
+function windowRow(overrides: Partial<SavedDevice> & Pick<SavedDevice, 'type'>): SavedDevice {
+  return {
+    id: 100,
+    stableId: STABLE_ID,
+    name: 'Window',
+    location: null,
+    disabled: false,
+    parentDeviceId: null,
+    config: { integrationId: 'int-1', system: 'velux', nodeId: 3, serial: NODE.serial },
+    ...overrides,
+  }
+}
+
+/**
+ * A meta read that did not answer (a starved hub at boot) builds the device with the kernel's
+ * placeholder meta: type generic, no fold. What the row IS must not change because of it.
+ */
+describe('Velux restore: a meta read that failed never changes the row', () => {
+  async function classOf(row: SavedDevice): Promise<DeviceConstructor<IDevice>> {
+    const addon = new RestoreProbe()
+    await addon.restore([row])
+    const first = addon.created[0]
+    if (first === undefined) throw new Error('the restore created nothing')
+    return first.Class
+  }
+
+  it('an unfolded window container is still the window container, not a plain cover', async () => {
+    const Class = await classOf(windowRow({ type: DeviceType.Container }))
+    const { ctx } = contextFor(DeviceType.Generic)
+    const device = new Class(ctx)
+    expect(device).toBeInstanceOf(VeluxWindowDevice)
+    expect(device.type).toBe(DeviceType.Container)
+  })
+
+  it('a cover row is refused while its meta is unreadable, so a folded window cannot become a plain cover', async () => {
+    const Class = await classOf(windowRow({ type: DeviceType.Cover }))
+    const { ctx } = contextFor(DeviceType.Generic)
+    expect(() => new Class(ctx)).toThrow(/meta/)
+  })
+
+  it('the same cover row is built once the meta answers', async () => {
+    const Class = await classOf(windowRow({ type: DeviceType.Cover }))
+    expect(new Class(contextFor(DeviceType.Cover, FOLD).ctx)).toBeInstanceOf(
+      VeluxFoldedWindowDevice,
+    )
+    expect(new Class(contextFor(DeviceType.Cover).ctx)).toBeInstanceOf(VeluxCoverDevice)
+  })
+
+  it('the folded window keeps its declaration and its rain child without the stored fold', () => {
+    const { ctx } = contextFor(DeviceType.Generic)
+    const device = new VeluxFoldedWindowDevice(ctx)
+    expect(device.getContainerFold()).toEqual({ type: DeviceType.Cover, primaryChildKey: 'cover' })
+    expect(device.getAccessoryChildren().map((spec) => spec.stableIdSuffix)).toEqual(['rain'])
+  })
+})
+
+/** A crash between stamping the fold and removing the absorbed child leaves both rows at the next boot. */
+describe('Velux restore: the fold is stamped but the child row still exists', () => {
+  it('the container row is rebuilt as the folded window and the left-over child as its own plain cover', async () => {
+    const addon = new RestoreProbe()
+    await addon.restore([
+      windowRow({ id: 100, type: DeviceType.Container }),
+      windowRow({
+        id: 101,
+        stableId: `${STABLE_ID}-cover`,
+        type: DeviceType.Cover,
+        parentDeviceId: 100,
+      }),
+    ])
+    expect(addon.created.map((entry) => entry.stableId)).toEqual([STABLE_ID, `${STABLE_ID}-cover`])
+    const [parent, child] = addon.created
+    if (parent === undefined || child === undefined) throw new Error('a row was not restored')
+    expect(new parent.Class(contextFor(DeviceType.Container, FOLD).ctx)).toBeInstanceOf(
+      VeluxFoldedWindowDevice,
+    )
+    // The child row carries no fold of its own: it stays the cover it always was until the fold
+    // pass removes it, never a second folded window.
+    const built = new child.Class(contextFor(DeviceType.Cover).ctx)
+    expect(built).toBeInstanceOf(VeluxCoverDevice)
+    expect(built).not.toBeInstanceOf(VeluxFoldedWindowDevice)
   })
 })
