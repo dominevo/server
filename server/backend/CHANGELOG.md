@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A device tile answered right after a command now shows the state the hub holds for it, not the one before the tap
+
 ## [0.1.198] - 2026-12-22
 
 ### Changed

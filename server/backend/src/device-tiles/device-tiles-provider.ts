@@ -760,9 +760,12 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
   }
 
   /**
-   * The settled tile of what was just run; `null` when it could not be read again. A two-state
-   * action (`commanded`) is pending until the tile no longer offers it as its primary: the read
-   * can land in the same ms as the run and still show the old state, and the client re-reads.
+   * The tile of what was just run, read again; `null` when it could not be read. The hero read
+   * serves the EFFECTIVE slice, so the value the hub holds for the command (D1061) is already in
+   * this tile the instant the run returns: the result shows the commanded state, not the one
+   * before it. A two-state action (`commanded`) is `pending` only when the tile still offers it
+   * as its primary, which means the hub holds nothing for that command and the device has not
+   * reported yet: the client re-reads. A `moving` tile is pending as well.
    */
   const settled = async (
     request: TileRequest,

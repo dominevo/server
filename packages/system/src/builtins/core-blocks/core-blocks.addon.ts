@@ -104,6 +104,7 @@ import { fanLinkForwardRedirect, type LinkedControlReading } from './fan-link-fo
 import { buildFanPresetsRuntime, type FanPresetsRuntime } from './fan-presets-wiring.js'
 import { reportDroppedTranslations } from './hero-catalog-report.js'
 import { HeroLayoutService } from './hero-layout-service.js'
+import { heroSliceReader } from './hero-layout-slice.js'
 import { IrLibraryService } from './ir-library/ir-library-service.js'
 import { LinkContributionReconciler } from './link-contributions.js'
 import { composeRedirects, LockDoorGate } from './lock-door-gate.js'
@@ -436,12 +437,7 @@ export class CoreBlocksAddon extends BaseAddon {
           (await requireApi().deviceManager.getBindings.query({ deviceId })).entries.map(
             (e) => e.capName,
           ),
-        slice: (deviceId, capName) =>
-          requireApi().deviceState.getCapSlice.query({
-            deviceId,
-            capName,
-            confirmed: true,
-          }),
+        slice: heroSliceReader((input) => requireApi().deviceState.getCapSlice.query(input)),
         remoteCommands: async (deviceId) =>
           (await requireApi().mediaPlayer.listKeys.query({ deviceId })).length,
         switchOptions: (deviceId) => switchOptionsOf(requireApi(), deviceId),
