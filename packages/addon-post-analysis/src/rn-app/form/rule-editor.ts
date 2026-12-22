@@ -395,7 +395,13 @@ export interface NcDeliveryChoiceOption {
  * form by a trigger the operator moved away from must not reach the hub.
  */
 export function verdictApplies(form: Pick<NcRuleFormState, 'delivery'>): boolean {
-  return form.delivery === 'immediate' || form.delivery === 'track-end'
+  return (
+    form.delivery === 'immediate' ||
+    form.delivery === 'track-end' ||
+    // A package row has a track (or the parcel's stationary entry): the hub
+    // offers the mark on a delivery and refuses it on a pick-up at mint.
+    form.delivery === 'package-event'
+  )
 }
 
 export function deliveryChoiceOf(form: NcRuleFormState): NcDeliveryChoice {

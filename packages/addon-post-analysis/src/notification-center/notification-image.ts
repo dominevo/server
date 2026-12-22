@@ -662,6 +662,21 @@ interface MemoEntry {
   readonly value: Promise<NcRenderedImage>
 }
 
+/**
+ * The box of a DELIVERED parcel when its trail has none at the frame's instant.
+ *
+ * A parcel is parked: its stationary entry has no trail near the delivery
+ * frame, so the trail read answers nothing and the picture shipped without its
+ * subject box. The row froze the parcel's own box, in the same normalised space
+ * (`subjectFromPackageEvent`), so it stands in. Only a delivery: a pick-up's
+ * subject is the person who took it, and the parcel's old box is not theirs.
+ * Every other kind of row keeps reading the trail alone.
+ */
+function deliveredParcelBox(payload: NcOutboxPayload, withSubject: boolean): NcNormBox | null {
+  if (!withSubject || payload.subject.packagePhase !== 'delivered') return null
+  return payload.subject.bbox ?? null
+}
+
 export class NcNotificationImageStage {
   private readonly memo = new Map<string, MemoEntry>()
   private readonly render: (req: NcImageRenderRequest) => Promise<NcRenderedImage>
@@ -750,7 +765,9 @@ export class NcNotificationImageStage {
     const trail = hasTrackedSubject(subjectTrackId)
       ? await this.subjectTrail(camera, subjectTrackId)
       : []
-    const subjectBox = trailAt(trail, source.timestamp, NC_IMAGE_BOX_MATCH_MAX_MS)?.bbox ?? null
+    const subjectBox =
+      trailAt(trail, source.timestamp, NC_IMAGE_BOX_MATCH_MAX_MS)?.bbox ??
+      deliveredParcelBox(payload, input.withSubject)
     const path = withPath ? this.subjectPath(input, trail) : []
     const locale = input.locale ?? 'en'
     const subject =

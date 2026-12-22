@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A package delivery notification can ask Correct / Wrong like a detection (never on a pick-up), and its picture draws the parcel box even when the parcel has no track near the frame
+
 ## [0.1.87] - 2026-12-22
 
 ### Changed

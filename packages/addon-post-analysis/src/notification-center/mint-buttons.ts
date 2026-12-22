@@ -379,6 +379,7 @@ export async function mintButtons(
     askVerdict: stored?.askVerdict === true,
     ...(input.trackId !== undefined ? { trackId: input.trackId } : {}),
     ...(input.ownerUserId !== undefined ? { ownerUserId: input.ownerUserId } : {}),
+    ...(input.packagePhase !== undefined ? { packagePhase: input.packagePhase } : {}),
   })
   if (stored?.askVerdict === true && verdictRefusal !== null) {
     // The one refusal an operator can meet after turning the option on, and
@@ -401,6 +402,7 @@ export async function mintButtons(
           className: input.className,
           label: input.label,
           maxActions: input.maxActions,
+          parcel: input.packagePhase === 'delivered',
         }).map((spec) => {
           const id = randomUUID()
           drafts.push({

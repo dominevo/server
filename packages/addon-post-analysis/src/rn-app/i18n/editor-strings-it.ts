@@ -211,7 +211,7 @@ export const EDITOR_IT: Readonly<Record<string, string>> = {
   'v2.nc.rules.editor.ai.promptLabel': 'La tua domanda',
   'v2.nc.rules.editor.ai.sectionLabel': 'Descrizione AI',
   'v2.nc.rules.editor.askVerdictHint':
-    'La notifica porta Corretto e Sbagliato. Un tocco segna la rilevazione per il riaddestramento, lo stesso segno della Libreria, e registra a chi è stato chiesto e quando. I canali senza pulsanti (email, Pushover, Gotify, WhatsApp, Discord) ricevono le stesse due scelte come link.',
+    'La notifica porta Corretto e Sbagliato. Un tocco segna la rilevazione per il riaddestramento, lo stesso segno della Libreria, e registra a chi è stato chiesto e quando. In una regola pacco è offerto solo alla consegna, mai al ritiro. I canali senza pulsanti (email, Pushover, Gotify, WhatsApp, Discord) ricevono le stesse due scelte come link.',
   'v2.nc.rules.editor.askVerdictLabel': 'Chiedimi di confermare le rilevazioni',
   'v2.nc.rules.editor.audio.confirmHitsHint':
     'Quanti fotogrammi etichettati devono cadere nella finestra prima di notificare. Predefinito 2 — un falso positivo di un solo fotogramma non ci arriva.',

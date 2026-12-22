@@ -3976,6 +3976,13 @@ an L2 fusion absorbed is resolved to its survivor first, and the mark, the copy
 and the ledger row all land on the survivor. The `retrain-verdict-frames`
 migration backfills the staged tracks that carry a verdict and no frame.
 
+A `package-event` rule may ask too (planning#1480), on a DELIVERY only: a pick-up
+judges a departure and mints no button (logged `package-pick-up`, with the
+camera). A parcel gets Correct / Wrong and nothing else, never the person /
+vehicle / animal choices. The id the row names is the parcel's source track or its
+stationary entry; an entry id (or a track gone at tap time) is answered
+`unknown-track`, so the recording fallback lands the frame with class `package`.
+
 A subject that carries a label (a dog, a postman) also gets **Wrong label, class
 OK** (`detection-verdict-wrong-label`, verdict `wrong-label`), third after Correct
 and Wrong. The grant freezes the subject at mint time (class, label, and its box

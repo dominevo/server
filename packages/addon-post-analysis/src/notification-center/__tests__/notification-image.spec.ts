@@ -985,3 +985,66 @@ describe('NcNotificationImageStage — where the captions go', () => {
     expect(said[0]?.meta).toMatchObject({ placed: 1, dropped: 1 })
   })
 })
+
+describe('NcNotificationImageStage — a parked parcel with no trail at the frame (planning#1480)', () => {
+  const ROW_BOX = { x: 0.3, y: 0.7, w: 0.15, h: 0.17 }
+
+  async function boxFor(
+    subject: Partial<NcOutboxPayload['subject']>,
+    trail: { timestamp: number; bbox: typeof ROW_BOX }[],
+  ): Promise<NcImageRenderRequest['subject']> {
+    const requests: NcImageRenderRequest[] = []
+    const stage = new NcNotificationImageStage({
+      logger: recordingLogger().logger,
+      now: () => T0,
+      getSubjectTrail: async () => trail,
+      getTracksAt: async () => [],
+      render: async (req) => {
+        requests.push(req)
+        return { bytes: req.bytes, name: 'scene-boxes.jpg', rendered: 'scene-boxes' }
+      },
+    })
+    const base = payload({ mediaImage: 'scene-boxes' })
+    await stage.notificationImage({
+      entry: entry({ mediaImage: 'scene-boxes', subject: { ...base.subject, ...subject } }),
+      source: {
+        bytes: await solidJpeg(0, 0, 0),
+        kind: 'keyFrame',
+        timestamp: SOURCE_TS,
+        annotated: false,
+      },
+      camera: 101,
+      withSubject: true,
+    })
+    return requests[0]?.subject ?? null
+  }
+
+  it('a delivered parcel falls back to the row box, captioned as a package', async () => {
+    const subject = await boxFor(
+      { className: 'package', packagePhase: 'delivered', bbox: ROW_BOX },
+      [{ timestamp: SOURCE_TS - 3_000, bbox: SUBJECT }],
+    )
+    expect(subject).toMatchObject({ ...ROW_BOX, className: 'package' })
+  })
+
+  it('the trail still wins when it has a box at the instant', async () => {
+    const subject = await boxFor(
+      { className: 'package', packagePhase: 'delivered', bbox: ROW_BOX },
+      [{ timestamp: SOURCE_TS, bbox: SUBJECT }],
+    )
+    expect(subject).toMatchObject({ x: SUBJECT.x, y: SUBJECT.y })
+  })
+
+  it('a pick-up never borrows the parcel box for the person it shows', async () => {
+    const subject = await boxFor(
+      { className: 'package', packagePhase: 'picked-up', bbox: ROW_BOX },
+      [],
+    )
+    expect(subject).toBeNull()
+  })
+
+  it('a detection row keeps today: no trail box, no box, whatever its own bbox says', async () => {
+    const subject = await boxFor({ bbox: ROW_BOX }, [])
+    expect(subject).toBeNull()
+  })
+})

@@ -147,6 +147,7 @@ import type {
 import {
   cleanSourcePreference,
   isAnnotatedSceneKind,
+  type NcPackagePhase,
   type NcRuleFireRef,
   type NcSensorDwellFact,
   type NcSystemEventSubject,
@@ -943,6 +944,8 @@ export interface NcMintButtonsInput {
   readonly className?: string
   /** The track a detection notification reports (the verdict buttons' subject). */
   readonly trackId?: string
+  /** A package row's phase: the verdict is offered on a delivery, never on a pick-up. */
+  readonly packagePhase?: NcPackagePhase
   /** The subject's display label (a name, a plate, a sub-class), when it has one. */
   readonly label?: string
   /** The subject's box, normalised against the full detection frame. */
@@ -2583,6 +2586,9 @@ export class NcDispatcher {
           : {}),
         ...(entry.payload.subject.trackId !== undefined
           ? { trackId: entry.payload.subject.trackId }
+          : {}),
+        ...(entry.payload.subject.packagePhase !== undefined
+          ? { packagePhase: entry.payload.subject.packagePhase }
           : {}),
         ...(entry.payload.subject.label !== undefined
           ? { label: entry.payload.subject.label }

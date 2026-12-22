@@ -52,9 +52,14 @@ interface HarnessOptions {
   readonly aliases?: Readonly<Record<string, string>>
   /** Leave the copy port unwired (a node without the corpus). */
   readonly noCopyPort?: boolean
+  /** Author the rule as a package-event rule (both phases) instead of a detection rule. */
+  readonly packageRule?: boolean
 }
 
 const centers: NotificationCenter[] = []
+
+/** A 640x360 frame: the parcel is 100x60 px at (200, 250). */
+const PARCEL_BOX = { x: 200, y: 250, w: 100, h: 60 }
 
 function fakeRes(): { res: ServerResponse; body: () => string } {
   let body = ''
@@ -159,9 +164,9 @@ async function makeHarness(options: HarnessOptions = {}) {
     caller: ADMIN,
     rule: NcRuleInputSchema.parse({
       name: 'person at gate',
-      delivery: 'immediate',
+      delivery: options.packageRule === true ? 'package-event' : 'immediate',
       targets: [{ targetId: 'target-1' }],
-      conditions: { classes: ['person', 'dog'] },
+      conditions: options.packageRule === true ? {} : { classes: ['person', 'dog'] },
       throttle: { cooldownSec: 0, scope: 'rule-device' },
       snoozeOptions: [],
       media: { attach: 'none' },
@@ -193,6 +198,29 @@ async function makeHarness(options: HarnessOptions = {}) {
       })
       events.push(event)
       center.onObjectEventPersisted(event)
+      await vi.waitFor(() => {
+        expect(ncTable(world, 'outbox').size).toBeGreaterThan(0)
+      })
+      await center.drainNow()
+    },
+    firePackage: async (
+      trackId: string,
+      phase: 'delivered' | 'picked-up',
+      overrides: Partial<ObjectEvent> = {},
+    ) => {
+      const event = makeTestObjectEvent({
+        trackId,
+        deviceId: 101,
+        timestamp: now,
+        zones: [],
+        className: 'package',
+        state: phase === 'delivered' ? 'idle' : 'left',
+        bbox: PARCEL_BOX,
+        ...DETECTION_FRAME,
+        ...overrides,
+      })
+      events.push(event)
+      center.onPackageEventPersisted(event, phase)
       await vi.waitFor(() => {
         expect(ncTable(world, 'outbox').size).toBeGreaterThan(0)
       })
@@ -561,5 +589,63 @@ describe('a tap lands the training frame, not only the mark', () => {
     expect(h.copied.map((c) => c.trackId)).toEqual(['trk-survivor'])
     expect(JSON.stringify(verdictRows(h)[0])).toContain('"trackId":"trk-survivor"')
     expect([...ncTable(h.world, 'detection-verdicts').keys()]).toEqual(['trk-survivor'])
+  })
+})
+
+describe('a package delivery asks for the same mark (planning#1480)', () => {
+  const GONE: MarkOutcome = { ok: false, reason: 'unknown-track' }
+  const ids = (h: Harness): string[] => (h.sends.at(-1)?.notification.actions ?? []).map((a) => a.id)
+
+  it('offers only Correct and Wrong on a delivery, even on a channel with room for class choices', async () => {
+    const h = await makeHarness({ packageRule: true, maxActions: 5 })
+    await h.firePackage('trk-parcel', 'delivered')
+    expect(ids(h)).toEqual(['detection-verdict-correct', 'detection-verdict-wrong'])
+  })
+
+  it('offers nothing on a pick-up', async () => {
+    const h = await makeHarness({ packageRule: true })
+    await h.firePackage('trk-person', 'picked-up')
+    expect(h.sends).toHaveLength(1)
+    expect(ids(h)).toEqual([])
+  })
+
+  it('a parcel with a track: the mark lands on that track', async () => {
+    const h = await makeHarness({ packageRule: true })
+    await h.firePackage('trk-parcel', 'delivered')
+    expect(await tap(h, button(h, 'detection-verdict-correct')!.url!)).toContain('Done')
+    expect(h.marked).toEqual([{ deviceId: 101, trackId: 'trk-parcel' }])
+  })
+
+  it('a parcel known only by its stationary entry id: the recording frame lands as a package, box frozen', async () => {
+    const h = await makeHarness({ packageRule: true, mark: GONE, frame: { ok: true } })
+    await h.firePackage('stationary-entry-7', 'delivered')
+    expect(await tap(h, button(h, 'detection-verdict-wrong')!.url!)).toContain('Done')
+    expect(h.framed).toHaveLength(1)
+    expect(h.framed[0]?.subject).toMatchObject({
+      trackId: 'stationary-entry-7',
+      className: 'package',
+      verdict: 'wrong',
+      bbox: { x: 200 / 640, y: 250 / 360, w: 100 / 640, h: 60 / 360 },
+    })
+    expect(verdictRows(h)).toHaveLength(1)
+  })
+
+  it('the track is gone at tap time and the recording refuses: named to the tapper, nothing recorded', async () => {
+    const h = await makeHarness({
+      packageRule: true,
+      mark: GONE,
+      frame: { ok: false, reason: 'still-unavailable' },
+    })
+    await h.firePackage('trk-parcel', 'delivered')
+    const page = await tap(h, button(h, 'detection-verdict-correct')!.url!)
+    expect(page).toContain('Nothing was done')
+    expect(verdictRows(h)).toHaveLength(0)
+  })
+
+  it('the track is gone at tap time: Correct lands the recording frame as a package', async () => {
+    const h = await makeHarness({ packageRule: true, mark: GONE, frame: { ok: true } })
+    await h.firePackage('trk-parcel', 'delivered')
+    expect(await tap(h, button(h, 'detection-verdict-correct')!.url!)).toContain('Done')
+    expect(h.framed[0]?.subject).toMatchObject({ className: 'package', verdict: 'correct' })
   })
 })

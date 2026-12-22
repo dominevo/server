@@ -1623,6 +1623,13 @@ describe('askVerdict — sent only where a detection can be asked about', () => 
     expect(verdictApplies({ delivery: 'device-event' })).toBe(false)
     expect(verdictApplies({ delivery: 'track-end' })).toBe(true)
   })
+
+  it('is kept on a package-event rule, which reports a parcel', () => {
+    expect(verdictApplies({ delivery: 'package-event' })).toBe(true)
+    expect(
+      formToInput({ ...base, delivery: 'package-event', askVerdict: true }, opts).askVerdict,
+    ).toBe(true)
+  })
 })
 
 describe('formToInput — a family rule sends only its family’s filters (D637)', () => {

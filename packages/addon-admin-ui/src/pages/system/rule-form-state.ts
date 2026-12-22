@@ -771,7 +771,13 @@ function keepGroupWithin(prev: NcRuleFormState, next: NcRuleFormState): NcRuleFo
  * away from must not reach the hub.
  */
 export function verdictApplies(form: Pick<NcRuleFormState, 'delivery'>): boolean {
-  return form.delivery === 'immediate' || form.delivery === 'track-end'
+  return (
+    form.delivery === 'immediate' ||
+    form.delivery === 'track-end' ||
+    // A package row has a track (or the parcel's stationary entry): the hub
+    // offers the mark on a delivery and refuses it on a pick-up at mint.
+    form.delivery === 'package-event'
+  )
 }
 
 /** System-event kinds whose notification can carry the alert's own action. */

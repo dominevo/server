@@ -40,17 +40,20 @@ export const VERDICT_CLASS_CHOICES: readonly string[] = ['person', 'vehicle', 'a
 /** At most this many class buttons, and only when the channel has room. */
 export const VERDICT_MAX_CLASS_CHOICES = 2
 
-export type VerdictButtonRefusal = 'rule-off' | 'no-track' | 'unowned-target'
+export type VerdictButtonRefusal = 'rule-off' | 'no-track' | 'unowned-target' | 'package-pick-up'
 
 export interface VerdictButtonSubject {
   readonly askVerdict: boolean
   readonly trackId?: string
   readonly className?: string
   readonly ownerUserId?: string
+  /** A package row's phase. A pick-up judges a departure, not a detection. */
+  readonly packagePhase?: 'delivered' | 'picked-up'
 }
 
 export function verdictButtonRefusal(subject: VerdictButtonSubject): VerdictButtonRefusal | null {
   if (!subject.askVerdict) return 'rule-off'
+  if (subject.packagePhase === 'picked-up') return 'package-pick-up'
   if (subject.trackId === undefined) return 'no-track'
   if (subject.ownerUserId === undefined) return 'unowned-target'
   return null
@@ -88,6 +91,8 @@ export function verdictButtonSpecs(input: {
   readonly className: string | undefined
   readonly label?: string | undefined
   readonly maxActions: number | undefined
+  /** A delivered parcel: only Correct / Wrong, no "it was a person" choices. */
+  readonly parcel?: boolean
 }): readonly VerdictButtonSpec[] {
   const plain: readonly VerdictButtonSpec[] = [
     { actionId: VERDICT_CORRECT_ID, verdict: 'correct' },
@@ -95,6 +100,7 @@ export function verdictButtonSpecs(input: {
   ]
   // "Wrong label, class OK" only means something when there IS a label to be
   // wrong: omitted otherwise, and the slot goes to the class choices.
+  if (input.parcel === true) return plain
   const base: readonly VerdictButtonSpec[] = subjectHasLabel(input.className, input.label)
     ? [...plain, { actionId: VERDICT_WRONG_LABEL_ID, verdict: 'wrong-label' }]
     : plain
