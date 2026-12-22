@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The test push group picker is offered to administrators only and says when the groups could not be read; the test push names its group groupId
+
 ### Removed
 
 - The bucket and audience rule targets and the bucket gate are removed; the delivery History shows an external group post through a groupPost block, and the test push picks a notifier group

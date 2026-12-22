@@ -113,7 +113,7 @@ export function NcPluginApp(): React.JSX.Element {
             phone={HAS_PHONE}
             initialPage={launch.settingsPage}
             extraPage={(id) => {
-              if (id === 'phone') return <PhonePage cameras={cameras} />
+              if (id === 'phone') return <PhonePage cameras={cameras} isAdmin={roleOf(meData) === 'admin'} />
               if (id === 'alarm') return <AlarmSettingsPage />
               return null
             }}

@@ -22,6 +22,7 @@ import {
   endKindOfValue,
   testCallInputOf,
   testPanelView,
+  groupPickerState,
   testCallReady,
   testPushInputOf,
 } from '../phone-model.js'
@@ -35,12 +36,12 @@ describe('the test panel gate (host API 17)', () => {
 })
 
 describe('the group in the test push', () => {
-  it('passes bucketId only when a group is picked', () => {
+  it('passes groupId only when a group is picked', () => {
     expect(testPushInputOf(EMPTY_TEST_DRAFT)).toEqual({ media: [], cameraId: null })
-    expect(testPushInputOf({ media: ['image'], cameraId: 4, bucketId: 'grp-1' })).toEqual({
+    expect(testPushInputOf({ media: ['image'], cameraId: 4, groupId: 'grp-1' })).toEqual({
       media: ['image'],
       cameraId: 4,
-      bucketId: 'grp-1',
+      groupId: 'grp-1',
     })
   })
 })
@@ -140,8 +141,8 @@ describe('the sends hand the kit hooks the draft inputs', () => {
 
   it('the test push gets the group', async () => {
     const send = vi.fn(async () => ({ ok: true as const }))
-    const outcome = await runTestPush(send, { media: [], cameraId: null, bucketId: 'grp-1' }, t)
-    expect(send).toHaveBeenCalledWith({ media: [], cameraId: null, bucketId: 'grp-1' })
+    const outcome = await runTestPush(send, { media: [], cameraId: null, groupId: 'grp-1' }, t)
+    expect(send).toHaveBeenCalledWith({ media: [], cameraId: null, groupId: 'grp-1' })
     expect(outcome).toEqual({ kind: 'sent', text: 'app.phone.sent' })
   })
   it('a refused push shows the host text; a throw is an answer', async () => {
@@ -206,7 +207,7 @@ describe('the sends hand the kit hooks the draft inputs', () => {
 
 describe('without the test-call export', () => {
   it('reads no groups and shows neither the picker nor the call block, only the hint', () => {
-    expect(testPanelView(false)).toEqual({
+    expect(testPanelView(false, true)).toEqual({
       groupPicker: false,
       callBlock: false,
       updateHint: true,
@@ -215,7 +216,7 @@ describe('without the test-call export', () => {
     expect(groupsReadKey(false)).toBeNull()
   })
   it('with it, shows both and reads the groups', () => {
-    expect(testPanelView(true)).toEqual({
+    expect(testPanelView(true, true)).toEqual({
       groupPicker: true,
       callBlock: true,
       updateHint: false,
@@ -228,6 +229,24 @@ describe('without the test-call export', () => {
     expect(delayOfValue('7')).toBeNull()
     expect(endKindOfValue('withdrawn')).toBe('withdrawn')
     expect(endKindOfValue('none')).toBeNull()
+  })
+})
+
+describe('the group choice has three read states and a non-admin case (D315)', () => {
+  const admin = testPanelView(true, true)
+  it('a non-admin reads no groups and is shown no group choice, yet the test push stays', () => {
+    const user = testPanelView(true, false)
+    expect(user.readGroups).toBe(false)
+    expect(user.groupPicker).toBe(false)
+    expect(user.callBlock).toBe(true)
+    expect(groupPickerState(user, { data: undefined, error: 'FORBIDDEN' })).toBe('hidden')
+    expect(testPushInputOf(EMPTY_TEST_DRAFT).groupId).toBeUndefined()
+  })
+  it('pending, failed and answered-empty are distinct for an admin', () => {
+    expect(groupPickerState(admin, { data: undefined, error: null })).toBe('pending')
+    expect(groupPickerState(admin, { data: undefined, error: 'boom' })).toBe('failed')
+    expect(groupPickerState(admin, { data: [], error: null })).toBe('empty')
+    expect(groupPickerState(admin, { data: [{ id: 'g' }], error: null })).toBe('ready')
   })
 })
 

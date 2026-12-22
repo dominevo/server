@@ -52,10 +52,10 @@ export interface TestPushDraft {
   readonly media: readonly KitTestPushMedia[]
   readonly cameraId: number | null
   /** The group to simulate (host API 17); null: the plain test. */
-  readonly bucketId?: string | null
+  readonly groupId?: string | null
 }
 
-export const EMPTY_TEST_DRAFT: TestPushDraft = { media: [], cameraId: null, bucketId: null }
+export const EMPTY_TEST_DRAFT: TestPushDraft = { media: [], cameraId: null, groupId: null }
 
 /** Flip one medium; the result keeps the fixed chip order. */
 export function toggleMedia(
@@ -84,9 +84,9 @@ export function testPushInputOf(draft: TestPushDraft): KitTestPushInput {
   }
   return {
     ...base,
-    ...(draft.bucketId === null || draft.bucketId === undefined
+    ...(draft.groupId === null || draft.groupId === undefined
       ? {}
-      : { bucketId: draft.bucketId }),
+      : { groupId: draft.groupId }),
   }
 }
 
@@ -132,19 +132,42 @@ export function endKindOfValue(value: string): TestCallEndKind | null {
   return TEST_CALL_END_KINDS.find((kind) => kind === value) ?? null
 }
 
-/** What the test panel shows: the group picker and the call block need the host's call hook (host API 17). */
-export function testPanelView(hasTestCall: boolean): {
+/**
+ * What the test panel shows: the group picker and the call block need the host's call hook (host API 17).
+ * Groups are admin-only (`core-notifier` does not serve user-scoped rows, so a non-admin read is refused):
+ * a non-admin never reads them and is never shown a group choice. A test push without a group stays.
+ */
+export function testPanelView(
+  hasTestCall: boolean,
+  isAdmin: boolean,
+): {
   readonly groupPicker: boolean
   readonly callBlock: boolean
   readonly updateHint: boolean
   readonly readGroups: boolean
 } {
   return {
-    groupPicker: hasTestCall,
+    groupPicker: hasTestCall && isAdmin,
     callBlock: hasTestCall,
     updateHint: !hasTestCall,
-    readGroups: hasTestCall,
+    readGroups: hasTestCall && isAdmin,
   }
+}
+
+/** The state of the group read: pending, refused/failed and answered-empty are three different things (D315). */
+export type GroupPickerState = 'hidden' | 'pending' | 'failed' | 'empty' | 'ready'
+
+export function groupPickerState(
+  panel: { readonly readGroups: boolean },
+  groups: {
+    readonly data: readonly unknown[] | undefined
+    readonly error: string | null
+  },
+): GroupPickerState {
+  if (!panel.readGroups) return 'hidden'
+  if (groups.error !== null) return 'failed'
+  if (groups.data === undefined) return 'pending'
+  return groups.data.length === 0 ? 'empty' : 'ready'
 }
 
 export interface TestCallDraft {

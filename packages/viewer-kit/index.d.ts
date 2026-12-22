@@ -14,8 +14,8 @@
 import type { ComponentType, ReactElement, ReactNode } from 'react'
 import type { LayoutChangeEvent, ScrollViewProps, StyleProp, ViewStyle } from 'react-native'
 
-/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 18`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Host API 13 adds no module id: `KitScreenScroll`, the screen-level ScrollView that clears the bottom bar. Host API 14 adds no module id: `Selector`, the viewer's one sheet / popover selector, detected by presence so a bundle still loads on a host at 13. Host API 15 adds no module id: `useKitSharedFiles`, the files a person sent to an app from the system share sheet. Host API 16 adds no module id: `useKitShareMedia` and the additive `Timeline` props `thumbRow`, `zoomControls` and `onLongPressEntry`. Host API 17 adds no module id: `useKitSendTestCall` and the `bucketId` of the test push input. Host API 18 adds no module id: `useKitTestTargets` and an optional `serverId` on the test push and test call inputs, detected by presence. Type only: the host exports no such value. */
-export type HOST_API = 18
+/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 20`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Host API 13 adds no module id: `KitScreenScroll`, the screen-level ScrollView that clears the bottom bar. Host API 14 adds no module id: `Selector`, the viewer's one sheet / popover selector, detected by presence so a bundle still loads on a host at 13. Host API 15 adds no module id: `useKitSharedFiles`, the files a person sent to an app from the system share sheet. Host API 16 adds no module id: `useKitShareMedia` and the additive `Timeline` props `thumbRow`, `zoomControls` and `onLongPressEntry`. Host API 17 adds no module id: `useKitSendTestCall` and the group of the test push input. Host API 18 adds no module id: `useKitTestTargets` and an optional `serverId` on the test push and test call inputs, detected by presence. Host API 20 renames the group of the test push input to `groupId` and its refusal reason to `group-not-found`; an older host ignores `groupId` and sends the plain test. Type only: the host exports no such value. */
+export type HOST_API = 20
 
 // --- theme -------------------------------------------------------------------------------------
 
@@ -1226,8 +1226,8 @@ export interface KitTestPushInput {
   readonly media: readonly KitTestPushMedia[]
   /** The camera the media is rendered from; required when `media` is not empty. */
   readonly cameraId: number | null
-  /** The notification group to simulate (host API 17): the phone shows the group's identity. Absent: the plain test. An older host ignores it. */
-  readonly bucketId?: string
+  /** The notification group to simulate (host API 17, named `groupId` from host API 20): the phone shows the group's identity. Absent: the plain test. A host older than 20 ignores it. */
+  readonly groupId?: string
   /** The saved server to test against (host API 18; `useKitTestTargets` lists them). Absent, or the active server: the active hub. A server that is not saved, or has no registration of this phone, is `{ ok: false }` with the host's translated `error`, and no call is made. */
   readonly serverId?: string
 }
@@ -1237,7 +1237,7 @@ export type KitTestPushResult =
       readonly ok: false
       readonly error: string
       /** Set when the cause is one the app can act on: the group does not exist for this person (host API 17). */
-      readonly reason?: 'bucket-not-found'
+      readonly reason?: 'group-not-found'
     }
 export interface KitSendTestPush {
   /** `false` when this phone is not registered. */

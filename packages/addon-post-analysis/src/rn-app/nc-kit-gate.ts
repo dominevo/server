@@ -58,8 +58,9 @@ export function supportsSelector(kit: Readonly<Record<string, unknown>>): boolea
 }
 
 /**
- * The test panel's group picker and call simulation (host API 17). `bucketId` on the test push is ignored by an older host,
- * so the group picker is offered only where the call hook exists: the one export that proves the host takes it.
+ * The test panel's group picker and call simulation (host API 17). `groupId` on the test push is ignored by a host older than 20
+ * (the kit exposes no host API number at runtime), so the group picker is offered where the call hook exists, the
+ * one export that proves host 17; on a 17-19 host a group test is sent as the plain test.
  */
 export const TEST_CALL_KIT_EXPORTS = ['useKitSendTestCall'] as const
 

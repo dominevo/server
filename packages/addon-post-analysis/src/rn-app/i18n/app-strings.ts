@@ -37,6 +37,7 @@ export const APP_EN: Readonly<Record<string, string>> = {
   'app.phone.notRegistered': 'This phone is not registered with this server yet.',
   'app.phone.groupLabel': 'Group',
   'app.phone.groupNone': 'No group',
+  'app.phone.groupsLoadFailed': 'Could not load the notification groups',
   'app.phone.call.title': 'Simulate doorbell call',
   'app.phone.call.hint': 'Rings this phone like a doorbell press, for a camera you can see.',
   'app.phone.call.cameraAuto': 'First doorbell',
@@ -260,6 +261,7 @@ export const APP_IT: Readonly<Record<string, string>> = {
   'app.phone.notRegistered': 'Questo telefono non è ancora registrato su questo server.',
   'app.phone.groupLabel': 'Gruppo',
   'app.phone.groupNone': 'Nessun gruppo',
+  'app.phone.groupsLoadFailed': 'Impossibile caricare i gruppi di notifica',
   'app.phone.call.title': 'Simula chiamata del campanello',
   'app.phone.call.hint':
     'Fa squillare questo telefono come la pressione di un campanello, per una telecamera che puoi vedere.',

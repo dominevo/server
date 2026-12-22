@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Declares host API 20: the group of the test push input is `groupId` and its refusal reason is `group-not-found`.
+
 ## [0.1.12] - 2026-12-16
 
 ### Changed

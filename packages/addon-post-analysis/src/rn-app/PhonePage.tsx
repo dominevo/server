@@ -10,12 +10,13 @@ import * as kit from '@dominevo/viewer-kit'
 import { useKitTheme } from '@dominevo/viewer-kit'
 import { useNcGroups, type NcData } from './nc-api.js'
 import { cameraOptions, type NcCamera } from './nc-model.js'
-import { ActionButton, Block, CardRow, Muted, Primary, SectionRoot } from './NcUi.js'
+import { ActionButton, Block, CardRow, Muted, Primary, ReadWarning, SectionRoot } from './NcUi.js'
 import { SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import {
   EMPTY_TEST_DRAFT,
   NO_GROUP,
   testPanelView,
+  groupPickerState,
   PHONE_MEDIA_LABEL_KEYS,
   PHONE_TEST_MEDIA,
   phoneStateView,
@@ -36,16 +37,19 @@ import { useNcT } from './use-nc-t.js'
 
 export function PhonePage({
   cameras,
+  isAdmin,
 }: {
   readonly cameras: NcData<readonly NcCamera[]>
+  readonly isAdmin: boolean
 }): React.JSX.Element {
   const t = useNcT()
   const { colors } = useKitTheme()
   const push = kit.useKitPushStatus()
   const test = kit.useKitSendTestPush()
   const [draft, setDraft] = useState<TestPushDraft>(EMPTY_TEST_DRAFT)
-  const panel = testPanelView(HAS_TEST_CALL)
+  const panel = testPanelView(HAS_TEST_CALL, isAdmin)
   const groups = useNcGroups(panel.readGroups)
+  const groupState = groupPickerState(panel, groups)
   const [outcome, setOutcome] = useState<PhoneOutcome>({ kind: 'idle' })
 
   const view = phoneStateView(push.state)
@@ -126,15 +130,22 @@ export function PhonePage({
             onChange={(cameraId) => setDraft({ ...draft, cameraId })}
           />
         ) : null}
-        {panel.groupPicker && groupChoices.length > 1 ? (
+        {groupState === 'ready' ? (
           <PhoneChoiceRow
             label={t('app.phone.groupLabel')}
             choices={groupChoices}
-            value={draft.bucketId ?? NO_GROUP}
+            value={draft.groupId ?? NO_GROUP}
             onChange={(value) =>
-              setDraft({ ...draft, bucketId: value === NO_GROUP ? null : value })
+              setDraft({ ...draft, groupId: value === NO_GROUP ? null : value })
             }
             testID="phone-test-group"
+          />
+        ) : null}
+        {groupState === 'failed' ? (
+          <ReadWarning
+            title={t('app.phone.groupsLoadFailed')}
+            message={groups.error ?? ''}
+            onRetry={groups.reload}
           />
         ) : null}
         {ready ? null : (
