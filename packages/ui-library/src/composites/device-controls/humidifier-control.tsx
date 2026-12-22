@@ -120,7 +120,7 @@ export function HumidifierInlineControl({ trpc, deviceId }: DeviceControlProps):
         testId="humidifier-inline"
         busy={busy}
         icon={<Droplets className="h-4 w-4" aria-hidden="true" />}
-        onPower={(next) => runCommand(() => cap.setOn({ on: next }))}
+        onPower={(next) => cap.setOn({ on: next })}
       />
     )
   }
@@ -314,7 +314,7 @@ export function HumidifierHeroCard({ trpc, deviceId }: DeviceControlProps): Reac
         testId="humidifier-hero"
         busy={busy}
         icon={<Droplets className="h-16 w-16" aria-hidden="true" />}
-        onPower={(next) => runCommand(() => cap.setOn({ on: next }))}
+        onPower={(next) => cap.setOn({ on: next })}
       />
     )
   }

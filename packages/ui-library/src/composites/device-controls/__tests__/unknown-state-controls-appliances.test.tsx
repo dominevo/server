@@ -4,7 +4,7 @@
  * its ABSOLUTE commands, draws no number or position that was not read, and an offline
  * device keeps none.
  */
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 interface CapResult {
@@ -34,6 +34,13 @@ import { DishwasherInlineControl } from '../dishwasher-control'
 import { MediaPlayerPanel } from '../media-player-panel'
 import { PetFeederPanel } from '../pet-feeder-panel'
 import { ValveHeroCard, ValveInlineControl } from '../valve-control'
+
+/** A tap, then the microtasks the command's settling needs: a single-flight control reopens after it. */
+const tap = async (el: HTMLElement): Promise<void> => {
+  await act(async () => {
+    fireEvent.click(el)
+  })
+}
 
 const trpc = {} as never
 const noSlice = (cap: unknown, online = true): CapResult => ({
@@ -84,25 +91,25 @@ beforeEach(() => {
 })
 
 describe('an unknown state keeps the absolute commands (planning#1465)', () => {
-  it('ac and climate panels: Turn on / Turn off through setMode, no steppers', () => {
+  it('ac and climate panels: Turn on / Turn off through setMode, no steppers', async () => {
     for (const Panel of [AcPanel, ClimatePanel]) {
       fns.setMode.mockClear()
       const view = render(<Panel trpc={trpc} deviceId={1} features={[]} layout="compact" />)
       expect(screen.queryByLabelText('Increase target')).toBeNull()
-      fireEvent.click(screen.getAllByLabelText('Turn on').at(0) as HTMLElement)
-      fireEvent.click(screen.getAllByLabelText('Turn off').at(0) as HTMLElement)
+      await tap(screen.getAllByLabelText('Turn on').at(0) as HTMLElement)
+      await tap(screen.getAllByLabelText('Turn off').at(0) as HTMLElement)
       expect(fns.setMode.mock.calls).toEqual([[{ mode: 'auto' }], [{ mode: 'off' }]])
       view.unmount()
     }
   })
 
-  it('media player: previous, play, pause, next, and no toggle guessed from a state', () => {
+  it('media player: previous, play, pause, next, and no toggle guessed from a state', async () => {
     render(<MediaPlayerPanel trpc={trpc} deviceId={1} features={[]} layout="compact" />)
     expect(screen.getByTestId('media-player-unknown')).toBeTruthy()
-    fireEvent.click(screen.getByTestId('media-player-play'))
-    fireEvent.click(screen.getByTestId('media-player-pause'))
-    fireEvent.click(screen.getByTestId('media-player-previous'))
-    fireEvent.click(screen.getByTestId('media-player-next'))
+    await tap(screen.getByTestId('media-player-play'))
+    await tap(screen.getByTestId('media-player-pause'))
+    await tap(screen.getByTestId('media-player-previous'))
+    await tap(screen.getByTestId('media-player-next'))
     expect(fns.play).toHaveBeenCalledTimes(1)
     expect(fns.pause).toHaveBeenCalledTimes(1)
     expect(fns.previous).toHaveBeenCalledTimes(1)
@@ -110,10 +117,10 @@ describe('an unknown state keeps the absolute commands (planning#1465)', () => {
     expect(screen.queryByLabelText('Volume')).toBeNull()
   })
 
-  it('dishwasher: Start and Pause stay', () => {
+  it('dishwasher: Start and Pause stay', async () => {
     render(<DishwasherInlineControl trpc={trpc} deviceId={1} features={[]} />)
-    fireEvent.click(screen.getByLabelText('Start'))
-    fireEvent.click(screen.getByLabelText('Pause'))
+    await tap(screen.getByLabelText('Start'))
+    await tap(screen.getByLabelText('Pause'))
     expect(fns.start).toHaveBeenCalledTimes(1)
     expect(fns.pause).toHaveBeenCalledTimes(1)
   })

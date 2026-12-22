@@ -3,7 +3,8 @@
  * the table row controls draw the unknown state with their commands (planning#1465).
  * Invented data. `--fixtures devices-unknown-controls --route /devices` or
  * `--route /devices/<id>` (971 lock, 972 fan, 973 light, 974 humidifier, 975 cover,
- * 976 alarm, 977 script, 978 automation, 979 heater, 980 switch).
+ * 976 alarm, 977 script, 978 automation, 979 heater, 980 switch; 986 switch with on: null and
+ * 987 known cover with no position DO push a slice).
  */
 import { defineFixtures } from './_define'
 
@@ -19,7 +20,7 @@ const device = (id: number, name: string, type: string, role: string | null = nu
   role,
   online: true,
   probed: true,
-  features: type === 'lock' ? ['lock-open'] : [],
+  features: type === 'lock' ? ['lock-open'] : type === 'cover' ? ['cover-positionable'] : [],
   isCamera: false,
   config: {},
   secretConfigPaths: [],
@@ -42,6 +43,8 @@ const DEVICES = [
   device(983, 'Clima camera', 'climate'),
   device(984, 'Lavastoviglie', 'dishwasher'),
   device(985, 'Ciotola gatto', 'pet-feeder'),
+  device(986, 'Presa garage', 'switch'),
+  device(987, 'Tenda veranda', 'cover'),
 ]
 
 const bind = (caps: readonly string[]) =>
@@ -69,6 +72,15 @@ const CAPS: Record<number, readonly string[]> = {
   983: ['climate-control', 'device-status'],
   984: ['dishwasher', 'device-status'],
   985: ['pet-feeder', 'device-status'],
+  986: ['switch', 'device-status'],
+  987: ['cover', 'device-status'],
+}
+
+// Two devices that DO push a slice: a switch whose `on` is null (unknown, not off) and a
+// cover that is known but has no position (its slider stays).
+const SLICES: Record<number, Record<string, unknown>> = {
+  986: { switch: { on: null, lastChangedAt: 0 } },
+  987: { cover: { state: 'open', position: null, tiltPosition: null, lastChangedAt: 0 } },
 }
 
 export default defineFixtures({
@@ -93,8 +105,9 @@ export default defineFixtures({
       deviceId: i.deviceId ?? 0,
       entries: bind(CAPS[i.deviceId ?? 0] ?? ['device-status']),
     }),
-    'deviceState.getSnapshot': () => ({}),
-    'deviceState.getCapSlice': () => null,
+    'deviceState.getSnapshot': (i: { deviceId?: number }) => SLICES[i.deviceId ?? 0] ?? {},
+    'deviceState.getCapSlice': (i: { deviceId?: number; capName?: string }) =>
+      SLICES[i.deviceId ?? 0]?.[i.capName ?? ''] ?? null,
     'heroLayout.getRowModels': (i: { deviceIds?: readonly number[] }) =>
       (i.deviceIds ?? []).map(() => null),
     'tags.list': [],

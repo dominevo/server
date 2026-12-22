@@ -415,8 +415,8 @@ export function CoverHeroCard({ trpc, deviceId, features }: DeviceControlProps):
         </div>
       </div>
 
-      {/* ── Position slider (CoverPositionable): only a position that was read is drawn ── */}
-      {positionable && position !== null && (
+      {/* ── Position slider (CoverPositionable): drawn for any known slice, hidden only with no state at all ── */}
+      {positionable && display !== undefined && (
         <label className="flex items-center gap-2 text-xs text-foreground-subtle">
           <span className="w-12 shrink-0">{t('uiLibrary.coverHeroCard.position', 'Position')}</span>
           <CommandSlider
@@ -424,11 +424,15 @@ export function CoverHeroCard({ trpc, deviceId, features }: DeviceControlProps):
             min={0}
             max={100}
             step={1}
-            value={position}
+            value={position ?? 0}
             disabled={busy}
             className="flex-1"
             onCommit={handleSetPosition}
-            valueLabel={(shown) => <span className="w-8 text-right tabular-nums">{shown}%</span>}
+            valueLabel={(shown) => (
+              <span className="w-8 text-right tabular-nums">
+                {position === null && shown === 0 ? '—' : shown}%
+              </span>
+            )}
           />
         </label>
       )}
@@ -452,7 +456,7 @@ export function CoverHeroCard({ trpc, deviceId, features }: DeviceControlProps):
       )}
 
       {/* ── Tilt slider (CoverTilt) ──────────────────────────────────────── */}
-      {tiltable && display?.tiltPosition != null && (
+      {tiltable && display !== undefined && (
         <label className="flex items-center gap-2 text-xs text-foreground-subtle">
           <span className="w-12 shrink-0">{t('uiLibrary.coverHeroCard.tilt', 'Tilt')}</span>
           <CommandSlider
@@ -460,13 +464,17 @@ export function CoverHeroCard({ trpc, deviceId, features }: DeviceControlProps):
             min={0}
             max={100}
             step={1}
-            value={display.tiltPosition}
+            value={display.tiltPosition ?? 0}
             disabled={busy}
             className="flex-1"
             onCommit={(tp) => {
               if (!busy) runCommand(() => cap?.setTiltPosition({ tiltPosition: tp }))
             }}
-            valueLabel={(shown) => <span className="w-8 text-right tabular-nums">{shown}%</span>}
+            valueLabel={(shown) => (
+              <span className="w-8 text-right tabular-nums">
+                {display.tiltPosition == null && shown === 0 ? '—' : shown}%
+              </span>
+            )}
           />
         </label>
       )}

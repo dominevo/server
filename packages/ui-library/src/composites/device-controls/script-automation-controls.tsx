@@ -145,8 +145,11 @@ function useScriptControl(trpc: DeviceControlProps['trpc'], deviceId: number): U
   const runCommand = useDeviceCommand()
   // Run is one-shot: a double tap must not run the script twice (D1061).
   const runShot = useOneShotCommand()
+  // So is Stop: a second tap while one is in flight sends nothing.
+  const stopShot = useOneShotCommand()
   const stateKind = useControlState(deviceId, cap !== undefined, display !== undefined)
-  const busy = !(display === undefined ? online : available) || runShot.inFlight
+  const busy =
+    !(display === undefined ? online : available) || runShot.inFlight || stopShot.inFlight
   const running = display?.isRunning === true
 
   return {
@@ -161,7 +164,8 @@ function useScriptControl(trpc: DeviceControlProps['trpc'], deviceId: number): U
     },
     stopAnyway: () => {
       if (cap === undefined || busy) return
-      runCommand(() => cap.stop({}))
+      const command = stopShot.claim(() => cap.stop({}))
+      if (command !== null) runCommand(command)
     },
     running,
     run: () => {
@@ -171,7 +175,8 @@ function useScriptControl(trpc: DeviceControlProps['trpc'], deviceId: number): U
     },
     stop: () => {
       if (cap === undefined || busy || !running) return
-      runCommand(() => cap.stop({}))
+      const command = stopShot.claim(() => cap.stop({}))
+      if (command !== null) runCommand(command)
     },
   }
 }
@@ -374,8 +379,9 @@ function useAutomationControl(
   })
   const display = slice
   const runCommand = useDeviceCommand()
+  const shot = useOneShotCommand()
   const stateKind = useControlState(deviceId, cap !== undefined, display !== undefined)
-  const busy = !(display === undefined ? online : available)
+  const busy = !(display === undefined ? online : available) || shot.inFlight
 
   return {
     display,
@@ -384,11 +390,13 @@ function useAutomationControl(
     busy,
     setEnabled: (next) => {
       if (cap === undefined || busy) return
-      runCommand(() => (next ? cap.enable({}) : cap.disable({})))
+      const command = shot.claim(() => (next ? cap.enable({}) : cap.disable({})))
+      if (command !== null) runCommand(command)
     },
     trigger: () => {
       if (cap === undefined || busy) return
-      void cap.trigger({})
+      const command = shot.claim(() => cap.trigger({}))
+      if (command !== null) runCommand(command)
     },
   }
 }

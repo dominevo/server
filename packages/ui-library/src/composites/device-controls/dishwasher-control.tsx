@@ -26,7 +26,7 @@ import { defaultUiText, type UiTextFn, useUiText } from '../../contexts/ui-text'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
 import { cn } from '../../lib/cn'
 import type { DeviceControlProps } from './control-registry'
-import { useControlState } from './use-unknown-state'
+import { useControlState, useSingleFlightCommand } from './use-unknown-state'
 import { unknownStateLabel } from '../device-card/shell/unknown-state'
 
 interface DishwasherCap {
@@ -200,6 +200,7 @@ function DishwasherIconButton({
 function DishwasherPanel({ trpc, deviceId }: DeviceControlProps): ReactNode {
   const t = useUiText()
   const { cap, slice, available, online } = useDishwasher(trpc, deviceId)
+  const shot = useSingleFlightCommand()
   const stateKind = useControlState(deviceId, cap !== undefined, slice !== undefined)
 
   if (cap === undefined) return null
@@ -207,7 +208,7 @@ function DishwasherPanel({ trpc, deviceId }: DeviceControlProps): ReactNode {
     if (stateKind !== 'unknown') return null
     // No state read: Start and Pause are absolute commands; whether a program is selected,
     // or the cycle runs, is not known (planning#1465).
-    const off = !online
+    const off = !online || shot.inFlight
     return (
       <div
         data-testid="dishwasher-unknown"
@@ -222,7 +223,7 @@ function DishwasherPanel({ trpc, deviceId }: DeviceControlProps): ReactNode {
           busy={off}
           active={false}
           onClick={() => {
-            if (!off) void cap.start({})
+            if (!off) shot.send(() => cap.start({}))
           }}
         >
           <Play className="h-3 w-3" />
@@ -232,7 +233,7 @@ function DishwasherPanel({ trpc, deviceId }: DeviceControlProps): ReactNode {
           busy={off}
           active={false}
           onClick={() => {
-            if (!off) void cap.pause({})
+            if (!off) shot.send(() => cap.pause({}))
           }}
         >
           <Pause className="h-3 w-3" />
@@ -251,8 +252,8 @@ function DishwasherPanel({ trpc, deviceId }: DeviceControlProps): ReactNode {
   const startable = display.remoteStartAllowed === true && display.selectedProgram !== null
 
   const press = (fn: () => Promise<void>): void => {
-    if (busy) return
-    void fn()
+    if (busy || shot.inFlight) return
+    shot.send(fn)
   }
 
   return (

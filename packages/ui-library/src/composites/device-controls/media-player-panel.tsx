@@ -5,10 +5,10 @@ import type { ReactNode } from 'react'
 import { Pause, Play, SkipBack, SkipForward } from 'lucide-react'
 import { Button } from '../../primitives/button'
 import { unknownStateLabel } from '../device-card/shell/unknown-state'
-import { useControlState } from './use-unknown-state'
+import { useControlState, useSingleFlightCommand } from './use-unknown-state'
 import { useDeviceCapability } from '../../hooks/use-device-capability.js'
 import { useDeviceCommand } from '../../hooks/use-device-command.js'
-import { deriveMediaPlayerView } from '@dominevo/types'
+import { DeviceFeature, deriveMediaPlayerView } from '@dominevo/types'
 import { cn } from '../../lib/cn.js'
 import type { ControlPanelProps } from './types.js'
 import type { MediaPlayerState, MediaPlayerRepeat } from '@dominevo/types'
@@ -79,18 +79,27 @@ export function MediaPlayerPanel({
 
   const display = slice
   const runCommand = useDeviceCommand()
+  const shot = useSingleFlightCommand()
 
   const stateKind = useControlState(deviceId, cap !== undefined, display !== undefined)
   if (display === undefined) {
     if (stateKind !== 'unknown' || cap === undefined) return null
     // No state read: only absolute commands (Play, Pause, Previous, Next); the toggle,
     // the mute and the volume would each need a value that was never read (planning#1465).
-    const off = !online
+    const off = !online || shot.inFlight
+    // Previous / Next are declared on the device (its features), which needs no state. A device
+    // that declares no media feature at all keeps both: the hub refuses a command it cannot
+    // run and that refusal reaches the operator as the readable alert.
+    const declaresTransport = features?.some((f) => f.startsWith('media-player-')) === true
+    const offersPrevious =
+      !declaresTransport || features?.includes(DeviceFeature.MediaPlayerPrevious) === true
+    const offersNext =
+      !declaresTransport || features?.includes(DeviceFeature.MediaPlayerNext) === true
     const send =
       (fn: (input: Record<string, never>) => Promise<unknown>) =>
       (e: { stopPropagation(): void }) => {
         e.stopPropagation()
-        if (!off) runCommand(() => fn({}))
+        if (!off) shot.send(() => fn({}))
       }
     return (
       <div
@@ -105,17 +114,19 @@ export function MediaPlayerPanel({
           {unknownStateLabel(t)}
         </span>
         <div className="inline-flex items-center gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={off}
-            data-testid="media-player-previous"
-            aria-label={t('uiLibrary.mediaPlayerPanel.previous', 'Previous')}
-            onClick={send(cap.previous)}
-          >
-            <SkipBack className="h-3 w-3" />
-          </Button>
+          {offersPrevious && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={off}
+              data-testid="media-player-previous"
+              aria-label={t('uiLibrary.mediaPlayerPanel.previous', 'Previous')}
+              onClick={send(cap.previous)}
+            >
+              <SkipBack className="h-3 w-3" />
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"
@@ -138,17 +149,19 @@ export function MediaPlayerPanel({
           >
             <Pause className="h-3 w-3" />
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={off}
-            data-testid="media-player-next"
-            aria-label={t('uiLibrary.mediaPlayerPanel.next', 'Next')}
-            onClick={send(cap.next)}
-          >
-            <SkipForward className="h-3 w-3" />
-          </Button>
+          {offersNext && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={off}
+              data-testid="media-player-next"
+              aria-label={t('uiLibrary.mediaPlayerPanel.next', 'Next')}
+              onClick={send(cap.next)}
+            >
+              <SkipForward className="h-3 w-3" />
+            </Button>
+          )}
         </div>
       </div>
     )

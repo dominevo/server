@@ -3,7 +3,7 @@ import { Lock, LockOpen, DoorOpen } from 'lucide-react'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
 import { useUiText } from '../../contexts/ui-text'
 import { unknownStateLabel } from '../device-card/shell/unknown-state'
-import { useControlState } from './use-unknown-state'
+import { useControlState, useSingleFlightCommand } from './use-unknown-state'
 import { useDeviceCommand } from '../../hooks/use-device-command'
 import { cn } from '../../lib/cn'
 import type { LockControlStatus, LockState } from '@dominevo/types'
@@ -207,9 +207,10 @@ interface UnknownLockHeroProps {
  * whose direction is guessed. Open stays when the device implements it.
  */
 function UnknownLockHero({ cap, available, features }: UnknownLockHeroProps): ReactNode {
-  const runCommand = useDeviceCommand()
+  // One command at a time; a refusal reaches the operator as the shared alert.
+  const { send, inFlight } = useSingleFlightCommand()
   const t = useUiText()
-  const busy = !available
+  const busy = !available || inFlight
   const supportsOpen = features?.includes(DeviceFeature.LockOpen) === true
   return (
     <div
@@ -233,7 +234,7 @@ function UnknownLockHero({ cap, available, features }: UnknownLockHeroProps): Re
           neutral
           on={false}
           targetLabel={t('uiLibrary.lockPanel.lock', 'Lock')}
-          onConfirm={() => runCommand(() => cap.lock({}))}
+          onConfirm={() => send(() => cap.lock({}))}
         />
       </div>
       <div className={cn(busy && 'pointer-events-none opacity-40')}>
@@ -241,12 +242,12 @@ function UnknownLockHero({ cap, available, features }: UnknownLockHeroProps): Re
           neutral
           on
           targetLabel={t('uiLibrary.lockPanel.unlock', 'Unlock')}
-          onConfirm={() => runCommand(() => cap.unlock({}))}
+          onConfirm={() => send(() => cap.unlock({}))}
         />
       </div>
       {supportsOpen && (
         <div className="flex justify-center">
-          <OpenButton busy={busy} onOpen={() => void cap.open({})} />
+          <OpenButton busy={busy} onOpen={() => send(() => cap.open({}))} />
         </div>
       )}
     </div>
@@ -310,7 +311,7 @@ export function LockHeroCard({ trpc, deviceId, features }: DeviceControlProps): 
 
   const handleOpen = (): void => {
     if (busy) return
-    void cap.open({})
+    runCommand(() => cap.open({}))
   }
 
   // The slide label indicates what action the gesture will perform (the target state).

@@ -97,7 +97,7 @@ export function AcPanel({ trpc, deviceId }: ControlPanelProps): ReactNode {
         testId="ac-panel"
         busy={!online}
         icon={<Thermometer className="h-4 w-4" aria-hidden />}
-        onPower={(next) => runCommand(() => cap.setMode({ mode: next ? 'auto' : 'off' }))}
+        onPower={(next) => cap.setMode({ mode: next ? 'auto' : 'off' })}
       />
     )
   }

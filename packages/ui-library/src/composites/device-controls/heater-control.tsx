@@ -14,7 +14,7 @@
  * Every reading may be unknown (`null`) and is drawn as a dash, never as zero.
  */
 import { UnknownPower } from './unknown-power'
-import { useControlState } from './use-unknown-state'
+import { switchOnKnown, unknownBusy, useControlState } from './use-unknown-state'
 import { Flame } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { DeviceRole, DeviceType, timedRunLimitOf } from '@dominevo/types'
@@ -68,16 +68,16 @@ function useHeater(props: DeviceControlProps) {
 export function HeaterInlineControl(props: DeviceControlProps): ReactNode {
   const t = useUiText()
   const { cap, display, available, online, runCommand } = useHeaterSwitch(props)
-  const stateKind = useControlState(props.deviceId, cap !== undefined, display !== undefined)
+  const stateKind = useControlState(props.deviceId, cap !== undefined, switchOnKnown(display))
   if (cap === undefined || stateKind === 'loading') return null
-  if (display === undefined) {
+  if (display === undefined || display.on === null) {
     return (
       <UnknownPower
         layout="inline"
         testId="heater-inline"
-        busy={!online}
+        busy={unknownBusy(display, available, online)}
         icon={<Flame className="h-4 w-4" aria-hidden />}
-        onPower={(next) => runCommand(() => cap.setState({ on: next }))}
+        onPower={(next) => cap.setState({ on: next })}
       />
     )
   }
@@ -102,15 +102,15 @@ export function HeaterInlineControl(props: DeviceControlProps): ReactNode {
 export function HeaterHeroCard(props: DeviceControlProps): ReactNode {
   const t = useUiText()
   const { cap, display, available, online, runCommand, running, timer } = useHeater(props)
-  const stateKind = useControlState(props.deviceId, cap !== undefined, display !== undefined)
+  const stateKind = useControlState(props.deviceId, cap !== undefined, switchOnKnown(display))
   if (cap === undefined || stateKind === 'loading') return null
-  if (display === undefined) {
+  if (display === undefined || display.on === null) {
     return (
       <UnknownPower
         testId="heater-hero"
-        busy={!online}
+        busy={unknownBusy(display, available, online)}
         icon={<Flame className="h-16 w-16" aria-hidden />}
-        onPower={(next) => runCommand(() => cap.setState({ on: next }))}
+        onPower={(next) => cap.setState({ on: next })}
       />
     )
   }

@@ -11,7 +11,7 @@ import type { DeviceControlProps } from './control-registry'
 import { RadialGauge } from './radial-gauge'
 import { TapToggle } from './tap-toggle'
 import { UnknownPower } from './unknown-power'
-import { useControlState } from './use-unknown-state'
+import { switchOnKnown, unknownBusy, useControlState } from './use-unknown-state'
 
 // ── Cap surfaces ──────────────────────────────────────────────────────────────
 
@@ -63,18 +63,18 @@ export function FanHeroCard({ trpc, deviceId, features }: DeviceControlProps): R
 
   const runCommand = useDeviceCommand()
 
-  const stateKind = useControlState(deviceId, sw.cap !== undefined, sw.slice !== undefined)
+  const stateKind = useControlState(deviceId, sw.cap !== undefined, switchOnKnown(sw.slice))
 
   // Cap-gate on switch — a Fan always exposes on/off.
   if (sw.cap === undefined) return null
   if (stateKind === 'loading') return null
-  if (sw.slice === undefined) {
+  if (sw.slice === undefined || sw.slice.on === null) {
     return (
       <UnknownPower
         testId="fan-hero"
-        busy={!sw.online}
+        busy={unknownBusy(sw.slice, sw.available, sw.online)}
         icon={<Fan className="h-16 w-16" aria-hidden="true" />}
-        onPower={(next) => runCommand(() => sw.cap?.setState({ on: next }))}
+        onPower={(next) => sw.cap?.setState({ on: next })}
       />
     )
   }

@@ -67,7 +67,7 @@ export function CoverPanel({ trpc, deviceId, features, layout }: ControlPanelPro
           <ChevronDown className="h-3.5 w-3.5" />
         </CoverButton>
       </div>
-      {positionable && layout === 'full' && position !== null && (
+      {positionable && layout === 'full' && slice !== undefined && (
         <label className="flex items-center gap-2 text-xs text-foreground-subtle">
           <span>{t('uiLibrary.coverPanel.position', 'Position')}</span>
           <CommandSlider
@@ -75,12 +75,16 @@ export function CoverPanel({ trpc, deviceId, features, layout }: ControlPanelPro
             min={0}
             max={100}
             step={1}
-            value={position}
+            value={position ?? 0}
             disabled={busy}
             onCommit={(next) => {
               if (!busy) runCommand(() => cap?.setPosition({ position: next }))
             }}
-            valueLabel={(shown) => <span className="tabular-nums w-8 text-right">{shown}%</span>}
+            valueLabel={(shown) => (
+              <span className="tabular-nums w-8 text-right">
+                {position === null && shown === 0 ? '—' : shown}%
+              </span>
+            )}
           />
         </label>
       )}

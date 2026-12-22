@@ -6,7 +6,7 @@ import { cn } from '../../lib/cn'
 import type { SwitchStatus } from '@dominevo/types'
 import type { ControlPanelProps } from './types'
 import { UnknownPower } from './unknown-power'
-import { useControlState } from './use-unknown-state'
+import { switchOnKnown, unknownBusy, useControlState } from './use-unknown-state'
 
 export function SwitchPanel({ trpc, deviceId }: ControlPanelProps): ReactNode {
   const t = useUiText()
@@ -22,17 +22,17 @@ export function SwitchPanel({ trpc, deviceId }: ControlPanelProps): ReactNode {
   const display = slice
   const runCommand = useDeviceCommand()
   const [pending, setPending] = useState(false)
-  const stateKind = useControlState(deviceId, cap !== undefined, display !== undefined)
+  const stateKind = useControlState(deviceId, cap !== undefined, switchOnKnown(display))
   if (stateKind === 'loading') return null
-  if (display === undefined) {
+  if (display === undefined || display.on === null) {
     if (cap === undefined) return null
     return (
       <UnknownPower
         layout="inline"
         testId="switch-panel"
-        busy={!online}
+        busy={unknownBusy(display, available, online)}
         icon={null}
-        onPower={(next) => runCommand(() => cap.setState({ on: next }))}
+        onPower={(next) => cap.setState({ on: next })}
       />
     )
   }

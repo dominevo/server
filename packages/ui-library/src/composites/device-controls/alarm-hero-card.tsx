@@ -5,6 +5,7 @@ import { useControlState } from './use-unknown-state'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Shield, ShieldCheck, ShieldAlert, ShieldOff } from 'lucide-react'
 import { useDeviceCapability } from '../../hooks/use-device-capability'
+import { useOneShotCommand } from '../../hooks/use-one-shot-command'
 import { useUiText, type UiTextFn } from '../../contexts/ui-text'
 import { cn } from '../../lib/cn'
 import type { AlarmPanelStatus, AlarmState, AlarmArmMode } from '@dominevo/types'
@@ -295,24 +296,28 @@ function useAlarmControl(trpc: DeviceControlProps['trpc'], deviceId: number): Us
   }, [slice])
 
   const stateKind = useControlState(deviceId, cap !== undefined, slice !== undefined)
-  const busy = !(slice === undefined ? online : available)
+  // With no state to confirm the first press, a second tap while it is in flight sends nothing.
+  const unknownShot = useOneShotCommand()
+  const busy = !(slice === undefined ? online : available) || unknownShot.inFlight
 
-  const handleDisarm = (): void => {
-    if (cap === undefined || busy) return
+  const send = (command: () => Promise<unknown>): void => {
+    const claimed = slice === undefined ? unknownShot.claim(command) : command
+    if (claimed === null) return
     const call = ++latestCallRef.current
-    cap.disarm({}).catch((err: unknown) => {
+    Promise.resolve(claimed()).catch((err: unknown) => {
       if (latestCallRef.current !== call) return
       setError(messageOf(err))
     })
   }
 
+  const handleDisarm = (): void => {
+    if (cap === undefined || busy) return
+    send(() => cap.disarm({}))
+  }
+
   const handleArm = (mode: AlarmArmMode): void => {
     if (cap === undefined || busy) return
-    const call = ++latestCallRef.current
-    cap.arm({ mode }).catch((err: unknown) => {
-      if (latestCallRef.current !== call) return
-      setError(messageOf(err))
-    })
+    send(() => cap.arm({ mode }))
   }
 
   return {
