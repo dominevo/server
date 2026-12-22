@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - A reorder handle (useReorderList, ReorderHandle): drag a row by mouse, touch or keyboard, announced to screen readers, without taking page scroll on a phone.
+- A device a saved item names but that no longer exists is marked in place, with Remove and Replace (MissingDeviceMarker, ReplaceDeviceDialog, useMissingDeviceIds)
 
 ## [0.1.95] - 2026-12-22
 

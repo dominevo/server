@@ -12737,6 +12737,12 @@
       "invalid": "Usa un codice colore con sei cifre esadecimali (#RRGGBB).",
       "use": "Usa {{color}}",
       "unset": "Nessun colore impostato. Sceglilo o digita un codice."
+    },
+    "missingDevice": {
+      "message": "Il dispositivo #{{id}} non esiste più",
+      "replace": "Sostituisci",
+      "remove": "Rimuovi",
+      "replaceTitle": "Sostituisci il dispositivo #{{id}}"
     }
   },
   "helpers": {

@@ -18,6 +18,7 @@ import {
   ErrorBox,
   Input,
   KebabMenu,
+  MissingDeviceMarker,
   PageShell,
   SectionCard,
   SettingRow,
@@ -218,6 +219,22 @@ export const SURFACE_ENTRIES: readonly GalleryEntry[] = [
         onRetry={c['Content'] === 'title-retry' ? noop : undefined}
       />
     ),
+  ),
+  matrixEntry(
+    'MissingDeviceMarker',
+    { Device: ['one', 'another'] },
+    (c) => (
+      <MissingDeviceMarker
+        deviceId={c['Device'] === 'one' ? 12 : 345}
+        onReplace={noop}
+        onRemove={noop}
+      />
+    ),
+    {
+      covers: ['MissingDeviceMarker'],
+      limit:
+        'The replacement dialog (ReplaceDeviceDialog) opens on Replace and reads the live device list.',
+    },
   ),
   matrixEntry('Toast', { Severity: ['info', 'warning', 'critical'] }, (c) => (
     <Toast
