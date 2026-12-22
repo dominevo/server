@@ -371,6 +371,8 @@ targets and icons are those of the builtin `native` declarations.
   `src/core-apps.ts` (also needs the built bundle). The Viewer replaces the placeholder
   `src/apps/<appId>/index.tsx` (keeping `export const hostApi` equal to the app's `hostApi` in
   `core-apps.ts`, which a spec checks), sets `ready: true`, and publishes the addon.
+  Flip `ready` only AFTER the viewer release that supports that `hostApi` is out: the list keeps
+  one entry per app id, so a viewer that cannot run the bundle no longer gets the builtin screen.
 - **Installed everywhere.** A runtime dependency of `@dominevo/server` plus `protected: true`: a
   fresh hub and an existing hub that applied the new closure both install it at the next boot.
 - **One entry per app id.** While the builtin `native` declaration and this addon's `rn-plugin` one
