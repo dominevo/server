@@ -22,7 +22,9 @@ export type AppSourceEntry = IAppSourceProvider & { readonly id: string }
 
 /** The registry read the app sources come from. */
 export interface AppSourceRegistry {
-  getCollectionEntries<T = unknown>(capability: string): readonly (readonly [string, T])[]
+  getCollectionEntries<T = unknown>(
+    capability: string,
+  ): readonly (readonly [string, T])[] | undefined
 }
 
 /**
