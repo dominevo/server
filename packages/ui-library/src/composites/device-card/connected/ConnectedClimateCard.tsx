@@ -9,7 +9,7 @@ import { climateModelOf } from './climate-model'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
-import { CardStateShell } from './CardStateShell'
+import { useCardStateGate } from './use-card-state-gate'
 
 /**
  * The climate card of a real device: its `climate-control` slice, its
@@ -38,10 +38,15 @@ export function ConnectedClimateCard({
   const runCommand = useDeviceCommand()
   // A refused command says why on the card, like the shared mutations.
   const command = reportedCommand(runCommand, { fail, succeed })
-  if (dev === undefined || dev === null) return <CardStateShell deviceId={deviceId} />
-  const cap = dev.climateControl
+  const cap = dev?.climateControl
   // A bound climate cap whose slice has not answered yet is not a valve-only device.
-  if (cap !== undefined && display === undefined) return <CardStateShell deviceId={deviceId} />
+  const gate = useCardStateGate({
+    deviceId,
+    bound: dev !== undefined && dev !== null,
+    known: cap === undefined || display !== undefined,
+    canActuate,
+  })
+  if (gate.shell !== null || dev === undefined || dev === null) return gate.shell
 
   const modeLabel: Readonly<Record<HvacMode, string>> = {
     off: t('uiLibrary.deviceCard.off', 'Off'),
@@ -55,6 +60,7 @@ export function ConnectedClimateCard({
   const scene = climateModelOf({
     role,
     climate: cap === undefined ? undefined : display,
+    stateUnknown: gate.unknown,
     valve: dev.heatingValve === undefined ? undefined : (valveSlice ?? null),
     commands: {
       targetRange: cap?.setTargetRange !== undefined,

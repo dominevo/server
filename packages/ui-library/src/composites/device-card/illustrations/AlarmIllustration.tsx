@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { cn } from '../../../lib/cn'
 
-export type AlarmLook = 'disarmed' | 'armed' | 'arming' | 'triggered'
+export type AlarmLook = 'disarmed' | 'armed' | 'arming' | 'triggered' | 'unknown'
 
 export interface AlarmIllustrationProps {
   readonly look: AlarmLook
@@ -15,6 +15,8 @@ const BODY: Readonly<Record<AlarmLook, string>> = {
   armed: 'fill-success stroke-success',
   arming: 'fill-warning stroke-warning',
   triggered: 'fill-danger stroke-danger',
+  // The bare shield: no bar like a disarmed panel, no check like an armed one.
+  unknown: 'fill-surface stroke-border',
 }
 
 /**

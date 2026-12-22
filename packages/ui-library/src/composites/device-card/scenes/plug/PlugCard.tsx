@@ -1,4 +1,3 @@
-import { NOT_REPORTED, heroTextIn } from '@dominevo/types'
 import type { ReactElement } from 'react'
 import { useUiText } from '../../../../contexts/ui-text'
 import { PlugIllustration } from '../../illustrations/PlugIllustration'
@@ -9,6 +8,7 @@ import { DeviceCard } from '../../shell/DeviceCard'
 import type { CardOrientation } from '../../shell/model'
 import { ScenePower } from '../../shell/ScenePower'
 import { SCENE_DRAWING_CLASS } from '../../shell/scene-layout'
+import { unknownPowerItems, unknownStateLabel } from '../../shell/unknown-state'
 import type { PlugCardActions, PlugCardModel } from './model'
 
 export interface PlugCardProps {
@@ -33,7 +33,7 @@ export function PlugCard({
   const on = model.on === true
   const label =
     model.on === null
-      ? heroTextIn(NOT_REPORTED, 'en')
+      ? unknownStateLabel(t)
       : on
         ? t('uiLibrary.deviceCard.plug.on', 'On')
         : t('uiLibrary.deviceCard.plug.off', 'Off')
@@ -48,20 +48,23 @@ export function PlugCard({
       state={{ label, since: model.since, tone: on ? 'primary' : 'muted' }}
       scene={{
         columns: {
-          right: model.powerCycle
-            ? [
-                columnArmedButton('restart', {
-                  glyph: 'restart',
-                  label: t('uiLibrary.deviceCard.plug.restart', 'Restart'),
-                  testId: 'dc-plug-restart',
-                  onConfirm: actions.onPowerCycle,
-                }),
-              ]
-            : [],
+          right: [
+            ...(model.on === null ? unknownPowerItems('dc-plug', actions.onPower, t) : []),
+            ...(model.powerCycle
+              ? [
+                  columnArmedButton('restart', {
+                    glyph: 'restart',
+                    label: t('uiLibrary.deviceCard.plug.restart', 'Restart'),
+                    testId: 'dc-plug-restart',
+                    onConfirm: actions.onPowerCycle,
+                  }),
+                ]
+              : []),
+          ],
         },
         image: (
           <ScenePower
-            on={on}
+            on={model.on}
             label={t('uiLibrary.deviceCard.powerLabel', 'Power')}
             testId="dc-plug-power"
             onToggle={actions.onPower}

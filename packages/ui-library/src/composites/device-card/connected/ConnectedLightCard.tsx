@@ -9,7 +9,7 @@ import type { ConnectedCardProps } from './ConnectedPlugCard'
 import { useCardCommon } from './use-card-common'
 import { reportedCall } from './use-command-notice'
 import { useSwitchPower } from './use-switch-power'
-import { CardStateShell } from './CardStateShell'
+import { useCardStateGate } from './use-card-state-gate'
 
 /** The colour a `color` slice shines with, whatever its mode; null when it reports none. */
 export function lightColorOf(color: ColorStatus | null | undefined): LightRgb | null {
@@ -41,8 +41,13 @@ export function ConnectedLightCard({
     dev?.brightness === undefined ? undefined : dev.state.brightness,
   )
   const color = useDeviceStateSlice(dev?.color === undefined ? undefined : dev.state.color)
-  if (!power.bound) return <CardStateShell deviceId={deviceId} bound={false} />
-  if (power.on === undefined) return <CardStateShell deviceId={deviceId} />
+  const gate = useCardStateGate({
+    deviceId,
+    bound: power.bound,
+    known: power.on !== undefined && power.on !== null,
+    canActuate,
+  })
+  if (gate.shell !== null) return gate.shell
   const send = reportedCall(card)
   const colorCap = dev?.color
   const has = (feature: DeviceFeature): boolean => card.features.includes(feature)
@@ -55,9 +60,10 @@ export function ConnectedLightCard({
       showName={showName}
       model={{
         common: card.common,
-        on: power.on,
+        on: power.on ?? null,
         since: power.since,
-        brightness: dev?.brightness === undefined ? null : (brightness?.level ?? null),
+        brightness:
+          dev?.brightness === undefined || power.on == null ? null : (brightness?.level ?? null),
         color: lightColorOf(color),
         timer: power.timer,
         palette,

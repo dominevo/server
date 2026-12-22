@@ -7,6 +7,9 @@ export interface LockReading {
   readonly selfDoorOpen: boolean
 }
 
+/** A lock whose state is not known: neither locked nor unlocked is drawn. */
+export const UNKNOWN_LOCK: LockReading = { activity: 'unknown', selfDoorOpen: false }
+
 /** The card's activity from the lock's state; `door-open` is an unlocked lock beside an open door. */
 export function lockReadingOf(status: Pick<LockControlStatus, 'state'>): LockReading {
   switch (status.state) {

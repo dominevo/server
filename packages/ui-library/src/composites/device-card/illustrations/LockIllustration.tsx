@@ -1,7 +1,7 @@
 import type { ReactElement } from 'react'
 import { cn } from '../../../lib/cn'
 
-export type LockLook = 'locked' | 'unlocked' | 'jammed' | 'moving'
+export type LockLook = 'locked' | 'unlocked' | 'jammed' | 'moving' | 'unknown'
 
 export interface LockIllustrationProps {
   readonly look: LockLook
@@ -13,6 +13,7 @@ const BODY: Readonly<Record<LockLook, string>> = {
   unlocked: 'fill-warning',
   jammed: 'fill-danger',
   moving: 'fill-warning',
+  unknown: 'fill-foreground-subtle',
 }
 
 /**

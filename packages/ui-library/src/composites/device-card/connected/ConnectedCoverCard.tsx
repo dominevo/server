@@ -10,7 +10,7 @@ import { sinceText } from './since-text'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCall } from './use-command-notice'
-import { CardStateShell } from './CardStateShell'
+import { useCardStateGate } from './use-card-state-gate'
 
 /**
  * The cover card of a real device, drawn as its role (D1033). It takes a
@@ -30,8 +30,13 @@ export function ConnectedCoverCard({
   const slice = useDeviceStateSlice(dev?.cover === undefined ? undefined : dev.state.cover)
   const cap = dev?.cover
   useAgeTick(slice?.lastChangedAt)
-  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
-  if (slice === undefined) return <CardStateShell deviceId={deviceId} />
+  const gate = useCardStateGate({
+    deviceId,
+    bound: cap !== undefined,
+    known: slice !== undefined,
+    canActuate,
+  })
+  if (gate.shell !== null || cap === undefined) return gate.shell
   const send = reportedCall(card)
   const has = (feature: DeviceFeature): boolean => card.features.includes(feature)
   const setPosition = cap.setPosition
@@ -51,8 +56,13 @@ export function ConnectedCoverCard({
         positionable:
           setPosition !== undefined && (has(DeviceFeature.CoverPositionable) || position !== null),
         stoppable: stop !== undefined,
-        tilt: setTilt !== undefined && has(DeviceFeature.CoverTilt) ? (tilt ?? 0) : null,
-        since: sinceText(slice.lastChangedAt, Date.now(), t) ?? null,
+        // No state, no slat position: a stepper needs the value it steps from.
+        tilt:
+          slice !== undefined && setTilt !== undefined && has(DeviceFeature.CoverTilt)
+            ? (tilt ?? 0)
+            : null,
+        since: slice === undefined ? null : (sinceText(slice.lastChangedAt, Date.now(), t) ?? null),
+        unknown: slice === undefined,
       }}
       actions={{
         ...card.actions,

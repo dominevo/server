@@ -64,6 +64,8 @@ export interface ClimateCardModel {
   readonly swingHorizontal: boolean | null
   readonly preset: ClimateChoice | null
   readonly heatCool: ClimateChoice | null
+  /** Bound, but the device reports no state: turn on and turn off are both offered, nothing is drawn as off. */
+  readonly unknown?: boolean
 }
 
 export interface ClimateCardActions extends CardCommonActions {

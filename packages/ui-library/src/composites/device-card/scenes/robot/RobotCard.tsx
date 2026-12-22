@@ -14,6 +14,7 @@ import { rowButtons } from '../../shell/bottom-rows'
 import { DeviceCard } from '../../shell/DeviceCard'
 import type { CardOrientation, CardTone } from '../../shell/model'
 import { SCENE_DRAWING_CLASS } from '../../shell/scene-layout'
+import { unknownStateLabel } from '../../shell/unknown-state'
 import type { RobotCardActions, RobotCardModel } from './model'
 
 export interface RobotCardProps {
@@ -31,6 +32,7 @@ const TONE: Readonly<Record<RobotActivity, CardTone>> = {
   sleep: 'muted',
   idle: 'muted',
   err: 'danger',
+  unknown: 'muted',
 }
 
 export function robotStateLabel(model: RobotCardModel, t: UiTextFn): string {
@@ -49,6 +51,8 @@ export function robotStateLabel(model: RobotCardModel, t: UiTextFn): string {
       return t('uiLibrary.deviceCard.robot.docked', 'Docked')
     case 'idle':
       return t('uiLibrary.deviceCard.robot.idle', 'Idle')
+    case 'unknown':
+      return unknownStateLabel(t)
     case 'err':
       // The cause is the frame's fault row (the `error` cap); the pill is the summary.
       return model.mower
@@ -108,6 +112,16 @@ function rightColumn(
   const atBase =
     model.activity === 'sleep' || model.activity === 'charge' || model.activity === 'ret'
   return [
+    ...(model.activity === 'unknown' && c.pause
+      ? [
+          columnButton('pause', {
+            glyph: 'pause',
+            label: t('uiLibrary.deviceCard.pause', 'Pause'),
+            testId: 'dc-robot-pause',
+            onPress: actions.onPause,
+          }),
+        ]
+      : []),
     ...(going && c.pause
       ? [
           columnButton('go', {
@@ -131,7 +145,8 @@ function rightColumn(
             }),
           ]
         : []),
-    ...(c.stop && (model.activity === 'clean' || model.activity === 'pause')
+    ...(c.stop &&
+    (model.activity === 'clean' || model.activity === 'pause' || model.activity === 'unknown')
       ? [
           columnArmedButton('stop', {
             glyph: 'stop',

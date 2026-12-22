@@ -3,6 +3,7 @@ import { type UiTextFn, useUiText } from '../../../../contexts/ui-text'
 import { LockIllustration, type LockLook } from '../../illustrations/LockIllustration'
 import { type ColumnItem, columnArmedButton, columnButton } from '../../shell/column-items'
 import { type BottomRow, rowText } from '../../shell/bottom-rows'
+import { unknownStateLabel } from '../../shell/unknown-state'
 import { DeviceCard } from '../../shell/DeviceCard'
 import type { CardOrientation, CardTone } from '../../shell/model'
 import { SCENE_DRAWING_CLASS } from '../../shell/scene-layout'
@@ -21,6 +22,7 @@ const TONE: Readonly<Record<LockActivity, CardTone>> = {
   locking: 'info',
   unlocking: 'info',
   jammed: 'danger',
+  unknown: 'muted',
 }
 
 const LOOK: Readonly<Record<LockActivity, LockLook>> = {
@@ -29,6 +31,7 @@ const LOOK: Readonly<Record<LockActivity, LockLook>> = {
   locking: 'moving',
   unlocking: 'moving',
   jammed: 'jammed',
+  unknown: 'unknown',
 }
 
 export function lockStateLabel(activity: LockActivity, doorOpen: boolean, t: UiTextFn): string {
@@ -45,6 +48,8 @@ export function lockStateLabel(activity: LockActivity, doorOpen: boolean, t: UiT
       return t('uiLibrary.deviceCard.lock.unlocking', 'Unlocking…')
     case 'jammed':
       return t('uiLibrary.deviceCard.lock.jammed', 'Jammed')
+    case 'unknown':
+      return unknownStateLabel(t)
   }
 }
 
@@ -142,6 +147,9 @@ function rightColumn(
         }),
         ...open,
       ]
+    case 'unknown':
+      // No state, no toggle: both directions, the unlock armed as in every known state.
+      return [...lockButton(model, actions, lockWord), ...unlockButton(model, actions, t), ...open]
     case 'jammed':
       return [
         ...lockButton(model, actions, t('uiLibrary.deviceCard.lock.retry', 'Retry')),

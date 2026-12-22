@@ -3,7 +3,8 @@ import { cn } from '../../../lib/cn'
 import { useCardGating } from './gating'
 
 export interface ScenePowerProps {
-  readonly on: boolean
+  /** Null when the state is unknown: the drawing is faded and does not toggle (the scene offers On and Off). */
+  readonly on: boolean | null
   /** The accessible name of the switch ("Power", the device name). */
   readonly label: string
   readonly onToggle: (next: boolean) => void
@@ -28,13 +29,23 @@ export function ScenePower({
 }: ScenePowerProps): ReactElement {
   const gating = useCardGating()
   const toggle = (): void => {
-    if (!gating.blocked) onToggle(!on)
+    if (!gating.blocked && on !== null) onToggle(!on)
   }
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault()
       toggle()
     }
+  }
+  if (on === null) {
+    return (
+      <div
+        data-testid={testId ?? 'dc-scene-power'}
+        className="flex min-h-11 min-w-11 items-center justify-center rounded-2xl opacity-45"
+      >
+        {children}
+      </div>
+    )
   }
   return (
     <div

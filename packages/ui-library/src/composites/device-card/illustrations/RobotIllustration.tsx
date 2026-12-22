@@ -2,7 +2,15 @@ import type { ReactElement } from 'react'
 import { cn } from '../../../lib/cn'
 
 /** What the robot is drawn doing. */
-export type RobotActivity = 'clean' | 'pause' | 'ret' | 'sleep' | 'charge' | 'err' | 'idle'
+export type RobotActivity =
+  | 'clean'
+  | 'pause'
+  | 'ret'
+  | 'sleep'
+  | 'charge'
+  | 'err'
+  | 'idle'
+  | 'unknown'
 
 export interface RobotIllustrationProps {
   readonly mower: boolean
@@ -20,6 +28,7 @@ const BOT_TONE: Readonly<Record<RobotActivity, string>> = {
   sleep: 'text-foreground-muted',
   charge: 'text-success',
   err: 'text-danger',
+  unknown: 'text-foreground-muted',
 }
 
 const STRIPES = [0, 1, 2, 3, 4]

@@ -1,10 +1,21 @@
-import type { AlarmArmMode, AlarmPanelStatus, AlarmState } from '@dominevo/types'
+import {
+  type AlarmArmMode,
+  AlarmArmModeSchema,
+  type AlarmPanelStatus,
+  type AlarmState,
+} from '@dominevo/types'
 import type { AlarmActivity } from '../scenes/alarm/model'
 
 export interface AlarmReading {
   readonly activity: AlarmActivity
   readonly mode: AlarmArmMode | null
 }
+
+/** A panel whose state is not known: nothing is armed or disarmed. */
+export const UNKNOWN_ALARM: AlarmReading = { activity: 'unknown', mode: null }
+
+/** Without a slice the declared modes are unknown too: every mode is offered. */
+export const ALL_ARM_MODES: readonly AlarmArmMode[] = AlarmArmModeSchema.options
 
 const ARMED: Readonly<Partial<Record<AlarmState, AlarmArmMode>>> = {
   armed_home: 'home',

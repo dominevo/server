@@ -6,12 +6,12 @@ import { useDeviceCommand } from '../../../hooks/use-device-command'
 import { RobotCard } from '../scenes/robot/RobotCard'
 import type { CardCommon } from '../shell/model'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
-import { mowerActivityOf, vacuumActivityOf } from './robot-model'
+import { UNKNOWN_ROBOT, mowerActivityOf, vacuumActivityOf } from './robot-model'
 import { sinceText } from './since-text'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCall, reportedCommand } from './use-command-notice'
-import { CardStateShell } from './CardStateShell'
+import { useCardStateGate } from './use-card-state-gate'
 
 const noop = (): void => undefined
 
@@ -39,24 +39,33 @@ export function ConnectedVacuumCard({
   const runCommand = useDeviceCommand()
   const cap = dev?.vacuumControl
   useAgeTick(display?.lastChangedAt)
-  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
-  if (display === undefined) return <CardStateShell deviceId={deviceId} />
+  const gate = useCardStateGate({
+    deviceId,
+    bound: cap !== undefined,
+    known: display !== undefined,
+    canActuate,
+  })
+  if (gate.shell !== null || cap === undefined) return gate.shell
   const report = { fail: card.fail, succeed: card.succeed }
   const send = reportedCommand(runCommand, report)
   const call = reportedCall(report)
-  const speeds = display.availableFanSpeeds
+  const speeds = display?.availableFanSpeeds ?? []
   const has = (method: string): boolean => card.implements('vacuum-control', method)
   return (
     <RobotCard
       orientation={orientation}
       showName={showName}
       model={{
-        common: withBattery(card.common, display.batteryLevel),
+        common: withBattery(card.common, display?.batteryLevel ?? null),
         mower: false,
-        activity: vacuumActivityOf(display),
-        since: sinceText(display.lastChangedAt, Date.now(), t) ?? null,
-        suction: speeds.length > 0 ? { options: speeds, value: display.fanSpeed } : null,
-        progress: display.progress,
+        activity: display === undefined ? UNKNOWN_ROBOT : vacuumActivityOf(display),
+        since:
+          display === undefined ? null : (sinceText(display.lastChangedAt, Date.now(), t) ?? null),
+        suction:
+          display !== undefined && speeds.length > 0
+            ? { options: speeds, value: display.fanSpeed }
+            : null,
+        progress: display?.progress ?? null,
         controls: {
           start: has('start'),
           pause: has('pause'),
@@ -97,8 +106,13 @@ export function ConnectedMowerCard({
   const runCommand = useDeviceCommand()
   const cap = dev?.lawnMowerControl
   useAgeTick(display?.lastChangedAt)
-  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
-  if (display === undefined) return <CardStateShell deviceId={deviceId} />
+  const gate = useCardStateGate({
+    deviceId,
+    bound: cap !== undefined,
+    known: display !== undefined,
+    canActuate,
+  })
+  if (gate.shell !== null || cap === undefined) return gate.shell
   const report = { fail: card.fail, succeed: card.succeed }
   const send = reportedCommand(runCommand, report)
   const call = reportedCall(report)
@@ -108,12 +122,13 @@ export function ConnectedMowerCard({
       orientation={orientation}
       showName={showName}
       model={{
-        common: withBattery(card.common, display.batteryLevel),
+        common: withBattery(card.common, display?.batteryLevel ?? null),
         mower: true,
-        activity: mowerActivityOf(display),
-        since: sinceText(display.lastChangedAt, Date.now(), t) ?? null,
+        activity: display === undefined ? UNKNOWN_ROBOT : mowerActivityOf(display),
+        since:
+          display === undefined ? null : (sinceText(display.lastChangedAt, Date.now(), t) ?? null),
         suction: null,
-        progress: display.progress,
+        progress: display?.progress ?? null,
         // The mower cap has no stop and no locate: those two are never drawn.
         controls: {
           start: has('startMowing'),

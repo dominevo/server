@@ -17,6 +17,23 @@ export interface CardStateShellProps {
    * Absent: the card was bound and is only waiting for its first state.
    */
   readonly bound?: boolean
+  /** The first-push wait already ran in the caller (`useCardStateGate`): do not start a second one. */
+  readonly waited?: boolean
+}
+
+/**
+ * The per-device first-push wait: true once `waiting` has held for
+ * `CARD_FIRST_PUSH_MS` on this device. One mechanism for the shell and for the
+ * cards that draw themselves with an unknown state after it (`useCardStateGate`).
+ */
+export function useFirstPushWait(deviceId: number, waiting: boolean): boolean {
+  const [waitedFor, setWaitedFor] = useState<number | null>(null)
+  useEffect(() => {
+    if (!waiting) return undefined
+    const timer = setTimeout(() => setWaitedFor(deviceId), CARD_FIRST_PUSH_MS)
+    return () => clearTimeout(timer)
+  }, [waiting, deviceId])
+  return waitedFor === deviceId
 }
 
 /**
@@ -26,20 +43,19 @@ export interface CardStateShellProps {
  * "unavailable" card with a short reason, so a missing state never reads as a
  * missing device.
  */
-export function CardStateShell({ deviceId, bound }: CardStateShellProps): ReactElement {
+export function CardStateShell({
+  deviceId,
+  bound,
+  waited: waitedAlready = false,
+}: CardStateShellProps): ReactElement {
   const t = useUiText()
   const client = useTrpcClient()
   const proxy = useDeviceProxy(client, deviceId)
   // Waiting: the bindings have not answered (a failed read never does), or a
   // bound slice has not pushed its first value. The wait is per device.
-  const [waitedFor, setWaitedFor] = useState<number | null>(null)
   const waiting = proxy === null || bound !== false
-  const waited = waitedFor === deviceId
-  useEffect(() => {
-    if (!waiting) return undefined
-    const timer = setTimeout(() => setWaitedFor(deviceId), CARD_FIRST_PUSH_MS)
-    return () => clearTimeout(timer)
-  }, [waiting, deviceId])
+  const waitedHere = useFirstPushWait(deviceId, waiting && !waitedAlready)
+  const waited = waitedAlready || waitedHere
   if (waiting && !waited) {
     return (
       <div className="w-full" data-testid="dc-state-loading" aria-busy="true">

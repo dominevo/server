@@ -10,15 +10,11 @@ import { CardIcon } from '../../parts/CardIcon'
 import { DIAL_BOX_CLASS, Dial, type DialTone } from '../../parts/Dial'
 import { MenuButton } from '../../parts/MenuButton'
 import { type DialRange, RangeDial } from '../../parts/RangeDial'
-import {
-  type BottomRow,
-  rowButtons,
-  rowPills,
-  rowSelector,
-} from '../../shell/bottom-rows'
+import { type BottomRow, rowButtons, rowPills, rowSelector } from '../../shell/bottom-rows'
 import { type ColumnItem, columnButton, columnValue } from '../../shell/column-items'
 import { DeviceCard, type DeviceCardView } from '../../shell/DeviceCard'
 import { cardToneClass } from '../../shell/Corner'
+import { unknownPowerItems, unknownStateLabel } from '../../shell/unknown-state'
 import type { CardOrientation, CardTone } from '../../shell/model'
 import {
   type ClimateActivity,
@@ -81,8 +77,10 @@ export function ClimateCard({
   const shown = draft ?? target?.value ?? null
   const gauge = climateGauge({ action: model.action, current: model.current, target, range })
   /** The activity word comes from the action the device reports; none when it does not say. */
-  const stateLabel =
-    activity === 'window'
+  const unknown = model.unknown === true
+  const stateLabel = unknown
+    ? unknownStateLabel(t)
+    : activity === 'window'
       ? t('uiLibrary.deviceCard.climate.window', 'Window open')
       : !model.on
         ? t('uiLibrary.deviceCard.off', 'Off')
@@ -271,19 +269,21 @@ export function ClimateCard({
       ? null
       : (model.fan.options.find((o) => o.id === model.fan?.value)?.label ?? model.fan.value)
   const right: readonly ColumnItem[] = [
-    ...(model.canPower
-      ? [
-          columnButton('power', {
-            glyph: 'power',
-            label: model.on
-              ? t('uiLibrary.deviceCard.turnOff', 'Turn off')
-              : t('uiLibrary.deviceCard.turnOn', 'Turn on'),
-            tone: model.on ? 'primary' : 'default',
-            testId: 'dc-climate-power',
-            onPress: () => actions.onPower(!model.on),
-          }),
-        ]
-      : []),
+    ...(unknown
+      ? unknownPowerItems('dc-climate', actions.onPower, t)
+      : model.canPower
+        ? [
+            columnButton('power', {
+              glyph: 'power',
+              label: model.on
+                ? t('uiLibrary.deviceCard.turnOff', 'Turn off')
+                : t('uiLibrary.deviceCard.turnOn', 'Turn on'),
+              tone: model.on ? 'primary' : 'default',
+              testId: 'dc-climate-power',
+              onPress: () => actions.onPower(!model.on),
+            }),
+          ]
+        : []),
     ...(model.fan === null || fanLabel === null
       ? []
       : [

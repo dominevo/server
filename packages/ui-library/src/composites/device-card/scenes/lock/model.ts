@@ -2,7 +2,14 @@ import type { LockDoorSensor } from '../../../../hooks/use-lock-door-sensor'
 import type { CardCommon, CardCommonActions } from '../../shell/model'
 
 /** What the lock is doing. */
-export type LockActivity = 'locked' | 'unlocked' | 'locking' | 'unlocking' | 'jammed'
+export type LockActivity =
+  | 'locked'
+  | 'unlocked'
+  | 'locking'
+  | 'unlocking'
+  | 'jammed'
+  /** The lock is bound but its state is not known: both commands are offered. */
+  | 'unknown'
 
 /** The door the lock is linked to (a Customize link) and what it reads. */
 export type LockDoor = LockDoorSensor

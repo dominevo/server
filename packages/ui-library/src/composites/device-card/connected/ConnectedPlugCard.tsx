@@ -6,7 +6,7 @@ import type { CardOrientation } from '../shell/model'
 import { useCardCommon } from './use-card-common'
 import { usePowerCycle } from './use-power-cycle'
 import { useSwitchPower } from './use-switch-power'
-import { CardStateShell } from './CardStateShell'
+import { useCardStateGate } from './use-card-state-gate'
 
 export interface ConnectedCardProps {
   readonly deviceId: number
@@ -32,15 +32,20 @@ export function ConnectedPlugCard({
   const power = useSwitchPower({ deviceId, card })
   const cycle = usePowerCycle({ deviceId, card })
   const role = useDeviceManagerGetDevice({ deviceId }).data?.role
-  if (!power.bound) return <CardStateShell deviceId={deviceId} bound={false} />
-  if (power.on === undefined) return <CardStateShell deviceId={deviceId} />
+  const gate = useCardStateGate({
+    deviceId,
+    bound: power.bound,
+    known: power.on !== undefined && power.on !== null,
+    canActuate,
+  })
+  if (gate.shell !== null) return gate.shell
   return (
     <PlugCard
       orientation={orientation}
       showName={showName}
       model={{
         common: card.common,
-        on: power.on,
+        on: power.on ?? null,
         since: power.since,
         timer: power.timer,
         powerCycle: cycle.declared,

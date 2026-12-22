@@ -8,6 +8,9 @@ const FULL = 100
 const docked = (battery: number | null): RobotActivity =>
   battery !== null && battery < FULL ? 'charge' : 'sleep'
 
+/** A robot whose state is not known: neither docked, idle nor cleaning is drawn. */
+export const UNKNOWN_ROBOT: RobotActivity = 'unknown'
+
 export function vacuumActivityOf(status: VacuumControlStatus): RobotActivity {
   switch (status.state) {
     case 'cleaning':

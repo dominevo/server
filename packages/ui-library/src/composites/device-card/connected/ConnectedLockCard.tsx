@@ -8,11 +8,11 @@ import { useDeviceCommand } from '../../../hooks/use-device-command'
 import { LockCard } from '../scenes/lock/LockCard'
 import { coarseDuration } from './coarse-duration'
 import type { ConnectedCardProps } from './ConnectedPlugCard'
-import { lockDoorOpen, lockReadingOf } from './lock-model'
+import { UNKNOWN_LOCK, lockDoorOpen, lockReadingOf } from './lock-model'
 import { useAgeTick } from './use-age-tick'
 import { useCardCommon } from './use-card-common'
 import { reportedCommand } from './use-command-notice'
-import { CardStateShell } from './CardStateShell'
+import { useCardStateGate } from './use-card-state-gate'
 
 /**
  * A lock (`lock-control`): lock, unlock and — when the device declares
@@ -37,14 +37,19 @@ export function ConnectedLockCard({
   const runCommand = useDeviceCommand()
   const cap = dev?.lockControl
   useAgeTick(display?.lastChangedAt)
-  if (cap === undefined) return <CardStateShell deviceId={deviceId} bound={false} />
-  if (display === undefined) return <CardStateShell deviceId={deviceId} />
+  const gate = useCardStateGate({
+    deviceId,
+    bound: cap !== undefined,
+    known: display !== undefined,
+    canActuate,
+  })
+  if (gate.shell !== null || cap === undefined) return gate.shell
   const send = reportedCommand(runCommand, {
     fail: card.fail,
     succeed: card.succeed,
   })
   const has = (method: string): boolean => card.implements('lock-control', method)
-  const reading = lockReadingOf(display)
+  const reading = display === undefined ? UNKNOWN_LOCK : lockReadingOf(display)
   return (
     <LockCard
       orientation={orientation}
@@ -53,7 +58,9 @@ export function ConnectedLockCard({
         common: card.common,
         activity: reading.activity,
         since:
-          display.lastChangedAt > 0 ? coarseDuration(Date.now() - display.lastChangedAt, t) : null,
+          display !== undefined && display.lastChangedAt > 0
+            ? coarseDuration(Date.now() - display.lastChangedAt, t)
+            : null,
         door,
         doorOpen: lockDoorOpen(door, reading.selfDoorOpen),
         canLock: has('lock'),

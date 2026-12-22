@@ -3,8 +3,18 @@ import type { CardCommon, CardCommonActions } from '../../shell/model'
 
 export type { AlarmArmMode }
 
-/** What the panel is doing. `pending`: the entry delay before it goes off. */
-export type AlarmActivity = 'disarmed' | 'armed' | 'arming' | 'disarming' | 'pending' | 'triggered'
+/**
+ * What the panel is doing. `pending`: the entry delay before it goes off.
+ * `unknown`: bound, but no state is known; every mode and Disarmed are offered.
+ */
+export type AlarmActivity =
+  | 'disarmed'
+  | 'armed'
+  | 'arming'
+  | 'disarming'
+  | 'pending'
+  | 'triggered'
+  | 'unknown'
 
 export interface AlarmCardModel {
   readonly common: CardCommon

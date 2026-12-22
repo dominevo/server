@@ -1,4 +1,3 @@
-import { NOT_REPORTED, heroTextIn } from '@dominevo/types'
 import type { ReactElement } from 'react'
 import { useUiText } from '../../../../contexts/ui-text'
 import { AmbientFx } from '../../illustrations/AmbientFx'
@@ -9,6 +8,7 @@ import { DeviceCard } from '../../shell/DeviceCard'
 import type { CardOrientation } from '../../shell/model'
 import { ScenePower } from '../../shell/ScenePower'
 import { SCENE_DRAWING_CLASS } from '../../shell/scene-layout'
+import { unknownPowerItems, unknownStateLabel } from '../../shell/unknown-state'
 import type { HeaterCardActions, HeaterCardModel } from './model'
 
 export interface HeaterCardProps {
@@ -32,7 +32,7 @@ export function HeaterCard({
   const on = model.on === true
   const label =
     model.on === null
-      ? heroTextIn(NOT_REPORTED, 'en')
+      ? unknownStateLabel(t)
       : on
         ? t('uiLibrary.deviceCard.heater.heating', 'Heating')
         : t('uiLibrary.deviceCard.heater.off', 'Off')
@@ -48,9 +48,12 @@ export function HeaterCard({
       state={{ label, since, tone: on ? 'primary' : 'muted' }}
       scene={{
         fx: on ? <AmbientFx role="switch-heater" activity="heat" swing={false} /> : null,
+        columns: {
+          right: model.on === null ? unknownPowerItems('dc-heater', actions.onPower, t) : [],
+        },
         image: (
           <ScenePower
-            on={on}
+            on={model.on}
             label={t('uiLibrary.deviceCard.powerLabel', 'Power')}
             testId="dc-heater-power"
             onToggle={actions.onPower}

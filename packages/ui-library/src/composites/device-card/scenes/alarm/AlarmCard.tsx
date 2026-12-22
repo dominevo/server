@@ -4,6 +4,7 @@ import { AlarmIllustration, type AlarmLook } from '../../illustrations/AlarmIllu
 import { ButtonGroup } from '../../parts/ButtonGroup'
 import { CardButton } from '../../parts/CardButton'
 import { type BottomRow, rowButtons, rowCodePad, rowSelector } from '../../shell/bottom-rows'
+import { unknownStateLabel } from '../../shell/unknown-state'
 import { DeviceCard } from '../../shell/DeviceCard'
 import type { CardOrientation, CardTone } from '../../shell/model'
 import { SCENE_DRAWING_CLASS } from '../../shell/scene-layout'
@@ -28,6 +29,7 @@ const TONE: Readonly<Record<AlarmActivity, CardTone>> = {
   disarming: 'info',
   pending: 'warning',
   triggered: 'danger',
+  unknown: 'muted',
 }
 
 const LOOK: Readonly<Record<AlarmActivity, AlarmLook>> = {
@@ -37,6 +39,7 @@ const LOOK: Readonly<Record<AlarmActivity, AlarmLook>> = {
   disarming: 'arming',
   pending: 'arming',
   triggered: 'triggered',
+  unknown: 'unknown',
 }
 
 export function alarmModeLabel(mode: AlarmArmMode, t: UiTextFn): string {
@@ -71,11 +74,14 @@ export function alarmStateLabel(model: AlarmCardModel, t: UiTextFn): string {
       return t('uiLibrary.deviceCard.alarm.pending', 'Entry delay')
     case 'triggered':
       return t('uiLibrary.deviceCard.alarm.triggered', 'Alarm!')
+    case 'unknown':
+      return unknownStateLabel(t)
   }
 }
 
 /** The lit chip of the mode row: Disarmed, or the mode it is armed (or arming) in. */
 function selectedMode(model: AlarmCardModel): string | null {
+  if (model.activity === 'unknown') return null
   return model.activity === 'disarmed' ? ALARM_DISARMED : model.mode
 }
 

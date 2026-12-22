@@ -40,6 +40,8 @@ export interface ClimateModelInput {
   /** Undefined when the device binds no `heating-valve`; null until it reports. */
   readonly valve: HeatingValveStatus | null | undefined
   readonly commands: ClimateCommands
+  /** The `climate-control` cap is bound and its state is not known: draw the unknown scene. */
+  readonly stateUnknown?: boolean
   readonly modeLabel: (mode: HvacMode) => string
 }
 
@@ -130,11 +132,39 @@ function valveOnlyModel(role: string | null, valve: HeatingValveStatus | null): 
   }
 }
 
+/** A bound climate cap with no state: no setpoint, no reading, no mode list, no `on`. */
+function unknownModel(role: string | null, hasValve: boolean): ClimateSceneModel {
+  return {
+    role: climateRoleOf(role, hasValve),
+    on: false,
+    canPower: true,
+    activity: 'unknown',
+    action: null,
+    since: null,
+    current: null,
+    flow: null,
+    humidity: null,
+    target: null,
+    range: null,
+    valve: null,
+    mode: null,
+    fan: null,
+    swing: null,
+    swingHorizontal: null,
+    preset: null,
+    heatCool: null,
+    unknown: true,
+  }
+}
+
 /** Null when the device declares neither capability: there is no climate card to draw. */
 export function climateModelOf(input: ClimateModelInput): ClimateSceneModel | null {
   const { climate, valve, commands, role } = input
   const hasValve = valve !== undefined
-  if (climate === undefined) return hasValve ? valveOnlyModel(role, valve) : null
+  if (climate === undefined) {
+    if (input.stateUnknown === true) return unknownModel(role, hasValve)
+    return hasValve ? valveOnlyModel(role, valve) : null
+  }
 
   const on = climate.mode !== 'off'
   const modes = climate.availableModes.filter((m) => m !== 'off')

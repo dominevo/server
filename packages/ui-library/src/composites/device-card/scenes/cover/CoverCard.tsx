@@ -1,4 +1,5 @@
 import { type ReactElement, useState } from 'react'
+import { cn } from '../../../../lib/cn'
 import { useUiText } from '../../../../contexts/ui-text'
 import {
   CoverIllustration,
@@ -14,6 +15,7 @@ import {
 } from '../../shell/column-items'
 import { useCardGating } from '../../shell/gating'
 import { rowSlider } from '../../shell/bottom-rows'
+import { unknownStateLabel } from '../../shell/unknown-state'
 import { DeviceCard } from '../../shell/DeviceCard'
 import type { CardOrientation, CardTone } from '../../shell/model'
 import {
@@ -102,6 +104,54 @@ function moveItems(
     testId: 'dc-cover-close',
     onPress: actions.onClose,
   })
+  const stop = model.stoppable
+    ? [
+        columnButton('stop', {
+          glyph: 'stop',
+          label: t('uiLibrary.deviceCard.cover.stop', 'Stop'),
+          testId: 'dc-cover-stop',
+          onPress: actions.onStop,
+        }),
+      ]
+    : []
+  return kind !== 'closure' ? [closer, ...stop, opener] : [opener, ...stop, closer]
+}
+
+/**
+ * With no state there is no "the other direction": Open, Stop and Close are all
+ * offered, and a gate, a garage or a door asks twice for both moves.
+ */
+function unknownItems(
+  model: CoverCardModel,
+  actions: CoverCardActions,
+  t: Translate,
+): readonly ColumnItem[] {
+  const { kind, drag, secure } = model.spec
+  const open =
+    kind === 'extend'
+      ? t('uiLibrary.deviceCard.cover.extend', 'Extend')
+      : t('uiLibrary.deviceCard.cover.open', 'Open')
+  const close =
+    kind === 'extend'
+      ? t('uiLibrary.deviceCard.cover.retract', 'Retract')
+      : t('uiLibrary.deviceCard.cover.close', 'Close')
+  const move = (
+    key: 'open' | 'close',
+    label: string,
+    glyph: 'up' | 'down' | 'spread' | 'gather',
+    run: () => void,
+  ): ColumnItem =>
+    secure
+      ? columnArmedButton(key, {
+          glyph: 'lock',
+          label,
+          caption: label,
+          onConfirm: run,
+          testId: `dc-cover-${key}`,
+        })
+      : columnButton(key, { glyph, label, testId: `dc-cover-${key}`, onPress: run })
+  const opener = move('open', open, drag === 'x' ? 'spread' : 'up', actions.onOpen)
+  const closer = move('close', close, drag === 'x' ? 'gather' : 'down', actions.onClose)
   const stop = model.stoppable
     ? [
         columnButton('stop', {
@@ -240,11 +290,12 @@ export function CoverCard({
   const { spec } = model
   const draft = usePositionDraft(drawnValueOf(model))
   const drawn = draft.shown
-  const word = coverStateWord(t, spec, drawn, model.state)
+  const unknown = model.unknown === true
+  const word = unknown ? unknownStateLabel(t) : coverStateWord(t, spec, drawn, model.state)
   const moving = model.state === 'opening' || model.state === 'closing'
-  const fullyShut = spec.kind === 'closure' ? drawn >= 100 : drawn <= 0
-  const tone: CardTone = moving ? 'primary' : fullyShut ? 'muted' : 'primary'
-  const positionable = model.positionable && !spec.secure
+  const fullyShut = !unknown && (spec.kind === 'closure' ? drawn >= 100 : drawn <= 0)
+  const tone: CardTone = unknown ? 'muted' : moving ? 'primary' : fullyShut ? 'muted' : 'primary'
+  const positionable = model.positionable && !spec.secure && !unknown
   const commit = (value: number): void => {
     draft.hold(value, actions.onPosition(positionOf(spec.kind, value)))
   }
@@ -268,23 +319,28 @@ export function CoverCard({
       actions={actions}
       orientation={orientation}
       showName={showName}
-      activity={moving ? 'moving' : fullyShut ? 'closed' : 'open'}
+      activity={unknown ? 'unknown' : moving ? 'moving' : fullyShut ? 'closed' : 'open'}
       state={{ label: word, since: model.since, tone }}
       scene={{
         columns: {
           left: model.tilt === null ? [] : tiltItems(model.tilt, actions.onTilt, t),
-          right: positionable ? moveItems(model, actions, t) : mainItems(model, actions, drawn, t),
+          right: unknown
+            ? unknownItems(model, actions, t)
+            : positionable
+              ? moveItems(model, actions, t)
+              : mainItems(model, actions, drawn, t),
         },
         image: (
           <GatedCoverIllustration
             drawing={spec.drawing}
-            value={drawn}
+            // Unknown is drawn half way and faded: neither open nor closed.
+            value={unknown ? 50 : drawn}
             drag={positionable ? spec.drag : 'none'}
             ariaLabel={word}
             gripLabel={t('uiLibrary.deviceCard.cover.drag', 'Drag')}
             onDrag={draft.move}
             onDragEnd={commit}
-            className="h-auto w-full min-w-26 max-w-44"
+            className={cn('h-auto w-full min-w-26 max-w-44', unknown && 'opacity-45')}
           />
         ),
         bottom: [

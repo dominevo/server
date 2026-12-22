@@ -109,6 +109,8 @@ export interface CoverCardModel {
   /** 0..100, 100 = open slats; null when it has no tilt. */
   readonly tilt: number | null
   readonly since: string | null
+  /** The cover is bound but reports no state: open, stop and close are offered, no position is drawn. */
+  readonly unknown?: boolean
 }
 
 export interface CoverCardActions extends CardCommonActions {

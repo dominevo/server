@@ -1,4 +1,3 @@
-import { NOT_REPORTED, heroTextIn } from '@dominevo/types'
 import type { ReactElement } from 'react'
 import { useUiText } from '../../../../contexts/ui-text'
 import { LightIllustration, rgbCss } from '../../illustrations/LightIllustration'
@@ -9,6 +8,7 @@ import { columnButton, columnPopover, columnSlider } from '../../shell/column-it
 import { DeviceCard } from '../../shell/DeviceCard'
 import type { CardOrientation } from '../../shell/model'
 import { SCENE_DRAWING_CLASS } from '../../shell/scene-layout'
+import { unknownPowerItems, unknownStateLabel } from '../../shell/unknown-state'
 import {
   LIGHT_PALETTE,
   LIGHT_WHITE_MAX_K,
@@ -56,7 +56,7 @@ export function LightCard({
   const on = model.on === true
   const label =
     model.on === null
-      ? heroTextIn(NOT_REPORTED, 'en')
+      ? unknownStateLabel(t)
       : on
         ? t('uiLibrary.deviceCard.light.on', 'On')
         : t('uiLibrary.deviceCard.light.off', 'Off')
@@ -91,22 +91,26 @@ export function LightCard({
                   }),
                 ],
           right: [
-            columnButton('power', {
-              glyph: 'power',
-              tone: on ? 'primary' : 'default',
-              label: on
-                ? t('uiLibrary.deviceCard.turnOff', 'Turn off')
-                : t('uiLibrary.deviceCard.turnOn', 'Turn on'),
-              testId: 'dc-light-power',
-              onPress: () => actions.onPower(!on),
-            }),
+            ...(model.on === null
+              ? unknownPowerItems('dc-light', actions.onPower, t)
+              : [
+                  columnButton('power', {
+                    glyph: 'power',
+                    tone: on ? 'primary' : 'default',
+                    label: on
+                      ? t('uiLibrary.deviceCard.turnOff', 'Turn off')
+                      : t('uiLibrary.deviceCard.turnOn', 'Turn on'),
+                    testId: 'dc-light-power',
+                    onPress: () => actions.onPower(!on),
+                  }),
+                ]),
             ...(model.palette
               ? [
                   columnPopover('colour', {
                     glyph: 'colour',
                     label: colourLabel,
                     align: 'end',
-                    disabled: !on,
+                    disabled: model.on !== null && !on,
                     testId: 'dc-light-colour',
                     panel: <Palette onColor={actions.onColor} />,
                   }),
@@ -119,7 +123,7 @@ export function LightCard({
                     glyph: 'white',
                     label: whiteLabel,
                     align: 'end',
-                    disabled: !on,
+                    disabled: model.on !== null && !on,
                     testId: 'dc-light-white',
                     panel: (
                       <>
