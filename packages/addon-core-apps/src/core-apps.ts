@@ -32,7 +32,7 @@ export const CORE_APPS: readonly CoreAppSpec[] = [
   {
     id: 'calendar',
     ready: true,
-    hostApi: 24,
+    hostApi: 25,
     label: { key: 'server:apps.calendar', fallback: 'Calendar' },
     order: 19,
     requiresFeature: CALENDARS_VIEW_FEATURE,

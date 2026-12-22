@@ -34,7 +34,7 @@ function channels(hex: string): readonly [number, number, number] | null {
 /**
  * The slot whose colour in `colors` is closest to a hub colour (squared distance in RGB). An unreadable
  * colour is the first slot. Ties go to the earlier slot, so the answer never depends on iteration order.
- * The viewer measured against its DARK theme; the kit hands a bundle only the active theme (a kit gap: the dark palette is not exposed, so a light-theme auto slot can differ from before).
+ * Callers measure against the DARK theme (`KIT_THEME.dark`) whatever theme is on screen, so an automatic colour never changes with the theme; the slot is then painted in the active one.
  */
 export function nearestSlot(hex: string, colors: SlotColors): CalendarPaletteSlot {
   const target = channels(hex)

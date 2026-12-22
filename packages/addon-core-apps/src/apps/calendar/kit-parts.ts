@@ -36,3 +36,6 @@ export const remainingDismissMs = part(kit.remainingDismissMs, 'remainingDismiss
 export const waitMs = part(kit.waitMs, 'waitMs')
 export const useKitFeature = part(kit.useKitFeature, 'useKitFeature')
 export const useKitHubStorage = part(kit.useKitHubStorage, 'useKitHubStorage')
+export const useKitCatalog = part(kit.useKitCatalog, 'useKitCatalog')
+export const useKitFeatureRetry = part(kit.useKitFeatureRetry, 'useKitFeatureRetry')
+export const KIT_THEME = part(kit.KIT_THEME, 'KIT_THEME')

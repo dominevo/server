@@ -1,28 +1,19 @@
 /**
- * use-calendar-text — the app's sentences. Each key is the viewer's own catalog key (`v2.calendarApp.*`), so the
- * viewer's catalog answers it in the person's language; the English text from this addon's catalog is the
- * fallback the kit's `useT` takes when the viewer does not know the key.
+ * use-calendar-text — the app's sentences, from the app's own catalogues (`i18n/en.json`, `i18n/it.json`, host API 25):
+ * the viewer's language picks the catalogue, English answers a key the language lacks, and a key nobody has answers
+ * itself. The keys keep the viewer's `v2.calendarApp.*` names, the wording is the one the viewer's screens used, and
+ * `key_one` / `key_other` are the plural forms (a `count` var picks them).
  */
-import { useT, type KitTextVars } from '@dominevo/viewer-kit'
-import { useCallback } from 'react'
+import type { KitCatalogs, KitTextVars } from '@dominevo/viewer-kit'
 import en from '../../../i18n/en.json'
+import it from '../../../i18n/it.json'
+import { useKitCatalog } from './kit-parts.js'
 
-type Catalog = Readonly<Record<string, string>>
-
-const CATALOG: Catalog = en
-
-function fallbackFor(key: string, vars: KitTextVars | undefined): string {
-  const count = vars?.['count']
-  if (typeof count === 'number') {
-    const plural = CATALOG[`${key}_${count === 1 ? 'one' : 'other'}`]
-    if (plural !== undefined) return plural
-  }
-  return CATALOG[key] ?? key
-}
+/** One module constant: the kit builds a text instance per object, so the object must not change between renders. */
+export const CALENDAR_CATALOGS: KitCatalogs = { en, it }
 
 export type CalendarText = (key: string, vars?: KitTextVars) => string
 
 export function useCalendarText(): CalendarText {
-  const t = useT()
-  return useCallback((key, vars) => t(key, fallbackFor(key, vars), vars), [t])
+  return useKitCatalog(CALENDAR_CATALOGS)
 }

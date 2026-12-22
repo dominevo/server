@@ -7,7 +7,7 @@ import React, { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SheetHeader, SheetModal, ToggleRow, useKitTheme } from '@dominevo/viewer-kit'
-import { SwatchGrid } from './kit-parts.js'
+import { KIT_THEME, SwatchGrid } from './kit-parts.js'
 import { useCalendarText } from './use-calendar-text.js'
 import { CONTROL, RADIUS, SPACING, TYPOGRAPHY } from './tokens.js'
 import { PALETTE_LABEL_KEYS, SOURCE_KEYS } from './calendar-messages.js'
@@ -28,7 +28,7 @@ export function CalendarsList({ calendars }: { readonly calendars: readonly Cale
       {/* save-discard: a device display preference (which calendars this phone shows, in which colour), applies at once */}
       <View>
         {calendars.map((calendar, index) => {
-          const color = slotColor(slotFor(calendar.color, prefs.calendars[calendar.id]?.slot, colors), colors)
+          const color = slotColor(slotFor(calendar.color, prefs.calendars[calendar.id]?.slot, KIT_THEME.dark), colors)
           const writable = calendar.writes.length > 0
           const reconnect = calendar.writesBlocked?.reason === 'reconnect-required'
           return (
@@ -63,7 +63,7 @@ export function CalendarsList({ calendars }: { readonly calendars: readonly Cale
         <SheetHeader title={coloring?.name ?? t('v2.calendarApp.colour')} onClose={() => setColoring(null)} />
         <SwatchGrid<CalendarPaletteSlot>
           swatches={swatches}
-          selected={coloring === null ? undefined : slotFor(coloring.color, prefs.calendars[coloring.id]?.slot, colors)}
+          selected={coloring === null ? undefined : slotFor(coloring.color, prefs.calendars[coloring.id]?.slot, KIT_THEME.dark)}
           onSelect={(slot) => {
             if (coloring !== null) setSlot(coloring.id, slot)
             setColoring(null)
