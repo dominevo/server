@@ -40,6 +40,14 @@ export default defineConfig({
   resolve: {
     alias: [
       ...typesAliases(),
+      /** `@dominevo/viewer-kit` is types only (the viewer provides the module); a root `related` crawl imports rn-app specs and needs the stub their own config uses. */
+      {
+        find: /^@dominevo\/viewer-kit$/,
+        replacement: path.join(
+          repoRoot,
+          'packages/addon-post-analysis/src/rn-app/__tests__/host-stubs/viewer-kit.ts',
+        ),
+      },
       /** The desktop shell's alias for ONE source file of `@dominevo/types` (see packages/desktop/vitest.config.ts); a root run has no other way to resolve it. */
       {
         find: /^@dominevo\/owner-only-file$/,

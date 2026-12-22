@@ -4658,7 +4658,7 @@
 
 ### `notification-own-history` → `notificationOwnHistory.*`
 
-- **Source:** `packages/types/src/capabilities/notification-own-history.cap.ts:40`
+- **Source:** `packages/types/src/capabilities/notification-own-history.cap.ts:39`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationOwnHistoryProvider`

@@ -12,10 +12,17 @@
  *
  * ## What it checks
  *
- * No runtime source (`packages/*\/src`, `server/*\/src`, a package manifest) names the bucket cap,
- * its target kind, its asset directory, its history block or the legacy push image form `bi=asset:`.
- * The one-shot purge that deletes the retired records and the asset directory is the only place
- * that may name them.
+ * No runtime source (`packages/*\/src`, `server/*\/src`, a package manifest, a hand-written
+ * `index.d.ts`, an i18n catalog) names the bucket cap, its target kind and constant, the audience
+ * target, the history block, the legacy system route, the asset directory, the legacy push image
+ * form `bi=asset:` or a notification `bucketId`. The one-shot purge that deletes the retired
+ * records and the asset directory is the only place that may name them.
+ *
+ * Unrelated buckets (histogram, token bucket, rollup) never match: the patterns are the retired
+ * names, not the word. `bucketId` is also the field of an external notifier product's own API; that
+ * is exempted by path (`isExternalProductFile`: the notifiers addon, files naming that product),
+ * never by a broad allowlist. The sealed push keys `bid` / `bn` / `bi` / `bc` are native-read wire
+ * names and are not this word.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
@@ -27,7 +34,16 @@ export interface BucketFinding {
   readonly text: string
 }
 
-const RETIRED = /notification-?buckets?\b|NotificationBucket|dominevo-bucket|bucket-assets?\b|bucketPost|bi=asset:/i
+const RETIRED =
+  /notification-?buckets?\b|NotificationBucket|dominevo-bucket|dominevo-audience|bucket-assets?\b|bucketPost|bi=asset:|BUCKET_TARGET_KIND|legacySystemBucketRoute|\bbucketId\b/i
+
+/** An external notifier product's own `bucketId` (its API field and form key), in the notifiers addon only. */
+const EXTERNAL_PRODUCT = /zentik/i
+
+export function isExternalProductFile(file: string, source: string): boolean {
+  const norm = file.split(path.sep).join('/')
+  return norm.startsWith('packages/addon-notifiers/') && (EXTERNAL_PRODUCT.test(norm) || EXTERNAL_PRODUCT.test(source))
+}
 
 /** The files that may name the retired path: the purge that deletes it, and its spec. */
 const ALLOWED = [
@@ -35,7 +51,11 @@ const ALLOWED = [
   'packages/system/src/builtins/personal-devices/__tests__/retired-bucket-purge.spec.ts',
 ]
 
-export function findRetiredBucketNames(source: string): readonly BucketFinding[] {
+export function findRetiredBucketNames(
+  source: string,
+  file = '',
+): readonly BucketFinding[] {
+  if (isExternalProductFile(file, source)) return []
   const found: BucketFinding[] = []
   source.split('\n').forEach((text, index) => {
     if (RETIRED.test(text)) found.push({ line: index + 1, text: text.trim() })
@@ -47,12 +67,19 @@ export function isAllowed(file: string): boolean {
   return ALLOWED.includes(file.split(path.sep).join('/'))
 }
 
+/** Sources, manifests and i18n catalogs; other JSON (fixtures, lockfiles) is not scanned. */
+function wanted(full: string): boolean {
+  const rel = full.split(path.sep).join('/')
+  if (/\.(ts|tsx)$/.test(rel)) return true
+  return rel.endsWith('/package.json') || /\/i18n\/[^/]+\.json$/.test(rel)
+}
+
 function walk(dir: string, out: string[]): void {
   for (const name of readdirSync(dir)) {
     if (name === 'node_modules' || name === 'dist' || name === 'assets') continue
     const full = path.join(dir, name)
     if (statSync(full).isDirectory()) walk(full, out)
-    else if (/\.(ts|tsx)$/.test(name) || name === 'package.json') out.push(full)
+    else if (/\.(ts|tsx|json)$/.test(name) && wanted(full)) out.push(full)
   }
 }
 
@@ -67,7 +94,12 @@ function roots(): string[] {
           return false
         }
       })
-      return [...found, path.join(dir, 'package.json')].filter((p) => {
+      const extra = [
+        path.join(dir, 'package.json'),
+        path.join(dir, 'index.d.ts'),
+        path.join(dir, 'i18n'),
+      ]
+      return [...found, ...extra].filter((p) => {
         try {
           statSync(p)
           return true
@@ -89,7 +121,7 @@ function main(): void {
   for (const full of files) {
     const file = path.relative(ROOT, full)
     if (isAllowed(file)) continue
-    for (const f of findRetiredBucketNames(readFileSync(full, 'utf8'))) {
+    for (const f of findRetiredBucketNames(readFileSync(full, 'utf8'), file)) {
       offenders.push(`    ${file}:${f.line}\n      ${f.text}`)
     }
   }
