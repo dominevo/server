@@ -6,7 +6,7 @@ import {
   method,
   optionalMethod,
 } from './capability-definition.js'
-import { TestConnectionResultSchema } from './integrations.cap.js'
+import { TestConnectionResultSchema } from './schemas/test-connection-result.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 
 /**

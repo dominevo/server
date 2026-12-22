@@ -19,7 +19,7 @@ import type {
   IntegrationInstanceStatus,
   IIntegrationInstancesProvider,
 } from '../capabilities/integration-instances.cap.js'
-import type { IntegrationTestConnectionResult } from '../capabilities/integrations.cap.js'
+import type { IntegrationTestConnectionResult } from '../capabilities/schemas/test-connection-result.js'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import { REDACTED_SECRET } from '../interfaces/config-ui-secrets.js'
 import { isSecretClear, isSecretFieldView } from '../keychain/secret-marker.js'

@@ -3691,12 +3691,8 @@ export {
   ExportInstancePreviewSchema,
   type IIntegrationsProvider,
   IntegrationLiteSchema,
-  type IntegrationTestConnectionResult,
-  type IntegrationTestConnectionStatus,
   IntegrationWithStateSchema,
   integrationsCapability,
-  TestConnectionResultSchema,
-  TestConnectionStatusEnum,
   UpdateIntegrationInputSchema,
 } from './integrations.cap.js'
 export {
@@ -5454,3 +5450,9 @@ type AnyCapability =
 export type CapabilityName = AnyCapability['name']
 
 export type ITypedReadinessRegistry = IReadinessRegistry<CapabilityName>
+export {
+  type IntegrationTestConnectionResult,
+  type IntegrationTestConnectionStatus,
+  TestConnectionResultSchema,
+  TestConnectionStatusEnum,
+} from './schemas/test-connection-result.js'

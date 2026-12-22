@@ -23,7 +23,7 @@ import type {
   IntegrationInstance,
   IntegrationInstanceKind,
 } from '../capabilities/integration-instances.cap.js'
-import type { IntegrationTestConnectionResult } from '../capabilities/integrations.cap.js'
+import type { IntegrationTestConnectionResult } from '../capabilities/schemas/test-connection-result.js'
 import {
   type ProbeTargetConfigResult,
   type Target,
