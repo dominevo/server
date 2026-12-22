@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**256 capabilities · 1910 methods.**
+**256 capabilities · 1912 methods.**
 
 ## Method index
 
@@ -483,6 +483,8 @@
 | `deviceManager.adoptionSetMode` | mutation | admin | device-manager |
 | `deviceManager.adoptionListRecords` | query | admin | device-manager |
 | `deviceManager.adoptionResync` | mutation | admin | device-manager |
+| `deviceManager.getDeviceForms` | query | admin | device-manager |
+| `deviceManager.setDeviceForm` | mutation | admin | device-manager |
 | `deviceManager.discoveryProviders` | query | admin | device-manager |
 | `deviceManager.discoverAllProviders` | mutation | admin | device-manager |
 | `deviceManager.discoverProvider` | mutation | admin | device-manager |
@@ -2991,7 +2993,7 @@
 
 ### `device-manager` → `deviceManager.*`
 
-- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:839`
+- **Source:** `packages/types/src/capabilities/device-manager.cap.ts:844`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `IDeviceManagerProvider`
@@ -3122,6 +3124,8 @@
 | adoptionSetMode | `deviceManager.adoptionSetMode` | mutation | admin | `{ addonId: string; integrationId: string; adoptMode: AdoptModeSchema }` | `void` |
 | adoptionListRecords | `deviceManager.adoptionListRecords` | query | admin | `{ addonId: string; integrationId?: string }` | `AdoptionRecordSchema[]` |
 | adoptionResync | `deviceManager.adoptionResync` | mutation | admin | `{ addonId?: string; camDeviceId: number; resetToSource?: boolean }` | `{ changed: boolean; rebuiltChildren: number; removedChildren?: number }` |
+| getDeviceForms | `deviceManager.getDeviceForms` | query | admin | `{ deviceId: number }` | `{ forms: ({ key: string; type: "camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"; label: string })[]; automatic: string; current: string; choice: string \| null; changeable: boolean; reason: string \| null } \| null` |
+| setDeviceForm | `deviceManager.setDeviceForm` | mutation | admin | `{ deviceId: number; key: string; dryRun: boolean }` | `{ status: "dry-run" \| "refused" \| "applied"; choice: string \| null; refusals: string[]; report: { deviceId: number; status: "dry-run" \| "refused" \| "child-missing" \| "applied" \| "reload-pending" \| "already-applied"; childDeviceId: number \| null; declaredType: string \| null; typeMatches: boolean \| null; refusals: string[]; repoint: { from: number; to: number; dryRun: boolean; providers: ({ addonId: string; read: "ok" \| "failed" \| "not-implemented"; error: string \| null })[]; references: DeviceRepointedReferenceSchema[]; settingsLost: string[]; externalIdentityChange: string[] } \| null } \| null }` |
 | discoveryProviders | `deviceManager.discoveryProviders` | query | admin | `{}` | `{ providers: ({ addonId: string; label: string })[] }` |
 | discoverAllProviders | `deviceManager.discoverAllProviders` | mutation | admin | `{ subnets?: string[] }` | `{ groups: ({ addonId: string; label: string; candidates: ({ stableId: string; type: "camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"; suggestedName: string; prefilledConfig: Record<string, unknown>; sourceInfo?: { id: string; system: string; uniqueId?: string; quantity?: "temperature" \| "pressure" \| "speed" \| "precipitation" \| "precipitation-rate" \| "length" \| "area" \| "illuminance" \| "irradiance" \| "power" \| "energy" \| "voltage" \| "current" \| "apparent-power" \| "humidity" \| "percentage" \| "concentration-volume" \| "concentration-mass" \| "concentration-ppb" \| "volume" \| "price-per-volume" \| "duration" \| "duration-ms" \| "information" \| "sound-level" \| "signal-level" \| "signal-ratio" \| "frequency" \| "colour-temperature" \| "angle" \| "bitrate" \| "rate" \| "mass" \| "index" \| "ratio" \| "count" \| "none" \| "device"; dateTimeShape?: "date" \| "time" \| "datetime"; raw?: Record<string, unknown> }; alreadyOnboarded?: boolean; onboardedDeviceId?: number; onboardedName?: string; setupIntegration?: boolean; parentStableId?: string; selectable?: boolean; needsParams?: string[]; multiLens?: boolean })[]; error: string \| null })[] }` |
 | discoverProvider | `deviceManager.discoverProvider` | mutation | admin | `{ addonId: string; params?: Record<string, unknown>; subnets?: string[] }` | `{ candidates: ({ stableId: string; type: "camera" \| "light" \| "siren" \| "switch" \| "sensor" \| "climate" \| "button" \| "event-emitter" \| "update" \| "generic" \| "notifier" \| "script" \| "automation" \| "lock" \| "cover" \| "valve" \| "humidifier" \| "water-heater" \| "fan" \| "media-player" \| "alarm-panel" \| "control" \| "presence" \| "weather" \| "weather-station" \| "vacuum" \| "lawn-mower" \| "container" \| "image" \| "pet-feeder" \| "pet-fountain" \| "dishwasher" \| "washer" \| "dryer" \| "gateway" \| "heat-pump" \| "vehicle" \| "personal-device" \| "energy-system" \| "workload"; suggestedName: string; prefilledConfig: Record<string, unknown>; sourceInfo?: { id: string; system: string; uniqueId?: string; quantity?: "temperature" \| "pressure" \| "speed" \| "precipitation" \| "precipitation-rate" \| "length" \| "area" \| "illuminance" \| "irradiance" \| "power" \| "energy" \| "voltage" \| "current" \| "apparent-power" \| "humidity" \| "percentage" \| "concentration-volume" \| "concentration-mass" \| "concentration-ppb" \| "volume" \| "price-per-volume" \| "duration" \| "duration-ms" \| "information" \| "sound-level" \| "signal-level" \| "signal-ratio" \| "frequency" \| "colour-temperature" \| "angle" \| "bitrate" \| "rate" \| "mass" \| "index" \| "ratio" \| "count" \| "none" \| "device"; dateTimeShape?: "date" \| "time" \| "datetime"; raw?: Record<string, unknown> }; alreadyOnboarded?: boolean; onboardedDeviceId?: number; onboardedName?: string; setupIntegration?: boolean; parentStableId?: string; selectable?: boolean; needsParams?: string[]; multiLens?: boolean })[] }` |
@@ -5566,7 +5570,7 @@
 
 ### `resync` → `resync.*`
 
-- **Source:** `packages/types/src/capabilities/resync.cap.ts:43`
+- **Source:** `packages/types/src/capabilities/resync.cap.ts:34`
 - **Meta:** scope: `device` · mode: `singleton` · deviceNative: `true` · mount: `device-native` · deviceTypes: `container, workload, weather-station, lock, cover, fan, light, switch, climate, valve, siren`
 - **Archetypes:** —
 - **Provider interface:** `IResyncProvider`

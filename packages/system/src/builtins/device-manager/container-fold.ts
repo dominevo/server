@@ -27,6 +27,7 @@
  *     `reload-pending`: the fold is applied, the type follows its update.
  */
 import {
+  type ContainerFoldDeclaration,
   type ContainerFoldRecord,
   type ContainerFoldReport,
   type DeviceRepointInput,
@@ -85,6 +86,8 @@ export interface ContainerFoldDeps {
 export interface ContainerFoldInput {
   readonly deviceId: number
   readonly dryRun: boolean
+  /** Judge THIS declaration instead of the stored one (a form the operator is trying: planning#1459). Never with `dryRun: false`. */
+  readonly foldOverride?: ContainerFoldDeclaration
 }
 
 interface ChildRow {
@@ -291,7 +294,7 @@ export async function runContainerFold(
   if (row === null || row === undefined)
     throw new Error(`container fold: no device ${input.deviceId}`)
   const parent = row.meta
-  const fold = parent.fold
+  const fold: ContainerFoldRecord | undefined = input.foldOverride ?? parent.fold
   if (fold === undefined) {
     return report(parent, undefined, {
       status: 'refused',
@@ -400,6 +403,10 @@ export interface FoldAutopilot {
   onOwnerReady(): void
   /** The boot pass over every parent with a declaration; resolves when each has been judged. */
   reconcile(deviceIds: readonly number[]): Promise<void>
+  /** What applying `fold` to a device would do, judged without storing it or changing anything. */
+  preview(deviceId: number, fold: ContainerFoldDeclaration): Promise<ContainerFoldReport>
+  /** Apply the declaration stored on a device now, behind any pass already running, and say what happened. */
+  apply(deviceId: number): Promise<ContainerFoldReport>
 }
 
 /**
@@ -509,6 +516,26 @@ export function createFoldAutopilot(pctx: ProviderContext, deps: ContainerFoldDe
     },
     async reconcile(deviceIds) {
       await Promise.all(deviceIds.map((id) => schedule(id, 'boot')))
+    },
+    preview(deviceId, fold) {
+      return runContainerFold(pctx, deps, { deviceId, dryRun: true, foldOverride: fold })
+    },
+    apply(deviceId) {
+      const prior = chain.get(deviceId) ?? Promise.resolve()
+      const run = prior.then(() => runContainerFold(pctx, deps, { deviceId, dryRun: false }))
+      const settled = run.then(
+        () => undefined,
+        () => undefined,
+      )
+      chain.set(deviceId, settled)
+      void settled.then(() => {
+        if (chain.get(deviceId) === settled) chain.delete(deviceId)
+      })
+      return run.then((result) => {
+        reloadTried.add(deviceId)
+        warned.delete(deviceId)
+        return result
+      })
     },
   }
 }

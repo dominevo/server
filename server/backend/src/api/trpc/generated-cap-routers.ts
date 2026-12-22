@@ -5661,6 +5661,26 @@ export function createCapRouter_deviceManager(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.adoptionResync(methodInput as any)
       }),
+    getDeviceForms: adminProcedure
+      .input(deviceManagerCapability.methods.getDeviceForms.input.loose())
+      .output(deviceManagerCapability.methods.getDeviceForms.output)
+      .query(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getDeviceForms(methodInput as any)
+      }),
+    setDeviceForm: adminProcedure
+      .input(deviceManagerCapability.methods.setDeviceForm.input.loose())
+      .output(deviceManagerCapability.methods.setDeviceForm.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.setDeviceForm(methodInput as any)
+      }),
     discoveryProviders: adminProcedure
       .input(deviceManagerCapability.methods.discoveryProviders.input.loose())
       .output(deviceManagerCapability.methods.discoveryProviders.output)

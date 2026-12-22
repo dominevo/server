@@ -6,22 +6,13 @@ import {
 } from './capability-definition.js'
 import { z } from 'zod'
 import { DeviceType } from '../device/device-type.js'
-import { DeviceFormsSchema } from '../device/device-forms.js'
+import {
+  DeviceFormsSchema,
+  GetDeviceFormsInputSchema,
+  SetDeviceFormInputSchema,
+} from '../device/device-forms.js'
 import { ResyncResultSchema } from './device-adoption.cap.js'
 import { SetDeviceFormResultSchema } from './device-manager.cap.js'
-
-/** The forms of one device (planning#1459). */
-export const GetDeviceFormsInputSchema = z.object({
-  deviceId: z.number().int().nonnegative(),
-})
-
-/** Change the form of one device; `dryRun` judges it and changes nothing. */
-export const SetDeviceFormInputSchema = z.object({
-  deviceId: z.number().int().nonnegative(),
-  /** The form to take: an accessory `childKey` a form lists, or `container`. */
-  key: z.string().min(1),
-  dryRun: z.boolean(),
-})
 
 /**
  * resync — a device whose derived spec can be re-aligned on demand with its

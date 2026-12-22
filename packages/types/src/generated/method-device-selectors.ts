@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 758 methods carry a device reference, of which
- * 272 are on SYSTEM-scope caps.
+ * Coverage: 760 methods carry a device reference, of which
+ * 274 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -155,6 +155,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'deviceManager.getConfigSchema': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.getDevice': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.getDeviceAggregate': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'deviceManager.getDeviceForms': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.getDeviceLiveInfoAggregate': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.getDeviceReport': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.getDeviceSettingsAggregate': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -185,6 +186,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'deviceManager.setAttachedIdentifiers': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.setChildLayout': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.setDeviceArea': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'deviceManager.setDeviceForm': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.setDisabled': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.setDisplay': [{ name: "deviceId", form: "single", optional: false }] as const,
   'deviceManager.setIdentifiers': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -840,6 +842,7 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "deviceManager.getConfigSchema",
   "deviceManager.getDevice",
   "deviceManager.getDeviceAggregate",
+  "deviceManager.getDeviceForms",
   "deviceManager.getDeviceLiveInfoAggregate",
   "deviceManager.getDeviceReport",
   "deviceManager.getDeviceSettingsAggregate",
@@ -870,6 +873,7 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "deviceManager.setAttachedIdentifiers",
   "deviceManager.setChildLayout",
   "deviceManager.setDeviceArea",
+  "deviceManager.setDeviceForm",
   "deviceManager.setDisabled",
   "deviceManager.setDisplay",
   "deviceManager.setIdentifiers",

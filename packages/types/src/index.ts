@@ -1513,6 +1513,8 @@ export {
   DeviceFormsDeclarationSchema,
   DeviceFormsSchema,
   foldForChoice,
+  GetDeviceFormsInputSchema,
+  SetDeviceFormInputSchema,
   withContainerForm,
   type DeviceForm,
   type DeviceForms,

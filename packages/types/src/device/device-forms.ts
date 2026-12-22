@@ -56,6 +56,19 @@ export const DeviceFormsSchema = z.object({
 })
 export type DeviceForms = z.infer<typeof DeviceFormsSchema>
 
+/** The forms of one device. */
+export const GetDeviceFormsInputSchema = z.object({
+  deviceId: z.number().int().nonnegative(),
+})
+
+/** Change the form of one device; `dryRun` judges it and changes nothing. */
+export const SetDeviceFormInputSchema = z.object({
+  deviceId: z.number().int().nonnegative(),
+  /** The form to take: an accessory `childKey` a form lists, or `container`. */
+  key: z.string().min(1),
+  dryRun: z.boolean(),
+})
+
 /** The provider's forms plus the container form, which is always last and never the provider's to define. */
 export function withContainerForm(forms: readonly DeviceForm[]): readonly DeviceForm[] {
   return [

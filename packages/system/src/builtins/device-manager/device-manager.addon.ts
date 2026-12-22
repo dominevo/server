@@ -58,6 +58,7 @@ import { type BindingsStoreMemo, createBindingsStoreMemo } from './bindings-stor
 import { installClaimedStatusOverlay } from './claimed-status-overlay.js'
 import { startCommandHolds } from './command-holds-wiring.js'
 import { createFoldAutopilot, type FoldAutopilot } from './container-fold.js'
+import { getDeviceForms, setDeviceForm } from './device-forms.js'
 import {
   type AggregationDeps,
   type DeviceFormSecretsDeps,
@@ -660,7 +661,11 @@ export class DeviceManagerAddon extends BaseAddon {
         },
         getObjectEvents: async (deviceId, limit) => {
           if (!api) throw new Error('the cluster API is not available in this process')
-          return api.pipelineAnalytics.getObjectEvents.query({ deviceId, limit, projection: 'slim' })
+          return api.pipelineAnalytics.getObjectEvents.query({
+            deviceId,
+            limit,
+            projection: 'slim',
+          })
         },
       },
       input,
@@ -1326,6 +1331,8 @@ export class DeviceManagerAddon extends BaseAddon {
       adoptionListJobs: (input) => queries.adoptionListJobs(pctx, input),
       adoptionCancelJob: (input) => queries.adoptionCancelJob(pctx, input),
       adoptionResync: (input) => queries.adoptionResync(pctx, input),
+      getDeviceForms: (input) => getDeviceForms(pctx, input),
+      setDeviceForm: (input) => setDeviceForm(pctx, input),
       adoptionGetMode: (input) => queries.adoptionGetMode(pctx, input),
       adoptionSetMode: (input) => queries.adoptionSetMode(pctx, input),
       adoptionListRecords: (input) => queries.adoptionListRecords(pctx, input),

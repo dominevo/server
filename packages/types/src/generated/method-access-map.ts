@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1910 method paths across 256 capabilities.
+ * Coverage: 1912 method paths across 256 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -414,6 +414,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.getCreationSchema': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.getDevice': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.getDeviceAggregate': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'deviceManager.getDeviceForms': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.getDeviceLiveInfoAggregate': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'deviceManager.getDeviceReport': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceManager.getDeviceSettingsAggregate': { capName: "device-manager", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
@@ -477,6 +478,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceManager.setAttachedIdentifiers': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.setChildLayout': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.setDeviceArea': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
+  'deviceManager.setDeviceForm': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.setDisabled': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.setDisplay': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceManager.setIdentifiers': { capName: "device-manager", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,

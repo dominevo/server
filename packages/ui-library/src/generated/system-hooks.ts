@@ -1307,6 +1307,12 @@ export const useDeviceManagerAdoptionListRecords: typeof trpc.deviceManager.adop
 /** Generated alias around `trpc.deviceManager.adoptionResync.useMutation`. */
 export const useDeviceManagerAdoptionResync: typeof trpc.deviceManager.adoptionResync.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.adoptionResync.useMutation)
 
+/** Generated alias around `trpc.deviceManager.getDeviceForms.useQuery`. */
+export const useDeviceManagerGetDeviceForms: typeof trpc.deviceManager.getDeviceForms.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.getDeviceForms.useQuery)
+
+/** Generated alias around `trpc.deviceManager.setDeviceForm.useMutation`. */
+export const useDeviceManagerSetDeviceForm: typeof trpc.deviceManager.setDeviceForm.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.setDeviceForm.useMutation)
+
 /** Generated alias around `trpc.deviceManager.discoveryProviders.useQuery`. */
 export const useDeviceManagerDiscoveryProviders: typeof trpc.deviceManager.discoveryProviders.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.discoveryProviders.useQuery)
 

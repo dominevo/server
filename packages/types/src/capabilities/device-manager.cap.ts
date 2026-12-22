@@ -19,7 +19,12 @@
 import { z } from 'zod'
 import { DEVICE_CHILDREN_BATCH_MAX } from '../device/children-batch-max.js'
 import { DeviceAliasSchema } from '../device/device-alias.js'
-import { DeviceFormsDeclarationSchema } from '../device/device-forms.js'
+import {
+  DeviceFormsDeclarationSchema,
+  DeviceFormsSchema,
+  GetDeviceFormsInputSchema,
+  SetDeviceFormInputSchema,
+} from '../device/device-forms.js'
 import { DeviceIdentifierKeySchema, DeviceIdentifiersSchema } from '../device/device-identifiers.js'
 import { IdentityCandidatesSchema } from '../device/device-identity-candidates.js'
 import { DeviceType } from '../device/device-type.js'
@@ -2551,6 +2556,27 @@ export const deviceManagerCapability = {
      * Dreame / Matter / … device never hits another integration's provider.
      */
     adoptionResync: method(AdoptionResyncInputSchema, AdoptionResyncResultSchema, {
+      kind: 'mutation',
+      auth: 'admin',
+    }),
+
+    /**
+     * The forms one device can take (planning#1459): what its provider listed at the
+     * last register plus the container form, the one in force, the operator's pick.
+     * `null` when the provider lists none. Answered from the stored list, so it works
+     * while the provider is away.
+     */
+    getDeviceForms: method(GetDeviceFormsInputSchema, DeviceFormsSchema.nullable(), {
+      kind: 'query',
+      auth: 'admin',
+    }),
+
+    /**
+     * Take another form (planning#1459). A form that folds a child is judged by the
+     * same dry run the automatic fold uses and applied through the same path; a refusal
+     * leaves nothing stored and is returned, never thrown. `dryRun` changes nothing.
+     */
+    setDeviceForm: method(SetDeviceFormInputSchema, SetDeviceFormResultSchema, {
       kind: 'mutation',
       auth: 'admin',
     }),

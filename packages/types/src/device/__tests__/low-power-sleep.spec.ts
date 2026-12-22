@@ -30,7 +30,11 @@ describe('sleepSliceOfBattery', () => {
 describe('resyncThroughAdoption', () => {
   it('asks the owning addon through deviceManager.adoptionResync', async () => {
     const mutate = vi.fn(async () => ({ changed: true, rebuiltChildren: 1, removedChildren: 0 }))
-    const client: AdoptionResyncClient = { adoptionResync: { mutate } }
+    const client: AdoptionResyncClient = {
+      adoptionResync: { mutate },
+      getDeviceForms: { query: vi.fn() },
+      setDeviceForm: { mutate: vi.fn() },
+    }
     const provider = resyncThroughAdoption(client, 7)
     await expect(provider.resync({ deviceId: 7, resetToSource: true })).resolves.toEqual({
       changed: true,
@@ -41,7 +45,11 @@ describe('resyncThroughAdoption', () => {
   })
 
   it('refuses another device', async () => {
-    const client: AdoptionResyncClient = { adoptionResync: { mutate: vi.fn() } }
+    const client: AdoptionResyncClient = {
+      adoptionResync: { mutate: vi.fn() },
+      getDeviceForms: { query: vi.fn() },
+      setDeviceForm: { mutate: vi.fn() },
+    }
     await expect(resyncThroughAdoption(client, 7).resync({ deviceId: 8 })).rejects.toThrow(
       /mismatch/,
     )
