@@ -2320,10 +2320,25 @@ export const deviceManagerCapability = {
     ),
 
     /**
-     * Ask the integration to look again for devices it could offer; nothing is adopted. Show
-     * the preview to the user and wait for their yes before confirming.
+     * The admin UI's refresh: the integration looks again for devices it could offer, and an
+     * instance whose adopt mode is `auto` then adopts what it found (D1090). Not an assistant
+     * tool: an assistant refreshes through `adoptionRefreshCandidates`.
      */
     adoptionRefresh: method(
+      z.object({ addonId: z.string(), integrationId: z.string() }),
+      AdoptionStatusSchema,
+      { kind: 'mutation', auth: 'admin' },
+    ),
+
+    /**
+     * The assistant's refresh: the integration looks again for devices it could offer and nothing
+     * is adopted. It REFUSES while auto-adopt is armed for that integration (stored mode, or the
+     * default the integration declares), because the refresh would adopt every new device with no
+     * preview; the refusal points at `configure_list_adoption_candidates`, which reads the list
+     * without refreshing. A manual integration refreshes exactly as `adoptionRefresh` does. Show the
+     * preview to the user and wait for their yes before confirming.
+     */
+    adoptionRefreshCandidates: method(
       z.object({ addonId: z.string(), integrationId: z.string() }),
       AdoptionStatusSchema,
       {

@@ -1765,5 +1765,18 @@
   "zones.listZones": "protected",
   "zones.removeZone": "admin",
   "zones.updateZone": "admin",
-  "deviceTiles.getDeviceDesigns": "protected"
+  "cameraControls.hasLinked": "protected",
+  "cameraControls.listFor": "admin",
+  "deviceManager.adoptionAdoptPicked": "admin",
+  "deviceManager.adoptionPreviewPicked": "admin",
+  "deviceManager.adoptionRefreshCandidates": "admin",
+  "deviceManager.linkDevices": "admin",
+  "deviceManager.placeAreaUnder": "admin",
+  "deviceManager.placeDeviceInArea": "admin",
+  "deviceManager.previewLinkDevices": "admin",
+  "deviceManager.previewPlaceArea": "admin",
+  "deviceManager.previewPlaceDevice": "admin",
+  "integrations.createExportInstance": "admin",
+  "integrations.listExportInstanceKinds": "admin",
+  "integrations.previewExportInstance": "admin"
 }

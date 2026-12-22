@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - pipelineAnalytics.getTimelineAudit and its input and result types
 - occupancy audit registryEvents.incompleteReasons; track review triage input bounds and skippedDeviceIds
 - track_review_triage states its hours bound (above 336 or not positive is refused)
+- The adoption refresh tool is its own method (adoptionRefreshCandidates); the admin UI's adoptionRefresh keeps auto-adopt and is no longer an assistant tool
 
 ## [0.1.131] - 2026-12-22
 

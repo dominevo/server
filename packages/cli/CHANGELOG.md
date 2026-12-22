@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The API catalogue lists pipelineAnalytics.getTrackReviewTriage (the track_review_triage tool)
 - api catalogue: pipelineAnalytics.getTimelineAudit
 - api catalogue: occupancy audit and track review triage result fields
+- The API catalogue lists the assistant refresh of adoption candidates as its own method
 
 ## [0.1.72] - 2026-12-22
 

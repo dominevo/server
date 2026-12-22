@@ -5513,6 +5513,16 @@ export function createCapRouter_deviceManager(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.adoptionRefresh(methodInput as any)
       }),
+    adoptionRefreshCandidates: adminProcedure
+      .input(deviceManagerCapability.methods.adoptionRefreshCandidates.input.loose())
+      .output(deviceManagerCapability.methods.adoptionRefreshCandidates.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('device-manager', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.adoptionRefreshCandidates(methodInput as any)
+      }),
     adoptionAdopt: adminProcedure
       .input(deviceManagerCapability.methods.adoptionAdopt.input.loose())
       .output(deviceManagerCapability.methods.adoptionAdopt.output)

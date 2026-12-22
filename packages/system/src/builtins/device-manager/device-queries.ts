@@ -1342,6 +1342,23 @@ export async function adoptionListCandidates(
   return adoptionProvider.listCandidates(rest)
 }
 
+/** The post-refresh pass (D1090), DETACHED: it logs its own outcome and never throws. */
+function runAfterRefresh(
+  pctx: ProviderContext,
+  input: { readonly addonId: string; readonly integrationId: string },
+  status: Awaited<ReturnType<IDeviceManagerProvider['adoptionRefresh']>>,
+): void {
+  const { addonId, integrationId } = input
+  pctx.host.adoptionAutopilot
+    .afterRefresh({ addonId, integrationId, status })
+    .catch((err: unknown) => {
+      pctx.host.ctx.logger.warn('adoption: post-refresh pass failed, nothing changes', {
+        tags: { addonId },
+        meta: { integrationId, error: errMsg(err) },
+      })
+    })
+}
+
 export async function adoptionRefresh(
   pctx: ProviderContext,
   input: Parameters<IDeviceManagerProvider['adoptionRefresh']>[0],
@@ -1351,16 +1368,45 @@ export async function adoptionRefresh(
   const status = await adoptionProvider.refresh({ integrationId })
   // Auto-adopt and `withdrawn` marking run on the answered refresh (D1090),
   // DETACHED: a slow or hung `listCandidates` must not hold the operator's
-  // Refresh, which returns as soon as the provider answered. The pass logs its
-  // own outcome and never throws.
-  pctx.host.adoptionAutopilot
-    .afterRefresh({ addonId, integrationId, status })
-    .catch((err: unknown) => {
-      pctx.host.ctx.logger.warn('adoption: post-refresh pass failed, nothing changes', {
-        tags: { addonId },
-        meta: { integrationId, error: errMsg(err) },
-      })
+  // Refresh, which returns as soon as the provider answered.
+  runAfterRefresh(pctx, input, status)
+  return status
+}
+
+/**
+ * The assistant's refresh. An integration with auto-adopt armed would adopt every new device the
+ * refresh finds with no preview, and the user's yes comes before anything is adopted, so it is
+ * refused BEFORE the refresh (stored mode) and again on the answer (the default the integration
+ * declares), and the post-refresh pass is not run in that case.
+ */
+export async function adoptionRefreshCandidates(
+  pctx: ProviderContext,
+  input: Parameters<IDeviceManagerProvider['adoptionRefreshCandidates']>[0],
+): ReturnType<IDeviceManagerProvider['adoptionRefreshCandidates']> {
+  const { addonId, integrationId } = input
+  const refuse = (): Error => {
+    pctx.host.ctx.logger.warn('adoption: assistant refresh refused, auto-adopt is armed', {
+      tags: { addonId },
+      meta: { integrationId },
     })
+    return new Error(
+      'auto-adopt is on for this integration: a refresh would adopt every new device without a preview. Read the current list with configure_list_adoption_candidates, or turn auto-adopt off in the admin UI first',
+    )
+  }
+  if (
+    (await pctx.host.adoptionAutopilot.effectiveMode(addonId, integrationId)).adoptMode === 'auto'
+  ) {
+    throw refuse()
+  }
+  const adoptionProvider = await pctx.host.requireDeviceAdoptionProvider(addonId)
+  const status = await adoptionProvider.refresh({ integrationId })
+  const after = await pctx.host.adoptionAutopilot.effectiveMode(
+    addonId,
+    integrationId,
+    status.defaultAdoptMode,
+  )
+  if (after.adoptMode === 'auto') throw refuse()
+  runAfterRefresh(pctx, input, status)
   return status
 }
 

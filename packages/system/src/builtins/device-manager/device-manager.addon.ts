@@ -1288,6 +1288,7 @@ export class DeviceManagerAddon extends BaseAddon {
       },
       adoptionListCandidates: (input) => queries.adoptionListCandidates(pctx, input),
       adoptionRefresh: (input) => queries.adoptionRefresh(pctx, input),
+      adoptionRefreshCandidates: (input) => queries.adoptionRefreshCandidates(pctx, input),
       adoptionAdopt: (input) => queries.adoptionAdopt(pctx, input),
       adoptionPreviewPicked: (input) => adoptionPicked.adoptionPreviewPicked(pctx, input),
       adoptionAdoptPicked: (input) => adoptionPicked.adoptionAdoptPicked(pctx, input),

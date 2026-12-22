@@ -19,7 +19,8 @@ describe('device-manager adoption tools', () => {
       effect: 'write',
       preview: { method: 'adoptionPreviewPicked' },
     })
-    expect(methods.adoptionRefresh.mcp).toMatchObject({ effect: 'write' })
+    expect(methods.adoptionRefresh.mcp).toBeUndefined()
+    expect(methods.adoptionRefreshCandidates.mcp).toMatchObject({ effect: 'write' })
   })
 
   it('offers no unbounded adoption, release or job', () => {

@@ -117,6 +117,20 @@ export interface Unreadable {
   current: boolean
 }
 
+/**
+ * A capability registry that serves ONE adoption source and the two calls the adoption path makes
+ * besides. The registry interface is far wider than this path touches, so the fake is stated as the
+ * interface here, once, as the documented type boundary the adoption specs share.
+ */
+export function registryServing(source: object): ICapabilityRegistry {
+  const registry = {
+    waitForProvider: async () => source,
+    unregisterAllNativeForDevice: vi.fn(),
+    setStatusOverlay: vi.fn(),
+  }
+  return registry as unknown as ICapabilityRegistry
+}
+
 /** The fake settings door: exported so a spec can hand the SAME door to a restarted addon. */
 export type HarnessSettings = ReturnType<typeof makeSettings>
 

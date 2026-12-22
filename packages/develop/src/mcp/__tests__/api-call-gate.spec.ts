@@ -28,6 +28,7 @@ const MUTATIONS: readonly string[] = [
   'integrationInstances.createInstance',
   'deviceManager.adoptionAdoptPicked',
   'deviceManager.adoptionRefresh',
+  'deviceManager.adoptionRefreshCandidates',
   'integrations.createExportInstance',
 ]
 
@@ -253,6 +254,7 @@ describe('checkApiCall', () => {
     for (const [path, tool] of [
       ['deviceManager.adoptionAdoptPicked', 'configure_adopt_devices'],
       ['deviceManager.adoptionRefresh', 'configure_refresh_adoption_candidates'],
+      ['deviceManager.adoptionRefreshCandidates', 'configure_refresh_adoption_candidates'],
       ['integrations.createExportInstance', 'configure_create_exporter'],
     ] as const) {
       expect(checkApiCall(INDEX, path, {}, 'admin')).toMatchObject({ allowed: false, owner: tool })

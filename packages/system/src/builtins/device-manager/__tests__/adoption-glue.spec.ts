@@ -4,11 +4,11 @@
  * through `adoptionRefresh`, `adoptionAdopt` and `adoptionRelease`, so a call
  * the cap method forgot to make shows up here.
  */
-import type { DiscoveredChildDevice, ICapabilityRegistry, RecordsAccess } from '@dominevo/types'
+import type { DiscoveredChildDevice, RecordsAccess } from '@dominevo/types'
 import { DeviceType } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { deviceManagerRecordKinds } from '../record-kinds.js'
-import { setup } from './device-manager-harness.js'
+import { registryServing, setup } from './device-manager-harness.js'
 
 const ADDON = 'provider-fuel'
 const INTEGRATION = 'int_1'
@@ -24,6 +24,7 @@ class FuelSource {
   readonly adopted = new Map<string, number>()
   readonly adoptCalls: string[] = []
   listCalls = 0
+  refreshCalls = 0
   hangList = false
   declaredDefault: 'auto' | 'manual' | undefined = undefined
   private next = 200
@@ -35,6 +36,7 @@ class FuelSource {
     lastError: null
     defaultAdoptMode?: 'auto' | 'manual'
   }> {
+    this.refreshCalls += 1
     return {
       ...(this.declaredDefault !== undefined ? { defaultAdoptMode: this.declaredDefault } : {}),
       lastDiscoveryAt: 1,
@@ -73,16 +75,6 @@ class FuelSource {
       if (deviceId === input.camDeviceId) this.adopted.delete(id)
     }
   }
-}
-
-/** Only these three registry calls happen on this path; the double is asserted at that boundary. */
-function registryServing(source: FuelSource): ICapabilityRegistry {
-  const registry = {
-    waitForProvider: async () => source,
-    unregisterAllNativeForDevice: vi.fn(),
-    setStatusOverlay: vi.fn(),
-  }
-  return registry as unknown as ICapabilityRegistry
 }
 
 interface Failing {
@@ -186,6 +178,47 @@ describe('adoptionRefresh runs the autopilot (D1090)', () => {
     await settle()
     expect(source.adoptCalls).toEqual([])
     expect(await h.provider.adoptionListRecords(ids)).toEqual([])
+  })
+})
+
+describe('adoptionRefreshCandidates: the assistant refresh never reaches an auto-adopt', () => {
+  it('refuses while auto-adopt is armed, adopts nothing and does not refresh', async () => {
+    const { h, source } = await world()
+    await h.provider.adoptionSetMode({ ...ids, adoptMode: 'auto' })
+    source.listed = ['st-1']
+    await expect(h.provider.adoptionRefreshCandidates(ids)).rejects.toThrow(
+      /auto-adopt.*configure_list_adoption_candidates/s,
+    )
+    expect(source.refreshCalls).toBe(0)
+    expect(source.adoptCalls).toEqual([])
+  })
+
+  it('refuses when the instance declares auto as its default and nothing adopts', async () => {
+    const { h, source } = await world()
+    source.declaredDefault = 'auto'
+    source.listed = ['st-1']
+    await expect(h.provider.adoptionRefreshCandidates(ids)).rejects.toThrow(/auto-adopt/)
+    expect(source.adoptCalls).toEqual([])
+    expect(source.listCalls).toBe(0)
+  })
+
+  it('refreshes a manual instance and returns the status', async () => {
+    const { h, source, settle } = await world()
+    source.listed = ['st-1']
+    const status = await h.provider.adoptionRefreshCandidates(ids)
+    await settle()
+    expect(status.candidateCount).toBe(1)
+    expect(source.refreshCalls).toBe(1)
+    expect(source.adoptCalls).toEqual([])
+  })
+
+  it('leaves the admin refresh as it was: an auto instance still adopts', async () => {
+    const { h, source, settle } = await world()
+    await h.provider.adoptionSetMode({ ...ids, adoptMode: 'auto' })
+    source.listed = ['st-1']
+    await h.provider.adoptionRefresh(ids)
+    await expect.poll(() => source.adoptCalls).toEqual(['st-1'])
+    await settle()
   })
 })
 
