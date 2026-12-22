@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A lock that merged with its Matter container works again after a hub restart; it was left without controls until now
+
 ## [0.1.19] - 2026-12-20
 
 ### Changed

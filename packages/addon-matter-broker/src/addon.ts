@@ -23,6 +23,7 @@ import {
   integrationInstancesCapability,
   type ConfigUISchema,
   type CreateDeviceSpec,
+  type DeviceClassRow,
   type DeviceConstructor,
   type IBrokerProvider,
   type IDevice,
@@ -45,6 +46,7 @@ import {
   isStableIdPersisted,
   type ListPersistedRows,
 } from './matter-persisted-devices.js'
+import { isMatterNodeStableId, matterNodeStableId } from './matter-node-stable-id.js'
 import { matterCommands, matterNodes } from './matter-gateway.js'
 import { MESH_REFRESH_INTERVAL_MS, matterMesh } from './matter-mesh.js'
 import { buildMatterMeshPageHandlers } from './matter-mesh-page-actions.js'
@@ -105,6 +107,16 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
   protected readonly providerName = 'Matter'
   protected readonly deviceClasses: Partial<Record<DeviceType, DeviceConstructor<IDevice>>> = {
     [DeviceType.Container]: MatterNodeDevice,
+  }
+
+  /**
+   * A node is rebuilt as its node whatever type it is stored with: a folded one (planning#1204)
+   * is stored as the lock it became, and a lookup by type would skip it at every boot.
+   */
+  protected override deviceClassForRow(
+    row: DeviceClassRow,
+  ): DeviceConstructor<IDevice> | undefined {
+    return isMatterNodeStableId(row.stableId) ? MatterNodeDevice : undefined
   }
 
   private registry: MatterBrokerRegistry | null = null
@@ -457,7 +469,7 @@ export class MatterBrokerAddon extends BaseDeviceProvider<MatterAddonConfig> {
   protected override generateStableId(_type: DeviceType, config?: Record<string, unknown>): string {
     const brokerId = String(config?.['brokerId'] ?? 'unknown')
     const nodeId = String(config?.['nodeId'] ?? 'unknown')
-    return `matter:${brokerId}:${nodeId}`
+    return matterNodeStableId(brokerId, nodeId)
   }
 
   /** Re-derive every adopted node Container's endpoints from the live inventory. */
