@@ -80,6 +80,64 @@ async function reconnectInPlace(
   await connectBrokerTransport(broker)
 }
 
+interface MeshLeaf {
+  readonly certPem: string
+  readonly keyPem: string
+}
+
+interface MeshHubPorts {
+  readonly clear: number
+  readonly tls: number
+  readonly agentClear: number
+  readonly agentTls: number
+}
+
+/**
+ * An agent is mTLS-only (D857): it has no clear reader and dials the hub's TLS port, so a hub
+ * the agent can reach is a `hubTlsOnly` TlsTcpTransporter on the mesh CA, never a plain TCP
+ * broker (a plain hub is invisible to the agent and the first assertion waits for nothing).
+ */
+async function startMeshHub(
+  ports: MeshHubPorts,
+  brokers: ServiceBroker[],
+  services: { name: string; actions: Record<string, { handler: () => string }> }[] = [],
+) {
+  const ca = await generateMeshCa()
+  const hubLeaf = await issueMeshLeafForNode(ca, 'hub')
+  const material = (leaf: MeshLeaf) => ({
+    caCertPem: ca.certPem,
+    certPem: leaf.certPem,
+    keyPem: leaf.keyPem,
+  })
+  const hub = new ServiceBroker({
+    nodeID: 'hub',
+    serializer: 'MsgPack',
+    // @ts-expect-error TlsTcpTransporter is a TcpTransporter subclass.
+    transporter: new TlsTcpTransporter({
+      port: ports.clear,
+      tlsPort: ports.tls,
+      hubTlsOnly: true,
+      udpDiscovery: false,
+      crl: new MeshCrl(),
+      meshTls: material(hubLeaf),
+    }),
+    logger: false,
+    metrics: { enabled: false },
+  })
+  brokers.push(hub)
+  for (const service of services) hub.createService(service)
+  await hub.start()
+  const agentConfig = (leaf: MeshLeaf): Omit<BrokerConfig, 'nodeID' | 'mode'> => ({
+    hubAddress: '127.0.0.1',
+    tcpPort: ports.clear,
+    tlsPort: ports.tls,
+    agentListenPort: ports.agentClear,
+    agentTlsListenPort: ports.agentTls,
+    meshTls: material(leaf),
+  })
+  return { ca, hub, agentConfig }
+}
+
 const usable = await tcpUsable()
 
 describe('Agent transport reconnect keeps the broker (D856)', { timeout: 120000 }, () => {
@@ -92,29 +150,14 @@ describe('Agent transport reconnect keeps the broker (D856)', { timeout: 120000 
   it.skipIf(!usable)(
     'services and their lifecycle survive; the hub is rediscovered and calls the agent again',
     async () => {
-      const hub = new ServiceBroker({
-        nodeID: 'hub',
-        serializer: 'MsgPack',
-        transporter: {
-          type: 'TCP',
-          options: { port: HUB_TCP_PORT, udpDiscovery: false },
-        },
-        logger: false,
-      })
-      brokers.push(hub)
-      hub.createService({
-        name: 'hub-cap',
-        actions: { ping: { handler: () => 'hub' } },
-      })
-      await hub.start()
-
-      const agent = createBroker({
-        nodeID: AGENT_ID,
-        mode: 'agent',
-        hubAddress: `127.0.0.1:${HUB_TCP_PORT}`,
-        tcpPort: HUB_TCP_PORT,
-        logLevel: 'error',
-      })
+      const { ca, hub, agentConfig } = await startMeshHub(
+        { clear: HUB_TCP_PORT, tls: 16362, agentClear: 16364, agentTls: 16363 },
+        brokers,
+        [{ name: 'hub-cap', actions: { ping: { handler: () => 'hub' } } }],
+      )
+      const leaf = await issueMeshLeafForNode(ca, AGENT_ID)
+      const config = agentConfig(leaf)
+      const agent = createBroker({ nodeID: AGENT_ID, mode: 'agent', logLevel: 'error', ...config })
       brokers.push(agent)
       let runnersKilled = 0
       agent.createService({
@@ -138,10 +181,7 @@ describe('Agent transport reconnect keeps the broker (D856)', { timeout: 120000 
       expect(await waitUntil(() => available(agent, 'hub-cap.ping'))).toBe(true)
       const connectedBefore = hubConnected
 
-      await reconnectInPlace(agent, {
-        hubAddress: `127.0.0.1:${HUB_TCP_PORT}`,
-        tcpPort: HUB_TCP_PORT,
-      })
+      await reconnectInPlace(agent, config)
 
       // The hub finds `$agent-cap-fwd` on the SAME broker again: it is routable.
       expect(await waitUntil(() => available(hub, '$agent-cap-fwd.forward'))).toBe(true)
@@ -159,48 +199,11 @@ describe('Agent transport reconnect keeps the broker (D856)', { timeout: 120000 
   it.skipIf(!usable)(
     'mutual TLS: swapping to a NEW leaf of the same CA keeps the services and reconnects with it',
     async () => {
-      const HUB_CLEAR = 16356
-      const HUB_TLS = 16357
-      const AGENT_TLS = 16358
-      const AGENT_CLEAR = 16359
-      const ca = await generateMeshCa()
-      const hubLeaf = await issueMeshLeafForNode(ca, 'hub')
+      const { ca, hub, agentConfig } = await startMeshHub(
+        { clear: 16356, tls: 16357, agentClear: 16359, agentTls: 16358 },
+        brokers,
+      )
       const firstLeaf = await issueMeshLeafForNode(ca, AGENT_ID)
-      const material = (leaf: { certPem: string; keyPem: string }) => ({
-        caCertPem: ca.certPem,
-        certPem: leaf.certPem,
-        keyPem: leaf.keyPem,
-      })
-
-      const hub = new ServiceBroker({
-        nodeID: 'hub',
-        serializer: 'MsgPack',
-        // @ts-expect-error TlsTcpTransporter is a TcpTransporter subclass.
-        transporter: new TlsTcpTransporter({
-          port: HUB_CLEAR,
-          tlsPort: HUB_TLS,
-          hubTlsOnly: true,
-          udpDiscovery: false,
-          crl: new MeshCrl(),
-          meshTls: material(hubLeaf),
-        }),
-        logger: false,
-        metrics: { enabled: false },
-      })
-      brokers.push(hub)
-      await hub.start()
-
-      const agentConfig = (leaf: {
-        certPem: string
-        keyPem: string
-      }): Omit<BrokerConfig, 'nodeID' | 'mode'> => ({
-        hubAddress: '127.0.0.1',
-        tcpPort: HUB_CLEAR,
-        tlsPort: HUB_TLS,
-        agentListenPort: AGENT_CLEAR,
-        agentTlsListenPort: AGENT_TLS,
-        meshTls: material(leaf),
-      })
       const agent = createBroker({
         nodeID: AGENT_ID,
         mode: 'agent',
@@ -238,15 +241,11 @@ describe('Agent transport reconnect keeps the broker (D856)', { timeout: 120000 
     'a failed connect followed by a swap leaves one reader, one writer and no EADDRINUSE',
     async () => {
       const PORT = 16360
-      const hub = new ServiceBroker({
-        nodeID: 'hub',
-        serializer: 'MsgPack',
-        transporter: { type: 'TCP', options: { port: 16361, udpDiscovery: false } },
-        logger: false,
-      })
-      brokers.push(hub)
-      await hub.start()
-      const config = { hubAddress: '127.0.0.1:16361', tcpPort: 16361, agentListenPort: PORT }
+      const { ca, hub, agentConfig } = await startMeshHub(
+        { clear: 16361, tls: 16365, agentClear: PORT, agentTls: 16366 },
+        brokers,
+      )
+      const config = agentConfig(await issueMeshLeafForNode(ca, AGENT_ID))
       const agent = createBroker({ nodeID: AGENT_ID, mode: 'agent', logLevel: 'error', ...config })
       brokers.push(agent)
       agent.createService({ name: 'agent-cap', actions: { ping: { handler: () => 'pong' } } })
