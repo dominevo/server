@@ -12614,7 +12614,8 @@
         "blocksDelete": "Blocks the delete — remove or change these first",
         "deleted": "Deleted together with the device",
         "rewritten": "Kept, without this device",
-        "dropped": "Left as it is — only the link to this device is forgotten"
+        "dropped": "Left as it is — only the link to this device is forgotten",
+        "kept": "Stays, marked as missing — remove or replace the device there"
       }
     },
     "pathBrowser": {

@@ -3166,7 +3166,7 @@
 
 ### `device-removal-hook` → `deviceRemovalHook.*`
 
-- **Source:** `packages/types/src/capabilities/device-removal-hook.cap.ts:174`
+- **Source:** `packages/types/src/capabilities/device-removal-hook.cap.ts:177`
 - **Meta:** scope: `system` · mode: `collection` · mount: `skip`
 - **Archetypes:** internal
 - **Provider interface:** `IDeviceRemovalHookProvider`

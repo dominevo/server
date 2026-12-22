@@ -268,7 +268,11 @@ describe('recipe automations — the fold', () => {
     })
     const use = await w.hook.describeDeviceUse?.({ deviceId: OLD })
     expect(use?.read).toBe('ok')
-    expect(use?.references.map((r) => r.kind).sort()).toEqual(['automation', 'scheduler'])
+    expect(use?.references.map((r) => r.kind).sort()).toEqual([
+      'automation',
+      'automation',
+      'scheduler',
+    ])
   })
 
   it('end to end: one fold moves a scheduler and a recipe automation together', async () => {
@@ -396,5 +400,67 @@ describe('recipe automations — the deletion', () => {
     expect((await w.w.store.get(made.id))?.enabled).toBe(false)
     const again = await w.hook.onDeviceRemoved(input)
     expect(again.counts['schedulers-trimmed']).toBe(0)
+  })
+})
+
+describe('describeDeviceUse — what a deletion leaves in place is kept, not dropped', () => {
+  const createScheduler = (w: Awaited<ReturnType<typeof world>>, name: string, steps: unknown[]) =>
+    w.w.store.create({
+      name,
+      enabled: true,
+      priority: 0,
+      maxLateMs: 600_000,
+      profiles: [
+        {
+          id: 'p',
+          name: 'P',
+          enabled: true,
+          days: [...ALL_DAYS],
+          points: [{ id: 'a', at: { kind: 'clock', hh: 8, mm: 0 }, mode: 'edge', steps }],
+        },
+      ],
+    })
+  const effectsOf = async (w: Awaited<ReturnType<typeof world>>) => {
+    const use = await w.hook.describeDeviceUse?.({ deviceId: OLD })
+    return (use?.references ?? []).map((r) => `${r.label}:${r.effect}`).sort()
+  }
+
+  it('a scheduler that names the device only in a condition is kept', async () => {
+    const w = await world([])
+    await createScheduler(w, 'Cond', [{ ...press(OTHER), if: isOn(OLD) }])
+    expect(await effectsOf(w)).toEqual(['Cond:kept'])
+  })
+
+  it('a trimmed scheduler that still names it in a condition says rewritten and kept', async () => {
+    const w = await world([])
+    await createScheduler(w, 'Both', [{ ...press(OLD, OTHER), if: isOn(OLD) }])
+    expect(await effectsOf(w)).toEqual(['Both:kept', 'Both:rewritten'])
+  })
+
+  it('a scheduler that is only trimmed says rewritten alone', async () => {
+    const w = await world([])
+    await createScheduler(w, 'Plain', [press(OLD, OTHER)])
+    expect(await effectsOf(w)).toEqual(['Plain:rewritten'])
+  })
+
+  it('a recipe the deletion plan keeps answers kept, whatever the reason', async () => {
+    const edited = recipeBlock('hand', { when: becomes(OTHER), actions: [press(OLD, OTHER)] })
+    const w = await world([
+      recipeBlock('only', { when: becomes(OTHER), actions: [press(OLD)] }),
+      recipeBlock('cond', { when: becomes(OLD), actions: [press(OTHER)] }),
+      instance('tpl', OLD, [OTHER]),
+      { ...edited, code: `${edited.code}\n// hand edit` },
+    ])
+    expect(await effectsOf(w)).toEqual([
+      'automation cond:kept',
+      'automation hand:kept',
+      'automation only:kept',
+      'automation tpl:kept',
+    ])
+  })
+
+  it('a trimmed recipe that still names the device in a trigger says rewritten and kept', async () => {
+    const w = await world([wide('r1')])
+    expect(await effectsOf(w)).toEqual(['automation r1:kept', 'automation r1:rewritten'])
   })
 })

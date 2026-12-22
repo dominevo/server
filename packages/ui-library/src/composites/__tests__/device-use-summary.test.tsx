@@ -77,6 +77,7 @@ describe('DeviceUseSummary', () => {
           ref('deleted-with-device', 'Porch light'),
           ref('rewritten', 'Night scene'),
           ref('dropped', 'Old link'),
+          ref('kept', 'Evening schedule'),
         ],
         providers: [{ addonId: 'automation-engine', read: 'ok', error: null }],
       },
@@ -90,6 +91,9 @@ describe('DeviceUseSummary', () => {
     )
     expect(screen.getByTestId('device-use-rewritten').textContent).toContain('Night scene')
     expect(screen.getByTestId('device-use-dropped').textContent).toContain('Old link')
+    const kept = screen.getByTestId('device-use-kept')
+    expect(kept.textContent).toContain('Evening schedule')
+    expect(kept.textContent).toContain('Stays, marked as missing')
     expect(screen.queryByTestId('device-use-unchecked')).toBeNull()
     expect(btn.disabled).toBe(false)
   })

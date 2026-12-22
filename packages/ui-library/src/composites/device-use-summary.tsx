@@ -26,6 +26,7 @@ const EFFECT_ORDER: readonly Effect[] = [
   'blocks-delete',
   'deleted-with-device',
   'rewritten',
+  'kept',
   'dropped',
 ]
 
@@ -163,6 +164,11 @@ function effectTitle(effect: Effect, t: ReturnType<typeof useUiText>): string {
       return t('uiLibrary.deviceUse.effect.deleted', 'Deleted together with the device')
     case 'rewritten':
       return t('uiLibrary.deviceUse.effect.rewritten', 'Kept, without this device')
+    case 'kept':
+      return t(
+        'uiLibrary.deviceUse.effect.kept',
+        'Stays, marked as missing — remove or replace the device there',
+      )
     case 'dropped':
       return t(
         'uiLibrary.deviceUse.effect.dropped',

@@ -306,6 +306,21 @@ export function triggerFate(ref: LinkedRefs, deviceId: number): TriggerFate {
   return { kind: 'rewrite', kept }
 }
 
+/**
+ * A thing the deletion trims says `rewritten`; whatever of it still names the device
+ * (a trigger, a condition, a hand-edited block) stays and says `kept`. Both when both hold.
+ */
+function trimmedAndKept(
+  base: Omit<DeviceReference, 'effect'>,
+  trimmed: boolean,
+  stillNames: boolean,
+): DeviceReference[] {
+  return [
+    ...(trimmed ? [{ ...base, effect: 'rewritten' as const }] : []),
+    ...(stillNames ? [{ ...base, effect: 'kept' as const }] : []),
+  ]
+}
+
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
 }
@@ -778,7 +793,7 @@ export function createCoreBlocksRemovalHook(
               owner: CORE_BLOCKS_ADDON_ID,
               refId: ref.block.id,
               label: `${ref.block.name} (unreadable trigger params: may name this device)`,
-              effect: 'dropped',
+              effect: 'kept',
             })
             continue
           }
@@ -793,7 +808,7 @@ export function createCoreBlocksRemovalHook(
                 ? 'deleted-with-device'
                 : fate.kind === 'rewrite'
                   ? 'rewritten'
-                  : 'dropped',
+                  : 'kept',
           })
         }
         for (const scheduler of await deps.schedulers.naming(deviceId)) {
@@ -802,23 +817,34 @@ export function createCoreBlocksRemovalHook(
             change !== null &&
             !('error' in change) &&
             change.report.narrowedTargets + change.report.removedSteps > 0
-          references.push({
-            kind: 'scheduler',
-            owner: CORE_BLOCKS_ADDON_ID,
-            refId: scheduler.id,
-            label: scheduler.name,
-            effect: trims ? 'rewritten' : 'dropped',
-          })
+          const stillNames = change === null || 'error' in change || change.report.stillNames
+          references.push(
+            ...trimmedAndKept(
+              {
+                kind: 'scheduler',
+                owner: CORE_BLOCKS_ADDON_ID,
+                refId: scheduler.id,
+                label: scheduler.name,
+              },
+              trims,
+              stillNames,
+            ),
+          )
         }
         for (const { read } of await recipesNaming(deps, deviceId)) {
           const plan = read.kind === 'recipe' ? recipeWithoutDevice(read, deviceId, units) : null
-          references.push({
-            kind: 'automation',
-            owner: CORE_BLOCKS_ADDON_ID,
-            refId: read.block.id,
-            label: read.block.name,
-            effect: plan?.kind === 'rewrite' ? 'rewritten' : 'dropped',
-          })
+          references.push(
+            ...trimmedAndKept(
+              {
+                kind: 'automation',
+                owner: CORE_BLOCKS_ADDON_ID,
+                refId: read.block.id,
+                label: read.block.name,
+              },
+              plan?.kind === 'rewrite',
+              plan?.kind !== 'rewrite' || plan.stillNames,
+            ),
+          )
         }
       } catch (error: unknown) {
         return { read: 'failed', error: errorText(error), references: [] }

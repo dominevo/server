@@ -12636,7 +12636,8 @@
         "blocksDelete": "Bloccano l'eliminazione — rimuovili o modificali prima",
         "deleted": "Eliminati insieme al dispositivo",
         "rewritten": "Mantenuti, senza questo dispositivo",
-        "dropped": "Lasciati com'erano — viene dimenticato solo il collegamento a questo dispositivo"
+        "dropped": "Lasciati com'erano — viene dimenticato solo il collegamento a questo dispositivo",
+        "kept": "Resta, segnata come mancante — rimuovi o sostituisci il dispositivo lì"
       }
     },
     "pathBrowser": {

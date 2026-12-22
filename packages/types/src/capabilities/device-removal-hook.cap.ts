@@ -99,13 +99,16 @@ export const DEVICE_REFERENCE_KINDS = [
  * What the provider's own `onDeviceRemoved` does to the reference:
  * `blocks-delete` stops the delete, `rewritten` keeps the thing without the
  * device, `deleted-with-device` deletes it, `dropped` only forgets the reference
- * and leaves the thing as it was.
+ * and leaves the thing as it was, and `kept` leaves the thing as it was WITH the
+ * reference: a trigger, a condition or a hand-edited block that still names the
+ * device and is shown as missing until the operator removes or replaces it.
  */
 export const DEVICE_REFERENCE_EFFECTS = [
   'blocks-delete',
   'rewritten',
   'deleted-with-device',
   'dropped',
+  'kept',
 ] as const
 
 export const DeviceReferenceSchema = z.object({

@@ -317,12 +317,12 @@ describe('core-blocks device-removal-hook', () => {
       )
     })
 
-    it('a hand-edited trigger is dropped (left as it is), and the read changes nothing', async () => {
+    it('a hand-edited trigger is kept (left as it is), and the read changes nothing', async () => {
       const edited = trigger('t-hand', 32, [motion(8)])
       const w = world([{ ...edited, code: `${edited.code}\n// hand edit` }])
       const result = await use(w)
       expect(result.references).toEqual([
-        expect.objectContaining({ refId: 't-hand', effect: 'dropped' }),
+        expect.objectContaining({ refId: 't-hand', effect: 'kept' }),
       ])
       expect(w.removed).toEqual([])
       expect(w.saved.size).toBe(0)
@@ -354,7 +354,7 @@ describe('core-blocks device-removal-hook', () => {
       expect(result.references).toEqual([
         expect.objectContaining({
           refId: 't-bad',
-          effect: 'dropped',
+          effect: 'kept',
           label: expect.stringContaining('unreadable trigger params'),
         }),
       ])

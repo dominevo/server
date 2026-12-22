@@ -2307,7 +2307,7 @@ Enum: `"raw" \| "5m" \| "1h" \| "1d"`
 - `owner`: `string`
 - `refId`: `string`
 - `label`: `string`
-- `effect`: `"blocks-delete" \| "rewritten" \| "deleted-with-device" \| "dropped"`
+- `effect`: `"blocks-delete" \| "rewritten" \| "deleted-with-device" \| "dropped" \| "kept"`
 
 ### `DeviceRemovedInputSchema`
 
