@@ -763,6 +763,62 @@ describe('a chatty device does not spend the phone ration', () => {
     expect(budget.waitMs(0, [LIGHT, SWITCH])).toBe(0)
   })
 
+  const ONE_SHARE: ReloadBudgetLimits = {
+    capacity: 10,
+    refillMs: 10 * MIN,
+    minGapMs: 20_000,
+    deviceCapacity: 1,
+    deviceRefillMs: 30 * MIN,
+  }
+
+  it('an evicted phone that is recorded again starts with full shares', async () => {
+    const s = setup({ limits: ONE_SHARE })
+    s.world.reloadAnswer = { status: 'dropped', reason: 'no-registration' }
+    s.phoneReads()
+    s.readsSwitch()
+    s.flipSwitch(true)
+    await s.clock.advance(2_100) // the push is refused: the phone is evicted
+    expect(s.world.reloads).toHaveLength(1)
+    s.world.reloadAnswer = { status: 'sent' }
+    s.phoneReads()
+    s.readsSwitch()
+    s.flipSwitch(false)
+    await s.clock.advance(25_000)
+    // A share left spent by the first push would hold this one back for 30 minutes.
+    expect(s.world.reloads).toHaveLength(2)
+  })
+
+  it('a push that did not leave gives its device share back and the next phone token retries it', async () => {
+    const s = setup({ limits: ONE_SHARE })
+    s.world.reloadAnswer = { status: 'dropped', reason: 'relay-failed' }
+    s.phoneReads()
+    s.readsSwitch()
+    s.flipSwitch(true)
+    await s.clock.advance(2_100)
+    expect(s.world.reloads).toHaveLength(1)
+    expect(s.clock.pending).toBe(1) // the retry is armed
+    s.world.reloadAnswer = { status: 'sent' }
+    await s.clock.advance(25_000)
+    expect(s.world.reloads).toHaveLength(2)
+    expect(s.world.reloadStates.at(-1)).toBe('on')
+  })
+
+  it('names a wait that comes from a device share, once per armed timer', async () => {
+    const s = setup({ limits: ONE_SHARE })
+    s.phoneReads()
+    s.readsSwitch()
+    s.flipSwitch(true)
+    await s.clock.advance(2_100)
+    s.flipSwitch(false)
+    await s.clock.advance(2_100)
+    s.flipSwitch(true)
+    await s.clock.advance(2_100)
+    const lines = s.log.lines.filter((l) => l.msg === 'widget reload waits for a device share')
+    expect(lines).toHaveLength(1)
+    expect(lines[0]?.meta['devices']).toEqual([SWITCH])
+    expect(typeof lines[0]?.meta['waitMs']).toBe('number')
+  })
+
   it('a share is forgotten once it is full again and nothing watches it', () => {
     const budget = new ReloadBudget(
       {

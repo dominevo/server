@@ -492,9 +492,12 @@ export class WidgetWatch implements WidgetWatchTap {
     const phone = this.phones.get(phoneId)
     if (phone === undefined || this.disposed || phone.stale.size === 0 || phone.sending) return
     const now = this.deps.clock.now()
-    const wait = this.budgetOf(phoneId).waitMs(now, this.staleDevices(phone))
+    const budget = this.budgetOf(phoneId)
+    const devices = this.staleDevices(phone)
+    const wait = budget.waitMs(now, devices)
     if (wait > 0) {
-      this.scheduleTrailing(phoneId, phone, now + wait)
+      const byShare = budget.shareWaitMs(now, devices) === wait
+      this.scheduleTrailing(phoneId, phone, now + wait, byShare ? devices : null)
       return
     }
     // The ration allows it now: a timer set for later is not needed.
@@ -517,10 +520,21 @@ export class WidgetWatch implements WidgetWatchTap {
    * The one retry timer of a phone; it never reschedules itself, `consider` decides again. An
    * earlier need replaces a later timer (as `armSettle` does); a later one never pushes it back.
    */
-  private scheduleTrailing(phoneId: number, phone: Phone, at: number): void {
+  private scheduleTrailing(
+    phoneId: number,
+    phone: Phone,
+    at: number,
+    byShare: readonly number[] | null,
+  ): void {
     if (phone.cancelTrailing !== null) {
       if (phone.trailingAt <= at) return
       phone.cancelTrailing()
+    }
+    if (byShare !== null) {
+      this.deps.logger.debug('widget reload waits for a device share', {
+        tags: { deviceId: phoneId },
+        meta: { devices: byShare, waitMs: Math.max(0, at - this.deps.clock.now()) },
+      })
     }
     const cancelTrailing = this.deps.clock.schedule(
       () => void this.trail(phoneId),
@@ -565,7 +579,7 @@ export class WidgetWatch implements WidgetWatchTap {
     if (this.disposed) return
     if (result?.status === 'dropped' && this.cannotTakeReload(result.reason)) {
       // Nothing can heal without the phone acting; its next tile read adds it back.
-      budget.refund(charge.charged)
+      budget.refundPhone()
       budget.dropShares()
       this.evict(phoneId, result.reason)
       return
@@ -574,6 +588,9 @@ export class WidgetWatch implements WidgetWatchTap {
     const latest = this.phones.get(phoneId)
     if (latest === undefined) return
     if (sent) this.told(phoneId, latest, told)
+    // A push that did not leave keeps the phone's token spent (a failing phone stays bounded) but
+    // not the devices' shares, which are the devices' own and were not used.
+    else budget.refundShares(charge.charged)
     this.patch(phoneId, { sending: false })
     budget.forgetIdle(this.deps.clock.now(), this.watchedDevices(latest))
     // A push that did not leave keeps the phone stale against its old baseline and the token

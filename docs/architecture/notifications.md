@@ -1785,7 +1785,8 @@ app, and the system budgets it, so the hub sends it rarely and only for a change
   A phone also keeps a share per device (3, one back every 30 minutes): a push needs the phone's
   ration AND one stale device with share left, so a device that changes every few minutes spends
   its own share, not the ration a light needs. Only devices with share left are charged; the others
-  ride along free, and the last state of a device out of share is delayed, never dropped.
+  ride along free, and the last state of a device out of share is delayed, never dropped. A push that
+  did not leave gives the shares back (the phone's own token stays spent, so a failing phone is bounded).
 - **A push that did not leave is retried, not forgotten.** The baseline moves only once the send
   succeeded; after a relay failure, rate limit, disabled relay, refusal or a thrown call the phone
   stays stale against its old baseline (token spent) and the one trailing timer retries it. A phone

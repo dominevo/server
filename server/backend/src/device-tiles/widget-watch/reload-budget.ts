@@ -93,14 +93,17 @@ export class ReloadBudget {
 
   /**
    * 0 when a push may go now, else the ms until it may. A push needs the phone's bucket and gap
-   * and at least one of `devices` with share left; no devices means only the phone limits.
+   * and at least one of `devices` with share left. An empty list applies only the phone's limits.
    */
   waitMs(now: number, devices: readonly number[]): number {
     const gap =
       this.lastSendAt === null ? 0 : Math.max(0, this.lastSendAt + this.limits.minGapMs - now)
-    const device =
-      devices.length === 0 ? 0 : Math.min(...devices.map((id) => this.shareWait(id, now)))
-    return Math.max(gap, this.phone.waitMs(now), device)
+    return Math.max(gap, this.phone.waitMs(now), this.shareWaitMs(now, devices))
+  }
+
+  /** The ms until one of `devices` has share left; 0 for an empty list. */
+  shareWaitMs(now: number, devices: readonly number[]): number {
+    return devices.length === 0 ? 0 : Math.min(...devices.map((id) => this.shareWait(id, now)))
   }
 
   /** A push goes: the phone pays, and each device with share left pays; the rest ride along. */
@@ -125,13 +128,23 @@ export class ReloadBudget {
     return { charged, rodeAlong }
   }
 
+  /** A push that did not leave gives the devices' shares back; the phone's token stays spent. */
+  refundShares(charged: readonly number[]): void {
+    for (const id of charged) this.shares.get(id)?.give()
+  }
+
+  /** A push the phone could not take gives its token back; see `refund`. */
+  refundPhone(): void {
+    this.phone.give()
+  }
+
   /**
    * A push the phone could not take gives its charges back. The gap stays: it is measured from the
    * attempt, so a refused phone cannot be tried again in a tight loop.
    */
   refund(charged: readonly number[]): void {
-    this.phone.give()
-    for (const id of charged) this.shares.get(id)?.give()
+    this.refundPhone()
+    this.refundShares(charged)
   }
 
   /** Forgets the shares that are full again and that no entry of the phone watches. */
