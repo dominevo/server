@@ -804,6 +804,8 @@
   "hero.level.reading.waterVolume": "Volume",
   "hero.level.reading.wind": "Vento",
   "hero.level.reading.workloadTemp": "Temperatura",
+  "hero.level.toggle.off": "Spento",
+  "hero.level.toggle.on": "Acceso",
   "hero.measurement.airQualityMeasurement.word.else": "Buono",
   "hero.measurement.airQualityMeasurement.word.high": "Alto",
   "hero.measurement.bandWord.cold": "Freddo",

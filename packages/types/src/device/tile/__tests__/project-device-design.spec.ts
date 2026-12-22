@@ -12,9 +12,15 @@ import {
   widgetNodeChildren,
 } from '../../../schemas/widget-design.js'
 import type { DetailRow, DeviceDetail } from '../detail-schema.js'
+import vectors from '../level-contract-vectors.json' with { type: 'json' }
 import { DEVICE_LEVEL_ICONS } from '../level-icons.js'
-import { DEVICE_LEVELS, LEVEL_READINGS, levelSpecOf, type LevelReadingId } from '../level-spec.js'
-import { projectDeviceDesign, wiredKey, type DeviceDesignResult } from '../project-device-design.js'
+import { DEVICE_LEVELS, LEVEL_READINGS, type LevelReadingId, levelSpecOf } from '../level-spec.js'
+import {
+  type DeviceDesignResult,
+  fitToNodeBudget,
+  projectDeviceDesign,
+  wiredKey,
+} from '../project-device-design.js'
 import { projectDeviceTile, resolveDeviceTile } from '../project-device-tile.js'
 import {
   TILE_KINDS,
@@ -23,8 +29,6 @@ import {
   type TileKind,
 } from '../tile-vocabulary.js'
 import { buildFixture, TILE_FIXTURES } from './tile-fixtures.js'
-import vectors from '../level-contract-vectors.json' with { type: 'json' }
-import { fitToNodeBudget } from '../project-device-design.js'
 
 const lookup = frameworkCatalogLookup('en')
 const ctx = { ref: { kind: 'device', deviceId: 7 } as const, authority: 7, at: 5, talk: false }
@@ -339,13 +343,14 @@ describe('projectDeviceDesign - every kind x level', () => {
     expect(slots.get('value')?.priority).toBeUndefined()
   })
 
-  it('a slider is L only, a confirm travels as device.open, a select over 4 options is not chips', () => {
-    const light = design('light', 'light')
-    expect(Object.values(light.controls).some((c) => c.kind === 'slider')).toBe(true)
+  it('a detail-row slider is L only; a confirm travels as device.open, a select over 4 options is not chips', () => {
+    const control = design('control', 'number')
     for (const size of ['s', 'm', 'row'] as const) {
-      walk(light.design.sizes[size] as WidgetNode, (n) => {
-        if (n.kind === 'controls')
-          expect(light.controls[n.bind.replace('controls.', '')]?.kind).not.toBe('slider')
+      walk(control.design.sizes[size] as WidgetNode, (n) => {
+        if (n.kind !== 'controls') return
+        const c = control.controls[n.bind.replace('controls.', '')]
+        // The row's own slider (no value read) is L only; a slider of S / M / Row reads the tile.
+        if (c?.kind === 'slider') expect(c.valueBind).toBeDefined()
       })
     }
     // A confirm travels in the TILE (state-free): the primary binds `tile.primary`, no command is baked.
@@ -362,7 +367,11 @@ describe('projectDeviceDesign - every kind x level', () => {
   })
 })
 
-const toggleRow = (on: boolean | null, value: number | null, current: string | null): DetailRow => ({
+const toggleRow = (
+  on: boolean | null,
+  value: number | null,
+  current: string | null,
+): DetailRow => ({
   id: 'r',
   icon: 'sliders-horizontal',
   label: null,
@@ -416,7 +425,8 @@ function inState(kind: TileKind, role: string, doing: 1 | 2): DeviceDesignResult
               },
         secondary,
       },
-      rows: spec(kind, role) === 'rows' ? [toggleRow(one, one ? 1 : 9, one ? 'a' : 'b')] : detail.rows,
+      rows:
+        spec(kind, role) === 'rows' ? [toggleRow(one, one ? 1 : 9, one ? 'a' : 'b')] : detail.rows,
     },
     wired: wiredAll,
     partIds: [],
@@ -433,7 +443,9 @@ describe('the design is state-free', () => {
     ['alarm', 'alarm'],
     ['control', 'number'],
   ]
-  it.each(CASES)('%s/%s: a slider value, a selection, a toggle, the lock state and the icon are not in it', (kind, role) => {
+  it.each(
+    CASES,
+  )('%s/%s: a slider value, a selection, a toggle, the lock state and the icon are not in it', (kind, role) => {
     const a = inState(kind, role, 1)
     const b = inState(kind, role, 2)
     expect(JSON.stringify(b)).toBe(JSON.stringify(a))
@@ -462,7 +474,9 @@ describe('the design is state-free', () => {
     expect(control.controls['row.pick']).not.toHaveProperty('selectedBind')
   })
 
-  it.each(CASES)('%s/%s: no design, command or control binds detail.* (a widget refresh has no getDetail)', (kind, role) => {
+  it.each(
+    CASES,
+  )('%s/%s: no design, command or control binds detail.* (a widget refresh has no getDetail)', (kind, role) => {
     const r = inState(kind, role, 1)
     expect(JSON.stringify([r.design, r.commands, r.controls])).not.toContain('detail.')
   })
@@ -471,7 +485,14 @@ describe('the design is state-free', () => {
     const lock = inState('lock', 'lock', 1).design
     expect(lock.style?.icon).toBeUndefined()
     const l = lock.sizes.l as WidgetNode
-    expect(binds(l)).toEqual(expect.arrayContaining(['tile.icon', 'tile.primary', 'tile.primary.label', 'tile.primary.id']))
+    expect(binds(l)).toEqual(
+      expect.arrayContaining([
+        'tile.icon',
+        'tile.primary',
+        'tile.primary.label',
+        'tile.primary.id',
+      ]),
+    )
     const literals: string[] = []
     walk(l, (n) => {
       if (n.kind === 'text' && n.text !== undefined) literals.push(n.text)
@@ -518,7 +539,10 @@ describe('the node budget fits every level, not only L', () => {
       ],
     })),
   })
-  it.each(['row', 'column'] as const)('a %s root over budget drops the lowest priority first', (kind) => {
+  it.each([
+    'row',
+    'column',
+  ] as const)('a %s root over budget drops the lowest priority first', (kind) => {
     const fitted = fitToNodeBudget(crowd(kind))
     let nodes = 0
     walk(fitted, () => {
@@ -543,7 +567,11 @@ describe('the node budget fits every level, not only L', () => {
   })
 
   it('a single-reading group draws only its value: no header, no label', () => {
-    const d = design('weather', 'station', new Set([wiredKey('weather-station', 'windSpeed')])).design
+    const d = design(
+      'weather',
+      'station',
+      new Set([wiredKey('weather-station', 'windSpeed')]),
+    ).design
     const l = d.sizes.l as WidgetNode
     const literals: string[] = []
     walk(l, (n) => {

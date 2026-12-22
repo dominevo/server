@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ## [0.1.129] - 2026-12-22
+### Changed
+
+- A device's level and position can be stepped from the Row, S and M tiles, a level reading shows beside the state, M shows up to six groups, and a toggle in a device row now turns on and off
 
 ### Removed
 

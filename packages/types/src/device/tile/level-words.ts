@@ -4,8 +4,9 @@
  * extraction reads them (`heroPhrase` with a literal key and English); the hub renders them in the
  * caller's language when it builds a design.
  */
-import { heroPhrase } from '../hero/hero-draft.js'
+
 import type { Phrase } from '../../i18n/phrase.js'
+import { heroPhrase } from '../hero/hero-draft.js'
 
 /** The header of every group a level spec may name. */
 export const LEVEL_GROUP_LABELS = {
@@ -88,3 +89,7 @@ export type LevelReadingLabelId = keyof typeof LEVEL_READING_LABELS
 
 /** The label of the button that opens the device's own page (a control a compact level cannot draw). */
 export const LEVEL_OPEN_LABEL: Phrase = heroPhrase('level.open', 'More')
+
+/** The two buttons a detail-row toggle becomes: a design is state-free, so it names both ways. */
+export const LEVEL_TOGGLE_ON_LABEL: Phrase = heroPhrase('level.toggle.on', 'On')
+export const LEVEL_TOGGLE_OFF_LABEL: Phrase = heroPhrase('level.toggle.off', 'Off')

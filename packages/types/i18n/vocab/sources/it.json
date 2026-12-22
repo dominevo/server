@@ -860,6 +860,8 @@
   "hero.level.reading.waterVolume": "74f576af",
   "hero.level.reading.wind": "94413d27",
   "hero.level.reading.workloadTemp": "efd604d5",
+  "hero.level.toggle.off": "0dc6b4aa",
+  "hero.level.toggle.on": "60e47df0",
   "hero.measurement.airQualityMeasurement.word.else": "7a8c7df8",
   "hero.measurement.airQualityMeasurement.word.high": "be0a061d",
   "hero.measurement.bandWord.cold": "6a72bc2f",

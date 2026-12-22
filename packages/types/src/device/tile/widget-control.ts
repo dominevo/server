@@ -76,6 +76,12 @@ export const WidgetControlSchema = z.discriminatedUnion('kind', [
     min: z.number(),
     max: z.number(),
     step: z.number().positive(),
+    /**
+     * What one - / + tap moves (planning#1417): a level and a position have `step` 1, too small for
+     * a tap, so they carry 10. Absent = the tap moves `step`. The renderer computes the number from
+     * the value it reads, clamps it to `min` / `max` and stamps it; no value read = buttons disabled.
+     */
+    buttonStep: z.number().positive().optional(),
     unit: z.string(),
     command: WidgetCommandSchema,
   }),

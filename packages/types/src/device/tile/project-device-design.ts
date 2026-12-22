@@ -30,9 +30,10 @@
  * row / column / grid carries a `priority` (lower = more important, ties drop from the end) or `keep`
  * (never dropped); only a name ellipsizes.
  */
-import type { CatalogLookup } from '../../i18n/translation.js'
+
 import { HISTORY_CATALOG } from '../../generated/history-catalog.js'
 import { phraseText } from '../../i18n/phrase.js'
+import type { CatalogLookup } from '../../i18n/translation.js'
 import {
   WIDGET_MAX_NODES,
   WIDGET_NODE_SINCE,
@@ -48,14 +49,20 @@ import type { DetailControl, DeviceDetail } from './detail-schema.js'
 import { levelIcon } from './level-icons.js'
 import {
   LEVEL_READINGS,
-  levelSpecOf,
   type LevelGroup,
   type LevelReadingId,
   type LevelSpec,
+  levelSpecOf,
 } from './level-spec.js'
-import { LEVEL_GROUP_LABELS, LEVEL_OPEN_LABEL, LEVEL_READING_LABELS } from './level-words.js'
+import {
+  LEVEL_GROUP_LABELS,
+  LEVEL_OPEN_LABEL,
+  LEVEL_READING_LABELS,
+  LEVEL_TOGGLE_OFF_LABEL,
+  LEVEL_TOGGLE_ON_LABEL,
+} from './level-words.js'
 import type { DeviceTile, TileSecondary } from './tile-schema.js'
-import { TileConfirmSchema, type TileConfirm } from './tile-vocabulary.js'
+import { type TileConfirm, TileConfirmSchema } from './tile-vocabulary.js'
 import {
   WIDGET_COMMAND_OPEN_ACTION,
   type WidgetCommand,
@@ -76,6 +83,17 @@ const M_EXTRAS_MAX = 2
 const ROW_SEGMENTS_MAX = 3
 /** The children a `parts` list draws. */
 const PARTS_LIMIT = 6
+/** The most groups the M level draws after its extras. */
+const M_GROUPS_MAX = 6
+/**
+ * The priority of the stepper in S and Row: the highest number of the level, so it drops first
+ * (before any reading, and before the primary, which is `keep`).
+ */
+const STEPPER_PRIORITY = 10
+/** What one - / + tap moves on a level or a position (their own `step` is 1). */
+const BUTTON_STEP_PERCENT = 10
+/** The reading units a word would only repeat (a count, a UV index). */
+const SILENT_UNITS: readonly string[] = ['count', 'index']
 /** Chips beyond this many options are a value, not a control. */
 const CHIPS_OPTIONS_MAX = 4
 
@@ -170,7 +188,7 @@ class Builder {
           cap: reading.cap,
           path: reading.path,
           label: label.slice(0, 64),
-          ...(unit !== undefined && unit !== 'count' ? { format: { unit } } : {}),
+          ...(unit !== undefined && !SILENT_UNITS.includes(unit) ? { format: { unit } } : {}),
         },
       })
     }
@@ -270,52 +288,121 @@ class Builder {
     }
   }
 
-  /** One extra control of the tile: a slider (L only), chips, or the device's page. */
+  /** The slider a tile's secondary becomes, or null for a secondary that is not a number. */
+  private sliderOf(secondary: TileSecondary): SliderSpec | null {
+    switch (secondary.type) {
+      case 'level':
+        return {
+          action: 'setLevel',
+          min: 0,
+          max: 100,
+          step: 1,
+          unit: '%',
+          buttonStep: BUTTON_STEP_PERCENT,
+        }
+      case 'speed':
+        return {
+          action: 'setSpeed',
+          min: 0,
+          max: 100,
+          step: secondary.steps ? 100 / secondary.steps : 1,
+          unit: '%',
+        }
+      case 'position':
+        return {
+          action: 'setPosition',
+          min: 0,
+          max: 100,
+          step: 1,
+          unit: '%',
+          buttonStep: BUTTON_STEP_PERCENT,
+        }
+      case 'setpoint':
+        return {
+          action: 'setSetpoint',
+          min: secondary.min,
+          max: secondary.max,
+          step: secondary.step,
+          unit: secondary.unit,
+        }
+      case 'modes':
+        return null
+    }
+  }
+
+  /** The control a slider secondary is, under `controls.extra.<type>` (the same at every level). */
+  private sliderControl(secondary: TileSecondary, level: WidgetSizeClass): WidgetNode | null {
+    const slider = this.sliderOf(secondary)
+    if (slider === null) return null
+    const id = `extra.${secondary.type}`
+    this.controls[id] = {
+      kind: 'slider',
+      valueBind: `tile.secondary.${secondary.type}.value`,
+      min: slider.min,
+      max: slider.max,
+      step: slider.step,
+      ...(slider.buttonStep !== undefined ? { buttonStep: slider.buttonStep } : {}),
+      unit: slider.unit,
+      command: { ref: this.ref(), action: slider.action },
+    }
+    return { kind: 'controls', bind: `controls.${id}`, size: level === 'l' ? 'm' : 's' }
+  }
+
+  /** The first slider secondary the spec names and the tile carries: S and Row show it as a stepper. */
+  private primarySlider(): TileSecondary | null {
+    for (const extra of this.spec.extras) {
+      if (extra === 'rows') continue
+      const secondary = this.tile.secondary.find((s) => s.type === extra)
+      if (secondary !== undefined && this.sliderOf(secondary) !== null) return secondary
+    }
+    return null
+  }
+
+  /** The stepper of S and Row (the slider with - / + buttons); none for a caller who may not act. */
+  stepper(level: 's' | 'row'): WidgetNode | null {
+    if (this.input.canActuate === false) return null
+    const secondary = this.primarySlider()
+    if (secondary === null) return null
+    const node = this.sliderControl(secondary, level)
+    if (node === null) return null
+    return {
+      ...node,
+      priority: STEPPER_PRIORITY,
+      ...(level === 'row' ? { slot: 'action' as const } : {}),
+    }
+  }
+
+  /**
+   * The level's reading beside the state words (S and Row): bound to the tile's own value of the
+   * slider, with its unit. Only when the headline is the state (a value headline already says it).
+   */
+  levelReading(): WidgetNode | null {
+    if (this.spec.headline !== 'state') return null
+    const secondary = this.primarySlider()
+    const slider = secondary === null ? null : this.sliderOf(secondary)
+    if (secondary === null || slider === null) return null
+    return {
+      kind: 'value',
+      bind: `tile.secondary.${secondary.type}.value`,
+      unit: slider.unit,
+      size: 's',
+      ink: 'muted',
+    }
+  }
+
+  /** One extra control of the tile: a slider, chips, or the device's page. */
   private secondary(secondary: TileSecondary, level: WidgetSizeClass): WidgetNode | null {
     const id = `extra.${secondary.type}`
     const controls = (control: WidgetControl): WidgetNode => {
       this.controls[id] = control
       return { kind: 'controls', bind: `controls.${id}`, size: level === 'l' ? 'm' : 's' }
     }
-    const slider = (
-      action: string,
-      min: number,
-      max: number,
-      step: number,
-      unit: string,
-    ): WidgetNode | null =>
-      level === 'l'
-        ? controls({
-            kind: 'slider',
-            valueBind: `tile.secondary.${secondary.type}.value`,
-            min,
-            max,
-            step,
-            unit,
-            command: { ref: this.ref(), action },
-          })
-        : null
     switch (secondary.type) {
       case 'level':
-        return slider('setLevel', 0, 100, 1, '%')
       case 'speed':
-        return slider(
-          'setSpeed',
-          0,
-          100,
-          secondary.steps ? 100 / secondary.steps : 1,
-          '%',
-        )
       case 'position':
-        return slider('setPosition', 0, 100, 1, '%')
       case 'setpoint':
-        return slider(
-          'setSetpoint',
-          secondary.min,
-          secondary.max,
-          secondary.step,
-          secondary.unit,
-        )
+        return this.sliderControl(secondary, level)
       case 'modes': {
         if (secondary.options.length > CHIPS_OPTIONS_MAX)
           return level === 'l' ? this.openButton(id) : null
@@ -362,13 +449,20 @@ class Builder {
           control.label.text,
         )
       case 'toggle':
+        // A design is state-free, so it cannot know which way the toggle flips: it names both, with
+        // the operands `resolveControlCall` takes.
         return controls({
           kind: 'buttons',
           buttons: [
             {
-              id: control.id,
-              label: control.label.text,
-              command: command({ kind: 'none' }),
+              id: `${control.id}.on`,
+              label: this.say(LEVEL_TOGGLE_ON_LABEL),
+              command: command({ kind: 'text', value: 'on' }),
+            },
+            {
+              id: `${control.id}.off`,
+              label: this.say(LEVEL_TOGGLE_OFF_LABEL),
+              command: command({ kind: 'text', value: 'off' }),
             },
           ],
         })
@@ -422,6 +516,15 @@ class Builder {
     if (this.tile.remote === true && level === 'l') out.push(this.openButton('remote'))
     return level === 'm' ? out.slice(0, M_EXTRAS_MAX) : out
   }
+}
+
+interface SliderSpec {
+  readonly action: string
+  readonly min: number
+  readonly max: number
+  readonly step: number
+  readonly unit: string
+  readonly buttonStep?: number
 }
 
 const COVER_ACTIONS: readonly string[] = ['cover.open', 'cover.stop', 'cover.close']
@@ -585,7 +688,9 @@ export function projectDeviceDesign(input: DeviceDesignInput): DeviceDesignResul
     for (const source of list) sources[source.key] = source
   }
 
-  // S: the icon, the headline, the primary control.
+  const levelReading = b.levelReading()
+  // S: the icon, the headline, the level beside it, the primary control, the stepper.
+  const stepperSmall = b.stepper('s')
   const small = fitToNodeBudget({
     kind: 'column',
     pad: 's',
@@ -603,13 +708,15 @@ export function projectDeviceDesign(input: DeviceDesignInput): DeviceDesignResul
         ...keep,
       },
       ...headlineNodes(spec, 'm').map((n) => ({ ...n })),
+      ...(levelReading !== null ? [withPriority(levelReading, 1)] : []),
+      ...(stepperSmall !== null ? [stepperSmall] : []),
       nameNode(),
     ],
   })
 
-  // M: S plus the first group and up to two extras.
+  // M: S plus up to two extras and up to six groups.
   const mediumExtras = b.extras('m')
-  const mediumGroup = groupsDeduped.slice(0, 1)
+  const mediumGroup = groupsDeduped.slice(0, M_GROUPS_MAX)
   const medium = fitToNodeBudget({
     kind: 'column',
     pad: 'm',
@@ -684,6 +791,7 @@ export function projectDeviceDesign(input: DeviceDesignInput): DeviceDesignResul
   // Row: two levels, semantic slots; the value is never dropped, the strip is prioritised segments.
   const segments = groupsDeduped.flatMap((g) => g.readings).slice(0, ROW_SEGMENTS_MAX)
   const rowActions = primary.map((n) => ({ ...n, slot: 'action' as const, ...keep }))
+  const stepperRow = b.stepper('row')
   const row: WidgetNode = {
     kind: 'row',
     align: 'center',
@@ -703,8 +811,9 @@ export function projectDeviceDesign(input: DeviceDesignInput): DeviceDesignResul
             ...keep,
             children: [
               text('tile.stateText', { size: 's', ink: 'muted', lines: 1, ...keep }),
+              ...(levelReading !== null ? [withPriority(levelReading, 1)] : []),
               ...segments.map((s, i) =>
-                withPriority({ ...valueNode(s.id, 's'), ink: 'muted' }, i + 1),
+                withPriority({ ...valueNode(s.id, 's'), ink: 'muted' }, i + 2),
               ),
             ],
           },
@@ -723,6 +832,7 @@ export function projectDeviceDesign(input: DeviceDesignInput): DeviceDesignResul
           ]
         : []),
       ...rowActions,
+      ...(stepperRow !== null ? [stepperRow] : []),
     ],
   }
   add(segments.map((s) => s.source))

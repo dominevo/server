@@ -861,6 +861,8 @@
   "hero.level.reading.waterVolume": "Volume",
   "hero.level.reading.wind": "Wind",
   "hero.level.reading.workloadTemp": "Temperature",
+  "hero.level.toggle.off": "Off",
+  "hero.level.toggle.on": "On",
   "hero.measurement.airQualityMeasurement.word.else": "Good",
   "hero.measurement.airQualityMeasurement.word.high": "High",
   "hero.measurement.bandWord.cold": "Cold",
