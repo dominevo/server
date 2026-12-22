@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- A Dreo fan is now one fan device instead of a container holding a fan. Existing fans merge by themselves at the update: the id, name, room, icon, automations, schedules and exports are kept, and the history of the inner fan device is lost
+- A Dreo fan is now one fan device instead of a container holding a fan. Existing fans merge by themselves at the update: the id, name, room, icon, automations, schedules and exports are kept, and the history and the own settings of the inner fan device are lost. Update the hub before this addon: an older hub would not carry the name, room and icon over
 
 ## [0.1.4] - 2026-12-04
 

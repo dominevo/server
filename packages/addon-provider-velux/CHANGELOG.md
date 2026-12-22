@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- A Velux window with a rain sensor is now one cover device that keeps the rain sensor as its child. Existing windows merge by themselves at the update: the id, name, room, icon, automations, schedules and exports are kept, and the history of the inner cover device is lost
+- A Velux window with a rain sensor is now one cover device that keeps the rain sensor as its child. Existing windows merge by themselves at the update: the id, name, room, icon, automations, schedules and exports are kept, and the history and the own settings of the inner cover device are lost. Update the hub before this addon: an older hub would not carry the name, room and icon over
 
 ## [0.1.6] - 2026-12-19
 
