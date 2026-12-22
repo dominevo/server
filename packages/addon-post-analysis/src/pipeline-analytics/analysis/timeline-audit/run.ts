@@ -8,7 +8,6 @@
  * ONE availability read per camera. Nothing is reported absent when it could not be read.
  */
 import type {
-  MediaFileInfo,
   RecordingAvailability,
   RecordingSource,
   TimelineAuditInput,
@@ -44,6 +43,15 @@ export type TimelineTrack = Pick<
   'trackId' | 'deviceId' | 'className' | 'source' | 'firstSeen' | 'lastSeen' | 'active'
 >
 
+/** What the audit reads of a media index row. */
+export interface TimelineMediaRow {
+  readonly kind: string
+  readonly sizeBytes: number
+}
+
+/** What the audit reads of a recording source row. */
+export type TimelineSourceRow = Pick<RecordingSource, 'source' | 'addonId'>
+
 export interface TimelineTrackPage {
   readonly tracks: readonly TimelineTrack[]
   readonly nextCursor: string | null
@@ -61,8 +69,8 @@ export interface TimelineAuditPorts {
   readonly listTrackMedia: (input: {
     trackId: string
     deviceId: number
-  }) => Promise<readonly MediaFileInfo[]>
-  readonly listSources: (deviceId: number) => Promise<readonly RecordingSource[]>
+  }) => Promise<readonly TimelineMediaRow[]>
+  readonly listSources: (deviceId: number) => Promise<readonly TimelineSourceRow[]>
   readonly getAvailability: (input: {
     deviceId: number
     provider: string
