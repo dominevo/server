@@ -114,8 +114,8 @@ describe('configure_export_set', () => {
     return { w, calls, args, preview, token }
   }
 
-  it('hides an exposed device through unexposeDevice with a string device id, on the one instance', async () => {
-    const { w, calls, args, preview } = await run({})
+  it('hides an exposed device through unexposeDevice with a string device id, on the named instance', async () => {
+    const { w, calls, args, preview } = await run({ instanceId: 'ha_001' })
     if (preview.status !== 'dry-run') throw new Error(JSON.stringify(preview))
     await exportSet(w, args, preview.confirm_token)
     expect(calls.find((c) => c.path === 'deviceExport.unexposeDevice')?.input).toEqual({
@@ -154,20 +154,54 @@ describe('configure_export_set', () => {
           undefined,
         ),
       )
-    expect(await text({})).toMatch(/already shown/)
+    expect(await text({ instanceId: 'ha_001' })).toMatch(/already shown/)
     expect(await text({ addonId: 'nope' })).toMatch(/is not an exporter/)
     expect(await text({ deviceId: 901 })).toMatch(/cannot show a sensor/)
     expect(await text({ deviceId: 9999 })).toMatch(/is not on this hub/)
-    // two enabled instances: the write never fans out, it asks which one
-    expect(await text({ addonId: 'export-alexa', deviceId: 900 })).toMatch(
-      /name one with instanceId/,
-    )
+    // no instanceId: the candidates, never a token, even for the sole instance
+    const noId = await text({ addonId: 'export-alexa', deviceId: 900, exposed: true })
+    expect(noId).toMatch(/call again with instanceId/)
+    expect(noId).toMatch(/alexa-skill-1a2b3c4d/)
+    expect(noId).not.toMatch(/confirm_token/)
     expect(
       await text({ addonId: 'export-alexa', instanceId: 'alexa-skill-9c0d1e2f', deviceId: 900 }),
     ).toMatch(/is disabled/)
     expect(await text({ addonId: 'export-alexa', instanceId: 'nope', deviceId: 900 })).toMatch(
       /no instance .{1,2}nope/,
     )
+  })
+
+  it('an omitted instanceId mints no token, even when the exporter has a sole instance', async () => {
+    const { calls, preview } = await run({ exposed: false })
+    expect(JSON.stringify(preview)).toMatch(/ha_001/)
+    expect(JSON.stringify(preview)).not.toMatch(/confirm_token/)
+    expect(
+      calls.some((c) => c.path.endsWith('exposeDevice') || c.path.endsWith('unexposeDevice')),
+    ).toBe(false)
+  })
+
+  it('a token for one instance writes nothing when that instance is replaced before the confirm', async () => {
+    const live: Record<string, readonly object[]> = {
+      'homeassistant-export': [{ instanceId: 'ha_001', name: 'Home', enabled: true }],
+    }
+    const { ctx, calls } = fakeHub({
+      ...reads,
+      'deviceExport.listInstances': (input: Pin) => live[input.addonId ?? ''] ?? [],
+    })
+    const w = withWrites(ctx)
+    const args = {
+      addonId: 'homeassistant-export',
+      instanceId: 'ha_001',
+      deviceId: 587,
+      exposed: false,
+    }
+    const preview = await exportSet(w, args, undefined)
+    if (preview.status !== 'dry-run') throw new Error(JSON.stringify(preview))
+    live['homeassistant-export'] = [{ instanceId: 'ha_002', name: 'Other', enabled: true }]
+    await exportSet(w, args, preview.confirm_token).catch(() => undefined)
+    expect(
+      calls.filter((c) => c.path.endsWith('exposeDevice') || c.path.endsWith('unexposeDevice')),
+    ).toEqual([])
   })
 })
 

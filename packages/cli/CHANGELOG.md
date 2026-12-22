@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Internal: the API catalogue snapshot lists the widget push flag of registerPush and updatePush
 - configure_exports lists each exporter's instances with link state and the devices each shows, any kind; configure_export_set names one instance and accepts any device kind the exporter supports
+- configure_export_set always names its instance: without instanceId it lists the candidates and mints no confirm token
 
 ## [0.1.71] - 2026-12-22
 

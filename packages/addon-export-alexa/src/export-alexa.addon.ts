@@ -180,15 +180,12 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
   }
 
   /** The runtime of a skill, or a typed refusal naming it: a device-export call never guesses one. */
-  private runtimeOf(instanceId: string | undefined): SkillRuntime {
-    // No constant fallback: a hub that minted its skill id has no `export-alexa`. A write names
-    // its skill (the schema requires it); a read without one aggregates (`device-export-reads.ts`).
-    // An action with no id (a single-skill caller) means the default skill, the first one running.
-    const id = instanceId ?? this.orderedRuntimes()[0]?.instanceId
-    const runtime = id === undefined ? undefined : this.runtimes.get(id)
-    if (runtime === undefined) {
-      throw new ExportInstanceUnknownError(EXPORT_ALEXA_ADDON_ID, id ?? '')
-    }
+  private runtimeOf(instanceId: string): SkillRuntime {
+    // No default: a hub that minted its skill id has no `export-alexa`, and a write or an
+    // action never guesses a skill. A read without an id aggregates (`device-export-reads.ts`).
+    const runtime = this.runtimes.get(instanceId)
+    if (runtime === undefined)
+      throw new ExportInstanceUnknownError(EXPORT_ALEXA_ADDON_ID, instanceId)
     return runtime
   }
 
@@ -329,7 +326,7 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
       await this.startRuntime(row.id)
     }
 
-    const ownInstance = (instanceId: string | undefined): SkillRuntime => this.runtimeOf(instanceId)
+    const ownInstance = (instanceId: string): SkillRuntime => this.runtimeOf(instanceId)
     const reads = createDeviceExportReads(
       EXPORT_ALEXA_ADDON_ID,
       () => this.orderedRuntimes().map((r) => r.asReadableSkill()),
@@ -467,15 +464,15 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
       customActions: exportAlexaActions,
       actionHandlers: {
         regenerateIngressToken: async (input) =>
-          this.runtimeOf(input?.instanceId).regenerateIngressToken(),
-        revealIngressToken: async (input) => this.runtimeOf(input?.instanceId).revealIngressToken(),
-        resyncDiscovery: async (input) => this.runtimeOf(input?.instanceId).resyncDiscovery(),
+          this.runtimeOf(input.instanceId).regenerateIngressToken(),
+        revealIngressToken: async (input) => this.runtimeOf(input.instanceId).revealIngressToken(),
+        resyncDiscovery: async (input) => this.runtimeOf(input.instanceId).resyncDiscovery(),
         removeAlexaEndpoints: async ({ endpointIds, instanceId }) =>
           this.runtimeOf(instanceId).removeAlexaEndpoints(endpointIds),
         unlinkAlexaAccounts: async (input) =>
-          this.runtimeOf(input?.instanceId).unlinkAlexaAccounts(),
+          this.runtimeOf(input.instanceId).unlinkAlexaAccounts(),
         rotateBrokerCredential: async (input) =>
-          this.runtimeOf(input?.instanceId).rotateBrokerCredentials(),
+          this.runtimeOf(input.instanceId).rotateBrokerCredentials(),
       },
     }
   }

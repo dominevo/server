@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A device-export read without an instance id now answers for every enabled instance (linked if any is, distinct devices) instead of refusing with export-instance-unknown on a hub whose instance id was minted
+- A merged device-export read no longer shows one instance's exposed name for a device the instances name differently
+- Every Alexa action (re-sync, token, unlink, broker credential, remove endpoints) now requires the skill id
 
 ## [0.1.16] - 2026-12-20
 

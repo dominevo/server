@@ -80,11 +80,20 @@ describe('export-alexa device-export reads without an instance id', () => {
     await expect(r.listExposedEntities({ instanceId: 'nope' })).rejects.toEqual(refused)
   })
 
-  it('a device exposed twice carries the first skill name that names it', async () => {
-    const a = skill('a', { devices: [4], names: { 4: 'Porch' } })
-    const b = skill('b', { devices: [4], names: { 4: 'Gate' } })
+  it('a device held by several skills shows a name only when they all agree', async () => {
+    const a = skill('a', { devices: [4, 5, 6], names: { 4: 'Porch', 5: 'Gate', 6: 'Hall' } })
+    const b = skill('b', { devices: [4, 5, 6], names: { 4: 'Gate', 5: 'Gate' } })
+    // 4: names differ; 5: both agree; 6: one holder has no name (it shows the device's own)
     await expect(reads([a, b]).listExposedDevices({})).resolves.toEqual([
+      { deviceId: '4' },
+      { deviceId: '5', exposedName: 'Gate' },
+      { deviceId: '6' },
+    ])
+    // one skill asked by id: its own name, whatever the others say
+    await expect(reads([a, b]).listExposedDevices({ instanceId: 'a' })).resolves.toEqual([
       { deviceId: '4', exposedName: 'Porch' },
+      { deviceId: '5', exposedName: 'Gate' },
+      { deviceId: '6', exposedName: 'Hall' },
     ])
   })
 

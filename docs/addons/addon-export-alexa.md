@@ -137,6 +137,14 @@ The addon is multi-instance: each skill is an integration instance (a `skills` r
 (`skill-runtime.ts`). `export-alexa.addon.ts` is only the shell: the runtimes map, the instances and
 `device-export` providers, the routes, the OAuth client, the snapshot store and the access gate.
 
+- **A `device-export` READ with no `instanceId`** is the whole addon, whatever the skill ids are
+  (a hub that minted its id has no `export-alexa`): linked if any running skill is, distinct
+  devices, the first skill's setup, and a device name only when every skill holding the device agrees
+  on it (`device-export-reads.ts`). A disabled skill is not running, so it is not part of the answer;
+  no skill answers unlinked and empty; a named unknown id is refused. A WRITE and every custom action
+  (`regenerateIngressToken`, `revealIngressToken`, `resyncDiscovery`, `removeAlexaEndpoints`,
+  `unlinkAlexaAccounts`, `rotateBrokerCredential`) REQUIRE `instanceId` and never default to a skill.
+
 - **Routing** (`instance-routing.ts`): `/directive`, `/oauth/broker-link` and `/oauth/lwa-tokens` are
   `perInstance` routes (D1046), so `/addon/export-alexa/instances/<id>/directive` names the skill.
   The pre-D1046 addresses `/directive/:instanceId` (and the two callbacks) stay: a Lambda built with

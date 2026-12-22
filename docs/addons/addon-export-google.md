@@ -139,3 +139,10 @@ not verify the client secret
 `dist/` has no runtime effect until you do. No new capability was added, so no
 framework publish train is required — the addon registers against the existing
 `device-export`, `addon-routes` and `oauth-integration` caps.
+
+## Reads without an instance id
+
+A `device-export` read with no `instanceId` covers every enabled home (the default one first), not a
+constant id: linked if any home is, distinct devices, a device name only when every home holding the
+device agrees on it. No enabled home answers unlinked and empty; a named unknown id is refused; a write
+always names its home.

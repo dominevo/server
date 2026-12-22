@@ -39,6 +39,13 @@ export function skillsForRead<R extends { readonly instanceId: string }>(
   return [own]
 }
 
+/** The one name every holder agrees on, or null: no name, or holders that disagree. */
+export function agreedName(names: readonly (string | null)[]): string | null {
+  const first = names[0]
+  if (first === undefined || first === null) return null
+  return names.every((n) => n === first) ? first : null
+}
+
 export type DeviceExportReads = Required<
   Pick<
     IDeviceExportProvider,
@@ -72,22 +79,22 @@ export function createDeviceExportReads(
       skillsForRead(addon, skills(), instanceId)
       return [...supportedKinds]
     },
-    // Distinct devices over the skills; the name is the first skill's that names the device.
+    // Distinct devices over the skills. A name is shown only when every skill holding the device
+    // agrees on it (an unnamed holder counts as a different name): it is a per-skill setting, so
+    // one skill's name is never offered as the device's.
     listExposedDevices: async ({ instanceId }) => {
-      const seen = new Set<number>()
-      const out = []
+      const held = new Map<number, (string | null)[]>()
       for (const skill of skillsForRead(addon, skills(), instanceId)) {
         for (const entry of skill.exposedDevices) {
-          if (seen.has(entry.deviceId)) continue
-          seen.add(entry.deviceId)
-          const exposedName = await skill.exposedNameOf(entry.deviceId)
-          out.push({
-            deviceId: String(entry.deviceId),
-            ...(exposedName !== null ? { exposedName } : {}),
-          })
+          const names = held.get(entry.deviceId) ?? []
+          names.push(await skill.exposedNameOf(entry.deviceId))
+          held.set(entry.deviceId, names)
         }
       }
-      return out
+      return [...held.entries()].map(([deviceId, names]) => {
+        const exposedName = agreedName(names)
+        return { deviceId: String(deviceId), ...(exposedName !== null ? { exposedName } : {}) }
+      })
     },
     listExposedEntities: async ({ instanceId }) => {
       const seen = new Set<string>()

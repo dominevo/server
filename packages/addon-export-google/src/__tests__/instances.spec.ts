@@ -360,6 +360,38 @@ describe('export-google multi-instance', () => {
       ).toEqual(['101', '7'])
     })
 
+    it('a device held by two homes under different names shows no name in the merged read', async () => {
+      const w = await boot()
+      addons.push(w.addon)
+      const second = await w.instances.createInstance({ name: 'Second' })
+      await w.deviceExport.exposeDevice({
+        instanceId: GOOGLE_INSTANCE_ID,
+        deviceId: '101',
+        exposedName: 'Porch',
+      })
+      await w.deviceExport.exposeDevice({
+        instanceId: second.id,
+        deviceId: '101',
+        exposedName: 'Gate',
+      })
+      const merged = await w.deviceExport.listExposedDevices({})
+      expect(merged.find((d) => d.deviceId === '101')).toEqual({ deviceId: '101' })
+      // The same name in both is the device's name; a named home still answers with its own.
+      await w.deviceExport.exposeDevice({
+        instanceId: second.id,
+        deviceId: '101',
+        exposedName: 'Porch',
+      })
+      expect(
+        (await w.deviceExport.listExposedDevices({})).find((d) => d.deviceId === '101'),
+      ).toEqual({ deviceId: '101', exposedName: 'Porch' })
+      expect(
+        (await w.deviceExport.listExposedDevices({ instanceId: second.id })).find(
+          (d) => d.deviceId === '101',
+        ),
+      ).toEqual({ deviceId: '101', exposedName: 'Porch' })
+    })
+
     it('no enabled home answers unlinked and empty; a named unknown id is still refused', async () => {
       const w = await boot({ seedHome: false })
       addons.push(w.addon)

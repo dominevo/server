@@ -135,20 +135,24 @@ export function createOnvifExportProvider(deps: OnvifProviderDeps): IDeviceExpor
       return [...CAMERA_KINDS]
     },
     listExposedDevices: async ({ instanceId }) => {
-      const seen = new Set<number>()
-      const out = []
+      // A name is shown only when every instance holding the device agrees on it.
+      const held = new Map<number, (string | null)[]>()
       for (const instance of await instancesForRead(instanceId)) {
         for (const endpoint of deps.book.list(instance.id)) {
-          if (!endpoint.exposed || seen.has(endpoint.deviceId)) continue
-          seen.add(endpoint.deviceId)
-          const exposedName = await deps.exposedNameOf(instance.id, endpoint.deviceId)
-          out.push({
-            deviceId: String(endpoint.deviceId),
-            ...(exposedName !== null ? { exposedName } : {}),
-          })
+          if (!endpoint.exposed) continue
+          const names = held.get(endpoint.deviceId) ?? []
+          names.push(await deps.exposedNameOf(instance.id, endpoint.deviceId))
+          held.set(endpoint.deviceId, names)
         }
       }
-      return out
+      return [...held.entries()].map(([deviceId, names]) => {
+        const first = names[0]
+        const exposedName = first !== null && names.every((n) => n === first) ? first : null
+        return {
+          deviceId: String(deviceId),
+          ...(exposedName !== null && exposedName !== undefined ? { exposedName } : {}),
+        }
+      })
     },
     exposeDevice: async ({ instanceId, deviceId, exposedName }) => {
       const instance = await requireInstance(instanceId)

@@ -155,7 +155,7 @@ export async function readExports(
 
 export interface ExportSetArgs {
   readonly addonId: string
-  /** The instance to change. Optional only when the exporter has exactly one enabled instance. */
+  /** The instance to change. Without it the dry run lists the candidates and mints no token. */
   readonly instanceId?: string
   readonly deviceId: number
   readonly exposed: boolean
@@ -165,8 +165,11 @@ type InstanceChoice =
   | { readonly ok: true; readonly instanceId: string; readonly name: string }
   | { readonly ok: false; readonly problem: string }
 
-/** The ONE enabled instance a write changes: the one named, or the only one there is. */
-async function chooseInstance(client: HubClient, args: ExportSetArgs): Promise<InstanceChoice> {
+/** The enabled instance a write names, checked against the hub right now (dry run and execute). */
+async function chooseInstance(
+  client: HubClient,
+  args: ExportSetArgs & { readonly instanceId: string },
+): Promise<InstanceChoice> {
   const instances = await readQuery(
     client,
     'deviceExport.listInstances',
@@ -174,31 +177,17 @@ async function chooseInstance(client: HubClient, args: ExportSetArgs): Promise<I
     InstancesSchema,
   )
   if (!instances.ok) return { ok: false, problem: instances.reason }
-  const enabled = instances.value.filter((i) => i.enabled !== false)
-  if (args.instanceId !== undefined) {
-    const named = instances.value.find((i) => i.instanceId === args.instanceId)
-    if (named === undefined) {
-      return {
-        ok: false,
-        problem: `${args.addonId} has no instance "${args.instanceId}" (instances: ${instances.value.map((i) => i.instanceId).join(', ') || 'none'})`,
-      }
-    }
-    if (named.enabled === false) {
-      return { ok: false, problem: `instance "${args.instanceId}" of ${args.addonId} is disabled` }
-    }
-    return { ok: true, instanceId: named.instanceId, name: named.name ?? named.instanceId }
-  }
-  const only = enabled[0]
-  if (only === undefined) {
-    return { ok: false, problem: `${args.addonId} has no enabled export instance` }
-  }
-  if (enabled.length > 1) {
+  const named = instances.value.find((i) => i.instanceId === args.instanceId)
+  if (named === undefined) {
     return {
       ok: false,
-      problem: `${args.addonId} runs ${enabled.length} instances: name one with instanceId (${enabled.map((i) => i.instanceId).join(', ')})`,
+      problem: `${args.addonId} has no instance "${args.instanceId}" (instances: ${instances.value.map((i) => i.instanceId).join(', ') || 'none'})`,
     }
   }
-  return { ok: true, instanceId: only.instanceId, name: only.name ?? only.instanceId }
+  if (named.enabled === false) {
+    return { ok: false, problem: `instance "${args.instanceId}" of ${args.addonId} is disabled` }
+  }
+  return { ok: true, instanceId: named.instanceId, name: named.name ?? named.instanceId }
 }
 
 export function exportSetSpec(client: HubClient): GatedToolSpec<ExportSetArgs> {
@@ -245,7 +234,32 @@ export function exportSetSpec(client: HubClient): GatedToolSpec<ExportSetArgs> {
           },
         }
       }
-      const target = await chooseInstance(client, args)
+      // A token is bound to the arguments, so a write always names its instance: with none, the
+      // dry run answers with the candidates and mints nothing, even for a sole instance (it
+      // could be replaced before the second call).
+      if (args.instanceId === undefined) {
+        const candidates = await readQuery(
+          client,
+          'deviceExport.listInstances',
+          { addonId: args.addonId },
+          InstancesSchema,
+        )
+        if (!candidates.ok) {
+          return { confirmable: false, describe: { problem: candidates.reason } }
+        }
+        return {
+          confirmable: false,
+          describe: {
+            problem: `name the instance: call again with instanceId. Candidates for ${args.addonId}: ${
+              candidates.value
+                .filter((i) => i.enabled !== false)
+                .map((i) => `${i.instanceId} (${i.name ?? i.instanceId})`)
+                .join(', ') || 'none enabled'
+            }`,
+          },
+        }
+      }
+      const target = await chooseInstance(client, { ...args, instanceId: args.instanceId })
       if (!target.ok) return { confirmable: false, describe: { problem: target.problem } }
       const exposed = await readQuery(
         client,
@@ -278,7 +292,8 @@ export function exportSetSpec(client: HubClient): GatedToolSpec<ExportSetArgs> {
       }
     },
     async execute(args) {
-      const target = await chooseInstance(client, args)
+      if (args.instanceId === undefined) throw new Error('a write names its instance (instanceId)')
+      const target = await chooseInstance(client, { ...args, instanceId: args.instanceId })
       if (!target.ok) throw new Error(target.problem)
       await client.call(
         'POST',
@@ -332,7 +347,7 @@ export function registerExportTools(server: McpServer, ctx: McpContext): void {
   )
   server.tool(
     EXPORT_SET_TOOL,
-    "Show or hide one device (a camera, a lock, a cover, a light, whatever the exporter supports) in ONE instance of an exporter, through the exporter's own cap. Name the instance with instanceId (from configure_exports) when the exporter runs more than one. Two steps: call without confirm_token for a preview and a one-shot token, then call again with the SAME arguments and that token. Show the preview to the user and wait for their yes before confirming. Needs an admin `dominevo login` session.",
+    "Show or hide one device (a camera, a lock, a cover, a light, whatever the exporter supports) in ONE instance of an exporter, through the exporter's own cap. Name the instance with instanceId (from configure_exports); without it the call only lists the candidates. Two steps: call without confirm_token for a preview and a one-shot token, then call again with the SAME arguments and that token. Show the preview to the user and wait for their yes before confirming. Needs an admin `dominevo login` session.",
     {
       addonId: z.string().min(1),
       instanceId: z.string().min(1).optional(),

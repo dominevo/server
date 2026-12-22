@@ -31,6 +31,7 @@ async function boot() {
   const book = new EndpointBook(endpoints)
   await book.load()
   const served: string[] = []
+  const names = new Map<string, string>()
   const logger = new RecordingLogger()
   const provider = createOnvifExportProvider({
     addonId: 'export-onvif',
@@ -47,10 +48,10 @@ async function boot() {
     stop: async () => undefined,
     runtimeStatus: (): InstanceRuntimeStatus => ({ state: 'ok' }),
     addressOf: (endpoint) => `http://192.0.2.9:${endpoint.port}/onvif/device_service`,
-    exposedNameOf: async () => null,
+    exposedNameOf: async (instanceId, deviceId) => names.get(`${instanceId}/${deviceId}`) ?? null,
     setExposedName: async () => undefined,
   })
-  return { world, endpoints, book, provider, served, logger, instances }
+  return { world, endpoints, book, provider, served, logger, instances, names }
 }
 
 describe('export-onvif device-export provider', () => {
@@ -150,6 +151,26 @@ describe('export-onvif device-export provider', () => {
       exposedDeviceCount: 2,
     })
     expect(await provider.listExposedDevices({ instanceId: 'onvif_001' })).toHaveLength(1)
+  })
+
+  it('a camera held by two instances under different names shows no name in the merged read', async () => {
+    const { provider, instances, names } = await boot()
+    await instances.put(
+      { id: 'onvif_002', data: { ...PORT_INSTANCE, name: 'Second', basePort: 8200 } },
+      { ifRev: 0 },
+    )
+    await provider.exposeDevice({ instanceId: 'onvif_001', deviceId: '11' })
+    await provider.exposeDevice({ instanceId: 'onvif_002', deviceId: '11' })
+    names.set('onvif_001/11', 'Porch')
+    names.set('onvif_002/11', 'Gate')
+    expect(await provider.listExposedDevices({})).toEqual([{ deviceId: '11' }])
+    names.set('onvif_002/11', 'Porch')
+    expect(await provider.listExposedDevices({})).toEqual([
+      { deviceId: '11', exposedName: 'Porch' },
+    ])
+    expect(await provider.listExposedDevices({ instanceId: 'onvif_002' })).toEqual([
+      { deviceId: '11', exposedName: 'Porch' },
+    ])
   })
 
   it('a read with no instance at all answers unlinked and empty', async () => {

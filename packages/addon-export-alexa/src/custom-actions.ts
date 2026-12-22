@@ -16,11 +16,11 @@ import { customAction, defineCustomActions } from '@dominevo/types'
 import { z } from 'zod'
 
 /**
- * Which skill an action is for. The instance form's buttons send it (`paramsStatic`); a caller
- * that sends none acts on the first skill, `export-alexa`. tRPC/superjson elides empty-object
- * inputs on the wire — accept both `{}` and `undefined` so the form-builder doesn't have to know.
+ * Which skill an action is for. REQUIRED: an action changes one skill's tokens, links or
+ * endpoints, so it never defaults to "the first". The instance form's buttons send it
+ * (`paramsStatic`); a caller with no id is refused by the schema, before any skill is touched.
  */
-const InstanceInput = z.object({ instanceId: z.string().optional() }).optional()
+const InstanceInput = z.object({ instanceId: z.string().min(1) })
 
 export const exportAlexaActions = defineCustomActions({
   // Rotate the ingress token (the shared secret a CUSTOM skill's Lambda
@@ -56,7 +56,7 @@ export const exportAlexaActions = defineCustomActions({
    * tracking forget those ids.
    */
   removeAlexaEndpoints: customAction(
-    z.object({ endpointIds: z.string(), instanceId: z.string().optional() }),
+    z.object({ endpointIds: z.string(), instanceId: z.string().min(1) }),
     z.object({
       requested: z.number(),
       accountCount: z.number(),

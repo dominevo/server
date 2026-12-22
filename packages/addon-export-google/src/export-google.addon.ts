@@ -496,20 +496,23 @@ export class ExportGoogleAddon extends BaseAddon<GoogleExportSettings> {
         return [...SUPPORTED_DEVICE_KINDS]
       },
       listExposedDevices: async ({ instanceId }) => {
-        const seen = new Set<number>()
-        const out = []
+        // A name is shown only when every home holding the device agrees on it.
+        const held = new Map<number, (string | null)[]>()
         for (const instance of await this.instancesForRead(instanceId)) {
           for (const entry of instance.devices) {
-            if (seen.has(entry.deviceId)) continue
-            seen.add(entry.deviceId)
-            const exposedName = await this.exposedNameOf(instance.id, entry.deviceId)
-            out.push({
-              deviceId: String(entry.deviceId),
-              ...(exposedName !== null ? { exposedName } : {}),
-            })
+            const names = held.get(entry.deviceId) ?? []
+            names.push(await this.exposedNameOf(instance.id, entry.deviceId))
+            held.set(entry.deviceId, names)
           }
         }
-        return out
+        return [...held.entries()].map(([deviceId, names]) => {
+          const first = names[0]
+          const exposedName = first !== null && names.every((n) => n === first) ? first : null
+          return {
+            deviceId: String(deviceId),
+            ...(exposedName !== null && exposedName !== undefined ? { exposedName } : {}),
+          }
+        })
       },
       exposeDevice: async ({ instanceId, deviceId, exposedName }) => {
         const instance = await this.requireInstance(instanceId)
