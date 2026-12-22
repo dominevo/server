@@ -7,9 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
+### Changed
 
-- A notification still taken by an addon is now captured through the snapshot service, so a fresh door-open picture is no longer dropped as stale.
+- A notification still taken by an addon is now captured through the snapshot service (also when the camera driver runs on the same node), so a fresh door-open picture is no longer dropped as stale.
+- The addon entry now also exports the instance-switch, debug-interest and log-channel helpers, so a bundled code block shares them with its wrapper.
 
 ## [0.1.132] - 2026-12-22
 
@@ -32,10 +33,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hub serves ops_track, ops_events, ops_unhealthy_devices and ops_device from its MCP catalog: pipelineAnalytics.getTrackReport and searchEvents, pipelineOrchestrator.getUnhealthyDevices, deviceManager.getDeviceReport.
 - searchEvents takes deviceIds (1-50) beside deviceId.
 - ops_device is served at the device's own scope, and ops_events returns its object events as an explicit read / not-asked / failed state
-
-### Fixed
-
-- The addon entry now also exports the instance-switch, debug-interest and log-channel helpers, so a bundled code block shares them with its wrapper.
 
 ## [0.1.131] - 2026-12-22
 

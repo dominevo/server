@@ -7,10 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Fixed
+### Changed
 
-- A notification still taken by an addon is now captured through the snapshot service, so a fresh door-open picture is no longer dropped as stale.
-- A forked addon's notification still is now captured through the snapshot service even when the camera driver runs on the same node.
+- A notification still taken by an addon is now captured through the snapshot service (also when the camera driver runs on the same node), so a fresh door-open picture is no longer dropped as stale.
+- Code blocks are bundled against the lean types build, so each block's process needs about 300 MB less memory; blocks restart with the next hub start. A multi-file block can now import zod and other packages (it failed to compile before).
+- A block whose build is current starts without recompiling, and a block whose compile fails on a node still runs its last good build of the same source (the failure is shown on the block)
 
 ## [0.1.201] - 2026-12-22
 
@@ -23,11 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An assistant can link or unlink picked devices on one camera, by id, after the user confirms; a container is refused and its children listed.
 - The camera controls version now changes when the linked order changes, so the viewer app refreshes its list after a reorder.
 - A person restricted to some cameras sees ops_events in the MCP catalog, and the call still needs named cameras inside the grants
-
-### Fixed
-
-- Code blocks are bundled against the lean types build, so each block's process needs about 300 MB less memory; blocks restart with the next hub start. A multi-file block can now import zod and other packages (it failed to compile before).
-- A block whose build is current starts without recompiling, and a block whose compile fails on a node still runs its last good build of the same source (the failure is shown on the block)
 
 ## [0.1.200] - 2026-12-22
 
