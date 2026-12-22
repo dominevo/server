@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A Dreo fan is now one fan device instead of a container holding a fan; its id, name, automations and exports are kept
+
 ## [0.1.4] - 2026-12-04
 
 ### Removed

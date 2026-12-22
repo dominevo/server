@@ -106,12 +106,15 @@ const FAN_COLD_START: FanControlStatus = {
  * the model's range, a sweep kept at least its minimum span wide (`planAxisWrites`). The ambient temperature (and humidity, when the model
  * reports it) are `temperature-sensor` / `humidity-sensor` bindings of this same device.
  */
+/** What a Dreo fan offers, whether it is an accessory child or the folded container itself. */
+export const DREO_FAN_FEATURES: readonly DeviceFeature[] = [
+  DeviceFeature.FanSpeed,
+  DeviceFeature.FanPreset,
+  DeviceFeature.FanOscillating,
+]
+
 export class DreoFanDevice extends DreoChildDevice {
-  override readonly features: readonly DeviceFeature[] = [
-    DeviceFeature.FanSpeed,
-    DeviceFeature.FanPreset,
-    DeviceFeature.FanOscillating,
-  ]
+  override readonly features: readonly DeviceFeature[] = DREO_FAN_FEATURES
 
   // Widens the base's `protected` constructor to public so `dreoChildFactory`
   // can `new` it. The forward is required for the visibility change.

@@ -15,6 +15,7 @@ export const dreoChildSchema = z.object({
   model: z.string().optional().describe('Dreo cloud model string'),
   system: z.literal('dreo').optional(),
   integrationId: z.string().optional(),
+  name: z.string().optional(),
 })
 
 export type DreoChildConfig = z.infer<typeof dreoChildSchema>
@@ -45,7 +46,12 @@ export abstract class DreoChildDevice extends BaseDevice<typeof dreoChildSchema>
 
   protected constructor(ctx: DeviceContext) {
     const persisted = dreoChildSchema.parse(ctx.persistedConfig ?? {})
-    super(ctx, dreoChildSchema, { type: ctx.deviceMeta.type })
+    // A container folded into this device (planning#1458) is stored as the container it was
+    // registered as until the reload that builds it: the stored fold names the type it becomes.
+    const fold = ctx.deviceMeta.fold
+    super(ctx, dreoChildSchema, {
+      type: fold?.appliedAt !== undefined ? fold.type : ctx.deviceMeta.type,
+    })
     this.dreoDeviceId = persisted.dreoDeviceId
     this.integrationId = persisted.brokerId
     this.model = persisted.model

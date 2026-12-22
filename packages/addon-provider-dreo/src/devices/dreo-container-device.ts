@@ -4,12 +4,14 @@ import {
   DeviceFeature,
   DeviceType,
   type AccessoryChildSpec,
+  type ContainerFoldDeclaration,
   type DeviceContext,
   resyncCapability,
   resyncThroughAdoption,
 } from '@dominevo/types'
 import { dreoConnections } from '../dreo-gateway.js'
 import { classifyDreoModel, deviceTypeForKind } from '../dreo-domain-mapping.js'
+import { dreoFoldOf } from '../dreo-fold.js'
 import { dreoChildFactory } from './dreo-child-class-factory.js'
 import { dreoIdentifiers } from '../dreo-identifiers.js'
 
@@ -48,7 +50,6 @@ export class DreoContainerDevice extends BaseDevice<typeof dreoContainerSchema> 
   private readonly dreoDeviceId: string
   private readonly brokerId: string
   private readonly model: string
-  private readonly integrationId: string | undefined
 
   constructor(ctx: DeviceContext) {
     const cfg = dreoContainerSchema.parse(ctx.persistedConfig ?? {})
@@ -61,7 +62,6 @@ export class DreoContainerDevice extends BaseDevice<typeof dreoContainerSchema> 
     this.dreoDeviceId = cfg.dreoDeviceId
     this.brokerId = cfg.brokerId
     this.model = cfg.model
-    this.integrationId = cfg.integrationId
     // online derives from whether the live handle is currently present.
     this.online = dreoConnections.getDevice(this.brokerId, this.dreoDeviceId) !== null
     void this.updateSourceInfo({ id: this.dreoDeviceId, system: 'dreo' })
@@ -79,36 +79,70 @@ export class DreoContainerDevice extends BaseDevice<typeof dreoContainerSchema> 
     await this.declareIdentifiers(declaration.identifiers, { unread: declaration.unread })
   }
 
+  /** The fold this container declares: from the persisted model, frozen once applied (planning#1458). */
+  override getContainerFold(): ContainerFoldDeclaration | null {
+    const stored = this.ctx.deviceMeta.fold
+    if (stored?.appliedAt !== undefined) {
+      return { type: stored.type, primaryChildKey: stored.primaryChildKey }
+    }
+    return dreoFoldOf(this.model)
+  }
+
   override getAccessoryChildren(): readonly AccessoryChildSpec[] {
-    const kind = classifyDreoModel(this.model)
-    if (kind === 'unsupported') {
+    const specs = dreoAccessorySpecsOf({
+      config: this.config.values,
+      name: this.name,
+      deviceId: this.id,
+    })
+    if (specs.length === 0) {
       this.ctx.logger.warn('DreoContainerDevice: unsupported model; no children', {
+        tags: { deviceId: this.id },
         meta: { model: this.model, dreoDeviceId: this.dreoDeviceId },
       })
-      return []
     }
-    const childType = deviceTypeForKind(kind)
-    const meta: AccessoryChildSpec['meta'] = {
-      type: childType,
-      name: this.name,
-      linkDeviceId: this.id,
-      ...(this.integrationId !== undefined ? { integrationId: this.integrationId } : {}),
-    }
-    const config: Record<string, unknown> = {
-      dreoDeviceId: this.dreoDeviceId,
-      brokerId: this.brokerId,
-      model: this.model,
-      system: 'dreo',
-      ...(this.integrationId !== undefined ? { integrationId: this.integrationId } : {}),
-    }
-    return [
-      {
-        // Suffix the child stableId by kind so it is deterministic + collision-free.
-        stableIdSuffix: kind,
-        meta,
-        config,
-        factory: dreoChildFactory,
-      },
-    ]
+    return specs
   }
+}
+
+/** What the accessory specs of a Dreo cloud device are built from. */
+export interface DreoAccessorySource {
+  readonly config: Pick<DreoContainerConfig, 'dreoDeviceId' | 'brokerId' | 'integrationId'> & {
+    readonly model?: string | undefined
+  }
+  readonly name: string
+  readonly deviceId: number
+}
+
+/**
+ * The accessory children of one Dreo cloud device: the single typed child its model classifies
+ * to (none for an unsupported model). One cloud device is one appliance today; the list shape
+ * leaves room for sub-accessories, which a folded device keeps as its children.
+ */
+export function dreoAccessorySpecsOf(source: DreoAccessorySource): readonly AccessoryChildSpec[] {
+  const { config, name, deviceId } = source
+  const model = config.model ?? ''
+  const kind = classifyDreoModel(model)
+  if (kind === 'unsupported') return []
+  const meta: AccessoryChildSpec['meta'] = {
+    type: deviceTypeForKind(kind),
+    name,
+    linkDeviceId: deviceId,
+    ...(config.integrationId !== undefined ? { integrationId: config.integrationId } : {}),
+  }
+  const childConfig: Record<string, unknown> = {
+    dreoDeviceId: config.dreoDeviceId,
+    brokerId: config.brokerId,
+    model,
+    system: 'dreo',
+    ...(config.integrationId !== undefined ? { integrationId: config.integrationId } : {}),
+  }
+  return [
+    {
+      // Suffix the child stableId by kind so it is deterministic + collision-free.
+      stableIdSuffix: kind,
+      meta,
+      config: childConfig,
+      factory: dreoChildFactory,
+    },
+  ]
 }

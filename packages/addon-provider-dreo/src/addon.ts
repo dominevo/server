@@ -3,6 +3,7 @@ import {
   BaseDeviceProvider,
   type ConfigUISchema,
   type CreateDeviceSpec,
+  type DeviceClassRow,
   type DeviceConstructor,
   DeviceType,
   deviceAdoptionCapability,
@@ -17,7 +18,8 @@ import {
   collectOwnerIntegrationIds,
 } from '@dominevo/types'
 import { DreoReconciler, type IntegrationLifecycleKind } from './dreo-reconciler.js'
-import { DreoContainerDevice } from './devices/dreo-container-device.js'
+import { dreoContainerClass } from './devices/dreo-container-class.js'
+import { isDreoContainerStableId } from './dreo-fold.js'
 import { buildDreoAdoptionProvider } from './dreo-adoption-provider.js'
 import { DreoClientRegistry } from './dreo-client-registry.js'
 import { buildDreoConnectionTestProvider } from './dreo-connection-test.js'
@@ -75,7 +77,20 @@ export class DreoProviderAddon extends BaseDeviceProvider {
   // children are spawned via the Container's getAccessoryChildren() and restored
   // by the default Pass-2 "accessory, skip" path.
   protected readonly deviceClasses: Partial<Record<DeviceType, DeviceConstructor<IDevice>>> = {
-    [DeviceType.Container]: DreoContainerDevice,
+    [DeviceType.Container]: dreoContainerClass,
+  }
+
+  /**
+   * A container folded into its fan is stored with the fan's type, which is no key of
+   * {@link deviceClasses} and is the type of an unfolded container's accessory child: the
+   * shape of the stable id names the container (planning#1458), so the restore rebuilds it
+   * from the row alone, before any cloud answer.
+   */
+  protected override deviceClassForRow(
+    row: DeviceClassRow,
+  ): DeviceConstructor<IDevice> | undefined {
+    if (isDreoContainerStableId(row.stableId)) return dreoContainerClass
+    return super.deviceClassForRow(row)
   }
 
   private integrationReconciler: DreoReconciler | null = null
@@ -346,7 +361,7 @@ export class DreoProviderAddon extends BaseDeviceProvider {
           name,
         }
         const stableId = this.generateStableId(DeviceType.Container, config)
-        const device = await devices.create(stableId, DreoContainerDevice, config, null, {
+        const device = await devices.create(stableId, dreoContainerClass, config, null, {
           type: DeviceType.Container,
           name,
           integrationId,
