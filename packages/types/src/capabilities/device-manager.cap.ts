@@ -153,16 +153,18 @@ export const ContainerFoldDeclarationSchema = z.object({
 export const ContainerFoldRepointedSchema = z.object({
   childDeviceId: z.number().int().positive(),
   childStableId: z.string(),
-  references: z.array(
-    z.object({
-      owner: z.string(),
-      refId: z.string(),
-      kind: z.string(),
-      label: z.string(),
-      outcome: z.string(),
-    }),
-  ),
-  settingsLost: z.array(z.string()),
+  references: z
+    .array(
+      z.object({
+        owner: z.string(),
+        refId: z.string(),
+        kind: z.string(),
+        label: z.string(),
+        outcome: z.string(),
+      }),
+    )
+    .readonly(),
+  settingsLost: z.array(z.string()).readonly(),
 })
 
 export const ContainerFoldRecordSchema = ContainerFoldDeclarationSchema.extend({
