@@ -98,7 +98,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `osd` | 2 | ✓ | — | — | — | — |
 | `pet-feeder` | 11 | ✓ | ✓ | 9 series | — | `provider-petkit` |
 | `pet-fountain` | 2 | ✓ | ✓ | 3 series | — | — |
-| `pipeline-analytics` | 103 | — | — | — | — | `pipeline-analytics` |
+| `pipeline-analytics` | 105 | — | — | — | — | `pipeline-analytics` |
 | `power-meter` | 1 | ✓ | ✓ | 6 series | — | — |
 | `power-source` | 4 | — | ✓ | none | — | `core-blocks` |
 | `presence` | 1 | ✓ | ✓ | 1 series | — | — |
@@ -188,7 +188,7 @@ Singleton or collection providers, addressed without a device.
 | `device-credentials` | 8 | — | — | — | — | `local-auth` |
 | `device-export` | 14 | ✓ | — | — | — | `export-alexa` `export-google` `export-hap` `export-onvif` `homeassistant-export` |
 | `device-history` | 15 | — | — | — | — | `device-history` |
-| `device-manager` | 135 | — | — | — | — | `device-manager` |
+| `device-manager` | 136 | — | — | — | — | `device-manager` |
 | `device-provider` | 16 | — | — | — | — | `import-alexa` `matter-broker` `provider-amcrest` `bosch-shc` `bosch-home-connect` `bosch-homecom` `provider-chromecast` `provider-dreame` `provider-dreo` `provider-ecowitt` `provider-enpal` `provider-esphome` `provider-gree` `provider-hikvision` `provider-homematic` `provider-kia` `provider-mqtt-ha` `provider-onvif` `provider-petkit` `provider-rademacher` `provider-reolink` `provider-rtsp` `provider-tuya` `provider-unifi` `provider-unraid` `provider-velux` `provider-vesync` `provider-wyze` `provider-zigbee-z2m` `provider-personal-devices` |
 | `device-removal-hook` | 4 | — | — | — | ✓ | `export-alexa` `export-google` `export-hap` `export-onvif` `matter-broker` `stream-broker` `recorder` `pipeline-analytics` `homeassistant-export` `provider-homematic` `provider-reolink` `provider-zigbee-z2m` `device-history` `climate-window-watch` `artifacts` `provider-personal-devices` `lock-guest-access` `core-blocks` |
 | `device-state` | 9 | — | — | — | — | `device-manager` |
@@ -248,7 +248,7 @@ Singleton or collection providers, addressed without a device.
 | `personal-device-self` | 6 | — | — | — | — | `provider-personal-devices` |
 | `pickable-entities` | 1 | — | — | — | — | `core-blocks` |
 | `pipeline-executor` | 31 | — | — | — | — | `detection-pipeline` |
-| `pipeline-orchestrator` | 73 | — | — | — | — | `pipeline-orchestrator` |
+| `pipeline-orchestrator` | 74 | — | — | — | — | `pipeline-orchestrator` |
 | `pipeline-runner` | 18 | — | — | — | — | `pipeline-runner` |
 | `places` | 4 | — | — | — | — | `pipeline-orchestrator` |
 | `plate-gallery` | 18 | — | — | — | — | `pipeline-analytics` |
