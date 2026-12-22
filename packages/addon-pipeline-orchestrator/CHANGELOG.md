@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.222] - 2026-12-22
+
 ### Changed
 
 - The hub answers the accelerator read: per node hardware class, devices and the measured or estimated benchmark row, bounded and with a reason for a node it could not read

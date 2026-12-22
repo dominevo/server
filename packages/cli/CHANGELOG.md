@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.74] - 2026-12-22
+
 ### Changed
 
 - ops_status and ops_update_check are now served by the hub (same tool names); every node still reports its platform and capability count (null when unread), and the latest CLI version comes from the hub; the installed-version check stays in `dominevo doctor` and `version_check`

@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.97] - 2026-12-22
+
 ### Changed
 
 - Three neutral category colours (category-a, category-b, category-c) for app content, matching the viewer's kit
