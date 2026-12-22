@@ -108,6 +108,10 @@ import type {
   OccupancyAuditInput,
   OccupancyAuditResult,
   TimelineAuditInput,
+  EventSearchInput,
+  EventSearchResult,
+  TrackReportInput,
+  TrackReportResult,
   TimelineAuditResult,
   TrackReviewTriageInput,
   TrackReviewTriageResult,
@@ -583,6 +587,8 @@ import {
 } from './track-lifecycle.js'
 import { type OccupancyAuditPorts, occupancyAudit } from './analysis/occupancy-audit/audit.js'
 import { timelineAudit } from './analysis/timeline-audit/run.js'
+import { searchEvents } from './analysis/event-search/run.js'
+import { trackReport } from './analysis/track-report/run.js'
 import { trackReviewTriage } from './analysis/track-review-triage/run.js'
 import { readRegistryEvents } from './analysis/occupancy-audit/registry-events.js'
 import { trackFunnel, type TrackFunnelPorts } from './analysis/track-funnel/funnel.js'
@@ -12585,6 +12591,34 @@ export default class PipelineAnalyticsAddon
         listTrackMedia: (i) => this.listTrackMedia(i),
         listSources: (deviceId) => api.recording.listSources.query({ deviceId }),
         getAvailability: (i) => api.recording.getAvailability.query(i),
+      },
+      input,
+      Date.now(),
+    )
+  }
+
+  /** One track with its media audit and links (`analysis/track-report`); reads this addon's track, media index and audit, and the address palette through `ctx.api`. */
+  async getTrackReport(input: TrackReportInput): Promise<TrackReportResult> {
+    return trackReport(
+      {
+        readTrack: (i) => this.getTrack(i),
+        listMedia: (i) => this.listTrackMedia(i),
+        auditTrack: (i) => this.getTrackMediaAudit(i),
+        readAddresses: () => this.ctx.api.localNetwork.getAddresses.query(),
+      },
+      input,
+    )
+  }
+
+  /** Bounded search over tracks and events (`analysis/event-search`); the camera list and the address palette come through `ctx.api`. */
+  async searchEvents(input: EventSearchInput): Promise<EventSearchResult> {
+    const api = this.ctx.api
+    return searchEvents(
+      {
+        listCameras: () => api.deviceManager.listAll.query({ projection: 'slim', isCamera: true }),
+        listRecentTracks: (q) => this.listRecentTracks(q),
+        getObjectEvents: (q) => this.getObjectEvents(q),
+        readAddresses: () => api.localNetwork.getAddresses.query(),
       },
       input,
       Date.now(),
