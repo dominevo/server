@@ -349,7 +349,7 @@ alerts and the hub's addon updates. It reads the node registry
 (`nodes.directory` plus whether an agent's capabilities are registered), never
 the per-node topology walk, so it answers in seconds; an online agent with no
 capabilities is flagged `online-but-capless`, and the hub and an offline node
-carry no claim (`capabilitiesRegistered: null`). `checkClusterUpdates`
+carry no claim (`capabilitiesRegistered: null`). Each node also reports its `platform` (from the hub's node history) and `capabilityCount` (distinct capabilities in the hub's registry; `null` for an offline node or one with no manifest, never 0). `checkClusterUpdates`
 (`ops_update_check`) adds the per-node server and wrapper verdicts, the addon
 versions that differ from the hub's, and `cliLatest`, the newest published
 CLI version, which the hub reads from the npm registry (5 s timeout, cached

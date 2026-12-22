@@ -58,6 +58,8 @@ export interface OpsLogsPorts {
 interface TierAnswer {
   readonly tier: string
   readonly page: LogHistoryPage
+  /** True when only the ring answered and it does not reach the window start: older lines may exist. */
+  readonly reachShort: boolean
 }
 
 interface Collector {
@@ -158,15 +160,15 @@ async function askTiers(
   const query = queryOf(args, shape)
   const ring = await fetchTier(ports, collector, OPS_LOGS_RING, 'ring', query)
   if (ring && ringCovers(ring.entries, shape.since, shape.limit)) {
-    return { tier: OPS_LOGS_RING, page: ring }
+    return { tier: OPS_LOGS_RING, page: ring, reachShort: false }
   }
   const persisted = await persistedSource(ports, collector)
   if (persisted !== null) {
     const page = await fetchTier(ports, collector, persisted, 'persisted', query)
-    if (page) return { tier: `persisted:${persisted}`, page }
+    if (page) return { tier: `persisted:${persisted}`, page, reachShort: false }
   }
   // The ring is all there is: its answer stands, flagged by `tier`.
-  return ring ? { tier: OPS_LOGS_RING, page: ring } : null
+  return ring ? { tier: OPS_LOGS_RING, page: ring, reachShort: true } : null
 }
 
 function viewOf(entry: LogReadEntry, counters: { truncated: number }): LineView {
@@ -268,7 +270,10 @@ async function readAround(
     scanned: ordered.length,
     messagesTruncated: counters.truncated,
     partial:
-      radius !== null && (!radius.page.done || radius.page.entries.length >= OPS_LOGS_FETCH_LIMIT),
+      radius !== null &&
+      (!radius.page.done ||
+        radius.page.entries.length >= OPS_LOGS_FETCH_LIMIT ||
+        radius.reachShort),
     context: {
       around,
       matchedAt: new Date(hit.timestamp).toISOString(),
@@ -312,7 +317,7 @@ export async function readOpsLogs(
     tier: answered.tier,
     scanned: views.length,
     scannedBytes: collector.bytes,
-    partial: !answered.page.done || views.length >= OPS_LOGS_FETCH_LIMIT,
+    partial: !answered.page.done || views.length >= OPS_LOGS_FETCH_LIMIT || answered.reachShort,
     groups: groups.slice(0, OPS_LOGS_GROUP_LIMIT),
     groupsTruncated: Math.max(0, groups.length - OPS_LOGS_GROUP_LIMIT),
     messagesTruncated: counters.truncated,

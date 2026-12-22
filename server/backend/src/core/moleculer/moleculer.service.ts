@@ -1747,6 +1747,13 @@ export class MoleculerService {
     return this.nodeRegistry.listNativeCapEntriesForDevice(deviceId)
   }
 
+  /** Distinct capabilities the hub's registry holds for a node; `null` when it holds no manifest. */
+  getNodeCapabilityCount(nodeId: string): number | null {
+    const manifest = this.nodeRegistry.getNodeManifest(nodeId)
+    if (manifest === undefined) return null
+    return new Set(manifest.flatMap((addon) => addon.capabilities)).size
+  }
+
   /**
    * Does the hub hold a capability registration for `nodeId`? `false` for an
    * agent that is online in the mesh but whose manifest was dropped (a

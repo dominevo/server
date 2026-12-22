@@ -17,6 +17,13 @@ function ports(over: Partial<ClusterOpsPorts> = {}): ClusterOpsPorts {
   return {
     readDirectory: async () => ({ nodes: [HUB, AGENT, GONE], complete: true }),
     isNodeRegistered: () => true,
+    readCapabilityCount: (id) => (id === 'hub' ? 120 : id === 'agent-a' ? 37 : null),
+    readPlatforms: async () =>
+      new Map([
+        ['hub', 'linux'],
+        ['agent-a', 'darwin'],
+        ['agent-b', 'win32'],
+      ]),
     readServerStatus: async () => STATUS,
     readAlerts: async () => [],
     listAddonUpdates: async () => [],
@@ -26,6 +33,39 @@ function ports(over: Partial<ClusterOpsPorts> = {}): ClusterOpsPorts {
     ...over,
   }
 }
+
+describe('readClusterStatus platform and capability count', () => {
+  it('reports the platform from the hub history and the registry capability count per node', async () => {
+    const out = await readClusterStatus(ports())
+    const byId = new Map((out.nodes ?? []).map((n) => [n.id, n]))
+    expect(byId.get('hub')).toMatchObject({ platform: 'linux', capabilityCount: 120 })
+    expect(byId.get('agent-a')).toMatchObject({ platform: 'darwin', capabilityCount: 37 })
+  })
+
+  it('gives an offline node no count (null, never 0) and a node the registry has no manifest for the same', async () => {
+    const read = vi.fn(() => 5)
+    const out = await readClusterStatus(ports({ readCapabilityCount: read }))
+    const gone = out.nodes?.find((n) => n.id === 'agent-b')
+    expect(gone?.capabilityCount).toBeNull()
+    expect(read).not.toHaveBeenCalledWith('agent-b')
+    const none = await readClusterStatus(ports({ readCapabilityCount: () => null }))
+    expect(none.nodes?.find((n) => n.id === 'agent-a')?.capabilityCount).toBeNull()
+  })
+
+  it('leaves the platform null with a fixed code when the history cannot be read, and never guesses', async () => {
+    const out = await readClusterStatus(
+      ports({
+        readPlatforms: async () => {
+          throw new Error('history store timed out on /data/db')
+        },
+      }),
+    )
+    expect(out.nodes?.every((n) => n.platform === null)).toBe(true)
+    expect(out.unavailable['platforms']).toBe('timeout')
+    const unknown = await readClusterStatus(ports({ readPlatforms: async () => new Map() }))
+    expect(unknown.nodes?.every((n) => n.platform === null)).toBe(true)
+  })
+})
 
 describe('readClusterStatus', () => {
   it('flags an online agent the hub holds no capabilities for, never the hub or an offline node', async () => {

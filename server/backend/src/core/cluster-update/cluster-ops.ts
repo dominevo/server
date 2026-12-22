@@ -58,6 +58,10 @@ export interface ClusterOpsPorts {
   readonly readDirectory: () => Promise<NodeDirectory>
   /** Whether the hub holds this agent's capability registration. */
   readonly isNodeRegistered: (nodeId: string) => boolean
+  /** Distinct capabilities the hub's registry holds for the node; `null` when it holds no manifest. */
+  readonly readCapabilityCount: (nodeId: string) => number | null
+  /** Node id to OS, from the hub's durable node history; `null` when that history is unreadable. */
+  readonly readPlatforms: () => Promise<ReadonlyMap<string, string> | null>
   /** The node's server status; `null` for the hub. */
   readonly readServerStatus: (nodeId: string | null) => Promise<NodeServerStatus>
   /** `null` when no alerts provider is registered. */
@@ -169,11 +173,14 @@ function summariseAlerts(rows: readonly AlertRow[]) {
 
 export async function readClusterStatus(ports: ClusterOpsPorts): Promise<ClusterStatusResult> {
   const unavailable: Record<string, ReadFailureCode> = {}
-  const [directory, alertsRead, updatesRead] = await Promise.all([
+  const [directory, alertsRead, updatesRead, platformsRead] = await Promise.all([
     attempt(ports, 'nodes', () => ports.readDirectory()),
     attempt(ports, 'alerts', () => ports.readAlerts()),
     attempt(ports, 'addonsNeedingUpdate', () => ports.listAddonUpdates()),
+    attempt(ports, 'platforms', () => ports.readPlatforms()),
   ])
+  const platforms = platformsRead.ok ? platformsRead.value : null
+  if (!platformsRead.ok) unavailable['platforms'] = platformsRead.code
 
   let nodes: ClusterStatusNode[] | null = null
   let nodesComplete: boolean | null = null
@@ -184,7 +191,11 @@ export async function readClusterStatus(ports: ClusterOpsPorts): Promise<Cluster
     nodesTruncated = capped.truncated
     nodes = await Promise.all(
       capped.items.map(async (entry): Promise<ClusterStatusNode> => {
-        const base = nodeBase(ports, entry)
+        const base = {
+          ...nodeBase(ports, entry),
+          platform: platforms?.get(entry.id) ?? null,
+          capabilityCount: entry.isOnline ? ports.readCapabilityCount(entry.id) : null,
+        }
         const status = await readNodeStatus(ports, base)
         if (status.kind === 'unreadable') {
           return {

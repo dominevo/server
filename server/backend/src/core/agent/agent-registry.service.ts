@@ -1659,6 +1659,12 @@ export class AgentRegistryService {
    * picker open normally costs no settings round trip either. No history
    * store wired, or no read that ever answered, is `complete: false`.
    */
+  /** Node id to OS from the durable node history; `null` when that history is unreadable. */
+  async listNodePlatforms(): Promise<ReadonlyMap<string, string> | null> {
+    const history = this.historyMirror ? await this.historyMirror.current() : null
+    return history === null ? null : new Map(history.map((row) => [row.id, row.platform]))
+  }
+
   async listNodeDirectory(): Promise<NodeDirectory> {
     const history = this.historyMirror ? await this.historyMirror.current() : null
     return toNodeDirectory(this.listNodeLiveness(), history)

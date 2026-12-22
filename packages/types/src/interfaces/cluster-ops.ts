@@ -339,6 +339,16 @@ export const ClusterStatusNodeSchema = z.object({
   capabilitiesRegistered: z.boolean().nullable(),
   /** `online-but-capless`: the node answers but registered no capability. */
   flags: z.array(ClusterNodeFlagSchema),
+  /**
+   * The node's OS as the hub's node history holds it. `null` when the history could not be read or
+   * holds no row for the node: never guessed.
+   */
+  platform: z.string().nullable(),
+  /**
+   * Distinct capabilities the hub's registry holds for this node (no topology walk). `null` for an
+   * offline node or one the registry has no manifest for, never 0.
+   */
+  capabilityCount: z.number().int().nonnegative().nullable(),
   /** `null` with `unreadable`: the read failed or the node is offline, never "none". */
   serverVersion: z.string().nullable(),
   restartRequired: z.boolean().nullable(),

@@ -182,6 +182,8 @@ export function buildClusterOpsPorts(deps: ClusterUpdateSeamDeps): ClusterOpsPor
   return {
     readDirectory: () => deps.agentRegistry.listNodeDirectory(),
     isNodeRegistered: (nodeId) => deps.moleculer.isNodeRegistered(nodeId),
+    readCapabilityCount: (nodeId) => deps.moleculer.getNodeCapabilityCount(nodeId),
+    readPlatforms: () => deps.agentRegistry.listNodePlatforms(),
     readServerStatus: async (nodeId) =>
       nodeId === null
         ? deps.serverUpdate.getServerPackageStatus()

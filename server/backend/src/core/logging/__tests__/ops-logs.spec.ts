@@ -111,6 +111,25 @@ describe('readOpsLogs tiers', () => {
     expect(String(h.failures[0]?.error)).toContain('10.0.0.9')
   })
 
+  it('is partial when the ring does not reach the window start and the persisted read failed', async () => {
+    const h = harness((source) =>
+      source === 'ring' ? page([line(1_000, 'recent')], 'ring') : new Error('boom'),
+    )
+    const out = await readOpsLogs(h.ports, { windowMinutes: 120 }, NOW)
+    expect(out.tier).toBe('ring')
+    expect(out.partial).toBe(true)
+  })
+
+  it('is partial when the ring is short and there is no readable persisted destination', async () => {
+    const h = harness((source) => page([line(1_000, 'recent')], source), null)
+    expect((await readOpsLogs(h.ports, { windowMinutes: 120 }, NOW)).partial).toBe(true)
+  })
+
+  it('is not partial when the ring reaches the window start', async () => {
+    const h = harness((source) => page([line(60_000, 'a'), line(1_000, 'a')], source))
+    expect((await readOpsLogs(h.ports, { windowMinutes: 1 }, NOW)).partial).toBe(false)
+  })
+
   it('says no tier answered when both fail, never an empty clean answer', async () => {
     const h = harness(() => new Error('boom'), new Error('no provider registered'))
     const out = await readOpsLogs(h.ports, {}, NOW)

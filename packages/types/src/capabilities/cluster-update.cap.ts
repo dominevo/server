@@ -176,7 +176,8 @@ export const clusterUpdateCapability = {
     ),
     /**
      * What an operator asks first: every node the hub knows (online, restart/update pending,
-     * wrapper behind, online but capless), the active alerts and the hub's addon updates. Read
+     * wrapper behind, online but capless, with its platform and capability count, `null` when not
+     * read), the active alerts and the hub's addon updates. Read
      * from the hub's node registry, never from the per-node topology walk. Bounded; a part that
      * could not be read says why in `unavailable` and is `null`, never empty.
      */
@@ -189,6 +190,8 @@ export const clusterUpdateCapability = {
      * versions that differ from the hub's; plus the hub's addon updates and the latest published
      * CLI version, which the hub reads from the npm registry (timeout, cached, only the package
      * name is sent).
+     * It does not compare the installed CLI: `dominevo doctor` and `version_check` do that, on the
+     * client that knows its own version.
      */
     checkClusterUpdates: method(z.object({}), UpdateCheckResultSchema, {
       auth: 'admin',

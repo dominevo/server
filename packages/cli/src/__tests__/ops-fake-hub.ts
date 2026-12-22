@@ -90,6 +90,8 @@ export function clusterStatusAnswer(
       online: n.isOnline ?? true,
       isHub: n.isHub ?? false,
       capabilitiesRegistered: null,
+      platform: null,
+      capabilityCount: null,
       flags: [],
       serverVersion: n.serverVersion ?? '1.2.523',
       restartRequired: false,
