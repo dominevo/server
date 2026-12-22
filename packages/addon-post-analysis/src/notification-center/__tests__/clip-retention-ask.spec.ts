@@ -14,6 +14,7 @@ import {
   clipRetentionSecFor,
   deriveClipRetentionAsks,
   NC_CLIP_DISPATCH_MARGIN_SEC,
+  NC_PARCEL_RING_ASK_SEC,
 } from '../clip-retention-ask.js'
 
 /** The window an ordinary footage rule asks for: 4 + 6 + 10. */
@@ -40,6 +41,55 @@ function rule(over: Partial<NcRule>): NcRule {
 }
 
 describe('clip retention asks', () => {
+  it('a package-delivery rule that boxes or crops the parcel asks for the ring frame of the delivery, no gif needed (planning#1480)', () => {
+    for (const image of ['scene-boxes', 'crop'] as const) {
+      const asks = deriveClipRetentionAsks([
+        rule({
+          delivery: 'package-event',
+          media: { attach: 'best', image },
+          conditions: { devices: [101] },
+        }),
+      ])
+      expect(asks).toEqual([
+        {
+          deviceId: 101,
+          seconds: NC_PARCEL_RING_ASK_SEC,
+          reason: 'window',
+          ruleId: 'r1',
+          ruleName: 'rule',
+        },
+      ])
+    }
+    // dispatch margin 10 s + the ring cut's one-second half window.
+    expect(NC_PARCEL_RING_ASK_SEC).toBe(11)
+  })
+
+  it('a package rule that ships a clean picture or none, a disabled one, and any other kind of rule ask nothing for it', () => {
+    const asks = deriveClipRetentionAsks([
+      rule({ delivery: 'package-event', media: { attach: 'best', image: 'clean' } }),
+      rule({ id: 'r2', delivery: 'package-event', media: { attach: 'none' } }),
+      rule({
+        id: 'r3',
+        delivery: 'package-event',
+        enabled: false,
+        media: { attach: 'best', image: 'crop' },
+      }),
+      rule({ id: 'r4', delivery: 'immediate', media: { attach: 'best', image: 'scene-boxes' } }),
+    ])
+    expect(asks).toEqual([])
+  })
+
+  it('a package rule that also wants a gif keeps the larger of the two asks', () => {
+    const asks = deriveClipRetentionAsks([
+      rule({
+        delivery: 'package-event',
+        media: { attach: 'best', image: 'crop', gif: true },
+        conditions: { devices: [101] },
+      }),
+    ])
+    expect(clipRetentionSecFor(asks, 101)).toBe(WINDOW_SEC)
+  })
+
   it('a rule that attaches only a STILL asks for nothing — a still never reads the ring', () => {
     // Ten of the fifteen live rules are this shape.
     const asks = deriveClipRetentionAsks([

@@ -11,9 +11,14 @@
  */
 import type { IScopedLogger, MediaFile } from '@dominevo/types'
 import sharp from 'sharp'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { makeTestMediaFile } from '../../__tests__/support/media-file.js'
-import { NcDispatcher, type NcSendInput, type NcTargetRef } from '../dispatcher.js'
+import {
+  NC_STILL_WAIT_MS,
+  NcDispatcher,
+  type NcSendInput,
+  type NcTargetRef,
+} from '../dispatcher.js'
 import type { NcOutboxEntry } from '../outbox.js'
 
 const T0 = 1_792_593_648_000
@@ -71,7 +76,9 @@ function recordingLogger(): { logger: IScopedLogger; lines: Line[] } {
   return { logger, lines }
 }
 
-function entry(mediaImage: 'scene-boxes' | 'crop'): NcOutboxEntry {
+type ImageMode = 'scene-boxes' | 'crop' | 'clean'
+
+function entry(mediaImage: ImageMode): NcOutboxEntry {
   return {
     id: 'rule-1:ev-1:tgt-1',
     ruleId: 'rule-1',
@@ -106,9 +113,16 @@ function entry(mediaImage: 'scene-boxes' | 'crop'): NcOutboxEntry {
   }
 }
 
+type PastStill = (
+  deviceId: number,
+  atMs: number,
+) => Promise<{ readonly base64: string; readonly contentType: string } | null>
+
 async function ship(
-  mediaImage: 'scene-boxes' | 'crop',
+  mediaImage: ImageMode,
   frames: { track: readonly MediaFile[]; object: readonly MediaFile[] },
+  pastStill?: PastStill,
+  deliveries = 1,
 ): Promise<{ bytes: Uint8Array; lines: Line[]; sends: NcSendInput[] }> {
   const { logger, lines } = recordingLogger()
   const sends: NcSendInput[] = []
@@ -124,10 +138,13 @@ async function ship(
     getSubjectTrail: async () => [],
     getTracksAt: async () => [],
     getDeviceName: async () => 'Camera front door',
+    ...(pastStill !== undefined ? { getPastStill: pastStill } : {}),
     now: () => T0,
     sleep: async () => {},
   })
-  await dispatcher.deliver(entry(mediaImage))
+  for (let i = 0; i < deliveries; i += 1) {
+    await dispatcher.deliver({ ...entry(mediaImage), id: `rule-1:ev-1:tgt-${String(i)}` })
+  }
   const bytes = sends[0]?.notification.attachments?.find((a) => a.mediaType === 'image')?.bytes
   return { bytes: bytes ?? new Uint8Array(), lines, sends }
 }
@@ -188,5 +205,98 @@ describe('a delivered parcel, crop + gif', () => {
     const meta = await sharp(Buffer.from(out.bytes)).metadata()
     expect(meta.width).toBe(W)
     expect(meta.height).toBe(H)
+  })
+})
+
+describe('a delivered parcel with no stored frame near the delivery (ring frame)', () => {
+  const ringShot = async (rgb: readonly [number, number, number]) => ({
+    base64: await jpeg(rgb),
+    contentType: 'image/jpeg',
+  })
+  const farOnly = async () => ({
+    track: [await file('keyFrame', GREY, T0 - 300_000)],
+    object: [],
+  })
+  const ringLines = (lines: Line[]) =>
+    lines.filter((l) => l.message.includes('parcel ring frame not available'))
+
+  it('a near stored frame: the ring is not asked', async () => {
+    const past = vi.fn<PastStill>(async () => ringShot(GREEN))
+    await ship(
+      'scene-boxes',
+      {
+        track: [await file('keyFrame', GREY, T0 - 300_000)],
+        object: [await file('fullFrame', GREEN, T0 + 500)],
+      },
+      past,
+    )
+    expect(past).not.toHaveBeenCalled()
+  })
+
+  it('a distant frame: ONE ring frame at the delivery instant, the row box drawn on it', async () => {
+    const past = vi.fn<PastStill>(async () => ringShot(GREEN))
+    const out = await ship('scene-boxes', await farOnly(), past)
+    expect(past).toHaveBeenCalledTimes(1)
+    expect(past).toHaveBeenCalledWith(101, T0)
+    expect(close(await pixel(out.bytes, ELSEWHERE.x, ELSEWHERE.y), GREEN)).toBe(true)
+    expect(close(await pixel(out.bytes, EDGE.x, EDGE.y), GREEN)).toBe(false)
+    expect(ringLines(out.lines)).toHaveLength(0)
+  })
+
+  it('several targets of one delivery cut the ring once', async () => {
+    const past = vi.fn<PastStill>(async () => ringShot(GREEN))
+    const out = await ship('scene-boxes', await farOnly(), past, 3)
+    expect(out.sends).toHaveLength(3)
+    expect(past).toHaveBeenCalledTimes(1)
+  })
+
+  it('a crop on a distant frame is cut around the parcel on the ring frame', async () => {
+    const past = vi.fn<PastStill>(async () => ringShot(GREEN))
+    const out = await ship('crop', await farOnly(), past)
+    const meta = await sharp(Buffer.from(out.bytes)).metadata()
+    expect(meta.width).toBeLessThan(W)
+    expect(out.sends[0]?.notification.attachments?.[0]?.name).toBe('crop.jpg')
+  })
+
+  it('a clean picture does not ask the ring', async () => {
+    const past = vi.fn<PastStill>(async () => ringShot(GREEN))
+    await ship('clean', await farOnly(), past)
+    expect(past).not.toHaveBeenCalled()
+  })
+
+  it('the ring has no frame: the scene without a box, and the reason is said', async () => {
+    const out = await ship('scene-boxes', await farOnly(), async () => null)
+    expect(close(await pixel(out.bytes, EDGE.x, EDGE.y), GREY)).toBe(true)
+    const said = ringLines(out.lines)
+    expect(said).toHaveLength(1)
+    expect(said[0]?.tags).toEqual({ deviceId: 101 })
+    expect(said[0]?.meta).toMatchObject({ reason: 'ring-no-frame', atMs: T0 })
+  })
+
+  it('a refused read: the scene without a box, and the reason is said', async () => {
+    const out = await ship('scene-boxes', await farOnly(), async () => {
+      throw new Error('ring is empty')
+    })
+    expect(close(await pixel(out.bytes, EDGE.x, EDGE.y), GREY)).toBe(true)
+    const said = ringLines(out.lines)
+    expect(said).toHaveLength(1)
+    expect(said[0]?.tags).toEqual({ deviceId: 101 })
+    expect(said[0]?.meta).toMatchObject({ reason: 'ring-refused', error: 'ring is empty' })
+  })
+
+  it('a ring that never answers is cut off at the still wait', async () => {
+    vi.useFakeTimers()
+    try {
+      const pending = ship('scene-boxes', await farOnly(), () => new Promise(() => {}))
+      await vi.advanceTimersByTimeAsync(NC_STILL_WAIT_MS + 1)
+      const out = await pending
+      expect(close(await pixel(out.bytes, EDGE.x, EDGE.y), GREY)).toBe(true)
+      const said = ringLines(out.lines)
+      expect(said).toHaveLength(1)
+      expect(said[0]?.tags).toEqual({ deviceId: 101 })
+      expect(said[0]?.meta).toMatchObject({ reason: 'ring-timeout', boundMs: NC_STILL_WAIT_MS })
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

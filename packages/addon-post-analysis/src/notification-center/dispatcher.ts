@@ -112,8 +112,11 @@ import {
 import {
   NcNotificationImageStage,
   type NcTrackAtInstant,
+  parcelFrameInBound,
+  payloadImageMode,
   primaryImageCamera,
 } from './notification-image.js'
+import { nextUnstoredMediaId } from './unstored-media-id.js'
 import type {
   NcConfirmTileCounts,
   NcDeliverResult,
@@ -830,6 +833,15 @@ export interface NcDispatcherDeps {
    */
   readonly sleep?: (ms: number) => Promise<void>
   /**
+   * A frame of a camera at a PAST instant, cut from its clip ring (D691): the
+   * picture of a parcel delivery when no stored frame lies near the delivery.
+   * Absent = such a delivery ships the whole scene without a box.
+   */
+  readonly getPastStill?: (
+    deviceId: number,
+    atMs: number,
+  ) => Promise<{ readonly base64: string; readonly contentType: string } | null>
+  /**
    * D998: the instant a wake of this linked-shelf owner's camera gives up, or
    * `undefined` when none is in flight (`NcLinkedStillShelf.pendingUntil`).
    * Asked on EVERY poll, because the wake is decided after the row is queued.
@@ -1233,6 +1245,8 @@ export class NcDispatcher {
   private readonly texts: NcTextCatalog
   /** One recorded cut per moment, and the recorder-busy breaker (D686). */
   private readonly recordedCuts = new NcRecordedCutMemo()
+  /** One ring frame per parcel delivery, whatever the targets and retries (planning#1480). */
+  private readonly parcelRingStills = new Map<string, Promise<MediaFileBytes | null>>()
 
   constructor(private readonly deps: NcDispatcherDeps) {
     this.now = deps.now ?? ((): number => Date.now())
@@ -4348,6 +4362,88 @@ export class NcDispatcher {
   }
 
   /**
+   * A delivery whose rule draws or crops the parcel, and whose stored frames
+   * are all outside the bound of the row's box, gets ONE frame from the clip
+   * ring at the row's own instant (the row is dated when the delivery was
+   * confirmed, the parcel at rest, so the row's box is true then). The capture
+   * is made once per delivery and bounded by the still wait; a miss, a timeout
+   * or a refused read leaves the pool as it was (the whole scene, no box) and
+   * says why.
+   */
+  private async withDeliveryRingFrame(
+    entry: NcOutboxEntry,
+    pool: MediaFileBytes[],
+  ): Promise<MediaFileBytes[]> {
+    const subject = entry.payload.subject
+    const mode = payloadImageMode(entry.payload)
+    if (mode !== 'crop' && mode !== 'scene-boxes') return pool
+    if (subject.bbox === undefined) return pool
+    const pastStill = this.deps.getPastStill
+    if (pastStill === undefined) return pool
+    if (pool.some((file) => parcelFrameInBound(file.timestamp - subject.timestamp))) return pool
+    const key = `${String(subject.deviceId)}:${entry.recordId}:${String(subject.timestamp)}`
+    let held = this.parcelRingStills.get(key)
+    if (held === undefined) {
+      held = this.captureDeliveryRingFrame(entry, pastStill)
+      this.parcelRingStills.set(key, held)
+      while (this.parcelRingStills.size > 64) {
+        const oldest = this.parcelRingStills.keys().next()
+        if (oldest.done === true) break
+        this.parcelRingStills.delete(oldest.value)
+      }
+    }
+    const frame = await held
+    return frame === null ? pool : [frame, ...pool]
+  }
+
+  private async captureDeliveryRingFrame(
+    entry: NcOutboxEntry,
+    pastStill: NonNullable<NcDispatcherDeps['getPastStill']>,
+  ): Promise<MediaFileBytes | null> {
+    const subject = entry.payload.subject
+    const miss = (reason: string, error?: string): null => {
+      this.deps.logger.info(
+        'parcel ring frame not available — shipping the scene without its box',
+        {
+          tags: { deviceId: subject.deviceId },
+          meta: {
+            ruleId: entry.ruleId,
+            recordId: entry.recordId,
+            reason,
+            atMs: subject.timestamp,
+            ageMs: this.now() - subject.timestamp,
+            boundMs: NC_STILL_WAIT_MS,
+            ...(error !== undefined ? { error } : {}),
+          },
+        },
+      )
+      return null
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    try {
+      const bound = new Promise<'timeout'>((resolve) => {
+        timer = setTimeout(() => resolve('timeout'), NC_STILL_WAIT_MS)
+      })
+      const shot = await Promise.race([pastStill(subject.deviceId, subject.timestamp), bound])
+      if (shot === 'timeout') return miss('ring-timeout')
+      if (shot === null || shot.base64.length === 0) return miss('ring-no-frame')
+      const bytes = decodeStillBytes(shot.base64)
+      if (bytes === null) return miss('ring-undecodable')
+      return {
+        mediaId: nextUnstoredMediaId(),
+        kind: 'keyFrame',
+        base64: shot.base64,
+        sizeBytes: bytes.byteLength,
+        timestamp: subject.timestamp,
+      }
+    } catch (err) {
+      return miss('ring-refused', err instanceof Error ? err.message : String(err))
+    } finally {
+      if (timer !== undefined) clearTimeout(timer)
+    }
+  }
+
+  /**
    * Every stored frame of a delivered parcel, across owners, nearest the
    * delivery first; the ladder's own order breaks a tie (the track's frames,
    * then the event's, each by kind). Empty when no owner holds one.
@@ -4411,7 +4507,7 @@ export class NcDispatcher {
     // its best frame can be minutes older than the delivery (the parcel in a
     // hand) — a package-event rule has no trigger-instant gate to refuse it.
     const parcelPool = isDeliveredParcel(subject)
-      ? await this.deliveredParcelFrames(owners, subject)
+      ? await this.withDeliveryRingFrame(entry, await this.deliveredParcelFrames(owners, subject))
       : null
     for (const owner of parcelPool !== null ? owners.slice(0, 1) : owners) {
       try {

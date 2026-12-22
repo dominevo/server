@@ -14,6 +14,7 @@
  * | `enabled: false` | nothing — a rule that cannot fire cannot cut |
  * | an `occupancy` condition, whatever it attaches | {@link NC_CLIP_RETENTION_MAX_SEC} (60 s) |
  * | neither `media.gif` nor `media.clip` | **nothing** |
+ * | a `package-event` rule drawing or cropping the parcel (`scene-boxes` / `crop`), gif or not | {@link NC_PARCEL_RING_ASK_SEC} (11 s), or the window below when that is more |
  * | grouped (`ruleGroupingApplies`: immediate detection; sound and track-end excluded), with gif/clip | `preRoll + postRoll + `{@link NC_CLIP_DISPATCH_MARGIN_SEC}` + groupingSec`, capped at {@link NC_CLIP_RETENTION_MAX_SEC} |
  * | anything else | `preRoll + postRoll + `{@link NC_CLIP_DISPATCH_MARGIN_SEC} |
  *
@@ -69,6 +70,7 @@ import {
   type NcRule,
   ruleGroupingApplies,
 } from '@dominevo/types'
+import { NC_RING_STILL_HALF_WINDOW_SEC } from './ring-still.js'
 import { effectiveMediaPolicyForRule } from './rule-engine.js'
 
 /**
@@ -81,6 +83,22 @@ import { effectiveMediaPolicyForRule } from './rule-engine.js'
  * reproduce.
  */
 export const NC_CLIP_DISPATCH_MARGIN_SEC = 10
+
+/**
+ * What a package-delivery rule that draws or crops the parcel asks the ring to
+ * hold, gif or not (planning#1480): the dispatch lag, then the half window the
+ * ring still cuts around the delivery instant. The row is dated when the
+ * delivery was confirmed, so the dwell and the vision confirm are already
+ * behind it; only the queueing delay stands between the row and the cut.
+ */
+export const NC_PARCEL_RING_ASK_SEC = NC_CLIP_DISPATCH_MARGIN_SEC + NC_RING_STILL_HALF_WINDOW_SEC
+
+/** Does a rule need a ring frame of the delivery instant (a boxed or cropped parcel)? */
+function wantsParcelRingFrame(rule: NcRule): boolean {
+  if (rule.delivery !== 'package-event') return false
+  const image = effectiveMediaPolicyForRule(rule).image
+  return image === 'crop' || image === 'scene-boxes'
+}
 
 /** Does this media policy ever cut footage from the broker's clip ring? */
 function wantsFootage(media: NcMediaPolicy): boolean {
@@ -99,7 +117,9 @@ function askSecondsFor(rule: NcRule): { seconds: number; reason: 'window' | 'occ
   // gif/clip/rolls are ignored (one snapshot, operator ruling 2026-10-01), so
   // asking the ring to hold history for them is history nobody cuts.
   const media = effectiveMediaPolicyForRule(rule)
-  if (!wantsFootage(media)) return null
+  if (!wantsFootage(media)) {
+    return wantsParcelRingFrame(rule) ? { seconds: NC_PARCEL_RING_ASK_SEC, reason: 'window' } : null
+  }
   const pre = media.clipPreRollSec ?? NC_CLIP_PRE_ROLL_DEFAULT_SEC
   const post = media.clipPostRollSec ?? NC_CLIP_POST_ROLL_DEFAULT_SEC
   // D692 §6.3: a grouped rule's row is enqueued up to `groupingSec` after its anchor (the
@@ -112,7 +132,10 @@ function askSecondsFor(rule: NcRule): { seconds: number; reason: 'window' | 'occ
     pre + post + NC_CLIP_DISPATCH_MARGIN_SEC + grouped,
     NC_CLIP_RETENTION_MAX_SEC,
   )
-  return { seconds, reason: 'window' }
+  return {
+    seconds: wantsParcelRingFrame(rule) ? Math.max(seconds, NC_PARCEL_RING_ASK_SEC) : seconds,
+    reason: 'window',
+  }
 }
 
 /**

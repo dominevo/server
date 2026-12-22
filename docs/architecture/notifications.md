@@ -3993,8 +3993,16 @@ settled (the row's `timestamp`), across the track and the stationary entry, not
 the first frame of the source track (that one can show the parcel in a hand). The
 row's own box is drawn only when that frame lies within
 `NC_PARCEL_BOX_BEFORE_MS` (5 s) before or `NC_PARCEL_BOX_AFTER_MS` (60 s) after the
-delivery. Outside it the image is the whole scene with no box, and the branch logs
-`parcel box not drawn` with the camera and the distance. A crop draws no box; for
+delivery. Outside it the dispatcher asks the clip ring (`getPastStill`, D691) for ONE frame
+at the row's own instant, the moment the delivery was confirmed and the parcel at
+rest, and the row's box is drawn on that; it asks only for a `scene-boxes` or
+`crop` rule, once per delivery whatever the targets, within the still wait
+(`NC_STILL_WAIT_MS`). Such a rule holds the ring for `NC_PARCEL_RING_ASK_SEC`
+(11 s: the dispatch margin plus the cut's half window) even with no gif, since
+the row is dated at the confirm and the dwell is already behind it. A ring that
+has no frame, refuses or times out leaves the image as the whole scene with no
+box, and the branch logs `parcel ring frame not available` with the camera and
+the reason, then `parcel box not drawn` with the distance. A crop draws no box; for
 a delivery it is now cut around the parcel when the frame is near, and is the
 whole scene when it is not.
 

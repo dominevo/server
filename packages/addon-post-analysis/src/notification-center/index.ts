@@ -1396,6 +1396,7 @@ export class NotificationCenter implements NcEventConsumer {
     const ruleAiAnalyst = this.ruleAiAnalyst
     this.dispatcher = new NcDispatcher({
       ...deps.dispatcher,
+      ...(deps.getPastStill !== undefined ? { getPastStill: deps.getPastStill } : {}),
       logger: this.logger.child('dispatch'),
       texts: this.texts,
       deviceIdentity: (deviceId) => this.deviceDirectory.get(deviceId),

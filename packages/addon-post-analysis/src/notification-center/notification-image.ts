@@ -673,6 +673,11 @@ interface MemoEntry {
 export const NC_PARCEL_BOX_BEFORE_MS = 5_000
 export const NC_PARCEL_BOX_AFTER_MS = 60_000
 
+/** Is a frame `offsetMs` from the delivery close enough to wear the row's box? */
+export function parcelFrameInBound(offsetMs: number): boolean {
+  return offsetMs >= -NC_PARCEL_BOX_BEFORE_MS && offsetMs <= NC_PARCEL_BOX_AFTER_MS
+}
+
 interface ParcelBoxRead {
   readonly box: NcNormBox | null
   /** Set only when the frame was refused for its distance from the delivery. */
@@ -703,7 +708,7 @@ function deliveredParcelBox(
     return { box: null }
   }
   const offsetMs = frameAt - subject.timestamp
-  if (offsetMs < -NC_PARCEL_BOX_BEFORE_MS || offsetMs > NC_PARCEL_BOX_AFTER_MS) {
+  if (!parcelFrameInBound(offsetMs)) {
     return { box: null, offsetMs }
   }
   return { box: subject.bbox }
