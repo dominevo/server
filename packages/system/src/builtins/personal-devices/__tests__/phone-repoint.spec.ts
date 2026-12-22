@@ -141,7 +141,7 @@ describe('phone re-point', () => {
       cameraId: 6,
       entries: [
         { recipient: `device:${FROM}`, mode: 'call' },
-        { recipient: `device:${TO}`, mode: 'push' },
+        { recipient: `device:${TO}`, mode: 'notification' },
       ],
     })
     const out = await w.hook.repointDeviceReferences(run)
@@ -153,7 +153,7 @@ describe('phone re-point', () => {
     ])
     const second = w.callLists.read(DOORBELL + 1)
     expect(second.kind === 'set' && second.setting.entries).toEqual([
-      { recipient: `device:${TO}`, mode: 'push' },
+      { recipient: `device:${TO}`, mode: 'notification' },
     ])
   })
 

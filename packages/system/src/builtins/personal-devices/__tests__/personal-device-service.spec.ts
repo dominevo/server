@@ -1,12 +1,19 @@
 import type {
   CapCaller,
+  DeviceRepointInput,
+  DeviceRepointReport,
   IScopedLogger,
   PersonalDeviceRegisterInput,
   PersonalDeviceReportInput,
 } from '@dominevo/types'
 import { PERSONAL_DEVICE_MIN_REPORT_SPACING_MS } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
-import type { PersonalDeviceHandle, PersonalDevicePorts } from '../personal-device-ports.js'
+import type {
+  PersonalDeviceHandle,
+  PersonalDeviceMergePorts,
+  PersonalDevicePorts,
+  PushMoveOutcome,
+} from '../personal-device-ports.js'
 import { PersonalDeviceService } from '../personal-device-service.js'
 
 const T0 = 1_800_000_000_000
@@ -49,7 +56,61 @@ interface FakeDevice extends PersonalDeviceHandle {
   failRebind: boolean
 }
 
+const REQUIRED_OWNERS = [
+  'device-manager',
+  'core-blocks',
+  'pipeline-analytics',
+  'core-notifier',
+  'provider-personal-devices',
+] as const
+
+type RepointAnswer = (input: DeviceRepointInput) => DeviceRepointReport
+
+/** A re-point report in which every required owner answered and nothing is left to move. */
+function settledReport(input: DeviceRepointInput): DeviceRepointReport {
+  return {
+    from: input.fromDeviceId,
+    to: input.toDeviceId,
+    dryRun: input.dryRun,
+    providers: REQUIRED_OWNERS.map((addonId) => ({ addonId, read: 'ok' as const, error: null })),
+    references: [],
+    settingsLost: [],
+    externalIdentityChange: [],
+  }
+}
+
+interface FakeMerge extends PersonalDeviceMergePorts {
+  readonly calls: string[]
+  repointAnswer: RepointAnswer
+  pushOutcome: PushMoveOutcome
+  failRepoint: boolean
+}
+
+function fakeMerge(): FakeMerge {
+  const merge: FakeMerge = {
+    calls: [],
+    repointAnswer: settledReport,
+    pushOutcome: 'moved',
+    failRepoint: false,
+    repoint: async (input) => {
+      merge.calls.push(`repoint:${input.dryRun ? 'dry' : 'real'}`)
+      if (merge.failRepoint) throw new Error('device-manager is down')
+      return merge.repointAnswer(input)
+    },
+    installedAddons: async () => new Set(REQUIRED_OWNERS),
+    movePush: async () => {
+      merge.calls.push('movePush')
+      return merge.pushOutcome
+    },
+    finishPushMove: async () => {
+      merge.calls.push('finishPushMove')
+    },
+  }
+  return merge
+}
+
 interface Harness {
+  readonly merge: FakeMerge
   readonly service: PersonalDeviceService
   readonly ports: PersonalDevicePorts
   readonly devices: Map<number, FakeDevice>
@@ -65,6 +126,7 @@ function harness(): Harness {
   const removed: number[] = []
   const log = logger()
   const clock = { now: T0 }
+  const merge = fakeMerge()
   let nextId = 100
   const ports: PersonalDevicePorts = {
     logger: log,
@@ -92,6 +154,7 @@ function harness(): Harness {
         }),
         refreshInfo: async () => {},
         pairWith: async () => {},
+        repointPairedWith: async () => {},
         rebind: async (installationId) => {
           if (device.failRebind) throw new Error('rebind failed')
           device.installationId = installationId
@@ -128,8 +191,18 @@ function harness(): Harness {
       owners.delete(id)
     },
     now: () => clock.now,
+    merge,
   }
-  return { service: new PersonalDeviceService(ports), ports, devices, owners, removed, log, clock }
+  return {
+    service: new PersonalDeviceService(ports),
+    merge,
+    ports,
+    devices,
+    owners,
+    removed,
+    log,
+    clock,
+  }
 }
 
 function report(
@@ -261,6 +334,156 @@ describe('register', () => {
       expect.stringContaining('removal failed'),
       expect.objectContaining({ tags: { deviceId: 100 } }),
     )
+  })
+})
+
+describe('register over several records of one phone (planning#1301)', () => {
+  async function record(h: Harness, kind: 'phone' | 'watch'): Promise<number> {
+    const device = await h.ports.createDevice({ ...registration('inst-a'), kind }, 'alice')
+    await h.ports.setOwner(device.deviceId, 'alice')
+    return device.deviceId
+  }
+
+  async function twoRecords(
+    h: Harness,
+    kinds: readonly ['phone', 'phone' | 'watch'] = ['phone', 'phone'],
+  ): Promise<readonly [number, number]> {
+    return [await record(h, kinds[0]), await record(h, kinds[1])]
+  }
+
+  it('keeps the lowest id, moves the rest, and removes the duplicate through the normal path', async () => {
+    const h = harness()
+    const [low, high] = await twoRecords(h)
+    const out = await h.service.register({ ...registration('inst-a'), caller: alice })
+    expect(out.deviceId).toBe(low)
+    expect(h.removed).toEqual([high])
+    expect(h.merge.calls).toEqual([
+      'repoint:dry',
+      'movePush',
+      'repoint:real',
+      'repoint:dry',
+      'finishPushMove',
+    ])
+  })
+
+  it('keeps the record the phone reported from last, whatever its id', async () => {
+    const h = harness()
+    const [low, high] = await twoRecords(h)
+    const reporting = h.devices.get(high)
+    if (reporting !== undefined) reporting.lastReportAt = T0
+    const out = await h.service.register({ ...registration('inst-a'), caller: alice })
+    expect(out.deviceId).toBe(high)
+    expect(h.removed).toEqual([low])
+  })
+
+  it('moves the references BEFORE the removal and never removes while a reference is left', async () => {
+    const h = harness()
+    await twoRecords(h)
+    h.merge.repointAnswer = (input) => ({
+      ...settledReport(input),
+      references: [
+        {
+          kind: 'notification-rule',
+          owner: 'core-notifier',
+          refId: 'g',
+          label: 'group',
+          outcome: 'would-repoint',
+          detail: 'x',
+        },
+      ],
+    })
+    const out = await h.service.register({ ...registration('inst-a'), caller: alice })
+    // The second dry run still saw a reference: the duplicate stays, and the registration succeeds.
+    expect(h.removed).toEqual([])
+    expect(out.deviceId).toBeGreaterThan(0)
+    expect(h.merge.calls).not.toContain('finishPushMove')
+  })
+
+  it('a refusal changes nothing: no push move, no removal, and the reason is logged', async () => {
+    const h = harness()
+    const [, high] = await twoRecords(h)
+    h.merge.repointAnswer = (input) => ({
+      ...settledReport(input),
+      references: [
+        {
+          kind: 'notification-rule',
+          owner: 'core-notifier',
+          refId: 'g',
+          label: 'group',
+          outcome: 'cannot-repoint',
+          detail: 'order',
+        },
+      ],
+    })
+    await h.service.register({ ...registration('inst-a'), caller: alice })
+    expect(h.merge.calls).toEqual(['repoint:dry'])
+    expect(h.removed).toEqual([])
+    expect(h.log.warn).toHaveBeenCalledWith(
+      expect.stringContaining('merge refused'),
+      expect.objectContaining({ tags: { deviceId: high } }),
+    )
+  })
+
+  it('a required owner that did not answer is a refusal, never "nothing to move"', async () => {
+    const h = harness()
+    await twoRecords(h)
+    h.merge.repointAnswer = (input) => ({
+      ...settledReport(input),
+      providers: settledReport(input).providers.filter((p) => p.addonId !== 'core-notifier'),
+    })
+    await h.service.register({ ...registration('inst-a'), caller: alice })
+    expect(h.merge.calls).toEqual(['repoint:dry'])
+    expect(h.removed).toEqual([])
+  })
+
+  it('a failing re-point never fails the registration and removes nothing', async () => {
+    const h = harness()
+    const [low] = await twoRecords(h)
+    h.merge.failRepoint = true
+    const out = await h.service.register({ ...registration('inst-a'), caller: alice })
+    expect(out.deviceId).toBe(low)
+    expect(h.removed).toEqual([])
+  })
+
+  it('never merges when an owner cannot be read', async () => {
+    const h = harness()
+    await twoRecords(h)
+    const unreadable: PersonalDevicePorts = {
+      ...h.ports,
+      ownerState: async () => ({ kind: 'unknown' }),
+    }
+    await expect(
+      new PersonalDeviceService(unreadable).register({ ...registration('inst-a'), caller: alice }),
+    ).rejects.toThrow('retry')
+    expect(h.merge.calls).toEqual([])
+    expect(h.removed).toEqual([])
+  })
+
+  it('never merges two users on one phone', async () => {
+    const h = harness()
+    await record(h, 'phone')
+    const other = await h.ports.createDevice(registration('inst-a'), 'bob')
+    await h.ports.setOwner(other.deviceId, 'bob')
+    await h.service.register({ ...registration('inst-a'), caller: alice })
+    expect(h.removed).toEqual([])
+    expect(h.merge.calls).toEqual([])
+  })
+
+  it('never folds a watch record into a phone', async () => {
+    const h = harness()
+    await twoRecords(h, ['phone', 'watch'])
+    await h.service.register({ ...registration('inst-a'), caller: alice })
+    expect(h.removed).toEqual([])
+    expect(h.merge.calls).toEqual([])
+  })
+
+  it('leaves a record with no owner to the sweep', async () => {
+    const h = harness()
+    const [, high] = await twoRecords(h)
+    h.owners.delete(high)
+    await h.service.register({ ...registration('inst-a'), caller: alice })
+    expect(h.removed).toEqual([])
+    expect(h.merge.calls).toEqual([])
   })
 })
 

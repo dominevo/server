@@ -26,6 +26,7 @@ function handle(deviceId: number): PersonalDeviceHandle {
     refreshInfo: vi.fn(),
     rebind: vi.fn(),
     pairWith: vi.fn(),
+    repointPairedWith: vi.fn(),
     applyReport: vi.fn(),
   }
 }
@@ -57,7 +58,9 @@ describe('personal device removal hook', () => {
   })
 
   it('has no data to list for the cleanup', async () => {
-    expect(await buildPersonalDeviceRemovalHook(quiet, noPush, noPairings, noWalkie).listDeviceData()).toEqual([])
+    expect(
+      await buildPersonalDeviceRemovalHook(quiet, noPush, noPairings, noWalkie).listDeviceData(),
+    ).toEqual([])
   })
 
   it('ends the walkie sessions of a removed device `revoked` BEFORE its credential is revoked, and forgets its dnd', async () => {

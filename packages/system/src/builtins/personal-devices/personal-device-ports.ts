@@ -1,4 +1,6 @@
 import type {
+  DeviceRepointInput,
+  DeviceRepointReport,
   IScopedLogger,
   PersonalDeviceKind,
   PersonalDeviceRegisterInput,
@@ -63,6 +65,21 @@ export type OwnerState =
   | { readonly kind: 'unowned' }
   | { readonly kind: 'owned'; readonly userId: string }
 
+/** What moving the push registration of a duplicate onto the survivor did. */
+export type PushMoveOutcome = 'none' | 'already-moved' | 'moved' | 'kept-survivor'
+
+/** What folding a duplicate phone record into the survivor needs of the kernel (planning#1301). */
+export interface PersonalDeviceMergePorts {
+  /** Every owner's re-point of the references to a device (device-manager's, dry run or real). */
+  repoint(input: DeviceRepointInput): Promise<DeviceRepointReport>
+  /** The addon ids installed on the hub (the roster, not the capability list); a failure throws. */
+  installedAddons(): Promise<ReadonlySet<string>>
+  /** Give the survivor the duplicate's live push registration; the duplicate's row stays. */
+  movePush(from: number, to: number): Promise<PushMoveOutcome>
+  /** The references moved: drop the duplicate's push row without revoking the relay device the survivor uses. */
+  finishPushMove(from: number, to: number): Promise<void>
+}
+
 /** Everything the service needs from the kernel; the addon wires the real ones. */
 export interface PersonalDevicePorts {
   readonly logger: IScopedLogger
@@ -84,4 +101,5 @@ export interface PersonalDevicePorts {
   /** Remove through device-manager: its tombstone and the removal hooks follow. */
   removeDevice(deviceId: number): Promise<void>
   now(): number
+  readonly merge: PersonalDeviceMergePorts
 }

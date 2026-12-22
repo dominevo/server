@@ -84,6 +84,7 @@ import { PushRegistrationStore } from './push/push-registration-store.js'
 import { RelayClient } from './push/relay-client.js'
 import { PUBLIC_RELAY_BASE_URL } from './push/relay-config.js'
 import { buildPersonalDeviceRemovalHook, type WalkieRevoker } from './removal-hook.js'
+import { type PhoneRepointHook, withPhoneRepoint } from './phone-repoint.js'
 import { WalkieDndStore } from './walkie/walkie-dnd-store.js'
 import { createWalkieUpgradeHandler, walkieHttpHandler } from './walkie/walkie-plane.js'
 import { WalkieService } from './walkie/walkie-service.js'
@@ -123,6 +124,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
   protected override readonly secretStatePaths: readonly string[] = ['pushActionKey']
   private readonly pushActionKeyState = this.state('pushActionKey', z.string(), '')
   private callLists: DoorbellCallSettingsStore | null = null
+  private phoneMutes: PhoneMuteStore | null = null
+  private walkieDnd: WalkieDndStore | null = null
 
   constructor() {
     super({})
@@ -175,6 +178,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
     // A send reads the mirror only (D49): a push before this lands is not muted, and the load says so on failure.
     void phoneMutes.load()
+    this.phoneMutes = phoneMutes
     const muteService = new PhoneMuteService({
       mutes: phoneMutes,
       ownerOf: async (deviceId) =>
@@ -231,12 +235,8 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
     const walkie = await this.buildWalkie(settings, pushStore, relay, push)
     this.walkieRemoval = walkie.removal
-    const removalHook = buildPersonalDeviceRemovalHook(
-      this.ctx.logger,
-      push,
-      this.pairings,
-      walkie.removal,
-    )
+    this.walkieDnd = walkie.dnd
+    const removalHook = this.buildRemovalHook(push, walkie.removal)
     const stays = this.buildStays()
     const app: IPersonalDeviceAppProvider = {
       register: (input) => service.register(input),
@@ -451,7 +451,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     if (walkieRemoval === null) {
       throw new Error('provider-personal-devices: the walkie plane is not built')
     }
-    const hook = buildPersonalDeviceRemovalHook(this.ctx.logger, push, this.pairings, walkieRemoval)
+    const hook = this.buildRemovalHook(push, walkieRemoval)
     this.ctx.addDisposer(
       armRemovalReconcile({
         api: this.ctx.api,
@@ -487,6 +487,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     readonly service: WalkieService
     readonly sessions: WalkieSessions
     readonly removal: WalkieRevoker
+    readonly dnd: WalkieDndStore
   }> {
     const sessions = new WalkieSessions({
       now: () => Date.now(),
@@ -579,6 +580,7 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     return {
       service,
       sessions,
+      dnd,
       removal: {
         revoke: (deviceId) => sessions.revoke(deviceId),
         forget: (deviceId) => dnd.forget(deviceId),
@@ -803,6 +805,28 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
     })
   }
 
+  /** The removal hook, plus the re-point that folds a duplicate phone record into the survivor (planning#1301). */
+  private buildRemovalHook(push: PersonalPushService, walkie: WalkieRevoker): PhoneRepointHook {
+    const mutes = this.phoneMutes
+    const dnd = this.walkieDnd
+    const callLists = this.callLists
+    if (mutes === null || dnd === null || callLists === null) {
+      throw new Error('provider-personal-devices: the phone stores are not built')
+    }
+    const ports = this.buildPorts()
+    return withPhoneRepoint(
+      buildPersonalDeviceRemovalHook(this.ctx.logger, push, this.pairings, walkie),
+      {
+        logger: this.ctx.logger,
+        handles: ports.handles,
+        handle: ports.handle,
+        mutes,
+        dnd,
+        callLists,
+      },
+    )
+  }
+
   private buildPorts(): PersonalDevicePorts {
     const devices = (): NonNullable<typeof this.ctx.kernel.devices> => {
       const kernelDevices = this.ctx.kernel.devices
@@ -855,6 +879,21 @@ export class PersonalDevicesProviderAddon extends BaseDeviceProvider {
         await this.ctx.api.deviceManager.remove.mutate({ deviceId })
       },
       now: () => Date.now(),
+      merge: {
+        repoint: (input) => this.ctx.api.deviceManager.repointDeviceReferences.mutate(input),
+        installedAddons: async () => {
+          const roster = await this.ctx.api.addons.list.query({})
+          return new Set(roster.map((item) => item.manifest.id))
+        },
+        movePush: (from, to) => this.pushService().moveRegistration(from, to),
+        finishPushMove: (from, to) => this.pushService().finishMove(from, to),
+      },
     }
+  }
+
+  private pushService(): PersonalPushService {
+    if (this.push === null)
+      throw new Error('provider-personal-devices: the push service is not built')
+    return this.push
   }
 }

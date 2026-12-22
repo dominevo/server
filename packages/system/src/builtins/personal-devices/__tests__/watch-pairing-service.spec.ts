@@ -35,7 +35,9 @@ interface FakeDevice extends PersonalDeviceHandle {
   readonly userId: string
 }
 
-function harness(mint: () => DeviceTokenMintResult = () => ({ status: 'ok', token: 'tok', expiresAt: T0 + 1000 })) {
+function harness(
+  mint: () => DeviceTokenMintResult = () => ({ status: 'ok', token: 'tok', expiresAt: T0 + 1000 }),
+) {
   const devices = new Map<number, FakeDevice>()
   const owners = new Map<number, string>()
   const removed: number[] = []
@@ -66,6 +68,7 @@ function harness(mint: () => DeviceTokenMintResult = () => ({ status: 'ok', toke
       }),
       refreshInfo: async () => {},
       rebind: async () => {},
+      repointPairedWith: async () => {},
       pairWith: async (phoneId, installationId) => {
         device.pairedWith = phoneId
         device.installationId = installationId
@@ -159,8 +162,14 @@ describe('createWatchPairing', () => {
 
   it('cancel withdraws the grant, so the watch is refused', async () => {
     const h = harness()
-    const made = await h.service.create({ caller: ALICE, deviceId: 7, installationId: 'inst-phone' })
-    expect(h.service.cancel({ caller: ALICE, pairingId: made.pairingId })).toEqual({ cancelled: true })
+    const made = await h.service.create({
+      caller: ALICE,
+      deviceId: 7,
+      installationId: 'inst-phone',
+    })
+    expect(h.service.cancel({ caller: ALICE, pairingId: made.pairingId })).toEqual({
+      cancelled: true,
+    })
     expect(await h.service.redeem({ ...REDEEM, grant: made.grant })).toEqual({ status: 'invalid' })
   })
 })
@@ -260,7 +269,9 @@ describe('redeem', () => {
     const gone = harness()
     const goneGrant = await grantFor(gone)
     gone.devices.delete(7)
-    expect(await gone.service.redeem({ ...REDEEM, grant: goneGrant })).toEqual({ status: 'invalid' })
+    expect(await gone.service.redeem({ ...REDEEM, grant: goneGrant })).toEqual({
+      status: 'invalid',
+    })
     const rebound = harness()
     const reboundGrant = await grantFor(rebound)
     await rebound.devices.get(7)?.pairWith(0, 'another-installation')

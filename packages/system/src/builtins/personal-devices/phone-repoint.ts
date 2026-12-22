@@ -48,10 +48,14 @@ function refusalOf(
   return null
 }
 
+/** The hook with the optional re-point answered. */
+export type PhoneRepointHook = IDeviceRemovalHookProvider &
+  Required<Pick<IDeviceRemovalHookProvider, 'repointDeviceReferences'>>
+
 export function withPhoneRepoint(
   hook: IDeviceRemovalHookProvider,
   deps: PhoneRepointDeps,
-): IDeviceRemovalHookProvider {
+): PhoneRepointHook {
   return {
     ...hook,
     repointDeviceReferences: async ({

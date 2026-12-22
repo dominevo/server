@@ -6,7 +6,10 @@
 import { makeInMemoryRecords } from '@dominevo/types'
 import { describe, expect, it, vi } from 'vitest'
 import { PersonalPushService, type PushChange } from '../push/personal-push-service.js'
-import { personalDevicePushRecordKinds } from '../push/push-record-kinds.js'
+import {
+  personalDevicePushRecordKinds,
+  type PushRegistrationBody,
+} from '../push/push-record-kinds.js'
 import { PushRegistrationStore } from '../push/push-registration-store.js'
 import type { RelayClient } from '../push/relay-client.js'
 import { spyLogger } from './push-test-support.js'
@@ -19,7 +22,12 @@ const RELAY_B = '22222222-2222-4222-8222-222222222222'
 const CRED_A = `rdc_${'a'.repeat(43)}`
 const CRED_B = `rdc_${'b'.repeat(43)}`
 
-function body(relayDeviceId: string, sendCredential: string, updatedAt: number, state = 'active') {
+function body(
+  relayDeviceId: string,
+  sendCredential: string,
+  updatedAt: number,
+  state: PushRegistrationBody['state'] = 'active',
+): PushRegistrationBody {
   return {
     installationId: 'install-1',
     platform: 'ios' as const,

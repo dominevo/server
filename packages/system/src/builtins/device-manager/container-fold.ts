@@ -60,6 +60,20 @@ export const REPOINT_REQUIRED: ReadonlySet<string> = new Set([
   'provider-homematic',
 ])
 
+/**
+ * Owners whose references a PHONE merge would strand (planning#1301): two records of one phone
+ * become one, and the removed record's app target, automations and notification rules must have
+ * moved first. `core-notifier` holds the groups that name the phone; the personal devices hold the
+ * mutes, call lists and watches. Judged against the roster, like the fold's owners.
+ */
+export const PHONE_MERGE_REPOINT_REQUIRED: ReadonlySet<string> = new Set([
+  DEVICE_MANAGER_REPOINT_OWNER,
+  'core-blocks',
+  'pipeline-analytics',
+  'core-notifier',
+  'provider-personal-devices',
+])
+
 export interface ContainerFoldDeps {
   /** The C1 helper, bound to the owners and the settings store. */
   readonly repoint: (input: DeviceRepointInput) => Promise<DeviceRepointReport>
@@ -145,9 +159,10 @@ export const SETTINGS_UNKNOWN = 'settings-unknown'
 export function refusalsOf(
   report: DeviceRepointReport,
   installed: ReadonlySet<string>,
+  required: ReadonlySet<string> = REPOINT_REQUIRED,
 ): readonly string[] {
   const out: string[] = []
-  for (const owner of REPOINT_REQUIRED) {
+  for (const owner of required) {
     if (owner === DEVICE_MANAGER_REPOINT_OWNER || !installed.has(owner)) continue
     if (!report.providers.some((p) => p.addonId === owner)) {
       out.push(
@@ -163,7 +178,7 @@ export function refusalsOf(
     }
   }
   for (const provider of report.providers) {
-    if (provider.read !== 'ok' && REPOINT_REQUIRED.has(provider.addonId)) {
+    if (provider.read !== 'ok' && required.has(provider.addonId)) {
       const why =
         provider.read === 'failed' ? (provider.error ?? 'it failed') : 'it cannot re-point'
       out.push(`${OWNER_FAILED}:${provider.addonId} could not answer (${provider.read}): ${why}`)

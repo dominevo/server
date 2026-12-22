@@ -8,6 +8,12 @@ import {
   type PersonalDeviceReportResult,
   type PersonalDeviceSummary,
 } from '@dominevo/types'
+import {
+  chooseSurvivor,
+  isFoldable,
+  type MergeCandidate,
+  mergeDuplicate,
+} from './personal-device-merge.js'
 import { personalDeviceError } from './personal-device-errors.js'
 import type { PersonalDeviceHandle, PersonalDevicePorts } from './personal-device-ports.js'
 
@@ -198,23 +204,11 @@ export class PersonalDeviceService {
     input: PersonalDeviceRegisterInput & Called,
   ): Promise<PersonalDeviceRef> {
     const userId = input.caller.userId
-    for (const handle of this.ports.handles()) {
-      const snapshot = handle.snapshot()
-      if (snapshot.installationId !== input.installationId || snapshot.userId !== userId) continue
-      const owner = await this.ports.ownerState(handle.deviceId)
-      if (owner.kind === 'owned' && owner.userId !== userId) continue
-      if (owner.kind === 'unknown') {
-        // One personal device per (user, installation): an owner that cannot be read yet is a
-        // transient refusal to retry, never a second device for the same phone. No typed code
-        // fits without a cap change, so this stays a plain error.
-        this.ports.logger.warn('personal device registration refused: the owner is not readable', {
-          tags: { deviceId: handle.deviceId },
-        })
-        throw new Error(
-          'This installation is already registered and its owner is not readable yet: retry',
-        )
-      }
-      if (owner.kind === 'unowned') {
+    const matches = await this.matchesOf(input.installationId, userId)
+    if (matches.length > 0) {
+      const survivor = chooseSurvivor(matches)
+      const handle = survivor.handle
+      if (!survivor.owned) {
         // The leftover of a registration that died between the create and the owner: it already
         // matched this caller's (user, installation), so it is claimed, not duplicated.
         this.ports.logger.warn('personal device registration: an unowned device is claimed', {
@@ -222,12 +216,13 @@ export class PersonalDeviceService {
         })
         await this.ports.setOwner(handle.deviceId, userId)
       }
-      const appVersionFrom = snapshot.appVersion
+      const appVersionFrom = survivor.snapshot.appVersion
       await handle.refreshInfo(input)
       this.ports.logger.info('personal device registration: info refreshed', {
         tags: { deviceId: handle.deviceId },
         meta: { outcome: 'matched', appVersionFrom, appVersionTo: input.appVersion },
       })
+      await this.mergeDuplicates(survivor, matches)
       return { deviceId: handle.deviceId }
     }
     const handle = await this.ports.createDevice(input, userId)
@@ -258,6 +253,61 @@ export class PersonalDeviceService {
       meta: { outcome: 'created', appVersionFrom: null, appVersionTo: input.appVersion },
     })
     return { deviceId: handle.deviceId }
+  }
+
+  /**
+   * Every device that matches one (user, installation), owner read included. An owner that cannot
+   * be read yet is a transient refusal to retry, never a second device for the same phone and never a
+   * merge on a read that did not answer. No typed code fits without a cap change, so this stays a
+   * plain error.
+   */
+  private async matchesOf(installationId: string, userId: string): Promise<MergeCandidate[]> {
+    const matches: MergeCandidate[] = []
+    for (const handle of this.ports.handles()) {
+      const snapshot = handle.snapshot()
+      if (snapshot.installationId !== installationId || snapshot.userId !== userId) continue
+      const owner = await this.ports.ownerState(handle.deviceId)
+      if (owner.kind === 'owned' && owner.userId !== userId) continue
+      if (owner.kind === 'unknown') {
+        this.ports.logger.warn('personal device registration refused: the owner is not readable', {
+          tags: { deviceId: handle.deviceId },
+        })
+        throw new Error(
+          'This installation is already registered and its owner is not readable yet: retry',
+        )
+      }
+      matches.push({ handle, snapshot, owned: owner.kind === 'owned' })
+    }
+    return matches
+  }
+
+  /** Fold the other records of the same phone into the survivor. Never fails the registration. */
+  private async mergeDuplicates(
+    survivor: MergeCandidate,
+    matches: readonly MergeCandidate[],
+  ): Promise<void> {
+    const duplicates = matches.filter((other) => other !== survivor && isFoldable(survivor, other))
+    for (const duplicate of duplicates) {
+      try {
+        await mergeDuplicate(
+          {
+            logger: this.ports.logger,
+            merge: this.ports.merge,
+            removeDevice: (deviceId) => this.ports.removeDevice(deviceId),
+          },
+          survivor.handle.deviceId,
+          duplicate.handle.deviceId,
+        )
+      } catch (err: unknown) {
+        this.ports.logger.warn('personal device merge failed: the duplicate is kept', {
+          tags: { deviceId: duplicate.handle.deviceId },
+          meta: {
+            survivorDeviceId: survivor.handle.deviceId,
+            error: err instanceof Error ? err.message : String(err),
+          },
+        })
+      }
+    }
   }
 
   private async adoptNow(input: PersonalDeviceAdoptInput & Called): Promise<PersonalDeviceRef> {
