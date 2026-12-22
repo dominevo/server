@@ -73,7 +73,12 @@ import { ALEXA_NAME_RULE } from './endpoints/alexa-name.js'
 import { forgetEgressHandle, heldEgressHandles } from './handlers/rtc-session.js'
 import { buildRoutes } from './http-server.js'
 import { generateIngressToken } from './ingress-token.js'
-import { pickSkillOutcome, resolveDefaultSkill, type SkillLookup } from './instance-routing.js'
+import {
+  type DefaultSkillCandidate,
+  pickSkillOutcome,
+  resolveDefaultSkill,
+  type SkillLookup,
+} from './instance-routing.js'
 import { ADDON_MIGRATIONS, type AlexaCataloguePorts } from './migrations/index.js'
 import { type AlexaLinkableInstance, buildAlexaOauthIntegration } from './oauth-integration.js'
 import {
@@ -161,6 +166,8 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
   /** The running skills, by instance id (disabled ones are absent). */
   private readonly runtimes = new Map<string, SkillRuntime>()
   private handles: SkillRuntimeHost['handles'] | null = null
+  /** Whether a skill record with the id `export-alexa` exists (enabled or not); a fresh hub has none. */
+  private legacySkillConfigured = false
 
   constructor() {
     super({ ...DEFAULT_CONFIG })
@@ -208,7 +215,7 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
       accessGate: this.requireGate(),
       settings: () => this.config,
       handles: this.requireHandles(),
-      isDefaultSkill: (instanceId) => this.defaultSkillId() === instanceId,
+      isDefaultSkill: (instanceId) => this.isDefaultSkill(instanceId),
       legacyLedger: (instanceId): LegacyLedgerPort | null =>
         instanceId === ALEXA_INSTANCE_ID ? this.legacyLedgerPort() : null,
       linkedUserIdsElsewhere: async (instanceId) => {
@@ -287,7 +294,8 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
         ],
       },
       formSchema: (id) => this.skillForm(id),
-      // A new skill has its own Lambda: it enforces its ingress token from the start (public mode too).
+      // A new skill starts with the ingress token enforced, so it applies once the skill is custom;
+      // a public skill never enforces it (`effectiveAlexaSettings`).
       initialBody: (name): AlexaSkillBody => ({
         ...ALEXA_SKILL_DEFAULT_BODY,
         enforceIngressToken: true,
@@ -326,6 +334,7 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
     // A failed read of a skill's exposure record stops its start (and the boot): serving an
     // empty membership would delete every device from Alexa on the next reconcile.
     for (const row of await this.requireInstances().listResolved()) {
+      if (row.id === EXPORT_ALEXA_ADDON_ID) this.legacySkillConfigured = true
       if (!row.enabled) continue
       await this.startRuntime(row.id)
     }
@@ -386,7 +395,7 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
       logger: this.ctx.logger,
       resolveSkill: (lookup) => {
         const outcome = this.pickRuntime(lookup)
-        return outcome.kind === 'picked' ? outcome.skill.runtime.routed() : null
+        return outcome.kind === 'picked' ? (outcome.skill.runtime?.routed() ?? null) : null
       },
       noSkillReason: (lookup) => {
         const outcome = this.pickRuntime(lookup)
@@ -488,28 +497,42 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
 
   // ── Skills ──────────────────────────────────────────────────────
 
+  /** Every configured skill, running or not: a disabled `export-alexa` still counts (D1213). */
+  private configuredSkills(): readonly DefaultSkillCandidate[] {
+    const running = [...this.runtimes.values()].map((r) => ({
+      id: r.instanceId,
+      skillMode: r.effectiveSettings().skillMode,
+      enabled: true,
+    }))
+    const legacyOff =
+      this.legacySkillConfigured && !this.runtimes.has(EXPORT_ALEXA_ADDON_ID)
+        ? [{ id: EXPORT_ALEXA_ADDON_ID, skillMode: 'public' as const, enabled: false }]
+        : []
+    return [...running, ...legacyOff]
+  }
+
   private pickRuntime(lookup: SkillLookup) {
     return pickSkillOutcome(
-      [...this.runtimes.values()].map((r) => ({
-        id: r.instanceId,
-        enabled: true,
-        ingressToken: r.ingressToken,
-        skillMode: r.effectiveSettings().skillMode,
-        runtime: r,
-      })),
+      [
+        ...[...this.runtimes.values()].map((r) => ({
+          id: r.instanceId,
+          enabled: true,
+          ingressToken: r.ingressToken,
+          skillMode: r.effectiveSettings().skillMode,
+          runtime: r,
+        })),
+        ...this.configuredSkills()
+          .filter((c) => !c.enabled)
+          .map((c) => ({ ...c, ingressToken: '', runtime: null })),
+      ],
       lookup,
     )
   }
 
-  /** The id of the default skill over the skills running right now, or null (`resolveDefaultSkill`). */
-  private defaultSkillId(): string | null {
-    const resolved = resolveDefaultSkill(
-      [...this.runtimes.values()].map((r) => ({
-        id: r.instanceId,
-        skillMode: r.effectiveSettings().skillMode,
-      })),
-    )
-    return resolved.kind === 'resolved' ? resolved.id : null
+  /** Whether `instanceId` is the default skill over the skills configured right now (`resolveDefaultSkill`). */
+  private isDefaultSkill(instanceId: string): boolean {
+    const resolved = resolveDefaultSkill(this.configuredSkills())
+    return resolved.kind === 'resolved' && resolved.id === instanceId
   }
 
   /**
@@ -643,6 +666,7 @@ export class ExportAlexaAddon extends BaseAddon<AlexaSettings> {
     id: string,
     change: 'created' | 'updated' | 'enabled' | 'deleted',
   ): Promise<void> {
+    if (id === EXPORT_ALEXA_ADDON_ID) this.legacySkillConfigured = change !== 'deleted'
     if (change === 'deleted') {
       await this.stopRuntime(id)
       await this.deleteSkillRows(id)

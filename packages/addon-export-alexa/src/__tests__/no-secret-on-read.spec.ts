@@ -125,7 +125,7 @@ describe('effectiveAlexaSettings', () => {
 })
 
 describe('the status setup block, per skill', () => {
-  it('a later skill carries its id in every URL, the id for the Lambda, and the token row in public mode too', async () => {
+  it('a later skill carries its id in every URL, and the id for the Lambda; a public skill has no ingress token row', async () => {
     const { buildAlexaSetupBlock } = await import('../setup-block.js')
     const rows =
       buildAlexaSetupBlock({
@@ -141,11 +141,10 @@ describe('the status setup block, per skill', () => {
       'https://hub.example/addon/export-alexa/oauth/broker-link/alexa-skill-2',
     )
     expect(values).toContain('alexa-skill-2')
-    expect(rows.some((r) => /ingress/i.test(r.label))).toBe(true)
-    expect(JSON.stringify(rows)).not.toContain('Zx9-token')
+    expect(rows.some((r) => /ingress/i.test(r.label))).toBe(false)
   })
 
-  it('the first skill keeps the pre-multi directive URL', async () => {
+  it('the default skill keeps the un-segmented directive URL', async () => {
     const { buildAlexaSetupBlock } = await import('../setup-block.js')
     const rows =
       buildAlexaSetupBlock({

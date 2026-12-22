@@ -1,6 +1,6 @@
 /**
- * Which skill a request is for: the path, then the ingress header, then the legacy skill.
- * Legacy URLs must keep answering `export-alexa` exactly as before; a path never falls through.
+ * Which skill a request is for: the path, then the ingress header, then the default skill.
+ * An upgraded hub's un-segmented URLs keep answering `export-alexa`; a path never falls through.
  */
 import { describe, expect, it } from 'vitest'
 import type { AddonHttpReply, AddonHttpRequest } from '@dominevo/types'
@@ -28,11 +28,19 @@ const skill = (
 const SKILLS = [skill('export-alexa', 'tok-legacy'), skill('alexa-skill-2', 'tok-two')]
 
 describe('resolveDefaultSkill (planning#1469)', () => {
-  const c = (id: string, skillMode: SkillMode) => ({ id, skillMode })
+  const c = (id: string, skillMode: SkillMode, enabled = true) => ({ id, skillMode, enabled })
   it('an enabled export-alexa wins over everything, public or not', () => {
     expect(
       resolveDefaultSkill([c('alexa-skill-2', 'public'), c('export-alexa', 'custom')]),
     ).toEqual({ kind: 'resolved', id: 'export-alexa' })
+  })
+  it('a configured but disabled export-alexa is no default, whatever else runs', () => {
+    expect(
+      resolveDefaultSkill([c('export-alexa', 'public', false), c('alexa-skill-2', 'public')]),
+    ).toEqual({
+      kind: 'none',
+      reason: 'default-skill-disabled',
+    })
   })
   it('else the only enabled skill, whatever its mode', () => {
     expect(resolveDefaultSkill([c('alexa-skill-2', 'custom')])).toEqual({
@@ -94,15 +102,19 @@ describe('pickSkill', () => {
     )
   })
 
-  it('with export-alexa disabled, the only enabled skill answers the un-segmented URLs (planning#1469)', () => {
+  it('with no export-alexa at all, the only enabled skill answers the un-segmented URLs (planning#1469)', () => {
     const later = [skill('alexa-skill-2', 'tok-two')]
     expect(pickSkill(later, { pathInstanceId: undefined, ingressHeader: undefined })?.id).toBe(
       'alexa-skill-2',
     )
+  })
+
+  it('a configured but DISABLED export-alexa leaves no default: off means off, with its reason', () => {
     const off = [skill('export-alexa', 'a', false), skill('alexa-skill-2', 'b', true, 'public')]
-    expect(pickSkill(off, { pathInstanceId: undefined, ingressHeader: undefined })?.id).toBe(
-      'alexa-skill-2',
-    )
+    expect(pickSkillOutcome(off, { pathInstanceId: undefined, ingressHeader: undefined })).toEqual({
+      kind: 'none',
+      reason: 'default-skill-disabled',
+    })
   })
 
   it('two enabled custom skills are ambiguous: refused with that reason; none enabled is its own reason', () => {

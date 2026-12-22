@@ -24,13 +24,17 @@ answered 404 `unknown_skill_instance`; the public-mode exemption from the ingres
 
 ## Decision
 
-The default skill is one pure function over the ENABLED skills (`resolveDefaultSkill`): an enabled
-`export-alexa`; else the only enabled skill; else the only enabled skill in public mode; else none,
+The default skill is one pure function over the configured skills (`resolveDefaultSkill`): an enabled
+`export-alexa`; a configured but DISABLED `export-alexa` means no default (`default-skill-disabled`:
+off means off, its links are never served by another skill); and only on a hub with no `export-alexa`
+record (fresh, or deleted; nothing seeds one) the only enabled skill; else the only enabled skill in public mode; else none,
 with a named reason (`no-enabled-skill`, `ambiguous-default-skill`). It is evaluated at every
 request, never cached: skills are enabled and disabled at run time. The route fallback, "a token
 naming no instance is served here", the un-segmented URLs of the setup block and the section order
 all ask it. An explicit path id still never falls through. A token that names an instance keeps
-strict matching. A public skill never requires the ingress token, whatever its id; a new skill still
+strict matching. A public skill never requires the ingress token, whatever its id, so a later-added public skill no
+longer asks for it either: the user's sign-in token is what authenticates it, as for the first skill.
+A new skill still
 starts with the enforcement on, so it applies when the skill is switched to custom.
 
 The literal id stays where it is an identity, not a rule: the legacy ledger keys, the device-details

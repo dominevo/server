@@ -34,33 +34,45 @@ export interface SkillLookup {
 /** The addon id: an upgraded hub's first skill keeps it, and it is the stored identity of the legacy ledger. */
 export const LEGACY_SKILL_ID = 'export-alexa'
 
-/** What the default-skill rule reads of one ENABLED skill. */
+/** What the default-skill rule reads of one CONFIGURED skill. */
 export interface DefaultSkillCandidate {
   readonly id: string
   readonly skillMode: SkillMode
+  readonly enabled: boolean
 }
 
 /** Why no skill is the default one. */
-export type DefaultSkillRefusal = 'no-enabled-skill' | 'ambiguous-default-skill'
+export type DefaultSkillRefusal =
+  | 'no-enabled-skill'
+  | 'ambiguous-default-skill'
+  | 'default-skill-disabled'
 
 export type DefaultSkillResolution =
   | { readonly kind: 'resolved'; readonly id: string }
   | { readonly kind: 'none'; readonly reason: DefaultSkillRefusal }
 
 /**
- * The skill the un-segmented URLs and a link naming no instance belong to, from the ENABLED
- * skills only (skills are enabled and disabled at run time: never cache the answer):
+ * The skill the un-segmented URLs and a link naming no instance belong to, from the CONFIGURED
+ * skills (skills are enabled and disabled at run time: never cache the answer):
  *
  *   a. `export-alexa` when it is enabled (an upgraded hub, or an operator who kept it);
- *   b. else the only enabled skill;
- *   c. else the only enabled skill in public mode (the shared Lambda is its caller);
- *   d. else none: no skill, or several with no way to tell which the Lambda means.
+ *   b. `export-alexa` configured but DISABLED: no default. Off means off: its links are not
+ *      served by another skill (`default-skill-disabled`). A hub where it does not exist (a fresh
+ *      one, or after it was deleted) skips this rule: nothing seeds a stub record under that id;
+ *   c. else the only enabled skill;
+ *   d. else the only enabled skill in public mode (the shared Lambda is its caller);
+ *   e. else none: no skill, or several with no way to tell which the Lambda means.
  */
 export function resolveDefaultSkill(
-  enabled: readonly DefaultSkillCandidate[],
+  skills: readonly DefaultSkillCandidate[],
 ): DefaultSkillResolution {
-  if (enabled.some((s) => s.id === LEGACY_SKILL_ID))
-    return { kind: 'resolved', id: LEGACY_SKILL_ID }
+  const legacy = skills.find((s) => s.id === LEGACY_SKILL_ID)
+  if (legacy !== undefined) {
+    return legacy.enabled
+      ? { kind: 'resolved', id: LEGACY_SKILL_ID }
+      : { kind: 'none', reason: 'default-skill-disabled' }
+  }
+  const enabled = skills.filter((s) => s.enabled)
   const [only, ...rest] = enabled
   if (only === undefined) return { kind: 'none', reason: 'no-enabled-skill' }
   if (rest.length === 0) return { kind: 'resolved', id: only.id }
@@ -94,7 +106,7 @@ export function pickSkillOutcome<T extends RoutableSkill>(
     )
     if (byToken !== undefined) return { kind: 'picked', skill: byToken }
   }
-  const fallback = resolveDefaultSkill(enabled)
+  const fallback = resolveDefaultSkill(skills)
   if (fallback.kind === 'none') return fallback
   const skill = enabled.find((s) => s.id === fallback.id)
   return skill === undefined

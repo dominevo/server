@@ -55,7 +55,7 @@ export function buildAlexaSetupBlock(input: SetupBlockInput): ExportSetup {
           },
         ]
       : []),
-    ...(input.ingressToken && (input.skillMode === 'custom' || !input.legacyUrls)
+    ...(input.ingressToken && input.skillMode === 'custom'
       ? [
           {
             label:
