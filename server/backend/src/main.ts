@@ -54,6 +54,7 @@ import {
   type IActionsProvider,
   type IHeroLayoutProvider,
   type IMetricsProvider,
+  type IPersonalDeviceAppProvider,
   type INodesProvider,
   type IPipelineOrchestratorProvider,
   type IDeviceManagerProvider,
@@ -115,8 +116,14 @@ import { createCameraControlsProvider } from './camera-controls/camera-controls-
 import { subjectLookup, type LinkedSubject } from './camera-controls/linked-set.js'
 import { createClusterMetrics } from './device-tiles/cluster-metrics.js'
 import { createDeviceTilesProvider } from './device-tiles/device-tiles-provider.js'
-import { createGridPresets, gridPresetRemovalHook, tombstoneSourceOf } from './device-tiles/grid-presets.js'
+import {
+  createGridPresets,
+  gridPresetRemovalHook,
+  tombstoneSourceOf,
+} from './device-tiles/grid-presets.js'
 import { createWidgetLibrary } from './device-tiles/widget-library.js'
+import { systemWatchClock } from './device-tiles/widget-watch/system-clock.js'
+import { WidgetWatch } from './device-tiles/widget-watch/widget-watch.js'
 import { registerServerUploadRoute } from './api/server-upload'
 import type { AgentDeliveryBroker } from './api/agent-addon-delivery'
 import { registerServerUploadPropagateRoute } from './api/server-upload-propagate'
@@ -888,12 +895,31 @@ async function bootstrap() {
   })
   const gridPresetHook = gridPresetRemovalHook(gridPresets)
   capabilityRegistry.registerProvider('device-removal-hook', '$hub', gridPresetHook)
+  // What each phone's widgets show is learned from its own reads, and its widgets are told to
+  // reload when a discrete fact of it changed (planning#1443). The reload itself is personal-devices'.
+  const widgetWatch = new WidgetWatch({
+    eventBus: app.get(EventBusService),
+    reload: async (deviceId) => {
+      const phones =
+        capabilityRegistry.getSingleton<IPersonalDeviceAppProvider>('personal-device-app')
+      if (phones === null || phones === undefined) {
+        throw new Error('personal-device-app is not available')
+      }
+      return phones.reloadWidgets({ deviceId })
+    },
+    logger: loggingService.createLogger('widget-watch'),
+    clock: systemWatchClock,
+  })
+  widgetWatch.start()
+  // Closing the server stops the subscription and every timer.
+  fastify.addHook('onClose', async () => widgetWatch.dispose())
   // Hub-internal `device-tiles` provider (planning#1282): the tile of a device or a linked action,
   // read through `hero-layout`, run as the caller. Providers are resolved per call.
   capabilityRegistry.registerProvider(
     'device-tiles',
     '$hub',
     createDeviceTilesProvider({
+      watch: widgetWatch,
       gridPresets,
       widgetLibrary: createWidgetLibrary({
         kind: () => addonRegistry.getWidgetLibraryKind(),
@@ -1054,7 +1080,9 @@ async function bootstrap() {
   // records kind is bound only after app.init(), so a pass armed earlier always failed and waited
   // six hours. This is the readiness point, not a wait.
   armRemovalReconcile({
-    api: tombstoneSourceOf(() => capabilityRegistry.getSingleton<IDeviceManagerProvider>('device-manager')),
+    api: tombstoneSourceOf(() =>
+      capabilityRegistry.getSingleton<IDeviceManagerProvider>('device-manager'),
+    ),
     logger: loggingService.createLogger('grid-presets'),
     remove: (input) => gridPresetHook.onDeviceRemoved(input),
   })

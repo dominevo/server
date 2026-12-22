@@ -27,6 +27,7 @@ import {
   type HeroTilesPort,
 } from '../device-tiles-provider.js'
 import { createGridPresets } from '../grid-presets.js'
+import type { WidgetReader, WidgetWatchTap } from '../widget-watch/widget-watch.js'
 import { createWidgetLibrary } from '../widget-library.js'
 
 const CAMERA = 10
@@ -153,6 +154,8 @@ interface Opts {
   readonly mixed?: boolean
   /** A host of a non-container type (a switch) with a port child, and a role-less child of an NVR. */
   readonly hosts?: boolean
+  /** The widget watch the provider reports each read to. */
+  readonly watch?: WidgetWatchTap
 }
 
 function world(opts: Opts = {}) {
@@ -708,6 +711,7 @@ function world(opts: Opts = {}) {
           },
     lookup: OWNERSHIP,
     logger,
+    ...(opts.watch === undefined ? {} : { watch: opts.watch }),
   })
   return {
     provider,
@@ -1734,5 +1738,76 @@ describe('readValues', () => {
     await expect(
       read(provider, [{ deviceId: SENSOR, cap: 'battery', path: 'level' }]),
     ).rejects.toThrow()
+  })
+})
+
+describe('the widget watch tap (planning#1443)', () => {
+  function spyTap() {
+    const calls: { kind: 'tiles' | 'values'; caller: CapCaller; ids: readonly number[] }[] = []
+    let reader: WidgetReader | null = null
+    const tap: WidgetWatchTap = {
+      bindReader: (r) => {
+        reader = r
+      },
+      recordTiles: (caller, _locale, ids) => {
+        calls.push({ kind: 'tiles', caller, ids })
+      },
+      recordValues: (caller, items) => {
+        calls.push({ kind: 'values', caller, ids: items.flatMap((i) => i.deviceId ?? []) })
+      },
+    }
+    const readerOf = (): WidgetReader => {
+      if (reader === null) throw new Error('no reader was bound')
+      return reader
+    }
+    return { calls, tap, readerOf }
+  }
+
+  it('reports what a phone read, with its caller, also when the answer is "unchanged"', async () => {
+    const { calls, tap } = spyTap()
+    const { provider } = world({ watch: tap })
+    const first = await provider.getTiles({ deviceIds: [LOCK, SWITCH], caller: PHONE })
+    if (first.unchanged) throw new Error('expected tiles')
+    await provider.getTiles({
+      deviceIds: [LOCK, SWITCH],
+      caller: PHONE,
+      ifChangedSince: first.revision,
+    })
+    await provider.readValues({
+      items: [{ deviceId: SENSOR, cap: 'battery', path: 'level' }],
+      caller: PHONE,
+    })
+    expect(calls).toEqual([
+      { kind: 'tiles', caller: PHONE, ids: [LOCK, SWITCH] },
+      { kind: 'tiles', caller: PHONE, ids: [LOCK, SWITCH] },
+      { kind: 'values', caller: PHONE, ids: [SENSOR] },
+    ])
+  })
+
+  it('a re-read through the bound reader is not itself reported, and keeps the visibility rules', async () => {
+    const { calls, tap, readerOf } = spyTap()
+    const { provider } = world({ watch: tap })
+    expect(provider).toBeDefined()
+    const tiles = await readerOf().tiles(PHONE, [LOCK, OWNED_BY_OTHER], 'en')
+    // Someone else's device reads as absent for this caller: the same gate as a normal read.
+    expect(tiles.map((t) => t?.ref ?? null)).toEqual([{ kind: 'device', deviceId: LOCK }, null])
+    await readerOf().values(PHONE, [{ deviceId: SENSOR, cap: 'battery', path: 'level' }])
+    expect(calls).toEqual([])
+  })
+
+  it('a recording that throws never fails the read', async () => {
+    const { provider } = world({
+      watch: {
+        bindReader: () => undefined,
+        recordTiles: () => {
+          throw new Error('boom')
+        },
+        recordValues: () => {
+          throw new Error('boom')
+        },
+      },
+    })
+    const r = await provider.getTiles({ deviceIds: [LOCK], caller: PHONE })
+    expect(r.unchanged).toBe(false)
   })
 })

@@ -44,6 +44,8 @@ import {
   type DeviceTile,
   type Area,
   type IconKey,
+  type ReadValueItem,
+  type ReadValueResult,
   type IDeviceTilesProvider,
   type IHeroLayoutProvider,
   type Locale,
@@ -58,6 +60,7 @@ import {
 } from '@dominevo/types'
 import type { ClusterMetricsReader } from './cluster-metrics.js'
 import { readValues as readWidgetValues } from './read-values.js'
+import type { WidgetWatchTap } from './widget-watch/widget-watch.js'
 import { isShownInNotification, quickFamilyOf } from '../camera-controls/quick-control.js'
 import {
   actionErrorCode,
@@ -156,6 +159,8 @@ export interface DeviceTilesDeps extends LinkedSetDeps {
   readonly clusterMetrics: ClusterMetricsReader
   /** The words of the framework catalogs in a language (the group and reading labels of a design). */
   readonly catalogLookup: (locale: Locale) => CatalogLookup
+  /** Learns what a phone's widgets show from its own reads (planning#1443). Absent: nothing is learned. */
+  readonly watch?: WidgetWatchTap
 }
 
 /**
@@ -410,7 +415,22 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     return out
   }
 
-  const getTiles: IDeviceTilesProvider['getTiles'] = async (input) => {
+  const record = (what: string, run: () => void): void => {
+    try {
+      run()
+    } catch (err) {
+      deps.logger.warn('widget watch could not record a read', {
+        meta: { read: what, error: errorText(err) },
+      })
+    }
+  }
+
+  /** The tiles of `deviceIds` as `caller` may see them; the one read both `getTiles` and a re-read go through. */
+  const readTiles = async (input: {
+    readonly caller: CapCaller
+    readonly deviceIds: readonly number[]
+    readonly locale?: Locale
+  }): Promise<(DeviceTile | null)[]> => {
     const { userId } = input.caller
     let subject: LinkedSubject
     try {
@@ -448,13 +468,25 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     })
     const byId = new Map<number, DeviceTile | null>()
     visible.forEach((id, i) => byId.set(id, read[i] ?? null))
-    const tiles = input.deviceIds.map((id) => byId.get(id) ?? null)
+    return input.deviceIds.map((id) => byId.get(id) ?? null)
+  }
+
+  const getTiles: IDeviceTilesProvider['getTiles'] = async (input) => {
+    const tiles = await readTiles(input)
+    // What the phone is about to show; a recording never delays or fails the answer.
+    record('tiles', () =>
+      deps.watch?.recordTiles(input.caller, input.locale, input.deviceIds, tiles),
+    )
     const revision = revisionOf(input.locale ?? DEFAULT_LOCALE, tiles)
     if (input.ifChangedSince === revision) return { unchanged: true }
     return { unchanged: false, tiles, revision }
   }
 
-  const readValues: IDeviceTilesProvider['readValues'] = async (input) => {
+  /** The values of `items` for `caller`; the one read both `readValues` and a re-read go through. */
+  const readItems = async (input: {
+    readonly caller: CapCaller
+    readonly items: readonly ReadValueItem[]
+  }): Promise<ReadValueResult[]> => {
     const { userId } = input.caller
     let subject: LinkedSubject
     try {
@@ -465,7 +497,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       })
       throw new Error(UNAVAILABLE)
     }
-    const items = await readWidgetValues(
+    return readWidgetValues(
       {
         deviceManager: deviceManager(),
         mayView: (deviceId) => mayView(subject, userId, deviceId),
@@ -475,6 +507,11 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       },
       input.items,
     )
+  }
+
+  const readValues: IDeviceTilesProvider['readValues'] = async (input) => {
+    const items = await readItems(input)
+    record('values', () => deps.watch?.recordValues(input.caller, input.items, items))
     return { items }
   }
 
@@ -1179,6 +1216,12 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
   }
   const deleteGridPreset: IDeviceTilesProvider['deleteGridPreset'] = async (input) => ({
     deleted: await deps.gridPresets.remove(input.caller.userId, input.id),
+  })
+
+  // A re-read goes through the same reads, as the same caller, and is never recorded itself.
+  deps.watch?.bindReader({
+    tiles: (caller, deviceIds, locale) => readTiles({ caller, deviceIds, locale }),
+    values: (caller, items) => readItems({ caller, items }),
   })
 
   return {
