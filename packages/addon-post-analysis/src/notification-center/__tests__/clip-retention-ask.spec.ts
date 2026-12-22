@@ -68,6 +68,13 @@ describe('clip retention asks', () => {
     const asks = deriveClipRetentionAsks([
       rule({ delivery: 'package-event', media: { attach: 'best', image: 'clean' } }),
       rule({ id: 'r2', delivery: 'package-event', media: { attach: 'none' } }),
+      // No picture is sent, so there is nothing to box: no ring ask (planning#1480).
+      rule({ id: 'r5', delivery: 'package-event', media: { attach: 'none', image: 'crop' } }),
+      rule({
+        id: 'r6',
+        delivery: 'package-event',
+        media: { attach: 'none', image: 'scene-boxes' },
+      }),
       rule({
         id: 'r3',
         delivery: 'package-event',

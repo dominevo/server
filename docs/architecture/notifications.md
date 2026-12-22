@@ -3996,8 +3996,12 @@ row's own box is drawn only when that frame lies within
 delivery. Outside it the dispatcher asks the clip ring (`getPastStill`, D691) for ONE frame
 at the row's own instant, the moment the delivery was confirmed and the parcel at
 rest, and the row's box is drawn on that; it asks only for a `scene-boxes` or
-`crop` rule, once per delivery whatever the targets, within the still wait
-(`NC_STILL_WAIT_MS`). Such a rule holds the ring for `NC_PARCEL_RING_ASK_SEC`
+`crop` rule, once per delivery whatever the targets. The delivery has ONE deadline,
+`NC_STILL_WAIT_MS`, shared by the cut and the still poll and measured on elapsed
+time: a miss is not remembered, so each poll asks again until the deadline is
+spent, a cut in flight is shared, and after the deadline no new cut starts. A
+rule that attaches nothing (`attach: none`) asks no ring frame and holds no ring.
+Such a rule holds the ring for `NC_PARCEL_RING_ASK_SEC`
 (11 s: the dispatch margin plus the cut's half window) even with no gif, since
 the row is dated at the confirm and the dwell is already behind it. A ring that
 has no frame, refuses or times out leaves the image as the whole scene with no
@@ -4005,6 +4009,13 @@ box, and the branch logs `parcel ring frame not available` with the camera and
 the reason, then `parcel box not drawn` with the distance. A crop draws no box; for
 a delivery it is now cut around the parcel when the frame is near, and is the
 whole scene when it is not.
+
+A Correct / Wrong tap on a ring-frame picture trains on the frame the operator
+judged: the grant carries `sourceMedia.eventInstant`, so the tap lands the
+recording frame of `eventAtMs` with the frozen box (the same path as a gone
+track), never the track's best frame, whose moment the box does not fit. When the
+recording has no frame there, the verdict is kept, no frame is stored, and
+`detection verdict kept without a frame` says so with the camera.
 
 A subject that carries a label (a dog, a postman) also gets **Wrong label, class
 OK** (`detection-verdict-wrong-label`, verdict `wrong-label`), third after Correct

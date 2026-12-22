@@ -684,3 +684,39 @@ describe('a package delivery asks for the same mark (planning#1480)', () => {
     expect(h.framed[0]?.subject).toMatchObject({ className: 'package', verdict: 'correct' })
   })
 })
+
+describe('a tap on a ring-frame picture of a delivered parcel (planning#1480)', () => {
+  const RING: NcVerdictSourceMedia = { mediaId: -7, kind: 'keyFrame', eventInstant: true }
+
+  it('lands the recording frame of the event instant with the frozen box, not the track best frame', async () => {
+    const h = await makeHarness({ packageRule: true, sourceMedia: RING, frame: { ok: true } })
+    await h.firePackage('trk-parcel', 'delivered')
+    expect(await tap(h, button(h, 'detection-verdict-wrong')!.url!)).toContain('Done')
+    expect(h.marked).toEqual([{ deviceId: 101, trackId: 'trk-parcel' }])
+    expect(h.copied).toEqual([])
+    expect(h.framed).toHaveLength(1)
+    expect(h.framed[0]).toMatchObject({ deviceId: 101, epochMs: T0 })
+    expect(h.framed[0]?.subject).toMatchObject({
+      className: 'package',
+      verdict: 'wrong',
+      bbox: { x: 200 / 640, y: 250 / 360, w: 100 / 640, h: 60 / 360 },
+    })
+  })
+
+  it('the recording has no such frame: the verdict stands, no frame is stored, and it is said', async () => {
+    const h = await makeHarness({
+      packageRule: true,
+      sourceMedia: RING,
+      frame: { ok: false, reason: 'still-unavailable' },
+    })
+    await h.firePackage('trk-parcel', 'delivered')
+    expect(await tap(h, button(h, 'detection-verdict-correct')!.url!)).toContain('Done')
+    expect(h.marked).toHaveLength(1)
+    expect(h.copied).toEqual([])
+    expect(verdictRows(h)).toHaveLength(1)
+    const said = h.warnings.filter((w) => w.message.includes('none at the event instant'))
+    expect(said).toHaveLength(1)
+    expect(said[0]?.extras?.tags).toEqual({ deviceId: 101 })
+    expect(said[0]?.extras?.meta).toMatchObject({ trackId: 'trk-parcel', epochMs: T0 })
+  })
+})

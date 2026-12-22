@@ -747,6 +747,10 @@ export class NcNotificationImageStage {
       withPath ? 'p' : '-',
       String(input.camera),
       locale,
+      // A delivered parcel's picture depends on WHICH frame it is cut from (the
+      // ring frame may land on a later attempt): a picture rendered without it
+      // must not be handed back for the one with it.
+      payload.subject.packagePhase === 'delivered' ? String(input.source.timestamp) : '',
     ].join('|')
     const now = this.deps.now()
     const hit = this.memo.get(key)

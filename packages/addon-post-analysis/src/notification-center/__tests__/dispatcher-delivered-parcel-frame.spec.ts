@@ -78,7 +78,7 @@ function recordingLogger(): { logger: IScopedLogger; lines: Line[] } {
 
 type ImageMode = 'scene-boxes' | 'crop' | 'clean'
 
-function entry(mediaImage: ImageMode): NcOutboxEntry {
+function entry(mediaImage: ImageMode, media: 'best' | 'none' = 'best'): NcOutboxEntry {
   return {
     id: 'rule-1:ev-1:tgt-1',
     ruleId: 'rule-1',
@@ -96,7 +96,7 @@ function entry(mediaImage: ImageMode): NcOutboxEntry {
       ruleName: 'Consegna pacco',
       delivery: 'package-event',
       priority: 3,
-      media: 'best',
+      media,
       mediaImage,
       mediaGif: true,
       subject: {
@@ -123,8 +123,20 @@ async function ship(
   frames: { track: readonly MediaFile[]; object: readonly MediaFile[] },
   pastStill?: PastStill,
   deliveries = 1,
-): Promise<{ bytes: Uint8Array; lines: Line[]; sends: NcSendInput[] }> {
+  options: {
+    readonly media?: 'best' | 'none'
+    readonly realClock?: boolean
+    /** Clock jump before each delivery after the first. */
+    readonly gapMs?: number
+    /** Each further delivery is the outbox's retry of the first (attempts climb). */
+    readonly asRetries?: boolean
+  } = {},
+): Promise<{ bytes: Uint8Array; lines: Line[]; sends: NcSendInput[]; sleeps: number[] }> {
   const { logger, lines } = recordingLogger()
+  // A sleep moves the clock: elapsed time, not a count of sleeps, spends the
+  // still wait. `realClock` leaves both to the (fake) timers of the spec.
+  let clock = T0
+  const sleeps: number[] = []
   const sends: NcSendInput[] = []
   const dispatcher = new NcDispatcher({
     logger,
@@ -139,14 +151,31 @@ async function ship(
     getTracksAt: async () => [],
     getDeviceName: async () => 'Camera front door',
     ...(pastStill !== undefined ? { getPastStill: pastStill } : {}),
-    now: () => T0,
-    sleep: async () => {},
+    ...(options.realClock === true
+      ? {
+          now: () => Date.now(),
+          sleep: async (ms: number) => {
+            sleeps.push(ms)
+            await new Promise<void>((resolve) => setTimeout(resolve, ms))
+          },
+        }
+      : {
+          now: () => clock,
+          sleep: async (ms: number) => {
+            clock += ms
+          },
+        }),
   })
   for (let i = 0; i < deliveries; i += 1) {
-    await dispatcher.deliver({ ...entry(mediaImage), id: `rule-1:ev-1:tgt-${String(i)}` })
+    if (i > 0) clock += options.gapMs ?? 0
+    await dispatcher.deliver({
+      ...entry(mediaImage, options.media),
+      id: `rule-1:ev-1:tgt-${String(i)}`,
+      attempts: options.asRetries === true ? i : 0,
+    })
   }
   const bytes = sends[0]?.notification.attachments?.find((a) => a.mediaType === 'image')?.bytes
-  return { bytes: bytes ?? new Uint8Array(), lines, sends }
+  return { bytes: bytes ?? new Uint8Array(), lines, sends, sleeps }
 }
 
 async function pixel(bytes: Uint8Array, x: number, y: number): Promise<readonly number[]> {
@@ -268,9 +297,9 @@ describe('a delivered parcel with no stored frame near the delivery (ring frame)
     const out = await ship('scene-boxes', await farOnly(), async () => null)
     expect(close(await pixel(out.bytes, EDGE.x, EDGE.y), GREY)).toBe(true)
     const said = ringLines(out.lines)
-    expect(said).toHaveLength(1)
-    expect(said[0]?.tags).toEqual({ deviceId: 101 })
-    expect(said[0]?.meta).toMatchObject({ reason: 'ring-no-frame', atMs: T0 })
+    expect(said.length).toBeGreaterThan(0)
+    for (const line of said) expect(line.tags).toEqual({ deviceId: 101 })
+    expect(said[0]?.meta).toMatchObject({ reason: 'ring-no-frame', atMs: T0, attempt: 1 })
   })
 
   it('a refused read: the scene without a box, and the reason is said', async () => {
@@ -279,22 +308,74 @@ describe('a delivered parcel with no stored frame near the delivery (ring frame)
     })
     expect(close(await pixel(out.bytes, EDGE.x, EDGE.y), GREY)).toBe(true)
     const said = ringLines(out.lines)
-    expect(said).toHaveLength(1)
-    expect(said[0]?.tags).toEqual({ deviceId: 101 })
+    expect(said.length).toBeGreaterThan(0)
+    for (const line of said) expect(line.tags).toEqual({ deviceId: 101 })
     expect(said[0]?.meta).toMatchObject({ reason: 'ring-refused', error: 'ring is empty' })
   })
 
-  it('a ring that never answers is cut off at the still wait', async () => {
-    vi.useFakeTimers()
+  it('a miss is not remembered: the outbox retry asks again and the frame lands', async () => {
+    let answers = 0
+    const past = vi.fn<PastStill>(async () => {
+      answers += 1
+      return answers < 2 ? null : ringShot(GREEN)
+    })
+    const out = await ship('scene-boxes', await farOnly(), past, 3, {
+      asRetries: true,
+      gapMs: 20_000,
+    })
+    expect(past).toHaveBeenCalledTimes(2)
+    const bytes = out.sends[1]?.notification.attachments?.find((a) => a.mediaType === 'image')
+    expect(
+      close(await pixel(bytes?.bytes ?? new Uint8Array(), ELSEWHERE.x, ELSEWHERE.y), GREEN),
+    ).toBe(true)
+    expect(close(await pixel(bytes?.bytes ?? new Uint8Array(), EDGE.x, EDGE.y), GREEN)).toBe(false)
+    expect(ringLines(out.lines)).toHaveLength(1)
+  })
+
+  it('once the still wait is spent no new cut starts for a sibling target', async () => {
+    const past = vi.fn<PastStill>(async () => null)
+    await ship('scene-boxes', await farOnly(), past, 3, { gapMs: 20_000 })
+    expect(past).toHaveBeenCalledTimes(1)
+  })
+
+  it('a package rule that attaches nothing asks no ring frame', async () => {
+    const past = vi.fn<PastStill>(async () => ringShot(GREEN))
+    const out = await ship('crop', await farOnly(), past, 1, { media: 'none' })
+    expect(past).not.toHaveBeenCalled()
+    expect(out.sends[0]?.notification.attachments ?? []).toHaveLength(0)
+  })
+
+  it('a ring that never answers is cut off at the ONE still wait, cut and poll together', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    vi.setSystemTime(T0)
     try {
-      const pending = ship('scene-boxes', await farOnly(), () => new Promise(() => {}))
-      await vi.advanceTimersByTimeAsync(NC_STILL_WAIT_MS + 1)
+      const past = vi.fn<PastStill>(() => new Promise(() => {}))
+      let done = false
+      const pending = ship('scene-boxes', { track: [], object: [] }, past, 1, {
+        realClock: true,
+      }).then((out) => {
+        done = true
+        return out
+      })
+      // The cut and the render do real work (sharp) between timers: step the
+      // clock, letting that settle each step.
+      let steps = 0
+      while (!done && steps < 400) {
+        await vi.advanceTimersByTimeAsync(50)
+        await new Promise<void>((resolve) => setImmediate(resolve))
+        steps += 1
+      }
+      expect(done).toBe(true)
       const out = await pending
-      expect(close(await pixel(out.bytes, EDGE.x, EDGE.y), GREY)).toBe(true)
+      // Nothing is stored and the ring never answered: text only, on time.
+      expect(out.bytes.length).toBe(0)
+      expect(past).toHaveBeenCalledTimes(1)
       const said = ringLines(out.lines)
       expect(said).toHaveLength(1)
       expect(said[0]?.tags).toEqual({ deviceId: 101 })
-      expect(said[0]?.meta).toMatchObject({ reason: 'ring-timeout', boundMs: NC_STILL_WAIT_MS })
+      // The cut spent the whole wait: the poll after it sleeps no further.
+      expect(said[0]?.meta).toMatchObject({ reason: 'ring-timeout', ageMs: NC_STILL_WAIT_MS })
+      expect(out.sleeps).toEqual([])
     } finally {
       vi.useRealTimers()
     }

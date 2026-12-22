@@ -1246,7 +1246,7 @@ export class NcDispatcher {
   /** One recorded cut per moment, and the recorder-busy breaker (D686). */
   private readonly recordedCuts = new NcRecordedCutMemo()
   /** One ring frame per parcel delivery, whatever the targets and retries (planning#1480). */
-  private readonly parcelRingStills = new Map<string, Promise<MediaFileBytes | null>>()
+  private readonly parcelRingStills = new Map<string, ParcelRingState>()
 
   constructor(private readonly deps: NcDispatcherDeps) {
     this.now = deps.now ?? ((): number => Date.now())
@@ -3247,6 +3247,9 @@ export class NcDispatcher {
     const groupMembers = groupedTileMembers(groupView)
     const groupTiles = entry.payload.media === 'none' ? null : groupMembers
     const memberTrackIds = (groupView?.members ?? []).map((m) => m.trackId)
+    // ONE clock for the delivery's picture: the first look's own cut (a parcel's
+    // ring frame) and the poll after it spend the same still wait.
+    const stillStartedAt = this.now()
     const firstLook =
       groupTiles !== null
         ? null
@@ -3277,7 +3280,7 @@ export class NcDispatcher {
     if (mosaic !== null) still = mosaic.attachment
     else if (firstLook !== null || entry.payload.media === 'none') still = firstLook
     else {
-      const waited = await this.waitForStill(entry)
+      const waited = await this.waitForStill(entry, stillStartedAt)
       still = waited.still
       waitedMs = waited.waitedMs
     }
@@ -3977,6 +3980,7 @@ export class NcDispatcher {
    */
   private async waitForStill(
     entry: NcOutboxEntry,
+    startedAt: number = this.now(),
   ): Promise<{ readonly still: NcResolvedAttachment | null; readonly waitedMs: number }> {
     const subject = entry.payload.subject
     // An aged row does not POLL — its media either exists already or never
@@ -3994,12 +3998,16 @@ export class NcDispatcher {
     if (subject.eventId === undefined && subject.trackId === undefined) {
       return { still: null, waitedMs: 0 }
     }
-    const startedAt = this.now()
-    let waitedMs = 0
-    for (let i = 0; waitedMs < this.stillWaitBoundMs(entry, startedAt); i += 1) {
+    // The time the first look already spent counts against the same bound.
+    let waitedMs = Math.max(0, this.now() - startedAt)
+    const waitBoundMs = this.stillWaitBoundMs(entry, startedAt)
+    for (let i = 0; waitedMs < waitBoundMs; i += 1) {
       await this.sleep(NC_STILL_WAIT_INTERVAL_MS)
       waitedMs += NC_STILL_WAIT_INTERVAL_MS
-      const still = await this.resolveAttachment(entry, 'trigger-only')
+      const still = await this.resolveAttachment(entry, 'trigger-only', startedAt + waitBoundMs)
+      // The ring cut of a parcel delivery spends real time inside the attempt:
+      // the bound is elapsed time, never only the count of sleeps.
+      waitedMs = Math.max(waitedMs, this.now() - startedAt)
       if (still !== null) {
         this.deps.logger.info('the still landed during the bounded wait', {
           tags: { deviceId: entry.payload.subject.deviceId },
@@ -4373,6 +4381,7 @@ export class NcDispatcher {
   private async withDeliveryRingFrame(
     entry: NcOutboxEntry,
     pool: MediaFileBytes[],
+    deadlineAt: number | undefined,
   ): Promise<MediaFileBytes[]> {
     const subject = entry.payload.subject
     const mode = payloadImageMode(entry.payload)
@@ -4384,7 +4393,15 @@ export class NcDispatcher {
     const key = `${String(subject.deviceId)}:${entry.recordId}:${String(subject.timestamp)}`
     let held = this.parcelRingStills.get(key)
     if (held === undefined) {
-      held = this.captureDeliveryRingFrame(entry, pastStill)
+      // The ONE deadline of the delivery's picture: the poll's own, else the
+      // still wait from the first ask. Measured on elapsed time.
+      held = {
+        deadlineAt: deadlineAt ?? this.now() + NC_STILL_WAIT_MS,
+        round: entry.attempts,
+        frame: null,
+        inFlight: null,
+        attempts: 0,
+      }
       this.parcelRingStills.set(key, held)
       while (this.parcelRingStills.size > 64) {
         const oldest = this.parcelRingStills.keys().next()
@@ -4392,15 +4409,36 @@ export class NcDispatcher {
         this.parcelRingStills.delete(oldest.value)
       }
     }
-    const frame = await held
+    if (held.frame !== null) return [held.frame, ...pool]
+    if (held.inFlight === null && entry.attempts > held.round) {
+      // The row came back from the outbox after its picture shipped without the
+      // ring frame: this attempt gets its own still wait.
+      held.round = entry.attempts
+      held.deadlineAt = deadlineAt ?? this.now() + NC_STILL_WAIT_MS
+    }
+    if (held.inFlight === null) {
+      // A miss is never remembered: the next poll asks again, until the
+      // delivery's deadline is spent. After it, no new cut is started.
+      if (this.now() >= held.deadlineAt) return pool
+      held.attempts += 1
+      const state = held
+      state.inFlight = this.captureDeliveryRingFrame(entry, pastStill, state).then((frame) => {
+        state.inFlight = null
+        state.frame = frame
+        return frame
+      })
+    }
+    const frame = await held.inFlight
     return frame === null ? pool : [frame, ...pool]
   }
 
   private async captureDeliveryRingFrame(
     entry: NcOutboxEntry,
     pastStill: NonNullable<NcDispatcherDeps['getPastStill']>,
+    state: ParcelRingState,
   ): Promise<MediaFileBytes | null> {
     const subject = entry.payload.subject
+    const boundMs = Math.max(0, state.deadlineAt - this.now())
     const miss = (reason: string, error?: string): null => {
       this.deps.logger.info(
         'parcel ring frame not available — shipping the scene without its box',
@@ -4410,9 +4448,10 @@ export class NcDispatcher {
             ruleId: entry.ruleId,
             recordId: entry.recordId,
             reason,
+            attempt: state.attempts,
             atMs: subject.timestamp,
             ageMs: this.now() - subject.timestamp,
-            boundMs: NC_STILL_WAIT_MS,
+            boundMs,
             ...(error !== undefined ? { error } : {}),
           },
         },
@@ -4422,7 +4461,7 @@ export class NcDispatcher {
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
       const bound = new Promise<'timeout'>((resolve) => {
-        timer = setTimeout(() => resolve('timeout'), NC_STILL_WAIT_MS)
+        timer = setTimeout(() => resolve('timeout'), boundMs)
       })
       const shot = await Promise.race([pastStill(subject.deviceId, subject.timestamp), bound])
       if (shot === 'timeout') return miss('ring-timeout')
@@ -4488,6 +4527,7 @@ export class NcDispatcher {
   private async resolveAttachment(
     entry: NcOutboxEntry,
     freshness: NcStillFreshness = 'any',
+    deadlineAt?: number,
   ): Promise<{
     mediaType: 'image'
     bytes: Uint8Array<ArrayBuffer>
@@ -4507,7 +4547,11 @@ export class NcDispatcher {
     // its best frame can be minutes older than the delivery (the parcel in a
     // hand) — a package-event rule has no trigger-instant gate to refuse it.
     const parcelPool = isDeliveredParcel(subject)
-      ? await this.withDeliveryRingFrame(entry, await this.deliveredParcelFrames(owners, subject))
+      ? await this.withDeliveryRingFrame(
+          entry,
+          await this.deliveredParcelFrames(owners, subject),
+          deadlineAt,
+        )
       : null
     for (const owner of parcelPool !== null ? owners.slice(0, 1) : owners) {
       try {
@@ -4558,7 +4602,11 @@ export class NcDispatcher {
             bytes: image.bytes,
             mime: 'image/jpeg',
             name: image.name,
-            sourceMedia: { mediaId: file.mediaId, kind: file.kind },
+            sourceMedia: {
+              mediaId: file.mediaId,
+              kind: file.kind,
+              ...(file.mediaId < 0 && parcelPool !== null ? { eventInstant: true } : {}),
+            },
           }
         }
       } catch (err) {
@@ -4569,6 +4617,16 @@ export class NcDispatcher {
     }
     return null
   }
+}
+
+/** One delivery's ring frame: asked again after a miss until the deadline, kept once it lands. */
+interface ParcelRingState {
+  deadlineAt: number
+  /** The outbox attempt this deadline belongs to: a retried row earns a fresh one. */
+  round: number
+  frame: MediaFileBytes | null
+  inFlight: Promise<MediaFileBytes | null> | null
+  attempts: number
 }
 
 // ── Template rendering ──────────────────────────────────────────────

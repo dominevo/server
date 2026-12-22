@@ -529,7 +529,33 @@ export async function applyGrantedDetectionVerdict(
   // After the answer is on the record, and detached: the tap's response never
   // waits on a corpus read/copy (it has no bound of its own). The copy logs
   // its own failures and cannot reject.
-  if (outcome.ok) void copyTrainingFrame(host, grant, trackId)
+  if (outcome.ok && grant.sourceMedia?.eventInstant === true) {
+    await landEventInstantFrame(host, grant)
+  } else if (outcome.ok) {
+    void copyTrainingFrame(host, grant, trackId)
+  }
+}
+
+/**
+ * The picture the operator judged was a ring frame of the event's own instant
+ * (a parcel delivery), so the corpus must hold the frame of THAT instant with
+ * the frozen box, never the track's best frame (another moment, the box would
+ * not fit). The track is alive here, so the answer stands even when the
+ * recording has no such frame: it is kept, no frame is stored, and it is said.
+ */
+async function landEventInstantFrame(
+  host: GrantedActionsHost,
+  grant: NcDetectionVerdictGrant,
+): Promise<void> {
+  try {
+    await landFrameFromRecording(host, grant)
+  } catch (err: unknown) {
+    if (!(err instanceof NcActionRefusedError)) throw err
+    host.logger.warn('detection verdict kept without a frame — none at the event instant', {
+      tags: { deviceId: grant.deviceId },
+      meta: { trackId: grant.trackId, verdict: grant.verdict, epochMs: grant.eventAtMs },
+    })
+  }
 }
 
 /** The track the grant's id lives on now: its L2 survivor, or itself. A failed lookup is the id as asked. */

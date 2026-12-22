@@ -299,6 +299,12 @@ export interface NcDetectionVerdictGrant extends NcActionGrantBase {
 export interface NcVerdictSourceMedia {
   readonly mediaId: number
   readonly kind: MediaFileKind
+  /**
+   * The picture was a ring frame cut at the row's own instant (a parcel
+   * delivery), never a stored row: the tap lands the recording frame of that
+   * instant, because the track's best frame is another moment.
+   */
+  readonly eventInstant?: true
 }
 
 /** The verdict a button records. */

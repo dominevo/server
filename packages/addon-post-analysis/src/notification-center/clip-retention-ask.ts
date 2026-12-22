@@ -96,8 +96,11 @@ export const NC_PARCEL_RING_ASK_SEC = NC_CLIP_DISPATCH_MARGIN_SEC + NC_RING_STIL
 /** Does a rule need a ring frame of the delivery instant (a boxed or cropped parcel)? */
 function wantsParcelRingFrame(rule: NcRule): boolean {
   if (rule.delivery !== 'package-event') return false
-  const image = effectiveMediaPolicyForRule(rule).image
-  return image === 'crop' || image === 'scene-boxes'
+  const media = effectiveMediaPolicyForRule(rule)
+  // A rule that attaches no picture cuts nothing (the dispatcher returns before
+  // the ring), whatever image mode it stores.
+  if (media.attach === 'none') return false
+  return media.image === 'crop' || media.image === 'scene-boxes'
 }
 
 /** Does this media policy ever cut footage from the broker's clip ring? */
