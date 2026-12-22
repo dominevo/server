@@ -525,7 +525,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'pipelineAnalytics.reconcileFromDisk': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.restageRetrainTrack': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.saveRetrainAnnotations': [{ name: "deviceId", form: "single", optional: false }] as const,
-  'pipelineAnalytics.searchEvents': [{ name: "deviceId", form: "single", optional: true }] as const,
+  'pipelineAnalytics.searchEvents': [{ name: "deviceId", form: "single", optional: true }, { name: "deviceIds", form: "array", optional: true }] as const,
   'pipelineAnalytics.searchObjectEvents': [{ name: "deviceId", form: "single", optional: true }] as const,
   'pipelineAnalytics.selectRetrainFrames': [{ name: "deviceId", form: "single", optional: false }] as const,
   'pipelineAnalytics.setRetrainFrameComplete': [{ name: "deviceId", form: "single", optional: false }] as const,

@@ -115,8 +115,14 @@ export async function searchEvents(
   const linksOf = (deviceId: number, atMs: number) =>
     link === null ? { admin: null, viewer: null } : opsLinksFor(link, deviceId, atMs)
 
+  const named = [
+    ...new Set([
+      ...(input.deviceId !== undefined ? [input.deviceId] : []),
+      ...(input.deviceIds ?? []),
+    ]),
+  ]
   let deviceIds: number[] | null
-  if (input.deviceId !== undefined) deviceIds = [input.deviceId]
+  if (named.length > 0) deviceIds = named
   else
     deviceIds = camerasRead.ok
       ? camerasRead.value.filter((c) => c.disabled !== true).map((c) => c.id)
@@ -161,8 +167,10 @@ export async function searchEvents(
 
   let events: EventSearchResult['events'] = null
   let eventsMayBeCut: boolean | null = null
-  if (input.deviceId !== undefined) {
-    const deviceId = input.deviceId
+  // Object events are read for exactly one named camera.
+  const single = named.length === 1 ? named[0] : undefined
+  if (single !== undefined) {
+    const deviceId = single
     const read = await attempt(() =>
       ports.getObjectEvents({
         deviceId,

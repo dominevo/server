@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A device reference can have the effect kept (stays, marked as missing)
 - A recipe automation stores a fingerprint of its generated code, so a record saved by an older generator can still be re-pointed when a container folds a device
 - The hub serves ops_track, ops_events, ops_unhealthy_devices and ops_device from its MCP catalog: pipelineAnalytics.getTrackReport and searchEvents, pipelineOrchestrator.getUnhealthyDevices, deviceManager.getDeviceReport.
+- searchEvents takes deviceIds (1-50) beside deviceId.
 
 ## [0.1.131] - 2026-12-22
 

@@ -3,6 +3,10 @@
  * class, zone, time window and free text. Each hit carries an admin-UI link and a viewer link built
  * on the hub address flagged for app connections.
  *
+ * Cameras are named with `deviceId` and/or `deviceIds`; only an administrator may omit them (the
+ * fleet scan). The scope matcher refuses every other caller that names none
+ * (`DEVICES_MUST_BE_NAMED_METHODS`), so the answer is never cut per caller after the fact.
+ *
  * Bounded: the newest {@link EVENT_SEARCH_SCAN} tracks of the window are scanned and filtered, at
  * most `limit` are returned, and the answer says how many matches were left out
  * (`tracksTruncated`) and whether the window held more than was scanned
@@ -18,9 +22,14 @@ export const EVENT_SEARCH_DEFAULT_LIMIT = 20
 export const EVENT_SEARCH_MAX_LIMIT = 50
 /** Tracks fetched from the window before the zone and text filters run. */
 export const EVENT_SEARCH_SCAN = 200
+/** Cameras one search may name. */
+export const EVENT_SEARCH_MAX_DEVICES = 50
 
 export const EventSearchInputSchema = z.object({
+  /** One camera. With `deviceIds`, the scan covers the union. */
   deviceId: z.number().int().optional(),
+  /** Cameras to search (1-50). A caller who is not an administrator must name the cameras: list them with `deviceManager.listAll`, already cut to what the caller may see. */
+  deviceIds: z.array(z.number().int()).min(1).max(EVENT_SEARCH_MAX_DEVICES).optional(),
   className: z.string().max(64).optional(),
   /** Substring of a zone name the track visited. */
   zone: z.string().max(200).optional(),

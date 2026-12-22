@@ -1277,7 +1277,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'pipelineAnalytics.restageRetrainTrack': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "feature", featureId: "analytics.retrain" } as const,
   'pipelineAnalytics.resumeForStorageMigration': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'pipelineAnalytics.saveRetrainAnnotations': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "feature", featureId: "analytics.retrain" } as const,
-  'pipelineAnalytics.searchEvents': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
+  'pipelineAnalytics.searchEvents': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.searchObjectEvents': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
   'pipelineAnalytics.selectRetrainFrames': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "feature", featureId: "analytics.retrain" } as const,
   'pipelineAnalytics.setRetrainFrameComplete': { capName: "pipeline-analytics", capScope: "device", addonId: null, access: "create", role: "feature", featureId: "analytics.retrain" } as const,

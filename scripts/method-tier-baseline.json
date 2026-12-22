@@ -1158,7 +1158,7 @@
   "pipelineAnalytics.restageRetrainTrack": "admin",
   "pipelineAnalytics.resumeForStorageMigration": "admin",
   "pipelineAnalytics.saveRetrainAnnotations": "admin",
-  "pipelineAnalytics.searchEvents": "admin",
+  "pipelineAnalytics.searchEvents": "protected",
   "pipelineAnalytics.searchObjectEvents": "protected",
   "pipelineAnalytics.selectRetrainFrames": "admin",
   "pipelineAnalytics.setRetrainFrameComplete": "admin",

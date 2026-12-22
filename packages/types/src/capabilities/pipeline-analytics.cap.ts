@@ -4523,10 +4523,10 @@ export const pipelineAnalyticsCapability = {
      * and free text. The newest 200 tracks of the window are scanned, at most `limit` (default 20,
      * max 50) are returned and the answer says how many matches were left out and whether the
      * window held more than was scanned. Each hit carries an admin-UI link and a viewer link. A read
-     * that failed is `null` with its reason in `unavailable`, never an empty list.
+     * that failed is `null` with its reason in `unavailable`, never an empty list. Cameras must be
+     * named (`deviceId` / `deviceIds`) unless the caller is an administrator.
      */
     searchEvents: method(EventSearchInputSchema, EventSearchResultSchema, {
-      auth: 'admin',
       mcp: { tool: 'ops_events', effect: 'read', toolset: 'ops' },
     }),
     /**

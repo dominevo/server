@@ -35,6 +35,7 @@ import type {
 import {
   deviceSelectorMatches,
   grantItemsOf,
+  grantsAllDevices,
   grantsCoverDevice,
   grantsHoldRole,
   METHOD_ACCESS_MAP,
@@ -208,6 +209,20 @@ function describeSelector(scope: DeviceTokenScope): string {
 export const DEVICE_ENUMERATION_METHODS: ReadonlySet<string> = new Set(['deviceManager.listAll'])
 
 /**
+ * Methods whose answer cannot be cut per caller after the fact (a limit and a truncation count are
+ * applied before any cut), so a caller must NAME the cameras it searches. Only a caller whose
+ * device reach is unrestricted (`category:device`, an `all` device grant, `all-devices`) may name
+ * none; an administrator never reaches the matcher.
+ */
+export const DEVICES_MUST_BE_NAMED_METHODS: ReadonlySet<string> = new Set([
+  'pipelineAnalytics.searchEvents',
+])
+
+function mustNameDevices(path: string): string {
+  return `'${path}' needs the cameras named (deviceId or deviceIds): list the ones you may see with deviceManager.listAll`
+}
+
+/**
  * Every deviceId a request NAMES, per the codegen'd
  * {@link METHOD_DEVICE_SELECTORS}. Absent / null / malformed values are
  * skipped: an optional `deviceId` that was not sent references no device, and
@@ -325,6 +340,13 @@ function checkGrantsAccess(
           : `'${path}' is for administrators — a person cannot call it`,
     }
   }
+  if (
+    DEVICES_MUST_BE_NAMED_METHODS.has(path) &&
+    referencedDeviceIds(path, input).length === 0 &&
+    !grantsAllDevices(items)
+  ) {
+    return { ok: false, reason: mustNameDevices(path) }
+  }
   const ancestors =
     lookup === undefined
       ? undefined
@@ -365,6 +387,13 @@ export function checkScopeAccess(
   const meta = METHOD_ACCESS_MAP[path]
   if (!meta) {
     return { ok: false, reason: `Unknown method '${path}' — codegen drift` }
+  }
+  if (
+    DEVICES_MUST_BE_NAMED_METHODS.has(path) &&
+    referencedDeviceIds(path, input).length === 0 &&
+    !hasUnrestrictedDeviceReach(scopes, meta.access)
+  ) {
+    return { ok: false, reason: mustNameDevices(path) }
   }
   const deviceId = meta.capScope === 'device' ? extractDeviceId(input) : null
   for (const s of scopes) {

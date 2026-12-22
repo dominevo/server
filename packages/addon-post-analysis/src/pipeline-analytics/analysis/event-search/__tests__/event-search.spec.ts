@@ -211,4 +211,15 @@ describe('eventSearchTrackMatches', () => {
     expect(eventSearchTrackMatches(t, null, { text: 'dog', zone: 'porch' })).toBe(false)
     expect(eventSearchTrackMatches(t, 'Front door', { text: 'front' })).toBe(true)
   })
+
+  it('scans exactly the named cameras (deviceId and deviceIds united, once) and never the fleet', async () => {
+    const f = fake()
+    await searchEvents(f.ports, { deviceId: 7, deviceIds: [7, 8] }, NOW)
+    expect(f.trackCalls[0]?.deviceIds).toEqual([7, 8])
+    expect(f.eventCalls).toHaveLength(0)
+    const one = fake()
+    await searchEvents(one.ports, { deviceIds: [8] }, NOW)
+    expect(one.trackCalls[0]?.deviceIds).toEqual([8])
+    expect(one.eventCalls.map((c) => c.deviceId)).toEqual([8])
+  })
 })

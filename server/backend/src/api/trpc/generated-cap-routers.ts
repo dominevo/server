@@ -14269,7 +14269,7 @@ export function createCapRouter_pipelineAnalytics(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getTrackReport(methodInput as any)
       }),
-    searchEvents: adminProcedure
+    searchEvents: protectedProcedure
       .input(pipelineAnalyticsCapability.methods.searchEvents.input.loose())
       .output(pipelineAnalyticsCapability.methods.searchEvents.output)
       .query(async ({ input, ctx }) => {
