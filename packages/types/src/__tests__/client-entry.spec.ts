@@ -20,4 +20,12 @@ describe('the client entry', () => {
     expect(typeof client.SystemMirror).toBe('function')
     expect(typeof client.createSystemProxy).toBe('function')
   })
+
+  it('carries what a grid preset editor checks before saving', () => {
+    expect(typeof client.gridPresetViolation).toBe('function')
+    expect(client.GRID_PRESET_REFUSALS.length).toBeGreaterThan(0)
+    expect(client.GRID_PRESET_NAME_MAX).toBeGreaterThan(client.GRID_PRESET_LABEL_MAX)
+    expect(client.GridPresetIdSchema.safeParse('not-an-id').success).toBe(false)
+    expect(client.GridPresetInputSchema.safeParse({}).success).toBe(false)
+  })
 })
