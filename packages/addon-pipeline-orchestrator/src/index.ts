@@ -67,6 +67,7 @@ import type {
   LoadBalancingSharesInput,
   PlacementStats,
   HealthDigest,
+  UnhealthyDevicesResult,
   SessionPlacementPolicy,
   ShareSource,
   SuggestSharesResult,
@@ -265,6 +266,7 @@ import { DetectionDefaultsService } from './detection-defaults-service.js'
 import { SessionPlacementStats } from './session-placement-stats.js'
 import { HEALTH_DIGEST_INTERVAL_MS } from './health-digest.js'
 import { HealthDigestTick, type CameraMetricsMirror } from './health-digest-tick.js'
+import { unhealthyDevices } from './unhealthy-devices.js'
 import type { DetectionBlindMonitor } from './detection-blind-monitor.js'
 import { applyLoadBalancingShares } from './load-balancing-shares.js'
 import { EffectiveSharesService } from './load-balancing/effective-shares-service.js'
@@ -2964,6 +2966,15 @@ export default class PipelineOrchestratorAddon
   }): Promise<{ latest: HealthDigest | null; previous: readonly HealthDigest[] }> {
     const digests = this.healthDigest?.recent(input.history) ?? []
     return { latest: digests[0] ?? null, previous: digests.slice(1) }
+  }
+
+  /** Unhealthy devices with typed reasons: the digest's camera findings plus the status reasons it cannot hold (`unhealthy-devices.ts`). */
+  async getUnhealthyDevices(): Promise<UnhealthyDevicesResult> {
+    return unhealthyDevices({
+      listDevices: () => this.ctx.api.deviceManager.listAll.query({ projection: 'slim' }),
+      readStatuses: () => this.getCameraStatuses({}),
+      latestDigest: () => this.healthDigest?.latest() ?? null,
+    })
   }
 
   async getPlacementStats(input: { readonly windowMs: number }): Promise<PlacementStats> {
