@@ -54,6 +54,7 @@ import type {
   IPipelineRunnerProvider,
   NodeBenchRunnerInputRaw,
   NodeBenchRunnerStatus,
+  AcceleratorVerdictsResult,
   IScopedLogger,
   KernelInferenceHardware,
   ModelFormat,
@@ -96,7 +97,8 @@ import {
   nodePin,
   pipelineRunnerCapability,
 } from '@dominevo/types'
-import { ChildCostRegistry } from '@dominevo/types/node'
+import { readAcceleratorVerdicts } from './accelerator-verdicts-reader.js'
+import { ChildCostRegistry, resolveModelsDir } from '@dominevo/types/node'
 import sharp from 'sharp'
 // Same-package catalog lookup (NOT a cross-addon RPC bypass): pipeline-runner
 // and detection-pipeline are two addon manifests bundled in this ONE npm
@@ -3962,6 +3964,17 @@ export default class PipelineRunnerAddon
 
   async startNodeBench(input: NodeBenchRunnerInputRaw): Promise<{ accepted: true; runId: string }> {
     return this.nodeBench().start(input)
+  }
+
+  /** The model-load verdicts this node saved (D910, D926); read-only, nothing is loaded. */
+  async getAcceleratorVerdicts(): Promise<AcceleratorVerdictsResult> {
+    try {
+      return await readAcceleratorVerdicts(await resolveModelsDir(this.ctx.nodeDataDir))
+    } catch (err: unknown) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err ? String(err.code) : 'failed'
+      return { status: 'unreadable', reason: `the models folder could not be opened (${code})` }
+    }
   }
 
   async getNodeBenchStatus(input: { runId: string }): Promise<NodeBenchRunnerStatus | null> {

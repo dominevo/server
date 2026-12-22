@@ -182,6 +182,31 @@ export const AutoTuneWarningSchema = z.discriminatedUnion('kind', [
     kind: z.literal('custom-registry-unreadable'),
     error: z.string(),
   }),
+  /**
+   * The node records this model as crashed while loading on this device
+   * (the load probe's confirmed, current verdict): it is not recommended there (#1484).
+   */
+  z.object({
+    kind: z.literal('model-crashed-on-device'),
+    nodeId: z.string(),
+    deviceKey: z.string(),
+    modelId: z.string(),
+    crashCount: z.number().int(),
+    lastCrashAtMs: z.number().nullable(),
+  }),
+  /** A crash seen but not confirmed: a note only, the model is still recommended. */
+  z.object({
+    kind: z.literal('model-suspect-on-device'),
+    nodeId: z.string(),
+    deviceKey: z.string(),
+    modelId: z.string(),
+  }),
+  /** The node's load verdicts could not be read: the plan was made without them. */
+  z.object({
+    kind: z.literal('crash-record-unreadable'),
+    nodeId: z.string(),
+    reason: z.string(),
+  }),
 ])
 
 export const AutoTuneOptionsSchema = z.object({

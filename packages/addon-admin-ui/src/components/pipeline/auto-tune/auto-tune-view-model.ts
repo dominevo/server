@@ -106,6 +106,24 @@ export function warningText(warning: Warning, nodeName: (nodeId: string) => stri
       })
     case 'custom-registry-unreadable':
       return i18n.t('helpers.autoTuneViewModel.customRegistryUnreadable', { error: warning.error })
+    case 'model-crashed-on-device':
+      return i18n.t('helpers.autoTuneViewModel.modelCrashedOnDevice', {
+        node: nodeName(warning.nodeId),
+        modelId: warning.modelId,
+        deviceKey: warning.deviceKey,
+        count: warning.crashCount,
+      })
+    case 'model-suspect-on-device':
+      return i18n.t('helpers.autoTuneViewModel.modelSuspectOnDevice', {
+        node: nodeName(warning.nodeId),
+        modelId: warning.modelId,
+        deviceKey: warning.deviceKey,
+      })
+    case 'crash-record-unreadable':
+      return i18n.t('helpers.autoTuneViewModel.crashRecordUnreadable', {
+        node: nodeName(warning.nodeId),
+        reason: warning.reason,
+      })
   }
 }
 

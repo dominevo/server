@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The web viewer ships 0.1.205.
+- Auto tune no longer recommends a model the node recorded as crashed while loading on a device, and the plan says which and why.
 
 ## [0.1.223] - 2026-12-22
 

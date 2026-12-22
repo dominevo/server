@@ -13570,7 +13570,10 @@
       "customRegistryUnreadable": "Impossibile leggere il registro dei modelli personalizzati ({{error}}): ogni fissaggio a un modello fuori dal catalogo misurato viene mantenuto.",
       "latencyMeasured": "misurato su questo nodo, {{date}}",
       "latencyEstimated": "stimato da {{hardware}}: esegui un benchmark su questo nodo per misurarlo",
-      "latencyTable": "dalla tabella delle latenze: esegui un benchmark su questo nodo per misurarla"
+      "latencyTable": "dalla tabella delle latenze: esegui un benchmark su questo nodo per misurarla",
+      "modelCrashedOnDevice": "{{node}}: {{modelId}} è andato in crash durante il caricamento su {{deviceKey}} ({{count}} volte): l’Auto tune non lo consiglia su quel dispositivo.",
+      "modelSuspectOnDevice": "{{node}}: {{modelId}} è andato in crash una volta durante il caricamento su {{deviceKey}}, non confermato: l’Auto tune lo consiglia ancora.",
+      "crashRecordUnreadable": "{{node}}: impossibile leggere i risultati salvati dei caricamenti dei modelli ({{reason}}): il piano è stato creato senza verificare i modelli che vanno in crash."
     },
     "cameraCardModel": {
       "provisioningFailedWith": "Provisioning del motore non riuscito: {{error}}",

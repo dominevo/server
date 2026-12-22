@@ -2969,6 +2969,11 @@ export default class PipelineOrchestratorAddon
           : api.platformProbe.getHardware.query({ nodeId })
       },
       readCatalog: (nodeId) => store.readCatalogForNode(nodeId),
+      readLoadVerdicts: async (nodeId) => {
+        const api = this.ctx.api
+        if (!api) throw new Error('ctx.api unavailable')
+        return api.pipelineRunner.getAcceleratorVerdicts.query(undefined, nodePin(nodeId))
+      },
       readAgentSettings: () => store.readAgentSettingsMap(),
       rewriteAgentSettings: (transform) => store.rewriteAgentSettingsMap(transform),
       cameraFps: async () => this.autoTuneCameraFps(),

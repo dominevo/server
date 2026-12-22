@@ -26,6 +26,8 @@
  */
 import { createHash } from 'node:crypto'
 import {
+  type AcceleratorVerdictEntry,
+  type AcceleratorVerdictsResult,
   type AutoTuneApplyResult,
   type AutoTuneNodeInput,
   type AutoTunePhaseResult,
@@ -65,6 +67,12 @@ export interface AutoTuneServiceDeps {
   readonly runnerNodeIds: () => readonly string[]
   readonly readNodeDevices: (nodeId: string) => Promise<NodeInferenceDevices>
   readonly readHardware: (nodeId: string) => Promise<HardwareInfo | null>
+  /**
+   * The model-load verdicts a node saved (`pipeline-runner.getAcceleratorVerdicts`).
+   * A model recorded as crashed on a device is not recommended there (#1484).
+   * Throws when the node cannot answer; absent = the check is not wired.
+   */
+  readonly readLoadVerdicts?: (nodeId: string) => Promise<AcceleratorVerdictsResult>
   readonly readCatalog: (nodeId: string) => Promise<PipelineSchema | null>
   readonly readAgentSettings: () => Promise<AgentSettingsMapBlob>
   readonly rewriteAgentSettings: (
@@ -150,6 +158,11 @@ function boundKeysOf(
   return Object.fromEntries([...byStep].map(([step, set]) => [step, [...set].toSorted()]))
 }
 
+/** What one node's saved load verdicts mean for the plan. */
+type NodeLoadVerdicts =
+  | { readonly kind: 'read'; readonly current: readonly AcceleratorVerdictEntry[] }
+  | { readonly kind: 'unreadable'; readonly reason: string }
+
 interface Recommended {
   readonly gathered: readonly GatheredNode[]
   readonly nodes: readonly AutoTuneNodeInput[]
@@ -175,6 +188,42 @@ function storedCustomPins(
       const modelId = device?.steps?.[DETECTOR_STEP_ID]?.modelId
       if (modelId !== undefined && isCustomModel(modelId)) {
         out.set(keptDeviceKey(nodeId, deviceKey), modelId)
+      }
+    }
+  }
+  return out
+}
+
+/** The plan's notes about what the nodes recorded: crashes that excluded a model, suspects, unreadable nodes. */
+function loadVerdictWarnings(
+  verdicts: ReadonlyMap<string, NodeLoadVerdicts>,
+  nodes: readonly AutoTuneNodeInput[],
+): AutoTuneWarning[] {
+  const out: AutoTuneWarning[] = []
+  for (const [nodeId, seen] of [...verdicts].toSorted(([a], [b]) => a.localeCompare(b))) {
+    if (seen.kind === 'unreadable') {
+      out.push({ kind: 'crash-record-unreadable', nodeId, reason: seen.reason })
+      continue
+    }
+    const deviceKeys = new Set(nodes.find((n) => n.nodeId === nodeId)?.devices.map((d) => d.key))
+    for (const e of seen.current.toSorted((a, b) => a.model.localeCompare(b.model))) {
+      if (!deviceKeys.has(e.deviceKey)) continue
+      if (e.verdict === 'crashed') {
+        out.push({
+          kind: 'model-crashed-on-device',
+          nodeId,
+          deviceKey: e.deviceKey,
+          modelId: e.model,
+          crashCount: e.crashCount,
+          lastCrashAtMs: e.lastCrashAtMs,
+        })
+      } else if (e.verdict === 'suspect') {
+        out.push({
+          kind: 'model-suspect-on-device',
+          nodeId,
+          deviceKey: e.deviceKey,
+          modelId: e.model,
+        })
       }
     }
   }
@@ -273,6 +322,7 @@ export class AutoTuneService {
     headroom: number,
     minSessionsPerDevice: number,
     customPins: ReadonlyMap<string, string> = new Map(),
+    loadVerdicts: ReadonlyMap<string, NodeLoadVerdicts> = new Map(),
   ): Promise<Recommended> {
     const nodeIds = [...new Set(['hub', ...this.deps.runnerNodeIds()])].toSorted()
     const gathered = await Promise.all(
@@ -292,12 +342,20 @@ export class AutoTuneService {
       hardware: g.hardware,
       devices: g.devices.devices.map((d) => {
         const pinned = customPins.get(keptDeviceKey(g.nodeId, d.key))
+        const seen = loadVerdicts.get(g.nodeId)
+        const crashed =
+          seen?.kind === 'read'
+            ? seen.current
+                .filter((e) => e.verdict === 'crashed' && e.deviceKey === d.key)
+                .map((e) => e.model)
+            : []
         return {
           key: d.key,
           format: d.format,
           enabled: d.enabled,
           available: d.available,
           ...(pinned !== undefined ? { customPinModelId: pinned } : {}),
+          ...(crashed.length > 0 ? { crashedModelIds: crashed } : {}),
         }
       }),
       formatsByModel: formatsByModelOf(g.catalog),
@@ -333,11 +391,14 @@ export class AutoTuneService {
     const isCustomModel = await this.customModelPredicate(warnings)
     const agentSettings = await this.deps.readAgentSettings()
     const customPins = storedCustomPins(agentSettings, isCustomModel)
+    const loadVerdicts = await this.readLoadVerdicts()
     const { gathered, nodes, recommendations, cameraFps } = await this.recommend(
       headroom,
       minSessionsPerDevice,
       customPins,
+      loadVerdicts,
     )
+    warnings.push(...loadVerdictWarnings(loadVerdicts, nodes))
 
     const touchedNodes = new Set(recommendations.filter((r) => !r.skipped).map((r) => r.nodeId))
     const targets = new Map<string, readonly DetectorTarget[]>()
@@ -412,6 +473,41 @@ export class AutoTuneService {
       diffInput,
       formats,
     }
+  }
+
+  /**
+   * Every runner node's saved load verdicts, current ones only. A node that
+   * cannot answer is `unreadable` with the reason (the plan is then made as
+   * if the check did not exist and says so); nothing wired means no check.
+   */
+  private async readLoadVerdicts(): Promise<ReadonlyMap<string, NodeLoadVerdicts>> {
+    const out = new Map<string, NodeLoadVerdicts>()
+    const read = this.deps.readLoadVerdicts
+    if (read === undefined) return out
+    const nodeIds = [...new Set(['hub', ...this.deps.runnerNodeIds()])].toSorted()
+    await Promise.all(
+      nodeIds.map(async (nodeId) => {
+        try {
+          const result = await read(nodeId)
+          if (result.status === 'unreadable') {
+            out.set(nodeId, { kind: 'unreadable', reason: result.reason })
+          } else if (result.status === 'read') {
+            out.set(nodeId, {
+              kind: 'read',
+              current: result.entries.filter((e) => e.staleReason === null),
+            })
+          }
+        } catch (err: unknown) {
+          const reason = errMsg(err)
+          this.deps.logger.warn('auto tune: node load verdicts unreadable — planned without them', {
+            tags: { nodeId },
+            meta: { error: reason },
+          })
+          out.set(nodeId, { kind: 'unreadable', reason })
+        }
+      }),
+    )
+    return out
   }
 
   /**

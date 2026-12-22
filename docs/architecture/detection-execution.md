@@ -7,7 +7,7 @@ applies-to:
   - packages/addon-pipeline/python/postprocessors/yolo_split_dfl.py
   - packages/types/src/deps/edgetpu-delegate.ts
   - packages/types/src/deps/deb-extract.ts
-last-verified: 2026-12-07
+last-verified: 2026-12-22
 covers:
   - packages/addon-pipeline/src/pipeline-runner/**
   - packages/addon-pipeline-orchestrator/src/jump-roster.ts
@@ -18,6 +18,10 @@ covers:
   - packages/addon-pipeline-orchestrator/src/session-dispatch-controller.ts
   - packages/types/src/pipeline/auto-tune/accelerator-compute.ts
   - packages/types/src/pipeline/auto-tune/recommend.ts
+  - packages/types/src/pipeline/accelerator-verdicts/**
+  - packages/addon-pipeline-orchestrator/src/auto-tune/auto-tune-service.ts
+  - packages/cli/src/mcp/support-accelerator.ts
+  - packages/cli/src/mcp/accelerator-model-check.ts
   - packages/addon-pipeline/python/accelerator_facts.py
 ---
 
@@ -864,6 +868,42 @@ compile-relevant config and the OpenVINO build:
   `.ovprobe.json` file (CoreML: the `.probe.json` file).
 - Anything else (a Python error, the 300 s bound) is not remembered and the
   load runs in-process as before. CPU-only loads are not probed.
+
+**The saved verdicts are readable, per node** (#1484).
+`pipeline-runner.getAcceleratorVerdicts` (read-only, `{ nodeId }` routing, the
+runner reads `<models>/.ov-cache/*.ovprobe.json` and
+`<models>/.coreml-cache/*.probe.json`, `accelerator-verdicts-reader.ts`) answers
+per (model, device): `ok` / `suspect` / `crashed`, the crash count and last
+time, the probe's detail with paths and addresses removed, and the runtime the
+verdict was measured under (OpenVINO version + GPU architecture, or the macOS
+build). It mirrors the probes' own rule (an unconfirmed `crashed` reads
+`suspect`) and returns model NAMES, never paths. The answer is one of `read`
+(entries, plus the files it could not use with a reason each), `none-recorded`
+(no verdict file: nothing was ever tried) or `unreadable` (a reason, never an
+empty list). A verdict is `stale` (`staleReason`) when the model file changed
+or is gone, or when a newer verdict of the same format was measured under
+another runtime; the process cannot see the runtime that runs now, so the
+newest written verdict stands in for it. A stale verdict is history: nothing
+below counts it as a current crash.
+
+Two readers:
+
+- `support_diagnose_accelerator` (MCP) gains the verdict `models-crash`: the
+  device is offered, available and enabled, but models crash while loading on
+  it. It outranks `ok` (never `misconfigured`/`unsupported`/`unknown`) and lists
+  the models that loaded and those that crashed. `ok` with no saved verdict
+  says no model has been tried on the device, never that models run; a kind the
+  probes do not cover (Coral, WebGPU, NVIDIA) says so; a failed read says the
+  check was not possible. The report also carries the facts the hub already
+  exposes (cores, memory, GPU architecture, runtime) and says which it does not
+  (kernel, driver): a missing fact is `null` with its reason.
+- Auto tune does not recommend a model this node records as `crashed` on a
+  device (`AutoTuneDeviceInput.crashedModelIds`; the accelerators share one
+  model, so a crash on any of them removes it from the group). The plan names
+  it in `warnings` (`model-crashed-on-device`); a `suspect` is only a note
+  (`model-suspect-on-device`), and a node whose verdicts cannot be read is
+  planned as before with `crash-record-unreadable`. Shares, which are capacity
+  and not a pick, never read the verdicts.
 
 **A benchmark never loads into the live pool** (D910). A one-shot image call
 to `runPipeline` (no `deviceId`, no live frame, no replay — what

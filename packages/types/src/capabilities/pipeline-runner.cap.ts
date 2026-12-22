@@ -15,6 +15,7 @@ import {
   NodeBenchRunnerInputSchema,
   NodeBenchRunnerStatusSchema,
 } from '../pipeline/node-benchmark/schemas.js'
+import { AcceleratorVerdictsResultSchema } from '../pipeline/accelerator-verdicts/schemas.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
 
 /**
@@ -1666,6 +1667,17 @@ export const pipelineRunnerCapability = {
       kind: 'mutation',
       auth: 'admin',
     }),
+
+    // ── Accelerator load verdicts (D910, D926) ────────────────────────
+    /**
+     * The model-load verdicts THIS node saved (OpenVINO compile probe, Core ML
+     * load probe): per model and device, `ok` / `suspect` / `crashed`, how many
+     * times it crashed and when last, and the runtime it was measured under.
+     * Model names only, never paths. Read-only: nothing is loaded. A folder
+     * that cannot be read says why; a node that never probed says
+     * `none-recorded`. Target a node with the `{ nodeId }` routing input.
+     */
+    getAcceleratorVerdicts: method(z.void(), AcceleratorVerdictsResultSchema),
 
     // NOTE: Phase 6 (settings redesign) removed `getTuning` / `setTuning`.
     // The four tuning fields are now exposed via the addon-level settings

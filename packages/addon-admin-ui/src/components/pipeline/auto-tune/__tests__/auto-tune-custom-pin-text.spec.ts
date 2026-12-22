@@ -33,4 +33,29 @@ describe('auto tune: custom pins', () => {
       'The custom-model registry could not be read (timeout): every pin to a model outside the measured catalog is kept.',
     )
   })
+
+  it('says which model crashed on which device, and that a suspect is only a note (#1484)', () => {
+    expect(
+      warningText(
+        {
+          kind: 'model-crashed-on-device',
+          nodeId: 'hub',
+          deviceKey: 'openvino:gpu',
+          modelId: 'yolov9m-640',
+          crashCount: 2,
+          lastCrashAtMs: 5,
+        },
+        nodeName,
+      ),
+    ).toContain('yolov9m-640 crashed while loading on openvino:gpu')
+    expect(
+      warningText(
+        { kind: 'model-suspect-on-device', nodeId: 'hub', deviceKey: 'openvino:gpu', modelId: 'm' },
+        nodeName,
+      ),
+    ).toContain('not confirmed')
+    expect(
+      warningText({ kind: 'crash-record-unreadable', nodeId: 'hub', reason: 'EACCES' }, nodeName),
+    ).toContain('could not be read (EACCES)')
+  })
 })

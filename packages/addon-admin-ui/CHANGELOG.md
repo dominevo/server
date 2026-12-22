@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The rule editor has Replaces these rules (with wait and quiet times) and shows which rule replaces this one
 - The notification history says Replaced by <rule> on a notification another rule replaced; the replace help reads from the winning rule's side in Italian.
 - Customization: the switch of one linked reading turns off only that reading; its neighbours of the same capability keep their links, and a reading switched off shows the device's own value again
+- The Auto tune plan warns about models that crashed on a device and about nodes whose load results could not be read.
 
 ## [0.1.161] - 2026-12-22
 

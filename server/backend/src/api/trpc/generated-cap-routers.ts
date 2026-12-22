@@ -15425,6 +15425,13 @@ export function createCapRouter_pipelineRunner(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.abortNodeBench(methodInput as any)
       }),
+    getAcceleratorVerdicts: protectedProcedure
+      .input(z.object({ nodeId: z.string().optional() }).optional())
+      .output(pipelineRunnerCapability.methods.getAcceleratorVerdicts.output)
+      .query(async ({ input, ctx }) => {
+        const p = resolveProvider('pipeline-runner', input?.nodeId, () => getProvider(ctx), createRemoteProxy)
+        return p.getAcceleratorVerdicts()
+      }),
   })
 }
 

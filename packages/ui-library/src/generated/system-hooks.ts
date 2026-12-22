@@ -3803,6 +3803,9 @@ export const usePipelineRunnerGetNodeBenchStatus: typeof trpc.pipelineRunner.get
 /** Generated alias around `trpc.pipelineRunner.abortNodeBench.useMutation`. */
 export const usePipelineRunnerAbortNodeBench: typeof trpc.pipelineRunner.abortNodeBench.useMutation = /*#__PURE__*/ alias(() => trpc.pipelineRunner.abortNodeBench.useMutation)
 
+/** Generated alias around `trpc.pipelineRunner.getAcceleratorVerdicts.useQuery`. */
+export const usePipelineRunnerGetAcceleratorVerdicts: typeof trpc.pipelineRunner.getAcceleratorVerdicts.useQuery = /*#__PURE__*/ alias(() => trpc.pipelineRunner.getAcceleratorVerdicts.useQuery)
+
 /** Generated alias around `trpc.places.list.useQuery`. */
 export const usePlacesList: typeof trpc.places.list.useQuery = /*#__PURE__*/ alias(() => trpc.places.list.useQuery)
 

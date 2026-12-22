@@ -40,6 +40,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The wait before a replaced notification may not be 0 s (minimum 1 s).
 - A device can list the forms it can take, the operator's pick is kept by the core, and an adoption can name the form (planning#1459)
 - Customization: the switch of one linked reading turns off only that reading; its neighbours of the same capability keep their links, and a reading switched off shows the device's own value again
+### Changed
+
+- The saved model-load verdicts of a node are readable (pipeline-runner getAcceleratorVerdicts), and Auto tune can name a model that crashed on a device.
 
 ## [0.1.133] - 2026-12-22
 

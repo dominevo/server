@@ -13548,7 +13548,10 @@
       "customRegistryUnreadable": "The custom-model registry could not be read ({{error}}): every pin to a model outside the measured catalog is kept.",
       "latencyMeasured": "measured on this node, {{date}}",
       "latencyEstimated": "estimated from {{hardware}} — benchmark this node to measure it",
-      "latencyTable": "from the latency table — benchmark this node to measure it"
+      "latencyTable": "from the latency table — benchmark this node to measure it",
+      "modelCrashedOnDevice": "{{node}}: {{modelId}} crashed while loading on {{deviceKey}} ({{count}} times) — Auto tune does not recommend it there.",
+      "modelSuspectOnDevice": "{{node}}: {{modelId}} crashed once while loading on {{deviceKey}}, not confirmed — Auto tune still recommends it.",
+      "crashRecordUnreadable": "{{node}}: the saved model-load results could not be read ({{reason}}) — the plan was made without checking for models that crash."
     },
     "cameraCardModel": {
       "provisioningFailedWith": "Engine provisioning failed: {{error}}",

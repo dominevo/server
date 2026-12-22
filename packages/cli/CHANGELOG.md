@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The API catalogue lists the device form methods and the form an adoption can name
 - The notification rule API accepts a replaces link (rules whose notification another rule replaces).
 - Customization: a composition feature can list the readings switched off one by one (offFields); the API catalogue reflects it
+- support_diagnose_accelerator answers models-crash when the device is offered but models crash on it, says when no model was tried yet, and reports cores, memory, GPU architecture and runtime.
 
 ## [0.1.74] - 2026-12-22
 

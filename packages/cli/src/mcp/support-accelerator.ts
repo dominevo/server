@@ -3,7 +3,10 @@
  * hub does not offer it. Reads what the platform probe saw and what the node's
  * inference runtime offers, then says one of
  *
- *  - `ok`            the runtime offers the device, available and enabled;
+ *  - `ok`            the runtime offers the device, available and enabled
+ *                    (the report says whether any model was ever tried on it);
+ *  - `models-crash`  the device is offered and enabled, but models crash while
+ *                    loading on it (the node's saved load verdicts, #1484);
  *  - `misconfigured` the runtime supports the kind but the node does not offer
  *                    it (passthrough, driver, image tag) or it is not opted in;
  *  - `unsupported`   no inference backend exists for the kind — says which
@@ -25,7 +28,13 @@ import {
   type InstalledComponents,
 } from '@dominevo/types'
 import { z } from 'zod'
+import {
+  AcceleratorComputeSchema,
+  AcceleratorVerdictsResultSchema,
+  type AcceleratorVerdictsResult,
+} from '@dominevo/types'
 import type { McpContext } from './context.js'
+import { modelCheckOf, modelCheckSentence, type ModelCheck } from './accelerator-model-check.js'
 import {
   cap,
   readQuery,
@@ -65,7 +74,7 @@ export const EXPECTED_ACCELERATORS = [
 export const ExpectedAcceleratorSchema = z.enum(EXPECTED_ACCELERATORS)
 export type ExpectedAccelerator = z.infer<typeof ExpectedAcceleratorSchema>
 
-export type AcceleratorVerdict = 'ok' | 'misconfigured' | 'unsupported' | 'unknown'
+export type AcceleratorVerdict = 'ok' | 'models-crash' | 'misconfigured' | 'unsupported' | 'unknown'
 
 const HardwareSchema = z.looseObject({
   platform: z.enum(['darwin', 'linux', 'win32']),
@@ -73,6 +82,10 @@ const HardwareSchema = z.looseObject({
   cpuModel: z.string(),
   gpu: z.looseObject({ type: z.string(), name: z.string() }).nullable(),
   npu: z.looseObject({ type: z.string() }).nullable(),
+  cpuCores: z.number().optional(),
+  totalRAM_MB: z.number().optional(),
+  availableRAM_MB: z.number().optional(),
+  accelerators: z.array(AcceleratorComputeSchema).optional(),
   /** NVIDIA's own slot (never `gpu`, which is the iGPU); absent on older nodes. */
   nvidia: z.looseObject({ name: z.string(), usable: z.boolean() }).nullable().optional(),
 })
@@ -104,6 +117,8 @@ interface Expectation {
   /** Set when the platform makes the kind impossible on this node. */
   readonly onlyOn?: { readonly platform: 'darwin'; readonly why: string }
   readonly optIn?: readonly string[]
+  /** The node saves a model-load verdict for this kind (the OpenVINO and Core ML probes). */
+  readonly loadVerdicts?: true
 }
 
 const CORAL_OPT_IN: readonly string[] = [
@@ -114,6 +129,7 @@ const CORAL_OPT_IN: readonly string[] = [
 const EXPECTATIONS: { readonly [kind in ExpectedAccelerator]: Expectation } = {
   'intel-igpu': {
     deviceKeys: (k) => k === 'openvino:gpu',
+    loadVerdicts: true,
     probe: (hw) => hasUnit(unitsOfSlots(hw), 'gpu', 'intel'),
     image: 'intel',
     steps: [
@@ -124,6 +140,7 @@ const EXPECTATIONS: { readonly [kind in ExpectedAccelerator]: Expectation } = {
   },
   'intel-npu': {
     deviceKeys: (k) => k === 'openvino:npu',
+    loadVerdicts: true,
     probe: (hw) => hasUnit(unitsOfSlots(hw), 'npu', 'intel'),
     image: 'intel',
     steps: [
@@ -187,6 +204,7 @@ const EXPECTATIONS: { readonly [kind in ExpectedAccelerator]: Expectation } = {
   },
   'apple-ane': {
     deviceKeys: (k) => k === 'coreml' || k.startsWith('coreml:'),
+    loadVerdicts: true,
     probe: (hw) => hasUnit(unitsOfSlots(hw), 'npu', 'apple'),
     image: 'apple',
     steps: [
@@ -244,7 +262,27 @@ export interface AcceleratorDiagnosis {
     readonly why: string
   } | null
   readonly optIn: readonly string[]
+  /** Do models load on the device: the node's saved load verdicts (#1484). */
+  readonly modelCheck: ModelCheck
+  /** What the hub already knows about the host; a fact it does not expose is null with its reason. */
+  readonly host: HostFacts
   readonly unavailable: { readonly [part: string]: string }
+}
+
+export interface HostFacts {
+  readonly cpuCores: number | null
+  readonly totalRamMb: number | null
+  readonly availableRamMb: number | null
+  /** The GPU architecture the runtime reported for the matched device. */
+  readonly gpuArchitecture: string | null
+  /** The runtime (OpenVINO version and GPU architecture, or the macOS build) the current verdicts were measured under. */
+  readonly runtime: string | null
+  /** Not exposed by the hub today. */
+  readonly kernel: null
+  /** Not exposed by the hub today. */
+  readonly driver: null
+  /** Why each null fact is null. */
+  readonly notReported: { readonly [fact: string]: string }
 }
 
 const MAX_DEVICES = 30
@@ -320,6 +358,49 @@ export interface DiagnoseInputs {
   readonly expected: ExpectedAccelerator
   readonly hardware: Read<z.infer<typeof HardwareSchema>>
   readonly devices: Read<z.infer<typeof InferenceDevicesSchema>>
+  /** The node's saved load verdicts; absent in a caller that does not read them. */
+  readonly verdicts?: Read<AcceleratorVerdictsResult>
+}
+
+function hostFacts(
+  hw: z.infer<typeof HardwareSchema> | null,
+  matchedKeys: readonly string[],
+  check: ModelCheck,
+): HostFacts {
+  const notReported: { [fact: string]: string } = {
+    kernel: 'the hub does not expose the node kernel version',
+    driver:
+      'the hub does not expose the GPU or NPU driver version; the architecture the runtime reported is given instead when known',
+  }
+  const given = <T>(fact: string, value: T | undefined, reason: string): T | null => {
+    if (value !== undefined) return value
+    notReported[fact] = reason
+    return null
+  }
+  const reason = hw === null ? 'the platform probe could not be read' : 'the node did not report it'
+  const arch =
+    hw?.accelerators?.find((a) => matchedKeys.includes(a.deviceKey))?.architecture ?? undefined
+  const runtime = check.status === 'recorded' ? check.runtime : null
+  if (runtime === null) {
+    notReported['runtime'] =
+      check.status === 'recorded'
+        ? 'the saved verdicts do not carry a runtime version'
+        : 'no current load verdict names the runtime'
+  }
+  return {
+    cpuCores: given('cpuCores', hw?.cpuCores, reason),
+    totalRamMb: given('totalRamMb', hw?.totalRAM_MB, reason),
+    availableRamMb: given('availableRamMb', hw?.availableRAM_MB, reason),
+    gpuArchitecture: given(
+      'gpuArchitecture',
+      arch,
+      'the runtime reported no architecture for the device',
+    ),
+    runtime,
+    kernel: null,
+    driver: null,
+    notReported,
+  }
 }
 
 /** Pure: the verdict from what was read. */
@@ -349,8 +430,17 @@ export function diagnoseAccelerator(input: DiagnoseInputs): AcceleratorDiagnosis
   } else {
     unavailable['devices'] = input.devices.reason
   }
+  const modelCheck = modelCheckOf({
+    covered: expectation.loadVerdicts === true,
+    onDevice: expectation.deviceKeys,
+    read: input.verdicts ?? null,
+  })
+  if (modelCheck.status === 'unavailable') unavailable['modelVerdicts'] = modelCheck.reason
+  const offeredKeys = (devices ?? []).filter((d) => expectation.deviceKeys(d.key)).map((d) => d.key)
   const base = {
     status: 'ok' as const,
+    modelCheck,
+    host: hostFacts(hw, offeredKeys, modelCheck),
     nodeId: input.nodeId,
     expected: input.expected,
     probe: hw ? probeFact(hw) : null,
@@ -405,13 +495,30 @@ export function diagnoseAccelerator(input: DiagnoseInputs): AcceleratorDiagnosis
   const matchedKeys = matched.map((d) => d.key)
   const ready = matched.filter((d) => d.available && d.enabled && d.exclusion === null)
   if (ready.length > 0) {
-    return finish(
-      'ok',
-      `The node offers ${ready.map((d) => d.key).join(', ')}, available and enabled.`,
-      matchedKeys,
-      [],
-      null,
-    )
+    const offers = `The node offers ${ready.map((d) => d.key).join(', ')}, available and enabled.`
+    if (modelCheck.status === 'recorded' && modelCheck.crashed.length > 0) {
+      const crashedText = modelCheck.crashed
+        .map(
+          (c) =>
+            `${c.model} (${c.crashCount} crash${c.crashCount === 1 ? '' : 'es'}${c.lastCrashAt === null ? '' : `, last ${c.lastCrashAt}`})`,
+        )
+        .join(', ')
+      const loadedText =
+        modelCheck.loaded.length > 0
+          ? `Models that loaded: ${modelCheck.loaded.join(', ')}.`
+          : 'No model is recorded as having loaded.'
+      return finish(
+        'models-crash',
+        `${offers} But models crash while loading on it: ${crashedText}. ${loadedText}`,
+        matchedKeys,
+        [
+          'The device is offered and enabled, so the container passthrough is not the problem: the crash is in the runtime or driver while the model compiles. Report the runtime and architecture below with the crashed model names.',
+          'A saved verdict is keyed on the model file and the runtime: a driver or runtime update, or a re-downloaded model, is probed again by itself. Auto tune does not pick a model recorded as crashed on this device meanwhile.',
+        ],
+        null,
+      )
+    }
+    return finish('ok', `${offers} ${modelCheckSentence(modelCheck)}`, matchedKeys, [], null)
   }
   if (matched.length > 0) {
     const steps: string[] = []
@@ -480,7 +587,7 @@ export async function supportDiagnoseAccelerator(
   args: { readonly nodeId: string; readonly expected: ExpectedAccelerator },
 ): Promise<AcceleratorDiagnosis | NoSessionResult | RefusedResult> {
   return withHub(ctx, async ({ client }) => {
-    const [hardware, devices] = await Promise.all([
+    const [hardware, devices, verdicts] = await Promise.all([
       readQuery(client, 'platformProbe.getHardware', { nodeId: args.nodeId }, HardwareSchema),
       readQuery(
         client,
@@ -488,12 +595,19 @@ export async function supportDiagnoseAccelerator(
         { nodeId: args.nodeId },
         InferenceDevicesSchema,
       ),
+      readQuery(
+        client,
+        'pipelineRunner.getAcceleratorVerdicts',
+        { nodeId: args.nodeId },
+        AcceleratorVerdictsResultSchema,
+      ),
     ])
     return diagnoseAccelerator({
       nodeId: args.nodeId,
       expected: args.expected,
       hardware,
       devices,
+      verdicts,
     })
   })
 }

@@ -6,6 +6,9 @@
  * capacity floor and nothing else; the shares are capacity, one pass.
  */
 import type {
+  AcceleratorVerdictEntry,
+  AcceleratorVerdictsResult,
+  AutoTunePlan,
   HardwareInfo,
   NodeInferenceDevices,
   NodeMeasuredCapacity,
@@ -126,6 +129,8 @@ interface World {
   measured?: ReadonlyMap<string, NodeMeasuredCapacity>
   /** Custom-registry model ids; `null` = the registry does not answer. */
   customIds?: ReadonlySet<string> | null
+  /** Each node's saved load verdicts; absent = the service is not given the reader. */
+  verdicts?: { readonly [nodeId: string]: AcceleratorVerdictsResult | Error }
 }
 
 function makeDeps(world: World): AutoTuneServiceDeps {
@@ -162,6 +167,15 @@ function makeDeps(world: World): AutoTuneServiceDeps {
       if (world.customIds === null) throw new Error('registry down')
       return world.customIds ?? new Set()
     },
+    ...(world.verdicts === undefined
+      ? {}
+      : {
+          readLoadVerdicts: async (nodeId: string): Promise<AcceleratorVerdictsResult> => {
+            const answer = world.verdicts?.[nodeId] ?? { status: 'none-recorded' as const }
+            if (answer instanceof Error) throw answer
+            return answer
+          },
+        }),
     invalidateCatalog: () => undefined,
     redispatch: async (nodeId) => {
       world.redispatched.push(nodeId)
@@ -513,5 +527,120 @@ describe('AutoTuneService — node benchmark results (D791)', () => {
     expect(plan.nodes.find((n) => n.nodeId === 'agent-a')?.acceleratorModelId).toBe(
       'yolov9s-320-int8',
     )
+  })
+})
+
+describe('AutoTuneService and models recorded as crashed (#1484)', () => {
+  const verdictEntry = (model: string, over: object = {}): AcceleratorVerdictEntry => ({
+    model,
+    format: 'openvino',
+    device: 'GPU',
+    deviceKey: 'openvino:gpu',
+    verdict: 'crashed',
+    crashCount: 2,
+    lastCrashAtMs: 5_000,
+    detail: 'compiler died',
+    runtime: 'OV|ARCH',
+    staleReason: null,
+    ...over,
+  })
+  const read = (...entries: AcceleratorVerdictEntry[]): AcceleratorVerdictsResult => ({
+    status: 'read',
+    entries,
+    skipped: [],
+  })
+  const planOf = async (world: World): Promise<AutoTunePlan> =>
+    new AutoTuneService(makeDeps(world)).plan({ headroom: 0.4 })
+  const hubModel = (plan: AutoTunePlan): string | null | undefined =>
+    plan.nodes.find((n) => n.nodeId === 'hub')?.acceleratorModelId
+
+  it('does not recommend the model the hub recorded as crashed, and says why; other nodes are unchanged', async () => {
+    const baseline = await planOf(newWorld())
+    const picked = hubModel(baseline) ?? ''
+    expect(picked).toBe('yolov9m-640-int8')
+    const world = { ...newWorld(), verdicts: { hub: read(verdictEntry(picked)) } }
+    const plan = await planOf(world)
+    expect(hubModel(plan)).not.toBe(picked)
+    expect(hubModel(plan)).not.toBeNull()
+    expect(plan.warnings).toContainEqual({
+      kind: 'model-crashed-on-device',
+      nodeId: 'hub',
+      deviceKey: 'openvino:gpu',
+      modelId: picked,
+      crashCount: 2,
+      lastCrashAtMs: 5_000,
+    })
+    expect(plan.nodes.find((n) => n.nodeId === 'agent-a')?.acceleratorModelId).toBe(
+      baseline.nodes.find((n) => n.nodeId === 'agent-a')?.acceleratorModelId,
+    )
+  })
+
+  it('a suspect verdict only adds a note: the pick is unchanged', async () => {
+    const baseline = await planOf(newWorld())
+    const picked = hubModel(baseline) ?? ''
+    const plan = await planOf({
+      ...newWorld(),
+      verdicts: { hub: read(verdictEntry(picked, { verdict: 'suspect', crashCount: 1 })) },
+    })
+    expect(hubModel(plan)).toBe(picked)
+    expect(plan.warnings).toContainEqual({
+      kind: 'model-suspect-on-device',
+      nodeId: 'hub',
+      deviceKey: 'openvino:gpu',
+      modelId: picked,
+    })
+  })
+
+  it('a stale crashed verdict is history: no exclusion and no crash warning', async () => {
+    const baseline = await planOf(newWorld())
+    const picked = hubModel(baseline) ?? ''
+    const plan = await planOf({
+      ...newWorld(),
+      verdicts: { hub: read(verdictEntry(picked, { staleReason: 'model-changed' })) },
+    })
+    expect(hubModel(plan)).toBe(picked)
+    expect(plan.warnings.some((w) => w.kind === 'model-crashed-on-device')).toBe(false)
+  })
+
+  it('verdicts that cannot be read leave the plan as today and say the check was not possible', async () => {
+    const baseline = await planOf(newWorld())
+    const plan = await planOf({
+      ...newWorld(),
+      verdicts: {
+        hub: new Error('runner timed out'),
+        'agent-a': {
+          status: 'unreadable',
+          reason: 'the openvino verdict folder could not be read (EACCES)',
+        },
+      },
+    })
+    expect(plan.planHash).toBe(baseline.planHash)
+    expect(plan.warnings).toContainEqual({
+      kind: 'crash-record-unreadable',
+      nodeId: 'hub',
+      reason: 'runner timed out',
+    })
+    expect(plan.warnings).toContainEqual({
+      kind: 'crash-record-unreadable',
+      nodeId: 'agent-a',
+      reason: 'the openvino verdict folder could not be read (EACCES)',
+    })
+  })
+
+  it('a node that never probed adds nothing', async () => {
+    const baseline = await planOf(newWorld())
+    const plan = await planOf({ ...newWorld(), verdicts: { hub: { status: 'none-recorded' } } })
+    expect(plan.planHash).toBe(baseline.planHash)
+    expect(plan.warnings).toEqual(baseline.warnings)
+  })
+
+  it('apply refuses a plan computed before a crash was recorded: the operator sees it again', async () => {
+    const world = newWorld()
+    const service = new AutoTuneService(makeDeps(world))
+    const before = await service.plan({ headroom: 0.4 })
+    world.verdicts = { hub: read(verdictEntry(hubModel(before) ?? '')) }
+    const service2 = new AutoTuneService(makeDeps(world))
+    const result = await service2.apply({ planHash: before.planHash, headroom: 0.4 })
+    expect(result.kind).toBe('stale')
   })
 })

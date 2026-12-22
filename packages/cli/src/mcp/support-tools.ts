@@ -137,7 +137,7 @@ export function registerSupportTools(
   )
   server.tool(
     'support_diagnose_accelerator',
-    "A node should have an accelerator (Intel iGPU/NPU, AMD WebGPU/VAAPI/NPU, Coral USB/PCIe, Apple Neural Engine, NVIDIA) and the hub does not offer it. Reads what the platform probe saw and what the node's inference runtime offers, and answers ok | misconfigured (with fix steps: passthrough, driver, image tag, opt-in) | unsupported (which addon would need extending) | unknown (a read failed). A Coral that reads disabled was switched off explicitly: the answer says how to enable it. Read-only.",
+    "A node should have an accelerator (Intel iGPU/NPU, AMD WebGPU/VAAPI/NPU, Coral USB/PCIe, Apple Neural Engine, NVIDIA) and the hub does not offer it. Reads what the platform probe saw and what the node's inference runtime offers, and the model-load verdicts the node saved, and answers ok (offered; the report says whether any model was ever tried on it) | models-crash (offered and enabled, but models crash while loading on it: lists the models that loaded and those that crashed) | misconfigured (with fix steps: passthrough, driver, image tag, opt-in) | unsupported (which addon would need extending) | unknown (a read failed). Also carries the host facts the hub exposes (cores, memory, GPU architecture, runtime) and says which it does not (kernel, driver). A Coral that reads disabled was switched off explicitly: the answer says how to enable it. Read-only.",
     { nodeId: z.string().min(1).max(100), expected: ExpectedAcceleratorSchema },
     async ({ nodeId, expected }): Promise<ToolTextResult> =>
       text(await supportDiagnoseAccelerator(ctx, { nodeId, expected })),

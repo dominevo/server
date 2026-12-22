@@ -3177,6 +3177,8 @@ export * from './pipeline/detection-defaults/index.js'
 // Load balancing (D748): share placement of detection sessions.
 export * from './pipeline/load-balancing/index.js'
 export * from './pipeline/health-digest/schemas.js'
+// What a node remembers about loading models on its accelerators (D910, D926).
+export * from './pipeline/accelerator-verdicts/index.js'
 // Node benchmark (D791): one node at a time, owned by the orchestrator.
 export * from './pipeline/node-benchmark/index.js'
 export * from './pipeline/second-pass/index.js'

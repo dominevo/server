@@ -204,6 +204,228 @@ describe('support_diagnose_accelerator', () => {
   })
 })
 
+const entry = (model: string, over: object = {}): object => ({
+  model,
+  format: 'openvino',
+  device: 'GPU',
+  deviceKey: 'openvino:gpu',
+  verdict: 'ok',
+  crashCount: 0,
+  lastCrashAtMs: null,
+  detail: '',
+  runtime: '2025.1.0|GPU_ARCH',
+  staleReason: null,
+  ...over,
+})
+
+const crashedEntry = (model: string, over: object = {}): object =>
+  entry(model, {
+    verdict: 'crashed',
+    crashCount: 2,
+    lastCrashAtMs: Date.UTC(2026, 11, 20, 10, 0, 0),
+    detail: 'compiler died (SIGSEGV)',
+    ...over,
+  })
+
+const verdictsOf = (entries: readonly object[], skipped: readonly object[] = []): object => ({
+  status: 'read',
+  entries,
+  skipped,
+})
+
+function hubWithVerdicts(
+  verdicts: unknown,
+  devices: readonly object[] = [device('openvino:gpu')],
+  hardware: object = {
+    ...ultra,
+    accelerators: [
+      {
+        deviceKey: 'openvino:gpu',
+        fullDeviceName: null,
+        executionUnits: null,
+        clockMHz: null,
+        gops: null,
+        architecture: 'GPU_ARCH',
+        npuName: null,
+        tops: null,
+        vendor: null,
+        webgpuArchitecture: null,
+        webgpuDevice: null,
+        computeUnits: null,
+      },
+    ],
+  },
+) {
+  return fakeHub({
+    'platformProbe.getHardware': hardware,
+    'pipelineOrchestrator.getNodeInferenceDevices': { reachable: true, devices },
+    'pipelineRunner.getAcceleratorVerdicts': verdicts,
+  })
+}
+
+describe('support_diagnose_accelerator: do models load on the device (#1484)', () => {
+  const run = async (
+    ctx: ReturnType<typeof fakeHub>['ctx'],
+    expected: 'intel-igpu' | 'intel-npu' | 'coral-usb' = 'intel-igpu',
+  ) => {
+    const out = await supportDiagnoseAccelerator(ctx, { nodeId: 'hub', expected })
+    if (out.status !== 'ok') throw new Error('expected ok')
+    return out
+  }
+
+  it('models-crash: the device is offered and enabled but models crash on it; lists both sets', async () => {
+    const { ctx, calls } = hubWithVerdicts(
+      verdictsOf([crashedEntry('yolov9m'), crashedEntry('yolov9s'), entry('yolov9t')]),
+    )
+    const out = await run(ctx)
+    expect(out.verdict).toBe('models-crash')
+    expect(out.summary).toContain('yolov9m')
+    expect(out.summary).toContain('yolov9t')
+    expect(out.modelCheck).toMatchObject({
+      status: 'recorded',
+      loaded: ['yolov9t'],
+      crashed: [
+        { model: 'yolov9m', crashCount: 2, lastCrashAt: '2026-12-20T10:00:00.000Z' },
+        { model: 'yolov9s', crashCount: 2 },
+      ],
+    })
+    expect(calls.find((c) => c.path === 'pipelineRunner.getAcceleratorVerdicts')?.input).toEqual({
+      nodeId: 'hub',
+    })
+  })
+
+  it('a crash recorded for another device does not turn this device into models-crash', async () => {
+    const { ctx } = hubWithVerdicts(
+      verdictsOf([crashedEntry('yolov9m', { device: 'NPU', deviceKey: 'openvino:npu' })]),
+    )
+    const out = await run(ctx)
+    expect(out.verdict).toBe('ok')
+    expect(out.modelCheck).toMatchObject({ status: 'none-recorded' })
+  })
+
+  it('ok with no saved verdict says no model has been tried, and never claims models run', async () => {
+    const { ctx } = hubWithVerdicts({ status: 'none-recorded' })
+    const out = await run(ctx)
+    expect(out.verdict).toBe('ok')
+    expect(out.modelCheck).toMatchObject({ status: 'none-recorded' })
+    expect(out.summary).toContain('No model has been tried')
+    expect(out.summary).not.toMatch(/models? (loaded|run)\b(?! on it)/i)
+  })
+
+  it('ok with a failed verdict read says the check was not possible, with the reason', async () => {
+    const { ctx } = hubWithVerdicts(new Error('pipeline runner timed out'))
+    const out = await run(ctx)
+    expect(out.verdict).toBe('ok')
+    expect(out.modelCheck).toMatchObject({ status: 'unavailable' })
+    expect(out.unavailable['modelVerdicts']).toContain('timed out')
+    expect(out.summary).toContain('could not be checked')
+  })
+
+  it('an unreadable verdict folder is a reason, not "none recorded"', async () => {
+    const { ctx } = hubWithVerdicts({
+      status: 'unreadable',
+      reason: 'the openvino verdict folder could not be read (EACCES)',
+    })
+    const out = await run(ctx)
+    expect(out.modelCheck).toMatchObject({ status: 'unavailable' })
+    expect(out.unavailable['modelVerdicts']).toContain('EACCES')
+  })
+
+  it('ok when every recorded model loaded: names them', async () => {
+    const { ctx } = hubWithVerdicts(verdictsOf([entry('yolov9m'), entry('yolov9s')]))
+    const out = await run(ctx)
+    expect(out.verdict).toBe('ok')
+    expect(out.modelCheck).toMatchObject({
+      status: 'recorded',
+      loaded: ['yolov9m', 'yolov9s'],
+      crashed: [],
+    })
+  })
+
+  it('a suspect verdict is only a note, never models-crash', async () => {
+    const { ctx } = hubWithVerdicts(
+      verdictsOf([entry('yolov9m', { verdict: 'suspect', crashCount: 1 }), entry('yolov9t')]),
+    )
+    const out = await run(ctx)
+    expect(out.verdict).toBe('ok')
+    expect(out.modelCheck).toMatchObject({
+      status: 'recorded',
+      suspect: ['yolov9m'],
+      loaded: ['yolov9t'],
+    })
+  })
+
+  it('a stale crashed verdict is history: listed as stale, not reported as a current crash', async () => {
+    const { ctx } = hubWithVerdicts(
+      verdictsOf([crashedEntry('yolov9m', { staleReason: 'runtime-changed' })]),
+    )
+    const out = await run(ctx)
+    expect(out.verdict).toBe('ok')
+    expect(out.modelCheck).toMatchObject({
+      status: 'recorded',
+      crashed: [],
+      stale: [{ model: 'yolov9m', reason: 'runtime-changed' }],
+    })
+    expect(out.summary).not.toContain('crash on it')
+  })
+
+  it('models-crash does not outrank a device that is not usable at all', async () => {
+    const { ctx } = hubWithVerdicts(verdictsOf([crashedEntry('yolov9m')]), [
+      device('openvino:gpu', { available: false, presence: 'absent' }),
+    ])
+    const out = await run(ctx)
+    expect(out.verdict).toBe('misconfigured')
+  })
+
+  it('a kind with no saved load verdict says so instead of implying models run', async () => {
+    const { ctx } = hubWithVerdicts(verdictsOf([]), [device('edgetpu:usb')])
+    const out = await run(ctx, 'coral-usb')
+    expect(out.verdict).toBe('ok')
+    expect(out.modelCheck).toMatchObject({ status: 'not-covered' })
+    expect(out.summary).toContain('not that models run')
+  })
+
+  it('carries the hub facts it already has and states what it does not expose', async () => {
+    const { ctx } = hubWithVerdicts(verdictsOf([entry('yolov9t')]))
+    const out = await run(ctx)
+    expect(out.host).toMatchObject({
+      cpuCores: 20,
+      totalRamMb: 64000,
+      availableRamMb: 30000,
+      gpuArchitecture: 'GPU_ARCH',
+      runtime: '2025.1.0|GPU_ARCH',
+      kernel: null,
+      driver: null,
+    })
+    expect(out.host.notReported['kernel']).toContain('does not expose')
+    expect(out.host.notReported['driver']).toContain('does not expose')
+  })
+
+  it('a missing fact is null with a reason', async () => {
+    const { ctx } = hubWithVerdicts({ status: 'none-recorded' }, [device('openvino:gpu')], {
+      platform: 'linux',
+      arch: 'x64',
+      cpuModel: 'x',
+      gpu: { type: 'intel', name: 'Arc' },
+      npu: null,
+    })
+    const out = await run(ctx)
+    expect(out.host.totalRamMb).toBeNull()
+    expect(out.host.notReported['totalRamMb']).toBeDefined()
+    expect(out.host.runtime).toBeNull()
+    expect(out.host.notReported['runtime']).toBeDefined()
+  })
+
+  it('never puts a path, an address or the hub URL in the output', async () => {
+    const { ctx } = hubWithVerdicts(verdictsOf([crashedEntry('yolov9m')]))
+    const text = JSON.stringify(await run(ctx))
+    expect(text).not.toMatch(/\/(usr|home|data|Users)\//)
+    expect(text).not.toMatch(/\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}/)
+    expect(text).not.toContain('hub.example.test')
+    expect(text).not.toContain('tok-should-never-appear')
+  })
+})
+
 const catalog = (
   installed: readonly object[],
   available: readonly object[] = [],

@@ -32,6 +32,9 @@
  *     (`CORAL_DEFAULT_MODEL_ID`) from the `coral` column, outside the
  *     accelerator group — it shares no model with it. A DISABLED Coral stays
  *     out like any disabled device; a Coral is enabled by default (D912).
+ *  5b. A model the node records as CRASHED while loading on a device (#1484)
+ *     is not a candidate for that device's group; the plan says why
+ *     (`model-crashed-on-device`).
  *  6. A device whose root detector is pinned to a CUSTOM-registry model (a
  *     fine-tune, a canary) is KEPT (D786): no model is chosen for it, so Apply
  *     writes nothing there. One kept accelerator keeps the whole accelerator
@@ -141,6 +144,13 @@ export interface AutoTuneDeviceInput {
    * it is one (the caller decides what is custom). The device is then kept.
    */
   readonly customPinModelId?: string
+  /**
+   * Models this node records as CRASHED while loading on this device (the load
+   * probe's confirmed verdict, current, not stale). Never recommended: the
+   * accelerators of a node share one model, so a crash on any of them removes
+   * the model from the group's candidates. Absent = nothing is known to crash.
+   */
+  readonly crashedModelIds?: readonly string[]
 }
 
 /** One node, as the recommender reads it. */
@@ -224,7 +234,10 @@ function candidatesFor(
   return ids
     .filter((id) =>
       contexts.every(
-        (c) => c.column[id] !== undefined && (formatsByModel[id] ?? []).includes(c.device.format),
+        (c) =>
+          c.column[id] !== undefined &&
+          (formatsByModel[id] ?? []).includes(c.device.format) &&
+          c.device.crashedModelIds?.includes(id) !== true,
       ),
     )
     .map((id) => ({ modelId: id, personRecall: DETECTOR_ACCURACY[id]?.personRecall ?? 0 }))
