@@ -6,6 +6,7 @@ import {
   OccupancyAuditResultSchema,
 } from '../interfaces/occupancy-audit.js'
 import { TrackFunnelInputSchema, TrackFunnelResultSchema } from '../interfaces/track-funnel.js'
+import { TimelineAuditInputSchema, TimelineAuditResultSchema } from '../interfaces/timeline-audit.js'
 import {
   TrackReviewTriageInputSchema,
   TrackReviewTriageResultSchema,
@@ -4498,6 +4499,20 @@ export const pipelineAnalyticsCapability = {
     getTrackReviewTriage: method(TrackReviewTriageInputSchema, TrackReviewTriageResultSchema, {
       auth: 'admin',
       mcp: { tool: 'track_review_triage', effect: 'read', toolset: 'ops' },
+    }),
+    /**
+     * The Timeline's events for chosen cameras over N days: does each event have its images, and
+     * is its time span on a recording? Events are the camera's tracks (audio and sensor-derived
+     * tracks are not events), read newest first up to `maxEventsPerCamera`; the media index (no
+     * bytes) is read for an even sample of at most `mediaSamplePerCamera` closed tracks, so media
+     * is sampled; recording coverage is one availability read per camera and covers every listed
+     * event. Answers a per-camera summary plus one page of the failing events with the missing
+     * kind and the reason. A media index or recorder answer that could not be read is `null` plus
+     * a reason: unknown, never absent.
+     */
+    getTimelineAudit: method(TimelineAuditInputSchema, TimelineAuditResultSchema, {
+      auth: 'admin',
+      mcp: { tool: 'timeline_audit', effect: 'read', toolset: 'ops' },
     }),
     /**
      * What media an EVENT has, without any of it — the twin `getEventMedia`

@@ -1104,6 +1104,7 @@
   "pipelineAnalytics.getRetrainFrameImage": "admin",
   "pipelineAnalytics.getSensorEvents": "protected",
   "pipelineAnalytics.getStorageMigrationMoveStatus": "admin",
+  "pipelineAnalytics.getTimelineAudit": "admin",
   "pipelineAnalytics.getTrack": "protected",
   "pipelineAnalytics.getOccupancyAudit": "admin",
   "pipelineAnalytics.getTrackFunnel": "admin",

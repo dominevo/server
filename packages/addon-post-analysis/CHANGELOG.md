@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Post-analysis answers the occupancy audit itself (pipelineAnalytics.getOccupancyAudit), bounded reads; the parked-object registry history stays unavailable without server logs.
 - The parked-object registry's decisions (retired, promoted, strikes, confirmation looks) are kept in a bounded ledger, so the occupancy audit answers why a zone read free the morning after; the audit keeps its occlusion, registry-churn and registry-promotion verdicts
 - track_review_triage is served by the hub (pipelineAnalytics.getTrackReviewTriage): the same ranking, control sample and corpus skip for every MCP client; an unreadable retrain corpus is reported instead of failing the call
+- A new admin method answers whether each Timeline event of chosen cameras has its images and a recording under it (the timeline_audit tool)
 
 ## [0.1.86] - 2026-12-22
 

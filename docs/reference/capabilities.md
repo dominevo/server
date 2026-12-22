@@ -98,7 +98,7 @@ Resolved per device via `CapabilityRegistry.getProviderForDevice(cap, deviceId)`
 | `osd` | 2 | ✓ | — | — | — | — |
 | `pet-feeder` | 11 | ✓ | ✓ | 9 series | — | `provider-petkit` |
 | `pet-fountain` | 2 | ✓ | ✓ | 3 series | — | — |
-| `pipeline-analytics` | 102 | — | — | — | — | `pipeline-analytics` |
+| `pipeline-analytics` | 103 | — | — | — | — | `pipeline-analytics` |
 | `power-meter` | 1 | ✓ | ✓ | 6 series | — | — |
 | `power-source` | 4 | — | ✓ | none | — | `core-blocks` |
 | `presence` | 1 | ✓ | ✓ | 1 series | — | — |

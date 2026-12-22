@@ -107,6 +107,8 @@ import type {
   TrackMediaAudit,
   OccupancyAuditInput,
   OccupancyAuditResult,
+  TimelineAuditInput,
+  TimelineAuditResult,
   TrackReviewTriageInput,
   TrackReviewTriageResult,
   TrackFunnelInput,
@@ -580,6 +582,7 @@ import {
   resolveLifecycleUpdateLabel,
 } from './track-lifecycle.js'
 import { type OccupancyAuditPorts, occupancyAudit } from './analysis/occupancy-audit/audit.js'
+import { timelineAudit } from './analysis/timeline-audit/run.js'
 import { trackReviewTriage } from './analysis/track-review-triage/run.js'
 import {
   REGISTRY_EVENT_READ_LIMIT,
@@ -12569,6 +12572,21 @@ export default class PipelineAnalyticsAddon
       },
       input,
       { now: () => Date.now(), random: () => Math.random() },
+    )
+  }
+
+  /** Does each Timeline event have its images and a recording under it (`analysis/timeline-audit`); reads this addon's tracks and media index and the recorder through `ctx.api`. */
+  async getTimelineAudit(input: TimelineAuditInput): Promise<TimelineAuditResult> {
+    const api = this.ctx.api
+    return timelineAudit(
+      {
+        listRecentTracks: (i) => this.listRecentTracks(i),
+        listTrackMedia: (i) => this.listTrackMedia(i),
+        listSources: (deviceId) => api.recording.listSources.query({ deviceId }),
+        getAvailability: (i) => api.recording.getAvailability.query(i),
+      },
+      input,
+      Date.now(),
     )
   }
 

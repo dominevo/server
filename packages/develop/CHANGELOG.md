@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- track-review skill: the triage step is now the hub's track_review_triage method
+
 ## [0.1.20] - 2026-12-22
 
 ### Removed

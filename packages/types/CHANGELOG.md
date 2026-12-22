@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - pipelineAnalytics.getOccupancyAudit is the hub's occupancy_audit tool: why a zone's occupancy flipped, with a verdict per flip.
 - The occupancy audit reads the parked-registry event ledger; its description points to hub_logs for log lines
 - pipelineAnalytics.getTrackReviewTriage: the track_review_triage tool as a hub method
+- pipelineAnalytics.getTimelineAudit and its input and result types
 
 ## [0.1.130] - 2026-12-22
 

@@ -1676,6 +1676,10 @@ Two blobs are written, both `ownerKind: 'identity'` so both land on
 
 `pipelineAnalytics.getTrackReviewTriage({ hours?, deviceIds?, classes?, maxSuspects?, controlSize?, suspectLabels?, minScore?, excludeInTraining? })` (the `track_review_triage` tool) ranks the recent tracks of the enabled cameras by how likely their class is wrong and samples a random control group of non-suspects for the miss-rate check. The rules live in `pipeline-analytics/analysis/track-review-triage/` and read this addon's tracks (one camera per page of 1000, up to 20000 tracks or 60 s) and its retrain corpus (pages of 100, up to 5000 frames); only the camera list comes through `ctx.api`. A window the walk did not finish is `warning` plus `fetched.truncatedBy`. A failed track read fails the call; a failed corpus read does not: it is `training.read: false`, nothing is marked or skipped, and `inTraining: null` means unknown. `few-observations` is not evaluated (slim rows carry no positions) and is listed in `signalsNotEvaluated`. The other `track_review_*` tools (frame, plan, apply, backfill) stay in `mcp-develop`.
 
+### The timeline audit is a method too
+
+`pipelineAnalytics.getTimelineAudit({ deviceIds, days?, maxEventsPerCamera?, mediaSamplePerCamera?, requiredKinds?, minGapSec?, offset?, limit? })` (the `timeline_audit` tool) answers, per camera, whether each Timeline event has its images and whether its time span lies on a recording. The rules live in `pipeline-analytics/analysis/timeline-audit/`: events are this addon's tracks (cursor-paged, up to `maxEventsPerCamera`; sensor-derived, switch and audio tracks are not events), the media index is read for an even sample of closed tracks four at a time, and the recorder is asked ONCE per camera through `ctx.api.recording`. A media index or recorder answer that could not be read is `null` or `read: false` with a reason, never absent or uncovered; a camera whose events could not be read is `error` with every count `null`. The result pages the failing events, newest first.
+
 ### Two alignments in one gallery (D643)
 
 The SCRFD fix of 2026-09-26 moved every aligned template, so the gallery now

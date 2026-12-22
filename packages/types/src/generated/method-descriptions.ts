@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1871 of 1887 methods.
+ * Coverage: 1872 of 1888 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1182,6 +1182,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineAnalytics.getRetrainFrameImage": "The pixels of ONE copied frame, base64.",
   "pipelineAnalytics.getSensorEvents": "Sensor-event history for a camera: state changes of LINKED sensor devices, attributed to the camera at ingest time (one row per linked camera). Mirrors getAudioEvents query semantics; kinds narrows to a kind subset.",
   "pipelineAnalytics.getStorageMigrationMoveStatus": "Progress of an analytics media move job; null when the job is unknown.",
+  "pipelineAnalytics.getTimelineAudit": "The Timeline's events for chosen cameras over N days: does each event have its images, and is its time span on a recording? Events are the camera's tracks (audio and sensor-derived tracks are not events), read newest first up to maxEventsPerCamera; the media index (no bytes) is read for an even sample of at most mediaSamplePerCamera closed tracks, so media is sampled; recording coverage is one availability read per camera and covers every listed event. Answers a per-camera summary plus one page of the failing events with the missing kind and the reason. A media index or recorder answer that could not be read is null plus a reason: unknown, never absent.",
   "pipelineAnalytics.getTrack": "Fetch one track of a camera by its id; null when unknown.",
   "pipelineAnalytics.getTrackFunnel": "Why do a camera's events not become tracks: the funnel per class (object events, birth candidates, gate verdicts, tracks born, media complete), the ranked gate reasons with the setting that governs each, motion episodes matched to tracks and to the nearest decision, a comparison with the other cameras' median, and a drill-down of one notification.",
   "pipelineAnalytics.getTrackMedia": "All media rows owned by a track. kinds narrows to a kind subset so a client can fetch the SMALL display variants on open and pull the multi-MB native variants only on demand (mirrors getEventMedia.kind). Absent ⇒ every kind (back-compat).",
