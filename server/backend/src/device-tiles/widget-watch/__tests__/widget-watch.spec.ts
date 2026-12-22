@@ -141,6 +141,7 @@ interface World {
   valueReads: number
   failTiles: boolean
   reloads: number[]
+  reloadThrows: boolean
   reloadAnswer: PersonalDeviceReloadWidgetsResult
 }
 
@@ -158,6 +159,7 @@ function setup(over: { limits?: ConstructorParameters<typeof WidgetWatch>[0]['li
     valueReads: 0,
     failTiles: false,
     reloads: [],
+    reloadThrows: false,
     reloadAnswer: { status: 'sent' },
   }
   const reader: WidgetReader = {
@@ -177,6 +179,7 @@ function setup(over: { limits?: ConstructorParameters<typeof WidgetWatch>[0]['li
     eventBus: bus,
     reload: async (id) => {
       world.reloads.push(id)
+      if (world.reloadThrows) throw new Error('personal devices is down')
       return world.reloadAnswer
     },
     logger: log,
@@ -315,18 +318,182 @@ describe('when a phone is told', () => {
     expect(s.world.reloads).toEqual([PHONE])
   })
 
-  it('a phone that cannot take a reload is left alone for a while and keeps its ration', async () => {
+  it.each([
+    'no-registration',
+    'push-lost',
+    'no-widget-push',
+    'no-transport',
+    'widget-token-dead',
+    'no-widget-token',
+  ] as const)('a phone refused as %s is evicted: no more reads, a debug line, back on its next read', async (reason) => {
     const s = setup()
-    s.world.reloadAnswer = { status: 'dropped', reason: 'no-widget-push' }
+    s.world.reloadAnswer = { status: 'dropped', reason }
     s.phoneReads()
     s.lightOn()
     s.bus.changed(LIGHT)
     await s.clock.advance(2_100)
     expect(s.world.reloads).toEqual([PHONE])
+    expect(s.log.lines.filter((l) => l.level === 'warn')).toEqual([])
+    expect(s.log.lines.some((l) => l.level === 'debug')).toBe(true)
     const readsBefore = s.world.reads.length
     s.bus.changed(LIGHT)
     await s.clock.advance(60_000)
     expect(s.world.reads.length).toBe(readsBefore)
+    expect(s.clock.pending).toBe(0)
+    // Its next tile read adds it back, and a later change is told again.
+    s.world.reloadAnswer = { status: 'sent' }
+    s.phoneReads()
+    s.world.tiles.set(LIGHT, tileOf(LIGHT, { state: 'off' }))
+    s.bus.changed(LIGHT)
+    await s.clock.advance(2_100)
+    expect(s.world.reloads).toEqual([PHONE, PHONE])
+  })
+})
+
+describe('a push that did not leave', () => {
+  it.each([
+    'relay-failed',
+    'rate-limited',
+    'relay-disabled',
+    'relay-refused',
+    'relay-rejected-payload',
+  ] as const)('%s keeps the phone stale on its old baseline and retries once, later', async (reason) => {
+    const s = setup()
+    s.world.reloadAnswer = { status: 'dropped', reason }
+    s.phoneReads()
+    s.lightOn()
+    s.bus.changed(LIGHT)
+    await s.clock.advance(2_100)
+    expect(s.world.reloads).toEqual([PHONE])
+    // One timer, no loop: nothing more goes before the minimum gap.
+    expect(s.clock.pending).toBe(1)
+    await s.clock.advance(10_000)
+    expect(s.world.reloads).toEqual([PHONE])
+    s.world.reloadAnswer = { status: 'sent' }
+    await s.clock.advance(11_000)
+    expect(s.world.reloads).toEqual([PHONE, PHONE])
+    // Told now: the change is settled and nothing follows.
+    await s.clock.advance(600_000)
+    expect(s.world.reloads).toEqual([PHONE, PHONE])
+    expect(s.clock.pending).toBe(0)
+  })
+
+  it('a reload that throws is retried the same way', async () => {
+    const s = setup()
+    s.world.reloadThrows = true
+    s.phoneReads()
+    s.lightOn()
+    s.bus.changed(LIGHT)
+    await s.clock.advance(2_100)
+    expect(s.world.reloads).toEqual([PHONE])
+    s.world.reloadThrows = false
+    await s.clock.advance(21_000)
+    expect(s.world.reloads).toEqual([PHONE, PHONE])
+  })
+
+  it('a state that went back to what the phone shows is not pushed on the retry', async () => {
+    const s = setup()
+    s.world.reloadAnswer = { status: 'dropped', reason: 'relay-failed' }
+    s.phoneReads()
+    s.lightOn()
+    s.bus.changed(LIGHT)
+    await s.clock.advance(2_100)
+    s.world.tiles.set(LIGHT, tileOf(LIGHT, { state: 'off', primary: null }))
+    await s.clock.advance(60_000)
+    expect(s.world.reloads).toEqual([PHONE])
+  })
+
+  it('a phone that reads its tiles again has a fresh baseline and is not retried', async () => {
+    const s = setup()
+    s.world.reloadAnswer = { status: 'dropped', reason: 'relay-failed' }
+    s.phoneReads()
+    s.lightOn()
+    s.bus.changed(LIGHT)
+    await s.clock.advance(2_100)
+    s.phoneReads()
+    await s.clock.advance(60_000)
+    expect(s.world.reloads).toEqual([PHONE])
+  })
+})
+
+describe('what costs a read', () => {
+  it('an event for a device nobody shows is never parsed', async () => {
+    const s = setup()
+    s.phoneReads()
+    let parsed = 0
+    const data = new Proxy(
+      { deviceId: 999 },
+      {
+        // The schema checks a key with `in`; a plain lookup does not.
+        has: (target, key) => {
+          parsed += 1
+          return key in target
+        },
+      },
+    )
+    for (const h of s.bus.handlers) h({ data })
+    expect(parsed).toBe(0)
+    const shown = new Proxy(
+      { deviceId: LIGHT },
+      {
+        has: (target, key) => {
+          parsed += 1
+          return key in target
+        },
+      },
+    )
+    for (const h of s.bus.handlers) h({ data: shown })
+    expect(parsed).toBeGreaterThan(0)
+  })
+
+  it('a device whose re-reads find nothing is read less often, up to 30 s, and a change resets it', async () => {
+    const s = setup()
+    s.phoneReads()
+    for (const delay of [2_000, 4_000, 8_000, 16_000, 30_000, 30_000]) {
+      const before = s.world.reads.length
+      s.bus.changed(LIGHT)
+      await s.clock.advance(delay - 100)
+      expect(s.world.reads.length).toBe(before)
+      await s.clock.advance(200)
+      expect(s.world.reads.length).toBe(before + 1)
+    }
+    // The change is found at the next re-read (delayed, never lost), told, and the delay resets.
+    s.lightOn()
+    s.bus.changed(LIGHT)
+    await s.clock.advance(30_100)
+    expect(s.world.reloads).toEqual([PHONE])
+    const before = s.world.reads.length
+    s.bus.changed(LIGHT)
+    await s.clock.advance(2_100)
+    expect(s.world.reads.length).toBe(before + 1)
+  })
+
+  it('a burst of events is read once, and one device backing off does not hold another back', async () => {
+    const s = setup()
+    s.phoneReads()
+    s.bus.changed(THERMO)
+    await s.clock.advance(2_100) // thermostat reads unchanged: its delay doubles
+    s.lightOn()
+    s.bus.changed(THERMO)
+    s.bus.changed(LIGHT)
+    await s.clock.advance(2_100)
+    expect(s.world.reloads).toEqual([PHONE])
+  })
+})
+
+describe('an unknown baseline', () => {
+  it('a tile first recorded absent takes its first good read as the baseline and does not push', async () => {
+    const s = setup()
+    s.world.tiles.set(LIGHT, null)
+    s.phoneReads()
+    s.lightOn()
+    s.bus.changed(LIGHT)
+    await s.clock.advance(2_100)
+    expect(s.world.reloads).toEqual([])
+    // From then on a real change is told.
+    s.world.tiles.set(LIGHT, tileOf(LIGHT, { state: 'off' }))
+    s.bus.changed(LIGHT)
+    await s.clock.advance(5_000)
     expect(s.world.reloads).toEqual([PHONE])
   })
 })
@@ -340,7 +507,7 @@ describe('the ration', () => {
       const on = i % 2 === 0
       s.world.tiles.set(LIGHT, tileOf(LIGHT, { state: on ? 'on' : 'off' }))
       s.bus.changed(LIGHT)
-      await s.clock.advance(2_100)
+      await s.clock.advance(30_100)
     }
     // Six flips against a bucket of three: three went out, one trailing push is waiting.
     expect(s.world.reloads).toHaveLength(3)
@@ -397,6 +564,17 @@ describe('the ration', () => {
     b.spend(10_000)
     b.spend(10_000)
     expect(b.waitMs(10_000)).toBe(1_000)
+  })
+})
+
+describe('a refunded token', () => {
+  it('gives the token back but does not reset the minimum gap', () => {
+    const budget = new ReloadBudget({ capacity: 2, refillMs: 600_000, minGapMs: 20_000 }, 0)
+    budget.spend(1_000)
+    budget.spend(30_000)
+    budget.refund()
+    // The refused attempt is still an attempt: the gap counts from it.
+    expect(budget.waitMs(31_000)).toBe(19_000)
   })
 })
 

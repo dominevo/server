@@ -13,6 +13,15 @@
  * also why the phone's own tap sends no push: its reload already re-read the new state and
  * recorded it. A failed re-read is not a change.
  *
+ * A device whose re-reads keep finding nothing new (a thermostat reporting every few seconds) is
+ * read less often for each phone: its delay doubles from the settle up to a ceiling, and a found
+ * change resets it. An event is delayed, never dropped: the change shows at the next re-read.
+ *
+ * A push that did not leave (relay down, rate limited, ...) leaves the phone stale against its OLD
+ * baseline and the token spent; the one trailing timer retries it when the ration allows. A phone
+ * that cannot take a reload at all (no registration, revoked, no widget token) is evicted: its next
+ * tile read adds it back.
+ *
  * A phone's pushes are rationed (`ReloadBudget`). When the ration is empty the change is kept and
  * ONE trailing push goes when it allows, re-checked right before, so the last state arrives and
  * a flapping device that settles where the phone already is sends nothing.
@@ -87,15 +96,15 @@ export interface WidgetWatchTuning {
   readonly maxEntriesPerPhone: number
   /** An entry nobody read for this long is forgotten. */
   readonly entryTtlMs: number
-  /** A phone that cannot take a reload push is not watched again for this long. */
-  readonly incapableMs: number
+  /** The most a chatty device's re-read delay grows to. */
+  readonly maxBackoffMs: number
 }
 
 export const DEFAULT_WATCH_TUNING: WidgetWatchTuning = {
   settleMs: 2_000,
   maxEntriesPerPhone: 256,
   entryTtlMs: 24 * 60 * 60_000,
-  incapableMs: 10 * 60_000,
+  maxBackoffMs: 30_000,
 }
 
 const StateChangedSchema = z.object({ deviceId: z.number().int() })
@@ -106,7 +115,8 @@ interface Entry {
   readonly kind: 'tile' | 'value'
   /** Every device whose change may move this entry (a container's tile is its child's). */
   readonly watched: readonly number[]
-  readonly baseline: string
+  /** What the phone shows; null while unknown (first recorded absent or failed). */
+  readonly baseline: string | null
   readonly readAt: number
   readonly locale: Locale | undefined
   readonly item: ReadValueItem | undefined
@@ -116,14 +126,17 @@ interface Entry {
 interface Phone {
   readonly caller: CapCaller
   readonly entries: ReadonlyMap<string, Entry>
-  /** Entries whose device changed and wait for their re-read. */
-  readonly dirty: ReadonlySet<string>
+  /** Entries whose device changed, with the time their re-read is due. */
+  readonly dirty: ReadonlyMap<string, number>
+  /** Per watched device, the delay before its next re-read; absent means the settle. */
+  readonly delays: ReadonlyMap<number, number>
   /** Entries that differ from what the phone shows, with the fingerprint to tell it. */
   readonly stale: ReadonlyMap<string, string>
   readonly cancelSettle: (() => void) | null
+  /** When the settle timer fires. */
+  readonly settleAt: number
   readonly cancelTrailing: (() => void) | null
   readonly sending: boolean
-  readonly incapableUntil: number
 }
 
 const valueKeyOf = (item: ReadValueItem): string | null =>
@@ -154,6 +167,9 @@ export class WidgetWatch implements WidgetWatchTap {
     this.unsubscribe = this.deps.eventBus.subscribe(
       { category: EventCategory.DeviceStateChanged },
       (event) => {
+        // Most events are for devices no phone shows: answer that before parsing anything.
+        const raw = event.data['deviceId']
+        if (typeof raw !== 'number' || !this.byDevice.has(raw)) return
         const parsed = StateChangedSchema.safeParse(event.data)
         if (parsed.success) this.onStateChanged(parsed.data.deviceId)
       },
@@ -197,7 +213,7 @@ export class WidgetWatch implements WidgetWatchTap {
         key: `t:${deviceId}`,
         kind: 'tile',
         watched,
-        baseline: tileFingerprint(tile),
+        baseline: tile === null ? null : tileFingerprint(tile),
         readAt: now,
         locale,
         item: undefined,
@@ -246,7 +262,7 @@ export class WidgetWatch implements WidgetWatchTap {
       if (now - entry.readAt <= this.tuning.entryTtlMs) entries.set(key, entry)
     }
     const stale = new Map(before?.stale ?? [])
-    const dirty = new Set(before?.dirty ?? [])
+    const dirty = new Map(before?.dirty ?? [])
     for (const entry of fresh) {
       entries.set(entry.key, entry)
       stale.delete(entry.key)
@@ -254,16 +270,17 @@ export class WidgetWatch implements WidgetWatchTap {
     }
     const kept = this.trimmed(entries)
     for (const key of [...stale.keys()]) if (!kept.has(key)) stale.delete(key)
-    for (const key of [...dirty]) if (!kept.has(key)) dirty.delete(key)
+    for (const key of [...dirty.keys()]) if (!kept.has(key)) dirty.delete(key)
     this.put(phoneId, {
       caller,
       entries: kept,
       dirty,
+      delays: before?.delays ?? new Map(),
       stale,
       cancelSettle: before?.cancelSettle ?? null,
+      settleAt: before?.settleAt ?? 0,
       cancelTrailing: before?.cancelTrailing ?? null,
       sending: before?.sending ?? false,
-      incapableUntil: before?.incapableUntil ?? 0,
     })
   }
 
@@ -312,26 +329,47 @@ export class WidgetWatch implements WidgetWatchTap {
     const now = this.deps.clock.now()
     for (const phoneId of phoneIds) {
       const phone = this.phones.get(phoneId)
-      if (phone === undefined || phone.incapableUntil > now) continue
+      if (phone === undefined) continue
       const touched = [...phone.entries.values()].filter(
         (e) => e.watched.includes(deviceId) && now - e.readAt <= this.tuning.entryTtlMs,
       )
       if (touched.length === 0) continue
-      const dirty = new Set(phone.dirty)
-      for (const e of touched) dirty.add(e.key)
-      const cancelSettle =
-        phone.cancelSettle ??
-        this.deps.clock.schedule(() => void this.settle(phoneId), this.tuning.settleMs)
-      this.patch(phoneId, { dirty, cancelSettle })
+      // An entry already waiting keeps its due time: a burst is read once, never pushed back.
+      const dirty = new Map(phone.dirty)
+      for (const e of touched) {
+        if (!dirty.has(e.key))
+          dirty.set(e.key, now + (phone.delays.get(e.deviceId) ?? this.tuning.settleMs))
+      }
+      this.patch(phoneId, { dirty })
+      this.armSettle(phoneId)
     }
   }
 
-  /** The settle timer fired: re-read what changed, then decide whether the phone must hear of it. */
+  /** One timer per phone, set for the earliest due entry; an earlier one replaces a later timer. */
+  private armSettle(phoneId: number): void {
+    const phone = this.phones.get(phoneId)
+    if (phone === undefined || phone.dirty.size === 0) return
+    const due = Math.min(...phone.dirty.values())
+    if (phone.cancelSettle !== null) {
+      if (phone.settleAt <= due) return
+      phone.cancelSettle()
+    }
+    const cancelSettle = this.deps.clock.schedule(
+      () => void this.settle(phoneId),
+      Math.max(0, due - this.deps.clock.now()),
+    )
+    this.patch(phoneId, { cancelSettle, settleAt: due })
+  }
+
+  /** The settle timer fired: re-read what is due, then decide whether the phone must hear of it. */
   private async settle(phoneId: number): Promise<void> {
     const phone = this.patch(phoneId, { cancelSettle: null })
     if (phone === null) return
-    const keys = new Set(phone.dirty)
-    this.patch(phoneId, { dirty: new Set() })
+    const now = this.deps.clock.now()
+    const keys = new Set([...phone.dirty].filter(([, due]) => due <= now).map(([key]) => key))
+    const waiting = new Map([...phone.dirty].filter(([key]) => !keys.has(key)))
+    this.patch(phoneId, { dirty: waiting })
+    this.armSettle(phoneId)
     await this.recheck(phoneId, keys)
   }
 
@@ -339,7 +377,7 @@ export class WidgetWatch implements WidgetWatchTap {
   private async trail(phoneId: number): Promise<void> {
     const phone = this.patch(phoneId, { cancelTrailing: null })
     if (phone === null) return
-    await this.recheck(phoneId, new Set([...phone.stale.keys(), ...phone.dirty]))
+    await this.recheck(phoneId, new Set(phone.stale.keys()))
   }
 
   private async recheck(phoneId: number, keys: ReadonlySet<string>): Promise<void> {
@@ -357,13 +395,34 @@ export class WidgetWatch implements WidgetWatchTap {
     const latest = this.phones.get(phoneId)
     if (latest === undefined) return
     const stale = new Map(latest.stale)
+    const entriesNow = new Map(latest.entries)
+    const changedDevices = new Set<number>()
+    const unchangedDevices = new Set<number>()
     for (const [key, fp] of fresh) {
-      const entry = latest.entries.get(key)
+      const entry = entriesNow.get(key)
       if (entry === undefined || fp === READ_FAILED) continue
-      if (fp === entry.baseline) stale.delete(key)
-      else stale.set(key, fp)
+      if (entry.baseline === null) {
+        // First good read of something recorded absent or failed: that is what the phone will show.
+        entriesNow.set(key, { ...entry, baseline: fp })
+        unchangedDevices.add(entry.deviceId)
+      } else if (fp === entry.baseline) {
+        stale.delete(key)
+        unchangedDevices.add(entry.deviceId)
+      } else {
+        stale.set(key, fp)
+        changedDevices.add(entry.deviceId)
+      }
     }
-    this.patch(phoneId, { stale })
+    const delays = new Map(latest.delays)
+    for (const id of unchangedDevices) {
+      if (changedDevices.has(id)) continue
+      delays.set(
+        id,
+        Math.min(this.tuning.maxBackoffMs, (delays.get(id) ?? this.tuning.settleMs) * 2),
+      )
+    }
+    for (const id of changedDevices) delays.delete(id)
+    this.patch(phoneId, { stale, entries: entriesNow, delays })
     this.consider(phoneId)
   }
 
@@ -387,9 +446,8 @@ export class WidgetWatch implements WidgetWatchTap {
         )
         group.forEach((e, i) => {
           const tile = answer[i] ?? null
-          // A tile that was there and now is not may be a failed read dressed as absence.
-          if (tile === null && e.baseline !== 'absent') return
-          out.set(e.key, tileFingerprint(tile))
+          // Absent may be a failed read dressed as absence: it is never a fact to compare.
+          if (tile !== null) out.set(e.key, tileFingerprint(tile))
         })
       } catch (err) {
         this.readFailed(phoneId, 'tiles', err)
@@ -425,14 +483,18 @@ export class WidgetWatch implements WidgetWatchTap {
     const phone = this.phones.get(phoneId)
     if (phone === undefined || this.disposed || phone.stale.size === 0 || phone.sending) return
     if (phone.cancelTrailing !== null) return
-    const budget = this.budgetOf(phoneId)
-    const wait = budget.waitMs(this.deps.clock.now())
+    const wait = this.budgetOf(phoneId).waitMs(this.deps.clock.now())
     if (wait > 0) {
-      const cancelTrailing = this.deps.clock.schedule(() => void this.trail(phoneId), wait)
-      this.patch(phoneId, { cancelTrailing })
+      this.scheduleTrailing(phoneId, wait)
       return
     }
     void this.send(phoneId, phone)
+  }
+
+  /** The one retry timer of a phone; it never reschedules itself, `consider` decides again. */
+  private scheduleTrailing(phoneId: number, waitMs: number): void {
+    const cancelTrailing = this.deps.clock.schedule(() => void this.trail(phoneId), waitMs)
+    this.patch(phoneId, { cancelTrailing })
   }
 
   private budgetOf(phoneId: number): ReloadBudget {
@@ -446,14 +508,10 @@ export class WidgetWatch implements WidgetWatchTap {
   private async send(phoneId: number, phone: Phone): Promise<void> {
     const budget = this.budgetOf(phoneId)
     budget.spend(this.deps.clock.now())
-    // What the phone is told is what it will show once it reloads: no second push for it.
-    const entries = new Map(phone.entries)
-    for (const [key, fp] of phone.stale) {
-      const entry = entries.get(key)
-      if (entry !== undefined) entries.set(key, { ...entry, baseline: fp })
-    }
-    const changed = [...phone.stale.keys()].flatMap((key) => phone.entries.get(key)?.deviceId ?? [])
-    this.patch(phoneId, { entries, stale: new Map(), sending: true })
+    // What the phone is told, kept until the push is known to have left.
+    const told = new Map(phone.stale)
+    const changed = [...told.keys()].flatMap((key) => phone.entries.get(key)?.deviceId ?? [])
+    this.patch(phoneId, { sending: true })
     this.deps.logger.info('widget reload push requested', {
       tags: { deviceId: phoneId },
       meta: { cause: 'discrete-state-change', changedDevices: changed },
@@ -468,19 +526,62 @@ export class WidgetWatch implements WidgetWatchTap {
       })
     }
     if (this.disposed) return
-    if (result?.status === 'dropped') this.onDropped(phoneId, budget, result.reason)
-    const after = this.patch(phoneId, { sending: false })
-    if (after !== null) this.consider(phoneId)
+    if (result?.status === 'dropped' && this.cannotTakeReload(result.reason)) {
+      // Nothing can heal without the phone acting; its next tile read adds it back.
+      budget.refund()
+      this.evict(phoneId, result.reason)
+      return
+    }
+    const sent = result?.status === 'sent'
+    const latest = this.phones.get(phoneId)
+    if (latest === undefined) return
+    if (sent) this.told(phoneId, latest, told)
+    this.patch(phoneId, { sending: false })
+    // A push that did not leave keeps the phone stale against its old baseline and the token
+    // spent: `consider` sets the one trailing timer for when the ration and the gap allow.
+    this.consider(phoneId)
   }
 
-  private onDropped(phoneId: number, budget: ReloadBudget, reason: string): void {
-    if (!PERSONAL_DEVICE_WIDGET_RELOAD_UNREACHABLE.some((r) => r === reason)) return
-    // This phone cannot take a reload: stop reading for it for a while, and keep its ration.
-    budget.refund()
-    this.patch(phoneId, {
-      incapableUntil: this.deps.clock.now() + this.tuning.incapableMs,
-      stale: new Map(),
-      dirty: new Set(),
+  /** The phone will show what it was told: that is its baseline now, unless it read since. */
+  private told(phoneId: number, latest: Phone, told: ReadonlyMap<string, string>): void {
+    const entries = new Map(latest.entries)
+    const stale = new Map(latest.stale)
+    for (const [key, fp] of told) {
+      const entry = entries.get(key)
+      // A key the phone read meanwhile is no longer stale and already carries its fresh baseline.
+      if (entry === undefined || !stale.has(key)) continue
+      entries.set(key, { ...entry, baseline: fp })
+      if (stale.get(key) === fp) stale.delete(key)
+    }
+    this.patch(phoneId, { entries, stale })
+  }
+
+  private cannotTakeReload(reason: string): boolean {
+    return PERSONAL_DEVICE_WIDGET_RELOAD_UNREACHABLE.some((r) => r === reason)
+  }
+
+  /** Forgets a phone that cannot take a reload; its next tile read records it again. */
+  private evict(phoneId: number, reason: string): void {
+    const phone = this.phones.get(phoneId)
+    if (phone === undefined) return
+    phone.cancelSettle?.()
+    phone.cancelTrailing?.()
+    const phones = new Map(this.phones)
+    phones.delete(phoneId)
+    this.phones = phones
+    const index = new Map(this.byDevice)
+    for (const entry of phone.entries.values()) {
+      for (const id of entry.watched) {
+        const set = new Set(index.get(id))
+        set.delete(phoneId)
+        if (set.size === 0) index.delete(id)
+        else index.set(id, set)
+      }
+    }
+    this.byDevice = index
+    this.deps.logger.debug('widget watch dropped a phone that cannot take a reload', {
+      tags: { deviceId: phoneId },
+      meta: { reason },
     })
   }
 }

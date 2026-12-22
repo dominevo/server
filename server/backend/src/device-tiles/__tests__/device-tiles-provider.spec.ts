@@ -1795,8 +1795,8 @@ describe('the widget watch tap (planning#1443)', () => {
     expect(calls).toEqual([])
   })
 
-  it('a recording that throws never fails the read', async () => {
-    const { provider } = world({
+  it('a recording that throws never fails the read, and its warning names the phone', async () => {
+    const { provider, logs } = world({
       watch: {
         bindReader: () => undefined,
         recordTiles: () => {
@@ -1809,5 +1809,12 @@ describe('the widget watch tap (planning#1443)', () => {
     })
     const r = await provider.getTiles({ deviceIds: [LOCK], caller: PHONE })
     expect(r.unchanged).toBe(false)
+    expect(
+      logs.some(
+        (l) =>
+          l.message === 'widget watch could not record a read' &&
+          JSON.stringify(l.tags) === JSON.stringify({ deviceId: 7 }),
+      ),
+    ).toBe(true)
   })
 })

@@ -1041,6 +1041,7 @@
   "personalDeviceApp.listMyGroups": "protected",
   "personalDeviceApp.register": "protected",
   "personalDeviceApp.registerPush": "protected",
+  "personalDeviceApp.reloadWidgets": "admin",
   "personalDeviceApp.report": "protected",
   "personalDeviceApp.sendSelfTestCall": "protected",
   "personalDeviceApp.sendSelfTestPush": "protected",

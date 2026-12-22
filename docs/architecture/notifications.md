@@ -1775,8 +1775,16 @@ app, and the system budgets it, so the hub sends it rarely and only for a change
   offered primary action, whether it is gated, a mode's current value, whether something runs, a word
   or flag of a value read. Numbers and rendered text never count. Same: nothing is sent, which also
   covers the phone's own tap (its reload already read the new state). A failed re-read is not a change.
+  A tile first recorded absent or failed has an unknown baseline: its first good read sets it and
+  sends nothing. A device whose re-reads find nothing new is read less often for that phone (the
+  delay doubles from 2 s to 30 s, a found change resets it); an event is delayed, never lost.
 - **Each phone has a ration.** A bucket of 10, one push back every 10 minutes, at least 20 s between
   two. When it is empty one trailing push is kept and re-checked right before it goes.
+- **A push that did not leave is retried, not forgotten.** The baseline moves only once the send
+  succeeded; after a relay failure, rate limit, disabled relay, refusal or a thrown call the phone
+  stays stale against its old baseline (token spent) and the one trailing timer retries it. A phone
+  that cannot take a reload at all (no registration, push lost, no widget push or token, no
+  transport) is evicted from the watch at debug level; its next tile read adds it back.
 - **The send** is `personal-device-app.reloadWidgets({ deviceId })`, server-internal (not mounted on
   the router), implemented by `WidgetReloadSender`: the relay's `pushType: 'widgets'`, body
   `{ aps: { 'content-changed': true } }`, to a registration that declared `widgetPush` (set through

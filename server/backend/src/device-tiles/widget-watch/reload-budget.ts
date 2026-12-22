@@ -53,9 +53,11 @@ export class ReloadBudget {
     this.lastSendAt = now
   }
 
-  /** A push that never left (the phone cannot take it) gives its token back. */
+  /**
+   * A push the phone could not take gives its token back. The gap stays: it is measured from the
+   * attempt, so a refused phone cannot be tried again in a tight loop.
+   */
   refund(): void {
     this.tokens = Math.min(this.limits.capacity, this.tokens + 1)
-    this.lastSendAt = null
   }
 }

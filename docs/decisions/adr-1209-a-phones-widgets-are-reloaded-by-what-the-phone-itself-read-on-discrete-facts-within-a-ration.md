@@ -40,6 +40,12 @@ something runs, a word or a flag of a value read), never from a rendered text. A
 measured quantity, contributes only that a reading exists, never its magnitude; a text with a digit
 counts as a reading. The timeline covers drift. The same fingerprint makes the phone's own tap
 silent: its reload already read the new state. A failed re-read is not a change.
+A tile first recorded absent, or whose read failed, has an unknown baseline: the first good read
+sets it and sends nothing.
+
+A device whose re-reads keep finding the same discrete facts is read less often for that phone:
+its delay doubles from 2 s up to 30 s and a found change resets it. An event is delayed, never
+dropped, because the due re-read compares against the baseline.
 
 Each phone has a ration: a bucket of 10, one push back every 10 minutes, no two closer than 20
 seconds. When it is empty the change is kept and ONE trailing push goes when the ration allows,
@@ -48,6 +54,13 @@ to what the phone already shows sends nothing. The send is `personal-device-app.
 server-internal method that takes only the phone's device id, and only a registration that
 declared `widgetPush` is sent to. A refusal about the widget token (410 with `tokenKind: widgets`,
 422 `no-widget-token`) clears that flag and nothing else.
+
+The baseline moves only when the push is known to have left. A push that did not (relay down,
+rate limited, disabled, refused, a rejected payload, a thrown call) leaves the phone stale against
+its old baseline with the token spent, and the one trailing timer retries it when the ration and the
+minimum gap allow; a state that went back meanwhile sends nothing. A phone that cannot take a
+reload at all (no registration, push lost, no widget push or token, no transport) is evicted from
+the watch, logged at debug; its next tile read adds it back.
 
 ## Consequences
 

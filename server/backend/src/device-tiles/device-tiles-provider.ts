@@ -415,11 +415,12 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     return out
   }
 
-  const record = (what: string, run: () => void): void => {
+  const record = (what: string, caller: CapCaller, run: () => void): void => {
     try {
       run()
     } catch (err) {
       deps.logger.warn('widget watch could not record a read', {
+        ...(caller.deviceBinding === undefined ? {} : { tags: { deviceId: caller.deviceBinding } }),
         meta: { read: what, error: errorText(err) },
       })
     }
@@ -474,7 +475,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
   const getTiles: IDeviceTilesProvider['getTiles'] = async (input) => {
     const tiles = await readTiles(input)
     // What the phone is about to show; a recording never delays or fails the answer.
-    record('tiles', () =>
+    record('tiles', input.caller, () =>
       deps.watch?.recordTiles(input.caller, input.locale, input.deviceIds, tiles),
     )
     const revision = revisionOf(input.locale ?? DEFAULT_LOCALE, tiles)
@@ -511,7 +512,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
 
   const readValues: IDeviceTilesProvider['readValues'] = async (input) => {
     const items = await readItems(input)
-    record('values', () => deps.watch?.recordValues(input.caller, input.items, items))
+    record('values', input.caller, () => deps.watch?.recordValues(input.caller, input.items, items))
     return { items }
   }
 

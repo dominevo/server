@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Internal: the API catalogue snapshot lists the widget push flag of registerPush and updatePush
+
 ## [0.1.71] - 2026-12-22
 
 ### Removed
