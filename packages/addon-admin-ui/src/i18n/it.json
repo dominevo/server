@@ -12004,7 +12004,10 @@
         "unbound": "Il dispositivo non riporta lo stato mostrato da questa scheda.",
         "noState": "Il dispositivo non ha ancora riportato il proprio stato.",
         "unread": "Impossibile leggere il dispositivo."
-      }
+      },
+      "unknownState": "Stato sconosciuto",
+      "powerOnShort": "On",
+      "powerOffShort": "Off"
     },
     "language": "it",
     "measurement": {

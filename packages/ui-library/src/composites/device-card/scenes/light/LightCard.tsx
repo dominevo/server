@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react'
+import { cn } from '../../../../lib/cn'
 import { useUiText } from '../../../../contexts/ui-text'
 import { LightIllustration, rgbCss } from '../../illustrations/LightIllustration'
 import { CardButton } from '../../parts/CardButton'
@@ -155,7 +156,7 @@ export function LightCard({
             on={on}
             color={model.color}
             brightness={model.brightness}
-            className={SCENE_DRAWING_CLASS}
+            className={cn(SCENE_DRAWING_CLASS, model.on === null && 'opacity-45')}
           />
         ),
         bottom: model.timer === null ? [] : [rowTimer('timer', { timer: model.timer, actions })],

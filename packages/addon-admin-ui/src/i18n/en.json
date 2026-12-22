@@ -11982,7 +11982,10 @@
         "unbound": "The device does not report the state this card shows.",
         "noState": "The device has not reported its state yet.",
         "unread": "The device could not be read."
-      }
+      },
+      "unknownState": "State unknown",
+      "powerOnShort": "On",
+      "powerOffShort": "Off"
     },
     "language": "en",
     "measurement": {

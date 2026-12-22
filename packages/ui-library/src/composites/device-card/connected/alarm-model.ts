@@ -14,8 +14,12 @@ export interface AlarmReading {
 /** A panel whose state is not known: nothing is armed or disarmed. */
 export const UNKNOWN_ALARM: AlarmReading = { activity: 'unknown', mode: null }
 
-/** Without a slice the declared modes are unknown too: every mode is offered. */
-export const ALL_ARM_MODES: readonly AlarmArmMode[] = AlarmArmModeSchema.options
+/**
+ * Without a slice the declared modes are unknown too: the three every panel
+ * family has are offered (a wider row does not fit the card); the real list
+ * replaces them with the first state.
+ */
+export const UNKNOWN_ARM_MODES: readonly AlarmArmMode[] = ['home', 'away', 'night']
 
 const ARMED: Readonly<Partial<Record<AlarmState, AlarmArmMode>>> = {
   armed_home: 'home',

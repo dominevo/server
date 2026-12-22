@@ -20,14 +20,14 @@ export function unknownPowerItems(
     columnButton('power-on', {
       glyph: 'power',
       label: t('uiLibrary.deviceCard.turnOn', 'Turn on'),
-      caption: t('uiLibrary.deviceCard.on', 'On'),
+      caption: t('uiLibrary.deviceCard.powerOnShort', 'On'),
       testId: `${idPrefix}-on`,
       onPress: () => onPower(true),
     }),
     columnButton('power-off', {
       glyph: 'power',
       label: t('uiLibrary.deviceCard.turnOff', 'Turn off'),
-      caption: t('uiLibrary.deviceCard.off', 'Off'),
+      caption: t('uiLibrary.deviceCard.powerOffShort', 'Off'),
       testId: `${idPrefix}-off`,
       onPress: () => onPower(false),
     }),

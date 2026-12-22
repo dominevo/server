@@ -6,13 +6,13 @@
  * `scripts/ui/card-parity.mjs` can shoot the two side by side. Strings are the
  * Italian catalogue, the mockup's language.
  */
-import i18n from "@admin/i18n";
-import { bridgeUiText } from "@admin/i18n/ui-text-bridge";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { type ReactElement, type ReactNode, useMemo, useState } from "react";
-import { getSystem } from "./stubs/backend";
-import { fakeClient } from "./stubs/transport";
-import { ACTUATION_FIXTURE_DEVICE_ID } from "../../../../packages/ui-library/src/composites/device-card/__fixtures__/actuations";
+import i18n from '@admin/i18n'
+import { bridgeUiText } from '@admin/i18n/ui-text-bridge'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { type ReactElement, type ReactNode, useMemo, useState } from 'react'
+import { getSystem } from './stubs/backend'
+import { fakeClient } from './stubs/transport'
+import { ACTUATION_FIXTURE_DEVICE_ID } from '../../../../packages/ui-library/src/composites/device-card/__fixtures__/actuations'
 import {
   ApplianceCard,
   type ApplianceCardActions,
@@ -47,50 +47,48 @@ import {
   IrTransmitterCard,
   SensorCard,
   type IrTransmitterCardActions,
-} from "@dominevo/ui-library";
-import { applianceFixtures } from "../../../../packages/ui-library/src/composites/device-card/__fixtures__/appliance";
+} from '@dominevo/ui-library'
+import { UNKNOWN_TYPES, UnknownScene } from './device-card-preview-unknown'
+import { applianceFixtures } from '../../../../packages/ui-library/src/composites/device-card/__fixtures__/appliance'
 import {
   CLIMATE_EXTRA_FIXTURES,
   CLIMATE_FIXTURES,
-} from "../../../../packages/ui-library/src/composites/device-card/__fixtures__/climate";
-import { coverFixtures } from "../../../../packages/ui-library/src/composites/device-card/__fixtures__/cover";
+} from '../../../../packages/ui-library/src/composites/device-card/__fixtures__/climate'
+import { coverFixtures } from '../../../../packages/ui-library/src/composites/device-card/__fixtures__/cover'
 import {
   energyDayFixture,
   energyFixtures,
-} from "../../../../packages/ui-library/src/composites/device-card/__fixtures__/energy";
-import { useMeasurementReadings } from "../../../../packages/ui-library/src/composites/device-card/connected/use-measurement-readings";
-import { fanFixtures } from "../../../../packages/ui-library/src/composites/device-card/__fixtures__/fan";
-import { heaterFixtures } from "../../../../packages/ui-library/src/composites/device-card/__fixtures__/heater";
-import { heatPumpFixtures } from "../../../../packages/ui-library/src/composites/device-card/__fixtures__/heat-pump";
-import { lightFixtures } from "../../../../packages/ui-library/src/composites/device-card/__fixtures__/light";
-import { mediaFixtures } from "../../../../packages/ui-library/src/composites/device-card/__fixtures__/media";
+} from '../../../../packages/ui-library/src/composites/device-card/__fixtures__/energy'
+import { useMeasurementReadings } from '../../../../packages/ui-library/src/composites/device-card/connected/use-measurement-readings'
+import { fanFixtures } from '../../../../packages/ui-library/src/composites/device-card/__fixtures__/fan'
+import { heaterFixtures } from '../../../../packages/ui-library/src/composites/device-card/__fixtures__/heater'
+import { heatPumpFixtures } from '../../../../packages/ui-library/src/composites/device-card/__fixtures__/heat-pump'
+import { lightFixtures } from '../../../../packages/ui-library/src/composites/device-card/__fixtures__/light'
+import { mediaFixtures } from '../../../../packages/ui-library/src/composites/device-card/__fixtures__/media'
 import {
   plugFixtures,
   plugPoePortFixtures,
   plugPowerCycleFixtures,
-} from "../../../../packages/ui-library/src/composites/device-card/__fixtures__/plug";
-import { robotFixtures } from "../../../../packages/ui-library/src/composites/device-card/__fixtures__/robot";
-import { waterHeaterFixtures } from "../../../../packages/ui-library/src/composites/device-card/__fixtures__/water-heater";
-import { irFixtures } from "../../../../packages/ui-library/src/composites/device-card/__fixtures__/ir";
-import { SensorTrendView } from "../../../../packages/ui-library/src/composites/device-card/connected/SensorTrend";
-import { sensorFixtures } from "../../../../packages/ui-library/src/composites/device-card/__fixtures__/sensor";
-import { WAVE_D_TYPES, WaveDScene } from "./device-card-preview-wave-d";
-import { WAVE_E_TYPES, WaveEScene } from "./device-card-preview-wave-e";
+} from '../../../../packages/ui-library/src/composites/device-card/__fixtures__/plug'
+import { robotFixtures } from '../../../../packages/ui-library/src/composites/device-card/__fixtures__/robot'
+import { waterHeaterFixtures } from '../../../../packages/ui-library/src/composites/device-card/__fixtures__/water-heater'
+import { irFixtures } from '../../../../packages/ui-library/src/composites/device-card/__fixtures__/ir'
+import { SensorTrendView } from '../../../../packages/ui-library/src/composites/device-card/connected/SensorTrend'
+import { sensorFixtures } from '../../../../packages/ui-library/src/composites/device-card/__fixtures__/sensor'
+import { WAVE_D_TYPES, WaveDScene } from './device-card-preview-wave-d'
+import { WAVE_E_TYPES, WaveEScene } from './device-card-preview-wave-e'
 
 /** A day of a reading, hourly, for the sensor cards' scene floor. */
 const SENSOR_TREND_POINTS = Array.from({ length: 24 }, (_, i) => ({
   x: i * 3_600_000,
   v: 20 + 4 * Math.sin(i / 3.5) + 1.4 * Math.sin(i * 2.3) + 0.9 * Math.cos(i * 5.1),
-}));
+}))
 
 /** The energy card's day panel on a fixture day; the arrows step the label, the data is one sunny day. */
 function EnergyDayFixturePanel(): ReactElement {
-  const [offset, setOffset] = useState(0);
-  const dayStart = useMemo(
-    () => new Date(2026, 10, 20 - offset).getTime(),
-    [offset],
-  );
-  const day = useMemo(() => energyDayFixture(dayStart), [dayStart]);
+  const [offset, setOffset] = useState(0)
+  const dayStart = useMemo(() => new Date(2026, 10, 20 - offset).getTime(), [offset])
+  const day = useMemo(() => energyDayFixture(dayStart), [dayStart])
   return (
     <EnergyDayPanel
       dayStart={dayStart}
@@ -102,7 +100,7 @@ function EnergyDayFixturePanel(): ReactElement {
       status="ready"
       {...day}
     />
-  );
+  )
 }
 
 function ValueHistoryMark(): ReactElement {
@@ -110,21 +108,21 @@ function ValueHistoryMark(): ReactElement {
     <p data-testid="dc-value-history" className="text-xs text-foreground-muted">
       24 °C · 22 °C
     </p>
-  );
+  )
 }
 
 /** One climate card opened on History, with invented actuations from the fixture transport. */
 function HistoryActuations(): ReactElement {
-  const fixture = CLIMATE_FIXTURES[0];
+  const fixture = CLIMATE_FIXTURES[0]
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
-  );
-  if (fixture === undefined) return <p>No climate fixture</p>;
+  )
+  if (fixture === undefined) return <p>No climate fixture</p>
   const common = {
     ...fixture.model.common,
     deviceId: ACTUATION_FIXTURE_DEVICE_ID,
     history: { charts: <ValueHistoryMark />, events: null },
-  };
+  }
   return (
     <trpc.Provider client={fakeClient()} queryClient={client}>
       <QueryClientProvider client={client}>
@@ -135,17 +133,17 @@ function HistoryActuations(): ReactElement {
         />
       </QueryClientProvider>
     </trpc.Provider>
-  );
+  )
 }
 
-const noop = (): void => undefined;
+const noop = (): void => undefined
 const PLUG_ACTIONS: PlugCardActions = {
   onPower: noop,
   onTimerStart: () => Promise.resolve({ ok: true, activeUntil: 0 }),
   onTimerSave: () => Promise.resolve(),
   onTimerStop: () => Promise.resolve(),
   onPowerCycle: noop,
-};
+}
 const CLIMATE_ACTIONS: ClimateCardActions = {
   onPower: noop,
   onTarget: noop,
@@ -156,28 +154,28 @@ const CLIMATE_ACTIONS: ClimateCardActions = {
   onRange: noop,
   onPreset: noop,
   onHeatCool: noop,
-};
+}
 const COVER_ACTIONS: CoverCardActions = {
   onOpen: noop,
   onClose: noop,
   onStop: noop,
   onPosition: noop,
   onTilt: noop,
-};
+}
 const LIGHT_ACTIONS: LightCardActions = {
   onPower: noop,
   onBrightness: noop,
   onColor: noop,
   onWhite: noop,
-};
+}
 /** A fan drawn with the readings, trend and chart of the fixture's ambient monitor (device 1540): the connected card's own hook. */
 function FanWithReadings(props: {
-  readonly model: FanCardModel;
-  readonly orientation?: FanCardProps["orientation"];
+  readonly model: FanCardModel
+  readonly orientation?: FanCardProps['orientation']
 }): ReactElement {
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
-  );
+  )
   return (
     <SystemProvider system={getSystem()}>
       <trpc.Provider client={fakeClient()} queryClient={client}>
@@ -186,17 +184,17 @@ function FanWithReadings(props: {
         </QueryClientProvider>
       </trpc.Provider>
     </SystemProvider>
-  );
+  )
 }
 
 function FanWithReadingsInner({
   model,
   orientation,
 }: {
-  readonly model: FanCardModel;
-  readonly orientation?: FanCardProps["orientation"];
+  readonly model: FanCardModel
+  readonly orientation?: FanCardProps['orientation']
 }): ReactElement {
-  const { readings, open } = useMeasurementReadings(1540);
+  const { readings, open } = useMeasurementReadings(1540)
   return (
     <FanCard
       model={{
@@ -207,7 +205,7 @@ function FanWithReadingsInner({
       orientation={orientation}
       readingOpen={open}
     />
-  );
+  )
 }
 
 const FAN_ACTIONS: FanCardActions = {
@@ -217,8 +215,8 @@ const FAN_ACTIONS: FanCardActions = {
   onDirection: noop,
   onOscillating: noop,
   onAxis: noop,
-};
-const HEATER_ACTIONS: HeaterCardActions = PLUG_ACTIONS;
+}
+const HEATER_ACTIONS: HeaterCardActions = PLUG_ACTIONS
 const APPLIANCE_ACTIONS: ApplianceCardActions = {
   onPower: noop,
   onProgram: noop,
@@ -226,7 +224,7 @@ const APPLIANCE_ACTIONS: ApplianceCardActions = {
   onPause: noop,
   onResume: noop,
   onStop: noop,
-};
+}
 const MEDIA_ACTIONS: MediaCardActions = {
   onPower: noop,
   onVolumeUp: noop,
@@ -242,7 +240,7 @@ const MEDIA_ACTIONS: MediaCardActions = {
   onPrevious: noop,
   onShuffle: noop,
   onRepeat: noop,
-};
+}
 const ROBOT_ACTIONS: RobotCardActions = {
   onStart: noop,
   onPause: noop,
@@ -250,43 +248,38 @@ const ROBOT_ACTIONS: RobotCardActions = {
   onStop: noop,
   onLocate: noop,
   onSuction: noop,
-};
+}
 const HEAT_PUMP_ACTIONS: HeatPumpCardActions = {
   onCircuit: noop,
   onSystemMode: noop,
-};
+}
 const WATER_HEATER_ACTIONS: WaterHeaterCardActions = {
   onPower: noop,
   onTarget: noop,
   onMode: noop,
   onAway: noop,
-};
-const ENERGY_ACTIONS: EnergyCardActions = {};
-const IR_ACTIONS: IrTransmitterCardActions = { onLearn: noop };
+}
+const ENERGY_ACTIONS: EnergyCardActions = {}
+const IR_ACTIONS: IrTransmitterCardActions = { onLearn: noop }
 const APPLIANCE_KIND = {
-  washer: "washer",
-  dryer: "dryer",
-  dish: "dish",
-} as const;
+  washer: 'washer',
+  dryer: 'dryer',
+  dish: 'dish',
+} as const
 
 interface WaveBSceneProps {
-  readonly type: string;
+  readonly type: string
   /** Opens every media card on its remote sheet, with shuffle and repeat declared. */
-  readonly remote: boolean;
+  readonly remote: boolean
 }
 
 /** Wave B: appliances (washer, dryer, dishwasher), media, robots (vacuum + mower). */
 function WaveBScene({ type, remote }: WaveBSceneProps): ReactElement | null {
-  if (type === "washer" || type === "dryer" || type === "dish") {
+  if (type === 'washer' || type === 'dryer' || type === 'dish') {
     return (
       <>
         {applianceFixtures(APPLIANCE_KIND[type]).map((f) => (
-          <Cell
-            key={f.id}
-            id={f.id}
-            caption={f.caption}
-            wide={f.orientation === "horizontal"}
-          >
+          <Cell key={f.id} id={f.id} caption={f.caption} wide={f.orientation === 'horizontal'}>
             <ApplianceCard
               model={f.model}
               actions={APPLIANCE_ACTIONS}
@@ -295,99 +288,63 @@ function WaveBScene({ type, remote }: WaveBSceneProps): ReactElement | null {
           </Cell>
         ))}
       </>
-    );
+    )
   }
-  if (type === "media") {
+  if (type === 'media') {
     return (
       <>
         {mediaFixtures().map((f) => (
-          <Cell
-            key={f.id}
-            id={f.id}
-            caption={f.caption}
-            wide={f.orientation === "horizontal"}
-          >
+          <Cell key={f.id} id={f.id} caption={f.caption} wide={f.orientation === 'horizontal'}>
             <MediaPlayerCard
-              model={
-                remote
-                  ? { ...f.model, playback: { shuffle: true, repeat: "all" } }
-                  : f.model
-              }
+              model={remote ? { ...f.model, playback: { shuffle: true, repeat: 'all' } } : f.model}
               actions={MEDIA_ACTIONS}
               orientation={f.orientation}
-              initialView={remote ? "remote" : "scene"}
+              initialView={remote ? 'remote' : 'scene'}
             />
           </Cell>
         ))}
       </>
-    );
+    )
   }
-  if (type === "vacuum") {
+  if (type === 'vacuum') {
     return (
       <>
         {robotFixtures().map((f) => (
-          <Cell
-            key={f.id}
-            id={f.id}
-            caption={f.caption}
-            wide={f.orientation === "horizontal"}
-          >
-            <RobotCard
-              model={f.model}
-              actions={ROBOT_ACTIONS}
-              orientation={f.orientation}
-            />
+          <Cell key={f.id} id={f.id} caption={f.caption} wide={f.orientation === 'horizontal'}>
+            <RobotCard model={f.model} actions={ROBOT_ACTIONS} orientation={f.orientation} />
           </Cell>
         ))}
       </>
-    );
+    )
   }
-  return null;
+  return null
 }
 
-const WAVE_B_TYPES: ReadonlySet<string> = new Set([
-  "washer",
-  "dryer",
-  "dish",
-  "media",
-  "vacuum",
-]);
+const WAVE_B_TYPES: ReadonlySet<string> = new Set(['washer', 'dryer', 'dish', 'media', 'vacuum'])
 
 /** Wave C: heat pump, water heater, energy system, camera, presence sensor. */
 function WaveCScene({ type }: { readonly type: string }): ReactElement | null {
   switch (type) {
-    case "heatpump":
+    case 'heatpump':
       return (
         <>
           {heatPumpFixtures().map((f) => (
-            <Cell
-              key={f.id}
-              id={f.id}
-              caption={f.caption}
-              wide={f.orientation === "horizontal"}
-            >
+            <Cell key={f.id} id={f.id} caption={f.caption} wide={f.orientation === 'horizontal'}>
               <HeatPumpCard
                 model={f.model}
                 actions={HEAT_PUMP_ACTIONS}
                 orientation={f.orientation}
-                {...(f.initialScene === undefined
-                  ? {}
-                  : { initialScene: f.initialScene })}
+                {...(f.initialScene === undefined ? {} : { initialScene: f.initialScene })}
               />
             </Cell>
           ))}
         </>
-      );
-    case "water":
+      )
+    case 'water':
       return (
         <>
           {waterHeaterFixtures().map((f) => (
-            <Cell
-              key={f.id}
-              id={f.id}
-              caption={f.caption}
-              wide={f.orientation === "horizontal"}
-            >
+            <Cell key={f.id} id={f.id} caption={f.caption} wide={f.orientation === 'horizontal'}>
               <WaterHeaterCard
                 model={f.model}
                 actions={WATER_HEATER_ACTIONS}
@@ -396,17 +353,12 @@ function WaveCScene({ type }: { readonly type: string }): ReactElement | null {
             </Cell>
           ))}
         </>
-      );
-    case "energy":
+      )
+    case 'energy':
       return (
         <>
           {energyFixtures().map((f) => (
-            <Cell
-              key={f.id}
-              id={f.id}
-              caption={f.caption}
-              wide={f.orientation === "horizontal"}
-            >
+            <Cell key={f.id} id={f.id} caption={f.caption} wide={f.orientation === 'horizontal'}>
               <EnergyCard
                 model={f.model}
                 actions={ENERGY_ACTIONS}
@@ -416,100 +368,72 @@ function WaveCScene({ type }: { readonly type: string }): ReactElement | null {
             </Cell>
           ))}
         </>
-      );
+      )
     default:
-      return null;
+      return null
   }
 }
 
-const WAVE_C_TYPES: ReadonlySet<string> = new Set([
-  "heatpump",
-  "water",
-  "energy",
-]);
+const WAVE_C_TYPES: ReadonlySet<string> = new Set(['heatpump', 'water', 'energy'])
 
 /** One scene per `?type=`: the fixtures of that mockup page, each in its cell. */
 function WaveAScene({ type }: { readonly type: string }): ReactElement | null {
   switch (type) {
-    case "cover":
+    case 'cover':
       return (
         <>
           {coverFixtures().map((f) => (
             <Cell key={f.id} id={f.id} caption={f.caption} wide={false}>
-              <CoverCard
-                model={f.model}
-                actions={COVER_ACTIONS}
-                orientation={f.orientation}
-              />
+              <CoverCard model={f.model} actions={COVER_ACTIONS} orientation={f.orientation} />
             </Cell>
           ))}
         </>
-      );
-    case "light":
+      )
+    case 'light':
       return (
         <>
           {lightFixtures().map((f) => (
             <Cell key={f.id} id={f.id} caption={f.caption} wide={false}>
-              <LightCard
-                model={f.model}
-                actions={LIGHT_ACTIONS}
-                orientation={f.orientation}
-              />
+              <LightCard model={f.model} actions={LIGHT_ACTIONS} orientation={f.orientation} />
             </Cell>
           ))}
         </>
-      );
-    case "fan": {
+      )
+    case 'fan': {
       // `?only=<fixture id>` draws one fan, so a shot is not cut at the viewport.
-      const fanOnly = new URLSearchParams(window.location.search).get("only");
+      const fanOnly = new URLSearchParams(window.location.search).get('only')
       return (
         <>
           {fanFixtures()
             .filter((f) => fanOnly === null || f.id === fanOnly)
             .map((f) => (
               <Cell key={f.id} id={f.id} caption={f.caption} wide={false}>
-                {f.id === "fan-tower" ? (
-                  <FanWithReadings
-                    model={f.model}
-                    orientation={f.orientation}
-                  />
+                {f.id === 'fan-tower' ? (
+                  <FanWithReadings model={f.model} orientation={f.orientation} />
                 ) : (
-                  <FanCard
-                    model={f.model}
-                    actions={FAN_ACTIONS}
-                    orientation={f.orientation}
-                  />
+                  <FanCard model={f.model} actions={FAN_ACTIONS} orientation={f.orientation} />
                 )}
               </Cell>
             ))}
         </>
-      );
+      )
     }
-    case "heater":
+    case 'heater':
       return (
         <>
           {heaterFixtures().map((f) => (
             <Cell key={f.id} id={f.id} caption={f.caption} wide={false}>
-              <HeaterCard
-                model={f.model}
-                actions={HEATER_ACTIONS}
-                orientation={f.orientation}
-              />
+              <HeaterCard model={f.model} actions={HEATER_ACTIONS} orientation={f.orientation} />
             </Cell>
           ))}
         </>
-      );
+      )
     default:
-      return null;
+      return null
   }
 }
 
-const WAVE_A_TYPES: ReadonlySet<string> = new Set([
-  "cover",
-  "light",
-  "fan",
-  "heater",
-]);
+const WAVE_A_TYPES: ReadonlySet<string> = new Set(['cover', 'light', 'fan', 'heater'])
 
 function Cell({
   id,
@@ -517,36 +441,35 @@ function Cell({
   wide,
   children,
 }: {
-  readonly id: string;
-  readonly wide: boolean;
-  readonly caption: string;
-  readonly children: ReactNode;
+  readonly id: string
+  readonly wide: boolean
+  readonly caption: string
+  readonly children: ReactNode
 }): ReactElement {
   return (
     <figure
       data-fixture={id}
-      className={`flex max-w-full flex-col gap-2 ${wide ? "w-180" : "w-85"}`}
+      className={`flex max-w-full flex-col gap-2 ${wide ? 'w-180' : 'w-85'}`}
     >
       <figcaption className="text-xs uppercase tracking-wide text-foreground-muted">
         {caption}
       </figcaption>
       {children}
     </figure>
-  );
+  )
 }
 
 export function DeviceCardPreview(): ReactElement {
-  const params = new URLSearchParams(window.location.search);
-  const type = params.get("type") ?? "plug";
-  const remote = params.get("view") === "remote";
-  const history = params.get("view") === "history";
-  document.documentElement.lang = "it";
-  const theme =
-    sessionStorage.getItem("ui-shots:theme") === "dark" ? "dark" : "light";
+  const params = new URLSearchParams(window.location.search)
+  const type = params.get('type') ?? 'plug'
+  const remote = params.get('view') === 'remote'
+  const history = params.get('view') === 'history'
+  document.documentElement.lang = 'it'
+  const theme = sessionStorage.getItem('ui-shots:theme') === 'dark' ? 'dark' : 'light'
   const t = useMemo(() => {
-    const it = i18n.cloneInstance({ lng: "it" });
-    return bridgeUiText(it.t.bind(it));
-  }, []);
+    const it = i18n.cloneInstance({ lng: 'it' })
+    return bridgeUiText(it.t.bind(it))
+  }, [])
   return (
     <UiTextProvider t={t}>
       <main
@@ -561,71 +484,50 @@ export function DeviceCardPreview(): ReactElement {
           <WaveBScene type={type} remote={remote} />
         ) : WAVE_C_TYPES.has(type) ? (
           <WaveCScene type={type} />
-        ) : type === "ir" ? (
+        ) : type === 'ir' ? (
           irFixtures().map((f) => (
-            <Cell
-              key={f.id}
-              id={f.id}
-              caption={f.caption}
-              wide={f.orientation === "horizontal"}
-            >
-              <IrTransmitterCard
+            <Cell key={f.id} id={f.id} caption={f.caption} wide={f.orientation === 'horizontal'}>
+              <IrTransmitterCard model={f.model} actions={IR_ACTIONS} orientation={f.orientation} />
+            </Cell>
+          ))
+        ) : type === 'sensor' ? (
+          sensorFixtures().map((f) => (
+            <Cell key={f.id} id={f.id} caption={f.caption} wide={f.orientation === 'horizontal'}>
+              <SensorCard
                 model={f.model}
-                actions={IR_ACTIONS}
                 orientation={f.orientation}
+                trend={
+                  <SensorTrendView
+                    label={f.model.reading.value}
+                    quantity={f.model.reading.quantity}
+                    tone={f.model.state.tone}
+                    points={SENSOR_TREND_POINTS}
+                  />
+                }
               />
             </Cell>
           ))
-        ) : type === "sensor" ? (
-          sensorFixtures().map((f) => (
-            <Cell
-              key={f.id}
-              id={f.id}
-              caption={f.caption}
-              wide={f.orientation === "horizontal"}
-            >
-              <SensorCard model={f.model} orientation={f.orientation} trend={<SensorTrendView label={f.model.reading.value} quantity={f.model.reading.quantity} tone={f.model.state.tone} points={SENSOR_TREND_POINTS} />} />
-            </Cell>
-          ))
+        ) : UNKNOWN_TYPES.has(type) ? (
+          <UnknownScene type={type} Cell={Cell} />
         ) : WAVE_D_TYPES.has(type) ? (
           <WaveDScene type={type} Cell={Cell} />
         ) : WAVE_E_TYPES.has(type) ? (
           <WaveEScene type={type} Cell={Cell} />
-        ) : type === "climate" || type === "climate-extra" ? (
-          (type === "climate" ? CLIMATE_FIXTURES : CLIMATE_EXTRA_FIXTURES).map(
-            (f) => (
-              <Cell
-                key={f.id}
-                id={f.id}
-                caption={f.caption}
-                wide={f.orientation === "horizontal"}
-              >
-                <ClimateCard
-                  model={f.model}
-                  actions={CLIMATE_ACTIONS}
-                  orientation={f.orientation}
-                />
-              </Cell>
-            ),
-          )
-        ) : type === "poe" ? (
-          plugPoePortFixtures().map((f) => (
-            <Cell key={f.id} id={f.id} caption={f.caption} wide={false}>
-              <PlugCard
-                model={f.model}
-                actions={PLUG_ACTIONS}
-                orientation={f.orientation}
-              />
+        ) : type === 'climate' || type === 'climate-extra' ? (
+          (type === 'climate' ? CLIMATE_FIXTURES : CLIMATE_EXTRA_FIXTURES).map((f) => (
+            <Cell key={f.id} id={f.id} caption={f.caption} wide={f.orientation === 'horizontal'}>
+              <ClimateCard model={f.model} actions={CLIMATE_ACTIONS} orientation={f.orientation} />
             </Cell>
           ))
-        ) : type === "fault" ? (
+        ) : type === 'poe' ? (
+          plugPoePortFixtures().map((f) => (
+            <Cell key={f.id} id={f.id} caption={f.caption} wide={false}>
+              <PlugCard model={f.model} actions={PLUG_ACTIONS} orientation={f.orientation} />
+            </Cell>
+          ))
+        ) : type === 'fault' ? (
           plugFixtures().map((f, index) => (
-            <Cell
-              key={f.id}
-              id={f.id}
-              caption={f.caption}
-              wide={f.orientation === "horizontal"}
-            >
+            <Cell key={f.id} id={f.id} caption={f.caption} wide={f.orientation === 'horizontal'}>
               <PlugCard
                 model={{
                   ...f.model,
@@ -633,8 +535,8 @@ export function DeviceCardPreview(): ReactElement {
                     ...f.model.common,
                     fault:
                       index === 0
-                        ? { label: "Dust bin missing", severity: "error" }
-                        : { label: "Filter to clean", severity: "warning" },
+                        ? { label: 'Dust bin missing', severity: 'error' }
+                        : { label: 'Filter to clean', severity: 'warning' },
                   },
                 }}
                 actions={PLUG_ACTIONS}
@@ -644,21 +546,12 @@ export function DeviceCardPreview(): ReactElement {
           ))
         ) : (
           [...plugFixtures(), ...plugPowerCycleFixtures()].map((f) => (
-            <Cell
-              key={f.id}
-              id={f.id}
-              caption={f.caption}
-              wide={f.orientation === "horizontal"}
-            >
-              <PlugCard
-                model={f.model}
-                actions={PLUG_ACTIONS}
-                orientation={f.orientation}
-              />
+            <Cell key={f.id} id={f.id} caption={f.caption} wide={f.orientation === 'horizontal'}>
+              <PlugCard model={f.model} actions={PLUG_ACTIONS} orientation={f.orientation} />
             </Cell>
           ))
         )}
       </main>
     </UiTextProvider>
-  );
+  )
 }
