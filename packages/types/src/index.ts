@@ -1508,6 +1508,18 @@ export {
   resolveContainerPrimaryChild,
 } from './device/container-primary-child.js'
 export {
+  CONTAINER_FORM_KEY,
+  DeviceFormSchema,
+  DeviceFormsDeclarationSchema,
+  DeviceFormsSchema,
+  foldForChoice,
+  withContainerForm,
+  type DeviceForm,
+  type DeviceForms,
+  type DeviceFormsDeclaration,
+  type FoldChoiceResolution,
+} from './device/device-forms.js'
+export {
   expandContainer,
   legacyAutoLinkIds,
   type LinkCandidate,
