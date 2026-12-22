@@ -65,6 +65,16 @@ function visibleNav(nav: readonly AppNavSection[], caller: AppsCaller): AppNavSe
   }))
 }
 
+/**
+ * Which declaration of one app id the list keeps when two addons declare it: a hub-served bundle
+ * (`rn-plugin`) over any other entry, then the lower addon id. Never the load order.
+ */
+function prefers(candidate: AppInfo, kept: AppInfo): boolean {
+  const rank = (info: AppInfo): number => (info.app.entry.kind === 'rn-plugin' ? 0 : 1)
+  if (rank(candidate) !== rank(kept)) return rank(candidate) < rank(kept)
+  return candidate.addonId < kept.addonId
+}
+
 /** Ordered apps first, ascending; an app with no `order` goes after them. */
 function compareOrder(a: number | undefined, b: number | undefined): number {
   if (a === undefined) return b === undefined ? 0 : 1
@@ -78,8 +88,9 @@ function compareOrder(a: number | undefined, b: number | undefined): number {
  * A provider that fails or times out is logged with its reason and answered
  * from its last good snapshot (`lastGood`, owned by the caller) or skipped when
  * it has none. The same app reported by several nodes (a collection registers
- * one provider per node) is listed once, keyed on `(addonId, app.id)`, the
- * first provider winning: the hub-local one precedes remote ones. `versionOf` stamps the
+ * one provider per node) is listed once, the first provider winning: the hub-local one
+ * precedes remote ones. An app id two ADDONS declare is listed once too, by a fixed preference
+ * (`prefers`), never by load order. `versionOf` stamps the
  * owning package's version next to the id; an addon it cannot place carries none.
  */
 export async function aggregateApps(
@@ -94,7 +105,7 @@ export async function aggregateApps(
     APPS_PER_SOURCE_TIMEOUT_MS,
   )
 
-  const out: AppInfo[] = []
+  const byAppId = new Map<string, AppInfo>()
   const seen = new Set<string>()
   const live = new Set<string>()
   for (const [sourceId, result] of settled) {
@@ -120,11 +131,13 @@ export async function aggregateApps(
       if (seen.has(key)) continue
       seen.add(key)
       const addonVersion = versionOf(sourceId)
-      out.push({
+      const info: AppInfo = {
         addonId: sourceId,
         ...(addonVersion !== undefined ? { addonVersion } : {}),
         app: { ...app, nav: visibleNav(app.nav, caller) },
-      })
+      }
+      const kept = byAppId.get(app.id)
+      if (kept === undefined || prefers(info, kept)) byAppId.set(app.id, info)
     }
   }
 
@@ -133,5 +146,5 @@ export async function aggregateApps(
   }
 
   // Stable: Array.prototype.sort keeps declaration order for equal keys.
-  return out.sort((a, b) => compareOrder(a.app.order, b.app.order))
+  return [...byAppId.values()].sort((a, b) => compareOrder(a.app.order, b.app.order))
 }

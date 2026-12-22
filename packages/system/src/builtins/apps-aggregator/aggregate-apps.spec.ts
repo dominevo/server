@@ -118,6 +118,44 @@ describe('aggregateApps', () => {
     expect(await ids({ isAdmin: false })).toEqual([])
   })
 
+  describe('one app id declared by two addons', () => {
+    const hubServed = makeApp('calendar', {
+      entry: {
+        kind: 'rn-plugin',
+        native: 'dist/rn-app/calendar/index.native.js',
+        web: 'dist/rn-app/calendar/index.web.js',
+        hostApi: 1,
+        version: '1.0.0+abc',
+      },
+    })
+    const builtin = makeApp('calendar', { entry: { kind: 'native', route: '/calendar' } })
+
+    it('keeps the hub-served declaration over the native one, whatever the load order', async () => {
+      const first = await aggregateApps(
+        [source('core-apps', [hubServed]), source('calendars', [builtin])],
+        { isAdmin: true },
+        makeLogger(),
+      )
+      const second = await aggregateApps(
+        [source('calendars', [builtin]), source('core-apps', [hubServed])],
+        { isAdmin: true },
+        makeLogger(),
+      )
+      for (const out of [first, second]) {
+        expect(out.map((i) => [i.addonId, i.app.entry.kind])).toEqual([['core-apps', 'rn-plugin']])
+      }
+    })
+
+    it('breaks a tie between two declarations of one kind by addon id, not by load order', async () => {
+      const a = source('a-addon', [builtin])
+      const b = source('b-addon', [builtin])
+      const one = await aggregateApps([a, b], { isAdmin: true }, makeLogger())
+      const two = await aggregateApps([b, a], { isAdmin: true }, makeLogger())
+      expect(one.map((i) => i.addonId)).toEqual(['a-addon'])
+      expect(two.map((i) => i.addonId)).toEqual(['a-addon'])
+    })
+  })
+
   it('shows a person with no effective features no app at all', async () => {
     const out = await aggregateApps(
       [source('viewer', [makeApp('viewer')])],
@@ -159,7 +197,7 @@ describe('aggregateApps', () => {
     expect(out.map((i) => i.app.id)).toEqual(['early', 'late', 'none'])
   })
 
-  it('lists the same app once when several nodes report it, keeping the first provider', async () => {
+  it('lists the same app once when several nodes report it, keeping the first provider, and one app id of another addon adds no second entry', async () => {
     const out = await aggregateApps(
       [
         {
@@ -179,7 +217,6 @@ describe('aggregateApps', () => {
     )
     expect(out.map((i) => [i.addonId, i.app.icon])).toEqual([
       ['admin', { kind: 'glyph', name: 'hub' }],
-      ['other', { kind: 'glyph', name: 'box' }],
     ])
   })
 
