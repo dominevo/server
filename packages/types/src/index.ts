@@ -1501,6 +1501,8 @@ export {
   type ContainerChildRef,
   type ContainerFoldDeclaration,
   type ContainerFoldRecord,
+  type ContainerFoldRepointed,
+  type ContainerFoldRepointedReference,
   type ContainerPreferenceSource,
   type ContainerPrimaryChildPreference,
   type ContainerPrimaryChildRule,

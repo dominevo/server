@@ -93,10 +93,35 @@ export interface ContainerFoldDeclaration {
   readonly primaryChildKey: string
 }
 
+/** One reference the apply moved from the folded child onto the parent. */
+export interface ContainerFoldRepointedReference {
+  /** The addon that owns the reference (an automation store, an export). */
+  readonly owner: string
+  readonly refId: string
+  readonly kind: string
+  readonly label: string
+  /** What happened to it: `repointed`, or `merged` into one the parent already had. */
+  readonly outcome: string
+}
+
+/**
+ * What the apply took from the folded child, kept so a second step (planning#1462) can
+ * move it back: the child's identity and every reference that was re-pointed. Settings
+ * the child held were cleared with it and are listed as lost, never copied.
+ */
+export interface ContainerFoldRepointed {
+  readonly childDeviceId: number
+  readonly childStableId: string
+  readonly references: readonly ContainerFoldRepointedReference[]
+  readonly settingsLost: readonly string[]
+}
+
 /** The declaration as the device-manager keeps it: `appliedAt` is set once, by the apply, never by a register. */
 export interface ContainerFoldRecord extends ContainerFoldDeclaration {
   /** Epoch ms the fold was applied; absent while only declared. */
   readonly appliedAt?: number | undefined
+  /** What the apply moved; absent for a fold applied before it was recorded, or at the first register (nothing existed to move). */
+  readonly repointed?: ContainerFoldRepointed | undefined
 }
 
 /** The slice of a container's meta its declaration is read from. */

@@ -19,6 +19,20 @@ const FORMS: DeviceFormsDeclaration = {
   automatic: 'container',
 }
 const MOVED: DeviceRepointResult = { read: 'ok', error: null, references: [] }
+const REPOINTED: DeviceRepointResult = {
+  read: 'ok',
+  error: null,
+  references: [
+    {
+      kind: 'automation',
+      owner: 'core-blocks',
+      refId: 'block-1',
+      label: 'Porch light',
+      outcome: 'repointed',
+      detail: 'target moved',
+    },
+  ],
+}
 const HAND_EDITED: DeviceRepointResult = {
   read: 'ok',
   error: null,
@@ -118,6 +132,28 @@ describe('setDeviceForm', () => {
     expect(hook.repointCalls.map((c) => c.dryRun)).toEqual([true, true, false])
     const forms = await h.provider.getDeviceForms({ deviceId: parent })
     expect(forms).toMatchObject({ current: 'ep1', choice: 'ep1', changeable: false })
+  })
+
+  it('records what the apply moved off the child, and a later register keeps it', async () => {
+    const { h, parent, child } = await fixture({ repoint: REPOINTED })
+
+    await h.provider.setDeviceForm({ deviceId: parent, key: 'ep1', dryRun: false })
+    await registerNode(h, parent, FORMS)
+
+    expect((await metaOf(h, parent))?.fold?.repointed).toEqual({
+      childDeviceId: child,
+      childStableId: 'node-1-ep1',
+      references: [
+        {
+          owner: 'core-blocks',
+          refId: 'block-1',
+          kind: 'automation',
+          label: 'Porch light',
+          outcome: 'repointed',
+        },
+      ],
+      settingsLost: [],
+    })
   })
 
   it('a refused fold stores no pick, changes nothing, and hands the refusals to the caller', async () => {

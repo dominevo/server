@@ -150,8 +150,25 @@ export const ContainerFoldDeclarationSchema = z.object({
 })
 
 /** The declaration as kept on the device: `appliedAt` is stamped by the apply only. */
+export const ContainerFoldRepointedSchema = z.object({
+  childDeviceId: z.number().int().positive(),
+  childStableId: z.string(),
+  references: z.array(
+    z.object({
+      owner: z.string(),
+      refId: z.string(),
+      kind: z.string(),
+      label: z.string(),
+      outcome: z.string(),
+    }),
+  ),
+  settingsLost: z.array(z.string()),
+})
+
 export const ContainerFoldRecordSchema = ContainerFoldDeclarationSchema.extend({
   appliedAt: z.number().optional(),
+  /** What the apply moved off the folded child, so it can be moved back (planning#1462). */
+  repointed: ContainerFoldRepointedSchema.optional(),
 })
 
 export const DeviceInfoSchema = z.object({

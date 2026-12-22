@@ -29,6 +29,7 @@
 import {
   type ContainerFoldDeclaration,
   type ContainerFoldRecord,
+  type ContainerFoldRepointed,
   type ContainerFoldReport,
   type DeviceRepointInput,
   type DeviceRepointReport,
@@ -186,6 +187,7 @@ async function recordFold(
   pctx: ProviderContext,
   parentId: number,
   childKey: string,
+  repointed: ContainerFoldRepointed,
 ): Promise<ContainerFoldRecord | undefined> {
   return await pctx.metaStore.withMetaWriteLock(async () => {
     const row = await pctx.metaStore.rows.get(parentId)
@@ -195,6 +197,7 @@ async function recordFold(
     const next: ContainerFoldRecord = {
       ...fold,
       appliedAt: fold.appliedAt ?? Date.now(),
+      repointed: fold.repointed ?? repointed,
     }
     await pctx.metaStore.rows.patch(parentId, {
       fold: next,
@@ -380,7 +383,20 @@ export async function runContainerFold(
     })
   }
 
-  const recorded = await recordFold(pctx, parent.id, fold.primaryChildKey)
+  const recorded = await recordFold(pctx, parent.id, fold.primaryChildKey, {
+    childDeviceId: child.id,
+    childStableId: child.meta.stableId,
+    references: done.references
+      .filter((ref) => ref.outcome === 'repointed' || ref.outcome === 'merged')
+      .map((ref) => ({
+        owner: ref.owner,
+        refId: ref.refId,
+        kind: ref.kind,
+        label: ref.label,
+        outcome: ref.outcome,
+      })),
+    settingsLost: [...done.settingsLost],
+  })
   if (recorded === undefined)
     throw new Error(`container fold: device ${parent.id} lost its declaration`)
   logger.info('container fold: re-pointed, removing the folded child', {
