@@ -16,8 +16,6 @@ import type { McpContext, ToolTextResult } from './context.js'
 import { noSessionResult, type NoSessionResult } from './ops-hub.js'
 import { registerApiTools } from './api-tools.js'
 import { opsAccelerators } from './ops-accelerators.js'
-import { opsDevice, opsUnhealthyDevices } from './ops-device.js'
-import { opsEvents, opsTrack } from './ops-events.js'
 import { opsLogs } from './ops-logs.js'
 import { opsLogsExport } from './ops-logs-export.js'
 import { opsStatus } from './ops-status.js'
@@ -121,20 +119,6 @@ export function registerOpsTools(
   )
 
   server.tool(
-    'ops_device',
-    'One device: online state, provider addon and node, bound capabilities, runtime-state age and, for a camera, its pipeline, recording state, the functions an operator switched off (not faults) and its latest object events.',
-    { deviceId: z.number().int() },
-    async ({ deviceId }): Promise<ToolTextResult> => text(await opsDevice(ctx, deviceId)),
-  )
-
-  server.tool(
-    'ops_unhealthy_devices',
-    'Every enabled device that is unhealthy, each with a typed reason (offline, detection-provisioning-failed, detection-not-assigned, recording-inactive). A function an operator switched off is never listed; a camera whose status could not be fully read is listed under `unknown`.',
-    {},
-    async (): Promise<ToolTextResult> => text(await opsUnhealthyDevices(ctx)),
-  )
-
-  server.tool(
     'ops_logs_export',
     'The Logs page export: logs of chosen components (addonIds) and/or devices over a time range, as one NDJSON file under ~/.dominevo/exports/logs/ (tags kept, deviceId included). Omit components and deviceIds to export the whole system log. Default everything over the last 6 hours. `zip: true` saves it as one .zip instead (compressed by the hub; the summary still describes the lines). Returns the path and a bounded summary (lines, span, busiest devices/components, truncated). Needs an admin `dominevo login`.',
     LogsExportArgsSchema.shape,
@@ -168,38 +152,6 @@ export function registerOpsTools(
           ...(args.contextLines !== undefined ? { contextLines: args.contextLines } : {}),
         }),
       ),
-  )
-
-  server.tool(
-    'ops_events',
-    'Find tracks (and, for one camera, object events) by camera, class, zone, time window and free text. Each result carries an admin-UI link and a viewer link built on the hub address flagged for app connections.',
-    {
-      deviceId: z.number().int().optional(),
-      className: z.string().optional(),
-      zone: z.string().optional(),
-      text: z.string().max(200).optional(),
-      windowMinutes: z.number().int().min(1).max(10080).optional(),
-      limit: z.number().int().min(1).max(50).optional(),
-    },
-    async (args): Promise<ToolTextResult> =>
-      text(
-        await opsEvents(ctx, {
-          ...(args.deviceId !== undefined ? { deviceId: args.deviceId } : {}),
-          ...(args.className ? { className: args.className } : {}),
-          ...(args.zone ? { zone: args.zone } : {}),
-          ...(args.text ? { text: args.text } : {}),
-          ...(args.windowMinutes !== undefined ? { windowMinutes: args.windowMinutes } : {}),
-          ...(args.limit !== undefined ? { limit: args.limit } : {}),
-        }),
-      ),
-  )
-
-  server.tool(
-    'ops_track',
-    'One track with its media audit: best shot, keyframes, every missing media kind with the reason the track recorded for it, and the audit findings. Links to the admin UI and the viewer.',
-    { deviceId: z.number().int(), trackId: z.string().min(1) },
-    async ({ deviceId, trackId }): Promise<ToolTextResult> =>
-      text(await opsTrack(ctx, { deviceId, trackId })),
   )
 
   server.tool(

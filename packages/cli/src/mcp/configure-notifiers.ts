@@ -36,7 +36,7 @@ import {
   type RefusedToolResult,
   type SecretRequired,
 } from './configure-support.js'
-import { resolveLinkBase } from './ops-events.js'
+import { resolveLinkBase } from './link-base.js'
 import { cap, readQuery, reasonOf, type NoSessionResult } from './ops-hub.js'
 import {
   NOTIFICATION_OUTPUT_CAP,

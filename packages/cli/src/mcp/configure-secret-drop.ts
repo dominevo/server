@@ -28,7 +28,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { formFields, type FormField } from './configure-support.js'
 import type { McpContext, ToolTextResult } from './context.js'
-import { resolveLinkBase } from './ops-events.js'
+import { resolveLinkBase } from './link-base.js'
 import { noSessionResult, readQuery, type NoSessionResult } from './ops-hub.js'
 import {
   DropDirectoryError,

@@ -8,7 +8,7 @@
 import { runGated, type GatedResult, type GatedToolSpec, type HubClient } from '@dominevo/develop'
 import { z } from 'zod'
 import type { McpContext } from './context.js'
-import { resolveLinkBase } from './ops-events.js'
+import { resolveLinkBase } from './link-base.js'
 import {
   noSessionResult,
   readQuery,

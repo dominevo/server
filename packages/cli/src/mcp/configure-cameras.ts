@@ -47,7 +47,7 @@ import {
   type Landing,
 } from './configure-camera-landing.js'
 import { rejectionReason } from './configure-secret-drop.js'
-import { resolveLinkBase } from './ops-events.js'
+import { resolveLinkBase } from './link-base.js'
 import { cap, readQuery, reasonOf, withHub, type NoSessionResult } from './ops-hub.js'
 
 export const UNSUPPORTED_HINT = 'use support_diagnose_camera / support_draft_issue'
