@@ -33,10 +33,19 @@ interface Driver {
   ) => Promise<unknown>
 }
 
-function logger(): IScopedLogger {
+interface WarnLine {
+  readonly msg: string
+  readonly deviceId: unknown
+}
+
+type RouteShape = 'hub' | 'agent-native-only' | 'agent-with-wrapper'
+
+function logger(warns: WarnLine[] = []): IScopedLogger {
   const l: IScopedLogger = {
     info: () => undefined,
-    warn: () => undefined,
+    warn: (msg, extras) => {
+      warns.push({ msg, deviceId: extras?.tags?.deviceId })
+    },
     error: () => undefined,
     debug: () => undefined,
     child: () => l,
@@ -45,44 +54,66 @@ function logger(): IScopedLogger {
   return l
 }
 
-function harness(wrapperServes: boolean) {
+/**
+ * `shape` is where the DEVICELESS lookup ends: on the hub (a wrapper by construction), on an
+ * agent that hosts only a native registering the same cap name, or on an agent that hosts the
+ * wrapper addon. A lookup that names the device always ends on the native owner.
+ */
+function harness(shape: RouteShape | false, opts: { failDispatch?: boolean } = {}) {
+  const warns: WarnLine[] = []
   const registry = new CapabilityRegistry(logger())
   registry.declareCapability(snapshotCapability)
   registry.ready()
+  registry.registerWrapper('snapshot', 'snapshot-wrapper')
+  // Test seam: which addons each node hosts (remote providers are keyed `addon@node`).
+  registry.getProvidersByNode = () =>
+    new Map([['agent1', shape === 'agent-with-wrapper' ? ['snapshot-wrapper'] : ['camera-driver']]])
   const service = new MoleculerService(
-    { emit: () => undefined, subscribe: () => () => undefined, getRecent: () => [] } as unknown as EventBusService,
+    {
+      emit: () => undefined,
+      subscribe: () => () => undefined,
+      getRecent: () => [],
+    } as unknown as EventBusService,
     { get: () => undefined, getAddonConfig: () => ({}) } as unknown as ConfigService,
-    { createLogger: () => logger(), writeFromWorker: () => undefined } as unknown as LoggingService,
+    {
+      createLogger: () => logger(warns),
+      writeFromWorker: () => undefined,
+    } as unknown as LoggingService,
     { getRegistry: () => registry } as unknown as CapabilityService,
     {} as unknown as StreamProbeService,
   )
   const driver = service as unknown as Driver
   const routed: RouteOpts[] = []
   driver.resolver = {
-    resolveCapRoute: (_cap: string, opts: RouteOpts) => {
-      routed.push(opts)
-      // The wrapper answers by NAME only; a device-keyed lookup finds the native.
-      if (opts.deviceId === undefined && !wrapperServes) {
+    resolveCapRoute: (_cap: string, o: RouteOpts) => {
+      routed.push(o)
+      if (o.deviceId !== undefined || shape === 'hub') {
+        return { kind: 'hub-in-process', capName: 'snapshot', ref: { invoke: async () => null } }
+      }
+      if (shape === false) {
         throw new CapRouteError('snapshot', undefined, { reason: 'no-provider', rejected: [] })
       }
-      return { kind: 'hub-in-process', capName: 'snapshot', ref: { invoke: async () => null } }
+      return { kind: 'agent-child-forward', capName: 'snapshot', agentNodeId: 'agent1' }
     },
-    dispatch: async () => 'served',
+    dispatch: async () => {
+      if (opts.failDispatch === true) throw new Error('wrapper down')
+      return 'served'
+    },
   }
-  return { driver, routed }
+  return { driver, routed, warns }
 }
 
 const args = { deviceId: DEVICE }
 
 describe('callCapabilityOnNode — a viaWrapper method', () => {
   it('an addon call routes by name (no deviceId) to the wrapper, deviceId still in the args', async () => {
-    const { driver, routed } = harness(true)
+    const { driver, routed } = harness('hub')
     await driver.callCapabilityOnNode('hub', 'snapshot', 'getSnapshot', args, { addonCall: true })
     expect(routed.at(-1)).toEqual({ nodeId: 'hub', deviceId: undefined })
   })
 
   it('the hub tRPC mount (no addon origin) keeps resolving by deviceId', async () => {
-    const { driver, routed } = harness(true)
+    const { driver, routed } = harness('hub')
     await driver.callCapabilityOnNode('hub', 'snapshot', 'getSnapshot', args)
     expect(routed.at(-1)).toEqual({ nodeId: 'hub', deviceId: DEVICE })
   })
@@ -93,9 +124,37 @@ describe('callCapabilityOnNode — a viaWrapper method', () => {
     expect(routed.at(-1)).toEqual({ nodeId: 'hub', deviceId: DEVICE })
   })
 
+  it('a call pinned to an agent that hosts only the native keeps the deviceId', async () => {
+    const { driver, routed } = harness('agent-native-only')
+    await driver.callCapabilityOnNode('agent1', 'snapshot', 'getSnapshot', args, {
+      addonCall: true,
+    })
+    expect(routed.at(-1)).toEqual({ nodeId: 'agent1', deviceId: DEVICE })
+  })
+
+  it('a call pinned to an agent that hosts the wrapper routes by name', async () => {
+    const { driver, routed } = harness('agent-with-wrapper')
+    await driver.callCapabilityOnNode('agent1', 'snapshot', 'getSnapshot', args, {
+      addonCall: true,
+    })
+    expect(routed.at(-1)).toEqual({ nodeId: 'agent1', deviceId: undefined })
+  })
+
+  it('a dispatch that fails on the wrapper is logged with the device and still thrown', async () => {
+    const { driver, warns } = harness('hub', { failDispatch: true })
+    await expect(
+      driver.callCapabilityOnNode('hub', 'snapshot', 'getSnapshot', args, { addonCall: true }),
+    ).rejects.toThrow('wrapper down')
+    expect(warns).toEqual([
+      { msg: 'viaWrapper dispatch failed on the wrapper provider', deviceId: DEVICE },
+    ])
+  })
+
   it('a method that is not viaWrapper is unaffected by the addon origin', async () => {
-    const { driver, routed } = harness(true)
-    await driver.callCapabilityOnNode('hub', 'snapshot', 'invalidateCache', args, { addonCall: true })
+    const { driver, routed } = harness('hub')
+    await driver.callCapabilityOnNode('hub', 'snapshot', 'invalidateCache', args, {
+      addonCall: true,
+    })
     expect(routed.at(-1)).toEqual({ nodeId: 'hub', deviceId: DEVICE })
   })
 })

@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A notification still taken by an addon is now captured through the snapshot service, so a fresh door-open picture is no longer dropped as stale.
+- A forked addon's notification still is now captured through the snapshot service even when the camera driver runs on the same node.
 
 ## [0.1.200] - 2026-12-22
 

@@ -905,6 +905,8 @@ async function startAgent(configPath?: string): Promise<void> {
       // it with "no provider registered" unless it knew the agent hosts the
       // cap). A pin to ANOTHER node still bypasses the sibling → onUnownedCall.
       ownNodeId: agentNodeId,
+      // A `viaWrapper` method reaches this agent's wrapper child, never the device-native sibling (D1212).
+      isViaWrapperMethod: (capName, method) => VIA_WRAPPER_METHODS.has(`${capName}.${method}`),
       resolveChildIdForAddon: agentRunnerOfAddon.resolve,
       onUnownedCall,
       // NO `capUsageObserver` here, deliberately. `getCapUsageRegistry()` is a

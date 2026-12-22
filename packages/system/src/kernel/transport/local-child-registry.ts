@@ -286,6 +286,15 @@ export interface LocalChildRegistryOptions {
    */
   readonly isAddonPinnedCall?: (capName: string, method: string, hints: CapRoutingHints) => boolean
   /**
+   * Whether `(capName, method)` declares `viaWrapper` (D1212): a non-native call that names
+   * no node goes to the cap's WRAPPER child (the deviceId-less singleton), never to the
+   * device-native sibling `resolveChildId` would pick by `deviceId`. No wrapper child here
+   * ⇒ the call is handed to `onUnownedCall`, which asks whether a wrapper is reachable on
+   * another node. Fifth member of the "an explicit intent must win over a co-located
+   * provider" family. Omitted ⇒ prior behaviour exactly.
+   */
+  readonly isViaWrapperMethod?: (capName: string, method: string) => boolean
+  /**
    * The reason a child's call is REFUSED because it names no provider where it must (a stateful
    * scalar method of a collection cap: routing it by "first provider" answers for an instance the
    * answering addon does not own). `null` = routable. Asked only for a call with no node pin and
@@ -447,6 +456,7 @@ export class LocalChildRegistry {
   /** See {@link LocalChildRegistryOptions.isAggregatedCollectionMethod}. */
   private readonly isAggregatedCollectionMethod?: (capName: string, method: string) => boolean
   private readonly unpinnedCallRefusal?: LocalChildRegistryOptions['unpinnedCallRefusal']
+  private readonly isViaWrapperMethod?: (capName: string, method: string) => boolean
   private readonly isAddonPinnedCall?: (
     capName: string,
     method: string,
@@ -530,6 +540,7 @@ export class LocalChildRegistry {
       this.ownNodeId = opts.ownNodeId
       this.isAggregatedCollectionMethod = opts.isAggregatedCollectionMethod
       this.isAddonPinnedCall = opts.isAddonPinnedCall
+      this.isViaWrapperMethod = opts.isViaWrapperMethod
       this.unpinnedCallRefusal = opts.unpinnedCallRefusal
       this.capTimeoutMs = opts.capTimeoutMs
       this.claimedStatus = opts.claimedStatus
@@ -1365,11 +1376,11 @@ export class LocalChildRegistry {
         // otherwise never touch, so it is deferred to the branch that pays it.
         const materialise = (): unknown =>
           payload !== undefined ? unpackPayload(payload) : out.args
-        const buildInput = (): CapCallInput => ({
+        const buildInput = (keepDeviceId = true): CapCallInput => ({
           capName: out.capName,
           method: out.method,
           args: materialise(),
-          ...(out.deviceId !== undefined ? { deviceId: out.deviceId } : {}),
+          ...(keepDeviceId && out.deviceId !== undefined ? { deviceId: out.deviceId } : {}),
           ...(out.nodeId !== undefined ? { nodeId: out.nodeId } : {}),
           ...(out.origin !== undefined ? { origin: out.origin } : {}),
           ...(out.native === true ? { native: true } : {}),
@@ -1478,11 +1489,24 @@ export class LocalChildRegistry {
           }
         }
         const nativeOnly = out.native === true
-        const target =
+        // A `viaWrapper` method: the WRAPPER child serves it, with the deviceId kept as an
+        // argument only (the child picks its native through `native: true`). Without a
+        // wrapper child here the sibling short-circuit below must NOT run — it would pick
+        // the device-native owner — so the call goes to `onUnownedCall`, which knows whether
+        // a wrapper lives on another node. An explicit node pin wins over all of it.
+        const viaWrapper =
           !nativeOnly &&
           !aggregated &&
           !addonPinned &&
-          (pinnedNodeId === undefined || pinTargetsThisNode)
+          pinnedNodeId === undefined &&
+          this.isViaWrapperMethod?.(out.capName, out.method) === true
+        const wrapperChild = viaWrapper ? this.resolveChildId(out.capName) : null
+        const target = viaWrapper
+          ? wrapperChild
+          : !nativeOnly &&
+              !aggregated &&
+              !addonPinned &&
+              (pinnedNodeId === undefined || pinTargetsThisNode)
             ? this.resolveChildId(out.capName, out.deviceId)
             : null
         // ONE observation per cross-process cap call, taken before the branch
@@ -1523,7 +1547,9 @@ export class LocalChildRegistry {
               method: out.method,
               // Omitted on the wire (`ignoreUndefined`): the args ARE the payload.
               args: undefined,
-              ...(out.deviceId !== undefined ? { deviceId: out.deviceId } : {}),
+              ...(out.deviceId !== undefined && wrapperChild === null
+                ? { deviceId: out.deviceId }
+                : {}),
               // The caller, known from the connection this frame arrived on —
               // the sibling stamps it into the args it decodes (D787).
               ...(callerStamp !== null ? { callerAddonId: callerStamp } : {}),
@@ -1542,7 +1568,7 @@ export class LocalChildRegistry {
           // Falls back to `callCap` only when the entry vanished between the
           // resolution and here, so the "no local child provides cap" wording
           // that callers read is unchanged.
-          const input = buildInput()
+          const input = buildInput(wrapperChild === null)
           return entry !== undefined ? this.callCapOnChild(target, input) : this.callCap(input)
         }
         this.forwardedDecoded += 1

@@ -113,13 +113,22 @@ export interface ParentUnownedCallDeps {
   readonly isSystemOnlyMethod?: (capName: string, method: string) => boolean
   /**
    * Optional predicate — returns `true` when `(capName, method)` declares `viaWrapper`: a
-   * non-native call from an addon goes to the cap's WRAPPER provider, with the `deviceId`
-   * kept as an argument, because the route resolver would otherwise pick the exact
-   * device-native owner and skip the wrapper's cache and sleep gates (D1212). When the
-   * resolver sees no wrapper provider the call keeps its deviceId and reaches the native, as
-   * it always did. `native: true` is never rerouted. Omitted ⇒ every method routes by its deviceId.
+   * non-native, unpinned call from an addon goes to the cap's WRAPPER provider, with the
+   * `deviceId` kept as an argument, because the route resolver would otherwise pick the exact
+   * device-native owner and skip the wrapper's cache and sleep gates (D1212). When no wrapper is
+   * reachable the call keeps its deviceId and reaches the native, as it always did. `native: true`
+   * and an explicit node pin are never rerouted. Omitted ⇒ every method routes by its deviceId.
    */
   readonly isViaWrapperMethod?: (capName: string, method: string) => boolean
+  /**
+   * Optional — true when `nodeId` hosts a WRAPPER provider of `capName`, as opposed to a
+   * native-only provider that registers the same cap name. The resolver answers by name, so
+   * for a route that ends on another node (`remote-moleculer`, `agent-child-forward`) this
+   * is the only thing that tells a wrapper from a native; a hub-local route is a wrapper by
+   * construction (a native descriptor carries a deviceId and never matches a deviceId-less
+   * lookup). Omitted ⇒ a remote route is NOT taken for a wrapper.
+   */
+  readonly nodeHostsWrapper?: (capName: string, nodeId: string) => boolean
   /**
    * Optional predicate — returns `true` when `capName` declares
    * `nodeIdMode: 'data'` in its `CapabilityDefinition` (`addon-settings`,
@@ -367,23 +376,40 @@ function dispatchInbound(
   return resolver.dispatch(route, input.method, input.args)
 }
 
+/** True when the call is a `viaWrapper` candidate: non-native, no node pin, declared. */
+function isViaWrapperCall(
+  deps: ParentUnownedCallDeps,
+  input: CapCallInput,
+  nodeId: string | undefined,
+): boolean {
+  return (
+    input.native !== true &&
+    nodeId === undefined &&
+    deps.isViaWrapperMethod?.(input.capName, input.method) === true
+  )
+}
+
 /**
- * A `viaWrapper` call goes to the wrapper only when a wrapper provider exists. The resolver
- * answers the question without a deviceId (it throws `no-provider` when nothing serves the
- * cap by name); an AGENT has no resolver and hands the call to the hub, whose own entry asks
- * the same question.
+ * A `viaWrapper` call is rerouted only when a wrapper provider is REACHABLE: the resolver
+ * answers the question without a deviceId, and a route that ends on another node counts only
+ * when that node hosts a wrapper (a native-only agent registers the same cap name). A miss, an
+ * agent (no resolver; its entry hands the call to the hub, which asks the same question) or a
+ * native-only node keeps the deviceId.
  */
-function wrapperServes(deps: ParentUnownedCallDeps, input: CapCallInput): boolean {
-  if (input.native === true || deps.isViaWrapperMethod?.(input.capName, input.method) !== true) {
-    return false
-  }
+function wrapperReachable(deps: ParentUnownedCallDeps, capName: string): boolean {
   const resolver = deps.getResolver()
-  if (resolver === null) return deps.forwardToHub !== undefined
+  if (resolver === null) return false
   try {
-    resolver.resolveCapRoute(input.capName, {
-      ...(input.nodeId !== undefined ? { nodeId: input.nodeId } : {}),
-    })
-    return true
+    const route = resolver.resolveCapRoute(capName, {})
+    switch (route.kind) {
+      case 'hub-in-process':
+      case 'hub-local-uds':
+        return true
+      case 'remote-moleculer':
+        return deps.nodeHostsWrapper?.(capName, route.nodeId) === true
+      case 'agent-child-forward':
+        return deps.nodeHostsWrapper?.(capName, route.agentNodeId) === true
+    }
   } catch (err) {
     if (err instanceof CapRouteError && err.reason === 'no-provider') return false
     throw err
@@ -399,12 +425,22 @@ export function createParentUnownedCallHandler(
     // BOTH the resolver attempt (device-scoped routing to the owning provider)
     // and the pinned broker fallback below.
     const argDeviceId = input.deviceId ?? extractDeviceId(input.args)
+    // The explicit node pin, derived first: a pinned call is never rerouted to a wrapper.
+    // Two sources, in priority order: `input.nodeId` (the out-of-band pin lifted onto the
+    // wire) and an inline `nodeId` in the args — except for `nodeIdMode: 'data'` caps,
+    // whose `nodeId` is provider DATA, never a pin (the args stay untouched).
+    const nodeId =
+      deps.isDataNodeIdCap?.(input.capName) === true
+        ? undefined
+        : (input.nodeId ?? extractNodeId(input.args))
+    const viaWrapperCall = isViaWrapperCall(deps, input, nodeId)
+    const wrapperRouted = viaWrapperCall && wrapperReachable(deps, input.capName)
     // A `systemOnly` method names its device in the ARGS only; the route is the
-    // cap's system/wrapper provider, never the device-native owner.
+    // cap's system/wrapper provider, never the device-native owner. A `viaWrapper`
+    // call to a reachable wrapper routes the same way.
     const deviceId =
       input.native !== true &&
-      (deps.isSystemOnlyMethod?.(input.capName, input.method) === true ||
-        wrapperServes(deps, input))
+      (deps.isSystemOnlyMethod?.(input.capName, input.method) === true || wrapperRouted)
         ? undefined
         : argDeviceId
 
@@ -460,7 +496,7 @@ export function createParentUnownedCallHandler(
     const claimed = await answerClaimedGetStatus(deps.claimedStatus, {
       capName: input.capName,
       method: input.method,
-      ...(deviceId !== undefined ? { deviceId } : {}),
+      ...(argDeviceId !== undefined ? { deviceId: argDeviceId } : {}),
       args: input.args,
     })
     if (claimed !== null) return claimed.slice
@@ -469,37 +505,11 @@ export function createParentUnownedCallHandler(
     const redirected = await answerDeviceCallRedirect(deps.deviceCallRedirect, {
       capName: input.capName,
       method: input.method,
-      ...(deviceId !== undefined ? { deviceId } : {}),
+      ...(argDeviceId !== undefined ? { deviceId: argDeviceId } : {}),
       args: input.args,
     })
     if (redirected !== null) return redirected.result
 
-    // Explicit per-call node pin. Two sources, in priority order:
-    //   1. `input.nodeId` — the out-of-band `nodePin(op.context)` lifted onto
-    //      the wire by `ipcParentLink` (works when op.context survives).
-    //   2. an inline `nodeId` in the call args — the SAME mechanism the
-    //      generated hub cap-router already honours, and the way device-scoped
-    //      caps carry `deviceId`. This is the source that actually survives the
-    //      forked addon → hub UDS link chain, so hub→remote-node EXECUTION
-    //      pinning (e.g. the benchmark running a workload on a chosen agent)
-    //      routes correctly instead of silently falling back to the hub.
-    // Inline `nodeId` in the args is an explicit pin too — the SAME mechanism
-    // the generated hub cap-router honours, and the source that survives the
-    // forked addon → hub UDS link chain (the out-of-band op.context pin does
-    // not). The args pass through to the provider unchanged; a provider that
-    // doesn't declare `nodeId` simply ignores the extra field (it destructures
-    // the fields it needs), exactly as this path has always done for caps that
-    // DO declare a routing `nodeId` (e.g. `pipeline-executor.getSchema`).
-    //
-    // EXCEPTION — `nodeIdMode: 'data'` caps: their `nodeId` is provider DATA
-    // (the hub singleton dispatches internally), never a pin. Deriving a pin
-    // from it mis-routes the call to a provider-less node. Suppress the pin
-    // (unpinned → singleton resolution) and leave `input.args` untouched so
-    // the provider still receives `nodeId` as data.
-    const nodeId =
-      deps.isDataNodeIdCap?.(input.capName) === true
-        ? undefined
-        : (input.nodeId ?? extractNodeId(input.args))
     // An explicit pin naming ANOTHER node makes every node-LOCAL resolution
     // below wrong: the deviceId branch's local-child dispatch and device-owner
     // lookup are "this node / cluster owner" heuristics, and a same-named
@@ -564,7 +574,24 @@ export function createParentUnownedCallHandler(
         // entirely (not passed as an explicit `undefined`) when absent, so a
         // caller that never carried one keeps the exact 3-arg call this path
         // has always made.
-        return await dispatchInbound(resolver, route, input)
+        try {
+          return await dispatchInbound(resolver, route, input)
+        } catch (dispatchErr) {
+          // The route resolved to a wrapper and the call failed there: say so, per device
+          // (the failure is the caller's to see, never a silent fallback to the native).
+          if (wrapperRouted) {
+            deps.logger?.warn?.('viaWrapper dispatch failed on the wrapper provider', {
+              tags: argDeviceId !== undefined ? { deviceId: argDeviceId } : {},
+              meta: {
+                capName: input.capName,
+                method: input.method,
+                routeKind: route.kind,
+                error: dispatchErr instanceof Error ? dispatchErr.message : String(dispatchErr),
+              },
+            })
+          }
+          throw dispatchErr
+        }
       } catch (err) {
         // Only a no-provider miss is eligible for the broker fallback: the cap
         // is not a registered capability the resolver can see (e.g. a `$`-infra
@@ -577,6 +604,19 @@ export function createParentUnownedCallHandler(
         // fall through to the broker fallback
       }
     } else {
+      // An AGENT with no wrapper child of its own (the registry tried it) cannot tell whether
+      // a wrapper lives on the hub: the hub's entry asks that question. The call goes there
+      // BEFORE the device-owner dispatch below, with the deviceId kept — the hub reroutes it
+      // to a reachable wrapper, or back to the native owner.
+      if (viaWrapperCall && deps.forwardToHub !== undefined) {
+        return await deps.forwardToHub({
+          capName: input.capName,
+          method: input.method,
+          args: input.args,
+          ...(argDeviceId !== undefined ? { deviceId: argDeviceId } : {}),
+          ...(input.callerAddonId !== undefined ? { callerAddonId: input.callerAddonId } : {}),
+        })
+      }
       // Resolver not yet built (pre-init window) or not present (agent path).
       // Emit a debug line so a startup-window unowned call is visible in logs.
       deps.logger?.debug?.(

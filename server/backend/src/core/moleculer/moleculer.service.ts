@@ -509,6 +509,7 @@ export class MoleculerService {
         // A `viaWrapper` method (`snapshot.getSnapshot`) reaches the wrapper provider, not the
         // device-native owner its deviceId selects (D1212).
         isViaWrapperMethod: (capName, method) => this.isViaWrapperMethod(capName, method),
+        nodeHostsWrapper: (capName, nodeId) => this.nodeHostsWrapper(capName, nodeId),
         // `native: true` route — a forked WRAPPER asking for the per-device
         // native behind its own cap name (the snapshot wrapper, once it moved
         // out of hub-main). `getNativeProvider` is the single authority that
@@ -680,6 +681,8 @@ export class MoleculerService {
         // routing that would honour it — "honoured only there is honoured
         // never", which is how the first attempt at the `addonId` fix failed
         // live, and how the `provider` pin failed twice more (D592, D593).
+        // A `viaWrapper` method reaches the wrapper child, never the device-native sibling (D1212).
+        isViaWrapperMethod: (capName, method) => this.isViaWrapperMethod(capName, method),
         isAddonPinnedCall: (capName, method, args) =>
           addonPinOf(this.capabilityService.getRegistry(), capName, method, args) !== null ||
           devicePinOf(this.capabilityService.getRegistry(), capName, args) !== null,
@@ -1107,19 +1110,41 @@ export class MoleculerService {
     }
   }
 
-  /** Does a provider serve `capName` on `nodeId` by name alone (no device)? */
+  /**
+   * Is a WRAPPER provider of `capName` reachable on `nodeId`? A route ending on the hub is a
+   * wrapper by construction (a native descriptor carries a deviceId, which this lookup
+   * omits); one ending on another node counts only when that node hosts a wrapper addon,
+   * because a native-only agent registers the same cap name.
+   */
   private wrapperProviderServes(
     resolver: CapRouteResolver,
     capName: string,
     nodeId: string,
   ): boolean {
     try {
-      resolver.resolveCapRoute(capName, { nodeId })
-      return true
+      const route = resolver.resolveCapRoute(capName, { nodeId })
+      switch (route.kind) {
+        case 'hub-in-process':
+        case 'hub-local-uds':
+          return true
+        case 'remote-moleculer':
+          return this.nodeHostsWrapper(capName, route.nodeId)
+        case 'agent-child-forward':
+          return this.nodeHostsWrapper(capName, route.agentNodeId)
+      }
     } catch (err) {
       if (err instanceof CapRouteError && err.reason === 'no-provider') return false
       throw err
     }
+  }
+
+  /** True when `nodeId` hosts an addon that registered `capName` as a wrapper. */
+  private nodeHostsWrapper(capName: string, nodeId: string): boolean {
+    const reg = this.capabilityService.getRegistry()
+    if (!reg) return false
+    const wrappers = reg.getWrappersForCap(capName)
+    const hosted = reg.getProvidersByNode(capName).get(nodeId) ?? []
+    return hosted.some((addonId) => wrappers.includes(addonId))
   }
 
   /** True when `(capName, method)` declares `viaWrapper` (D1212). */
@@ -1202,7 +1227,22 @@ export class MoleculerService {
           : undefined
       try {
         const route = resolver.resolveCapRoute(capabilityName, { nodeId, deviceId: routeDeviceId })
-        return await resolver.dispatch(route, methodName, params)
+        try {
+          return await resolver.dispatch(route, methodName, params)
+        } catch (dispatchErr) {
+          if (wrapperRouted) {
+            this.logger.warn('viaWrapper dispatch failed on the wrapper provider', {
+              tags: typeof rawDeviceId === 'number' ? { deviceId: rawDeviceId } : {},
+              meta: {
+                capName: capabilityName,
+                method: methodName,
+                routeKind: route.kind,
+                error: dispatchErr instanceof Error ? dispatchErr.message : String(dispatchErr),
+              },
+            })
+          }
+          throw dispatchErr
+        }
       } catch (err) {
         if (
           err instanceof CapRouteError &&
