@@ -15,8 +15,8 @@
  * through an assistant's transcript.
  */
 import type { CredentialTier } from '../hub/credentials.js'
+import { CURATED_REASONS, classifyMutation, DESTRUCTIVE_NAME } from './api-call-policy.js'
 import type { ApiIndex, ApiMethod } from './api-index.js'
-import { DESTRUCTIVE_NAME, classifyMutation } from './api-call-policy.js'
 import { isSecretBearing } from './query-gate.js'
 import { findSecretField } from './secret-heuristics.js'
 
@@ -28,7 +28,7 @@ export type ApiCallDecision =
       readonly owner?: string | null
     }
 
-export { CURATED_OWNERS } from './api-call-policy.js'
+export { CURATED_OWNERS, CURATED_REASONS } from './api-call-policy.js'
 export { findSecretField } from './secret-heuristics.js'
 
 function classRefusal(path: string): ApiCallDecision | null {
@@ -39,7 +39,9 @@ function classRefusal(path: string): ApiCallDecision | null {
       return {
         allowed: false,
         owner: cls.tool,
-        reason: `${path} has a curated tool: use ${cls.tool}, which previews it and asks for a confirmation.`,
+        reason:
+          CURATED_REASONS.get(path) ??
+          `${path} has a curated tool: use ${cls.tool}, which previews it and asks for a confirmation.`,
       }
     case 'blocked':
       return {

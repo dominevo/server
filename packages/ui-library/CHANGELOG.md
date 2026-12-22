@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The generated system hooks include pipelineAnalytics.getTrackFunnel and getOccupancyAudit.
+- Generated hooks for the assistant adoption and exporter methods
 
 ## [0.1.95] - 2026-12-22
 

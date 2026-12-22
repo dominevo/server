@@ -32,6 +32,18 @@ const OPERATOR_ONLY: ApiCallClass = { kind: 'operator-only' }
 export const DESTRUCTIVE_NAME =
   /^(delete|remove|purge|wipe|erase|destroy|uninstall|restore|installUpdate|applyServerUpdate|factoryReset|truncate|drop)/
 
+/**
+ * A refusal that must say more than "use <tool>": the method has more than one owner, by kind.
+ * `createInstance` also creates a notification target and an export instance, and everything
+ * else (an account, a broker) is the admin UI's: naming one tool for all of it misled.
+ */
+export const CURATED_REASONS: ReadonlyMap<string, string> = new Map([
+  [
+    'integrationInstances.createInstance',
+    'integrationInstances.createInstance has curated tools by kind: configure_create_exporter creates an export instance (Alexa, Google Home, ONVIF, HomeKit) and configure_notification_target_upsert a notification target. Any other instance (an account, a broker, an integration) is created in the admin UI, which also handles its secrets and its sign-in.',
+  ],
+])
+
 /** Mutations a curated public tool owns: the refusal sends the assistant there. */
 export const CURATED_OWNERS: ReadonlyMap<string, string> = new Map([
   ['addons.installPackage', 'configure_addon_install'],
@@ -54,6 +66,9 @@ export const CURATED_OWNERS: ReadonlyMap<string, string> = new Map([
   ['deviceManager.probeStreams', 'configure_camera_probe'],
   ['deviceManager.testCreationField', 'configure_camera_probe'],
   ['deviceManager.setName', 'configure_rename_device'],
+  ['deviceManager.adoptionAdoptPicked', 'configure_adopt_devices'],
+  ['deviceManager.adoptionRefresh', 'configure_refresh_adoption_candidates'],
+  ['integrations.createExportInstance', 'configure_create_exporter'],
   ['integrationInstances.createInstance', 'configure_notification_target_upsert'],
   ['integrationInstances.updateInstance', 'configure_notification_target_upsert'],
   ['integrationInstances.setInstanceEnabled', 'configure_notification_target_upsert'],

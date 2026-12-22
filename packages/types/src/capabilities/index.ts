@@ -3663,7 +3663,12 @@ export {
 } from './image-settings.cap.js'
 export {
   AvailableIntegrationTypeSchema,
+  CreateExportInstanceInputSchema,
+  CreateExportInstanceResultSchema,
   DeleteIntegrationResultSchema,
+  type ExportInstanceKind,
+  ExportInstanceKindSchema,
+  ExportInstancePreviewSchema,
   type IIntegrationsProvider,
   IntegrationLiteSchema,
   type IntegrationTestConnectionResult,

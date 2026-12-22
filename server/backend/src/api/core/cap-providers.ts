@@ -24,6 +24,12 @@
  * nodes,integrations,addons}.router.ts`.
  */
 
+import {
+  createExportInstance,
+  type ExportInstanceDeps,
+  listExportInstanceKinds,
+  previewExportInstance,
+} from '../../core/addon/export-instances.js'
 import { bringsDevices, describedRoleOf, resolveIntegrationRole } from './integration-role.js'
 import { authorize } from '@dominevo/server/system'
 import { authPrincipalOf } from '../trpc/device-access.js'
@@ -1097,6 +1103,22 @@ function getInstancesProvider(
   return findInstancesProvider(ar.getCapabilityRegistry(), addonId)
 }
 
+/** The addons that hold instances, for the assistant's export-creation door (`export-instances.ts`). */
+function exportInstanceDeps(ar: AddonRegistryService): ExportInstanceDeps {
+  return {
+    addonIds: () =>
+      ar
+        .listAddons()
+        .filter((a) =>
+          (a.manifest.capabilities ?? []).some(
+            (c) => (typeof c === 'string' ? c : c.name) === 'integration-instances',
+          ),
+        )
+        .map((a) => a.manifest.id),
+    providerOf: (addonId) => getInstancesProvider(ar, addonId),
+  }
+}
+
 export function buildIntegrationsProvider(
   ar: AddonRegistryService,
   loggingService: LoggingService,
@@ -1274,6 +1296,9 @@ export function buildIntegrationsProvider(
       )
       return { success: true, deletedId: input.id }
     },
+    listExportInstanceKinds: async () => listExportInstanceKinds(exportInstanceDeps(ar)),
+    previewExportInstance: async (input) => previewExportInstance(exportInstanceDeps(ar), input),
+    createExportInstance: async (input) => createExportInstance(exportInstanceDeps(ar), input),
     getAvailableTypes: async () => {
       const reg = requireIntegrationRegistry(ar)
       const addons = ar.listAddons()

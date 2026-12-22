@@ -1883,6 +1883,15 @@ export const useIntegrationsUpdate: typeof trpc.integrations.update.useMutation 
 /** Generated alias around `trpc.integrations.delete.useMutation`. */
 export const useIntegrationsDelete: typeof trpc.integrations.delete.useMutation = /*#__PURE__*/ alias(() => trpc.integrations.delete.useMutation)
 
+/** Generated alias around `trpc.integrations.listExportInstanceKinds.useQuery`. */
+export const useIntegrationsListExportInstanceKinds: typeof trpc.integrations.listExportInstanceKinds.useQuery = /*#__PURE__*/ alias(() => trpc.integrations.listExportInstanceKinds.useQuery)
+
+/** Generated alias around `trpc.integrations.previewExportInstance.useQuery`. */
+export const useIntegrationsPreviewExportInstance: typeof trpc.integrations.previewExportInstance.useQuery = /*#__PURE__*/ alias(() => trpc.integrations.previewExportInstance.useQuery)
+
+/** Generated alias around `trpc.integrations.createExportInstance.useMutation`. */
+export const useIntegrationsCreateExportInstance: typeof trpc.integrations.createExportInstance.useMutation = /*#__PURE__*/ alias(() => trpc.integrations.createExportInstance.useMutation)
+
 /** Generated alias around `trpc.integrations.getAvailableTypes.useQuery`. */
 export const useIntegrationsGetAvailableTypes: typeof trpc.integrations.getAvailableTypes.useQuery = /*#__PURE__*/ alias(() => trpc.integrations.getAvailableTypes.useQuery)
 

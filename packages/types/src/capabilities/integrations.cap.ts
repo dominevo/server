@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 import { NOT_A_DEVICE } from '../device/cap-vocabulary/system-reasons.js'
+import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 
 /**
  * integrations — system-scoped singleton capability for integration
@@ -152,6 +152,57 @@ const DeleteIntegrationResultSchema = z.object({
   deletedId: z.string(),
 })
 
+/** One form field of an export instance, as an assistant may see it. */
+const ExportInstanceFieldSchema = z.object({
+  key: z.string(),
+  label: z.string(),
+  required: z.boolean(),
+  /** A credential: never a tool argument. */
+  secret: z.boolean(),
+})
+
+/** One kind of export instance (Alexa skill, Google home, ONVIF endpoint, HomeKit bridge) and what exists. */
+export const ExportInstanceKindSchema = z.object({
+  addonId: z.string(),
+  kind: z.string(),
+  label: z.string(),
+  instanceMode: z.enum(['single', 'multiple']),
+  existing: z.array(z.object({ id: z.string(), name: z.string() })).readonly(),
+  fields: z.array(ExportInstanceFieldSchema).readonly(),
+  /** Why an assistant cannot create one now (a required secret, a single instance that exists); null when it can. */
+  blockedReason: z.string().nullable(),
+})
+export type ExportInstanceKind = z.infer<typeof ExportInstanceKindSchema>
+
+/** A plain, non-secret value of an export form. A nested value is never accepted: it could hide a credential. */
+const ExportInstanceValueSchema = z.union([z.string(), z.number(), z.boolean()])
+
+export const CreateExportInstanceInputSchema = z.object({
+  addonId: z.string().min(1),
+  /** The kind to create; required when the addon has more than one export kind. */
+  kind: z.string().min(1).optional(),
+  name: z.string().trim().min(1).max(80),
+  values: z.record(z.string(), ExportInstanceValueSchema).optional(),
+})
+
+export const ExportInstancePreviewSchema = z.object({
+  addonId: z.string(),
+  kind: z.string(),
+  kindLabel: z.string(),
+  name: z.string(),
+  values: z.record(z.string(), ExportInstanceValueSchema),
+  /** The instances of this kind that exist now, so the user sees what is added to. */
+  existing: z.array(z.object({ id: z.string(), name: z.string() })).readonly(),
+})
+
+export const CreateExportInstanceResultSchema = z.object({
+  id: z.string(),
+  addonId: z.string(),
+  kind: z.string(),
+  name: z.string(),
+  enabled: z.boolean(),
+})
+
 export const integrationsCapability = {
   name: 'integrations',
   scope: 'system',
@@ -215,6 +266,42 @@ export const integrationsCapability = {
       kind: 'mutation',
       auth: 'admin',
     }),
+    /**
+     * The export kinds an instance can be created for (Alexa, Google Home, ONVIF, HomeKit), what
+     * exists, the form's fields, and why an assistant cannot create one right now. Exports only.
+     */
+    listExportInstanceKinds: method(z.void(), z.array(ExportInstanceKindSchema).readonly(), {
+      auth: 'admin',
+      mcp: { tool: 'configure_list_exporters', effect: 'read', toolset: 'configure' },
+    }),
+    /**
+     * What creating this export instance would do, in the user's words. Refuses what the create
+     * would refuse: a kind that is not an export, a form that needs a secret, a value for a secret
+     * or unknown field, a single-instance addon that already has its instance.
+     */
+    previewExportInstance: method(CreateExportInstanceInputSchema, ExportInstancePreviewSchema, {
+      auth: 'admin',
+    }),
+    /**
+     * Create and enable an export instance through the addon's own create path. Show the preview
+     * to the user and wait for their yes before confirming. A secret is never a value here, and a
+     * form that requires one is refused with a pointer to the admin UI; linking an account stays
+     * with the person.
+     */
+    createExportInstance: method(
+      CreateExportInstanceInputSchema,
+      CreateExportInstanceResultSchema,
+      {
+        kind: 'mutation',
+        auth: 'admin',
+        mcp: {
+          tool: 'configure_create_exporter',
+          effect: 'write',
+          toolset: 'configure',
+          preview: { method: 'previewExportInstance' },
+        },
+      },
+    ),
     /** List the integration types that can be added. */
     getAvailableTypes: method(z.void(), z.array(AvailableIntegrationTypeSchema), { auth: 'admin' }),
   },

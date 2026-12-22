@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1539 shared schemas.**
+**1546 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -161,6 +161,23 @@ Enum: `"operator" \| "auto"`
 - `totalCount`: `number`
 - `page`: `number`
 - `pageSize`: `number`
+
+### `AdoptionPickInputSchema`
+
+- `addonId`: `string`
+- `integrationId`: `string`
+- `childNativeIds`: `string[]`
+- `filter?`: `string`
+
+### `AdoptionPickPreviewSchema`
+
+- `integrationId`: `string`
+- `items`: `({ childNativeId: string; name: string; type: string; status: "adoptable" \| "already-adopted"; deviceId: number \| null })[]`
+
+### `AdoptionPickResultSchema`
+
+- `adopted`: `({ childNativeId: string; parentDeviceId: number; accessoryDeviceIds: number[] })[]`
+- `alreadyAdopted`: `string[]`
 
 ### `AdoptionRecordSchema`
 
@@ -1877,6 +1894,21 @@ Enum: `"open" \| "opening" \| "closing" \| "closed" \| "stopped"`
 - `tiltPosition`: `number \| null`
 - `lastChangedAt`: `number`
 
+### `CreateExportInstanceInputSchema`
+
+- `addonId`: `string`
+- `kind?`: `string`
+- `name`: `string`
+- `values?`: `Record<string, string \| number \| boolean>`
+
+### `CreateExportInstanceResultSchema`
+
+- `id`: `string`
+- `addonId`: `string`
+- `kind`: `string`
+- `name`: `string`
+- `enabled`: `boolean`
+
 ### `CreateUserInputSchema`
 
 - `username`: `string`
@@ -3130,6 +3162,25 @@ Enum: `"device" \| "action" \| "notifier"`
 - `profiles`: `string[]`
 - `fromMs`: `number`
 - `toMs`: `number`
+
+### `ExportInstanceKindSchema`
+
+- `addonId`: `string`
+- `kind`: `string`
+- `label`: `string`
+- `instanceMode`: `"single" \| "multiple"`
+- `existing`: `({ id: string; name: string })[]`
+- `fields`: `({ key: string; label: string; required: boolean; secret: boolean })[]`
+- `blockedReason`: `string \| null`
+
+### `ExportInstancePreviewSchema`
+
+- `addonId`: `string`
+- `kind`: `string`
+- `kindLabel`: `string`
+- `name`: `string`
+- `values`: `Record<string, string \| number \| boolean>`
+- `existing`: `({ id: string; name: string })[]`
 
 ### `ExportInstanceSchema`
 

@@ -22,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Phones can declare a widget push token, so the hub can ask a phone's home-screen widgets to reload
+### Changed
+
+- Assistant tools: list and create export instances (Alexa, Google Home, ONVIF, HomeKit) with a preview, never with a secret
 
 ## [0.1.130] - 2026-12-22
 

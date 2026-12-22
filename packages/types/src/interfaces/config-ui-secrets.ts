@@ -68,6 +68,53 @@ export function collectSecretConfigKeys(schema: unknown): ReadonlySet<string> {
   return keys
 }
 
+/** One form field as a tool shows it: its key, its label and whether the form insists on it. */
+export interface ConfigFieldSummary {
+  readonly key: string
+  readonly label: string
+  readonly required: boolean
+  /** The value is a credential: it never travels through an assistant. */
+  readonly secret: boolean
+}
+
+/**
+ * Every keyed field of a form, containers flattened, each with the secret flag. An editable array
+ * counts as secret when any field inside its rows is (the array as a whole is then withheld).
+ */
+export function summarizeConfigFields(schema: unknown): readonly ConfigFieldSummary[] {
+  const out: ConfigFieldSummary[] = []
+  const visit = (field: unknown): void => {
+    if (!isRecord(field)) return
+    const type = field['type']
+    const key = field['key']
+    if (type === 'group') {
+      for (const child of fieldsOf(field)) visit(child)
+      return
+    }
+    if (type === 'sub-tabs') {
+      const tabs = field['tabs']
+      if (Array.isArray(tabs))
+        for (const tab of tabs) for (const child of fieldsOf(tab)) visit(child)
+      return
+    }
+    if (typeof key !== 'string' || key.length === 0) return
+    const rows = field['itemFields']
+    const innerSecret =
+      type === 'editable-array' &&
+      Array.isArray(rows) &&
+      rows.some((row) => collectSecretConfigKeys({ sections: [{ fields: [row] }] }).size > 0)
+    const label = field['label']
+    out.push({
+      key,
+      label: typeof label === 'string' ? label : key,
+      required: field['required'] === true,
+      secret: type === 'password' || field['secret'] === true || innerSecret,
+    })
+  }
+  for (const section of sectionsOf(schema)) for (const field of fieldsOf(section)) visit(field)
+  return out
+}
+
 /** Drop fields marked `omitFromSettings` before an integration settings write. */
 export function omitTransientConfig(
   schema: unknown,

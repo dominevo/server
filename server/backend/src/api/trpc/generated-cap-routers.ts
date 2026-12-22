@@ -8110,6 +8110,33 @@ export function createCapRouter_integrations(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.delete(methodInput as any)
       }),
+    listExportInstanceKinds: adminProcedure
+      .input(z.object({ nodeId: z.string().optional() }).optional())
+      .output(integrationsCapability.methods.listExportInstanceKinds.output)
+      .query(async ({ input, ctx }) => {
+        const p = resolveProvider('integrations', input?.nodeId, () => getProvider(ctx), createRemoteProxy)
+        return p.listExportInstanceKinds()
+      }),
+    previewExportInstance: adminProcedure
+      .input(integrationsCapability.methods.previewExportInstance.input.loose())
+      .output(integrationsCapability.methods.previewExportInstance.output)
+      .query(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('integrations', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.previewExportInstance(methodInput as any)
+      }),
+    createExportInstance: adminProcedure
+      .input(integrationsCapability.methods.createExportInstance.input.loose())
+      .output(integrationsCapability.methods.createExportInstance.output)
+      .mutation(async ({ input, ctx }) => {
+        const parsedInput = ctx.req !== undefined ? withoutCallerStamp(input) : input
+        const { nodeId, ...methodInput } = parsedInput as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('integrations', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.createExportInstance(methodInput as any)
+      }),
     getAvailableTypes: adminProcedure
       .input(z.object({ nodeId: z.string().optional() }).optional())
       .output(integrationsCapability.methods.getAvailableTypes.output)

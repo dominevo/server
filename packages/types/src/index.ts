@@ -262,8 +262,10 @@ export {
   WELL_KNOWN_TABS,
 } from './interfaces/config-ui.js'
 export {
+  type ConfigFieldSummary,
   collectKeychainStoredKeys,
   collectSecretConfigKeys,
+  summarizeConfigFields,
   omitTransientConfig,
   isKeychainStoredField,
   isSecretConfigField,

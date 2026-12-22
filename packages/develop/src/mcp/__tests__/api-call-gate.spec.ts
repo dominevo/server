@@ -25,6 +25,10 @@ const MUTATIONS: readonly string[] = [
   'nodes.executeQuery',
   'aiActions.runAction',
   'brandNewRouter.doThing',
+  'integrationInstances.createInstance',
+  'deviceManager.adoptionAdoptPicked',
+  'deviceManager.adoptionRefresh',
+  'integrations.createExportInstance',
 ]
 
 const INDEX = catalogueIndex(
@@ -234,6 +238,25 @@ describe('checkApiCall', () => {
     const d = checkApiCall(INDEX, 'aiActions.runAction', {}, 'admin')
     expect(d).toMatchObject({ allowed: false, owner: null })
     expect(JSON.stringify(d)).toContain('operator')
+  })
+
+  it('names the right tool per kind of instance, not only the notification one (planning#1455)', () => {
+    const d = checkApiCall(INDEX, 'integrationInstances.createInstance', { name: 'x' }, 'admin')
+    expect(d).toMatchObject({ allowed: false })
+    const reason = d.allowed ? '' : d.reason
+    expect(reason).toContain('configure_create_exporter')
+    expect(reason).toContain('configure_notification_target_upsert')
+    expect(reason).toMatch(/admin UI/i)
+  })
+
+  it('sends the narrow adoption and exporter methods to their catalog tools', () => {
+    for (const [path, tool] of [
+      ['deviceManager.adoptionAdoptPicked', 'configure_adopt_devices'],
+      ['deviceManager.adoptionRefresh', 'configure_refresh_adoption_candidates'],
+      ['integrations.createExportInstance', 'configure_create_exporter'],
+    ] as const) {
+      expect(checkApiCall(INDEX, path, {}, 'admin')).toMatchObject({ allowed: false, owner: tool })
+    }
   })
 
   it('refuses a blocked method even when the input looks harmless or carries a pin', () => {
