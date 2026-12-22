@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Phones can declare a widget push token, so the hub can ask a phone's home-screen widgets to reload
+### Changed
+
+- pipelineAnalytics.getTrackFunnel input and result schemas
 
 ## [0.1.130] - 2026-12-22
 

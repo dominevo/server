@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- track_funnel is no longer a local tool: the hub serves it from its tool catalog (pipelineAnalytics.getTrackFunnel)
+
 ## [0.1.5] - 2026-12-20
 
 ### Changed

@@ -5,9 +5,16 @@
  * says so instead of reading silence as "never happened".
  */
 
-import { parseWire } from '@dominevo/develop'
-import { z } from 'zod'
-import type { ReadHub } from '../analysis/read-hub.js'
+/** The slice of a derived settings contribution the funnel reads (`ConfigUISchemaWithValues` satisfies it). */
+export interface SettingsContribution {
+  readonly sections: readonly {
+    readonly fields?: readonly {
+      readonly key: string
+      readonly value?: unknown
+      readonly default?: unknown
+    }[]
+  }[]
+}
 
 export type MacroClass = 'Person' | 'Animal' | 'Vehicle'
 
@@ -163,38 +170,37 @@ export function preGateCauses(macro: MacroClass | null): PreGateCause[] {
   ]
 }
 
-const FieldSchema = z.looseObject({
-  key: z.string(),
-  value: z.unknown().optional(),
-  default: z.unknown().optional(),
-})
-const ContributionSchema = z.looseObject({
-  sections: z.array(z.looseObject({ fields: z.array(FieldSchema).optional() })),
-})
-
 export interface CameraSettings {
   readonly values: ReadonlyMap<string, unknown>
   /** Why part of the settings could not be read; `null` when both reads answered. */
   readonly unreadable: string | null
 }
 
-const CONTRIBUTIONS = [
-  'pipelineAnalytics.getDeviceSettingsContribution',
-  'pipelineOrchestrator.getDeviceSettingsContribution',
-] as const
+/** The two derived settings contributions of a camera: the analytics' and the orchestrator's. */
+export interface SettingsContributionPorts {
+  readonly analytics: (deviceId: number) => Promise<SettingsContribution | null>
+  readonly orchestrator: (deviceId: number) => Promise<SettingsContribution | null>
+}
+
+const SOURCES = ['analytics', 'orchestrator'] as const
 
 /** The camera's effective pipeline settings: the two derived contributions, key to value (or default). */
-export async function readCameraSettings(hub: ReadHub, deviceId: number): Promise<CameraSettings> {
+export async function readCameraSettings(
+  ports: SettingsContributionPorts,
+  deviceId: number,
+): Promise<CameraSettings> {
   const values = new Map<string, unknown>()
   const failures: string[] = []
-  for (const path of CONTRIBUTIONS) {
+  for (const source of SOURCES) {
     try {
-      const doc = parseWire(ContributionSchema, await hub.query(path, { deviceId }), path)
-      for (const section of doc.sections) {
-        for (const f of section.fields ?? []) values.set(f.key, f.value ?? f.default)
+      const doc = await ports[source](deviceId)
+      for (const section of doc?.sections ?? []) {
+        for (const f of section.fields ?? []) {
+          values.set(f.key, f.value ?? f.default)
+        }
       }
     } catch (err) {
-      failures.push(`${path}: ${err instanceof Error ? err.message : String(err)}`)
+      failures.push(`${source} settings: ${err instanceof Error ? err.message : String(err)}`)
     }
   }
   return { values, unreadable: failures.length === 0 ? null : failures.join('; ') }

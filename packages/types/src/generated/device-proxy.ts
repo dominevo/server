@@ -1071,6 +1071,7 @@ export function createDeviceProxy(
     listTrackMedia: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'listTrackMedia', 'query', input, undefined, options),
     getTrackMediaAudit: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'getTrackMediaAudit', 'query', input, undefined, options),
     auditTracksMedia: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'auditTracksMedia', 'query', input, undefined, options),
+    getTrackFunnel: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'getTrackFunnel', 'query', input, undefined, options),
     listEventMedia: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'listEventMedia', 'query', input, undefined, options),
     ownersWithMedia: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'ownersWithMedia', 'query', input, undefined, options),
     searchObjectEvents: (input?: unknown, options?: CommandOriginRequestOptions) => dispatch('pipeline-analytics', 'pipelineAnalytics', 'searchObjectEvents', 'query', input, undefined, options),

@@ -1,7 +1,6 @@
-/** `track_funnel` and `occupancy_audit`: read-only hub analyses that answer with an issue-ready markdown report. */
+/** `occupancy_audit`: a read-only hub analysis that answers with an issue-ready markdown report. */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { OccupancyAuditArgsSchema, occupancyAudit } from '../occupancy-audit/occupancy-audit.js'
-import { TrackFunnelArgsSchema, trackFunnel } from '../track-funnel/track-funnel.js'
 import { type AnalysisReply, analysisReply } from './output.js'
 import type { ReadHub } from './read-hub.js'
 
@@ -10,7 +9,7 @@ export interface AnalysisDeps {
   readonly now: () => number
 }
 
-export const ANALYSIS_TOOL_NAMES = ['track_funnel', 'occupancy_audit'] as const
+export const ANALYSIS_TOOL_NAMES = ['occupancy_audit'] as const
 
 interface ErrorReply {
   [key: string]: unknown
@@ -33,17 +32,6 @@ export function registerAnalysisTools(
   only?: readonly string[],
 ): void {
   const wants = (name: string): boolean => only === undefined || only.includes(name)
-  if (wants('track_funnel')) {
-    server.tool(
-      'track_funnel',
-      'READ-ONLY. For one camera over the last 1-7 days (or around a local time / notification id): which motion and detection events became tracks, which did not and why (birth-decision suppression reasons, gate pass rates, per-class counts), plus a drill-down of one event. Answers with a structured result and a `report` field: issue-ready markdown with a timeline and chronological server log excerpts. It reports facts and proposes no change.',
-      TrackFunnelArgsSchema.shape,
-      (args) =>
-        guarded(async () =>
-          analysisReply(...flat(await trackFunnel(await deps.getHub(), args, deps.now()))),
-        ),
-    )
-  }
   if (wants('occupancy_audit')) {
     server.tool(
       'occupancy_audit',

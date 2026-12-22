@@ -1664,6 +1664,10 @@ Two blobs are written, both `ownerKind: 'identity'` so both land on
 | aligned template | `faceCrop` | `identity-samples.mediaId` | the exact model input; what a re-embed pass sends as a whole frame |
 | the photograph | `fullFrame` | `identity-samples.sourceMediaId` | the reloadable master — why a photo gallery survives a model change |
 
+### The track funnel is a method too
+
+`pipelineAnalytics.getTrackFunnel({ camera, days?, at?, notificationId?, className?, ... })` (the `track_funnel` tool) answers why a camera's events did not become tracks: the funnel per class, the ranked birth-gate reasons with the governing setting's current value, motion episodes matched to tracks and to the nearest decision, the comparison with the other cameras' median, and a notification drill-down. The rules live in `pipeline-analytics/analysis/track-funnel/` and read this addon's stores; the camera status, the two settings contributions and the notification history come through `ctx.api`. Every read is bounded (`max*` inputs, a media-presence probe of at most 100 closed tracks, one fleet ledger page of 5000 rows unless `hints: false`). A read that failed is named in `unreadable` and its fields are `null`; a refusal before a birth candidate exists is `recorded: false`, and the server log lines are `logs.notAvailable` (a log is not this addon's record).
+
 ### Two alignments in one gallery (D643)
 
 The SCRFD fix of 2026-09-26 moved every aligned template, so the gallery now

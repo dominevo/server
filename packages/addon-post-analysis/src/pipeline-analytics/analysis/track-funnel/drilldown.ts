@@ -1,25 +1,53 @@
 /** The notification drill-down of `track_funnel`: one delivery, back through its event and track to a decision or to none. */
-import type { Track } from '@dominevo/develop'
-import type { LogExcerpt } from '../analysis/logs.js'
-import { attempt, readParsed } from '../analysis/read.js'
-import type { ReadHub } from '../analysis/read-hub.js'
-import { formatLocalTime } from '../analysis/time.js'
+import type { NcHistoryEntry, NcHistoryFilter, NcRule, TrackFunnelResult } from '@dominevo/types'
+import { attempt } from '../read.js'
+import { formatLocalTime } from '../time.js'
 import {
   type Decision,
   type Episode,
-  HistorySchema,
+  type FunnelTrack,
   isPassage,
   nearestDecision,
   type ObjectRow,
-  RuleSchema,
 } from './core.js'
 
+/** The notification history ceiling (`NC_HISTORY_LIMIT_MAX`): one page, truncation is stated. */
 const NOTIFICATION_PAGE = 500
+
+/** The slice of a delivery row the drill-down reads. */
+export type HistoryEntry = Pick<
+  NcHistoryEntry,
+  | 'id'
+  | 'ruleId'
+  | 'ruleName'
+  | 'recordKind'
+  | 'recordId'
+  | 'trackId'
+  | 'status'
+  | 'createdAt'
+  | 'subject'
+>
+/** The slice of a notification rule the drill-down reads. */
+export interface RuleSlice {
+  readonly enabled?: NcRule['enabled']
+  readonly conditions?: unknown
+}
+
+/** The notification reads the drill-down needs; `ctx.api.notificationRules` satisfies them. */
+export interface NotificationPorts {
+  readonly getHistory: (
+    filter: NcHistoryFilter,
+  ) => Promise<{ readonly entries: readonly HistoryEntry[] }>
+  readonly getRule: (ruleId: string) => Promise<{ readonly rule: RuleSlice | null }>
+}
+
+type DrillDown = NonNullable<TrackFunnelResult['drillDown']>
+type Around = NonNullable<DrillDown['aroundRequested']>
 
 const NEAR_MS = 5 * 60_000
 
 export async function drillDown(
-  hub: ReadHub,
+  ports: NotificationPorts,
   deviceId: number,
   anchorAt: number | null,
   notificationId: string | undefined,
@@ -30,19 +58,17 @@ export async function drillDown(
     tz: string
     episodes: readonly Episode[] | null
     objects: readonly ObjectRow[] | null
-    tracks: readonly Track[] | null
+    tracks: readonly FunnelTrack[] | null
     decisions: readonly Decision[] | null
-    /** The server log lines around one instant, for this camera. */
-    readLogs: (atMs: number) => Promise<LogExcerpt>
   },
-): Promise<Record<string, unknown>> {
-  const history = await attempt(async () =>
-    readParsed(
-      hub,
-      'notificationRules.getHistory',
-      { filter: { deviceId, since: ctx.since, until: ctx.until, limit: NOTIFICATION_PAGE } },
-      HistorySchema,
-    ),
+): Promise<DrillDown> {
+  const history = await attempt(() =>
+    ports.getHistory({
+      deviceId,
+      since: ctx.since,
+      until: ctx.until,
+      limit: NOTIFICATION_PAGE,
+    }),
   )
   if (!history.ok) {
     return { notifications: { read: false, reason: history.reason } }
@@ -62,9 +88,7 @@ export async function drillDown(
   const notifications = await Promise.all(
     picked.map(async (e) => {
       const subjectAt = e.subject?.timestamp ?? e.createdAt
-      const rule = await attempt(async () =>
-        readParsed(hub, 'notificationRules.getRule', { ruleId: e.ruleId }, RuleSchema),
-      )
+      const rule = await attempt(() => ports.getRule(e.ruleId))
       const track =
         e.trackId === undefined ? null : (ctx.tracks?.find((t) => t.trackId === e.trackId) ?? null)
       const decision =
@@ -109,13 +133,11 @@ export async function drillDown(
         recordId: e.recordId,
         trackId: e.trackId ?? null,
         subject: e.subject ?? null,
-        ruleConditions: rule.ok
-          ? (rule.value.rule?.conditions ?? null)
-          : { read: false, reason: rule.reason },
+        ruleConditions: rule.ok ? recordOrNull(rule.value.rule?.conditions) : null,
         ruleEnabled: rule.ok ? (rule.value.rule?.enabled ?? null) : null,
+        ruleUnreadable: rule.ok ? null : rule.reason,
         path,
         around: around(subjectAt, ctx),
-        logs: await ctx.readLogs(subjectAt),
       }
     }),
   )
@@ -141,10 +163,10 @@ function around(
     tz: string
     episodes: readonly Episode[] | null
     objects: readonly ObjectRow[] | null
-    tracks: readonly Track[] | null
+    tracks: readonly FunnelTrack[] | null
     decisions: readonly Decision[] | null
   },
-): Record<string, unknown> {
+): Around {
   const from = at - ctx.windowMs
   const to = at + ctx.windowMs
   const slice = <T>(rows: readonly T[] | null, f: (r: T) => boolean): T[] | null =>
@@ -183,4 +205,9 @@ function around(
         ? null
         : (nearestDecision(at, ctx.decisions, 5 * 60_000) ?? 'no decision recorded within 5 min'),
   }
+}
+
+function recordOrNull(value: unknown): Record<string, unknown> | null {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
+  return Object.fromEntries(Object.entries(value))
 }

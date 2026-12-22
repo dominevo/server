@@ -63,7 +63,7 @@ export interface RegisterDevelopOptions {
   readonly only?: readonly string[]
   /** Register the `track_review_*` tools. Defaults to on when `only` is absent. */
   readonly trackReview?: boolean
-  /** Register `track_funnel` and `occupancy_audit`. Defaults to on when `only` is absent. */
+  /** Register `occupancy_audit`. Defaults to on when `only` is absent. */
   readonly analysis?: boolean
   /** The workspace the tools read; defaults to `DOMINEVO_WORKSPACE`, else the working directory's. */
   readonly workspaceRoot?: () => string

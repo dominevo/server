@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1868 of 1884 methods.
+ * Coverage: 1869 of 1885 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1182,6 +1182,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "pipelineAnalytics.getSensorEvents": "Sensor-event history for a camera: state changes of LINKED sensor devices, attributed to the camera at ingest time (one row per linked camera). Mirrors getAudioEvents query semantics; kinds narrows to a kind subset.",
   "pipelineAnalytics.getStorageMigrationMoveStatus": "Progress of an analytics media move job; null when the job is unknown.",
   "pipelineAnalytics.getTrack": "Fetch one track of a camera by its id; null when unknown.",
+  "pipelineAnalytics.getTrackFunnel": "Why do a camera's events not become tracks: the funnel per class (object events, birth candidates, gate verdicts, tracks born, media complete), the ranked gate reasons with the setting that governs each, motion episodes matched to tracks and to the nearest decision, a comparison with the other cameras' median, and a drill-down of one notification.",
   "pipelineAnalytics.getTrackMedia": "All media rows owned by a track. kinds narrows to a kind subset so a client can fetch the SMALL display variants on open and pull the multi-MB native variants only on demand (mirrors getEventMedia.kind). Absent ⇒ every kind (back-compat).",
   "pipelineAnalytics.getTrackMediaAudit": "The media-contract audit of ONE track: which of the contract kinds it is missing, whether the thumbnail is the best shot, whether the captures stopped early, and so on (the finding codes are {@link TRACK_FINDING_CODES}).",
   "pipelineAnalytics.getTrainingExportSummary": "The CHEAP QUESTION, asked before any media moves: how big is the dataset the marked (markForTrain) tracks would produce?",

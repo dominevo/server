@@ -3,10 +3,8 @@
  * tracks and birth decisions, the per-class funnel, the ranked gate reasons and
  * the comparison with the other cameras of the cluster. No hub access here.
  */
-import { parseWire, RecentTracksPageSchema, type Track } from '@dominevo/develop'
-import { z } from 'zod'
-import { median, pct } from '../analysis/read.js'
-import type { ReadHub } from '../analysis/read-hub.js'
+import type { BirthDecisionRecord, MotionEvent, ObjectEvent, Track } from '@dominevo/types'
+import { median, pct } from '../read.js'
 import {
   type CameraSettings,
   describeSettings,
@@ -24,131 +22,57 @@ const HINT_MARGIN_PP = 15
 const HINT_MIN_COUNT = 10
 const MAX_HINTS = 8
 
-export const DensitySchema = z.array(
-  z.looseObject({ motion: z.number(), object: z.number(), audio: z.number() }),
-)
-export const MotionRowsSchema = z.array(
-  z.looseObject({
-    id: z.number(),
-    timestamp: z.number(),
-    regionCount: z.number().optional(),
-    triggeredBy: z.looseObject({ kind: z.string() }).optional(),
-  }),
-)
-export const ObjectRowsSchema = z.array(
-  z.looseObject({
-    id: z.number(),
-    timestamp: z.number(),
-    className: z.string(),
-    trackId: z.string().optional(),
-    spawnRefused: z.string().optional(),
-  }),
-)
-export const DecisionRowsSchema = z.array(
-  z.looseObject({
-    id: z.string(),
-    at: z.number(),
-    deviceId: z.number(),
-    sourceTrackId: z.string(),
-    className: z.string(),
-    verdict: z.enum(['confirmed', 'suppressed', 'exhausted-fallback']),
-    reason: z.string().nullable().optional(),
-    bestScore: z.number().nullable().optional(),
-    appliedMinConfidence: z.number().nullable().optional(),
-    firstSeen: z.number().nullable().optional(),
-    birthLatencyMs: z.number().nullable().optional(),
-  }),
-)
-export const StatusSchema = z.looseObject({
-  switchedOff: z.array(z.string()).optional(),
-  assignment: z
-    .looseObject({ reasons: z.looseObject({ detection: z.string().optional() }).optional() })
-    .optional(),
-  detection: z
-    .looseObject({
-      phase: z.string().optional(),
-      configuredFps: z.number().optional(),
-      actualFps: z.number().optional(),
-      queueDepth: z.number().optional(),
-    })
-    .nullable()
-    .optional(),
-  recording: z.looseObject({ mode: z.string().optional() }).nullable().optional(),
-})
-export const HistorySchema = z.looseObject({
-  entries: z.array(
-    z.looseObject({
-      id: z.string(),
-      ruleId: z.string(),
-      ruleName: z.string(),
-      delivery: z.string().optional(),
-      deviceId: z.number(),
-      recordKind: z.string(),
-      recordId: z.string(),
-      trackId: z.string().optional(),
-      status: z.string(),
-      createdAt: z.number(),
-      title: z.string().optional(),
-      subject: z
-        .looseObject({
-          className: z.string().optional(),
-          confidence: z.number().optional(),
-          timestamp: z.number().optional(),
-          zones: z.array(z.string()).optional(),
-        })
-        .optional(),
-    }),
-  ),
-})
-export const RuleSchema = z.looseObject({
-  rule: z
-    .looseObject({
-      name: z.string(),
-      enabled: z.boolean().optional(),
-      conditions: z.record(z.string(), z.unknown()).optional(),
-      throttle: z.record(z.string(), z.unknown()).optional(),
-    })
-    .nullable(),
-})
+export type Episode = Pick<MotionEvent, 'id' | 'timestamp' | 'regionCount' | 'triggeredBy'>
+export type ObjectRow = Pick<ObjectEvent, 'id' | 'timestamp' | 'className' | 'trackId'>
+/** The slice of a birth decision the funnel reads. */
+export type Decision = Pick<
+  BirthDecisionRecord,
+  | 'id'
+  | 'at'
+  | 'deviceId'
+  | 'sourceTrackId'
+  | 'className'
+  | 'verdict'
+  | 'reason'
+  | 'bestScore'
+  | 'appliedMinConfidence'
+>
+/** The slice of a track the funnel reads (a slim projection carries no more). */
+export type FunnelTrack = Pick<
+  Track,
+  'trackId' | 'deviceId' | 'className' | 'source' | 'firstSeen' | 'lastSeen' | 'active'
+>
 
-export type Episode = z.infer<typeof MotionRowsSchema>[number]
-export type ObjectRow = z.infer<typeof ObjectRowsSchema>[number]
-export type Decision = z.infer<typeof DecisionRowsSchema>[number]
+/** One page of the camera's tracks; the cursor loop is bounded by `cap`. */
+export type ListTracksPage = (input: {
+  readonly limit: number
+  readonly cursor?: string
+  readonly includeStationary: boolean
+}) => Promise<{ readonly tracks: readonly FunnelTrack[]; readonly nextCursor: string | null }>
 
 export async function listTracks(
-  hub: ReadHub,
-  deviceId: number,
-  since: number,
-  until: number,
+  page: ListTracksPage,
   cap: number,
   includeStationary: boolean,
-  className: string | undefined,
-): Promise<{ tracks: Track[]; truncated: boolean }> {
-  const tracks: Track[] = []
+): Promise<{ tracks: FunnelTrack[]; truncated: boolean }> {
+  const tracks: FunnelTrack[] = []
   let cursor: string | undefined
   while (tracks.length < cap) {
-    const raw = await hub.query('pipelineAnalytics.listRecentTracks', {
-      deviceIds: [deviceId],
-      since,
-      until,
+    const got = await page({
       limit: Math.min(TRACK_PAGE, cap - tracks.length),
-      projection: 'slim',
       includeStationary,
-      ...(className ? { classes: [className] } : {}),
       ...(cursor ? { cursor } : {}),
     })
-    const page = parseWire(RecentTracksPageSchema, raw, 'pipelineAnalytics.listRecentTracks')
-    tracks.push(...page.tracks)
-    cursor = page.nextCursor ?? undefined
-    if (!cursor || page.tracks.length === 0) return { tracks, truncated: false }
+    tracks.push(...got.tracks)
+    cursor = got.nextCursor ?? undefined
+    if (!cursor || got.tracks.length === 0) return { tracks, truncated: false }
   }
   return { tracks, truncated: cursor !== undefined }
 }
 
-export const isPassage = (t: Track): boolean =>
+export const isPassage = (t: FunnelTrack): boolean =>
   !(
     t.trackId.startsWith('pa-synth-') ||
-    t.source === 'synthetic' ||
     t.source === 'sensor' ||
     t.source === 'audio' ||
     t.className === 'switch' ||
@@ -159,7 +83,7 @@ export const isPassage = (t: Track): boolean =>
 
 export interface EpisodeMatch {
   readonly episode: Episode
-  readonly tracks: Track[]
+  readonly tracks: FunnelTrack[]
   readonly decisions: Decision[]
 }
 
@@ -170,7 +94,7 @@ export interface EpisodeMatch {
  */
 export function matchEpisodes(
   episodes: readonly Episode[],
-  tracks: readonly Track[],
+  tracks: readonly FunnelTrack[],
   decisions: readonly Decision[],
   windowMs: number,
 ): EpisodeMatch[] {
@@ -241,8 +165,8 @@ export interface ClassFunnel {
 interface FunnelInput {
   readonly objects: readonly ObjectRow[]
   readonly decisions: readonly Decision[] | null
-  readonly tracks: readonly Track[] | null
-  readonly parked: readonly Track[] | null
+  readonly tracks: readonly FunnelTrack[] | null
+  readonly parked: readonly FunnelTrack[] | null
   readonly media: ReadonlyMap<string, boolean>
   readonly className: string | undefined
 }

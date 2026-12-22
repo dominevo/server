@@ -105,6 +105,8 @@ import type {
   Track,
   TrackedDetection,
   TrackMediaAudit,
+  TrackFunnelInput,
+  TrackFunnelResult,
   TrackProjection,
   TrackRelation,
   TrackSource,
@@ -572,6 +574,7 @@ import {
   evaluateTrackLifecycleUpdate,
   resolveLifecycleUpdateLabel,
 } from './track-lifecycle.js'
+import { trackFunnel, type TrackFunnelPorts } from './analysis/track-funnel/funnel.js'
 import { TrackMediaAuditor } from './track-media-audit.js'
 import { exportGroundTruth } from './tracking-bench/ground-truth.js'
 import { hubFacePseudonymizer } from './tracking-bench/recorder/frame-record.js'
@@ -12467,6 +12470,37 @@ export default class PipelineAnalyticsAddon
     deviceId: number
   }): Promise<readonly MediaFileInfo[]> {
     return this.queryFacade.listTrackMedia(input)
+  }
+
+  /** Why a camera's events do not become tracks (`analysis/track-funnel`); reads this addon's stores plus the orchestrator and the notification history through `ctx.api`. */
+  async getTrackFunnel(input: TrackFunnelInput): Promise<TrackFunnelResult> {
+    return trackFunnel(this.trackFunnelPorts(), input)
+  }
+
+  private trackFunnelPorts(): TrackFunnelPorts {
+    const api = this.ctx.api
+    return {
+      searchCameras: async (text) =>
+        (
+          await api.deviceManager.search.query({
+            text,
+            filters: { types: ['camera'] },
+            limit: 20,
+          })
+        ).items,
+      getEventDensity: (i) => this.getEventDensity(i),
+      listBirthDecisions: (i) => this.listBirthDecisions(i),
+      getCameraStatus: (deviceId) => api.pipelineOrchestrator.getCameraStatus.query({ deviceId }),
+      getMotionEvents: (i) => this.getMotionEvents(i),
+      getObjectEvents: (i) => this.getObjectEvents(i),
+      listRecentTracks: (i) => this.listRecentTracks(i),
+      listTrackMedia: (i) => this.listTrackMedia(i),
+      analytics: (deviceId) => this.getDeviceSettingsContribution({ deviceId }),
+      orchestrator: (deviceId) =>
+        api.pipelineOrchestrator.getDeviceSettingsContribution.query({ deviceId }),
+      getHistory: (filter) => api.notificationRules.getHistory.query({ filter }),
+      getRule: (ruleId) => api.notificationRules.getRule.query({ ruleId }),
+    }
   }
 
   async getTrackMediaAudit(input: { deviceId: number; trackId: string }): Promise<TrackMediaAudit> {

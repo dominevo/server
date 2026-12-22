@@ -1,96 +1,110 @@
 /**
- * `track_funnel`: why do events not become tracks, per camera?
+ * `getTrackFunnel`: why do events not become tracks, per camera.
  *
- * Joins what the hub already keeps, read-only and bounded, through its public
- * tRPC API: motion episodes and object events (exact totals from
- * `getEventDensity`), the birth-decision ledger (`listBirthDecisions`), the
- * camera's tracks (parked ones too) with their media index, a delivered
- * notification (`notificationRules.getHistory`), and the server log lines
- * around the events (`logs.query`).
+ * Joins what this addon keeps, read-only and bounded: motion episodes and object
+ * events (exact totals from `getEventDensity`), the birth-decision ledger, the
+ * camera's tracks (parked ones too) with a presence-only media probe, plus the
+ * orchestrator's camera status and settings and a delivered notification
+ * through the ports the addon wires from `ctx.api`.
  *
  * What the hub does NOT store is said so: a refusal BEFORE a birth candidate
- * exists is a log line, never a record, and the report marks those steps as not
+ * exists is a log line, never a record, and the result marks those steps as not
  * recorded instead of reading silence as "never happened". A read that failed
- * is a reason, never a zero. The tool reports; it proposes no change.
+ * is a reason and a `null`, never a zero. The analysis reports; it proposes no change.
  */
-import { MediaInfoSchema, type Track } from '@dominevo/develop'
-import { z } from 'zod'
-import { type LogExcerpt, pickLogSource, readLogExcerpt } from '../analysis/logs.js'
-import { attempt, DAY_MS, pct, type Read, readParsed, resolveCamera } from '../analysis/read.js'
-import type { ReadHub } from '../analysis/read-hub.js'
+import type {
+  BirthDecisionQueryInput,
+  CameraStatus,
+  EventDensityBucket,
+  TrackFunnelInput,
+  TrackFunnelResult,
+} from '@dominevo/types'
+import { TrackFunnelInputSchema } from '@dominevo/types'
+import { attempt, type CameraCandidate, DAY_MS, pct, type Read, resolveCamera } from '../read.js'
 import {
   defaultTimeZone,
   formatLocalTime,
   isTimeZone,
   parseLocalTime,
   timeZoneNote,
-} from '../analysis/time.js'
+} from '../time.js'
 import {
   buildClassFunnels,
   clusterHints,
-  DecisionRowsSchema,
-  DensitySchema,
+  type Decision,
+  type Episode,
+  type FunnelTrack,
   isPassage,
   listTracks,
-  MotionRowsSchema,
   matchEpisodes,
+  type NearestDecision,
   nearestDecision,
-  ObjectRowsSchema,
+  type ObjectRow,
   rankGateReasons,
-  StatusSchema,
 } from './core.js'
-import { drillDown } from './drilldown.js'
-import { buildFunnelReport } from './report.js'
-import { describeSettings, macroClassOf, preGateCauses, readCameraSettings } from './settings.js'
+import { drillDown, type NotificationPorts } from './drilldown.js'
+import {
+  describeSettings,
+  macroClassOf,
+  preGateCauses,
+  readCameraSettings,
+  type SettingsContributionPorts,
+} from './settings.js'
 
 const LEDGER_CAP_ROWS = 30_000
 const LEDGER_READ_LIMIT = 5000
 const MEDIA_KINDS = ['thumbnail', 'firstFrame', 'lastFrame'] as const
 const MEDIA_CONCURRENCY = 4
-/** Lines around an event that can show why it did or did not become a track. */
-const FLOW_LINE =
-  /track|spawn|birth|gate|suppress|refus|dedup|stationary|parked|drop|shed|session|detect|motion/i
-const LOG_BEFORE_MS = 20_000
-const LOG_AFTER_MS = 20_000
-const LOG_LINES_PER_EVENT = 30
 
-export const TrackFunnelArgsSchema = z.object({
-  /** A device id, or a camera name (resolved through `deviceManager.search`). */
-  camera: z.union([z.number().int(), z.string().min(1)]),
-  /** Local time of the event to drill into, `YYYY-MM-DD HH:mm[:ss]` in `timeZone`. */
-  at: z.string().min(1).optional(),
-  /** Or the notification (outbox) id, or the start of it. */
-  notificationId: z.string().min(1).optional(),
-  days: z.number().int().min(1).max(7).optional(),
-  /** Restrict the class steps to one detector class (e.g. `person`). */
-  className: z.string().min(1).optional(),
-  /** IANA zone `at` is written in; default: the machine's. */
-  timeZone: z.string().min(1).optional(),
-  /** A motion episode counts as turned into a track when one starts within this long after it. */
-  matchWindowSec: z.number().int().min(5).max(300).optional(),
-  maxMotionEvents: z.number().int().positive().max(5000).optional(),
-  maxObjectEvents: z.number().int().positive().max(5000).optional(),
-  maxTracks: z.number().int().positive().max(2000).optional(),
-  mediaSample: z.number().int().positive().max(100).optional(),
-  /** Page of the unmatched-episodes list. */
-  offset: z.number().int().nonnegative().optional(),
-  limit: z.number().int().positive().max(100).optional(),
-  /** How many of the newest unmatched episodes get server log lines attached (0 = none). */
-  logEvents: z.number().int().min(0).max(10).optional(),
-  /** Skip the fleet read behind the comparison with the other cameras. */
-  hints: z.boolean().optional(),
-})
-export type TrackFunnelArgs = z.infer<typeof TrackFunnelArgsSchema>
-
-export interface FunnelOutcome {
-  readonly structured: Record<string, unknown>
-  readonly report: string
+/** Everything the funnel reads. The addon wires its own stores and `ctx.api` into these. */
+export interface TrackFunnelPorts extends NotificationPorts, SettingsContributionPorts {
+  /** Cameras whose name matches `text`, bounded by the wiring (more than one hit is refused with the candidates). */
+  readonly searchCameras: (text: string) => Promise<readonly CameraCandidate[]>
+  readonly getEventDensity: (input: {
+    deviceId: number
+    since: number
+    until: number
+    bucketMs: number
+  }) => Promise<readonly Pick<EventDensityBucket, 'motion' | 'object'>[]>
+  readonly listBirthDecisions: (input: BirthDecisionQueryInput) => Promise<readonly Decision[]>
+  readonly getCameraStatus: (
+    deviceId: number,
+  ) => Promise<Pick<CameraStatus, 'switchedOff' | 'assignment' | 'detection' | 'recording'>>
+  readonly getMotionEvents: (input: {
+    deviceId: number
+    since: number
+    until: number
+    limit: number
+    projection: 'slim'
+  }) => Promise<readonly Episode[]>
+  readonly getObjectEvents: (input: {
+    deviceId: number
+    since: number
+    until: number
+    limit: number
+    projection: 'slim'
+    classFilter?: string
+  }) => Promise<readonly ObjectRow[]>
+  readonly listRecentTracks: (input: {
+    deviceIds: number[]
+    since: number
+    until: number
+    limit: number
+    cursor?: string
+    projection: 'slim'
+    includeStationary: boolean
+    classes?: string[]
+  }) => Promise<{ readonly tracks: readonly FunnelTrack[]; readonly nextCursor: string | null }>
+  readonly listTrackMedia: (input: {
+    trackId: string
+    deviceId: number
+  }) => Promise<readonly { readonly kind: string; readonly sizeBytes: number }[]>
 }
 
-/** Whether each sampled track's media index holds the required kinds; `null` = the index could not be read. */
+/** Whether each sampled track's media index holds the required kinds; unreadable ones are counted, not guessed. */
 async function readMediaIndex(
-  hub: ReadHub,
-  tracks: readonly Track[],
+  ports: TrackFunnelPorts,
+  tracks: readonly FunnelTrack[],
 ): Promise<{ complete: Map<string, boolean>; unreadable: number }> {
   const complete = new Map<string, boolean>()
   let unreadable = 0
@@ -98,14 +112,7 @@ async function readMediaIndex(
     const batch = tracks.slice(i, i + MEDIA_CONCURRENCY)
     const rows = await Promise.all(
       batch.map((t) =>
-        attempt(() =>
-          readParsed(
-            hub,
-            'pipelineAnalytics.listTrackMedia',
-            { trackId: t.trackId, deviceId: t.deviceId },
-            z.array(MediaInfoSchema),
-          ),
-        ),
+        attempt(() => ports.listTrackMedia({ trackId: t.trackId, deviceId: t.deviceId })),
       ),
     )
     rows.forEach((r, j) => {
@@ -128,17 +135,17 @@ async function readMediaIndex(
 const failed = (name: string, r: Read<unknown>): string[] => (r.ok ? [] : [`${name}: ${r.reason}`])
 
 export async function trackFunnel(
-  hub: ReadHub,
-  rawArgs: TrackFunnelArgs,
+  ports: TrackFunnelPorts,
+  rawInput: TrackFunnelInput,
   now: number = Date.now(),
-): Promise<FunnelOutcome> {
-  const args = TrackFunnelArgsSchema.parse(rawArgs)
+): Promise<TrackFunnelResult> {
+  const args = TrackFunnelInputSchema.parse(rawInput)
   const days = args.days ?? 3
   const tz = args.timeZone ?? defaultTimeZone()
   if (!isTimeZone(tz)) throw new Error(`unknown time zone "${tz}" (IANA name, e.g. Europe/Rome)`)
   const windowMs = (args.matchWindowSec ?? 30) * 1000
   const since = now - days * DAY_MS
-  const camera = await resolveCamera(hub, args.camera)
+  const camera = await resolveCamera(ports.searchCameras, args.camera)
   const { deviceId } = camera
 
   let anchorAt: number | null = null
@@ -152,56 +159,48 @@ export async function trackFunnel(
   }
 
   const [density, decisionsRead, status, settings] = await Promise.all([
-    attempt(() =>
-      readParsed(
-        hub,
-        'pipelineAnalytics.getEventDensity',
-        { deviceId, since, until: now, bucketMs: days * DAY_MS },
-        DensitySchema,
-      ),
-    ),
-    attempt(() =>
-      readParsed(
-        hub,
-        'pipelineAnalytics.listBirthDecisions',
-        { deviceId, since, limit: LEDGER_READ_LIMIT },
-        DecisionRowsSchema,
-      ),
-    ),
-    attempt(() =>
-      readParsed(hub, 'pipelineOrchestrator.getCameraStatus', { deviceId }, StatusSchema),
-    ),
-    readCameraSettings(hub, deviceId),
+    attempt(() => ports.getEventDensity({ deviceId, since, until: now, bucketMs: days * DAY_MS })),
+    attempt(() => ports.listBirthDecisions({ deviceId, since, limit: LEDGER_READ_LIMIT })),
+    attempt(() => ports.getCameraStatus(deviceId)),
+    readCameraSettings(ports, deviceId),
   ])
   const motionCap = args.maxMotionEvents ?? 2000
   const objectCap = args.maxObjectEvents ?? 3000
   const trackCap = args.maxTracks ?? 1000
+  const trackPage =
+    (includeStationary: boolean) =>
+    (page: { limit: number; cursor?: string; includeStationary: boolean }) =>
+      ports.listRecentTracks({
+        deviceIds: [deviceId],
+        since,
+        until: now,
+        projection: 'slim',
+        ...page,
+        includeStationary,
+        ...(args.className ? { classes: [args.className] } : {}),
+      })
   const [motionRead, objectRead, tracksRead, withParkedRead] = await Promise.all([
     attempt(() =>
-      readParsed(
-        hub,
-        'pipelineAnalytics.getMotionEvents',
-        { deviceId, since, until: now, limit: motionCap, projection: 'slim' },
-        MotionRowsSchema,
-      ),
+      ports.getMotionEvents({
+        deviceId,
+        since,
+        until: now,
+        limit: motionCap,
+        projection: 'slim',
+      }),
     ),
     attempt(() =>
-      readParsed(
-        hub,
-        'pipelineAnalytics.getObjectEvents',
-        {
-          deviceId,
-          since,
-          until: now,
-          limit: objectCap,
-          projection: 'slim',
-          ...(args.className ? { classFilter: args.className } : {}),
-        },
-        ObjectRowsSchema,
-      ),
+      ports.getObjectEvents({
+        deviceId,
+        since,
+        until: now,
+        limit: objectCap,
+        projection: 'slim',
+        ...(args.className ? { classFilter: args.className } : {}),
+      }),
     ),
-    attempt(() => listTracks(hub, deviceId, since, now, trackCap, false, args.className)),
-    attempt(() => listTracks(hub, deviceId, since, now, trackCap, true, args.className)),
+    attempt(() => listTracks(trackPage(false), trackCap, false)),
+    attempt(() => listTracks(trackPage(true), trackCap, true)),
   ])
 
   const decisions = decisionsRead.ok ? decisionsRead.value : null
@@ -222,7 +221,7 @@ export async function trackFunnel(
     const closed = passages.filter((t) => t.active !== true)
     const stride = Math.max(1, Math.ceil(closed.length / mediaSample))
     const sampled = closed.filter((_, i) => i % stride === 0).slice(0, mediaSample)
-    const read = await readMediaIndex(hub, sampled)
+    const read = await readMediaIndex(ports, sampled)
     media = read.complete
     mediaUnreadable = read.unreadable
   }
@@ -256,59 +255,32 @@ export async function trackFunnel(
 
   const macro = args.className === undefined ? null : macroClassOf(args.className)
   const gate = decisions === null ? null : rankGateReasons(decisions, settings)
-  const switchedOff = status.ok ? (status.value.switchedOff ?? []) : null
-  const cameraState = status.ok
+  const cameraState: TrackFunnelResult['whyNot']['cameraState'] = status.ok
     ? {
         read: true,
-        switchedOff: switchedOff ?? [],
+        switchedOff: [...(status.value.switchedOff ?? [])],
         detectionAssignment: status.value.assignment?.reasons?.detection ?? null,
-        detection: status.value.detection ?? null,
+        detection:
+          status.value.detection === null || status.value.detection === undefined
+            ? null
+            : {
+                phase: status.value.detection.phase,
+                configuredFps: status.value.detection.configuredFps,
+                actualFps: status.value.detection.actualFps,
+                queueDepth: status.value.detection.queueDepth,
+              },
         recordingMode: status.value.recording?.mode ?? null,
         note: 'current state only; the hub keeps no history of a switch or of a session that did not run',
       }
     : { read: false, reason: status.reason }
 
-  // Server log lines: the source is resolved once, then one slice per event.
-  const logSource = await pickLogSource(hub)
-  const readLogsAround = async (atMs: number): Promise<LogExcerpt> => {
-    if ('reason' in logSource) return { read: false, reason: logSource.reason }
-    return readLogExcerpt(
-      hub,
-      {
-        deviceId,
-        from: atMs - LOG_BEFORE_MS,
-        to: atMs + LOG_AFTER_MS,
-        match: FLOW_LINE,
-        cap: LOG_LINES_PER_EVENT,
-        timeZone: tz,
-      },
-      logSource.source,
-    )
-  }
-  const logEventCount = args.logEvents ?? 5
-  const eventLogs = await Promise.all(
-    unmatchedSorted.slice(0, logEventCount).map(async (m) => ({
-      at: formatLocalTime(m.episode.timestamp, tz),
-      atMs: m.episode.timestamp,
-      logs: await readLogsAround(m.episode.timestamp),
-    })),
-  )
-
-  let ledger: Record<string, unknown>
-  let hintsOut: Record<string, unknown>
-  let hintItems: { text: string }[] = []
+  let ledger: TrackFunnelResult['ledger']
+  let comparison: TrackFunnelResult['comparison']
   if (args.hints === false) {
     ledger = { cameraRows: decisions?.length ?? null }
-    hintsOut = { skipped: 'hints: false' }
+    comparison = { skipped: 'hints: false' }
   } else {
-    const fleet = await attempt(() =>
-      readParsed(
-        hub,
-        'pipelineAnalytics.listBirthDecisions',
-        { since, limit: LEDGER_READ_LIMIT },
-        DecisionRowsSchema,
-      ),
-    )
+    const fleet = await attempt(() => ports.listBirthDecisions({ since, limit: LEDGER_READ_LIMIT }))
     if (fleet.ok) {
       const rows = fleet.value
       const oldest = rows.at(-1)?.at ?? since
@@ -325,8 +297,7 @@ export async function trackFunnel(
         cameraOldestRow: decisions?.at(-1) ? formatLocalTime(decisions.at(-1)?.at ?? 0, tz) : null,
       }
       const result = clusterHints(deviceId, rows, settings, args.className)
-      hintItems = result.hints
-      hintsOut = {
+      comparison = {
         comparedWith: `${result.camerasCompared} other cameras with enough decisions per class`,
         items: result.hints,
       }
@@ -335,13 +306,13 @@ export async function trackFunnel(
         cameraRows: decisions?.length ?? null,
         fleetRead: { read: false, reason: fleet.reason },
       }
-      hintsOut = { skipped: `the fleet ledger read failed: ${fleet.reason}` }
+      comparison = { skipped: `the fleet ledger read failed: ${fleet.reason}` }
     }
   }
 
   const drill =
     anchorAt !== null || args.notificationId !== undefined
-      ? await drillDown(hub, deviceId, anchorAt, args.notificationId, {
+      ? await drillDown(ports, deviceId, anchorAt, args.notificationId, {
           since,
           until: now,
           windowMs,
@@ -350,7 +321,6 @@ export async function trackFunnel(
           objects,
           tracks: passages,
           decisions,
-          readLogs: readLogsAround,
         })
       : null
 
@@ -363,7 +333,6 @@ export async function trackFunnel(
     ...failed('tracks', tracksRead),
     ...failed('tracks incl. parked', withParkedRead),
     ...(settings.unreadable === null ? [] : [`settings: ${settings.unreadable}`]),
-    ...('reason' in logSource ? [`server logs: ${logSource.reason}`] : []),
   ]
   const totals = density.ok
     ? density.value.reduce(
@@ -372,22 +341,24 @@ export async function trackFunnel(
       )
     : null
   const noDecisionCount = noDecision?.length ?? null
-  const nearest = (at: number): string | ReturnType<typeof nearestDecision> =>
+  const nearest = (at: number): NearestDecision | string =>
     decisions === null
       ? 'ledger not read'
       : (nearestDecision(at, decisions, 5 * 60_000) ?? 'no decision recorded')
 
-  const structured = {
+  return {
     camera: { deviceId, name: camera.name },
     window: {
       days,
       since: formatLocalTime(since, tz),
       until: formatLocalTime(now, tz),
+      sinceMs: since,
+      untilMs: now,
       timeZone: tz,
       timeZoneNote: timeZoneNote(args.timeZone),
       matchWindowSec: windowMs / 1000,
     },
-    ...(unreadable.length > 0 ? { unreadable } : {}),
+    unreadable,
     funnel: {
       motion: {
         episodesTotal: totals?.motion ?? null,
@@ -400,7 +371,7 @@ export async function trackFunnel(
       objectEventsTotal: totals?.object ?? null,
       objectEventsRead: objects?.length ?? null,
       media: {
-        required: MEDIA_KINDS,
+        required: [...MEDIA_KINDS],
         sampled: media.size,
         unreadable: mediaUnreadable,
       },
@@ -413,7 +384,7 @@ export async function trackFunnel(
     },
     whyNot: {
       birthCandidatesSuppressed: gate?.suppressed ?? null,
-      bornWithoutMeasurement: gate?.bornUnmeasured ?? [],
+      bornWithoutMeasurement: gate?.bornUnmeasured ?? null,
       beforeAnyCandidate: {
         unit: 'motion episodes with no track and no decision at all',
         count: noDecisionCount,
@@ -421,7 +392,7 @@ export async function trackFunnel(
         recorded: false,
         possibleCauses: preGateCauses(macro).map((c) => ({
           ...c,
-          recorded: false,
+          recorded: false as const,
           settings: describeSettings(settings, c.settings),
         })),
       },
@@ -437,46 +408,23 @@ export async function trackFunnel(
           at: formatLocalTime(m.episode.timestamp, tz),
           atMs: m.episode.timestamp,
           trigger: m.episode.triggeredBy?.kind ?? null,
-          regions: m.episode.regionCount ?? null,
+          regions: m.episode.regionCount,
           decisionsInWindow: m.decisions.length,
           nearestDecision: nearest(m.episode.timestamp),
         })),
       },
     },
-    logs: eventLogs,
+    logs: {
+      notAvailable: `server log lines are not part of this method: read them with the logs tool for deviceId ${deviceId} around each atMs (a refusal before a birth candidate exists is only a log line)`,
+    },
     ledger,
-    comparison: hintsOut,
+    comparison,
     ...(drill === null ? {} : { drillDown: drill }),
     notRecorded: [
-      'pre-gate refusals (score floor, area floor, zone filter, parked, dedup, unconfirmed spawn): log lines only, in the excerpts when the log source holds them',
+      'pre-gate refusals (score floor, area floor, zone filter, parked, dedup, unconfirmed spawn): log lines only, not read by this method',
       'shed / dropped frames: live counters, not a history',
       'whether a detection session ran for an episode (on-motion detach): not recorded',
       'a function switch and when it was changed: current state only',
     ],
   }
-  const report = buildFunnelReport({
-    camera: { deviceId, name: camera.name },
-    window: structured.window,
-    totals,
-    episodesRead: episodes?.length ?? null,
-    withTrack: withTrack?.length ?? null,
-    decidedNoTrack: decidedNoTrack?.length ?? null,
-    noDecision: noDecisionCount,
-    funnels,
-    suppressed: gate?.suppressed ?? null,
-    bornUnmeasured: gate?.bornUnmeasured ?? [],
-    cameraState: { switchedOff: switchedOff, read: status.ok },
-    unmatched: page.map((m) => ({
-      at: formatLocalTime(m.episode.timestamp, tz),
-      trigger: m.episode.triggeredBy?.kind ?? null,
-      nearest: nearest(m.episode.timestamp),
-    })),
-    unmatchedTotal: unmatchedSorted.length,
-    eventLogs,
-    drill,
-    comparison: hintItems.map((h) => h.text),
-    unreadable,
-    notRecorded: structured.notRecorded,
-  })
-  return { structured, report }
 }
