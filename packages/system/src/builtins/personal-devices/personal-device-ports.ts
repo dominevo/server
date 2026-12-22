@@ -48,6 +48,8 @@ export interface PersonalDeviceHandle {
   rebind(installationId: string): Promise<void>
   /** A watch paired again: its installation and the phone it is paired with now (it never reported as them). */
   pairWith(phoneId: number, installationId: string): Promise<void>
+  /** A watch whose phone was folded into another record of the same phone: it follows the survivor. */
+  repointPairedWith(phoneId: number): Promise<void>
   /** Write the report's slices; `now` is the hub clock. */
   applyReport(report: PersonalDeviceReportInput, now: number): Promise<PersonalReportOutcome>
 }

@@ -1,0 +1,228 @@
+/**
+ * What a phone leaves behind when it is folded into another record of the same phone
+ * (planning#1301): mutes, do-not-disturb, doorbell call lists and watches follow the survivor, and a
+ * second pass finds nothing left to move.
+ */
+import type { IScopedLogger, PersonalDeviceKind } from '@dominevo/types'
+import { describe, expect, it, vi } from 'vitest'
+import { DoorbellCallSettingsStore } from '../call/doorbell-call-settings.js'
+import { PhoneMuteStore } from '../notify/phone-mutes.js'
+import type { PersonalDeviceHandle, PersonalDeviceSnapshot } from '../personal-device-ports.js'
+import { withPhoneRepoint } from '../phone-repoint.js'
+import { WalkieDndStore } from '../walkie/walkie-dnd-store.js'
+
+const logger: IScopedLogger = {
+  debug: () => undefined,
+  info: () => undefined,
+  warn: () => undefined,
+  error: () => undefined,
+  child: () => logger,
+  withTags: () => logger,
+}
+const FROM = 11
+const TO = 22
+const WATCH = 33
+const DOORBELL = 44
+const NOW = 1_000
+
+function backend() {
+  const blobs = new Map<number, Record<string, unknown>>()
+  return {
+    blobs,
+    readDeviceStoreBatch: async (ids: readonly number[]) =>
+      new Map(ids.map((id) => [id, blobs.get(id) ?? {}] as const)),
+    listDeviceStoreIds: async () => [...blobs.keys()],
+    writeDeviceStore: async (id: number, patch: Record<string, unknown>) => {
+      const next = { ...(blobs.get(id) ?? {}), ...patch }
+      for (const [key, value] of Object.entries(next)) if (value === undefined) delete next[key]
+      blobs.set(id, next)
+    },
+  }
+}
+
+function handle(
+  deviceId: number,
+  over: Partial<PersonalDeviceSnapshot> = {},
+  kind: PersonalDeviceKind = 'phone',
+) {
+  let snapshot: PersonalDeviceSnapshot
+  const repoint = vi.fn(async (phoneId: number) => {
+    snapshot = { ...snapshot, pairedWith: phoneId }
+  })
+  snapshot = {
+    installationId: 'i',
+    userId: 'u1',
+    name: 'n',
+    kind,
+    model: 'm',
+    appVersion: '',
+    lastReportAt: null,
+    pairedWith: null,
+    ...over,
+  }
+  const live: PersonalDeviceHandle = {
+    deviceId,
+    snapshot: () => snapshot,
+    refreshInfo: async () => undefined,
+    rebind: async () => undefined,
+    pairWith: async () => undefined,
+    repointPairedWith: repoint,
+    applyReport: async () => {
+      throw new Error('not used')
+    },
+  }
+  return { live, repoint }
+}
+
+async function world(handles: readonly ReturnType<typeof handle>[]) {
+  const settings = backend()
+  const mutes = new PhoneMuteStore({ settings, logger, now: () => NOW })
+  const dnd = new WalkieDndStore({ settings, logger })
+  const callLists = new DoorbellCallSettingsStore({ settings, logger })
+  await callLists.load()
+  const hook = withPhoneRepoint(
+    { onDeviceRemoved: async () => ({ counts: {} }), listDeviceData: async () => [] },
+    {
+      logger,
+      handles: () => handles.map((h) => h.live),
+      handle: (id) => handles.find((h) => h.live.deviceId === id)?.live ?? null,
+      mutes,
+      dnd,
+      callLists,
+    },
+  )
+  return { settings, mutes, dnd, callLists, hook }
+}
+
+const run = { fromDeviceId: FROM, toDeviceId: TO, dryRun: false }
+const standard = () => [handle(FROM), handle(TO)]
+
+describe('phone re-point', () => {
+  it('joins the mutes on the survivor, the longer one winning, and leaves none on the duplicate', async () => {
+    const w = await world(standard())
+    await w.mutes.set(FROM, 'g1', { mode: 'forever' })
+    await w.mutes.set(FROM, 'g2', { mode: 'until', until: NOW + 100 })
+    await w.mutes.set(TO, 'g2', { mode: 'until', until: NOW + 900 })
+    const out = await w.hook.repointDeviceReferences(run)
+    expect(out.read).toBe('ok')
+    expect(out.references.map((r) => [r.kind, r.outcome])).toEqual([
+      ['notification-mute', 'merged'],
+    ])
+    expect(w.mutes.readAt(TO, 'g1').muted).toBe(true)
+    expect(w.mutes.readAt(TO, 'g2')).toMatchObject({ muted: true, until: NOW + 900 })
+    expect(w.mutes.readAt(FROM, 'g1').muted).toBe(false)
+    expect(w.settings.blobs.get(FROM)?.['groupMutes']).toBeUndefined()
+  })
+
+  it('moves the do-not-disturb only when the survivor has none of its own', async () => {
+    const w = await world(standard())
+    await w.dnd.set(FROM, true)
+    const out = await w.hook.repointDeviceReferences(run)
+    expect(out.references.map((r) => r.outcome)).toEqual(['repointed'])
+    expect(w.dnd.isDnd(TO)).toBe(true)
+    expect(w.dnd.hasOwn(FROM)).toBe(false)
+    const second = await world(standard())
+    await second.dnd.set(FROM, true)
+    await second.dnd.set(TO, false)
+    await second.hook.repointDeviceReferences(run)
+    expect(second.dnd.isDnd(TO)).toBe(false)
+  })
+
+  it('moves the doorbell call entries, naming the survivor once and keeping its mode', async () => {
+    const w = await world(standard())
+    await w.callLists.write(DOORBELL, {
+      cameraId: 5,
+      entries: [
+        { recipient: `device:${FROM}`, mode: 'call' },
+        { recipient: 'user:u1', mode: 'call' },
+      ],
+    })
+    await w.callLists.write(DOORBELL + 1, {
+      cameraId: 6,
+      entries: [
+        { recipient: `device:${FROM}`, mode: 'call' },
+        { recipient: `device:${TO}`, mode: 'push' },
+      ],
+    })
+    const out = await w.hook.repointDeviceReferences(run)
+    expect(out.references.map((r) => r.outcome).sort()).toEqual(['merged', 'repointed'])
+    const first = w.callLists.read(DOORBELL)
+    expect(first.kind === 'set' && first.setting.entries).toEqual([
+      { recipient: `device:${TO}`, mode: 'call' },
+      { recipient: 'user:u1', mode: 'call' },
+    ])
+    const second = w.callLists.read(DOORBELL + 1)
+    expect(second.kind === 'set' && second.setting.entries).toEqual([
+      { recipient: `device:${TO}`, mode: 'push' },
+    ])
+  })
+
+  it('points the watches of the duplicate at the survivor', async () => {
+    const watch = handle(WATCH, { pairedWith: FROM }, 'watch')
+    const other = handle(55, { pairedWith: 99 }, 'watch')
+    const w = await world([...standard(), watch, other])
+    const out = await w.hook.repointDeviceReferences(run)
+    expect(out.references.map((r) => r.outcome)).toEqual(['repointed'])
+    expect(watch.repoint).toHaveBeenCalledWith(TO)
+    expect(other.repoint).not.toHaveBeenCalled()
+  })
+
+  it('a dry run reports every move and writes nothing', async () => {
+    const watch = handle(WATCH, { pairedWith: FROM }, 'watch')
+    const w = await world([...standard(), watch])
+    await w.mutes.set(FROM, 'g1', { mode: 'forever' })
+    await w.dnd.set(FROM, true)
+    const out = await w.hook.repointDeviceReferences({ ...run, dryRun: true })
+    expect(out.references.map((r) => r.outcome)).toEqual([
+      'would-repoint',
+      'would-repoint',
+      'would-repoint',
+    ])
+    expect(w.mutes.readAt(FROM, 'g1').muted).toBe(true)
+    expect(watch.repoint).not.toHaveBeenCalled()
+  })
+
+  it('a second pass finds nothing left to move', async () => {
+    const w = await world([...standard(), handle(WATCH, { pairedWith: FROM }, 'watch')])
+    await w.mutes.set(FROM, 'g1', { mode: 'forever' })
+    await w.dnd.set(FROM, true)
+    await w.hook.repointDeviceReferences(run)
+    const again = await w.hook.repointDeviceReferences({ ...run, dryRun: true })
+    expect(again.references.filter((r) => r.outcome === 'would-repoint')).toEqual([])
+  })
+
+  it.each([
+    ['two users', [handle(FROM), handle(TO, { userId: 'u2' })]],
+    ['a watch as the duplicate', [handle(FROM, {}, 'watch'), handle(TO)]],
+    ['a target that is no personal device', [handle(FROM)]],
+  ])('refuses %s and moves nothing', async (_name, handles) => {
+    const w = await world(handles)
+    await w.mutes.set(FROM, 'g1', { mode: 'forever' })
+    const out = await w.hook.repointDeviceReferences(run)
+    expect(out.references.map((r) => r.outcome)).toEqual(['cannot-repoint'])
+    expect(w.mutes.readAt(FROM, 'g1').muted).toBe(true)
+  })
+
+  it('has nothing to say about a device that is no personal device', async () => {
+    const w = await world([])
+    const out = await w.hook.repointDeviceReferences(run)
+    expect(out).toEqual({ read: 'ok', error: null, references: [] })
+  })
+
+  it('a doorbell store that has not answered is a failed read, never "nothing"', async () => {
+    const settings = backend()
+    const callLists = new DoorbellCallSettingsStore({ settings, logger })
+    const hook = withPhoneRepoint(
+      { onDeviceRemoved: async () => ({ counts: {} }), listDeviceData: async () => [] },
+      {
+        logger,
+        handles: () => standard().map((h) => h.live),
+        handle: (id) => standard().find((h) => h.live.deviceId === id)?.live ?? null,
+        mutes: new PhoneMuteStore({ settings, logger, now: () => NOW }),
+        dnd: new WalkieDndStore({ settings, logger }),
+        callLists,
+      },
+    )
+    expect((await hook.repointDeviceReferences(run)).read).toBe('failed')
+  })
+})

@@ -130,6 +130,11 @@ export class PersonalDevice
     void this.updateSourceInfo({ id: installationId })
   }
 
+  /** The phone this watch is paired with is now another record of the same phone (planning#1301). */
+  async repointPairedWith(phoneId: number): Promise<void> {
+    await this.config.setAll({ pairedWith: phoneId })
+  }
+
   async rebind(installationId: string): Promise<void> {
     await this.config.setAll({ installationId, lastReportAt: null })
     void this.updateSourceInfo({ id: installationId })

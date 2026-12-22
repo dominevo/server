@@ -58,4 +58,23 @@ export class WalkieDndStore {
     this.byDevice.set(deviceId, dnd)
     this.written.add(deviceId)
   }
+
+  /**
+   * A duplicate phone is folded into the survivor (planning#1301): its do-not-disturb moves when the
+   * survivor has none of its own (the survivor's choice wins otherwise), and the duplicate keeps
+   * none. A dry run only says what would happen.
+   */
+  async moveTo(
+    from: number,
+    to: number,
+    dryRun: boolean,
+  ): Promise<'none' | 'repointed' | 'merged'> {
+    if (!this.byDevice.has(from)) return 'none'
+    const outcome = this.byDevice.has(to) ? 'merged' : 'repointed'
+    if (dryRun) return outcome
+    if (outcome === 'repointed') await this.set(to, this.isDnd(from))
+    await this.deps.settings.writeDeviceStore(from, { [WALKIE_DND_KEY]: undefined })
+    this.forget(from)
+    return outcome
+  }
 }

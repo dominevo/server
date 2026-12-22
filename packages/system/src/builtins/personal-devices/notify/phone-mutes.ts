@@ -26,6 +26,15 @@ export interface PhoneMuteStoreDeps {
   readonly now: () => number
 }
 
+/** What folding one phone's mutes into another's did. */
+export type MutesMove = 'none' | 'repointed' | 'merged'
+
+/** True when mute end `a` outlasts `b` (`null` = forever). */
+function longerMute(a: number | null, b: number | null): boolean {
+  if (a === null) return b !== null
+  return b !== null && a > b
+}
+
 /** What a send reads of a phone's mutes: the reading of one scope, from memory. */
 export interface PhoneMutes {
   readAt(deviceId: number, scopeId: string): MuteReading
@@ -102,6 +111,50 @@ export class PhoneMuteStore implements PhoneMutes {
     const run = previous.catch(() => undefined).then(() => this.setNow(deviceId, scopeId, input))
     this.chains.set(deviceId, run)
     return run
+  }
+
+  /**
+   * A duplicate phone is folded into the survivor (planning#1301): its mutes join the survivor's,
+   * the longer one winning a scope both muted (`forever` beats any end), and the duplicate keeps
+   * none, so a second pass finds nothing to move. A dry run only says what would happen.
+   */
+  merge(from: number, to: number, dryRun: boolean): Promise<MutesMove> {
+    const previous = this.chains.get(to) ?? Promise.resolve()
+    const run = previous.catch(() => undefined).then(() => this.mergeNow(from, to, dryRun))
+    this.chains.set(to, run)
+    return run
+  }
+
+  private async mergeNow(from: number, to: number, dryRun: boolean): Promise<MutesMove> {
+    const source = this.liveMutes(from)
+    if (source.size === 0) return 'none'
+    const target = this.liveMutes(to)
+    const outcome: MutesMove = target.size === 0 ? 'repointed' : 'merged'
+    if (dryRun) return outcome
+    const joined = new Map(target)
+    for (const [scopeId, entry] of source) {
+      const held = joined.get(scopeId)
+      if (held === undefined || longerMute(entry.until, held.until)) joined.set(scopeId, entry)
+    }
+    await this.deps.settings.writeDeviceStore(to, {
+      [GROUP_MUTES_KEY]: Object.fromEntries(joined),
+    })
+    this.byDevice.set(to, joined)
+    this.written.add(to)
+    await this.deps.settings.writeDeviceStore(from, { [GROUP_MUTES_KEY]: undefined })
+    this.byDevice.delete(from)
+    this.written.add(from)
+    return outcome
+  }
+
+  /** The mutes of a phone that still hold: an entry whose time has passed is not one. */
+  private liveMutes(deviceId: number): GroupMutes {
+    const now = this.deps.now()
+    return new Map(
+      [...(this.byDevice.get(deviceId) ?? [])].filter(
+        ([, entry]) => muteAt({ muted: true, mutedUntil: entry.until }, now).muted,
+      ),
+    )
   }
 
   private async setNow(deviceId: number, scopeId: string, input: MuteInput): Promise<MuteReading> {
