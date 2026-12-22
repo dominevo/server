@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The typings now describe host API 24: the media gallery, the shell pieces (Button, Row, ProgressRing, OptionRow), useKitFiles, speech, TimeGrid, useKitWalkie, useKitFeature and the other additions of APIs 19 to 24, each typed as present-or-undefined so a bundle can detect an older viewer.
+
 ## [0.1.13] - 2026-12-22
 
 ### Changed

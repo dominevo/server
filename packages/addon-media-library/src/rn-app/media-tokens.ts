@@ -18,7 +18,7 @@ export const SPACING: KitTheme['spacing'] = {
 }
 export const RADIUS: KitTheme['radius'] = { sm: 4, md: 6, lg: 8, xl: 12, pill: 999 }
 export const TYPOGRAPHY: KitTheme['typography'] = {
-  size: { xs: 11, sm: 12, md: 14, lg: 16 },
+  size: { xs: 11, sm: 12, md: 14, lg: 16, xl: 20, xxl: 26, xxxl: 30 },
   weight: { regular: '500', medium: '600', bold: '700' },
 }
 /** The page gutter. */

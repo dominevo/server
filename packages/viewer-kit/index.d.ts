@@ -11,11 +11,11 @@
  * when the two lists or the `HOST_API` numbers differ. A type or props interface the host does not
  * export by name is declared here only to describe a signature; it is not a runtime name.
  */
-import type { ComponentType, ReactElement, ReactNode } from 'react'
-import type { LayoutChangeEvent, ScrollViewProps, StyleProp, ViewStyle } from 'react-native'
+import type { ComponentType, ReactElement, ReactNode, RefObject } from 'react'
+import type { LayoutChangeEvent, ScrollViewProps, StyleProp, TextStyle, ViewStyle } from 'react-native'
 
-/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 20`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Host API 13 adds no module id: `KitScreenScroll`, the screen-level ScrollView that clears the bottom bar. Host API 14 adds no module id: `Selector`, the viewer's one sheet / popover selector, detected by presence so a bundle still loads on a host at 13. Host API 15 adds no module id: `useKitSharedFiles`, the files a person sent to an app from the system share sheet. Host API 16 adds no module id: `useKitShareMedia` and the additive `Timeline` props `thumbRow`, `zoomControls` and `onLongPressEntry`. Host API 17 adds no module id: `useKitSendTestCall` and the group of the test push input. Host API 18 adds no module id: `useKitTestTargets` and an optional `serverId` on the test push and test call inputs, detected by presence. Host API 20 renames the group of the test push input to `groupId` and its refusal reason to `group-not-found`; an older host ignores `groupId` and sends the plain test. Type only: the host exports no such value. */
-export type HOST_API = 20
+/** The host API version this package describes (`HOST_API` in the viewer's `host-registry.ts`). A bundle declares `hostApi <= 24`. Host API 5 adds the `react-native-webview` host module (native only; absent on the web, where a bundle must name that) and the admin building blocks at the end of this file. Host API 6 adds no module id: only additive kit props (`icon`, `logo`, `note`, `mediaType`, FormSheet field kinds). Host API 7 adds `Timeline`, `useMediaDownload` and `MediaViewer`. Host API 9 adds no module id: `useKitStorage`, `SegmentedTabs` `onClose` / `onAdd`, `KIT_WIDE_BREAKPOINT`, `AppSections` `persistent`, `useKitBottomInset`, `useKitKeepFrame` / `useKitFrameActive` and the toolbar title press. Host API 10 adds no module id: `useKitPushStatus`, `useKitSendTestPush` and `useKitLaunchParams`, each detected by presence so a bundle still loads on an older host. Host API 13 adds no module id: `KitScreenScroll`, the screen-level ScrollView that clears the bottom bar. Host API 14 adds no module id: `Selector`, the viewer's one sheet / popover selector, detected by presence so a bundle still loads on a host at 13. Host API 15 adds no module id: `useKitSharedFiles`, the files a person sent to an app from the system share sheet. Host API 16 adds no module id: `useKitShareMedia` and the additive `Timeline` props `thumbRow`, `zoomControls` and `onLongPressEntry`. Host API 17 adds no module id: `useKitSendTestCall` and the group of the test push input. Host API 18 adds no module id: `useKitTestTargets` and an optional `serverId` on the test push and test call inputs, detected by presence. Host API 20 renames the group of the test push input to `groupId` and its refusal reason to `group-not-found`; an older host ignores `groupId` and sends the plain test. Host API 19 adds no module id: `MediaGallery`, the media gallery of one notification, with `ActionButton`, `FileTile` and the gallery helpers, detected by presence. Host API 21 adds no module id: the generic pieces of a shell app (`Button`, `ProgressStrip`, `SaveDiscardBar`, `Row`, `ProgressRing`, `OptionRow`, `useKitNetwork`, larger type sizes and three category colours), each detected by presence. Host API 22 adds no module id: `useKitFiles`, a file store for text per app, hub and user, detected by presence. Host API 23 adds no module id: `useSpeechOutput` and `useSpeechInput`; speech also needs a native release, so a bundle checks the export exists and does not declare 23 for it. Host API 24 adds no module id: the pieces a calendar and an intercom app need (`TimeGrid`, `SwatchGrid`, `TextField`, `SegmentedControl`, `ActionSheet`, `ErrorState`, `FilterChip`, `SheetIconButton`, layout tokens, `useDateLocale`, `useKitWideDetailLayout`, `useKitFeature`, `useKitHubStorage`, `useKitOpenHostScreen`, `useKitWalkie`), plus `retry` on `useCapQuery`, `vars` on `useT` and `fill` / `testID` on `EmptyState`, each detected by presence. Type only: the host exports no such value. */
+export type HOST_API = 24
 
 // --- theme -------------------------------------------------------------------------------------
 
@@ -60,6 +60,10 @@ export interface ColorTokens {
   readonly presence: string
   readonly presenceOff: string
   readonly stationary: string
+  /** Host API 21: three generic categories (blue, magenta, stone). The meaning is the app's own: pair each with a word or a shape, never colour alone. Absent on an older host. */
+  readonly categoryA: string
+  readonly categoryB: string
+  readonly categoryC: string
   readonly eventsBackground: string
   readonly eventsCard: string
   readonly eventsRaised: string
@@ -92,7 +96,8 @@ export interface KitTheme {
     readonly pill: 999
   }
   readonly typography: {
-    readonly size: { readonly xs: 11; readonly sm: 12; readonly md: 14; readonly lg: 16 }
+    /** `xl`, `xxl` and `xxxl` are host API 21 (absent on an older host). */
+    readonly size: { readonly xs: 11; readonly sm: 12; readonly md: 14; readonly lg: 16; readonly xl: 20; readonly xxl: 26; readonly xxxl: 30 }
     readonly weight: { readonly regular: '500'; readonly medium: '600'; readonly bold: '700' }
   }
 }
@@ -140,6 +145,8 @@ export interface CapQueryOpts {
   readonly deadlineMs?: number
   /** Keep the previous answer on screen while the next input loads. */
   readonly keepPrevious?: boolean
+  /** Host API 24: retries after a failure; `false` shows the error at once. Ignored on an older host. */
+  readonly retry?: boolean | number
 }
 
 /** A cap read over the hub client. `data` is `null` when the hub has no such cap/method; a failed call is the query's error. `TOutput` is the plugin's own declaration of the cap's answer: the host only carries it. */
@@ -259,8 +266,10 @@ export declare const Selector: ((props: KitSelectorProps) => ReactElement | null
 /** Whether the hub has confirmed the signed-in user is an admin (`auth.me`). `false` while unanswered or on a hub that cannot say. */
 export declare function useKitIsAdmin(): boolean
 
-/** `(key, fallback) => string`: the viewer's catalog first, the plugin's own text when the key is unknown. */
-export declare function useT(): (key: string, fallback: string) => string
+/** Host API 24: values for the `{{name}}` slots of a text; a `count` selects the key's plural form. */
+export type KitTextVars = Readonly<Record<string, string | number>>
+/** `(key, fallback, vars?) => string`: the viewer's catalog first, the plugin's own text when the key is unknown. `vars` (host API 24; ignored on an older host) fill `{{name}}` slots in either, the fallback too. */
+export declare function useT(): (key: string, fallback: string, vars?: KitTextVars) => string
 
 export interface KitMediaOrigin {
   /** The hub address media bytes should be fetched from; `null` until a hub is known. */
@@ -606,8 +615,17 @@ export interface KitEmptyStateProps {
   readonly body?: string
   /** An app glyph name (`film`, `camera`, ...); absent = the tray. */
   readonly icon?: string
-  readonly action?: { readonly label: string; readonly onPress: () => void }
+  readonly action?: {
+    readonly label: string
+    readonly onPress: () => void
+    /** Host API 24. */
+    readonly testID?: string
+  }
   readonly tone?: 'neutral' | 'danger'
+  /** Host API 24: centre in the parent's whole box (default), or sit inline. Ignored on an older host. */
+  readonly fill?: boolean
+  /** Host API 24. */
+  readonly testID?: string
 }
 export declare function EmptyState(props: KitEmptyStateProps): ReactElement
 
@@ -1407,3 +1425,558 @@ export interface KitSharedFiles {
 }
 /** Host API 15: the files a person sent to this app from the system share sheet (`useKitLaunchParams().share` is the id). A `null` id is `gone`. The handles are the ones `useKitFileUpload` takes. Absent on an older viewer. */
 export declare const useKitSharedFiles: ((inboxId: string | null) => KitSharedFiles) | undefined
+
+// --- host API 19: the media gallery of one notification ------------------------------------------
+// Every export below is detected by presence (`typeof kit.MediaGallery === 'function'`); a viewer older than 19 lacks it.
+
+export type GalleryKind = 'live' | 'still' | 'gif' | 'clip' | 'audio' | 'crop'
+/** Which crop a `crop` item is: the label says "Person crop" / "Face crop" instead of plain "Crop". */
+export type GalleryCropOf = 'person' | 'face'
+export interface GalleryMissing {
+  /** Why the file is gone, in the caller's words. Shown only through the `date`. */
+  readonly reason: string
+  /** When it was removed, already formatted for the person. */
+  readonly date?: string
+}
+export interface GalleryItem {
+  readonly id: string
+  readonly kind: GalleryKind
+  /** Bold line under the pane; absent = the kind's name. */
+  readonly label?: string
+  /** Already formatted. */
+  readonly time?: string
+  /** Already formatted (`1.2 MB`). */
+  readonly size?: string
+  /** Where it came from (a camera, a device). */
+  readonly source?: string
+  /** `0:12`, drawn on the tile. */
+  readonly durationLabel?: string
+  readonly cropOf?: GalleryCropOf
+  /** The bytes (picture, gif, clip, audio). Live has none. */
+  readonly url?: string
+  /** A small picture for the tile and the pane poster; falls back to `url` on a still / crop. */
+  readonly thumbUrl?: string
+  readonly headers?: Record<string, string>
+  readonly missing?: GalleryMissing
+}
+/** `loading` = not answered yet, `ready` = answered (possibly with nothing), `unknown` = the read failed. */
+export type GalleryLoad = 'loading' | 'ready' | 'unknown'
+export interface MediaGalleryProps {
+  readonly items: readonly GalleryItem[]
+  readonly load: GalleryLoad
+  /** The signed-in person may delete files. Without it Delete is not drawn. */
+  readonly canDelete: boolean
+  /** A rejection is logged and raises a "could not share" notice. */
+  readonly onShare: (item: GalleryItem) => void | Promise<void>
+  readonly onSave: (item: GalleryItem) => void | Promise<void>
+  /** Remove the file from the hub. A rejection is logged, raises a "could not delete" notice and keeps the file in place. */
+  readonly onDelete: (item: GalleryItem) => void | Promise<void>
+  readonly onRetry: () => void
+  /** The live view was tapped. */
+  readonly onStartLive: (item: GalleryItem) => void
+  readonly testID?: string
+}
+/** Host API 19: the media of one notification as a pane, a file strip and an action row. Absent on an older viewer. */
+export declare const MediaGallery: ((props: MediaGalleryProps) => ReactElement) | undefined
+/** Host API 19: the order the files are always shown in. Absent on an older viewer. */
+export declare const orderGalleryItems: ((items: readonly GalleryItem[]) => readonly GalleryItem[]) | undefined
+/** Host API 19: the id the gallery selects first among ordered items, `null` when there are none. Absent on an older viewer. */
+export declare const defaultSelectionId: ((ordered: readonly GalleryItem[]) => string | null) | undefined
+export type GalleryActionId = 'share' | 'save' | 'fullscreen' | 'delete'
+export interface GalleryActionState {
+  readonly id: GalleryActionId
+  readonly disabled: boolean
+  readonly danger: boolean
+}
+export interface GalleryActionContext {
+  readonly load: GalleryLoad
+  /** The signed-in person may delete files of this notification. */
+  readonly canDelete: boolean
+}
+/** Host API 19: the action row for the selected file, in display order. Absent on an older viewer. */
+export declare const galleryActions: ((item: GalleryItem | null, context: GalleryActionContext) => readonly GalleryActionState[]) | undefined
+export interface ActionButtonProps {
+  readonly label: string
+  /** An icon component taking `size` and `color` (a catalog icon component, not a name). */
+  readonly icon: ComponentType<{ readonly size?: number; readonly color?: string }>
+  readonly onPress: () => void
+  readonly disabled?: boolean
+  readonly danger?: boolean
+  /** Layout only. */
+  readonly style?: StyleProp<ViewStyle>
+  readonly testID?: string
+}
+/** Host API 19: one tile of an action row, the icon above its label, at least 44 pt high. Absent on an older viewer. */
+export declare const ActionButton: ((props: ActionButtonProps) => ReactElement) | undefined
+export interface FileTileProps {
+  readonly kind: GalleryKind
+  readonly uri?: string
+  readonly headers?: Record<string, string>
+  readonly missing?: boolean
+  readonly selected?: boolean
+  readonly duration?: string
+  readonly label: string
+  readonly onPress?: () => void
+  readonly style?: StyleProp<ViewStyle>
+  readonly testID?: string
+}
+/** Host API 19: a file tile of the gallery strip. Absent on an older viewer. */
+export declare const FileTile: ((props: FileTileProps) => ReactElement) | undefined
+
+// --- host API 21: the generic pieces of a shell app ----------------------------------------------
+// Each is detected by presence (`typeof kit.Button === 'function'`); a viewer older than 21 lacks it.
+
+export type ButtonKind = 'primary' | 'secondary' | 'danger'
+export type ButtonSize = 'md' | 'lg'
+export interface ButtonProps {
+  readonly label: string
+  readonly onPress: () => void
+  readonly kind?: ButtonKind
+  readonly size?: ButtonSize
+  readonly disabled?: boolean
+  /** In flight: a spinner beside the label, and no second press. */
+  readonly busy?: boolean
+  /** Share a row equally with its siblings. */
+  readonly grow?: boolean
+  readonly testID?: string
+}
+/** Host API 21: the viewer's button. Absent on an older viewer. */
+export declare const Button: ((props: ButtonProps) => ReactElement) | undefined
+
+export type Progress = { readonly kind: 'known'; readonly fraction: number } | { readonly kind: 'unknown' }
+export interface ProgressStripProps {
+  readonly progress: Progress
+  /** The track's width in px. */
+  readonly width: number
+  readonly color: string
+  readonly trackColor: string
+  readonly height: number
+}
+/** Host API 21: a progress bar; `unknown` is a sweeping segment. Absent on an older viewer. */
+export declare const ProgressStrip: ((props: ProgressStripProps) => ReactElement) | undefined
+
+export interface SaveDiscardBarProps {
+  readonly onSave: () => void
+  readonly onDiscard: () => void
+  /** A line before the buttons (what is pending); the buttons fill the bar without it. */
+  readonly message?: string
+  /** Nothing to save: both buttons rest. Default true. */
+  readonly dirty?: boolean
+  /** The save is in flight: a spinner on Save, no Discard. */
+  readonly saving?: boolean
+  /** Save refused for a reason the form already says (an invalid field). */
+  readonly saveDisabled?: boolean
+  readonly testID?: string
+}
+/** Host API 21: the Save / Discard pair of an edit form. Absent on an older viewer. */
+export declare const SaveDiscardBar: ((props: SaveDiscardBarProps) => ReactElement) | undefined
+
+export interface KitRowProps {
+  readonly label: string
+  readonly description?: string
+  readonly value?: string
+  /** A catalog icon name, as on `MenuRow`; an unknown name draws the neutral Layers glyph. */
+  readonly icon?: string
+  readonly onPress?: () => void
+  readonly danger?: boolean
+  readonly right?: ReactNode
+  readonly last?: boolean
+  readonly leading?: ReactNode
+  readonly selected?: boolean
+  readonly disabled?: boolean
+  readonly action?: boolean
+  readonly footnote?: string
+  readonly testID?: string
+}
+/** Host API 21: the settings row of a `Section` card. Absent on an older viewer. */
+export declare const Row: ((props: KitRowProps) => ReactElement) | undefined
+
+export interface ProgressRingProps {
+  /** `0..1`, or `null` when how far is not known (a turning arc, no number announced). */
+  readonly value: number | null
+  /** The ring's outer size in px. Default 64. */
+  readonly size?: number
+  /** The stroke width in px. Default 6. */
+  readonly strokeWidth?: number
+  /** Drawn in the middle. */
+  readonly children?: ReactNode
+  /** What is progressing; read out with the value. */
+  readonly label?: string
+  readonly testID?: string
+}
+/** Host API 21: a progress ring. Absent on an older viewer. */
+export declare const ProgressRing: ((props: ProgressRingProps) => ReactElement) | undefined
+
+export type OptionState = 'idle' | 'chosen' | 'right' | 'wrong'
+export interface OptionRowProps {
+  readonly label: string
+  readonly state: OptionState
+  readonly onPress: () => void
+  /** Not available (an answered question): dimmed, never pressable, announced as disabled. */
+  readonly disabled?: boolean
+  readonly testID?: string
+}
+/** Host API 21: one option of a question, a radio. Absent on an older viewer. */
+export declare const OptionRow: ((props: OptionRowProps) => ReactElement) | undefined
+
+export interface KitNetwork {
+  readonly kind: 'wifi' | 'cellular' | 'ethernet' | 'other' | 'offline'
+}
+/** Host API 21: the kind of link this device is on, `null` until the platform answers. Absent on an older viewer: guard with `typeof useKitNetwork === 'function'`. */
+export declare const useKitNetwork: (() => KitNetwork | null) | undefined
+
+// --- host API 22: a file store for text ----------------------------------------------------------
+
+export type KitFilesUnavailableWhy = 'no-scope' | 'no-file-system' | 'invalid-namespace'
+export type KitFileInvalidNameWhy = 'empty' | 'too-long' | 'separator' | 'control-character' | 'reserved-prefix' | 'not-text'
+export type KitFilesAvailability =
+  | { readonly available: true; readonly maxFileBytes: number; readonly maxTotalBytes: number }
+  | { readonly available: false; readonly why: KitFilesUnavailableWhy }
+export type KitFileFailure =
+  | { readonly ok: false; readonly reason: 'unavailable'; readonly why: KitFilesUnavailableWhy }
+  | { readonly ok: false; readonly reason: 'invalid-name'; readonly why: KitFileInvalidNameWhy }
+  | { readonly ok: false; readonly reason: 'too-large'; readonly bytes: number; readonly limitBytes: number }
+  | { readonly ok: false; readonly reason: 'quota-exceeded'; readonly bytes: number; readonly usedBytes: number; readonly limitBytes: number }
+  | { readonly ok: false; readonly reason: 'invalid-text' }
+  | { readonly ok: false; readonly reason: 'too-many-files'; readonly count: number; readonly limit: number }
+  | { readonly ok: false; readonly reason: 'disk-full' }
+  | { readonly ok: false; readonly reason: 'io-error'; readonly message: string }
+export type KitFileNotFound = { readonly ok: false; readonly reason: 'not-found' }
+export type KitFileWriteResult = { readonly ok: true; readonly bytes: number } | KitFileFailure
+export type KitFileReadResult = { readonly ok: true; readonly text: string; readonly bytes: number } | KitFileNotFound | KitFileFailure
+export type KitFileRemoveResult = { readonly ok: true; readonly existed: boolean } | KitFileFailure
+export interface KitFileEntry {
+  readonly name: string
+  readonly bytes: number
+}
+/** Sorted by name. */
+export type KitFileListResult = { readonly ok: true; readonly files: readonly KitFileEntry[] } | KitFileFailure
+export type KitFilesUsageResult = { readonly ok: true; readonly usedBytes: number; readonly limitBytes: number } | KitFileFailure
+/** Nothing throws for an expected case: every answer is a value; check `ok` first. Limits are UTF-8 bytes. */
+export interface KitFiles {
+  readonly availability: KitFilesAvailability
+  readonly write: (name: string, text: string) => Promise<KitFileWriteResult>
+  readonly read: (name: string) => Promise<KitFileReadResult>
+  readonly remove: (name: string) => Promise<KitFileRemoveResult>
+  readonly list: () => Promise<KitFileListResult>
+  readonly usage: () => Promise<KitFilesUsageResult>
+}
+/** Host API 22: a file store for text, scoped to the active hub, the signed-in user and `namespace`; `unavailable` on the web. Not for small values (`useKitStorage`). Absent on an older viewer: guard with `typeof useKitFiles === 'function'`. */
+export declare const useKitFiles: ((namespace: string) => KitFiles) | undefined
+/** Host API 22: one file's cap, in UTF-8 bytes (1 MiB). Absent on an older viewer. */
+export declare const KIT_FILE_MAX_BYTES: number | undefined
+/** Host API 22: one app's cap, in UTF-8 bytes (20 MiB). Absent on an older viewer. */
+export declare const KIT_FILES_MAX_TOTAL_BYTES: number | undefined
+/** Host API 22: files per app (1000). Absent on an older viewer. */
+export declare const KIT_FILES_MAX_COUNT: number | undefined
+/** Host API 22: a file name's cap, in UTF-8 bytes (80). Absent on an older viewer. */
+export declare const KIT_FILE_NAME_MAX_BYTES: number | undefined
+
+// --- host API 23: a voice and ears for an app ----------------------------------------------------
+// Speech needs a native release: a viewer on API 23 can still lack it. Check the export exists, keep declaring the
+// API you need today (never 23), and expect `not-supported` from every call when the binary has no speech packages.
+
+export type SpeechOutputAvailability = 'available' | 'language-missing' | 'not-supported'
+export type SpeechAvailability = SpeechOutputAvailability | 'permission-denied'
+export type SpeechInputAvailability = SpeechAvailability | 'permission-needed'
+/** `done` it finished; `stopped` another speak, `stop()`, leaving the screen or a recognition ended it; `busy` the audio belongs to something else; `error` a bad text or voice, or an engine that failed. */
+export type SpeakStatus = 'done' | 'stopped' | 'busy' | 'error'
+export interface SpeechVoice {
+  readonly id: string
+  readonly name: string
+  readonly language: string
+  readonly quality: 'default' | 'enhanced'
+}
+export interface SpeakInput {
+  readonly text: string
+  /** A BCP 47 tag (`de-DE`). */
+  readonly language: string
+  readonly voiceId?: string
+  /** 1 is the system's normal speed; 0.25 to 2. */
+  readonly rate?: number
+}
+export interface RecognizeInput {
+  /** A BCP 47 tag (`de-DE`). */
+  readonly language: string
+  readonly maxAlternatives?: number
+  /** Default 10 s, at most 60 s. */
+  readonly timeoutMs?: number
+  /** Bias recognition on iOS; ignored on Android. */
+  readonly hints?: readonly string[]
+}
+export type RecognizeResult =
+  | { readonly status: 'heard'; readonly transcript: string; readonly alternatives: readonly string[] }
+  | { readonly status: 'nothing-heard' | 'cancelled' | 'busy' | 'error' }
+  | { readonly status: SpeechInputAvailability }
+export interface KitSpeechOutput {
+  /** Goes up each time the frame comes back to the screen; ask `availability` again then. */
+  readonly revision: number
+  readonly availability: (language: string) => Promise<SpeechOutputAvailability>
+  readonly voices: (language: string) => Promise<readonly SpeechVoice[]>
+  readonly speak: (input: SpeakInput) => Promise<SpeakStatus>
+  /** Stops only what this hook instance started. */
+  readonly stop: () => void
+}
+export interface KitSpeechInput {
+  readonly revision: number
+  /** Never asks for the microphone. */
+  readonly availability: (language: string) => Promise<SpeechInputAvailability>
+  readonly recognizeOnce: (input: RecognizeInput) => Promise<RecognizeResult>
+  /** Cancels only what this hook instance started. */
+  readonly cancel: () => void
+  /** Opens the system settings page of this app, where a refused permission is changed. Nothing happens in a browser. */
+  readonly openPermissionSettings: () => Promise<void>
+}
+/** Host API 23: speak a text. Absent on an older viewer: guard with `typeof useSpeechOutput === 'function'`. */
+export declare const useSpeechOutput: (() => KitSpeechOutput) | undefined
+/** Host API 23: listen once. Absent on an older viewer: guard with `typeof useSpeechInput === 'function'`. */
+export declare const useSpeechInput: (() => KitSpeechInput) | undefined
+
+// --- host API 24: what a calendar and an intercom app need ---------------------------------------
+// Every export below is additive and detected by presence (`typeof kit.useKitWalkie === 'function'`).
+
+export interface TimeGridBlock {
+  readonly id: string
+  readonly startMin: number
+  readonly endMin: number
+  /** Lane among overlapping blocks, and how many lanes share the width. */
+  readonly column: number
+  readonly columns: number
+  readonly title: string
+  /** A second line when the block is tall enough. */
+  readonly detail?: string
+  /** A theme colour the caller resolved. */
+  readonly color: string
+}
+export interface TimeGridStripItem {
+  readonly id: string
+  readonly title: string
+  readonly detail?: string
+  readonly color: string
+}
+export interface TimeGridColumn {
+  readonly key: string
+  readonly blocks: readonly TimeGridBlock[]
+  /** All-day items of this column, drawn above the hours. */
+  readonly strip: readonly TimeGridStripItem[]
+}
+export interface TimeGridProps {
+  readonly columns: readonly TimeGridColumn[]
+  /** The label of an hour of the day, in the app's clock. */
+  readonly hourLabel: (hour: number) => string
+  readonly allDayLabel: string
+  /** Minutes into the day on the column that is today, to draw the now line there. */
+  readonly now?: { readonly column: number; readonly minutes: number }
+  readonly onBlockPress: (id: string) => void
+  /** Hours' height in points. */
+  readonly hourHeight?: number
+  /** Where an empty grid opens, in minutes into the day. */
+  readonly fallbackMinutes?: number
+  /** Shown over the hours when no column has anything. */
+  readonly empty?: ReactNode
+  readonly testID?: string
+}
+/** Host API 24: day and week columns of timed blocks with an all-day strip. Absent on an older viewer. */
+export declare const TimeGrid: ((props: TimeGridProps) => ReactElement) | undefined
+/** Host API 24: the width of the hour labels' gutter. Absent on an older viewer. */
+export declare const TIME_GRID_GUTTER: 48 | undefined
+/** Host API 24: the default hour height of a `TimeGrid`. Absent on an older viewer. */
+export declare const TIME_GRID_HOUR_HEIGHT: 40 | undefined
+
+export interface Swatch<T extends string> {
+  readonly id: T
+  readonly color: string
+  readonly label: string
+}
+export interface SwatchGridProps<T extends string> {
+  readonly swatches: readonly Swatch<T>[]
+  readonly selected: T | undefined
+  readonly onSelect: (id: T) => void
+  readonly testID?: string
+}
+/** Host API 24: a grid of colour swatches, one selected. Absent on an older viewer. */
+export declare const SwatchGrid: (<T extends string>(props: SwatchGridProps<T>) => ReactElement) | undefined
+
+export interface TextFieldProps {
+  readonly value: string
+  readonly onChangeText: (next: string) => void
+  /** What the field is, for the screen reader (and the empty field's hint when it has no `placeholder`). */
+  readonly label: string
+  readonly placeholder?: string
+  /** One sentence saying what is wrong: the field turns danger and the sentence sits under it. */
+  readonly error?: string
+  /** Text after the value, inside the field (a unit). */
+  readonly suffix?: string
+  /** A React Native `keyboardType` value (`default`, `numeric`, `email-address`, ...). */
+  readonly keyboardType?: string
+  readonly maxLength?: number
+  readonly disabled?: boolean
+  readonly testID?: string
+}
+/** Host API 24: the viewer's single-line text field. Absent on an older viewer. */
+export declare const TextField: ((props: TextFieldProps) => ReactElement) | undefined
+
+export interface SegmentOption<T extends string> {
+  readonly value: T
+  readonly label: string
+}
+export interface SegmentedControlProps<T extends string> {
+  readonly options: readonly SegmentOption<T>[]
+  readonly value: T
+  readonly onChange: (value: T) => void
+  /** `solid` (default) for a control inside a card; `glass` for a tab-level selector. */
+  readonly variant?: 'solid' | 'glass'
+  /** `md` (default), or `sm` for a control inside an anchored menu. */
+  readonly size?: 'md' | 'sm'
+}
+/** Host API 24: equal-width segments, one chosen. Absent on an older viewer. */
+export declare const SegmentedControl: (<T extends string>(props: SegmentedControlProps<T>) => ReactElement) | undefined
+
+export interface ActionSheetAction {
+  readonly id: string
+  readonly label: string
+  /** What happens, in one sentence. */
+  readonly description?: string
+  readonly tone?: 'neutral' | 'danger'
+  readonly onPress: () => void
+}
+export interface ActionSheetProps {
+  readonly visible: boolean
+  readonly title: string
+  readonly actions: readonly ActionSheetAction[]
+  readonly onClose: () => void
+  readonly testID?: string
+}
+/** Host API 24: a sheet of actions. Absent on an older viewer. */
+export declare const ActionSheet: ((props: ActionSheetProps) => ReactElement) | undefined
+
+export interface ErrorStateProps {
+  readonly title: string
+  readonly body?: string
+  /** Offer Retry. */
+  readonly onRetry?: () => void
+  readonly retryTestID?: string
+  /** Centre in the parent's whole box (default), or sit inline. */
+  readonly fill?: boolean
+  readonly testID?: string
+}
+/** Host API 24: a load that FAILED: the danger glyph and, when the page can, Retry. Absent on an older viewer. */
+export declare const ErrorState: ((props: ErrorStateProps) => ReactElement) | undefined
+
+export interface KitFilterChipProps {
+  /** The question this facet answers ("Cameras", "Types"). */
+  readonly label: string
+  /** The ANSWER, shown after the label. Omitted for a chip that is an action rather than a facet. */
+  readonly value?: string
+  /** How many answers are picked, written after the label when there is one. Takes the place of `value`. */
+  readonly count?: number
+  /** Draw the arrow that says "this opens a menu". */
+  readonly menu?: boolean
+  /** True when this facet is actually narrowing something. */
+  readonly active: boolean
+  readonly onPress: () => void
+  /** A catalog icon name; an unknown name draws the neutral Layers glyph. */
+  readonly icon?: string
+  /** The wrapper an anchored menu measures: a ref to the host view. Omit for a chip with no menu. */
+  readonly anchorRef?: RefObject<unknown>
+  readonly accessibilityLabel?: string
+  /** Inert: rendered, dimmed, and unpressable. */
+  readonly disabled?: boolean
+  /** The chip sits on the elevated layer (a sheet). */
+  readonly raised?: boolean
+  /** `tab` for a chip that switches the list under it, announced as a tab. Default `button`. */
+  readonly role?: 'button' | 'tab'
+}
+/** Host API 24: one facet of a filter bar, a pill that states its own selection. Absent on an older viewer. */
+export declare const FilterChip: ((props: KitFilterChipProps) => ReactElement) | undefined
+
+export interface KitSheetIconButtonProps {
+  /** A catalog icon name; an unknown name draws the neutral Layers glyph. */
+  readonly icon: string
+  /** Accessible name: the action. */
+  readonly label: string
+  readonly onPress: () => void
+  readonly tone?: 'neutral' | 'danger'
+  readonly disabled?: boolean
+  readonly testID?: string
+}
+/** Host API 24: the square icon button of a sheet header or a toolbar. Absent on an older viewer. */
+export declare const SheetIconButton: ((props: KitSheetIconButtonProps) => ReactElement) | undefined
+/** Host API 24: the side of a `SheetIconButton`, in points. Absent on an older viewer. */
+export declare const SHEET_ICON_BUTTON_SIZE: 32 | undefined
+
+/** Host API 24: the side gutter of a screen (16). Absent on an older viewer. */
+export declare const SCREEN_GUTTER: 16 | undefined
+/** Host API 24: control sizes (the drawn size `md`, the touch floor `lg`). Absent on an older viewer. */
+export declare const CONTROL: { readonly sm: 28; readonly md: 34; readonly lg: 44 } | undefined
+/** Host API 24: icon sizes. Absent on an older viewer. */
+export declare const ICON: { readonly sm: 14; readonly md: 16; readonly lg: 18 } | undefined
+/** Host API 24: a text style fragment that keeps digits a constant width. Absent on an older viewer. */
+export declare const TABULAR: Pick<TextStyle, 'fontVariant'> | undefined
+/** Host API 24: a `#rgb` / `#rrggbb` colour with an alpha of 0..1 (clamped); any other colour string is returned as it is. Absent on an older viewer. */
+export declare const withAlpha: ((color: string, alpha: number) => string) | undefined
+/** Host API 24: the BCP 47 tag the app speaks, with the device's region when it speaks the same language. Absent on an older viewer. */
+export declare const useDateLocale: (() => string) | undefined
+/** Host API 24: the seven weekday initials of a locale, Monday first. Absent on an older viewer. */
+export declare const weekdayInitials: ((locale: string) => readonly string[]) | undefined
+/** Host API 24: whether the window is tablet-proportioned, so a detail may sit beside its list. Absent on an older viewer. */
+export declare const useKitWideDetailLayout: (() => boolean) | undefined
+
+/** Host API 24: how long a native sheet needs to finish dismissing before another may be presented (450 ms). Absent on an older viewer. */
+export declare const MODAL_DISMISS_SETTLE_MS: 450 | undefined
+/** Host API 24: how much of the dismissal is left, 0 to `MODAL_DISMISS_SETTLE_MS`; 0 when `closedAtMs` is `null`. Wait it out before presenting the next sheet. Absent on an older viewer. */
+export declare const remainingDismissMs: ((closedAtMs: number | null, nowMs: number) => number) | undefined
+/** Host API 24: resolves after `ms` milliseconds. Absent on an older viewer. */
+export declare const waitMs: ((ms: number) => Promise<void>) | undefined
+
+/** `pending`: the hub has not answered who this session is. `unavailable`: the read failed, is waiting for the network, or the hub is disconnected; neither is `denied`. */
+export type KitFeatureState = 'pending' | 'granted' | 'denied' | 'unavailable'
+/** Host API 24: whether the signed-in user holds a feature (`calendars.edit`, ...; an admin holds all). Claim a refusal only from `denied`. Absent on an older viewer. */
+export declare const useKitFeature: ((feature: string) => KitFeatureState) | undefined
+/** Host API 24: like `useKitStorage`, keyed by the hub only, so one copy is shared by every person who opens the app on this device. Absent on an older viewer. */
+export declare const useKitHubStorage: ((namespace: string) => KitStorage) | undefined
+/** The screens of the viewer an app may open by name. */
+export type KitHostScreen = 'personal-device-setup'
+/** Host API 24: opens a screen the viewer owns, by name; `false` and nothing happens for any other name. Absent on an older viewer. */
+export declare const useKitOpenHostScreen: (() => (screen: string) => boolean) | undefined
+
+export type KitWalkieUnsupportedWhy = 'web' | 'no-native-module' | 'switched-off'
+export type KitWalkieSupport =
+  | { readonly status: 'checking' }
+  | { readonly status: 'supported' }
+  | { readonly status: 'unsupported'; readonly why: KitWalkieUnsupportedWhy }
+export type KitWalkieTargetState = 'ready' | 'dnd' | 'unreachable'
+export interface KitWalkieTarget {
+  readonly key: string
+  readonly kind: 'group' | 'device'
+  readonly name: string
+  readonly ownerName: string | null
+  readonly state: KitWalkieTargetState
+  readonly talkable: boolean
+}
+/** `unanswered` is a hub that did not answer, never "nobody to call". */
+export type KitWalkieTargets =
+  | { readonly status: 'pending' }
+  | { readonly status: 'unanswered' }
+  | { readonly status: 'answered'; readonly groups: readonly KitWalkieTarget[]; readonly devices: readonly KitWalkieTarget[] }
+/** `missing`: this phone is not a personal device on the hub. */
+export type KitWalkieRegistration = 'pending' | 'unknown' | 'registered' | 'missing'
+export type KitWalkieTalk =
+  | { readonly phase: 'idle' }
+  | { readonly phase: 'starting' | 'talking' | 'refused'; readonly target: KitWalkieTarget }
+export interface KitWalkie {
+  readonly support: KitWalkieSupport
+  readonly registration: KitWalkieRegistration
+  readonly targets: KitWalkieTargets
+  readonly doNotDisturb: boolean
+  readonly canBeCalled: boolean
+  readonly talk: KitWalkieTalk
+  /** Takes a target's `key`; does nothing for a key outside the answered list or a target that is not `talkable`. Every `press` is followed by a `release`. */
+  readonly press: (key: string) => void
+  readonly release: () => void
+  readonly dismissRefusal: () => void
+  readonly setDoNotDisturb: (enabled: boolean) => void
+  readonly refresh: () => void
+}
+/** Host API 24: the walkie-talkie: rows, a state and verbs; the native engine and the audio claim stay in the host. The floor is given back on `release`, on unmount, when the application leaves the foreground, when the app's frame is hidden and when the active hub changes. Absent on an older viewer: guard with `typeof useKitWalkie === 'function'`. */
+export declare const useKitWalkie: (() => KitWalkie) | undefined

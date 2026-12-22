@@ -10,3 +10,7 @@ export interface ScrollViewProps {
   readonly contentContainerStyle?: StyleProp<ViewStyle>
   readonly [key: string]: unknown
 }
+export interface TextStyle {
+  readonly fontVariant?: unknown
+  readonly [key: string]: unknown
+}
