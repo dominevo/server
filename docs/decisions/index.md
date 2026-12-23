@@ -4,7 +4,7 @@
 
 # Decisions
 
-1182 architecture decision records. One file per decision, never
+1183 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1197,6 +1197,7 @@ that rots.
 | D1217 | [Two records of one phone become one on the next registration, references first](adr-1217-two-records-of-one-phone-become-one-on-the-next-registration.md) | ✅ accepted | 2026-12-22 |
 | D1218 | [A person keeps personal notifier groups; one gate lets an administrator or the owner act on a group](adr-1218-a-person-keeps-personal-notifier-groups-one-gate-lets-an-administrator-or-the-owner-act-on-a-group.md) | ✅ accepted | 2026-12-23 |
 | D1219 | [An addon folder is replaced only through the swap - built beside, two renames, a journal](adr-1219-an-addon-folder-is-replaced-only-through-the-swap.md) | ✅ accepted | 2026-12-23 |
+| D1220 | [The phone's open button goes where the hub says - an app and a target chosen by one function](adr-1220-the-phones-open-button-goes-where-the-hub-says-an-app-and-a-target-chosen-by-one-function.md) | ✅ accepted | 2026-12-22 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next
