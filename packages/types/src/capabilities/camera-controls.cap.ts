@@ -129,8 +129,10 @@ export const CameraControlDeviceEntrySchema = z.object({
    */
   tone: HeroToneSchema.optional(),
   /**
-   * `null` while the state a direction depends on is unknown, and for a thermostat or a water
-   * heater that is off with no recorded running mode it still accepts, or that has no off mode.
+   * `null` while the state a direction depends on is unknown; for a thermostat or a water heater
+   * also when it runs and lists no off mode, or is off and lists no other mode. Turned on, it
+   * starts the mode the device page's button starts: the last one it ran, else the first it
+   * offers in that button's order.
    */
   control: CameraControlSchema.nullable(),
   /**

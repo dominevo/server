@@ -441,7 +441,9 @@ function wasSwitchEntry(family: QuickFamily, features: readonly string[]): boole
 /**
  * The cap methods ANY of which lets a person SEE this device; empty when it has no family. A
  * thermostat that exposes its power as a switch is also seen through the switch: a person whose
- * access names that cap saw the entry before it had a family of its own, and keeps it.
+ * access names that cap saw the entry before it had a family of its own, and keeps it. No other
+ * family has a second path. Through it the person also reads the mode and the temperatures, and a
+ * run (`switch.toggle`) may start a mode nobody recorded, by the device page button's rule.
  */
 export function viewPathsOf(features: readonly string[]): readonly CapMethod[] {
   const family = quickFamilyOf(features)
