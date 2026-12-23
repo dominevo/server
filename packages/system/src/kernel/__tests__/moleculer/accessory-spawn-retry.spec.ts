@@ -77,8 +77,11 @@ function failingWorld(
   failures: number,
   failing: string = 'applyInitialMeta',
   delaysMs: readonly number[] = [5, 5],
+  /** How many reads of the failing method answer before the failures begin. */
+  answeredFirst = 0,
 ) {
   let fail = failures
+  let answered = answeredFirst
   const calls: Record<string, number> = {}
   const log = logger()
   const parent = {
@@ -116,8 +119,11 @@ function failingWorld(
           const parentRead =
             method === 'loadMeta' && Reflect.get(Object(input), 'deviceId') === PARENT_ID
           if (method === failing && fail > 0 && !parentRead) {
-            fail -= 1
-            throw new Error('dial timed out')
+            if (answered > 0) answered -= 1
+            else {
+              fail -= 1
+              throw new Error('dial timed out')
+            }
           }
           if (method === 'loadRuntimeState' || method === 'loadConfig') return {}
           if (method === 'getChildren') return []
@@ -199,6 +205,25 @@ describe('accessory spawn retry (D347 shape)', () => {
       }),
     )
     expect(w.registry.getById(KEEP_ID)).toBeNull()
+  })
+
+  it('a loadMeta that fails on the second read of the child refuses the build; the retry builds it, never from a guessed type', async () => {
+    // The first read (the first-spawn check) answers; the one that feeds the
+    // child's context fails once. The old code swallowed it to `null` and built
+    // the child on the placeholder meta, which `register` then persisted.
+    const w = failingWorld(1, 'loadMeta', [5, 5], 1)
+    await w.register()
+    expect(w.registry.getById(KEEP_ID)).toBeNull()
+    expect(w.log.error).toHaveBeenCalledWith(
+      'Accessory child spawn failed',
+      expect.objectContaining({
+        tags: expect.objectContaining({ deviceId: KEEP_ID }),
+        meta: expect.objectContaining({ step: 'loadMeta' }),
+      }),
+    )
+    await until(() => w.registry.getById(KEEP_ID) !== null)
+    expect(w.registry.getById(KEEP_ID)?.stableId).toBe(KEEP_STABLE)
+    expect(w.registry.getById(PARENT_ID)).not.toBeNull()
   })
 
   it('gives up after the bound, at ERROR', async () => {

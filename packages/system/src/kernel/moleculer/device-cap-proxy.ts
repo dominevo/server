@@ -83,6 +83,7 @@ import {
   AccessorySpawnRetry,
   AccessorySpawnStepError,
 } from './accessory-spawn-retry.js'
+import { loadDeviceMetaOrRefuse, type DeviceMetaLoadPhase } from './device-meta-load.js'
 import { loadRuntimeStateOrRefuse, type RuntimeStateLoadPhase } from './runtime-state-load.js'
 
 // Re-export NATIVE_PROVIDER_SERVICE_INFIX so existing importers of this module
@@ -679,6 +680,18 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       opts.logger,
       { deviceId, stableId, phase },
     )
+
+  /** `loadMeta` that refuses the build instead of answering the placeholder (D677). */
+  const loadMetaFor = (
+    deviceId: number,
+    stableId: string,
+    phase: DeviceMetaLoadPhase,
+  ): Promise<import('@dominevo/types').DeviceMeta | null> =>
+    loadDeviceMetaOrRefuse(() => callDeviceManager(api, 'loadMeta', { deviceId }), opts.logger, {
+      deviceId,
+      stableId,
+      phase,
+    })
 
   // Every double-press gate this worker built, by device: a teardown disposes
   // them (the held timer, the slice subscription). A device can have several
@@ -1283,9 +1296,9 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       callDeviceManager(api, 'loadConfig', { deviceId: id }).catch(() => empty) as Promise<
         Record<string, unknown>
       >,
-      callDeviceManager(api, 'loadMeta', { deviceId: id }).catch(() => null) as Promise<
-        import('@dominevo/types').DeviceMeta | null
-      >,
+      loadMetaFor(id, childStableId, 'accessory-child').catch((err: unknown) =>
+        Promise.reject(new AccessorySpawnStepError('loadMeta', id, err)),
+      ),
     ])
     // Self-heal a restored accessory child whose CONFIG row was lost. Such a child
     // is `isFirstSpawn=false` (its META still carries a real name), so the
@@ -1323,9 +1336,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
     deviceRebuildFactories.set(id, async (mergedConfig) => {
       const [rt, meta] = await Promise.all([
         loadRuntimeStateFor(id, childStableId, 'rebuild'),
-        callDeviceManager(api, 'loadMeta', { deviceId: id }).catch(() => null) as Promise<
-          import('@dominevo/types').DeviceMeta | null
-        >,
+        loadMetaFor(id, childStableId, 'rebuild'),
       ])
       return () => spec.factory(buildContext(childStableId, id, parent.id, rt, mergedConfig, meta))
     })
@@ -1584,9 +1595,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
         callDeviceManager(api, 'loadConfig', { deviceId: id }).catch(() => empty) as Promise<
           Record<string, unknown>
         >,
-        callDeviceManager(api, 'loadMeta', { deviceId: id }).catch(() => null) as Promise<
-          import('@dominevo/types').DeviceMeta | null
-        >,
+        loadMetaFor(id, stableId, 'create'),
       ])
       const childCtx = buildContext(
         stableId,
@@ -1603,9 +1612,7 @@ export function createBrokerDeviceManagerApi(opts: WorkerDeviceManagerOptions): 
       deviceRebuildFactories.set(id, async (mergedConfig) => {
         const [rt, meta] = await Promise.all([
           loadRuntimeStateFor(id, stableId, 'rebuild'),
-          callDeviceManager(api, 'loadMeta', { deviceId: id }).catch(() => null) as Promise<
-            import('@dominevo/types').DeviceMeta | null
-          >,
+          loadMetaFor(id, stableId, 'rebuild'),
         ])
         return () =>
           new DeviceClass(buildContext(stableId, id, parentDeviceId, rt, mergedConfig, meta))
