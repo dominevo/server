@@ -58,6 +58,11 @@ hub-only singleton with closed inputs, and the hub serves it under these rules:
    (`allowCloud`, off by default) and the person's own acceptance, sent with
    every run as `acceptedReach`. A run whose reach is wider than what the person
    accepted answers `consent-needed` and sends nothing.
+   The administrator's yes is for ONE destination: it is stored with the
+   profile, the provider type and the address it was given for, and it counts
+   only while the profile still goes there. A profile pointed at another
+   address is refused until the switch is turned on again; another model at
+   the same address is not a new destination.
 4. **Refusal is a value.** `getAvailability` is a baseline read with an empty
    input: it answers `hub-not-permitted` to a person without the `ai.assist`
    feature, before any text exists. The runs sit behind the feature gate

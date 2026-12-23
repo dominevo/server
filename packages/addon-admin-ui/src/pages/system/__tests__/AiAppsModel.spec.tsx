@@ -143,8 +143,6 @@ function provider(baseUrl: string): LlmProvider {
 const TEXT_OFF =
   "Off: apps are not served. Turn it on and people's text leaves your home for an online service."
 const TEXT_ON = "On: people's text leaves your home and goes to an online service."
-const CONSENT_WITHDRAWN =
-  'The permission for an online service no longer applies: Save withdraws it.'
 
 /** Whether `later` comes after `earlier` in the document. */
 function isBelow(earlier: Element, later: Element): boolean {
@@ -387,22 +385,13 @@ describe('nextAppsPolicy', () => {
     expect(nextAppsPolicy(view('p-cloud', CLOUD_SERVED, true), { allowCloud: true })).toBeNull()
   })
 
-  it('withdraws a stored permission whenever the saved profile is not an online service', () => {
-    // A permission left behind would serve the profile the day its address is pointed online.
-    const withdrawn = { ...READ_LIMITS, allowCloud: false }
-    expect(nextAppsPolicy(view('p-local', LOCAL, true), {})).toEqual({
-      ...withdrawn,
-      profileId: 'p-local',
-    })
-    expect(nextAppsPolicy(view('p-gone', NO_PROFILE, true), {})).toEqual({
-      ...withdrawn,
-      profileId: 'p-gone',
-    })
-    expect(nextAppsPolicy(view(null, NO_PROFILE, true), {})).toEqual({
-      ...withdrawn,
-      profileId: null,
-    })
-    expect(nextAppsPolicy(view('p-local', LOCAL, false), {})).toBeNull()
+  it('writes nothing on its own for a permission the card shows no switch for', () => {
+    // The hub holds a permission to the destination it was given for; the page has no say.
+    expect(nextAppsPolicy(view('p-local', LOCAL, true), {})).toBeNull()
+    expect(nextAppsPolicy(view('p-gone', NO_PROFILE, true), {})).toBeNull()
+    expect(nextAppsPolicy(view(null, NO_PROFILE, true), {})).toBeNull()
+    // A switch draft left over from before the profile stopped being online is not sent.
+    expect(nextAppsPolicy(view('p-local', LOCAL, false), { allowCloud: true })).toBeNull()
   })
 
   it('ignores a switch draft once the profile changed', () => {
@@ -414,27 +403,16 @@ describe('nextAppsPolicy', () => {
   })
 })
 
-describe('Model for apps — a permission never outlives the online profile it was given to', () => {
-  it('offers a Save that withdraws the permission of a profile that is no longer online', async () => {
+describe('Model for apps — nothing is pending that the operator did not change', () => {
+  it('has nothing to save for a stored permission with no switch, before and after Discard', async () => {
     mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-local', LOCAL, true)))
     renderCard()
-    expect(await screen.findByText(CONSENT_WITHDRAWN)).toBeTruthy()
-    expect(mockSetPolicy).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
-    await waitFor(() =>
-      expect(mockSetPolicy).toHaveBeenCalledWith({
-        ...READ_LIMITS,
-        profileId: 'p-local',
-        allowCloud: false,
-      }),
-    )
-  })
-
-  it('says nothing about a permission when none is stored', async () => {
-    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-local', LOCAL)))
-    renderCard()
     await screen.findByText("People's text stays on your machines.")
-    expect(screen.queryByText(CONSENT_WITHDRAWN)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+    selectOption(screen.getByLabelText(PICKER), '')
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull())
+    expect(mockSetPolicy).not.toHaveBeenCalled()
   })
 })
 

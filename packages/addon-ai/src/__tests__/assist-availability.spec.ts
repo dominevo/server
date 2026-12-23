@@ -48,7 +48,7 @@ describe('ai-assist getAvailability', () => {
   it('a hub that was never configured serves the defaults: nothing', async () => {
     const w = await makeAssistWorld({ profile: null })
     await w.world.records.kind(aiRecordKinds['assist-policy']).delete('policy')
-    expect(await w.policy.read()).toEqual(AI_ASSIST_POLICY_DEFAULTS)
+    expect(await w.policy.read()).toEqual({ ...AI_ASSIST_POLICY_DEFAULTS, cloudConsent: null })
     expect(await w.provider.getAvailability({ caller: ALICE })).toMatchObject({
       reason: 'hub-not-configured',
     })

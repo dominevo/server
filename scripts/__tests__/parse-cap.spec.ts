@@ -186,6 +186,8 @@ import { z } from 'zod'
 import { method, type CapabilityDefinition } from '../capability.js'
 
 const RUN = { kind: 'mutation', auth: 'protected' } as const
+const KIND = 'mutation'
+const kind = 'mutation'
 
 export const probeCapability = {
   name: 'probe-thing',
@@ -229,6 +231,54 @@ describe('parseCapFile — a kind it cannot read is refused, by name', () => {
   it('reads an inline kind next to a spread', () => {
     expect(parse("{ kind: 'mutation', ...RUN }")?.methods[0]?.kind).toBe('mutation')
     expect(parse("{ ...RUN, kind: 'subscription' }")?.methods[0]?.kind).toBe('subscription')
+  })
+
+  it('refuses a kind that is named but is not a literal it can read', () => {
+    expect(() => parse("{ kind: KIND, auth: 'admin' }")).toThrow(/probe-thing\.run\b.*kind/s)
+    expect(() => parse("{ kind, auth: 'admin' }")).toThrow(/probe-thing\.run\b.*kind/s)
+    expect(() => parse('{ kind }')).toThrow(/probe-thing\.run\b.*kind/s)
+    expect(() => parse("{ 'kind': KIND }")).toThrow(/probe-thing\.run\b.*kind/s)
+    expect(() => parse("{ ['kind']: 'mutation' }")).toThrow(/probe-thing\.run\b.*kind/s)
+    expect(() => parse("{ kind: 'mutations' }")).toThrow(/probe-thing\.run\b.*kind/s)
+    // Named unreadably, the inline one after it must not rescue it silently either way round.
+    expect(() => parse('{ kind: KIND, ...RUN }')).toThrow(/probe-thing\.run\b.*kind/s)
+  })
+
+  it('reads a quoted kind key and a literal marked as const', () => {
+    expect(parse("{ 'kind': 'mutation' }")?.methods[0]?.kind).toBe('mutation')
+    expect(parse('{ "kind": "subscription", auth: \'admin\' }')?.methods[0]?.kind).toBe(
+      'subscription',
+    )
+    expect(parse("{ kind: 'mutation' as const }")?.methods[0]?.kind).toBe('mutation')
+  })
+
+  it('a comma inside a generic does not shift the arguments', () => {
+    const generic = (options: string): string =>
+      capWithOptions(options).replace(
+        'z.object({ text: z.string() }), z.string()',
+        'z.custom<Map<string, number>>(), z.custom<Record<string, Array<[a: string, b: number]>>>()',
+      )
+    fs.writeFileSync(path.join(dir, 'probe.cap.ts'), generic("{ kind: 'mutation' }"))
+    expect(parseCapFile(dir, 'probe.cap.ts')?.methods[0]?.kind).toBe('mutation')
+    fs.writeFileSync(path.join(dir, 'probe.cap.ts'), generic('RUN'))
+    expect(() => parseCapFile(dir, 'probe.cap.ts')).toThrow(/not an object literal/)
+    fs.writeFileSync(path.join(dir, 'probe.cap.ts'), generic('{ ...RUN }'))
+    expect(() => parseCapFile(dir, 'probe.cap.ts')).toThrow(/spread/)
+  })
+
+  it('a comparison or an arrow in an argument is not a generic', () => {
+    const src = capWithOptions("{ kind: 'mutation' }").replace(
+      'z.object({ text: z.string() })',
+      'z.number().refine((n) => n < 3 && n > 1, { message: "a, b" })',
+    )
+    fs.writeFileSync(path.join(dir, 'probe.cap.ts'), src)
+    expect(parseCapFile(dir, 'probe.cap.ts')?.methods[0]?.kind).toBe('mutation')
+  })
+
+  it('says so when it cannot tell which argument is the options', () => {
+    const src = capWithOptions("{ kind: 'mutation' }, EXTRA")
+    fs.writeFileSync(path.join(dir, 'probe.cap.ts'), src)
+    expect(() => parseCapFile(dir, 'probe.cap.ts')).toThrow(/probe-thing\.run\b.*4 arguments/s)
   })
 
   it('keeps the query default for a literal with no spread and for no options at all', () => {

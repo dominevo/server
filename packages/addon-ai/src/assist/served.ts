@@ -15,6 +15,7 @@ import {
 } from '@dominevo/types'
 import type { AppleNodeView } from '../apple-profile.js'
 import { appleNodeIdOf } from '../kinds/provider-config.js'
+import { cloudAllowedFor, policyInForce } from './cloud-consent.js'
 import type { AssistPolicyReader } from './policy-store.js'
 import { reachOfProfile } from './reach.js'
 
@@ -62,15 +63,20 @@ function modelFacts(
   }
 }
 
-/** Throws when the policy or the profile cannot be read: unknown is never "not configured". */
+/**
+ * Throws when the policy or the profile cannot be read: unknown is never "not configured".
+ *
+ * The `policy` it answers with is the one IN FORCE: its `allowCloud` is true only while the stored
+ * permission is for where the profile goes now (`cloud-consent.ts`).
+ */
 export async function resolveServed(deps: ServedDeps): Promise<Served> {
-  const policy = await deps.policy.read()
-  if (policy.profileId === null) return { ok: false, policy, reach: null, blockedBy: 'no-profile' }
-  const profile = await deps.profiles.getById(policy.profileId)
+  const stored = await deps.policy.read()
+  const profile = stored.profileId === null ? null : await deps.profiles.getById(stored.profileId)
+  const policy = policyInForce(stored, profile)
   if (profile === null) return { ok: false, policy, reach: null, blockedBy: 'no-profile' }
   const reach = reachOfProfile(profile)
   if (!profile.enabled) return { ok: false, policy, reach, blockedBy: 'profile-disabled' }
-  if (reach === 'hub-cloud' && !policy.allowCloud) {
+  if (reach === 'hub-cloud' && !cloudAllowedFor(stored, profile)) {
     return { ok: false, policy, reach, blockedBy: 'cloud-not-allowed' }
   }
   const facts = modelFacts(profile, deps.appleNodes)

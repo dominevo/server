@@ -7,6 +7,7 @@ applies-to:
   - packages/addon-ai/src/assist/run.ts
   - packages/addon-ai/src/assist/reach.ts
   - packages/addon-ai/src/assist/served.ts
+  - packages/addon-ai/src/assist/cloud-consent.ts
   - packages/addon-admin-ui/src/pages/system/AiAppsModelField.tsx
   - packages/addon-admin-ui/src/pages/system/ai-apps-model.helpers.ts
 covers:
@@ -53,8 +54,8 @@ In this order, and nothing reaches the model before the last one passes:
 
 1. The policy and the profile are read. A read that fails is `error` on a run
    and `unknown` on availability, never "not configured".
-2. No profile chosen, the profile disabled, or an online-service profile with
-   the switch off: `hub-not-configured`.
+2. No profile chosen, the profile disabled, or an online-service profile
+   without a permission in force: `hub-not-configured`.
 3. The reach is wider than the `acceptedReach` the app sent: `consent-needed`.
 4. The profile declares its languages and the one asked for is not among them:
    `language-not-supported`.
@@ -93,14 +94,10 @@ service is the hub's verdict on the profile it stored, so:
 - a Save that changes the profile writes `allowCloud: false`. Allowing one
   online service is not allowing the next, so an online profile takes two saves:
   the choice, then the switch;
-- the permission exists only next to the switch. The hub keeps ONE `allowCloud`
-  for the policy, not one per profile or per address: with it stored, a local
-  profile whose provider is later pointed at an online address is served at
-  once, and so is an online profile moved to another online address. So the
-  page writes `allowCloud: false` whenever the stored choice is not `hub-cloud`
-  (local, gone, or None): a permission left over shows a line and a pending
-  Save that withdraws it. This holds for edits made through this page; a
-  policy written by another client is not covered;
+- the page withdraws nothing on its own. Whether a stored permission still
+  counts is the hub's answer (below): `getPolicy` reports `allowCloud` false
+  when it does not, so the switch reads off with the "not served" line, and
+  nothing is pending until the operator changes something;
 - the verdict is computed per read and announces nothing, so the page reads
   the policy again whenever the profile list or the provider list it shows
   changes (a profile edited, switched off or deleted, a provider's address
@@ -111,6 +108,36 @@ service is the hub's verdict on the profile it stored, so:
   placeholder and a failed one an error with no picker and nothing to save: an
   empty picker would read as "None" and the next Save would write it. A read
   that fails after an earlier success withdraws the picker too.
+
+### The permission is for one destination
+
+The administrator's switch is turned on in front of one profile, and where a
+profile sends text is a property of its provider's address, which can be edited
+afterwards. So `setPolicy` stores, next to `allowCloud`, the destination the
+permission was given for (`assist/cloud-consent.ts`): the profile id, the
+provider type and the address the client dials (scheme, host, port and path; no
+credentials, no query, no key, and never in a log line). A provider type with a
+fixed endpoint has no address of its own and is identified by its type.
+
+- On every read and every run the permission counts only if the profile's
+  destination NOW is the stored one. A local profile pointed at an online
+  address, an online profile pointed at another address or moved to another
+  provider type: `cloud-not-allowed`, people are not served, and `getPolicy`
+  answers `allowCloud: false` until an administrator turns the switch on again.
+  Nobody has to press Save for this to hold.
+- Another model at the same address needs no new permission.
+- `setPolicy` stores a permission only for a destination that is an online
+  service and that the hub can name. Sent for a profile that is local, gone, or
+  whose address does not parse, `allowCloud: true` is stored as off. When the
+  profile cannot be read the call fails and nothing is stored: unknown is never
+  "allowed".
+- A policy row saved before destinations were stored carries none: its switch
+  reads off until it is turned on again.
+- The cap's shapes are unchanged: the destination lives only in the stored row.
+  `setPolicy` binds the permission to the destination at the moment of the
+  save, so a page showing an older verdict could allow an address the operator
+  has not seen; the page re-reads the policy when the profile or provider
+  lists change to keep that window small.
 
 ## Reach
 

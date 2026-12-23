@@ -6,7 +6,6 @@
  */
 import { z } from 'zod'
 import {
-  AiAssistPolicySchema,
   defineRecordKinds,
   LlmDefaultSchema,
   LlmErrorCodeSchema,
@@ -16,6 +15,7 @@ import {
   ManagedModelRefSchema,
   RECORD_MAX_DATA_BYTES,
 } from '@dominevo/types'
+import { StoredAssistPolicySchema } from './assist/cloud-consent.js'
 import { StoredConversationSchema } from './test-chat/chat-schema.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -152,10 +152,10 @@ export const aiRecordKinds = defineRecordKinds({
     entry: { title: 'LLM profiles' },
   },
   'assist-policy': {
-    schema: AiAssistPolicySchema,
+    schema: StoredAssistPolicySchema,
     class: 'config',
     writeTrigger:
-      'an administrator saves what people are served with: the profile, the online-service switch and the bounds per person; one row, replaced on every save',
+      'an administrator saves what people are served with: the profile, the online-service switch with the destination it was turned on for, and the bounds per person; one row, replaced on every save',
     device: 'none',
     at: 'none',
     retention: {

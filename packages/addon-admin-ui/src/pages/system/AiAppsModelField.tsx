@@ -26,7 +26,6 @@ import { useTranslation } from 'react-i18next'
 import {
   APPS_POLICY_KEY,
   appsModelLine,
-  consentWithdrawnOnSave,
   draftAllowCloud,
   draftProfileId,
   nextAppsPolicy,
@@ -208,14 +207,6 @@ export function AiAppsModelField({ apps, profiles }: AiAppsModelFieldProps): Rea
         />
       )}
       <p className={`mt-1 text-xs ${TONE_CLASS[line.tone]}`}>{t(line.key, line.fallback)}</p>
-      {consentWithdrawnOnSave(read.view, draft) && (
-        <p className="mt-1 text-xs text-foreground-muted">
-          {t(
-            'ai.appsConsentWithdrawn',
-            'The permission for an online service no longer applies: Save withdraws it.',
-          )}
-        </p>
-      )}
       {apps.error != null && <p className="mt-1 text-xs text-danger">{String(apps.error)}</p>}
     </div>
   )

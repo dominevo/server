@@ -11,6 +11,7 @@ import {
   type IScopedLogger,
 } from '@dominevo/types'
 import type { PeopleUsageReader } from '../usage/usage-port.js'
+import { bindCloudConsent } from './cloud-consent.js'
 import { mayUse } from './may-use.js'
 import type { AssistPolicyAccess } from './policy-store.js'
 import type { AssistRunner } from './run.js'
@@ -56,16 +57,21 @@ export function createAiAssistProvider(deps: AssistProviderDeps): IAiAssistProvi
       return { policy: served.policy, verdict: verdictOf(served) }
     },
     setPolicy: async (policy) => {
-      await deps.policy.write({
-        profileId: policy.profileId,
-        allowCloud: policy.allowCloud,
-        runsPerMinute: policy.runsPerMinute,
-        concurrentPerPerson: policy.concurrentPerPerson,
-        dailyTokensPerPerson: policy.dailyTokensPerPerson,
-        maxInputChars: policy.maxInputChars,
-        maxOutputChars: policy.maxOutputChars,
-        maxBatch: policy.maxBatch,
-      })
+      // The switch is stored as a permission for where the profile goes NOW, or not at all.
+      const stored = await bindCloudConsent(
+        {
+          profileId: policy.profileId,
+          allowCloud: policy.allowCloud,
+          runsPerMinute: policy.runsPerMinute,
+          concurrentPerPerson: policy.concurrentPerPerson,
+          dailyTokensPerPerson: policy.dailyTokensPerPerson,
+          maxInputChars: policy.maxInputChars,
+          maxOutputChars: policy.maxOutputChars,
+          maxBatch: policy.maxBatch,
+        },
+        deps.profiles,
+      )
+      await deps.policy.write(stored)
     },
     getPeopleUsage: (window) =>
       deps.usage.rollupPeople({

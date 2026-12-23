@@ -157,9 +157,14 @@ describe('ai-assist generate: the gates, in order, each before the model', () =>
   })
 
   it('the reach is read on every call: an address edited after acceptance asks again', async () => {
-    const w = await makeAssistWorld({ policy: { allowCloud: true } })
+    const w = await makeAssistWorld()
     expect(await w.provider.generate(gen())).toMatchObject({ status: 'done', reach: 'hub-local' })
     await w.putProfile(CLOUD_PROFILE)
+    // Nobody allowed the new address: not served, whatever the person accepted.
+    expect(await w.provider.generate(gen())).toMatchObject({ reason: 'hub-not-configured' })
+    const { policy } = await w.provider.getPolicy({})
+    await w.provider.setPolicy({ ...policy, allowCloud: true })
+    // Allowed by the administrator: the person who accepted only a local model is asked again.
     expect(await w.provider.generate(gen())).toEqual({
       status: 'consent-needed',
       reach: 'hub-cloud',

@@ -25,6 +25,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - AI → Profiles → Defaults has a "Model for apps" picker: the model people's apps are served with, or None; an online service needs its own switch, off until you turn it on
 - Notifications → Targets shows administrators the hub's push relay ID, with a copy button
 - AI defaults: the model for apps re-reads its verdict when a profile or provider changes, a Save withdraws an online permission that no longer applies, and the line under the online switch says that text leaves your home when it is on
+- AI defaults: the model for apps re-reads its verdict when a profile or provider changes, and the line under the online switch says that text leaves your home when it is on
+- AI defaults: the online-service switch reads off, with the reason, when the profile no longer goes where the permission was given; nothing is left pending after Discard.
 
 ## [0.1.163] - 2026-12-23
 

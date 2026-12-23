@@ -2524,8 +2524,7 @@
     "appsOnlineNotAllowed": "Spento: le app non sono servite. Se lo accendi, il testo delle persone esce da casa tua verso un servizio online.",
     "appsAllowOnline": "Consenti un servizio online",
     "appsPresenceUnknown": "Impossibile verificare se questo hub serve le app. Ricarica la pagina per riprovare.",
-    "appsReadFailed": "Impossibile leggere il modello per le app, quindi qui non può essere modificato. Ricarica la pagina per riprovare.",
-    "appsConsentWithdrawn": "Il permesso per un servizio online non vale più: Salva lo ritira."
+    "appsReadFailed": "Impossibile leggere il modello per le app, quindi qui non può essere modificato. Ricarica la pagina per riprovare."
   },
   "logging": {
     "levels": {

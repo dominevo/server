@@ -39,20 +39,12 @@ export function draftAllowCloud(read: AiAssistPolicyView, draft: AppsModelDraft)
 }
 
 function nextAllowCloud(read: AiAssistPolicyView, draft: AppsModelDraft): boolean {
-  // The permission exists only next to the switch that gives it. Another profile starts without
-  // it (allowing one online service is not allowing the next), and so does a stored profile the
-  // hub does not call online: the hub keeps ONE permission for whatever the profile later becomes,
-  // so one left behind would serve a local profile the day its address is pointed online.
-  if (!onlineSwitchShown(read, draft)) return false
-  return draftAllowCloud(read, draft)
-}
-
-/**
- * Whether a Save withdraws a permission nothing on the card shows: the stored choice is not an
- * online service (any more) and the permission is still stored.
- */
-export function consentWithdrawnOnSave(read: AiAssistPolicyView, draft: AppsModelDraft): boolean {
-  return isStoredProfile(read, draft) && !onlineSwitchShown(read, draft) && read.policy.allowCloud
+  // Another profile starts without the permission: allowing one online service is not allowing
+  // the next, and the hub would bind a permission sent with the new choice to it.
+  if (!isStoredProfile(read, draft)) return false
+  // No switch, nothing to say: the hub's answer goes back as read. The hub holds the permission
+  // to the destination it was given for, so the page withdraws nothing on its own.
+  return onlineSwitchShown(read, draft) ? draftAllowCloud(read, draft) : read.policy.allowCloud
 }
 
 /**

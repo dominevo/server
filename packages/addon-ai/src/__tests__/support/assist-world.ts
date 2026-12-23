@@ -16,6 +16,7 @@ import {
 } from '@dominevo/types'
 import type { AppleNodeView } from '../../apple-profile.js'
 import { createAiAssistProvider } from '../../assist/assist-provider.js'
+import { bindCloudConsent, type StoredAssistPolicy } from '../../assist/cloud-consent.js'
 import { AssistBounds } from '../../assist/bounds.js'
 import { AssistPolicyStore } from '../../assist/policy-store.js'
 import { AssistRunner } from '../../assist/run.js'
@@ -79,6 +80,8 @@ export interface AssistWorldOptions {
   readonly usageReader?: (real: PeopleUsageReader) => PeopleUsageReader
   /** Wraps the policy store's read, to make it fail. */
   readonly failPolicyRead?: () => boolean
+  /** Makes the profile store's read fail. */
+  readonly failProfileRead?: () => boolean
 }
 
 export interface AssistWorld {
@@ -126,11 +129,17 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
     return profile
   }
   if (options.profile !== null) await store_put(options.profile ?? LOCAL_PROFILE)
-  await policy.write({
-    ...AI_ASSIST_POLICY_DEFAULTS,
-    profileId: options.profile === null ? null : 'p',
-    ...options.policy,
-  })
+  // Saved the way the administrator's save stores it: a permission is bound to its destination.
+  await policy.write(
+    await bindCloudConsent(
+      {
+        ...AI_ASSIST_POLICY_DEFAULTS,
+        profileId: options.profile === null ? null : 'p',
+        ...options.policy,
+      },
+      store,
+    ),
+  )
 
   // The hub's own callers account through this; a person's run must not.
   const llmUsage: UsageRecorder = {
@@ -147,9 +156,15 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
     logger,
   })
   const policyReader = {
-    read: async (): Promise<AiAssistPolicy> => {
+    read: async (): Promise<StoredAssistPolicy> => {
       if (options.failPolicyRead?.() === true) throw new Error('settings store is closed')
       return policy.read()
+    },
+  }
+  const profiles = {
+    getById: async (id: string): Promise<LlmProfile | null> => {
+      if (options.failProfileRead?.() === true) throw new Error('settings store is closed')
+      return store.getById(id)
     },
   }
   const reader = options.usageReader?.(usage) ?? usage
@@ -157,7 +172,7 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
   const build = (): AssistWorld => {
     const served = {
       policy: policyReader,
-      profiles: store,
+      profiles,
       ...(options.appleNodes !== undefined ? { appleNodes: options.appleNodes } : {}),
     }
     let minted = 0
@@ -174,7 +189,7 @@ export async function makeAssistWorld(options: AssistWorldOptions = {}): Promise
       },
     })
     const provider = createAiAssistProvider({
-      profiles: store,
+      profiles,
       ...(options.appleNodes !== undefined ? { appleNodes: options.appleNodes } : {}),
       policy: { read: policyReader.read, write: (next) => policy.write(next) },
       runner,

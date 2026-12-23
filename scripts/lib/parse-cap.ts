@@ -93,42 +93,44 @@ export function kebabToCamel(s: string): string {
  * the OUTPUT schema (a per-camera row in what the method returns) is data about
  * a device, not a routing key, and testing the whole call marked such a method
  * device-bound (`pipelineOrchestrator.rebalance` had to hoist its skip schema
- * out of the method to dodge it). Splits at the first comma outside every
- * `()`, `{}` and `[]`; expects the comment-blanked text.
+ * out of the method to dodge it). Expects the comment-blanked text.
  */
 function inputArgument(callBody: string): string {
-  let depth = 0
-  for (let i = 0; i < callBody.length; i++) {
-    const ch = callBody[i]
-    if (ch === '(' || ch === '{' || ch === '[') depth++
-    else if (ch === ')' || ch === '}' || ch === ']') depth--
-    else if (ch === ',' && depth === 0) return callBody.slice(0, i)
-  }
-  return callBody
+  return topLevelParts(callBody)?.[0] ?? callBody
 }
 
 /**
- * The pieces of `text` between its top-level commas: outside every `()`, `{}`, `[]` and every
- * string. Expects the comment-blanked text.
+ * The pieces of `text` between its top-level commas: outside every `()`, `{}`, `[]`, every string
+ * and every generic argument list (`z.custom<Map<a, b>>()`). Expects the comment-blanked text.
+ *
+ * A `<` opens a generic only right after a name or another `>` (`custom<`, `Map<`), which is how
+ * a type argument is written and how a formatted comparison is not; a `>` closes one unless it is
+ * the head of `=>`. `null` = a `<` it took for a generic never closed, so the split is not known.
  */
-function topLevelParts(text: string): readonly string[] {
+function topLevelParts(text: string): readonly string[] | null {
   const parts: string[] = []
   let depth = 0
+  // The bracket depth each open generic started at.
+  const generics: number[] = []
   let quote: string | null = null
   let start = 0
   for (let i = 0; i < text.length; i++) {
     const ch = text[i]
+    const prev = i > 0 ? (text[i - 1] ?? '') : ''
     if (quote !== null) {
       if (ch === '\\') i++
       else if (ch === quote) quote = null
     } else if (ch === "'" || ch === '"' || ch === '`') quote = ch
     else if (ch === '(' || ch === '{' || ch === '[') depth++
     else if (ch === ')' || ch === '}' || ch === ']') depth--
-    else if (ch === ',' && depth === 0) {
+    else if (ch === '<' && /[\w>]/.test(prev)) generics.push(depth)
+    else if (ch === '>' && prev !== '=' && generics[generics.length - 1] === depth) generics.pop()
+    else if (ch === ',' && depth === 0 && generics.length === 0) {
       parts.push(text.slice(start, i))
       start = i + 1
     }
   }
+  if (generics.length > 0) return null
   parts.push(text.slice(start))
   return parts
 }
@@ -139,34 +141,68 @@ function isMethodKind(value: string | undefined): value is MethodKind {
   return value === 'query' || value === 'mutation' || value === 'subscription'
 }
 
+const KIND_HINT =
+  "Write `kind: 'query' | 'mutation' | 'subscription'` as a literal in the call's own options."
+
+/** An options entry that names `kind`: the plain or quoted key, the shorthand, a computed key. */
+const NAMES_KIND = /^(?:kind\b|'kind'|"kind"|\[)/
+/** The one spelling that is read: the key, then one of the three kinds as a string literal. */
+const KIND_LITERAL = /^(?:kind|'kind'|"kind")\s*:\s*(['"])(\w+)\1(?:\s+as\s+const)?$/
+
 /**
  * The kind a `method(input, output, options)` call declares; no options, or a literal that names
  * none, is a query.
  *
- * `kind` is read as TEXT, so it must be written in the call's own options literal. Options that
- * are a shared constant, or that leave `kind` to a spread, would be generated as a query without
- * a word — a model run became a GET that a client caches and retries. Those are refused here, by
- * name, instead of guessed.
+ * `kind` is read as TEXT, so it must be written as a literal in the call's own options. Anything
+ * else that could carry a kind would be generated as a query without a word — a model run became
+ * a GET that a client caches and retries. So every such spelling is refused here, by name,
+ * instead of guessed: options that are a shared constant, a `kind` left to a spread, and a `kind`
+ * that is named but is a constant, a shorthand, a computed key or not one of the three kinds.
  */
 function methodKindOf(callBody: string, where: string): MethodKind {
-  const options = topLevelParts(callBody)[2]?.trim() ?? ''
+  const args = topLevelParts(callBody)
+  if (args === null) {
+    throw new Error(
+      `${where}: cannot read \`kind\` — a \`<\` in the call reads as a generic that never closes, so the arguments cannot be told apart. ${KIND_HINT}`,
+    )
+  }
+  // A trailing comma leaves an empty last piece.
+  const given = args[args.length - 1]?.trim() === '' ? args.slice(0, -1) : args
+  if (given.length > 3) {
+    throw new Error(
+      `${where}: cannot read \`kind\` — the call reads as ${given.length} arguments, and a method takes an input, an output and its options.`,
+    )
+  }
+  const options = given[2]?.trim() ?? ''
   if (options === '') return 'query'
   if (!options.startsWith('{') || !options.endsWith('}')) {
     throw new Error(
-      `${where}: cannot read \`kind\` — the options are not an object literal (${options.slice(0, 40)}). ` +
-        "Write the options inline with `kind: 'query' | 'mutation' | 'subscription'`.",
+      `${where}: cannot read \`kind\` — the options are not an object literal (${options.slice(0, 40)}). ${KIND_HINT}`,
     )
   }
-  const entries = topLevelParts(options.slice(1, -1)).map((entry) => entry.trim())
-  for (const entry of entries) {
-    const declared = /^kind\s*:\s*['"](\w+)['"]/.exec(entry)?.[1]
-    if (isMethodKind(declared)) return declared
+  const split = topLevelParts(options.slice(1, -1))
+  if (split === null) {
+    throw new Error(
+      `${where}: cannot read \`kind\` — a \`<\` in the options reads as a generic that never closes. ${KIND_HINT}`,
+    )
   }
+  const entries = split.map((entry) => entry.trim())
+  let declared: MethodKind | null = null
+  for (const entry of entries) {
+    if (!NAMES_KIND.test(entry)) continue
+    const literal = KIND_LITERAL.exec(entry)?.[2]
+    if (!isMethodKind(literal)) {
+      throw new Error(
+        `${where}: cannot read \`kind\` — the options carry \`${entry.slice(0, 40)}\`, which is not \`kind\` written as one of the three kinds in a string literal. ${KIND_HINT}`,
+      )
+    }
+    declared = literal
+  }
+  if (declared !== null) return declared
   const spread = entries.find((entry) => entry.startsWith('...'))
   if (spread !== undefined) {
     throw new Error(
-      `${where}: cannot read \`kind\` — the options spread ${spread} and name no \`kind\` of their own. ` +
-        "Write `kind: 'query' | 'mutation' | 'subscription'` next to the spread.",
+      `${where}: cannot read \`kind\` — the options spread ${spread} and name no \`kind\` of their own. ${KIND_HINT}`,
     )
   }
   return 'query'
