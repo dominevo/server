@@ -9280,7 +9280,6 @@ Enum: `"ok" \| "leak" \| "home" \| "unknown"`
 - `refused`: `RunnerRefusalSchema[]`
 - `missing`: `string[]`
 - `pending?`: `string[]`
-- `updating?`: `string[]`
 - `planKnown`: `boolean`
 
 ### `RunnerCameraConfigSchema`

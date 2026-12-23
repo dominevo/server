@@ -19,7 +19,6 @@ import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AddonSwapGate } from '../addon-swap-gate.js'
 import { AddonInstaller } from '../addon-installer.js'
 
 const PKG = '@dominevo/test-pipe'
@@ -110,17 +109,5 @@ describe('installFromTgz — staged unpack + atomic rename', () => {
     expect(pj.version).toBe('2.0.0')
     expect(fs.existsSync(path.join(targetDir, 'python', 'run.py'))).toBe(true)
     expect(cpSpy).not.toHaveBeenCalled()
-  })
-
-  it('holds the swap gate on the package folder while it is replaced, and releases it', async () => {
-    await installer.installFromTgz(makeTgz(tmpRoot, '1.0.0'))
-    const gate = new AddonSwapGate()
-    const gated = new AddonInstaller({ addonsDir }, undefined, gate)
-    const targetDir = path.join(addonsDir, PKG)
-    const during: boolean[] = []
-    gate.onChange(() => during.push(gate.isSwapping(targetDir)))
-    await gated.installFromTgz(makeTgz(tmpRoot, '2.0.0'))
-    expect(during).toEqual([true, false])
-    expect(gate.isSwapping(targetDir)).toBe(false)
   })
 })

@@ -4,6 +4,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { promisify } from 'node:util'
 import { asJsonObject, parseJsonUnknown } from '@dominevo/types'
+import { AddonSwapRestoreFailedError, swapAddonDir } from './addon-dir-swap.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -225,16 +226,22 @@ export async function installPackageFromNpm(packageName: string, targetDir: stri
       : extractDir
 
     // Copy package.json + dist/ to target
-    await fs.promises.rm(targetDir, { recursive: true, force: true })
-    ensureDir(targetDir)
+    // Build the new copy BESIDE the live folder, then swap it in: the folder is
+    // never missing while the (slow) copy runs (planning#1449, D1219).
+    const parent = path.dirname(targetDir)
+    const token = `${process.pid}-${Date.now()}`
+    const stagedDir = path.join(parent, `.${path.basename(targetDir)}.next.${token}`)
+    const asideDir = path.join(parent, `.${path.basename(targetDir)}.old.${token}`)
+    await fs.promises.rm(stagedDir, { recursive: true, force: true })
+    ensureDir(stagedDir)
     await fs.promises.copyFile(
       path.join(srcPkgJsonDir, 'package.json'),
-      path.join(targetDir, 'package.json'),
+      path.join(stagedDir, 'package.json'),
     )
 
     const distSrc = path.join(srcPkgJsonDir, 'dist')
     if (fs.existsSync(distSrc)) {
-      await copyDirRecursive(distSrc, path.join(targetDir, 'dist'))
+      await copyDirRecursive(distSrc, path.join(stagedDir, 'dist'))
     }
 
     // Copy extra directories from "files" in package.json (e.g., python/)
@@ -244,10 +251,26 @@ export async function installPackageFromNpm(packageName: string, targetDir: stri
           await fs.promises.readFile(path.join(srcPkgJsonDir, 'package.json'), 'utf-8'),
         ),
       )
-      if (npmPkg) await copyExtraFileDirs(npmPkg, srcPkgJsonDir, targetDir)
+      if (npmPkg) await copyExtraFileDirs(npmPkg, srcPkgJsonDir, stagedDir)
     } catch {
       /* non-critical */
     }
+
+    try {
+      swapAddonDir({
+        liveDir: targetDir,
+        stagedDir,
+        asideDir,
+        journalDir: path.join(parent, '.swaps'),
+      })
+    } catch (swapErr) {
+      // After a failed restore the staged copy may be the only good one: the next boot recovers it.
+      if (!(swapErr instanceof AddonSwapRestoreFailedError)) {
+        await fs.promises.rm(stagedDir, { recursive: true, force: true })
+      }
+      throw swapErr
+    }
+    await fs.promises.rm(asideDir, { recursive: true, force: true })
   } finally {
     await fs.promises.rm(tmpDir, { recursive: true, force: true })
   }

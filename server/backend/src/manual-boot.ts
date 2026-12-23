@@ -10,7 +10,6 @@ import { applyStagedOrThrow } from './core/addon/staged-update-applier.js'
 import { randomUUID } from 'node:crypto'
 import * as path from 'node:path'
 import {
-  addonSwapGate,
   AddonDepsManager,
   ConsoleDestination,
   listHeldInstalls,
@@ -441,7 +440,6 @@ export async function bootManual(opts: BootOptions): Promise<BootedApp> {
     logger: loggingService.createLogger('RunnerBootCheck'),
     nodeId: 'hub',
     planned: () => addonRegistryService.plannedRunnerIds(),
-    updating: () => addonRegistryService.updatingRunnerIds(),
     listProcesses: async () => {
       const rows = await addonRegistryService.listRunnerRows()
       if (rows === null) throw new Error('the process service did not answer')
@@ -653,8 +651,6 @@ export async function bootManual(opts: BootOptions): Promise<BootedApp> {
   eventBusService.subscribe({ category: EventCategory.ProcessStateChanged }, () =>
     hubRunnerBootCheck.noteRunnerChange(),
   )
-  // A swap opening or ending changes who is "updating": judge the runner once it ends (planning#1449).
-  addonSwapGate.onChange(() => hubRunnerBootCheck.noteRunnerChange())
   container.register(TopologyEmitterService, topologyEmitterService)
   container.register(PostBootService, postBootService)
   container.register(UpdateCheckScheduler, updateCheckScheduler)

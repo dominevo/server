@@ -13,7 +13,7 @@ import * as path from 'node:path'
 import type { GroupCandidate } from '../../agent/agent-group-runner.js'
 import { recordBootHealth } from './boot-health-snapshot.js'
 import { readHubStaleGateContext, reportHubAddonSupport } from './hub-addon-support.js'
-import { addonSwapGate, type DataPlaneSink, type RegisteredChild } from '@dominevo/server/system'
+import type { DataPlaneSink, RegisteredChild } from '@dominevo/server/system'
 import {
   AddonDepsManager,
   AddonHealthMonitor,
@@ -647,15 +647,9 @@ export class AddonRegistryService {
     const links = [
       deviceCapResolverLink(
         (capName: string, method: string, input: unknown) =>
-          this.moleculer.callCapabilityOnNode(
-            this.moleculer.broker.nodeID,
-            capName,
-            method,
-            input,
-            {
-              addonCall: true,
-            },
-          ),
+          this.moleculer.callCapabilityOnNode(this.moleculer.broker.nodeID, capName, method, input, {
+            addonCall: true,
+          }),
         isDeviceScopedCapName,
       ),
       brokerTransportLink(this.moleculer.broker),
@@ -4384,7 +4378,6 @@ export class AddonRegistryService {
         addonIds: readonly string[]
         state: string
         refusal?: { reason: string }
-        updating?: boolean
       }>
       return procs.map((p) => ({
         name: p.name,
@@ -4392,7 +4385,6 @@ export class AddonRegistryService {
         addonIds: p.addonIds,
         state: p.state,
         ...(p.refusal !== undefined ? { refusal: { reason: p.refusal.reason } } : {}),
-        ...(p.updating === true ? { updating: true } : {}),
       }))
     } catch (err) {
       this.logger.warn('could not list the runner processes - addon process state is unknown', {
@@ -4406,15 +4398,6 @@ export class AddonRegistryService {
   async refreshRunnerStates(): Promise<void> {
     const rows = await this.listRunnerRows()
     this.runnerStates = rows === null ? null : new Map(rows.map((r) => [r.name, r]))
-  }
-
-  /** The planned runners whose addon folder is being replaced right now (planning#1449). */
-  updatingRunnerIds(): ReadonlySet<string> {
-    const updating = new Set<string>()
-    for (const [runnerId, placements] of this.buildAddonGroupPlan([...this.addonEntries.keys()])) {
-      if (placements.some((p) => addonSwapGate.isSwapping(p.addonDir))) updating.add(runnerId)
-    }
-    return updating
   }
 
   /** The runner ids this node PLANS to run: `resolveRunnerId` over every forked addon. */

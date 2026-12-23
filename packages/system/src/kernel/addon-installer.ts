@@ -4,8 +4,7 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import { promisify } from 'node:util'
 import { asJsonObject, asString, parseJsonUnknown } from '@dominevo/types'
-import { type AddonSwapGate, addonSwapGate } from './addon-swap-gate.js'
-import { recoverInterruptedSwaps, swapAddonDir } from './addon-dir-swap.js'
+import { recoverInterruptedSwaps, type SwapIntent, swapAddonDir } from './addon-dir-swap.js'
 import { copyDirRecursive, copyExtraFileDirs, ensureDir, stripBundledDeps } from './fs-utils.js'
 
 const execFileAsync = promisify(execFile)
@@ -182,7 +181,7 @@ type RequirementVerdict =
 
 import type { InstalledPackage, IScopedLogger, PackageRequires } from '@dominevo/types'
 import { describeUnmet, errMsg, unmetRequirements } from '@dominevo/types'
-import { AddonManifest } from './addon-manifest.js'
+import { AddonManifest, type AddonManifestEntry } from './addon-manifest.js'
 import {
   ADDON_VERSION_REASON_REGISTRY_LATEST,
   decideAddonVersionMove,
@@ -281,6 +280,8 @@ export interface StagingEntryAge {
 export interface InstallFromTgzOptions {
   /** Keep the replaced copy at this path (an update's rollback backup) instead of discarding it. */
   readonly keepPreviousAt?: string
+  /** Where the package came from. Written as `.install-source` INSIDE the staged tree, before the swap. */
+  readonly source?: 'npm'
 }
 
 /**
@@ -339,14 +340,14 @@ export class AddonInstaller {
    */
   private readonly inFlightStaging = new Set<string>()
 
-  private readonly swapGate: AddonSwapGate
+  /**
+   * Packages with an update in flight in this process. An uninstall of one is
+   * refused: it would end with the update's swap recreating the folder and the
+   * manifest entry the operator just removed (planning#1449).
+   */
+  private readonly updatesInFlight = new Set<string>()
 
-  constructor(
-    config: AddonInstallerConfig,
-    logger: IScopedLogger = noopLogger,
-    swapGate: AddonSwapGate = addonSwapGate,
-  ) {
-    this.swapGate = swapGate
+  constructor(config: AddonInstallerConfig, logger: IScopedLogger = noopLogger) {
     this.addonsDir = config.addonsDir
     this.registry = config.registry
     this.bundledAddonsDir = config.bundledAddonsDir
@@ -1200,13 +1201,26 @@ export class AddonInstaller {
 
     await this.prepareGraveyard()
     const aside = this.swapIn(targetDir, stageDir, options?.keepPreviousAt)
-    if (options?.keepPreviousAt === undefined) await this.discardAside(aside)
 
     // Mirror to centralised manifest (single source-of-truth for UI + update flow)
-    this.manifest.upsert(packageName, {
-      version: asString(pkgData.version, '0.0.0'),
-      source: 'local',
-    })
+    try {
+      this.manifest.upsert(packageName, {
+        version: asString(pkgData.version, '0.0.0'),
+        source: 'local',
+        ...(options?.keepPreviousAt !== undefined ? { lastBackupDir: options.keepPreviousAt } : {}),
+      })
+    } catch (manifestErr) {
+      this.undoSwap(
+        packageName,
+        targetDir,
+        aside,
+        'restore',
+        this.failedCopyPath(targetDir),
+        manifestErr,
+      )
+      throw manifestErr
+    }
+    if (options?.keepPreviousAt === undefined) await this.discardAside(aside)
 
     this.logger.info(`${packageName} — copied from ${sourceDir}`)
     return { name: pkgData.name as string, version: pkgData.version as string }
@@ -1251,14 +1265,8 @@ export class AddonInstaller {
         },
       )
 
-      const result = await this.installFromTgz(tgzPath, options)
-      fs.writeFileSync(path.join(this.addonsDir, result.name, '.install-source'), 'npm')
-      // Override the 'bundled' source written by installFromTgz with the
-      // more specific 'npm' source.
-      this.manifest.upsert(result.name, {
-        version: result.version,
-        source: 'npm',
-      })
+      // `.install-source` and the 'npm' source are written with the swap itself.
+      const result = await this.installFromTgz(tgzPath, { ...options, source: 'npm' })
       return result
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true })
@@ -1356,24 +1364,67 @@ export class AddonInstaller {
    * rm of a held subdir fails `ENOTEMPTY` mid-walk and guts the dir, while a
    * rename only touches the dirent.
    */
-  private swapIn(targetDir: string, stagedDir: string, asideDir?: string): string {
-    const aside =
-      asideDir ??
-      path.join(
-        this.addonsDir,
-        '.evicting',
-        `${path
-          .relative(this.addonsDir, targetDir)
-          .replace(/[/\\]/g, '-')}-${new Date().toISOString().replace(/[:.]/g, '-')}`,
-      )
+  private swapIn(
+    targetDir: string,
+    stagedDir: string,
+    asideDir?: string,
+    intent: SwapIntent = 'replace',
+  ): string {
+    const aside = asideDir ?? this.graveyardPath(targetDir, 'replaced')
     swapAddonDir({
       liveDir: targetDir,
       stagedDir,
       asideDir: aside,
       journalDir: this.swapJournalDir,
-      gate: this.swapGate,
+      intent,
     })
     return aside
+  }
+
+  /** A fresh path in the `.evicting` graveyard for a copy of `targetDir` that is being moved out. */
+  private graveyardPath(targetDir: string, label: string): string {
+    const flat = path.relative(this.addonsDir, targetDir).replace(/[/\\]/g, '-')
+    const ts = new Date().toISOString().replace(/[:.]/g, '-')
+    return path.join(this.addonsDir, '.evicting', `${flat}-${label}-${ts}`)
+  }
+
+  private failedCopyPath(targetDir: string): string {
+    return this.graveyardPath(targetDir, 'failed')
+  }
+
+  /**
+   * A bookkeeping write (the install manifest) failed BEHIND a completed swap:
+   * the new files are live while the manifest names the old version. Swap the
+   * previous copy (`aside`) back so files and manifest agree again, the copy that
+   * was live going to `displacedTo`, and say what really happened.
+   */
+  private undoSwap(
+    packageName: string,
+    targetDir: string,
+    aside: string,
+    intent: SwapIntent,
+    displacedTo: string,
+    cause: unknown,
+  ): void {
+    const base = `${packageName} - recording the install failed after the swap (${errMsg(cause)})`
+    if (!fs.existsSync(aside)) {
+      this.logger.error(`${base}; there was no previous copy, the new files stay on disk untracked`)
+      return
+    }
+    try {
+      swapAddonDir({
+        liveDir: targetDir,
+        stagedDir: aside,
+        asideDir: displacedTo,
+        journalDir: this.swapJournalDir,
+        intent,
+      })
+      this.logger.error(`${base}; the previous copy was swapped back`)
+    } catch (undoErr) {
+      this.logger.error(
+        `${base}; swapping the previous copy back failed (${errMsg(undoErr)}): the new files are live while the manifest names the old version - manual recovery or the next boot is needed`,
+      )
+    }
   }
 
   /** Best-effort delete of a graveyard aside; held-open inodes are swept at the next deploy. */
@@ -1748,17 +1799,37 @@ export class AddonInstaller {
       // Both live under `this.addonsDir` (same FUSE mount) so the rename is a
       // pure metadata op — no per-file copy, no event-loop / libuv saturation,
       // no host IO storm. This is the whole point of the staged unpack.
+      // Everything that lands in the folder is written BEFORE the swap: nothing
+      // fails behind it but the manifest write below, which swaps back.
+      if (options?.source !== undefined) {
+        fs.writeFileSync(path.join(pkgDir, '.install-source'), options.source)
+      }
       await this.prepareGraveyard()
       ensureDir(path.dirname(targetDir))
       const aside = this.swapIn(targetDir, pkgDir, options?.keepPreviousAt)
 
       // Mirror to centralised manifest. Default source is 'bundled' (the
-      // most conservative); callers like installFromNpm/installFromUpload
-      // overwrite the source after this call returns.
-      this.manifest.upsert(pkgView.name, {
-        version: pkgView.version,
-        source: 'bundled',
-      })
+      // most conservative); an installer that knows better passes `source`.
+      // The backup pointer is recorded in the same write as the version.
+      try {
+        this.manifest.upsert(pkgView.name, {
+          version: pkgView.version,
+          source: options?.source ?? 'bundled',
+          ...(options?.keepPreviousAt !== undefined
+            ? { lastBackupDir: options.keepPreviousAt }
+            : {}),
+        })
+      } catch (manifestErr) {
+        this.undoSwap(
+          pkgView.name,
+          targetDir,
+          aside,
+          'restore',
+          this.failedCopyPath(targetDir),
+          manifestErr,
+        )
+        throw manifestErr
+      }
 
       // The previous copy is the caller's backup when it asked to keep one.
       if (options?.keepPreviousAt === undefined) await this.discardAside(aside)
@@ -1809,30 +1880,26 @@ export class AddonInstaller {
     }
 
     // 1. Install the new version into a staging dir and swap it in, keeping the
-    //    current copy at `backupDir`. The live folder is never missing for the
-    //    length of the install, and a failed install never touched it
-    //    (planning#1449): there is nothing to restore.
+    //    current copy at `backupDir`; the manifest records the new version and the
+    //    backup pointer in the one write that follows the swap (planning#1449). The
+    //    live folder is never missing for the length of the install.
     const ts = new Date().toISOString().replace(/[:.]/g, '-')
     const backupRoot = path.join(this.addonsDir, '.backups', packageName)
     ensureDir(backupRoot)
     const backupDir = path.join(backupRoot, ts)
     this.logger.info(`${packageName} — updating from v${current.version}, backup → ${backupDir}`)
+    this.updatesInFlight.add(packageName)
     let result: { name: string; version: string }
     try {
       result = await this.installFromNpm(packageName, version, { keepPreviousAt: backupDir })
     } catch (installErr) {
-      this.logger.error(`${packageName} — install failed, previous version kept`, {
+      this.logger.error(`${packageName} — update failed`, {
         meta: { error: errMsg(installErr) },
       })
       throw installErr
+    } finally {
+      this.updatesInFlight.delete(packageName)
     }
-
-    // 3. Record the backup pointer so callers can rollback later
-    this.manifest.upsert(packageName, {
-      version: result.version,
-      source: this.manifest.get(packageName)?.source ?? 'npm',
-      lastBackupDir: backupDir,
-    })
 
     // 4. Exactly one backup per addon survives. Any earlier one just lost
     //    its last pointer.
@@ -1897,6 +1964,22 @@ export class AddonInstaller {
     //    ensure. Before the backup rename on purpose: the old version stays live
     //    and serving for the duration, and a failure here aborts the update
     //    having touched nothing.
+    this.updatesInFlight.add(packageName)
+    try {
+      return await this.swapStagedUpdate(packageName, version, stagedPath, current, liveDirPresent)
+    } finally {
+      this.updatesInFlight.delete(packageName)
+    }
+  }
+
+  private async swapStagedUpdate(
+    packageName: string,
+    version: string,
+    stagedPath: string,
+    current: AddonManifestEntry,
+    liveDirPresent: boolean,
+  ): Promise<{ name: string; version: string; backupDir?: string }> {
+    const addonDir = path.join(this.addonsDir, packageName)
     await this.installRuntimeDependencies(stagedPath, packageName)
     await this.installNativeDependencies(stagedPath, packageName)
     this.dedupeTreeAgainstClosure(stagedPath, packageName)
@@ -1927,18 +2010,30 @@ export class AddonInstaller {
     try {
       this.swapIn(addonDir, stagedPath, backupDir)
     } catch (swapErr) {
-      this.logger.error(`${packageName} — staged swap failed, previous version kept`, {
+      this.logger.error(`${packageName} — staged swap failed`, {
         meta: { error: errMsg(swapErr) },
       })
       throw swapErr
     }
 
     // 4. Record the backup pointer so callers can rollback later
-    this.manifest.upsert(packageName, {
-      version,
-      source: this.manifest.get(packageName)?.source ?? 'npm',
-      lastBackupDir: backupDir,
-    })
+    try {
+      this.manifest.upsert(packageName, {
+        version,
+        source: this.manifest.get(packageName)?.source ?? 'npm',
+        lastBackupDir: backupDir,
+      })
+    } catch (manifestErr) {
+      this.undoSwap(
+        packageName,
+        addonDir,
+        backupDir,
+        'restore',
+        this.failedCopyPath(addonDir),
+        manifestErr,
+      )
+      throw manifestErr
+    }
 
     // 5. Exactly one backup per addon survives (see `applyUpdate` step 4).
     await this.pruneBackups(packageName, backupDir)
@@ -1966,7 +2061,7 @@ export class AddonInstaller {
 
     const addonDir = path.join(this.addonsDir, packageName)
     await this.prepareGraveyard()
-    await this.discardAside(this.swapIn(addonDir, entry.lastBackupDir))
+    const aside = this.swapIn(addonDir, entry.lastBackupDir, undefined, 'restore')
 
     // Read the package.json of the restored install to learn its version
     const pkgJsonPath = path.join(addonDir, 'package.json')
@@ -1983,11 +2078,24 @@ export class AddonInstaller {
       }
     }
 
-    this.manifest.upsert(packageName, {
-      version: restoredVersion,
-      source: entry.source,
-      lastBackupDir: undefined,
-    })
+    try {
+      this.manifest.upsert(packageName, {
+        version: restoredVersion,
+        source: entry.source,
+        lastBackupDir: undefined,
+      })
+    } catch (manifestErr) {
+      this.undoSwap(
+        packageName,
+        addonDir,
+        aside,
+        'restore',
+        this.failedCopyPath(addonDir),
+        manifestErr,
+      )
+      throw manifestErr
+    }
+    await this.discardAside(aside)
     this.logger.info(`${packageName} — rolled back to v${restoredVersion}`)
     return restoredVersion
   }
@@ -2222,6 +2330,9 @@ export class AddonInstaller {
   // ── Uninstall / query ────────────────────────────────────────────────────
 
   async uninstall(packageName: string): Promise<void> {
+    if (this.updatesInFlight.has(packageName)) {
+      throw new Error(`cannot uninstall ${packageName}: an update is in flight`)
+    }
     const addonDir = path.join(this.addonsDir, packageName)
     if (fs.existsSync(addonDir)) {
       fs.rmSync(addonDir, { recursive: true, force: true })

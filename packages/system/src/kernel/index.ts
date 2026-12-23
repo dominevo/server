@@ -5,10 +5,12 @@ export { AddonEngineManager } from './addon-engine-manager.js'
 export type { AddonInstallerConfig, InstalledPackage } from './addon-installer.js'
 export { AddonInstaller } from './addon-installer.js'
 export type { InstallFromTgzOptions } from './addon-installer.js'
-export { swapAddonDir, recoverInterruptedSwaps } from './addon-dir-swap.js'
-export type { SwapAddonDirInput } from './addon-dir-swap.js'
-export { AddonSwapGate, addonSwapGate } from './addon-swap-gate.js'
-export type { AddonSwapTicket } from './addon-swap-gate.js'
+export {
+  AddonSwapRestoreFailedError,
+  recoverInterruptedSwaps,
+  swapAddonDir,
+} from './addon-dir-swap.js'
+export type { SwapAddonDirInput, SwapIntent } from './addon-dir-swap.js'
 export {
   FIRST_PARTY_SCOPE_PREFIX,
   isFirstPartyPackage,

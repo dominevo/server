@@ -27,7 +27,6 @@ import {
   runnerHeapFlags,
   runnerRssBudgetMb,
 } from './runner-heap-flags.js'
-import { type AddonSwapGate, addonSwapGate } from '../addon-swap-gate.js'
 import { childRefreshSource, getStateRefreshPolicyRegistry } from '../state-refresh-policies.js'
 import { applyRunnerNativeAllocator } from './runner-native-allocator.js'
 import {
@@ -180,8 +179,6 @@ interface ProcessInfo {
   readonly state: string
   /** Why the runner is `refused` (D877); absent otherwise. */
   readonly refusal?: RunnerRefusalReport
-  /** True while a folder the runner loads from is being replaced (planning#1449); absent otherwise. */
-  readonly updating?: boolean
   readonly cpuPercent: number
   readonly memoryRss: number
   readonly uptimeSeconds: number
@@ -216,8 +213,6 @@ interface ProcessServiceDeps {
   readonly processGroups?: ProcessGroupOps
   /** Platform deciding whether a runner leads a process group. Defaults to `process.platform`. */
   readonly platform?: NodeJS.Platform
-  /** The addon-folder swap gate. Defaults to the process-wide one the installer holds. */
-  readonly swapGate?: AddonSwapGate
 }
 
 function createProcessService(
@@ -228,7 +223,6 @@ function createProcessService(
   parentUdsPath?: string,
 ): ServiceSchema {
   const spawnFn: SpawnFn = deps?.spawnFn ?? (spawn as SpawnFn)
-  const swapGate: AddonSwapGate = deps?.swapGate ?? addonSwapGate
   const groupOps: ProcessGroupOps = deps?.processGroups ?? defaultProcessGroupOps
   const runnersOwnGroups = runnerOwnsProcessGroup(deps?.platform ?? process.platform)
   const processes = new Map<string, SpawnedProcess>()
@@ -416,17 +410,6 @@ function createProcessService(
     pendingGroupReaps.set(entry.name, tracked)
     entry.groupReap = reap
     return reap
-  }
-
-  /**
-   * Resolves once none of the addon folders a runner loads from is being
-   * replaced (planning#1449). A start that raced a swap read a `package.json`
-   * that was not there, died once with ENOENT and was respawned as a crash. The
-   * swapper holds the gate across its renames and releases it in a `finally`,
-   * so a failed swap releases this wait too, with the old copy back.
-   */
-  async function awaitAddonSwaps(addons: readonly RunnerAddonSpec[]): Promise<void> {
-    await swapGate.whenAllSettled(addons.map((a) => a.addonDir))
   }
 
   /** Resolves once every reap started for `runnerId` has finished. */
@@ -763,8 +746,6 @@ function createProcessService(
           await groupReap
           // The wait above can span a stop or broker shutdown: check again.
           if (backingOff.get(runnerId) !== entry) return
-          await awaitAddonSwaps(addons)
-          if (backingOff.get(runnerId) !== entry) return
           backingOff.delete(runnerId)
           if (processes.has(runnerId)) return
           const restarted = spawnRunner(runnerId, addons, env)
@@ -798,7 +779,6 @@ function createProcessService(
           }
           // A predecessor under this id may still have children being reaped (D668).
           await awaitPredecessorReap(runnerId)
-          await awaitAddonSwaps(addons)
           if (processes.has(runnerId)) {
             throw new Error(`Runner "${runnerId}" already running`)
           }
@@ -958,7 +938,6 @@ function createProcessService(
             // restart may follow a deploy that changed `heapProfile`, so drop
             // the stale cache before re-reading the manifest.
             invalidateHeapProfiles(runnerAddons)
-            await awaitAddonSwaps(runnerAddons)
             const restarted = spawnRunner(name, runnerAddons)
             restarted.restartCount = prevRestartCount + 1
             return { success: true, pid: restarted.pid }
@@ -1013,9 +992,6 @@ function createProcessService(
               restartCount: p.restartCount,
               state: p.state,
               ...(p.refusal !== null ? { refusal: p.refusal } : {}),
-              ...(p.runnerAddons.some((a) => swapGate.isSwapping(a.addonDir))
-                ? { updating: true }
-                : {}),
               cpuPercent: s?.cpu ?? 0,
               memoryRss: s?.memoryRss ?? 0,
               uptimeSeconds: Math.floor((Date.now() - p.startedAt) / 1000),
@@ -1078,7 +1054,6 @@ function createProcessService(
                 // Operator-driven restart — drop any stale cached heap profile
                 // so a deploy-changed manifest takes effect on respawn.
                 invalidateHeapProfiles(runnerAddons)
-                await awaitAddonSwaps(runnerAddons)
                 const respawned = spawnRunner(name, runnerAddons)
                 respawned.restartCount = prevRestartCount + 1
               })

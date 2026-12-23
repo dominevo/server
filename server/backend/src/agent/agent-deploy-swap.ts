@@ -2,7 +2,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { randomBytes } from 'node:crypto'
 import type { IScopedLogger } from '@dominevo/types'
-import { swapAddonDir } from '@dominevo/server/system'
+import { AddonSwapRestoreFailedError, swapAddonDir } from '@dominevo/server/system'
 
 /**
  * Inputs for {@link applyDeployedBundle}.
@@ -71,8 +71,7 @@ export async function applyDeployedBundle(
     throw err
   }
 
-  // 2. Swap: two renames under the swap gate (a runner start for this package
-  //    waits for them), the old copy kept aside until the new one is in place.
+  // 2. Swap: two renames, the old copy kept aside until the new one is in place.
   //    A failed swap puts the old copy back; a process killed between the two
   //    renames is repaired at the next boot (`recoverInterruptedSwaps`).
   try {
@@ -83,10 +82,19 @@ export async function applyDeployedBundle(
       journalDir: path.join(addonsDir, '.swaps'),
     })
   } catch (swapErr) {
-    logger.error(`agent deploy swap: swap of "${addonId}" failed - the previous copy is kept`, {
-      meta: { error: swapErr instanceof Error ? swapErr.message : String(swapErr) },
-    })
-    rmrf(nextDir)
+    const error = swapErr instanceof Error ? swapErr.message : String(swapErr)
+    if (swapErr instanceof AddonSwapRestoreFailedError) {
+      // The folder may be missing or half-replaced: the journal stays and the next boot, or a manual restore, repairs it.
+      logger.error(
+        `agent deploy swap: swap of "${addonId}" failed and the previous copy could not be put back - the next boot or a manual restore recovers it`,
+        { meta: { error } },
+      )
+    } else {
+      logger.error(`agent deploy swap: swap of "${addonId}" failed - the previous copy is kept`, {
+        meta: { error },
+      })
+      rmrf(nextDir)
+    }
     throw swapErr
   }
 

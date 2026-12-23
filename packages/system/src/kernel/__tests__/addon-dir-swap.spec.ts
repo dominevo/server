@@ -3,8 +3,12 @@ import * as os from 'node:os'
 import * as path from 'node:path'
 import type { IScopedLogger } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { recoverInterruptedSwaps, swapAddonDir } from '../addon-dir-swap.js'
-import { AddonSwapGate } from '../addon-swap-gate.js'
+import {
+  AddonSwapRestoreFailedError,
+  recoverInterruptedSwaps,
+  type SwapIntent,
+  swapAddonDir,
+} from '../addon-dir-swap.js'
 
 const logger: IScopedLogger = {
   debug: () => undefined,
@@ -47,19 +51,25 @@ describe('swapAddonDir', () => {
     fs.rmSync(root, { recursive: true, force: true })
   })
 
-  it('puts the new copy in place, keeps the old aside, holds the gate across it', () => {
-    const gate = new AddonSwapGate()
-    const seen: boolean[] = []
-    gate.onChange(() => seen.push(gate.isSwapping(live)))
-    swapAddonDir({ liveDir: live, stagedDir: staged, asideDir: aside, journalDir: journals, gate })
+  function killedJournal(intent: SwapIntent): void {
+    // The kill: the first rename landed, the second never ran, nothing restored.
+    fs.mkdirSync(journals, { recursive: true })
+    fs.writeFileSync(
+      path.join(journals, 'killed.json'),
+      JSON.stringify({ liveDir: live, stagedDir: staged, asideDir: aside, intent }),
+    )
+    fs.mkdirSync(path.dirname(aside), { recursive: true })
+    fs.renameSync(live, aside)
+  }
+
+  it('puts the new copy in place and keeps the old aside', () => {
+    swapAddonDir({ liveDir: live, stagedDir: staged, asideDir: aside, journalDir: journals })
     expect(version(live)).toBe('2')
     expect(version(aside)).toBe('1')
-    expect(seen).toEqual([true, false])
     expect(fs.readdirSync(journals)).toEqual([])
   })
 
-  it('puts the old copy back when the second rename fails, and releases the gate', () => {
-    const gate = new AddonSwapGate()
+  it('puts the old copy back when the second rename fails', () => {
     const rename = (from: string, to: string): void => {
       if (from === staged) throw new Error('boom')
       fs.renameSync(from, to)
@@ -70,17 +80,35 @@ describe('swapAddonDir', () => {
         stagedDir: staged,
         asideDir: aside,
         journalDir: journals,
-        gate,
         rename,
       }),
     ).toThrow('boom')
     expect(version(live)).toBe('1')
-    expect(gate.isSwapping(live)).toBe(false)
+    expect(fs.readdirSync(journals)).toEqual([])
+  })
+
+  it('keeps the journal and says so when the old copy cannot be put back either', () => {
+    const rename = (from: string, to: string): void => {
+      if (from === staged || from === aside) throw new Error('disk gone')
+      fs.renameSync(from, to)
+    }
+    expect(() =>
+      swapAddonDir({
+        liveDir: live,
+        stagedDir: staged,
+        asideDir: aside,
+        journalDir: journals,
+        rename,
+      }),
+    ).toThrow(AddonSwapRestoreFailedError)
+    expect(fs.readdirSync(journals)).toHaveLength(1)
+    // The next boot repairs it.
+    recoverInterruptedSwaps(journals, logger)
+    expect(version(live)).toBe('1')
     expect(fs.readdirSync(journals)).toEqual([])
   })
 
   it('leaves the old copy alone when the first rename fails (a file open on Windows)', () => {
-    const gate = new AddonSwapGate()
     const rename = (from: string, to: string): void => {
       if (from === live) throw Object.assign(new Error('busy'), { code: 'EBUSY' })
       fs.renameSync(from, to)
@@ -91,23 +119,39 @@ describe('swapAddonDir', () => {
         stagedDir: staged,
         asideDir: aside,
         journalDir: journals,
-        gate,
         rename,
       }),
     ).toThrow('busy')
     expect(version(live)).toBe('1')
-    expect(gate.isSwapping(live)).toBe(false)
+    expect(fs.readdirSync(journals)).toEqual([])
   })
 
-  it('recovers a process killed between the two renames: the old copy comes back', () => {
-    // The kill: the first rename landed, the second never ran, nothing restored.
-    fs.mkdirSync(journals, { recursive: true })
-    fs.writeFileSync(
-      path.join(journals, 'killed.json'),
-      JSON.stringify({ liveDir: live, stagedDir: staged, asideDir: aside }),
-    )
-    fs.mkdirSync(path.dirname(aside), { recursive: true })
-    fs.renameSync(live, aside)
+  it('two swaps of one live folder never share a journal file', () => {
+    const names: string[] = []
+    const rename = (from: string, to: string): void => {
+      if (from === live) names.push(...fs.readdirSync(journals))
+      fs.renameSync(from, to)
+    }
+    swapAddonDir({
+      liveDir: live,
+      stagedDir: staged,
+      asideDir: aside,
+      journalDir: journals,
+      rename,
+    })
+    tree(staged, '3')
+    swapAddonDir({
+      liveDir: live,
+      stagedDir: staged,
+      asideDir: path.join(root, 'addons', '.backups', 'y'),
+      journalDir: journals,
+      rename,
+    })
+    expect(new Set(names).size).toBe(2)
+  })
+
+  it('recovers a replace killed between the two renames: the old copy comes back', () => {
+    killedJournal('replace')
     expect(fs.existsSync(live)).toBe(false)
     recoverInterruptedSwaps(journals, logger)
     expect(version(live)).toBe('1')
@@ -115,17 +159,39 @@ describe('swapAddonDir', () => {
     expect(fs.readdirSync(journals)).toEqual([])
   })
 
-  it('recovery keeps a swap that completed and drops its journal', () => {
+  it('recovers a rollback killed between the two renames: the backup is promoted, the bad copy stays aside', () => {
+    // Rollback: staged is the good backup (v2), the live copy (v1) is the bad one.
+    killedJournal('restore')
+    recoverInterruptedSwaps(journals, logger)
+    expect(version(live)).toBe('2')
+    expect(version(aside)).toBe('1')
+    expect(fs.readdirSync(journals)).toEqual([])
+  })
+
+  it('recovery of a finished rollback never deletes the backup it promoted', () => {
     swapAddonDir({
       liveDir: live,
       stagedDir: staged,
       asideDir: aside,
       journalDir: journals,
-      gate: new AddonSwapGate(),
+      intent: 'restore',
     })
+    // A stale journal of that swap whose staged path still holds a copy.
+    tree(staged, '9')
     fs.writeFileSync(
       path.join(journals, 'stale.json'),
-      JSON.stringify({ liveDir: live, stagedDir: staged, asideDir: aside }),
+      JSON.stringify({ liveDir: live, stagedDir: staged, asideDir: aside, intent: 'restore' }),
+    )
+    recoverInterruptedSwaps(journals, logger)
+    expect(version(live)).toBe('2')
+    expect(version(staged)).toBe('9')
+  })
+
+  it('recovery keeps a swap that completed and drops its journal', () => {
+    swapAddonDir({ liveDir: live, stagedDir: staged, asideDir: aside, journalDir: journals })
+    fs.writeFileSync(
+      path.join(journals, 'stale.json'),
+      JSON.stringify({ liveDir: live, stagedDir: staged, asideDir: aside, intent: 'replace' }),
     )
     recoverInterruptedSwaps(journals, logger)
     expect(version(live)).toBe('2')

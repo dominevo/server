@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest'
 import * as fs from 'node:fs'
 import * as os from 'node:os'
 import * as path from 'node:path'
-import { addonSwapGate } from '@dominevo/server/system'
 import { applyDeployedBundle } from '../agent-deploy-swap.js'
 import type { IScopedLogger } from '@dominevo/types'
 
@@ -153,26 +152,25 @@ describe('applyDeployedBundle', () => {
     expect(leftovers).toEqual([])
   })
 
-  it('holds the swap gate on the live dir while it swaps, and releases it (planning#1449)', async () => {
+  it('leaves no journal and no aside copy after a successful swap (planning#1449)', async () => {
     const addonsDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cs-deploy-'))
     const live = path.join(addonsDir, 'onvif')
     fs.mkdirSync(live, { recursive: true })
     fs.writeFileSync(path.join(live, 'package.json'), JSON.stringify({ version: '1.0.0' }))
-    const seen: boolean[] = []
-    const off = addonSwapGate.onChange(() => seen.push(addonSwapGate.isSwapping(live)))
-    try {
-      await applyDeployedBundle({
-        addonsDir,
-        addonId: 'onvif',
-        bundle: Buffer.from('x'),
-        extract: async (_tgz, dest) => {
-          fs.writeFileSync(path.join(dest, 'package.json'), JSON.stringify({ version: '2' }))
-        },
-        logger: noopLogger,
-      })
-    } finally {
-      off()
-    }
-    expect(seen).toEqual([true, false])
+    await applyDeployedBundle({
+      addonsDir,
+      addonId: 'onvif',
+      bundle: Buffer.from('x'),
+      extract: async (_tgz, dest) => {
+        fs.writeFileSync(path.join(dest, 'package.json'), JSON.stringify({ version: '2' }))
+      },
+      logger: noopLogger,
+    })
+    expect(JSON.parse(fs.readFileSync(path.join(live, 'package.json'), 'utf-8'))).toEqual({
+      version: '2',
+    })
+    const journals = path.join(addonsDir, '.swaps')
+    expect(fs.existsSync(journals) ? fs.readdirSync(journals) : []).toEqual([])
+    expect(fs.readdirSync(addonsDir).filter((n) => n.startsWith('.onvif.'))).toEqual([])
   })
 })

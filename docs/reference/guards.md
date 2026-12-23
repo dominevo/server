@@ -4,12 +4,12 @@
 
 # Guards
 
-294 repository guards: 289 in `scripts/`,
+295 repository guards: 290 in `scripts/`,
 5 as tests inside the package they judge. A guard is the only
 durable form of a convention: a rule nothing checks is a rule that has already
 been broken somewhere. Prefer adding one over adding a paragraph.
 
-## Enforced by CI checks (279)
+## Enforced by CI checks (280)
 
 Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.yml`.
 
@@ -148,6 +148,7 @@ Referenced by name in `.github/workflows/checks.yml` (on demand, D704) or `ci.ym
 | `scripts/check-nc-simulate-mirror.ts` | NC simulate-payload mirror guard — what the admin UI SENDS is what the server ACCEPTS. |
 | `scripts/check-nc-system-filter-scope.ts` | System-event filter-scope guard — the ENGINE narrows exactly what the EDITOR says it narrows. |
 | `scripts/check-nc-text-catalog.ts` | Notification-Center text-catalog guard — the shipped locales must agree. |
+| `scripts/check-no-addon-dir-swap-outside.ts` | An installed addon folder is replaced only through `swapAddonDir` (`packages/system/src/kernel/addon-dir-swap.ts`, D1219, planning#1449). |
 | `scripts/check-no-addon-level-settings.ts` | No addon-level settings (planning#440 step 8 / M5, D986). |
 | `scripts/check-no-adhoc-number-format.ts` | One number rule for the UI: a reading or measurement is formatted by `formatNumeric` (`@dominevo/ui-library`, `lib/format-numeric.ts`): the operator's precision wins, with none at most two decimals, trailing zeros trimmed. A hand-written… |
 | `scripts/check-no-array-event-subscribe.ts` | Event-subscribe guard — no ARRAY category filter in a `.subscribe(...)` call. |

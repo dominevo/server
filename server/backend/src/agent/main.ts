@@ -14,7 +14,6 @@ import type {
   RegisterNodeParams,
 } from '@dominevo/server/system'
 import {
-  addonSwapGate,
   AddonInstaller,
   AddonLoader,
   AGENT_READINESS_SERVICE_NAME,
@@ -1080,8 +1079,6 @@ async function startAgent(configPath?: string): Promise<void> {
   getBrokerEventBus(broker).subscribe({ category: EventCategory.ProcessStateChanged }, () =>
     agentRunnerBootCheck?.noteRunnerChange(),
   )
-  // A swap ending is a change too: a runner reported as updating is judged then (planning#1449).
-  addonSwapGate.onChange(() => agentRunnerBootCheck?.noteRunnerChange())
 
   // C2: wire the UDS ↔ Moleculer event bridge so events emitted by UDS
   // children fan to siblings and reach the cluster, and cluster / parent-

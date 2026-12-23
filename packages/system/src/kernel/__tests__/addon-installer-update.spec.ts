@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import * as os from 'node:os'
@@ -200,6 +200,53 @@ describe('AddonInstaller.applyUpdate', () => {
     const entry = installer.manifest.get('@dominevo/test-foo')
     expect(entry?.version).toBe('1.0.0')
     expect(entry?.lastBackupDir).toBeUndefined()
+  })
+
+  function bumpWorkspace(version: string): void {
+    fs.rmSync(path.join(workspaceDir, 'test-foo'), { recursive: true })
+    seedWorkspacePackage(workspaceDir, { name: '@dominevo/test-foo', version })
+  }
+
+  it('swaps the old copy back when recording the update fails after the swap', async () => {
+    bumpWorkspace('2.0.0')
+    vi.spyOn(installer.manifest, 'upsert').mockImplementationOnce(() => {
+      throw new Error('manifest disk full')
+    })
+    await expect(installer.applyUpdate('@dominevo/test-foo')).rejects.toThrow(/manifest disk full/)
+    // Files and manifest agree again: v1 on disk, v1 recorded.
+    expect(readInstalledVersion(addonsDir, '@dominevo/test-foo')).toBe('1.0.0')
+    expect(installer.manifest.get('@dominevo/test-foo')?.version).toBe('1.0.0')
+  })
+
+  it('swaps the update back when rolling back cannot be recorded', async () => {
+    bumpWorkspace('2.0.0')
+    await installer.applyUpdate('@dominevo/test-foo')
+    vi.spyOn(installer.manifest, 'upsert').mockImplementationOnce(() => {
+      throw new Error('manifest disk full')
+    })
+    await expect(installer.rollbackAddon('@dominevo/test-foo')).rejects.toThrow(
+      /manifest disk full/,
+    )
+    expect(readInstalledVersion(addonsDir, '@dominevo/test-foo')).toBe('2.0.0')
+    expect(installer.manifest.get('@dominevo/test-foo')?.version).toBe('2.0.0')
+  })
+
+  it('refuses to uninstall an addon whose update is in flight', async () => {
+    bumpWorkspace('2.0.0')
+    let uninstallError: unknown = null
+    const seam = Reflect.get(installer, 'installFromNpm')
+    Reflect.set(installer, 'installFromNpm', async (...args: unknown[]) => {
+      try {
+        await installer.uninstall('@dominevo/test-foo')
+      } catch (err) {
+        uninstallError = err
+      }
+      return Reflect.apply(seam, installer, args)
+    })
+    await installer.applyUpdate('@dominevo/test-foo')
+    expect(String(uninstallError)).toMatch(/update is in flight/)
+    expect(installer.manifest.get('@dominevo/test-foo')?.version).toBe('2.0.0')
+    expect(readInstalledVersion(addonsDir, '@dominevo/test-foo')).toBe('2.0.0')
   })
 
   it('rollbackAddon() returns null when there is no backup', async () => {
