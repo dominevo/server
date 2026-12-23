@@ -38,6 +38,7 @@
  */
 import type { IScopedLogger } from '../interfaces/logging.js'
 import type { SavedDevice } from './device-management.js'
+import { isRestoreRetryableError } from './restore-retryable-error.js'
 
 /**
  * Delays before retry rounds 1..N — the round count IS the bound.
@@ -69,6 +70,12 @@ export interface PermanentRestoreFailure {
   readonly lastError: string
   /** Epoch ms of the final failed attempt. */
   readonly failedAt: number
+  /**
+   * `true` when the last failure CAN change by itself (a stored state that
+   * was unread, a parent not back yet — `isRestoreRetryableError`): the
+   * provider keeps trying slowly. Absent for a refusal that cannot change.
+   */
+  readonly retryable?: boolean
 }
 
 /** Attempts one device restore. Throws on failure; resolving means the
@@ -90,6 +97,7 @@ interface PendingRestoreEntry {
   readonly saved: SavedDevice
   readonly lastError: string
   readonly attempts: number
+  readonly retryable: boolean
 }
 
 /** Abortable sleep — resolves early (never rejects) on abort. */
@@ -169,6 +177,7 @@ export class DeviceRestoreRetryScheduler {
       saved: failure.saved,
       lastError: failure.error,
       attempts: 1,
+      retryable: false,
     }))
 
     for (let round = 0; round < this.#delaysMs.length; round += 1) {
@@ -189,6 +198,7 @@ export class DeviceRestoreRetryScheduler {
         attempts: entry.attempts,
         lastError: entry.lastError,
         failedAt: this.#now(),
+        retryable: entry.retryable,
       }),
     )
     for (const failure of terminal) {
@@ -227,7 +237,12 @@ export class DeviceRestoreRetryScheduler {
             tags: { deviceId: entry.saved.id, stableId: entry.saved.stableId },
             meta: { attempt: attemptNo, remainingRetries, error: lastError },
           })
-          next.push({ saved: entry.saved, lastError, attempts: attemptNo })
+          next.push({
+            saved: entry.saved,
+            lastError,
+            attempts: attemptNo,
+            retryable: isRestoreRetryableError(err),
+          })
         }
       })
     }

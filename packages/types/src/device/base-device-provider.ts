@@ -11,6 +11,11 @@ import type { DeviceConstructor } from './device-context.js'
 import type { CreateDeviceSpec, SavedDevice } from './device-management.js'
 import type { InitialRestoreFailure, PermanentRestoreFailure } from './device-restore-retry.js'
 import {
+  DeviceStateUnreadError,
+  isRestoreRetryableError,
+  ParentNotRestoredError,
+} from './restore-retryable-error.js'
+import {
   DEVICE_RESTORE_RETRY_CONCURRENCY,
   DEVICE_RESTORE_RETRY_DELAYS_MS,
   DeviceRestoreRetryScheduler,
@@ -157,6 +162,15 @@ interface ReloadRow {
   readonly location: string | null
   readonly disabled: boolean
   readonly parentDeviceId: number | null
+}
+
+/** Pause between slow restore retries once the bounded rounds are spent: 10 minutes. */
+const RESTORE_SLOW_RETRY_INTERVAL_MS = 600_000
+
+/** A device waiting for the slow restore retry, with the attempt that restores it. */
+interface SlowRetryRow {
+  readonly saved: SavedDevice
+  readonly attempt: (saved: SavedDevice) => Promise<void>
 }
 
 /** What `deviceClassForRow` sees of a persisted row. */
@@ -476,7 +490,7 @@ export abstract class BaseDeviceProvider<
         tags: { deviceId: saved.id, stableId: saved.stableId },
         meta: { type: saved.type, provider: this.providerName, error: reason },
       })
-      throw new Error(`config of device ${saved.id} could not be read (${reason})`, { cause })
+      throw new DeviceStateUnreadError(saved.id, reason, { cause })
     }
     let answer: unknown
     try {
@@ -547,7 +561,7 @@ export abstract class BaseDeviceProvider<
       // drop the row as a stale one instead of waiting for the parent.
       const live = await this.ctx.kernel.devices!.getAll()
       if (!live.some((device) => device.id === saved.parentDeviceId)) {
-        throw new Error(`parent device ${saved.parentDeviceId} not restored`)
+        throw new ParentNotRestoredError(saved.parentDeviceId)
       }
     }
     const row =
@@ -652,6 +666,102 @@ export abstract class BaseDeviceProvider<
   private cancelRestoreRetries(): void {
     for (const scheduler of this._restoreRetrySchedulers) scheduler.cancel()
     this._restoreRetrySchedulers = []
+    if (this._slowRetryTimer !== null) clearTimeout(this._slowRetryTimer)
+    this._slowRetryTimer = null
+    this._slowRetryRows.clear()
+  }
+
+  // ── Slow retry after the bound (planning#1508) ──────────────────────
+
+  /** Pause between slow retries of a device whose failure can still change. */
+  protected readonly restoreSlowRetryIntervalMs: number = RESTORE_SLOW_RETRY_INTERVAL_MS
+
+  private readonly _slowRetryRows = new Map<number, SlowRetryRow>()
+  private _slowRetryTimer: ReturnType<typeof setTimeout> | null = null
+
+  /**
+   * Keep trying a device that exhausted the bounded rounds, when its last
+   * failure was one that can change (`isRestoreRetryableError`). One timer per
+   * provider, unref'd, cleared on shutdown. The permanent-failure state and its
+   * ERROR line stay; a later success clears the state.
+   */
+  private enqueueSlowRetry(
+    saved: SavedDevice,
+    attempt: (saved: SavedDevice) => Promise<void>,
+  ): void {
+    if (this._restoreShuttingDown) return
+    this._slowRetryRows.set(saved.id, { saved, attempt })
+    if (this._slowRetryTimer !== null) return
+    this._slowRetryTimer = setTimeout(() => {
+      this._slowRetryTimer = null
+      void this.runSlowRetryRound()
+    }, this.restoreSlowRetryIntervalMs)
+    this._slowRetryTimer.unref()
+  }
+
+  private async runSlowRetryRound(): Promise<void> {
+    for (const row of [...this._slowRetryRows.values()]) {
+      if (this._restoreShuttingDown) return
+      await this.slowRetryOne(row)
+    }
+    if (this._slowRetryRows.size > 0 && !this._restoreShuttingDown) {
+      this._slowRetryTimer = setTimeout(() => {
+        this._slowRetryTimer = null
+        void this.runSlowRetryRound()
+      }, this.restoreSlowRetryIntervalMs)
+      this._slowRetryTimer.unref()
+    }
+  }
+
+  private dropSlowRetry(deviceId: number): void {
+    this._slowRetryRows.delete(deviceId)
+    this._permanentRestoreFailures.delete(deviceId)
+  }
+
+  private async slowRetryOne(row: SlowRetryRow): Promise<void> {
+    const { saved } = row
+    const tags = { deviceId: saved.id, stableId: saved.stableId }
+    try {
+      const live = await this.ctx.kernel.devices!.getAll()
+      if (live.some((device) => device.stableId === saved.stableId)) {
+        this.dropSlowRetry(saved.id)
+        this.ctx.logger.info('Device is live — slow restore retry ends', { tags })
+        return
+      }
+      // An ANSWERED "no row" ends it; a read that failed says nothing, try again later.
+      const meta = await this.ctx.api.deviceManager.loadMeta.query({ deviceId: saved.id })
+      if (meta === null) {
+        this.dropSlowRetry(saved.id)
+        this.ctx.logger.info('Device is no longer persisted — slow restore retry ends', { tags })
+        return
+      }
+    } catch (err) {
+      this.ctx.logger.debug(
+        'Slow restore retry skipped, the registry or the row could not be read',
+        {
+          tags,
+          meta: { error: err instanceof Error ? err.message : String(err) },
+        },
+      )
+      return
+    }
+    try {
+      await row.attempt(saved)
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err)
+      if (!isRestoreRetryableError(err)) {
+        this._slowRetryRows.delete(saved.id)
+        this.ctx.logger.warn('Slow restore retry ends — the failure cannot change by itself', {
+          tags,
+          meta: { error },
+        })
+        return
+      }
+      this.ctx.logger.debug('Slow restore retry failed', { tags, meta: { error } })
+      return
+    }
+    this.dropSlowRetry(saved.id)
+    this.ctx.logger.info('Device restored by the slow retry', { tags })
   }
 
   private recordPermanentRestoreFailure(failure: PermanentRestoreFailure): void {
@@ -687,7 +797,11 @@ export abstract class BaseDeviceProvider<
       delaysMs: this.restoreRetryDelaysMs,
       concurrency: this.restoreRetryConcurrency,
       attempt,
-      onPermanentFailure: (failure) => this.recordPermanentRestoreFailure(failure),
+      onPermanentFailure: (failure) => {
+        this.recordPermanentRestoreFailure(failure)
+        const saved = failures.find((candidate) => candidate.saved.id === failure.deviceId)?.saved
+        if (failure.retryable === true && saved !== undefined) this.enqueueSlowRetry(saved, attempt)
+      },
     })
     this._restoreRetrySchedulers = [...this._restoreRetrySchedulers, scheduler]
     const run = scheduler
@@ -907,7 +1021,7 @@ export abstract class BaseDeviceProvider<
     if (pendingParentId !== undefined && saved.parentDeviceId === pendingParentId) {
       const live = await devices.getAll()
       if (!live.some((device) => device.id === pendingParentId)) {
-        throw new Error(`parent device ${pendingParentId} not restored`)
+        throw new ParentNotRestoredError(pendingParentId)
       }
     }
     try {
@@ -1060,7 +1174,7 @@ export abstract class BaseDeviceProvider<
         throw new Error(`no device class registered for type "${saved.type}"`)
       }
       if (saved.parentDeviceId !== null && !parentRestored(saved.parentDeviceId)) {
-        throw new Error(`parent device ${saved.parentDeviceId} not restored`)
+        throw new ParentNotRestoredError(saved.parentDeviceId)
       }
       // Last chance to repair the PERSISTED blob: `create()` passes `{}` and the
       // device self-hydrates from the DB, so a blob the schema rejects fails here

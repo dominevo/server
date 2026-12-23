@@ -1826,6 +1826,12 @@ export type {
   PermanentRestoreFailureHandler,
   RestoreAttemptFn,
 } from './device/device-restore-retry.js'
+export type { RestoreRetryable } from './device/restore-retryable-error.js'
+export {
+  DeviceStateUnreadError,
+  isRestoreRetryableError,
+  ParentNotRestoredError,
+} from './device/restore-retryable-error.js'
 export {
   DEVICE_RESTORE_RETRY_CONCURRENCY,
   DEVICE_RESTORE_RETRY_DELAYS_MS,

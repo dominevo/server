@@ -10,13 +10,15 @@
  * unset name. So a build whose read did not answer is REFUSED, by name, with
  * `tags.deviceId` — the bounded restore retry re-reads (D49, D391).
  */
-import type { DeviceMeta, IScopedLogger } from '@dominevo/types'
+import type { DeviceMeta, IScopedLogger, RestoreRetryable } from '@dominevo/types'
 
 /** Where the load was for — named on the refusal line. */
 export type DeviceMetaLoadPhase = 'create' | 'accessory-child' | 'rebuild'
 
 /** A device build refused because its stored metadata could not be read. */
-export class DeviceMetaLoadError extends Error {
+export class DeviceMetaLoadError extends Error implements RestoreRetryable {
+  /** A read that did not answer can answer later: the restore retries it slowly. */
+  readonly restoreRetryable = true as const
   constructor(
     readonly deviceId: number,
     reason: string,

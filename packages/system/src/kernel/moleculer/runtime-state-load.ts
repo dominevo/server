@@ -8,13 +8,15 @@
  * restored values. So a build whose load did not answer is REFUSED, by name,
  * with `tags.deviceId` — never quietly started empty (D49, D391).
  */
-import type { IScopedLogger } from '@dominevo/types'
+import type { IScopedLogger, RestoreRetryable } from '@dominevo/types'
 
 /** Where the load was for — named on the refusal line. */
 export type RuntimeStateLoadPhase = 'create' | 'accessory-child' | 'rebuild' | 'context'
 
 /** A device build refused because its runtime state could not be loaded. */
-export class RuntimeStateLoadError extends Error {
+export class RuntimeStateLoadError extends Error implements RestoreRetryable {
+  /** A read that did not answer can answer later: the restore retries it slowly. */
+  readonly restoreRetryable = true as const
   constructor(
     readonly deviceId: number,
     reason: string,

@@ -10,13 +10,15 @@
  * patch did not carry. So a build or a patch whose read did not answer is
  * REFUSED, by name, with `tags.deviceId` (D49, D391).
  */
-import type { IScopedLogger } from '@dominevo/types'
+import type { IScopedLogger, RestoreRetryable } from '@dominevo/types'
 
 /** Where the load was for — named on the refusal line. */
 export type DeviceConfigLoadPhase = 'create' | 'accessory-child' | 'apply-derived-spec'
 
 /** A device build or patch refused because its stored config could not be read. */
-export class DeviceConfigLoadError extends Error {
+export class DeviceConfigLoadError extends Error implements RestoreRetryable {
+  /** A read that did not answer can answer later: the restore retries it slowly. */
+  readonly restoreRetryable = true as const
   constructor(
     readonly deviceId: number,
     reason: string,
