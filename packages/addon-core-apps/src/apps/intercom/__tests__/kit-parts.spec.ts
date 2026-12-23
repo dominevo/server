@@ -1,7 +1,13 @@
 /** A host that lacks a piece the app was built against fails at load with its name, never a blank screen. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const COMPLETE = { Row: () => null, SCREEN_GUTTER: 16, useKitWalkie: () => null, useKitOpenHostScreen: () => null, useKitCatalog: () => null }
+const COMPLETE = {
+  Row: () => null,
+  SCREEN_GUTTER: 16,
+  useKitWalkie: () => null,
+  useKitOpenHostScreen: () => null,
+  useKitCatalog: () => null,
+}
 
 afterEach(() => {
   vi.doUnmock('@dominevo/viewer-kit')
@@ -20,7 +26,9 @@ describe('kit-parts', () => {
     it(`names ${missing} when the host lacks it`, async () => {
       vi.resetModules()
       vi.doMock('@dominevo/viewer-kit', () => ({ ...COMPLETE, [missing]: undefined }))
-      await expect(import('../kit-parts.js')).rejects.toThrow(`the viewer does not provide ${missing} (host API 25)`)
+      await expect(import('../kit-parts.js')).rejects.toThrow(
+        `the viewer does not provide ${missing} (host API 25)`,
+      )
     })
   }
 })

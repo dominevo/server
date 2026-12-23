@@ -6,7 +6,15 @@ import type { KitTheme } from '@dominevo/viewer-kit'
 
 export { SCREEN_GUTTER } from './kit-parts.js'
 
-export const SPACING: KitTheme['spacing'] = { xs: 2, sm: 4, md: 8, lg: 12, xl: 16, '2xl': 24, '3xl': 32 }
+export const SPACING: KitTheme['spacing'] = {
+  xs: 2,
+  sm: 4,
+  md: 8,
+  lg: 12,
+  xl: 16,
+  '2xl': 24,
+  '3xl': 32,
+}
 export const RADIUS: KitTheme['radius'] = { sm: 4, md: 6, lg: 8, xl: 12, pill: 999 }
 export const TYPOGRAPHY: KitTheme['typography'] = {
   size: { xs: 11, sm: 12, md: 14, lg: 16, xl: 20, xxl: 26, xxxl: 30 },

@@ -10,10 +10,13 @@ import type { KitWalkie, KitWalkieTarget } from '@dominevo/viewer-kit'
 export type IntercomBodyView = 'not-set-up' | 'checking' | 'unsupported' | 'unanswered' | 'list'
 
 /** Which body the page draws, in the order the viewer's own screen decided it. */
-export function bodyOf(walkie: Pick<KitWalkie, 'support' | 'registration' | 'targets'>): IntercomBodyView {
+export function bodyOf(
+  walkie: Pick<KitWalkie, 'support' | 'registration' | 'targets'>,
+): IntercomBodyView {
   const supported = walkie.support.status === 'supported'
   if (supported && walkie.registration === 'missing') return 'not-set-up'
-  const reading = supported && (walkie.registration === 'pending' || walkie.targets.status === 'pending')
+  const reading =
+    supported && (walkie.registration === 'pending' || walkie.targets.status === 'pending')
   if (walkie.support.status === 'checking' || reading) return 'checking'
   if (walkie.support.status === 'unsupported') return 'unsupported'
   if (walkie.targets.status !== 'answered') return 'unanswered'

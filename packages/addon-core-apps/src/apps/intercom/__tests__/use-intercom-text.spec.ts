@@ -34,7 +34,8 @@ describe('useIntercomText', () => {
   })
 
   it('has no empty sentence and every {{slot}} of English in the Italian one', () => {
-    const slots = (text: string): string[] => [...text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1] ?? '').sort()
+    const slots = (text: string): string[] =>
+      [...text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1] ?? '').sort()
     for (const [key, text] of Object.entries(INTERCOM_CATALOGS.en)) {
       expect(text.trim(), key).not.toBe('')
       expect(italian[key]?.trim(), key).toBeTruthy()
@@ -53,10 +54,15 @@ describe('useIntercomText', () => {
     const dir = join(__dirname, '..')
     const written = new Set<string>()
     for (const file of readdirSync(dir).filter((name) => /\.tsx?$/.test(name))) {
-      for (const match of readFileSync(join(dir, file), 'utf8').matchAll(/'(v2\.intercom\.[\w.-]+)'/g)) written.add(match[1] ?? '')
+      for (const match of readFileSync(join(dir, file), 'utf8').matchAll(
+        /'(v2\.intercom\.[\w.-]+)'/g,
+      ))
+        written.add(match[1] ?? '')
     }
     expect(written.size).toBeGreaterThan(20)
-    const missing = [...written].filter((key) => INTERCOM_CATALOGS.en[key] === undefined || italian[key] === undefined)
+    const missing = [...written].filter(
+      (key) => INTERCOM_CATALOGS.en[key] === undefined || italian[key] === undefined,
+    )
     expect(missing).toEqual([])
   })
 })

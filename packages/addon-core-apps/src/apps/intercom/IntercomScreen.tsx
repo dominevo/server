@@ -4,12 +4,13 @@
  * screen: a wake rings the phone as a call, answering opens the listen. The host's `useKitWalkie` owns the engine, the
  * permissions and the audio claim; this page draws its state.
  */
+
+import { ScreenToolbar, useKitTheme } from '@dominevo/viewer-kit'
 import React from 'react'
 import { StyleSheet, View } from 'react-native'
-import { ScreenToolbar, useKitTheme } from '@dominevo/viewer-kit'
 import { IntercomBody } from './IntercomBody.js'
-import { TalkingOverlay } from './TalkingOverlay.js'
 import { useKitWalkie } from './kit-parts.js'
+import { TalkingOverlay } from './TalkingOverlay.js'
 import { useIntercomText } from './use-intercom-text.js'
 
 export function IntercomScreen(): React.JSX.Element {

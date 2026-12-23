@@ -5,7 +5,7 @@
  * hold-to-talk controls, the talking view, a refusal and this device's switches. The walkie's engine is the host's; what
  * is pinned here is what the page asks of it and what it draws for each answer.
  */
-import { act, cleanup, fireEvent, render, type RenderResult } from '@testing-library/react'
+import { act, cleanup, fireEvent, type RenderResult, render, within } from '@testing-library/react'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import IntercomApp from '../index.js'
@@ -15,7 +15,8 @@ vi.mock('react-native', async () => (await import('./host-stubs/fake-host.js')).
 vi.mock('@dominevo/viewer-kit', async () => (await import('./host-stubs/fake-host.js')).kit)
 
 const text = (key: string): string => ENGLISH[key] ?? key
-const mount = (): RenderResult => render(createElement(IntercomApp, { appId: 'intercom', initialPath: '/' }))
+const mount = (): RenderResult =>
+  render(createElement(IntercomApp, { appId: 'intercom', initialPath: '/' }))
 /** The host's engine moves while the page is mounted. */
 const change = (patch: Parameters<typeof setWalkie>[0]): void => void act(() => setWalkie(patch))
 const disabled = (el: HTMLElement): boolean => el.closest('[aria-disabled="true"]') !== null
@@ -23,7 +24,10 @@ const disabled = (el: HTMLElement): boolean => el.closest('[aria-disabled="true"
 const kitchen = target('device:1', 'Kitchen', { ownerName: 'Sam' })
 const living = target('device:2', 'Living room')
 const family = target('group:1', 'Family')
-const answered = (groups = [family], devices = [kitchen, living]): Parameters<typeof setWalkie>[0] => ({ targets: { status: 'answered', groups, devices } })
+const answered = (
+  groups = [family],
+  devices = [kitchen, living],
+): Parameters<typeof setWalkie>[0] => ({ targets: { status: 'answered', groups, devices } })
 
 beforeEach(resetHost)
 afterEach(cleanup)
@@ -44,17 +48,25 @@ describe('not set up, checking, not available', () => {
   it('a phone that is not a personal device says so and opens the host setup screen', () => {
     setWalkie({ registration: 'missing' })
     const view = mount()
-    expect(view.getByTestId('intercom-not-set-up').textContent).toContain(text('v2.intercom.notSetUpTitle'))
+    expect(view.getByTestId('intercom-not-set-up').textContent).toContain(
+      text('v2.intercom.notSetUpTitle'),
+    )
     expect(view.queryByTestId('intercom-talk-device:1')).toBeNull()
     fireEvent.click(view.getByTestId('intercom-not-set-up-action'))
     expect(host.hostScreens).toEqual(['personal-device-setup'])
   })
 
   it('checks while the support is read, and while the registration or the list is', () => {
-    for (const patch of [{ support: { status: 'checking' } }, { registration: 'pending' }, { targets: { status: 'pending' } }] as const) {
+    for (const patch of [
+      { support: { status: 'checking' } },
+      { registration: 'pending' },
+      { targets: { status: 'pending' } },
+    ] as const) {
       setWalkie(patch)
       const view = mount()
-      expect(view.getByTestId('intercom-checking').textContent).toContain(text('v2.intercom.checking'))
+      expect(view.getByTestId('intercom-checking').textContent).toContain(
+        text('v2.intercom.checking'),
+      )
       expect(view.queryByTestId('intercom-unsupported')).toBeNull()
       cleanup()
     }
@@ -62,7 +74,11 @@ describe('not set up, checking, not available', () => {
 
   it('is not available on a web, a binary without the module and a build that left it off, with one sentence', () => {
     for (const why of ['web', 'no-native-module', 'switched-off'] as const) {
-      setWalkie({ support: { status: 'unsupported', why }, registration: 'pending', targets: { status: 'pending' } })
+      setWalkie({
+        support: { status: 'unsupported', why },
+        registration: 'pending',
+        targets: { status: 'pending' },
+      })
       const view = mount()
       const body = view.getByTestId('intercom-unsupported')
       expect(body.textContent).toContain(text('v2.intercom.unsupportedTitle'))
@@ -86,7 +102,7 @@ describe('a list that did not answer', () => {
 })
 
 describe('the list', () => {
-  it('says nobody is there yet for an answer that came back empty, and still offers this device\'s switches', () => {
+  it("says nobody is there yet for an answer that came back empty, and still offers this device's switches", () => {
     setWalkie(answered([], []))
     const view = mount()
     expect(view.getByTestId('intercom-empty').textContent).toContain(text('v2.intercom.emptyTitle'))
@@ -115,9 +131,21 @@ describe('the list', () => {
   })
 
   it('names the line under a row: a household call, an owner, a reason', () => {
-    setWalkie(answered([family], [kitchen, target('device:3', 'Hall', { state: 'dnd' }), target('device:4', 'Garage', { state: 'unreachable' }), living]))
+    setWalkie(
+      answered(
+        [family],
+        [
+          kitchen,
+          target('device:3', 'Hall', { state: 'dnd' }),
+          target('device:4', 'Garage', { state: 'unreachable' }),
+          living,
+        ],
+      ),
+    )
     const view = mount()
-    const description = (key: string): string | null => view.getByTestId(`intercom-row-${key}`).querySelector('[data-part="description"]')?.textContent ?? null
+    const description = (key: string): string | null =>
+      view.getByTestId(`intercom-row-${key}`).querySelector('[data-part="description"]')
+        ?.textContent ?? null
     expect(description('group:1')).toBe(text('v2.intercom.members'))
     expect(description('device:1')).toBe('Sam')
     expect(description('device:3')).toBe(text('v2.intercom.dnd'))
@@ -128,14 +156,24 @@ describe('the list', () => {
   it('draws a group, a device and a device in do-not-disturb with their own glyph', () => {
     setWalkie(answered([family], [kitchen, target('device:3', 'Hall', { state: 'dnd' })]))
     const view = mount()
-    const glyph = (key: string): string | null => view.getByTestId(`intercom-row-${key}`).getAttribute('data-icon')
+    const glyph = (key: string): string | null =>
+      view.getByTestId(`intercom-row-${key}`).getAttribute('data-icon')
     expect(glyph('group:1')).toBe('users')
     expect(glyph('device:1')).toBe('radio')
     expect(glyph('device:3')).toBe('bell-off')
   })
 
   it('cannot talk to a device in do-not-disturb or one that is not reachable', () => {
-    setWalkie(answered([], [kitchen, target('device:3', 'Hall', { state: 'dnd', talkable: false }), target('device:4', 'Garage', { state: 'unreachable', talkable: false })]))
+    setWalkie(
+      answered(
+        [],
+        [
+          kitchen,
+          target('device:3', 'Hall', { state: 'dnd', talkable: false }),
+          target('device:4', 'Garage', { state: 'unreachable', talkable: false }),
+        ],
+      ),
+    )
     const view = mount()
     expect(disabled(view.getByTestId('intercom-talk-device:1'))).toBe(false)
     expect(disabled(view.getByTestId('intercom-talk-device:3'))).toBe(true)
@@ -146,7 +184,9 @@ describe('the list', () => {
 
   it('labels each control with what it does and who it is for', () => {
     setWalkie(answered([], [kitchen]))
-    expect(mount().getByTestId('intercom-talk-device:1').getAttribute('aria-label')).toBe(`${text('v2.intercom.holdToTalk')}: Kitchen`)
+    expect(mount().getByTestId('intercom-talk-device:1').getAttribute('aria-label')).toBe(
+      `${text('v2.intercom.holdToTalk')}: Kitchen`,
+    )
   })
 })
 
@@ -172,8 +212,12 @@ describe('hold to talk', () => {
     expect(overlay.textContent).toContain('Talking to Kitchen')
     expect(overlay.textContent).toContain(text('v2.intercom.starting'))
     change({ ...answered(), talk: { phase: 'talking', target: kitchen } })
-    expect(view.getByTestId('intercom-talking').textContent).toContain(text('v2.intercom.releaseToStop'))
-    expect(view.getByTestId('intercom-talking').textContent).not.toContain(text('v2.intercom.starting'))
+    expect(view.getByTestId('intercom-talking').textContent).toContain(
+      text('v2.intercom.releaseToStop'),
+    )
+    expect(view.getByTestId('intercom-talking').textContent).not.toContain(
+      text('v2.intercom.starting'),
+    )
   })
 
   it('while one row holds the floor every other control rests, and the holder stays live to be released', () => {
@@ -206,7 +250,7 @@ describe('a refusal', () => {
     expect(row.textContent).toContain(text('v2.intercom.refusedTitle'))
     expect(row.textContent).toContain('Kitchen is busy or cannot be reached right now.')
     expect(view.queryByTestId('intercom-talking')).toBeNull()
-    fireEvent.click(row.querySelector('[role="button"]') as HTMLElement)
+    fireEvent.click(within(row).getByRole('button'))
     expect(host.calls).toEqual(['dismiss'])
   })
 
@@ -239,9 +283,13 @@ describe('this device', () => {
   it('says whether it can be called', () => {
     setWalkie({ ...answered(), canBeCalled: true })
     const view = mount()
-    expect(view.getByTestId('intercom-called').querySelector('[data-part="value"]')?.textContent).toBe(text('v2.intercom.calledYes'))
+    expect(
+      view.getByTestId('intercom-called').querySelector('[data-part="value"]')?.textContent,
+    ).toBe(text('v2.intercom.calledYes'))
     change({ ...answered(), canBeCalled: false })
-    expect(view.getByTestId('intercom-called').querySelector('[data-part="value"]')?.textContent).toBe(text('v2.intercom.calledNo'))
+    expect(
+      view.getByTestId('intercom-called').querySelector('[data-part="value"]')?.textContent,
+    ).toBe(text('v2.intercom.calledNo'))
   })
 
   it('ends with the line that says how a call reaches this phone', () => {

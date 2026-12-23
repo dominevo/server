@@ -8,7 +8,8 @@
 import * as kit from '@dominevo/viewer-kit'
 
 function part<T>(value: T | undefined, name: string): T {
-  if (value === undefined) throw new Error(`intercom: the viewer does not provide ${name} (host API 25)`)
+  if (value === undefined)
+    throw new Error(`intercom: the viewer does not provide ${name} (host API 25)`)
   return value
 }
 

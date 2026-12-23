@@ -4,9 +4,10 @@
  * no styling, but it keeps what the page's specs read, namely the press going DOWN and UP on a control, a disabled
  * control that does not answer, and the host screen a button opens.
  */
-import { createElement, useSyncExternalStore } from 'react'
-import type { ReactNode } from 'react'
+
 import type { KitWalkie, KitWalkieTarget } from '@dominevo/viewer-kit'
+import type { ReactNode } from 'react'
+import { createElement, useSyncExternalStore } from 'react'
 import en from '../../../../../i18n/en.json'
 
 interface Children {
@@ -23,8 +24,20 @@ export interface FakeHost {
 
 export const IDLE: KitWalkie['talk'] = { phase: 'idle' }
 
-export function target(key: string, name: string, patch: Partial<KitWalkieTarget> = {}): KitWalkieTarget {
-  return { key, kind: key.startsWith('group:') ? 'group' : 'device', name, ownerName: null, state: 'ready', talkable: true, ...patch }
+export function target(
+  key: string,
+  name: string,
+  patch: Partial<KitWalkieTarget> = {},
+): KitWalkieTarget {
+  return {
+    key,
+    kind: key.startsWith('group:') ? 'group' : 'device',
+    name,
+    ownerName: null,
+    state: 'ready',
+    talkable: true,
+    ...patch,
+  }
 }
 
 export function walkieOf(patch: Partial<KitWalkie> = {}): KitWalkie {
@@ -89,7 +102,14 @@ interface PressProps extends Children {
 }
 
 /** `mouseDown` is the finger going down, `mouseUp` it lifting; a disabled control answers neither. */
-function Pressable({ children, onPressIn, onPressOut, disabled, testID, accessibilityLabel }: PressProps): ReactNode {
+function Pressable({
+  children,
+  onPressIn,
+  onPressOut,
+  disabled,
+  testID,
+  accessibilityLabel,
+}: PressProps): ReactNode {
   const live = disabled !== true
   return createElement(
     'div',
@@ -108,7 +128,14 @@ function Pressable({ children, onPressIn, onPressOut, disabled, testID, accessib
 
 const plain =
   (tag: string) =>
-  ({ children, testID }: Children & { readonly testID?: string; readonly style?: Style; readonly pointerEvents?: string }): ReactNode =>
+  ({
+    children,
+    testID,
+  }: Children & {
+    readonly testID?: string
+    readonly style?: Style
+    readonly pointerEvents?: string
+  }): ReactNode =>
     createElement(tag, { 'data-testid': testID }, children)
 
 export const reactNative = {
@@ -123,7 +150,8 @@ export const reactNative = {
 // the kit ------------------------------------------------------------------------------------------------------------
 
 const colorProxy: Record<string, string> = new Proxy({}, { get: () => '#202020' })
-const interpolate = (text: string, vars?: Record<string, string | number>): string => text.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(vars?.[name] ?? ''))
+const interpolate = (text: string, vars?: Record<string, string | number>): string =>
+  text.replace(/\{\{(\w+)\}\}/g, (_match, name: string) => String(vars?.[name] ?? ''))
 
 interface RowLike {
   readonly label: string
@@ -146,8 +174,26 @@ interface EmptyLike {
   readonly action?: { readonly label: string; readonly onPress: () => void }
 }
 
-const Click = ({ onPress, disabled, testID, children }: { readonly onPress?: () => void; readonly disabled?: boolean; readonly testID?: string } & Children): ReactNode =>
-  createElement('div', { role: 'button', 'data-testid': testID, 'aria-disabled': disabled === true ? 'true' : undefined, onClick: disabled === true ? undefined : onPress }, children)
+const Click = ({
+  onPress,
+  disabled,
+  testID,
+  children,
+}: {
+  readonly onPress?: () => void
+  readonly disabled?: boolean
+  readonly testID?: string
+} & Children): ReactNode =>
+  createElement(
+    'div',
+    {
+      role: 'button',
+      'data-testid': testID,
+      'aria-disabled': disabled === true ? 'true' : undefined,
+      onClick: disabled === true ? undefined : onPress,
+    },
+    children,
+  )
 
 export const kit = {
   useKitTheme: () => ({ colors: colorProxy }),
@@ -159,33 +205,92 @@ export const kit = {
     useHostVersion()
     return host.walkie
   },
-  useKitOpenHostScreen: () => (screen: string): boolean => {
-    host.hostScreens.push(screen)
-    return screen === 'personal-device-setup'
-  },
+  useKitOpenHostScreen:
+    () =>
+    (screen: string): boolean => {
+      host.hostScreens.push(screen)
+      return screen === 'personal-device-setup'
+    },
   SCREEN_GUTTER: 16,
-  Icon: ({ name }: { readonly name: string }): ReactNode => createElement('i', { 'data-icon': name }),
+  Icon: ({ name }: { readonly name: string }): ReactNode =>
+    createElement('i', { 'data-icon': name }),
   KitScreenScroll: plain('div'),
-  ScreenToolbar: ({ title }: { readonly title: string }): ReactNode => createElement('h1', { 'data-testid': 'toolbar' }, title),
-  Section: ({ title, children }: { readonly title?: string } & Children): ReactNode => createElement('section', { 'data-title': title }, title === undefined ? null : createElement('h2', null, title), children),
-  Row: ({ label, description, value, icon, onPress, right, disabled, danger, testID }: RowLike): ReactNode =>
+  ScreenToolbar: ({ title }: { readonly title: string }): ReactNode =>
+    createElement('h1', { 'data-testid': 'toolbar' }, title),
+  Section: ({ title, children }: { readonly title?: string } & Children): ReactNode =>
+    createElement(
+      'section',
+      { 'data-title': title },
+      title === undefined ? null : createElement('h2', null, title),
+      children,
+    ),
+  Row: ({
+    label,
+    description,
+    value,
+    icon,
+    onPress,
+    right,
+    disabled,
+    danger,
+    testID,
+  }: RowLike): ReactNode =>
     createElement(
       'div',
-      { 'data-testid': testID, 'data-icon': icon, 'data-danger': danger === true ? 'true' : undefined, 'aria-disabled': disabled === true ? 'true' : undefined },
-      createElement(Click, { onPress, disabled: onPress === undefined }, createElement('span', null, label)),
-      description === undefined ? null : createElement('small', { 'data-part': 'description' }, description),
+      {
+        'data-testid': testID,
+        'data-icon': icon,
+        'data-danger': danger === true ? 'true' : undefined,
+        'aria-disabled': disabled === true ? 'true' : undefined,
+      },
+      createElement(
+        Click,
+        { onPress, disabled: onPress === undefined },
+        createElement('span', null, label),
+      ),
+      description === undefined
+        ? null
+        : createElement('small', { 'data-part': 'description' }, description),
       value === undefined ? null : createElement('b', { 'data-part': 'value' }, value),
       right,
     ),
-  ToggleRow: ({ label, description, value, onValueChange, switchTestID }: { readonly label: string; readonly description?: string; readonly value: boolean; readonly onValueChange: (next: boolean) => void; readonly switchTestID?: string }): ReactNode =>
-    createElement('div', null, createElement('span', null, label), createElement('small', null, description), createElement(Click, { testID: switchTestID, onPress: () => onValueChange(!value) }, createElement('span', null, value ? 'on' : 'off'))),
+  ToggleRow: ({
+    label,
+    description,
+    value,
+    onValueChange,
+    switchTestID,
+  }: {
+    readonly label: string
+    readonly description?: string
+    readonly value: boolean
+    readonly onValueChange: (next: boolean) => void
+    readonly switchTestID?: string
+  }): ReactNode =>
+    createElement(
+      'div',
+      null,
+      createElement('span', null, label),
+      createElement('small', null, description),
+      createElement(
+        Click,
+        { testID: switchTestID, onPress: () => onValueChange(!value) },
+        createElement('span', null, value ? 'on' : 'off'),
+      ),
+    ),
   EmptyState: ({ title, body, icon, tone, testID, action }: EmptyLike): ReactNode =>
     createElement(
       'div',
       { 'data-testid': testID, 'data-icon': icon, 'data-tone': tone },
       createElement('span', null, title),
       createElement('span', null, body),
-      action === undefined ? null : createElement(Click, { testID: `${testID ?? 'empty'}-action`, onPress: action.onPress }, createElement('span', null, action.label)),
+      action === undefined
+        ? null
+        : createElement(
+            Click,
+            { testID: `${testID ?? 'empty'}-action`, onPress: action.onPress },
+            createElement('span', null, action.label),
+          ),
     ),
 }
 

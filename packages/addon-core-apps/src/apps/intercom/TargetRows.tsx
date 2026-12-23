@@ -2,11 +2,12 @@
  * TargetRows — the groups and the devices of the answered list, one row each with its hold-to-talk control. One floor
  * at a time: while a row holds it, every other control rests.
  */
+
+import { type KitWalkie, type KitWalkieTarget, Section } from '@dominevo/viewer-kit'
 import React from 'react'
-import { Section, type KitWalkie, type KitWalkieTarget } from '@dominevo/viewer-kit'
 import { HoldToTalkButton } from './HoldToTalkButton.js'
-import { Row } from './kit-parts.js'
 import { holdsFloor, isActive, rowDescriptionKey, rowIconOf } from './intercom-view.js'
+import { Row } from './kit-parts.js'
 import { useIntercomText } from './use-intercom-text.js'
 
 interface TargetRowsProps {
@@ -49,7 +50,15 @@ function TargetRows({ rows, walkie }: TargetRowsProps): React.JSX.Element {
   )
 }
 
-export function TargetLists({ groups, devices, walkie }: { readonly groups: readonly KitWalkieTarget[]; readonly devices: readonly KitWalkieTarget[]; readonly walkie: KitWalkie }): React.JSX.Element {
+export function TargetLists({
+  groups,
+  devices,
+  walkie,
+}: {
+  readonly groups: readonly KitWalkieTarget[]
+  readonly devices: readonly KitWalkieTarget[]
+  readonly walkie: KitWalkie
+}): React.JSX.Element {
   const t = useIntercomText()
   return (
     <>

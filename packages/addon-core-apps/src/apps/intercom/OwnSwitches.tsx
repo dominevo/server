@@ -1,6 +1,7 @@
 /** OwnSwitches — this device's own switches: do not disturb, and whether it can be called. */
+
+import { type KitWalkie, Section, ToggleRow } from '@dominevo/viewer-kit'
 import React from 'react'
-import { Section, ToggleRow, type KitWalkie } from '@dominevo/viewer-kit'
 import { BellOffIcon } from './icons.js'
 import { Row } from './kit-parts.js'
 import { useIntercomText } from './use-intercom-text.js'
@@ -18,7 +19,13 @@ export function OwnSwitches({ walkie }: { readonly walkie: KitWalkie }): React.J
         switchTestID="intercom-dnd"
         haptic="action"
       />
-      <Row icon="mic" label={t('v2.intercom.calledRow')} value={walkie.canBeCalled ? t('v2.intercom.calledYes') : t('v2.intercom.calledNo')} last testID="intercom-called" />
+      <Row
+        icon="mic"
+        label={t('v2.intercom.calledRow')}
+        value={walkie.canBeCalled ? t('v2.intercom.calledYes') : t('v2.intercom.calledNo')}
+        last
+        testID="intercom-called"
+      />
     </Section>
   )
 }

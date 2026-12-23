@@ -3,7 +3,14 @@
  * the bundle keeps it, and an answer that did not arrive is never read as "nobody to call" (planning#1475).
  */
 import { describe, expect, it } from 'vitest'
-import { bodyOf, hasRows, holdsFloor, isActive, rowDescriptionKey, rowIconOf } from '../intercom-view.js'
+import {
+  bodyOf,
+  hasRows,
+  holdsFloor,
+  isActive,
+  rowDescriptionKey,
+  rowIconOf,
+} from '../intercom-view.js'
 import { IDLE, target, walkieOf } from './host-stubs/fake-host.js'
 
 const answered = { status: 'answered', groups: [], devices: [] } as const
@@ -12,13 +19,19 @@ describe('bodyOf', () => {
   it('claims "not set up" only from an answer of no registration', () => {
     expect(bodyOf(walkieOf({ registration: 'missing' }))).toBe('not-set-up')
     expect(bodyOf(walkieOf({ registration: 'unknown' }))).not.toBe('not-set-up')
-    expect(bodyOf(walkieOf({ registration: 'pending', targets: { status: 'pending' } }))).toBe('checking')
+    expect(bodyOf(walkieOf({ registration: 'pending', targets: { status: 'pending' } }))).toBe(
+      'checking',
+    )
   })
 
   it('a phone that cannot run the walkie is unsupported whatever its registration says', () => {
     const unsupported = { status: 'unsupported', why: 'no-native-module' } as const
     expect(bodyOf(walkieOf({ support: unsupported, registration: 'missing' }))).toBe('unsupported')
-    expect(bodyOf(walkieOf({ support: unsupported, registration: 'pending', targets: { status: 'pending' } }))).toBe('unsupported')
+    expect(
+      bodyOf(
+        walkieOf({ support: unsupported, registration: 'pending', targets: { status: 'pending' } }),
+      ),
+    ).toBe('unsupported')
   })
 
   it('names every reason it is unsupported with the same body', () => {
@@ -45,8 +58,12 @@ describe('bodyOf', () => {
 
 describe('rows', () => {
   it('a do-not-disturb or unreachable row says why, a group is a household call, a device names its owner', () => {
-    expect(rowDescriptionKey(target('device:1', 'Kitchen', { state: 'dnd' }))).toBe('v2.intercom.dnd')
-    expect(rowDescriptionKey(target('device:1', 'Kitchen', { state: 'unreachable' }))).toBe('v2.intercom.unreachable')
+    expect(rowDescriptionKey(target('device:1', 'Kitchen', { state: 'dnd' }))).toBe(
+      'v2.intercom.dnd',
+    )
+    expect(rowDescriptionKey(target('device:1', 'Kitchen', { state: 'unreachable' }))).toBe(
+      'v2.intercom.unreachable',
+    )
     expect(rowDescriptionKey(target('group:1', 'Family'))).toBe('v2.intercom.members')
     expect(rowDescriptionKey(target('device:1', 'Kitchen', { ownerName: 'Sam' }))).toBeNull()
   })

@@ -384,8 +384,9 @@ targets and icons are those of the builtin `native` declarations.
   24): rows, support, registration and the talk phase come from the host, and `press(key)` /
   `release()` are the whole hold-to-talk. The push-kit module, the microphone permission and the audio
   claim never leave the viewer. It declares no `requiresFeature` (the walkie methods are `baseline`);
-  that a device without the module hides the entry is the viewer's rule on the `native` route, so the
-  bundle also draws the "not available here" state for a device that opens it anyway.
+  hiding the entry on a device without the module is the viewer's rule (`filterAppsByDevice`, by the
+  app id for a bundle). The bundle still draws the "not available here" state, for a device that
+  opens it anyway.
 - **Installed everywhere.** A runtime dependency of `@dominevo/server` plus `protected: true`: a
   fresh hub and an existing hub that applied the new closure both install it at the next boot.
 - **One entry per app id.** While the builtin `native` declaration and this addon's `rn-plugin` one
