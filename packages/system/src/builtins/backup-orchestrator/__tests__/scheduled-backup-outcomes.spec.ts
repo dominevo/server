@@ -146,7 +146,11 @@ describe('a due scheduled backup, through the real addon', () => {
             alerts.set(alert.id, { id: alert.id, status: alert.status })
           },
         },
-        list: { query: async () => [...alerts.values()] },
+        // The alerts cap answers newest first and stops at 100 unless asked for more.
+        list: {
+          query: async (filter: { limit?: number }) =>
+            [...alerts.values()].reverse().slice(0, filter.limit ?? 100),
+        },
         update: {
           mutate: async (input: { alertId: string; patch: { status?: string } }) => {
             updates.push({ alertId: input.alertId, status: input.patch.status })
@@ -239,6 +243,15 @@ describe('a due scheduled backup, through the real addon', () => {
       expect(updates).toEqual([{ alertId: scheduledBackupAlertId(id), status: 'completed' }]),
     )
     expect(emitted).toEqual([])
+  })
+
+  it('a clean run closes its alert even behind more than a page of newer ones', async () => {
+    await boot({ destinations: [GOOD] })
+    const id = scheduledBackupAlertId((await schedule())?.id ?? '')
+    alerts.set(id, { id, status: 'active' })
+    for (let i = 0; i < 150; i++) alerts.set(`newer-${i}`, { id: `newer-${i}`, status: 'active' })
+    await fire()
+    await vi.waitFor(() => expect(updates).toEqual([{ alertId: id, status: 'completed' }]))
   })
 
   it('a clean run with nothing open touches no alert', async () => {

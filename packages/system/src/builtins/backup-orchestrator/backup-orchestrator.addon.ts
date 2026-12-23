@@ -119,6 +119,8 @@ import { selectBackupTargets } from './write-targets.js'
  * the panel used to expose).
  */
 const DEFAULT_RETENTION_COUNT = 7
+/** Every stored alert: the list answers only the newest 100 by default, and a backup alert may be older. */
+const ALERT_SCAN_LIMIT = 10_000
 
 const SCHEDULE_TICK_MS = 60_000
 
@@ -353,7 +355,7 @@ export class BackupOrchestratorAddon extends BaseAddon<Record<string, never>> {
     },
     clear: async (alertId) => {
       // Only an open alert is closed: updating an id nothing raised would write a stub record.
-      const open = await this.ctx.api.alerts.list.query({})
+      const open = await this.ctx.api.alerts.list.query({ limit: ALERT_SCAN_LIMIT })
       if (!open.some((a) => a.id === alertId && a.status === 'active')) return
       await this.ctx.api.alerts.update.mutate({
         alertId,
@@ -1767,13 +1769,6 @@ export class BackupOrchestratorAddon extends BaseAddon<Record<string, never>> {
     }
   }
 
-  /**
-   * A schedule that asks for events/history while the owner has neither open
-   * would only repeat the nightly archive (D852: the weekly schedule has
-   * nothing to carry until those files exist). Said on the record, no archive
-   * built, no outcome stamped. An owner that cannot answer never skips: the
-   * run goes ahead and fails — or succeeds — in the open.
-   */
   /** Display names of backup destinations, falling back to the id; never throws. */
   private async destinationNames(ids: readonly string[]): Promise<readonly string[]> {
     if (ids.length === 0) return []
@@ -1781,6 +1776,13 @@ export class BackupOrchestratorAddon extends BaseAddon<Record<string, never>> {
     return ids.map((id) => names.get(id) ?? id)
   }
 
+  /**
+   * A schedule that asks for events/history while the owner has neither open
+   * would only repeat the nightly archive (D852: the weekly schedule has
+   * nothing to carry until those files exist). Said on the record, no archive
+   * built, no outcome stamped. An owner that cannot answer never skips: the
+   * run goes ahead and fails — or succeeds — in the open.
+   */
   private async nothingToCarry(schedule: BackupSchedule): Promise<boolean> {
     const requested = databasesOfSchedule(schedule)
     if (!requested.some((id) => id !== 'settings')) return false
