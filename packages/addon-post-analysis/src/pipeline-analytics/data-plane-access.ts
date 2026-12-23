@@ -75,6 +75,8 @@ export const PIPELINE_ANALYTICS_PLANE_ACCESS = {
   controls: 'viewer',
   /** A rule button a push carries as a code; the delivery decides ownership. */
   action: 'viewer',
+  /** The correction bar of a push (planning#1499); the delivery decides ownership, the camera access is read fresh. */
+  review: 'viewer',
   /** Every frame behind a marked selection — a corpus, not an item. */
   [TRAINING_EXPORT_PREFIX_REF]: 'admin',
   [RETRAIN_EXPORT_PREFIX_REF]: 'admin',

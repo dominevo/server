@@ -203,6 +203,8 @@ import {
   LIVE_EXCHANGE_PREFIX,
   type NcLiveExchangePorts,
 } from '../notification-center/live-exchange-plane.js'
+import { mayAnswerReview, type NcReviewAccessReads } from '../notification-center/review-access.js'
+import { createReviewHandler, REVIEW_PREFIX } from '../notification-center/review-plane.js'
 import {
   PRUNE_SETTING_KEYS,
   type PruneWindows,
@@ -2052,7 +2054,7 @@ export default class PipelineAnalyticsAddon
   private async serveNcDeviceCredentialPlanes(center: NotificationCenter): Promise<void> {
     await this.hydrateNcDeliveryIndex()
     const serve = async (
-      prefix: 'live' | 'controls' | 'action',
+      prefix: 'live' | 'controls' | 'action' | 'review',
       handler: DataPlaneHandler,
     ): Promise<AddonDataPlaneHandle | null> =>
       (await this.ctx.dataPlane?.serve({
@@ -2097,7 +2099,32 @@ export default class PipelineAnalyticsAddon
         logger: this.ctx.logger.child('nc-rule-action'),
       }),
     )
-    this.ncDeviceCredentialPlanes = [live, controls, action].flatMap((plane) =>
+    const api = this.ctx.api
+    const accessReads: NcReviewAccessReads = {
+      getDevice: (id) => api.deviceManager.getDevice.query({ deviceId: id }),
+      granteesOf: async (id) =>
+        (
+          await api.sharing.grantsForResource.query({
+            resource: { kind: 'device', id: String(id) },
+          })
+        ).map((grant) => grant.userId),
+      listUsers: () => api.userManagement.listUsers.query(),
+      usersWhoSeeDevice: async (deviceId, userIds) =>
+        (await api.auth.usersWhoSeeDevice.query({ deviceId, userIds: [...userIds] })).userIds,
+    }
+    const review = await serve(
+      REVIEW_PREFIX,
+      createReviewHandler({
+        index: this.ncDeliveryIndex,
+        review: () => center.reviewPlanePorts(),
+        hub: {
+          camera: exchangePorts.camera,
+          mayAccess: (deviceId, userId) => mayAnswerReview(accessReads, deviceId, userId),
+        },
+        logger: this.ctx.logger.child('nc-review'),
+      }),
+    )
+    this.ncDeviceCredentialPlanes = [live, controls, action, review].flatMap((plane) =>
       plane === null ? [] : [plane],
     )
   }

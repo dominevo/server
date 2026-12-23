@@ -439,7 +439,8 @@ import {
   reportSystemFilterExclusion as runReportSystemFilterExclusion,
 } from './boot-hydration.js'
 import type { NcAlarmPanelPort, NotificationCenterDeps } from './center-deps.js'
-import { answerForGrant, type NcReviewAnswerDeps } from './review-answers.js'
+import { answerBox, answerForGrant, type NcReviewAnswerDeps } from './review-answers.js'
+import type { NcReviewPlanePorts } from './review-plane.js'
 import { NcReviewSetStore } from './review-set-store.js'
 
 /** How often expired review sets are swept. */
@@ -891,6 +892,22 @@ export class NotificationCenter implements NcEventConsumer {
   private snoozeButtonLabel(minutes: number, subject?: string): string {
     return runSnoozeButtonLabel(this.mintButtonsHost(), minutes, subject)
   }
+  /**
+   * What the correction bar reads and writes (planning#1499), or `null` on a node that holds no
+   * review sets or has no retrain flow: the plane then answers 503.
+   */
+  reviewPlanePorts(): NcReviewPlanePorts | null {
+    const sets = this.reviewSets
+    const answerDeps = this.reviewAnswerDeps()
+    if (sets === null || answerDeps === null) return null
+    return {
+      get: (setId) => sets.get(setId),
+      readFrame: (row) => sets.readFrame(row),
+      answer: (setId, boxId, answerId, by) => answerBox(answerDeps, setId, boxId, answerId, by),
+      texts: this.texts,
+    }
+  }
+
   /** What the review answers need, or `null` on a node that has no review sets or no retrain flow. */
   private reviewAnswerDeps(): NcReviewAnswerDeps | null {
     const mark = this.deps.markTrackForRetrain

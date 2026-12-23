@@ -58,6 +58,7 @@ describe('pipeline-analytics data-plane access policy', () => {
       'nc-action',
       'retrain-export',
       'retrain-frame',
+      'review',
       'tape-export',
       'training-export',
     ])
