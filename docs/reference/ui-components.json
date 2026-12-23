@@ -2822,6 +2822,12 @@
           "doc": ""
         },
         {
+          "name": "actions",
+          "type": "CardCommonActions",
+          "optional": true,
+          "doc": "The card's commands (upstream supply, consumables, motion trigger); a card without them draws their controls inert."
+        },
+        {
           "name": "state",
           "type": "CardState",
           "optional": false,
