@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Per-face diagnostics (below the embedding score floor, accepted face) are debug, and a stream whose SDP parameter sets do not parse is warned once per episode instead of once per dial.
 - A detail crop whose decode worker has already stopped is retired at the first ask instead of being re-asked every tick, and a crop miss with a live worker now says how the frame was released.
 - The pipeline runner serves the model-load verdicts the node saved (getAcceleratorVerdicts): per model and device, crashes, last time and runtime.
+- A stream list that omits codec, resolution or fps no longer erases what the broker already knows, so profile slots stop swapping and detection stops restarting
 
 ## [0.1.31] - 2026-12-21
 

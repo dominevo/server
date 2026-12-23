@@ -89,6 +89,7 @@ import { findFreePresetSlot, HOME_PRESET_NAME } from './free-preset-slot.js'
 import { type AlarmIngressLog, createAlarmIngressLog } from './hikvision-alarm-ingress-log.js'
 import { type AlarmTypeTally, createAlarmTypeTally } from './hikvision-alarm-tally.js'
 import { resolveProbedFps } from './hikvision-channel-fps.js'
+import { ChannelListReader } from './hikvision-channel-reader.js'
 import {
   type HikvisionAlarmEvent,
   HikvisionIsapiClient,
@@ -358,6 +359,8 @@ export class HikvisionCamera
   private isapi: HikvisionIsapiClient | null = null
   /** Active published streams keyed by `camStreamId`. */
   private readonly published = new Map<string, PublishedStream>()
+  /** The channel list, read without a failed read changing what the broker is told. */
+  private readonly channelReader: ChannelListReader = this.createChannelReader()
   /** Alarm-stream subscription controller; aborted on disconnect. */
   private alarmController: AbortController | null = null
   /** Reconnect attempt counter — drives exponential backoff for the alarm stream. */
@@ -1546,25 +1549,43 @@ export class HikvisionCamera
   }
 
   /**
-   * Enumerate the camera's enabled streaming channels via ISAPI, falling
-   * back to a synthetic main+sub pair when discovery fails (NVRs without
-   * `/ISAPI/Streaming/channels`, transient errors). Sole channel source
-   * for the `stream-catalog` pull.
+   * Enumerate the camera's enabled streaming channels via ISAPI. Sole channel
+   * source for the `stream-catalog` pull.
+   *
+   * A FAILED read changes nothing (D49, D393): the last channels the camera
+   * itself reported are served, and with none known yet the read throws so the
+   * broker omits the device from that reconcile. The synthetic main+sub pair is
+   * only for a camera that ANSWERED that it has no channel list (NVRs, old
+   * firmware) — see `hikvision-channel-reader.ts`.
    */
   private async enumerateChannels(): Promise<readonly HikvisionStreamingChannel[]> {
-    const isapi = this.ensureClient()
-    let channels: readonly HikvisionStreamingChannel[]
-    try {
-      channels = await isapi.listChannels()
-      if (channels.length === 0) channels = this.fallbackChannels()
-    } catch (err) {
-      this.ctx.logger.debug('listChannels failed — using synthetic fallback', {
-        tags: { deviceId: this.id },
-        meta: { error: err instanceof Error ? err.message : String(err) },
-      })
-      channels = this.fallbackChannels()
-    }
+    const channels = await this.channelReader.read()
     return channels.filter((ch) => ch.enabled)
+  }
+
+  private createChannelReader(): ChannelListReader {
+    return new ChannelListReader({
+      read: () => this.ensureClient().listChannels(),
+      unsupportedFallback: () => this.fallbackChannels(),
+      now: () => Date.now(),
+      onReadFailed: (info) => {
+        this.ctx.logger.warn('listChannels failed — keeping the last known channels', {
+          tags: { deviceId: this.id },
+          meta: {
+            error: info.error,
+            consecutiveFailures: info.consecutiveFailures,
+            retryInMs: info.retryInMs,
+            servingLastKnown: info.servingLastKnown,
+          },
+        })
+      },
+      onServedWithoutReading: (info) => {
+        this.ctx.logger.info('listChannels skipped — camera read failed recently', {
+          tags: { deviceId: this.id },
+          meta: { retryInMs: info.retryInMs, servingLastKnown: info.servingLastKnown },
+        })
+      },
+    })
   }
 
   /**

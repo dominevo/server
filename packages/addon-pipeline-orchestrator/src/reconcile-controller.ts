@@ -224,7 +224,11 @@ export class ReconcileController {
         this.vanishedDevices = new Map()
       }
 
-      const known = new Set(this.deps.ledger.listConfigIds())
+      // "Known" is the placement ledger PLUS every camera whose detection is
+      // already armed here. An on-motion camera has no ledger entry while it
+      // idles, so the ledger alone put every armed camera in the gap on every
+      // pass — and every slot change of any camera schedules a pass.
+      const known = new Set([...this.deps.ledger.listConfigIds(), ...this.deps.activeDeviceIds()])
       const gap = computeDispatchGap(existing, known)
 
       this.deps.logger.info('dispatch reconcile', {

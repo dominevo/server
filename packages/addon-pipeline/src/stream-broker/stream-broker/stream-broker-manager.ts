@@ -3225,14 +3225,23 @@ export class StreamBrokerManager {
     // that a later upsert silently demoted to provider-owned would be swept by
     // the very next reconcile tick.
     const brokerOwned = input.brokerOwned ?? existing?.brokerOwned ?? false
+    // A re-publish that OMITS a measured fact keeps the one already stored (D49,
+    // D393: unmeasured is unknown, not zero). The auto ranking orders by pixels,
+    // so a provider whose enrichment read failed for one pull used to re-rank the
+    // profile slots and restart detection, then swap them back on the next pull.
+    // A fact the provider STATES again overwrites; a stream that was never
+    // measured stays unmeasured.
+    const knownCodec = codec ?? existing?.codec
+    const knownResolution = resolution ?? existing?.resolution
+    const knownFps = fps ?? existing?.fps
     const cam: CameraStreamInternal = {
       camStreamId,
       deviceId,
       kind,
       ...(url !== undefined ? { url } : {}),
-      ...(codec !== undefined ? { codec } : {}),
-      ...(resolution !== undefined ? { resolution } : {}),
-      ...(fps !== undefined ? { fps } : {}),
+      ...(knownCodec !== undefined ? { codec: knownCodec } : {}),
+      ...(knownResolution !== undefined ? { resolution: knownResolution } : {}),
+      ...(knownFps !== undefined ? { fps: knownFps } : {}),
       ...(label !== undefined ? { label } : {}),
       ...(metadata !== undefined
         ? { metadata }

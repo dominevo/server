@@ -281,6 +281,19 @@ only battery outages. An outage is ONE event per device, not per profile
 (`device-stream-outages.ts`). The `sourceProvider` closure re-derives URLs per
 dial, which is what makes Reolink rfc4571 republishes work. An owning provider can
 force a re-publish via `EventCategory.StreamBrokerOnRequestStreamSourceRefresh`.
+**A failed measurement is not a new fact (D49, D393).** A catalog pull that
+omits a stream's codec, resolution or fps keeps the value the broker already
+holds (`upsertSourceCameraStream`); a value the provider states again replaces
+it. The automatic ranking orders by pixels, so a provider that answered a failed
+enrichment read with bare descriptors used to swap the profile slots and restart
+detection, then swap them back on the next pull (1 947 restarts in one day). The
+provider's half is the same rule: Hikvision serves the last channels the camera
+itself reported, throws when it knows none (the pull is then omitted and
+re-asked), and backs its reads off (`hikvision-channel-reader.ts`); the
+synthetic main+sub pair is only for a camera that answers 404 or an empty list.
+Amcrest still builds bare descriptors when its encode read fails; the broker
+rule above covers it. The orchestrator's dispatch reconcile counts a camera with
+armed detection as known, so a pass is not a fleet-wide `handleDeviceRegistered`.
 **The catalog sweep retracts on two agreeing pulls, never one**
 ([D689](../decisions/adr-0689-a-stream-leaves-the-broker-when-two-catalog-pulls-agree-and-a-provider-restart-retracts-nothing.md)).
 A pull that omits a provider stream only MARKS it; the retract needs a later

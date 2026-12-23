@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A camera whose channel list cannot be read keeps its last known streams and is asked again on a backoff, instead of being re-published as a bare main and sub pair
+
 ## [0.1.7] - 2026-12-14
 
 ### Changed
