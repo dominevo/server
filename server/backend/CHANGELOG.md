@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - An addon update reports a failed start (with the reason) when the new runner crashed or the crash breaker tripped, instead of logging that the addon restarted
 - A notification sent to a group no longer loses the person whose phone push failed on a brief network error: that member alone is retried with backoff, and a failed push now logs its cause (host, addresses and ports hidden); a member already reached by its fallback is not retried
+- A device is no longer built from a stored-metadata or config read that failed: it waits for a retry instead of appearing as a generic device with its name reset or its config overwritten
 
 ## [0.1.204] - 2026-12-23
 

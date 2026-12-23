@@ -294,6 +294,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A phone's or watch's own device credential can use the walkie-talkie and answer or decline a ring, for its own device only; naming another device is refused as not-this-device.
 - Personal devices start again after the walkie update: the retired push-to-talk token stays declared as a secret.
 - Removing a device now also drops it from every device's linked-devices list (picks, tracked, shown and hidden), so cameras no longer keep a dead link.
+- A device is no longer built from a stored-metadata or config read that failed: it waits for a retry instead of appearing as a generic device with its name reset or its config overwritten
 
 ## [1.2.537] - 2026-11-01
 

@@ -300,6 +300,14 @@ replaced the whole row, and 15 cameras lost every restored cap nobody re-wrote
 soon after boot, at 65 of 82 restarts
 ([D677](../decisions/adr-0677-the-runtime-state-row-writer-never-writes-a-row-this-process-has-not-read.md)).
 
+The same holds for what a device is BUILT from: a `loadMeta` or `loadConfig`
+that failed refuses the build instead of answering the placeholder (type
+Generic, name = stableId) or `{}`, because `register` would persist that guess
+over the stored type and name. A refused device is retried (bounded, D347) and
+is not built until a read answers; while it is not, a device list still shows
+it with its stored type and name
+([D1232](../decisions/adr-1232-a-device-is-built-from-a-metadata-and-config-read-that-answered-and-a-reload-reads-before-it-tears-down.md)).
+
 ## A battery device has THREE states, and only passive evidence may say which
 
 `online` is a boolean and a battery camera does not fit in it. Camera 106 sat at

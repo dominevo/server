@@ -33,6 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - A record saved before a field with a default was added to its kind now reads with that default instead of without the field
+- A device provider's reloadDevice reads the stored row before it tears the device down, and a create the hub refused afterwards is retried instead of leaving the device dead
 
 ## [0.1.135] - 2026-12-23
 

@@ -512,6 +512,14 @@ Conventions:
   costs a retry (D347), not the device until the next restart. `createContext`
   stays synchronous and empty, for a caller that builds no device from it
   ([D677](../decisions/adr-0677-the-runtime-state-row-writer-never-writes-a-row-this-process-has-not-read.md)).
+- **Nor from a metadata or config read that failed.** The same builds refuse when
+  `loadMeta` or `loadConfig` does not answer (`DeviceMetaLoadError`,
+  `DeviceConfigLoadError`): a guessed type and name would be persisted by
+  `register`, an empty config would be self-healed over the operator's fields.
+  An answered `null` meta (no row) and an answered `{}` config build as before.
+  `reloadDevice` reads its row, class and children before it decommissions, and a
+  create refused afterwards joins the bounded restore retry while still throwing
+  ([D1232](../decisions/adr-1232-a-device-is-built-from-a-metadata-and-config-read-that-answered-and-a-reload-reads-before-it-tears-down.md)).
 - Reuse `@dominevo/ui-library` composites (`StreamPanel`, `IntercomPanel`,
   `TabbedSettingsForm`, `LogStream`, `NodePicker`, …). Do not fork them.
 - `ctx.api` for anything cross-addon, including existence checks
