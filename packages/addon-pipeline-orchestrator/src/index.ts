@@ -201,6 +201,7 @@ import {
   NodeDecodeFailureLedger,
   type NodeDecodeTransition,
 } from './node-decode-failure-ledger.js'
+import { NodeDevicePoolLedger } from './node-device-pool-ledger.js'
 import { NodeInferenceUsabilityMirror } from './node-inference-usability-mirror.js'
 import { NodeLifecycleHandler } from './node-lifecycle-handler.js'
 import type { NodeStressController } from './node-stress-controller.js'
@@ -725,7 +726,12 @@ export default class PipelineOrchestratorAddon
       noteDecodeCensus: (entries) => this.noteDecodeCensus(entries),
       isNodeDecodeExcluded: (nodeId) => this.decodeLedger.isExcluded(nodeId),
       forgetDecodeNode: (nodeId) => this.forgetDecodeNode(nodeId),
-      unusableInferenceNodeIds: () => this.nodeInferenceUsability.unusableNodeIds(),
+      unusableInferenceNodeIds: () => [
+        ...new Set([
+          ...this.nodeInferenceUsability.unusableNodeIds(),
+          ...this.devicePools.noServableNodeIds(),
+        ]),
+      ],
       isDefaultPoolExcluded: (nodeId) => this.isDefaultPoolExcluded(nodeId),
       getInferenceDeviceCaps: (nodeId) => this.getInferenceDeviceCaps(nodeId),
       readPipelineDevicePin: (deviceId) => this.readPipelineDevicePin(deviceId),
@@ -2111,7 +2117,7 @@ export default class PipelineOrchestratorAddon
    */
   forgetInferenceDeviceProbe(nodeId: string): void {
     this.absentInferenceDevices.delete(nodeId)
-    this.defaultPoolExcluded.delete(nodeId)
+    this.devicePools.forget(nodeId)
     this.defaultKeyUnknownLogged.delete(nodeId)
     if (!this.lastInferenceDeviceProbe.delete(nodeId)) return
     this.ctx.logger.info('inference device probe forgotten — the node left', {
@@ -2277,7 +2283,7 @@ export default class PipelineOrchestratorAddon
     this.noteNodeInferenceUsability(nodeId, resolveNodeInferenceUsability(eligibility))
     // An empty probe says nothing about the node (unreachable, or not yet
     // answered): the default pool stays allowed rather than guessed excluded.
-    if (probed.length === 0) this.defaultPoolExcluded.delete(nodeId)
+    if (probed.length === 0) this.devicePools.noteUnread(nodeId)
     else {
       const defaultKey = defaultEngineKeyOf(catalog)
       if (defaultKey === null && !this.defaultKeyUnknownLogged.has(nodeId)) {
@@ -2287,7 +2293,7 @@ export default class PipelineOrchestratorAddon
           { tags: { nodeId }, meta: { nodeId } },
         )
       }
-      this.defaultPoolExcluded.set(nodeId, isDefaultPoolExcluded(eligibility, defaultKey))
+      this.devicePools.noteRead(nodeId, eligibility, defaultKey)
     }
     return eligible
   }
@@ -2347,17 +2353,26 @@ export default class PipelineOrchestratorAddon
    * default pool would be that device, so a camera there is refused instead.
    * Written by the same read the election makes; never by a clock.
    */
-  private readonly defaultPoolExcluded = new Map<string, boolean>()
+  private readonly devicePools = new NodeDevicePoolLedger()
   private readonly defaultKeyUnknownLogged = new Set<string>()
 
   isDefaultPoolExcluded(nodeId: string): boolean {
-    return this.defaultPoolExcluded.get(nodeId) === true
+    return this.devicePools.isDefaultPoolExcluded(nodeId)
   }
 
-  /** Can this node be given cameras? Read synchronously by the two dispatch
-   *  paths before they hand `eligibleNodes` to the balancer. */
+  /**
+   * Can this node be given cameras? Read synchronously by the two dispatch
+   * paths before they hand `eligibleNodes` to the balancer. False when its
+   * accelerators are gone (the armed mirror) OR when its last device read left
+   * nothing eligible while the default pool is excluded — the node would refuse
+   * every camera at attach (planning#1435). The second half is an operator's
+   * choice as often as a fault, so it raises no 'unavailable' event
+   * (`resolveNodeInferenceUsability` is untouched).
+   */
   isNodeInferenceUsable(nodeId: string): boolean {
-    return this.nodeInferenceUsability.isUsable(nodeId)
+    return (
+      this.nodeInferenceUsability.isUsable(nodeId) && !this.devicePools.hasNoServableDevice(nodeId)
+    )
   }
 
   /**

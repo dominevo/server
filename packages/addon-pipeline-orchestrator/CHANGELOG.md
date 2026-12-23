@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The web viewer ships 0.1.206.
+### Changed
+
+- A node whose inference devices are all switched off or not working is no longer handed cameras, so they are placed on a working node at once instead of being refused first.
 
 ## [0.1.224] - 2026-12-22
 

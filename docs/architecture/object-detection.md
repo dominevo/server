@@ -569,6 +569,16 @@ second consecutive one to apply, and one usable observation restores it
 immediately. Recovery is deliberately asymmetric and emits no event.
 agent-a absorbed 283k errors in a day in the state this now reports.
 
+Placement also skips a node whose LAST device read left no eligible device
+while its default pool is an excluded device (every accelerator switched off,
+or non-functional): the attach would refuse every camera there. Both answers
+come from the one stored read (`NodeDevicePoolLedger`), so placement and the
+refusal cannot disagree. This half is often the operator's choice, so it raises
+no `node-inference-unavailable` event. A read that failed or never happened
+excludes nothing. A camera pinned to such a node stays pending, and the
+dispatch log names the reason. When every candidate node is in this state the
+set is used unfiltered, and the attach refusal names the cause.
+
 ## Correlating a notification back to its detection
 
 Since 2026-07-31 the NC verdict lines (`rule matched — enqueueing`, the

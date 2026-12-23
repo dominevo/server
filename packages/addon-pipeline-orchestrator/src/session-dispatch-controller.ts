@@ -1316,8 +1316,20 @@ export class SessionDispatchController {
     const eligible = usableEligible.length > 0 ? usableEligible : allEligible
     if (usableEligible.length > 0 && usableEligible.length < allEligible.length) {
       log.info('nodes dropped from session placement — no usable inference device', {
+        tags: { deviceId },
         meta: { dropped: allEligible.filter((n) => !usableEligible.includes(n)) },
       })
+      if (
+        preferredAgent &&
+        allEligible.includes(preferredAgent) &&
+        !usableEligible.includes(preferredAgent)
+      ) {
+        // A pinned camera is never re-homed: the balancer leaves it pending. Say why.
+        log.warn(
+          'pinned node has no usable inference device — the camera stays pending until a device is enabled or the pin moves',
+          { tags: { deviceId, nodeId: preferredAgent } },
+        )
+      }
     }
     const nodeCaps = await this.nodeCaps.get(CLUSTER_KEY)
     const weights = await this.nodeWeights.get(CLUSTER_KEY)

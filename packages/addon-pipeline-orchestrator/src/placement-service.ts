@@ -280,7 +280,11 @@ export class PlacementService {
    * because every node is currently mid-probe is worse, and that is the exact
    * shape a cold cluster start has.
    */
-  private filterInferenceUsable(nodes: readonly string[], deviceId: number): readonly string[] {
+  private filterInferenceUsable(
+    nodes: readonly string[],
+    deviceId: number,
+    pinnedNodeId: string | null,
+  ): readonly string[] {
     const usable = nodes.filter((nodeId) => this.deps.isNodeInferenceUsable(nodeId))
     if (usable.length === nodes.length) return nodes
     if (usable.length === 0) {
@@ -291,6 +295,15 @@ export class PlacementService {
           meta: { nodes: [...nodes] },
         })
       return nodes
+    }
+    if (pinnedNodeId !== null && nodes.includes(pinnedNodeId) && !usable.includes(pinnedNodeId)) {
+      // A pinned camera is never re-homed: the balancer leaves it pending. Say why.
+      this.deps
+        .ctx()
+        .logger.warn(
+          'pinned node has no usable inference device — the camera stays pending until a device is enabled or the pin moves',
+          { tags: { deviceId, nodeId: pinnedNodeId } },
+        )
     }
     this.deps.ctx().logger.info('nodes dropped from placement — no usable inference device', {
       tags: { deviceId },
@@ -522,6 +535,7 @@ export class PlacementService {
     const eligible = this.filterInferenceUsable(
       this.deps.topology.detectionEligibleNodes(runnerConfig.deviceId),
       runnerConfig.deviceId,
+      preferredAgent,
     )
     const nodeCaps = await this.deps.settingsStore.buildNodeCaps()
 
