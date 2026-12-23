@@ -55,7 +55,7 @@ export function InboxSelectActions({
     <View
       style={[
         styles.bottom,
-        { borderTopColor: colors.borderSubtle, backgroundColor: colors.backgroundElevated },
+        { borderBottomColor: colors.borderSubtle, backgroundColor: colors.backgroundElevated },
       ]}
       testID="nc-inbox-select-actions"
     >
@@ -94,8 +94,9 @@ const styles = StyleSheet.create({
   bottom: {
     flexDirection: 'row',
     gap: SPACING.lg,
-    padding: SCREEN_GUTTER,
-    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: SCREEN_GUTTER,
+    paddingVertical: SPACING.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
   grow: { flex: 1 },
 })

@@ -160,13 +160,6 @@ export function InboxTab({
       label: t('app.inbox.select'),
       onPress: () => setSelecting(true),
     },
-    {
-      id: 'filters',
-      icon: 'sliders-horizontal',
-      label: t('app.inbox.filters'),
-      onPress: () => setSheet(true),
-      badge: sheetFilterCount(filters) > 0,
-    },
   ]
 
   const unreadCount = groupUnread(counts.unread, filters.groupId)
@@ -176,11 +169,21 @@ export function InboxTab({
     <NcRefreshContext.Provider value={refresh}>
       <SectionRoot title={t('app.sections.history')} actions={actions} scroll={false}>
         {selecting ? (
-          <InboxSelectBar
-            count={selected.length}
-            onCancel={stopSelecting}
-            onAll={() => setSelected(paging.entries.map((e) => e.id))}
-          />
+          <>
+            <InboxSelectBar
+              count={selected.length}
+              onCancel={stopSelecting}
+              onAll={() => setSelected(paging.entries.map((e) => e.id))}
+            />
+            <InboxSelectActions
+              disabled={selectedEntries.length === 0}
+              anyUnread={selectedEntries.some((e) => e.read !== true)}
+              onMark={(read) => void writes.mark(selectedEntries, read).then(stopSelecting)}
+              onDelete={() =>
+                void askDelete(selectedEntries).then((done) => (done ? stopSelecting() : undefined))
+              }
+            />
+          </>
         ) : null}
         <GroupChips
           filters={filters}
@@ -198,9 +201,17 @@ export function InboxTab({
         </View>
         <ScrollView
           horizontal
+          style={styles.rowScroll}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.quick}
         >
+          <FilterChip
+            icon="sliders-horizontal"
+            label={t('app.inbox.filters')}
+            active={sheetFilterCount(filters) > 0}
+            {...(sheetFilterCount(filters) > 0 ? { count: sheetFilterCount(filters) } : {})}
+            onPress={() => setSheet(true)}
+          />
           <FilterChip
             label={
               unreadCount === null || unreadCount === 0
@@ -300,16 +311,6 @@ export function InboxTab({
             />
           )}
         </View>
-        {selecting ? (
-          <InboxSelectActions
-            disabled={selectedEntries.length === 0}
-            anyUnread={selectedEntries.some((e) => e.read !== true)}
-            onMark={(read) => void writes.mark(selectedEntries, read).then(stopSelecting)}
-            onDelete={() =>
-              void askDelete(selectedEntries).then((done) => (done ? stopSelecting() : undefined))
-            }
-          />
-        ) : null}
       </SectionRoot>
       <InboxFilterSheet
         visible={sheet}
@@ -381,6 +382,7 @@ function GroupChips({
     <View>
       <ScrollView
         horizontal
+        style={styles.rowScroll}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.chips}
       >
@@ -442,6 +444,7 @@ function ListFooter({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  rowScroll: { flexGrow: 0 },
   pad: { padding: SCREEN_GUTTER },
   chips: { paddingHorizontal: SCREEN_GUTTER, paddingVertical: SPACING.md, gap: SPACING.md },
   quick: { paddingHorizontal: SCREEN_GUTTER, paddingBottom: SPACING.md, gap: SPACING.md },
