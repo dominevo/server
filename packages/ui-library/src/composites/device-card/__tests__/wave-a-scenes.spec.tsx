@@ -463,6 +463,19 @@ describe('fan model', () => {
     expect(single.oscillating).toBe(true)
   })
 
+  it('keeps a control for an axis fan once the hub read settled without axes', () => {
+    const settled = { fan: status, saved: [], oscillationRead: 'settled' } as const
+    const single = fanSliceModel({ ...settled, commands: all })
+    expect(single.axes).toBeNull()
+    expect(single.oscillating).toBe(true)
+    expect(single.oscillationMissing).toBe(false)
+    const none = fanSliceModel({ ...settled, commands: { ...all, oscillating: false } })
+    expect(none.oscillating).toBeNull()
+    expect(none.oscillationMissing).toBe(true)
+    const loading = fanSliceModel({ fan: status, saved: [], commands: all })
+    expect(loading.oscillationMissing).toBe(false)
+  })
+
   it('names each field a preset could not apply', () => {
     const partial: FanPresetApplyResult = {
       status: 'partial',

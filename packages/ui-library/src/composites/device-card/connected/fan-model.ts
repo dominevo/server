@@ -66,12 +66,20 @@ export interface FanSliceInput {
    * limits are the hub's, the card only draws them. Undefined = not answered, or none.
    */
   readonly oscillation?: readonly HeroOscillationAxis[]
+  /**
+   * Where the hub's hero-model read stands: `loading` before its first answer
+   * (the default), `settled` once it answered or failed.
+   */
+  readonly oscillationRead?: 'loading' | 'settled'
 }
 
 export type FanSliceModel = Pick<
   FanCardModel,
   'speed' | 'speedStep' | 'presets' | 'preset' | 'direction' | 'oscillating' | 'axes' | 'pending'
->
+> & {
+  /** The fan reports axes, the hub read settled without any, and the device has no single switch: nothing to draw. */
+  readonly oscillationMissing: boolean
+}
 
 /** What the fan card draws from the slices; a field the device cannot command is not drawn. */
 export function fanSliceModel({
@@ -80,14 +88,17 @@ export function fanSliceModel({
   commands,
   features = [],
   oscillation,
+  oscillationRead = 'loading',
 }: FanSliceInput): FanSliceModel {
   if (fan === null || fan === undefined) return pendingFanModel(saved, commands, features)
   const devicePresets: readonly MenuOption[] = commands.preset
     ? fan.availablePresets.map((p) => ({ id: `${DEVICE_PRESET}${p}`, label: p, glyph: 'fanOnly' }))
     : []
   const axes = commands.axis ? fanAxesOf(oscillation) : null
-  // A fan with axes waits for the hub's model instead of flashing its single switch first.
-  const waitsForAxes = commands.axis && axes === null && reportsAxes(fan)
+  // A fan with axes waits for the hub's model instead of flashing its single switch first;
+  // once that read settled without axes (failed, no model, empty) the single switch stands in.
+  const lacksAxes = commands.axis && axes === null && reportsAxes(fan)
+  const waitsForAxes = lacksAxes && oscillationRead === 'loading'
   return {
     speed: commands.speed ? fan.speed : null,
     speedStep: fan.percentageStep ?? 1,
@@ -97,6 +108,7 @@ export function fanSliceModel({
     oscillating: commands.oscillating && axes === null && !waitsForAxes ? fan.oscillating : null,
     axes,
     pending: false,
+    oscillationMissing: lacksAxes && !waitsForAxes && !commands.oscillating,
   }
 }
 
@@ -123,6 +135,7 @@ function pendingFanModel(
     oscillating: null,
     axes: null,
     pending: true,
+    oscillationMissing: false,
   }
 }
 

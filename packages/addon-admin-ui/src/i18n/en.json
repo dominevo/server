@@ -11442,7 +11442,8 @@
         "direction": "Direction",
         "spans": "Sweep",
         "less": "{{name}}: decrease",
-        "more": "{{name}}: increase"
+        "more": "{{name}}: increase",
+        "oscillationUnavailable": "Oscillation controls are unavailable: the hub could not read them"
       },
       "heater": {
         "heating": "Heating",

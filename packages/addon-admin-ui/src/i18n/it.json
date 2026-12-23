@@ -11464,7 +11464,8 @@
         "direction": "Direzione",
         "spans": "Ampiezza",
         "less": "{{name}}: diminuisci",
-        "more": "{{name}}: aumenta"
+        "more": "{{name}}: aumenta",
+        "oscillationUnavailable": "I controlli di oscillazione non sono disponibili: l'hub non è riuscito a leggerli"
       },
       "heater": {
         "heating": "Riscalda",

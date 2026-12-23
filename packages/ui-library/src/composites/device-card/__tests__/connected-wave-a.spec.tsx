@@ -35,7 +35,15 @@ const hub = vi.hoisted(() => ({
   features: [] as string[],
   fan: null as FanControlStatus | null,
   setOscillationAxis: vi.fn(),
-  heroModel: null as { oscillation?: readonly HeroOscillationAxis[]; gated: string[] } | null,
+  /** `undefined` = the read has not answered, `null` = it answered with no model. */
+  heroModel: null as
+    | { oscillation?: readonly HeroOscillationAxis[]; gated: string[] }
+    | null
+    | undefined,
+  heroFailed: false,
+  setOscillating: vi.fn(),
+  /** The device also commands the single oscillation switch. */
+  singleSwitch: true,
 }))
 
 const FAN: FanControlStatus = {
@@ -60,6 +68,7 @@ vi.mock('../../../hooks/use-device-proxy', () => ({
       setPercentage: hub.setPercentage,
       setPreset: hub.setPreset,
       setOscillationAxis: hub.setOscillationAxis,
+      setOscillating: hub.singleSwitch ? hub.setOscillating : undefined,
     },
     state: {
       switch: { on: true, lastChangedAt: 0 },
@@ -81,7 +90,11 @@ vi.mock('../../../generated/system-hooks', () => ({
   }),
   useFanPresetsApplyPreset: () => ({ mutateAsync: hub.applyPreset }),
   // The fan's readout row: this device measures nothing.
-  useHeroLayoutGetHeroModel: () => ({ data: hub.heroModel, refetch: vi.fn() }),
+  useHeroLayoutGetHeroModel: () => ({
+    data: hub.heroModel,
+    isError: hub.heroFailed,
+    refetch: vi.fn(),
+  }),
   useDeviceManagerGetDevice: () => ({ data: null }),
 }))
 // The shell's data comes from a fixture; the notice is the REAL hook, so a
@@ -89,7 +102,7 @@ vi.mock('../../../generated/system-hooks', () => ({
 vi.mock('../connected/use-card-common', async () => {
   const { useCommandNotice } = await import('../connected/use-command-notice')
   return {
-    useCardCommon: () => {
+    useCardCommon: ({ canActuate }: { canActuate?: boolean }) => {
       const { notice, fail, succeed } = useCommandNotice()
       const common = plugFixtures(0)[0]?.model.common
       if (common === undefined) throw new Error('no plug fixture')
@@ -99,6 +112,7 @@ vi.mock('../connected/use-card-common', async () => {
           consumables: null,
           supply: null,
           remote: null,
+          readOnly: canActuate === false,
           notice,
         },
         actions: {},
@@ -131,6 +145,8 @@ beforeEach(() => {
   hub.features = []
   hub.fan = FAN
   hub.heroModel = null
+  hub.heroFailed = false
+  hub.singleSwitch = true
 })
 afterEach(cleanup)
 
@@ -266,15 +282,65 @@ describe('fan oscillation from the hub model', () => {
     await waitFor(() => expect(screen.getByText(/outside the limits/)).toBeTruthy())
   })
 
-  it('draws no oscillation control while the hub model is unanswered, and none when it gates the fan', () => {
+  it('waits quietly while the first hub read is loading', () => {
     hub.deviceType = DeviceType.Fan
     hub.fan = axesFan
-    const { unmount } = render(<ConnectedFanCard deviceId={1} orientation="horizontal" />)
-    expect(screen.queryByTestId('dc-fan-axis-horizontal-controls')).toBeNull()
-    expect(screen.queryByTestId('dc-fan-oscillate')).toBeNull()
-    unmount()
-    hub.heroModel = { gated: ['fan'], oscillation: [heroAxis('horizontal')] }
+    hub.heroModel = undefined
     render(<ConnectedFanCard deviceId={1} orientation="horizontal" />)
     expect(screen.queryByTestId('dc-fan-axis-horizontal-controls')).toBeNull()
+    expect(screen.queryByTestId('dc-fan-oscillate')).toBeNull()
+    expect(screen.queryByTestId('dc-reason')).toBeNull()
+  })
+
+  it('falls back to the single oscillation switch when the hub read failed', () => {
+    hub.deviceType = DeviceType.Fan
+    hub.fan = axesFan
+    hub.heroModel = undefined
+    hub.heroFailed = true
+    render(<ConnectedFanCard deviceId={1} orientation="horizontal" />)
+    expect(screen.queryByTestId('dc-fan-axis-horizontal-controls')).toBeNull()
+    expect(screen.getByTestId('dc-fan-oscillate')).toBeTruthy()
+  })
+
+  it('falls back to the single switch when the hub answers with no model or no axes', () => {
+    hub.deviceType = DeviceType.Fan
+    hub.fan = axesFan
+    hub.heroModel = null
+    const { unmount } = render(<ConnectedFanCard deviceId={1} orientation="horizontal" />)
+    expect(screen.getByTestId('dc-fan-oscillate')).toBeTruthy()
+    unmount()
+    hub.heroModel = { gated: [], oscillation: [] }
+    render(<ConnectedFanCard deviceId={1} orientation="horizontal" />)
+    expect(screen.getByTestId('dc-fan-oscillate')).toBeTruthy()
+  })
+
+  it('names the missing controls when the hub read failed and the device has no single switch', () => {
+    hub.deviceType = DeviceType.Fan
+    hub.fan = axesFan
+    hub.singleSwitch = false
+    hub.heroModel = undefined
+    hub.heroFailed = true
+    render(<ConnectedFanCard deviceId={1} orientation="horizontal" />)
+    expect(screen.queryByTestId('dc-fan-oscillate')).toBeNull()
+    expect(screen.getByTestId('dc-reason').textContent).toMatch(/oscillation/i)
+  })
+
+  it('keeps the older axes when only a refetch failed', () => {
+    hub.deviceType = DeviceType.Fan
+    hub.fan = axesFan
+    hub.heroModel = { gated: [], oscillation: [heroAxis('horizontal')] }
+    hub.heroFailed = true
+    render(<ConnectedFanCard deviceId={1} orientation="horizontal" />)
+    expect(screen.getByTestId('dc-fan-axis-horizontal-controls')).toBeTruthy()
+    expect(screen.queryByTestId('dc-fan-oscillate')).toBeNull()
+  })
+
+  it('draws the axes disabled, as the other controls, when the viewer may not actuate', () => {
+    hub.deviceType = DeviceType.Fan
+    hub.fan = axesFan
+    hub.heroModel = { gated: ['fan'], oscillation: [heroAxis('horizontal')] }
+    render(<ConnectedFanCard deviceId={1} orientation="horizontal" canActuate={false} />)
+    expect(screen.getByTestId('dc-fan-axis-horizontal-controls')).toBeTruthy()
+    expect(screen.getByTestId('dc-fan-axis-horizontal-span-60')).toHaveProperty('disabled', true)
   })
 })

@@ -50,7 +50,7 @@ export function ConnectedFanCard({
     { deviceId, canActuate },
     { enabled: dev?.fanControl?.setOscillationAxis !== undefined },
   )
-  useHeroLiveRefresh(deviceId, hero.refetch)
+  useHeroLiveRefresh(deviceId, hero.refetch, dev?.fanControl?.setOscillationAxis !== undefined)
   const { readings, open: readingOpen } = useMeasurementReadings(deviceId)
   const gate = useCardStateGate({
     deviceId,
@@ -61,7 +61,7 @@ export function ConnectedFanCard({
   if (gate.shell !== null) return gate.shell
   const send = reportedCall(card)
   const cap = dev?.fanControl
-  const slices = fanSliceModel({
+  const { oscillationMissing, ...slices } = fanSliceModel({
     fan,
     saved: saved.data ?? NO_PRESETS,
     commands: {
@@ -72,17 +72,31 @@ export function ConnectedFanCard({
       axis: cap?.setOscillationAxis !== undefined,
     },
     features: card.features,
-    ...(hero.data === undefined || hero.data === null || hero.data.gated.includes('fan')
+    // A viewer without permission still sees the controls, disabled by the card's gating as the
+    // speed and presets are; the hub leaves its model whole.
+    ...(hero.data === undefined || hero.data === null
       ? {}
       : { oscillation: hero.data.oscillation }),
+    oscillationRead: hero.data === undefined && !hero.isError ? 'loading' : 'settled',
   })
+  const common = oscillationMissing
+    ? {
+        ...card.common,
+        notice:
+          card.common.notice ??
+          t(
+            'uiLibrary.deviceCard.fan.oscillationUnavailable',
+            'Oscillation controls are unavailable: the hub could not read them',
+          ),
+      }
+    : card.common
   return (
     <FanCard
       orientation={orientation}
       showName={showName}
       {...(readings.length === 0 ? {} : { readingOpen })}
       model={{
-        common: card.common,
+        common,
         on: power.on ?? null,
         since: power.since,
         timer: power.timer,
