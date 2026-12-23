@@ -10,8 +10,9 @@
  * Every route runs the same checks, in this order: `no-caller` 401; a reference that is not one,
  * an extra segment, a stranger, a camera id <= 0, or a delivery that carries no set: 404 `unknown`
  * (the real reason is logged); `expired` 404 (the delivery or the set is gone); `unavailable` 503
- * (a read failed, or the review is not loaded on this node); `camera-gone` / `camera-disabled` 409;
- * `no-access` 403 (the person may no longer see the camera).
+ * (a read failed, or the review is not loaded on this node); `camera-gone` 409 (a removed camera has
+ * no ownership to judge); `no-access` 403 (the person may no longer see the camera);
+ * `camera-disabled` 409.
  */
 import type { IncomingMessage } from 'node:http'
 import { type DataPlaneHandler, type IScopedLogger, isDeliveryRef } from '@dominevo/types'
@@ -181,9 +182,11 @@ export function createReviewHandler(deps: NcReviewPlaneDeps): DataPlaneHandler {
       let row: ReviewSetRow | null
       try {
         camera = await deps.hub.camera(cameraId)
-        if (camera !== 'ok') return refuse(409, camera, cameraId)
+        // A removed camera has no ownership to judge, so it stays 409 whatever access would say.
+        if (camera === 'camera-gone') return refuse(409, camera, cameraId)
         if (!(await deps.hub.mayAccess(cameraId, caller.userId)))
           return refuse(403, 'no-access', cameraId)
+        if (camera !== 'ok') return refuse(409, camera, cameraId)
         row = await review.get(setId)
       } catch (err: unknown) {
         return refuse(503, 'unavailable', cameraId, {

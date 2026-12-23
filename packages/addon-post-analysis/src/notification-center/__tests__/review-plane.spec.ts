@@ -268,6 +268,16 @@ describe('refusals, the same on GET, frame and POST', () => {
     expect(h.marked).toEqual([])
   })
 
+  it('access is judged before a disabled camera; a removed camera stays 409 (planning#1499)', async () => {
+    const lost = await setup({ camera: 'camera-disabled', mayAccess: async () => false })
+    const reply = await call(lost.handler, `/${lost.ref}`, 'ann')
+    expect([reply.status, reply.body['reason']]).toEqual([403, 'no-access'])
+    // A removed camera has no ownership to judge: its answer is 409 whatever the access read says.
+    const gone = await setup({ camera: 'camera-gone', mayAccess: async () => false })
+    const goneReply = await call(gone.handler, `/${gone.ref}`, 'ann')
+    expect([goneReply.status, goneReply.body['reason']]).toEqual([409, 'camera-gone'])
+  })
+
   it('a stranger is told unknown, as an unknown reference is', async () => {
     const h = await setup()
     for (const [suffix, method, body] of routes) {
