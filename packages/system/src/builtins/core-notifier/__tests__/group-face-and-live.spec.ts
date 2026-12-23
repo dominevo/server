@@ -61,7 +61,11 @@ const famiglia: Target = {
 
 async function run(
   config: Target['config'] = famiglia.config,
-  options: { readonly kindsUnreadable?: boolean; readonly log?: IScopedLogger } = {},
+  options: {
+    readonly kindsUnreadable?: boolean
+    readonly log?: IScopedLogger
+    readonly notification?: Notification
+  } = {},
 ) {
   const sent: { targetId: string; notification: Notification }[] = []
   const group: Target = { ...famiglia, config }
@@ -91,7 +95,7 @@ async function run(
     now: () => 0,
     logger: options.log ?? logger,
   })
-  await provider.send({ targetId: group.id, notification: NOTIFICATION })
+  await provider.send({ targetId: group.id, notification: options.notification ?? NOTIFICATION })
   return sent
 }
 
@@ -175,6 +179,18 @@ describe('group face and member live view', () => {
     expect(live('phone-b')).toEqual(['https://hub/grant-b'])
     expect(live('chat')).toEqual([])
     for (const s of sent) expect(s.notification.memberAttachments).toBeUndefined()
+  })
+
+  it('the review path reaches only a member the hub registered a delivery for, the one with its own list (planning#1499)', async () => {
+    const { 'phone-b': _b, ...onlyA } = NOTIFICATION.memberAttachments ?? {}
+    const sent = await run(famiglia.config, {
+      notification: { ...NOTIFICATION, review: 'review/dlv_x', memberAttachments: onlyA },
+    })
+    const review = (id: string): string | undefined =>
+      sent.find((s) => s.targetId === id)?.notification.review
+    expect(review('phone-a')).toBe('review/dlv_x')
+    expect(review('phone-b')).toBeUndefined()
+    expect(review('chat')).toBeUndefined()
   })
 
   it("an app member's own list REPLACES the group's attachments; a member without one keeps them", async () => {

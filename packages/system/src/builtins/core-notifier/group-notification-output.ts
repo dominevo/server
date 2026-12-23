@@ -144,7 +144,8 @@ const CANNED: Notification = {
  * group's when the member has an entry, the map itself never forwarded, and the group's face on it
  * only when the member's kind shows a sender face (`caps.senderFace`) and the group has a look (a
  * glyph or an image). The group's id always rides in `metadata.groupId`, look or not: it is the
- * scope a recipient mutes.
+ * scope a recipient mutes. The review path rides only with a member's own entry: that entry exists
+ * exactly when the hub registered the delivery for that member's owner.
  */
 function notificationForMember(
   group: Target,
@@ -152,13 +153,15 @@ function notificationForMember(
   notification: Notification,
   face: NotificationFace | undefined,
 ): Notification {
-  const { memberAttachments, face: _upstreamFace, metadata, ...rest } = notification
+  const { memberAttachments, face: _upstreamFace, metadata, review, ...rest } = notification
   const { [NOTIFICATION_META_RETRY_MEMBERS]: _retry, ...kept } = metadata ?? {}
   const own = memberAttachments?.[member.targetId]
   return {
     ...rest,
     metadata: { ...kept, [NOTIFICATION_META_GROUP_ID]: group.id },
     ...(own !== undefined ? { attachments: [...own] } : {}),
+    // A member the hub registered no delivery for (no entry) would open a path that answers 404.
+    ...(own !== undefined && review !== undefined ? { review } : {}),
     ...(face === undefined ? {} : { face }),
   }
 }
