@@ -87,6 +87,13 @@ describe('series and extras', () => {
     expect(
       googleEventCarries({ id: 'x', reminders: { useDefault: false, overrides: [{}] } }),
     ).toEqual(['reminders'])
+    expect(googleEventCarries({ id: 'x', visibility: 'default', transparency: 'opaque' })).toEqual(
+      [],
+    )
+    expect(googleEventCarries({ id: 'x', visibility: 'private' })).toEqual(['private'])
+    expect(googleEventCarries({ id: 'x', visibility: 'confidential' })).toEqual(['private'])
+    expect(googleEventCarries({ id: 'x', transparency: 'transparent' })).toEqual(['free'])
+    expect(googleEventCarries({ id: 'x', colorId: '5' })).toEqual(['colour'])
     expect(googleEventCarries({ id: 'x', attachments: [{}] })).toEqual(['attachments'])
     expect(googleEventCarries({ id: 'x', hangoutLink: 'https://meet.example/abc' })).toEqual([
       'video-link',
@@ -243,6 +250,87 @@ describe('createGoogleCalendarSource: getEvent and moveEvent', () => {
     expect(result).toMatchObject({ ok: false, reason })
     if (reason === 'not-organizer') {
       expect(result).toMatchObject({ detail: expect.not.stringContaining('Sign in again') })
+    }
+  })
+
+  it('a Google 408 is a timeout, not a definite refusal: it propagates on a move', async () => {
+    const { provider } = setup({
+      api: {
+        moveEvent: async () => {
+          throw new GoogleApiError(408, 'Google Calendar API 408: Request Timeout')
+        },
+      },
+    })
+    await expect(provider.moveEvent?.(MOVE)).rejects.toThrow(/408/)
+  })
+
+  it('the structured Google reason decides not-organizer on a move; the text is only a fallback', async () => {
+    const byReason = setup({
+      api: {
+        moveEvent: async () => {
+          throw new GoogleApiError(
+            403,
+            'Google Calendar API 403: Forbidden',
+            'forbiddenForNonOrganizer',
+          )
+        },
+      },
+    })
+    expect(await byReason.provider.moveEvent?.(MOVE)).toMatchObject({
+      ok: false,
+      reason: 'not-organizer',
+    })
+    const other = setup({
+      api: {
+        moveEvent: async () => {
+          throw new GoogleApiError(
+            403,
+            'Google Calendar API 403: not the organizer',
+            'insufficientPermissions',
+          )
+        },
+      },
+    })
+    expect(await other.provider.moveEvent?.(MOVE)).toMatchObject({ ok: false, reason: 'read-only' })
+  })
+
+  it('the API error carries the reason of the parsed error body', async () => {
+    const api = createGoogleCalendarApi(async () => 'tok', {
+      fetch: (async () =>
+        new Response(
+          JSON.stringify({ error: { errors: [{ reason: 'forbiddenForNonOrganizer' }] } }),
+          { status: 403 },
+        )) as typeof fetch,
+    })
+    const err = await api.getEvent({ calendarId: 'a', eventId: 'e' }).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(GoogleApiError)
+    expect(err instanceof GoogleApiError && err.reason).toBe('forbiddenForNonOrganizer')
+  })
+
+  it('a 403 that names the organizer stays read-only with the sign-in hint on a plain write', async () => {
+    for (const reason of [undefined, 'forbiddenForNonOrganizer']) {
+      const { provider } = setup({
+        api: {
+          patchEvent: async () => {
+            throw new GoogleApiError(
+              403,
+              'Google Calendar API 403: only the organizer may change this',
+              reason,
+            )
+          },
+        },
+      })
+      expect(
+        await provider.updateEvent?.({
+          calendarId: 'google_001:a@g',
+          eventId: 'e1',
+          event: { title: 'x', startMs: 1, endMs: 2 },
+        }),
+      ).toMatchObject({
+        ok: false,
+        reason: 'read-only',
+        detail: expect.stringContaining('Sign in again'),
+      })
     }
   })
 

@@ -32,12 +32,16 @@ The aggregator moves an event in this order, refusing before anything is written
    with a series.
 3. Two calendars of one source with its own `moveEvent`: that call first (it is the one that can be refused
    and must leave nothing changed), then the field changes.
-4. Otherwise a COPY: the extras the copy would lose are asked first (`would-lose`, with `losses`; the
+4. Otherwise a COPY: the extras the copy would lose (guests, reminders, attachments, a video link, and a
+   private or confidential visibility, a "free" availability or an own colour when the event is not at the
+   default) are asked first (`would-lose`, with `losses`; the
    caller repeats with `accept`), the event is created in the target, and only after a clean answer
    deleted in the source. A failed delete is `leftInSource` (the event is in both), never a rollback.
 5. A write that was sent and timed out or threw has an unknown outcome: the answer says
    `outcomeUnknown`, and the aggregator never follows it with a call that could duplicate or delete.
-   A source that answers a definite refusal is a known outcome and is answered typed.
+   A source that answers a definite refusal is a known outcome and is answered typed; a 408 is a timeout,
+   not a refusal. The method needs the `delete` access level, because it removes the event from the source
+   (one access value per method; the create in the target is gated by the same `calendars.edit` feature).
 
 ## Consequences
 

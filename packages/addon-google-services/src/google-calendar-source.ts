@@ -68,6 +68,8 @@ export class GoogleApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    /** The Google error reason of the parsed body (`forbiddenForNonOrganizer`), when it had one. */
+    readonly reason?: string,
   ) {
     super(message)
   }
@@ -124,6 +126,11 @@ const GoogleEventEntrySchema = z.object({
   attachments: z.array(z.unknown()).optional(),
   conferenceData: z.unknown().optional(),
   hangoutLink: z.string().optional(),
+  /** `default`, `public`, `private` or `confidential`. */
+  visibility: z.string().optional(),
+  /** `opaque` (busy, the default) or `transparent` (free). */
+  transparency: z.string().optional(),
+  colorId: z.string().optional(),
 })
 export type GoogleEventEntry = z.infer<typeof GoogleEventEntrySchema>
 
@@ -268,7 +275,26 @@ export function googleEventCarries(ev: GoogleEventEntry): readonly CalendarMoveL
   }
   if ((ev.attachments ?? []).length > 0) out.push('attachments')
   if (ev.conferenceData !== undefined || ev.hangoutLink !== undefined) out.push('video-link')
+  if (ev.visibility === 'private' || ev.visibility === 'confidential') out.push('private')
+  if (ev.transparency === 'transparent') out.push('free')
+  if (ev.colorId !== undefined) out.push('colour')
   return out
+}
+
+const GoogleErrorBodySchema = z.object({
+  error: z.object({ errors: z.array(z.object({ reason: z.string().optional() })).optional() }),
+})
+
+/** The first Google error reason of an error body; undefined when the body is not Google's JSON. */
+function errorReasonOf(text: string): string | undefined {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    return undefined
+  }
+  const parsed = GoogleErrorBodySchema.safeParse(raw)
+  return parsed.success ? parsed.data.error.errors?.[0]?.reason : undefined
 }
 
 export function createGoogleCalendarApi(
@@ -289,6 +315,7 @@ export function createGoogleCalendarApi(
       throw new GoogleApiError(
         res.status,
         `Google Calendar API ${res.status}: ${text.slice(0, 400)}`,
+        errorReasonOf(text),
       )
     }
     return res
@@ -400,36 +427,44 @@ export function createGoogleCalendarSource(
   }
 
   /**
-   * Google's DEFINITE answers as a typed refusal: 401 / 403 `read-only` (the grant or the role
-   * does not allow it), a 403 that names the organizer `not-organizer`, 400 `invalid`, 404 / 410
-   * `not-found`, any other 4xx `source-failed`. A 5xx or a transport failure is NOT definite: it
-   * returns null and the caller lets it propagate.
+   * Google's DEFINITE answers of a plain write as a typed refusal: 401 / 403 `read-only` (the grant
+   * or the role does not allow it, with the sign-in hint), 400 `invalid`, 404 / 410 `not-found`,
+   * any other 4xx `source-failed`. A 408 (a timeout), a 5xx or a transport failure is NOT
+   * definite: it returns null and the caller lets it propagate.
+   */
+  function writeRefusal(err: unknown): Extract<CalendarWriteResult, { ok: false }> | null {
+    if (!(err instanceof GoogleApiError) || err.status === 408) return null
+    if (err.status === 404 || err.status === 410) {
+      return { ok: false, reason: 'not-found', detail: err.message }
+    }
+    if (err.status === 401 || err.status === 403) {
+      return { ok: false, reason: 'read-only', detail: `${err.message}. ${RECONNECT_HINT}` }
+    }
+    if (err.status === 400) return { ok: false, reason: 'invalid', detail: err.message }
+    if (err.status >= 400 && err.status < 500) {
+      return { ok: false, reason: 'source-failed', detail: err.message }
+    }
+    return null
+  }
+
+  /**
+   * The same for a MOVE, which also tells a 403 of a non-organizer apart: by the Google reason
+   * `forbiddenForNonOrganizer`, the message text only when the body gave no reason.
    */
   function typedRefusal(
     err: unknown,
   ): { readonly reason: CalendarSourceMoveRefusalReason; readonly detail: string } | null {
-    if (!(err instanceof GoogleApiError)) return null
-    if (err.status === 404 || err.status === 410)
-      return { reason: 'not-found', detail: err.message }
-    if (err.status === 403 && /organizer/i.test(err.message)) {
+    if (
+      err instanceof GoogleApiError &&
+      err.status === 403 &&
+      (err.reason === undefined
+        ? /organizer/i.test(err.message)
+        : err.reason === 'forbiddenForNonOrganizer')
+    ) {
       return { reason: 'not-organizer', detail: err.message }
     }
-    if (err.status === 401 || err.status === 403) {
-      return { reason: 'read-only', detail: `${err.message}. ${RECONNECT_HINT}` }
-    }
-    if (err.status === 400) return { reason: 'invalid', detail: err.message }
-    if (err.status >= 400 && err.status < 500)
-      return { reason: 'source-failed', detail: err.message }
-    return null
-  }
-
-  /** `not-organizer` is a move refusal only: a plain write answers it as `read-only`. */
-  function writeRefusal(err: unknown): CalendarWriteResult | null {
-    const refusal = typedRefusal(err)
-    if (refusal === null) return null
-    return refusal.reason === 'not-organizer'
-      ? { ok: false, reason: 'read-only', detail: refusal.detail }
-      : { ok: false, reason: refusal.reason, detail: refusal.detail }
+    const plain = writeRefusal(err)
+    return plain === null ? null : { reason: plain.reason, detail: plain.detail ?? '' }
   }
 
   /**

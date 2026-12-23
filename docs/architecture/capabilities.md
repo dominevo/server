@@ -578,8 +578,8 @@ carries the read cap must never reach a write.
   refusals of a delete in the source and a create in the target, `unsupported` (the source has no
   `getEvent`), `recurring` (an occurrence of a series; `CalendarEvent.seriesId` names the series, and one
   occurrence alone never moves), `series-not-movable`, `would-lose` (`losses` names what a copy cannot keep:
-  guests, reminders, attachments, a video link; the caller asks, then repeats with `accept`). Two calendars of
-  ONE source that has a `moveEvent` of its own use it (Google `events.move`: same account, both calendars
+  guests, reminders, attachments, a video link, `private`, `free`, `colour` when not at the default; the caller asks, then repeats with `accept`). Two calendars of
+  ONE source that has a `moveEvent` of its own use it (`access: 'delete'`, it removes from the source; Google `events.move`: same account, both calendars
   imported and writable, only `default` events, the organizer becomes the target calendar, guests not told),
   then apply the field changes (`changesNotSaved` when they fail). Anything else is a copy: `createEvent` in the
   target, and only after a clean answer `deleteEvent` in the source (`leftInSource` when that did not

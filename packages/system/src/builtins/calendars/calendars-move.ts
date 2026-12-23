@@ -138,6 +138,7 @@ export function createCalendarsMover(
     moveId: string,
     changes: CalendarEventDraft | undefined,
     targetCalendarId: string,
+    known: CalendarEvent,
   ): Promise<CalendarMoveResult | null> {
     const move = src.source.provider.moveEvent
     if (src.source.id !== dst.source.id || move === undefined) return null
@@ -160,8 +161,10 @@ export function createCalendarsMover(
         ? null
         : answered(targetCalendarId, moved.reason, moved.detail)
     }
-    const event = moved.event === undefined ? undefined : stampEvent(sourceId, moved.event)
-    if (changes === undefined) return event === undefined ? { ok: true } : { ok: true, event }
+    // The event is filled whenever the new id is known: an own move keeps the id, so the answer
+    // that carries none is the event as read, now in the target.
+    const event = stampEvent(sourceId, moved.event ?? { ...known, calendarId: dst.localCalendarId })
+    if (changes === undefined) return { ok: true, event }
     const update = src.source.provider.updateEvent
     const newId = moved.event?.id ?? localEventId
     let changesNotSaved: CalendarMoveFollowUp | undefined
@@ -204,7 +207,7 @@ export function createCalendarsMover(
     }
     return {
       ok: true,
-      ...(latest !== undefined ? { event: latest } : {}),
+      event: latest,
       ...(changesNotSaved !== undefined ? { changesNotSaved } : {}),
     }
   }
@@ -338,6 +341,7 @@ export function createCalendarsMover(
       seriesId ?? localEventId,
       input.event,
       input.targetCalendarId,
+      got.event,
     )
     if (own !== null) return own
 

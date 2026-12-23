@@ -120,10 +120,12 @@ export const calendarsEditCapability = {
     }),
     /**
      * Move one event to another calendar: the source's own move when both calendars are of one
-     * source that has it, else a copy into the target and then a delete in the source.
+     * source that has it, else a copy into the target and then a delete in the source. It removes
+     * the event from the source, so it needs the `delete` access level (one value per method).
      */
     moveEvent: method(CalendarMoveEventInputSchema, CalendarMoveResultSchema, {
       kind: 'mutation',
+      access: 'delete',
     }),
   },
   vocabulary: { notOperatorFacing: NOT_A_DEVICE.IDENTITY },

@@ -212,10 +212,19 @@ export type CalendarDeleteEventInput = z.infer<typeof CalendarDeleteEventInputSc
 
 /**
  * What an event carries that a plain copy into another calendar does NOT keep (planning#1501). A
- * copy keeps the title, times, description and location only; these four are lost unless the
- * source moves the event itself.
+ * copy keeps the title, times, description and location only; these are lost unless the source
+ * moves the event itself. `private` (private or confidential visibility), `free` (shown as free,
+ * not busy) and `colour` (an own colour) are reported only when the event is NOT at the default.
  */
-export const CalendarMoveLossSchema = z.enum(['guests', 'reminders', 'attachments', 'video-link'])
+export const CalendarMoveLossSchema = z.enum([
+  'guests',
+  'reminders',
+  'attachments',
+  'video-link',
+  'private',
+  'free',
+  'colour',
+])
 export type CalendarMoveLoss = z.infer<typeof CalendarMoveLossSchema>
 
 export const CalendarGetEventInputSchema = z.object({

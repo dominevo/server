@@ -226,6 +226,33 @@ describe('moveEvent: refusals before anything is written', () => {
   })
 })
 
+describe('moveEvent: visibility, availability and colour are asked like any other loss', () => {
+  it('private, free and colour block a copy until accepted, and a genuine own move asks nothing', async () => {
+    const a = fake({ carries: ['private', 'free', 'colour'] })
+    const b = fake()
+    const w = writer({ a, b })
+    const first = await w.moveEvent(CROSS)
+    expect(first.ok === false && first.losses).toEqual(['private', 'free', 'colour'])
+    untouched(a, b)
+    expect((await w.moveEvent({ ...CROSS, accept: ['private', 'free', 'colour'] })).ok).toBe(true)
+    const own = fake({
+      carries: ['private', 'free', 'colour'],
+      move: async (): Promise<CalendarSourceMoveResult> => ({ ok: true }),
+    })
+    expect(
+      (
+        await writer({ own }).moveEvent({
+          ...MOVE,
+          calendarId: 'own:c1',
+          eventId: 'own:e1',
+          targetCalendarId: 'own:c2',
+        })
+      ).ok,
+    ).toBe(true)
+    untouched(own)
+  })
+})
+
 describe('moveEvent: the copy path', () => {
   it('creates the draft in the target, then deletes in the source, stamping the answer', async () => {
     const a = fake()
@@ -437,6 +464,15 @@ describe('moveEvent: the source own move', () => {
       detail: 'owned by someone else',
     })
     untouched(a)
+  })
+
+  it('an own move that answers no event and has no changes still names the event, in the target', async () => {
+    const a = fake({ move: async (): Promise<CalendarSourceMoveResult> => ({ ok: true }) })
+    const result = await writer({ a }).moveEvent(MOVE)
+    expect(result).toMatchObject({
+      ok: true,
+      event: { id: 'a:e1', calendarId: 'a:c2', title: 'Dentist' },
+    })
   })
 
   it('an own move that answers unsupported falls to the copy', async () => {

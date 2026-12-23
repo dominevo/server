@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Google calendars can move an event to another calendar of the same account with events.move, and a definite Google refusal is answered instead of failing the call
+- Moving a Google event to another source or account asks before it drops a private or confidential visibility, a free availability or an own colour; a 408 is no longer answered as a definite refusal, and the organizer refusal is told apart only on a move
 
 ## [0.1.8] - 2026-12-23
 
