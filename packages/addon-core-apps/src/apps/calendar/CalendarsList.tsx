@@ -12,9 +12,15 @@ import { useCalendarText } from './use-calendar-text.js'
 import { CONTROL, RADIUS, SPACING, TYPOGRAPHY } from './tokens.js'
 import { PALETTE_LABEL_KEYS, SOURCE_KEYS } from './calendar-messages.js'
 import { CALENDAR_PALETTE, slotColor, slotFor, type CalendarPaletteSlot } from './calendar-palette.js'
+import { blockedReasonOf, blockedToneKey, type ReadBlockedReason } from './calendar-blocked.js'
 import { isHidden } from './calendar-prefs.js'
 import type { CalendarEntry } from './calendar-types.js'
 import { useCalendarPrefs } from './calendar-prefs-context.js'
+
+const BLOCKED_ROW_KEYS: Readonly<Record<ReadBlockedReason, string>> = {
+  'sign-in-required': 'v2.calendarApp.blocked.rowSignIn',
+  unreachable: 'v2.calendarApp.blocked.rowUnreachable',
+}
 
 export function CalendarsList({ calendars }: { readonly calendars: readonly CalendarEntry[] }): React.JSX.Element {
   const t = useCalendarText()
@@ -31,15 +37,24 @@ export function CalendarsList({ calendars }: { readonly calendars: readonly Cale
           const color = slotColor(slotFor(calendar.color, prefs.calendars[calendar.id]?.slot, KIT_THEME.dark), colors)
           const writable = calendar.writes.length > 0
           const reconnect = calendar.writesBlocked?.reason === 'reconnect-required'
+          const blocked = blockedReasonOf(calendar)
           return (
             <ToggleRow
               key={calendar.id}
               label={calendar.name}
-              description={[t(SOURCE_KEYS[calendar.source]), writable ? null : t('v2.calendarApp.readOnly.badge')].filter((part) => part !== null).join(' · ')}
+              description={[t(SOURCE_KEYS[calendar.source]), writable || blocked !== null ? null : t('v2.calendarApp.readOnly.badge')].filter((part) => part !== null).join(' · ')}
               value={!isHidden(prefs, calendar.id)}
               onValueChange={(shown) => setHidden(calendar.id, !shown)}
               last={index === calendars.length - 1}
-              detail={reconnect ? <Text style={[styles.reconnect, { color: colors.warning }]}>{t('v2.calendarApp.readOnly.reconnect-required')}</Text> : undefined}
+              detail={
+                blocked !== null ? (
+                  <Text style={[styles.reconnect, { color: colors[blockedToneKey(blocked)] }]} testID={`calendar-blocked-${calendar.id}`}>
+                    {t(BLOCKED_ROW_KEYS[blocked])}
+                  </Text>
+                ) : reconnect ? (
+                  <Text style={[styles.reconnect, { color: colors.warning }]}>{t('v2.calendarApp.readOnly.reconnect-required')}</Text>
+                ) : undefined
+              }
               accessory={
                 <Pressable
                   accessibilityRole="button"

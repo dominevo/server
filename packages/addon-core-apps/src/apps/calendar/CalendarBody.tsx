@@ -33,6 +33,8 @@ export interface CalendarBodyProps {
   readonly eventsRead: HubRead<readonly CalendarEvent[]>
   /** The events of the calendars the person has not hidden. */
   readonly events: readonly CalendarEvent[]
+  /** A calendar that is shown cannot be read: the views say "could be read", never "nothing". */
+  readonly blocked: boolean
   readonly colorOf: (calendarId: string) => string
   readonly onSelectDay: (dayMs: number) => void
   readonly onOpenDay: (dayMs: number) => void
@@ -41,7 +43,7 @@ export interface CalendarBodyProps {
 
 export function CalendarBody(props: CalendarBodyProps): React.JSX.Element {
   const t = useCalendarText()
-  const { wide, view, monthMode, range, anchorMs, selectedMs, todayMs, nowMs, locale, calendarsRead, eventsRead, events, colorOf, onSelectDay, onOpenDay, onOpenEvent } = props
+  const { wide, view, monthMode, range, anchorMs, selectedMs, todayMs, nowMs, locale, calendarsRead, eventsRead, events, blocked, colorOf, onSelectDay, onOpenDay, onOpenEvent } = props
   if (calendarsRead.isError || (eventsRead.isError && eventsRead.data === undefined)) {
     return (
       <ErrorState
@@ -75,12 +77,12 @@ export function CalendarBody(props: CalendarBodyProps): React.JSX.Element {
     return <MonthExpanded anchorMs={anchorMs} selectedMs={selectedMs} todayMs={todayMs} events={events} locale={locale} colorOf={colorOf} onOpenDay={onOpenDay} />
   }
   if (view === 'month') {
-    return <MonthView anchorMs={anchorMs} selectedMs={selectedMs} todayMs={todayMs} events={events} locale={locale} colorOf={colorOf} onSelectDay={onSelectDay} onOpenEvent={onOpenEvent} />
+    return <MonthView anchorMs={anchorMs} selectedMs={selectedMs} todayMs={todayMs} events={events} blocked={blocked} locale={locale} colorOf={colorOf} onSelectDay={onSelectDay} onOpenEvent={onOpenEvent} />
   }
   if (view === 'agenda') {
-    return <AgendaView fromDayMs={range.firstDayMs} toDayMs={range.endDayMs} todayMs={todayMs} events={events} locale={locale} colorOf={colorOf} onOpenEvent={onOpenEvent} />
+    return <AgendaView fromDayMs={range.firstDayMs} toDayMs={range.endDayMs} todayMs={todayMs} events={events} blocked={blocked} locale={locale} colorOf={colorOf} onOpenEvent={onOpenEvent} />
   }
-  return <TimeGridView days={view === 'week' ? weekDays(anchorMs) : [startOfDay(anchorMs)]} todayMs={todayMs} nowMs={nowMs} events={events} locale={locale} colorOf={colorOf} onOpenEvent={onOpenEvent} />
+  return <TimeGridView days={view === 'week' ? weekDays(anchorMs) : [startOfDay(anchorMs)]} todayMs={todayMs} nowMs={nowMs} events={events} blocked={blocked} locale={locale} colorOf={colorOf} onOpenEvent={onOpenEvent} />
 }
 
 const styles = StyleSheet.create({

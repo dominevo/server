@@ -17,13 +17,15 @@ export interface DayEventsSheetProps {
   /** The day shown (local midnight), or `null` when the sheet is closed. */
   readonly dayMs: number | null
   readonly events: readonly CalendarEvent[]
+  /** A calendar that is shown cannot be read: an empty day is then not "nothing planned". */
+  readonly blocked: boolean
   readonly locale: string
   readonly colorOf: (calendarId: string) => string
   readonly onOpenEvent: (event: CalendarEvent) => void
   readonly onClose: () => void
 }
 
-export function DayEventsSheet({ dayMs, events, locale, colorOf, onOpenEvent, onClose }: DayEventsSheetProps): React.JSX.Element {
+export function DayEventsSheet({ dayMs, events, blocked, locale, colorOf, onOpenEvent, onClose }: DayEventsSheetProps): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
   const insets = useSafeAreaInsets()
@@ -40,7 +42,7 @@ export function DayEventsSheet({ dayMs, events, locale, colorOf, onOpenEvent, on
         <>
           <SheetHeader title={title} onClose={onClose} testID="calendar-day-sheet-header" />
           {dayEvents.length === 0 ? (
-            <EmptyState fill={false} icon="calendar" title={t('v2.calendarApp.emptyDay.title')} body={t('v2.calendarApp.emptyDay.body')} testID="calendar-day-sheet-empty" />
+            <EmptyState fill={false} icon="calendar" title={t(blocked ? 'v2.calendarApp.emptyBlocked.title' : 'v2.calendarApp.emptyDay.title')} body={t(blocked ? 'v2.calendarApp.emptyBlocked.body' : 'v2.calendarApp.emptyDay.body')} testID="calendar-day-sheet-empty" />
           ) : (
             <ScrollView contentContainerStyle={styles.list}>
               {dayEvents.map((event) => (

@@ -9,12 +9,14 @@ import { ScreenToolbar, useConfirm, useKitTheme, type KitHeaderAction } from '@d
 import { useNavigation } from '@react-navigation/native'
 import { useDateLocale, useKitWideDetailLayout } from './kit-parts.js'
 import { SPACING, TYPOGRAPHY } from './tokens.js'
+import { CalendarBlockedLine } from './CalendarBlockedLine.js'
 import { CalendarBody } from './CalendarBody.js'
 import { CalendarNavBar } from './CalendarNavBar.js'
 import { CalendarsList } from './CalendarsList.js'
 import { DayEventsSheet } from './DayEventsSheet.js'
 import { EventDetailSheet, type ReadOnlyReason } from './EventDetailSheet.js'
 import { EventFormSheet } from './EventFormSheet.js'
+import { blockedNotice } from './calendar-blocked.js'
 import { answerOf, combineAnswers, type AnswerState } from './calendar-answers.js'
 import { startOfDay } from './calendar-dates.js'
 import { canWrite, newEventState, writableCalendars } from './calendar-form-model.js'
@@ -63,6 +65,7 @@ export function CalendarScreen(): React.JSX.Element {
   const calendars = useMemo(() => calendarsRead.data ?? [], [calendarsRead.data])
   const events = useShownEvents(eventsRead.data, prefs)
   const colorOf = useCalendarColors(calendars, prefs)
+  const notice = useMemo(() => blockedNotice(calendars, prefs), [calendars, prefs])
   const writable = useMemo(() => (edit.granted ? writableCalendars(calendars) : []), [edit.granted, calendars])
 
   // Whether "this calendar is not listed / you may not edit" would be a fact: both reads have answered. A read that failed or
@@ -140,6 +143,7 @@ export function CalendarScreen(): React.JSX.Element {
             }}
             onNew={openNew}
           />
+          {notice === null ? null : <CalendarBlockedLine notice={notice} onPress={wide ? undefined : () => navigation.navigate('Calendars')} />}
           <View style={styles.body}>
             <CalendarBody
               wide={wide}
@@ -154,6 +158,7 @@ export function CalendarScreen(): React.JSX.Element {
               calendarsRead={calendarsRead}
               eventsRead={eventsRead}
               events={events}
+              blocked={notice !== null}
               colorOf={colorOf}
               onSelectDay={setSelectedMs}
               onOpenDay={(dayMs) => {
@@ -165,7 +170,7 @@ export function CalendarScreen(): React.JSX.Element {
           </View>
         </View>
       </View>
-      <DayEventsSheet dayMs={sheet.kind === 'day' ? sheet.dayMs : null} events={events} locale={locale} colorOf={colorOf} onOpenEvent={requestEvent} onClose={sheets.dismiss} />
+      <DayEventsSheet dayMs={sheet.kind === 'day' ? sheet.dayMs : null} events={events} blocked={notice !== null} locale={locale} colorOf={colorOf} onOpenEvent={requestEvent} onClose={sheets.dismiss} />
       <EventDetailSheet
         event={sheet.kind === 'detail' ? sheet.event : null}
         calendar={subjectCalendar}

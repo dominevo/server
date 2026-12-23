@@ -17,17 +17,19 @@ export interface AgendaViewProps {
   readonly toDayMs: number
   readonly todayMs: number
   readonly events: readonly CalendarEvent[]
+  /** A calendar that is shown cannot be read: an empty list is then not "nothing coming up". */
+  readonly blocked: boolean
   readonly locale: string
   readonly colorOf: (calendarId: string) => string
   readonly onOpenEvent: (event: CalendarEvent) => void
 }
 
-export function AgendaView({ fromDayMs, toDayMs, todayMs, events, locale, colorOf, onOpenEvent }: AgendaViewProps): React.JSX.Element {
+export function AgendaView({ fromDayMs, toDayMs, todayMs, events, blocked, locale, colorOf, onOpenEvent }: AgendaViewProps): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
   const groups = useMemo(() => agendaGroups(events, fromDayMs, toDayMs), [events, fromDayMs, toDayMs])
   if (groups.length === 0) {
-    return <EmptyState icon="calendar" title={t('v2.calendarApp.emptyAgenda.title')} body={t('v2.calendarApp.emptyAgenda.body')} testID="calendar-empty-agenda" />
+    return <EmptyState icon="calendar" title={t(blocked ? 'v2.calendarApp.emptyBlocked.title' : 'v2.calendarApp.emptyAgenda.title')} body={t(blocked ? 'v2.calendarApp.emptyBlocked.body' : 'v2.calendarApp.emptyAgenda.body')} testID="calendar-empty-agenda" />
   }
   return (
     <KitScreenScroll contentContainerStyle={styles.content}>

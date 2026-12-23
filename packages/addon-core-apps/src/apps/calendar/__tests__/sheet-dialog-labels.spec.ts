@@ -48,7 +48,7 @@ describe('dialogLabel on every sheet', () => {
   })
 
   it('the day list is named by its day', () => {
-    const view = render(createElement(DayEventsSheet, { dayMs: DAY, events: [EVENT], locale: 'en', colorOf: () => '#336699', onOpenEvent: noop, onClose: noop }))
+    const view = render(createElement(DayEventsSheet, { dayMs: DAY, events: [EVENT], blocked: false, locale: 'en', colorOf: () => '#336699', onOpenEvent: noop, onClose: noop }))
     expect(labelOf(view)).toBe('Wednesday, June 10')
   })
 

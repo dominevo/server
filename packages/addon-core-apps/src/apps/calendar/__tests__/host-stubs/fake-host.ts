@@ -283,8 +283,8 @@ export const kit = {
   Button: button,
   Row: ({ label, value, onPress, testID }: { readonly label: string; readonly value?: string; readonly onPress?: () => void; readonly testID?: string }): ReactNode =>
     createElement(Pressable, { onPress, testID, disabled: onPress === undefined }, createElement('span', null, label), createElement('span', null, value)),
-  ToggleRow: ({ label, value, onValueChange, accessory, detail }: { readonly label: string; readonly value: boolean; readonly onValueChange: (next: boolean) => void; readonly accessory?: ReactNode; readonly detail?: ReactNode }): ReactNode =>
-    createElement('div', null, createElement(Pressable, { onPress: () => onValueChange(!value) }, createElement('span', null, label)), accessory, detail),
+  ToggleRow: ({ label, description, value, onValueChange, accessory, detail }: { readonly label: string; readonly description?: string; readonly value: boolean; readonly onValueChange: (next: boolean) => void; readonly accessory?: ReactNode; readonly detail?: ReactNode }): ReactNode =>
+    createElement('div', null, createElement(Pressable, { onPress: () => onValueChange(!value) }, createElement('span', null, label), createElement('span', { 'data-testid': 'row-description' }, description)), accessory, detail),
   TextField: ({ value, onChangeText, testID, placeholder }: { readonly value: string; readonly onChangeText: (text: string) => void; readonly testID?: string; readonly placeholder?: string }): ReactNode =>
     createElement('input', { value, placeholder, 'data-testid': testID, onChange: (event: { target: { value: string } }) => onChangeText(event.target.value) }),
   ActionSheet: ({ visible, actions }: { readonly visible: boolean; readonly actions: readonly ActionLike[] }): ReactNode =>

@@ -19,6 +19,8 @@ export interface TimeGridViewProps {
   readonly todayMs: number
   readonly nowMs: number
   readonly events: readonly CalendarEvent[]
+  /** A calendar that is shown cannot be read: an empty day is then not "nothing planned". */
+  readonly blocked: boolean
   readonly locale: string
   readonly colorOf: (calendarId: string) => string
   readonly onOpenEvent: (event: CalendarEvent) => void
@@ -26,7 +28,7 @@ export interface TimeGridViewProps {
   readonly onPickDay?: (dayMs: number) => void
 }
 
-export function TimeGridView({ days, todayMs, nowMs, events, locale, colorOf, onOpenEvent }: TimeGridViewProps): React.JSX.Element {
+export function TimeGridView({ days, todayMs, nowMs, events, blocked, locale, colorOf, onOpenEvent }: TimeGridViewProps): React.JSX.Element {
   const t = useCalendarText()
   const { colors } = useKitTheme()
   const byKey = useMemo(() => new Map(events.map((event) => [`${event.calendarId}:${event.id}`, event])), [events])
@@ -80,7 +82,7 @@ export function TimeGridView({ days, todayMs, nowMs, events, locale, colorOf, on
           const event = byKey.get(id)
           if (event !== undefined) onOpenEvent(event)
         }}
-        empty={days.length === 1 ? <Text style={{ color: colors.foregroundMuted }}>{t('v2.calendarApp.emptyDay.title')}</Text> : undefined}
+        empty={days.length === 1 ? <Text style={{ color: colors.foregroundMuted }}>{t(blocked ? 'v2.calendarApp.emptyBlocked.body' : 'v2.calendarApp.emptyDay.title')}</Text> : undefined}
         testID="calendar-time-grid"
       />
     </View>

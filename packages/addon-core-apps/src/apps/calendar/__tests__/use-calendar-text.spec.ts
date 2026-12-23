@@ -41,6 +41,19 @@ describe('useCalendarText', () => {
     }
   })
 
+  it('has the blocked-calendar sentences, counted ones in both forms, in both languages', () => {
+    for (const catalog of [CALENDAR_CATALOGS.en, CALENDAR_CATALOGS['it'] ?? {}]) {
+      for (const key of ['v2.calendarApp.blocked.rowSignIn', 'v2.calendarApp.blocked.rowUnreachable', 'v2.calendarApp.emptyBlocked.title', 'v2.calendarApp.emptyBlocked.body']) expect(catalog[key], key).toBeTruthy()
+      for (const key of ['v2.calendarApp.blocked.lineSignIn', 'v2.calendarApp.blocked.lineUnreachable']) {
+        expect(catalog[`${key}_one`], key).toContain('{{name}}')
+        expect(catalog[`${key}_other`], key).toContain('{{count}}')
+      }
+    }
+    const it = CALENDAR_CATALOGS['it'] ?? {}
+    expect(it['v2.calendarApp.blocked.rowSignIn']).toContain('accedere di nuovo')
+    expect(it['v2.calendarApp.blocked.lineSignIn_other']).toContain('accedere di nuovo')
+  })
+
   it('has every key the screens ask for', () => {
     const dir = join(__dirname, '..')
     const files = readdirSync(dir).filter((name) => /\.tsx?$/.test(name))
