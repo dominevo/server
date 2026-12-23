@@ -2435,7 +2435,18 @@
     "sourceCatalog": "Built-in model list (the provider was not asked).",
     "sourceLive": "Models listed by the provider.",
     "cameraPickerLabel": "Cameras",
-    "trackPickerLabel": "Recent tracks"
+    "trackPickerLabel": "Recent tracks",
+    "appsModel": "Model for apps",
+    "appsNotServed": "Apps are not served by this hub.",
+    "appsSaveToKnow": "Save to see where the text goes with this profile.",
+    "appsProfileMissing": "This profile no longer exists: apps are not served.",
+    "appsProfileDisabled": "This profile is switched off: apps are not served until it is on.",
+    "appsTextLocal": "People's text stays on your machines.",
+    "appsTextOnline": "People's text goes to an online service.",
+    "appsOnlineNotAllowed": "This profile is an online service: apps are not served until you allow it.",
+    "appsAllowOnline": "Allow an online service",
+    "appsPresenceUnknown": "Could not check whether this hub serves apps. Reload the page to try again.",
+    "appsReadFailed": "Could not read the model for apps, so it cannot be changed here. Reload the page to try again."
   },
   "logging": {
     "levels": {

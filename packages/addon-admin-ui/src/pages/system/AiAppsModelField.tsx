@@ -1,0 +1,188 @@
+/**
+ * AI -> Profiles -> Defaults: the model people's apps are served with (`ai-assist` policy).
+ *
+ * One more picker of the Defaults card, saved by the card's own Save / Discard. "None" is a real
+ * choice: apps are then not served by the hub, there is no fallback to the text default.
+ *
+ * The picker is drawn only from a policy read that ANSWERED: a pending or failed read draws a
+ * placeholder or an error, never an empty picker, because an empty picker reads as "None" and the
+ * next Save would write it.
+ */
+import type { AiAssistPolicyView } from '@dominevo/types'
+import type { LinkableInstance } from '@dominevo/ui-library'
+import {
+  ErrorBox,
+  Label,
+  Select,
+  Skeleton,
+  Switch,
+  useCapabilityPresence,
+  useSystem,
+} from '@dominevo/ui-library'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import type { ReactElement } from 'react'
+import { useTranslation } from 'react-i18next'
+import {
+  APPS_POLICY_KEY,
+  appsModelLine,
+  draftAllowCloud,
+  draftProfileId,
+  nextAppsPolicy,
+  onlineSwitchShown,
+} from './ai-apps-model.helpers'
+import type { AppsModelDraft, AppsModelTone } from './ai-apps-model.helpers'
+import { profileModel } from './ai-page.helpers'
+
+const AI_ASSIST_CAPABILITY = 'ai-assist'
+const FIELD_ID = 'ai-apps-model'
+
+const TONE_CLASS: Readonly<Record<AppsModelTone, string>> = {
+  muted: 'text-foreground-muted',
+  warning: 'text-warning',
+  danger: 'text-danger',
+}
+
+export type AppsModelRead =
+  | { readonly state: 'absent' }
+  | { readonly state: 'pending' }
+  | { readonly state: 'presence-unknown' }
+  | { readonly state: 'failed' }
+  | { readonly state: 'answered'; readonly view: AiAssistPolicyView }
+
+export interface AppsModelState {
+  readonly read: AppsModelRead
+  readonly draft: AppsModelDraft
+  readonly setDraft: (patch: AppsModelDraft) => void
+  /** 1 when a Save would write the policy, else 0. Always 0 without an answered read. */
+  readonly pendingCount: number
+  readonly saving: boolean
+  readonly error: unknown
+  /** Writes the policy when it changed; rejects when the hub refuses, and the draft stays. */
+  readonly save: () => Promise<void>
+  readonly discard: () => void
+}
+
+/** The policy read, the draft over it and its save, for the card that owns the save bar. */
+export function useAppsModel(): AppsModelState {
+  const system = useSystem()
+  const presence = useCapabilityPresence(AI_ASSIST_CAPABILITY)
+  const policyQuery = useQuery({
+    queryKey: APPS_POLICY_KEY,
+    enabled: presence === 'present',
+    queryFn: (): Promise<AiAssistPolicyView> => system.trpcClient.aiAssist.getPolicy.query({}),
+  })
+  const setPolicy = useMutation({
+    mutationFn: (policy: NonNullable<ReturnType<typeof nextAppsPolicy>>) =>
+      system.trpcClient.aiAssist.setPolicy.mutate(policy),
+  })
+  const [draft, setDraftState] = useState<AppsModelDraft>({})
+
+  const read = ((): AppsModelRead => {
+    if (presence === 'absent') return { state: 'absent' }
+    if (presence === 'pending') return { state: 'pending' }
+    if (presence === 'unknown') return { state: 'presence-unknown' }
+    // `status`, not `data`: a refetch that failed keeps the older answer in `data`.
+    if (policyQuery.status === 'success') return { state: 'answered', view: policyQuery.data }
+    return policyQuery.status === 'error' ? { state: 'failed' } : { state: 'pending' }
+  })()
+  const next = read.state === 'answered' ? nextAppsPolicy(read.view, draft) : null
+
+  return {
+    read,
+    draft,
+    setDraft: (patch) => setDraftState((prev) => ({ ...prev, ...patch })),
+    pendingCount: next === null ? 0 : 1,
+    saving: setPolicy.isPending,
+    error: setPolicy.error,
+    save: async () => {
+      if (next === null) return
+      await setPolicy.mutateAsync(next)
+      await policyQuery.refetch()
+      setDraftState({})
+    },
+    discard: () => {
+      setDraftState({})
+      setPolicy.reset()
+    },
+  }
+}
+
+interface AiAppsModelFieldProps {
+  readonly apps: AppsModelState
+  readonly profiles: readonly LinkableInstance[]
+}
+
+export function AiAppsModelField({ apps, profiles }: AiAppsModelFieldProps): ReactElement | null {
+  const { t } = useTranslation()
+  const { read, draft } = apps
+  // A hub without the capability has nothing to choose here.
+  if (read.state === 'absent') return null
+  const label = t('ai.appsModel', 'Model for apps')
+
+  if (read.state !== 'answered') {
+    return (
+      <div>
+        <Label className="mb-1 block">{label}</Label>
+        {read.state === 'pending' && (
+          <Skeleton className="h-9 w-full" data-testid="ai-apps-model-pending" />
+        )}
+        {read.state === 'presence-unknown' && (
+          <ErrorBox
+            message={t(
+              'ai.appsPresenceUnknown',
+              'Could not check whether this hub serves apps. Reload the page to try again.',
+            )}
+          />
+        )}
+        {read.state === 'failed' && (
+          <ErrorBox
+            message={t(
+              'ai.appsReadFailed',
+              'Could not read the model for apps, so it cannot be changed here. Reload the page to try again.',
+            )}
+          />
+        )}
+      </div>
+    )
+  }
+
+  const current = draftProfileId(read.view, draft)
+  const chosen = profiles.find((p) => p.id === current)
+  const line = appsModelLine(read.view, draft)
+  const switchLabel = t('ai.appsAllowOnline', 'Allow an online service')
+  return (
+    <div>
+      <Label className="mb-1 block" htmlFor={FIELD_ID}>
+        {label}
+      </Label>
+      <Select
+        id={FIELD_ID}
+        aria-label={label}
+        value={current}
+        onChange={(e) => apps.setDraft({ profileId: e.target.value })}
+        options={[
+          { value: '', label: t('ai.none', 'None') },
+          // The stored id always has an option: without one the picker would show "None" for a
+          // profile that is gone or not listed yet, and a Save would write that.
+          ...(current !== '' && chosen === undefined ? [{ value: current, label: current }] : []),
+          ...profiles.map((p) => ({
+            value: p.id,
+            label: profileModel(p) === '' ? p.name : `${p.name} · ${profileModel(p)}`,
+          })),
+        ]}
+      />
+      <p className={`mt-1 text-xs ${TONE_CLASS[line.tone]}`}>{t(line.key, line.fallback)}</p>
+      {onlineSwitchShown(read.view, draft) && (
+        <Switch
+          className="mt-2"
+          aria-label={switchLabel}
+          label={switchLabel}
+          checked={draftAllowCloud(read.view, draft)}
+          onCheckedChange={(checked) => apps.setDraft({ allowCloud: checked })}
+        />
+      )}
+      {apps.error != null && <p className="mt-1 text-xs text-danger">{String(apps.error)}</p>}
+    </div>
+  )
+}

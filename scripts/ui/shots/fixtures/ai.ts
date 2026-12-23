@@ -118,6 +118,33 @@ const INSTANCES = [
   },
 ]
 
+interface AppsVerdictFixture {
+  readonly reach: 'hub-local' | 'hub-cloud' | null
+  readonly servedToPeople: boolean
+  readonly blockedBy: 'no-profile' | 'profile-disabled' | 'cloud-not-allowed' | null
+}
+
+/** An `aiAssist.getPolicy` answer: the choice, the hub's verdict on it, the default limits. */
+export function appsPolicyView(
+  profileId: string | null,
+  allowCloud: boolean,
+  verdict: AppsVerdictFixture,
+) {
+  return {
+    policy: {
+      profileId,
+      allowCloud,
+      runsPerMinute: 6,
+      concurrentPerPerson: 1,
+      dailyTokensPerPerson: 50_000,
+      maxInputChars: 6000,
+      maxOutputChars: 4000,
+      maxBatch: 20,
+    },
+    verdict,
+  }
+}
+
 const RUNTIME_NODES = [
   {
     nodeId: 'hub',
@@ -230,6 +257,13 @@ export default defineFixtures({
       { selector: { purpose: 'text' }, profileId: 'p-cloud-text' },
       { selector: { purpose: 'vision' }, profileId: 'p-local-vision' },
     ],
+    // The model people's apps are served with: none chosen (variants: `ai-apps-*.ts`).
+    'aiAssist.getPolicy': appsPolicyView(null, false, {
+      reach: null,
+      servedToPeople: false,
+      blockedBy: 'no-profile',
+    }),
+    'mut:aiAssist.setPolicy': null,
     'llm.listRuntimeNodes': RUNTIME_NODES,
     'llm.getUsage': USAGE,
     'llm.listModelCatalog': [

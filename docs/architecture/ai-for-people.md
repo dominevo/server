@@ -7,6 +7,8 @@ applies-to:
   - packages/addon-ai/src/assist/run.ts
   - packages/addon-ai/src/assist/reach.ts
   - packages/addon-ai/src/assist/served.ts
+  - packages/addon-admin-ui/src/pages/system/AiAppsModelField.tsx
+  - packages/addon-admin-ui/src/pages/system/ai-apps-model.helpers.ts
 covers:
   - packages/addon-ai/src/assist/assist-provider.ts
   - packages/addon-ai/src/assist/bounds.ts
@@ -71,6 +73,30 @@ value, never a throw.
 The profile for people is used as it is: no default chain, no fallback on a
 refusal, no retry, no redirect followed, and the hub's own instruction frame.
 The engine's generate path has no tool calling, for anyone.
+
+### Where the administrator chooses it
+
+System → AI → Profiles → Defaults has a third picker, "Model for apps", saved
+by the card's own Save / Discard. "None" is a stored choice: apps are then not
+served. The sentence under the picker is the verdict of `getPolicy` in words:
+the text stays on the operator's machines, goes to an online service, or why
+nobody is served (the profile is gone, switched off, or online and not allowed).
+
+The page never classifies a profile itself. Whether a profile is an online
+service is the hub's verdict on the profile it stored, so:
+
+- the "Allow an online service" switch is drawn only for the stored profile and
+  only when the verdict's reach is `hub-cloud`. A profile picked and not saved
+  yet shows "Save to see where the text goes" and no switch;
+- a Save that changes the profile writes `allowCloud: false`. Allowing one
+  online service is not allowing the next, so an online profile takes two saves:
+  the choice, then the switch;
+- `setPolicy` replaces the whole policy, so a Save sends the bounds exactly as
+  `getPolicy` returned them. The page has no fields for them;
+- the picker is drawn only from a read that answered. A pending read is a
+  placeholder and a failed one an error with no picker and nothing to save: an
+  empty picker would read as "None" and the next Save would write it. A read
+  that fails after an earlier success withdraws the picker too.
 
 ## Reach
 

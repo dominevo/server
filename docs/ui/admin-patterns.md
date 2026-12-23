@@ -965,6 +965,7 @@ Events) use `sectionsOnly`.
 | Shell | ok (2026-10-21) | `useCapabilityPresence('llm')` gate; per-section subtitle and "Add profile" in the page header (an embedded `AdminPage` renders neither) |
 | Providers | new (default tab) | Accounts (cloud API key) and local machines (LM Studio, Ollama, MLX/llama.cpp, managed-local on a node, Apple on a Mac node), each with its brand icon. The key is entered here and stored in the keychain; an empty key on save keeps the stored one |
 | Profiles | ok (pass 2) | DataTable + `ItemFormDialog` + URL; delete via `useConfirm`. A profile picks a provider, a model and a temperature; other parameters sit under Advanced. Editor / kind picker / model picker: redesign pending |
+| Profiles → Defaults | ok (2026-12-23) | Three `Select`s under one `FormSaveBar`: the vision and text defaults, and "Model for apps" (`ai-assist` policy, shown when `useCapabilityPresence('ai-assist')` is present). The online-service `Switch` appears only for a stored profile the hub called online; a failed policy read draws an `ErrorBox` in place of the picker. Rules: `docs/architecture/ai-for-people.md` → "Where the administrator chooses it" |
 | Runtimes | ok (2026-10-21) | `SectionCard` + DataTable, skeleton → error → `EmptyState` inside the card |
 | Usage | ok (2026-10-21) | `SectionCard` + DataTable; the Usage window picker sits in the card header |
 | Test | ok (2026-10-21) | Setup + Conversation `SectionCard`s; mode is `SegmentedChoice`; Clear in the Conversation header |

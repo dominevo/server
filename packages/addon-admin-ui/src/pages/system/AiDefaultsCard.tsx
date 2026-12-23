@@ -1,6 +1,7 @@
 /**
- * AI -> Defaults: WHICH profile answers when a caller names none. The profiles are the `llm`
- * instances of the one instance model (`useInstancesOfCap`).
+ * AI -> Defaults: WHICH profile answers when a caller names none, and which one people's apps are
+ * served with (`AiAppsModelField`). The profiles are the `llm` instances of the one instance model
+ * (`useInstancesOfCap`). One Save / Discard for the three picks.
  */
 import type { LlmDefault } from '@dominevo/types'
 import {
@@ -15,6 +16,7 @@ import {
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AiAppsModelField, useAppsModel } from './AiAppsModelField'
 import {
   DEFAULTS_KEY,
   DEFAULT_PURPOSES,
@@ -50,6 +52,7 @@ export function AiDefaultsCard() {
   })
   // The picks are held until Save (planning#675): purpose -> profile id, '' for None.
   const [draft, setDraft] = useState<Readonly<Partial<Record<'text' | 'vision', string>>>>({})
+  const apps = useAppsModel()
 
   const servedFor = (purpose: 'text' | 'vision'): string => {
     const match = (defaultsQuery.data ?? []).find(
@@ -62,6 +65,9 @@ export function AiDefaultsCard() {
     ({ purpose }) => currentFor(purpose) !== servedFor(purpose),
   )
   const save = (): void => {
+    // Each half clears its own draft on its own success: a refused write keeps only its own.
+    void apps.save().catch(() => undefined) // surfaced by `apps.error`
+    if (changed.length === 0) return
     void Promise.all(
       changed.map(({ purpose }) =>
         setDefault.mutateAsync({
@@ -135,15 +141,17 @@ export function AiDefaultsCard() {
             </div>
           )
         })}
+        <AiAppsModelField apps={apps} profiles={profiles} />
       </div>
       <div className={SECTION_BODY}>
         <FormSaveBar
-          pendingCount={changed.length}
-          saving={setDefault.isPending}
+          pendingCount={changed.length + apps.pendingCount}
+          saving={setDefault.isPending || apps.saving}
           onSave={save}
           onDiscard={() => {
             setDraft({})
             setDefault.reset()
+            apps.discard()
           }}
         />
       </div>

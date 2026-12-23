@@ -2510,7 +2510,18 @@
     "sourceCatalog": "Elenco modelli integrato (il provider non è stato interrogato).",
     "sourceLive": "Modelli elencati dal provider.",
     "cameraPickerLabel": "Telecamere",
-    "trackPickerLabel": "Tracce recenti"
+    "trackPickerLabel": "Tracce recenti",
+    "appsModel": "Modello per le app",
+    "appsNotServed": "Le app non sono servite da questo hub.",
+    "appsSaveToKnow": "Salva per vedere dove va il testo con questo profilo.",
+    "appsProfileMissing": "Questo profilo non esiste più: le app non sono servite.",
+    "appsProfileDisabled": "Questo profilo è spento: le app non sono servite finché non viene acceso.",
+    "appsTextLocal": "Il testo delle persone resta sulle tue macchine.",
+    "appsTextOnline": "Il testo delle persone va a un servizio online.",
+    "appsOnlineNotAllowed": "Questo profilo è un servizio online: le app non sono servite finché non lo consenti.",
+    "appsAllowOnline": "Consenti un servizio online",
+    "appsPresenceUnknown": "Impossibile verificare se questo hub serve le app. Ricarica la pagina per riprovare.",
+    "appsReadFailed": "Impossibile leggere il modello per le app, quindi qui non può essere modificato. Ricarica la pagina per riprovare."
   },
   "logging": {
     "levels": {

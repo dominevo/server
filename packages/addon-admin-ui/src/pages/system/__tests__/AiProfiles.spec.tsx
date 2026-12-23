@@ -58,6 +58,11 @@ vi.mock('@dominevo/ui-library', async () => {
           listRuntimeNodes: { query: vi.fn(() => Promise.resolve([])) },
           listModelCatalog: { query: vi.fn(() => Promise.resolve([])) },
         },
+        // The Defaults card also reads the model for apps; its own spec is AiAppsModel.spec.tsx.
+        aiAssist: {
+          getPolicy: { query: vi.fn(() => new Promise<never>(() => {})) },
+          setPolicy: { mutate: vi.fn() },
+        },
         deviceManager: { listAll: { query: vi.fn(() => Promise.resolve([])) } },
         pipelineAnalytics: {
           listRecentTracks: {
