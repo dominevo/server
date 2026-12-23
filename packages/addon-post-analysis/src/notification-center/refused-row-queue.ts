@@ -166,18 +166,12 @@ export class NcRefusedRowQueue {
           if (answer?.status === 'queued') row.context.onLanded?.(row.input)
           continue
         }
-        row.attempt += 1
-        if (row.attempt >= this.gaps.length) {
-          this.held.delete(row.id)
-          this.giveUp(row, answer.error ?? 'the store refused the write')
-        } else {
-          row.dueAt = this.now() + this.delayOf(row.attempt)
-        }
+        this.missed(row, answer.error ?? 'the store refused the write')
       }
     } catch (err) {
-      // Nothing may spin: every row due waits its next gap before it is looked at again.
-      for (const row of this.held.values()) {
-        if (row.dueAt <= this.now()) row.dueAt = this.now() + this.delayOf(row.attempt)
+      // A throw is a missed try like a refusal: the row waits its next gap, and is given up after the last.
+      for (const row of [...this.held.values()]) {
+        if (row.dueAt <= this.now()) this.missed(row, String(err))
       }
       this.deps.logger.error(
         'notification refused-row retry failed — tried again at the next gap',
@@ -189,6 +183,17 @@ export class NcRefusedRowQueue {
       this.running = false
       this.arm()
     }
+  }
+
+  /** One try failed: wait the next gap, or give the row up after the last one. */
+  private missed(row: HeldRow, error: string): void {
+    row.attempt += 1
+    if (row.attempt < this.gaps.length) {
+      row.dueAt = this.now() + this.delayOf(row.attempt)
+      return
+    }
+    this.held.delete(row.id)
+    this.giveUp(row, error)
   }
 
   private giveUp(row: HeldRow, error: string): void {

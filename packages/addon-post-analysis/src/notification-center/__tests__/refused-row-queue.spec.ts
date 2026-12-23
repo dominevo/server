@@ -33,7 +33,7 @@ function refusedAll(inputs: readonly NcOutboxEnqueueInput[]): NcEnqueueResult {
   }
 }
 
-function build(options: { cap?: number; wanted?: boolean } = {}) {
+function build(options: { cap?: number; wanted?: () => Promise<boolean> } = {}) {
   const recording = makeLogRecorder()
   const attempts: number[] = []
   const forgotten: string[] = []
@@ -48,7 +48,7 @@ function build(options: { cap?: number; wanted?: boolean } = {}) {
           }
         : refusedAll(inputs)
     },
-    wanted: async () => options.wanted ?? true,
+    wanted: options.wanted ?? (async () => true),
     forget: (ids) => forgotten.push(...ids),
     logger: recording.logger,
     ...(options.cap !== undefined ? { cap: options.cap } : {}),
@@ -104,12 +104,27 @@ describe('NcRefusedRowQueue (planning#1505)', () => {
   })
 
   it('drops a row whose rule is gone instead of writing it', async () => {
-    const h = build({ wanted: false })
+    const h = build({ wanted: async () => false })
     const inputs = [row(1)]
     h.queue.offer(inputs, refusedAll(inputs), { what: 'notification row' })
     await vi.advanceTimersByTimeAsync(1_500)
     expect(h.attempts).toHaveLength(0)
     expect(h.queue.size).toBe(0)
+  })
+
+  it('gives a row up after its last gap when asking about its rule keeps failing', async () => {
+    const h = build({
+      wanted: async () => {
+        throw new Error('rules unreadable')
+      },
+    })
+    const inputs = [row(1)]
+    h.queue.offer(inputs, refusedAll(inputs), { what: 'notification row' })
+    await vi.advanceTimersByTimeAsync(70_000)
+    expect(h.attempts).toHaveLength(0)
+    expect(h.recording.lines.filter((l) => l.msg.endsWith('— not enqueued'))).toHaveLength(1)
+    expect(h.queue.size).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
   })
 
   it('stop() says what is held once, writes nothing and arms nothing', async () => {
