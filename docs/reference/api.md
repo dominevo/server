@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**256 capabilities · 1920 methods.**
+**256 capabilities · 1921 methods.**
 
 ## Method index
 
@@ -1088,6 +1088,7 @@
 | `notificationOwnHistory.markOwnRead` | mutation | protected | notification-own-history |
 | `notificationOwnHistory.deleteOwn` | mutation | protected | notification-own-history |
 | `notificationOwnHistory.getOwnEntry` | query | protected | notification-own-history |
+| `notificationOwnHistory.getOwnTrackTexts` | query | protected | notification-own-history |
 | `notificationRules.listRules` | query | admin | notification-rules |
 | `notificationRules.getRule` | query | admin | notification-rules |
 | `notificationRules.createRule` | mutation | admin | notification-rules |
@@ -4713,7 +4714,7 @@
 
 ### `notification-own-history` → `notificationOwnHistory.*`
 
-- **Source:** `packages/types/src/capabilities/notification-own-history.cap.ts:129`
+- **Source:** `packages/types/src/capabilities/notification-own-history.cap.ts:158`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationOwnHistoryProvider`
@@ -4725,6 +4726,7 @@
 | markOwnRead | `notificationOwnHistory.markOwnRead` | mutation | protected | `{ ids?: string[]; groupId?: string; all?: true; read: boolean }` | `{ updated: number; notFound: string[] }` |
 | deleteOwn | `notificationOwnHistory.deleteOwn` | mutation | protected | `{ ids: string[] }` | `{ deleted: number; notFound: string[] }` |
 | getOwnEntry | `notificationOwnHistory.getOwnEntry` | query | protected | `{ id?: string; ref?: string }` | `{ entry: NcOwnHistoryEntrySchema \| null }` |
+| getOwnTrackTexts | `notificationOwnHistory.getOwnTrackTexts` | query | protected | `NotificationGetOwnTrackTextsInputSchema` | `NotificationGetOwnTrackTextsResultSchema` |
 
 ### `notification-rules` → `notificationRules.*`
 

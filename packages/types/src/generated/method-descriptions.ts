@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1904 of 1920 methods.
+ * Coverage: 1905 of 1921 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1067,6 +1067,7 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationOwnHistory.deleteOwn": "Remove notifications from the person's own history. It stays removed.",
   "notificationOwnHistory.getOwnEntry": "One of the person's notifications, or null; the detail a push opens by its dlv_ reference.",
   "notificationOwnHistory.getOwnHistory": "ifChangedSince is the revision of the last answer: while the page would read the same, the answer is { unchanged: true }. title and body are the words as they were SENT (frozen at delivery, in the hub's notification language); locale is part of the revision, and no stored text is rewritten into it.",
+  "notificationOwnHistory.getOwnTrackTexts": "What the caller was told about some tracks of one camera, for the viewer timeline: ONLY the caller's own inbox is read (never another person's text), in one bounded read however many tracks are named. A read that fails throws, it never answers an empty list.",
   "notificationOwnHistory.getOwnUnread": "How many notifications the person has not read, in all and per group they are in now.",
   "notificationOwnHistory.markOwnRead": "Mark the person's own notifications read (or, by ids, unread). An id that is not theirs is notFound.",
   "notificationRules.activateAlarmProfile": "Make this profile active: its membership/delays blob is applied to the panel so the next arm uses it.",

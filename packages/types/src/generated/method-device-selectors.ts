@@ -6,8 +6,8 @@
  * system-scope cap that takes a deviceId was previously never device-filtered
  * — see the generator header).
  *
- * Coverage: 762 methods carry a device reference, of which
- * 276 are on SYSTEM-scope caps.
+ * Coverage: 763 methods carry a device reference, of which
+ * 277 are on SYSTEM-scope caps.
  *
  * Top-level fields, number arrays, and one-level arrays of objects carrying
  * a numeric device field (targets[].deviceId) are all mapped; the matcher
@@ -415,6 +415,7 @@ export const METHOD_DEVICE_SELECTORS: Readonly<Record<string, readonly DeviceRef
   'networkLink.getStatus': [{ name: "deviceId", form: "single", optional: false }] as const,
   'networkQuality.getDeviceStats': [{ name: "deviceId", form: "single", optional: false }] as const,
   'networkQuality.reportClientStats': [{ name: "deviceId", form: "single", optional: false }] as const,
+  'notificationOwnHistory.getOwnTrackTexts': [{ name: "deviceId", form: "single", optional: false }] as const,
   'notificationRules.getAlarmSensors': [{ name: "deviceIds", form: "array", optional: false }] as const,
   'notificationRules.mintDeviceCommandButtons': [{ name: "buttons", form: "object-array", optional: false, itemField: "deviceId" }] as const,
   'notificationRules.setDeviceMuted': [{ name: "deviceId", form: "single", optional: false }] as const,
@@ -939,6 +940,7 @@ export const SYSTEM_SCOPE_DEVICE_METHODS: readonly string[] = [
   "mediaPlayerCommands.setCommands",
   "networkQuality.getDeviceStats",
   "networkQuality.reportClientStats",
+  "notificationOwnHistory.getOwnTrackTexts",
   "notificationRules.getAlarmSensors",
   "notificationRules.mintDeviceCommandButtons",
   "notificationRules.setDeviceMuted",

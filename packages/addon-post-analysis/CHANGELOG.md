@@ -15,7 +15,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A parked car that really left is retired even when the confirmation look is refused, and the look now goes to the node that has the camera
 - A scheduled summary of a single consumable now says it in one plain sentence (for example "Finita da ieri alle 21:10.") instead of the overview, with the moment it ran out and the last refill when the history knows them; an item measured at 0% reads empty, not almost empty
 - A person's notification inbox: one durable row per person and notification with read state, unread counts, search and 35 days of history
-- A detection notification carries the destination of the phone's open button
 - A person's notification inbox answers the texts of their own tracks in one bounded read, and a group post's push now opens that person's entry in the Notifications app
 - A group post's reference now resolves also for a member whose push outcome was unknown (pending or failed after the send)
 

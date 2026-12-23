@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1561 shared schemas.**
+**1564 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -3813,6 +3813,7 @@ Enum: `"too-large" \| "empty" \| "not-an-image" \| "unsupported-format" \| "too-
 - `targetId`: `string`
 - `status`: `"sent" \| "failed" \| "skipped" \| "pending"`
 - `detail?`: `string`
+- `ref?`: `string`
 
 ### `GroupPostSchema`
 
@@ -7367,6 +7368,15 @@ Enum: `"alarm" \| "detections" \| "home" \| "media" \| "system"`
 
 Enum: `"text" \| "markdown" \| "html"`
 
+### `NotificationGetOwnTrackTextsInputSchema`
+
+- `deviceId`: `number`
+- `trackIds`: `string[]`
+
+### `NotificationGetOwnTrackTextsResultSchema`
+
+- `items`: `NotificationOwnTrackTextSchema[]`
+
 ### `NotificationGlyphSchema`
 
 Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \| "package" \| "car" \| "flame" \| "droplet" \| "thermometer" \| "users" \| "star" \| "megaphone"`
@@ -7402,6 +7412,14 @@ Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \
 - `since?`: `number`
 - `until?`: `number`
 - `order?`: `"newest" \| "oldest"`
+
+### `NotificationOwnTrackTextSchema`
+
+- `trackId`: `string`
+- `title`: `string`
+- `body`: `string`
+- `createdAt`: `number`
+- `id`: `string`
 
 ### `NotificationSchema`
 
