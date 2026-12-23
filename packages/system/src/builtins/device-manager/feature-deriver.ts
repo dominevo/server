@@ -1,4 +1,5 @@
 import {
+  COMPOSER_ADDON_ID,
   type DeviceBindingEntry,
   EventCategory,
   type IEventBus,
@@ -241,8 +242,8 @@ export class FeatureDeriver {
 }
 
 /**
- * True when the device's OWNING addon serves at least one of its caps and every
- * node it serves them from is online. A native cap is registered only by the
+ * True when the addon the device LIVES in serves at least one of its caps and
+ * every node it serves them from is online. A native cap is registered only by the
  * process the device lives in, so its `providerNodeId` is where the device
  * runs (an agent-hosted provider is judged by its real node). This is a
  * liveness question, not routing (D13 untouched).
@@ -250,7 +251,10 @@ export class FeatureDeriver {
  * An entry counts only when its native provider IS the owner. A composed cap
  * under a persisted composer claim has the composer as its provider and is
  * bound from boot, so it says nothing about whether the owner has registered
- * yet; it counts for a device the composer itself owns. A device whose owner
+ * yet. The one owner that does not host its own devices is the composer: its
+ * camera rows are served by the engine addon behind the block (camera grid,
+ * terminal), so for a composer-owned device every native counts, the engine's
+ * and the composer's own. A device whose owner
  * serves NO cap (wrapper-only, a native it only decorates, owner unknown)
  * never derives, on purpose: with no native of its own, nothing can say a
  * feature is absent, so its declared features stay.
@@ -262,7 +266,10 @@ export function ownerProviderOnline(
 ): boolean {
   if (ownerAddonId === null || ownerAddonId.length === 0) return false
   const served = entries.filter(
-    (entry) => entry.nativeAddonId === ownerAddonId && entry.providerAddonId === ownerAddonId,
+    (entry) =>
+      entry.nativeAddonId.length > 0 &&
+      entry.providerAddonId === entry.nativeAddonId &&
+      (entry.nativeAddonId === ownerAddonId || ownerAddonId === COMPOSER_ADDON_ID),
   )
   return served.length > 0 && served.every((entry) => nodeOnline(entry.providerNodeId))
 }

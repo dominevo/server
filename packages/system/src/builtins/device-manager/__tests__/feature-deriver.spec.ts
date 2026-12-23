@@ -281,6 +281,30 @@ describe('FeatureDeriver', () => {
       expect(apply).toHaveBeenCalledWith(7, [composed])
     })
 
+    it('a composer-owned camera served by its engine addon derives from the natives of the engine', async () => {
+      const engine: DeviceBindingEntry = {
+        capName: 'stream-catalog',
+        providerAddonId: 'camera-grid',
+        providerNodeId: 'hub',
+        nativeAddonId: 'camera-grid',
+      }
+      const { apply, deriver } = build(COMPOSER_ADDON_ID, [engine])
+      await deriver.onBindingsChanged(7)
+      expect(await deriver.reconcileAll()).toBe(1)
+      expect(apply).toHaveBeenCalledWith(7, [engine])
+    })
+
+    it("another addon's native does not stand in for an owner that is not the composer", async () => {
+      const other: DeviceBindingEntry = {
+        ...entry('ptz'),
+        providerAddonId: 'other',
+        nativeAddonId: 'other',
+      }
+      const { apply, deriver } = build('prov', [other])
+      await deriver.onBindingsChanged(7)
+      expect(apply).not.toHaveBeenCalled()
+    })
+
     it('with the owner online, a cap that is no longer registered is dropped from the entries it settles from', async () => {
       const { apply, deriver } = build('prov', [composed, entry('camera-info')])
       await deriver.onBindingsChanged(7)
