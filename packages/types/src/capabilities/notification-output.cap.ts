@@ -581,6 +581,11 @@ export const GroupMemberOutcomeSchema = z.discriminatedUnion('status', [
     targetId: z.string(),
     status: z.literal('failed'),
     error: z.string(),
+    /**
+     * The push certainly never left the hub (no name, refused, unreachable): a resend cannot
+     * duplicate it. Absent = unknown, and an unknown failure is never sent again.
+     */
+    neverLeft: z.literal(true).optional(),
   }),
   /**
    * The member was still running at the group's per-member bound: its outcome is unknown, not a
@@ -593,6 +598,8 @@ export type GroupMemberOutcome = z.infer<typeof GroupMemberOutcomeSchema>
 export const SendResultSchema = z.object({
   success: z.boolean(),
   error: z.string().optional(),
+  /** With `success: false`: the send certainly never left, so sending it again cannot duplicate it. */
+  neverLeft: z.literal(true).optional(),
   renderedAs: RenderedAsSchema.optional(),
   /** One entry per member of a notifier group; absent for any other provider. */
   members: z.array(GroupMemberOutcomeSchema).optional(),

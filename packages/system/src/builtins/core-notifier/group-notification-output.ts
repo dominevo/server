@@ -33,11 +33,13 @@ import {
   type INotificationOutputProvider,
   type IScopedLogger,
   NOTIFICATION_META_GROUP_ID,
+  NOTIFICATION_META_RETRY_MEMBERS,
   NOTIFIER_GROUP_KIND,
   type Notification,
   type NotificationFace,
   type NotificationTargetRef,
   type NotificationTargetStore,
+  retryMembersOf,
   type SendResult,
   type SiteModesReading,
   shapeForMember,
@@ -151,10 +153,11 @@ function notificationForMember(
   face: NotificationFace | undefined,
 ): Notification {
   const { memberAttachments, face: _upstreamFace, metadata, ...rest } = notification
+  const { [NOTIFICATION_META_RETRY_MEMBERS]: _retry, ...kept } = metadata ?? {}
   const own = memberAttachments?.[member.targetId]
   return {
     ...rest,
-    metadata: { ...metadata, [NOTIFICATION_META_GROUP_ID]: group.id },
+    metadata: { ...kept, [NOTIFICATION_META_GROUP_ID]: group.id },
     ...(own !== undefined ? { attachments: [...own] } : {}),
     ...(face === undefined ? {} : { face }),
   }
@@ -327,6 +330,9 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     if (!isTest && deps.ledger.wasDelivered(group.id, notificationKey, member.targetId)) {
       return skip('already-delivered')
     }
+    // A retry names the members to send again; the others were handled by the pass before it.
+    const named = isTest ? undefined : retryMembersOf(notification.metadata)
+    if (named !== undefined && !named.has(member.targetId)) return skip('already-delivered')
     const alarm =
       member.when?.kind === 'alarm' ? await deps.readAlarmState(member.when.deviceId) : undefined
     const site = await modesSiteOf(member, tags)
@@ -367,7 +373,12 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
           tags,
           meta: { groupId: group.id, targetId: member.targetId, error },
         })
-        return { targetId: member.targetId, status: 'failed', error }
+        return {
+          targetId: member.targetId,
+          status: 'failed',
+          error,
+          ...(result.neverLeft === true ? { neverLeft: true as const } : {}),
+        }
       }
       // Accepted and deliberately not sent (a muted phone): nothing was delivered, so a fallback still fires.
       if (result.skipped !== undefined) {
@@ -611,7 +622,10 @@ export function createGroupNotificationOutputProvider(deps: GroupNotificationOut
     // still running at its bound, makes the row sent (a retry of a group is never safe, planning#1177).
     const failed = members.some((outcome) => outcome.status === 'failed')
     const reached = members.some((o) => o.status === 'sent' || o.status === 'pending')
-    return failed && !reached
+    // A member whose push never left can be sent again without duplicating it: the row says it
+    // failed (with the members), and the outbox retries those alone (planning#1406).
+    const unsent = members.some((o) => o.status === 'failed' && o.neverLeft === true)
+    return unsent || (failed && !reached)
       ? { success: false, error: summary(report.outcomes), members }
       : { success: true, members }
   }

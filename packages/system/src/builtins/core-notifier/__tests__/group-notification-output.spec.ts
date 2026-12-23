@@ -98,6 +98,8 @@ interface Rig {
   }[]
   readonly lines: LogLine[]
   readonly failing: Set<string>
+  /** Failing members whose push certainly never left (a refused connection). */
+  readonly neverLeft: Set<string>
   /** A member whose send waits for this promise before answering. */
   readonly gates: Map<string, Promise<void>>
   readonly alarm: { state: AlarmState | null }
@@ -115,6 +117,7 @@ function rig(): Rig {
   const sent: Rig['sent'] = []
   const lines: LogLine[] = []
   const failing = new Set<string>()
+  const neverLeft = new Set<string>()
   const gates = new Map<string, Promise<void>>()
   const alarm: { state: AlarmState | null } = { state: 'armed_away' }
   const modes: { value: SiteModesReading | null } = { value: null }
@@ -134,6 +137,9 @@ function rig(): Rig {
       sendToMember: async (input): Promise<SendResult> => {
         sent.push(input)
         await gates.get(input.targetId)
+        if (neverLeft.has(input.targetId)) {
+          return { success: false, error: 'refused', neverLeft: true }
+        }
         return failing.has(input.targetId) ? { success: false, error: 'boom' } : { success: true }
       },
       readAlarmState: async () => alarm.state,
@@ -146,7 +152,7 @@ function rig(): Rig {
       logger: recordingLogger(lines),
       ...(options.memberBoundMs !== undefined ? { memberBoundMs: options.memberBoundMs } : {}),
     })
-  return { sent, lines, failing, gates, alarm, modes, clock, build }
+  return { sent, lines, failing, neverLeft, gates, alarm, modes, clock, build }
 }
 
 describe('group send', () => {
@@ -1014,5 +1020,78 @@ describe('a group post opens in the Notifications app (a reference per receiving
     const report = await deliver(g, POST)
     expect(report.refs).toEqual([])
     expect(r.sent[0]?.notification.open).toBeUndefined()
+  })
+})
+
+describe('a member whose push never left is retried alone (planning#1406)', () => {
+  const members = [{ targetId: 'a' }, { targetId: 'b' }]
+  const targets = [ref('a', 'app'), ref('b', 'app')]
+
+  it('reports a never-left member as a failed row even when another member got it', async () => {
+    const r = rig()
+    r.neverLeft.add('b')
+    const { provider } = r.build(targets, [group(members)])
+    const result = await provider.send({ targetId: 'g1', notification: NOTIFICATION })
+    expect(result.success).toBe(false)
+    expect(result.members).toEqual([
+      { targetId: 'a', status: 'sent' },
+      { targetId: 'b', status: 'failed', error: 'refused', neverLeft: true },
+    ])
+  })
+
+  it('a failure of unknown outcome keeps its old meaning: the row is sent, the member is not marked', async () => {
+    const r = rig()
+    r.failing.add('b')
+    const { provider } = r.build(targets, [group(members)])
+    const result = await provider.send({ targetId: 'g1', notification: NOTIFICATION })
+    expect(result.success).toBe(true)
+    expect(result.members?.[1]).toEqual({ targetId: 'b', status: 'failed', error: 'boom' })
+  })
+
+  it('a retry that names its members sends only them, with no memory of the first pass', async () => {
+    const r = rig()
+    const { provider } = r.build(targets, [group(members)])
+    const result = await provider.send({
+      targetId: 'g1',
+      notification: { ...NOTIFICATION, metadata: { retryMembers: ['b'] } },
+    })
+    expect(r.sent.map((s) => s.targetId)).toEqual(['b'])
+    expect(r.sent[0]?.notification.metadata).not.toHaveProperty('retryMembers')
+    expect(result.members).toEqual([
+      { targetId: 'a', status: 'skipped', reason: 'already-delivered' },
+      { targetId: 'b', status: 'sent' },
+    ])
+    expect(result.success).toBe(true)
+  })
+
+  it('a member named for the retry is judged again: a disabled one is skipped, not pushed', async () => {
+    const r = rig()
+    const { provider } = r.build(
+      [ref('a', 'app'), ref('b', 'app', { enabled: false })],
+      [group(members)],
+    )
+    const result = await provider.send({
+      targetId: 'g1',
+      notification: { ...NOTIFICATION, metadata: { retryMembers: ['b'] } },
+    })
+    expect(r.sent).toEqual([])
+    expect(result.members?.[1]).toEqual({
+      targetId: 'b',
+      status: 'skipped',
+      reason: 'target-disabled',
+    })
+  })
+
+  it('a fallback is not fired by the retry of its primary', async () => {
+    const r = rig()
+    r.neverLeft.add('a')
+    const g = group([{ targetId: 'a' }, { targetId: 'b', onlyIfUndelivered: ['a'] }])
+    const { provider } = r.build(targets, [g])
+    const result = await provider.send({
+      targetId: 'g1',
+      notification: { ...NOTIFICATION, metadata: { retryMembers: ['a'] } },
+    })
+    expect(r.sent.map((s) => s.targetId)).toEqual(['a'])
+    expect(result.members?.[0]).toMatchObject({ targetId: 'a', status: 'failed', neverLeft: true })
   })
 })

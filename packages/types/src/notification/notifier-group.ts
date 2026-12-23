@@ -85,6 +85,23 @@ export const NOTIFICATION_META_GROUP_ID = 'groupId'
  */
 export const NOTIFICATION_META_DELIVERY_ID = 'deliveryId'
 
+/**
+ * The `metadata` key of an outbox retry of a group send: the ids of the members whose push
+ * certainly never left. Only those are sent again; every other member counts as already handled,
+ * whatever the group remembers (the memory is lost at a restart, the row is not).
+ */
+export const NOTIFICATION_META_RETRY_MEMBERS = 'retryMembers'
+
+/** The members a retry names, or `undefined` for a first pass. */
+export function retryMembersOf(
+  metadata: Readonly<Record<string, unknown>> | undefined,
+): ReadonlySet<string> | undefined {
+  const named = metadata?.[NOTIFICATION_META_RETRY_MEMBERS]
+  if (!Array.isArray(named)) return undefined
+  const ids: readonly unknown[] = named
+  return new Set(ids.filter((id): id is string => typeof id === 'string'))
+}
+
 /** What kind of event a notification is about. */
 export const NotificationEventKindSchema = z.enum([
   'detection',

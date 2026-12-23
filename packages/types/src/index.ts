@@ -3570,8 +3570,10 @@ export {
   NOTIFICATION_META_DELIVERY_ID,
   NOTIFICATION_META_EVENT_KIND,
   NOTIFICATION_META_GROUP_ID,
+  NOTIFICATION_META_RETRY_MEMBERS,
   NOTIFICATION_META_RULE_ID,
   NotificationEventKindSchema,
+  retryMembersOf,
   renderMemberTemplate,
   shapeForMember,
 } from './notification/notifier-group.js'

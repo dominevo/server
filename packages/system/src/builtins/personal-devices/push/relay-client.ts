@@ -25,6 +25,8 @@
  *  - `DELETE devices/:id` Bearer credential: 200 revoked, 401 wrong credential, 404 unknown or off.
  */
 
+import { describeFetchFailure } from './fetch-failure.js'
+
 export type RelayFetch = (
   url: string,
   init: {
@@ -118,7 +120,13 @@ export type RelaySendOutcome =
   | { readonly kind: 'invalid-token-kind' }
   | { readonly kind: 'refused'; readonly reason: string }
   | { readonly kind: 'invalid-payload'; readonly problems: readonly string[] }
-  | { readonly kind: 'failed'; readonly status: number | null; readonly reason: string }
+  | {
+      readonly kind: 'failed'
+      readonly status: number | null
+      readonly reason: string
+      /** The request certainly never left the hub (no name, refused, unreachable); absent = unknown. */
+      readonly neverLeft?: true
+    }
 
 /**
  * What a revoke achieved. `unauthorized` (the relay's own "invalid credential") and `rejected`
@@ -136,6 +144,15 @@ const API_PREFIX = '/api/v1/relay'
 
 function endpoint(baseUrl: string, path: string): string {
   return `${baseUrl.replace(/\/+$/, '')}${API_PREFIX}${path}`
+}
+
+/** The relay's host, to keep it out of a failure's reason; empty when the base is not a URL. */
+function hostOf(baseUrl: string): string {
+  try {
+    return new URL(baseUrl).host
+  } catch {
+    return ''
+  }
 }
 
 function parseJsonObject(text: string): Record<string, unknown> {
@@ -289,10 +306,12 @@ export class RelayClient {
         redirect: 'error',
       })
     } catch (err: unknown) {
+      const failure = describeFetchFailure(err, hostOf(baseUrl))
       return {
         kind: 'failed',
         status: null,
-        reason: err instanceof Error ? err.message : String(err),
+        reason: failure.reason,
+        ...(failure.neverLeft ? { neverLeft: true as const } : {}),
       }
     }
     const status = response.status

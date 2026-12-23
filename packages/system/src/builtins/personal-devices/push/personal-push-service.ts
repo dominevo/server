@@ -185,7 +185,12 @@ export type PushSendResult =
       readonly status: 'not-sendable'
       readonly reason: 'key-invalid' | 'payload-too-large' | 'invalid-payload'
     }
-  | { readonly status: 'failed'; readonly reason: string }
+  | {
+      readonly status: 'failed'
+      readonly reason: string
+      /** The push certainly never left the hub (no name, refused, unreachable); absent = unknown. */
+      readonly neverLeft?: true
+    }
 
 /** What the owner's test push says when the app sends no notification of its own. */
 export const DEFAULT_SELF_TEST_NOTIFICATION: CanonicalNotification = {
@@ -800,9 +805,17 @@ export class PersonalPushService {
       case 'failed':
         this.ports.logger.warn('personal device push failed at the relay', {
           tags: { deviceId },
-          meta: { status: outcome.status, reason: outcome.reason },
+          meta: {
+            status: outcome.status,
+            reason: outcome.reason,
+            neverLeft: outcome.neverLeft === true,
+          },
         })
-        return { status: 'failed', reason: outcome.reason }
+        return {
+          status: 'failed',
+          reason: outcome.reason,
+          ...(outcome.neverLeft === true ? { neverLeft: true as const } : {}),
+        }
     }
   }
 

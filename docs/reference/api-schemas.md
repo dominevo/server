@@ -3797,7 +3797,7 @@ Enum: `"too-large" \| "empty" \| "not-an-image" \| "unsupported-format" \| "too-
 
 - `{ targetId: string; status: "sent" }`
 - `{ targetId: string; status: "skipped"; reason: GroupSkipReasonSchema }`
-- `{ targetId: string; status: "failed"; error: string }`
+- `{ targetId: string; status: "failed"; error: string; neverLeft?: true }`
 - `{ targetId: string; status: "pending" }`
 
 ### `GroupMessageSchema`
@@ -9603,6 +9603,7 @@ Enum: `"matched" \| "diverged" \| "unknown"`
 
 - `success`: `boolean`
 - `error?`: `string`
+- `neverLeft?`: `true`
 - `renderedAs?`: `RenderedAsSchema`
 - `members?`: `GroupMemberOutcomeSchema[]`
 - `skipped?`: `GroupSkipReasonSchema`

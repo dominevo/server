@@ -1,0 +1,130 @@
+/**
+ * planning#1406: what a group send tells the outbox. Members whose push certainly never left are
+ * named for a retry (and the next attempt names them to the group); a failure of unknown outcome is
+ * never named; a row whose other members got it is not failed because of one.
+ */
+import { describe, expect, it } from 'vitest'
+import { NOTIFICATION_META_RETRY_MEMBERS, type SendResult } from '@dominevo/types'
+import { makeTestMediaFile } from '../../__tests__/support/media-file.js'
+import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
+import { NcDispatcher, type NcSendInput } from '../dispatcher.js'
+import type { NcOutboxEntry, NcOutboxPayload } from '../outbox.js'
+
+const STILL = Buffer.from([0xff, 0xd8, 0xff, 0xdb, 1, 2, 3]).toString('base64')
+
+function makeEntry(payload: Partial<NcOutboxPayload> = {}): NcOutboxEntry {
+  return {
+    id: 'rule-1:trk-1:tgt-1',
+    ruleId: 'rule-1',
+    targetId: 'tgt-1',
+    deviceId: 102,
+    recordKind: 'object-event',
+    recordId: 'ev-1',
+    trackId: 'trk-1',
+    status: 'pending',
+    attempts: 0,
+    nextAttemptAt: 0,
+    createdAt: 100,
+    updatedAt: 100,
+    payload: {
+      ruleName: 'Parking',
+      delivery: 'immediate',
+      priority: 3,
+      media: 'best',
+      subject: {
+        deviceId: 102,
+        trackId: 'trk-1',
+        eventId: 'ev-1',
+        className: 'vehicle',
+        zones: [],
+        timestamp: 1_753_000_000_000,
+      },
+      ...payload,
+    },
+  }
+}
+
+function dispatcherFor(
+  result: SendResult,
+  enabled = true,
+): { d: NcDispatcher; sends: NcSendInput[] } {
+  const sends: NcSendInput[] = []
+  const d = new NcDispatcher({
+    logger: makeSilentLogger(),
+    listTargets: async () => [
+      { id: 'tgt-1', addonId: 'notifiers', name: 'phone', kind: 'ntfy', enabled },
+    ],
+    send: async (input) => {
+      sends.push(input)
+      return result
+    },
+    getMediaForOwner: async () => [
+      makeTestMediaFile({ kind: 'keyFrame', base64: STILL, sizeBytes: 7, timestamp: 1 }),
+    ],
+    getDeviceName: async () => 'Parking',
+    now: () => 1_753_000_001_000,
+    sleep: async () => undefined,
+  })
+  return { d, sends }
+}
+
+const SENT = { targetId: 'a', status: 'sent' } as const
+const NEVER_LEFT = { targetId: 'b', status: 'failed', error: 'refused', neverLeft: true } as const
+const UNKNOWN = { targetId: 'c', status: 'failed', error: 'timeout' } as const
+
+describe('a group send that left members unsent', () => {
+  it('names the never-left members, and says the others were reached', async () => {
+    const { d } = dispatcherFor({
+      success: false,
+      error: 'x',
+      members: [SENT, NEVER_LEFT, UNKNOWN],
+    })
+    expect(await d.deliver(makeEntry())).toMatchObject({
+      ok: false,
+      permanent: false,
+      retry: { members: ['b'], reached: true },
+    })
+  })
+
+  it('a pending member counts as reached and is never named', async () => {
+    const { d } = dispatcherFor({
+      success: false,
+      error: 'x',
+      members: [{ targetId: 'p', status: 'pending' }, NEVER_LEFT],
+    })
+    expect(await d.deliver(makeEntry())).toMatchObject({ retry: { members: ['b'], reached: true } })
+  })
+
+  it('nobody reached: the retry says so', async () => {
+    const { d } = dispatcherFor({ success: false, error: 'x', members: [NEVER_LEFT] })
+    expect(await d.deliver(makeEntry())).toMatchObject({
+      retry: { members: ['b'], reached: false },
+    })
+  })
+
+  it('a failure of unknown outcome is not named: the row fails as before', async () => {
+    const { d } = dispatcherFor({ success: false, error: 'x', members: [UNKNOWN] })
+    const r = await d.deliver(makeEntry())
+    expect(r).toMatchObject({ ok: false })
+    expect(r).not.toHaveProperty('retry')
+  })
+
+  it('the retry names its members to the group, and carries on what an earlier attempt reached', async () => {
+    const { d, sends } = dispatcherFor({ success: false, error: 'x', members: [NEVER_LEFT] })
+    const r = await d.deliver(makeEntry({ memberRetry: { members: ['b'], reached: true } }))
+    expect(sends[0]?.notification.metadata?.[NOTIFICATION_META_RETRY_MEMBERS]).toEqual(['b'])
+    expect(r).toMatchObject({ retry: { members: ['b'], reached: true } })
+  })
+
+  it('a retry whose members now fail unknown ends well when an earlier attempt reached', async () => {
+    const { d } = dispatcherFor({ success: false, error: 'x', members: [UNKNOWN] })
+    const r = await d.deliver(makeEntry({ memberRetry: { members: ['c'], reached: true } }))
+    expect(r).toMatchObject({ ok: true, delivered: true })
+  })
+
+  it('a first attempt carries no members to the group', async () => {
+    const { d, sends } = dispatcherFor({ success: true })
+    await d.deliver(makeEntry())
+    expect(sends[0]?.notification.metadata).not.toHaveProperty(NOTIFICATION_META_RETRY_MEMBERS)
+  })
+})

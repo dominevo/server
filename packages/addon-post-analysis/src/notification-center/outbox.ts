@@ -333,7 +333,19 @@ export interface NcGroupHold {
   readonly releaseAt: number
 }
 
+/**
+ * The members of a group send to try again (planning#1406): their push certainly never left, so
+ * sending again cannot duplicate it. `reached` = some member of an earlier attempt got the
+ * notification, which decides whether the row ends sent or dead once the retries run out.
+ */
+export interface NcMemberRetry {
+  readonly members: readonly string[]
+  readonly reached: boolean
+}
+
 export interface NcOutboxPayload {
+  /** Written by a failed attempt that left members to retry; read by the next delivery. */
+  readonly memberRetry?: NcMemberRetry
   readonly ruleName: string
   readonly delivery:
     | 'immediate'
@@ -895,7 +907,16 @@ export type NcDeliverResult =
       readonly renderedTitle?: string
       readonly renderedBody?: string
     }
-  | { readonly ok: false; readonly error: string; readonly permanent: boolean }
+  | {
+      readonly ok: false
+      readonly error: string
+      readonly permanent: boolean
+      /**
+       * A group send whose members listed here certainly never left: the row is retried, naming
+       * only them, even on a sent-once target. Absent = nothing may be sent again.
+       */
+      readonly retry?: NcMemberRetry
+    }
 
 export interface NcOutboxDeps extends DurableKindDeps {
   readonly logger: IScopedLogger
@@ -2330,6 +2351,16 @@ export class NcOutbox {
       return
     }
     const now = this.now()
+    // Retries run out with part of the group reached: the row is sent (what failed stays in its
+    // lastError), never dead because of one member.
+    if (
+      !result.ok &&
+      result.retry?.reached === true &&
+      !result.permanent &&
+      entry.attempts + 1 >= this.maxAttempts
+    ) {
+      result = { ok: true, delivered: true }
+    }
     if (result.ok) {
       const payloadPatch = {
         ...(result.delivered === true ? { deliveredAt: now } : {}),
@@ -2371,7 +2402,8 @@ export class NcOutbox {
     }
     const attempts = entry.attempts + 1
     const exhausted = attempts >= this.maxAttempts
-    const sentOnce = this.targetSentOnce(entry.targetId)
+    const memberRetry = result.retry !== undefined && result.retry.members.length > 0
+    const sentOnce = !memberRetry && this.targetSentOnce(entry.targetId)
     if (result.permanent || exhausted || sentOnce) {
       // A sent-once target is never retried, so the failed or timed-out attempt ends the row here
       // and says why (the outcome of a timed-out send is unknown).
@@ -2410,6 +2442,9 @@ export class NcOutbox {
       nextAttemptAt: now + this.backoffMs(attempts),
       updatedAt: now,
       lastError: result.error,
+      ...(result.retry !== undefined && memberRetry
+        ? { payload: { ...entry.payload, memberRetry: result.retry } }
+        : {}),
     }
     this.pending.set(entry.id, retry)
     await this.mutate(retry)

@@ -584,6 +584,39 @@ describe('send', () => {
     expect((await world.store.get(DEVICE))?.state).toBe('active')
   })
 
+  it('a failed send carries the cause and the never-left mark, and the warning prints the cause', async () => {
+    await world.service.registerPush(registerInput())
+    world.relay.send.mockResolvedValueOnce({
+      kind: 'failed',
+      status: null,
+      reason: 'fetch failed: ECONNREFUSED connect ECONNREFUSED',
+      neverLeft: true,
+    })
+    expect(await world.service.send(DEVICE, message)).toEqual({
+      status: 'failed',
+      reason: 'fetch failed: ECONNREFUSED connect ECONNREFUSED',
+      neverLeft: true,
+    })
+    expect(world.logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining('failed at the relay'),
+      expect.objectContaining({
+        tags: { deviceId: DEVICE },
+        meta: expect.objectContaining({
+          reason: 'fetch failed: ECONNREFUSED connect ECONNREFUSED',
+        }),
+      }),
+    )
+  })
+
+  it('a failed send of unknown outcome carries no never-left mark', async () => {
+    await world.service.registerPush(registerInput())
+    world.relay.send.mockResolvedValueOnce({ kind: 'failed', status: 502, reason: 'failed' })
+    expect(await world.service.send(DEVICE, message)).toEqual({
+      status: 'failed',
+      reason: 'failed',
+    })
+  })
+
   it('does not send when the stored key cannot seal', async () => {
     await world.service.registerPush(registerInput())
     await world.store.patch(DEVICE, { publicKeyJwk: '{"kty":"oct"}' })

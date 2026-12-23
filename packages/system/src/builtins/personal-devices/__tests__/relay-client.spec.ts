@@ -100,8 +100,83 @@ describe('RelayClient.send', () => {
   })
 
   it('reports a network error as a failed send, never a throw', async () => {
-    const client = new RelayClient(() => Promise.reject(new Error('ECONNREFUSED')))
-    expect(await sendOnce(client)).toEqual({ kind: 'failed', status: null, reason: 'ECONNREFUSED' })
+    const client = new RelayClient(() => Promise.reject(new Error('boom')))
+    expect(await sendOnce(client)).toEqual({ kind: 'failed', status: null, reason: 'boom' })
+  })
+
+  describe('a failed fetch keeps its cause and says whether the request ever left', () => {
+    function fetchFailed(cause: unknown): Error {
+      return new TypeError('fetch failed', { cause })
+    }
+    function coded(code: string, message: string): Error {
+      return Object.assign(new Error(message), { code })
+    }
+
+    it.each([
+      'ENOTFOUND',
+      'EAI_AGAIN',
+      'ECONNREFUSED',
+      'ENETUNREACH',
+      'EHOSTUNREACH',
+      'UND_ERR_CONNECT_TIMEOUT',
+    ])('%s means the request never left', async (code) => {
+      const client = new RelayClient(() =>
+        Promise.reject(fetchFailed(coded(code, `${code} detail`))),
+      )
+      const outcome = await sendOnce(client)
+      expect(outcome).toEqual({
+        kind: 'failed',
+        status: null,
+        reason: `fetch failed: ${code} ${code} detail`,
+        neverLeft: true,
+      })
+    })
+
+    it('a reset after the connection was up is unknown, never "never left"', async () => {
+      const client = new RelayClient(() =>
+        Promise.reject(fetchFailed(coded('ECONNRESET', 'read ECONNRESET'))),
+      )
+      const outcome = await sendOnce(client)
+      expect(outcome).toMatchObject({ kind: 'failed', status: null })
+      expect(outcome).not.toHaveProperty('neverLeft')
+    })
+
+    it('a request timeout is unknown', async () => {
+      const timeout = Object.assign(new Error('The operation was aborted due to timeout'), {
+        name: 'TimeoutError',
+      })
+      const outcome = await sendOnce(new RelayClient(() => Promise.reject(timeout)))
+      expect(outcome).not.toHaveProperty('neverLeft')
+    })
+
+    it('an aggregate of attempts is never-left only when every attempt is', async () => {
+      const allRefused = fetchFailed(
+        Object.assign(
+          new AggregateError([coded('ECONNREFUSED', 'a'), coded('ENETUNREACH', 'b')], ''),
+          {
+            code: 'ECONNREFUSED',
+          },
+        ),
+      )
+      expect(await sendOnce(new RelayClient(() => Promise.reject(allRefused)))).toMatchObject({
+        neverLeft: true,
+      })
+      const mixed = fetchFailed(
+        new AggregateError([coded('ECONNREFUSED', 'a'), coded('ECONNRESET', 'b')], ''),
+      )
+      expect(await sendOnce(new RelayClient(() => Promise.reject(mixed)))).not.toHaveProperty(
+        'neverLeft',
+      )
+    })
+
+    it('never prints the relay host, the credential or the payload', async () => {
+      const cause = coded('ENOTFOUND', 'getaddrinfo ENOTFOUND relay.example.com')
+      const outcome = await sendOnce(new RelayClient(() => Promise.reject(fetchFailed(cause))))
+      const text = JSON.stringify(outcome)
+      expect(text).not.toContain('relay.example.com')
+      expect(text).not.toContain(CREDENTIAL)
+      expect(text).not.toContain('blob')
+    })
   })
 })
 

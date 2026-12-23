@@ -26,6 +26,8 @@
  */
 
 import {
+  NOTIFICATION_META_RETRY_MEMBERS,
+  type SendResult,
   type DeliveryParam,
   type DeliveryParamValue,
   eventKindLabel,
@@ -108,6 +110,7 @@ import {
 } from './grouped/grouped-payload.js'
 import { ncGroupSubjectText } from './grouped/grouped-text.js'
 import { lockPrincipalVars } from './lock-principal-vars.js'
+import { memberRetryOf } from './member-retry.js'
 import {
   anchorFellBack,
   mediaAnchor,
@@ -744,9 +747,7 @@ export interface NcDispatcherDeps {
    */
   readonly hasLinkedControls?: (deviceId: number) => Promise<boolean>
   /** `notification-output.send`, routed by `addonId`. */
-  readonly send: (
-    input: NcSendInput,
-  ) => Promise<{ readonly success: boolean; readonly error?: string }>
+  readonly send: (input: NcSendInput) => Promise<Pick<SendResult, 'success' | 'error' | 'members'>>
   /** Media-store `listByOwner` (base64-carrying files). */
   /**
    * The `publicEndpoint` base (D734) — the same ladder the artifact and
@@ -1457,13 +1458,38 @@ export class NcDispatcher {
       // delivery by, so it is read after the registration and never invented here.
       const named = await this.byDeliveryId(entry, target, notification)
       const deliveryRef = this.deps.deliveryIndex?.refOf(entry.id)
+      // A retry of a group send names the members to send again; the others were handled before.
+      const earlier = entry.payload.memberRetry
       const result = await this.deps.send({
         addonId: target.addonId,
         targetId: target.id,
-        notification: { ...named, ...(deliveryRef === undefined ? {} : { deliveryRef }) },
+        notification: {
+          ...named,
+          ...(deliveryRef === undefined ? {} : { deliveryRef }),
+          ...(earlier === undefined
+            ? {}
+            : {
+                metadata: {
+                  ...named.metadata,
+                  [NOTIFICATION_META_RETRY_MEMBERS]: [...earlier.members],
+                },
+              }),
+        },
       })
       if (!result.success) {
-        return { ok: false, error: result.error ?? 'send failed', permanent: false }
+        const error = result.error ?? 'send failed'
+        const retry = memberRetryOf(result.members, earlier)
+        if (retry !== undefined) return { ok: false, error, permanent: false, retry }
+        // The members a retry sent again failed in a way that must not be repeated; the ones an
+        // earlier attempt reached keep the row sent.
+        if (earlier?.reached === true && result.members !== undefined) {
+          this.deps.logger.warn('group retry ended: the rest of the members were reached before', {
+            tags: { deviceId: entry.deviceId },
+            meta: { ruleId: entry.ruleId, targetId: target.id, error },
+          })
+          return { ok: true, delivered: true }
+        }
+        return { ok: false, error, permanent: false }
       }
       const shipped = attachedKinds(notification.attachments)
       const dropped = droppedKinds(entry, shipped)

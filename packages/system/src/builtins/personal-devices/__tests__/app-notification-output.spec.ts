@@ -108,6 +108,17 @@ describe('dominevo-app notification output', () => {
     expect(out.error).toBe(error)
   })
 
+  it('a send that certainly never left says so, one that may have left does not', async () => {
+    const left = setup({ status: 'failed', reason: 'boom' })
+    expect(
+      await left.provider.send({ targetId: appTargetId(31), notification: NOTIFICATION }),
+    ).not.toHaveProperty('neverLeft')
+    const never = setup({ status: 'failed', reason: 'boom', neverLeft: true })
+    expect(
+      await never.provider.send({ targetId: appTargetId(31), notification: NOTIFICATION }),
+    ).toMatchObject({ success: false, error: 'failed: boom', neverLeft: true })
+  })
+
   it('logs what the kind dropped, tagged with the device', async () => {
     const { provider, logger } = setup()
     await provider.send({

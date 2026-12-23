@@ -47,10 +47,15 @@ export function sendResultOf(result: PushSendResult): SendResult {
   switch (result.status) {
     case 'sent':
       return { success: true }
+    case 'failed':
+      return {
+        success: false,
+        error: `${result.status}: ${result.reason}`,
+        ...(result.neverLeft === true ? { neverLeft: true as const } : {}),
+      }
     case 'push-lost':
     case 'refused':
     case 'not-sendable':
-    case 'failed':
       return { success: false, error: `${result.status}: ${result.reason}` }
     case 'rate-limited':
       return { success: false, error: 'rate-limited' }
