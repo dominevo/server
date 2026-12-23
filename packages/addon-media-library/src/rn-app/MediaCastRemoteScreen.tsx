@@ -10,7 +10,13 @@ import { MediaErrorState } from './MediaErrorState.js'
 import { MediaOutlineButton } from './components/MediaOutlineButton.js'
 import { MediaPoster } from './components/MediaPoster.js'
 import { MediaPrimaryButton } from './components/MediaPrimaryButton.js'
-import { castEndKey, castRefusalKey, remoteView, type CastSession } from './media-cast.js'
+import {
+  castEndKey,
+  castRefusalKey,
+  castWhereKey,
+  remoteView,
+  type CastSession,
+} from './media-cast.js'
 import { useFootInset } from './media-bottom-inset.js'
 import { formatClock, formatDuration, SEEK_STEP_MS, seekTarget } from './media-progress.js'
 import { castPath } from './media-routes.js'
@@ -185,7 +191,7 @@ export function MediaCastRemoteScreen({
               ? t(castEndKey(session.endedReason))
               : remote.waiting
                 ? t('media.cast.waiting')
-                : t('media.cast.playingOn', { name })}
+                : t(castWhereKey(session), { name })}
           </Text>
         </View>
         <MediaPoster

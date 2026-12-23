@@ -1,11 +1,11 @@
 /**
- * MediaCastBanner — on a title's own page while it runs on a TV: "Playing on <TV> · 41:07" and
+ * MediaCastBanner — on a title's own page while it runs on a TV: "Playing on <TV> · 41:07" (or "Paused on") and
  * "Continue here", which stops the TV and plays on this device from the same second.
  */
 import React from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { Icon, useKitTheme } from '@dominevo/viewer-kit'
-import type { CastSession } from '../media-cast.js'
+import { type CastSession, castWhereKey } from '../media-cast.js'
 import { formatClock } from '../media-progress.js'
 import { castPath } from '../media-routes.js'
 import { RADIUS, SPACING, TABULAR, TYPOGRAPHY, withAlpha } from '../media-tokens.js'
@@ -29,7 +29,7 @@ export function MediaCastBanner({ session }: MediaCastBannerProps): React.JSX.El
   const { computer } = useMediaDevice()
   const name = useCastTargetName(session.deviceId) ?? t('media.cast.tv')
   const where = [
-    t('media.cast.playingOn', { name }),
+    t(castWhereKey(session), { name }),
     session.positionMs !== null ? formatClock(session.positionMs) : null,
   ]
     .filter((part) => part !== null)

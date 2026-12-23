@@ -250,7 +250,7 @@ export function ownSessionOn(
   )
 }
 
-/** "Playing on <TV>" or "Paused on <TV>": what the bar says about a playback that has not ended. */
+/** "Playing on <TV>" or "Paused on <TV>": what the bar, the banner on the title's page and the remote say about a playback that has not ended. */
 export function castWhereKey(session: CastSession): string {
   return session.state === 'paused' ? 'media.cast.pausedOn' : 'media.cast.playingOn'
 }

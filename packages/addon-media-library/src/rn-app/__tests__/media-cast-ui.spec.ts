@@ -337,6 +337,17 @@ describe('the movie page', () => {
     expect(fakeHost.navCalls.filter((c) => c.method === 'push').length).toBe(1)
   })
 
+  it('says "Paused on" the TV while the movie is paused there, in the line and its accessible name', async () => {
+    const view = mount({
+      'mediaCast.listTargets': [tv(1, 'Living room TV', { busy: true, sessionId: 's1' })],
+      'mediaCast.list': [session({ state: 'paused' })],
+    })
+    const banner = await view.findByTestId('media-cast-banner')
+    await waitFor(() => expect(banner.textContent).toContain('Paused on Living room TV · 41:07'))
+    expect(banner.textContent).not.toContain('Playing on')
+    expect(banner.querySelector('[aria-label^="Paused on Living room TV"]')).not.toBeNull()
+  })
+
   it("another person's playback of this movie is not mine: no banner, no bar", async () => {
     const view = mount({
       'mediaCast.listTargets': [tv(1, 'Living room TV', { busy: true, sessionId: 's1' })],
@@ -664,6 +675,16 @@ describe('the remote', () => {
     const view = mount({ 'mediaCast.get': session({ state: 'paused' }) })
     fireEvent.click(await view.findByTestId('media-cast-toggle'))
     await waitFor(() => expect(controls()).toEqual([{ sessionId: 's1', action: 'play' }]))
+  })
+
+  it('says "Paused on" the TV in its header while it is paused, "Playing on" while it plays', async () => {
+    const paused = mount({ 'mediaCast.get': session({ state: 'paused' }) })
+    const header = await paused.findByTestId('media-cast-remote')
+    await waitFor(() => expect(header.textContent).toBe('Paused on Living room TV'))
+    paused.unmount()
+    const playing = mount({ 'mediaCast.get': session() })
+    const again = await playing.findByTestId('media-cast-remote')
+    await waitFor(() => expect(again.textContent).toBe('Playing on Living room TV'))
   })
 
   it('says a command the TV did not take', async () => {
