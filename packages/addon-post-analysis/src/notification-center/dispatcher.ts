@@ -1430,11 +1430,13 @@ export class NcDispatcher {
       this.releaseCooldown(entry)
       return { ok: true }
     }
-    const built = await this.buildNotification(entry, target, cycleFacts)
+    // A flagged row to a notifier that is not the app ships ONE boxed still (planning#1499).
+    const buildRow = await this.oneStillRow(entry, target)
+    const built = await this.buildNotification(buildRow, target, cycleFacts)
     const artifactIds = built.artifactIds
     // AI CONFIRM — the last gate, and the only one that runs on the finished
     // notification: it judges the image this send is about to carry.
-    const verdict = await this.runConfirmGate(entry, built)
+    const verdict = await this.runConfirmGate(buildRow, built)
     if (verdict !== null && verdict.decision === 'suppressed') {
       // Named, at INFO, with the model's own words. "Why did I not get a
       // notification" is asked per camera, and a gate that silences without a
@@ -1461,12 +1463,12 @@ export class NcDispatcher {
     // AI NARRATION — after the gate, so a suppressed notification costs no
     // vision call, and on the SAME picture the gate judged and the recipient
     // will see. Its only possible output is a sentence: it never suppresses.
-    const narration = await this.runRuleAi(entry, built, target)
+    const narration = await this.runRuleAi(buildRow, built, target)
     // #483: only the fields this target's kind delivers leave the hub.
     const deliverable = deliverableNotification(
       narration === null ? built.notification : built.withAiText(narration.text ?? ''),
       target.fields,
-      entry.payload.targetSettings,
+      buildRow.payload.targetSettings,
       target.kind,
     )
     const notification = deliverable.notification
@@ -1480,6 +1482,19 @@ export class NcDispatcher {
         target,
         notification,
         () => (frozen ??= this.reviewSetOf(entry, built)),
+        buildRow === entry
+          ? undefined
+          : async () => {
+              // The group's app members get what the rule asked for, not the flagged still.
+              const normal = await this.buildNotification(entry, target, cycleFacts)
+              const { memberAttachments: _live, ...media } = deliverableNotification(
+                normal.notification,
+                target.fields,
+                entry.payload.targetSettings,
+                target.kind,
+              ).notification
+              return media
+            },
       )
       const deliveryRef = this.deps.deliveryIndex?.refOf(entry.id)
       // A retry of a group send names the members to send again; the others were handled before.
@@ -2608,6 +2623,42 @@ export class NcDispatcher {
    * the group's attachments.
    */
   /**
+   * The row a flagged send is BUILT from. The app draws its own bar over the rule's media, so it
+   * keeps the row; any other target gets one scene still with every box and every zone of the
+   * camera, ahead of the rule's picture mode, gif, clip and the target's own attachment choice.
+   * Its group's app members are served the rule's media separately (`byDeliveryId`).
+   */
+  private async oneStillRow(entry: NcOutboxEntry, target: NcTargetRef): Promise<NcOutboxEntry> {
+    const settings = entry.payload.targetSettings
+    if (settings?.debugTools !== true) return entry
+    if (target.liveGrant === true && target.memberIds === undefined) return entry
+    let zoneIds: readonly string[] = []
+    try {
+      zoneIds = (await this.deps.getZones?.(entry.deviceId))?.map((z) => z.id) ?? []
+    } catch (err) {
+      this.deps.logger.warn('review zones read failed — the picture draws no zones', {
+        tags: { deviceId: entry.deviceId },
+        meta: { ruleId: entry.ruleId, targetId: target.id, error: String(err) },
+      })
+    }
+    const { attachment: _beaten, ...flagOnly } = settings
+    return {
+      ...entry,
+      payload: {
+        ...entry.payload,
+        media: entry.payload.media === 'none' ? 'best' : entry.payload.media,
+        mediaImage: 'scene-boxes',
+        mediaShowTriggerZone: true,
+        matchedZoneIds: [...zoneIds],
+        mediaGif: false,
+        mediaClip: false,
+        mediaAudio: false,
+        targetSettings: flagOnly,
+      },
+    }
+  }
+
+  /**
    * The review set of a flagged row, frozen once per send and only when an app delivery is about
    * to register (planning#1499): the confirm gate has passed and a recipient will hold the id.
    */
@@ -2638,6 +2689,7 @@ export class NcDispatcher {
     target: NcTargetRef,
     notification: NcNotificationInput,
     reviewSetOf: () => Promise<string | undefined>,
+    memberMedia?: () => Promise<NcNotificationInput>,
   ): Promise<NcNotificationInput> {
     const index = this.deps.deliveryIndex
     if (index === undefined) return notification
@@ -2674,7 +2726,7 @@ export class NcDispatcher {
           ownerUserId: member.ownerUserId,
           cameraDeviceId: entry.deviceId,
           ...reviewField(await reviewSetOf()),
-          notification: groupNotification,
+          notification: memberMedia === undefined ? groupNotification : await memberMedia(),
           index,
           onLeftOut: leftOut(member.id),
         })

@@ -91,6 +91,9 @@ interface Harness {
   readonly index: NcDeliveryIndex
   readonly ensured: Array<{ row: ReviewSetRow; bytes: number }>
   readonly logs: LogLine[]
+  readonly polygonAsks: Array<readonly string[]>
+  /** What the artifact shelf was handed, by the id it answered. */
+  readonly shelved: Map<string, Uint8Array>
 }
 
 const SUPPRESSED: NcOutboxConfirmVerdict = {
@@ -107,11 +110,14 @@ async function harness(
     verdict?: NcOutboxConfirmVerdict
     failEnsure?: boolean
     failTracks?: boolean
+    targets?: readonly NcTargetRef[]
   } = {},
 ): Promise<Harness> {
   const sends: NcSendInput[] = []
   const ensured: Array<{ row: ReviewSetRow; bytes: number }> = []
   const logs: LogLine[] = []
+  const polygonAsks: Array<readonly string[]> = []
+  const shelved = new Map<string, Uint8Array>()
   const index = new NcDeliveryIndex(() => T0)
   const file = makeTestMediaFile({
     kind: opts.kind ?? 'keyFrame',
@@ -121,14 +127,23 @@ async function harness(
   const verdict = opts.verdict
   const dispatcher = new NcDispatcher({
     logger: makeRecordingLogger(logs),
-    listTargets: async () => [app],
+    listTargets: async () => opts.targets ?? [app],
     send: async (input) => {
       sends.push(input)
       return { success: true }
     },
     getMediaForOwner: async () => [file],
     getDeviceName: async () => 'Gate',
+    getZonePolygons: async (_deviceId, zoneIds) => {
+      polygonAsks.push(zoneIds)
+      return []
+    },
     deliveryIndex: index,
+    indexArtifact: async (bytes) => {
+      const artifactId = `art-${shelved.size}`
+      shelved.set(artifactId, bytes)
+      return { artifactId }
+    },
     getTracksAt: async () => {
       if (opts.failTracks === true) throw new Error('trail store down')
       return TRACKS
@@ -156,7 +171,7 @@ async function harness(
     now: () => T0,
     sleep: async () => undefined,
   })
-  return { dispatcher, sends, index, ensured, logs }
+  return { dispatcher, sends, index, ensured, logs, polygonAsks, shelved }
 }
 
 describe('the review set at send (planning#1499)', () => {
@@ -231,5 +246,65 @@ describe('the review set at send (planning#1499)', () => {
     expect(h.ensured[0]?.row.boxes).toEqual([])
     const line = h.logs.find((l) => l.message === 'review set built with gaps')
     expect(line?.extras).toMatchObject({ tags: { deviceId: 101 } })
+  })
+})
+
+const phone: NcTargetRef = {
+  id: 'tgt-1',
+  addonId: 'notifiers',
+  name: 'phone',
+  kind: 'zentik',
+  enabled: true,
+}
+
+describe('one still for a notifier that is not the app (planning#1499)', () => {
+  const rule = { media: 'none', mediaGif: true, mediaClip: true } as const
+
+  it('media none still ships the boxed still, with every zone drawn, and no gif or clip', async () => {
+    const h = await harness({ targets: [phone] })
+    await h.dispatcher.deliver(entry(rule))
+    const shipped = h.sends[0]?.notification.attachments ?? []
+    expect(shipped.map((a) => [a.mediaType, a.name])).toEqual([['image', 'scene-boxes.jpg']])
+    expect(h.polygonAsks).toContainEqual(['z1'])
+  })
+
+  it('an unflagged row keeps what the rule asked for', async () => {
+    const h = await harness({ targets: [phone] })
+    await h.dispatcher.deliver(entry({ ...rule, targetSettings: undefined }))
+    expect(h.sends[0]?.notification.attachments ?? []).toEqual([])
+  })
+
+  it('the target settings that narrow the picture do not beat the flag', async () => {
+    const h = await harness({ targets: [phone] })
+    await h.dispatcher.deliver(
+      entry({ ...rule, targetSettings: { debugTools: true, attachment: 'none' } }),
+    )
+    expect(h.sends[0]?.notification.attachments?.map((a) => a.name)).toEqual(['scene-boxes.jpg'])
+  })
+
+  it('a group sends the flagged still to the group, and an app member of it gets the rule media', async () => {
+    const group: NcTargetRef = {
+      id: 'tgt-1',
+      addonId: 'core-notifier',
+      name: 'Family',
+      kind: 'group',
+      enabled: true,
+      memberIds: ['m-app', 'm-zentik'],
+    }
+    const member = { ...app, id: 'm-app' }
+    const other = { ...phone, id: 'm-zentik' }
+    const h = await harness({ targets: [group, member, other] })
+    await h.dispatcher.deliver(entry({ media: 'best', mediaImage: 'clean' }))
+    const sent = h.sends[0]?.notification
+    expect(sent?.attachments?.map((a) => a.name)).toEqual(['scene-boxes.jpg'])
+    const forApp = sent?.memberAttachments?.['m-app']?.filter((a) => a.mediaType === 'image') ?? []
+    expect(forApp).toHaveLength(1)
+    const groupId = sent?.attachments?.[0]?.artifactId ?? ''
+    const memberId = forApp[0]?.artifactId ?? ''
+    // The rule asked for the clean frame, the flagged still draws boxes: two different pictures.
+    expect(h.shelved.has(groupId) && h.shelved.has(memberId)).toBe(true)
+    expect(memberId).not.toBe(groupId)
+    expect(h.shelved.get(memberId)?.byteLength).not.toBe(h.shelved.get(groupId)?.byteLength)
+    expect(h.ensured).toHaveLength(1)
   })
 })
