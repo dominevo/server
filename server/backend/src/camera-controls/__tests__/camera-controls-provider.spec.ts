@@ -239,6 +239,7 @@ function world(
   }
   const provider = createCameraControlsProvider({
     deviceManager: () => deviceManager,
+    deviceState: () => null,
     actions: () => actions,
     deviceProvider: (cap) =>
       opts.missingProvider === true

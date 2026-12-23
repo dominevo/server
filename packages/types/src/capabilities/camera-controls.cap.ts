@@ -69,14 +69,15 @@ export type CameraControlKind = z.infer<typeof CameraControlKindSchema>
  *
  * A thermostat's and a water heater's "turn on" is their vocabulary "set mode" action
  * (`climate.mode`, `waterHeater.mode`). The phone names no mode: the hub supplies the last running
- * mode the device recorded, read again when the control is run (planning#1524).
+ * mode the hub recorded, and both directions are judged again on the state read when the control
+ * is run: a state that no longer offers it is refused `unavailable` (planning#1524).
  */
 export const CameraControlSchema = z.object({
   kind: CameraControlKindSchema,
   actionId: z.string().min(1),
   /**
-   * English, always meaningful on its own: the vocabulary label ("Unlock", "Climate off"), or
-   * "Turn on" for the mode a thermostat or a water heater returns to.
+   * English, always meaningful on its own: the vocabulary label ("Unlock", "Open"), or
+   * "Turn on" / "Turn off" for a thermostat and a water heater, whose vocabulary names the mode.
    */
   label: z.string().min(1),
 })

@@ -112,7 +112,10 @@ import { liveUserCheck } from './auth/live-user.js'
 import { createDeviceCredentialProvider } from './auth/device-credential.js'
 import { createLiveViewLinkProvider } from './auth/live-view-link.js'
 import { createLiveViewTalkPorts } from './auth/live-view-talk-ports.js'
-import { createCameraControlsProvider } from './camera-controls/camera-controls-provider.js'
+import {
+  createCameraControlsProvider,
+  type DeviceStatePort,
+} from './camera-controls/camera-controls-provider.js'
 import { subjectLookup, type LinkedSubject } from './camera-controls/linked-set.js'
 import { createClusterMetrics } from './device-tiles/cluster-metrics.js'
 import { createDeviceTilesProvider } from './device-tiles/device-tiles-provider.js'
@@ -885,6 +888,8 @@ async function bootstrap() {
       commandObserver: (obs) => getCommandObserverRegistry().observe(obs),
       commandFollowUp: (target, outcome) => getCommandFollowUpRegistry().run(target, outcome),
       logger: cameraControlsLogger,
+      // The hub mirror's effective slices: where the last running mode of a thermostat lives.
+      deviceState: () => capabilityRegistry.getSingleton<DeviceStatePort>('device-state') ?? null,
     }),
   )
   // The per-user grid presets (planning#1431) and the removal hook that empties a removed

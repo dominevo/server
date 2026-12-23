@@ -50,19 +50,38 @@ import {
   type ShownSet,
 } from './linked-set.js'
 import {
+  MIRROR_STATUS_CAPS,
   QUICK_CONTROL_CAPS,
   isGuarded,
   isShownInNotification,
   quickControlOf,
   quickFamilyOf,
   runnableControl,
-  viewPathOf,
+  viewPathsOf,
 } from './quick-control.js'
 
 /** What the phone is told when a list cannot be built; the cause is in the log. */
 const LIST_UNAVAILABLE = 'camera controls are unavailable'
 
-export function createCameraControlsProvider(deps: LinkedSetDeps): ICameraControlsProvider {
+/** The slice of `device-state` this provider calls. */
+export interface DeviceStatePort {
+  /** The EFFECTIVE slice of a cap in the hub mirror; `null` when none was written. */
+  getCapSlice(input: {
+    deviceId: number
+    capName: string
+  }): Promise<Readonly<Record<string, unknown>> | null>
+}
+
+/** What the provider is built from: the linked set's, and the hub mirror. */
+export interface CameraControlsDeps extends LinkedSetDeps {
+  /**
+   * Resolved per call; `null` = not there, which fails the read. A thermostat's state is read
+   * here, as its tile's is: the last running mode lives only in the mirror.
+   */
+  readonly deviceState: () => DeviceStatePort | null
+}
+
+export function createCameraControlsProvider(deps: CameraControlsDeps): ICameraControlsProvider {
   const linked = createLinkedSet(deps, (input) =>
     isShownInNotification({ cameraId: input.cameraId, features: input.caps, info: input.info }),
   )
@@ -70,13 +89,44 @@ export function createCameraControlsProvider(deps: LinkedSetDeps): ICameraContro
 
   /** May this subject see the device: `view` on the cap of its quick family. */
   const visibleTo = (subject: LinkedSubject, userId: string, device: ShownDevice): boolean => {
-    const view = viewPathOf(device.caps)
-    return linked.mayView(
-      subject,
-      userId,
-      device.linked.deviceId,
-      view === null ? null : `${kebabToCamel(view.cap)}.${view.method}`,
+    const paths = viewPathsOf(device.caps)
+    if (paths.length === 0) return linked.mayView(subject, userId, device.linked.deviceId, null)
+    return paths.some((view) =>
+      linked.mayView(
+        subject,
+        userId,
+        device.linked.deviceId,
+        `${kebabToCamel(view.cap)}.${view.method}`,
+      ),
     )
+  }
+
+  /**
+   * The status of the quick-control caps of a device: the provider's answer, and for a
+   * mode-powered cap the mirror's slice. A read that fails throws.
+   */
+  const statusesOf = async (
+    deviceId: number,
+    caps: readonly string[],
+  ): Promise<Readonly<Record<string, unknown>>> => {
+    const polled = caps.filter((cap) => !MIRROR_STATUS_CAPS.has(cap))
+    const mirrored = caps.filter((cap) => MIRROR_STATUS_CAPS.has(cap))
+    const mirror = mirrored.length === 0 ? null : deps.deviceState()
+    if (mirrored.length > 0 && mirror === null) throw new Error('device-state is not available')
+    const [fromProvider, fromMirror] = await Promise.all([
+      polled.length === 0
+        ? Promise.resolve({})
+        : deviceManager().getDeviceStatusAggregate({ deviceId, caps: polled }),
+      Promise.all(
+        mirrored.map(
+          async (cap): Promise<[string, unknown]> => [
+            cap,
+            (await mirror?.getCapSlice({ deviceId, capName: cap })) ?? null,
+          ],
+        ),
+      ),
+    ])
+    return { ...fromProvider, ...Object.fromEntries(fromMirror) }
   }
 
   const deviceEntry = async (
@@ -87,10 +137,7 @@ export function createCameraControlsProvider(deps: LinkedSetDeps): ICameraContro
     if (caps.length === 0) return null
     let statuses: Readonly<Record<string, unknown>> = {}
     try {
-      statuses = await deviceManager().getDeviceStatusAggregate({
-        deviceId: device.linked.deviceId,
-        caps,
-      })
+      statuses = await statusesOf(device.linked.deviceId, caps)
     } catch (err) {
       // An unreadable state is unknown, not off; the entry stays and carries no direction.
       log('warn', device.linked.deviceId, 'a linked device state could not be read — unknown', {
@@ -99,7 +146,8 @@ export function createCameraControlsProvider(deps: LinkedSetDeps): ICameraContro
     }
     const view = quickControlOf(device.caps, (cap) => statuses[cap])
     if (view === null) return null
-    // The tile's own temperatures, by the tile's own function (planning#1524).
+    // The tile's own temperatures, by the tile's own function over the slice the tile reads
+    // (planning#1524).
     const thermal = deviceTileThermal({
       type: device.info.type,
       role: device.info.role ?? null,
@@ -308,10 +356,13 @@ export function createCameraControlsProvider(deps: LinkedSetDeps): ICameraContro
         error: errorText(err),
       })
     }
+    const permitted = subject
     const allowed =
-      subject !== null &&
-      visibleTo(subject, caller.userId, device) &&
-      linked.mayRun(subject, targetId, `${kebabToCamel(found.cap)}.${method}`)
+      permitted !== null &&
+      visibleTo(permitted, caller.userId, device) &&
+      found.access.some((path) =>
+        linked.mayRun(permitted, targetId, `${kebabToCamel(path.cap)}.${path.method}`),
+      )
     if (subject === null || !allowed) {
       return refuse(cameraId, 'no-access', 'the subject may not run this on the device', {
         targetDeviceId: targetId,
@@ -319,16 +370,12 @@ export function createCameraControlsProvider(deps: LinkedSetDeps): ICameraContro
         userId: caller.userId,
       })
     }
-    // A control whose arguments the hub supplies (the mode a thermostat returns to) reads the
-    // device's state NOW: the phone never names the value, and a list read earlier does not either.
+    // A control resolved against the state (a thermostat's off and the mode it returns to) reads
+    // the device's state NOW: the phone never names the value, and a list read earlier does not either.
     let status: unknown
     if (found.needsStatus) {
       try {
-        const statuses = await deviceManager().getDeviceStatusAggregate({
-          deviceId: targetId,
-          caps: [found.cap],
-        })
-        status = statuses[found.cap]
+        status = (await statusesOf(targetId, [found.cap]))[found.cap]
       } catch (err) {
         return refuse(cameraId, 'unavailable', 'the device state could not be read', {
           targetDeviceId: targetId,

@@ -22,7 +22,8 @@ import {
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { tileShownByDefault } from '../../device-tiles/device-tiles-provider.js'
-import { createCameraControlsProvider } from '../camera-controls-provider.js'
+import { isShownInNotification } from '../quick-control.js'
+import { createCameraControlsProvider, type DeviceStatePort } from '../camera-controls-provider.js'
 import type {
   ActionsPort,
   DeviceManagerPort,
@@ -94,10 +95,21 @@ const thermostat = (id: number, name: string, over: Partial<Linked> = {}): Linke
   ...over,
 })
 
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === 'object' && value !== null
+
+/** A provider's own status: the mirror alone records the last running mode. */
+function withoutMirrorFields(slice: unknown): unknown {
+  if (!isRecord(slice)) return slice ?? null
+  const { lastActiveMode: _mirrorOnly, ...own } = slice
+  return own
+}
+
 interface World {
   readonly calls: { deviceId: number; cap: string; method: string; input: unknown }[]
   readonly logs: { message: string; tags: unknown }[]
   readonly provider: ReturnType<typeof createCameraControlsProvider>
+  readonly deviceManager: DeviceManagerPort
 }
 
 function world(devices: readonly Linked[], subject: LinkedSubject | null = ADMIN): World {
@@ -133,10 +145,11 @@ function world(devices: readonly Linked[], subject: LinkedSubject | null = ADMIN
     getRoleDisplayDefaults: async () => ({ defaults: {} }),
     getBindings: async ({ deviceId }) => rowOf(deviceId),
     getBindingsBatch: async ({ deviceIds }) => deviceIds.map((id) => rowOf(id)),
+    // What the provider itself answers: never the fields only the hub mirror keeps.
     getDeviceStatusAggregate: async ({ deviceId, caps }) => {
       const statuses = byId.get(deviceId)?.statuses ?? {}
       if (statuses === 'throws') throw new Error('status unreadable')
-      return Object.fromEntries(caps.map((cap) => [cap, statuses[cap] ?? null]))
+      return Object.fromEntries(caps.map((cap) => [cap, withoutMirrorFields(statuses[cap])]))
     },
     getDeviceStatusAggregateBatch: async () => ({}),
     getWireableFields: async () => ({ caps: [] }),
@@ -159,8 +172,17 @@ function world(devices: readonly Linked[], subject: LinkedSubject | null = ADMIN
   }
   const recorder = (deviceId: number, cap: string, method: string) => async (input: unknown) =>
     void calls.push({ deviceId, cap, method, input })
+  const deviceState: DeviceStatePort = {
+    getCapSlice: async ({ deviceId, capName }) => {
+      const statuses = byId.get(deviceId)?.statuses ?? {}
+      if (statuses === 'throws') throw new Error('mirror unreadable')
+      const slice = statuses[capName]
+      return isRecord(slice) ? slice : null
+    },
+  }
   const provider = createCameraControlsProvider({
     deviceManager: () => deviceManager,
+    deviceState: () => deviceState,
     actions: () => actions,
     deviceProvider: (cap, deviceId) => ({
       setMode: recorder(deviceId, cap, 'setMode'),
@@ -172,7 +194,7 @@ function world(devices: readonly Linked[], subject: LinkedSubject | null = ADMIN
     subject: async () => subject,
     logger,
   })
-  return { calls, logs, provider }
+  return { calls, logs, provider, deviceManager }
 }
 
 async function entriesOf(w: World): Promise<readonly CameraControlDeviceEntry[]> {
@@ -214,7 +236,7 @@ describe('a thermostat under a camera', () => {
       family: 'climate',
       state: { known: true, value: 'heat' },
       tone: 'primary',
-      control: { kind: 'toggle', actionId: 'climate.off', label: 'Climate off' },
+      control: { kind: 'toggle', actionId: 'climate.off', label: 'Turn off' },
       confirm: false,
       guarded: false,
     })
@@ -248,6 +270,27 @@ describe('a thermostat under a camera', () => {
         input: { deviceId: T, mode: 'cool' },
       },
     ])
+  })
+
+  it("the recorded mode is the hub mirror's: the device's own status never carries it", async () => {
+    const device = thermostat(T, 'Hall thermostat', {
+      statuses: { 'climate-control': climate({ mode: 'off', lastActiveMode: 'cool' }) },
+    })
+    const w = world([device])
+    const own = await w.deviceManager.getDeviceStatusAggregate({
+      deviceId: T,
+      caps: ['climate-control'],
+    })
+    expect(own['climate-control']).not.toHaveProperty('lastActiveMode')
+    expect((await entryOf(device)).control).toMatchObject({ actionId: 'climate.mode' })
+  })
+
+  it('a mirror that cannot be read is an unknown state, logged for the device', async () => {
+    const w = world([thermostat(T, 'Hall thermostat', { statuses: 'throws' })])
+    expect((await entriesOf(w))[0]?.state).toEqual({ known: false })
+    expect(w.logs.some((l) => JSON.stringify(l.tags) === JSON.stringify({ deviceId: T }))).toBe(
+      true,
+    )
   })
 
   it('off with NO recorded mode: no control, and a run turns nothing on', async () => {
@@ -337,6 +380,69 @@ describe('a thermostat under a camera', () => {
     expect(entry.control).toBeNull()
   })
 
+  it('a run of off is judged on the state NOW: no off mode, or an unreadable state, runs nothing', async () => {
+    const noOff = world([
+      thermostat(T, 'Hall thermostat', {
+        statuses: { 'climate-control': climate({ availableModes: ['heat', 'cool'] }) },
+      }),
+    ])
+    expect(await run(noOff, T, 'climate.off')).toEqual({ status: 'refused', reason: 'unavailable' })
+    expect(noOff.calls).toEqual([])
+    for (const statuses of ['throws', { 'climate-control': null }] as const) {
+      const w = world([thermostat(T, 'Hall thermostat', { statuses })])
+      expect(await run(w, T, 'climate.off')).toEqual({ status: 'refused', reason: 'unavailable' })
+      expect(w.calls).toEqual([])
+    }
+  })
+
+  it('a run of off on a thermostat that has an off mode sets it, also when it is already off', async () => {
+    for (const mode of ['heat', 'off']) {
+      const w = world([
+        thermostat(T, 'Hall thermostat', { statuses: { 'climate-control': climate({ mode }) } }),
+      ])
+      expect(await run(w, T, 'climate.off')).toEqual({ status: 'ok' })
+      expect(w.calls.map((c) => c.input)).toEqual([{ deviceId: T, mode: 'off' }])
+    }
+  })
+
+  it('an EMPTY list of modes is not known yet and refuses nothing, as a lock is run without re-reading', async () => {
+    const running = thermostat(T, 'Hall thermostat', {
+      statuses: { 'climate-control': climate({ availableModes: [] }) },
+    })
+    expect((await entryOf(running)).control).toEqual({
+      kind: 'toggle',
+      actionId: 'climate.off',
+      label: 'Turn off',
+    })
+    const off = world([running])
+    expect(await run(off, T, 'climate.off')).toEqual({ status: 'ok' })
+    expect(off.calls.map((c) => c.input)).toEqual([{ deviceId: T, mode: 'off' }])
+
+    const stopped = thermostat(T, 'Hall thermostat', {
+      statuses: {
+        'climate-control': climate({ mode: 'off', availableModes: [], lastActiveMode: 'cool' }),
+      },
+    })
+    expect((await entryOf(stopped)).control).toMatchObject({ actionId: 'climate.mode' })
+    const on = world([stopped])
+    expect(await run(on, T, 'climate.mode')).toEqual({ status: 'ok' })
+    expect(on.calls.map((c) => c.input)).toEqual([{ deviceId: T, mode: 'cool' }])
+  })
+
+  it('a child of a container is listed once, as a thermostat', async () => {
+    const CONTAINER = 900
+    const w = world([
+      thermostat(T, 'Hall thermostat', {
+        caps: ['climate-control', 'switch'],
+        parentDeviceId: CONTAINER,
+        statuses: { 'climate-control': climate(), switch: { on: true } },
+      }),
+    ])
+    expect((await entriesOf(w)).map((e) => [e.deviceId, e.family, e.name])).toEqual([
+      [T, 'climate', 'Hall thermostat'],
+    ])
+  })
+
   it('a stale "turn on" on a thermostat that is already running changes nothing', async () => {
     const w = world([thermostat(T, 'Hall thermostat')])
     expect(await run(w, T, 'climate.mode')).toEqual({ status: 'refused', reason: 'unavailable' })
@@ -397,16 +503,26 @@ describe('a thermostat under a camera', () => {
     expect(await w.provider.hasLinked({ deviceId: CAMERA })).toEqual({ linked: true })
   })
 
-  it('the tile default of a thermostat that carries a switch is what it was', () => {
-    const shown = (caps: readonly string[]) =>
+  it('one default for the one stored choice: the tile list shows what this list shows', () => {
+    const tile = (type: string, caps: readonly string[]) =>
       tileShownByDefault({
         cameraId: CAMERA,
         caps,
-        info: { features: [], disabled: false, type: 'climate', parentDeviceId: null },
+        info: { features: [], disabled: false, type, parentDeviceId: null },
       })
-    // Read as a switch before the climate family existed, so shown; the family must not hide it.
-    expect(shown(['climate-control', 'switch'])).toBe(true)
-    expect(shown(['climate-control'])).toBe(false)
+    const control = (caps: readonly string[]) =>
+      isShownInNotification({ cameraId: CAMERA, features: caps, info: { parentDeviceId: null } })
+    for (const [type, caps] of [
+      ['climate', ['climate-control', 'switch']],
+      ['climate', ['climate-control']],
+      ['water-heater', ['water-heater']],
+      ['heater', ['climate-control']],
+    ] as const) {
+      expect(control(caps)).toBe(true)
+      expect(tile(type, caps)).toBe(control(caps))
+    }
+    // A device this list does not decide keeps the tile table.
+    expect(tile('climate', [])).toBe(false)
   })
 })
 
@@ -426,7 +542,7 @@ describe('a water heater under a camera', () => {
       family: 'water-heater',
       state: { known: true, value: 'eco' },
       tone: 'primary',
-      control: { kind: 'toggle', actionId: 'waterHeater.off', label: 'Water heater off' },
+      control: { kind: 'toggle', actionId: 'waterHeater.off', label: 'Turn off' },
       confirm: false,
       guarded: false,
       thermal: { current: 45.7, target: 41, targetRange: null, unit: '°C' },
@@ -507,6 +623,27 @@ describe('who may see and run a thermostat (the rule of every family)', () => {
     expect(await entriesOf(w)).toEqual([])
     expect(await run(w, T, 'climate.mode')).toEqual({ status: 'refused', reason: 'no-access' })
     expect(w.calls).toEqual([])
+  })
+
+  it('a person whose access names the switch cap keeps a thermostat that exposes its power as one', async () => {
+    const bySwitch: LinkedSubject = {
+      username: 'alice',
+      isAdmin: false,
+      scopes: [{ type: 'capability', target: 'switch', access: ['view', 'create'] }],
+    }
+    const withSwitch = thermostat(T, 'Hall thermostat', {
+      caps: ['climate-control', 'switch'],
+      statuses: { 'climate-control': climate({ mode: 'off' }), switch: { on: false } },
+    })
+    const kept = world([withSwitch], bySwitch)
+    expect((await entriesOf(kept)).map((e) => e.deviceId)).toEqual([T])
+    expect(await run(kept, T, 'climate.mode')).toEqual({ status: 'ok' })
+    expect(kept.calls).toHaveLength(1)
+    // Without the switch cap there was never an entry to keep.
+    const never = world([off], bySwitch)
+    expect(await entriesOf(never)).toEqual([])
+    expect(await run(never, T, 'climate.mode')).toEqual({ status: 'refused', reason: 'no-access' })
+    expect(never.calls).toEqual([])
   })
 
   it('a disabled or missing user sees and runs nothing', async () => {
