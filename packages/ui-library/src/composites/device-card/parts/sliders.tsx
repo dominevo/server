@@ -124,6 +124,8 @@ export function HorizontalSlider(props: CardSliderProps & HorizontalSliderExtras
 /**
  * A level in one of the scene's side columns, its value under the track so a
  * narrow column never pushes it over the drawing.
+ * The value's side padding is the smallest step: the column is about as wide
+ * as "100%" itself, and a wider pill cut it to "10…".
  */
 export function VerticalSlider(props: CardSliderProps): ReactElement {
   const draft = useDraft(props)
@@ -136,7 +138,7 @@ export function VerticalSlider(props: CardSliderProps): ReactElement {
       {shownLabel === null ? null : (
         <output
           className={cn(
-            'max-w-full truncate whitespace-nowrap rounded-md px-1.5 text-xs font-semibold tabular-nums',
+            'max-w-full truncate whitespace-nowrap rounded-md px-0.5 text-xs font-semibold tabular-nums',
             props.muted === true
               ? 'bg-surface-hover text-foreground-muted'
               : 'bg-primary/10 text-primary-text',

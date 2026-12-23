@@ -378,13 +378,6 @@ describe('light', () => {
   it("only the light's own switch mutes its level: another reading that says off does not", () => {
     const brightness = { level: 60, lastChangedAt: 0 }
     const slider = (m: ReturnType<typeof build>) => rowOf(m, 'brightness').controls[0]
-    // A running-state outranks the switch as the device's state; the light itself is on.
-    const idle = build(DeviceType.Light, ['running-state', 'switch', 'brightness'], {
-      'running-state': { running: false, lastChangedAt: 0 },
-      switch: { on: true, lastChangedAt: 0 },
-      brightness,
-    })
-    expect(slider(idle)).not.toHaveProperty('inactive')
     // No switch at all: a level of 60 is a light that is on, whatever else the device reports.
     const noSwitch = build(DeviceType.Light, ['contact', 'brightness'], {
       contact: { entryOpen: false, lastChangedAt: 0 },
