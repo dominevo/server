@@ -3,13 +3,17 @@
  * roster about a raised row before it sends it.
  *
  * Disarm: drop `raiseSourceGone` from the outbox the centre builds -> "a row whose addon was
- * removed" fails (the row is sent).
+ * removed" fails (the held row is sent too).
  */
 import type { InMemoryRecords } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { NotificationCenter } from '../index.js'
-import type { NcAddonRosterEntry } from '../raise/addon-state.js'
+import {
+  RAISE_ROSTER_FRESH_MS,
+  RAISE_SOURCE_GONE_CONFIRM_MS,
+  type NcAddonRosterEntry,
+} from '../raise/addon-state.js'
 import { RAISE_SOURCE_UNAVAILABLE } from '../raise/raise-row.js'
 import { makeFakeDeviceSettings } from './fake-device-settings.js'
 import { makeNcRecords, ncPruneWindowsPort, ncTable } from './support/nc-test-deps.js'
@@ -25,6 +29,7 @@ interface Wired {
   readonly center: NotificationCenter
   readonly world: InMemoryRecords
   readonly sent: (string | undefined)[]
+  now: number
   roster: readonly NcAddonRosterEntry[]
 }
 
@@ -34,6 +39,7 @@ function wire(withDoor: boolean): Wired {
   const wired: Wired = {
     world,
     sent,
+    now: 1_000_000,
     roster: [
       { id: 'agenda', name: 'Agenda' },
       { id: 'weather', name: 'Weather' },
@@ -42,6 +48,7 @@ function wire(withDoor: boolean): Wired {
       deviceSettings: makeFakeDeviceSettings(),
       records: world.records,
       logger: makeSilentLogger(),
+      now: () => wired.now,
       pruneWindows: ncPruneWindowsPort(),
       dispatcher: {
         listTargets: async () => [
@@ -82,7 +89,8 @@ const visit = Object.assign(
   { callerAddonId: 'agenda' },
 )
 
-const row = (world: InMemoryRecords) => [...(ncTable(world, 'outbox')?.values() ?? [])][0]
+const rowsOf = (world: InMemoryRecords) => [...(ncTable(world, 'outbox')?.values() ?? [])]
+const row = (world: InMemoryRecords) => rowsOf(world)[0]
 
 describe('the centre serves notification-send', () => {
   it('has no door without the hub reads it needs', () => {
@@ -98,17 +106,24 @@ describe('the centre serves notification-send', () => {
     expect(row(wired.world)).toMatchObject({ status: 'sent' })
   })
 
-  it('a row whose addon was removed since is not sent', async () => {
+  it('a row whose addon was removed is not sent once the removal is confirmed; one due before that still leaves', async () => {
     const wired = wire(true)
-    await wired.center.buildSendProvider()?.raise(visit)
+    const door = wired.center.buildSendProvider()
+    const heldUntil = wired.now + 2 * RAISE_SOURCE_GONE_CONFIRM_MS
+    await door?.raise(visit)
+    await door?.raise({ ...visit, occurrenceKey: 'visit:43', title: 'Later', notBefore: heldUntil })
     wired.roster = [{ id: 'weather', name: 'Weather' }]
+    // Past the few seconds one roster answer is shared for: the next question reads it again.
+    wired.now += RAISE_ROSTER_FRESH_MS
     await wired.center.start({ evaluation: true })
+    // The first read without the addon confirms nothing (an update looks the same): it leaves.
+    await vi.waitFor(() => expect(wired.sent).toEqual(['Visit at {{time}}']))
+    wired.now = heldUntil + 1
     await vi.waitFor(() =>
-      expect(row(wired.world)).toMatchObject({
-        status: 'dead',
-        lastError: RAISE_SOURCE_UNAVAILABLE,
-      }),
+      expect(rowsOf(wired.world).find((stored) => stored['recordId'] === 'visit:43')).toMatchObject(
+        { status: 'dead', lastError: RAISE_SOURCE_UNAVAILABLE },
+      ),
     )
-    expect(wired.sent).toEqual([])
+    expect(wired.sent).toEqual(['Visit at {{time}}'])
   })
 })

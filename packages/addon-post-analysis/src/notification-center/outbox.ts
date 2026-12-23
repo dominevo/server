@@ -991,10 +991,10 @@ export interface NcOutboxDeps extends DurableKindDeps {
    */
   readonly ruleGone?: (entry: NcOutboxEntry) => boolean | Promise<boolean>
   /**
-   * `true` when the addon that raised this row is DEFINITELY switched off or removed
+   * `true` when the addon that raised this row was DEFINITELY removed from the hub
    * (planning#1504). Asked at every attempt of a raised row only: such a row ends `dead`,
-   * {@link RAISE_SOURCE_UNAVAILABLE}. A restart, an update, a crash or a state that cannot be
-   * read must answer `false`: the row is then sent (D49).
+   * {@link RAISE_SOURCE_UNAVAILABLE}. A restart, an update, a crash, an addon that is only
+   * switched off, or a state that cannot be read must answer `false`: the row is then sent (D49).
    */
   readonly raiseSourceGone?: (entry: NcOutboxEntry) => boolean | Promise<boolean>
   /**
