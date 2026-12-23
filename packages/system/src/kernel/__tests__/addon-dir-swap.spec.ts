@@ -168,6 +168,38 @@ describe('swapAddonDir', () => {
     expect(fs.readdirSync(journals)).toEqual([])
   })
 
+  it('recovers two journals of one folder oldest first, whatever their file names', () => {
+    // Older: a replace killed after the first rename (the old copy v1 sits aside).
+    // Newer: a restore whose staged copy is v2. Oldest first leaves v1; the other order v2.
+    const aside2 = path.join(root, 'addons', '.backups', 'y')
+    tree(aside2, '2')
+    fs.mkdirSync(journals, { recursive: true })
+    fs.renameSync(live, aside)
+    fs.writeFileSync(
+      path.join(journals, 'zzz-older.json'),
+      JSON.stringify({
+        liveDir: live,
+        stagedDir: staged,
+        asideDir: aside,
+        intent: 'replace',
+        at: 1,
+      }),
+    )
+    fs.writeFileSync(
+      path.join(journals, 'aaa-newer.json'),
+      JSON.stringify({
+        liveDir: live,
+        stagedDir: aside2,
+        asideDir: aside,
+        intent: 'restore',
+        at: 2,
+      }),
+    )
+    recoverInterruptedSwaps(journals, logger)
+    expect(version(live)).toBe('1')
+    expect(fs.readdirSync(journals)).toEqual([])
+  })
+
   it('recovery of a finished rollback never deletes the backup it promoted', () => {
     swapAddonDir({
       liveDir: live,

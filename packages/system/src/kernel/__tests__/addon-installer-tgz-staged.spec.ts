@@ -110,4 +110,21 @@ describe('installFromTgz — staged unpack + atomic rename', () => {
     expect(fs.existsSync(path.join(targetDir, 'python', 'run.py'))).toBe(true)
     expect(cpSpy).not.toHaveBeenCalled()
   })
+
+  it('refuses to uninstall a package while a tarball install of it runs', async () => {
+    await installer.installFromTgz(makeTgz(tmpRoot, '1.0.0'))
+    let refused: unknown = null
+    const real = installer.manifest.upsert.bind(installer.manifest)
+    installer.manifest.upsert = (...args: Parameters<typeof real>) => {
+      // Called after the swap, inside the install.
+      void installer.uninstall(PKG).catch((err: unknown) => {
+        refused = err
+      })
+      return real(...args)
+    }
+    await installer.installFromTgz(makeTgz(tmpRoot, '2.0.0'))
+    await new Promise((r) => setImmediate(r))
+    expect(String(refused)).toMatch(/update is in flight/)
+    expect(fs.existsSync(path.join(addonsDir, PKG, 'package.json'))).toBe(true)
+  })
 })

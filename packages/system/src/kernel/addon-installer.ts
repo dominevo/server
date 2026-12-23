@@ -345,7 +345,20 @@ export class AddonInstaller {
    * refused: it would end with the update's swap recreating the folder and the
    * manifest entry the operator just removed (planning#1449).
    */
-  private readonly updatesInFlight = new Set<string>()
+  private readonly updatesInFlight = new Map<string, number>()
+
+  /** Mark `packageName` as being replaced; the returned function releases the mark (counted, so holds nest). */
+  private holdUpdate(packageName: string): () => void {
+    this.updatesInFlight.set(packageName, (this.updatesInFlight.get(packageName) ?? 0) + 1)
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      const left = (this.updatesInFlight.get(packageName) ?? 1) - 1
+      if (left <= 0) this.updatesInFlight.delete(packageName)
+      else this.updatesInFlight.set(packageName, left)
+    }
+  }
 
   constructor(config: AddonInstallerConfig, logger: IScopedLogger = noopLogger) {
     this.addonsDir = config.addonsDir
@@ -1093,6 +1106,7 @@ export class AddonInstaller {
     const stagingName = `copy-${process.pid}-${new Date().toISOString().replace(/[:.]/g, '-')}`
     const stageDir = path.join(stagingRoot, stagingName)
     this.inFlightStaging.add(stagingName)
+    const releaseUpdate = this.holdUpdate(packageName)
     try {
       return await this.buildCopyAndSwap(
         packageName,
@@ -1103,6 +1117,7 @@ export class AddonInstaller {
         options,
       )
     } finally {
+      releaseUpdate()
       this.inFlightStaging.delete(stagingName)
       await fs.promises.rm(stageDir, { recursive: true, force: true }).catch(() => undefined)
     }
@@ -1738,6 +1753,7 @@ export class AddonInstaller {
     const stagingDir = path.join(stagingRoot, stagingName)
     ensureDir(stagingDir)
     this.inFlightStaging.add(stagingName)
+    let releaseUpdate: (() => void) | undefined
 
     try {
       // Heavy extract → the FUSE mount, in the `tar` subprocess (off the event
@@ -1775,6 +1791,7 @@ export class AddonInstaller {
       }
 
       const targetDir = path.join(this.addonsDir, pkgView.name)
+      releaseUpdate = this.holdUpdate(pkgView.name)
 
       // dist/ + extra `files` dirs (python/, …) are already extracted into
       // `pkgDir` by tar — they ride along in the atomic rename below, so there is
@@ -1836,6 +1853,7 @@ export class AddonInstaller {
 
       return { name: pkgView.name, version: pkgView.version }
     } finally {
+      releaseUpdate?.()
       // Remove the staging tree. After a successful install `pkgDir` has been
       // renamed away, so this only clears the wrapper dir (and any residue on a
       // failure path). Best-effort — held-open inodes are swept next deploy.
@@ -1888,7 +1906,7 @@ export class AddonInstaller {
     ensureDir(backupRoot)
     const backupDir = path.join(backupRoot, ts)
     this.logger.info(`${packageName} — updating from v${current.version}, backup → ${backupDir}`)
-    this.updatesInFlight.add(packageName)
+    const releaseUpdate = this.holdUpdate(packageName)
     let result: { name: string; version: string }
     try {
       result = await this.installFromNpm(packageName, version, { keepPreviousAt: backupDir })
@@ -1898,7 +1916,7 @@ export class AddonInstaller {
       })
       throw installErr
     } finally {
-      this.updatesInFlight.delete(packageName)
+      releaseUpdate()
     }
 
     // 4. Exactly one backup per addon survives. Any earlier one just lost
@@ -1964,11 +1982,11 @@ export class AddonInstaller {
     //    ensure. Before the backup rename on purpose: the old version stays live
     //    and serving for the duration, and a failure here aborts the update
     //    having touched nothing.
-    this.updatesInFlight.add(packageName)
+    const releaseUpdate = this.holdUpdate(packageName)
     try {
       return await this.swapStagedUpdate(packageName, version, stagedPath, current, liveDirPresent)
     } finally {
-      this.updatesInFlight.delete(packageName)
+      releaseUpdate()
     }
   }
 
@@ -2085,14 +2103,9 @@ export class AddonInstaller {
         lastBackupDir: undefined,
       })
     } catch (manifestErr) {
-      this.undoSwap(
-        packageName,
-        addonDir,
-        aside,
-        'restore',
-        this.failedCopyPath(addonDir),
-        manifestErr,
-      )
+      // The good backup was promoted to the live folder: put it back where the
+      // manifest still points, so a later rollback finds it (and no sweep eats it).
+      this.undoSwap(packageName, addonDir, aside, 'restore', entry.lastBackupDir, manifestErr)
       throw manifestErr
     }
     await this.discardAside(aside)

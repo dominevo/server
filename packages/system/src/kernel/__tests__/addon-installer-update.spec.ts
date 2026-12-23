@@ -229,6 +229,12 @@ describe('AddonInstaller.applyUpdate', () => {
     )
     expect(readInstalledVersion(addonsDir, '@dominevo/test-foo')).toBe('2.0.0')
     expect(installer.manifest.get('@dominevo/test-foo')?.version).toBe('2.0.0')
+    // The good backup is back where the manifest points, not left for a sweep.
+    const backupDir = installer.manifest.get('@dominevo/test-foo')?.lastBackupDir
+    expect(backupDir).toBeDefined()
+    expect(fs.readFileSync(path.join(backupDir ?? '', 'dist', '.version'), 'utf-8').trim()).toBe(
+      '1.0.0',
+    )
   })
 
   it('refuses to uninstall an addon whose update is in flight', async () => {

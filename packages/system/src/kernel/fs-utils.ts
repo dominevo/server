@@ -234,14 +234,20 @@ export async function installPackageFromNpm(packageName: string, targetDir: stri
     const asideDir = path.join(parent, `.${path.basename(targetDir)}.old.${token}`)
     await fs.promises.rm(stagedDir, { recursive: true, force: true })
     ensureDir(stagedDir)
-    await fs.promises.copyFile(
-      path.join(srcPkgJsonDir, 'package.json'),
-      path.join(stagedDir, 'package.json'),
-    )
+    try {
+      await fs.promises.copyFile(
+        path.join(srcPkgJsonDir, 'package.json'),
+        path.join(stagedDir, 'package.json'),
+      )
 
-    const distSrc = path.join(srcPkgJsonDir, 'dist')
-    if (fs.existsSync(distSrc)) {
-      await copyDirRecursive(distSrc, path.join(stagedDir, 'dist'))
+      const distSrc = path.join(srcPkgJsonDir, 'dist')
+      if (fs.existsSync(distSrc)) {
+        await copyDirRecursive(distSrc, path.join(stagedDir, 'dist'))
+      }
+    } catch (buildErr) {
+      // The live copy was never touched: drop the half-built one beside it.
+      await fs.promises.rm(stagedDir, { recursive: true, force: true })
+      throw buildErr
     }
 
     // Copy extra directories from "files" in package.json (e.g., python/)

@@ -64,6 +64,8 @@ const SwapJournalSchema = z.object({
   stagedDir: z.string(),
   asideDir: z.string(),
   intent: z.enum(['replace', 'restore']),
+  /** When the swap began (ms). Journals of one folder recover oldest first, whatever their file names or mtimes. */
+  at: z.number().default(0),
 })
 type SwapJournal = z.infer<typeof SwapJournalSchema>
 
@@ -108,7 +110,7 @@ export function swapAddonDir(input: SwapAddonDirInput): void {
   fs.mkdirSync(journalDir, { recursive: true })
   const journal = journalPath(journalDir, liveDir)
   const hadLive = fs.existsSync(liveDir)
-  const record: SwapJournal = { liveDir, stagedDir, asideDir, intent }
+  const record: SwapJournal = { liveDir, stagedDir, asideDir, intent, at: Date.now() }
   fs.writeFileSync(journal, JSON.stringify(record))
   if (hadLive) {
     try {
@@ -163,15 +165,27 @@ export function recoverInterruptedSwaps(journalDir: string, logger: IScopedLogge
   } catch {
     return
   }
-  for (const name of names) {
+  const entries = names.map((name) => {
     const file = path.join(journalDir, name)
     try {
       const parsed = SwapJournalSchema.safeParse(JSON.parse(fs.readFileSync(file, 'utf-8')))
-      if (!parsed.success) {
+      return {
+        file,
+        journal: parsed.success ? parsed.data : null,
+        at: parsed.success ? parsed.data.at : 0,
+      }
+    } catch {
+      return { file, journal: null, at: 0 }
+    }
+  })
+  entries.sort((x, y) => x.at - y.at || x.file.localeCompare(y.file))
+  for (const { file, journal } of entries) {
+    try {
+      if (journal === null) {
         rmrf(file)
         continue
       }
-      recoverOne(parsed.data, logger)
+      recoverOne(journal, logger)
       rmrf(file)
     } catch (err) {
       logger.error('addon swap recovery failed - manual recovery may be needed', {
