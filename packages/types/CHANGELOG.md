@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - calendars-edit.moveEvent moves an event to another calendar (copy then delete, or the source's own move), calendar-source gains getEvent and moveEvent, and an occurrence carries seriesId
 - Move losses gain private, free and colour; calendars-edit.moveEvent needs the delete access level
 - The recording config exports one shared check for an Events band that can never record, plus the triggers a new Events band starts with
+- A notification target can carry a debug-tools flag; the notification names a review exchange, and the verdict gains a box-off answer and a list of answers per frame.
 
 ### Fixed
 

@@ -5789,3 +5789,29 @@ A track-end subject's `bbox` is the track's envelope, the union of its whole wal
 so it freezes none: the recording frame is stored with its subject and opens in the
 training screen without an own box, the neighbours still drawn. Delivery images and
 zone conditions keep reading `subject.bbox` unchanged.
+
+## The correction bar: a review set answered box by box (planning#1499, D1229)
+
+A target override with `debugTools: true` (admin-ui: the "Debug tools" switch on a picture-capable
+target) makes an app notification carry `review: "review/<dlv>"`. The dispatcher freezes a review set
+AFTER the confirm gate (a suppressed row writes nothing) and before the send: the clean frame, the
+boxes as 0..1 fractions (`b1` is the subject; the hub-only `trackId` is never serialised) and the zones.
+One set per `recordId | deviceId | subjectTrackId`; the blob is written first, then the row; 24 h TTL,
+cap 500, hourly sweep, removed with the device. A flagged row that is not one still gets the one-still
+rule, and a group member's mosaic uses the primary subject's frame.
+
+The app reads `GET review/<dlv>` (JSON, boxes with their answer choices) and `GET review/<dlv>/frame`
+(`image/jpeg`, `private, no-store`), and answers with `POST review/<dlv>` (16 KB cap, 1..64 answers).
+The plane is `review-plane.ts`, served with the other device-credential planes at access level `viewer`;
+the caller must own the delivery (`dlv_` lookup) and still be allowed to be told about the camera
+(`review-access.ts`; a failed read is a 503, never a 403). Refusals: 401 no caller, 404 unknown /
+expired, 403 `no-access`, 409 `camera-gone` / `camera-disabled`, 503 `unavailable`.
+
+One function answers: `answerBox` (`review-answers.ts`), under the set's commit lock. Answers are
+`correct`, `wrong`, `wrong-as:<class>` and `box-off`. It marks the track for retraining, lands the
+FROZEN frame as the training still (`addVerdictFrameFromBytes`; several subjects answered on one instant
+are one frame carrying `verdictSubjects[]`), records the verdict ledger row and stamps the box answered.
+The verdict BUTTON of the same notification goes through it too (`answerForGrant`) when a set exists.
+On the training page each subject opens in the state its answer set; `box-off` is a flagged draft,
+never pre-confirmed. A push keeps `review` through every shrink step but the last, and the verdict
+buttons carry `verdict: true`.

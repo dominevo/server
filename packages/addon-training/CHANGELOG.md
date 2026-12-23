@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A frame landed by a review answer opens each of its subjects in the state its answer set; a box marked imprecise is never pre-confirmed.
+
 ## [0.1.7] - 2026-12-14
 
 ### Fixed

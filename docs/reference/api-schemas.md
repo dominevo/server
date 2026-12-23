@@ -6758,6 +6758,7 @@ Enum: `"none" \| "image" \| "clip" \| "gif"`
 - `priority?`: `number`
 - `attachment?`: `NcTargetAttachmentSchema`
 - `actions?`: `boolean`
+- `debugTools?`: `boolean`
 
 ### `NcTargetOverridesSchema`
 
@@ -7402,6 +7403,7 @@ Enum: `"acknowledge" \| "dismiss" \| "silence" \| "snooze" \| "view" \| "play" \
 - `url?`: `string`
 - `icon?`: `NotificationActionIconSchema`
 - `destructive?`: `boolean`
+- `verdict?`: `boolean`
 - `mode?`: `"navigate" \| "background"`
 - `unlock?`: `{ url: string }`
 - `typed?`: `TypedPushActionSchema`
@@ -7495,6 +7497,7 @@ Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \
 - `deviceId?`: `number`
 - `eventId?`: `string`
 - `deliveryRef?`: `string`
+- `review?`: `string`
 - `metadata?`: `Record<string, unknown>`
 - `delivery?`: `Record<string, DeliveryParamValueSchema>`
 
@@ -9134,6 +9137,7 @@ Enum: `"source-missing" \| "unreadable-image" \| "write-failed"`
 - `pipelineBoxes?`: `RetrainPipelineBoxSchema[]`
 - `collectionIds?`: `string[]`
 - `verdict?`: `RetrainVerdictSchema`
+- `verdicts?`: `RetrainVerdictSchema[]`
 - `revision?`: `number`
 - `dismissed?`: `RetrainDismissedSchema[]`
 - `review?`: `RetrainFrameReviewSchema`
@@ -9220,6 +9224,7 @@ Enum: `"track" \| "recording"`
 - `pipelineBoxes?`: `RetrainPipelineBoxSchema[]`
 - `collectionIds?`: `string[]`
 - `verdict?`: `RetrainVerdictSchema`
+- `verdicts?`: `RetrainVerdictSchema[]`
 - `revision?`: `number`
 - `dismissed?`: `RetrainDismissedSchema[]`
 - `review?`: `RetrainFrameReviewSchema`
@@ -9344,7 +9349,7 @@ Enum: `"none" \| "staging" \| "trained"`
 
 ### `RetrainVerdictValueSchema`
 
-Enum: `"correct" \| "wrong" \| "wrong-label"`
+Enum: `"correct" \| "wrong" \| "wrong-label" \| "box-off"`
 
 ### `RouteRuntimeSchema`
 
