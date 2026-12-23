@@ -1004,9 +1004,6 @@ export const useDeviceManagerSetPrimaryChildPreference: typeof trpc.deviceManage
 /** Generated alias around `trpc.deviceManager.setDisplay.useMutation`. */
 export const useDeviceManagerSetDisplay: typeof trpc.deviceManager.setDisplay.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.setDisplay.useMutation)
 
-/** Generated alias around `trpc.deviceManager.setTileChoice.useMutation`. */
-export const useDeviceManagerSetTileChoice: typeof trpc.deviceManager.setTileChoice.useMutation = /*#__PURE__*/ alias(() => trpc.deviceManager.setTileChoice.useMutation)
-
 /** Generated alias around `trpc.deviceManager.getRoleDisplayDefaults.useQuery`. */
 export const useDeviceManagerGetRoleDisplayDefaults: typeof trpc.deviceManager.getRoleDisplayDefaults.useQuery = /*#__PURE__*/ alias(() => trpc.deviceManager.getRoleDisplayDefaults.useQuery)
 
@@ -1846,9 +1843,6 @@ export const useHeroLayoutResolveTileCall: typeof trpc.heroLayout.resolveTileCal
 
 /** Generated alias around `trpc.heroLayout.resolveControlCall.useQuery`. */
 export const useHeroLayoutResolveControlCall: typeof trpc.heroLayout.resolveControlCall.useQuery = /*#__PURE__*/ alias(() => trpc.heroLayout.resolveControlCall.useQuery)
-
-/** Generated alias around `trpc.heroLayout.getTileChoiceOptions.useQuery`. */
-export const useHeroLayoutGetTileChoiceOptions: typeof trpc.heroLayout.getTileChoiceOptions.useQuery = /*#__PURE__*/ alias(() => trpc.heroLayout.getTileChoiceOptions.useQuery)
 
 /** Generated alias around `trpc.heroLayout.getLayout.useQuery`. */
 export const useHeroLayoutGetLayout: typeof trpc.heroLayout.getLayout.useQuery = /*#__PURE__*/ alias(() => trpc.heroLayout.getLayout.useQuery)

@@ -211,6 +211,11 @@ export interface DeviceTileOf<T> {
   readonly notification?: TileNotification
   /** Present only while the device is running something. */
   readonly activity?: TileActivity
+  /**
+   * Present only on a tile that stands in for a container: the container whose choice it was drawn
+   * with. Hand it back as `choiceFrom` on `getDetail`, `run` and `runControl`.
+   */
+  readonly choiceFrom?: number
   /** Ms epoch of the last state change, not of the read. */
   readonly at: number
 }
@@ -242,6 +247,7 @@ export const DeviceTileSchema: z.ZodType<DeviceTile> = z.object({
   remote: z.literal(true).optional(),
   notification: TileNotificationSchema.optional(),
   activity: TileActivitySchema.optional(),
+  choiceFrom: z.number().int().nonnegative().optional(),
   at: z.number(),
 })
 

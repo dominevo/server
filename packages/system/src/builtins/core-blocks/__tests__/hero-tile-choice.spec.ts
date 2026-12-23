@@ -94,3 +94,134 @@ describe('the operator tile choice in the hero service', () => {
     expect(logs).toEqual([])
   })
 })
+
+describe('a container choice reaches the child that stands in for it, on every read', () => {
+  const CONTAINER = 100
+  const CHILD = 7
+  interface Rig {
+    readonly svc: HeroLayoutService
+    readonly logs: Logged[]
+  }
+  const rig = (
+    child: { type: DeviceType; caps: string[]; slice: Record<string, unknown> },
+    choices: { container?: TileChoice; child?: TileChoice },
+  ): Rig => {
+    const logs: Logged[] = []
+    const svc = new HeroLayoutService({
+      logger: logger(logs),
+      now: () => 1_700_000_000_000,
+      lookups: frameworkCatalogLookup,
+      reader: {
+        device: async (id) =>
+          id === CONTAINER
+            ? {
+                type: DeviceType.Container,
+                role: null,
+                name: 'Box',
+                online: true,
+                features: [],
+                tileChoice: choices.container ?? null,
+              }
+            : {
+                type: child.type,
+                role: null,
+                name: 'Child',
+                online: true,
+                features: [],
+                tileChoice: choices.child ?? null,
+              },
+        caps: async () => child.caps,
+        slice: async (_id, cap) => child.slice[cap],
+        remoteCommands: async () => 0,
+        switchOptions: async () => SWITCH_DEFAULT_OPTIONS,
+        powerSupplySettable: async () => true,
+      },
+    })
+    return { svc, logs }
+  }
+  const ALARM = {
+    type: DeviceType.AlarmPanel,
+    caps: ['alarm-panel'],
+    slice: {
+      'alarm-panel': {
+        state: 'disarmed',
+        availableModes: ['home', 'away', 'night'],
+        codeRequired: false,
+        lastChangedAt: 1,
+      },
+    },
+  }
+  const LIGHT = {
+    type: DeviceType.Light,
+    caps: ['switch', 'brightness'],
+    slice: {
+      switch: { on: true, lastChangedAt: 1 },
+      brightness: { level: 40, lastChangedAt: 1 },
+    },
+  }
+  const item = (withChoice: boolean) => ({
+    deviceId: CHILD,
+    ref: { kind: 'device' as const, deviceId: CHILD },
+    authority: CHILD,
+    ...(withChoice ? { choiceFrom: CONTAINER } : {}),
+  })
+
+  it('the list, the detail and the run agree on a chosen primary of another group', async () => {
+    const { svc } = rig(ALARM, { container: { primaryControl: 'armHome' } })
+    const [listed] = await svc.getTiles({ items: [item(true)], locale: 'en' })
+    expect(listed?.primary?.id).toBe('armHome')
+    expect(listed?.choiceFrom).toBe(CONTAINER)
+
+    const detail = await svc.getDetail({
+      caller: SESSION,
+      deviceId: CHILD,
+      choiceFrom: CONTAINER,
+      locale: 'en',
+    })
+    expect(detail?.tile).toEqual(listed)
+
+    const run = await svc.resolveTileCall({
+      deviceId: CHILD,
+      choiceFrom: CONTAINER,
+      action: 'armHome',
+      locale: 'en',
+    })
+    expect(run.status).toBe('ok')
+    // The same press from the child opened on its own is not the container's choice.
+    const alone = await svc.resolveTileCall({ deviceId: CHILD, action: 'armHome', locale: 'en' })
+    expect(alone).toEqual({ status: 'refused', reason: 'stale' })
+  })
+
+  it('a chosen secondary the automatic cut dropped is drawn, and a control run answers the same tile', async () => {
+    const { svc } = rig(LIGHT, { container: { secondaryControls: [] } })
+    const [auto] = await svc.getTiles({ items: [item(false)], locale: 'en' })
+    const [listed] = await svc.getTiles({ items: [item(true)], locale: 'en' })
+    expect(auto?.secondary.length).toBeGreaterThan(0)
+    expect(listed?.secondary).toEqual([])
+    const control = await svc.resolveControlCall({
+      deviceId: CHILD,
+      choiceFrom: CONTAINER,
+      controlId: 'brightness.level',
+      value: 80,
+      locale: 'en',
+    })
+    expect(control.status === 'ok' ? control.tile : null).toEqual(listed)
+  })
+
+  it('the child read on its own keeps its own choice, not the container’s', async () => {
+    const { svc } = rig(LIGHT, {
+      container: { secondaryControls: [] },
+      child: { secondaryControls: ['setLevel'] },
+    })
+    const [alone] = await svc.getTiles({ items: [item(false)], locale: 'en' })
+    const [through] = await svc.getTiles({ items: [item(true)], locale: 'en' })
+    expect(alone?.secondary.map((s) => s.type)).toContain('level')
+    expect(through?.secondary).toEqual([])
+  })
+
+  it('a container’s own model never reads the choice that is about its child', async () => {
+    const { svc, logs } = rig(ALARM, { container: { primaryValue: 'measurement:power' } })
+    await svc.getDetail({ caller: SESSION, deviceId: CONTAINER, locale: 'en' })
+    expect(logs).toEqual([])
+  })
+})

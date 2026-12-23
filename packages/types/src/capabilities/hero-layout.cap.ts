@@ -58,6 +58,12 @@ const tilesInput = z.object({
 const tileCallInput = z.object({
   deviceId: z.number().int().nonnegative(),
   canActuate: z.boolean().optional(),
+  /**
+   * The device whose stored tile choice applies (planning#1420): a container drawn as its primary child
+   * keeps the choice on the container, and the tile, the detail and the call all read it from there.
+   * Absent = the device itself.
+   */
+  choiceFrom: z.number().int().nonnegative().optional(),
   action: z.union([TileActionIdSchema, TileValueActionIdSchema]),
   value: z.union([z.number(), z.string()]).optional(),
   locale: LocaleSchema,
@@ -115,6 +121,8 @@ export const heroLayoutCapability = {
       z.object({
         deviceId: z.number().int().nonnegative(),
         canActuate: z.boolean().optional(),
+        /** {@link tileCallInput}'s `choiceFrom`: the detail is drawn with the same choice as the tile. */
+        choiceFrom: z.number().int().nonnegative().optional(),
         locale: LocaleSchema,
       }),
       DeviceDetailSchema.nullable(),
@@ -139,12 +147,18 @@ export const heroLayoutCapability = {
         canActuate: z.boolean().optional(),
         controlId: z.string().min(1),
         value: z.union([z.number(), z.string()]).optional(),
+        /** {@link tileCallInput}'s `choiceFrom`. */
+        choiceFrom: z.number().int().nonnegative().optional(),
         locale: LocaleSchema,
       }),
       TileCallResultSchema,
       { auth: 'protected', role: 'baseline' },
     ),
-    /** The fixed rows of a kind: the type, refined by the role (D1033 — a heater is a switch). */
+    /**
+     * What a picker needs to choose a device's primary value and controls (planning#1420). Server-internal:
+     * the checks (administrator, the caller may see the device) are `deviceTiles.getTileChoice`'s, so this
+     * is never mounted on the router.
+     */
     getTileChoiceOptions: method(
       z.object({
         deviceId: z.number().int().nonnegative(),
@@ -154,8 +168,9 @@ export const heroLayoutCapability = {
         locale: LocaleSchema,
       }),
       TileChoiceOptionsSchema.nullable(),
-      { auth: 'protected', role: 'baseline' },
+      { auth: 'admin', internal: true },
     ),
+    /** The fixed rows of a kind: the type, refined by the role (D1033 — a heater is a switch). */
     getLayout: method(
       z.object({
         deviceType: z.string(),

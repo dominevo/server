@@ -256,7 +256,8 @@ const CHOICE_OVERTOOK =
 
 /**
  * What the operator set on the child that the parent has no answer for: the
- * room (with its area), the name they typed and the icon they chose. Fills what
+ * room (with its area), the name they typed, the icon they chose and the tile
+ * choice (the main value and controls). Fills what
  * is EMPTY on the parent only — whatever the operator set on the parent wins.
  * Idempotent, so a resumed run writes nothing twice. The child's history,
  * per-device settings and tags are not carried (the settings are listed as lost
@@ -291,6 +292,9 @@ async function carryChildIdentity(
     }
     if (parent.display?.icon === undefined && child.display?.icon !== undefined)
       patch.display = { ...parent.display, icon: child.display.icon }
+    // The tile choice made on the child it stood in for (planning#1420), the same way as the icon.
+    if (parent.tileChoice === undefined && child.tileChoice !== undefined)
+      patch.tileChoice = child.tileChoice
     if (Object.keys(patch).length === 0) return
     await pctx.metaStore.rows.patch(parentId, patch)
   })

@@ -249,6 +249,8 @@ type RunInput = Parameters<IDeviceTilesProvider['run']>[0]
 interface RunCommon {
   readonly caller: CapCaller
   readonly unlocked?: boolean
+  /** The `choiceFrom` of the tile that was acted on (a tile standing in for a container). */
+  readonly choiceFrom?: number
   readonly locale?: Locale
 }
 
@@ -273,6 +275,21 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     linked.mayView(subject, userId, deviceId, VIEW_PATH)
 
   /**
+   * Whose stored tile choice a read or a run of `deviceId` applies: the container the tile stood in for
+   * (`choiceFrom` of the tile the client holds), when the subject may see it, else the device's own.
+   * ONE rule for the list, the detail, the run and the denied check, so they cannot disagree.
+   */
+  const choiceOwnerOf = (
+    subject: LinkedSubject,
+    userId: string,
+    deviceId: number,
+    claimed: number | undefined,
+  ): number | undefined =>
+    claimed === undefined || claimed === deviceId || !mayView(subject, userId, claimed)
+      ? undefined
+      : claimed
+
+  /**
    * The devices of `items` this subject may NOT actuate: the model's own primary call is
    * judged by `mayRun`, the same check `run` applies. A call that cannot be resolved here
    * (it needs a value) leaves the device drawn as able; `run` still refuses it.
@@ -292,6 +309,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         try {
           const resolved = await hero().resolveTileCall({
             deviceId: item.deviceId,
+            ...(item.choiceFrom === undefined ? {} : { choiceFrom: item.choiceFrom }),
             action: tile.primary.id,
             locale,
           })
@@ -540,17 +558,21 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     // Not visible reads as unknown: the same answer as an id that does not exist.
     let detail: DeviceDetail | null = null
     if (mayView(subject, userId, deviceId)) {
-      detail = await hero().getDetail({ deviceId, locale: lang, caller: input.caller })
+      const choiceFrom = choiceOwnerOf(subject, userId, deviceId, input.choiceFrom)
+      const own = choiceFrom === undefined ? {} : { choiceFrom }
+      detail = await hero().getDetail({ deviceId, ...own, locale: lang, caller: input.caller })
       if (detail !== null) {
         const item: TileRequest = {
           deviceId,
           ref: { kind: 'device', deviceId },
           authority: deviceId,
+          ...own,
         }
         const denied = await deniedDevices([item], [detail.tile], subject, lang)
         if (denied.has(deviceId)) {
           detail = await hero().getDetail({
             deviceId,
+            ...own,
             canActuate: false,
             locale: lang,
             caller: input.caller,
@@ -663,9 +685,15 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
           // The design is state-free, so this hash moves only with the structure, the words and the
           // commands of THIS device, never with a value, a selection or which way the primary flips.
           // The operator's tile choice is part of it: a widget installed before the choice must redraw.
+          // Only a STORED choice joins the hash: a device without one keeps the version it always had.
+          const storedChoice = await storedChoiceOf(deviceId)
           const designVersion = createHash('sha1')
             .update(
-              JSON.stringify([lang, design, commands, controls, await storedChoiceOf(deviceId)]),
+              JSON.stringify(
+                storedChoice === null
+                  ? [lang, design, commands, controls]
+                  : [lang, design, commands, controls, storedChoice],
+              ),
             )
             .digest('base64url')
           designs.push(
@@ -1098,7 +1126,9 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     targetId: number,
     input: RunCommon,
     what: string,
-    resolve: () => Promise<Awaited<ReturnType<HeroTilesPort['resolveTileCall']>>>,
+    resolve: (
+      choiceFrom: number | undefined,
+    ) => Promise<Awaited<ReturnType<HeroTilesPort['resolveTileCall']>>>,
     tileAction?: string,
   ): Promise<TileRunResult> => {
     const { caller } = input
@@ -1120,9 +1150,11 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         userId: caller.userId,
       })
     }
+    const choiceFrom = choiceOwnerOf(subject, caller.userId, targetId, input.choiceFrom)
+    const choiceOf = choiceFrom === undefined ? {} : { choiceFrom }
     let resolved: Awaited<ReturnType<HeroTilesPort['resolveTileCall']>>
     try {
-      resolved = await resolve()
+      resolved = await resolve(choiceFrom)
     } catch (err) {
       return refuse(authority, 'unavailable', 'the action could not be resolved', {
         targetDeviceId: targetId,
@@ -1136,6 +1168,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
             deviceId: targetId,
             ref: { kind: 'device', deviceId: targetId },
             authority,
+            ...choiceOf,
             ...(target.iconOverride === undefined ? {} : { iconOverride: target.iconOverride }),
           },
           input.locale,
@@ -1199,6 +1232,7 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
         deviceId: targetId,
         ref: { kind: 'device', deviceId: targetId },
         authority,
+        ...choiceOf,
         ...(target.iconOverride === undefined ? {} : { iconOverride: target.iconOverride }),
       },
       input.locale,
@@ -1227,9 +1261,10 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
       targetId,
       input,
       input.action,
-      () =>
+      (choiceFrom) =>
         hero().resolveTileCall({
           deviceId: targetId,
+          ...(choiceFrom === undefined ? {} : { choiceFrom }),
           action: input.action,
           ...(input.value === undefined ? {} : { value: input.value }),
           locale: input.locale ?? DEFAULT_LOCALE,
@@ -1238,9 +1273,10 @@ export function createDeviceTilesProvider(deps: DeviceTilesDeps): IDeviceTilesPr
     )
 
   const runControl: IDeviceTilesProvider['runControl'] = async (input) =>
-    runResolved(input.deviceId, input.deviceId, input, `control:${input.controlId}`, () =>
+    runResolved(input.deviceId, input.deviceId, input, `control:${input.controlId}`, (choiceFrom) =>
       hero().resolveControlCall({
         deviceId: input.deviceId,
+        ...(choiceFrom === undefined ? {} : { choiceFrom }),
         controlId: input.controlId,
         ...(input.value === undefined ? {} : { value: input.value }),
         locale: input.locale ?? DEFAULT_LOCALE,

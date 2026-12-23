@@ -174,6 +174,10 @@ describe('container fold, automatic', () => {
     await h.provider.setLocation({ deviceId: childDevice.id, location: 'Hall' })
     await h.provider.setName({ deviceId: childDevice.id, name: 'Front door' })
     await h.provider.setDisplay({ deviceId: childDevice.id, display: { icon: 'door-open' } })
+    await h.provider.setTileChoice({
+      deviceId: childDevice.id,
+      tileChoice: { primaryValue: 'measurement:power' },
+    })
     await h.provider.setLinkDeviceId({ deviceId: childDevice.id, linkDeviceId: parent })
 
     // Held back until the child is set up, so the fold runs on a settled pair.
@@ -186,6 +190,9 @@ describe('container fold, automatic', () => {
     expect(meta?.name).toBe('Front door')
     expect(meta?.userNamed).toBe(true)
     expect((await h.provider.getDevice({ deviceId: parent }))?.display?.icon).toBe('door-open')
+    expect((await h.provider.getDevice({ deviceId: parent }))?.tileChoice).toEqual({
+      primaryValue: 'measurement:power',
+    })
   })
 
   it('the parent keeps its own room and operator name when the child has others', async () => {
@@ -195,6 +202,7 @@ describe('container fold, automatic', () => {
     const parent = await registerParent(h)
     await h.provider.setLocation({ deviceId: parent, location: 'Garage' })
     await h.provider.setName({ deviceId: parent, name: 'Side door' })
+    await h.provider.setTileChoice({ deviceId: parent, tileChoice: { primaryControl: 'lock' } })
     const childDevice = new FakeDevice('node-1-ep1')
     childDevice.parentDeviceId = parent
     childDevice.type = 'lock'
@@ -211,6 +219,10 @@ describe('container fold, automatic', () => {
     })
     await h.provider.setLocation({ deviceId: childDevice.id, location: 'Hall' })
     await h.provider.setName({ deviceId: childDevice.id, name: 'Front door' })
+    await h.provider.setTileChoice({
+      deviceId: childDevice.id,
+      tileChoice: { primaryValue: 'measurement:power' },
+    })
     await h.provider.setLinkDeviceId({ deviceId: childDevice.id, linkDeviceId: parent })
 
     // Held back until the child is set up, so the fold runs on a settled pair.
@@ -221,6 +233,9 @@ describe('container fold, automatic', () => {
     const meta = await metaOf(h, parent)
     expect(meta?.location).toBe('Garage')
     expect(meta?.name).toBe('Side door')
+    expect((await h.provider.getDevice({ deviceId: parent }))?.tileChoice).toEqual({
+      primaryControl: 'lock',
+    })
   })
 
   it('a blocked fold applies nothing, warns once naming the blocker, and keeps the child', async () => {

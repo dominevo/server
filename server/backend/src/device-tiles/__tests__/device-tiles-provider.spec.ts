@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 /**
  * `device-tiles` provider (planning#1282): who may see and run a tile. The hero is a fake that
  * answers tiles and calls; what is under test is every gate the provider owns.
@@ -178,6 +179,8 @@ function world(opts: Opts = {}) {
   const ran: { cap: string; method: string; input: unknown }[] = []
   const actionRuns: { actionId: string; deviceId: number }[] = []
   const heroItems: TileRequest[][] = []
+  /** Whose choice each hero read named, per method. */
+  const heroChoiceFrom: { method: string; deviceId: number; choiceFrom: number | undefined }[] = []
   const tileChoiceWrites: { deviceId: number; tileChoice: TileChoice | null }[] = []
   const heroActuate: (boolean | undefined)[] = []
   /** The caller each detail read carried (the Where row of a personal device is decided on it). */
@@ -574,7 +577,8 @@ function world(opts: Opts = {}) {
         }),
       )
     },
-    getDetail: async ({ deviceId, canActuate, caller }) => {
+    getDetail: async ({ deviceId, canActuate, caller, choiceFrom }) => {
+      heroChoiceFrom.push({ method: 'getDetail', deviceId, choiceFrom })
       heroActuate.push(canActuate)
       heroCallers.push(caller)
       if (state.detailThrows.has(deviceId)) throw new Error('the hero read failed')
@@ -641,7 +645,12 @@ function world(opts: Opts = {}) {
       deviceId,
       stored: infos[choiceFrom ?? deviceId]?.tileChoice ?? null,
     }),
-    resolveControlCall: async ({ deviceId, controlId }): Promise<TileCallResolution> => {
+    resolveControlCall: async ({
+      deviceId,
+      controlId,
+      choiceFrom,
+    }): Promise<TileCallResolution> => {
+      heroChoiceFrom.push({ method: 'resolveControlCall', deviceId, choiceFrom })
       if (controlId === 'plug.keypad') {
         // A plain (unguarded) device exposing a lock control.
         return {
@@ -663,7 +672,8 @@ function world(opts: Opts = {}) {
         }),
       }
     },
-    resolveTileCall: async ({ deviceId, action }): Promise<TileCallResolution> => {
+    resolveTileCall: async ({ deviceId, action, choiceFrom }): Promise<TileCallResolution> => {
+      heroChoiceFrom.push({ method: 'resolveTileCall', deviceId, choiceFrom })
       if (opts.callRefusal !== undefined) return { status: 'refused', reason: opts.callRefusal }
       const lock = deviceId === LOCK
       // The real hero offers one primary: any other action is stale.
@@ -750,6 +760,7 @@ function world(opts: Opts = {}) {
     heroItems,
     heroActuate,
     heroCallers,
+    heroChoiceFrom,
     tileChoiceWrites,
     logs,
     state,
@@ -1930,5 +1941,71 @@ describe('the operator tile choice', () => {
     expect(out?.deviceId).toBe(AC)
     await ask(w, AC, { primaryValue: 'measurement:power' })
     expect(w.tileChoiceWrites[0]?.deviceId).toBe(AC)
+  })
+})
+
+describe('whose tile choice a read or a run applies', () => {
+  const from = (w: ReturnType<typeof world>, method: string) =>
+    w.heroChoiceFrom.filter((c) => c.method === method).map((c) => c.choiceFrom)
+
+  it('the tile of a container names the container, and the denied check reads with it', async () => {
+    const w = world({
+      containers: true,
+      subject: {
+        isAdmin: false,
+        scopes: [
+          { type: 'capability', target: 'hero-layout', access: ['view'] },
+          { type: 'device', selector: { kind: 'ids', ids: [AC, AC_CLIMATE] }, access: ['view'] },
+        ],
+      },
+    })
+    const r = await w.provider.getTiles({ deviceIds: [AC], caller: CALLER })
+    if (r.unchanged) throw new Error('expected tiles')
+    expect(w.heroItems[0]?.[0]?.choiceFrom).toBe(AC)
+    expect(from(w, 'resolveTileCall')).toEqual([AC])
+  })
+
+  it('a run, a control run and the detail carry the choiceFrom of the tile they came from', async () => {
+    const w = world({ containers: true })
+    await w.provider.getDetail({ deviceId: AC_CLIMATE, choiceFrom: AC, caller: CALLER })
+    expect(from(w, 'getDetail')).toEqual([AC])
+    await w.provider.run({
+      deviceId: AC_CLIMATE,
+      ref: { kind: 'device', deviceId: AC_CLIMATE },
+      action: 'turnOn',
+      choiceFrom: AC,
+      caller: CALLER,
+    })
+    expect(from(w, 'resolveTileCall')).toContain(AC)
+    expect(from(w, 'resolveTileCall').every((c) => c === AC)).toBe(true)
+    await w.provider.runControl({
+      deviceId: AC_CLIMATE,
+      controlId: 'lock.key',
+      choiceFrom: AC,
+      caller: CALLER,
+    })
+    expect(from(w, 'resolveControlCall')).toEqual([AC])
+  })
+
+  it('the same device asked with no choiceFrom keeps its own, and a container the caller cannot see is not honoured', async () => {
+    const w = world({ containers: true })
+    await w.provider.getDetail({ deviceId: AC_CLIMATE, caller: CALLER })
+    await w.provider.getDetail({
+      deviceId: AC_CLIMATE,
+      choiceFrom: OWNED_BY_OTHER,
+      caller: CALLER,
+    })
+    expect(from(w, 'getDetail')).toEqual([undefined, undefined])
+  })
+
+  it('a device without a stored choice keeps the design version it always had', async () => {
+    const w = world()
+    const r = await w.provider.getDeviceDesigns({ deviceIds: [SWITCH], caller: CALLER })
+    const [entry] = r.designs
+    if (entry === undefined || entry.unchanged) throw new Error('expected a design')
+    const before = createHash('sha1')
+      .update(JSON.stringify(['en', entry.design, entry.commands, entry.controls]))
+      .digest('base64url')
+    expect(entry.designVersion).toBe(before)
   })
 })

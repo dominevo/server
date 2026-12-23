@@ -81,6 +81,11 @@ export interface TileProjectionContext {
   readonly notification?: TileNotification
   /** What the operator chose for this device's tile (planning#1420); absent = automatic. */
   readonly choice?: TileChoice | null | undefined
+  /**
+   * The container whose choice the tile was drawn with, when the tile stands in for it
+   * (`TileRequest.choiceFrom`): a client hands it back on the detail and the run so they agree.
+   */
+  readonly choiceFrom?: number | undefined
 }
 
 /** One literal phrase per action: the catalog extraction reads literals, never a built key. */
@@ -519,6 +524,7 @@ export function projectDeviceTile(
     ...(remote ? { remote: true as const } : {}),
     ...(ctx.notification === undefined ? {} : { notification: ctx.notification }),
     ...(activity === undefined ? {} : { activity }),
+    ...(ctx.choiceFrom === undefined ? {} : { choiceFrom: ctx.choiceFrom }),
     at: ctx.at,
   }
 }

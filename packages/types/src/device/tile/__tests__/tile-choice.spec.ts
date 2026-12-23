@@ -87,3 +87,13 @@ describe('tile choice (planning#1420)', () => {
     expect(applyChoiceToHero(m, { primaryValue: 'measurement:nope' })).toBe(m)
   })
 })
+
+describe('the server-internal choice methods', () => {
+  it('are not on the router access map: only deviceTiles checks the caller and the device', async () => {
+    const { METHOD_ACCESS_MAP } = await import('../../../generated/method-access-map.js')
+    expect(METHOD_ACCESS_MAP['heroLayout.getTileChoiceOptions']).toBeUndefined()
+    expect(METHOD_ACCESS_MAP['deviceManager.setTileChoice']).toBeUndefined()
+    expect(METHOD_ACCESS_MAP['deviceTiles.setTileChoice']?.role).toBe('admin')
+    expect(METHOD_ACCESS_MAP['deviceTiles.getTileChoice']?.role).toBe('admin')
+  })
+})

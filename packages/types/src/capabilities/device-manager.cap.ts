@@ -1240,11 +1240,12 @@ export const deviceManagerCapability = {
     ),
 
     /** Store (or clear, with `null`) the operator's tile choice of a device (planning#1420). The keys
-     *  are validated by `deviceTiles.setTileChoice`, which is the method an operator calls. */
+     *  are validated by `deviceTiles.setTileChoice`, the only caller: server-internal, never on the
+     *  router, so there is one validation path. */
     setTileChoice: method(
       z.object({ deviceId: z.number(), tileChoice: TileChoiceSchema.nullable() }),
       z.void(),
-      { kind: 'mutation', auth: 'admin' },
+      { kind: 'mutation', auth: 'admin', internal: true },
     ),
 
     /** Read the operator-authored per-role display defaults (unit/precision/

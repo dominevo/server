@@ -182,6 +182,11 @@ const STALE_LOG_EVERY_MS = 10 * 60_000
 /** Models built at once for a list; the cap bounds the list, this bounds the fan-out on the registry. */
 const ROW_MODELS_CONCURRENCY = 16
 
+/** The container a tile stands in for, or `undefined` when the choice is the device's own. */
+function standsIn(deviceId: number, choiceFrom: number | undefined): number | undefined {
+  return choiceFrom === undefined || choiceFrom === deviceId ? undefined : choiceFrom
+}
+
 export class HeroLayoutService implements IHeroLayoutProvider {
   constructor(private readonly deps: HeroLayoutServiceDeps) {}
 
@@ -253,7 +258,9 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       where !== null && device.type === DeviceType.PersonalDevice && bound.includes(LOCATION_CAP)
         ? await this.movement(deviceId, where)
         : undefined
-    const choice = await this.choiceOf(deviceId, choiceFrom, device.tileChoice ?? null)
+    // A container's stored choice is about the child that stands in for it: its own model never reads it.
+    const own = device.type === DeviceType.Container ? null : (device.tileChoice ?? null)
+    const choice = await this.choiceOf(deviceId, choiceFrom, own)
     const built = buildHeroModel({
       device: {
         id: deviceId,
@@ -379,11 +386,17 @@ export class HeroLayoutService implements IHeroLayoutProvider {
   readonly getDetail: IHeroLayoutProvider['getDetail'] = async ({
     deviceId,
     canActuate,
+    choiceFrom,
     locale,
     caller,
   }) => {
     try {
-      const built = await this.read(deviceId, canActuate, whereAsk(locale, caller))
+      const built = await this.read(
+        deviceId,
+        canActuate,
+        whereAsk(locale, caller),
+        choiceFrom ?? deviceId,
+      )
       if (built === null) return null
       const lookup = this.deps.lookups(locale)
       const tile = resolveDeviceTile(
@@ -393,6 +406,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
           at: built.changedAt ?? this.deps.now(),
           talk: built.talk,
           choice: built.choice,
+          choiceFrom: standsIn(deviceId, choiceFrom),
         }),
         lookup,
       )
@@ -451,6 +465,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
           at: built.changedAt ?? this.deps.now(),
           talk: built.talk,
           choice: built.choice,
+          choiceFrom: standsIn(item.deviceId, item.choiceFrom),
           ...(item.iconOverride === undefined ? {} : { iconOverride: item.iconOverride }),
           ...(item.notification === undefined ? {} : { notification: item.notification }),
         }),
@@ -472,13 +487,14 @@ export class HeroLayoutService implements IHeroLayoutProvider {
   readonly resolveTileCall: IHeroLayoutProvider['resolveTileCall'] = async ({
     deviceId,
     canActuate,
+    choiceFrom,
     action,
     value,
     locale,
   }): Promise<TileCallResult> => {
     let built: Awaited<ReturnType<HeroLayoutService['read']>>
     try {
-      built = await this.read(deviceId, canActuate)
+      built = await this.read(deviceId, canActuate, null, choiceFrom ?? deviceId)
     } catch (error) {
       this.deps.logger.warn('device tile: the device could not be read for an action', {
         tags: { deviceId },
@@ -493,6 +509,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       at: built.changedAt ?? this.deps.now(),
       talk: built.talk,
       choice: built.choice,
+      choiceFrom: standsIn(deviceId, choiceFrom),
     })
     if (!offers(draft, action)) return { status: 'refused', reason: 'stale' }
     const resolved = resolveTileCall(
@@ -514,13 +531,14 @@ export class HeroLayoutService implements IHeroLayoutProvider {
   readonly resolveControlCall: IHeroLayoutProvider['resolveControlCall'] = async ({
     deviceId,
     canActuate,
+    choiceFrom,
     controlId,
     value,
     locale,
   }): Promise<TileCallResult> => {
     let built: Awaited<ReturnType<HeroLayoutService['read']>>
     try {
-      built = await this.read(deviceId, canActuate)
+      built = await this.read(deviceId, canActuate, null, choiceFrom ?? deviceId)
     } catch (error) {
       this.deps.logger.warn('device detail: the device could not be read for a control', {
         tags: { deviceId },
@@ -537,6 +555,7 @@ export class HeroLayoutService implements IHeroLayoutProvider {
       at: built.changedAt ?? this.deps.now(),
       talk: built.talk,
       choice: built.choice,
+      choiceFrom: standsIn(deviceId, choiceFrom),
     })
     return {
       status: 'ok',

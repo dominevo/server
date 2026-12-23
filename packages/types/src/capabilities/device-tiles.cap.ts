@@ -308,6 +308,11 @@ export const deviceTilesCapability = {
       z.object({
         deviceId: DeviceIdSchema,
         ifChangedSince: TilesChangedSinceSchema,
+        /**
+         * The `choiceFrom` of the tile the person acted on (a tile that stands in for a container):
+         * the call and the detail use the same stored choice as that tile. Absent = the device's own.
+         */
+        choiceFrom: DeviceIdSchema.optional(),
         locale: localeField,
       }),
       DeviceDetailResultSchema,
@@ -385,6 +390,11 @@ export const deviceTilesCapability = {
          * tile that says `guarded` is refused `phone-locked` unless this is true.
          */
         unlocked: z.boolean().optional(),
+        /**
+         * The `choiceFrom` of the tile the person acted on (a tile that stands in for a container):
+         * the call and the detail use the same stored choice as that tile. Absent = the device's own.
+         */
+        choiceFrom: DeviceIdSchema.optional(),
         locale: localeField,
       }),
       TileRunResultSchema,
@@ -402,6 +412,11 @@ export const deviceTilesCapability = {
         value: z.union([z.number(), z.string()]).optional(),
         /** As for `run`: a device credential's call on a guarded device needs `true`. */
         unlocked: z.boolean().optional(),
+        /**
+         * The `choiceFrom` of the tile the person acted on (a tile that stands in for a container):
+         * the call and the detail use the same stored choice as that tile. Absent = the device's own.
+         */
+        choiceFrom: DeviceIdSchema.optional(),
         locale: localeField,
       }),
       TileRunResultSchema,
