@@ -148,6 +148,10 @@ function TargetPanel(props: TargetPanelProps) {
     const { actions: _old, ...others } = own
     write(off ? { ...others, actions: false } : others)
   }
+  const writeDebugTools = (on: boolean): void => {
+    const { debugTools: _old, ...others } = own
+    write(on ? { ...others, debugTools: true } : others)
+  }
   const declaredChoices = targetChoicesOf(targetId, props.targets, props.kinds)
   const choices =
     declaredChoices === undefined
@@ -254,6 +258,25 @@ function TargetPanel(props: TargetPanelProps) {
               data-testid={`rule-target-${targetId}-attachment`}
             />
           </FormField>
+        )}
+        {surface === 'rule' && has('attachments') && (
+          <div className="flex flex-col gap-1">
+            <Switch
+              checked={own.debugTools === true}
+              onCheckedChange={writeDebugTools}
+              label={t(
+                'system.notificationRules.targetSettings.debugTools',
+                'Debug tools (app notifications)',
+              )}
+              data-testid={`rule-target-${targetId}-debug-tools`}
+            />
+            <p className="text-caption text-foreground-subtle">
+              {t(
+                'system.notificationRules.targetSettings.debugToolsHelp',
+                'Sends the app the scene with every detected box and the zones, and lets the person who gets it answer each box. Meant for tuning, not for everyday use.',
+              )}
+            </p>
+          </div>
         )}
         {has('actions') && (
           <Switch

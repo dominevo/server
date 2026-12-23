@@ -160,6 +160,25 @@ describe('attachment kind, buttons and declared levels (#487)', () => {
     expect(onOverridesChange).toHaveBeenCalledWith({})
   })
 
+  it('a debug-tools switch writes debugTools:true on a picture target, and switching back clears it (planning#1499)', () => {
+    const first = mount(['phone'])
+    expand('phone')
+    fireEvent.click(screen.getByTestId('rule-target-phone-debug-tools'))
+    expect(first.onOverridesChange).toHaveBeenCalledWith({ phone: { debugTools: true } })
+  })
+
+  it('a debug-tools switch that is on switches off to no override at all', () => {
+    const { onOverridesChange } = mount(['phone'], { phone: { debugTools: true } })
+    fireEvent.click(screen.getByTestId('rule-target-phone-debug-tools'))
+    expect(onOverridesChange).toHaveBeenCalledWith({})
+  })
+
+  it('a speaker with no pictures is not offered debug tools', () => {
+    mount(['echo'])
+    expand('echo')
+    expect(screen.queryByTestId('rule-target-echo-debug-tools')).toBeNull()
+  })
+
   it('a speaker with no pictures and no buttons is offered neither', () => {
     mount(['echo'])
     expand('echo')

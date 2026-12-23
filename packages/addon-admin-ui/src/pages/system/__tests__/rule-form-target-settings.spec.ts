@@ -98,6 +98,23 @@ describe('overridesForSave', () => {
     expect(saved).toEqual({ echo: { template: { title: 'Gate' } } })
   })
 
+  it('the debug-tools flag round-trips through save on a picture target and is dropped on a speaker (planning#1499)', () => {
+    const saved = overridesForSave(
+      ['phone', 'echo'],
+      { phone: { debugTools: true }, echo: { debugTools: true } },
+      targetFieldsOf(TARGETS, KINDS),
+    )
+    expect(saved).toEqual({ phone: { debugTools: true } })
+    const form = {
+      ...emptyRuleForm(),
+      targetIds: ['phone'],
+      targetOverrides: { phone: { debugTools: true } },
+    }
+    expect(
+      buildRuleInput(form, undefined, [], targetFieldsOf(TARGETS, KINDS)).targetOverrides,
+    ).toEqual({ phone: { debugTools: true } })
+  })
+
   it('an override for a target no longer selected is not saved', () => {
     const saved = overridesForSave(
       ['phone'],

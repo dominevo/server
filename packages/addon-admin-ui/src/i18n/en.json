@@ -581,7 +581,9 @@
           "image": "Image",
           "clip": "Clip",
           "gif": "GIF"
-        }
+        },
+        "debugTools": "Debug tools (app notifications)",
+        "debugToolsHelp": "Sends the app the scene with every detected box and the zones, and lets the person who gets it answer each box. Meant for tuning, not for everyday use."
       },
       "searchRules": "Search rules",
       "offerAlertAction": "Offer the alert’s action",

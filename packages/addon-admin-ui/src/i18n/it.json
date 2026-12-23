@@ -581,7 +581,9 @@
           "image": "Immagine",
           "clip": "Clip",
           "gif": "GIF"
-        }
+        },
+        "debugTools": "Strumenti di debug (notifiche dell'app)",
+        "debugToolsHelp": "Invia all'app la scena con ogni riquadro rilevato e le zone, e permette a chi la riceve di rispondere a ogni riquadro. Pensato per la messa a punto, non per l'uso quotidiano."
       },
       "searchRules": "Cerca regole",
       "offerAlertAction": "Offri l’azione dell’avviso",
