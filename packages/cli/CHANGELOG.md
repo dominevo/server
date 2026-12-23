@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The API catalogue snapshot follows the notification group methods that now take a caller
 - The proposed recording schedule starts on motion and objects, so the camera it arms records
+- The API catalogue lists notificationSend.raise and notificationSend.cancel
 
 ## [0.1.75] - 2026-12-23
 

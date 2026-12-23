@@ -1,0 +1,86 @@
+---
+id: D1230
+title: "An installed addon raises its own notification through ONE door (`notification-send`): the caller is the transport's stamp, the row is keyed by the addon's occurrence key, and its words are frozen and sent verbatim"
+status: accepted
+date: 2026-12-23
+supersedes:
+applies-to:
+  - packages/types/src/capabilities/notification-send.cap.ts
+  - packages/addon-post-analysis/src/notification-center/raise/raise-row.ts
+  - packages/addon-post-analysis/src/notification-center/raise/provider.ts
+  - packages/addon-post-analysis/src/notification-center/raise/recipients.ts
+  - packages/addon-post-analysis/src/notification-center/raise/limits.ts
+  - packages/addon-post-analysis/src/notification-center/raise/addon-state.ts
+---
+
+## Context
+
+An addon that owns its own subject (a calendar entry, a finished job) had two ways to reach a
+person, and both were wrong for it. A notification rule needs a device or a system event behind it
+and renders its text from templates, so the addon's subject had to be disguised as an event and its
+words passed through a template pass that evaluates `{{placeholders}}`. Calling a notifier directly
+skips the outbox: no retry, no snooze, no mute, no history, no inbox row.
+
+Posting to a notifier group (`notification-groups`) was considered and rejected: it has no queue,
+and it is `caller: 'required'`, which refuses an addon. Stamping `notification-rules` was rejected
+too: it is a session capability, and the stamp would touch every admin method on it.
+
+A first design let a `target` recipient narrow a group to some of its members. The operator ruled
+that each person gets their own notification, so nothing narrows a target and the audience field
+was removed before any consumer existed.
+
+## Decision
+
+An addon notifies people only through the system singleton `notification-send` (`raise`, `cancel`),
+provided by the addon that owns the outbox.
+
+- **Who raises is the transport's `callerAddonId`**, never an input field: the capability is in
+  `CALLER_STAMPED_CAPABILITIES` and `ADDON_KEYED_CAPS`, so a grouped runner arrives with the addon
+  id it acts for. A call without a stamp is `refused: caller-required` for every recipient.
+- **A raise is keyed by (addon, occurrence key, target).** Raising the same key again answers
+  `duplicate` and the first words stand. `cancel` takes the caller's own keys only; another
+  addon's key is `not-found`.
+- **The words are the addon's, frozen on the row and sent verbatim.** The addon localises; the
+  centre keeps the `translations` entry in the hub's language, else `title` / `body`. A
+  placeholder in them is text.
+- **A recipient is a target or a person.** A person is their own enabled targets, one row each;
+  a person with none is `refused: no-target`.
+- **A question the hub could not answer is `failed`, never a refusal and never a send**: a partly
+  read target catalogue, an unreadable media row, unreadable stored rows behind the limits. The
+  caller raises the same key again.
+- **A raise carries a window.** `notBefore` holds it (at most 24 h: the outbox reloads only recent
+  rows); `notAfter` (default: due time + 24 h) is checked before every attempt and when a retry is
+  scheduled. Past it the row ends `dead` with `too-late`, or `sent` with the unreached members
+  named when a group was already partly reached.
+- **Snooze, mute and a disabled target apply as they do to any row**, and a raised row they stop
+  is marked `suppressed` so the inbox skips it and history says why.
+- **An addon has an allowance**: 30 rows per 10 minutes, 10 per 10 minutes and 60 per day for one
+  target, 200 waiting. Only a newly queued row counts. Over it: `refused: rate-limited` with
+  `retryAfterMs`, one warning and one administrator alert per window. The numbers are a first
+  proposal, not a measurement.
+- **A row whose addon was removed is not sent** (`source-unavailable`), but only on a definite
+  answer: the roster listed the addon when it raised, and two fresh reads of the roster both
+  answer without it. A restart, an update, a crash or an unreadable roster still sends.
+
+## Consequences
+
+- A raised row is a new outbox record kind (`addon-raise`) with `deviceId` 0: every place that
+  switches on the kind (category, content metadata, snooze subject, history) names it.
+- Media is named by artifact id and checked at raise: stored, committed, owned by the caller and
+  readable by each recipient. The artifact store is not caller-stamped, so the owner is a claim:
+  this stops mistakes, not a hostile addon. A file gone at send time is left out and logged.
+- `category` is `home`, `media` or `system`; `alarm` is not offered because it bypasses snooze.
+- The hub has no "addon switched off" state today, only removal; an addon that is merely stopped
+  keeps its waiting rows.
+- The capability ships in the server closure; a consumer addon works only against a hub that
+  already has it.
+- Buttons on a raised notification are not part of this decision. The row freezes the addon and
+  the occurrence key, which is what a later tap would be routed back by.
+
+## Enforcement
+
+- `raise-rows-outbox.spec.ts`, `raise-rows-dispatcher.spec.ts`, `raise-provider.spec.ts`,
+  `raise-limits.spec.ts` and `raise-addon-state.spec.ts`, each with the gate whose removal fails it
+  named in its header.
+- `caller-stamp.spec.ts` and `caller-stamp-spoof.router.spec.ts` pin the stamp for the capability.
+- Nothing stops an addon from calling a notifier directly: review only.

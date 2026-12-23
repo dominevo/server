@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The public MCP treats the notification inbox mutations (mark read, delete) as operator-only.
+- The assistant's API tools treat notificationSend (an addon raising its own notification) as operator-only
 
 ## [0.1.21] - 2026-12-22
 
