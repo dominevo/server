@@ -32,11 +32,18 @@ until an app that reads `open` has shipped. The field is `.optional()`, never a 
 
 ## Consequences
 
-The push carries a few dozen more sealed bytes; `open` is shed together with `tap` at the first body cut,
-and counted by the same relay budget check as every other field. An app declares `acceptsTargets` only for kinds its app parses (`viewer`: `camera`, `calendar`: `day`, `event`); `media` and `notifications` declare none yet, so a target opens the app at its start. Non-native notifiers
+The push carries a few dozen more sealed bytes, counted by the same relay budget check as every other
+field. `open` is the FIRST thing the budget gives up: the push shrinks `full` then `no-open` (the same push
+minus `open`, not "trimmed", no `more` pointer) before any media, button, Delete or body is cut, so `open`
+never costs visible content. `open` reaches only the personal app's kind and only where the target carries a
+link (`clickUrl`); no other notifier sees it. `{url}` is for http and https links only: any other scheme or a
+relative link gives no `open` and `tap` stays exactly as before (the drop is logged at debug, without the
+query). A system event's admin page link is built by the hub as an absolute link on the public endpoint, so it
+qualifies. The destination is the primary camera, as `tap` is today: summary, timelapse and digest deliveries
+carry `tap` only. An app declares `acceptsTargets` only for kinds its app parses (`viewer`: `camera`, `calendar`: `day`, `event`); `media` and `notifications` declare none yet, so a target opens the app at its start. Non-native notifiers
 ignore `open`.
 
 ## Enforcement
 
 Specs: `open-target.spec.ts` (the decision), `dispatcher-app-link-tap.spec.ts` (the dispatcher sets it),
-`push-payload.spec.ts` (sealed beside `tap`, counted by the budget, shed with the tap).
+`push-payload.spec.ts` (sealed beside `tap`, shed first and losslessly), `dispatcher-deliverable-fields.spec.ts` (only the app kind with a link).

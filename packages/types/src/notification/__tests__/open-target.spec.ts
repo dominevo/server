@@ -93,4 +93,32 @@ describe('decideOpenTarget (planning#1441)', () => {
     expect(NotificationOpenSchema.safeParse({ app: 'media', target: 'nokind' }).success).toBe(false)
     expect(NotificationOpenSchema.safeParse({ app: 'media' }).success).toBe(false)
   })
+
+  it.each([
+    'javascript:alert(1)',
+    'file:///etc/hosts',
+    'intent://scan/#Intent;scheme=zxing;end',
+    'tel:+390000000',
+    'myapp://camera/1',
+    '/system/addons',
+    'example.test/x',
+  ])('carries no open for the link %s, authored or hub-built', (url) => {
+    expect(
+      decideOpenTarget({ authoredUrl: url, subject: { kind: 'camera', deviceId: 42 } }),
+    ).toBeUndefined()
+    expect(decideOpenTarget({ subject: { kind: 'admin-page', url } })).toBeUndefined()
+  })
+
+  it('accepts http and https links in any letter case', () => {
+    expect(
+      decideOpenTarget({ authoredUrl: 'http://10.0.0.1:8080/a', subject: { kind: 'none' } }),
+    ).toMatchObject({
+      url: 'http://10.0.0.1:8080/a',
+    })
+    expect(
+      decideOpenTarget({ authoredUrl: 'HTTPS://example.test/a', subject: { kind: 'none' } }),
+    ).toMatchObject({
+      url: 'HTTPS://example.test/a',
+    })
+  })
 })

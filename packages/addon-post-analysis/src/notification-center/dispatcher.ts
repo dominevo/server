@@ -2985,8 +2985,11 @@ export class NcDispatcher {
       })
     }
     // The open button's destination (planning#1441): one pure decision, beside the tap. An authored
-    // or alert-supplied link wins; a system event opens the admin page its tap names; a detection
-    // opens the camera at the event instant.
+    // or alert-supplied link wins; a system event opens the admin page its tap names, as the hub
+    // built it (an absolute link on the public endpoint); a detection opens the camera at the event
+    // instant. The destination is the primary camera, exactly as `tap` is today: summary,
+    // timelapse and digest deliveries carry `tap` only. A link that is not http(s) gives no `open`
+    // and `tap` is untouched.
     const authoredUrl =
       typeof params.clickUrl === 'string' ? params.clickUrl : (alertOpenUrl ?? undefined)
     const open = decideOpenTarget({
@@ -2998,6 +3001,14 @@ export class NcDispatcher {
             : { kind: 'admin-page', url: tapUrl }
           : { kind: 'camera', deviceId: subject.deviceId, atMs: subject.timestamp },
     })
+    const deviceOfLink = systemEvent !== undefined ? systemEvent.deviceId : subject.deviceId
+    const linkOffered = authoredUrl ?? (systemEvent !== undefined ? tapUrl : null)
+    if (open === undefined && linkOffered !== null && linkOffered !== undefined) {
+      this.deps.logger.debug('open target dropped: the link is not an http(s) link', {
+        ...(deviceOfLink !== undefined ? { tags: { deviceId: deviceOfLink } } : {}),
+        meta: { ruleId: entry.ruleId, link: linkWithoutQuery(linkOffered) },
+      })
+    }
     const withLinks = (text: string): string =>
       verdictLinks === '' ? text : `${text}\n\n${verdictLinks}`
     const notification: NcNotificationInput = {
@@ -5425,4 +5436,9 @@ function tapTrace(clickUrl: string | undefined): string {
 function tapAbsenceReason(hasPublicUrlSource: boolean, isSystemEvent: boolean): string {
   if (!hasPublicUrlSource) return 'no-public-url-source'
   return isSystemEvent ? 'system-event-without-destination-or-base' : 'viewer-link-null'
+}
+
+/** A link as it may be logged: the query string and fragment carry tokens, so they are cut. */
+function linkWithoutQuery(link: string): string {
+  return link.split(/[?#]/)[0] ?? ''
 }

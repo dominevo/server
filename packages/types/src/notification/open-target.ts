@@ -63,10 +63,23 @@ function appTarget(
   return { app, target, icon }
 }
 
+/** Only a web link may be opened by the phone: anything else leaves `tap` to do what it does today. */
+export function isOpenableUrl(url: string): boolean {
+  try {
+    const { protocol } = new URL(url)
+    return protocol === 'https:' || protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
 /** The destination, or `undefined` when there is none (the button then does what `tap` does). */
 export function decideOpenTarget(input: OpenInput): NotificationOpen | undefined {
   if (input.authoredUrl !== undefined && input.authoredUrl.length > 0) {
-    return { url: input.authoredUrl, icon: ICON_LINK }
+    // An authored link that is not a web link has no `open`, and no other destination replaces it.
+    return isOpenableUrl(input.authoredUrl)
+      ? { url: input.authoredUrl, icon: ICON_LINK }
+      : undefined
   }
   const { subject } = input
   switch (subject.kind) {
@@ -87,7 +100,7 @@ export function decideOpenTarget(input: OpenInput): NotificationOpen | undefined
         ? appTarget(OPEN_APP_NOTIFICATIONS, `delivery:${subject.deliveryRef}`, ICON_DELIVERY)
         : undefined
     case 'admin-page':
-      return { url: subject.url, icon: ICON_ADMIN }
+      return isOpenableUrl(subject.url) ? { url: subject.url, icon: ICON_ADMIN } : undefined
     case 'none':
       return undefined
   }

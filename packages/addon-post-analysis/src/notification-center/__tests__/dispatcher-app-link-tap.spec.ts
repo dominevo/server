@@ -5,8 +5,13 @@
  * `/viewer/dominevo/camera/…`; an admin destination always uses the **Public
  * endpoint**, never the taps address and never the app form.
  */
-import type { MediaFile, ViewerLinkBase } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import {
+  DOMINEVO_APP_TARGET_KIND,
+  type IScopedLogger,
+  type MediaFile,
+  type ViewerLinkBase,
+} from '@dominevo/types'
+import { describe, expect, it, vi } from 'vitest'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { NcDispatcher, type NcSendInput, type NcTargetRef } from '../dispatcher.js'
 import type { NcOutboxEntry, NcOutboxPayload } from '../outbox.js'
@@ -15,16 +20,25 @@ const PUBLIC = 'https://cam.example.top'
 const TAPS = 'http://192.168.10.9:4480'
 const AT = 1_753_000_000_000
 
-function makeHarness(tapBase?: () => Promise<ViewerLinkBase>): {
+function makeHarness(
+  tapBase?: () => Promise<ViewerLinkBase>,
+  logger: IScopedLogger = makeSilentLogger(),
+): {
   readonly dispatcher: NcDispatcher
   readonly sends: NcSendInput[]
 } {
   const targets: readonly NcTargetRef[] = [
-    { id: 'tgt-1', addonId: 'notifiers', name: 'My phone', kind: 'zentik', enabled: true },
+    {
+      id: 'tgt-1',
+      addonId: 'notifiers',
+      name: 'My phone',
+      kind: DOMINEVO_APP_TARGET_KIND,
+      enabled: true,
+    },
   ]
   const sends: NcSendInput[] = []
   const dispatcher = new NcDispatcher({
-    logger: makeSilentLogger(),
+    logger,
     listTargets: async () => targets,
     send: async (input) => {
       sends.push(input)
@@ -188,5 +202,21 @@ describe('the open target rides beside the tap (planning#1441)', () => {
       payload: { ...e.payload, subject: { ...e.payload.subject, systemEvent } },
     })
     expect(h.sends[0]!.notification.open).toBeUndefined()
+  })
+
+  it('a link that is not http(s) carries no open, leaves tap as authored, and is logged without its query', async () => {
+    const logger = makeSilentLogger()
+    const debug = vi.spyOn(logger, 'debug')
+    const h = makeHarness(async () => ({ form: 'app', hubBaseUrl: PUBLIC }), logger)
+    const e = entry()
+    await h.dispatcher.deliver({
+      ...e,
+      payload: { ...e.payload, params: { clickUrl: 'myapp://camera/1?token=secret' } },
+    })
+    expect(h.sends[0]!.notification).not.toHaveProperty('open')
+    expect(h.sends[0]!.notification.clickUrl).toBe('myapp://camera/1?token=secret')
+    const line = debug.mock.calls.find(([msg]) => String(msg).startsWith('open target dropped'))
+    expect(line?.[1]).toMatchObject({ tags: { deviceId: 101 }, meta: { link: 'myapp://camera/1' } })
+    expect(JSON.stringify(line)).not.toContain('secret')
   })
 })
