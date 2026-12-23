@@ -44,6 +44,8 @@ export type DeliveryOutcome =
   | 'spoken'
   | 'announced'
   | 'collapsed'
+  /** The same text after an unknown outcome, inside its hold: not said again. */
+  | 'held'
   | 'rate_limited'
   | 'dnd'
   | 'offline'
@@ -270,6 +272,23 @@ export function createAlexaNotificationProvider(ports: AlexaSpeakPorts): AlexaNo
     return { success: false, error, renderedAs: speech.renderedAs }
   }
 
+  /** The call never left: forget the admission so a retry may speak it. */
+  function notSentOutcome(
+    target: Target,
+    echoId: string,
+    speech: { readonly text: string; readonly renderedAs: SendResult['renderedAs'] },
+    error: string,
+    tags: { readonly tags?: { readonly deviceId: number } },
+  ): SendResult {
+    ledger = releaseSpeech(ledger, echoId, speech.text)
+    record({ targetId: target.id, outcome: 'not-sent', at: ports.now(), error })
+    logger.warn('alexa speak not sent: the call never left', {
+      ...tags,
+      meta: { targetId: target.id, echoId, error },
+    })
+    return { success: false, error, renderedAs: speech.renderedAs }
+  }
+
   async function deliver(target: Target, notification: Notification): Promise<SendResult> {
     const speech = speechFromNotification(notification)
     const echoId = readString(target.config, 'echoId')
@@ -346,6 +365,23 @@ export function createAlexaNotificationProvider(ports: AlexaSpeakPorts): AlexaNo
     }
     const admitted = admitSpeech(ledger, echoId, speech.text, ports.now())
     ledger = admitted.ledger
+    if (admitted.decision === 'held') {
+      record({ targetId: target.id, outcome: 'held', at: ports.now() })
+      logger.warn(
+        'alexa speak held: an earlier call of this text may have been said, not said again',
+        {
+          ...tags,
+          meta: {
+            targetId: target.id,
+            echoId,
+            holdRemainingMs: admitted.remainingMs,
+          },
+        },
+      )
+      // success:true on purpose. An error answer makes the outbox retry, and the retry would
+      // speak the text as soon as the hold ends: the notification may already have been heard.
+      return { success: true, renderedAs: speech.renderedAs }
+    }
     if (admitted.decision !== 'admit') {
       record({
         targetId: target.id,
@@ -371,8 +407,13 @@ export function createAlexaNotificationProvider(ports: AlexaSpeakPorts): AlexaNo
       if (one?.unknown === true) {
         return unknownOutcome(target, echoId, speech, one.error ?? UNKNOWN_OUTCOME_ERROR, tags)
       }
+      if (one?.notSent === true) {
+        return notSentOutcome(target, echoId, speech, one.error ?? 'not sent', tags)
+      }
       if (one === undefined || !one.ok) {
         const error = one?.error ?? 'speak failed'
+        // Amazon answered with an error: nothing was said, so the retry may speak.
+        ledger = releaseSpeech(ledger, echoId, speech.text)
         record({
           targetId: target.id,
           outcome: 'failed',
@@ -398,14 +439,10 @@ export function createAlexaNotificationProvider(ports: AlexaSpeakPorts): AlexaNo
         return unknownOutcome(target, echoId, speech, error, tags)
       }
       if (err instanceof SpeakNotSentError) {
-        ledger = releaseSpeech(ledger, echoId, speech.text)
-        record({ targetId: target.id, outcome: 'not-sent', at: ports.now(), error })
-        logger.warn('alexa speak not sent: it expired while it waited', {
-          ...tags,
-          meta: { targetId: target.id, echoId, error },
-        })
-        return { success: false, error, renderedAs: speech.renderedAs }
+        return notSentOutcome(target, echoId, speech, error, tags)
       }
+      // The worker answered with an error (no cut, no expiry): nothing was said.
+      ledger = releaseSpeech(ledger, echoId, speech.text)
       record({
         targetId: target.id,
         outcome: 'failed',

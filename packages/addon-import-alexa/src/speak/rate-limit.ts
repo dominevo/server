@@ -4,26 +4,44 @@
  */
 import { SPEAK_COLLAPSE_MS, SPEAK_MIN_GAP_MS, SPEAK_UNKNOWN_HOLD_MS } from './constants.js'
 
-export type SpeechAdmission = 'admit' | 'collapsed' | 'rate_limited'
+export type SpeechAdmission = 'admit' | 'collapsed' | 'held' | 'rate_limited'
 
 export interface EchoSpeechMemory {
   readonly lastSpokenAt: number
   readonly lastText: string
-  /** After an outcome-unknown call: the same text stays collapsed until then. */
-  readonly holdUntil?: number
 }
+
+/** Per Echo, per text: the instant until which that text is not said again. */
+export type SpeechHolds = Readonly<Record<string, Readonly<Record<string, number>>>>
 
 export interface SpeechLedger {
   readonly byEcho: Readonly<Record<string, EchoSpeechMemory>>
+  /**
+   * After an outcome-unknown call. Kept apart from `byEcho`: that slot holds ONE text and a
+   * different admitted text replaces it, which must never lift a hold on another text.
+   */
+  readonly holds: SpeechHolds
 }
 
 export interface SpeechAdmitResult {
   readonly decision: SpeechAdmission
   readonly ledger: SpeechLedger
+  /** For `held`: how long the hold still lasts. */
+  readonly remainingMs?: number
 }
 
 export function emptySpeechLedger(): SpeechLedger {
-  return { byEcho: {} }
+  return { byEcho: {}, holds: {} }
+}
+
+/** The holds that have not expired at `now`; an Echo with none left is dropped. */
+function liveHolds(holds: SpeechHolds, now: number): SpeechHolds {
+  const kept: Record<string, Record<string, number>> = {}
+  for (const [echoId, byText] of Object.entries(holds)) {
+    const alive = Object.entries(byText).filter(([, until]) => until > now)
+    if (alive.length > 0) kept[echoId] = Object.fromEntries(alive)
+  }
+  return kept
 }
 
 /**
@@ -37,11 +55,15 @@ export function admitSpeech(
   text: string,
   now: number,
 ): SpeechAdmitResult {
+  const holdUntil = ledger.holds[echoId]?.[text]
+  if (holdUntil !== undefined && now < holdUntil) {
+    return { decision: 'held', ledger, remainingMs: holdUntil - now }
+  }
   const previous = ledger.byEcho[echoId]
   if (
     previous !== undefined &&
     previous.lastText === text &&
-    (now - previous.lastSpokenAt < SPEAK_COLLAPSE_MS || now < (previous.holdUntil ?? 0))
+    now - previous.lastSpokenAt < SPEAK_COLLAPSE_MS
   ) {
     return { decision: 'collapsed', ledger }
   }
@@ -55,13 +77,14 @@ export function admitSpeech(
         ...ledger.byEcho,
         [echoId]: { lastSpokenAt: now, lastText: text },
       },
+      holds: liveHolds(ledger.holds, now),
     },
   }
 }
 
 /**
  * The call for this text left and was cut without an answer: Amazon may have spoken it. The same
- * text to the same Echo stays collapsed for a long while, so a later retry never says it twice.
+ * text to the same Echo is held for a long while, whatever else is admitted meanwhile.
  */
 export function holdSpeech(
   ledger: SpeechLedger,
@@ -69,10 +92,10 @@ export function holdSpeech(
   text: string,
   now: number,
 ): SpeechLedger {
-  const previous = ledger.byEcho[echoId]
-  if (previous === undefined || previous.lastText !== text) return ledger
+  const live = liveHolds(ledger.holds, now)
   return {
-    byEcho: { ...ledger.byEcho, [echoId]: { ...previous, holdUntil: now + SPEAK_UNKNOWN_HOLD_MS } },
+    ...ledger,
+    holds: { ...live, [echoId]: { ...live[echoId], [text]: now + SPEAK_UNKNOWN_HOLD_MS } },
   }
 }
 
@@ -81,5 +104,5 @@ export function releaseSpeech(ledger: SpeechLedger, echoId: string, text: string
   const previous = ledger.byEcho[echoId]
   if (previous === undefined || previous.lastText !== text) return ledger
   const { [echoId]: _released, ...rest } = ledger.byEcho
-  return { byEcho: rest }
+  return { ...ledger, byEcho: rest }
 }

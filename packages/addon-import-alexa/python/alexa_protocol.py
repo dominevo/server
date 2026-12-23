@@ -23,6 +23,55 @@ REGION_LOCALE = {"NA": "en-US", "EU": "en-GB", "FE": "ja-JP"}
 SPEAK_CALL_DEADLINE_S = 30.0
 
 
+# Names (matched along the MRO, so alexapy and aiohttp need no import here) of failures whose
+# meaning is KNOWN. Everything else is unknown: a speech that may have been said is never said twice.
+# Never left: the connection was not made, or the worker was not signed in.
+_NEVER_LEFT = frozenset(
+    {
+        "NotSignedInError",
+        "ConnectionTimeoutError",  # aiohttp: the connect phase timed out
+        "ClientConnectorError",  # aiohttp: the connect failed (DNS, refused, TLS)
+        "ConnectionRefusedError",
+        "gaierror",
+    }
+)
+# Amazon answered with an error: a definite rejection, so a retry may speak.
+_ANSWERED_NO = frozenset({"AlexapyTooManyRequestsError", "AlexapyLoginError", "ClientResponseError"})
+
+
+def classify_utter_error(err: BaseException) -> dict:
+    """How one failed group call is reported. A connection lost after the request may have left is unknown."""
+    names = {kind.__name__ for kind in type(err).__mro__}
+    detail = str(err) or type(err).__name__
+    if names & _NEVER_LEFT:
+        return {"notSent": True, "error": f"not sent: {detail}"}
+    if names & _ANSWERED_NO:
+        return {"error": detail}
+    if isinstance(err, asyncio.TimeoutError):
+        return {"unknown": True, "error": "outcome unknown: the Amazon client timed out after the request may have left"}
+    return {"unknown": True, "error": f"outcome unknown: {detail}"}
+
+
+def _fill(
+    outcomes: dict[int, dict],
+    group: list[tuple[int, str, EchoTarget]],
+    *,
+    ok: bool = False,
+    unknown: bool = False,
+    notSent: bool = False,  # noqa: N803 — the wire key
+    error: str = "",
+) -> None:
+    for index, serial, _target in group:
+        row: dict = {"targetId": serial, "ok": ok}
+        if unknown:
+            row["unknown"] = True
+        if notSent:
+            row["notSent"] = True
+        if error:
+            row["error"] = error
+        outcomes[index] = row
+
+
 class Gateway(Protocol):
     region: str
 
@@ -161,22 +210,43 @@ class Session:
                 outcomes[index] = {"targetId": serial, "ok": False, "error": "unknown echo"}
                 continue
             by_customer.setdefault(target["customerId"], []).append((index, serial, target))
+        # ONE deadline over the whole request: a second customer gets what is left, not a fresh bound.
+        loop = asyncio.get_running_loop()
+        started = loop.time()
         for customer_id, group in by_customer.items():
             members = [target for _index, _serial, target in group]
+            remaining = deadline_s - (loop.time() - started)
+            if remaining <= 0:
+                _fill(outcomes, group, notSent=True, error=f"not sent: the {deadline_s:.0f} s budget was used up by an earlier call")
+                continue
             try:
                 if op == "speak":
                     call = self._gateway.speak(build_group_speak_sequence(members, text, locale), customer_id)
                 else:
                     call = self._gateway.announce(build_group_announcement(members, text, locale), customer_id)
-                await asyncio.wait_for(call, timeout=deadline_s)
-                for index, serial, _target in group:
-                    outcomes[index] = {"targetId": serial, "ok": True}
-            except asyncio.TimeoutError:
-                # The call left; Amazon may have spoken it. Not a failure, and never sent again.
-                error = f"outcome unknown: amazon gave no answer within {deadline_s:.0f} s"
-                for index, serial, _target in group:
-                    outcomes[index] = {"targetId": serial, "ok": False, "unknown": True, "error": error}
-            except Exception as err:  # noqa: BLE001 — one group failing must not drop the others
-                for index, serial, _target in group:
-                    outcomes[index] = {"targetId": serial, "ok": False, "error": str(err)}
+            except Exception as err:  # noqa: BLE001 — the payload failed to build: nothing left
+                _fill(outcomes, group, notSent=True, error=f"not sent: {err}")
+                continue
+            task = asyncio.ensure_future(call)
+            try:
+                done, _pending = await asyncio.wait({task}, timeout=remaining)
+            except BaseException:
+                task.cancel()
+                raise
+            if not done:
+                # OUR deadline: the call left; Amazon may have spoken it. Never sent again.
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+                _fill(
+                    outcomes,
+                    group,
+                    unknown=True,
+                    error=f"outcome unknown: amazon gave no answer within {deadline_s:.0f} s (the worker's own deadline)",
+                )
+                continue
+            err = task.exception()
+            if err is None:
+                _fill(outcomes, group, ok=True)
+            else:
+                _fill(outcomes, group, **classify_utter_error(err))
         return {"outcomes": [outcomes[index] for index in sorted(outcomes)]}

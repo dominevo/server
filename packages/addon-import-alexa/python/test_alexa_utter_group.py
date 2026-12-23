@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
+import time
 import unittest
 from pathlib import Path
 
@@ -28,6 +29,14 @@ TARGETS = {
 class GroupGateway(FakeGateway):
     def target_for(self, serial: str):
         return TARGETS.get(serial)
+
+
+class AlexapyTooManyRequestsError(Exception):
+    """Named like the library's: the classification goes by name."""
+
+
+class ConnectionTimeoutError(asyncio.TimeoutError):
+    """Named like aiohttp's connect-phase timeout."""
 
 
 class Stalled(GroupGateway):
@@ -92,7 +101,7 @@ class GroupedUtterTests(unittest.TestCase):
         gateway = GroupGateway()
 
         async def boom(announcement: dict, customer_id: str) -> None:
-            raise RuntimeError("amazon said no")
+            raise AlexapyTooManyRequestsError("amazon said no")
 
         gateway.announce = boom  # type: ignore[method-assign]
         result = run(
@@ -106,6 +115,90 @@ class GroupedUtterTests(unittest.TestCase):
                 {"targetId": "e2", "ok": False, "error": "amazon said no"},
             ],
         )
+
+
+def announce_raising(error: BaseException) -> GroupGateway:
+    gateway = GroupGateway()
+
+    async def boom(announcement: dict, customer_id: str) -> None:
+        raise error
+
+    gateway.announce = boom  # type: ignore[method-assign]
+    return gateway
+
+
+class UtterClassificationTests(unittest.TestCase):
+    def one(self, error: BaseException) -> dict:
+        result = run(
+            Session(announce_raising(error)),
+            {"id": "1", "op": "announce", "targets": ["e1"], "text": "Hi"},
+        )
+        return result["result"]["outcomes"][0]
+
+    def test_an_answer_of_amazon_is_a_definite_failure(self) -> None:
+        row = self.one(AlexapyTooManyRequestsError("429"))
+        self.assertEqual(row, {"targetId": "e1", "ok": False, "error": "429"})
+
+    def test_a_connection_lost_after_the_request_may_have_left_is_unknown(self) -> None:
+        row = self.one(ConnectionResetError("reset by peer"))
+        self.assertTrue(row["unknown"])
+        self.assertNotIn("notSent", row)
+
+    def test_an_unnamed_failure_is_unknown_not_definite(self) -> None:
+        row = self.one(RuntimeError("something"))
+        self.assertTrue(row["unknown"])
+
+    def test_a_connect_failure_never_left(self) -> None:
+        row = self.one(ConnectionRefusedError("refused"))
+        self.assertTrue(row["notSent"])
+        self.assertNotIn("unknown", row)
+
+    def test_the_librarys_connect_timeout_is_not_sent(self) -> None:
+        row = self.one(ConnectionTimeoutError("connect"))
+        self.assertTrue(row["notSent"])
+
+    def test_the_librarys_own_timeout_is_unknown_with_its_own_message(self) -> None:
+        row = self.one(asyncio.TimeoutError())
+        self.assertTrue(row["unknown"])
+        self.assertIn("Amazon client timed out", row["error"])
+        self.assertNotIn("within", row["error"])
+
+    def test_our_deadline_has_its_own_message(self) -> None:
+        result = run(
+            Session(Stalled()),
+            {"id": "1", "op": "announce", "targets": ["e1"], "text": "Hi", "deadlineMs": 50},
+        )
+        self.assertIn("worker's own deadline", result["result"]["outcomes"][0]["error"])
+
+
+class SharedDeadlineTests(unittest.TestCase):
+    def test_two_customers_share_one_deadline(self) -> None:
+        gateway = GroupGateway()
+
+        async def slow(announcement: dict, customer_id: str) -> None:
+            await asyncio.sleep(0.2 if customer_id == "cust" else 5)
+
+        gateway.announce = slow  # type: ignore[method-assign]
+        started = time.monotonic()
+        result = run(
+            Session(gateway),
+            {"id": "1", "op": "announce", "targets": ["e1", "e3"], "text": "Hi", "deadlineMs": 300},
+        )
+        elapsed = time.monotonic() - started
+        by_id = {row["targetId"]: row for row in result["result"]["outcomes"]}
+        self.assertTrue(by_id["e1"]["ok"])
+        self.assertTrue(by_id["e3"]["unknown"])
+        self.assertLess(elapsed, 0.45)  # a fresh 0.3 s for the second customer would be 0.5 s
+
+    def test_a_customer_whose_call_never_started_is_not_sent(self) -> None:
+        result = run(
+            Session(Stalled()),
+            {"id": "1", "op": "announce", "targets": ["e1", "e3"], "text": "Hi", "deadlineMs": 50},
+        )
+        by_id = {row["targetId"]: row for row in result["result"]["outcomes"]}
+        self.assertTrue(by_id["e1"]["unknown"])
+        self.assertTrue(by_id["e3"]["notSent"])
+        self.assertNotIn("unknown", by_id["e3"])
 
 
 class UtterDeadlineTests(unittest.TestCase):

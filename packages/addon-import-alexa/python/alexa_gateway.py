@@ -46,6 +46,10 @@ async def run_command(call, what: str):
         ) from err
 
 
+class NotSignedInError(RuntimeError):
+    """Raised before any request is built: nothing reached Amazon."""
+
+
 class RateLimitedError(Exception):
     """Amazon answered 429. It is a refusal to retry later, never an empty answer."""
 
@@ -421,7 +425,7 @@ class AlexaPyGateway:
 
     def _require_login(self):
         if self._login is None:
-            raise RuntimeError("not signed in")
+            raise NotSignedInError("not signed in")
         return self._login
 
     def _status_result(self) -> dict:

@@ -430,7 +430,7 @@ describe('a speak that is cut or expired (planning#1495)', () => {
     const retry = await provider.send({ targetId: 't1', notification: note('door') })
     expect(calls).toBe(1)
     expect(retry.success).toBe(true)
-    expect(provider.deliveries.at(-1)?.outcome).toBe('collapsed')
+    expect(provider.deliveries.at(-1)?.outcome).toBe('held')
     // Past the hold, the same text is allowed again.
     advance(SPEAK_UNKNOWN_HOLD_MS)
     await provider.send({ targetId: 't1', notification: note('door') })
@@ -466,5 +466,101 @@ describe('a speak that is cut or expired (planning#1495)', () => {
     const retry = await provider.send({ targetId: 't1', notification: note('door') })
     expect(retry.success).toBe(true)
     expect(calls).toBe(2)
+  })
+})
+
+describe('holds and definite failures (planning#1495)', () => {
+  function rig(answer: (command: SpeakCommand, call: number) => Promise<never>) {
+    const spoken: SpeakCommand[] = []
+    const warnings: { message: string; tags: unknown; meta: unknown }[] = []
+    let now = 10_000
+    const log = logger()
+    log.warn = (message, options) => {
+      warnings.push({ message, tags: options?.tags, meta: options?.meta })
+    }
+    const provider = createAlexaNotificationProvider({
+      brokers: () => [broker('b1', 'Home', [echo()])],
+      now: () => now,
+      logger: log,
+      loadTargets: async () => [target()],
+      speak: async (command) => {
+        spoken.push(command)
+        return answer(command, spoken.length)
+      },
+    })
+    return { provider, spoken, warnings, advance: (ms: number) => void (now += ms) }
+  }
+
+  it('the hold of an unknown text survives another text being admitted', async () => {
+    const { provider, spoken, advance } = rig(async (command) => {
+      if (command.text.includes('door')) throw new SpeakOutcomeUnknownError('outcome unknown: cut')
+      return [{ targetId: 'echo-1', ok: true }] as never
+    })
+    await provider.send({ targetId: 't1', notification: note('door') })
+    advance(SPEAK_MIN_GAP_MS)
+    const other = await provider.send({ targetId: 't1', notification: note('garage') })
+    expect(other.success).toBe(true)
+    expect(spoken).toHaveLength(2)
+    advance(SPEAK_COLLAPSE_MS + 1)
+    const retry = await provider.send({ targetId: 't1', notification: note('door') })
+    expect(spoken).toHaveLength(2)
+    expect(retry.success).toBe(true)
+  })
+
+  it('a retry stopped by the hold is its own outcome, logged at warn with the remaining hold and the device', async () => {
+    const { provider, warnings, advance } = rig(async () => {
+      throw new SpeakOutcomeUnknownError('outcome unknown: cut')
+    })
+    await provider.send({ targetId: 't1', notification: note('door') })
+    warnings.length = 0
+    advance(SPEAK_COLLAPSE_MS + 60_000)
+    const retry = await provider.send({ targetId: 't1', notification: note('door') })
+    // success:true on purpose: an error answer would make the outbox retry and speak once the hold ends.
+    expect(retry.success).toBe(true)
+    expect(provider.deliveries.at(-1)?.outcome).toBe('held')
+    const line = warnings.find((row) => row.message.includes('held'))
+    expect(line?.tags).toEqual({ deviceId: 7 })
+    expect(JSON.stringify(line?.meta)).toContain(
+      String(SPEAK_UNKNOWN_HOLD_MS - SPEAK_COLLAPSE_MS - 60_000),
+    )
+  })
+
+  it('a definite failure releases the dedup so the retry speaks', async () => {
+    const { provider, spoken, advance } = rig(async (_command, call) =>
+      call === 1
+        ? ([{ targetId: 'echo-1', ok: false, error: 'amazon said no' }] as never)
+        : ([{ targetId: 'echo-1', ok: true }] as never),
+    )
+    const first = await provider.send({ targetId: 't1', notification: note('door') })
+    expect(first.success).toBe(false)
+    advance(1_000)
+    const retry = await provider.send({ targetId: 't1', notification: note('door') })
+    expect(spoken).toHaveLength(2)
+    expect(retry.success).toBe(true)
+    expect(provider.deliveries.at(-1)?.outcome).not.toBe('collapsed')
+  })
+
+  it('a not-sent outcome in the worker answer releases the dedup', async () => {
+    const { provider, spoken, advance } = rig(async (_command, call) =>
+      call === 1
+        ? ([{ targetId: 'echo-1', ok: false, notSent: true, error: 'not sent: refused' }] as never)
+        : ([{ targetId: 'echo-1', ok: true }] as never),
+    )
+    await provider.send({ targetId: 't1', notification: note('door') })
+    expect(provider.deliveries.at(-1)?.outcome).toBe('not-sent')
+    advance(1_000)
+    await provider.send({ targetId: 't1', notification: note('door') })
+    expect(spoken).toHaveLength(2)
+  })
+
+  it('an unnamed worker error releases the dedup too', async () => {
+    const { provider, spoken, advance } = rig(async (_command, call) => {
+      if (call === 1) throw new Error('worker refused the request')
+      return [{ targetId: 'echo-1', ok: true }] as never
+    })
+    await provider.send({ targetId: 't1', notification: note('door') })
+    advance(1_000)
+    await provider.send({ targetId: 't1', notification: note('door') })
+    expect(spoken).toHaveLength(2)
   })
 })

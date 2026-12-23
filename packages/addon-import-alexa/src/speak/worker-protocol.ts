@@ -33,6 +33,8 @@ export const TargetDeliverySchema = z.object({
   error: z.string().optional(),
   /** The call was cut at its deadline: Amazon may or may not have spoken it. Never `ok`. */
   unknown: z.boolean().optional(),
+  /** The call never left the worker (no connection, not signed in): a retry may speak. */
+  notSent: z.boolean().optional(),
 })
 export type TargetDelivery = z.infer<typeof TargetDeliverySchema>
 
