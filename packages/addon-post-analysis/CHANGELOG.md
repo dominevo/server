@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A group post's reference now resolves also for a member whose push outcome was unknown (pending or failed after the send)
 - The Notifications app has a new History inbox (group chips, quick filters, search, filter sheet, swipe-free select mode, detail with media, rich body and a more menu) and a Groups tab; an administrator also gets an All deliveries page and an Exports and files page (recording exports and timelapse or summary files) under Settings; it needs viewer host API 24
 - Debug tools on an app notification target: the hub freezes the clean frame with its boxes and zones, and the app answers each box (correct, wrong, wrong as, box off); the answer trains from the frozen frame.
+- The Notifications app has a Debug tools switch per notifier on a rule, between its picture and its active hours.
 
 ### Fixed
 

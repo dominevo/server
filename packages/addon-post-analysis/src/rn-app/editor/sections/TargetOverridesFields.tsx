@@ -5,7 +5,7 @@
  */
 import React from 'react'
 import { Text, View } from 'react-native'
-import { SelectRow, Section, useKitTheme } from '@dominevo/viewer-kit'
+import { SelectRow, Section, ToggleRow, useKitTheme } from '@dominevo/viewer-kit'
 import {
   NcTargetAttachmentSchema,
   type NcSchedule,
@@ -16,6 +16,7 @@ import {
 import { SPACING, TYPOGRAPHY } from '../../nc-tokens.js'
 import { useNcT } from '../../use-nc-t.js'
 import { ScheduleField } from '../ConditionField.js'
+import type { DebugToolsOffer } from './debug-tools-offer.js'
 import { nextTargetOverrideEntry } from './target-override-entry.js'
 
 const INHERIT = 'inherit'
@@ -24,12 +25,24 @@ type AttachmentChoice = NcTargetAttachment | typeof INHERIT
 export interface OverrideTarget {
   readonly id: string
   readonly name: string
+  /** The debug-tools switch this notifier gets; absent = the hub would not honour it here. */
+  readonly debugTools?: DebugToolsOffer
 }
 
 export interface TargetOverridesFieldsProps {
   readonly targets: readonly OverrideTarget[]
   readonly overrides: NcTargetOverrides
   readonly onChange: (next: NcTargetOverrides) => void
+}
+
+/** What the switch does for this notifier; the precedence sentence only once it is on. */
+function debugToolsDescription(
+  t: (key: string) => string,
+  offer: DebugToolsOffer,
+  on: boolean,
+): string {
+  const what = t(offer === 'app' ? 'app.rules.overrideDebugToolsApp' : 'app.rules.overrideDebugToolsOther')
+  return on ? `${what} ${t('app.rules.overrideDebugToolsPrecedence')}` : what
 }
 
 export function TargetOverridesFields({
@@ -84,8 +97,17 @@ export function TargetOverridesFields({
                     ? t('app.rules.overrideInherit')
                     : t(`app.rules.attachment.${choice}`),
               }))}
-              last
+              last={target.debugTools === undefined}
             />
+            {target.debugTools !== undefined ? (
+              <ToggleRow
+                label={t('app.rules.overrideDebugTools')}
+                description={debugToolsDescription(t, target.debugTools, entry?.debugTools === true)}
+                value={entry?.debugTools === true}
+                onValueChange={(next) => set(target.id, { debugTools: next ? true : undefined })}
+                last
+              />
+            ) : null}
             <ScheduleField
               value={entry?.schedule}
               onChange={(next: NcSchedule | undefined) => set(target.id, { schedule: next })}

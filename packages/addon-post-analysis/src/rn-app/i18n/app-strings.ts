@@ -153,6 +153,12 @@ export const APP_EN: Readonly<Record<string, string>> = {
   'app.rules.overrideInherit': 'Same as the rule',
   'app.rules.overridesHintMedia': 'A different picture or active hours for one of your notifiers.',
   'app.rules.overrideAttachment': 'Picture',
+  'app.rules.overrideDebugTools': 'Debug tools',
+  'app.rules.overrideDebugToolsApp':
+    'Boxes and zones on the picture, with the answers to give in the notification.',
+  'app.rules.overrideDebugToolsOther':
+    'A picture with boxes and zones, with no answers in the notification.',
+  'app.rules.overrideDebugToolsPrecedence': 'It takes precedence over the picture chosen above.',
   'app.rules.attachment.none': 'None',
   'app.rules.attachment.image': 'Image',
   'app.rules.attachment.clip': 'Clip',
@@ -382,6 +388,12 @@ export const APP_IT: Readonly<Record<string, string>> = {
   'app.rules.overridesHintMedia':
     "Un'immagine o orari attivi diversi per uno dei tuoi notificatori.",
   'app.rules.overrideAttachment': 'Immagine',
+  'app.rules.overrideDebugTools': 'Strumenti di debug',
+  'app.rules.overrideDebugToolsApp':
+    "Riquadri e zone sull'immagine, con le risposte da dare nella notifica.",
+  'app.rules.overrideDebugToolsOther':
+    "Un'immagine con riquadri e zone, senza risposte nella notifica.",
+  'app.rules.overrideDebugToolsPrecedence': "Ha la precedenza sull'immagine scelta sopra.",
   'app.rules.attachment.none': 'Nessuna',
   'app.rules.attachment.image': 'Immagine',
   'app.rules.attachment.clip': 'Clip',

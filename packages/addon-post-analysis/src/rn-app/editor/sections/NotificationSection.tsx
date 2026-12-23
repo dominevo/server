@@ -26,6 +26,7 @@ import type {
   NcTemplateVarDescriptor,
 } from '../../form/nc-wire.js'
 import { MediaPolicyFields } from './MediaPolicyFields.js'
+import { debugToolsOffer } from './debug-tools-offer.js'
 import { TargetOverridesFields } from './TargetOverridesFields.js'
 import {
   isStateSummaryForm,
@@ -194,7 +195,16 @@ export function NotificationSection({
       </Section>
 
       <TargetOverridesFields
-        targets={(targetsQuery.data ?? []).filter((tgt) => form.targetIds.includes(tgt.id))}
+        targets={(targetsQuery.data ?? [])
+          .filter((tgt) => form.targetIds.includes(tgt.id))
+          .map((tgt) => {
+            const debugTools = debugToolsOffer(tgt, targetKindsQuery.data)
+            return {
+              id: tgt.id,
+              name: tgt.name,
+              ...(debugTools !== undefined ? { debugTools } : {}),
+            }
+          })}
         overrides={overrides}
         onChange={setOverrides}
       />
