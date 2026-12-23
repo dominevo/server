@@ -1,0 +1,174 @@
+import { describe, expect, it } from 'vitest'
+import {
+  NOTIFICATION_CONTENT_MAX_BYTES,
+  NotificationContentSchema,
+  WIDGET_RENDERER_VERSION,
+  WidgetNodeSchema,
+  validateNotificationContent,
+} from '../../index.js'
+
+const text = (bind: string): Record<string, unknown> => ({ kind: 'text', bind })
+const data = {
+  records: { event: { title: { t: 'text', v: 'Water the plants' } } },
+  collections: {},
+}
+const column = (children: unknown[], extra: Record<string, unknown> = {}): unknown => ({
+  kind: 'column',
+  children,
+  ...extra,
+})
+const reasonOf = (draft: unknown): string => {
+  const verdict = validateNotificationContent(draft)
+  return verdict.ok ? 'ok' : verdict.reason
+}
+
+describe('the content of a notification (planning#1502)', () => {
+  it('freezes a draft into the answer: v 1, minRenderer 1, the tree and the typed data', () => {
+    const verdict = validateNotificationContent({
+      tree: column([
+        text('event.title'),
+        { kind: 'divider' },
+        {
+          kind: 'list',
+          of: 'digest.items',
+          limit: 6,
+          divided: true,
+          item: { kind: 'row', children: [text('$.title')], fillBind: '$.color', shape: 'circle' },
+        },
+      ]),
+      data: {
+        records: {
+          event: {
+            title: { t: 'text', v: 'Water the plants' },
+            startsAt: { t: 'number', v: 1_797_000_000_000 },
+            allDay: { t: 'flag', v: false },
+            tone: { t: 'ink', v: 'muted' },
+            color: { t: 'color', v: '#4ade80' },
+            guests: { t: 'items', v: [{ name: { t: 'text', v: 'A' } }] },
+          },
+        },
+        collections: { 'digest.items': [{ title: { t: 'text', v: 'One' } }] },
+      },
+    })
+    if (!verdict.ok) throw new Error(`${verdict.reason} ${verdict.detail ?? ''}`)
+    expect(verdict.content.v).toBe(1)
+    expect(verdict.content.minRenderer).toBe(1)
+    expect(JSON.parse(verdict.json)).toEqual(verdict.content)
+    expect(NotificationContentSchema.safeParse(JSON.parse(verdict.json)).success).toBe(true)
+  })
+
+  it('the widget designs keep their own vocabulary: no divider, renderer version unchanged', () => {
+    expect(WidgetNodeSchema.safeParse({ kind: 'divider' }).success).toBe(false)
+    expect(WIDGET_RENDERER_VERSION).toBe(2)
+  })
+
+  it('refuses a node that taps', () => {
+    const button = { kind: 'button', action: 'calendar.next', child: text('event.title') }
+    expect(reasonOf({ tree: column([button]), data })).toBe('interactive-node')
+    expect(reasonOf({ tree: column([{ kind: 'controls', bind: '$.c' }]), data })).toBe(
+      'interactive-node',
+    )
+    expect(reasonOf({ tree: column([{ kind: 'image', bind: 'event.picture' }]), data })).toBe(
+      'interactive-node',
+    )
+    expect(reasonOf({ tree: column([column([], { linkBind: 'event.url' })]), data })).toBe(
+      'interactive-node',
+    )
+  })
+
+  it('refuses a node that needs a live source, a live timer included', () => {
+    for (const kind of ['value', 'gauge', 'sparkline', 'device-tile', 'timeline']) {
+      expect(reasonOf({ tree: column([{ kind, bind: 'event.x' }]), data }), kind).toBe(
+        'needs-source',
+      )
+    }
+    // A text has no format in a content: the words arrive ready to show.
+    expect(
+      reasonOf({ tree: { kind: 'text', bind: 'event.title', format: 'relative' }, data }),
+    ).toBe('bad-shape')
+  })
+
+  it('refuses a kind it does not know and a word a node does not have', () => {
+    expect(reasonOf({ tree: column([{ kind: 'carousel' }]), data })).toBe('unsupported-node')
+    expect(reasonOf({ tree: column([], { glow: true }), data })).toBe('bad-shape')
+    expect(reasonOf({ tree: column([text('event.title')], { fill: 'accent' }), data })).toBe(
+      'root-box',
+    )
+    expect(reasonOf({ tree: column([column([], { fill: 'accent' })]), data })).toBe('bad-shape')
+  })
+
+  it('refuses a card drawn by the root; the same words are fine below it', () => {
+    for (const prop of [
+      { fill: 'primary' },
+      { outline: 'muted' },
+      { shape: 'capsule' },
+      { background: 'surface' },
+      { fillBind: 'event.color' },
+    ]) {
+      expect(reasonOf({ tree: column([], prop), data }), JSON.stringify(prop)).toBe('root-box')
+    }
+    const inner = column([], { fill: 'primary', outline: 'muted', shape: 'capsule' })
+    expect(reasonOf({ tree: column([inner]), data })).toBe('ok')
+  })
+
+  it('refuses a tree over the bounds', () => {
+    let deep: unknown = text('event.title')
+    for (let i = 0; i < 8; i += 1) deep = column([deep])
+    expect(reasonOf({ tree: deep, data })).toBe('tree-too-large')
+    const wide = column(Array.from({ length: 64 }, () => text('event.title')))
+    expect(reasonOf({ tree: wide, data })).toBe('tree-too-large')
+    const list = { kind: 'list', of: 'digest.items', limit: 17, item: text('$.title') }
+    expect(reasonOf({ tree: column([list]), data })).toBe('tree-too-large')
+  })
+
+  it('refuses data that is not typed fields', () => {
+    const tree = text('event.title')
+    const withField = (field: unknown): unknown => ({
+      tree,
+      data: { records: { event: { title: field } }, collections: {} },
+    })
+    expect(reasonOf(withField({ t: 'command', v: 'open' }))).toBe('unknown-field-type')
+    expect(reasonOf(withField({ t: 'items', v: [{ a: { t: 'controls', v: [] } }] }))).toBe(
+      'unknown-field-type',
+    )
+    expect(reasonOf(withField('bare string'))).toBe('bad-field')
+    expect(reasonOf(withField({ t: 'number', v: '3' }))).toBe('bad-field')
+    expect(reasonOf(withField({ t: 'ink', v: 'accent' }))).toBe('bad-field')
+    expect(reasonOf(withField({ t: 'color', v: 'red' }))).toBe('bad-field')
+    expect(reasonOf({ tree, data: { records: {} } })).toBe('bad-shape')
+    expect(reasonOf({ tree })).toBe('bad-shape')
+  })
+
+  it('refuses the reserved head `design`', () => {
+    const tree = text('event.title')
+    expect(reasonOf({ tree, data: { records: { design: {} }, collections: {} } })).toBe(
+      'reserved-head',
+    )
+    expect(reasonOf({ tree, data: { records: {}, collections: { 'design.items': [] } } })).toBe(
+      'reserved-head',
+    )
+  })
+
+  it('refuses an answer over 64 KB and takes one just under', () => {
+    const tree = text('event.title')
+    const withNotes = (length: number): unknown => ({
+      tree,
+      data: {
+        records: { event: { notes: { t: 'text', v: 'n'.repeat(length) } } },
+        collections: {},
+      },
+    })
+    expect(NOTIFICATION_CONTENT_MAX_BYTES).toBe(64 * 1024)
+    expect(reasonOf(withNotes(NOTIFICATION_CONTENT_MAX_BYTES))).toBe('too-large')
+    expect(reasonOf(withNotes(NOTIFICATION_CONTENT_MAX_BYTES - 1024))).toBe('ok')
+    // Bytes, not characters: a two-byte letter counts twice.
+    const wide = {
+      tree,
+      data: {
+        records: { event: { notes: { t: 'text', v: 'é'.repeat(40_000) } } },
+        collections: {},
+      },
+    }
+    expect(reasonOf(wide)).toBe('too-large')
+  })
+})

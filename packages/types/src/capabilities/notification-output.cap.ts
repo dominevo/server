@@ -347,6 +347,12 @@ export const NotificationSchema = z.object({
    * target carries the `debugTools` flag; absent everywhere else.
    */
   review: z.string().optional(),
+  /**
+   * The content exchange of THIS delivery (planning#1502), `content/<dlv>`: the app that reads it
+   * draws the area the notification's addon described, from data frozen when the notification was
+   * made. Set only on an app notification whose content the hub accepted and stored.
+   */
+  content: z.string().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
   /**
    * Values for the parameters the target's kind DECLARES in

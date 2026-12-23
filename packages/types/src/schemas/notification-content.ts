@@ -1,0 +1,565 @@
+/**
+ * The content of a notification (planning#1502): the middle area of an expanded push that an addon
+ * describes as a tree of drawing primitives plus the data it was FROZEN with when the notification
+ * was made. The phone reads it from `content/<dlv>` and draws it; it never reads a live source.
+ *
+ * It has its own vocabulary: the layout and text nodes of the widget designs, plus `divider` and a
+ * `list` that is `divided`. Nothing that taps (a button, controls, a link), nothing that needs a
+ * live source (a value, a gauge, a sparkline, a device tile, a timeline) and no image. The widget
+ * designs do not accept the two additions, and their renderer version does not count these.
+ *
+ * The card (surface, corners, clipping) is the host's, the same for every app: the root node draws
+ * no fill, outline, shape or background.
+ */
+import { z } from 'zod'
+import {
+  WIDGET_MAX_DEPTH,
+  WIDGET_MAX_GRID_COLS,
+  WIDGET_MAX_LIST_LIMIT,
+  WIDGET_MAX_NODES,
+  WIDGET_PRIORITY_MAX,
+  WIDGET_TEXT_WIDTH_MAX,
+  WidgetAlignSchema,
+  WidgetAxisSchema,
+  WidgetRowSlotSchema,
+  WidgetShapeSchema,
+  WidgetSizeSchema,
+  WidgetSpaceSchema,
+  WidgetTextAlignSchema,
+  WidgetWeightSchema,
+  type WidgetAlign,
+  type WidgetAxis,
+  type WidgetRowSlot,
+  type WidgetShape,
+  type WidgetSize,
+  type WidgetSpace,
+  type WidgetTextAlign,
+  type WidgetWeight,
+} from './widget-design.js'
+
+/** The version of the `content/<dlv>` answer. */
+export const NOTIFICATION_CONTENT_VERSION = 1
+/**
+ * The newest CONTENT renderer the hub writes for. It counts content renderers, not widget ones:
+ * renderer 1 draws every node of this file, `divider` and `divided` included.
+ */
+export const NOTIFICATION_CONTENT_RENDERER_VERSION = 1
+/** The whole answer, as JSON bytes. The hub refuses a larger one when the notification is made. */
+export const NOTIFICATION_CONTENT_MAX_BYTES = 64 * 1024
+/** The head a design binds its own name and icon under: no record or collection may take it. */
+export const NOTIFICATION_CONTENT_RESERVED_HEAD = 'design'
+/** How deep an `items` field nests. */
+export const NOTIFICATION_CONTENT_ITEMS_MAX_DEPTH = 4
+
+/** The palette words a content may name: the inks that need no source and no design style. */
+export const NOTIFICATION_CONTENT_INKS = [
+  'foreground',
+  'muted',
+  'subtle',
+  'primary',
+  'success',
+  'warning',
+  'danger',
+  'info',
+  'live',
+  'favourite',
+  'onPicture',
+] as const
+export const NotificationContentInkSchema = z.enum(NOTIFICATION_CONTENT_INKS)
+export type NotificationContentInk = z.infer<typeof NotificationContentInkSchema>
+
+/** The node kinds a content draws, each with the first content renderer that draws it. */
+export const NOTIFICATION_CONTENT_NODE_SINCE = {
+  row: 1,
+  column: 1,
+  grid: 1,
+  list: 1,
+  spacer: 1,
+  divider: 1,
+  text: 1,
+  icon: 1,
+  swatch: 1,
+} as const
+
+/** Kinds refused because a tap has nowhere to land in a notification (an image: first version). */
+const INTERACTIVE_KINDS: ReadonlySet<string> = new Set(['button', 'controls', 'link', 'image'])
+/** Kinds refused because they draw from a live source the content does not have. */
+const SOURCE_KINDS: ReadonlySet<string> = new Set([
+  'value',
+  'gauge',
+  'sparkline',
+  'device-tile',
+  'timeline',
+])
+/** What the root may not carry: the card is drawn by the host. */
+const ROOT_BOX_PROPS = ['fill', 'fillBind', 'fillIf', 'outline', 'shape', 'background'] as const
+const FIELD_TYPES: ReadonlySet<string> = new Set([
+  'text',
+  'number',
+  'flag',
+  'ink',
+  'color',
+  'items',
+])
+
+// ── Nodes ────────────────────────────────────────────────────────────────────
+
+interface ContentNodeBase {
+  priority?: number | undefined
+  keep?: true | undefined
+  slot?: WidgetRowSlot | undefined
+}
+
+interface ContentBoxProps extends ContentNodeBase {
+  pad?: WidgetSpace | undefined
+  fill?: NotificationContentInk | undefined
+  fillBind?: string | undefined
+  soft?: boolean | undefined
+  outline?: NotificationContentInk | undefined
+  shape?: WidgetShape | undefined
+  grow?: boolean | undefined
+  stretch?: boolean | undefined
+  fillIf?: string | undefined
+  dimUnless?: string | undefined
+  showIf?: string | undefined
+}
+
+export type NotificationContentRowNode = ContentBoxProps & {
+  kind: 'row'
+  children: NotificationContentNode[]
+  space?: WidgetSpace | undefined
+  align?: WidgetAlign | undefined
+}
+export type NotificationContentColumnNode = ContentBoxProps & {
+  kind: 'column'
+  children: NotificationContentNode[]
+  space?: WidgetSpace | undefined
+  align?: WidgetAlign | undefined
+}
+export type NotificationContentGridNode = ContentBoxProps & {
+  kind: 'grid'
+  cols: number
+  children: NotificationContentNode[]
+  space?: WidgetSpace | undefined
+}
+export type NotificationContentListNode = ContentBoxProps & {
+  kind: 'list'
+  of: string
+  axis?: WidgetAxis | undefined
+  space?: WidgetSpace | undefined
+  limit: number
+  cols?: number | undefined
+  even?: boolean | undefined
+  /** A line between the shown items, none at the ends. */
+  divided?: true | undefined
+  item: NotificationContentNode
+  overflow?: NotificationContentNode | undefined
+  empty?: NotificationContentNode | undefined
+}
+export interface NotificationContentSpacerNode extends ContentNodeBase {
+  kind: 'spacer'
+}
+/** A line across the container's cross axis. */
+export interface NotificationContentDividerNode extends ContentNodeBase {
+  kind: 'divider'
+}
+export interface NotificationContentTextNode extends ContentNodeBase {
+  kind: 'text'
+  text?: string | undefined
+  bind?: string | undefined
+  size?: WidgetSize | undefined
+  weight?: WidgetWeight | undefined
+  ink?: NotificationContentInk | undefined
+  inkBind?: string | undefined
+  lines?: number | undefined
+  shrink?: boolean | undefined
+  grow?: boolean | undefined
+  align?: WidgetTextAlign | undefined
+  width?: number | undefined
+}
+export interface NotificationContentIconNode extends ContentNodeBase {
+  kind: 'icon'
+  key?: string | undefined
+  bind?: string | undefined
+  size?: WidgetSize | undefined
+  ink?: NotificationContentInk | undefined
+}
+export interface NotificationContentSwatchNode extends ContentNodeBase {
+  kind: 'swatch'
+  ink?: NotificationContentInk | undefined
+  size?: WidgetSize | undefined
+}
+
+export type NotificationContentNode =
+  | NotificationContentRowNode
+  | NotificationContentColumnNode
+  | NotificationContentGridNode
+  | NotificationContentListNode
+  | NotificationContentSpacerNode
+  | NotificationContentDividerNode
+  | NotificationContentTextNode
+  | NotificationContentIconNode
+  | NotificationContentSwatchNode
+
+const BindSchema = z.string().min(1).max(128)
+
+const nodeBase = {
+  priority: z.number().int().min(0).max(WIDGET_PRIORITY_MAX).optional(),
+  keep: z.literal(true).optional(),
+  slot: WidgetRowSlotSchema.optional(),
+}
+
+const boxShape = {
+  ...nodeBase,
+  pad: WidgetSpaceSchema.optional(),
+  fill: NotificationContentInkSchema.optional(),
+  fillBind: BindSchema.optional(),
+  soft: z.boolean().optional(),
+  outline: NotificationContentInkSchema.optional(),
+  shape: WidgetShapeSchema.optional(),
+  grow: z.boolean().optional(),
+  stretch: z.boolean().optional(),
+  fillIf: BindSchema.optional(),
+  dimUnless: BindSchema.optional(),
+  showIf: BindSchema.optional(),
+}
+
+/** Every node is strict: a word this vocabulary does not have is refused, never dropped unseen. */
+export const NotificationContentNodeSchema: z.ZodType<NotificationContentNode> = z.lazy(() =>
+  z.discriminatedUnion('kind', [
+    z.strictObject({
+      kind: z.literal('row'),
+      children: z.array(NotificationContentNodeSchema),
+      space: WidgetSpaceSchema.optional(),
+      align: WidgetAlignSchema.optional(),
+      ...boxShape,
+    }),
+    z.strictObject({
+      kind: z.literal('column'),
+      children: z.array(NotificationContentNodeSchema),
+      space: WidgetSpaceSchema.optional(),
+      align: WidgetAlignSchema.optional(),
+      ...boxShape,
+    }),
+    z.strictObject({
+      kind: z.literal('grid'),
+      cols: z.number().int().min(1).max(WIDGET_MAX_GRID_COLS),
+      children: z.array(NotificationContentNodeSchema),
+      space: WidgetSpaceSchema.optional(),
+      ...boxShape,
+    }),
+    z.strictObject({
+      kind: z.literal('list'),
+      of: BindSchema,
+      axis: WidgetAxisSchema.optional(),
+      space: WidgetSpaceSchema.optional(),
+      limit: z.number().int().min(1).max(WIDGET_MAX_LIST_LIMIT),
+      cols: z.number().int().min(1).max(WIDGET_MAX_GRID_COLS).optional(),
+      even: z.boolean().optional(),
+      divided: z.literal(true).optional(),
+      item: NotificationContentNodeSchema,
+      overflow: NotificationContentNodeSchema.optional(),
+      empty: NotificationContentNodeSchema.optional(),
+      ...boxShape,
+    }),
+    z.strictObject({ kind: z.literal('spacer'), ...nodeBase }),
+    z.strictObject({ kind: z.literal('divider'), ...nodeBase }),
+    z.strictObject({
+      kind: z.literal('text'),
+      ...nodeBase,
+      text: z.string().max(80).optional(),
+      bind: BindSchema.optional(),
+      size: WidgetSizeSchema.optional(),
+      weight: WidgetWeightSchema.optional(),
+      ink: NotificationContentInkSchema.optional(),
+      inkBind: BindSchema.optional(),
+      lines: z.number().int().min(1).max(4).optional(),
+      shrink: z.boolean().optional(),
+      grow: z.boolean().optional(),
+      align: WidgetTextAlignSchema.optional(),
+      width: z.number().int().min(1).max(WIDGET_TEXT_WIDTH_MAX).optional(),
+    }),
+    z.strictObject({
+      kind: z.literal('icon'),
+      ...nodeBase,
+      key: z.string().min(1).max(64).optional(),
+      bind: BindSchema.optional(),
+      size: WidgetSizeSchema.optional(),
+      ink: NotificationContentInkSchema.optional(),
+    }),
+    z.strictObject({
+      kind: z.literal('swatch'),
+      ...nodeBase,
+      ink: NotificationContentInkSchema.optional(),
+      size: WidgetSizeSchema.optional(),
+    }),
+  ]),
+)
+
+// ── Data ─────────────────────────────────────────────────────────────────────
+
+/** One frozen value. A time is a `text` ready to show, with its epoch ms as a `number` beside it. */
+export type NotificationContentField =
+  | { t: 'text'; v: string }
+  | { t: 'number'; v: number }
+  | { t: 'flag'; v: boolean }
+  | { t: 'ink'; v: NotificationContentInk }
+  | { t: 'color'; v: string }
+  | { t: 'items'; v: Record<string, NotificationContentField>[] }
+
+const FieldNameSchema = z.string().min(1).max(64)
+
+export const NotificationContentFieldSchema: z.ZodType<NotificationContentField> = z.lazy(() =>
+  z.discriminatedUnion('t', [
+    z.strictObject({ t: z.literal('text'), v: z.string() }),
+    z.strictObject({ t: z.literal('number'), v: z.number() }),
+    z.strictObject({ t: z.literal('flag'), v: z.boolean() }),
+    z.strictObject({ t: z.literal('ink'), v: NotificationContentInkSchema }),
+    z.strictObject({ t: z.literal('color'), v: z.string().regex(/^#[0-9a-fA-F]{6}$/) }),
+    z.strictObject({ t: z.literal('items'), v: z.array(NotificationContentItemSchema) }),
+  ]),
+)
+const NotificationContentItemSchema = z.record(FieldNameSchema, NotificationContentFieldSchema)
+
+export const NotificationContentDataSchema = z.strictObject({
+  /** `<head>` to its fields: a tree binds `<head>.<field>`. */
+  records: z.record(FieldNameSchema, NotificationContentItemSchema),
+  /** `<head>.<name>` to its rows: a `list` names it in `of` and binds `$.<field>` in its item. */
+  collections: z.record(
+    z
+      .string()
+      .min(3)
+      .max(128)
+      .regex(/^[^.]+\.[^.]+$/),
+    z.array(NotificationContentItemSchema),
+  ),
+})
+export type NotificationContentData = z.infer<typeof NotificationContentDataSchema>
+
+/** What an addon hands the hub with its notification: the tree and the data it binds. */
+export const NotificationContentDraftSchema = z.strictObject({
+  tree: NotificationContentNodeSchema,
+  data: NotificationContentDataSchema,
+})
+export type NotificationContentDraft = z.infer<typeof NotificationContentDraftSchema>
+
+/** The answer of `GET content/<dlv>`: the draft, frozen, with the versions the phone checks first. */
+export const NotificationContentSchema = z.strictObject({
+  v: z.literal(NOTIFICATION_CONTENT_VERSION),
+  minRenderer: z.number().int().min(1).max(NOTIFICATION_CONTENT_RENDERER_VERSION),
+  tree: NotificationContentNodeSchema,
+  data: NotificationContentDataSchema,
+})
+export type NotificationContent = z.infer<typeof NotificationContentSchema>
+
+// ── Validation ───────────────────────────────────────────────────────────────
+
+/** Why a content is refused. Each is a log word; the phone names the same reasons. */
+export const NOTIFICATION_CONTENT_REFUSALS = [
+  'bad-shape',
+  'interactive-node',
+  'needs-source',
+  'unsupported-node',
+  'tree-too-large',
+  'root-box',
+  'unknown-field-type',
+  'bad-field',
+  'reserved-head',
+  'too-large',
+] as const
+export const NotificationContentRefusalSchema = z.enum(NOTIFICATION_CONTENT_REFUSALS)
+export type NotificationContentRefusal = z.infer<typeof NotificationContentRefusalSchema>
+
+export type NotificationContentVerdict =
+  | {
+      readonly ok: true
+      readonly content: NotificationContent
+      /** The answer exactly as it is stored and served. */
+      readonly json: string
+    }
+  | {
+      readonly ok: false
+      readonly reason: NotificationContentRefusal
+      /** Where it was found (a path or a word), never a value of the content. */
+      readonly detail?: string
+    }
+
+interface Refused {
+  readonly reason: NotificationContentRefusal
+  readonly detail?: string
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+/** The nodes a raw node holds directly, with the path each sits at. */
+function rawChildren(node: Record<string, unknown>, path: string): readonly [unknown, string][] {
+  const children = node['children']
+  const held: [unknown, string][] = Array.isArray(children)
+    ? children.map((child, i): [unknown, string] => [child, `${path}.children[${i}]`])
+    : []
+  for (const key of ['item', 'overflow', 'empty', 'center', 'child'] as const) {
+    if (node[key] !== undefined) held.push([node[key], `${path}.${key}`])
+  }
+  return held
+}
+
+/** The first thing in the raw tree that names a refusal of its own; `null` leaves it to the schema. */
+function auditTree(root: unknown): Refused | null {
+  if (isRecord(root)) {
+    const drawn = ROOT_BOX_PROPS.find((prop) => root[prop] !== undefined)
+    if (drawn !== undefined) return { reason: 'root-box', detail: drawn }
+  }
+  let nodes = 0
+  const walk = (node: unknown, depth: number, path: string): Refused | null => {
+    if (!isRecord(node)) return null
+    nodes += 1
+    if (depth > WIDGET_MAX_DEPTH) return { reason: 'tree-too-large', detail: `depth at ${path}` }
+    if (nodes > WIDGET_MAX_NODES) return { reason: 'tree-too-large', detail: 'nodes' }
+    const kind = node['kind']
+    if (typeof kind === 'string') {
+      if (INTERACTIVE_KINDS.has(kind) || node['linkBind'] !== undefined) {
+        return { reason: 'interactive-node', detail: `${kind} at ${path}` }
+      }
+      if (SOURCE_KINDS.has(kind)) return { reason: 'needs-source', detail: `${kind} at ${path}` }
+      if (!Object.hasOwn(NOTIFICATION_CONTENT_NODE_SINCE, kind)) {
+        return { reason: 'unsupported-node', detail: `${path}.kind` }
+      }
+    }
+    const limit = node['limit']
+    if (kind === 'list' && typeof limit === 'number' && limit > WIDGET_MAX_LIST_LIMIT) {
+      return { reason: 'tree-too-large', detail: `list limit at ${path}` }
+    }
+    const cols = node['cols']
+    if (typeof cols === 'number' && cols > WIDGET_MAX_GRID_COLS) {
+      return { reason: 'tree-too-large', detail: `cols at ${path}` }
+    }
+    for (const [child, at] of rawChildren(node, path)) {
+      const found = walk(child, depth + 1, at)
+      if (found !== null) return found
+    }
+    return null
+  }
+  return walk(root, 1, 'tree')
+}
+
+/** The first field of the raw data that names a refusal of its own. */
+function auditData(data: unknown): Refused | null {
+  if (!isRecord(data)) return null
+  const field = (value: unknown, depth: number, path: string): Refused | null => {
+    if (!isRecord(value)) return null
+    const type = value['t']
+    if (typeof type === 'string' && !FIELD_TYPES.has(type)) {
+      return { reason: 'unknown-field-type', detail: path }
+    }
+    if (type !== 'items' || !Array.isArray(value['v'])) return null
+    if (depth >= NOTIFICATION_CONTENT_ITEMS_MAX_DEPTH) return { reason: 'bad-field', detail: path }
+    for (const [i, row] of value['v'].entries()) {
+      const found = item(row, depth + 1, `${path}[${i}]`)
+      if (found !== null) return found
+    }
+    return null
+  }
+  const item = (row: unknown, depth: number, path: string): Refused | null => {
+    if (!isRecord(row)) return null
+    for (const [name, value] of Object.entries(row)) {
+      const found = field(value, depth, `${path}.${name}`)
+      if (found !== null) return found
+    }
+    return null
+  }
+  const records = data['records']
+  if (isRecord(records)) {
+    for (const [head, row] of Object.entries(records)) {
+      if (head === NOTIFICATION_CONTENT_RESERVED_HEAD) {
+        return { reason: 'reserved-head', detail: 'records' }
+      }
+      const found = item(row, 0, `records.${head}`)
+      if (found !== null) return found
+    }
+  }
+  const collections = data['collections']
+  if (isRecord(collections)) {
+    for (const [key, rows] of Object.entries(collections)) {
+      if (key.split('.')[0] === NOTIFICATION_CONTENT_RESERVED_HEAD) {
+        return { reason: 'reserved-head', detail: 'collections' }
+      }
+      if (!Array.isArray(rows)) continue
+      for (const [i, row] of rows.entries()) {
+        const found = item(row, 0, `collections.${key}[${i}]`)
+        if (found !== null) return found
+      }
+    }
+  }
+  return null
+}
+
+function nodesOf(node: NotificationContentNode): readonly NotificationContentNode[] {
+  switch (node.kind) {
+    case 'row':
+    case 'column':
+    case 'grid':
+      return node.children
+    case 'list':
+      return [
+        node.item,
+        ...(node.overflow ? [node.overflow] : []),
+        ...(node.empty ? [node.empty] : []),
+      ]
+    default:
+      return []
+  }
+}
+
+/** The oldest content renderer that draws every node of `tree`. */
+export function notificationContentMinRenderer(tree: NotificationContentNode): number {
+  return nodesOf(tree).reduce<number>(
+    (min, child) => Math.max(min, notificationContentMinRenderer(child)),
+    NOTIFICATION_CONTENT_NODE_SINCE[tree.kind],
+  )
+}
+
+const pathOf = (issue: z.core.$ZodIssue | undefined): string =>
+  issue === undefined ? '' : issue.path.map(String).join('.')
+
+/**
+ * Judge what an addon handed in and freeze it into the answer `content/<dlv>` serves. Anything
+ * the phone would refuse is refused here, whole, with the reason: the notification then goes out
+ * with its title and text. The caller logs the refusal.
+ */
+export function validateNotificationContent(draft: unknown): NotificationContentVerdict {
+  if (!isRecord(draft) || draft['tree'] === undefined || !isRecord(draft['data'])) {
+    return { ok: false, reason: 'bad-shape', detail: 'tree and data are required' }
+  }
+  const audited = auditTree(draft['tree']) ?? auditData(draft['data'])
+  if (audited !== null) return { ok: false, ...audited }
+  const tree = NotificationContentNodeSchema.safeParse(draft['tree'])
+  if (!tree.success) {
+    return { ok: false, reason: 'bad-shape', detail: `tree.${pathOf(tree.error.issues[0])}` }
+  }
+  const data = NotificationContentDataSchema.safeParse(draft['data'])
+  if (!data.success) {
+    const issue = data.error.issues[0]
+    // A record or a row that holds something else than a field is a bad field; the envelope is shape.
+    return {
+      ok: false,
+      reason: issue !== undefined && issue.path.length >= 3 ? 'bad-field' : 'bad-shape',
+      detail: `data.${pathOf(issue)}`,
+    }
+  }
+  const extra = Object.keys(draft).find((key) => key !== 'tree' && key !== 'data')
+  if (extra !== undefined) return { ok: false, reason: 'bad-shape', detail: extra }
+  const content: NotificationContent = {
+    v: NOTIFICATION_CONTENT_VERSION,
+    minRenderer: notificationContentMinRenderer(tree.data),
+    tree: tree.data,
+    data: data.data,
+  }
+  const json = JSON.stringify(content)
+  const bytes = new TextEncoder().encode(json).byteLength
+  if (bytes > NOTIFICATION_CONTENT_MAX_BYTES) {
+    return { ok: false, reason: 'too-large', detail: `${bytes} bytes` }
+  }
+  return { ok: true, content, json }
+}

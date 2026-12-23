@@ -450,6 +450,7 @@ export {
   widgetNodeChildren,
   widgetTreeBoundsViolation,
 } from './schemas/widget-design.js'
+export * from './schemas/notification-content.js'
 export type {
   SharedWidgetDesign,
   WidgetBoundsViolation,
