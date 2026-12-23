@@ -21,13 +21,6 @@ export const NotificationSendRecipientSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('target'),
     targetId: z.string().min(1),
-    /** Narrow a group target to these users; the centre freezes the member ids on the row. */
-    audience: z
-      .object({
-        onlyUserIds: z.array(z.string().min(1)).min(1).max(100),
-        includeUnowned: z.boolean().optional(),
-      })
-      .optional(),
   }),
   /** That user's own enabled targets. */
   z.object({ kind: z.literal('user'), userId: z.string().min(1) }),
@@ -81,7 +74,6 @@ export const NotificationRaiseRefusedReasonSchema = z.enum([
   'unknown-target',
   'target-disabled',
   'no-target',
-  'nobody',
   'too-late',
   'too-early',
   'bad-open',
@@ -92,7 +84,11 @@ export const NotificationRaiseRefusedReasonSchema = z.enum([
 ])
 export type NotificationRaiseRefusedReason = z.infer<typeof NotificationRaiseRefusedReasonSchema>
 
-/** One answer per recipient of the input, in the input's order (`recipient` is its index). */
+/**
+ * The answers, in the input's order (`recipient` is the index of the recipient answered). A
+ * `target` recipient gets one; a `user` recipient gets one per enabled target of that person, or
+ * a single `refused: no-target`.
+ */
 export const NotificationRaiseResultSchema = z.discriminatedUnion('status', [
   z.object({
     recipient: z.number().int().nonnegative(),

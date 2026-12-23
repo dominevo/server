@@ -2951,6 +2951,12 @@ export const useNotificationRulesActivateAlarmProfile: typeof trpc.notificationR
 /** Generated alias around `trpc.notificationRules.getAlarmSensors.useQuery`. */
 export const useNotificationRulesGetAlarmSensors: typeof trpc.notificationRules.getAlarmSensors.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.getAlarmSensors.useQuery)
 
+/** Generated alias around `trpc.notificationSend.raise.useMutation`. */
+export const useNotificationSendRaise: typeof trpc.notificationSend.raise.useMutation = /*#__PURE__*/ alias(() => trpc.notificationSend.raise.useMutation)
+
+/** Generated alias around `trpc.notificationSend.cancel.useMutation`. */
+export const useNotificationSendCancel: typeof trpc.notificationSend.cancel.useMutation = /*#__PURE__*/ alias(() => trpc.notificationSend.cancel.useMutation)
+
 /** Generated alias around `trpc.notifier.send.useMutation`. */
 export const useNotifierSend: typeof trpc.notifier.send.useMutation = /*#__PURE__*/ alias(() => trpc.notifier.send.useMutation)
 
