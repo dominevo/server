@@ -102,7 +102,7 @@ export function MediaCastBar({ exceptItemId }: MediaCastBarProps): React.JSX.Ele
             <View style={styles.where}>
               <Icon name="cast" size={14} color={colors.primary} />
               <Text style={[styles.whereText, { color: colors.primary }]} numberOfLines={1}>
-                {t('media.cast.playingOn', { name })}
+                {t('media.cast.barOn', { name })}
               </Text>
             </View>
             <Text style={[styles.line, TABULAR, { color: colors.foreground }]} numberOfLines={1}>

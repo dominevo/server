@@ -234,6 +234,8 @@ export function MediaSeriesScreen({
       (episodes.data ?? []).some((episode) => episode.id === playing.itemId))
       ? playing
       : null
+  // the bar is drawn over the foot of the page: the list's end and the jump button both clear it
+  const barSpace = playing !== null && onTv === null ? CAST_BAR_SPACE : 0
   const onCast = useLatest((): void => {
     if (entry === null) return
     cast.open({
@@ -513,10 +515,7 @@ export function MediaSeriesScreen({
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
         contentContainerStyle={{
-          paddingBottom:
-            insets.bottom +
-            SPACING['3xl'] +
-            (playing !== null && onTv === null ? CAST_BAR_SPACE : 0),
+          paddingBottom: insets.bottom + SPACING['3xl'] + barSpace,
         }}
         renderItem={({ item: ep }) => (
           <EpisodeRow
@@ -536,7 +535,7 @@ export function MediaSeriesScreen({
           style={[
             styles.fab,
             {
-              bottom: insets.bottom + SPACING.xl,
+              bottom: insets.bottom + SPACING.xl + barSpace,
               backgroundColor: colors.primary,
             },
           ]}

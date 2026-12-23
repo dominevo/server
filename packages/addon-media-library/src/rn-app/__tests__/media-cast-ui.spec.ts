@@ -14,7 +14,9 @@ import { MediaCastBar } from '../MediaCastBar.js'
 import { MediaCastRemoteScreen } from '../MediaCastRemoteScreen.js'
 import { MediaCastSheet } from '../MediaCastSheet.js'
 import { MediaMovieScreen } from '../MediaMovieScreen.js'
+import { MediaSeriesScreen } from '../MediaSeriesScreen.js'
 import { EN } from '../i18n/en.js'
+import { CAST_BAR_SPACE } from '../media-bottom-inset.js'
 import { castRefusalKey } from '../media-cast.js'
 import { TARGETS_REFRESH_MS } from '../use-media-cast.js'
 import { fakeHost } from './host-stubs/fake-host.js'
@@ -435,6 +437,39 @@ describe('the "Playing on" bar', () => {
     )
     fireEvent.click(bar)
     expect(fakeHost.navCalls).toContainEqual({ method: 'push', args: ['Cast', { id: 's1' }] })
+  })
+})
+
+describe('the series page under the bar', () => {
+  const show = {
+    id: 'sr1',
+    kind: 'series',
+    title: 'Harbour Lights',
+    addedAt: 1,
+    playable: false,
+    progress: null,
+  }
+  const mount = (sessions: readonly unknown[]) =>
+    mountScreen(createElement(MediaSeriesScreen, { seriesId: 'sr1' }), {
+      ...ME,
+      'mediaLibrary.getItem': show,
+      'mediaLibrary.listSeasons': [
+        { seasonNumber: 1, episodeCount: 5, watchedCount: 1, posterUrl: null },
+      ],
+      'mediaLibrary.listEpisodes': [],
+      'mediaCast.list': sessions,
+      'mediaCast.listTargets': [tv(1, 'Living room TV', { busy: true, sessionId: 's1' })],
+    })
+  const jumpBottom = async (view: ReturnType<typeof mount>): Promise<number> =>
+    Number((await view.findByLabelText(text('media.series.next'))).getAttribute('data-bottom'))
+
+  it('the jump button rises above the bar while another title plays on a TV', async () => {
+    const free = mount([])
+    const resting = await jumpBottom(free)
+    cleanup()
+    const casting = mount([session()])
+    await casting.findByTestId('media-cast-bar')
+    await waitFor(async () => expect(await jumpBottom(casting)).toBe(resting + CAST_BAR_SPACE))
   })
 })
 

@@ -19,6 +19,18 @@ describe('the media catalogs', () => {
   })
 })
 
+describe('the "Playing on" bar', () => {
+  // One line beside a picture and a button on a phone: a long lead-in cuts the TV's name off.
+  const BAR_LEAD_MAX = 12
+  it('leads into the name of the TV in few letters, in every language', () => {
+    for (const catalog of [EN, IT]) {
+      const lead = (catalog.strings['media.cast.barOn'] ?? '').replace('{{name}}', '')
+      expect(lead.length).toBeGreaterThan(0)
+      expect(lead.length).toBeLessThanOrEqual(BAR_LEAD_MAX)
+    }
+  })
+})
+
 describe('createTranslate', () => {
   const en: MediaCatalog = {
     locale: 'en',

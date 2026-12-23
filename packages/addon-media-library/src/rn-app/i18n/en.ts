@@ -271,6 +271,7 @@ export const EN: MediaCatalog = {
     'media.cast.ended.linkExpired': 'The playback stopped after too long. Start it again.',
     'media.cast.ended.loadFailed': 'The TV could not open the file.',
     'media.cast.playingOn': 'Playing on {{name}}',
+    'media.cast.barOn': 'Playing on {{name}}',
     'media.cast.tv': 'the TV',
     'media.cast.remote': 'TV remote',
     'media.cast.openRemote': 'Open the remote',

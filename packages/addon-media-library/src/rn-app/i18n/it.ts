@@ -273,6 +273,7 @@ export const IT: MediaCatalog = {
       'La riproduzione si è fermata dopo troppo tempo. Avviala di nuovo.',
     'media.cast.ended.loadFailed': 'La TV non è riuscita ad aprire il file.',
     'media.cast.playingOn': 'In riproduzione su {{name}}',
+    'media.cast.barOn': 'In corso su {{name}}',
     'media.cast.tv': 'la TV',
     'media.cast.remote': 'Telecomando TV',
     'media.cast.openRemote': 'Apri il telecomando',

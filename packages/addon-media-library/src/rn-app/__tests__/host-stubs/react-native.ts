@@ -56,9 +56,20 @@ export function ScrollView(p: BoxProps): ReturnType<typeof createElement> {
   )
 }
 
+/** How far from the page's foot a floating control sits, so a spec can read what it clears. */
+function bottomOf(style: unknown): number | undefined {
+  if (Array.isArray(style)) {
+    return style.reduce<number | undefined>((acc, s) => bottomOf(s) ?? acc, undefined)
+  }
+  if (typeof style !== 'object' || style === null) return undefined
+  const v: unknown = Reflect.get(style, 'bottom')
+  return typeof v === 'number' ? v : undefined
+}
+
 interface PressableProps extends BoxProps {
   readonly onPress?: () => void
   readonly disabled?: boolean
+  readonly style?: unknown
 }
 export function Pressable(p: PressableProps): ReturnType<typeof createElement> {
   return createElement(
@@ -67,6 +78,7 @@ export function Pressable(p: PressableProps): ReturnType<typeof createElement> {
       type: 'button',
       'data-testid': p.testID,
       'aria-label': p.accessibilityLabel,
+      'data-bottom': bottomOf(p.style),
       disabled: p.disabled === true,
       onClick: () => p.onPress?.(),
     },
