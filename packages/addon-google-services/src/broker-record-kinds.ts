@@ -40,9 +40,10 @@ export const googleCalendarsEntryKind = declareLinkKind({
     /**
      * The calendar's own name as Google last listed it, written by the source on a good read (not
      * a form field). It lets a calendar whose account cannot be asked still be listed by name
-     * after a hub restart.
+     * after a hub restart. Optional, never a default: a record read does not run the schema, so a
+     * calendar saved before this field existed comes back without it.
      */
-    calendarName: z.string().default(''),
+    calendarName: z.string().optional(),
   },
 })
 export type GoogleCalendarBody = z.infer<typeof googleCalendarsEntryKind.schema>

@@ -102,6 +102,16 @@ describe('a configured Google calendar whose events cannot be read stays listed 
     ).toEqual([])
   })
 
+  it('a calendar saved before the name was kept has no such field and is listed by its own name', async () => {
+    const { instances, w } = await world()
+    const rows = await instances.listResolved()
+    for (const row of rows) expect(row.body).not.toHaveProperty('calendarName')
+    expect(selectedCalendarNames(rows, 'google_001').get('google_001:work@g')).toBe('Work calendar')
+    expect(await rememberCalendarName(w.records, 'cal_a', 'Work')).toBe(true)
+    const named = selectedCalendarNames(await instances.listResolved(), 'google_001')
+    expect(named.get('google_001:work@g')).toBe('Work')
+  })
+
   it('the name survives a restart: it is persisted on the calendar record on the first good read', async () => {
     const { instances, w } = await world()
     const live = createGoogleCalendarSource({
@@ -241,7 +251,7 @@ describe('a configured Google calendar whose events cannot be read stays listed 
     await live.listCalendars()
     expect(remembered).toEqual([])
     rows = await instances.listResolved()
-    expect(rows.find((r) => r.id === 'cal_c')?.body.calendarName).toBe('')
+    expect(rows.find((r) => r.id === 'cal_c')?.body.calendarName).toBeUndefined()
 
     const blockedSource = (selection: typeof rows) =>
       createGoogleCalendarSource({

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The Google addon starts again when it holds calendars saved by an earlier version.
+
 ## [0.1.7] - 2026-12-23
 
 ### Changed

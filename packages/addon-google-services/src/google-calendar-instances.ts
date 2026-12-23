@@ -65,7 +65,8 @@ export function selectedCalendarNames(
   for (const row of rows) {
     const { accountId, calendarId, calendarName, name } = row.body
     if (!row.enabled || accountId !== brokerId || calendarId === '') continue
-    const known = calendarName !== '' && !looksLikeAddress(calendarName) ? calendarName : name
+    const listed = calendarName ?? ''
+    const known = listed !== '' && !looksLikeAddress(listed) ? listed : name
     if (known !== '') out.set(stampCalendarId(accountId, calendarId), known)
   }
   return out
