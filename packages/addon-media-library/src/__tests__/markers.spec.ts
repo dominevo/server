@@ -196,7 +196,8 @@ function expectNear(actual: number | undefined, expected: number): void {
   expect(Math.abs((actual ?? 1e9) - expected)).toBeLessThanOrEqual(2.5)
 }
 
-describe('the audio detector over a season', () => {
+// Pure computation over five episodes of generated audio: about 1 s alone, several on a loaded machine.
+describe('the audio detector over a season', { timeout: 30_000 }, () => {
   const DURATION = 400
   const headThemeAt = [5, 12, 3, 20, 9]
   const tailThemeAt = [345, 350, 347, 352, 348]
