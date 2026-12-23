@@ -41,6 +41,7 @@ import type {
   RetrainVerdictSubject,
 } from '@dominevo/types'
 import { RetrainVerdictSubjectSchema } from '@dominevo/types'
+import { z } from 'zod'
 import type { EventLedgerCollection } from '../store/event-ledger-collection.js'
 import type { MediaBlobStorage } from '../location-aware-media-storage.js'
 import type { MediaWriteGate } from '../media-write-gate.js'
@@ -106,10 +107,28 @@ const RETRAIN_PATH_PREFIX = 'retrain'
 /** Where a frame came from: a track's media, or the recording at an instant. */
 export type RetrainFrameOrigin = 'track' | 'recording'
 
-/** The stored verdict subject, validated; anything unreadable reads as absent. */
-function narrowVerdictSubject(value: unknown): { verdictSubject?: RetrainVerdictSubject } {
-  const parsed = RetrainVerdictSubjectSchema.safeParse(value)
-  return parsed.success ? { verdictSubject: parsed.data } : {}
+/**
+ * The stored verdict subjects, validated; anything unreadable reads as absent. A row an older hub
+ * wrote carries ONE subject under `verdictSubject`: it reads as a list of one.
+ */
+function narrowVerdictSubjects(data: Record<string, unknown>): {
+  verdictSubjects?: readonly RetrainVerdictSubject[]
+} {
+  const list = z.array(RetrainVerdictSubjectSchema).min(1).safeParse(data['verdictSubjects'])
+  if (list.success) return { verdictSubjects: list.data }
+  const single = RetrainVerdictSubjectSchema.safeParse(data['verdictSubject'])
+  return single.success ? { verdictSubjects: [single.data] } : {}
+}
+
+/** A new answer joins a frame's subjects; the same track answered again replaces its own. */
+export function mergeVerdictSubject(
+  subjects: readonly RetrainVerdictSubject[] | undefined,
+  next: RetrainVerdictSubject,
+): readonly RetrainVerdictSubject[] {
+  const held = subjects ?? []
+  return held.some((s) => s.trackId === next.trackId)
+    ? held.map((s) => (s.trackId === next.trackId ? next : s))
+    : [...held, next]
 }
 
 /** A frame the dataset owns outright. */
@@ -146,9 +165,9 @@ export interface RetrainFrame {
    * A recording still landed by a notification verdict: the subject the
    * notification reported, frozen with the answer. A PROPOSAL (it is drawn as
    * the frame's own box, and never exported on its own) — the operator's
-   * boxes are annotation rows.
+   * boxes are annotation rows. One frame can carry several subjects (one per answered box).
    */
-  readonly verdictSubject?: RetrainVerdictSubject
+  readonly verdictSubjects?: readonly RetrainVerdictSubject[]
 }
 
 /** Why a selection could not be honoured — a named cause, never a silent skip. */
@@ -296,7 +315,7 @@ export class RetrainFrameStore {
         : {}),
       revision: finiteNumber(data['revision']) ?? 0,
       dismissed: narrowDismissed(data['dismissed']),
-      ...narrowVerdictSubject(data['verdictSubject']),
+      ...narrowVerdictSubjects(data),
     }
   }
 
@@ -618,7 +637,7 @@ export class RetrainFrameStore {
       readonly deviceId: number
       readonly epochMs: number
       readonly bytes: Buffer
-      readonly verdictSubject?: RetrainVerdictSubject
+      readonly verdictSubjects?: readonly RetrainVerdictSubject[]
     },
     /** Ops that must land WITH the frame row (its collection membership). */
     withRow: readonly PreparedTransactOp[] = [],
@@ -651,7 +670,7 @@ export class RetrainFrameStore {
       ...(chromaSpread !== undefined ? { chromaSpread } : {}),
       complete: false,
       epochMs: input.epochMs,
-      ...(input.verdictSubject !== undefined ? { verdictSubject: input.verdictSubject } : {}),
+      ...(input.verdictSubjects !== undefined ? { verdictSubjects: input.verdictSubjects } : {}),
     }
     const path = framePath(frame)
     const persist = async (): Promise<void> => {
@@ -677,7 +696,7 @@ export class RetrainFrameStore {
         complete: false,
         origin: 'recording',
         epochMs: input.epochMs,
-        ...(input.verdictSubject !== undefined ? { verdictSubject: input.verdictSubject } : {}),
+        ...(input.verdictSubjects !== undefined ? { verdictSubjects: input.verdictSubjects } : {}),
       })
       await this.ledger.transact([row, ...withRow])
     }
@@ -700,19 +719,20 @@ export class RetrainFrameStore {
 
   /**
    * Record the verdict subject on a still that already existed (the moment was
-   * in the dataset before the operator tapped). The latest answer wins, like
-   * the verdict ledger.
+   * in the dataset before the operator tapped), or a second box of the same frame. The latest
+   * answer of one track wins, like the verdict ledger; another track's answer joins.
    *
    * @returns the updated frame, or `null` when no such copy exists.
    */
-  async setVerdictSubject(
+  async mergeVerdictSubject(
     frameId: string,
     verdictSubject: RetrainVerdictSubject,
   ): Promise<RetrainFrame | null> {
     const existing = await this.get(frameId)
     if (existing === null) return null
-    await this.ledger.update(frameId, { verdictSubject })
-    return { ...existing, verdictSubject }
+    const verdictSubjects = mergeVerdictSubject(existing.verdictSubjects, verdictSubject)
+    await this.ledger.update(frameId, { verdictSubjects })
+    return { ...existing, verdictSubjects }
   }
 
   /**

@@ -42,6 +42,15 @@ import {
 } from './retrain-frame-store.js'
 import type { RetrainService } from './retrain-service.js'
 
+/** What obtaining a still answered: the frame (held or just stored), or the named refusal. */
+type StoredStill =
+  | { readonly kind: 'stored'; readonly frame: RetrainFrame; readonly reused: boolean }
+  | {
+      readonly kind: 'refused'
+      readonly reason: AddFromRecordingRefusal
+      readonly detail?: string
+    }
+
 /** Why a frame could not be added from the recording — every cause named. */
 export type AddFromRecordingRefusal =
   | 'unknown-collection'
@@ -145,6 +154,50 @@ export class RetrainCollectionService {
     /** The subject a notification verdict froze: stored on the still as its own proposal. */
     verdictSubject?: RetrainVerdictSubject
   }): Promise<AddFromRecordingResult> {
+    return this.landStill(input, (withRow) =>
+      this.storeStill(input.deviceId, input.epochMs, withRow, input.verdictSubject),
+    )
+  }
+
+  /**
+   * The same landing for a frame the caller already holds (a notification's frozen review frame):
+   * nothing is decoded and no cap carries the bytes. A moment already in the dataset takes the
+   * subject as one more proposal on the SAME frame (planning#1499).
+   */
+  async addFrameFromBytes(input: {
+    collectionId: string
+    deviceId: number
+    epochMs: number
+    bytes: Buffer
+    verdictSubject: RetrainVerdictSubject
+  }): Promise<AddFromRecordingResult> {
+    return this.landStill(input, async (withRow) => {
+      const existing = await this.deps.frames.get(recordingFrameId(input.deviceId, input.epochMs))
+      if (existing !== null) return { kind: 'stored', frame: existing, reused: true }
+      const stored = await this.deps.frames.storeRecordingStill(
+        {
+          deviceId: input.deviceId,
+          epochMs: input.epochMs,
+          bytes: input.bytes,
+          verdictSubjects: [input.verdictSubject],
+        },
+        withRow,
+      )
+      return stored.kind === 'copied'
+        ? { kind: 'stored', frame: stored.frame, reused: stored.reused }
+        : { kind: 'refused', reason: stored.reason }
+    })
+  }
+
+  private async landStill(
+    input: {
+      collectionId: string
+      deviceId: number
+      epochMs: number
+      verdictSubject?: RetrainVerdictSubject
+    },
+    obtain: (withRow: readonly PreparedTransactOp[]) => Promise<StoredStill>,
+  ): Promise<AddFromRecordingResult> {
     const tags = { deviceId: input.deviceId }
     if ((await this.deps.collections.getById(input.collectionId)) === null) {
       this.deps.logger.info('retrain collection add refused: unknown collection', {
@@ -160,12 +213,7 @@ export class RetrainCollectionService {
       frameId: recordingFrameId(input.deviceId, input.epochMs),
       deviceId: input.deviceId,
     })
-    const stored = await this.storeStill(
-      input.deviceId,
-      input.epochMs,
-      membershipOp === null ? [] : [membershipOp],
-      input.verdictSubject,
-    )
+    const stored = await obtain(membershipOp === null ? [] : [membershipOp])
     if (stored.kind === 'refused') {
       this.deps.logger.info('retrain collection add refused', {
         tags,
@@ -186,11 +234,13 @@ export class RetrainCollectionService {
         frameId: stored.frame.frameId,
         deviceId: input.deviceId,
       })
-      // The moment was already in the dataset: the answer still belongs to it.
+      // The moment was already in the dataset: the answer still belongs to it, beside any other.
       if (input.verdictSubject !== undefined) {
         storedFrame =
-          (await this.deps.frames.setVerdictSubject(stored.frame.frameId, input.verdictSubject)) ??
-          stored.frame
+          (await this.deps.frames.mergeVerdictSubject(
+            stored.frame.frameId,
+            input.verdictSubject,
+          )) ?? stored.frame
       }
     }
     this.deps.logger.info('retrain frame added to a collection from the recording', {
@@ -283,7 +333,7 @@ export class RetrainCollectionService {
         deviceId,
         epochMs,
         bytes: still.jpeg,
-        ...(verdictSubject !== undefined ? { verdictSubject } : {}),
+        ...(verdictSubject !== undefined ? { verdictSubjects: [verdictSubject] } : {}),
       },
       withRow,
     )

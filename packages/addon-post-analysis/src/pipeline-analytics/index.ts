@@ -4542,6 +4542,7 @@ export default class PipelineAnalyticsAddon
       ncActionMintUrl: () => this.ncActionMintUrl,
       ncDeliveryIndex: () => this.ncDeliveryIndex,
       mediaLocationStorage: () => this.mediaLocationStorage,
+      addRetrainFrameFromBytes: (input) => this.addRetrainFrameFromBytes(input),
       sceneProvider: () => this.sceneProvider,
       zoneAnalytics: () => this.zoneAnalytics,
       renderEventMedia: (req) => this.renderEventMedia(req),
@@ -5031,6 +5032,17 @@ export default class PipelineAnalyticsAddon
     verdictSubject?: RetrainVerdictSubject
   }): Promise<AddRetrainFrameFromRecordingResult> {
     return this.requireRetrainCollections().addFrameFromRecording(input)
+  }
+
+  /** In-process only (never a cap): a notification's frozen frame lands as a retrain still. */
+  async addRetrainFrameFromBytes(input: {
+    collectionId: string
+    deviceId: number
+    epochMs: number
+    bytes: Buffer
+    verdictSubject: RetrainVerdictSubject
+  }): Promise<AddRetrainFrameFromRecordingResult> {
+    return this.requireRetrainCollections().addFrameFromBytes(input)
   }
 
   async addRetrainFramesToCollection(input: {

@@ -45,7 +45,20 @@ export interface VerdictFrameApi {
   >
 }
 
-async function findOrCreate(api: VerdictFrameApi): Promise<string | null> {
+/** The slice a frozen frame's landing calls: the collections, and the in-process bytes door. */
+export interface VerdictBytesApi {
+  listRetrainCollections: VerdictFrameApi['listRetrainCollections']
+  createRetrainCollection: VerdictFrameApi['createRetrainCollection']
+  addRetrainFrameFromBytes(input: {
+    readonly collectionId: string
+    readonly deviceId: number
+    readonly epochMs: number
+    readonly bytes: Buffer
+    readonly verdictSubject: RetrainVerdictSubject
+  }): ReturnType<VerdictFrameApi['addRetrainFrameFromRecording']>
+}
+
+async function findOrCreate(api: Pick<VerdictFrameApi, 'listRetrainCollections' | 'createRetrainCollection'>): Promise<string | null> {
   const wanted = VERDICT_COLLECTION_NAME.toLowerCase()
   const find = async (): Promise<string | null> =>
     (await api.listRetrainCollections()).find((c) => c.name.toLowerCase() === wanted)?.id ?? null
@@ -78,6 +91,39 @@ export async function addVerdictFrameFromRecording(
     deviceId: input.deviceId,
     epochMs: input.epochMs,
     ...(input.subject !== undefined ? { verdictSubject: input.subject } : {}),
+  })
+  if (result.kind === 'added') return { ok: true }
+  const reason =
+    result.reason === 'still-unavailable' || result.reason === 'still-busy'
+      ? result.reason
+      : 'failed'
+  return { ok: false, reason, detail: result.detail ?? result.reason }
+}
+
+/** A frozen review frame into the verdict collection: no recording is read, no cap carries the bytes. */
+export async function addVerdictFrameFromBytes(
+  api: VerdictBytesApi,
+  logger: IScopedLogger,
+  input: {
+    readonly deviceId: number
+    readonly epochMs: number
+    readonly bytes: Buffer
+    readonly subject: RetrainVerdictSubject
+  },
+): Promise<NcVerdictFrameOutcome> {
+  const collectionId = await findOrCreate(api)
+  if (collectionId === null) {
+    logger.warn('verdict frame dropped — the "Notification verdicts" collection is unavailable', {
+      tags: { deviceId: input.deviceId },
+    })
+    return { ok: false, reason: 'failed', detail: 'collection-unavailable' }
+  }
+  const result = await api.addRetrainFrameFromBytes({
+    collectionId,
+    deviceId: input.deviceId,
+    epochMs: input.epochMs,
+    bytes: input.bytes,
+    verdictSubject: input.subject,
   })
   if (result.kind === 'added') return { ok: true }
   const reason =

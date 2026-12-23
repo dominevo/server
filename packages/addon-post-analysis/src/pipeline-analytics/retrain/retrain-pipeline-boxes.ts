@@ -91,8 +91,8 @@ export interface PipelineBoxInput {
   readonly ownTrack: Track | null
   /** The subject box on the copy's SOURCE media row, when one was recorded. */
   readonly ownSubjectBox: FrameSubjectBox | null
-  /** The subject a notification verdict froze on this still (a still has no track of its own). */
-  readonly verdictSubject?: RetrainVerdictSubject
+  /** The subjects notification verdicts froze on this still (a still has no track of its own). */
+  readonly verdictSubjects?: readonly RetrainVerdictSubject[]
   /** Tracks of the camera around the capture time. The own track may be among them. */
   readonly neighbours: readonly Track[]
   readonly toleranceMs?: number
@@ -276,8 +276,14 @@ export function pipelineBoxesForFrame(input: PipelineBoxInput): readonly Retrain
   const out: RetrainPipelineBox[] = []
   const own = ownBox(input, tolerance)
   if (own !== null) out.push(own)
-  const verdictBox = input.verdictSubject !== undefined ? boxOfVerdict(input.verdictSubject) : null
-  if (verdictBox !== null) out.push(verdictBox)
+  // One proposal per answered box; a subject frozen with NO box draws nothing.
+  const verdictTracks = new Set<string>()
+  for (const subject of input.verdictSubjects ?? []) {
+    const verdictBox = boxOfVerdict(subject)
+    if (verdictBox === null) continue
+    out.push(verdictBox)
+    verdictTracks.add(subject.trackId)
+  }
   const at = input.frame.capturedAt
   if (at === undefined) return out
   const ownId = input.frame.trackId
@@ -286,9 +292,7 @@ export function pipelineBoxesForFrame(input: PipelineBoxInput): readonly Retrain
   // of the same track (it may still be alive) must not draw it twice. A subject
   // frozen with NO box (a track-end envelope is not a box) draws nothing, so its
   // own trail position at the instant stays a candidate.
-  if (input.verdictSubject !== undefined && verdictBox !== null) {
-    seen.add(input.verdictSubject.trackId)
-  }
+  for (const trackId of verdictTracks) seen.add(trackId)
   for (const track of input.neighbours) {
     if (seen.has(track.trackId) || track.deviceId !== input.frame.deviceId) continue
     seen.add(track.trackId)

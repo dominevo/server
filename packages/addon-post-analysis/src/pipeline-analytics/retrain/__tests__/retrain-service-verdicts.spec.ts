@@ -138,12 +138,14 @@ describe('retrain verdicts on the listing', () => {
         height: 360,
         copiedAt: 1,
         complete: false,
-        verdictSubject: {
-          trackId: 'trk-dog',
-          className: 'dog',
-          verdict: 'wrong',
-          suggestedClass: 'dog',
-        },
+        verdictSubjects: [
+          {
+            trackId: 'trk-dog',
+            className: 'dog',
+            verdict: 'wrong',
+            suggestedClass: 'dog',
+          },
+        ],
       },
     ])
     expect(wire[0]?.verdict).toMatchObject({

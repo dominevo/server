@@ -535,6 +535,16 @@ export interface NotificationCenterDeps {
     readonly subject?: RetrainVerdictSubject
   }) => Promise<NcVerdictFrameOutcome>
   /**
+   * The same landing for a frame the notification already froze (its review set): the bytes
+   * travel in-process, nothing is read back from the recording. Optional like its sibling.
+   */
+  readonly addVerdictFrameFromBytes?: (input: {
+    readonly deviceId: number
+    readonly epochMs: number
+    readonly bytes: Buffer
+    readonly subject: RetrainVerdictSubject
+  }) => Promise<NcVerdictFrameOutcome>
+  /**
    * The scheduled-timelapse producer's outside world (export engine, footage
    * availability, track history, artifact publishing).
    *

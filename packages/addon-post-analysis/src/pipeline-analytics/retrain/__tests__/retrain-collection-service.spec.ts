@@ -26,6 +26,8 @@ interface Harness {
   readonly annotations: RetrainAnnotationStore
   readonly blobs: MemoryBlobs
   readonly captured: Array<{ deviceId: number; epochMs: number }>
+  /** The frame rows as stored: a spec writes a row in the shape an older hub left. */
+  readonly frameRows: Awaited<ReturnType<typeof makeAnalyticsWorld>>['ledgers']['retrainFrames']
   setStill(still: RecoveredStill): void
 }
 
@@ -91,6 +93,7 @@ async function harness(evidence?: RetrainPipelineEvidence): Promise<Harness> {
     annotations,
     blobs,
     captured,
+    frameRows: ledgers.retrainFrames,
     setStill: (next) => {
       still = next
     },
@@ -397,5 +400,83 @@ describe('a verdict still carries the subject the notification reported', () => 
     if (again.kind !== 'added') throw new Error('expected added')
     expect(again.reused).toBe(true)
     expect(again.frame.pipelineBoxes?.[0]?.basis).toBe('verdict')
+  })
+})
+
+describe('one frame, several answers (planning#1499)', () => {
+  const NEAR = { x: 0.5, y: 0.25, w: 0.1, h: 0.5 }
+  const FAR = { x: 0.1, y: 0.1, w: 0.2, h: 0.3 }
+  const subject = (
+    trackId: string,
+    bbox: typeof NEAR,
+    verdict: 'correct' | 'box-off' | 'wrong',
+  ) => ({
+    trackId,
+    className: 'person',
+    bbox,
+    verdict,
+    at: AT,
+  })
+  const evidence: RetrainPipelineEvidence = {
+    tracksAround: async () => [],
+    subjectBoxes: async () => [],
+  }
+
+  it('two subjects answered on one instant are ONE frame with two proposals, and no decode', async () => {
+    const h = await harness(evidence)
+    const id = await newCollection(h, 'Notification verdicts')
+    const bytes = jpegOf(1920, 1080)
+    const first = await h.collections.addFrameFromBytes({
+      collectionId: id,
+      deviceId: 615,
+      epochMs: AT,
+      bytes,
+      verdictSubject: subject('trk-a', NEAR, 'correct'),
+    })
+    const second = await h.collections.addFrameFromBytes({
+      collectionId: id,
+      deviceId: 615,
+      epochMs: AT,
+      bytes,
+      verdictSubject: subject('trk-b', FAR, 'box-off'),
+    })
+    if (first.kind !== 'added' || second.kind !== 'added') throw new Error('expected added')
+    expect(second.reused).toBe(true)
+    expect(second.frame.frameId).toBe(first.frame.frameId)
+    expect((await h.collections.list())[0]?.frameCount).toBe(1)
+    expect(second.frame.verdicts?.map((v) => v.verdict)).toEqual(['correct', 'box-off'])
+    expect((second.frame.pipelineBoxes ?? []).filter((b) => b.basis === 'verdict')).toHaveLength(2)
+    expect(h.captured).toEqual([])
+  })
+
+  it('the same track answered again replaces its own proposal and no other', async () => {
+    const h = await harness(evidence)
+    const id = await newCollection(h, 'Notification verdicts')
+    const bytes = jpegOf(1920, 1080)
+    const add = (s: ReturnType<typeof subject>) =>
+      h.collections.addFrameFromBytes({
+        collectionId: id,
+        deviceId: 615,
+        epochMs: AT,
+        bytes,
+        verdictSubject: s,
+      })
+    await add(subject('trk-a', NEAR, 'correct'))
+    await add(subject('trk-b', FAR, 'correct'))
+    const last = await add(subject('trk-a', NEAR, 'wrong'))
+    if (last.kind !== 'added') throw new Error('expected added')
+    expect(last.frame.verdicts?.map((v) => v.verdict)).toEqual(['wrong', 'correct'])
+  })
+
+  it('a row an older hub stored with one subject still reads as that one answer', async () => {
+    const h = await harness(evidence)
+    const id = await newCollection(h, 'Notification verdicts')
+    await h.collections.addFrameFromRecording({ collectionId: id, deviceId: 615, epochMs: AT })
+    await h.frameRows.update(recordingFrameId(615, AT), {
+      verdictSubject: subject('trk-old', NEAR, 'correct'),
+    })
+    const listed = await h.collections.listFrames({ collectionId: id })
+    expect(listed[0]?.verdicts?.map((v) => v.verdict)).toEqual(['correct'])
+    expect(listed[0]?.verdict?.verdict).toBe('correct')
   })
 })

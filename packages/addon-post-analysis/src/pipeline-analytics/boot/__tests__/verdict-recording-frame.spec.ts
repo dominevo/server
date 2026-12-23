@@ -3,7 +3,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { makeSilentLogger } from '../../__tests__/test-helpers.js'
 import {
   VERDICT_COLLECTION_NAME,
+  addVerdictFrameFromBytes,
   addVerdictFrameFromRecording,
+  type VerdictBytesApi,
   type VerdictFrameApi,
 } from '../verdict-recording-frame.js'
 
@@ -97,5 +99,51 @@ describe('addVerdictFrameFromRecording', () => {
         epochMs: 10,
       }),
     ).toEqual({ ok: false, reason: 'still-unavailable', detail: 'gap' })
+  })
+})
+
+describe('addVerdictFrameFromBytes (planning#1499)', () => {
+  const subject = {
+    trackId: 'trk-a',
+    className: 'person',
+    verdict: 'wrong' as const,
+  }
+
+  it('lands the held bytes in the verdict collection with the subject, reading no recording', async () => {
+    const collections = [col('mine', VERDICT_COLLECTION_NAME)]
+    const added: Parameters<VerdictBytesApi['addRetrainFrameFromBytes']>[0][] = []
+    const bytes = Buffer.from([1, 2, 3])
+    const outcome = await addVerdictFrameFromBytes(
+      {
+        listRetrainCollections: async () => collections,
+        createRetrainCollection: vi.fn(),
+        addRetrainFrameFromBytes: async (input) => {
+          added.push(input)
+          return { kind: 'added' as const }
+        },
+      },
+      makeSilentLogger(),
+      { deviceId: 5, epochMs: 10, bytes, subject },
+    )
+    expect(outcome).toEqual({ ok: true })
+    expect(added).toEqual([
+      { collectionId: 'mine', deviceId: 5, epochMs: 10, bytes, verdictSubject: subject },
+    ])
+  })
+
+  it('names a refusal instead of dropping it', async () => {
+    const outcome = await addVerdictFrameFromBytes(
+      {
+        listRetrainCollections: async () => [col('mine', VERDICT_COLLECTION_NAME)],
+        createRetrainCollection: vi.fn(),
+        addRetrainFrameFromBytes: async () => ({
+          kind: 'refused' as const,
+          reason: 'write-failed' as const,
+        }),
+      },
+      makeSilentLogger(),
+      { deviceId: 5, epochMs: 10, bytes: Buffer.from([1]), subject },
+    )
+    expect(outcome).toEqual({ ok: false, reason: 'failed', detail: 'write-failed' })
   })
 })

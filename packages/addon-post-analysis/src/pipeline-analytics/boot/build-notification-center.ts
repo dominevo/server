@@ -68,7 +68,7 @@ import { BuildNotificationCenterBase } from './build-notification-center-deps.js
 import { type NcKindBudgets, readNcTargets } from './nc-target-instances.js'
 import { sleepingCameraProbe } from './sleeping-camera-probe.js'
 import { copyVerdictFrame } from './verdict-frame-copy.js'
-import { addVerdictFrameFromRecording } from './verdict-recording-frame.js'
+import { addVerdictFrameFromBytes, addVerdictFrameFromRecording } from './verdict-recording-frame.js'
 
 export class BuildNotificationCenter extends BuildNotificationCenterBase {
   /** Construct + start the Notification Center module (extractable —
@@ -609,6 +609,26 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
           )
         } catch (err: unknown) {
           this.ctx.logger.warn('verdict frame dropped — the recording fallback threw', {
+            tags: { deviceId: input.deviceId },
+            meta: { error: errMsg(err) },
+          })
+          return { ok: false as const, reason: 'failed' as const, detail: errMsg(err) }
+        }
+      },
+      addVerdictFrameFromBytes: async (input) => {
+        const pa = this.ctx.api.pipelineAnalytics
+        try {
+          return await addVerdictFrameFromBytes(
+            {
+              listRetrainCollections: () => pa.listRetrainCollections.query({}),
+              createRetrainCollection: (name) => pa.createRetrainCollection.mutate({ name }),
+              addRetrainFrameFromBytes: (frame) => this.deps.addRetrainFrameFromBytes(frame),
+            },
+            this.ctx.logger,
+            input,
+          )
+        } catch (err: unknown) {
+          this.ctx.logger.warn('verdict frame dropped — the frozen-frame landing threw', {
             tags: { deviceId: input.deviceId },
             meta: { error: errMsg(err) },
           })

@@ -131,7 +131,7 @@ describe('pipelineBoxesForFrame', () => {
       frame: { deviceId: 101, capturedAt: AT },
       ownTrack: null,
       ownSubjectBox: null,
-      verdictSubject: { trackId: 'walk', className: 'person', verdict: 'correct', at: AT },
+      verdictSubjects: [{ trackId: 'walk', className: 'person', verdict: 'correct', at: AT }],
       neighbours: [walker, car],
     })
     expect(boxes.map((b) => b.trackId).sort()).toEqual(['car', 'walk'])

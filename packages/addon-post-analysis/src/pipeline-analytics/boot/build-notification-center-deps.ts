@@ -30,6 +30,7 @@ import { SceneMonitorProvider } from '../scene/scene-monitor-provider.js'
 import { TrackAliasStore } from '../store/track-alias-store.js'
 import type { AliasResolveFailure } from '../track-alias-resolution.js'
 import { ZoneAnalyticsProvider } from '../zone-analytics-provider.js'
+import type { VerdictBytesApi } from './verdict-recording-frame.js'
 import type { AnalyticsApi, AnalyticsStores } from './boot-types.js'
 
 export interface BuildNotificationCenterDeps {
@@ -52,6 +53,7 @@ export interface BuildNotificationCenterDeps {
   readonly ncArtifactPlane: () => NcHubArtifactPlane | null
   readonly ncDeliveryIndex: () => NcDeliveryIndex
   readonly mediaLocationStorage: () => LocationAwareMediaBlobStorage | null
+  readonly addRetrainFrameFromBytes: VerdictBytesApi['addRetrainFrameFromBytes']
   readonly ncActionMintUrl: () =>
     | ((input: { id: string; expMs: number }) => Promise<string | null>)
     | null

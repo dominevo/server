@@ -203,14 +203,15 @@ function toWireFrame(f: RetrainFrame): WireFrame {
 
 /** The answer on a frame: a track copy asks the ledger, a still carries the
  *  subject the notification froze. */
-function verdictOfFrame(
+function verdictsOfFrame(
   copy: RetrainFrame,
   verdicts: ReadonlyMap<string, RetrainVerdict>,
-): RetrainVerdict | undefined {
-  if (copy.origin === 'track') return verdicts.get(copy.trackId)
-  const s = copy.verdictSubject
-  if (s === undefined) return undefined
-  return toRetrainVerdict(s)
+): readonly RetrainVerdict[] {
+  if (copy.origin === 'track') {
+    const own = verdicts.get(copy.trackId)
+    return own === undefined ? [] : [own]
+  }
+  return (copy.verdictSubjects ?? []).map((s) => toRetrainVerdict(s))
 }
 
 /**
@@ -367,8 +368,11 @@ export class RetrainService {
     const verdicts = await this.verdictsOf(copies)
     const out: WireFrame[] = []
     for (const copy of copies) {
-      const verdict = verdictOfFrame(copy, verdicts)
-      const wire = { ...toWireFrame(copy), ...(verdict !== undefined ? { verdict } : {}) }
+      const answers = verdictsOfFrame(copy, verdicts)
+      const wire: WireFrame = {
+        ...toWireFrame(copy),
+        ...(answers[0] !== undefined ? { verdict: answers[0], verdicts: answers } : {}),
+      }
       const collectionIds = collections?.get(copy.frameId)
       const withCollections: WireFrame = {
         ...(collections !== null ? { ...wire, collectionIds: collectionIds ?? [] } : wire),
@@ -402,7 +406,7 @@ export class RetrainService {
         ownSubjectBox:
           trackId !== '' ? (subjectBoxes.get(trackId)?.get(copy.sourceMediaId) ?? null) : null,
         neighbours,
-        ...(copy.verdictSubject !== undefined ? { verdictSubject: copy.verdictSubject } : {}),
+        ...(copy.verdictSubjects !== undefined ? { verdictSubjects: copy.verdictSubjects } : {}),
       })
       out.push({ ...withCollections, pipelineBoxes, review: reviewOf(pipelineBoxes) })
     }
