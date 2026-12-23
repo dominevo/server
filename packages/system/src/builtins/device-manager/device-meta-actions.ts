@@ -889,6 +889,23 @@ export async function registerDevice(
 }
 
 /**
+ * Would settling `entries` move a registered device's stored features? A read
+ * with no lock and no write: the boot reconcile's screen over the fleet
+ * snapshot, after which only a device that would move is read again (planning#1509).
+ */
+export async function derivedFeaturesWouldMove(
+  pctx: ProviderContext,
+  deviceId: number,
+  entries: readonly DeviceBindingEntry[],
+): Promise<boolean> {
+  const row = await pctx.metaStore.rows.get(deviceId)
+  if (row === null || !row.registered) return false
+  const stored = row.meta.features ?? []
+  const settled = settleDeviceFeatures(entries, stored)
+  return !(settled.length === stored.length && settled.every((value, i) => value === stored[i]))
+}
+
+/**
  * Re-derive a device's features from its bindings and persist them when they
  * moved (#459). The settle runs INSIDE the meta write lock against the row as
  * it is there, so a concurrent `registerDevice` cannot land between the read

@@ -9,7 +9,11 @@ import {
 export interface FeatureDeriverDeps {
   /** The device's bindings as `getBindings` answers (D12/D13). Rejects when the read failed. */
   readonly bindingsOf: (deviceId: number) => Promise<readonly DeviceBindingEntry[]>
-  /** Every device's bindings; rejects when the read failed. */
+  /**
+   * Every device's bindings; rejects when the read failed. Only a SNAPSHOT: the
+   * boot reconcile uses it to name the devices and to screen the ones that would
+   * not change, never as the entries a write is settled from (planning#1509).
+   */
   readonly allBindings: () => Promise<
     ReadonlyArray<{
       readonly deviceId: number
@@ -18,6 +22,15 @@ export interface FeatureDeriverDeps {
   >
   /** Settle and persist; resolves `true` when the stored features moved. */
   readonly apply: (deviceId: number, entries: readonly DeviceBindingEntry[]) => Promise<boolean>
+  /**
+   * Would settling `entries` move the device's stored features? Read-only; the
+   * boot reconcile asks it of the fleet snapshot so only a device that would
+   * change is read again at its turn. `false` for a row that does not exist.
+   */
+  readonly wouldChange: (
+    deviceId: number,
+    entries: readonly DeviceBindingEntry[],
+  ) => Promise<boolean>
   /**
    * Is `nodeId` (a binding's routable `providerNodeId`) online? The cluster
    * registry's membership, the answer cap dispatch already trusts; the local
@@ -40,7 +53,12 @@ export interface FeatureDeriverDeps {
  *
  * Event-driven AND reconciled: `DeviceBindingsChanged` is telemetry and may be
  * dropped (D8/D49), so {@link reconcileAll} runs at boot and a missed event
- * costs only until the next one. There are no timers and no retries. A read
+ * costs only until the next one. The reconcile never writes from its fleet
+ * snapshot: the fleet read takes whole seconds on a large hub, and a device
+ * whose provider registered meanwhile was settled full by its event, then cut
+ * by the older snapshot (planning#1509). It only names the devices that would
+ * change; each of those goes through the same per-device queue as an event
+ * and reads its own bindings again at its turn. There are no timers and no retries. A read
  * that fails changes nothing: the stored features stay as they were, because a
  * feature set derived from an empty answer would strip every feature of a
  * device the registry merely could not describe yet (D49). The same holds for
@@ -59,27 +77,47 @@ export interface FeatureDeriverDeps {
  */
 export class FeatureDeriver {
   private readonly tails = new Map<number, Promise<void>>()
-  private readonly queued = new Set<number>()
+  private readonly queued = new Map<number, Promise<boolean>>()
 
   constructor(private readonly deps: FeatureDeriverDeps) {}
 
   /** A binding of `deviceId` changed (or may have): settle it after the settles already queued. */
-  onBindingsChanged(deviceId: number): Promise<void> {
-    if (this.queued.has(deviceId)) return this.tails.get(deviceId) ?? Promise.resolve()
-    this.queued.add(deviceId)
-    const previous = this.tails.get(deviceId) ?? Promise.resolve()
-    const next = previous.then(async () => {
-      this.queued.delete(deviceId)
-      await this.settleOne(deviceId)
-    })
-    this.tails.set(deviceId, next)
-    void next.finally(() => {
-      if (this.tails.get(deviceId) === next) this.tails.delete(deviceId)
-    })
-    return next
+  async onBindingsChanged(deviceId: number): Promise<void> {
+    await this.enqueue(deviceId)
   }
 
-  /** Boot reconcile: settle every device from one fleet read. Returns how many moved. */
+  /**
+   * One settle of `deviceId` after the ones already queued, from the bindings
+   * read at ITS turn. A settle already waiting absorbs the call: it has not read
+   * yet, so it will see everything this caller knows. Resolves `true` when the
+   * stored features moved; never rejects.
+   */
+  private enqueue(deviceId: number): Promise<boolean> {
+    const waiting = this.queued.get(deviceId)
+    if (waiting !== undefined) return waiting
+    const previous = this.tails.get(deviceId) ?? Promise.resolve()
+    const run = previous.then(async () => {
+      this.queued.delete(deviceId)
+      return this.settleOne(deviceId)
+    })
+    this.queued.set(deviceId, run)
+    const tail = run.then(
+      () => undefined,
+      () => undefined,
+    )
+    this.tails.set(deviceId, tail)
+    void tail.finally(() => {
+      if (this.tails.get(deviceId) === tail) this.tails.delete(deviceId)
+    })
+    return run
+  }
+
+  /**
+   * Boot reconcile. Returns how many devices moved. The fleet read gives the
+   * ids and screens out the devices that would not change; each remaining one
+   * is settled through the per-device queue, one after another, from its own
+   * fresh bindings read.
+   */
   async reconcileAll(): Promise<number> {
     // Claims FIRST, bindings after: a read that flips the claims from unknown to
     // known must be followed by the bindings read, never preceded by it, or the
@@ -99,7 +137,8 @@ export class FeatureDeriver {
     }
     let moved = 0
     for (const { deviceId, entries } of all) {
-      if (await this.applyOne(deviceId, entries)) moved += 1
+      if (!(await this.screen(deviceId, entries))) continue
+      if (await this.enqueue(deviceId)) moved += 1
     }
     this.deps.logger.info('feature reconcile done', {
       meta: { devices: all.length, moved },
@@ -107,12 +146,29 @@ export class FeatureDeriver {
     return moved
   }
 
-  private async settleOne(deviceId: number): Promise<void> {
+  /** The fleet snapshot's verdict: could this device move? A failed check leaves it for its next event. */
+  private async screen(deviceId: number, entries: readonly DeviceBindingEntry[]): Promise<boolean> {
+    if (!nativeProviderOnline(entries, this.deps.nodeOnline)) return false
+    try {
+      return await this.deps.wouldChange(deviceId, entries)
+    } catch (err) {
+      this.deps.logger.warn(
+        'feature reconcile skipped a device — its stored features could not be read',
+        {
+          tags: { deviceId },
+          meta: { error: err instanceof Error ? err.message : String(err) },
+        },
+      )
+      return false
+    }
+  }
+
+  private async settleOne(deviceId: number): Promise<boolean> {
     if (!(await this.deps.claimsKnown())) {
       this.deps.logger.info('feature derive deferred — the composer claims are not known yet', {
         tags: { deviceId },
       })
-      return
+      return false
     }
     let entries: readonly DeviceBindingEntry[]
     try {
@@ -122,9 +178,9 @@ export class FeatureDeriver {
         tags: { deviceId },
         meta: { error: err instanceof Error ? err.message : String(err) },
       })
-      return
+      return false
     }
-    await this.applyOne(deviceId, entries)
+    return this.applyOne(deviceId, entries)
   }
 
   private async applyOne(

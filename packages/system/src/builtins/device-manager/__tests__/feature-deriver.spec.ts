@@ -45,6 +45,7 @@ describe('FeatureDeriver', () => {
       allBindings: async () => [],
       apply,
       claimsKnown: async () => true,
+      wouldChange: async () => true,
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -69,6 +70,7 @@ describe('FeatureDeriver', () => {
       allBindings: async () => [],
       apply,
       claimsKnown: async () => true,
+      wouldChange: async () => true,
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -96,6 +98,7 @@ describe('FeatureDeriver', () => {
         return false
       },
       claimsKnown: async () => true,
+      wouldChange: async () => true,
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -114,6 +117,7 @@ describe('FeatureDeriver', () => {
       allBindings: async () => [],
       apply,
       claimsKnown: async () => true,
+      wouldChange: async () => true,
       nodeOnline: () => true,
       logger: log,
     })
@@ -132,6 +136,7 @@ describe('FeatureDeriver', () => {
       allBindings: async () => [{ deviceId: 8, entries: [] }],
       apply,
       claimsKnown: async () => true,
+      wouldChange: async () => true,
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -157,6 +162,7 @@ describe('FeatureDeriver', () => {
       allBindings: async () => [{ deviceId: 8, entries: [wrapper('snapshot')] }],
       apply,
       claimsKnown: async () => true,
+      wouldChange: async () => true,
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -179,6 +185,7 @@ describe('FeatureDeriver', () => {
       allBindings: async () => [],
       apply,
       claimsKnown: async () => true,
+      wouldChange: async () => true,
       nodeOnline: (nodeId) => nodeId === 'agent-1',
       logger: logger(),
     })
@@ -197,6 +204,7 @@ describe('FeatureDeriver', () => {
       allBindings: async () => [{ deviceId: 8, entries: [native] }],
       apply,
       claimsKnown: async () => true,
+      wouldChange: async () => true,
       nodeOnline: () => false,
       logger: logger(),
     })
@@ -221,6 +229,7 @@ describe('FeatureDeriver', () => {
       allBindings: async () => [],
       apply,
       claimsKnown: async () => true,
+      wouldChange: async () => true,
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -235,13 +244,14 @@ describe('FeatureDeriver', () => {
       return true
     })
     const deriver = new FeatureDeriver({
-      bindingsOf: async () => [],
+      bindingsOf: async () => [entry('ptz')],
       allBindings: async () => [
         { deviceId: 1, entries: [entry('ptz')] },
         { deviceId: 2, entries: [entry('ptz')] },
       ],
       apply,
       claimsKnown: async () => true,
+      wouldChange: async () => true,
       nodeOnline: () => true,
       logger: log,
     })
@@ -255,18 +265,81 @@ describe('FeatureDeriver', () => {
   it('the boot reconcile repairs what a dropped event never settled', async () => {
     const apply = vi.fn(async () => true)
     const deriver = new FeatureDeriver({
-      bindingsOf: async () => [],
+      bindingsOf: async () => [entry('ptz')],
       allBindings: async () => [
         { deviceId: 1, entries: [entry('ptz')] },
         { deviceId: 2, entries: [entry('reboot')] },
       ],
       apply,
       claimsKnown: async () => true,
+      wouldChange: async () => true,
       nodeOnline: () => true,
       logger: logger(),
     })
     expect(await deriver.reconcileAll()).toBe(2)
     expect(apply).toHaveBeenCalledTimes(2)
+  })
+
+  it('the boot reconcile reads a device again at its turn: an event that settled it meanwhile is not overwritten (planning#1509)', async () => {
+    const hold = gate()
+    const started = gate()
+    // What the registry says NOW; the fleet snapshot below is older than this.
+    const live = new Map<number, readonly DeviceBindingEntry[]>([
+      [1, [entry('ptz')]],
+      [2, [entry('camera-info')]],
+    ])
+    const applied: Array<{ deviceId: number; caps: string[] }> = []
+    const apply = vi.fn(async (deviceId: number, entries: readonly DeviceBindingEntry[]) => {
+      applied.push({ deviceId, caps: entries.map((e) => e.capName) })
+      if (deviceId === 1 && applied.length === 1) {
+        started.open()
+        await hold.wait
+      }
+      return true
+    })
+    const deriver = new FeatureDeriver({
+      bindingsOf: async (deviceId) => live.get(deviceId) ?? [],
+      allBindings: async () => [
+        { deviceId: 1, entries: [entry('ptz')] },
+        { deviceId: 2, entries: [entry('camera-info')] },
+      ],
+      apply,
+      claimsKnown: async () => true,
+      wouldChange: async () => true,
+      nodeOnline: () => true,
+      logger: logger(),
+    })
+    const reconcile = deriver.reconcileAll()
+    await started.wait
+    // Device 2's provider registers while the pass is still on device 1: the event settles it full.
+    live.set(2, [entry('camera-info'), entry('ptz')])
+    await deriver.onBindingsChanged(2)
+    hold.open()
+    await reconcile
+    const lastOf2 = applied.filter((a) => a.deviceId === 2).at(-1)
+    expect(lastOf2?.caps).toEqual(['camera-info', 'ptz'])
+  })
+
+  it('the fleet read only screens: a device that would not change is never read again, and moved counts the applied ones', async () => {
+    const bindingsOf = vi.fn(async () => [entry('ptz')])
+    const apply = vi.fn(async () => true)
+    const deriver = new FeatureDeriver({
+      bindingsOf,
+      allBindings: async () => [
+        { deviceId: 1, entries: [entry('ptz')] },
+        { deviceId: 2, entries: [entry('ptz')] },
+        { deviceId: 3, entries: [entry('ptz')] },
+      ],
+      apply,
+      claimsKnown: async () => true,
+      wouldChange: async (deviceId) => deviceId === 2,
+      nodeOnline: () => true,
+      logger: logger(),
+    })
+    expect(await deriver.reconcileAll()).toBe(1)
+    expect(bindingsOf).toHaveBeenCalledTimes(1)
+    expect(bindingsOf).toHaveBeenCalledWith(2)
+    expect(apply).toHaveBeenCalledTimes(1)
   })
 
   it('a failed fleet read skips the reconcile instead of settling from nothing', async () => {
@@ -278,6 +351,7 @@ describe('FeatureDeriver', () => {
       },
       apply,
       claimsKnown: async () => true,
+      wouldChange: async () => true,
       nodeOnline: () => true,
       logger: logger(),
     })
@@ -306,6 +380,7 @@ describe('subscribeFeatureDeriver', () => {
         allBindings: async () => [],
         apply: async () => false,
         claimsKnown: async () => true,
+        wouldChange: async () => true,
         nodeOnline: () => true,
         logger: logger(),
       }),
@@ -344,6 +419,7 @@ describe('subscribeFeatureDeriver', () => {
         { deviceId: 8, entries: [entry('prov-cap'), ...(claimsLoaded ? [entry('doorbell')] : [])] },
       ],
       apply,
+      wouldChange: async () => true,
       nodeOnline: () => true,
       logger: logger(),
     })
