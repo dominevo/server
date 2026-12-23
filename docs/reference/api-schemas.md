@@ -4,7 +4,7 @@
 >
 > Named schemas referenced from [`api.md`](./api.md), each defined once. Names are the barrel export names from `@dominevo/types` (`packages/types/src/capabilities/index.ts`).
 
-**1587 shared schemas.**
+**1608 shared schemas.**
 
 ### `AccessoriesStatusSchema`
 
@@ -271,6 +271,125 @@ Enum: `"automation" \| "notification-rule"`
 
 Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 
+### `AiAssistAvailabilitySchema`
+
+- `{ state: "available"; reach: AiAssistReachSchema; limits: AiAssistLimitsSchema; capabilities: AiAssistCapabilitiesSchema; languages: string[] \| null }`
+- `{ state: "unavailable"; reason: "hub-not-configured" \| "hub-not-permitted" }`
+- `{ state: "unknown" }`
+
+### `AiAssistCapabilitiesSchema`
+
+- `structured`: `"constrained" \| "validated"`
+- `incremental`: `false`
+- `offline`: `false`
+
+### `AiAssistGenerateDoneSchema`
+
+- `status`: `"done"`
+- `reach`: `AiAssistReachSchema`
+- `result`: `{ kind: "text"; text: string; truncated: boolean } \| { kind: "value"; value: AiJsonValueSchema }`
+
+### `AiAssistGenerateInputSchema`
+
+- `requestId`: `string`
+- `acceptedReach`: `AiAssistReachSchema`
+- `appId?`: `string`
+- `instructions?`: `string`
+- `prompt`: `string`
+- `languages`: `string[]`
+- `maxOutputChars?`: `number`
+- `schema?`: `AiSchema`
+
+### `AiAssistGenerateResultSchema`
+
+- `AiAssistGenerateDoneSchema`
+- `{ status: "cancelled" }`
+- `{ status: "busy" }`
+- `{ status: "error" }`
+- `{ status: "invalid-output" }`
+- `{ status: "refused"; by: "guardrail" \| "model" }`
+- `{ status: "too-long"; limits: AiAssistLimitsSchema }`
+- `{ status: "limit-reached"; retryAfterMs: number \| null }`
+- `{ status: "consent-needed"; reach: AiAssistReachSchema }`
+- `{ status: "unavailable"; reason: "hub-not-configured" \| "language-not-supported" \| "hub-not-permitted" }`
+
+### `AiAssistLimitsSchema`
+
+- `contextTokens`: `number \| null`
+- `maxInputChars`: `number`
+- `maxOutputChars`: `number`
+- `maxBatch`: `number`
+
+### `AiAssistPeopleUsageRowSchema`
+
+- `day`: `string`
+- `userId`: `string`
+- `appId`: `string \| null`
+- `calls`: `number`
+- `okCalls`: `number`
+- `inputTokens`: `number`
+- `outputTokens`: `number`
+
+### `AiAssistPolicySchema`
+
+- `profileId`: `string \| null`
+- `allowCloud`: `boolean`
+- `runsPerMinute`: `number`
+- `concurrentPerPerson`: `number`
+- `dailyTokensPerPerson`: `number`
+- `maxInputChars`: `number`
+- `maxOutputChars`: `number`
+- `maxBatch`: `number`
+
+### `AiAssistPolicyViewSchema`
+
+- `policy`: `AiAssistPolicySchema`
+- `verdict`: `AiAssistVerdictSchema`
+
+### `AiAssistReachSchema`
+
+Enum: `"hub-local" \| "hub-cloud"`
+
+### `AiAssistTranslateDoneSchema`
+
+- `status`: `"done"`
+- `reach`: `AiAssistReachSchema`
+- `texts`: `string[]`
+- `engine`: `"model"`
+
+### `AiAssistTranslateInputSchema`
+
+- `requestId`: `string`
+- `acceptedReach`: `AiAssistReachSchema`
+- `appId?`: `string`
+- `texts`: `string[]`
+- `from`: `string`
+- `to`: `string`
+- `context?`: `string`
+
+### `AiAssistTranslateResultSchema`
+
+- `AiAssistTranslateDoneSchema`
+- `{ status: "cancelled" }`
+- `{ status: "busy" }`
+- `{ status: "error" }`
+- `{ status: "invalid-output" }`
+- `{ status: "refused"; by: "guardrail" \| "model" }`
+- `{ status: "too-long"; limits: AiAssistLimitsSchema }`
+- `{ status: "limit-reached"; retryAfterMs: number \| null }`
+- `{ status: "consent-needed"; reach: AiAssistReachSchema }`
+- `{ status: "unavailable"; reason: "hub-not-configured" \| "language-not-supported" \| "hub-not-permitted" }`
+
+### `AiAssistVerdictSchema`
+
+- `reach`: `AiAssistReachSchema \| null`
+- `servedToPeople`: `boolean`
+- `blockedBy`: `"no-profile" \| "profile-disabled" \| "cloud-not-allowed" \| null`
+
+### `AiJsonValueSchema`
+
+`Record<string, unknown>`
+
 ### `AirQualitySensorStatusSchema`
 
 - `co2?`: `number`
@@ -279,6 +398,40 @@ Enum: `"no-llm-profile" \| "no-usable-profile" \| "no-vision-profile"`
 - `pm10?`: `number`
 - `aqi?`: `number`
 - `lastFetchedAt`: `number`
+
+### `AiSchema`
+
+- `type`: `"object"`
+- `properties`: `Record<string, AiSchemaNodeSchema>`
+
+### `AiSchemaArraySchema`
+
+- `type`: `"array"`
+- `items`: `{ type: "string"; maxLength?: number } \| { type: "enum"; values: string[] } \| { type: "integer"; minimum: number; maximum: number } \| { type: "number"; minimum: number; maximum: number } \| { type: "boolean" } \| AiSchemaLeafObjectSchema`
+- `maxItems?`: `number`
+
+### `AiSchemaLeafObjectSchema`
+
+- `type`: `"object"`
+- `properties`: `Record<string, AiSchemaLeafSchema>`
+
+### `AiSchemaLeafSchema`
+
+- `{ type: "string"; maxLength?: number }`
+- `{ type: "enum"; values: string[] }`
+- `{ type: "integer"; minimum: number; maximum: number }`
+- `{ type: "number"; minimum: number; maximum: number }`
+- `{ type: "boolean" }`
+
+### `AiSchemaNodeSchema`
+
+- `{ type: "string"; maxLength?: number }`
+- `{ type: "enum"; values: string[] }`
+- `{ type: "integer"; minimum: number; maximum: number }`
+- `{ type: "number"; minimum: number; maximum: number }`
+- `{ type: "boolean" }`
+- `AiSchemaArraySchema`
+- `AiSchemaLeafObjectSchema`
 
 ### `AlarmArmModeSchema`
 
@@ -6983,6 +7136,20 @@ Enum: `"linux" \| "nas" \| "windows" \| "mac" \| "network" \| "web" \| "printer"
 - `env?`: `NetHostEnvVarSchema[] = []`
 - `charset?`: `string = "utf-8"`
 - `theme?`: `string = "app-default"`
+
+### `NetHostUpdateSchema`
+
+- `label`: `string`
+- `address`: `string`
+- `system?`: `NetHostSystemSchema = "other"`
+- `group?`: `string \| null = null`
+- `tags?`: `string[] = []`
+- `reachNodeId?`: `string = "hub"`
+- `macAddress?`: `string \| null = null`
+- `identityId?`: `string \| null = null`
+- `managedIntegrationId?`: `string \| null = null`
+- `terminal?`: `NetHostTerminalSchema = {"ssh":true,"mosh":false,"telnet":false,"port":22,"backspaceAsCtrlH":false,"startupSnippet":null,"agentForwarding":false,"jumpHostId":null,"proxy":null,"env":[],"charset":"utf-8","theme":"app-default"}`
+- `favourite?`: `boolean`
 
 ### `NetIdentityInputSchema`
 
