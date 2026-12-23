@@ -61,6 +61,7 @@ import { nameMediaByDelivery } from './app-delivery.js'
 import { freezeReviewSet, type NcReviewSetPort, type NcReviewSource } from './review-freeze.js'
 import type { ReviewZoneInput } from './review-set.js'
 import { controlsPathOf, livePathOf } from './live-exchange-plane.js'
+import { reviewPathOf } from './review-plane.js'
 import type { NcDeliveryIndex } from './delivery-index.js'
 import { localizedRowParams } from './localized-text-params.js'
 import { isStateSummaryData } from './state-summary/state-summary-delivery.js'
@@ -386,6 +387,8 @@ export interface NcNotificationInput {
   readonly eventId?: string
   /** The opaque `dlv_` reference of THIS delivery: a phone push names its notification by it. */
   readonly deliveryRef?: string
+  /** The review exchange of this delivery, `review/<dlv>`: set only when a review set was frozen for it. */
+  readonly review?: string
   /**
    * Tap-through buttons, each already carrying a minted single-use callback.
    *
@@ -1499,6 +1502,8 @@ export class NcDispatcher {
             },
       )
       const deliveryRef = this.deps.deliveryIndex?.refOf(entry.id)
+      // Only a delivery that froze a set names the bar; a frozen set is awaited, never re-built.
+      const reviewed = frozen !== undefined && (await frozen) !== undefined
       // A retry of a group send names the members to send again; the others were handled before.
       const earlier = entry.payload.memberRetry
       const result = await this.deps.send({
@@ -1507,6 +1512,7 @@ export class NcDispatcher {
         notification: {
           ...named,
           ...(deliveryRef === undefined ? {} : { deliveryRef }),
+          ...(reviewed && deliveryRef !== undefined ? { review: reviewPathOf(deliveryRef) } : {}),
           ...(earlier === undefined
             ? {}
             : {

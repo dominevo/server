@@ -199,6 +199,19 @@ describe('the review set at send (planning#1499)', () => {
     })
   })
 
+  it('the app notification names the review exchange of its delivery, and only when a set exists', async () => {
+    const h = await harness()
+    const e = entry()
+    await h.dispatcher.deliver(e)
+    expect(h.sends[0]?.notification.review).toBe(`review/${h.index.refOf(e.id)}`)
+    const unflagged = await harness()
+    await unflagged.dispatcher.deliver(entry({ targetSettings: undefined }))
+    expect(unflagged.sends[0]?.notification.review).toBeUndefined()
+    const failed = await harness({ failEnsure: true })
+    await failed.dispatcher.deliver(entry())
+    expect(failed.sends[0]?.notification.review).toBeUndefined()
+  })
+
   it('a row the confirm gate suppressed writes nothing', async () => {
     const h = await harness({ verdict: SUPPRESSED })
     await h.dispatcher.deliver(entry({ confirm: {} }))

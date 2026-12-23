@@ -52,6 +52,8 @@ interface PlainAction {
   readonly icon?: string
   readonly destructive?: boolean
   readonly authenticationRequired?: boolean
+  /** A verdict button: the phone, with a review bar on the push, answers it through the bar instead. */
+  readonly verdict?: boolean
 }
 
 /**
@@ -149,6 +151,8 @@ interface PlainPayload {
   readonly k?: string
   /** The hub path the phone fetches the full content this trimmed push left out from, with its device credential. */
   readonly more?: string
+  /** The hub path of the review exchange (`review/<delivery>`); kept until the last shrink step. */
+  readonly review?: string
   /** UTC epoch seconds after which the phone's extension drops this push (`apns-expiration`'s twin). */
   readonly [PUSH_EXPIRY_PLAIN_KEY]?: number
 }
@@ -193,6 +197,7 @@ function actionsOf(
       ...(action.icon !== undefined ? { icon: action.icon } : {}),
       ...(action.destructive === true ? { destructive: true } : {}),
       ...(unlocked ? { authenticationRequired: true } : {}),
+      ...(action.verdict === true ? { verdict: true } : {}),
     })
   }
   return actions
@@ -353,6 +358,8 @@ export function shrinkingSteps(
     meta?: boolean
     /** The media kinds and sizes: the last field the budget gives up. */
     mediaList?: boolean
+    /** The review exchange path: kept by every step but the last, which has nothing left to give. */
+    review?: boolean
   }): PlainPayload => ({
     ...(face === undefined ? {} : { bid: face.id }),
     ...(face === undefined || parts.faceLook === false
@@ -372,6 +379,9 @@ export function shrinkingSteps(
           ...(meta.asleep === undefined ? {} : { asleep: meta.asleep }),
           ...(meta.deviceId === undefined ? {} : { deviceId: meta.deviceId }),
         }),
+    ...(parts.review === false || notification.review === undefined
+      ? {}
+      : { review: notification.review }),
     ...(parts.mediaList === false || mediaList.length === 0 ? {} : { media: mediaList }),
     ...(tit === undefined ? {} : { tit }),
     bdy: parts.body,
@@ -488,6 +498,7 @@ export function shrinkingSteps(
         'face look',
         'push meta',
         'media list',
+        'review exchange',
       ],
       make({
         body: body.slice(0, 200),
@@ -497,6 +508,7 @@ export function shrinkingSteps(
         faceLook: false,
         meta: false,
         mediaList: false,
+        review: false,
       }),
     ),
   )

@@ -453,6 +453,36 @@ describe('buildRelayPush', () => {
     expect(openEnvelope(built.payload.e, key.privateKey).bdy).toBe('Movimento 🚪')
   })
 
+  it('an oversized push keeps the review exchange until the very last step, and keeps its verdict marks (planning#1499)', async () => {
+    const attachments = Array.from({ length: 40 }, (_, i) => ({
+      mediaType: 'image' as const,
+      url: `https://hub.test/media/${i}/${'x'.repeat(60)}.jpg`,
+    }))
+    const full = notification({
+      title: 'Cancello',
+      body: 'b'.repeat(20_000),
+      attachments,
+      review: 'review/dlv_abc',
+      actions: [{ id: 'v', label: 'Wrong', url: 'https://hub.test/a/code1', verdict: true }],
+    })
+    const steps = shrinkingSteps(full)
+    expect(steps.length).toBeGreaterThan(3)
+    const last = steps[steps.length - 1]
+    for (const entry of steps.slice(0, -1)) expect(entry.plain.review).toBe('review/dlv_abc')
+    expect(last?.plain.review).toBeUndefined()
+    expect(steps[0]?.plain.act).toEqual([expect.objectContaining({ c: 'code1', verdict: true })])
+    const built = await buildRelayPush({
+      notification: full,
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp-test',
+      threadId: 'device-7',
+    })
+    expect(Buffer.byteLength(JSON.stringify(built.payload), 'utf8')).toBeLessThanOrEqual(
+      RELAY_PAYLOAD_BUDGET_BYTES,
+    )
+    expect(openEnvelope(built.payload.e, key.privateKey).review).toBe('review/dlv_abc')
+  })
+
   it('cuts a long body rather than send plaintext or exceed the budget', async () => {
     const built = await buildRelayPush({
       notification: notification({ body: 'b'.repeat(20_000) }),

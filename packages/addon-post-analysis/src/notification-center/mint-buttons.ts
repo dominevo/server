@@ -454,6 +454,8 @@ export async function mintButtons(
             url: id,
             // A background call: the OS shows nothing, the notification stays.
             mode: 'background',
+            // Marked so a phone showing the review bar can hide the buttons the bar replaces.
+            verdict: true,
           }
         })
 

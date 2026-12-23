@@ -342,6 +342,9 @@ describe('a detection notification asks for a verdict only when the rule says so
     await h.fire('trk-1')
     expect(button(h, 'detection-verdict-correct')?.mode).toBe('background')
     expect(button(h, 'detection-verdict-wrong')?.mode).toBe('background')
+    // The phone hides exactly these buttons when it shows the review bar (planning#1499).
+    expect(button(h, 'detection-verdict-correct')?.verdict).toBe(true)
+    expect(button(h, 'detection-verdict-wrong')?.verdict).toBe(true)
   })
 
   it('carries nothing when askVerdict is off (the default)', async () => {
