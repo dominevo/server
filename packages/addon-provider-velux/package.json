@@ -1,6 +1,6 @@
 {
   "name": "@dominevo/addon-provider-velux",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Velux KLF-200 integration for Dominevo — the gateway, local-gateway windows (with rain sensor) and shutter covers (positional, no tilt)",
   "keywords": [
     "dominevo",
@@ -63,7 +63,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.187"
+      "server": ">=0.1.203"
     }
   },
   "files": [

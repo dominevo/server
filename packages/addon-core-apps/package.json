@@ -1,8 +1,12 @@
 {
   "name": "@dominevo/addon-core-apps",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "The core native apps of the shell drawer: Calendar and Intercom.",
-  "keywords": ["dominevo", "addon", "dominevo-addon"],
+  "keywords": [
+    "dominevo",
+    "addon",
+    "dominevo-addon"
+  ],
   "license": "MIT",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -37,7 +41,7 @@
       }
     ],
     "requires": {
-      "server": ">=0.1.200"
+      "server": ">=0.1.203"
     }
   },
   "files": [

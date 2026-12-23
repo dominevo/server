@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.203] - 2026-12-23
+
 ### Added
 
 - New hubs and updated hubs install the core native apps addon by default; the apps it carries stay off until the viewer supports them.

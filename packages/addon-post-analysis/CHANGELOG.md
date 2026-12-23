@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.88] - 2026-12-23
+
 ### Changed
 
 - A package delivery notification can ask Correct / Wrong like a detection (never on a pick-up; Wrong means there is no package there), and its picture is the stored frame nearest the delivery, drawing the parcel box only within 5 s before or 60 s after it (a crop of a delivery is now cut around the parcel on a near frame, the whole scene on a distant one); when no stored frame is near it, one frame of the clip ring at the delivery instant is used (the ring is held 11 s for such a rule even without a gif) A miss is retried on each poll within one shared still-wait deadline, a rule that attaches nothing asks no ring, and Correct / Wrong on a ring-frame picture trains on the recording frame of the delivery instant.
