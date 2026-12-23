@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A scheduled summary of a single consumable now says it in one plain sentence (for example "Finita da ieri alle 21:10.") instead of the overview, with the moment it ran out and the last refill when the history knows them; an item measured at 0% reads empty, not almost empty
 - A detection notification carries the destination of the phone's open button
 - A person's notification inbox: one durable row per person and notification with read state, unread counts, search and 35 days of history
+- A detection notification carries the destination of the phone's open button
 
 ## [0.1.89] - 2026-12-23
 

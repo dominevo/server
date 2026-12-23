@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A personal device's card shows its battery once, as the chip; the scene no longer repeats it as a tile
 - The client entry exports isNotReported and NOT_REPORTED, so a client can hide a hero caption that is not reported
 
+- The notification-own-history cap gains inbox filters (group, unread, media, critical, search, period, order) and getOwnUnread, markOwnRead, deleteOwn, getOwnEntry
 - A notification can name where the phone's open button goes (an app and a target)
 - A person can keep personal notification groups: the group scope, the member-not-owned, member-unverifiable and limit-reached errors
 - Add EpisodeTracker, the helper that logs a repeating condition once per episode.

@@ -328,6 +328,7 @@ const OPERATOR_ONLY_ROUTERS: ReadonlySet<string> = new Set([
   'nodes',
   'notificationGroups',
   'notificationOutput',
+  'notificationOwnHistory',
   'notificationRules',
   'notifier',
   'osd',
