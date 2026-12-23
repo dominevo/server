@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { NcPersonInbox, type InboxDelivery } from '../inbox/person-inbox.js'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
+import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
 import { makeNcRecords } from './support/nc-test-deps.js'
 
 const logger = makeSilentLogger()
@@ -180,7 +181,46 @@ describe('NcPersonInbox paging', () => {
     await expect(
       inbox.page('u1', { limit: 2, cursor: page.nextCursor, order: 'oldest' }),
     ).rejects.toThrow(/cursor/)
-    await expect(inbox.page('u1', { limit: 2, cursor: 'garbage' })).rejects.toThrow(/cursor/)
+  })
+
+  it('a cursor of another FORMAT (an older release, or no cursor at all) lists from the top', async () => {
+    const { inbox } = await seeded()
+    const top = await inbox.page('u1', { limit: 2 })
+    const oldFormat = Buffer.from(JSON.stringify([1_700_000_000_000, 'digest'])).toString(
+      'base64url',
+    )
+    for (const cursor of [oldFormat, 'garbage']) {
+      const page = await inbox.page('u1', { limit: 2, cursor })
+      expect(page.rows.map((r) => r.id)).toEqual(top.rows.map((r) => r.id))
+    }
+  })
+
+  it('a scan that finds nothing but has more to read answers an empty page WITH a cursor, and the search resumes', async () => {
+    const world = makeNcRecords()
+    const inbox = new NcPersonInbox({
+      records: world.records,
+      logger,
+      now: () => 1_000_000,
+      idKey: async () => 'test-key',
+      scan: { page: 2, bound: 4 },
+    })
+    // Nine newer rows the search does not match (the index cannot serve it), then the one it does.
+    for (let i = 0; i < 9; i += 1) {
+      await inbox.record(delivery({ dedup: `n${i}`, createdAt: 2000 + i }))
+    }
+    await inbox.record(delivery({ dedup: 'target', createdAt: 1000, title: 'Zebra' }))
+    const found: string[] = []
+    let cursor: string | undefined
+    let pages = 0
+    for (;;) {
+      const page = await inbox.page('u1', { limit: 5, search: 'zebra', cursor })
+      pages += 1
+      found.push(...page.rows.map((r) => r.dedup))
+      cursor = page.nextCursor
+      if (cursor === undefined || pages > 20) break
+    }
+    expect(found).toEqual(['target'])
+    expect(pages).toBeGreaterThan(1)
   })
 
   it('a failed read THROWS: unread that could not be counted is never 0', async () => {
@@ -202,7 +242,48 @@ describe('NcPersonInbox paging', () => {
   })
 })
 
+describe('NcPersonInbox delivery references', () => {
+  const REF_A = 'dlv_aaaaaaaaaaaaaaaa'
+  const REF_B = 'dlv_bbbbbbbbbbbbbbbb'
+
+  it('every device reference resolves to the one merged row, for its person only', async () => {
+    const { inbox } = makeInbox()
+    await inbox.record(delivery({ dedup: 'n1', refs: [REF_A] }))
+    await inbox.record(delivery({ dedup: 'n1', refs: [REF_B], source: 'n1:t2' }))
+    const row = await inbox.getByDedup('u1', 'n1')
+    expect(await inbox.rowIdOfRef('u1', REF_A)).toBe(row?.id)
+    expect(await inbox.rowIdOfRef('u1', REF_B)).toBe(row?.id)
+    expect(await inbox.rowIdOfRef('u2', REF_A)).toBeUndefined()
+  })
+
+  it('a delete removes its references, and the retention horizon removes the rest', async () => {
+    const day = 86_400_000
+    const now = 100 * day
+    const { inbox, world } = makeInbox(() => now)
+    await inbox.record(delivery({ dedup: 'del', refs: [REF_A], createdAt: now }))
+    await inbox.record(delivery({ dedup: 'old', refs: [REF_B], createdAt: now - 40 * day }))
+    const del = await inbox.getByDedup('u1', 'del')
+    if (del === null) throw new Error('row')
+    await inbox.remove('u1', [del.id])
+    expect(await inbox.rowIdOfRef('u1', REF_A)).toBeUndefined()
+    await inbox.prune()
+    expect(await inbox.rowIdOfRef('u1', REF_B)).toBeUndefined()
+    expect(
+      await world.records
+        .kind(ncDurableRecordKinds['inbox-refs'])
+        .count({ where: { userId: 'u1' } }),
+    ).toBe(0)
+  })
+})
+
 describe('NcPersonInbox mark and prune', () => {
+  it('an EMPTY list of known users removes nobody', async () => {
+    const { inbox } = makeInbox()
+    await inbox.record(delivery({ dedup: 'keep' }))
+    await inbox.prune({ knownUsers: new Set() })
+    expect(await ids(inbox, 'u1')).toHaveLength(1)
+  })
+
   it('markAll and markGroup only touch the caller, and read:false undoes one row', async () => {
     const { inbox } = makeInbox()
     await inbox.record(delivery({ dedup: 'a', groupId: 'g1', groupName: 'G' }))

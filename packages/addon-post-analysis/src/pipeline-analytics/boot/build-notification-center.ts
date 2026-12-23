@@ -124,6 +124,7 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
     }
     this.notificationCenter = new NotificationCenter({
       pruneWindows: () => this.pruneWindows(),
+      ownHistoryIdKey: () => this.deps.ownHistoryIdKey(),
       records,
       deviceSettings,
       logger: logger.child('NotificationCenter'),

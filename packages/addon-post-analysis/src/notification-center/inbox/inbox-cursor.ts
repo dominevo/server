@@ -48,17 +48,22 @@ export function encodeInboxCursor(
   )
 }
 
-/** A cursor this hub did not write, or one issued for other filters or another order, is refused by name. */
+/**
+ * A cursor of another FORMAT (one an older release issued, or text that is not a cursor) answers
+ * `'restart'`: the list starts from the top rather than failing a person who held a page across an
+ * update. A cursor of THIS format issued for other filters or another order is still refused by
+ * name: that is a caller bug, and starting over would repeat rows under a different filter.
+ */
 export function decodeInboxCursor(
   raw: string,
   fingerprint: string,
   order: InboxOrder,
-): InboxPosition {
+): InboxPosition | 'restart' {
   let parsed: z.infer<typeof CursorSchema>
   try {
     parsed = CursorSchema.parse(JSON.parse(Buffer.from(raw, 'base64url').toString('utf8')))
   } catch {
-    throw new Error('notification-own-history.getOwnHistory: the cursor is not one this hub issued')
+    return 'restart'
   }
   if (parsed[1] !== fingerprint || parsed[2] !== order) {
     throw new Error(

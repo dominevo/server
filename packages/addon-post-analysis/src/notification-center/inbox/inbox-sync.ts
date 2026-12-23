@@ -12,13 +12,16 @@ import type { GroupPostReader } from '../group-post-history.js'
 import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
 import type { NcHistoryQuery, NcOutboxEntry } from '../outbox.js'
 import { INBOX_RETENTION_MS } from './inbox-row.js'
-import type { NcInboxWriter } from './inbox-writer.js'
+import type { InboxCatalog, NcInboxWriter } from './inbox-writer.js'
 
 const WATERMARK_KEY = 'inbox-watermark'
 const POSTS_WATERMARK_KEY = 'inbox-posts-watermark'
 /** Re-read this much before a watermark: the writes are idempotent, a late row is not lost. */
 const OVERLAP_MS = 10 * 60_000
 const RECONCILE_ROW_LIMIT = 20_000
+/** A read pulls the group posts at most this often, and waits for the pull at most this long. */
+const PULL_MIN_INTERVAL_MS = 15_000
+const PULL_TIMEOUT_MS = 3_000
 
 export interface InboxSyncDeps {
   readonly records: RecordsAccess
@@ -27,9 +30,21 @@ export interface InboxSyncDeps {
   readonly readGroupPosts: GroupPostReader | undefined
   readonly now: () => number
   readonly logger: IScopedLogger
+  readonly pullMinIntervalMs?: number
+  readonly pullTimeoutMs?: number
+}
+
+export interface InboxReconcileResult {
+  readonly credited: number
+  readonly firstRun: boolean
+  /** False when the target catalog was partial: the watermark did not move and the next pass reads the same window. */
+  readonly complete: boolean
 }
 
 export class NcInboxSync {
+  private postsPull: Promise<boolean> | undefined
+  private postsPulledAt: number | undefined
+
   constructor(private readonly deps: InboxSyncDeps) {}
 
   private get meta() {
@@ -47,8 +62,13 @@ export class NcInboxSync {
     await this.meta.put({ id: key, data: { value: { ts } } })
   }
 
-  /** Credit the sent rows since the watermark. A read that fails throws: the watermark stays, the next boot retries. */
-  async reconcile(): Promise<{ readonly credited: number; readonly firstRun: boolean }> {
+  /**
+   * Credit the sent rows since the watermark. A read that fails throws: the watermark stays, the next
+   * pass retries. The target catalog is read ONCE for the pass; when it is partial (a holder could
+   * not be read, D49) what resolves is credited but the watermark does NOT move, so the rows whose
+   * target was missing are read again once the holder answers.
+   */
+  async reconcile(): Promise<InboxReconcileResult> {
     const startedAt = this.deps.now()
     const mark = await this.watermark(WATERMARK_KEY)
     const firstRun = mark === null
@@ -63,14 +83,74 @@ export class NcInboxSync {
         meta: { rows: rows.length },
       })
     }
+    // Nothing to credit asks nothing of the catalog (a quiet install never reads it for this).
+    const catalog: InboxCatalog =
+      rows.length === 0
+        ? { targets: [], unreadable: [], partial: false }
+        : await this.deps.writer.catalog()
+    // An empty catalog next to rows to credit is as unreadable as a holder that failed.
+    const complete =
+      catalog.unreadable.length === 0 && !(catalog.targets.length === 0 && rows.length > 0)
+    if (!complete) {
+      this.deps.logger.warn(
+        'inbox reconcile: the target catalog is partial, the watermark stays and the pass is retried',
+        {
+          meta: {
+            unreadableHolders: catalog.unreadable.map((holder) => ({
+              addonId: holder.addonId,
+              error: holder.error,
+            })),
+            targets: catalog.targets.length,
+            rows: rows.length,
+          },
+        },
+      )
+    }
     let credited = 0
     // Oldest first: a row's group beats a direct delivery whichever came first, and the order is stable.
     for (const row of [...rows].reverse()) {
-      credited += await this.deps.writer.onSent(row, { asRead: firstRun })
+      credited += await this.deps.writer.onSent(row, { asRead: firstRun, catalog })
     }
-    await this.setWatermark(WATERMARK_KEY, startedAt)
+    if (complete) await this.setWatermark(WATERMARK_KEY, startedAt)
     await this.pullPosts(firstRun)
-    return { credited, firstRun }
+    return { credited, firstRun, complete }
+  }
+
+  /**
+   * The pull a read starts: coalesced (one in flight, shared by every caller), at most once per
+   * interval, and waited for no longer than a short timeout. Never throws: a slow or failed pull
+   * is logged and the list answers without the posts; the next read retries.
+   */
+  async refreshPosts(): Promise<void> {
+    if (this.deps.readGroupPosts === undefined) return
+    if (this.postsPull === undefined) {
+      const interval = this.deps.pullMinIntervalMs ?? PULL_MIN_INTERVAL_MS
+      if (this.postsPulledAt !== undefined && this.deps.now() - this.postsPulledAt < interval)
+        return
+      this.postsPull = this.pullPosts()
+        .then((ok) => {
+          if (ok) this.postsPulledAt = this.deps.now()
+          return ok
+        })
+        .finally(() => {
+          this.postsPull = undefined
+        })
+    }
+    const timeoutMs = this.deps.pullTimeoutMs ?? PULL_TIMEOUT_MS
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const slow = new Promise<'slow'>((resolve) => {
+      timer = setTimeout(() => resolve('slow'), timeoutMs)
+    })
+    try {
+      const outcome = await Promise.race([this.postsPull, slow])
+      if (outcome === 'slow') {
+        this.deps.logger.warn('inbox: the group posts pull is slow, answering without waiting', {
+          meta: { timeoutMs },
+        })
+      }
+    } finally {
+      if (timer !== undefined) clearTimeout(timer)
+    }
   }
 
   /** The external group posts since their own watermark. A failed pull is logged and retried by the next one. */
@@ -88,7 +168,15 @@ export class NcInboxSync {
     }
     const since = mark === null ? startedAt - INBOX_RETENTION_MS : mark - OVERLAP_MS
     const ok = await this.deps.writer.pullGroupPosts(this.deps.readGroupPosts, since, asRead)
-    if (ok) await this.setWatermark(POSTS_WATERMARK_KEY, startedAt)
-    return ok
+    if (!ok) return false
+    try {
+      await this.setWatermark(POSTS_WATERMARK_KEY, startedAt)
+    } catch (err) {
+      this.deps.logger.warn('inbox: the group posts watermark could not be written', {
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+      return false
+    }
+    return true
   }
 }

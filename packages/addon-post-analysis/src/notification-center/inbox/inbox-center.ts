@@ -15,7 +15,7 @@ import {
   type RecordsAccess,
 } from '@dominevo/types'
 import type { NcDeliveryIndex } from '../delivery-index.js'
-import type { NcTargetRef } from '../dispatcher.js'
+import type { NcTargetRef, NcUnreadableHolder } from '../dispatcher.js'
 import type { GroupPostReader } from '../group-post-history.js'
 import type { NcHistoryQuery, NcOutboxEntry } from '../outbox.js'
 import { buildInboxProvider } from './inbox-provider.js'
@@ -25,39 +25,55 @@ import { NcPersonInbox } from './person-inbox.js'
 
 /** The retention pass runs this often; each pass is bounded per person by the store. */
 const PRUNE_EVERY_MS = 6 * 3600_000
+/** The reconcile with the outbox repeats this often: it writes what a failed live write missed. */
+const RECONCILE_EVERY_MS = 10 * 60_000
 
 export interface InboxCenterDeps {
   readonly records: RecordsAccess
   readonly logger: IScopedLogger
   readonly now: () => number
+  /** The install's secret behind the row ids; read at every use, so it exists before the boot backfill. */
+  readonly idKey: () => Promise<string>
   readonly listTargets: () => Promise<readonly NcTargetRef[]>
+  /** The holders the last `listTargets` could not read; absent = the catalog is always whole. */
+  readonly unreadableHolders?: () => readonly NcUnreadableHolder[]
   readonly toHistory: (entry: NcOutboxEntry) => NcHistoryEntry
   readonly queryHistory: (query: NcHistoryQuery) => Promise<readonly NcOutboxEntry[]>
   readonly deliveryIndex?: Pick<NcDeliveryIndex, 'lookup' | 'refOf' | 'deliveryIdOf'>
   readonly readGroupPosts?: GroupPostReader
   /** Every person the hub knows; absent or failing = the removed-person sweep is skipped (D49). */
   readonly listUserIds?: () => Promise<readonly string[]>
+  /** Specs shrink these; production leaves them to the defaults. */
+  readonly pullMinIntervalMs?: number
+  readonly pullTimeoutMs?: number
+  readonly scan?: { readonly page: number; readonly bound: number }
 }
 
 export class NcInboxCenter {
-  private idKey: (() => Promise<string>) | undefined
   private readonly inbox: NcPersonInbox
   private readonly writer: NcInboxWriter
   private readonly sync: NcInboxSync
   private pruneTimer: ReturnType<typeof setInterval> | null = null
+  private reconcileTimer: ReturnType<typeof setInterval> | null = null
+  private reconciling = false
 
   constructor(private readonly deps: InboxCenterDeps) {
     this.inbox = new NcPersonInbox({
       records: deps.records,
       logger: deps.logger,
       now: deps.now,
-      idKey: () => this.requireKey(),
+      idKey: deps.idKey,
+      ...(deps.scan !== undefined ? { scan: deps.scan } : {}),
     })
     this.writer = new NcInboxWriter({
       inbox: this.inbox,
       listTargets: deps.listTargets,
+      ...(deps.unreadableHolders !== undefined
+        ? { unreadableHolders: deps.unreadableHolders }
+        : {}),
       toHistory: deps.toHistory,
       mediaOf: (entry, userId) => this.mediaOf(entry, userId),
+      refOf: (entry) => deps.deliveryIndex?.refOf(entry.id),
       logger: deps.logger,
     })
     this.sync = new NcInboxSync({
@@ -67,14 +83,11 @@ export class NcInboxCenter {
       readGroupPosts: deps.readGroupPosts,
       now: deps.now,
       logger: deps.logger,
+      ...(deps.pullMinIntervalMs !== undefined
+        ? { pullMinIntervalMs: deps.pullMinIntervalMs }
+        : {}),
+      ...(deps.pullTimeoutMs !== undefined ? { pullTimeoutMs: deps.pullTimeoutMs } : {}),
     })
-  }
-
-  private requireKey(): Promise<string> {
-    if (this.idKey === undefined) {
-      return Promise.reject(new Error('inbox: the id key is not attached yet'))
-    }
-    return this.idKey()
   }
 
   private mediaOf(entry: NcOutboxEntry, userId: string): readonly NcOwnHistoryMedia[] {
@@ -89,9 +102,8 @@ export class NcInboxCenter {
     }))
   }
 
-  /** The live write: a send is never failed by it, and what it misses the boot reconcile writes. */
+  /** The live write: a send is never failed by it, and what it misses the periodic reconcile writes. */
   async onSent(entry: NcOutboxEntry): Promise<void> {
-    if (this.idKey === undefined) return
     try {
       await this.writer.onSent(entry)
     } catch (err) {
@@ -102,28 +114,70 @@ export class NcInboxCenter {
     }
   }
 
-  /** Boot: reconcile with the outbox, then keep the retention running. A failure is logged and thrown. */
+  /**
+   * Boot: reconcile with the outbox, then keep the reconcile and the retention running. The first
+   * pass failing is logged and thrown (the boot phase logs it); the timers are armed first, so the
+   * next pass retries without waiting for a restart.
+   */
   async start(): Promise<void> {
-    if (this.idKey === undefined) {
-      this.deps.logger.warn('inbox: no id key attached, the reconcile is skipped')
-      return
-    }
-    const result = await this.sync.reconcile()
-    this.deps.logger.info('inbox reconciled with the outbox', { meta: result })
-    await this.prune()
+    this.reconcileTimer ??= setInterval(() => void this.reconcileQuietly(), RECONCILE_EVERY_MS)
+    this.reconcileTimer.unref?.()
     this.pruneTimer ??= setInterval(() => void this.prune(), PRUNE_EVERY_MS)
     this.pruneTimer.unref?.()
+    const result = await this.runReconcile()
+    this.deps.logger.info('inbox reconciled with the outbox', { meta: { ...result } })
+    await this.prune()
+  }
+
+  private async runReconcile() {
+    this.reconciling = true
+    try {
+      return await this.sync.reconcile()
+    } finally {
+      this.reconciling = false
+    }
+  }
+
+  /** The periodic pass: never overlaps itself, and a failure is a log line the next pass retries. */
+  private async reconcileQuietly(): Promise<void> {
+    if (this.reconciling) return
+    try {
+      const result = await this.runReconcile()
+      if (result.credited > 0 || !result.complete) {
+        this.deps.logger.info('inbox reconciled with the outbox', { meta: { ...result } })
+      }
+    } catch (err) {
+      this.deps.logger.warn('inbox: the periodic reconcile failed, the next pass retries', {
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+    }
+  }
+
+  /**
+   * The people still known, only when TWO separate reads agree it is a list at all (D49): a read
+   * that fails, or answers empty, leaves everyone's inbox alone. A person is removed only when
+   * absent from BOTH reads.
+   */
+  private async confirmedUsers(): Promise<ReadonlySet<string> | undefined> {
+    const read = this.deps.listUserIds
+    if (read === undefined) return undefined
+    try {
+      const first = await read()
+      if (first.length === 0) return undefined
+      const second = await read()
+      if (second.length === 0) return undefined
+      return new Set([...first, ...second])
+    } catch (err) {
+      this.deps.logger.warn('inbox: the user list could not be read, no removed-person sweep', {
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+      return undefined
+    }
   }
 
   private async prune(): Promise<void> {
     try {
-      let knownUsers: ReadonlySet<string> | undefined
-      try {
-        const ids = await this.deps.listUserIds?.()
-        knownUsers = ids !== undefined && ids.length > 0 ? new Set(ids) : undefined
-      } catch {
-        knownUsers = undefined
-      }
+      const knownUsers = await this.confirmedUsers()
       const { removed } = await this.inbox.prune(
         knownUsers !== undefined ? { knownUsers } : undefined,
       )
@@ -137,18 +191,19 @@ export class NcInboxCenter {
 
   stop(): void {
     if (this.pruneTimer !== null) clearInterval(this.pruneTimer)
+    if (this.reconcileTimer !== null) clearInterval(this.reconcileTimer)
     this.pruneTimer = null
+    this.reconcileTimer = null
   }
 
-  /** Attach the key and answer the capability: the reads pull the group posts first. */
-  provider(idKey: () => Promise<string>): INotificationOwnHistoryProvider {
-    this.idKey = idKey
+  /** The capability's answer: the reads pull the group posts first (coalesced, bounded). */
+  provider(): INotificationOwnHistoryProvider {
     return buildInboxProvider({
       inbox: this.inbox,
       listTargets: this.deps.listTargets,
-      idKey,
+      idKey: this.deps.idKey,
       ...(this.deps.deliveryIndex !== undefined ? { deliveryIndex: this.deps.deliveryIndex } : {}),
-      pullPosts: () => this.sync.pullPosts(),
+      pullPosts: () => this.sync.refreshPosts(),
       logger: this.deps.logger,
     })
   }

@@ -13,7 +13,7 @@ import {
   type NcHistoryEntry,
   type NcOwnHistoryMedia,
 } from '@dominevo/types'
-import type { NcTargetRef } from '../dispatcher.js'
+import type { NcTargetRef, NcUnreadableHolder } from '../dispatcher.js'
 import type { NcOutboxEntry } from '../outbox.js'
 import { GROUP_POST_RULE_ID, type GroupPostReader } from '../group-post-history.js'
 import type { NcPersonInbox } from './person-inbox.js'
@@ -24,14 +24,35 @@ export interface InboxPerson {
   readonly groupName?: string
 }
 
-/** A row that REALLY went out to somebody: sent, spoken for itself, and carrying words the dispatcher rendered. */
+/**
+ * A row that REALLY went out to somebody: sent, and speaking for itself (not folded into a group
+ * summary, not replaced by another rule). Rendered words are NOT required: a row without them
+ * reads as the History always read it (the system event, the label, the class), see `textOf`.
+ */
 export function isReallySent(entry: NcOutboxEntry): boolean {
   return (
     entry.status === 'sent' &&
     entry.payload.groupedInto === undefined &&
-    entry.payload.replacedBy === undefined &&
-    (entry.payload.renderedBody !== undefined || entry.payload.renderedTitle !== undefined)
+    entry.payload.replacedBy === undefined
   )
+}
+
+/** The words of a sent row: the rendered ones, else the system event, the label, the class. */
+export function textOf(history: NcHistoryEntry): { readonly title: string; readonly body: string } {
+  const sys = history.subject.systemEvent
+  return {
+    title: history.title ?? sys?.title ?? history.ruleName,
+    body: history.body ?? sys?.body ?? history.subject.label ?? history.subject.className,
+  }
+}
+
+/** The target catalog as one read saw it: whole, or partial because a holder could not be read. */
+export interface InboxCatalog {
+  readonly targets: readonly NcTargetRef[]
+  /** The holders the read could not answer: a target missing from `targets` may live there. */
+  readonly unreadable: readonly NcUnreadableHolder[]
+  /** True when a missing target proves nothing (a holder unreadable, or the catalog came back empty). */
+  readonly partial: boolean
 }
 
 /** The people one target reaches, from the catalog the hub already holds (never a membership made up here). */
@@ -61,25 +82,67 @@ export function dedupOf(entry: Pick<NcOutboxEntry, 'id' | 'targetId'>): string {
 export interface InboxWriterDeps {
   readonly inbox: NcPersonInbox
   readonly listTargets: () => Promise<readonly NcTargetRef[]>
+  /** The holders the LAST `listTargets` could not read (the dispatcher's own); absent = the catalog is always whole. */
+  readonly unreadableHolders?: () => readonly NcUnreadableHolder[]
   /** The row as the History shows it: the rendered words, the kind. */
   readonly toHistory: (entry: NcOutboxEntry) => NcHistoryEntry
   /** The media of one delivery, while the delivery index still holds it. */
   readonly mediaOf: (entry: NcOutboxEntry, userId: string) => readonly NcOwnHistoryMedia[]
+  /** The `dlv_` reference of one delivery, while the delivery index holds it. */
+  readonly refOf?: (entry: NcOutboxEntry) => string | undefined
   readonly logger: IScopedLogger
 }
+
+/** The most pages (of 200) one group-post pull walks; reaching it is logged and the pull is retried. */
+const POST_PAGES_MAX = 50
+const POST_PAGE = 200
 
 export class NcInboxWriter {
   constructor(private readonly deps: InboxWriterDeps) {}
 
-  /** Credit one sent outbox row to every person it reached. A failure is logged; the boot reconcile writes it later. */
-  async onSent(entry: NcOutboxEntry, options?: { readonly asRead?: boolean }): Promise<number> {
+  /** One read of the catalog and of which holders it could not read: read once per pass, never once per row. */
+  async catalog(): Promise<InboxCatalog> {
+    const targets = await this.deps.listTargets()
+    const unreadable = this.deps.unreadableHolders?.() ?? []
+    return { targets, unreadable, partial: unreadable.length > 0 || targets.length === 0 }
+  }
+
+  /**
+   * Credit one sent outbox row to every person it reached. A failure is logged; the reconcile writes
+   * it later. `catalog` is the pass's single read; absent, the row reads its own.
+   */
+  async onSent(
+    entry: NcOutboxEntry,
+    options?: { readonly asRead?: boolean; readonly catalog?: InboxCatalog },
+  ): Promise<number> {
     if (!isReallySent(entry)) return 0
-    const persons = personsOfTarget(entry.targetId, await this.deps.listTargets())
-    if (persons.length === 0) return 0
+    const catalog = options?.catalog ?? (await this.catalog())
+    const persons = personsOfTarget(entry.targetId, catalog.targets)
+    if (persons.length === 0) {
+      // An unowned target (a webhook, a channel) is normal; a partial catalog is not: that one is a warning.
+      const extras = {
+        tags: { deviceId: entry.deviceId },
+        meta: {
+          id: entry.id,
+          targetId: entry.targetId,
+          catalogPartial: catalog.partial,
+          unreadableHolders: catalog.unreadable.map((holder) => holder.addonId),
+        },
+      }
+      if (catalog.partial) this.deps.logger.warn('inbox: a sent row reached no person', extras)
+      else this.deps.logger.debug('inbox: a sent row reached no person', extras)
+      return 0
+    }
     const history = this.deps.toHistory(entry)
-    const sys = history.subject.systemEvent
-    const title = history.title ?? sys?.title ?? history.ruleName
-    const body = history.body ?? sys?.body ?? history.subject.label ?? history.subject.className
+    const { title, body } = textOf(history)
+    if (title === '' && body === '') {
+      this.deps.logger.warn('inbox: a sent row carries no words at all, left out', {
+        tags: { deviceId: entry.deviceId },
+        meta: { id: entry.id },
+      })
+      return 0
+    }
+    const ref = this.deps.refOf?.(entry)
     for (const person of persons) {
       await this.deps.inbox.record({
         userId: person.userId,
@@ -90,6 +153,7 @@ export class NcInboxWriter {
         kind: history.recordKind,
         media: this.deps.mediaOf(entry, person.userId),
         source: entry.id,
+        ...(ref !== undefined ? { refs: [ref] } : {}),
         ...(person.groupId !== undefined ? { groupId: person.groupId } : {}),
         ...(person.groupName !== undefined ? { groupName: person.groupName } : {}),
         ...(entry.deviceId > 0 ? { deviceId: entry.deviceId } : {}),
@@ -103,13 +167,17 @@ export class NcInboxWriter {
   }
 
   /** One external post to a notifier group, for the owners of the members that took it. Idempotent by post id. */
-  async onGroupPost(post: GroupPost, asRead: boolean): Promise<number> {
-    const targets = await this.deps.listTargets()
+  async onGroupPost(post: GroupPost, asRead: boolean, catalog: InboxCatalog): Promise<number> {
     const took = new Set(post.members.filter((m) => m.status === 'sent').map((m) => m.targetId))
     const owners = new Set<string>()
     for (const targetId of took) {
-      const owner = targets.find((t) => t.id === targetId)?.ownerUserId
+      const owner = catalog.targets.find((t) => t.id === targetId)?.ownerUserId
       if (owner !== undefined) owners.add(owner)
+    }
+    if (owners.size === 0 && took.size > 0) {
+      this.deps.logger.debug('inbox: a group post reached no person', {
+        meta: { postId: post.id, catalogPartial: catalog.partial },
+      })
     }
     for (const userId of owners) {
       await this.deps.inbox.record({
@@ -132,8 +200,10 @@ export class NcInboxWriter {
   }
 
   /**
-   * The posts since `since`, pulled through the reader. A failed pull logs a warning and answers
-   * `false`: the inbox is served without them and the next pull retries (idempotent by post id).
+   * The posts since `since`, newest first in pages of 200 until the window is covered, then
+   * credited. `true` only when EVERY post was read and the catalog was whole: a failed or partial
+   * pull answers `false` (logged), the inbox is served without the rest and the next pull retries
+   * (idempotent by post id), so the caller never moves its watermark past an unread post.
    */
   async pullGroupPosts(
     read: GroupPostReader | undefined,
@@ -142,9 +212,42 @@ export class NcInboxWriter {
   ): Promise<boolean> {
     if (read === undefined) return true
     try {
-      const posts = await read({ ...(since !== undefined ? { since } : {}), limit: 200 })
-      for (const post of posts) await this.onGroupPost(post, asRead)
-      return true
+      const catalog = await this.catalog()
+      let until: number | undefined
+      for (let page = 0; page < POST_PAGES_MAX; page += 1) {
+        const posts = await read({
+          ...(since !== undefined ? { since } : {}),
+          ...(until !== undefined ? { until } : {}),
+          limit: POST_PAGE,
+        })
+        for (const post of posts) await this.onGroupPost(post, asRead, catalog)
+        const oldest = posts.reduce<number | undefined>(
+          (min, post) => (min === undefined || post.createdAt < min ? post.createdAt : min),
+          undefined,
+        )
+        if (posts.length < POST_PAGE || oldest === undefined) {
+          if (catalog.partial) {
+            this.deps.logger.warn(
+              'inbox: group posts were credited from a partial target catalog, the pull is retried',
+              { meta: { unreadableHolders: catalog.unreadable.map((holder) => holder.addonId) } },
+            )
+          }
+          return !catalog.partial
+        }
+        if (oldest === until) {
+          // A whole page inside one millisecond: nothing older can be reached by time.
+          this.deps.logger.warn('inbox: a group post page did not move, the pull stops there', {
+            meta: { at: oldest },
+          })
+          return !catalog.partial
+        }
+        // Inclusive: the oldest millisecond is read again, a repeated post merges to nothing.
+        until = oldest
+      }
+      this.deps.logger.warn('inbox: the group posts reached the pull bound, retried next time', {
+        meta: { pages: POST_PAGES_MAX },
+      })
+      return false
     } catch (err) {
       this.deps.logger.warn('inbox: the group posts could not be pulled, serving without them', {
         meta: { error: err instanceof Error ? err.message : String(err) },

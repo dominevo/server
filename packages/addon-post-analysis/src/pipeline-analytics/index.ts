@@ -1956,7 +1956,11 @@ export default class PipelineAnalyticsAddon
       const minted = randomBytes(32).toString('base64url')
       await state.set(minted)
       return minted
-    })()
+    })().catch((err: unknown) => {
+      // A failed read is not remembered: the next call reads again instead of failing forever.
+      this.ownHistoryKeyRead = undefined
+      throw err
+    })
     return this.ownHistoryKeyRead
   }
 
@@ -4525,6 +4529,7 @@ export default class PipelineAnalyticsAddon
         this.notificationCenter = value
       },
       pruneWindows: () => this.pruneWindows(),
+      ownHistoryIdKey: () => this.ownHistoryIdKey(),
       frameState: () => this.frameState,
       faceRecognizer: () => this.faceRecognizer,
       trackAliasStore: () => this.trackAliasStore,
@@ -6438,9 +6443,7 @@ export default class PipelineAnalyticsAddon
             },
             {
               capability: notificationOwnHistoryCapability,
-              provider: this.notificationCenter.buildOwnHistoryProvider(() =>
-                this.ownHistoryIdKey(),
-              ),
+              provider: this.notificationCenter.buildOwnHistoryProvider(),
             },
           ]
         : []),

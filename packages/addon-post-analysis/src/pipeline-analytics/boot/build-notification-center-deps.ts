@@ -37,6 +37,7 @@ export interface BuildNotificationCenterDeps {
   readonly notificationCenter: () => NotificationCenter | null
   readonly setNotificationCenter: (value: NotificationCenter | null) => void
   readonly pruneWindows: () => Promise<PruneWindows>
+  readonly ownHistoryIdKey: () => Promise<string>
   readonly frameState: () => FrameState
   readonly faceRecognizer: () => FaceRecognizer | null
   readonly trackAliasStore: () => TrackAliasStore | null

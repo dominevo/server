@@ -26,27 +26,53 @@ The outbox stays the only truth for delivery. What a person SAW lives in its own
 `inbox`, one row per (person, notification), keyed `<userId>|<id>`, with `id` a keyed digest of
 `<ruleId>:<dedupRef>` (the outbox id without its target). Rules:
 
-- **Written when a row is really SENT** (`isReallySent`: `sent`, the dispatcher rendered words, not
-  `groupedInto`, not `replacedBy`), for each person its target reaches: the owner of an app target, or
-  every owner of a member of a notifier group. The live hook (`NcOutbox.onSent`) and the boot reconcile
+- **Written when a row is really SENT** (`isReallySent`: `sent`, not `groupedInto`, not `replacedBy`;
+  rendered words are not required, a row without them reads as the History always read it: the system
+  event, the label, the class), for each person its target reaches: the owner of an app target, or
+  every owner of a member of a notifier group. The live hook (`NcOutbox.onSent`) and the reconcile
   use the same predicate. A row reaching a person both ways keeps the group; media and sources are
   unioned; read state, words and fire time are never reset by a later delivery.
+- **A partial target catalog loses nothing (D49).** `listTargets()` can be partial when a holder cannot
+  be read (`unreadableTargetHolders`). The reconcile reads the catalog ONCE per pass; when a holder is
+  unreadable, or the catalog is empty next to rows to credit, it credits what resolves but does NOT move
+  its watermark and logs a warning, so a row whose target was missing is read again once the holder
+  answers. A sent row that reached no person is logged with its `deviceId` (a warning when the catalog
+  was partial, a debug line when whole: an unowned webhook is normal). The group-post pull follows the
+  same rule for its own watermark.
+- **The live write is retried without a restart.** The reconcile repeats every 10 minutes (never
+  overlapping itself); the id key behind the row ids is a constructor dependency, so the boot backfill
+  does not wait for the capability to be registered.
+- **A delivery reference outlives the delivery index.** `inbox-refs` maps `<userId>|<dlv_ref>` to the
+  inbox row, written when the row is recorded (every device of one person has its own reference, all
+  resolving to the one merged row) and removed with the row: a delete, the horizon, the cap, a removed
+  person or device. `getOwnEntry({ ref })` answers from it for the row's whole life and falls back to the
+  delivery index; the key carries the person, so another person's reference is nothing.
 - **A delete is a tombstone** (`inbox-tombstones`, same transaction family): the reconcile and the
   first-start backfill never bring a deleted row back. The first start backfills the outbox's kept rows
   as READ.
-- **External group posts** are pulled over the `notificationGroups.history` RPC on read and at boot,
-  with a watermark, idempotent by post id, for the owners of the members that took them. A failed pull
-  serves the inbox without them and logs a warning.
+- **External group posts** are pulled over the `notificationGroups.history` RPC at boot, every
+  reconcile and on a read, with a watermark, idempotent by post id, for the owners of the members that
+  took them (as they are in the catalog now: a person is credited for a post only through a target they
+  own that took it, so one who joined a group in the last minutes receives nothing from before their
+  device was a member, and the 10-minute overlap re-reads the recent posts for them). The pull pages
+  newest first until the window is covered. A read's pull is coalesced (one in flight, at most every
+  15 s, waited for at most 3 s): a slow or failed pull is logged and the list answers without the posts.
+  The unread count makes the same pull, so the badge and the list agree.
 - **A person's calls act on their own copy.** The caller is stamped, never an input. An id that is not
   the caller's is "not found", never "forbidden". Device credentials hold the cap read-side only.
 - **Every read goes through a declared index.** Eight indexes, each starting with `userId` and ending
   with `createdAt`; the planner takes the largest declared set of the requested equality filters and
   judges the rest (and the text search) on each row read. The cursor is a position in the total order
-  (`createdAt`, `id`) tied to the filters and the order it was issued for; any other is refused by name.
+  (`createdAt`, `id`) tied to the filters and the order it was issued for; a cursor of THIS format issued
+  for other filters or another order is refused by name, while one of another FORMAT (an older release's,
+  or no cursor at all) lists from the top rather than failing a person who held a page across an update.
+  A scan that reaches its bound with nothing matched answers an empty page WITH a cursor from the last
+  row scanned, so a search never ends early.
   A page completes the millisecond it ends in before it cuts, so a tie is never a hole or a repeat.
 - **A read that fails throws.** Unread that could not be counted is an error, never 0 (D393).
 - **Retention:** 35 days and the newest 5000 per person, pruned on a schedule; a removed person's rows
-  go; a removed camera's rows go through the device-removal hook (envelope `deviceId`, D865).
+  go, only when TWO separate reads of the user list agree the person is absent (never on an empty or
+  failed list, D49); a removed camera's rows go through the device-removal hook (envelope `deviceId`, D865).
 
 There is no subtitle: a notification carries a title and a body, and the inbox keeps exactly those.
 
@@ -55,12 +81,17 @@ There is no subtitle: a notification carries a title and a body, and the inbox k
 A second write path exists next to the outbox, so a send can finish before its inbox write: the reconcile
 is what makes it durable, and it must stay idempotent. A partially failed group send credits every
 owner of a member (the catalog, not the per-member outcome, decides who a group reaches). `actions`
-are not on an entry: the delivery index keeps action codes for 24 h only.
+are not on an entry: the delivery index keeps action codes for 24 h only. Media of a row written after
+its delivery left the index (a late reconcile) is empty. A sent row that is only reconciled after the
+reconcile's 10-minute overlap, with a fire time older than that, is not seen again: the outbox's own
+retries finish well inside it.
 
 ## Enforcement
 
 Specs: `person-inbox.spec.ts` (paging over every filter and both orders with equal milliseconds, tombstone,
 read survives a re-delivery, prune), `inbox-center.spec.ts` (two devices one row, group plus direct,
 dead/folded/replaced not listed, reconcile and backfill, group posts, another person's id), and
-`person-inbox.sqlite.spec.ts` (`EXPLAIN` of the prepared statements on real SQLite). The records guards
+`person-inbox.sqlite.spec.ts` (`EXPLAIN` of the prepared statements on real SQLite). Also covered: a
+partial catalog, the periodic reconcile, the two-read user sweep, group-post paging and coalescing, search
+by case and accent, references by id and ref across people, and an old cursor. The records guards
 (`check-records-no-unindexed-where`, `check-records-index-served`) read the kind's literal `indexes`.

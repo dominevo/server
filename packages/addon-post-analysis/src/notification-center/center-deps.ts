@@ -152,6 +152,12 @@ export interface NotificationCenterDeps {
    */
   readonly listGroupPosts?: GroupPostReader
   /**
+   * The install's secret behind the inbox row ids (`notification-own-history`). Read at every use and
+   * minted once, so the boot backfill can run before the capability is registered. Absent (a bare
+   * spec wiring): the inbox reconcile fails, logged, and the rest of the centre is untouched.
+   */
+  readonly ownHistoryIdKey?: () => Promise<string>
+  /**
    * The ids of the notification targets shared with a user (planning#946). Read fresh per fire:
    * a revoked share must stop the fan-out at once. Absent on an older wiring: only owned targets.
    */

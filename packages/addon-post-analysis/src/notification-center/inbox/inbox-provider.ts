@@ -55,9 +55,11 @@ function entryOf(
   deps: InboxProviderDeps,
   groupNames: ReadonlyMap<string, string>,
 ): NcOwnHistoryEntry {
-  const ref = row.sources
-    .map((source) => deps.deliveryIndex?.refOf(source))
-    .find((candidate) => candidate !== undefined)
+  const ref =
+    row.refs?.[0] ??
+    row.sources
+      .map((source) => deps.deliveryIndex?.refOf(source))
+      .find((candidate) => candidate !== undefined)
   const still = row.media.find((item) => item.kind === 'still')
   return {
     id: row.id,
@@ -135,6 +137,8 @@ export function buildInboxProvider(deps: InboxProviderDeps): INotificationOwnHis
     getOwnUnread: async (input) => {
       const caller = requireCaller(input.caller, 'getOwnUnread')
       try {
+        // The same pull the list makes, so the badge and the list agree.
+        await deps.pullPosts?.()
         const groups = groupsOf(caller.userId, await deps.listTargets())
         const counted = await deps.inbox.unread(
           caller.userId,
@@ -181,13 +185,20 @@ export function buildInboxProvider(deps: InboxProviderDeps): INotificationOwnHis
   }
 }
 
-/** The inbox id a `dlv_` reference stands for, only while the delivery index holds it for this person. */
+/**
+ * The inbox id a `dlv_` reference stands for. The row's own `inbox-refs` answer for the row's whole
+ * life; the delivery index is the fallback for a delivery whose row was written before the
+ * reference was known. Both are keyed or checked by the CALLER, so another person's reference is nothing.
+ */
 async function idOfRef(
   deps: InboxProviderDeps,
   userId: string,
   ref: string | undefined,
 ): Promise<string | undefined> {
-  if (ref === undefined || deps.deliveryIndex === undefined) return undefined
+  if (ref === undefined) return undefined
+  const held = await deps.inbox.rowIdOfRef(userId, ref)
+  if (held !== undefined) return held
+  if (deps.deliveryIndex === undefined) return undefined
   const found = deps.deliveryIndex.lookup(ref, userId)
   if (!found.ok) return undefined
   const resolved = deps.deliveryIndex.deliveryIdOf(ref)

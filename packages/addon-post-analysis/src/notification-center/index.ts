@@ -1498,7 +1498,13 @@ export class NotificationCenter implements NcEventConsumer {
       records: deps.records,
       logger: this.logger.child('inbox'),
       now: this.now,
+      idKey:
+        deps.ownHistoryIdKey ??
+        (() => Promise.reject(new Error('notification center: no own-history id key is wired'))),
       listTargets: () => deps.dispatcher.listTargets(),
+      ...(deps.dispatcher.unreadableTargetHolders !== undefined
+        ? { unreadableHolders: () => deps.dispatcher.unreadableTargetHolders?.() ?? [] }
+        : {}),
       toHistory: (entry) => outboxEntryToHistory(this.texts, entry),
       queryHistory: (query) => this.outbox.queryHistory(query),
       ...(deps.dispatcher.deliveryIndex !== undefined
@@ -2876,9 +2882,9 @@ export class NotificationCenter implements NcEventConsumer {
   }
 
   /** `notification-own-history`: what reached the calling person (planning#1344). */
-  buildOwnHistoryProvider(historyIdKey: () => Promise<string>): INotificationOwnHistoryProvider {
+  buildOwnHistoryProvider(): INotificationOwnHistoryProvider {
     if (this.inboxCenter === null) throw new Error('notification center: the inbox is not built')
-    return this.inboxCenter.provider(historyIdKey)
+    return this.inboxCenter.provider()
   }
 
   // ── Alarm panel ─────────────────────────────────────────────────────

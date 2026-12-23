@@ -155,6 +155,21 @@ export const ncDurableRecordKinds = defineRecordKinds({
       reason: 'pruned with the inbox: older than 35 days, the horizon the reconcile reads back',
     },
   },
+  // A `dlv_` delivery reference (what a push names) -> the person's inbox row, for the row's WHOLE life.
+  // The delivery index forgets a reference after 24 hours; the person's row does not.
+  'inbox-refs': {
+    ...QUERIED,
+    class: 'ledger',
+    database: 'events',
+    transactFamily: 'nc-inbox',
+    writeTrigger: 'an inbox row is written for a delivery that carries a reference',
+    indexes: [{ name: 'user_created', fields: ['userId', 'createdAt'] }],
+    retention: {
+      owner: 'notification-center',
+      reason:
+        'removed with its row (delete, retention, cap, removed user or device); older than 35 days pruned with the inbox',
+    },
+  },
   'delivery-index': {
     ...QUERIED,
     class: 'ledger',

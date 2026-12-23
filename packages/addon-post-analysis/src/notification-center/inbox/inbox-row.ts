@@ -35,6 +35,8 @@ export const InboxRowSchema = z.object({
   media: z.array(NcOwnHistoryMediaSchema),
   /** The outbox ids (or post ids) this row stands for, one per target that reached the person. */
   sources: z.array(z.string().min(1)),
+  /** The `dlv_` delivery references of this notification, one per device it was pushed to (resolved by `inbox-refs`). */
+  refs: z.array(z.string().min(1)).optional(),
 })
 export type InboxRow = z.infer<typeof InboxRowSchema>
 
@@ -42,6 +44,19 @@ export const InboxTombstoneSchema = z.object({
   userId: z.string().min(1),
   createdAt: z.number(),
 })
+
+/** A person's `dlv_` reference resolved to their inbox row: the key says whose, the body says which row. */
+export const InboxRefSchema = z.object({
+  userId: z.string().min(1),
+  /** The inbox row id the reference stands for. */
+  id: z.string().min(1),
+  createdAt: z.number(),
+})
+
+/** The record key of a delivery reference: another person's reference resolves to nothing under THIS prefix. */
+export function inboxRefRecordId(userId: string, ref: string): string {
+  return `${userId}|${ref}`
+}
 
 /** The record key of a person's row: another person's id resolves to nothing under THIS prefix. */
 export function inboxRecordId(userId: string, id: string): string {

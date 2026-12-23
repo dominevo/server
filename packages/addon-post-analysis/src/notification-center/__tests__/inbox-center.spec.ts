@@ -12,12 +12,14 @@ import {
   appTargetId,
   NOTIFIER_GROUP_KIND,
   type CapCaller,
+  type IScopedLogger,
+  type LogExtras,
   type GroupPost,
   type INotificationOwnHistoryProvider,
 } from '@dominevo/types'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NcDeliveryIndex } from '../delivery-index.js'
-import type { NcTargetRef } from '../dispatcher.js'
+import type { NcTargetRef, NcUnreadableHolder } from '../dispatcher.js'
 import { NcInboxCenter } from '../inbox/inbox-center.js'
 import { isReallySent } from '../inbox/inbox-writer.js'
 import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
@@ -94,10 +96,47 @@ function person(userId: string): CapCaller {
   return { userId, isAdmin: false }
 }
 
-async function world(options?: {
+interface LoggedLine {
+  readonly level: 'debug' | 'info' | 'warn' | 'error'
+  readonly message: string
+  readonly extras: LogExtras | undefined
+}
+function makeRecordingLogger(): { logger: IScopedLogger; lines: LoggedLine[] } {
+  const lines: LoggedLine[] = []
+  const at =
+    (level: LoggedLine['level']) =>
+    (message: string, extras?: LogExtras): void => {
+      lines.push({ level, message, extras })
+    }
+  const logger: IScopedLogger = {
+    debug: at('debug'),
+    info: at('info'),
+    warn: at('warn'),
+    error: at('error'),
+    child: () => logger,
+    withTags: () => logger,
+  }
+  return { logger, lines }
+}
+
+interface WorldOptions {
   withHook?: boolean
-  posts?: () => Promise<readonly GroupPost[]>
-}) {
+  posts?: (query: {
+    since?: number
+    until?: number
+    limit: number
+  }) => Promise<readonly GroupPost[]>
+  targets?: () => Promise<readonly NcTargetRef[]>
+  unreadable?: () => readonly NcUnreadableHolder[]
+  users?: () => Promise<readonly string[]>
+  logger?: IScopedLogger
+  pullMinIntervalMs?: number
+  pullTimeoutMs?: number
+  /** Register every delivery in the index as the dispatcher does (the `dlv_` reference and its media). */
+  register?: (entry: NcOutboxEntry, index: NcDeliveryIndex) => void
+}
+
+async function world(options?: WorldOptions) {
   const records = makeNcRecords()
   const clock = { now: T0 }
   const outcomes = new Map<string, NcDeliverResult>()
@@ -107,12 +146,16 @@ async function world(options?: {
   const outbox = new NcOutbox({
     records: records.records,
     logger: makeSilentLogger(),
-    deliver: async (entry) =>
-      outcomes.get(entry.recordId) ?? {
-        ok: true,
-        renderedTitle: `Title ${entry.recordId}`,
-        renderedBody: `Body ${entry.recordId}`,
-      },
+    deliver: async (entry) => {
+      options?.register?.(entry, index)
+      return (
+        outcomes.get(entry.recordId) ?? {
+          ok: true,
+          renderedTitle: `Title ${entry.recordId}`,
+          renderedBody: `Body ${entry.recordId}`,
+        }
+      )
+    },
     onSent: (entry) =>
       options?.withHook === false
         ? Promise.resolve()
@@ -123,15 +166,22 @@ async function world(options?: {
   })
   center = new NcInboxCenter({
     records: records.records,
-    logger: makeSilentLogger(),
+    logger: options?.logger ?? makeSilentLogger(),
     now: () => clock.now,
-    listTargets: async () => TARGETS,
+    idKey: async () => KEY,
+    listTargets: options?.targets ?? (async () => TARGETS),
+    ...(options?.unreadable !== undefined ? { unreadableHolders: options.unreadable } : {}),
     toHistory: (entry) => outboxEntryToHistory(texts, entry),
     queryHistory: (q) => outbox.queryHistory(q),
     deliveryIndex: index,
     ...(options?.posts !== undefined ? { readGroupPosts: options.posts } : {}),
+    ...(options?.users !== undefined ? { listUserIds: options.users } : {}),
+    ...(options?.pullMinIntervalMs !== undefined
+      ? { pullMinIntervalMs: options.pullMinIntervalMs }
+      : {}),
+    ...(options?.pullTimeoutMs !== undefined ? { pullTimeoutMs: options.pullTimeoutMs } : {}),
   })
-  const provider: INotificationOwnHistoryProvider = center.provider(async () => KEY)
+  const provider: INotificationOwnHistoryProvider = center.provider()
   const deliver = async (recordId: string, targetId: string, at: number, priority = 3) => {
     clock.now = at
     await outbox.enqueue([rowInput(recordId, targetId, priority)])
@@ -178,7 +228,7 @@ describe('inbox write: who and when', () => {
     expect((await w.list(ALICE)).entries).toHaveLength(0)
   })
 
-  it('folded, replaced and unrendered rows are not "really sent"', () => {
+  it('pending, dead, folded and replaced rows are not "really sent"', () => {
     const base: NcOutboxEntry = {
       id: 'rule-1:a:t',
       ruleId: 'rule-1',
@@ -213,8 +263,9 @@ describe('inbox write: who and when', () => {
         },
       }),
     ).toBe(false)
+    // Rendered words are NOT required: the row reads as the History always read it.
     expect(isReallySent({ ...base, payload: { ...base.payload, renderedBody: undefined } })).toBe(
-      false,
+      true,
     )
   })
 
@@ -351,14 +402,336 @@ describe('inbox reads fail loudly', () => {
       },
       logger: makeSilentLogger(),
       now: () => T0,
+      idKey: async () => KEY,
       listTargets: async () => TARGETS,
       toHistory: (entry) => outboxEntryToHistory(new NcTextCatalog(), entry),
       queryHistory: async () => [],
     })
-    const provider = broken.provider(async () => KEY)
+    const provider = broken.provider()
     await expect(provider.getOwnUnread({ caller: person(ALICE) })).rejects.toThrow('store down')
     await expect(provider.getOwnHistory({ limit: 5, caller: person(ALICE) })).rejects.toThrow(
       'store down',
     )
+  })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+describe('inbox: a partial target catalog loses nothing (D49)', () => {
+  it('a holder that could not be read keeps the watermark, so the row lands once it answers', async () => {
+    let holderDown = true
+    const w = await world({
+      withHook: false,
+      targets: async () =>
+        holderDown ? TARGETS.filter((t) => t.id !== appTargetId(ALICE_PHONE)) : TARGETS,
+      unreadable: () =>
+        holderDown ? [{ addonId: 'provider-personal-devices', error: 'down' }] : [],
+    })
+    await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1)
+    // The pass runs an hour later, so a watermark that DID advance would skip the row afterwards.
+    w.clock.now = T0 + 3600_000
+    await w.center.start()
+    expect((await w.list(ALICE)).entries).toHaveLength(0)
+    const meta = w.records.records.kind(ncDurableRecordKinds.meta)
+    expect(await meta.get('inbox-watermark')).toBeNull()
+    holderDown = false
+    w.clock.now = T0 + 2 * 3600_000
+    await w.center.start()
+    expect((await w.list(ALICE)).entries.map((e) => e.title)).toEqual(['Title ev1'])
+    expect(await meta.get('inbox-watermark')).not.toBeNull()
+    w.center.stop()
+  })
+
+  it('an empty catalog next to rows to credit counts as partial', async () => {
+    let empty = true
+    const w = await world({ withHook: false, targets: async () => (empty ? [] : TARGETS) })
+    await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1)
+    w.clock.now = T0 + 3600_000
+    await w.center.start()
+    const meta = w.records.records.kind(ncDurableRecordKinds.meta)
+    expect(await meta.get('inbox-watermark')).toBeNull()
+    empty = false
+    await w.center.start()
+    expect((await w.list(ALICE)).entries).toHaveLength(1)
+    w.center.stop()
+  })
+
+  it('the catalog is read ONCE per reconcile, not once per row', async () => {
+    let reads = 0
+    const w = await world({
+      withHook: false,
+      targets: async () => {
+        reads += 1
+        return TARGETS
+      },
+    })
+    for (let i = 0; i < 5; i += 1) await w.deliver(`ev${i}`, appTargetId(ALICE_PHONE), T0 + i + 1)
+    reads = 0
+    await w.center.start()
+    expect(reads).toBe(1)
+    w.center.stop()
+  })
+
+  it('a sent row that reached nobody is logged with its device: a warning when the catalog is partial, a debug line when whole', async () => {
+    const recorded = makeRecordingLogger()
+    let partial = true
+    const w = await world({
+      logger: recorded.logger,
+      targets: async () => TARGETS,
+      unreadable: () => (partial ? [{ addonId: 'core-notifier', error: 'down' }] : []),
+    })
+    await w.deliver('orphan-a', 'webhook-unowned', T0 + 1)
+    partial = false
+    await w.deliver('orphan-b', 'webhook-unowned', T0 + 2)
+    const none = recorded.lines.filter((l) => l.message === 'inbox: a sent row reached no person')
+    expect(none.map((l) => l.level)).toEqual(['warn', 'debug'])
+    for (const line of none) expect(line.extras?.tags).toEqual({ deviceId: 104 })
+  })
+})
+
+describe('inbox: the live write is retried, and the key is there before the backfill', () => {
+  it('a live write that failed is written by the periodic reconcile, without a restart', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+    let down = false
+    const w = await world({
+      targets: async () => {
+        if (down) throw new Error('catalog down')
+        return TARGETS
+      },
+    })
+    await w.center.start()
+    down = true
+    await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1)
+    down = false
+    expect((await w.list(ALICE)).entries).toHaveLength(0)
+    w.clock.now = T0 + 11 * 60_000
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    expect((await w.list(ALICE)).entries.map((e) => e.title)).toEqual(['Title ev1'])
+    w.center.stop()
+  })
+
+  it('start() backfills with no provider built yet: the key is a dependency, not a side effect of registering the capability', async () => {
+    const w = await world({ withHook: false })
+    await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1)
+    const fresh = new NcInboxCenter({
+      records: w.records.records,
+      logger: makeSilentLogger(),
+      now: () => w.clock.now,
+      idKey: async () => KEY,
+      listTargets: async () => TARGETS,
+      toHistory: (entry) => outboxEntryToHistory(new NcTextCatalog(), entry),
+      queryHistory: (q) => w.outbox.queryHistory(q),
+    })
+    await fresh.start()
+    fresh.stop()
+    expect((await w.list(ALICE)).entries.map((e) => e.title)).toEqual(['Title ev1'])
+  })
+})
+
+describe('inbox: the removed-person sweep needs two agreeing reads (D49)', () => {
+  async function swept(reads: Array<() => Promise<readonly string[]>>) {
+    let call = 0
+    const w = await world({
+      users: () => (reads[Math.min(call++, reads.length - 1)] ?? (async () => []))(),
+    })
+    await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1)
+    await w.deliver('ev2', appTargetId(BOB_PHONE), T0 + 2)
+    await w.center.start()
+    w.center.stop()
+    return w
+  }
+
+  it('a person missing from one read but present in the other keeps the inbox', async () => {
+    const w = await swept([async () => [ALICE], async () => [ALICE, BOB]])
+    expect((await w.list(BOB)).entries).toHaveLength(1)
+  })
+
+  it('a person missing from both reads is removed', async () => {
+    const w = await swept([async () => [ALICE], async () => [ALICE]])
+    expect((await w.list(BOB)).entries).toHaveLength(0)
+    expect((await w.list(ALICE)).entries).toHaveLength(1)
+  })
+
+  it('an empty or failed list removes nobody', async () => {
+    for (const reads of [
+      [async () => []],
+      [async () => [ALICE], async () => []],
+      [
+        async (): Promise<readonly string[]> => {
+          throw new Error('users down')
+        },
+      ],
+    ]) {
+      const w = await swept(reads)
+      expect((await w.list(BOB)).entries).toHaveLength(1)
+    }
+  })
+})
+
+describe('inbox: group posts are pulled coalesced, bounded and complete', () => {
+  function makePosts(count: number): GroupPost[] {
+    return Array.from({ length: count }, (_, i) => ({
+      id: `p${i}`,
+      groupId: GROUP,
+      groupName: 'Family',
+      senderUserId: 'root',
+      title: `Post ${i}`,
+      body: 'Hello',
+      priority: 3,
+      createdAt: T0 + 1_000 + i,
+      members: [{ targetId: appTargetId(ALICE_PHONE), status: 'sent' as const }],
+    }))
+  }
+  /** The reader as the hub's history answers: newest first, `since` and `until` inclusive, `limit` rows. */
+  function readerOver(all: readonly GroupPost[], calls: { n: number }) {
+    return async (query: { since?: number; until?: number; limit: number }) => {
+      calls.n += 1
+      return all
+        .filter(
+          (p) =>
+            (query.since === undefined || p.createdAt >= query.since) &&
+            (query.until === undefined || p.createdAt <= query.until),
+        )
+        .toSorted((a, b) => b.createdAt - a.createdAt)
+        .slice(0, query.limit)
+    }
+  }
+
+  it('more than one page of posts is credited, every one of them', async () => {
+    const calls = { n: 0 }
+    const w = await world({ posts: readerOver(makePosts(450), calls) })
+    const counted = await w.provider.getOwnUnread({ caller: person(ALICE) })
+    expect(counted.total).toBe(450)
+  })
+
+  it('concurrent reads share one pull, and a read inside the interval pulls nothing', async () => {
+    const calls = { n: 0 }
+    const w = await world({ posts: readerOver(makePosts(3), calls), pullMinIntervalMs: 15_000 })
+    await Promise.all([
+      w.list(ALICE),
+      w.list(ALICE),
+      w.provider.getOwnUnread({ caller: person(ALICE) }),
+    ])
+    expect(calls.n).toBe(1)
+    await w.list(ALICE)
+    expect(calls.n).toBe(1)
+    w.clock.now += 16_000
+    await w.list(ALICE)
+    expect(calls.n).toBe(2)
+  })
+
+  it('a pull that never answers does not hold the list: it answers after the timeout, logged', async () => {
+    const recorded = makeRecordingLogger()
+    const w = await world({
+      logger: recorded.logger,
+      posts: () => new Promise<readonly GroupPost[]>(() => {}),
+      pullTimeoutMs: 20,
+    })
+    await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1)
+    expect((await w.list(ALICE)).entries.map((e) => e.title)).toEqual(['Title ev1'])
+    expect(recorded.lines.some((l) => l.level === 'warn' && /slow/.test(l.message))).toBe(true)
+  })
+
+  it('a partial catalog credits what resolves but leaves the posts watermark where it was', async () => {
+    const calls = { n: 0 }
+    const w = await world({
+      posts: readerOver(makePosts(2), calls),
+      unreadable: () => [{ addonId: 'core-notifier', error: 'down' }],
+    })
+    await w.center.start()
+    w.center.stop()
+    const meta = w.records.records.kind(ncDurableRecordKinds.meta)
+    expect(await meta.get('inbox-posts-watermark')).toBeNull()
+  })
+})
+
+describe('inbox: words, search and references', () => {
+  it('a sent row without rendered words reads as the History always read it', async () => {
+    const w = await world()
+    w.outcomes.set('plain', { ok: true })
+    await w.deliver('plain', appTargetId(ALICE_PHONE), T0 + 1)
+    const entries = (await w.list(ALICE)).entries
+    expect(entries.map((e) => [e.title, e.body])).toEqual([['Garden', 'person']])
+  })
+
+  it('search ignores case and accents, in the title and the body', async () => {
+    const w = await world()
+    w.outcomes.set('a', { ok: true, renderedTitle: 'Café Dîner', renderedBody: 'Ça sent bon' })
+    w.outcomes.set('b', { ok: true, renderedTitle: 'Garage', renderedBody: 'Door OPEN' })
+    await w.deliver('a', appTargetId(ALICE_PHONE), T0 + 1)
+    await w.deliver('b', appTargetId(ALICE_PHONE), T0 + 2)
+    const titles = async (search: string) =>
+      (await w.list(ALICE, { search })).entries.map((e) => e.title)
+    expect(await titles('CAFE din')).toEqual(['Café Dîner'])
+    expect(await titles('ca sent')).toEqual(['Café Dîner'])
+    expect(await titles('door open')).toEqual(['Garage'])
+    expect(await titles('nothing')).toEqual([])
+  })
+
+  it('a cursor of an older format lists from the top instead of failing', async () => {
+    const w = await world()
+    await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1)
+    const old = Buffer.from(JSON.stringify([T0, 'digest'])).toString('base64url')
+    expect((await w.list(ALICE, { cursor: old })).entries).toHaveLength(1)
+  })
+
+  const registerStill =
+    (owners: Record<string, string>) => (entry: NcOutboxEntry, index: NcDeliveryIndex) => {
+      const owner = owners[entry.targetId]
+      if (owner === undefined) return
+      index.register({
+        deliveryId: entry.id,
+        ownerUserId: owner,
+        cameraDeviceId: entry.deviceId,
+        media: [{ kind: 'still', artifactId: `art-${entry.recordId}` }],
+      })
+    }
+
+  it("an entry opens by its delivery reference for the row's whole life, not the index's 24 hours; only for its person", async () => {
+    const w = await world({
+      register: registerStill({
+        [appTargetId(ALICE_PHONE)]: ALICE,
+        [appTargetId(ALICE_WATCH)]: ALICE,
+        [appTargetId(BOB_PHONE)]: BOB,
+      }),
+    })
+    await w.deliver('ev1', appTargetId(ALICE_PHONE), T0 + 1)
+    await w.outbox.enqueue([rowInput('ev1', appTargetId(ALICE_WATCH))])
+    await w.outbox.drainOnce()
+    await w.deliver('ev2', appTargetId(BOB_PHONE), T0 + 3)
+    const mine = (await w.list(ALICE)).entries
+    expect(mine).toHaveLength(1)
+    const phoneRef = w.index.refOf(`rule-1:ev1:${appTargetId(ALICE_PHONE)}`)
+    const watchRef = w.index.refOf(`rule-1:ev1:${appTargetId(ALICE_WATCH)}`)
+    if (phoneRef === undefined || watchRef === undefined) throw new Error('refs')
+    const bobRef = w.index.refOf(`rule-1:ev2:${appTargetId(BOB_PHONE)}`)
+    if (bobRef === undefined) throw new Error('bob ref')
+    // Past the delivery index's life: the index forgot both deliveries.
+    w.clock.now = T0 + 3 * 86_400_000
+    expect(w.index.refOf(`rule-1:ev1:${appTargetId(ALICE_PHONE)}`)).toBeUndefined()
+    const byPhone = await w.provider.getOwnEntry({ ref: phoneRef, caller: person(ALICE) })
+    const byWatch = await w.provider.getOwnEntry({ ref: watchRef, caller: person(ALICE) })
+    expect(byPhone.entry?.id).toBe(mine[0]?.id)
+    expect(byWatch.entry?.id).toBe(mine[0]?.id)
+    expect(byPhone.entry?.ref).toBeDefined()
+    // Another person's reference is nothing, to anyone but its person.
+    expect((await w.provider.getOwnEntry({ ref: phoneRef, caller: person(BOB) })).entry).toBeNull()
+    expect((await w.provider.getOwnEntry({ ref: bobRef, caller: person(ALICE) })).entry).toBeNull()
+    expect((await w.provider.getOwnEntry({ ref: bobRef, caller: person(BOB) })).entry?.title).toBe(
+      'Title ev2',
+    )
+    // A delete takes the references with it.
+    if (mine[0] === undefined) throw new Error('row')
+    await w.provider.deleteOwn({ ids: [mine[0].id], caller: person(ALICE) })
+    expect(
+      (await w.provider.getOwnEntry({ ref: phoneRef, caller: person(ALICE) })).entry,
+    ).toBeNull()
+    expect(
+      await w.records.records
+        .kind(ncDurableRecordKinds['inbox-refs'])
+        .count({ where: { userId: ALICE } }),
+    ).toBe(0)
   })
 })

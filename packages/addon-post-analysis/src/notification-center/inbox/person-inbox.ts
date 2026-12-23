@@ -27,6 +27,8 @@ import {
   INBOX_MAX_PER_PERSON,
   INBOX_RETENTION_MS,
   inboxRecordId,
+  inboxRefRecordId,
+  InboxRefSchema,
   InboxRowSchema,
   opaqueInboxId,
   type InboxRow,
@@ -52,6 +54,8 @@ export interface InboxDelivery {
   readonly critical?: boolean
   readonly ruleName?: string
   readonly trackId?: string
+  /** The `dlv_` references of the delivery (each device it was pushed to has one); resolved for the row's whole life. */
+  readonly refs?: readonly string[]
   /** A first-start backfill: the person did not just receive it. */
   readonly asRead?: boolean
 }
@@ -76,11 +80,16 @@ export interface NcPersonInboxDeps {
   readonly now: () => number
   /** The install's secret behind the row ids (minted once, kept across restarts). */
   readonly idKey: () => Promise<string>
+  /** How one page walks the store: rows per read and the most rows one page scans. Specs shrink them. */
+  readonly scan?: { readonly page: number; readonly bound: number }
 }
 
 /** Rows read from the store per request, and the most one page walks before it answers short. */
 const STORE_PAGE = 200
 const SCAN_BOUND = 5000
+/** A cursor position that re-reads the whole millisecond it names (an id sorts below / above every real one). */
+const MS_START_ID = '\u0000'
+const MS_END_ID = '\uffff'
 
 function compareRows(a: InboxRow, b: InboxRow, order: InboxOrder): number {
   const byTime = a.createdAt - b.createdAt
@@ -105,6 +114,9 @@ export class NcPersonInbox {
 
   private get rows() {
     return this.deps.records.kind(ncDurableRecordKinds.inbox)
+  }
+  private get refs() {
+    return this.deps.records.kind(ncDurableRecordKinds['inbox-refs'])
   }
   private get tombstones() {
     return this.deps.records.kind(ncDurableRecordKinds['inbox-tombstones'])
@@ -131,6 +143,7 @@ export class NcPersonInbox {
       const id = opaqueInboxId(await this.deps.idKey(), delivery.dedup)
       const key = inboxRecordId(delivery.userId, id)
       if ((await this.tombstones.get(key)) !== null) return 'skipped'
+      const refs = delivery.refs ?? []
       const held = await this.rows.get(key)
       const existing = held === null ? undefined : this.parse(held.data, key)
       if (existing === undefined) {
@@ -156,16 +169,19 @@ export class NcPersonInbox {
           ...(delivery.trackId !== undefined ? { trackId: delivery.trackId } : {}),
           media: [...media],
           sources: [delivery.source],
+          ...(refs.length > 0 ? { refs: [...refs] } : {}),
         }
         await this.rows.put({
           id: key,
           ...(fresh.deviceId !== undefined ? { deviceId: fresh.deviceId } : {}),
           data: fresh,
         })
+        await this.putRefs(fresh, refs)
         return 'written'
       }
       const media = unionBy(existing.media, delivery.media, (m) => m.ref)
       const sources = unionBy(existing.sources, [delivery.source], (s) => s)
+      const allRefs = unionBy(existing.refs ?? [], refs, (r) => r)
       const keepsGroup = existing.groupId !== undefined || delivery.groupId === undefined
       const critical = existing.critical || delivery.critical === true || delivery.priority === 5
       const merged: InboxRow = {
@@ -180,7 +196,10 @@ export class NcPersonInbox {
         hasMedia: media.length > 0,
         media: [...media],
         sources: [...sources],
+        ...(allRefs.length > 0 ? { refs: [...allRefs] } : {}),
       }
+      // A reference the row did not know is written even when nothing else changed.
+      await this.putRefs(merged, allRefs)
       if (JSON.stringify(merged) === JSON.stringify(existing)) return 'merged'
       await this.rows.put({
         id: key,
@@ -191,7 +210,26 @@ export class NcPersonInbox {
     })
   }
 
+  private async putRefs(row: InboxRow, refs: readonly string[]): Promise<void> {
+    for (const ref of refs) {
+      await this.refs.put({
+        id: inboxRefRecordId(row.userId, ref),
+        ...(row.deviceId !== undefined ? { deviceId: row.deviceId } : {}),
+        data: { userId: row.userId, id: row.id, createdAt: row.createdAt },
+      })
+    }
+  }
+
   // ── Read ───────────────────────────────────────────────────────────
+
+  /** The row id a delivery reference stands for under THIS person; another person's reference is nothing. */
+  async rowIdOfRef(userId: string, ref: string): Promise<string | undefined> {
+    const key = inboxRefRecordId(userId, ref)
+    const held = await this.refs.get(key)
+    if (held === null) return undefined
+    const parsed = InboxRefSchema.safeParse(held.data)
+    return parsed.success && parsed.data.userId === userId ? parsed.data.id : undefined
+  }
 
   async get(userId: string, id: string): Promise<InboxRow | null> {
     const key = inboxRecordId(userId, id)
@@ -208,8 +246,16 @@ export class NcPersonInbox {
     const order = input.order ?? 'newest'
     const desc = order === 'newest'
     const fingerprint = filterFingerprint(input, order)
-    const position =
+    const decoded =
       input.cursor === undefined ? undefined : decodeInboxCursor(input.cursor, fingerprint, order)
+    if (decoded === 'restart') {
+      this.deps.logger.info('inbox: a cursor of another format, listing from the top', {
+        meta: { userId },
+      })
+    }
+    const position = decoded === 'restart' ? undefined : decoded
+    const storePage = this.deps.scan?.page ?? STORE_PAGE
+    const scanBound = this.deps.scan?.bound ?? SCAN_BOUND
     const plan = planInboxQuery(input)
     const needle = input.search === undefined ? undefined : foldForSearch(input.search)
     // The position is inclusive: its own millisecond is read again and skipped row by row.
@@ -232,17 +278,19 @@ export class NcPersonInbox {
     let scanned = 0
     let exhausted = false
     let hitBound = false
+    let lastScanned: InboxRow | undefined
     scan: for (;;) {
       const batch = await this.rows.query({
         where,
         desc,
-        limit: STORE_PAGE,
+        limit: storePage,
         ...(storeCursor !== undefined ? { cursor: storeCursor } : {}),
       })
       for (const record of batch.records) {
         const row = this.parse(record.data, record.id)
         scanned += 1
         if (row === undefined) continue
+        lastScanned = row
         // Past the boundary millisecond of an over-full page: the group is complete.
         if (matched.length > input.limit && row.createdAt !== matched[input.limit]?.createdAt) {
           break scan
@@ -259,7 +307,7 @@ export class NcPersonInbox {
         break
       }
       storeCursor = batch.nextCursor
-      if (scanned >= SCAN_BOUND) {
+      if (scanned >= scanBound) {
         hitBound = true
         break
       }
@@ -278,6 +326,17 @@ export class NcPersonInbox {
       })
     }
     const last = kept[kept.length - 1]
+    if (last === undefined && hitBound && lastScanned !== undefined) {
+      // Nothing matched in a whole scan, yet the data goes on: answer an empty page WITH a cursor
+      // from the last row scanned (its whole millisecond is read again), so a search never ends early.
+      return {
+        rows: [],
+        nextCursor: encodeInboxCursor(fingerprint, order, {
+          at: lastScanned.createdAt,
+          id: desc ? MS_END_ID : MS_START_ID,
+        }),
+      }
+    }
     return {
       rows: kept,
       ...(more && last !== undefined
@@ -374,6 +433,7 @@ export class NcPersonInbox {
             data: { userId, createdAt: row.createdAt },
           }),
           this.rows.txDelete(key),
+          ...(row.refs ?? []).map((ref) => this.refs.txDelete(inboxRefRecordId(userId, ref))),
         ])
         deleted += 1
       }
@@ -399,19 +459,32 @@ export class NcPersonInbox {
       for (const holder of holders) {
         const userId = holder.group
         if (typeof userId !== 'string') continue
-        if (options?.knownUsers !== undefined && !options.knownUsers.has(userId)) {
+        if (
+          options?.knownUsers !== undefined &&
+          options.knownUsers.size > 0 &&
+          !options.knownUsers.has(userId)
+        ) {
           removed += await this.rows.deleteWhere({ where: { userId } })
           removed += await this.tombstones.deleteWhere({ where: { userId } })
+          await this.refs.deleteWhere({ where: { userId } })
           continue
         }
         removed += await this.rows.deleteWhere({
           where: { userId, createdAt: { lt: cutoff } },
         })
+        await this.refs.deleteWhere({ where: { userId, createdAt: { lt: cutoff } } })
         if ((holder.value ?? 0) > keep) removed += await this.pruneOverCap(userId, keep)
       }
       for (const holder of await this.tombstones.aggregate({ op: 'count', groupBy: 'userId' })) {
         if (typeof holder.group !== 'string') continue
         await this.tombstones.deleteWhere({
+          where: { userId: holder.group, createdAt: { lt: cutoff } },
+        })
+      }
+      // References of a person with no row left (a delete, a removed device) go with the horizon.
+      for (const holder of await this.refs.aggregate({ op: 'count', groupBy: 'userId' })) {
+        if (typeof holder.group !== 'string') continue
+        await this.refs.deleteWhere({
           where: { userId: holder.group, createdAt: { lt: cutoff } },
         })
       }
@@ -441,6 +514,7 @@ export class NcPersonInbox {
       cursor = batch.nextCursor
     }
     if (edgeAt === undefined) return 0
+    await this.refs.deleteWhere({ where: { userId, createdAt: { lt: edgeAt } } })
     return this.rows.deleteWhere({ where: { userId, createdAt: { lt: edgeAt } } })
   }
 }

@@ -47,6 +47,7 @@ export const NC_DEVICE_ROW_KINDS: readonly NcDeviceRowKind[] = [
   { key: 'nc-delivery-index', kind: ncDurableRecordKinds['delivery-index'] },
   // A person's inbox row carries the camera it was about (planning#1426).
   { key: 'nc-inbox', kind: ncDurableRecordKinds.inbox },
+  { key: 'nc-inbox-refs', kind: ncDurableRecordKinds['inbox-refs'] },
 ]
 
 export interface NcDeviceRemovalDeps extends DurableKindDeps {
