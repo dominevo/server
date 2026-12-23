@@ -24,6 +24,7 @@ import {
   notificationTargetKindOf,
 } from '@dominevo/types'
 import { createGroupDeviceHook } from './group-device-hook.js'
+import { ownerStandingFrom } from './group-owner-standing.js'
 import { groupRecordKinds, groupTargetKind } from './group-descriptor.js'
 import { createGroupImageService } from './group-image.js'
 import { createGroupMagicCodeService, groupMagicCodeRecordKinds } from './group-magic-code.js'
@@ -67,18 +68,8 @@ export class CoreNotifierAddon extends BaseAddon {
       [groupTargetKind()],
       { logger },
     )
-    /** An administrator in the directory; `null` when the list could not be read (a failed read changes nothing, D49). */
-    const isAdministrator = async (userId: string): Promise<boolean | null> => {
-      try {
-        const user = (await api.userManagement.listUsers.query()).find((u) => u.id === userId)
-        return user === undefined ? null : user.isAdmin
-      } catch (err: unknown) {
-        logger.warn('group owner check: the user list could not be read', {
-          meta: { error: err instanceof Error ? err.message : String(err) },
-        })
-        return null
-      }
-    }
+    const standing = ownerStandingFrom(() => api.userManagement.listUsers.query(), logger)
+    const isAdministrator = standing.isAdministrator
     const group = createGroupNotificationOutputProvider({
       ownerIsAdministrator: isAdministrator,
       store,
@@ -142,16 +133,7 @@ export class CoreNotifierAddon extends BaseAddon {
         setOwned: (input) => api.artifacts.setOwned.mutate(input),
       },
       deliver: group.deliver,
-      ownerExists: async (userId) => {
-        try {
-          return (await api.userManagement.listUsers.query()).some((user) => user.id === userId)
-        } catch (err: unknown) {
-          logger.warn('group owner check: the user list could not be read, not disabling', {
-            meta: { error: err instanceof Error ? err.message : String(err) },
-          })
-          return null
-        }
-      },
+      ownerActive: standing.isActive,
       posts: GroupPostStore.of(records),
       limiter: new GroupSendLimiter({ burst: GROUP_SEND_BURST, refillMs: GROUP_SEND_REFILL_MS }),
       senderLimiter: new GroupSendLimiter({

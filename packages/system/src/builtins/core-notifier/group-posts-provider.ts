@@ -49,7 +49,7 @@ export interface GroupPostsDeps {
    * group of a user who is gone stops posting (its magic code would otherwise outlive its owner);
    * a read that failed changes nothing (D49).
    */
-  readonly ownerExists: (userId: string) => Promise<boolean | null>
+  readonly ownerActive: (userId: string) => Promise<boolean | null>
   /** The artifact calls a post image makes: fetched once, then committed under the post. */
   readonly artifacts: GroupPostImagePorts
   readonly now: () => number
@@ -206,8 +206,8 @@ export function createNotificationGroupsProvider(
       }
       const scope = groupScopeOf(group.config)
       if (scope.personal && scope.ownerUserId !== null) {
-        if ((await deps.ownerExists(scope.ownerUserId)) === false) {
-          deps.logger.warn('notification group post refused: the owner no longer exists', {
+        if ((await deps.ownerActive(scope.ownerUserId)) === false) {
+          deps.logger.warn('notification group post refused: the owner is deleted or disabled', {
             tags: { groupId },
             meta: { groupId, by: sender, via, owner: scope.ownerUserId },
           })

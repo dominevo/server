@@ -7,6 +7,7 @@
  * true -> the foreign cases fail; drop the delivery re-check -> the re-owned member case fails;
  * drop the `groupIds` filter of the history read -> the history case fails.
  */
+import { ownerStandingFrom } from '../group-owner-standing.js'
 import {
   type CapCaller,
   GROUP_MAGIC_CODE_CALLER_ID,
@@ -77,7 +78,9 @@ interface WorldOptions {
   readonly targets?: NotificationTargetRef[]
   readonly unreadable?: NotificationTargetsRead['unreadable']
   /** The users the directory still holds; `'unreadable'` is a directory read that failed. Default: everyone. */
-  readonly users?: readonly string[] | 'unreadable'
+  readonly users?: string[] | 'unreadable'
+  /** Users the directory holds but has disabled; a mutable list. */
+  readonly disabled?: string[]
   /** The administrators of the directory; a mutable list so a spec can demote one. */
   readonly admins?: string[]
 }
@@ -134,6 +137,15 @@ async function world(options: WorldOptions = {}) {
     logger,
     now: () => 1,
   })
+  const standing = ownerStandingFrom(async () => {
+    if (options.users === 'unreadable') throw new Error('directory down')
+    const held = options.users ?? ['ann', 'bob', 'root']
+    return held.map((id) => ({
+      id,
+      isAdmin: admins.includes(id),
+      disabled: options.disabled?.includes(id) ?? false,
+    }))
+  }, logger)
   let post = 0
   const provider = createNotificationGroupsProvider({
     groups: store,
@@ -143,11 +155,7 @@ async function world(options: WorldOptions = {}) {
     senderLimiter: new GroupSendLimiter({ burst: 50, refillMs: 60_000 }),
     images: NO_IMAGES,
     codes,
-    ownerExists: async (userId) => {
-      if (options.users === undefined) return true
-      if (options.users === 'unreadable') return null
-      return options.users.includes(userId)
-    },
+    ownerActive: standing.isActive,
     artifacts: NO_ARTIFACTS,
     now: () => 5_000,
     newId: () => `post-${++post}`,
@@ -220,6 +228,36 @@ describe('a person writes their own group', () => {
     )
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(50)
     expect((await w.store.list()).filter((g) => g.config[TARGET_OWNER_KEY] === 'ann')).toHaveLength(
+      50,
+    )
+  })
+
+  it('refuses a hand-over to an owner who already holds 50, typed limit-reached', async () => {
+    const w = await world()
+    for (let i = 0; i < 50; i += 1) await w.create(BOB, ['bob-phone'], `B${i}`)
+    const hers = await w.create(ANN, ['ann-phone'])
+    await expect(
+      w.door.updateInstance({ id: hers.id, values: { [TARGET_OWNER_KEY]: 'bob' }, caller: ADMIN }),
+    ).rejects.toMatchObject({ message: expect.stringContaining('50') })
+    expect((await w.store.getById(hers.id))?.config[TARGET_OWNER_KEY]).toBe('ann')
+  })
+
+  it('never passes 50 when hand-overs race for the last slot', async () => {
+    const w = await world()
+    for (let i = 0; i < 49; i += 1) await w.create(BOB, ['bob-phone'], `B${i}`)
+    const hers = await Promise.all(
+      Array.from({ length: 5 }, (_, i) => w.create(ANN, ['ann-phone'], `A${i}`)),
+    )
+    await Promise.allSettled([
+      ...hers.map((g) =>
+        w.door.updateInstance({
+          id: g.id,
+          values: { [TARGET_OWNER_KEY]: 'bob', members: [{ targetId: 'bob-phone' }] },
+          caller: ADMIN,
+        }),
+      ),
+    ])
+    expect((await w.store.list()).filter((g) => g.config[TARGET_OWNER_KEY] === 'bob')).toHaveLength(
       50,
     )
   })
@@ -542,6 +580,30 @@ describe("a deleted user's group stops posting", () => {
       caller: { userId: GROUP_MAGIC_CODE_CALLER_ID, isAdmin: false },
     })
     expect(w.sent).toEqual(['ann-phone'])
+  })
+
+  it("a disabled user's group stops posting like a deleted one's, and stays listed", async () => {
+    const disabled: string[] = []
+    const w = await world({ disabled })
+    const mine = await w.create(ANN, ['ann-phone'])
+    const { code } = await w.provider.rotateMagicCode({ groupId: mine.id, caller: ANN })
+    disabled.push('ann')
+    await expect(
+      w.provider.post({
+        magicCode: code,
+        message: { body: 'x' },
+        caller: { userId: GROUP_MAGIC_CODE_CALLER_ID, isAdmin: false },
+      }),
+    ).rejects.toThrow()
+    await expect(
+      w.provider.post({
+        groupId: mine.id,
+        message: { body: 'x' },
+        caller: { ...ANN, viaToken: true },
+      }),
+    ).rejects.toThrow()
+    expect(w.sent).toEqual([])
+    expect((await w.door.listInstances({ caller: ADMIN })).map((r) => r.id)).toContain(mine.id)
   })
 
   it('never disables a group because the user list could not be read (D49)', async () => {

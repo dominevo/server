@@ -300,26 +300,36 @@ export function guardGroupWrites(
           namedOwner(input.values) ??
           (stored === null ? null : groupScopeOf(stored.formValues).ownerUserId)
         const by = caller?.userId ?? 'system'
-        if (owner !== null && (await ownedByPerson(owner, caller))) {
-          // A group a person owns is personal, and its members are checked against THAT owner, the new one on a hand-over.
-          await requireOwnMembers(membersAfter(input.values, stored?.formValues), owner, by)
+        const storedOwner = stored === null ? null : groupScopeOf(stored.formValues).ownerUserId
+        const handedOver = owner !== null && owner !== storedOwner
+        const adminUpdate = async () => {
+          if (owner !== null && (await ownedByPerson(owner, caller))) {
+            // A group a person owns is personal, and its members are checked against THAT owner, the new one on a hand-over.
+            await requireOwnMembers(membersAfter(input.values, stored?.formValues), owner, by)
+            return provider.updateInstance(
+              { ...input, values: personalValues(input.values) },
+              ...rest,
+            )
+          }
+          const clearMarker =
+            owner !== null && stored !== null && groupScopeOf(stored.formValues).personal
           return provider.updateInstance(
-            { ...input, values: personalValues(input.values) },
+            {
+              ...input,
+              values: {
+                ...withoutDoorKeys(input.values),
+                ...(clearMarker ? { [PERSONAL_GROUP_KEY]: false } : {}),
+              },
+            },
             ...rest,
           )
         }
-        const clearMarker =
-          owner !== null && stored !== null && groupScopeOf(stored.formValues).personal
-        return provider.updateInstance(
-          {
-            ...input,
-            values: {
-              ...withoutDoorKeys(input.values),
-              ...(clearMarker ? { [PERSONAL_GROUP_KEY]: false } : {}),
-            },
-          },
-          ...rest,
-        )
+        // A hand-over fills a slot of the NEW owner: counted and written in that owner's chain, with the creates.
+        const write = async (): Promise<Awaited<ReturnType<typeof provider.updateInstance>>> => {
+          if (handedOver) await requireRoom(owner, by)
+          return adminUpdate()
+        }
+        return handedOver ? serially(owner, write) : write()
       }
       await requireOwnMembers(memberIdsOf(input.values), caller.userId, caller.userId)
       return provider.updateInstance({ ...input, values: personalValues(input.values) }, ...rest)

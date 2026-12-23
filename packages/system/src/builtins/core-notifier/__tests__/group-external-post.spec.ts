@@ -125,7 +125,7 @@ async function setup(options: { burst?: number } = {}) {
     throw NETWORK_TOUCHED
   })
   const provider = createNotificationGroupsProvider({
-    ownerExists: async () => true,
+    ownerActive: async () => true,
     groups: store,
     deliver: output.deliver,
     posts,
@@ -263,7 +263,7 @@ describe('a post image', () => {
     await memory.records.declare(groupMagicCodeRecordKinds)
     const sent: number[] = []
     const accepting = createNotificationGroupsProvider({
-      ownerExists: async () => true,
+      ownerActive: async () => true,
       groups: {
         getById: async (id) => (id === 'grp-1' ? GROUP : null),
         list: async () => [GROUP],
@@ -319,7 +319,7 @@ async function acceptingProvider(options: { deliverFails?: boolean } = {}) {
   await memory.records.declare(groupMagicCodeRecordKinds)
   const setOwnedCalls: { recordId: string; ids: readonly string[] }[] = []
   const provider = createNotificationGroupsProvider({
-    ownerExists: async () => true,
+    ownerActive: async () => true,
     groups: {
       getById: async (id) => (id === 'grp-1' ? GROUP : null),
       list: async () => [GROUP],

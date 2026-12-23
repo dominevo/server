@@ -105,7 +105,7 @@ async function setup(options: { burst?: number; senderBurst?: number; groups?: T
   const posts = GroupPostStore.of(memory.records)
   let n = 0
   const provider = createNotificationGroupsProvider({
-    ownerExists: async () => true,
+    ownerActive: async () => true,
     groups: store,
     deliver: group.deliver,
     posts,
