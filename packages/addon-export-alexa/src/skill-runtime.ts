@@ -787,7 +787,7 @@ export class SkillRuntime {
         logger: this.ctx.logger,
         store: this.snapshotStore,
         enabled: () => this.view.snapshots,
-        exportedSignature: (deviceId) => this.view.exportedSignatures[deviceId] ?? null,
+        deviceIsNotACamera: (deviceId) => readIsNotACamera(this.ctx.api, deviceId, this.ctx.logger),
         staleCameraAsked: (deviceId) => {
           void this.syncEngine?.retireAskedCamera(deviceId)
         },

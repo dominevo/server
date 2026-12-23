@@ -201,12 +201,16 @@ interface BoundDeviceInfo {
   readonly capNames: readonly string[]
 }
 
-const DECLARED_DEVICE_TYPES: readonly string[] = Object.values(DeviceType)
+/** Declared types that say what a device IS. `generic` is the registry's
+ *  placeholder for a device whose real type has not arrived: undecided. */
+const DECIDED_NON_CAMERA_TYPES: readonly string[] = Object.values(DeviceType).filter(
+  (type) => type !== DeviceType.Camera && type !== DeviceType.Generic,
+)
 
 /**
- * True only when the registry ANSWERED and the device has a declared type
- * other than camera. A failed read, a missing device and an undeclared type
- * are `false` — the sync engine deletes a camera endpoint on a `true`, so
+ * True only when the registry ANSWERED and the device has a declared, decided
+ * type other than camera. A failed read, a missing device, an undeclared type
+ * and the `generic` placeholder are `false` — the sync engine deletes a camera endpoint on a `true`, so
  * unknown must never read as "not a camera".
  */
 export async function readIsNotACamera(
@@ -218,7 +222,7 @@ export async function readIsNotACamera(
     const device = await api.deviceManager.getDevice.query({ deviceId })
     if (!device) return false
     const type = String(device.type)
-    return DECLARED_DEVICE_TYPES.includes(type) && type !== DeviceType.Camera
+    return DECIDED_NON_CAMERA_TYPES.includes(type)
   } catch (err: unknown) {
     logger.warn('alexa discovery: device type could not be read — treated as unknown', {
       tags: { deviceId },
@@ -287,15 +291,11 @@ export async function buildEndpointsForExposedDevice(
     return [await buildAlarmPanelEndpointFor(parentInfo, api, deps)]
   }
 
-  // Only a camera becomes a camera endpoint. Anything else that reaches this
-  // point is a type this export has no mapping for: publishing it through the
-  // camera builder told Alexa it has a stream and a snapshot.
-  if (String(device.type) !== DeviceType.Camera) {
-    logSkippedOnce(deps.logger, deviceId, [
-      `type "${String(device.type)}" is not a camera, and no cap bound to it yet gives it an Alexa endpoint`,
-    ])
-    return []
-  }
+  // Only a camera becomes a camera endpoint: publishing another type through
+  // the camera builder told Alexa it has a stream and a snapshot. What hangs
+  // under such a device (its child switches, privacy, autotrack) is still
+  // published, under the ids it always had.
+  const isCamera = String(device.type) === DeviceType.Camera
 
   const children = await api.deviceManager.getChildren
     .query({ parentDeviceId: deviceId })
@@ -332,19 +332,21 @@ export async function buildEndpointsForExposedDevice(
   // exactly which Alexa interfaces will land on a given camera after a
   // re-sync. Without this, missing-cap diagnoses required reading the
   // cap-binding tab AND mentally cross-referencing the discovery code.
-  deps.logger.info('alexa discovery: built feature flags', {
-    tags: { deviceId: parentInfo.id },
-    meta: {
-      name: parentInfo.name,
-      capNames: [...new Set(parentInfo.capNames)],
-      hasMotion,
-      hasPtz,
-      hasAutotrack,
-      hasPrivacy,
-      hasIntercom,
-      isDoorbell,
-    },
-  })
+  if (isCamera) {
+    deps.logger.info('alexa discovery: built feature flags', {
+      tags: { deviceId: parentInfo.id },
+      meta: {
+        name: parentInfo.name,
+        capNames: [...new Set(parentInfo.capNames)],
+        hasMotion,
+        hasPtz,
+        hasAutotrack,
+        hasPrivacy,
+        hasIntercom,
+        isDoorbell,
+      },
+    })
+  }
 
   // Pull preset list — only call if the cap is bound; the proxy throws
   // when the cap isn't registered.
@@ -366,32 +368,34 @@ export async function buildEndpointsForExposedDevice(
   const cameraName = alexaName ?? parentInfo.name
 
   const out: AlexaEndpoint[] = []
-  out.push(
-    buildParentCameraEndpoint({
-      deviceId: parentInfo.id,
-      stableId: parentInfo.stableId,
-      friendlyName: cameraName,
-      isDoorbell,
-      hasIntercom,
-      hasMotion,
-      ptzPresetNames,
-      hasPtz,
-      snapshotProvider: deps.snapshots === true,
-      objectDetectionClasses,
-    }),
-  )
+  if (isCamera) {
+    out.push(
+      buildParentCameraEndpoint({
+        deviceId: parentInfo.id,
+        stableId: parentInfo.stableId,
+        friendlyName: cameraName,
+        isDoorbell,
+        hasIntercom,
+        hasMotion,
+        ptzPresetNames,
+        hasPtz,
+        snapshotProvider: deps.snapshots === true,
+        objectDetectionClasses,
+      }),
+    )
 
-  if (deps.detectionClasses !== undefined) {
-    const classes = await deps.detectionClasses(parentInfo.id)
-    for (const detectionClass of classes) {
-      out.push(
-        buildDetectionSensorEndpoint({
-          deviceId: parentInfo.id,
-          stableId: parentInfo.stableId,
-          cameraName,
-          detectionClass,
-        }),
-      )
+    if (deps.detectionClasses !== undefined) {
+      const classes = await deps.detectionClasses(parentInfo.id)
+      for (const detectionClass of classes) {
+        out.push(
+          buildDetectionSensorEndpoint({
+            deviceId: parentInfo.id,
+            stableId: parentInfo.stableId,
+            cameraName,
+            detectionClass,
+          }),
+        )
+      }
     }
   }
 
@@ -438,6 +442,11 @@ export async function buildEndpointsForExposedDevice(
     )
   }
 
+  if (out.length === 0) {
+    logSkippedOnce(deps.logger, deviceId, [
+      `type "${String(device.type)}" is not a camera, and nothing bound to it or under it gives it an Alexa endpoint yet`,
+    ])
+  }
   return out
 }
 

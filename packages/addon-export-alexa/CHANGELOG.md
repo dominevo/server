@@ -9,8 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Alexa asking for a picture under an id the device is no longer exported with is refused at once instead of waiting 5 s and reporting the device unreachable; a device type with no Alexa mapping is no longer published as a camera
-- A camera entry Alexa still holds for a device that is not a camera is deleted from Alexa: on the next sync of that device, or the first time Alexa asks it for a picture. Until that delete is accepted the old entry keeps its 5 s wait
+- Alexa asking for a picture of a device that is not a camera is refused at once instead of waiting 5 s and reporting the device unreachable. A camera is never refused this way
+- A device that is not a camera is no longer published to Alexa as one. Its child switches, privacy and autotrack entries stay
+- A camera entry Alexa still holds for a device that is not a camera is deleted from Alexa, after two checks of the device's type 90 s apart: on a sync of that device, or after Alexa asks it for a picture
 - A device that momentarily builds nothing no longer makes the hub forget what it sent to Alexa, so removing it later still deletes it there
 
 ## [0.1.18] - 2026-12-22

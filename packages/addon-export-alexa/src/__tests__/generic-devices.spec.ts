@@ -80,6 +80,23 @@ describe('generic endpoint shape', () => {
     expect(eps).toEqual([])
   })
 
+  // Such a device was built through the camera path before, and the switches
+  // under it worked: they are still built, under the same ids, without the
+  // camera endpoint.
+  it('a device that is not a camera still publishes its child switches, privacy and autotrack', async () => {
+    const eps = await buildEndpointsForExposedDevice(
+      1,
+      fakeBuildContext(
+        [
+          { id: 1, name: 'Box', type: 'container', capNames: ['privacy-mask', 'ptz-autotrack'] },
+          { id: 2, name: 'Relay', type: 'switch', capNames: ['switch'], parentDeviceId: 1 },
+        ],
+        { snapshots: true },
+      ),
+    )
+    expect(eps.map((e) => e.endpointId).sort()).toEqual(['1__2', '1__autotrack', '1__privacy'])
+  })
+
   it('says once per device that a non-camera was not published, without claiming its type has no mapping', async () => {
     const lines: string[] = []
     const logger = {
@@ -127,6 +144,8 @@ describe('is this device, by a successful read, not a camera', () => {
     expect(await readIsNotACamera(api({ id: 1, type: 'camera' }), 1, quietLogger)).toBe(false)
     expect(await readIsNotACamera(api(null), 1, quietLogger)).toBe(false)
     expect(await readIsNotACamera(api({ id: 1, type: 'no-such-type' }), 1, quietLogger)).toBe(false)
+    // The registry's placeholder for a device whose real type has not arrived.
+    expect(await readIsNotACamera(api({ id: 1, type: 'generic' }), 1, quietLogger)).toBe(false)
     expect(await readIsNotACamera(api({ id: 1 }), 1, quietLogger)).toBe(false)
     expect(await readIsNotACamera(api(null, true), 1, quietLogger)).toBe(false)
   })

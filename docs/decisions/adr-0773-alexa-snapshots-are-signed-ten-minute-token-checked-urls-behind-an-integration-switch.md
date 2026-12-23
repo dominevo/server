@@ -49,26 +49,31 @@ default, not a per-camera opt-in.
   may still view the camera (S1, else 403). 200 with `image/jpeg`,
   `cache-control: private, no-store`, `content-encoding: identity`. Never a
   redirect.
-- `GetSnapshot` is answered from what Alexa was last told about the device
-  (the exported signature) before any read: an id the device is no longer
-  exported under is `NO_SUCH_ENDPOINT`, an endpoint exported without the
-  interface is `INVALID_DIRECTIVE`, both at once. Alexa keeps endpoints it was
-  told about once, and a read for one of them waited out the 5 s bound and
-  then called the device `ENDPOINT_UNREACHABLE`. Nothing recorded is unknown,
-  and the read goes ahead. Only a device of type `camera` is built as a camera
-  endpoint: a type the export has no mapping for is not published.
-- The refusal covers only what the record says. A camera endpoint that Alexa
-  holds for a device that is not a camera, and that the record still lists
-  with the interface, keeps its 5 s wait until it is deleted. The sync engine
-  deletes that bare id when a device read ANSWERS with a declared type other
-  than `camera` and the device no longer builds it: on a push, and on a push
-  or reconcile that builds nothing. A failed read, a missing device and an
-  undeclared type delete nothing. The id is forgotten only once every account
-  accepted the DeleteReport, and an empty build forgets no id at all. Where a
-  later push already overwrote the record, the refused `NO_SUCH_ENDPOINT` ask
-  itself triggers one DeleteReport for that id, once per device per boot, a
-  refused one retried on a later ask up to three times. Accessory ids of such
-  a device (`__privacy`, `__autotrack`, children) are not deleted.
+- `GetSnapshot` for the camera endpoint of a device that is not a camera is
+  refused at once with `NO_SUCH_ENDPOINT`, before any snapshot read: Alexa
+  keeps endpoints it was told about once, and a read for one of them waited
+  out the 5 s bound and then called the device `ENDPOINT_UNREACHABLE`. The
+  test is one registry read of the device's type, never what was last pushed:
+  a Discover answer teaches Alexa shapes too and records nothing, so a record
+  cannot say what Alexa holds, and a camera is never refused on it. "Not a
+  camera" is a read that ANSWERED with a declared type other than `camera` and
+  other than `generic` (the registry's placeholder for a device whose type has
+  not arrived); a failed read, a missing device and an undeclared type go
+  ahead with the snapshot read.
+- Only a device of type `camera` is built as a camera endpoint (with its
+  detection sensors). A device of another type with no generic mapping still
+  publishes what hangs under it, under the same ids: child switches, privacy,
+  autotrack.
+- The sync engine deletes the bare camera id of a device that is not a camera
+  when the record lists the id and the build does not. The delete is
+  destructive, so it rests on two agreeing type reads one shrink-confirmation
+  delay (90 s) apart (D49). The id stays in the record until every account
+  accepted the DeleteReport: no push, to all accounts or to one, drops it, and
+  an empty build forgets no id at all. An account that accepted is not sent
+  the delete again; the others are retried on later passes, three rounds per
+  boot. Where an older push already overwrote the record, the refused snapshot
+  ask starts the same confirmed delete. Accessory ids are never deleted this
+  way.
 
 ## Consequences
 
@@ -85,6 +90,6 @@ default, not a per-camera opt-in.
 ## Enforcement
 
 `snapshot-provider.spec.ts` (the event shape, the URL, the switch, no public
-address, no frame, the two refusals without a read; the route's 200 / 410 expired / 410 tampered / 410 switched
+address, no frame, the refusal without a read for a non-camera, a camera served whatever the record says; the route's 200 / 410 expired / 410 tampered / 410 switched
 off / 401 / 403 cases; the re-encode sizes; the route wiring) and the R2
 scenarios in `endpoint-shape-validation.spec.ts`.

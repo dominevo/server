@@ -15,15 +15,12 @@
 import type { AddonContext, IScopedLogger } from '@dominevo/types'
 import { z } from 'zod'
 import type { VerifiedDirectiveIdentity } from '../directive-router.js'
-import { signatureEntries } from '../endpoint-signature.js'
 import type { PublicEndpointReader } from '../public-endpoint.js'
 import { type AlexaJpeg, toAlexaJpeg } from '../snapshots/snapshot-image.js'
 import type { SnapshotStore } from '../snapshots/snapshot-store.js'
 import { parseCameraEndpointId } from './endpoint-id.js'
 import { errorEnvelope } from './error-envelope.js'
 import type { DirectiveHeader } from './types.js'
-
-const SNAPSHOT_INTERFACE = 'Alexa.SmartVision.SnapshotProvider'
 
 /** Leaves the rest of Amazon's 8 s for the re-encode and the Lambda hop. */
 export const SNAPSHOT_READ_TIMEOUT_MS = 5_000
@@ -39,11 +36,11 @@ export interface SnapshotProviderContext {
   readonly store: SnapshotStore
   /** The integration switch (default on). */
   readonly enabled: () => boolean
-  /** What Alexa was last told about a device (`endpoint-signature.ts`), or
-   *  null when nothing is recorded: unknown, which is never read as absent. */
-  readonly exportedSignature: (deviceId: number) => string | null
-  /** Alexa asked for a camera endpoint the record of this device does not
-   *  list at all: the caller may retire it. Never awaited by the answer. */
+  /** True only when a registry read ANSWERED with a declared, decided type
+   *  other than camera (`readIsNotACamera`). Unknown is `false`. */
+  readonly deviceIsNotACamera: (deviceId: number) => Promise<boolean>
+  /** Alexa asked for the camera endpoint of a device that is not a camera:
+   *  the caller may retire it. Never awaited by the answer. */
   readonly staleCameraAsked: (deviceId: number) => void
   /** The hub's `publicEndpoint` role, read on every use. */
   readonly publicEndpoint: PublicEndpointReader
@@ -100,28 +97,23 @@ export async function handleGetSnapshot(
     return errorEnvelope(header, 'INVALID_DIRECTIVE', 'snapshots are served for camera endpoints')
   }
   const deviceId = parsed.deviceId
-  // Alexa keeps endpoints it was told about once. An id this device is no
-  // longer exported under, or one exported without the interface, has no
-  // picture: say so at once. Reading the snapshot cap for it waits out the
-  // 5 s bound and then reports the DEVICE unreachable, which it is not.
-  const signature = deps.exportedSignature(deviceId)
-  if (signature !== null) {
-    const entry = signatureEntries(signature).find((e) => e.endpointId === endpoint.endpointId)
-    if (entry === undefined || !entry.interfaces.includes(SNAPSHOT_INTERFACE)) {
-      const type = entry === undefined ? 'NO_SUCH_ENDPOINT' : 'INVALID_DIRECTIVE'
-      deps.logger.info(
-        `alexa snapshot: refused (${type}) — the endpoint is not exported with ${SNAPSHOT_INTERFACE}; Alexa holds a stale copy of it`,
-        { tags: { deviceId }, meta: { endpointId: endpoint.endpointId } },
-      )
-      if (entry === undefined) deps.staleCameraAsked(deviceId)
-      return errorEnvelope(
-        header,
-        type,
-        entry === undefined
-          ? `endpoint ${endpoint.endpointId} is not exported`
-          : `endpoint ${endpoint.endpointId} does not serve snapshots`,
-      )
-    }
+  // Alexa keeps endpoints it was told about once, and the camera endpoint of
+  // a device that is not a camera has no picture: say so at once. Reading the
+  // snapshot cap for it waits out the 5 s bound and then reports the DEVICE
+  // unreachable, which it is not. The test is the device's type and nothing
+  // we recorded: a Discover answer teaches Alexa shapes without a record, so a
+  // record can never refuse a camera.
+  if (await deps.deviceIsNotACamera(deviceId)) {
+    deps.logger.info(
+      'alexa snapshot: refused (NO_SUCH_ENDPOINT) — the device is not a camera; Alexa holds a stale camera endpoint for it',
+      { tags: { deviceId }, meta: { endpointId: endpoint.endpointId } },
+    )
+    deps.staleCameraAsked(deviceId)
+    return errorEnvelope(
+      header,
+      'NO_SUCH_ENDPOINT',
+      `endpoint ${endpoint.endpointId} is not a camera`,
+    )
   }
   const publicOrigin = await deps.publicEndpoint()
   if (!publicOrigin.ok || !publicOrigin.origin.startsWith('https://')) {

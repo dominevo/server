@@ -9,8 +9,6 @@
 import type { AddonContext, AddonHttpReply, AddonHttpRequest } from '@dominevo/types'
 import sharp from 'sharp'
 import { describe, expect, it } from 'vitest'
-import { endpointsSignature } from '../endpoint-signature.js'
-import { buildEndpointsForExposedDevice } from '../handlers/discovery.js'
 import { handleGetSnapshot } from '../handlers/snapshot-provider.js'
 import {
   MIN_SHORT_SIDE_PX,
@@ -20,7 +18,7 @@ import {
 import { handleSnapshotFetch, type SnapshotRouteDeps } from '../snapshots/snapshot-route.js'
 import { SNAPSHOT_URL_TTL_MS, SnapshotStore } from '../snapshots/snapshot-store.js'
 import { NO_PUBLIC_ENDPOINT_REASON, type PublicEndpointResult } from '../public-endpoint.js'
-import { fakeBuildContext, quietLogger } from './helpers/fake-device-api.js'
+import { quietLogger } from './helpers/fake-device-api.js'
 
 const HEADER = {
   namespace: 'Alexa.SmartVision.SnapshotProvider',
@@ -135,7 +133,7 @@ describe('GetSnapshot → Snapshot event', () => {
       enabled?: boolean
       hub?: string | null
       now?: number
-      signature?: string | null
+      notACamera?: boolean
       onRead?: () => void
       onStaleAsk?: (deviceId: number) => void
     } = {},
@@ -151,7 +149,7 @@ describe('GetSnapshot → Snapshot event', () => {
         logger: quietLogger,
         store,
         enabled: () => opts.enabled ?? true,
-        exportedSignature: () => (opts.signature === undefined ? null : opts.signature),
+        deviceIsNotACamera: async () => opts.notACamera ?? false,
         staleCameraAsked: (deviceId: number) => opts.onStaleAsk?.(deviceId),
         publicEndpoint: async (): Promise<PublicEndpointResult> =>
           opts.hub === null
@@ -222,17 +220,20 @@ describe('GetSnapshot → Snapshot event', () => {
     expect(res.event.payload.type).toBe('ENDPOINT_UNREACHABLE')
   })
 
-  // What Alexa was last told about the device is the authority on whether an
-  // id has a picture. An id it still holds from an older export is refused
-  // without a snapshot read: the read is bounded at 5 s and its failure reads
+  // A picture is refused without a read only for a device a registry read
+  // says is not a camera. The read is bounded at 5 s and its failure reads
   // ENDPOINT_UNREACHABLE, which is a claim about the device, not about the ask.
-  it('NO_SUCH_ENDPOINT, without a snapshot read, for an id the device is no longer exported under', async () => {
+  it('NO_SUCH_ENDPOINT, without a snapshot read, for a device that is not a camera, and reports the stale id', async () => {
     let reads = 0
+    const asked: number[] = []
     const { d } = deps({
       bytes: null,
-      signature: '101__dev|THERMOSTAT|Alexa,Alexa.EndpointHealth,Alexa.ThermostatController',
+      notACamera: true,
       onRead: () => {
         reads += 1
+      },
+      onStaleAsk: (deviceId) => {
+        asked.push(deviceId)
       },
     })
     const res = (await handleGetSnapshot(HEADER, { endpointId: '101' }, d, CALLER)) as {
@@ -241,77 +242,24 @@ describe('GetSnapshot → Snapshot event', () => {
     expect(res.event.header.namespace).toBe('Alexa')
     expect(res.event.payload.type).toBe('NO_SUCH_ENDPOINT')
     expect(reads).toBe(0)
+    expect(asked).toEqual([101])
   })
 
-  it('INVALID_DIRECTIVE, without a snapshot read, for an endpoint exported without the snapshot interface', async () => {
-    let reads = 0
+  // What was last PUSHED is not what Alexa knows: a Discover answer teaches it
+  // shapes too and records nothing. A camera is therefore never refused on the
+  // record, whatever the record says.
+  it('a camera is served whatever was last recorded for it', async () => {
+    const asked: number[] = []
     const { d } = deps({
-      bytes: null,
-      signature: '101|CAMERA|Alexa,Alexa.EndpointHealth,Alexa.RTCSessionController',
-      onRead: () => {
-        reads += 1
+      onStaleAsk: (deviceId) => {
+        asked.push(deviceId)
       },
     })
     const res = (await handleGetSnapshot(HEADER, { endpointId: '101' }, d, CALLER)) as {
-      event: { payload: { type: string } }
+      event: { header: { name: string } }
     }
-    expect(res.event.payload.type).toBe('INVALID_DIRECTIVE')
-    expect(reads).toBe(0)
-  })
-
-  it('still reads the frame when the endpoint is exported with the snapshot interface, or nothing is recorded yet', async () => {
-    for (const signature of ['101|CAMERA|Alexa,Alexa.SmartVision.SnapshotProvider', null]) {
-      let reads = 0
-      const { d } = deps({
-        signature,
-        onRead: () => {
-          reads += 1
-        },
-      })
-      const res = (await handleGetSnapshot(HEADER, { endpointId: '101' }, d, CALLER)) as {
-        event: { header: { name: string } }
-      }
-      expect(res.event.header.name).toBe('Snapshot')
-      expect(reads).toBe(1)
-    }
-  })
-
-  // The gate reads the interface name out of the recorded signature. Built here
-  // by the real camera builder, so a renamed interface cannot leave the gate
-  // refusing every camera, or passing every stale one.
-  it('reads the signature the camera builder really produces: served with snapshots on, refused with them off', async () => {
-    const camera = [{ id: 101, name: 'Front', type: 'camera', capNames: ['motion'] }]
-    const outcome = async (snapshots: boolean): Promise<string> => {
-      const built = await buildEndpointsForExposedDevice(
-        101,
-        fakeBuildContext(camera, { snapshots }),
-      )
-      const { d } = deps({ signature: endpointsSignature(built) })
-      const res = (await handleGetSnapshot(HEADER, { endpointId: '101' }, d, CALLER)) as {
-        event: { header: { name: string }; payload: { type?: string } }
-      }
-      return res.event.payload.type ?? res.event.header.name
-    }
-    expect(await outcome(true)).toBe('Snapshot')
-    expect(await outcome(false)).toBe('INVALID_DIRECTIVE')
-  })
-
-  // The ask itself names an id Alexa still holds and our record no longer
-  // lists: the one place that id is still visible to the hub.
-  it('reports the stale id it was asked for, and only when the id is not in the record at all', async () => {
-    const asked: number[] = []
-    const onStaleAsk = (deviceId: number): void => {
-      asked.push(deviceId)
-    }
-    const gone = deps({ signature: '101__dev|SWITCH|Alexa,Alexa.PowerController', onStaleAsk })
-    await handleGetSnapshot(HEADER, { endpointId: '101' }, gone.d, CALLER)
-    expect(asked).toEqual([101])
-
-    const noInterface = deps({ signature: '101|CAMERA|Alexa', onStaleAsk })
-    await handleGetSnapshot(HEADER, { endpointId: '101' }, noInterface.d, CALLER)
-    const unknown = deps({ signature: null, onStaleAsk })
-    await handleGetSnapshot(HEADER, { endpointId: '101' }, unknown.d, CALLER)
-    expect(asked).toEqual([101])
+    expect(res.event.header.name).toBe('Snapshot')
+    expect(asked).toEqual([])
   })
 })
 

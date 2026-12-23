@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { SyncEngine, type SyncEngineDeps } from '../sync-engine.js'
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import { SHRINK_CONFIRM_DELAY_MS, SyncEngine, type SyncEngineDeps } from '../sync-engine.js'
 import type { AlexaEndpoint } from '../endpoints/types.js'
 
 function ep(id: string): AlexaEndpoint {
@@ -445,22 +445,43 @@ describe('SmartVision cameras are pushed in their own report', () => {
 })
 
 describe('SyncEngine — the camera endpoint of a device that is not a camera', () => {
-  const GENERIC = 'Alexa.PowerController'
   const generic = (id: string): AlexaEndpoint => ({
     ...ep(id),
     displayCategories: ['SWITCH'],
-    capabilities: [{ type: 'AlexaInterface', interface: GENERIC, version: '3' }],
+    capabilities: [{ type: 'AlexaInterface', interface: 'Alexa.PowerController', version: '3' }],
+  })
+  const WAIT = SHRINK_CONFIRM_DELAY_MS + 10
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
-  it('a push deletes the bare id once the device is built under its generic id', async () => {
+  function nonCamera(extra: HarnessOpts = {}) {
+    vi.useFakeTimers()
+    const notCameras = new Set([7])
     const h = makeHarness({
       exposed: [7],
       accounts: ['a', 'b'],
       endpoints: { 7: [generic('7__dev')] },
-      notCameras: new Set([7]),
+      notCameras,
+      ...extra,
     })
+    return { h, notCameras, engine: new SyncEngine(h.deps) }
+  }
+
+  it('one read deletes nothing: the bare id stays tracked beside the generic one', async () => {
+    const { h, engine } = nonCamera()
     await h.deps.setExportedEndpoints({ 7: ['7'] })
-    await new SyncEngine(h.deps).pushDevice(7)
+    await engine.pushDevice(7)
+    expect(h.delCalls).toEqual([])
+    expect(h.exported[7]).toEqual(['7__dev', '7'])
+  })
+
+  it('a second read that agrees, a confirmation delay later, deletes the bare id from every account and forgets it', async () => {
+    const { h, engine } = nonCamera()
+    await h.deps.setExportedEndpoints({ 7: ['7'] })
+    await engine.pushDevice(7)
+    await vi.advanceTimersByTimeAsync(WAIT)
     expect(h.delCalls).toEqual([
       { userId: 'a', ids: ['7'] },
       { userId: 'b', ids: ['7'] },
@@ -468,109 +489,83 @@ describe('SyncEngine — the camera endpoint of a device that is not a camera', 
     expect(h.exported[7]).toEqual(['7__dev'])
   })
 
-  it('keeps the bare id tracked when an account refused the delete, and retries on the next push', async () => {
-    const failDeleteFor = new Set(['b'])
-    const h = makeHarness({
-      exposed: [7],
-      accounts: ['a', 'b'],
-      endpoints: { 7: [generic('7__dev')] },
-      notCameras: new Set([7]),
-      failDeleteFor,
-    })
+  it('a second read that disagrees deletes nothing', async () => {
+    const { h, engine, notCameras } = nonCamera()
     await h.deps.setExportedEndpoints({ 7: ['7'] })
-    const engine = new SyncEngine(h.deps)
-    const first = await engine.pushDevice(7)
-    expect(first.failures).toEqual(['b:7:delete'])
-    expect(h.exported[7]).toEqual(['7__dev', '7'])
-
-    failDeleteFor.clear()
-    h.delCalls.length = 0
     await engine.pushDevice(7)
-    expect(h.delCalls.map((c) => c.ids)).toEqual([['7'], ['7']])
-    expect(h.exported[7]).toEqual(['7__dev'])
+    notCameras.clear()
+    await vi.advanceTimersByTimeAsync(WAIT)
+    await engine.reconcileDevice(7)
+    expect(h.delCalls).toEqual([])
+    expect(h.exported[7]).toEqual(['7__dev', '7'])
   })
 
-  it('never deletes the bare id without a read that says the device is not a camera', async () => {
-    const h = makeHarness({ exposed: [7], accounts: ['a'], endpoints: { 7: [generic('7__dev')] } })
+  it('an account that refuses is retried alone, three rounds at most, and the id stays tracked', async () => {
+    const { h, engine } = nonCamera({ failDeleteFor: new Set(['b']) })
     await h.deps.setExportedEndpoints({ 7: ['7'] })
-    await new SyncEngine(h.deps).pushDevice(7)
-    expect(h.delCalls).toEqual([])
+    await engine.pushDevice(7)
+    await vi.advanceTimersByTimeAsync(WAIT)
+    for (let i = 0; i < 10; i += 1) await engine.reconcileDevice(7)
+    expect(h.delCalls.filter((c) => c.userId === 'a')).toHaveLength(1)
+    expect(h.delCalls.filter((c) => c.userId === 'b')).toHaveLength(3)
+    expect(h.exported[7]).toEqual(['7__dev', '7'])
+  })
+
+  it('a push to one account keeps a bare id whose delete is still owed', async () => {
+    const { h, engine } = nonCamera()
+    await h.deps.setExportedEndpoints({ 7: ['7__dev', '7'] })
+    await engine.pushAllToAccount('a')
+    expect(h.exported[7]).toEqual(['7__dev', '7'])
   })
 
   it('never deletes a bare id the device still builds, nor its accessories', async () => {
-    const h = makeHarness({
-      exposed: [7],
-      accounts: ['a'],
-      endpoints: { 7: [ep('7')] },
-      notCameras: new Set([7]),
-    })
+    const { h, engine } = nonCamera({ endpoints: { 7: [ep('7')] } })
     await h.deps.setExportedEndpoints({ 7: ['7', '7__privacy', '7__98'] })
-    await new SyncEngine(h.deps).pushDevice(7)
+    await engine.pushDevice(7)
+    await vi.advanceTimersByTimeAsync(WAIT)
+    await engine.reconcileDevice(7)
     expect(h.delCalls).toEqual([])
   })
 
-  it('an empty build of a known non-camera deletes its bare id and keeps every other id', async () => {
-    const h = makeHarness({
-      exposed: [7],
-      accounts: ['a'],
-      endpoints: { 7: [] },
-      notCameras: new Set([7]),
-    })
+  it('an empty build of a confirmed non-camera deletes its bare id and keeps every other id', async () => {
+    const { h, engine } = nonCamera({ endpoints: { 7: [] }, accounts: ['a'] })
     await h.deps.setExportedEndpoints({ 7: ['7', '7__privacy'] })
     await h.deps.setExportedSignatures({ 7: '7__privacy|SWITCH|Alexa;7|CAMERA|Alexa' })
-    await new SyncEngine(h.deps).pushDevice(7)
+    await engine.reconcileDevice(7)
+    expect(h.delCalls).toEqual([])
+    await vi.advanceTimersByTimeAsync(WAIT)
     expect(h.addCalls).toEqual([])
     expect(h.delCalls).toEqual([{ userId: 'a', ids: ['7'] }])
     expect(h.exported[7]).toEqual(['7__privacy'])
     expect(h.signatures[7]).toBe('7__privacy|SWITCH|Alexa')
   })
 
-  it('an empty build whose delete was refused forgets nothing', async () => {
-    const h = makeHarness({
-      exposed: [7],
-      accounts: ['a'],
-      endpoints: { 7: [] },
-      notCameras: new Set([7]),
-      failDeleteFor: new Set(['a']),
+  it('says once, not at every reconcile, that a device built nothing', async () => {
+    const warns: string[] = []
+    const h = makeHarness({ exposed: [7], accounts: ['a'], endpoints: { 7: [] } })
+    const engine = new SyncEngine({
+      ...h.deps,
+      logger: {
+        ...noopLogger,
+        warn: (m: string) => {
+          warns.push(m)
+        },
+      } as unknown as SyncEngineDeps['logger'],
     })
-    await h.deps.setExportedEndpoints({ 7: ['7'] })
-    await h.deps.setExportedSignatures({ 7: '7|CAMERA|Alexa' })
-    await new SyncEngine(h.deps).pushDevice(7)
-    expect(h.exported[7]).toEqual(['7'])
-    expect(h.signatures[7]).toBe('7|CAMERA|Alexa')
-  })
-
-  it('a reconcile that builds nothing retires the bare id of a known non-camera', async () => {
-    const h = makeHarness({
-      exposed: [7],
-      accounts: ['a'],
-      endpoints: { 7: [] },
-      notCameras: new Set([7]),
-    })
-    await h.deps.setExportedEndpoints({ 7: ['7'] })
-    await h.deps.setExportedSignatures({ 7: '7|CAMERA|Alexa' })
-    const r = await new SyncEngine(h.deps).reconcileDevice(7)
-    expect(r.pushed).toBe(false)
-    expect(h.delCalls).toEqual([{ userId: 'a', ids: ['7'] }])
-    expect(h.exported[7]).toBeUndefined()
-    expect(h.signatures[7]).toBeUndefined()
+    await engine.reconcileDevice(7)
+    await engine.reconcileDevice(7)
+    expect(warns).toHaveLength(1)
+    expect(warns[0]).not.toContain('transient')
   })
 
   describe('asked for by Alexa after our record of it was overwritten', () => {
-    const overwritten = (extra: HarnessOpts = {}) => {
-      const h = makeHarness({
-        exposed: [7],
-        accounts: ['a', 'b'],
-        notCameras: new Set([7]),
-        ...extra,
-      })
-      return h
-    }
-
-    it('deletes the bare id once, however often it is asked for', async () => {
-      const h = overwritten()
+    it('deletes the bare id once, after a second read, however often it is asked for', async () => {
+      const { h, engine } = nonCamera()
       await h.deps.setExportedEndpoints({ 7: ['7__dev'] })
-      const engine = new SyncEngine(h.deps)
+      await engine.retireAskedCamera(7)
+      await engine.retireAskedCamera(7)
+      expect(h.delCalls).toEqual([])
+      await vi.advanceTimersByTimeAsync(WAIT)
       await engine.retireAskedCamera(7)
       await engine.retireAskedCamera(7)
       expect(h.delCalls).toEqual([
@@ -580,33 +575,29 @@ describe('SyncEngine — the camera endpoint of a device that is not a camera', 
       expect(h.exported[7]).toEqual(['7__dev'])
     })
 
-    it('retries a refused delete on a later ask, a bounded number of times', async () => {
-      const h = overwritten({ failDeleteFor: new Set(['b']) })
+    it('retries only the account that refused, a bounded number of times', async () => {
+      const { h, engine } = nonCamera({ failDeleteFor: new Set(['b']) })
       await h.deps.setExportedEndpoints({ 7: ['7__dev'] })
-      const engine = new SyncEngine(h.deps)
+      await engine.retireAskedCamera(7)
+      await vi.advanceTimersByTimeAsync(WAIT)
       for (let i = 0; i < 10; i += 1) await engine.retireAskedCamera(7)
+      expect(h.delCalls.filter((c) => c.userId === 'a')).toHaveLength(1)
       expect(h.delCalls.filter((c) => c.userId === 'b')).toHaveLength(3)
     })
 
-    it('does nothing for a device with no record, a camera, a bare id still recorded as published, or an unexposed device', async () => {
-      const unbuilt = overwritten()
-      await new SyncEngine(unbuilt.deps).retireAskedCamera(7)
-      expect(unbuilt.delCalls).toEqual([])
-
-      const camera = overwritten({ notCameras: new Set() })
-      await camera.deps.setExportedEndpoints({ 7: ['7__dev'] })
-      await new SyncEngine(camera.deps).retireAskedCamera(7)
-      expect(camera.delCalls).toEqual([])
-
-      const published = overwritten()
-      await published.deps.setExportedEndpoints({ 7: ['7'] })
-      await new SyncEngine(published.deps).retireAskedCamera(7)
-      expect(published.delCalls).toEqual([])
-
-      const unexposed = overwritten({ exposed: [] })
-      await unexposed.deps.setExportedEndpoints({ 7: ['7__dev'] })
-      await new SyncEngine(unexposed.deps).retireAskedCamera(7)
-      expect(unexposed.delCalls).toEqual([])
+    it('does nothing for a device with no record, a camera, a bare id still recorded, or an unexposed device', async () => {
+      const run = async (extra: HarnessOpts, record: Record<number, string[]>) => {
+        const { h, engine } = nonCamera(extra)
+        await h.deps.setExportedEndpoints(record)
+        await engine.retireAskedCamera(7)
+        await vi.advanceTimersByTimeAsync(WAIT)
+        await engine.retireAskedCamera(7)
+        return h.delCalls
+      }
+      expect(await run({}, {})).toEqual([])
+      expect(await run({ notCameras: new Set() }, { 7: ['7__dev'] })).toEqual([])
+      expect(await run({ endpoints: { 7: [ep('7')] } }, { 7: ['7'] })).toEqual([])
+      expect(await run({ exposed: [] }, { 7: ['7__dev'] })).toEqual([])
     })
   })
 })

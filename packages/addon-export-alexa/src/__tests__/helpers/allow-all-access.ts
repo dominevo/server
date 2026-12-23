@@ -55,7 +55,7 @@ export function snapshotsOff(): {
       logger: quiet,
       store,
       enabled: () => false,
-      exportedSignature: () => null,
+      deviceIsNotACamera: async () => false,
       staleCameraAsked: () => {},
       publicEndpoint: async () => ({
         ok: false,
