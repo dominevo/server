@@ -17,6 +17,7 @@ import {
 } from '@dominevo/types'
 import type { NcOutboxEntry } from './outbox.js'
 import { eventKindOf } from './content-metadata.js'
+import { raiseOf } from './raise/raise-row.js'
 import { isSnoozeExempt, type ActionStepsOf, type SnoozeExemptRule } from './snooze-exempt.js'
 
 /** What the judgement reads besides the row: the rule, its Actions and the addon declarations. */
@@ -58,6 +59,9 @@ function systemCategory(entry: NcOutboxEntry, ctx: NcCategoryContext): Notificat
 }
 
 export function categoryOf(entry: NcOutboxEntry, ctx: NcCategoryContext): NotificationCategory {
+  // A raised notification says what it is; it is never an alarm (an alarm bypasses snooze).
+  const raise = raiseOf(entry)
+  if (raise !== undefined) return raise.category ?? 'system'
   const event = entry.payload.subject.systemEvent
   if (event !== undefined && ALARM_KINDS.has(event.kind)) return 'alarm'
   const rule = ctx.ruleFor(entry.ruleId)

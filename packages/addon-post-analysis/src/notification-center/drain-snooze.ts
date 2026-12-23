@@ -15,6 +15,7 @@ import { NC_NOTIFIED_TRACK_TTL_MS, NcNotifiedTracks } from './grouped/notified-t
 import { packagePhaseOf } from './live-intake.js'
 import type { NcOutboxEntry, NcOutboxRecordKind } from './outbox.js'
 import { NcOutbox } from './outbox.js'
+import { ADDON_RAISE_KIND } from './raise/raise-row.js'
 import type { NcRuleSubject, NcSubjectKind } from './rule-engine.js'
 import { NC_SYSTEM_DEVICE_ID, cooldownKey } from './rule-engine.js'
 import { NcRuleStore } from './rule-store.js'
@@ -58,6 +59,7 @@ export function cooldownSubjectKind(kind: NcOutboxRecordKind): NcSubjectKind {
     case 'ai-summary':
     case 'calendar-events':
     case 'device-report':
+    case ADDON_RAISE_KIND:
       return 'device-event'
     default:
       return kind

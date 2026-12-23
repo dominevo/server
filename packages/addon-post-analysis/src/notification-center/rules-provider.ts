@@ -22,6 +22,7 @@ import { guardPatchMedia, guardRuleMedia } from './media-guard.js'
 import { assertPatchKeepsAddressee, assertRuleHasAddressee } from './nc-actions.js'
 import type { NcOutboxEntry, NcOutboxPayload, NcOutboxRecordKind } from './outbox.js'
 import { NcOutbox } from './outbox.js'
+import { ADDON_RAISE_KIND } from './raise/raise-row.js'
 import { NcRuleActionRunner } from './rule-actions.js'
 import { guardPatchFamily, guardRuleFamily } from './rule-family-guard.js'
 import { NC_RULE_LAST_RUNS_SCAN_LIMIT, summariseRuleLastRuns } from './rule-last-runs.js'
@@ -82,7 +83,8 @@ export function historyRecordKind(kind: NcOutboxRecordKind): NcHistoryEntry['rec
     kind === 'timelapse' ||
     kind === 'ai-summary' ||
     kind === 'calendar-events' ||
-    kind === 'device-report'
+    kind === 'device-report' ||
+    kind === ADDON_RAISE_KIND
   ) {
     return 'system-event'
   }
@@ -128,6 +130,16 @@ export function historySystemEvent(
     data: { ...systemEvent.data },
   }
 }
+/**
+ * Why a row was not sent, as history shows it. A raised row a gate silenced ends `sent` with
+ * nothing leaving: it reads "suppressed: <why>" so the page never shows it as delivered.
+ */
+function historyError(entry: NcOutboxEntry): Pick<NcHistoryEntry, 'error'> {
+  if (entry.lastError !== undefined) return { error: entry.lastError }
+  const suppressed = entry.payload.suppressed
+  return suppressed === undefined ? {} : { error: `suppressed: ${suppressed}` }
+}
+
 export function outboxEntryToHistory(texts: NcTextCatalog, entry: NcOutboxEntry): NcHistoryEntry {
   const s = entry.payload.subject
   return {
@@ -143,7 +155,8 @@ export function outboxEntryToHistory(texts: NcTextCatalog, entry: NcOutboxEntry)
       entry.payload.delivery === 'timelapse' ||
       entry.payload.delivery === 'ai-summary' ||
       entry.payload.delivery === 'calendar-events' ||
-      entry.payload.delivery === 'device-report'
+      entry.payload.delivery === 'device-report' ||
+      entry.payload.delivery === ADDON_RAISE_KIND
         ? 'system-event'
         : entry.payload.delivery,
     targetId: entry.targetId,
@@ -162,7 +175,7 @@ export function outboxEntryToHistory(texts: NcTextCatalog, entry: NcOutboxEntry)
     attempts: entry.attempts,
     createdAt: entry.createdAt,
     updatedAt: entry.updatedAt,
-    ...(entry.lastError !== undefined ? { error: entry.lastError } : {}),
+    ...historyError(entry),
     subject: {
       className: s.className,
       ...(s.label !== undefined ? { label: s.label } : {}),
@@ -181,8 +194,17 @@ export function outboxEntryToHistory(texts: NcTextCatalog, entry: NcOutboxEntry)
     ...(entry.payload.attachments !== undefined && entry.payload.attachments.length > 0
       ? { attachments: entry.payload.attachments.map((a) => ({ ...a })) }
       : {}),
-    ...(entry.payload.renderedTitle !== undefined ? { title: entry.payload.renderedTitle } : {}),
-    ...(entry.payload.renderedBody !== undefined ? { body: entry.payload.renderedBody } : {}),
+    // A raised row's words are frozen at raise: a late or cancelled one still shows them.
+    ...(entry.payload.renderedTitle !== undefined
+      ? { title: entry.payload.renderedTitle }
+      : entry.payload.raise !== undefined
+        ? { title: entry.payload.raise.title }
+        : {}),
+    ...(entry.payload.renderedBody !== undefined
+      ? { body: entry.payload.renderedBody }
+      : entry.payload.raise !== undefined
+        ? { body: entry.payload.raise.body }
+        : {}),
     ...(entry.payload.groupedInto !== undefined ? { groupedInto: entry.payload.groupedInto } : {}),
     ...(entry.payload.replacedBy !== undefined
       ? {

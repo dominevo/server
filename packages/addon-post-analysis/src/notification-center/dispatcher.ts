@@ -130,6 +130,14 @@ import {
   primaryImageCamera,
 } from './notification-image.js'
 import { nextUnstoredMediaId } from './unstored-media-id.js'
+import {
+  isRaiseRow,
+  raiseOf,
+  type NcOutboxRaise,
+  type NcRaisedMediaState,
+  type NcRaiseSuppressed,
+  type NcRaiseSuppressedMark,
+} from './raise/raise-row.js'
 import type {
   NcConfirmTileCounts,
   NcDeliverResult,
@@ -915,6 +923,11 @@ export interface NcDispatcherDeps {
    */
   readonly categoryOf?: (entry: NcOutboxEntry) => NotificationCategory
   /**
+   * Is a media file a raised row names still in the hub store (planning#1504)? `gone` leaves it
+   * out of the send; `unknown` (a failed read) keeps it. Absent = never checked.
+   */
+  readonly raisedMediaState?: (artifactId: string) => Promise<NcRaisedMediaState>
+  /**
    * AI CONFIRM gate. Injected for the same reason the snooze gate is — and
    * called from a different place for a reason that matters: AFTER the
    * notification is built, on the image it is about to ship.
@@ -1329,7 +1342,7 @@ export class NcDispatcher {
         this.deps.logger.debug('notification skipped: target opted out of rule', {
           meta: { ruleId: entry.ruleId, targetId: entry.targetId },
         })
-        return { ok: true }
+        return { ok: true, ...raiseSuppressed(entry, 'opted-out') }
       }
     }
     const target = await this.resolveTarget(entry.targetId)
@@ -1348,7 +1361,7 @@ export class NcDispatcher {
       this.deps.logger.debug('notification skipped: target globally disabled', {
         meta: { ruleId: entry.ruleId, targetId: target.id, target: target.name },
       })
-      return { ok: true }
+      return { ok: true, ...raiseSuppressed(entry, 'target-disabled') }
     }
     // Snooze — checked HERE, after the target resolves (the window may be
     // personal, and only the target knows whose delivery this is) and BEFORE
@@ -1393,7 +1406,7 @@ export class NcDispatcher {
             ...(memberClasses.length >= 2 ? { classes: memberClasses } : {}),
           },
         })
-        return { ok: true }
+        return { ok: true, ...raiseSuppressed(entry, 'snooze') }
       }
     }
     // A finished cycle whose closed run says it was not a real one (aborted,
@@ -3123,6 +3136,9 @@ export class NcDispatcher {
     /** False: only the media is wanted, so no button grant is minted for a notification never sent. */
     mintButtons = true,
   ): Promise<NcBuiltNotification> {
+    // An addon's own words (planning#1504) are sent as they are: no template pass, no catalog key.
+    const raise = raiseOf(authored)
+    if (raise !== undefined) return this.buildRaised(authored, raise)
     const texts = await this.rowTexts(authored, cycleFacts)
     const { entry, subject, systemEvent, deviceName, title, body, renderBody } = texts
     this.warnDeprecatedVars(entry)
@@ -3279,6 +3295,71 @@ export class NcDispatcher {
       // after this returns and must not be able to edit a value the confirm
       // gate has already judged.
       withAiText: (aiText) => ({ ...notification, body: withLinks(renderBody(aiText)) }),
+    }
+  }
+
+  /** Only a definite answer drops a file: a read that failed keeps it (D49). */
+  private async raisedMediaGone(artifactId: string): Promise<boolean> {
+    if (this.deps.raisedMediaState === undefined) return false
+    try {
+      return (await this.deps.raisedMediaState(artifactId)) === 'gone'
+    } catch {
+      return false
+    }
+  }
+
+  /**
+   * The notification of a row an addon raised (planning#1504): its frozen words, its own
+   * destination and the media it named. Nothing is looked up about a device or a rule, no button
+   * is minted, and a media file that is gone by now is left out and logged.
+   */
+  private async buildRaised(
+    entry: NcOutboxEntry,
+    raise: NcOutboxRaise,
+  ): Promise<NcBuiltNotification> {
+    const attachments: NcNotificationAttachment[] = []
+    for (const attachment of this.frozenArtifactAttachments(entry)) {
+      const id = attachment.artifactId
+      if (id !== undefined && (await this.raisedMediaGone(id))) {
+        this.deps.logger.warn('raised notification sent without a media file that is gone', {
+          tags: { deviceId: entry.deviceId },
+          meta: { id: entry.id, ruleId: entry.ruleId, artifactId: id, kind: attachment.mediaType },
+        })
+        continue
+      }
+      attachments.push(attachment)
+    }
+    const authoredUrl = raise.open !== undefined && 'url' in raise.open ? raise.open.url : undefined
+    const open = decideOpenTarget({
+      ...(authoredUrl !== undefined ? { authoredUrl } : {}),
+      subject:
+        raise.open !== undefined && 'app' in raise.open
+          ? { kind: 'app-target', app: raise.open.app, target: raise.open.target }
+          : { kind: 'none' },
+    })
+    if (raise.open !== undefined && open === undefined) {
+      this.deps.logger.warn('raised notification sent without its open target: it is not valid', {
+        tags: { deviceId: entry.deviceId },
+        meta: { id: entry.id, ruleId: entry.ruleId },
+      })
+    }
+    const notification: NcNotificationInput = {
+      body: raise.body,
+      title: raise.title,
+      priority: clampPriority(entry.payload.priority),
+      ...(open !== undefined && 'url' in open ? { clickUrl: open.url } : {}),
+      ...(open !== undefined ? { open } : {}),
+      ...(this.deps.categoryOf !== undefined ? { category: this.deps.categoryOf(entry) } : {}),
+      metadata: contentMetadataOf(entry),
+      ...(attachments.length > 0 ? { attachments } : {}),
+    }
+    return {
+      notification,
+      artifactIds: [],
+      attachmentRecords: [],
+      deviceName: entry.payload.ruleName,
+      grouped: null,
+      withAiText: () => notification,
     }
   }
 
@@ -5548,6 +5629,11 @@ function titleKeyFor(entry: NcOutboxEntry): string {
  * and a model cannot look at a link. Empty when the notification ships
  * text-only, which is what SKIPS the pass.
  */
+/** The suppressed mark of a raised row a gate silenced; nothing for any other row. */
+function raiseSuppressed(entry: NcOutboxEntry, why: NcRaiseSuppressed): NcRaiseSuppressedMark {
+  return isRaiseRow(entry) ? { suppressed: why } : {}
+}
+
 function shippedFrames(notification: NcNotificationInput): readonly NcRuleAiFrame[] {
   const image = notification.attachments?.find(
     (a) => a.mediaType === 'image' && a.bytes !== undefined && a.bytes.byteLength > 0,

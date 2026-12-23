@@ -122,3 +122,23 @@ describe('decideOpenTarget (planning#1441)', () => {
     })
   })
 })
+
+describe('an app screen its own addon named (planning#1504)', () => {
+  it('opens the named app at the named target, with that app icon', () => {
+    expect(
+      decideOpenTarget({ subject: { kind: 'app-target', app: 'calendar', target: 'event:ev-1' } }),
+    ).toEqual({ app: 'calendar', target: 'event:ev-1', icon: 'calendar-days' })
+  })
+
+  it('an app the hub has no icon for gets the link icon', () => {
+    expect(
+      decideOpenTarget({ subject: { kind: 'app-target', app: 'agenda', target: 'visit:42' } }),
+    ).toEqual({ app: 'agenda', target: 'visit:42', icon: 'external-link' })
+  })
+
+  it('a target that is not <kind>:<value> gives no destination', () => {
+    expect(
+      decideOpenTarget({ subject: { kind: 'app-target', app: 'agenda', target: 'visit' } }),
+    ).toBeUndefined()
+  })
+})

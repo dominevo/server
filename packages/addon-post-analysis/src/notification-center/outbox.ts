@@ -73,6 +73,15 @@ import type { NcEnqueueResult, NcEnqueueRowResult } from './enqueue-result.js'
 import { NcRefusedRowQueue } from './refused-row-queue.js'
 import { commonWinners, coverHoldMs, judgeCoverAll } from './replace-cover.js'
 import type { NcOutboxTargetSettings } from './target-settings.js'
+import {
+  ADDON_RAISE_KIND,
+  RAISE_CANCELLED,
+  RAISE_SOURCE_UNAVAILABLE,
+  RAISE_TOO_LATE,
+  raiseOf,
+  type NcOutboxRaise,
+  type NcRaiseSuppressed,
+} from './raise/raise-row.js'
 
 /**
  * @durable class=ledger owner=notification-center database=events
@@ -167,6 +176,12 @@ export type NcOutboxRecordKind =
    * about that device.
    */
   | 'device-report'
+  /**
+   * A notification an installed addon raised through `notification-send` (planning#1504): no
+   * rule and no device behind it, its words frozen in {@link NcOutboxPayload.raise}. Internal
+   * like `calendar-events`; files under the system device.
+   */
+  | typeof ADDON_RAISE_KIND
 
 /**
  * OCCUPANCY: the count-edge slice frozen onto the payload subject at enqueue —
@@ -376,6 +391,15 @@ export interface NcOutboxPayload {
     | 'calendar-events'
     /** Fired on a schedule boundary with one device's report. Internal. */
     | 'device-report'
+    /** Raised by an addon through `notification-send`. Internal. */
+    | typeof ADDON_RAISE_KIND
+  /** What an addon raised (planning#1504): the row's own words, sent verbatim. Only on its rows. */
+  readonly raise?: NcOutboxRaise
+  /**
+   * A raised row that ended `sent` with nothing leaving (a snooze, a muted target): the person's
+   * inbox skips it. Written only on a raised row.
+   */
+  readonly suppressed?: NcRaiseSuppressed
   /**
    * The row came from an operator-injected SYNTHETIC event (the rule tester),
    * not from a persisted pipeline/sensor record.
@@ -518,7 +542,7 @@ export interface NcOutboxPayload {
    * an mp4 on it would be a multi-megabyte row.
    */
   readonly artifacts?: ReadonlyArray<{
-    readonly mediaType: 'image' | 'gif' | 'video'
+    readonly mediaType: 'image' | 'gif' | 'video' | 'audio'
     readonly artifactId: string
     readonly mime: string
     readonly name: string
@@ -918,6 +942,8 @@ export type NcDeliverResult =
        * reason). Written to `lastError`; such a row never covers another rule's row.
        */
       readonly unreached?: string
+      /** A raised row a gate silenced: nothing left, and the inbox must not show it. */
+      readonly suppressed?: NcRaiseSuppressed
       readonly liveOmitted?: NcLiveOmittedReason
       readonly confirm?: NcOutboxConfirmVerdict
       readonly artifactIds?: readonly string[]
@@ -965,6 +991,13 @@ export interface NcOutboxDeps extends DurableKindDeps {
    */
   readonly ruleGone?: (entry: NcOutboxEntry) => boolean | Promise<boolean>
   /**
+   * `true` when the addon that raised this row is DEFINITELY switched off or removed
+   * (planning#1504). Asked at every attempt of a raised row only: such a row ends `dead`,
+   * {@link RAISE_SOURCE_UNAVAILABLE}. A restart, an update, a crash or a state that cannot be
+   * read must answer `false`: the row is then sent (D49).
+   */
+  readonly raiseSourceGone?: (entry: NcOutboxEntry) => boolean | Promise<boolean>
+  /**
    * Awaited at the start of every drain, before the concurrency limits are read: the owner loads
    * whatever `targetConcurrencyLimit` answers from (a cold catalog answers "unlimited"). A throw
    * is logged and the drain goes on with what is known.
@@ -982,6 +1015,17 @@ export interface NcOutboxDeps extends DurableKindDeps {
    * the boot reconcile writes what a crash between the two lost.
    */
   readonly onSent?: (entry: NcOutboxEntry) => Promise<void>
+}
+
+/** What one {@link NcOutbox.raiseRow} call did. */
+export type NcRaiseRowResult =
+  | { readonly status: 'queued' | 'duplicate'; readonly id: string }
+  | { readonly status: 'failed'; readonly id: string; readonly error: string }
+
+/** What {@link NcOutbox.cancelRaised} did for one occurrence key. */
+export interface NcRaiseCancelResult {
+  readonly status: 'cancelled' | 'already-sent' | 'sending' | 'not-found' | 'failed'
+  readonly rows: number
 }
 
 /** The `lastError` prefix of a row that ended after one attempt because its target is sent-once (a group). */
@@ -1089,6 +1133,11 @@ export class NcOutbox {
   private readonly targetConcurrencyLimit: (targetId: string) => number | null
   private readonly targetSentOnce: (targetId: string) => boolean
   private readonly ruleGone: (entry: NcOutboxEntry) => boolean | Promise<boolean>
+  private readonly raiseSourceGone: (entry: NcOutboxEntry) => boolean | Promise<boolean>
+  /** Raised rows cancelled while their send was in flight: a failure of that send is not retried. */
+  private readonly cancelledInFlight = new Set<string>()
+  /** The raise of a row id in progress: a second raise of the same id waits for its answer. */
+  private readonly raising = new Map<string, Promise<NcRaiseRowResult>>()
   /** Row id -> when its last retry was logged. Evicted when the row settles. */
   private readonly retryLoggedAt = new Map<string, number>()
   /** Rows really delivered a moment ago: row id to delivery time (planning#1481). */
@@ -1138,6 +1187,7 @@ export class NcOutbox {
     this.targetConcurrencyLimit = deps.targetConcurrencyLimit ?? ((): null => null)
     this.targetSentOnce = deps.targetSentOnce ?? ((): boolean => false)
     this.ruleGone = deps.ruleGone ?? ((): boolean => false)
+    this.raiseSourceGone = deps.raiseSourceGone ?? ((): boolean => false)
     this.prepareDrain = deps.prepareDrain ?? null
     this.deliveryAbandonMs = deps.deliveryAbandonMs ?? DELIVERY_ABANDON_MS
     this.deliveryDeadlineMs = deps.deliveryDeadlineMs ?? DELIVERY_DEADLINE_MS
@@ -1696,6 +1746,251 @@ export class NcOutbox {
       })
       return { id, status: 'failed', error: String(err) }
     }
+  }
+
+  // ── Raised rows (planning#1504) ───────────────────────────────────
+
+  /**
+   * Store one row an addon raised and say what happened to THIS call: `queued`, `duplicate` (the
+   * key is already there, in whatever state it reached) or `failed` (not stored: raise again).
+   * A failed write is never remembered as known, and a store that cannot answer whether the row
+   * exists is `failed`, never a guess. A key its addon cancelled before anything left is stored
+   * again with the new words.
+   */
+  async raiseRow(input: NcOutboxEnqueueInput): Promise<NcRaiseRowResult> {
+    const id = outboxEntryId(input)
+    const running = this.raising.get(id)
+    if (running !== undefined) {
+      const first = await running
+      return first.status === 'failed' ? first : { status: 'duplicate', id }
+    }
+    const work = this.raiseRowOnce(input, id).finally(() => {
+      this.raising.delete(id)
+    })
+    this.raising.set(id, work)
+    return work
+  }
+
+  private async raiseRowOnce(input: NcOutboxEnqueueInput, id: string): Promise<NcRaiseRowResult> {
+    if (this.pending.has(id)) return { status: 'duplicate', id }
+    if (this.knownIds.has(id) || !this.horizonLoaded) {
+      let row: Awaited<ReturnType<RecordKindHandle<DurableLedgerBody>['get']>>
+      try {
+        row = await this.rows.get(id)
+      } catch (err) {
+        this.logger.warn('raised row not stored: the outbox could not be read', {
+          tags: { deviceId: input.deviceId },
+          meta: { id, ruleId: input.ruleId, targetId: input.targetId, error: String(err) },
+        })
+        return { status: 'failed', id, error: `the outbox could not be read: ${String(err)}` }
+      }
+      if (row !== null) {
+        const stored = rowToEntry(id, row.data)
+        const neverLeft =
+          stored !== null &&
+          stored.status === 'dead' &&
+          stored.lastError === RAISE_CANCELLED &&
+          stored.attempts === 0
+        if (!neverLeft) {
+          this.knownIds.add(id)
+          return { status: 'duplicate', id }
+        }
+      } else if (this.knownIds.has(id)) {
+        return { status: 'duplicate', id }
+      }
+    }
+    const entry = pendingFrom(input, this.now())
+    try {
+      await this.persist(entry)
+    } catch (err) {
+      this.logger.warn('raised row not stored: the outbox refused the write', {
+        tags: { deviceId: input.deviceId },
+        meta: { id, ruleId: input.ruleId, targetId: input.targetId, error: String(err) },
+      })
+      return { status: 'failed', id, error: String(err) }
+    }
+    this.knownIds.add(id)
+    this.pending.set(id, entry)
+    return { status: 'queued', id }
+  }
+
+  /**
+   * Cancel every row one addon raised under one occurrence key (`ruleId` is the addon's, so
+   * another addon's key is never found). A waiting row ends `dead`, {@link RAISE_CANCELLED}; a
+   * row being sent is left to finish and, if that send fails, is not tried again. `rows` counts
+   * every row the key covers, in memory and in the store.
+   */
+  async cancelRaised(ruleId: string, occurrenceKey: string): Promise<NcRaiseCancelResult> {
+    const now = this.now()
+    const mine = (entry: NcOutboxEntry): boolean =>
+      entry.ruleId === ruleId && raiseOf(entry)?.occurrenceKey === occurrenceKey
+    const seen = new Set<string>()
+    let sending = 0
+    let cancelled = 0
+    let sent = 0
+    let failed = false
+    const end = async (entry: NcOutboxEntry): Promise<void> => {
+      const dead: NcOutboxEntry = {
+        ...entry,
+        status: 'dead',
+        updatedAt: now,
+        lastError: RAISE_CANCELLED,
+      }
+      this.pending.delete(entry.id)
+      this.retryLoggedAt.delete(entry.id)
+      try {
+        await this.rows.put(outboxPut(dead))
+        cancelled += 1
+      } catch (err) {
+        // Not written: the row is waiting again, and the caller is told to cancel again.
+        if (entry.status === 'pending' && !this.pending.has(entry.id)) {
+          this.pending.set(entry.id, entry)
+        }
+        failed = true
+        this.logger.warn('raised row not cancelled: the outbox refused the write', {
+          tags: { deviceId: entry.deviceId },
+          meta: { id: entry.id, ruleId, targetId: entry.targetId, error: String(err) },
+        })
+      }
+    }
+    for (const entry of [...this.pending.values()]) {
+      if (!mine(entry)) continue
+      seen.add(entry.id)
+      if (this.inFlight.has(entry.id)) {
+        this.cancelledInFlight.add(entry.id)
+        sending += 1
+        continue
+      }
+      await end(entry)
+    }
+    try {
+      const { rows } = await collectRecordPages(
+        this.rows,
+        { where: { ruleId, createdAt: { gte: now - DEDUP_HYDRATE_WINDOW_MS } } },
+        NC_OUTBOX_RECENT_QUERY_LIMIT,
+      )
+      for (const row of rows) {
+        const entry = rowToEntry(row.id, row.data)
+        if (entry === null || seen.has(entry.id) || !mine(entry)) continue
+        seen.add(entry.id)
+        // A waiting row this process never loaded (the boot has not read it yet).
+        if (entry.status === 'pending') await end(entry)
+        else if (entry.status === 'sent') sent += 1
+        else cancelled += 1
+      }
+    } catch (err) {
+      failed = true
+      this.logger.warn('raised key not fully cancelled: the outbox could not be read', {
+        meta: { ruleId, occurrenceKey, error: String(err) },
+      })
+    }
+    const status: NcRaiseCancelResult['status'] = failed
+      ? 'failed'
+      : sending > 0
+        ? 'sending'
+        : cancelled > 0
+          ? 'cancelled'
+          : sent > 0
+            ? 'already-sent'
+            : 'not-found'
+    this.logger.info('raised notification cancel', {
+      meta: { ruleId, occurrenceKey, status, rows: seen.size, cancelled, sending, sent },
+    })
+    return { status, rows: seen.size }
+  }
+
+  /** The source-gone question, never allowed to cost a send: a throw is "not known gone". */
+  private async isRaiseSourceGone(entry: NcOutboxEntry): Promise<boolean> {
+    try {
+      return await this.raiseSourceGone(entry)
+    } catch (err) {
+      this.logger.warn('raised row kept: its addon state could not be read', {
+        tags: { deviceId: entry.deviceId },
+        meta: { id: entry.id, ruleId: entry.ruleId, error: String(err) },
+      })
+      return false
+    }
+  }
+
+  /** End a raised row that was not sent, with its reason on the row and in the log. */
+  private async endRaised(entry: NcOutboxEntry, attempts: number, reason: string): Promise<void> {
+    const dead: NcOutboxEntry = {
+      ...entry,
+      status: 'dead',
+      attempts,
+      updatedAt: this.now(),
+      lastError: reason,
+    }
+    this.pending.delete(entry.id)
+    this.retryLoggedAt.delete(entry.id)
+    this.cancelledInFlight.delete(entry.id)
+    await this.mutate(dead)
+    this.logger.warn('raised notification not sent', {
+      tags: { deviceId: entry.deviceId },
+      meta: { id: entry.id, ruleId: entry.ruleId, targetId: entry.targetId, attempts, reason },
+    })
+  }
+
+  /**
+   * A raised row past its `notAfter`. Nobody reached: `dead`, {@link RAISE_TOO_LATE}. A group
+   * some member of which already got it: `sent`, with the members left out named.
+   */
+  private async endRaisedLate(
+    entry: NcOutboxEntry,
+    attempts: number,
+    retry: NcMemberRetry | undefined,
+    error?: string,
+  ): Promise<void> {
+    if (retry?.reached !== true) {
+      await this.endRaised(entry, attempts, RAISE_TOO_LATE)
+      return
+    }
+    const unreached = `${RAISE_TOO_LATE}: ${error ?? entry.lastError ?? retry.members.join(', ')}`
+    const sent: NcOutboxEntry = {
+      ...entry,
+      status: 'sent',
+      attempts,
+      updatedAt: this.now(),
+      lastError: unreached,
+    }
+    this.pending.delete(entry.id)
+    this.retryLoggedAt.delete(entry.id)
+    this.cancelledInFlight.delete(entry.id)
+    await this.mutate(sent)
+    await this.notifySent(sent)
+    this.logger.warn('raised notification sent late to part of its group', {
+      tags: { deviceId: entry.deviceId },
+      meta: { id: entry.id, ruleId: entry.ruleId, targetId: entry.targetId, unreached },
+    })
+  }
+
+  /** Every row one addon raised that was created since `sinceMs`, pending ones included. */
+  async raisedSince(ruleId: string, sinceMs: number): Promise<readonly NcOutboxEntry[]> {
+    const { rows } = await collectRecordPages(
+      this.rows,
+      { where: { ruleId, createdAt: { gte: sinceMs } } },
+      NC_OUTBOX_RECENT_QUERY_LIMIT,
+    )
+    const out = new Map<string, NcOutboxEntry>()
+    for (const row of rows) {
+      const entry = rowToEntry(row.id, row.data)
+      if (entry !== null && raiseOf(entry) !== undefined) out.set(entry.id, entry)
+    }
+    for (const entry of this.pending.values()) {
+      if (entry.ruleId === ruleId && raiseOf(entry) !== undefined && entry.createdAt >= sinceMs) {
+        out.set(entry.id, entry)
+      }
+    }
+    return [...out.values()]
+  }
+
+  /** How many rows of one addon are still waiting, as this process holds them. */
+  raisedPendingCount(ruleId: string): number {
+    let count = 0
+    for (const entry of this.pending.values()) {
+      if (entry.ruleId === ruleId && raiseOf(entry) !== undefined) count += 1
+    }
+    return count
   }
 
   /** Resolves when every attempt started so far has finished (tests, shutdown). */
@@ -2451,6 +2746,17 @@ export class NcOutbox {
     // A row nobody can cover skips the judge without a microtask hop: the drain's start order
     // is pinned tick by tick.
     if (this.mayBeCovered(entry) && (await this.settleCovered(entry))) return
+    const raise = raiseOf(entry)
+    if (raise !== undefined) {
+      if (this.now() > raise.notAfter) {
+        await this.endRaisedLate(entry, entry.attempts, entry.payload.memberRetry)
+        return
+      }
+      if (await this.isRaiseSourceGone(entry)) {
+        await this.endRaised(entry, entry.attempts, RAISE_SOURCE_UNAVAILABLE)
+        return
+      }
+    }
     let result: NcDeliverResult
     try {
       result = await this.deliverWithin(entry)
@@ -2467,6 +2773,12 @@ export class NcOutbox {
       return
     }
     const now = this.now()
+    if (!result.ok && this.cancelledInFlight.delete(entry.id)) {
+      // Its addon cancelled it while this send ran, and the send did not leave: it ends here.
+      await this.endRaised(entry, entry.attempts + 1, RAISE_CANCELLED)
+      return
+    }
+    this.cancelledInFlight.delete(entry.id)
     // Retries run out with part of the group reached: the row is sent (what failed stays in its
     // lastError), never dead because of one member.
     if (
@@ -2508,6 +2820,9 @@ export class NcOutbox {
         ...(result.renderedTitle !== undefined ? { renderedTitle: result.renderedTitle } : {}),
         ...(result.renderedBody !== undefined ? { renderedBody: result.renderedBody } : {}),
         ...(result.liveOmitted !== undefined ? { liveOmitted: result.liveOmitted } : {}),
+        ...(result.suppressed !== undefined && raise !== undefined
+          ? { suppressed: result.suppressed }
+          : {}),
       }
       const sent: NcOutboxEntry = {
         ...entry,
@@ -2562,10 +2877,16 @@ export class NcOutbox {
       )
       return
     }
+    const nextAttemptAt = now + this.backoffMs(attempts)
+    if (raise !== undefined && nextAttemptAt > raise.notAfter) {
+      // The next try would leave after the addon's own deadline: the row ends now, not then.
+      await this.endRaisedLate(entry, attempts, result.retry, result.error)
+      return
+    }
     const retry: NcOutboxEntry = {
       ...entry,
       attempts,
-      nextAttemptAt: now + this.backoffMs(attempts),
+      nextAttemptAt,
       updatedAt: now,
       lastError: result.error,
       ...(result.retry !== undefined && memberRetry
@@ -2911,6 +3232,7 @@ const OUTBOX_RECORD_KINDS: ReadonlySet<string> = new Set<NcOutboxRecordKind>([
   'ai-summary',
   'calendar-events',
   'device-report',
+  ADDON_RAISE_KIND,
 ])
 
 function isOutboxRecordKind(x: unknown): x is NcOutboxRecordKind {
