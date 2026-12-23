@@ -176,6 +176,21 @@ export function CardRow({
   )
 }
 
+/** A filled star, in the text presentation every platform has: the kit's icons are outlines only. */
+const FILLED_STAR = '\u2605\uFE0E'
+
+/** The mark of a favourite machine: a FILLED star. An outline star is never drawn for "set". */
+export function FavouriteStar({ size }: { readonly size: number }): React.JSX.Element {
+  const { colors } = useKitTheme()
+  return (
+    <Text
+      style={[styles.star, { color: colors.primary, fontSize: size, lineHeight: size + 2 }]}
+    >
+      {FILLED_STAR}
+    </Text>
+  )
+}
+
 export function Muted({ text }: { readonly text: string }): React.JSX.Element {
   const { colors } = useKitTheme()
   return <Text style={[styles.muted, { color: colors.foregroundSubtle }]}>{text}</Text>
@@ -428,6 +443,7 @@ const styles = StyleSheet.create({
   },
   cardRow: { padding: SPACING.lg, gap: SPACING.sm },
   muted: { fontSize: TYPOGRAPHY.size.sm },
+  star: { textAlign: 'center' },
   primary: { fontSize: TYPOGRAPHY.size.md, fontWeight: TYPOGRAPHY.weight.medium },
   mono: { fontFamily: 'monospace' },
   warning: {
@@ -440,6 +456,9 @@ const styles = StyleSheet.create({
   warningText: { fontSize: TYPOGRAPHY.size.sm },
   skeleton: { height: 64 },
 })
+
+/** The height of a chip. A line of text that stands where a row of chips would takes the same height. */
+export const CHIP_HEIGHT = 32
 
 /** A filter / mode chip. */
 export function Chip({
@@ -481,7 +500,7 @@ export function Chip({
 
 const chipStyles = StyleSheet.create({
   chip: {
-    minHeight: 32,
+    minHeight: CHIP_HEIGHT,
     paddingHorizontal: SPACING.lg,
     borderRadius: RADIUS.pill,
     borderWidth: StyleSheet.hairlineWidth,

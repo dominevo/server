@@ -145,11 +145,17 @@ export function addShell(
   }
 }
 
+/** A shell the hub holds, as `adoptShell` takes it: its id and how long the hub keeps it when nothing shows it. */
+export interface HeldShellRef {
+  readonly sessionId: string
+  readonly graceMs: number
+}
+
 /** A shell the hub already holds (opened on another device), shown here: its machine opens and the shell re-attaches. */
 export function adoptShell(
   session: NetSession,
   host: HostLike,
-  held: { readonly sessionId: string; readonly graceMs: number },
+  held: HeldShellRef,
   nextId: () => string,
   now: number,
 ): NetSession {

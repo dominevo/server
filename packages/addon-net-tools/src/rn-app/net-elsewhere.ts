@@ -25,10 +25,24 @@ export interface ElsewhereShell {
   readonly deviceName: string | null
 }
 
+/** The slice of a machine this module reads. */
+export interface NamedHost {
+  readonly id: string
+  readonly label: string
+}
+
+/**
+ * Whether the list of shells open elsewhere is read, and read again every half minute: only while the
+ * terminal is the page AND the app is the one on screen. A frame kept mounted behind another app asks nothing.
+ */
+export function shellsPollOn(terminalOn: boolean, frameActive: boolean): boolean {
+  return terminalOn && frameActive
+}
+
 export function elsewhereShells(
   held: readonly HeldShell[],
   session: NetSession,
-  hosts: readonly { readonly id: string; readonly label: string }[],
+  hosts: readonly NamedHost[],
 ): readonly ElsewhereShell[] {
   const here = new Set(
     session.tabs.flatMap((tab) =>

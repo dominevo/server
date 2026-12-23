@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { EN, IT } from '../i18n/index.js'
 import {
   clampFontSize,
+  fontControl,
   loadHostFontStorage,
   resetHostFontStorage,
   resolveFontStorage,
@@ -109,3 +110,11 @@ describe('the host storage, whatever shape the dynamic import gives', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 })
+
+describe('the text size control', () => {
+  it('is one menu where the viewer has an action sheet, and the two buttons where it has none', () => {
+    expect(fontControl(true)).toBe('menu')
+    expect(fontControl(false)).toBe('buttons')
+  })
+})
+

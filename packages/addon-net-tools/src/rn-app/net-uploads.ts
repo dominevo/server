@@ -21,7 +21,7 @@ export interface UploadItem {
   readonly sent: number
   /** 0 while the platform has not said. */
   readonly total: number
-  /** Why it failed: a refusal of the plane, or `network` / `bad-name` / `file-gone`. */
+  /** Why it failed: a refusal of the plane, or `network` / `bad-name` / `file-gone` / `replace-refused`. */
   readonly reason: string | null
   /** The person said to replace the file of this name that is already there. */
   readonly replace: boolean
@@ -62,8 +62,13 @@ export type UploadEvent =
   /** The person's answer to a name that is taken: send it again, over the file that is there. */
   | { readonly kind: 'replace'; readonly id: string }
   | { readonly kind: 'dismiss'; readonly id: string }
-  /** Drop every failed file. */
-  | { readonly kind: 'clear' }
+  /** Drop every failed file of one machine. */
+  | { readonly kind: 'clear'; readonly hostId: string }
+  /** The machine is closed or gone: none of its files stays, whatever its state. */
+  | { readonly kind: 'forget'; readonly hostId: string }
+
+/** A replace the hub answered with "the name is taken" again: it did not replace, and asking again changes nothing. */
+export const REPLACE_REFUSED = 'replace-refused'
 
 function patch(
   items: readonly UploadItem[],
@@ -117,7 +122,12 @@ export function reduceUploads(
         ? patch(items, event.id, (item) => ({
             ...item,
             state: 'failed',
-            reason: event.outcome.reason,
+            // The person already said "replace it": a hub that still answers "the name is taken" is one
+            // that does not know how, and the row says that instead of asking the same question again.
+            reason:
+              item.replace && event.outcome.reason === 'exists'
+                ? REPLACE_REFUSED
+                : event.outcome.reason,
           }))
         : items.filter((item) => item.id !== event.id)
     case 'retry':
@@ -131,8 +141,29 @@ export function reduceUploads(
     case 'dismiss':
       return items.filter((item) => item.id !== event.id)
     case 'clear':
-      return items.filter((item) => item.state !== 'failed')
+      return items.filter(
+        (item) => item.state !== 'failed' || item.address.hostId !== event.hostId,
+      )
+    case 'forget':
+      return items.filter((item) => item.address.hostId !== event.hostId)
   }
+}
+
+/** The files of one machine, in queue order. */
+export function uploadsOf(items: readonly UploadItem[], hostId: string): readonly UploadItem[] {
+  return items.filter((item) => item.address.hostId === hostId)
+}
+
+/**
+ * The picked files no row holds any more after a step of the queue: arrived, cancelled, dismissed, cleared or
+ * forgotten. Each is handed back to the platform, which on a phone deletes its cached copy.
+ */
+export function handlesLeft(
+  before: readonly UploadItem[],
+  after: readonly UploadItem[],
+): readonly string[] {
+  const kept = new Set(after.map((item) => item.handle))
+  return [...new Set(before.map((item) => item.handle))].filter((handle) => !kept.has(handle))
 }
 
 /** The name is taken on the machine: the one failure the person can answer with "replace it". */
@@ -181,6 +212,7 @@ const UPLOAD_KEYS: Readonly<Record<string, string>> = {
   network: 'net.upload.network',
   'bad-name': 'net.upload.badName',
   'file-gone': 'net.upload.fileGone',
+  [REPLACE_REFUSED]: 'net.upload.replaceRefused',
 }
 
 /** The catalog key of the sentence a failed upload shows. */

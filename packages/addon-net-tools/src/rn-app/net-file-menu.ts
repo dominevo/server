@@ -43,3 +43,16 @@ export function fileMenu(input: FileMenuInput): readonly FileMenuEntry[] {
   ]
   return ids.filter((id): id is FileMenuId => id !== null).map(entry)
 }
+
+/** How the file list is drawn: the kit's choice by width, or rows at every width. */
+export type FileListMode = 'auto' | 'rows'
+
+/**
+ * A wide window shows the files as a table, whose row actions open in the kit's action sheet. A viewer that
+ * has no action sheet keeps the phone's rows at every width: their menu is then the only one there is, and
+ * a table without it would leave a file with nothing to do.
+ */
+export function fileListMode(wide: boolean, hasActionSheet: boolean): FileListMode {
+  return wide && !hasActionSheet ? 'rows' : 'auto'
+}
+

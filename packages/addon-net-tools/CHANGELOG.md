@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Terminals: two side by side in a wide window, a list of the ones open on another device with Bring it here, text size in a menu, and Ctrl+C always interrupts while Ctrl+Shift+C or the right click copies.
 - Net tools on the phone: a fixed bottom bar (Machines, Terminal, Files, Tools), a three-step first connection that asks "Is this the right machine?" before any password is sent, and plain error messages with the technical text under Details.
 - Net tools: a machine can be marked as a favourite (kept on the hub, per person); a terminal left open is kept for one hour after its device goes away and is never closed for silence while a device is on it; the list of terminals open elsewhere names the device; an upload onto a name that is taken asks before replacing the file.
+- Net tools: a terminal whose device vanished is noticed within a minute and held for its hour instead of looking attached for ever; an edit from a form that does not know favourites keeps the mark; uploads keep going when you change section, open the settings or resize the window, closing a machine asks before cancelling them, and an older hub that cannot replace a file or keep a favourite says so
 
 ## [0.1.15] - 2026-12-23
 

@@ -144,7 +144,7 @@ function onFrame(state: ShellState, frame: WireFrame): ShellStep {
         return { state: { ...base, phase: 'gone', sessionId: null }, effect: NONE }
       if (frame.reason === 'taken-over')
         return { state: { ...base, phase: 'taken-over' }, effect: NONE }
-      // Any other error frame is the hub ENDING the shell (a violation, a bad control, idle): nothing to re-attach.
+      // Any other error frame is the hub ENDING the shell (a violation, a bad control, its owner closing it): nothing to re-attach.
       return { state: { ...base, phase: 'refused', sessionId: null }, effect: NONE }
     }
   }

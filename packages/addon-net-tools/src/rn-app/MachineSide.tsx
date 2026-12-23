@@ -6,9 +6,9 @@
 import React from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { Icon, useKitTheme } from '@dominevo/viewer-kit'
-import { ActionButton } from './NetUi.js'
+import { ActionButton, FavouriteStar } from './NetUi.js'
 import type { MachineRow } from './net-layout.js'
-import { CONTROL, RADIUS, SPACING, TYPOGRAPHY } from './net-tokens.js'
+import { CONTROL, ICON, RADIUS, SPACING, TYPOGRAPHY } from './net-tokens.js'
 import { useNetT } from './use-net-t.js'
 
 export const MACHINE_SIDE_WIDTH = 280
@@ -60,11 +60,17 @@ export function MachineSide({
               style={styles.rowMain}
               testID={`net-machine:${row.id}`}
             >
-              <Icon
-                name={row.favourite ? 'star' : 'server'}
-                size={16}
-                color={row.active ? colors.primary : colors.foregroundMuted}
-              />
+              {row.favourite ? (
+                <View style={styles.glyph}>
+                  <FavouriteStar size={ICON.md} />
+                </View>
+              ) : (
+                <Icon
+                  name="server"
+                  size={ICON.md}
+                  color={row.active ? colors.primary : colors.foregroundMuted}
+                />
+              )}
               <View style={styles.rowText}>
                 <Text
                   style={[
@@ -102,6 +108,7 @@ export function MachineSide({
 
 const styles = StyleSheet.create({
   side: { width: MACHINE_SIDE_WIDTH, borderRightWidth: StyleSheet.hairlineWidth },
+  glyph: { width: ICON.md, alignItems: 'center' },
   title: {
     paddingHorizontal: SPACING.xl,
     paddingTop: SPACING.xl,

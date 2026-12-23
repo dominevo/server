@@ -24,6 +24,7 @@ import {
   shareChoices,
   toCreateBody,
   toIdentityBody,
+  favouriteKept,
   toFavouriteBody,
   toUpdateBody,
 } from '../net-model.js'
@@ -73,6 +74,12 @@ describe('host rows', () => {
   })
 })
 
+/** The fields of a body the model built, read without assuming its shape. */
+const fieldsOf = (value: unknown): Readonly<Record<string, unknown>> => {
+  if (typeof value !== 'object' || value === null) throw new Error('not an object')
+  return Object.fromEntries(Object.entries(value))
+}
+
 describe('the host draft and its bodies', () => {
   it('an edit lays the draft over the host and keeps what the app does not edit', () => {
     const host = hostFixture()
@@ -82,32 +89,38 @@ describe('the host draft and its bodies', () => {
       port: '2200',
       group: ' ',
     })
-    const sent = body.host as Record<string, unknown>
     expect(body.hostId).toBe('h1')
-    expect(sent.label).toBe('Gateway')
-    expect(sent.group).toBeNull()
-    expect(sent.macAddress).toBe('aa:bb:cc:dd:ee:ff')
-    expect(sent.managedIntegrationId).toBe('integration-7')
-    expect(sent.terminal).toMatchObject({
-      port: 2200,
-      agentForwarding: true,
-      startupSnippet: 'echo hi',
-      futureTerminalSetting: 'kept',
+    expect(body.host).toMatchObject({
+      label: 'Gateway',
+      group: null,
+      macAddress: 'aa:bb:cc:dd:ee:ff',
+      managedIntegrationId: 'integration-7',
+      terminal: {
+        port: 2200,
+        agentForwarding: true,
+        startupSnippet: 'echo hi',
+        futureTerminalSetting: 'kept',
+      },
     })
   })
   it('an edit keeps the favourite mark, and the mark alone changes nothing else of the machine', () => {
     const host = { ...hostFixture(), favourite: true }
-    const edited = toUpdateBody(host, { ...draftOf(host), label: 'Other' }).host as Record<
-      string,
-      unknown
-    >
-    expect(edited.favourite).toBe(true)
+    const edited = toUpdateBody(host, { ...draftOf(host), label: 'Other' })
+    expect(edited.host).toMatchObject({ label: 'Other', favourite: true })
     const unmarked = toFavouriteBody(host, false)
     expect(unmarked.hostId).toBe('h1')
     expect(unmarked.host).toEqual({
-      ...(toUpdateBody(host, draftOf(host)).host as object),
+      ...fieldsOf(toUpdateBody(host, draftOf(host)).host),
       favourite: false,
     })
+  })
+  it('a mark the hub did not keep is not taken for kept', () => {
+    expect(favouriteKept({ favourite: true }, true)).toBe(true)
+    expect(favouriteKept({ favourite: false }, false)).toBe(true)
+    // A hub that does not know the mark answers the machine without it.
+    expect(favouriteKept({ favourite: false }, true)).toBe(false)
+    // Not the caller's machine any more: nothing was kept.
+    expect(favouriteKept(null, true)).toBe(false)
   })
   it('a create sends the SSH port and the Terminal switch the form asks, no sign-in as null', () => {
     expect(

@@ -5,8 +5,8 @@
  */
 import React, { useState } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
-import { Icon, SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
-import { ActionButton, Block, CardRow, Muted, Primary } from './NetUi.js'
+import { Icon, Section, SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
+import { ActionButton, CardRow, Muted, Primary } from './NetUi.js'
 import { type ElsewhereLine, type ElsewhereShell, elsewhereLine } from './net-elsewhere.js'
 import { SCREEN_GUTTER, SPACING, TYPOGRAPHY } from './net-tokens.js'
 import { useNetT } from './use-net-t.js'
@@ -49,7 +49,8 @@ export function ElsewhereShells({
         <SheetHeader title={t('net.elsewhere.title')} onClose={() => setOpen(false)} />
         <View style={styles.body}>
           <Muted text={t('net.elsewhere.bringHint')} />
-          <Block title={t('net.elsewhere.count', { count: shells.length })}>
+          {/* No title on the card: the line that opened the sheet already said how many there are. */}
+          <Section>
             {shells.map((shell, index) => (
               <CardRow key={shell.sessionId} first={index === 0}>
                 <View style={styles.row}>
@@ -68,7 +69,7 @@ export function ElsewhereShells({
                 </View>
               </CardRow>
             ))}
-          </Block>
+          </Section>
         </View>
       </SheetModal>
     </>

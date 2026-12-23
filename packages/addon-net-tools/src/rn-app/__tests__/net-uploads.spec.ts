@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   canReplace,
+  handlesLeft,
   nextUpload,
   reduceUploads,
   uploadFraction,
@@ -8,6 +9,7 @@ import {
   uploadPlanePath,
   uploadReasonKey,
   uploadsBusy,
+  uploadsOf,
   type UploadItem,
 } from '../net-uploads.js'
 
@@ -74,8 +76,42 @@ describe('the upload queue', () => {
     expect([again[0]!.state, again[0]!.reason, again[0]!.sent]).toEqual(['queued', null, 0])
     expect(reduceUploads(failed, { kind: 'dismiss', id: a!.id })).toEqual([])
     const mixed = add(failed, 'b.txt')
-    expect(reduceUploads(mixed, { kind: 'clear' }).map((i) => i.name)).toEqual(['b.txt'])
+    expect(reduceUploads(mixed, { kind: 'clear', hostId: 'h' }).map((i) => i.name)).toEqual(['b.txt'])
     expect(uploadsBusy(failed)).toBe(false)
+  })
+  it('clear and forget touch one machine only, and every file that left the queue is named for release', () => {
+    const other = reduceUploads([], {
+      kind: 'add',
+      dir: '',
+      target: { hostId: 'other', shareId: 's' },
+      files: [picked('z.txt', 'handle-z')],
+    })
+    const failedOther = reduceUploads(other, {
+      kind: 'settle',
+      id: other[0]!.id,
+      outcome: { state: 'failed', reason: 'network' },
+    })
+    const both = add(failedOther, 'a.txt', 'b.txt')
+    expect(reduceUploads(both, { kind: 'clear', hostId: 'h' }).map((i) => i.name)).toEqual([
+      'z.txt',
+      'a.txt',
+      'b.txt',
+    ])
+    expect(uploadsOf(both, 'h').map((i) => i.name)).toEqual(['a.txt', 'b.txt'])
+    const forgotten = reduceUploads(both, { kind: 'forget', hostId: 'h' })
+    expect(forgotten.map((i) => i.name)).toEqual(['z.txt'])
+    expect(handlesLeft(both, forgotten)).toEqual(['handle-a.txt', 'handle-b.txt'])
+    expect(handlesLeft(both, both)).toEqual([])
+  })
+  it('a replace that is answered "exists" again is not asked a second time', () => {
+    const [a] = add([], 'a.txt')
+    const exists = { kind: 'settle', id: a!.id, outcome: { state: 'failed', reason: 'exists' } } as const
+    const asked = reduceUploads([a!], exists)
+    expect(canReplace(asked[0]!)).toBe(true)
+    const again = reduceUploads(reduceUploads(asked, { kind: 'replace', id: a!.id }), exists)
+    expect(again[0]!.reason).toBe('replace-refused')
+    expect(canReplace(again[0]!)).toBe(false)
+    expect(uploadReasonKey('replace-refused')).toBe('net.upload.replaceRefused')
   })
   it('a name that is taken is replaced only after the person says so, and only that file', () => {
     const [a, b] = add([], 'a.txt', 'b.txt')

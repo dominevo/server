@@ -123,3 +123,12 @@ export function loadHostFontStorage(
   )
   return hostStorage
 }
+
+/** How the text size is changed from the terminal's bar. */
+export type FontControl = 'menu' | 'buttons'
+
+/** One menu where the kit has an action sheet; the smaller / larger buttons on a viewer without it. */
+export function fontControl(hasActionSheet: boolean): FontControl {
+  return hasActionSheet ? 'menu' : 'buttons'
+}
+

@@ -72,6 +72,7 @@ import {
 } from './terminal-keys.js'
 import {
   clampFontSize,
+  fontControl,
   loadHostFontStorage,
   readFontSize,
   stepFontSize,
@@ -499,7 +500,7 @@ export function TerminalTab({
           {status}
         </Text>
         <View style={styles.actions}>
-          {HAS_ACTION_SHEET ? (
+          {fontControl(HAS_ACTION_SHEET) === 'menu' ? (
             <Pressable
               onPress={() => setFontMenu(true)}
               accessibilityRole="button"

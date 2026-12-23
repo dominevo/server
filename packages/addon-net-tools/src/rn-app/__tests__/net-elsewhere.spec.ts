@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { elsewhereLine, elsewhereShells } from '../net-elsewhere.js'
+import { elsewhereLine, elsewhereShells, shellsPollOn } from '../net-elsewhere.js'
 import { adoptShell, emptySession, openHost } from '../net-session.js'
 
 const HOSTS = [
@@ -113,5 +113,14 @@ describe('where a shell held elsewhere is', () => {
     expect(elsewhereLine({ ...row, attached: false, deviceName: null }).key).toBe(
       'net.elsewhere.held',
     )
+  })
+})
+
+describe('reading the shells open elsewhere', () => {
+  it('asks the hub only while the terminal is the page and the app is the one on screen', () => {
+    expect(shellsPollOn(true, true)).toBe(true)
+    // The frame is kept mounted behind another app: nothing is asked.
+    expect(shellsPollOn(true, false)).toBe(false)
+    expect(shellsPollOn(false, true)).toBe(false)
   })
 })

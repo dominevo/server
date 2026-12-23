@@ -9,6 +9,7 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { Icon, ProgressStrip, useKitTheme, type Progress } from '@dominevo/viewer-kit'
 import { ActionButton, Block, CardRow, Muted, Primary } from './NetUi.js'
 import {
+  REPLACE_REFUSED,
   canReplace,
   uploadFraction,
   uploadReasonKey,
@@ -21,6 +22,8 @@ import { useNetT } from './use-net-t.js'
 
 const BAR_WIDTH = 160
 const BAR_HEIGHT = 4
+/** Failures sending the same file again cannot change. */
+const NO_RETRY: ReadonlySet<string> = new Set(['bad-name', REPLACE_REFUSED])
 
 /** The words under a file's name. */
 export function uploadLine(item: UploadItem, t: Translate): string {
@@ -114,7 +117,7 @@ export function UploadsStrip({
                   tone="danger"
                   onPress={() => onReplace(item.id)}
                 />
-              ) : item.state === 'failed' && item.reason !== 'bad-name' ? (
+              ) : item.state === 'failed' && !NO_RETRY.has(item.reason ?? '') ? (
                 <IconPress
                   icon="refresh-cw"
                   label={t('net.transfer.retry')}

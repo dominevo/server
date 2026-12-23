@@ -7,14 +7,14 @@ import React, { useCallback, useState } from 'react'
 import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useKitTheme } from '@dominevo/viewer-kit'
 import { FilesTab } from './FilesTab.js'
-import { ActionButton, Chip } from './NetUi.js'
+import { ActionButton, CHIP_HEIGHT, Chip } from './NetUi.js'
 import { TransfersList } from './TransfersList.js'
 import type { NetData } from './net-api.js'
 import { resolveSecondPane, secondPaneChoices, type PaneChoice } from './net-layout.js'
 import { pinOf } from './net-model.js'
 import type { NetBrowsableHostRow, NetHostRow, NetKnownHostRow } from './net-schemas.js'
 import { terminalRetryToken } from './net-setup.js'
-import { CONTROL, SPACING, TYPOGRAPHY } from './net-tokens.js'
+import { SPACING, TYPOGRAPHY } from './net-tokens.js'
 import { useNetT } from './use-net-t.js'
 
 export interface FilePanesProps {
@@ -198,7 +198,8 @@ const styles = StyleSheet.create({
   caption: {
     paddingHorizontal: SPACING.xl,
     paddingTop: SPACING.md,
-    lineHeight: CONTROL.md,
+    // As tall as the chips heading the other pane, so the two lists start on one line.
+    lineHeight: CHIP_HEIGHT,
     fontSize: TYPOGRAPHY.size.sm,
     fontWeight: TYPOGRAPHY.weight.medium,
   },

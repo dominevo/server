@@ -3,7 +3,7 @@
  * host is open, a sheet from the "+" of the host strip otherwise. Its gear opens the general settings (the
  * sign-ins every host can use).
  */
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { StyleSheet } from 'react-native'
 import { SheetHeader, SheetModal, useKitTheme } from '@dominevo/viewer-kit'
 import { HostsTab } from './HostsTab.js'
@@ -30,11 +30,17 @@ export interface HostPickerData {
 function PickerBody({
   data,
   onPick,
+  onScreen,
 }: {
   readonly data: HostPickerData
   readonly onPick: (host: NetHostRow) => void
+  /** A screen that carries its own title is on view, in place of the list. */
+  readonly onScreen?: (open: boolean) => void
 }): React.JSX.Element {
   const [view, setView] = useState<'hosts' | 'keys'>('hosts')
+  useEffect(() => {
+    if (view === 'keys') onScreen?.(true)
+  }, [view, onScreen])
   if (view === 'keys')
     return (
       <KeysTab hosts={data.hosts} identities={data.identities} onBack={() => setView('hosts')} />
@@ -49,6 +55,7 @@ function PickerBody({
       reloadAll={data.reloadAll}
       onPick={onPick}
       onSettings={() => setView('keys')}
+      {...(onScreen === undefined ? {} : { onScreen })}
     />
   )
 }
@@ -66,6 +73,8 @@ export function HostPicker({
 }): React.JSX.Element {
   const t = useNetT()
   const { colors } = useKitTheme()
+  /** A screen with its own title is open inside the sheet: one title, not two stacked. */
+  const [screen, setScreen] = useState(false)
   if (mode === 'page') return <PickerBody data={data} onPick={onPick} />
   return (
     <SheetModal
@@ -74,8 +83,8 @@ export function HostPicker({
       sheetStyle={[styles.sheet, { backgroundColor: colors.background }]}
       testID="net-host-picker"
     >
-      <SheetHeader title={t('net.picker.title')} onClose={onClose} />
-      <PickerBody data={data} onPick={onPick} />
+      {screen ? null : <SheetHeader title={t('net.picker.title')} onClose={onClose} />}
+      <PickerBody data={data} onPick={onPick} onScreen={setScreen} />
     </SheetModal>
   )
 }

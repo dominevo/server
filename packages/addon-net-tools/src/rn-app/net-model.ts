@@ -301,6 +301,20 @@ export function toFavouriteBody(
   return toUpdateBody({ ...host, favourite }, draftOf(host))
 }
 
+/** The slice of a saved machine `favouriteKept` reads. */
+export interface FavouriteAnswer {
+  readonly favourite: boolean
+}
+
+/**
+ * Whether the hub kept the mark the person just set. A hub that does not know favourites takes the edit,
+ * drops the mark and answers the machine without it: that is told to the person, never left as a tap that
+ * did nothing.
+ */
+export function favouriteKept(saved: FavouriteAnswer | null, wanted: boolean): boolean {
+  return saved !== null && saved.favourite === wanted
+}
+
 /** The body of `createHost`. */
 export function toCreateBody(draft: HostDraft): Readonly<Record<string, unknown>> {
   return {

@@ -69,10 +69,15 @@ import {
   type FileTableLabels,
 } from './net-tables.js'
 import { isLargeDownload, mimeOf } from './net-download.js'
-import { fileMenu, type FileMenuEntry, type FileMenuId } from './net-file-menu.js'
+import {
+  fileListMode,
+  fileMenu,
+  type FileMenuEntry,
+  type FileMenuId,
+} from './net-file-menu.js'
 import { CONTROL, ICON, RADIUS, SPACING, TYPOGRAPHY, controlHitSlop } from './net-tokens.js'
 import { browserDeliver, downloadShareFile, type DeliverFile } from './net-transfer.js'
-import { CAN_UPLOAD, useShareUploads } from './use-share-uploads.js'
+import { CAN_UPLOAD, useHostUploads } from './NetUploads.js'
 import { useRowContextMenu } from './use-row-context-menu.js'
 import { useProblem } from './NetProblem.js'
 import { problemOf, problemOfError } from './net-problem.js'
@@ -156,7 +161,8 @@ export function FilesTab({
     upload: CAN_UPLOAD,
   })
   const reload = useCallback((): void => setNonce((n) => n + 1), [])
-  const uploads = useShareUploads(reload)
+  // The queue lives above this view: a file keeps going when the view goes away.
+  const uploads = useHostUploads(hostId, reload)
   const kitDownload = useMediaDownload()
   const { colors } = useKitTheme()
   const wide = useWindowDimensions().width >= KIT_WIDE_BREAKPOINT
@@ -546,8 +552,7 @@ export function FilesTab({
   const refusedHost = share === undefined ? undefined : hosts.find((h) => h.id === share.hostId)
   const refusalFix = refusal === null ? null : refusalAction(refusal.reason)
 
-  // Without the kit's action sheet a wide window keeps the phone's rows: their menu is the only one there is.
-  const listMode = wide && !HAS_ACTION_SHEET ? 'rows' : 'auto'
+  const listMode = fileListMode(wide, HAS_ACTION_SHEET)
   const list = (
     <DataList
       table={shown}

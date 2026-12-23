@@ -4,17 +4,17 @@
  * edit (one Save / Discard form), the fingerprint check, the remove-host confirm and the sign-in editor (so a
  * host form can create the sign-in it needs without losing its draft). Saving a new host opens its page.
  */
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { StyleSheet, Text, View } from 'react-native'
 import {
   DataList,
   DataListRow,
-  Icon,
   Section,
   StatusPill,
   type KitColumn,
   type KitGroupBy,
   useKitTheme,
+  useNotice,
 } from '@dominevo/viewer-kit'
 import { useDataTable } from '@dominevo/ui-library/headless'
 import { HostWorkspace } from './HostWorkspace.js'
@@ -22,7 +22,7 @@ import { ConnectFlow } from './ConnectFlow.js'
 import { HostForm } from './HostForm.js'
 import { HostKeyScreen } from './HostKeyScreen.js'
 import { IdentityEditor } from './IdentityEditor.js'
-import { SectionRoot } from './NetUi.js'
+import { FavouriteStar, SectionRoot } from './NetUi.js'
 import { hostChipKind } from './net-chip.js'
 import { keyStatus } from './net-status.js'
 import { ProtocolChip } from './ProtocolChip.js'
@@ -35,6 +35,7 @@ import {
   draftOf,
   NEW_HOST_DRAFT,
   pinOf,
+  favouriteKept,
   toFavouriteBody,
   type HostDraft,
   type HostRow,
@@ -56,7 +57,7 @@ import {
   plainColumn,
   type HostTableLabels,
 } from './net-tables.js'
-import { SPACING, TYPOGRAPHY } from './net-tokens.js'
+import { ICON, SPACING, TYPOGRAPHY } from './net-tokens.js'
 import { useNetT } from './use-net-t.js'
 
 type HostRoute =
@@ -75,6 +76,7 @@ export function HostsTab({
   reloadAll,
   onPick,
   onSettings,
+  onScreen,
 }: {
   readonly hosts: NetData<readonly NetHostRow[]>
   readonly known: NetData<readonly NetKnownHostRow[]>
@@ -89,6 +91,8 @@ export function HostsTab({
   readonly onPick?: (host: NetHostRow) => void
   /** The picker's gear: the general settings (sign-ins). */
   readonly onSettings?: () => void
+  /** A screen with its own title is open over the list (add, detail, trust): a sheet holding the list drops its header. */
+  readonly onScreen?: (open: boolean) => void
 }): React.JSX.Element {
   const t = useNetT()
   const { colors } = useKitTheme()
@@ -97,6 +101,10 @@ export function HostsTab({
   /** The host just created, until the hub's list carries it: its page opens at once. */
   const [created, setCreated] = useState<NetHostRow | null>(null)
   const route = topRoute(stack)
+  const screenOpen = route !== null
+  useEffect(() => {
+    onScreen?.(screenOpen)
+  }, [screenOpen, onScreen])
   const pop = (): void => setStack((s) => popRoute(s))
   const push = (next: HostRoute): void => setStack((s) => pushRoute(s, next))
 
@@ -148,11 +156,20 @@ export function HostsTab({
 
   const actions = useNetActions()
   const problem = useProblem()
+  const notice = useNotice()
   // save-discard: a favourite is a one-tap mark on a list row, kept on the hub at once; there is no draft to discard
   const markFavourite = (host: NetHostRow, favourite: boolean): void => {
     actions
       .updateHost(toFavouriteBody(host, favourite))
-      .then(changed)
+      .then((saved) => {
+        changed()
+        // A hub that does not know favourites saves the machine and drops the mark: say it.
+        if (!favouriteKept(saved, favourite))
+          notice({
+            title: t('net.favourite.notKeptTitle'),
+            message: t('net.favourite.notKept'),
+          })
+      })
       .catch((err: unknown) => problem(problemOfError('save', err)))
   }
 
@@ -377,7 +394,7 @@ export function HostsTab({
                         accessibilityLabel={t('net.favourite.mark')}
                         testID={`net-host-favourite:${row.host.id}`}
                       >
-                        <Icon name="star" size={14} color={colors.primary} />
+                        <FavouriteStar size={ICON.sm} />
                         <Text style={[styles.favouriteText, { color: colors.foregroundMuted }]}>
                           {t('net.favourite.mark')}
                         </Text>

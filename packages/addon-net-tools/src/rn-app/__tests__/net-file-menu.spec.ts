@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fileMenu } from '../net-file-menu.js'
+import { fileListMode, fileMenu } from '../net-file-menu.js'
 
 const ids = (input: Parameters<typeof fileMenu>[0]): readonly string[] =>
   fileMenu(input).map((e) => e.id)
@@ -52,3 +52,14 @@ describe('with a second pane on another machine', () => {
     ).toEqual(['info', 'copy'])
   })
 })
+
+describe('a viewer without the action sheet', () => {
+  it('keeps the rows, and their menu, at every width: a table would leave a file with no actions', () => {
+    expect(fileListMode(true, false)).toBe('rows')
+    expect(fileListMode(false, false)).toBe('auto')
+  })
+  it('with the action sheet a wide window gets the table', () => {
+    expect(fileListMode(true, true)).toBe('auto')
+  })
+})
+

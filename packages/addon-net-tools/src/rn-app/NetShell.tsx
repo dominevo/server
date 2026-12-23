@@ -1,9 +1,10 @@
 /**
- * NetShell — the multi-host Net tools app (host API 9 kit). Open hosts are tabs across the top ("folders");
- * each host has its own bottom bar, Terminal | Files | Tools, and a gear for its settings. With no host open the
- * host picker is the page. What was open, and where, is kept on the device (`useKitStorage`), so the app
- * reopens on the last page. The shells of every open host stay mounted in the kit's `persistent` layer, so a
- * shell survives a change of section or of host.
+ * NetShell — the multi-host Net tools app (host API 9 kit). A phone has one fixed bottom bar, Machines |
+ * Terminal | Files | Tools, and the machine in use is named above the page. A wide window keeps the
+ * machines in a column on the left and switches Terminal | Files | Tools on top. What was open, and where,
+ * is kept on the device (`useKitStorage`), so the app reopens on the last page. The shells of every open
+ * machine stay mounted in `TerminalLayer`, beside the pages and not inside them, so a shell survives a
+ * change of section, of machine and of layout.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
@@ -17,6 +18,7 @@ import {
   ScreenToolbar,
   useConfirm,
   useKitStorage,
+  useKitFrameActive,
   useKitKeepFrame,
   useNotice,
   type KitAppSection,
@@ -32,6 +34,7 @@ import { HostWorkspace } from './HostWorkspace.js'
 import { IdentityEditor } from './IdentityEditor.js'
 import { MACHINE_SIDE_WIDTH, MachineSide } from './MachineSide.js'
 import { NetClipboardProvider } from './NetClipboard.js'
+import { useHostUploadsControl } from './NetUploads.js'
 import { ActionButton, BlockSkeleton, NetRefreshContext, ReadWarning } from './NetUi.js'
 import { TerminalLayer } from './TerminalLayer.js'
 import type { ShellReport } from './TerminalTab.js'
@@ -48,7 +51,7 @@ import {
 } from './net-api.js'
 import { resolveBarInset } from './bottom-inset.js'
 import { machineRows, netLayout, paneCount } from './net-layout.js'
-import { elsewhereShells, type ElsewhereShell } from './net-elsewhere.js'
+import { elsewhereShells, shellsPollOn, type ElsewhereShell } from './net-elsewhere.js'
 import { limitsFrom } from './net-limits.js'
 import { besideAfterSelect, besideOf, nextBeside } from './net-split.js'
 import { draftOf, errorText, pinOf, type HostDraft } from './net-model.js'
@@ -96,6 +99,11 @@ const SECTION_ICONS: Readonly<Record<PhoneSection, string>> = {
   tools: 'hammer',
 }
 
+const alwaysActive = (): boolean => true
+/** The kit export exists or not for the whole life of the bundle, so the hook order never changes. A host without it is always "on screen". */
+const useFrameActive: () => boolean =
+  typeof useKitFrameActive === 'function' ? useKitFrameActive : alwaysActive
+
 /** How often the list of shells open elsewhere is read while the terminal is on screen. */
 const ELSEWHERE_POLL_MS = 30_000
 /** Until the hub's `session` frame says how long it holds a shell, an adopted one is assumed held this long. */
@@ -120,7 +128,10 @@ export function NetShell(): React.JSX.Element {
   const kv = useKitStorage('net-tools')
   const confirm = useConfirm()
   const notice = useNotice()
+  const uploads = useHostUploadsControl()
   useKitKeepFrame()
+  // The frame stays mounted when the person goes to another app: nothing is asked of the hub while it is not on screen.
+  const onScreen = useFrameActive()
 
   const me = useNetMe()
   const hosts = useHosts(true)
@@ -238,15 +249,23 @@ export function NetShell(): React.JSX.Element {
   const closeTab = async (hostId: string): Promise<void> => {
     const tab = session.tabs.find((x) => x.hostId === hostId)
     if (tab === undefined) return
-    if (attachedShells(tab) > 0) {
+    const sending = uploads?.unfinished(hostId) ?? 0
+    const shellsOpen = attachedShells(tab) > 0
+    if (shellsOpen || sending > 0) {
+      // Everything closing the machine would cut short is said before it happens.
+      const lines = [
+        ...(shellsOpen ? [t('net.hostTabs.closeMessage')] : []),
+        ...(sending > 0 ? [t('net.hostTabs.closeUploads', { count: sending })] : []),
+      ]
       const ok = await confirm({
         title: t('net.hostTabs.closeTitle', { host: hostOf(hostId)?.label ?? hostId }),
-        message: t('net.hostTabs.closeMessage'),
+        message: lines.join(' '),
         confirmLabel: t('net.hostTabs.close'),
         destructive: true,
       })
       if (!ok) return
     }
+    uploads?.forgetHost(hostId)
     for (const shell of tab.shells) endRequests.current.add(shell.id)
     setSettings((s) => (s !== null && s.hostId === hostId ? null : s))
     if (session.tabs.length === 1) goMachines()
@@ -287,13 +306,14 @@ export function NetShell(): React.JSX.Element {
     section === 'terminal' &&
     settings === null &&
     (layout === 'wide' || phone === 'terminal')
-  const myShells = useMyShells(loaded && terminalOn)
+  const watchShells = shellsPollOn(terminalOn, onScreen)
+  const myShells = useMyShells(loaded && watchShells)
   const reloadShells = myShells.reload
   useEffect(() => {
-    if (!terminalOn) return
+    if (!watchShells) return
     const id = setInterval(reloadShells, ELSEWHERE_POLL_MS)
     return () => clearInterval(id)
-  }, [terminalOn, reloadShells])
+  }, [watchShells, reloadShells])
   const elsewhere = elsewhereShells(myShells.data ?? [], session, hostList)
   /** Attaches this device to a shell shown elsewhere; the hub takes it from the other device. */
   const bringHere = (shell: ElsewhereShell): void => {
@@ -465,6 +485,13 @@ export function NetShell(): React.JSX.Element {
         onChanged={reloadAll}
         onRemoved={() => {
           reloadAll()
+          // The machine is gone, and its files with it: said, since nothing asked first.
+          const cut = uploads?.forgetHost(current.hostId) ?? 0
+          if (cut > 0)
+            notice({
+              title: t('net.upload.cutTitle'),
+              message: t('net.upload.cut', { count: cut }),
+            })
           setSession((s) => closeHost(s, current.hostId))
           close()
         }}
@@ -584,18 +611,21 @@ export function NetShell(): React.JSX.Element {
       )
     return (
       <View style={styles.fill}>
-        <ScreenToolbar
-          title={host.label}
-          subtitle={host.address}
-          actions={[
-            {
-              id: 'host-settings',
-              icon: 'settings',
-              label: t('net.hostSettings'),
-              onPress: () => openSettings(host.id),
-            },
-          ]}
-        />
+        {/* Room under the toolbar: its round gear is taller than the title, and must not reach the switch below. */}
+        <View style={styles.wideHead}>
+          <ScreenToolbar
+            title={host.label}
+            subtitle={host.address}
+            actions={[
+              {
+                id: 'host-settings',
+                icon: 'settings',
+                label: t('net.hostSettings'),
+                onPress: () => openSettings(host.id),
+              },
+            ]}
+          />
+        </View>
         <SegmentedTabs
           options={BAR_SECTIONS.map((id) => ({
             id,
@@ -791,6 +821,7 @@ function HostFrame({
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  wideHead: { paddingBottom: SPACING.sm },
   wide: { flex: 1, flexDirection: 'row' },
   content: { padding: SCREEN_GUTTER, gap: SPACING.xl },
   pad: { padding: SCREEN_GUTTER, gap: SPACING.md },
