@@ -2022,7 +2022,15 @@
       "showAfterAdopt": "Show after adopt",
       "hideAfterAdopt": "Hide after adopt",
       "defaultFilter": "Devices",
-      "inContainer": "in {{name}}"
+      "inContainer": "in {{name}}",
+      "group": "Group",
+      "groupMembers_one": "Group · {{count}} member",
+      "groupMembers_other": "Group · {{count}} members",
+      "groupMembersAllHere": "All its members are already devices here. A group made here from the same devices does the same job without a duplicate.",
+      "identityFollowsName": "It has no fixed id at its source. If it is renamed there, it shows up as a new device and this one stops updating.",
+      "matchesElsewhere_one": "{{count}} match in {{filter}}",
+      "matchesElsewhere_other": "{{count}} matches in {{filter}}",
+      "matchesElsewhereHint": "Show them with the same search"
     },
     "alexaLoginStep": {
       "loginProxyReturnedAnError": "Login proxy returned an error",

@@ -18,7 +18,7 @@ const candidate = (over: Partial<DiscoveredChildDevice>): DiscoveredChildDevice 
   ...over,
 })
 
-function renderCell(c: DiscoveredChildDevice, containerName?: string): void {
+function renderCell(c: DiscoveredChildDevice, containerName?: string, adopted = false): void {
   render(
     <CandidateNameCell
       candidate={c}
@@ -27,13 +27,67 @@ function renderCell(c: DiscoveredChildDevice, containerName?: string): void {
       expandable={false}
       expanded={false}
       onToggleExpand={vi.fn()}
-      adopted={false}
+      adopted={adopted}
       deviceId={null}
       onNavigate={vi.fn()}
       typeLabel="Speaker"
     />,
+    { wrapper: MemoryRouter },
   )
 }
+
+describe('CandidateNameCell — a group (planning#1528)', () => {
+  const group = (over: Partial<DiscoveredChildDevice>): DiscoveredChildDevice =>
+    candidate({ childNativeId: 'switch.all_pumps', name: 'All pumps', ...over })
+
+  it('says it is a group and how many members it has', () => {
+    renderCell(group({ group: { memberCount: 3, allMembersAdopted: false } }))
+    expect(screen.getByTestId('candidate-group').textContent).toBe('Group · 3 members')
+    expect(screen.queryByTestId('candidate-group-members-here')).toBeNull()
+  })
+
+  it('uses the singular for one member', () => {
+    renderCell(group({ group: { memberCount: 1, allMembersAdopted: false } }))
+    expect(screen.getByTestId('candidate-group').textContent).toBe('Group · 1 member')
+  })
+
+  it('claims no member count when the source did not give one', () => {
+    renderCell(group({ group: { memberCount: null, allMembersAdopted: false } }))
+    expect(screen.getByTestId('candidate-group').textContent).toBe('Group')
+  })
+
+  it('suggests a group made here when every member is already a device here', () => {
+    renderCell(group({ group: { memberCount: 2, allMembersAdopted: true } }))
+    const hint = screen.getByTestId('candidate-group-members-here')
+    expect(hint.textContent).toContain('already devices here')
+    // The whole sentence is read: a hint is never cut to one line.
+    expect(hint.className).not.toContain('truncate')
+  })
+
+  it('says in plain words that a rename at the source makes it a new device', () => {
+    renderCell(group({ identityFollowsName: true }))
+    expect(screen.getByTestId('candidate-identity-follows-name').textContent).toContain(
+      'renamed there',
+    )
+  })
+
+  it('drops both hints once the group is adopted: there is nothing left to decide', () => {
+    renderCell(
+      group({ group: { memberCount: 2, allMembersAdopted: true }, identityFollowsName: true }),
+      undefined,
+      true,
+    )
+    expect(screen.getByTestId('candidate-group')).not.toBeNull()
+    expect(screen.queryByTestId('candidate-group-members-here')).toBeNull()
+    expect(screen.queryByTestId('candidate-identity-follows-name')).toBeNull()
+  })
+
+  it('says nothing of the kind for a plain candidate', () => {
+    renderCell(candidate({}))
+    expect(screen.queryByTestId('candidate-group')).toBeNull()
+    expect(screen.queryByTestId('candidate-identity-follows-name')).toBeNull()
+  })
+})
 
 describe('CandidateNameCell', () => {
   it('puts the id tail on its own line under the name, never beside it', () => {

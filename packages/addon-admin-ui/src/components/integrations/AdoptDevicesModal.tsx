@@ -38,7 +38,8 @@ import { useTranslation } from 'react-i18next'
 import { AdoptedMark } from './AdoptedMark'
 import { AdoptJobProgress } from './AdoptJobProgress'
 import { candidateDistinguisher, orderCandidatesAsTree } from './adopt-candidate-rows'
-import { candidateSearchText } from './adopt-candidate-search'
+import { ADOPT_FETCH_ALL_PAGE_SIZE, candidateSearchText } from './adopt-candidate-search'
+import { AdoptOtherFilterMatches } from './AdoptOtherFilterMatches'
 import {
   AdoptErrorBanner,
   CandidateParamsStep,
@@ -59,11 +60,7 @@ function implicitDefaultFilter(t: TFunction): AdoptionFilter {
   }
 }
 
-// Pagination is CLIENT-side (the shared DataTable paginates locally at this
-// page size). We fetch the whole candidate set in one request —
-// the large case is the HA `entities` granularity (one device → many entities,
-// several thousand candidates); the cap allows up to 20000.
-const FETCH_ALL_PAGE_SIZE = 20000
+// Pagination is CLIENT-side: the shared DataTable paginates locally at this page size.
 const CLIENT_PAGE_SIZE = 100
 
 /**
@@ -253,7 +250,7 @@ export function AdoptDevicesPanel({
     addonId,
     integrationId,
     page: 1,
-    pageSize: FETCH_ALL_PAGE_SIZE,
+    pageSize: ADOPT_FETCH_ALL_PAGE_SIZE,
     filter: activeFilter,
   })
   const refetch = listQuery.refetch
@@ -628,6 +625,21 @@ export function AdoptDevicesPanel({
               </Button>
             }
           />
+          {/* What the same search finds under the provider's other granularities. Opening one keeps
+              the text: `onSelectFilter` clears the selection, never the search. */}
+          {filters
+            .filter((f) => f.id !== activeFilter)
+            .map((f) => (
+              <AdoptOtherFilterMatches
+                key={f.id}
+                addonId={addonId}
+                integrationId={integrationId}
+                filter={f}
+                search={itemFilter.state.search}
+                shownHere={itemFilter.rows.length}
+                onOpen={onSelectFilter}
+              />
+            ))}
           <DataTable<ListItem>
             rows={itemFilter.rows}
             rowKey={itemKey}
@@ -967,6 +979,40 @@ export function CandidateNameCell({
             data-testid="candidate-subtitle"
           >
             {distinguisher}
+          </div>
+        )}
+        {candidate.group !== undefined && (
+          <div
+            className="truncate text-caption text-foreground-subtle"
+            data-testid="candidate-group"
+          >
+            {candidate.group.memberCount === null
+              ? t('integrations.adoptDevicesModal.group', 'Group')
+              : t('integrations.adoptDevicesModal.groupMembers', {
+                  defaultValue_one: 'Group · {{count}} member',
+                  defaultValue_other: 'Group · {{count}} members',
+                  count: candidate.group.memberCount,
+                })}
+          </div>
+        )}
+        {/* Hints, never blocks: the row stays selectable. They wrap, so the sentence is read whole. */}
+        {!adopted && candidate.group?.allMembersAdopted === true && (
+          <div className="text-caption text-info" data-testid="candidate-group-members-here">
+            {t(
+              'integrations.adoptDevicesModal.groupMembersAllHere',
+              'All its members are already devices here. A group made here from the same devices does the same job without a duplicate.',
+            )}
+          </div>
+        )}
+        {!adopted && candidate.identityFollowsName === true && (
+          <div
+            className="text-caption text-foreground-subtle"
+            data-testid="candidate-identity-follows-name"
+          >
+            {t(
+              'integrations.adoptDevicesModal.identityFollowsName',
+              'It has no fixed id at its source. If it is renamed there, it shows up as a new device and this one stops updating.',
+            )}
           </div>
         )}
         {containerName !== undefined && (

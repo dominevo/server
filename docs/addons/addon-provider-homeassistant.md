@@ -247,6 +247,37 @@ devices, enabled }`, served through `integration-instances` (role `services`,
 - **The echo guard outranks membership.** A device whose `addonId` is
   `provider-homeassistant` is never exported back, even if selected.
 
+## Adoption lists: devices, entities, groups (planning#1528)
+
+- **One adoption path for anything without a source device.** An entity whose
+  `device_id` is null lives in the synthetic bucket
+  (`HA_ORPHAN_ENTITIES_DEVICE_ID`) and is adopted by
+  `adoptStandaloneEntities`, stable id `ha:<brokerId>:entity:<entityId>`. A
+  group is such an entity: it is ALSO a row of the Devices list
+  (`buildGroupCandidates`), and `adopt` routes its id to the same standalone
+  path. There is no second path and no second identity, so a group adopted from
+  either list reads as adopted in both.
+- **What counts as a group.** A registered entity whose `platform` is `group`;
+  or an entity with no registry row whose state lists members
+  (`attributes.entity_id`) and whose domain is one a group can have
+  (`GROUPABLE_DOMAINS` in `ha-inventory.ts`) — a scene lists members too and is
+  not a group. The old `group.*` domain has no device mapping and stays out.
+- **An entity with a state and no registry row is listed** (`buildHaInventory`
+  synthesises its row from the state list). Its identity is the entity id, the
+  same key every standalone adoption uses. That id is derived from the name in
+  the source's YAML, so a rename there is a NEW candidate and the adopted
+  device stops updating. The candidate carries `identityFollowsName` and the
+  dialog says it in plain words. Nothing better exists to key on: no unique id
+  is the definition of the case.
+- **A member count that is not known is `null`, never 0**, and the row then
+  says only "Group".
+- **`allMembersAdopted` is a hint.** It is true when every member is already a
+  device here (standalone or a container child, `collectInSystemEntityIds`).
+  The dialog suggests a local group; the row stays selectable.
+- **The unfiltered candidate list now contains groups**, so anything that walks
+  it (the adoption autopilot of an integration set to adopt automatically)
+  sees them.
+
 ## Membership
 
 `targetId → deviceId[]`, carried by the `devices` of each target's

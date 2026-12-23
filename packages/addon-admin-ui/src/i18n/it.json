@@ -2022,7 +2022,15 @@
       "showAfterAdopt": "Mostra dopo l'adozione",
       "hideAfterAdopt": "Nascondi dopo l'adozione",
       "defaultFilter": "Dispositivi",
-      "inContainer": "in {{name}}"
+      "inContainer": "in {{name}}",
+      "group": "Gruppo",
+      "groupMembers_one": "Gruppo · {{count}} membro",
+      "groupMembers_other": "Gruppo · {{count}} membri",
+      "groupMembersAllHere": "Tutti i suoi membri sono già dispositivi qui. Un gruppo creato qui con gli stessi dispositivi fa lo stesso lavoro senza un doppione.",
+      "identityFollowsName": "Non ha un id fisso all'origine. Se viene rinominato lì, compare come un nuovo dispositivo e questo smette di aggiornarsi.",
+      "matchesElsewhere_one": "{{count}} risultato in {{filter}}",
+      "matchesElsewhere_other": "{{count}} risultati in {{filter}}",
+      "matchesElsewhereHint": "Mostrali con la stessa ricerca"
     },
     "alexaLoginStep": {
       "loginProxyReturnedAnError": "Il proxy di accesso ha restituito un errore",

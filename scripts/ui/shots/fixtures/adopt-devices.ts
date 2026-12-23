@@ -1,6 +1,7 @@
 /**
  * Integration detail with the adopt-devices dialog open (`?add=1`): a
- * device-adoption addon with a mix of short and one very long candidate name.
+ * device-adoption addon with a mix of short and one very long candidate name,
+ * groups, and a second (flat) list that a search can point to.
  * Invented data only.
  */
 import { defineFixtures } from './_define'
@@ -48,6 +49,50 @@ const CANDIDATES = [
   ),
 ]
 
+/** A group row of the Devices list (planning#1528). Invented data. */
+function group(
+  id: string,
+  name: string,
+  memberCount: number | null,
+  allMembersAdopted: boolean,
+  identityFollowsName = false,
+) {
+  return {
+    ...candidate(id, name, 'switch'),
+    group: { memberCount, allMembersAdopted },
+    ...(identityFollowsName ? { identityFollowsName: true } : {}),
+  }
+}
+
+const GROUPS = [
+  group('grp:0', 'All Garden Pumps', 3, false),
+  group('grp:1', 'Downstairs Lights', 4, true),
+  group('grp:2', 'Workshop Fans', 2, false, true),
+]
+
+const DEVICE_ROWS = [...CANDIDATES, ...GROUPS]
+
+/** The flat list: every entity on its own, the groups included. */
+const ENTITY_ROWS = [
+  candidate('ent:0', 'Kitchen Light', 'light'),
+  candidate('ent:1', 'Garage Door', 'cover'),
+  candidate('ent:2', 'Garden Pump North', 'switch'),
+  candidate('ent:3', 'Garden Pump South', 'switch'),
+  candidate('ent:4', 'Garden Pump Greenhouse', 'switch'),
+  candidate('ent:5', 'Garden Soil Moisture', 'sensor'),
+  candidate('ent:6', 'Garden Gate Contact', 'sensor'),
+  ...GROUPS,
+]
+
+interface ListCandidatesInput {
+  readonly filter?: string
+}
+
+function listCandidates(input: ListCandidatesInput) {
+  const candidates = input.filter === 'entities' ? ENTITY_ROWS : DEVICE_ROWS
+  return { candidates, totalCount: candidates.length, page: 1, pageSize: 20000 }
+}
+
 export default defineFixtures({
   area: 'adopt-devices',
   description: 'Adopt devices dialog with a very long candidate name',
@@ -75,14 +120,12 @@ export default defineFixtures({
     'deviceManager.listAll': [],
     'deviceManager.discoveryProviders': { providers: [] },
     'deviceManager.adoptionListCandidateFilters': {
-      filters: [{ id: 'devices', label: 'Devices', isDefault: true }],
+      filters: [
+        { id: 'devices', label: 'Devices', isDefault: true },
+        { id: 'entities', label: 'Entities' },
+      ],
     },
-    'deviceManager.adoptionListCandidates': {
-      candidates: CANDIDATES,
-      totalCount: CANDIDATES.length,
-      page: 1,
-      pageSize: 20000,
-    },
+    'deviceManager.adoptionListCandidates': listCandidates,
     'deviceManager.providerCreationType': { deviceType: null },
     'integrationInstances.instanceFormSchema': { sections: [] },
     'preferences.get': null,

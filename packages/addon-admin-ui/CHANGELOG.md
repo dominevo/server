@@ -30,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - AI defaults: the Model for apps line names the address people's text goes to, and a save is refused with a one-line notice when that address changed since the page showed it
 - AI, model for apps: an online model whose address cannot be read says so and its switch cannot be turned on
 - AI for apps: when where the model sends text cannot be determined, the card says so instead of blaming the address
+- The add-device dialog says how many matches a search has in the other list and opens it with the same text; group rows show their members and a hint when a local group would do
 
 ## [0.1.163] - 2026-12-23
 

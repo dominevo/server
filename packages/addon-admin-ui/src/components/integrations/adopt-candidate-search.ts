@@ -1,6 +1,12 @@
 import type { DiscoveredChildDevice } from '@dominevo/types'
 
 /**
+ * The adopt list is paginated CLIENT-side: the whole candidate set is read in one request (the
+ * large case is a flat per-entity granularity, several thousand rows; the cap allows 20000).
+ */
+export const ADOPT_FETCH_ALL_PAGE_SIZE = 20000
+
+/**
  * Build the searchable text for an adoption candidate.
  *
  * Emulates Home Assistant's device-table search, which matches across the

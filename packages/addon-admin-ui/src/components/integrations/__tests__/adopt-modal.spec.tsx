@@ -125,13 +125,24 @@ function entitiesList(): ListResult {
 
 let listResult: ListResult = successList()
 
+/** A list that has not answered yet. */
+function pendingList(): ListResult {
+  return { data: undefined, isLoading: true, isError: false, error: null, refetch: vi.fn() }
+}
+// Whether the `entities` list has answered. Swappable per-test.
+let entitiesAnswered = true
+
 // `listCandidates` is called by the modal with the active filter threaded in;
 // per-test we swap which candidate set comes back based on the `filter` arg so
 // switching the selector exercises a real re-query.
 interface ListCandidatesArgs {
   filter?: string
 }
-const listCandidatesSpy = vi.fn()
+interface ListCandidatesOptions {
+  enabled?: boolean
+}
+const listCandidatesSpy =
+  vi.fn<(args: ListCandidatesArgs, options?: ListCandidatesOptions) => void>()
 const cancelJob = vi.fn()
 
 // Jobs the modal's progress strip reads. Swappable per-test.
@@ -178,9 +189,15 @@ let availableTypesResult: AvailableTypesResult = {
 vi.mock('@dominevo/ui-library', async (orig) => ({
   ...(await orig<typeof import('@dominevo/ui-library')>()),
   useDeviceManagerAdoptionListCandidateFilters: () => filtersResult,
-  useDeviceManagerAdoptionListCandidates: (args: ListCandidatesArgs) => {
-    listCandidatesSpy(args)
-    return args.filter === 'entities' ? entitiesList() : listResult
+  useDeviceManagerAdoptionListCandidates: (
+    args: ListCandidatesArgs,
+    options?: ListCandidatesOptions,
+  ) => {
+    listCandidatesSpy(args, options)
+    // A disabled query has asked nothing: it holds no data, exactly like the real hook.
+    if (options?.enabled === false) return { ...pendingList(), isLoading: false }
+    if (args.filter === 'entities') return entitiesAnswered ? entitiesList() : pendingList()
+    return listResult
   },
   // Adoption is now a JOB: `adoptionStartJob` returns a jobId immediately and
   // the modal follows it through `adoptionListJobs`.
@@ -239,6 +256,7 @@ describe('AdoptDevicesModal', () => {
       data: undefined,
     }
     listResult = successList()
+    entitiesAnswered = true
     filtersResult = { data: undefined, isLoading: false }
     availableTypesResult = { data: [{ addonId: 'ha', supportsLocationImport: true }] }
   })
@@ -436,6 +454,13 @@ describe('AdoptDevicesModal', () => {
     expect(screen.queryByRole('tablist')).toBeNull()
   })
 
+  /** The filters the candidate list was asked for; a disabled query asked nothing. */
+  function askedFilters(opts: { enabledOnly?: boolean } = {}): readonly (string | undefined)[] {
+    return listCandidatesSpy.mock.calls
+      .filter(([, options]) => opts.enabledOnly !== true || options?.enabled !== false)
+      .map(([args]) => args.filter)
+  }
+
   it('renders a filter selector defaulting to the isDefault filter when >1 filter', () => {
     filtersResult = {
       data: {
@@ -452,7 +477,7 @@ describe('AdoptDevicesModal', () => {
     if (!(devicesTab instanceof HTMLElement)) throw new Error('expected the Devices tab')
     expect(devicesTab.getAttribute('aria-selected')).toBe('true')
     // The default filter threads into the candidate query.
-    expect(listCandidatesSpy).toHaveBeenCalledWith(expect.objectContaining({ filter: 'devices' }))
+    expect(askedFilters()).toContain('devices')
   })
 
   it('switching to entities re-queries listCandidates with filter:entities and lists flat entities', async () => {
@@ -468,12 +493,92 @@ describe('AdoptDevicesModal', () => {
     renderModal(<AdoptDevicesModal addonId="ha" integrationId="ha_001" onClose={() => {}} />)
     fireEvent.click(screen.getByRole('tab', { name: 'Entities' }))
     await waitFor(() => {
-      expect(listCandidatesSpy).toHaveBeenCalledWith(
-        expect.objectContaining({ filter: 'entities' }),
-      )
+      expect(askedFilters({ enabledOnly: true })).toContain('entities')
     })
     // The flat entity candidates render.
     expect(screen.getByText('Kitchen Temperature')).not.toBeNull()
+  })
+
+  // ── A search that the OTHER list answers (planning#1528) ────────────────────
+  const TWO_FILTERS: FiltersResult = {
+    data: {
+      filters: [
+        { id: 'devices', label: 'Devices', isDefault: true },
+        { id: 'entities', label: 'Entities' },
+      ],
+    },
+    isLoading: false,
+  }
+  function typeSearch(text: string): HTMLInputElement {
+    const box = screen.getByLabelText('Search candidates…')
+    if (!(box instanceof HTMLInputElement)) throw new Error('expected the search input')
+    fireEvent.change(box, { target: { value: text } })
+    return box
+  }
+
+  it('says how many matches the other list has when the search finds nothing here, and opens it with the same text', async () => {
+    filtersResult = TWO_FILTERS
+    renderModal(<AdoptDevicesModal addonId="ha" integrationId="ha_001" onClose={() => {}} />)
+    typeSearch('temperature')
+    // Devices holds no "temperature"; Entities holds one.
+    expect(screen.queryByText('Kitchen Temperature')).toBeNull()
+    const hint = await screen.findByTestId('adopt-other-filter-entities')
+    expect(hint.textContent).toContain('1')
+    expect(hint.textContent).toContain('Entities')
+
+    const open = hint.querySelector('button')
+    if (open === null) throw new Error('expected the button that opens the other list')
+    fireEvent.click(open)
+    await waitFor(() => {
+      expect(screen.getByRole('tab', { name: 'Entities' }).getAttribute('aria-selected')).toBe(
+        'true',
+      )
+    })
+    // Same text, and the match it promised.
+    const box = screen.getByLabelText('Search candidates…')
+    if (!(box instanceof HTMLInputElement)) throw new Error('expected the search input')
+    expect(box.value).toBe('temperature')
+    expect(screen.getByText('Kitchen Temperature')).not.toBeNull()
+    expect(screen.queryByText('Kitchen Light')).toBeNull()
+  })
+
+  it('says it too when the search finds FEWER here than the other list holds', async () => {
+    filtersResult = TWO_FILTERS
+    renderModal(<AdoptDevicesModal addonId="ha" integrationId="ha_001" onClose={() => {}} />)
+    // Devices: "Kitchen Light" (1). Entities: "Kitchen Temperature" + "Kitchen Light" (2).
+    typeSearch('kitchen')
+    const hint = await screen.findByTestId('adopt-other-filter-entities')
+    expect(hint.textContent).toContain('2')
+  })
+
+  it('says nothing when the other list holds no more than what is on screen', () => {
+    filtersResult = TWO_FILTERS
+    renderModal(<AdoptDevicesModal addonId="ha" integrationId="ha_001" onClose={() => {}} />)
+    typeSearch('kitchen light')
+    expect(screen.queryByTestId('adopt-other-filter-entities')).toBeNull()
+  })
+
+  it('says nothing while the other list has not answered', () => {
+    filtersResult = TWO_FILTERS
+    entitiesAnswered = false
+    renderModal(<AdoptDevicesModal addonId="ha" integrationId="ha_001" onClose={() => {}} />)
+    typeSearch('temperature')
+    expect(screen.queryByTestId('adopt-other-filter-entities')).toBeNull()
+  })
+
+  it('does not ask the other list before a search is typed', () => {
+    filtersResult = TWO_FILTERS
+    renderModal(<AdoptDevicesModal addonId="ha" integrationId="ha_001" onClose={() => {}} />)
+    const otherCalls = listCandidatesSpy.mock.calls.filter(([args]) => args.filter === 'entities')
+    expect(otherCalls.length).toBeGreaterThan(0)
+    for (const [, options] of otherCalls) expect(options).toEqual({ enabled: false })
+    expect(screen.queryByTestId('adopt-other-filter-entities')).toBeNull()
+  })
+
+  it('offers no other list when the provider declares one granularity', () => {
+    renderModal(<AdoptDevicesModal addonId="ha" integrationId="ha_001" onClose={() => {}} />)
+    typeSearch('temperature')
+    expect(listCandidatesSpy.mock.calls.every(([args]) => args.filter === 'devices')).toBe(true)
   })
 
   it('adopts selected entities with filter:entities and the entity ids', async () => {
