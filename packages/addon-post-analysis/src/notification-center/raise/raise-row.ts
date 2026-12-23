@@ -15,7 +15,7 @@ export const ADDON_RAISE_KIND = 'addon-raise'
 export const RAISE_TOO_LATE = 'too-late'
 /** `lastError` of a raised row its own addon cancelled. */
 export const RAISE_CANCELLED = 'cancelled-by-source'
-/** `lastError` of a raised row whose addon was switched off or removed before it left. */
+/** `lastError` of a raised row whose addon was removed from the hub before it left. */
 export const RAISE_SOURCE_UNAVAILABLE = 'source-unavailable'
 /** A raise with no `notAfter` may leave until this long after its due time. */
 export const RAISE_DEFAULT_LIFETIME_MS = 24 * 3_600_000
@@ -46,6 +46,11 @@ export interface NcOutboxRaise {
   readonly open?: NonNullable<NotificationRaiseInput['open']>
   /** Epoch ms: the row is not sent past this instant. */
   readonly notAfter: number
+  /**
+   * Epoch ms: the row was held until this instant when it was raised. Present only on a row
+   * raised ahead of its time, which the ten-minute allowance windows do not count.
+   */
+  readonly notBefore?: number
   /**
    * Whether the hub's roster listed the addon when it raised. Only a row that froze `true` can
    * later be ended because its addon was removed; absent = the roster did not answer.

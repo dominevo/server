@@ -182,6 +182,19 @@ export class NcRaiseProvider {
       for (const target of resolved.targets) {
         results.push(await this.raiseFor(planned.plan, recipient, target))
       }
+      if (resolved.partial !== undefined) {
+        // The known targets are queued; a holder that did not answer may own more of them.
+        results.push({ recipient, status: 'failed', error: resolved.partial })
+        this.deps.logger.warn('raise queued for the targets that were read only', {
+          meta: {
+            addonId: caller,
+            occurrenceKey: input.occurrenceKey,
+            recipient,
+            queuedFor: resolved.targets.map((target) => target.id),
+            unreadable: planned.plan.catalogue.unreadable.map((holder) => holder.addonId),
+          },
+        })
+      }
     }
     return { results }
   }
@@ -248,6 +261,7 @@ export class NcRaiseProvider {
       ...(input.category !== undefined ? { category: input.category } : {}),
       ...(input.open !== undefined ? { open: input.open } : {}),
       notAfter,
+      ...(due > now ? { notBefore: due } : {}),
       ...(source.listed !== null ? { sourceListed: source.listed } : {}),
     }
     return {
@@ -299,7 +313,11 @@ export class NcRaiseProvider {
     const rows = await this.deps.outbox.raisedSince(raiseRuleId(caller), now - RAISE_DAY_MS)
     this.limits.seed(
       caller,
-      rows.map((row) => ({ targetId: row.targetId, at: row.createdAt })),
+      rows.map((row) => ({
+        targetId: row.targetId,
+        at: row.createdAt,
+        held: row.payload.raise?.notBefore !== undefined,
+      })),
       now,
     )
   }
@@ -318,11 +336,14 @@ export class NcRaiseProvider {
     }
     const now = this.now()
     const ruleId = raiseRuleId(raise.addonId)
+    // Held for later: outside the two ten-minute windows, inside the day and the waiting cap.
+    const held = plan.notBefore !== undefined
     const verdict = this.limits.check(
       raise.addonId,
       target.id,
       now,
       this.deps.outbox.raisedPendingCount(ruleId),
+      held,
     )
     if (!verdict.ok) {
       await this.reportOverLimit(plan, target, verdict, now)
@@ -333,6 +354,9 @@ export class NcRaiseProvider {
         retryAfterMs: verdict.retryAfterMs,
       }
     }
+    // The place is taken before the write is awaited, so a raise running beside this one sees
+    // it; it is given back below unless the row is new.
+    this.limits.count(raise.addonId, target.id, now, held)
     const answer = await this.deps.outbox.raiseRow(
       raiseRowInput({
         raise,
@@ -344,12 +368,13 @@ export class NcRaiseProvider {
         artifacts: plan.media.map((media) => media.artifact),
       }),
     )
+    // Only a row that is new costs allowance: raising a key again is free, and so is a row
+    // that was not stored.
+    this.limits.settle(raise.addonId, target.id, now, answer.status === 'queued')
     if (answer.status === 'failed') {
       this.deps.logger.warn('raise not stored', { meta: { ...meta, error: answer.error } })
       return { ...base, status: 'failed', error: answer.error }
     }
-    // Only a row that is new costs allowance: raising a key again is free.
-    if (answer.status === 'queued') this.limits.count(raise.addonId, target.id, now)
     return { ...base, status: answer.status, deliveryId: answer.id }
   }
 

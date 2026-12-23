@@ -5,7 +5,9 @@
  * A `user` recipient is that person's own targets: the ones whose owner is that user. Disabled
  * ones are left out; a person with none left is answered `no-target`. Absent from a catalogue that
  * was only partly read is not absent: the holder that did not answer may own the target, so the
- * answer is a failure the caller raises again, never a refusal.
+ * answer is a failure the caller raises again, never a refusal. That holds for a person too: the
+ * targets that were read are queued, and the caller is still told that some may be missing
+ * (`partial`), so it raises again and the rows already there answer `duplicate`.
  */
 import type { ArtifactReadPolicy, NotificationSendRecipient } from '@dominevo/types'
 import type { NcTargetRef, NcUnreadableHolder } from '../dispatcher.js'
@@ -20,7 +22,12 @@ export interface NcRaiseCatalogue {
 export type NcRaiseRecipientRefusal = 'unknown-target' | 'target-disabled' | 'no-target'
 
 export type NcRaiseResolved =
-  | { readonly kind: 'targets'; readonly targets: readonly NcTargetRef[] }
+  | {
+      readonly kind: 'targets'
+      readonly targets: readonly NcTargetRef[]
+      /** Set when a holder did not answer: this person may own targets that were not read. */
+      readonly partial?: string
+    }
   | {
       readonly kind: 'refused'
       readonly reason: NcRaiseRecipientRefusal
@@ -50,7 +57,13 @@ export function resolveRaiseRecipient(
   const own = catalogue.targets.filter(
     (candidate) => candidate.ownerUserId === recipient.userId && candidate.enabled,
   )
-  if (own.length > 0) return { kind: 'targets', targets: own }
+  if (own.length > 0) {
+    return {
+      kind: 'targets',
+      targets: own,
+      ...(partial ? { partial: RAISE_CATALOGUE_PARTIAL } : {}),
+    }
+  }
   return partial
     ? { kind: 'failed', error: RAISE_CATALOGUE_PARTIAL }
     : { kind: 'refused', reason: 'no-target' }
