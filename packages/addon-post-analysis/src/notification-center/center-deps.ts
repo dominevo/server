@@ -49,6 +49,7 @@ import type {
   NcStateSummaryServiceDeps,
 } from './state-summary/state-summary-service.js'
 import type { NcBatteryCapCensusPort } from './alerts/battery-cap-census.js'
+import type { NcRaiseCentreDeps } from './raise/centre-deps.js'
 import type { ContentSetBlobs, ReviewSetBlobs } from './review-set-store.js'
 import type { NcSummaryPorts } from './summary/summary-producer.js'
 import type { TimelapseRenderPorts } from './timelapse/timelapse-renderer.js'
@@ -137,6 +138,11 @@ export interface NotificationCenterDeps {
   readonly pruneWindows: () => Promise<PruneWindows>
   /** Dispatcher transport closures (bound to `ctx.api` + media store). */
   readonly dispatcher: Omit<NcDispatcherDeps, 'logger'>
+  /**
+   * What the `notification-send` door reads from the hub (planning#1504). Absent (a bare spec
+   * wiring): the door is not served by this centre.
+   */
+  readonly raise?: NcRaiseCentreDeps
   /** Cross-device object events since a timestamp (boot reconcile + dry-run). */
   readonly listObjectEventsSince: (
     sinceMs: number,

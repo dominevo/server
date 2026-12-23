@@ -102,6 +102,9 @@
             "name": "notification-own-history"
           },
           {
+            "name": "notification-send"
+          },
+          {
             "name": "app-source"
           },
           {

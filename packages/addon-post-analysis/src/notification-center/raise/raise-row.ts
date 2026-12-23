@@ -5,7 +5,7 @@
  * row and sent verbatim: a `{{placeholder}}` in them is text, never a template. Its identity is
  * the pair (addon, occurrence key), so raising the same key again is a dedup hit.
  */
-import type { NotificationRaiseInput } from '@dominevo/types'
+import type { NotificationRaiseInput, OpenInput } from '@dominevo/types'
 import type { NcOutboxEnqueueInput, NcOutboxEntry, NcOutboxPayload } from '../outbox.js'
 import { NC_SYSTEM_DEVICE_ID } from '../rule-engine.js'
 
@@ -46,6 +46,18 @@ export interface NcOutboxRaise {
   readonly open?: NonNullable<NotificationRaiseInput['open']>
   /** Epoch ms: the row is not sent past this instant. */
   readonly notAfter: number
+  /**
+   * Whether the hub's roster listed the addon when it raised. Only a row that froze `true` can
+   * later be ended because its addon was removed; absent = the roster did not answer.
+   */
+  readonly sourceListed?: boolean
+}
+
+/** What the open-target decision is asked for a raise: its web address, or its app screen. */
+export function raisedOpenInput(open: NcOutboxRaise['open']): OpenInput {
+  if (open === undefined) return { subject: { kind: 'none' } }
+  if ('url' in open) return { authoredUrl: open.url, subject: { kind: 'none' } }
+  return { subject: { kind: 'app-target', app: open.app, target: open.target } }
 }
 
 /** The `ruleId` column of every row one addon raised. */
