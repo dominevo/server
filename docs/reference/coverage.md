@@ -14,7 +14,7 @@ claims coverage and arms nothing — D145). A unit claimed only by decision
 records is a real state and is shown as such: a record says what rule holds,
 it never describes how the thing works, and it is never re-verified.
 
-**286 units · 10992 source files · 279 units claimed by at least one document (10972 files).**
+**286 units · 10993 source files · 279 units claimed by at least one document (10973 files).**
 
 | Unit | Files | Subsystem(s) | Claimed by | Freshest |
 | --- | --- | --- | --- | --- |
@@ -134,10 +134,10 @@ it never describes how the thing works, and it is never re-verified.
 | `packages/addon-net-tools/src/reach` | 14 | — | `decisions/adr-1013-one-instance-model.md`, `decisions/adr-1156-a-network-host-is-reached-from-a-node-with-a-sign-in-the-hub-resolved-and-a-host-key-the-operator-confirmed.md`, `decisions/adr-1170-net-tools-hosts-are-private-to-their-owner-and-reached-through-a-feature-grant.md`, +2 more | — |
 | `packages/types/src/catalogs` | 14 | `shared-types` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0939-the-display-palette-is-one-hub-capability.md`, `decisions/adr-0715-a-root-detector-that-declares-a-step-fills-it-and-tier-1-has-one-writer-per-effect.md`, +7 more, 1 ADR | — |
 | `packages/types/src/migrations` | 14 | — | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0987-a-migration-runs-at-boot-under-its-owner.md`, `decisions/adr-1014-the-migration-api-is-append-only.md`, +3 more | — |
+| `packages/types/src/records` | 14 | — | `architecture/records.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0881-records-are-the-third-storage-api-and-a-secret-field-is-a-feature-of-the-kind.md`, +2 more | 2026-10-22 |
 | `packages/types/src/remote` | 14 | — | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0964-a-remote-is-a-customize-extension-over-a-generic-template-collection-binds-roles-to-actions-and-takes-precedence-at-dispatch.md`, `decisions/adr-0973-remote-layout-components-are-data-the-ui-draws-from-closed-vocabularies.md`, +3 more | — |
 | `packages/addon-model-studio` | 13 | `tooling` | `design/2026-10-05-detector-classifier-label-link.md` _(covers)_, `design/2026-10-05-model-training-playback.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, +2 more | — |
 | `packages/types/src/ffmpeg` | 13 | `decode-and-data-planes` | `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `architecture/ffmpeg.md`, `decisions/adr-1121-remux-and-transcode-are-delivered-as-hls-cut-at-keyframes-from-a-stored-index.md`, +7 more, 3 ADRs | 2026-10-13 |
-| `packages/types/src/records` | 13 | — | `architecture/records.md`, `decisions/adr-0834-isolateddeclarations-for-sdk-ui-library-system-not-types.md`, `decisions/adr-0881-records-are-the-third-storage-api-and-a-secret-field-is-a-feature-of-the-kind.md`, +2 more | 2026-10-22 |
 | `packages/addon-model-studio/src/tabs` | 12 | `tooling` | `decisions/adr-1013-one-instance-model.md`, `design/2026-10-05-detector-classifier-label-link.md` _(covers)_, `design/2026-10-05-model-training-playback.md` _(covers)_, +1 more | — |
 | `packages/addon-mqtt-broker` | 12 | `ecosystem-exports` | `decisions/adr-0831-mqtt-ha-discovery-import-is-its-own-provider.md`, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0797-no-secret-reaches-a-node-through-its-environment-the-hub-keeps-its-own-in-the-keychain.md` | — |
 | `packages/addon-pipeline-orchestrator/src/camera-sensors` | 12 | `pipeline-orchestration` | `architecture/detection-execution.md` _(covers)_, `decisions/adr-1013-one-instance-model.md`, `decisions/adr-0673-a-camera-sensor-has-a-mode-and-one-bridge-emits-the-cameras-effective-onboard-motion.md`, +2 more, 1 ADR | 2026-12-07 |
