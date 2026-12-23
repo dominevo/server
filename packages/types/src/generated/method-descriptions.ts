@@ -5,7 +5,7 @@
  * `description` option, else the first JSDoc paragraph above the method.
  * Keys are tRPC paths (`<cap>.<method>`); a method without either is absent.
  *
- * Coverage: 1900 of 1916 methods.
+ * Coverage: 1904 of 1920 methods.
  */
 /* eslint-disable */
 export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.freeze({
@@ -1064,7 +1064,11 @@ export const METHOD_DESCRIPTIONS: Readonly<Record<string, string>> = Object.free
   "notificationOutput.probeTargetConfig": "Check that a target configuration works before saving it.",
   "notificationOutput.send": "Deliver a notification to one target.",
   "notificationOutput.testTarget": "Send a test notification to one target and report the outcome.",
+  "notificationOwnHistory.deleteOwn": "Remove notifications from the person's own history. It stays removed.",
+  "notificationOwnHistory.getOwnEntry": "One of the person's notifications, or null; the detail a push opens by its dlv_ reference.",
   "notificationOwnHistory.getOwnHistory": "ifChangedSince is the revision of the last answer: while the page would read the same, the answer is { unchanged: true }. title and body are the words as they were SENT (frozen at delivery, in the hub's notification language); locale is part of the revision, and no stored text is rewritten into it.",
+  "notificationOwnHistory.getOwnUnread": "How many notifications the person has not read, in all and per group they are in now.",
+  "notificationOwnHistory.markOwnRead": "Mark the person's own notifications read (or, by ids, unread). An id that is not theirs is notFound.",
   "notificationRules.activateAlarmProfile": "Make this profile active: its membership/delays blob is applied to the panel so the next arm uses it.",
   "notificationRules.applyPushAction": "Run ONE typed push action (planning#1263) on a delivery the hub already made: the phone posts {n, k, t, v} to the personal-devices route, which checks k and calls this with the person k names. SNOOZE opens the same per-rule window the snooze button of that notification opens; DELETE removes the delivery's history and outbox record. A type the centre does not serve yet (POSTPONE, MARK_AS_READ) is refused not-allowed, and a delivery that is not addressed to userId is refused not-allowed too.",
   "notificationRules.cancelSnooze": "End a window NOW. The digest still goes out (what was hidden while it was open is still what the operator missed); only the silence stops. A user may cancel their own; an admin may cancel any.",

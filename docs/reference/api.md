@@ -7,7 +7,7 @@
 >
 > Methods marked `(auto)` are framework-injected: `getStatus` when the cap declares `status`, and the three `getDeviceSettingsContribution` / `getDeviceLiveContribution` / `applyDeviceSettingsPatch` when it declares `exposesDeviceSettings: true`.
 
-**256 capabilities · 1916 methods.**
+**256 capabilities · 1920 methods.**
 
 ## Method index
 
@@ -1084,6 +1084,10 @@
 | `notificationOutput.send` | mutation | admin | notification-output |
 | `notificationOutput.testTarget` | mutation | admin | notification-output |
 | `notificationOwnHistory.getOwnHistory` | query | protected | notification-own-history |
+| `notificationOwnHistory.getOwnUnread` | query | protected | notification-own-history |
+| `notificationOwnHistory.markOwnRead` | mutation | protected | notification-own-history |
+| `notificationOwnHistory.deleteOwn` | mutation | protected | notification-own-history |
+| `notificationOwnHistory.getOwnEntry` | query | protected | notification-own-history |
 | `notificationRules.listRules` | query | admin | notification-rules |
 | `notificationRules.getRule` | query | admin | notification-rules |
 | `notificationRules.createRule` | mutation | admin | notification-rules |
@@ -4709,7 +4713,7 @@
 
 ### `notification-own-history` → `notificationOwnHistory.*`
 
-- **Source:** `packages/types/src/capabilities/notification-own-history.cap.ts:39`
+- **Source:** `packages/types/src/capabilities/notification-own-history.cap.ts:129`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationOwnHistoryProvider`
@@ -4717,10 +4721,14 @@
 | Method | tRPC path | Kind | Auth | Input | Output |
 |---|---|---|---|---|---|
 | getOwnHistory | `notificationOwnHistory.getOwnHistory` | query | protected | `NotificationOwnHistoryInputSchema` | `NcOwnHistoryResultSchema` |
+| getOwnUnread | `notificationOwnHistory.getOwnUnread` | query | protected | `{}` | `{ total: number; groups: ({ groupId: string; name: string; unread: number })[] }` |
+| markOwnRead | `notificationOwnHistory.markOwnRead` | mutation | protected | `{ ids?: string[]; groupId?: string; all?: true; read: boolean }` | `{ updated: number; notFound: string[] }` |
+| deleteOwn | `notificationOwnHistory.deleteOwn` | mutation | protected | `{ ids: string[] }` | `{ deleted: number; notFound: string[] }` |
+| getOwnEntry | `notificationOwnHistory.getOwnEntry` | query | protected | `{ id?: string; ref?: string }` | `{ entry: NcOwnHistoryEntrySchema \| null }` |
 
 ### `notification-rules` → `notificationRules.*`
 
-- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:4084`
+- **Source:** `packages/types/src/capabilities/notification-rules.cap.ts:4111`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INotificationRulesProvider`
