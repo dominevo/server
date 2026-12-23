@@ -9,7 +9,7 @@ import { StyleSheet, Text, View } from 'react-native'
 import { useKitTheme } from '@dominevo/viewer-kit'
 import { ActionButton, Muted } from './NcUi.js'
 import { ActivityEntryMenu, type EntryView } from './ActivityEntryMenu.js'
-import { ActivityGallery } from './ActivityGallery.js'
+import { ActivityGallery, GALLERY_MAX_WIDTH } from './ActivityGallery.js'
 import { formatBytes } from './gallery-model.js'
 import type { ActivityFile, ActivityItem } from './activity-model.js'
 import { formatBody, payloadOf, subtitleOf } from './activity-detail-model.js'
@@ -221,6 +221,6 @@ const styles = StyleSheet.create({
   },
   factLabel: { width: FACT_LABEL_WIDTH, fontSize: TYPOGRAPHY.size.sm },
   factValue: { flex: 1, fontSize: TYPOGRAPHY.size.md },
-  recheck: { gap: SPACING.sm },
+  recheck: { gap: SPACING.sm, maxWidth: GALLERY_MAX_WIDTH },
   payload: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACING.md },
 })
