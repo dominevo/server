@@ -36,11 +36,14 @@ stamped; nothing a client sends says who it is.
 | `translate` | `ai.assist` feature | a batch of strings into one language |
 | `cancel` | `ai.assist` feature | stops the caller's own run |
 | `getPolicy` / `setPolicy` | administrator | the profile for people, the online-service switch, the bounds |
-| `getPeopleUsage` | administrator | counts per person, app and verb |
+| `getPeopleUsage` | administrator | calls and tokens per day, person and app |
 
 `getAvailability` is deliberately outside the feature gate: a person without the
 feature gets `hub-not-permitted` as an answer, before typing anything. A device
-credential or a token is not a person and gets the same answer.
+credential or a token is not a person and gets the same answer, from the read
+AND from a run: the router admits a token scoped to the capability, its category
+or its addon, so the provider checks the caller itself on `generate`,
+`translate` and `cancel` (`may-use.ts`).
 
 ## What decides whether a run is served
 
@@ -53,8 +56,11 @@ In this order, and nothing reaches the model before the last one passes:
 3. The reach is wider than the `acceptedReach` the app sent: `consent-needed`.
 4. The profile declares its languages and the one asked for is not among them:
    `language-not-supported`.
-5. The text, the batch or the requested output is over the policy:
-   `too-long`.
+5. What the caller sends, the batch or the requested output is over the policy:
+   `too-long`. The count is everything of the caller's that reaches the model:
+   the text, the instructions or context, the language tags and the schema as
+   JSON. A translation whose strings together exceed the output cap is
+   `too-long` as well, after the call.
 6. The person's day count cannot be read: `error`.
 7. The person's bounds: `limit-reached` (with the time to wait) or `busy`.
 
@@ -63,7 +69,8 @@ an `unavailable` answer; the others are statuses of their own. Every one is a
 value, never a throw.
 
 The profile for people is used as it is: no default chain, no fallback on a
-refusal, no retry, tools off, and the hub's own instruction frame.
+refusal, no retry, no redirect followed, and the hub's own instruction frame.
+The engine's generate path has no tool calling, for anyone.
 
 ## Reach
 
@@ -79,6 +86,13 @@ be known; everything else is an online service:
   trailing dot, carrier-NAT and overlay ranges, and a model tagged as forwarded
   are online.
 
+A single-label name counts as local whatever it is: the hub keeps no list of
+top-level domains, so `http://ai/` is local too. And a machine on the local
+network that forwards to an online service cannot be told apart from one that
+runs the model: only the model tag can say so. What the hub does rule out is
+the address itself sending the text elsewhere: a person's call follows no HTTP
+redirect, a 3xx is an `error`.
+
 An IPv4 address written inside an IPv6 one is judged by the IPv4 address. A new
 catalog type must be placed: the reach spec fails until it is.
 
@@ -88,7 +102,9 @@ Per person, in the hub's memory, with the day seeded from the usage rows:
 runs per minute, runs in flight, tokens per UTC day. Plus the sizes: characters
 in, characters out, strings per batch. Defaults: 6 a minute, 1 in flight,
 50,000 tokens a day, 6,000 characters in, 4,000 out, 20 strings. A service that
-reports no token count is charged a quarter of the characters. The bounds apply
+reports no token count is charged a quarter of the characters. A call that was
+sent and then failed, timed out or was cancelled is charged what was sent, by
+the same weight: only a refusal before the model is free. The bounds apply
 to administrators too on this capability.
 
 ## Structured answers
@@ -115,8 +131,11 @@ profile and the counts. The app id is a claim: nothing gates on it.
 
 The log lines that forward a model process's own output follow the same rule:
 the Apple helper's stray lines and failure messages are logged by length and
-code, and a llama-server launched with a verbosity flag has its output counted
-rather than forwarded.
+code. A llama-server launched with a verbosity flag in its additional arguments
+has none of its lines forwarded: one warning per process says they are
+withheld. A crash is still logged with its exit code and signal, and a start
+that never comes up with the health-gate timeout; neither is a line the server
+wrote.
 
 ## Cancelling
 
@@ -124,7 +143,8 @@ A person sends a `requestId` with a run and may cancel it. The id is scoped by
 the stamped user, so one person cannot stop another's run, and the engine call
 runs under an id the hub mints, so `llm.cancel` and `ai-assist.cancel` cannot
 reach each other's work. A cancel that arrives before its run is remembered for
-a minute.
+a minute. Those are kept per person (16 each), so one
+person cannot push out another's.
 
 ## Testing
 

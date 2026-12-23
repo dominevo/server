@@ -45,7 +45,7 @@ hub-only singleton with closed inputs, and the hub serves it under these rules:
 1. **One profile, chosen for people.** The administrator names it in the
    `assist-policy` row. There is no fallback: no profile chosen means not
    configured. A run uses that profile and no other, once: no default chain, no
-   guardrail fallback, no retry, tools off whatever the profile says, and the
+   guardrail fallback, no retry, no HTTP redirect followed, and the
    hub's own system frame in place of the profile's system prompt.
 2. **The reach is computed on every call and is one-sided.** `hub-local` only
    when positively known: a model a node of the cluster runs, or an endpoint
@@ -91,6 +91,15 @@ region's script).
   override, because the hub cannot check that statement.
 - A local server that forwards to an online service is seen as local unless the
   model tag says so. The hub cannot see behind an endpoint.
+- A single-label name is local whatever it is; the hub keeps no list of
+  top-level domains.
+- The router admits a token scoped to the capability, its category or its
+  addon. The provider therefore checks the caller on every method a person can
+  reach, and a token or a device credential reads `hub-not-permitted` from a run
+  as it does from the read.
+- A call that was sent is charged to the person however it ends (failure,
+  timeout, cancel) by the weight of what was sent; only a refusal before the
+  model is free. The schema an app sends and the language tags count as input.
 - An agent node at another site is "your machines".
 - The app id is a claim. No gate may ever read it: the hub knows the person, not
   the app.
@@ -103,7 +112,8 @@ region's script).
 - Log lines that forwarded what a model process wrote were narrowed for every
   caller, not only people: the Apple helper's unparseable lines, failure
   messages and stderr are logged by length and code, and a llama-server started
-  with a verbosity flag has its output counted, not forwarded. That costs some
+  with a verbosity flag has its output withheld (one warning per process; a
+  crash keeps its exit code, a failed start its reason). That costs some
   diagnosis of those backends.
 
 ## Enforcement

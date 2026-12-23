@@ -163,7 +163,7 @@ itself, each with a pinned URL and sha256.)
 The hub half also provides `ai-assist`, the surface an app a person runs uses
 (`src/assist/`). It is a second door onto the same engine, not a caller of
 `llm.generate`: `buildLlmProvider` hands back a `people` port that runs ONE
-named profile once, with tools off, no default chain, no guardrail fallback and
+named profile once, with no redirect followed, no default chain, no guardrail fallback and
 no retry, under a request id the hub mints.
 
 - `assist-policy` is one config row: the profile for people, the online-service
