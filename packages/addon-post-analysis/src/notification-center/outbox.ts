@@ -43,7 +43,7 @@ import {
   type NcSystemEventKind,
   RECORD_QUERY_MAX,
   type RecordKindHandle,
-  type NotificationContent,
+  type JudgedNotificationContent,
 } from '@dominevo/types'
 import type { DurableLedgerBody } from '../durable/durable-record-body.js'
 import type { DurableKindDeps } from '../durable/durable-wiring.js'
@@ -350,12 +350,13 @@ export interface NcMemberRetry {
 
 export interface NcOutboxPayload {
   /**
-   * The area of the expanded app notification (planning#1502), ALREADY JUDGED: the door a producer
-   * hands a draft in by calls `judgeNotificationContent` and stores only what it answered, so a row
-   * never holds an unjudged or a refused draft. The dispatcher freezes it when the notification is
-   * made (`content-freeze.ts`) and judges nothing.
+   * The area of the expanded app notification (planning#1502). The type is the one only
+   * `judgeNotificationContent` returns, so whatever writes this field has to go through the judge.
+   * No door writes it yet: the one that will must call the judge and store what it answered. The
+   * mark is the compiler's only; a row read back is text, so the dispatcher checks the byte size
+   * again when it freezes the content (`content-freeze.ts`) and does not judge the tree twice.
    */
-  readonly content?: NotificationContent
+  readonly content?: JudgedNotificationContent
   /** Written by a failed attempt that left members to retry; read by the next delivery. */
   readonly memberRetry?: NcMemberRetry
   readonly ruleName: string

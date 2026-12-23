@@ -370,10 +370,20 @@ export const NOTIFICATION_CONTENT_REFUSALS = [
 export const NotificationContentRefusalSchema = z.enum(NOTIFICATION_CONTENT_REFUSALS)
 export type NotificationContentRefusal = z.infer<typeof NotificationContentRefusalSchema>
 
+declare const judgedContent: unique symbol
+/**
+ * A content {@link judgeNotificationContent} answered. The mark exists only for the compiler and
+ * only the judge makes it, so a literal that merely has the shape cannot be stored as one. It says
+ * nothing at run time: a value read back from a store is bounded again where it is read.
+ */
+export type JudgedNotificationContent = NotificationContent & {
+  readonly [judgedContent]: true
+}
+
 export type NotificationContentVerdict =
   | {
       readonly ok: true
-      readonly content: NotificationContent
+      readonly content: JudgedNotificationContent
       /** The answer exactly as it is stored and served. */
       readonly json: string
     }
@@ -405,10 +415,21 @@ export const NOTIFICATION_CONTENT_DRAFT_MAX_DEPTH = 64
 /** Keys that reach the prototype of an object built from them: refused by name, never dropped. */
 const FORBIDDEN_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype'])
 
+/** A plain object: made by a literal, a JSON or a msgpack decode, or with no prototype at all. */
+function isPlainObject(value: object): value is Record<string, unknown> {
+  const proto: unknown = Object.getPrototypeOf(value)
+  return proto === Object.prototype || proto === null
+}
+
 /**
  * Bound an untrusted draft BEFORE anything reads it whole. One walk with a budget of values,
- * characters (strings and keys) and depth, which stops at the first thing over: an array or a
- * string is judged by its length and never walked, so a draft of any size costs a bounded amount.
+ * characters (strings and keys) and depth, which stops at the first thing over. A string or an
+ * array is judged by its length before it is read, and an object that is not plain (a typed
+ * array, a buffer, a map, a date) is refused before a key of it is walked.
+ *
+ * The cost is NOT constant: the keys of one plain object are listed before the budget can stop the
+ * walk, so it is linear in the width of the widest object, and that width is bounded only by the
+ * frame the transport delivered the draft in. Nothing here grows faster than the draft itself.
  */
 function boundDraft(draft: unknown): Refused | null {
   const over = (word: string): Refused => ({ reason: 'too-large', detail: `draft budget: ${word}` })
@@ -431,7 +452,7 @@ function boundDraft(draft: unknown): Refused | null {
       for (const held of value) pending.push([held, depth + 1])
       continue
     }
-    if (!isRecord(value)) continue
+    if (!isPlainObject(value)) return { reason: 'bad-shape', detail: 'not a plain object' }
     for (const key in value) {
       if (!Object.hasOwn(value, key)) continue
       if (FORBIDDEN_KEYS.has(key)) return { reason: 'bad-shape', detail: `forbidden key ${key}` }
@@ -617,5 +638,6 @@ export function judgeNotificationContent(draft: unknown): NotificationContentVer
   if (bytes > NOTIFICATION_CONTENT_MAX_BYTES) {
     return { ok: false, reason: 'too-large', detail: `${bytes} bytes` }
   }
-  return { ok: true, content, json }
+  // Type boundary: the one place the judged mark is made, after every check above has passed.
+  return { ok: true, content: content as JudgedNotificationContent, json }
 }

@@ -5858,8 +5858,8 @@ the hub registered a delivery for.
 ## A notification's own content (planning#1502, [D1231](../decisions/adr-1231-a-notification-carries-its-own-content-frozen-when-it-is-made-and-served-to-the-person-it-was-addressed-to.md))
 
 A notification may carry a content: a small tree and the values it shows, drawn by the phone
-when the notification is expanded. The row holds it ALREADY JUDGED (`NcOutboxPayload.content` is
-the validated `NotificationContent`, never a draft). No producer field exists yet: it comes with
+when the notification is expanded. The row's field takes only what the judge answered
+(`NcOutboxPayload.content` is `JudgedNotificationContent`, never a draft). No producer field exists yet: it comes with
 the send door (`raise` gets an optional `content` that calls the judge and answers `refused`
 with the reason, planning#1504). The shape is `NotificationContentSchema` in `@dominevo/types`
 (`schemas/notification-content.ts`), its own schema and not the widget's: `row`, `column`, `grid`,
@@ -5869,7 +5869,9 @@ and typed fields `{ t: "text" | "number" | "flag" | "ink" | "color" | "items", v
 
 `judgeNotificationContent` is the one judge, called at the door an untrusted draft comes in by.
 It bounds the draft before reading it whole (a budget of values, characters and depth that stops
-early: `too-large`, detail `draft budget: …`), refuses a `__proto__` / `constructor` / `prototype`
+early: `too-large`, detail `draft budget: …`; linear in the width of one object, which the
+transport frame bounds), refuses a value that is not a plain object (a typed array, a buffer, a
+map: `bad-shape`, `not a plain object`) and a `__proto__` / `constructor` / `prototype`
 key by name (`bad-shape`), then names the refusal: `interactive-node` (button,
 controls, image, link), `needs-source` (value, sparkline, device-tile, gauge, timeline),
 `unsupported-node`, `root-box` (a fill, outline, shape or background on the root: the host draws
@@ -5877,8 +5879,10 @@ the card), `reserved-head` (`design`), `unknown-field-type`, `bad-field`, `tree-
 8, 64 nodes, list limit 16, 7 columns), `bad-shape` and `too-large` (64 KB of JSON).
 
 The dispatcher only FREEZES the content when the notification is made (`content-freeze.ts`), once
-per row, when an app delivery is about to register; it judges nothing, so a retry never judges
-again, and a target that is not an app freezes nothing. The answer `{ v: 1, minRenderer, tree,
+per row, when an app delivery is about to register; it does not judge the tree, so a retry never
+judges again, and a target that is not an app freezes nothing. The row is read back from the
+outbox, so the freeze checks the byte size once more and skips a content over 64 KB (`notification
+content refused`, reason `too-large`). The answer `{ v: 1, minRenderer, tree,
 data }` is written as bytes to the review-set store (`NcReviewSetStore.ensureContent`): row first
 and not ready, the bytes, then ready; 24 h and the hourly sweep of the review sets; never
 rewritten by a retry. The two kinds keep separate caps (`CONTENT_SET_MAX`, `REVIEW_SET_MAX`, 500

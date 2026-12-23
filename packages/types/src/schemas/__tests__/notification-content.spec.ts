@@ -195,12 +195,50 @@ describe('the content of a notification (planning#1502)', () => {
       ['depth', { tree: deep, data }],
     ]
     for (const [word, draft] of drafts) {
-      const started = performance.now()
-      const verdict = judgeNotificationContent(draft)
-      const took = performance.now() - started
-      expect(verdict).toEqual({ ok: false, reason: 'too-large', detail: `draft budget: ${word}` })
-      expect(took).toBeLessThan(100)
+      expect(judgeNotificationContent(draft)).toEqual({
+        ok: false,
+        reason: 'too-large',
+        detail: `draft budget: ${word}`,
+      })
     }
+  })
+
+  it('refuses a value that is not a plain object before it walks a key of it, and never throws', () => {
+    const refused = { ok: false, reason: 'bad-shape', detail: 'not a plain object' }
+    const exotic: unknown[] = [
+      new Uint8Array(64 * 1024 * 1024),
+      Buffer.alloc(1024),
+      new ArrayBuffer(1024),
+      new Map([['title', { t: 'text', v: 'x' }]]),
+      new Date(0),
+    ]
+    for (const value of exotic) {
+      expect(
+        judgeNotificationContent({
+          tree: text('event.title'),
+          data: { records: { event: { notes: value } }, collections: {} },
+        }),
+      ).toEqual(refused)
+      expect(judgeNotificationContent({ tree: value, data })).toEqual(refused)
+      expect(judgeNotificationContent(value)).toEqual(refused)
+    }
+  })
+
+  it('takes a draft that crossed a transport: parsed JSON and objects with no prototype', () => {
+    const draft = {
+      tree: text('event.title'),
+      data: { records: { event: { title: { t: 'text', v: 'x' } } }, collections: {} },
+    }
+    expect(reasonOf(JSON.parse(JSON.stringify(draft)))).toBe('ok')
+    const bare = (from: object): unknown => Object.assign(Object.create(null), from)
+    const noProto = bare({
+      tree: bare(draft.tree),
+      data: bare({
+        records: bare({ event: bare({ title: bare({ t: 'text', v: 'x' }) }) }),
+        collections: bare({}),
+      }),
+    })
+    expect(reasonOf(noProto)).toBe('ok')
   })
 
   it('refuses a key that names the prototype, wherever it sits, and never drops it', () => {

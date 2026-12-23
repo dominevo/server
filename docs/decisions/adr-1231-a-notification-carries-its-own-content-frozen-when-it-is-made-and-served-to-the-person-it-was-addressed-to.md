@@ -34,15 +34,22 @@ records, collections } }`. The tree is drawn from `row`, `column`, `grid`, `list
 `WIDGET_RENDERER_VERSION` do not change; the content's `minRenderer` starts at 1.
 
 One function judges it, `judgeNotificationContent`, at the door an untrusted draft comes in by.
-It bounds the draft BEFORE reading it whole (one walk with a budget of values, characters and
-depth that stops at the first thing over, so a draft of any size costs a bounded amount), then
+It bounds the draft BEFORE reading it whole: one walk with a budget of values, characters and
+depth that stops at the first thing over. A string or an array is judged by its length, and a
+value that is not a plain object (a typed array, a buffer, a map, a date) is refused `bad-shape`
+before a key of it is walked. The cost is not constant: the keys of one plain object are listed
+before the budget can stop, so the walk is linear in the width of the widest object, which only
+the transport frame bounds. Then it
 names why it refuses: an interactive node, a node that needs a source, a fill, outline, shape or
 background on the ROOT node (the host draws the card), the reserved head `design`, a key that
 names the prototype (`__proto__`, `constructor`, `prototype`: refused, never dropped), an unknown
 field type, a tree past the bounds, and an answer over 64 KB.
 
-A notification row holds only what the judge answered: `NcOutboxPayload.content` is the validated
-type, never an unjudged or a refused draft, and nothing judges it again (a retry included). The
+A notification row holds only what the judge answered: `NcOutboxPayload.content` is
+`JudgedNotificationContent`, a type only the judge returns, so code that writes the field has to
+go through it. That mark is the compiler's. A row read back from the outbox is text no compiler
+saw, so the freeze checks the byte size again and skips a row over 64 KB (`too-large`, logged);
+the tree is not judged twice (a retry included). The
 first design judged at send, from an `unknown` field on the row; it was dropped, because a
 refused draft then sat in the store until the send, and each retry paid for the judgment again.
 
@@ -85,5 +92,6 @@ unchanged widget schema), `content-set-store.spec.ts` (write order, sweep, one c
 `content-freeze.spec.ts` (a content not kept is logged), `content-plane.spec.ts` (owner, access,
 expiry, 503 on unreadable bytes), `delivery-index-persistence.spec.ts` (the content id survives a
 restart, a stranger is judged before expiry) and `dispatcher-content.spec.ts` (the push names the
-path only for a frozen content). The row's field type is what keeps an unjudged draft out. No
+path only for a frozen content). The row's field type (`JudgedNotificationContent`) keeps an
+unjudged draft out at compile time, and the byte bound in the freeze covers a row read back. No
 guard.

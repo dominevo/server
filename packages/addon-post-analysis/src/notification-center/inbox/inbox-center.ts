@@ -98,6 +98,7 @@ export class NcInboxCenter {
    * for the row. A row with no record (sent before it existed) falls back to the delivery index.
    * While the index still holds the delivery, a person it was not registered for gets no reference:
    * the hub store opens a file only for the readers named at the send (the owners of the target).
+   * Past the life of the delivery the index no longer answers and the record alone is listed.
    */
   private mediaOf(entry: NcOutboxEntry): InboxEntryMedia {
     const index = this.deps.deliveryIndex
@@ -105,7 +106,10 @@ export class NcInboxCenter {
     const mayOpen = (userId: string): boolean => {
       if (index === undefined || ref === undefined) return true
       const found = index.lookup(ref, userId)
-      // Only a delivery the index holds for someone else refuses; an expired one cannot say.
+      // Refused only while the index HOLDS the delivery for somebody else. `refOf` answers nothing
+      // for a delivery past its life (or after a restart that did not read it back), so such a row
+      // lists its files for every person it reached, the same before and after a restart: listing
+      // opens nothing, the hub store serves a file only to the readers named at the send.
       return found.ok || found.reason !== 'not-owner'
     }
     const recorded = entry.payload.attachments

@@ -1,13 +1,16 @@
 /**
- * Freezing the content of a notification when it is made (planning#1502). The row holds a content
- * that was judged at the door it came in by (`judgeNotificationContent`); here it is only FROZEN:
+ * Freezing the content of a notification when it is made (planning#1502). The row's field takes
+ * only what `judgeNotificationContent` answered (`JudgedNotificationContent`); here it is FROZEN:
  * written as the bytes `content/<dlv>` serves, once per delivery, for as long as the delivery
- * opens. Nothing is judged here, so a retry never judges again.
+ * opens. The tree is not judged again, so a retry never judges twice.
+ *
+ * The row is read back from the outbox as text, which no compiler saw: the one bound that protects
+ * the store and the phone, the byte size, is checked again here and a row over it is skipped.
  *
  * A notification with no content is the ordinary case and says nothing. Every way a content the
  * row holds is not kept is a named log line (D391), and the push goes out with title and text.
  */
-import type { IScopedLogger } from '@dominevo/types'
+import { type IScopedLogger, NOTIFICATION_CONTENT_MAX_BYTES } from '@dominevo/types'
 import { buildContentSet, type ContentSetRow } from './content-set.js'
 import type { NcOutboxEntry } from './outbox.js'
 
@@ -44,6 +47,9 @@ export async function freezeNotificationContent(
   }
   if (deps.contents === undefined) return skip('no-store')
   const bytes = Buffer.from(JSON.stringify(content), 'utf8')
+  if (bytes.byteLength > NOTIFICATION_CONTENT_MAX_BYTES) {
+    return skip('too-large', { bytes: bytes.byteLength, limit: NOTIFICATION_CONTENT_MAX_BYTES })
+  }
   const row = buildContentSet({
     deliveryId: entry.id,
     deviceId: entry.deviceId,

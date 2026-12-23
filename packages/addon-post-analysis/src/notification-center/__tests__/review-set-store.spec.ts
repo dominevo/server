@@ -3,6 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { InMemoryRecords, RecordKindHandle } from '@dominevo/types'
 import type { DurableLedgerBody } from '../../durable/durable-record-body.js'
 import { ncDurableRecordKinds } from '../nc-durable-record-kinds.js'
+import {
+  type LogLine,
+  makeRecordingLogger,
+} from '../../pipeline-analytics/__tests__/boot-analytics.js'
 import { makeSilentLogger } from '../../pipeline-analytics/__tests__/test-helpers.js'
 import { removeNcDeviceRows } from '../device-removal.js'
 import {
@@ -120,6 +124,36 @@ describe('NcReviewSetStore.ensure', () => {
     }
     expect(ncTable(world, 'review-sets').size).toBe(REVIEW_SET_MAX)
     expect(blobs.size).toBe(REVIEW_SET_MAX)
+  }, 60_000)
+
+  it('a set over the cap that could not be removed is not counted as dropped', async () => {
+    const logs: LogLine[] = []
+    const store = new NcReviewSetStore({
+      records: world.records,
+      logger: makeRecordingLogger(logs),
+      blobs: {
+        ...fakeBlobs,
+        delete: async () => {
+          throw new Error('EIO')
+        },
+      },
+      now: () => clock,
+    })
+    for (let i = 0; i <= REVIEW_SET_MAX; i += 1) {
+      clock += 1
+      await store.ensure(
+        buildReviewSet(input({ recordId: `rec-${i}`, now: clock })).row,
+        Buffer.from('j'),
+      )
+    }
+    expect(ncTable(world, 'review-sets').size).toBe(REVIEW_SET_MAX + 1)
+    const lines = logs.filter((l) => l.message.includes('over the cap'))
+    expect(lines.map((l) => [l.message, l.extras])).toEqual([
+      [
+        'review sets over the cap: the oldest could not be removed',
+        { meta: { notRemoved: 1, cap: REVIEW_SET_MAX } },
+      ],
+    ])
   }, 60_000)
 })
 

@@ -19,7 +19,7 @@ import {
   type INotificationOwnHistoryProvider,
 } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { NcDeliveryIndex } from '../delivery-index.js'
+import { DELIVERY_INDEX_TTL_MS, NcDeliveryIndex } from '../delivery-index.js'
 import type { NcTargetRef, NcUnreadableHolder } from '../dispatcher.js'
 import { NcInboxCenter } from '../inbox/inbox-center.js'
 import { isReallySent } from '../inbox/inbox-writer.js'
@@ -489,6 +489,30 @@ describe('inbox: the media come from the attachment record of the delivery', () 
       { kind: 'still', ref: 'artifact:art-still' },
     ])
     expect((await w.list(BOB)).entries[0]?.media).toBeUndefined()
+  })
+
+  it('a row written after the life of the delivery lists the files for its owner and for a stranger alike: the index no longer answers for it', async () => {
+    const w = await world({
+      withHook: false,
+      register: (entry, index) =>
+        index.register({
+          deliveryId: entry.id,
+          ownerUserId: ALICE,
+          cameraDeviceId: entry.deviceId,
+          media: [{ kind: 'still', artifactId: 'art-still' }],
+        }),
+    })
+    w.outcomes.set('ev1', attached([{ kind: 'still', artifactId: 'art-still' }]))
+    await w.outbox.enqueue([rowInput('ev1', GROUP)])
+    await w.outbox.drainOnce()
+    w.clock.now += DELIVERY_INDEX_TTL_MS + 1
+    await w.center.start()
+    // The same answer a restart gives (the index then holds nothing): the hub store, not this
+    // list, is what opens a file only for the readers named at the send.
+    const listed = [{ kind: 'still', ref: 'artifact:art-still' }]
+    expect((await w.list(ALICE)).entries[0]?.media).toEqual(listed)
+    expect((await w.list(BOB)).entries[0]?.media).toEqual(listed)
+    w.center.stop()
   })
 })
 

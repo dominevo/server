@@ -218,7 +218,8 @@ export class NcReviewSetStore {
 
   /** Every set of a deleted camera: the frames first, then the rows. */
   async removeForDevice(deviceId: number): Promise<number> {
-    // The set count is bounded by REVIEW_SET_MAX, so every row is read and the camera picked here:
+    // The table is bounded (each kind by its cap, a not-ready row by the sweep), so every row is
+    // read, up to SWEEP_SCAN_LIMIT, and the camera picked here:
     // the engine serves a device filter only with the time order, and these rows carry no `at`.
     const { rows } = await collectRecordPages(
       this.rows,
@@ -256,13 +257,23 @@ export class NcReviewSetStore {
         (r) => r.id !== keepId && ReadyMarkSchema.safeParse(r.data['row']).data?.ready !== false,
       )
       .slice(0, ofKind.length - cap)
-    for (const row of oldest) await this.drop(row.id, row.deviceId)
-    this.logger.warn(
-      kind === 'content'
-        ? 'notification contents over the cap: the oldest were dropped'
-        : 'review sets over the cap: the oldest were dropped',
-      { meta: { dropped: oldest.length, cap } },
-    )
+    let dropped = 0
+    for (const row of oldest) {
+      if (await this.drop(row.id, row.deviceId)) dropped += 1
+    }
+    const subject = kind === 'content' ? 'notification contents' : 'review sets'
+    if (dropped > 0) {
+      this.logger.warn(`${subject} over the cap: the oldest were dropped`, {
+        meta: { dropped, cap },
+      })
+    }
+    // Each one names its own reason where it failed; this line says the cap is still exceeded.
+    const notRemoved = oldest.length - dropped
+    if (notRemoved > 0) {
+      this.logger.warn(`${subject} over the cap: the oldest could not be removed`, {
+        meta: { notRemoved, cap },
+      })
+    }
   }
 
   private drop(setId: string, deviceId: number | null): Promise<boolean> {

@@ -2709,7 +2709,7 @@ export class NcDispatcher {
     ).then((id) => id ?? undefined)
   }
 
-  /** The content of a row, judged and frozen when an app delivery is about to register (planning#1502). */
+  /** The content of a row, frozen (never judged here) when an app delivery is about to register (planning#1502). */
   private contentOf(entry: NcOutboxEntry): Promise<string | undefined> {
     return freezeNotificationContent(
       {

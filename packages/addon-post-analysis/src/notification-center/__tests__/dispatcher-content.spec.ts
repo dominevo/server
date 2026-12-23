@@ -7,7 +7,7 @@
  * frozen content -> the refused case carries it; freeze outside the app registration -> the
  * non-app case keeps a content nobody can open.
  */
-import { judgeNotificationContent, type NotificationContent } from '@dominevo/types'
+import { judgeNotificationContent, type JudgedNotificationContent } from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
   type LogLine,
@@ -24,7 +24,7 @@ const DRAFT = {
   data: { records: { event: { title: { t: 'text', v: 'Water the plants' } } }, collections: {} },
 }
 /** What a row holds: the draft as the judge answered it at the door. */
-function judged(): NotificationContent {
+function judged(): JudgedNotificationContent {
   const verdict = judgeNotificationContent(DRAFT)
   if (!verdict.ok) throw new Error(verdict.reason)
   return verdict.content
@@ -40,7 +40,7 @@ const app: NcTargetRef = {
   liveGrant: true,
 }
 
-function entry(content?: NotificationContent): NcOutboxEntry {
+function entry(content?: JudgedNotificationContent): NcOutboxEntry {
   return {
     id: 'rule-1:ev-1:tgt-1',
     ruleId: 'rule-1',

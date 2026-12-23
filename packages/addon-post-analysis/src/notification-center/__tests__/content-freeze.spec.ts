@@ -3,9 +3,14 @@
  * is only frozen, byte for byte. A content that could not be kept is a named log line tagged with
  * the device.
  *
- * Disarm: drop the log -> the failed write and the missing store are silent.
+ * Disarm: drop the log -> the failed write and the missing store are silent; drop the byte bound ->
+ * a row read back over the limit is frozen and served.
  */
-import { judgeNotificationContent, type NotificationContent } from '@dominevo/types'
+import {
+  type JudgedNotificationContent,
+  judgeNotificationContent,
+  NOTIFICATION_CONTENT_MAX_BYTES,
+} from '@dominevo/types'
 import { describe, expect, it } from 'vitest'
 import {
   type LogLine,
@@ -21,13 +26,13 @@ const DRAFT = {
   data: { records: { event: { title: { t: 'text', v: 'Water the plants' } } }, collections: {} },
 }
 /** What a row holds: the draft as the judge answered it at the door. */
-function judged(): NotificationContent {
+function judged(): JudgedNotificationContent {
   const verdict = judgeNotificationContent(DRAFT)
   if (!verdict.ok) throw new Error(verdict.reason)
   return verdict.content
 }
 
-function entry(content?: NotificationContent): NcOutboxEntry {
+function entry(content?: JudgedNotificationContent): NcOutboxEntry {
   return {
     id: 'rule-1:ev-1:tgt-1',
     ruleId: 'rule-1',
@@ -121,5 +126,34 @@ describe('freezing the content of a notification (planning#1502)', () => {
     expect(refusals(logs)).toEqual([
       expect.objectContaining({ meta: expect.objectContaining({ reason: 'no-store' }) }),
     ])
+  })
+
+  it('a row read back from the store over the byte limit is not frozen: the bound is checked again where the row is read', async () => {
+    const { deps, kept, logs } = setup()
+    const notes = { t: 'text', v: 'n'.repeat(NOTIFICATION_CONTENT_MAX_BYTES) }
+    const stored = {
+      ...entry(),
+      payload: {
+        ...entry().payload,
+        content: { ...judged(), data: { records: { event: { notes } }, collections: {} } },
+      },
+    }
+    // The run-time boundary: what the outbox reads back is text, and no compiler saw it.
+    const reread: NcOutboxEntry = JSON.parse(JSON.stringify(stored))
+    expect(await freezeNotificationContent(deps, reread)).toBeNull()
+    expect(kept).toEqual([])
+    expect(refusals(logs)).toEqual([
+      {
+        tags: { deviceId: 0 },
+        meta: expect.objectContaining({
+          reason: 'too-large',
+          limit: NOTIFICATION_CONTENT_MAX_BYTES,
+          ruleId: 'rule-1',
+          targetId: 'tgt-1',
+        }),
+      },
+    ])
+    const [line] = refusals(logs)
+    expect(line).toMatchObject({ meta: { bytes: expect.any(Number) } })
   })
 })
