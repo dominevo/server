@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Files: every row keeps its actions on a wide window (an actions column and a right click), several files upload at once with progress or by dropping them on the list, phones download and upload too, and a new folder can be created
+- Net tools on a wide window keeps the machines in a list on the left with the section switch on top; Files shows two machines side by side, copies or moves a row to the other pane in one step, and docks the transfers under the panes
 
 ## [0.1.15] - 2026-12-23
 

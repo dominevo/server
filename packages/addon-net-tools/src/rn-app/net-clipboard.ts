@@ -65,6 +65,11 @@ export interface PasteTarget {
   readonly dir: string
 }
 
+/** The folder another pane shows, as the target of a one-step copy or move. */
+export interface PaneTarget extends PasteTarget {
+  readonly hostLabel: string
+}
+
 /** The `startTransfer` body of a paste, or `null` when the target is the source host. */
 export function pasteRequest(
   clip: FileClip,

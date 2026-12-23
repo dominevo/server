@@ -19,10 +19,13 @@ const POLL_MS = 3_000
 export function TransfersList({
   hosts,
   active,
+  revision = 0,
 }: {
   readonly hosts: readonly NetHostRow[]
   /** False while the frame is hidden: nothing polls. */
   readonly active: boolean
+  /** Changes when the caller started a transfer: the list reads again at once. */
+  readonly revision?: number
 }): React.JSX.Element {
   const t = useNetT()
   const notice = useNotice()
@@ -31,6 +34,9 @@ export function TransfersList({
   const jobs = transfers.data ?? []
   const moving = jobs.some((j) => LIVE.includes(j.state))
   const reload = transfers.reload
+  useEffect(() => {
+    if (revision > 0) reload()
+  }, [revision, reload])
   useEffect(() => {
     if (!moving || !active) return
     const id = setInterval(reload, POLL_MS)

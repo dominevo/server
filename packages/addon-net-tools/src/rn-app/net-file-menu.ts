@@ -2,7 +2,15 @@
  * net-file-menu — which actions one file row offers. One list for the phone row's menu, the wide table's
  * actions column and the right-click menu, so no width loses an action the others have.
  */
-export type FileMenuId = 'info' | 'download' | 'copy' | 'move' | 'rename' | 'remove'
+export type FileMenuId =
+  | 'info'
+  | 'download'
+  | 'copy'
+  | 'move'
+  | 'copyOther'
+  | 'moveOther'
+  | 'rename'
+  | 'remove'
 
 export interface FileMenuEntry {
   readonly id: FileMenuId
@@ -15,6 +23,8 @@ export interface FileMenuInput {
   readonly canWrite: boolean
   /** Host-to-host copy and move need the app's clipboard and a listed folder. */
   readonly clipboard: boolean
+  /** A second pane shows a folder of another machine: a row can be sent there in one step. */
+  readonly otherPane?: boolean
 }
 
 const entry = (id: FileMenuId): FileMenuEntry => ({ id, destructive: id === 'remove' })
@@ -26,6 +36,8 @@ export function fileMenu(input: FileMenuInput): readonly FileMenuEntry[] {
     input.canDownload && !input.isFolder ? 'download' : null,
     input.clipboard ? 'copy' : null,
     input.clipboard && input.canWrite ? 'move' : null,
+    input.otherPane === true ? 'copyOther' : null,
+    input.otherPane === true && input.canWrite ? 'moveOther' : null,
     input.canWrite ? 'rename' : null,
     input.canWrite ? 'remove' : null,
   ]

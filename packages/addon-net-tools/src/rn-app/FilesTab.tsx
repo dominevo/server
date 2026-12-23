@@ -35,7 +35,13 @@ import { PasteBar } from './PasteBar.js'
 import { PromptScreen } from './PromptScreen.js'
 import { UploadsStrip } from './UploadsStrip.js'
 import { useNetClipboard } from './NetClipboard.js'
-import { addToClip, pasteBar, pasteRequest, type ClipOperation } from './net-clipboard.js'
+import {
+  addToClip,
+  pasteBar,
+  pasteRequest,
+  type ClipOperation,
+  type PaneTarget,
+} from './net-clipboard.js'
 import { useNetActions, type NetData } from './net-api.js'
 import {
   errorText,
@@ -89,6 +95,9 @@ export function FilesTab({
   shareId,
   browsable,
   onScreen,
+  otherPane,
+  onDir,
+  onTransferStarted,
   hosts,
   onHostKeyChanged,
   onFixSignIn,
@@ -112,6 +121,12 @@ export function FilesTab({
   readonly onHostKeyChanged: () => void
   /** A screen of its own (info, rename, trust) is open over the list: the host chrome steps aside. */
   readonly onScreen: (open: boolean) => void
+  /** The folder a second pane shows on another machine: a row can be copied or moved there in one step. */
+  readonly otherPane?: PaneTarget | null
+  /** Tells the caller which folder is on view, so the other pane can send rows here. */
+  readonly onDir?: (dir: string) => void
+  /** A transfer between machines was started from here: the caller's transfers list reads again. */
+  readonly onTransferStarted?: () => void
 }): React.JSX.Element {
   const t = useNetT()
   const language = useNetLanguage()
@@ -305,6 +320,29 @@ export function FilesTab({
       ),
     )
   }
+  useEffect(() => {
+    onDir?.(dir)
+  }, [dir, onDir])
+  const other = otherPane !== undefined && otherPane !== null && otherPane.hostId !== hostId ? otherPane : null
+  const sendOther = (row: FileRow, operation: ClipOperation): void => {
+    if (other === null || share === undefined) return
+    const request = pasteRequest(
+      addToClip(null, { hostId: share.hostId, hostLabel, shareId: share.shareId }, operation, {
+        path: joinPath(dir, row.name),
+        name: row.name,
+      }),
+      other,
+    )
+    if (request === null) return
+    // One explicit menu press starts the hub's host-to-host transfer; its progress is in the transfers list.
+    actions.startTransfer(request).then(
+      (done) => {
+        if (done.kind === 'started') return onTransferStarted?.()
+        notice({ title: t('net.paste.failed'), message: done.detail ?? done.reason })
+      },
+      (err: unknown) => notice({ title: t('net.paste.failed'), message: errorText(err) }),
+    )
+  }
   const bar = clipboard === null ? { kind: 'hidden' as const } : pasteBar(clipboard.clip, hostId)
   const paste = (): void => {
     if (clipboard === null || clipboard.clip === null || share === undefined) return
@@ -321,6 +359,7 @@ export function FilesTab({
         setPasting(false)
         if (done.kind === 'started') {
           clipboard.setClip(null)
+          onTransferStarted?.()
           notice({ title: t('net.paste.started'), message: t('net.paste.startedHint') })
           return
         }
@@ -361,6 +400,7 @@ export function FilesTab({
       canDownload: caps.canDownload,
       canWrite: caps.canWrite,
       clipboard: clipboard !== null && listing.kind === 'listed',
+      otherPane: other !== null && listing.kind === 'listed',
     })
   const runAction = (row: FileRow, id: FileMenuId): void => {
     switch (id) {
@@ -372,6 +412,10 @@ export function FilesTab({
         return clipRow(row, 'copy')
       case 'move':
         return clipRow(row, 'move')
+      case 'copyOther':
+        return sendOther(row, 'copy')
+      case 'moveOther':
+        return sendOther(row, 'move')
       case 'rename':
         return setPushed({ kind: 'rename', row })
       case 'remove':
@@ -530,7 +574,7 @@ export function FilesTab({
             onPress={() => act(row)}
             menu={menuOf(row).map((entry) => ({
               id: entry.id,
-              label: t(FILE_MENU_LABEL[entry.id]),
+              label: t(FILE_MENU_LABEL[entry.id], { host: other?.hostLabel ?? '' }),
               icon: FILE_MENU_ICON[entry.id],
               destructive: entry.destructive,
               onPress: () => runAction(row, entry.id),
@@ -651,6 +695,7 @@ export function FilesTab({
       <FileActions
         name={menuRow?.name ?? null}
         entries={menuRow === null ? [] : menuOf(menuRow)}
+        {...(other === null ? {} : { otherLabel: other.hostLabel })}
         onAction={(id) => {
           if (menuRow !== null) runAction(menuRow, id)
         }}

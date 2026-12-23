@@ -16,6 +16,8 @@ export function ShellBar({
   tab,
   limits,
   total,
+  beside = null,
+  onBeside,
   onSelect,
   onAdd,
   onClose,
@@ -24,6 +26,10 @@ export function ShellBar({
   readonly limits: ShellLimits
   /** Shells open across every host. */
   readonly total: number
+  /** The shell drawn beside the active one; `null` = one shell on screen. */
+  readonly beside?: string | null
+  /** Puts a second shell beside the active one, or takes it away; absent where two do not fit. */
+  readonly onBeside?: () => void
   readonly onSelect: (shellId: string) => void
   readonly onAdd: () => void
   readonly onClose: (shellId: string) => void
@@ -57,7 +63,7 @@ export function ShellBar({
                 styles.chip,
                 {
                   backgroundColor: selected ? colors.primary : colors.surface,
-                  borderColor: selected ? colors.primary : colors.border,
+                  borderColor: selected || shell.id === beside ? colors.primary : colors.border,
                 },
               ]}
             >
@@ -108,6 +114,32 @@ export function ShellBar({
         >
           <Icon name="plus" size={16} color={colors.foreground} />
         </Pressable>
+        {onBeside === undefined ? null : (
+          <Pressable
+            onPress={onBeside}
+            accessibilityRole="button"
+            accessibilityLabel={t(beside === null ? 'net.shell.beside' : 'net.shell.single')}
+            accessibilityState={{ selected: beside !== null }}
+            style={[
+              styles.besideButton,
+              {
+                borderColor: beside === null ? colors.border : colors.primary,
+                backgroundColor: colors.surface,
+              },
+            ]}
+          >
+            <Icon
+              name="panel-left"
+              size={16}
+              color={beside === null ? colors.foreground : colors.primary}
+            />
+            <Text
+              style={[styles.text, { color: beside === null ? colors.foreground : colors.primary }]}
+            >
+              {t(beside === null ? 'net.shell.beside' : 'net.shell.single')}
+            </Text>
+          </Pressable>
+        )}
       </ScrollView>
       {line === null ? null : (
         <Text style={[styles.limit, { color: full ? colors.warning : colors.foregroundMuted }]}>
@@ -143,6 +175,15 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  besideButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    minHeight: CONTROL.md,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: RADIUS.pill,
+    borderWidth: StyleSheet.hairlineWidth,
   },
   limit: {
     paddingHorizontal: SCREEN_GUTTER,

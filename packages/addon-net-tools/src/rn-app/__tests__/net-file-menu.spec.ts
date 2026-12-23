@@ -34,3 +34,21 @@ describe('the actions of one file row', () => {
     ])
   })
 })
+
+describe('with a second pane on another machine', () => {
+  it('offers a direct copy and move to it, right after the clipboard ones', () => {
+    expect(
+      ids({ isFolder: false, canDownload: true, canWrite: true, clipboard: true, otherPane: true }),
+    ).toEqual(['info', 'download', 'copy', 'move', 'copyOther', 'moveOther', 'rename', 'remove'])
+  })
+  it('a read-only share can be copied from, never moved from', () => {
+    expect(
+      ids({ isFolder: true, canDownload: true, canWrite: false, clipboard: true, otherPane: true }),
+    ).toEqual(['info', 'copy', 'copyOther'])
+  })
+  it('offers neither without a second pane', () => {
+    expect(
+      ids({ isFolder: false, canDownload: false, canWrite: false, clipboard: true }),
+    ).toEqual(['info', 'copy'])
+  })
+})

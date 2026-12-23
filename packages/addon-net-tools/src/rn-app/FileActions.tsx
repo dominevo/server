@@ -16,6 +16,8 @@ export const FILE_MENU_LABEL: Readonly<Record<FileMenuId, string>> = {
   download: 'net.file.download',
   copy: 'net.clip.copy',
   move: 'net.clip.move',
+  copyOther: 'net.file.copyOther',
+  moveOther: 'net.file.moveOther',
   rename: 'net.file.rename',
   remove: 'net.remove',
 }
@@ -24,6 +26,8 @@ const FILE_MENU_HINT: Readonly<Record<FileMenuId, string>> = {
   download: 'net.file.hint.download',
   copy: 'net.file.hint.copy',
   move: 'net.file.hint.move',
+  copyOther: 'net.file.hint.copyOther',
+  moveOther: 'net.file.hint.moveOther',
   rename: 'net.file.hint.rename',
   remove: 'net.file.hint.remove',
 }
@@ -33,6 +37,8 @@ export const FILE_MENU_ICON: Readonly<Record<FileMenuId, string>> = {
   download: 'download',
   copy: 'copy',
   move: 'folder-input',
+  copyOther: 'copy',
+  moveOther: 'folder-input',
   rename: 'pencil',
   remove: 'trash',
 }
@@ -41,6 +47,8 @@ export interface FileActionsProps {
   /** The file's name; `null` = closed. */
   readonly name: string | null
   readonly entries: readonly FileMenuEntry[]
+  /** The machine of the other pane, named in the entries that send a row there. */
+  readonly otherLabel?: string
   readonly onAction: (id: FileMenuId) => void
   readonly onClose: () => void
 }
@@ -48,6 +56,7 @@ export interface FileActionsProps {
 export function FileActions({
   name,
   entries,
+  otherLabel,
   onAction,
   onClose,
 }: FileActionsProps): React.JSX.Element | null {
@@ -55,8 +64,8 @@ export function FileActions({
   if (typeof ActionSheet !== 'function') return null
   const actions: readonly ActionSheetAction[] = entries.map((entry) => ({
     id: entry.id,
-    label: t(FILE_MENU_LABEL[entry.id]),
-    description: t(FILE_MENU_HINT[entry.id]),
+    label: t(FILE_MENU_LABEL[entry.id], { host: otherLabel ?? '' }),
+    description: t(FILE_MENU_HINT[entry.id], { host: otherLabel ?? '' }),
     tone: entry.destructive ? 'danger' : 'neutral',
     onPress: () => {
       onClose()

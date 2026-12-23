@@ -6,29 +6,34 @@
  * shell survives a change of section or of host.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import {
   AppSections,
+  EmptyState,
+  KIT_WIDE_BREAKPOINT,
   logger,
+  SegmentedTabs,
+  useKitBottomInset,
   ScreenToolbar,
   useConfirm,
   useKitStorage,
   useKitKeepFrame,
-  useKitTheme,
   useNotice,
   type KitAppSection,
   KitScreenScroll,
 } from '@dominevo/viewer-kit'
+import { FilePanes } from './FilePanes.js'
 import { FilesTab } from './FilesTab.js'
 import { HostForm } from './HostForm.js'
 import { HostPicker, type HostPickerData } from './HostPicker.js'
 import { HostStrip } from './HostStrip.js'
 import { HostWorkspace } from './HostWorkspace.js'
 import { IdentityEditor } from './IdentityEditor.js'
+import { MACHINE_SIDE_WIDTH, MachineSide } from './MachineSide.js'
 import { NetClipboardProvider } from './NetClipboard.js'
 import { ActionButton, BlockSkeleton, NetRefreshContext, ReadWarning } from './NetUi.js'
-import { ShellBar } from './ShellBar.js'
-import { TerminalTab, type ShellReport } from './TerminalTab.js'
+import { TerminalLayer } from './TerminalLayer.js'
+import type { ShellReport } from './TerminalTab.js'
 import { ToolsPane } from './ToolsPane.js'
 import { Chip } from './NetUi.js'
 import {
@@ -39,6 +44,8 @@ import {
   useNetMe,
   useNodeDirectory,
 } from './net-api.js'
+import { resolveBarInset } from './bottom-inset.js'
+import { machineRows, netLayout, paneCount } from './net-layout.js'
 import { limitsFrom } from './net-limits.js'
 import { draftOf, errorText, pinOf, type HostDraft } from './net-model.js'
 import {
@@ -131,6 +138,12 @@ export function NetShell(): React.JSX.Element {
   const [section, setSectionState] = useState<BarSection>('terminal')
   const [draft, setDraft] = useState<HostDraft | null>(null)
   const [filesScreen, setFilesScreen] = useState(false)
+  /** Remounts the phone's section switch on the section the app chose (it keeps its own state otherwise). */
+  const [nav, setNav] = useState(0)
+  const [barInset, setBarInset] = useState(0)
+  const [slotTop, setSlotTop] = useState(0)
+  const { width } = useWindowDimensions()
+  const layout = netLayout(width, KIT_WIDE_BREAKPOINT)
   const counter = useRef(0)
   const endRequests = useRef<Set<string>>(new Set())
   const nextId = useCallback(
@@ -264,6 +277,11 @@ export function NetShell(): React.JSX.Element {
     if (session.active !== null)
       setSession((s) => (s.active === null ? s : setSection(s, s.active, next)))
   }
+  /** A section the app chose itself (the wide window's switch): the phone's bar follows at its next mount. */
+  const goSection = (id: string): void => {
+    onSection(id)
+    setNav((n) => n + 1)
+  }
 
   const pickerData: HostPickerData = { hosts, known, identities, directory, browsable, reloadAll }
 
@@ -279,25 +297,23 @@ export function NetShell(): React.JSX.Element {
         <BlockSkeleton />
       </KitScreenScroll>
     )
-  if (activeTab === undefined)
-    return (
-      <NetRefreshContext.Provider value={reloadAll}>
-        <HostPicker data={pickerData} mode="page" onPick={open} onClose={() => undefined} />
-      </NetRefreshContext.Provider>
-    )
 
-  const host = hostOf(activeTab.hostId)
+  const host = hostOf(activeTab?.hostId ?? null)
+  const openSettings = (hostId: string): void =>
+    setSettings({ hostId, view: { kind: 'workspace' } })
+  const chromeProps: ChromeProps = {
+    session,
+    hosts: hostList,
+    host,
+    onSelect: select,
+    onClose: (id) => void closeTab(id),
+    onAdd: () => setPicker(true),
+    onSettings: () => {
+      if (activeTab !== undefined) openSettings(activeTab.hostId)
+    },
+  }
   const frame = (children: React.ReactNode, grow = true): React.JSX.Element => (
-    <HostFrame
-      grow={grow}
-      session={session}
-      hosts={hostList}
-      host={host}
-      onSelect={select}
-      onClose={(id) => void closeTab(id)}
-      onAdd={() => setPicker(true)}
-      onSettings={() => setSettings({ hostId: activeTab.hostId, view: { kind: 'workspace' } })}
-    >
+    <HostFrame grow={grow} {...chromeProps}>
       {children}
     </HostFrame>
   )
@@ -365,25 +381,28 @@ export function NetShell(): React.JSX.Element {
       />
     )
   }
-  const fixes = (overlay: 'fingerprint' | 'signIn'): void =>
-    setSettings({ hostId: activeTab.hostId, view: { kind: 'workspace', overlay } })
+  const fixes = (overlay: 'fingerprint' | 'signIn'): void => {
+    if (activeTab !== undefined)
+      setSettings({ hostId: activeTab.hostId, view: { kind: 'workspace', overlay } })
+  }
+  const toolsPane = (target: NetHostRow): React.JSX.Element => (
+    <ToolsPane
+      host={target}
+      hosts={hostList}
+      known={knownList}
+      onCheckFingerprint={() => fixes('fingerprint')}
+      onFixSignIn={() => fixes('signIn')}
+      onAddShare={() => openSettings(target.id)}
+      onChanged={reloadAll}
+    />
+  )
 
+  /** One section of the phone layout: the open machines and the toolbar above its content. */
   const sectionBody = (id: BarSection): React.JSX.Element => {
     if (settings !== null) return settingsPage(settings) ?? <View style={styles.fill} />
-    if (host === undefined) return frame(<BlockSkeleton />)
+    if (host === undefined || activeTab === undefined) return frame(<BlockSkeleton />)
     if (id === 'terminal') return <View style={styles.fill} />
-    if (id === 'tools')
-      return frame(
-        <ToolsPane
-          host={host}
-          hosts={hostList}
-          known={knownList}
-          onCheckFingerprint={() => fixes('fingerprint')}
-          onFixSignIn={() => fixes('signIn')}
-          onAddShare={() => setSettings({ hostId: host.id, view: { kind: 'workspace' } })}
-          onChanged={reloadAll}
-        />,
-      )
+    if (id === 'tools') return frame(toolsPane(host))
     const shares = host.shares
     const shareId = activeTab.shareId ?? shares[0]?.id ?? null
     const token = terminalRetryToken({
@@ -395,15 +414,7 @@ export function NetShell(): React.JSX.Element {
       <View style={styles.fill}>
         {filesScreen ? null : (
           <>
-            <HostChrome
-              session={session}
-              hosts={hostList}
-              host={host}
-              onSelect={select}
-              onClose={(hid) => void closeTab(hid)}
-              onAdd={() => setPicker(true)}
-              onSettings={() => setSettings({ hostId: host.id, view: { kind: 'workspace' } })}
-            />
+            <HostChrome {...chromeProps} />
             {shares.length > 1 ? (
               <View style={styles.chips} testID="net-share-bar">
                 {shares.map((share) => (
@@ -423,7 +434,7 @@ export function NetShell(): React.JSX.Element {
             <ActionButton
               label={t('net.action.addShare')}
               tone="primary"
-              onPress={() => setSettings({ hostId: host.id, view: { kind: 'workspace' } })}
+              onPress={() => openSettings(host.id)}
             />
           </View>
         ) : (
@@ -435,7 +446,7 @@ export function NetShell(): React.JSX.Element {
             hosts={hostList}
             onHostKeyChanged={reloadAll}
             onFixSignIn={() => fixes('signIn')}
-            onAddShare={() => setSettings({ hostId: host.id, view: { kind: 'workspace' } })}
+            onAddShare={() => openSettings(host.id)}
             retryToken={token}
             onScreen={setFilesScreen}
           />
@@ -451,37 +462,139 @@ export function NetShell(): React.JSX.Element {
     render: () => sectionBody(id),
   }))
 
-  const terminalShown = section === 'terminal' && settings === null
-  const persistent = (
-    <TerminalLayer
-      shown={terminalShown}
-      session={session}
-      hosts={hostList}
-      known={knownList}
-      chrome={(children) => frame(children, false)}
-      limits={limits}
-      endRequests={endRequests}
-      onAddShell={() => addShellTo(activeTab.hostId)}
-      onSelectShell={(shellId) => setSession((s) => selectShell(s, activeTab.hostId, shellId))}
-      onCloseShell={(shellId) => void closeShell(activeTab.hostId, shellId)}
-      onReport={report}
-      onLimits={setHubLimits}
-      onFix={fixes}
-      onSettings={() => setSettings({ hostId: activeTab.hostId, view: { kind: 'workspace' } })}
-      total={totalShellCount(session)}
-    />
-  )
+  /** The right side of a wide window: the machine's name, the section switch on top, the section under it. */
+  const wideBody = (): React.JSX.Element => {
+    if (settings !== null) return settingsPage(settings) ?? <View style={styles.fill} />
+    if (activeTab === undefined)
+      return (
+        <EmptyState
+          icon="server"
+          title={t('net.machines.pickTitle')}
+          body={t('net.machines.pickHint')}
+        />
+      )
+    if (host === undefined)
+      return (
+        <View style={styles.content}>
+          <BlockSkeleton />
+        </View>
+      )
+    return (
+      <View style={styles.fill}>
+        <ScreenToolbar
+          title={host.label}
+          subtitle={host.address}
+          actions={[
+            {
+              id: 'host-settings',
+              icon: 'settings',
+              label: t('net.hostSettings'),
+              onPress: () => openSettings(host.id),
+            },
+          ]}
+        />
+        <SegmentedTabs
+          options={BAR_SECTIONS.map((id) => ({
+            id,
+            label: t(`net.hostbar.${id}`),
+            icon: SECTION_ICONS[id],
+          }))}
+          value={section}
+          onChange={goSection}
+          testID="net-section-switch"
+        />
+        <View style={styles.fill} onLayout={(e) => setSlotTop(Math.round(e.nativeEvent.layout.y))}>
+          {section === 'files' ? (
+            <FilePanes
+              host={host}
+              shareId={activeTab.shareId ?? host.shares[0]?.id ?? null}
+              hosts={hostList}
+              known={knownList}
+              browsable={browsable}
+              dual={paneCount(width) === 2}
+              onSelectShare={(shareId) => setSession((s) => selectShare(s, host.id, shareId))}
+              onFixSignIn={(hostId) =>
+                setSettings({ hostId, view: { kind: 'workspace', overlay: 'signIn' } })
+              }
+              onAddShare={openSettings}
+              onChanged={reloadAll}
+            />
+          ) : section === 'tools' ? (
+            toolsPane(host)
+          ) : null}
+        </View>
+      </View>
+    )
+  }
 
+  const wide = layout === 'wide'
+  const terminalShown = activeTab !== undefined && section === 'terminal' && settings === null
   return (
     <NetRefreshContext.Provider value={reloadAll}>
       <NetClipboardProvider>
-        <AppSections
-          sections={sections}
-          initial={section}
-          stateKey="net-tools-hosts"
-          onChange={onSection}
-          persistent={persistent}
-        />
+        <View style={styles.fill}>
+          {wide ? (
+            <View style={styles.wide}>
+              <MachineSide
+                rows={machineRows(
+                  hostList,
+                  session.tabs.map((tab) => tab.hostId),
+                  session.active,
+                )}
+                answered={hosts.data !== undefined}
+                onOpen={(hostId) => {
+                  const target = hostOf(hostId)
+                  if (target !== undefined) open(target)
+                }}
+                onClose={(hostId) => void closeTab(hostId)}
+                onAdd={() => setPicker(true)}
+              />
+              <View style={styles.fill}>{wideBody()}</View>
+            </View>
+          ) : activeTab === undefined ? (
+            <HostPicker data={pickerData} mode="page" onPick={open} onClose={() => undefined} />
+          ) : (
+            <AppSections
+              key={nav}
+              sections={sections}
+              initial={section}
+              stateKey={`net-tools-${nav}`}
+              onChange={onSection}
+              persistent={<InsetProbe onInset={setBarInset} />}
+            />
+          )}
+          <TerminalLayer
+            shown={terminalShown}
+            rect={
+              wide
+                ? { top: slotTop, left: MACHINE_SIDE_WIDTH, bottom: 0 }
+                : { top: 0, left: 0, bottom: barInset }
+            }
+            session={session}
+            hosts={hostList}
+            known={knownList}
+            chrome={(children) => (wide ? <View>{children}</View> : frame(children, false))}
+            limits={limits}
+            beside={null}
+            endRequests={endRequests}
+            onAddShell={() => {
+              if (activeTab !== undefined) addShellTo(activeTab.hostId)
+            }}
+            onSelectShell={(shellId) =>
+              setSession((s) => (s.active === null ? s : selectShell(s, s.active, shellId)))
+            }
+            onCloseShell={(shellId) => {
+              if (activeTab !== undefined) void closeShell(activeTab.hostId, shellId)
+            }}
+            onReport={report}
+            onLimits={setHubLimits}
+            onFix={fixes}
+            onSettings={() => {
+              if (activeTab !== undefined) openSettings(activeTab.hostId)
+            }}
+            total={totalShellCount(session)}
+          />
+        </View>
         {picker ? (
           <HostPicker
             data={pickerData}
@@ -495,6 +608,15 @@ export function NetShell(): React.JSX.Element {
   )
 }
 
+/** Reads the room the phone's bottom bar takes, from inside the section switch, for the layer outside it. */
+function InsetProbe({ onInset }: { readonly onInset: (inset: number) => void }): null {
+  const inset = resolveBarInset(useKitBottomInset)
+  useEffect(() => {
+    onInset(inset)
+  }, [inset, onInset])
+  return null
+}
+
 interface ChromeProps {
   readonly session: NetSession
   readonly hosts: readonly NetHostRow[]
@@ -505,7 +627,7 @@ interface ChromeProps {
   readonly onSettings: () => void
 }
 
-/** The strip of open hosts and the toolbar (host name, its settings gear): the top of every section. */
+/** The strip of open hosts and the toolbar (host name, its settings gear): the top of every phone section. */
 function HostChrome({
   session,
   hosts,
@@ -560,102 +682,9 @@ function HostFrame({
   )
 }
 
-/** Every shell of every open host, mounted at once; only the active one of the active host is on screen. */
-function TerminalLayer({
-  shown,
-  session,
-  hosts,
-  known,
-  chrome,
-  limits,
-  total,
-  endRequests,
-  onAddShell,
-  onSelectShell,
-  onCloseShell,
-  onReport,
-  onLimits,
-  onFix,
-  onSettings,
-}: {
-  readonly shown: boolean
-  readonly session: NetSession
-  readonly hosts: readonly NetHostRow[]
-  readonly known: readonly import('./net-schemas.js').NetKnownHostRow[]
-  readonly chrome: (children: React.ReactNode) => React.JSX.Element
-  readonly limits: ReturnType<typeof limitsFrom>
-  readonly total: number
-  readonly endRequests: React.MutableRefObject<Set<string>>
-  readonly onAddShell: () => void
-  readonly onSelectShell: (shellId: string) => void
-  readonly onCloseShell: (shellId: string) => void
-  readonly onReport: (hostId: string, shellId: string, report: ShellReport) => void
-  readonly onLimits: (limits: SessionLimits | null) => void
-  readonly onFix: (overlay: 'fingerprint' | 'signIn') => void
-  readonly onSettings: () => void
-}): React.JSX.Element {
-  const t = useNetT()
-  const { colors } = useKitTheme()
-  const tab = session.tabs.find((x) => x.hostId === session.active)
-  const host = hosts.find((h) => h.id === tab?.hostId)
-  return (
-    <View
-      style={[styles.layer, { backgroundColor: colors.background }, shown ? null : styles.hidden]}
-      pointerEvents={shown ? 'box-none' : 'none'}
-    >
-      {shown && tab !== undefined
-        ? chrome(
-            host !== undefined && host.terminal.ssh ? (
-              <ShellBar
-                tab={tab}
-                limits={limits}
-                total={total}
-                onSelect={onSelectShell}
-                onAdd={onAddShell}
-                onClose={onCloseShell}
-              />
-            ) : (
-              <View style={styles.pad}>
-                <ReadWarning title={t('net.terminal.refusal.sshOff')} message="" />
-                <ActionButton label={t('net.hostSettings')} onPress={onSettings} />
-              </View>
-            ),
-          )
-        : null}
-      <View style={shown ? styles.shells : styles.hidden} pointerEvents="box-none">
-        {session.tabs.flatMap((one) => {
-          const owner = hosts.find((h) => h.id === one.hostId)
-          if (owner === undefined || !owner.terminal.ssh) return []
-          const retryToken = terminalRetryToken({
-            fingerprint: pinOf(owner, known)?.hostKey.sha256 ?? null,
-            identityId: owner.identityId,
-            signInRevision: 0,
-          })
-          return one.shells.map((shell) => {
-            const visible = shown && one.hostId === session.active && one.activeShell === shell.id
-            return (
-              <View key={shell.id} style={visible ? styles.fill : styles.hidden}>
-                <TerminalTab
-                  host={owner}
-                  shell={shell}
-                  retryToken={retryToken}
-                  endRequests={endRequests}
-                  onCheckFingerprint={() => onFix('fingerprint')}
-                  onFixSignIn={() => onFix('signIn')}
-                  onReport={(r) => onReport(one.hostId, shell.id, r)}
-                  onLimits={onLimits}
-                />
-              </View>
-            )
-          })
-        })}
-      </View>
-    </View>
-  )
-}
-
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  wide: { flex: 1, flexDirection: 'row' },
   content: { padding: SCREEN_GUTTER, gap: SPACING.xl },
   pad: { padding: SCREEN_GUTTER, gap: SPACING.md },
   chips: {
@@ -665,7 +694,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: SCREEN_GUTTER,
     paddingTop: SPACING.md,
   },
-  layer: { ...StyleSheet.absoluteFill },
-  hidden: { display: 'none' },
-  shells: { flex: 1 },
 })
