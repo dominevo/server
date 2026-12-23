@@ -209,11 +209,11 @@ export const useAiActionsRunAction: typeof trpc.aiActions.runAction.useMutation 
 /** Generated alias around `trpc.aiAssist.getAvailability.useQuery`. */
 export const useAiAssistGetAvailability: typeof trpc.aiAssist.getAvailability.useQuery = /*#__PURE__*/ alias(() => trpc.aiAssist.getAvailability.useQuery)
 
-/** Generated alias around `trpc.aiAssist.generate.useQuery`. */
-export const useAiAssistGenerate: typeof trpc.aiAssist.generate.useQuery = /*#__PURE__*/ alias(() => trpc.aiAssist.generate.useQuery)
+/** Generated alias around `trpc.aiAssist.generate.useMutation`. */
+export const useAiAssistGenerate: typeof trpc.aiAssist.generate.useMutation = /*#__PURE__*/ alias(() => trpc.aiAssist.generate.useMutation)
 
-/** Generated alias around `trpc.aiAssist.translate.useQuery`. */
-export const useAiAssistTranslate: typeof trpc.aiAssist.translate.useQuery = /*#__PURE__*/ alias(() => trpc.aiAssist.translate.useQuery)
+/** Generated alias around `trpc.aiAssist.translate.useMutation`. */
+export const useAiAssistTranslate: typeof trpc.aiAssist.translate.useMutation = /*#__PURE__*/ alias(() => trpc.aiAssist.translate.useMutation)
 
 /** Generated alias around `trpc.aiAssist.cancel.useMutation`. */
 export const useAiAssistCancel: typeof trpc.aiAssist.cancel.useMutation = /*#__PURE__*/ alias(() => trpc.aiAssist.cancel.useMutation)

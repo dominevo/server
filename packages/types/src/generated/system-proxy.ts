@@ -303,8 +303,8 @@ export function createSystemProxy(api: AddonApi): SystemProxy {
 
   const aiAssistInterface = {
     getAvailability: (input?: unknown) => dispatch('aiAssist', 'getAvailability', 'query', input),
-    generate: (input?: unknown) => dispatch('aiAssist', 'generate', 'query', input),
-    translate: (input?: unknown) => dispatch('aiAssist', 'translate', 'query', input),
+    generate: (input?: unknown) => dispatch('aiAssist', 'generate', 'mutation', input),
+    translate: (input?: unknown) => dispatch('aiAssist', 'translate', 'mutation', input),
     cancel: (input?: unknown) => dispatch('aiAssist', 'cancel', 'mutation', input),
     getPolicy: (input?: unknown) => dispatch('aiAssist', 'getPolicy', 'query', input),
     setPolicy: (input?: unknown) => dispatch('aiAssist', 'setPolicy', 'mutation', input),

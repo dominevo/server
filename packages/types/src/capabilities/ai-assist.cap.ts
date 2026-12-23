@@ -216,8 +216,8 @@ export const AiAssistPeopleUsageRowSchema = z.object({
 })
 export type AiAssistPeopleUsageRow = z.infer<typeof AiAssistPeopleUsageRowSchema>
 
+/** What the two runs share. `kind` stays on each method: the codegen reads it from the call. */
 const RUN = {
-  kind: 'mutation',
   auth: 'protected',
   role: { feature: AI_ASSIST_FEATURE },
   caller: 'required',
@@ -270,9 +270,15 @@ export const aiAssistCapability = {
       caller: 'required',
     }),
     /** Text in, text or a validated value out, on the profile chosen for people. */
-    generate: method(AiAssistGenerateInputSchema, AiAssistGenerateResultSchema, RUN),
+    generate: method(AiAssistGenerateInputSchema, AiAssistGenerateResultSchema, {
+      kind: 'mutation',
+      ...RUN,
+    }),
     /** A batch of texts from one language to another: every text or none. */
-    translate: method(AiAssistTranslateInputSchema, AiAssistTranslateResultSchema, RUN),
+    translate: method(AiAssistTranslateInputSchema, AiAssistTranslateResultSchema, {
+      kind: 'mutation',
+      ...RUN,
+    }),
     /** Stop the caller's own run. Never throws; an id that is not theirs changes nothing. */
     cancel: method(z.object({ requestId: z.string().uuid() }).strict(), z.void(), {
       kind: 'mutation',
