@@ -45,7 +45,8 @@ export const DEVICE_EXTENSION_GRANTS: readonly TokenScope[] = [
   { type: "capability", target: "device-tiles", access: ["view", "create"] },
   { type: "capability", target: "snapshot", access: ["view"] },
   { type: "capability", target: "pipeline-analytics", access: ["view"] },
-  // The person's own notification history (planning#1344): one method, a cap of its own.
+  // The person's own notification inbox (planning#1344, #1426), read side only: `view` reaches the reads;
+  // the person's own session carries the writes (mark read, delete).
   { type: "capability", target: "notification-own-history", access: ["view"] },
   // The hub's calendars for the widget (planning#1364): both reads, and only for an owner who
   // holds the `calendars.view` feature (the grant is cut to what the owner holds). Revoking the feature
@@ -66,7 +67,7 @@ export const WATCH_EXTENSION_GRANTS: readonly TokenScope[] = [
   { type: "capability", target: "device-tiles", access: ["view", "create"] },
   { type: "capability", target: "webrtc-session", access: ["create"] },
   { type: "capability", target: "intercom", access: ["create"] },
-  // The owner's own notification history (planning#1344): the cap holds that one read and nothing else.
+  // The owner's own notification inbox (planning#1344, #1426), read side only (`view`).
   { type: "capability", target: "notification-own-history", access: ["view"] },
   // The watch's own walkie and call answers, for its own device only (planning#1305).
   { type: "capability", target: "personal-device-self", access: ["view", "create"] },

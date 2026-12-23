@@ -35,9 +35,10 @@ export const PERSON_MINTABLE_CAPABILITIES: ReadonlySet<string> = new Set([
   // `device-tiles` (planning#1282): every method reads the SUBJECT's live row per call and
   // judges each device by it, as `camera-controls` does.
   'device-tiles',
-  // `notification-own-history` (planning#1344): its one method answers the CALLER's own history,
-  // the person the hub stamps on the call (a session or a credential minted for them), never an
-  // input, and it is baseline: a token shows no more than the person's session does.
+  // `notification-own-history` (planning#1344, #1426): every method answers or changes the CALLER's
+  // own inbox, the person the hub stamps on the call (a session or a credential minted for them),
+  // never an input, and it is baseline: a token shows and changes no more than the person's session
+  // does. The writes (mark read, delete) touch only the caller's own copy.
   'notification-own-history',
   // `calendars-read` (planning#1364): the `calendars.view` feature decides it, and reaching its
   // methods needs the feature, so `capabilityScopeReachableUnderGrants` mints it only for a holder.

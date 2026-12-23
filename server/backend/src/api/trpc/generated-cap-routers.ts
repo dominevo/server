@@ -12438,6 +12438,42 @@ export function createCapRouter_notificationOwnHistory(
         // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
         return p.getOwnHistory(methodInput as any)
       }),
+    getOwnUnread: protectedProcedure
+      .input(notificationOwnHistoryCapability.methods.getOwnUnread.input.loose())
+      .output(notificationOwnHistoryCapability.methods.getOwnUnread.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-own-history', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getOwnUnread(methodInput as any)
+      }),
+    markOwnRead: protectedProcedure
+      .input(notificationOwnHistoryCapability.methods.markOwnRead.input.loose())
+      .output(notificationOwnHistoryCapability.methods.markOwnRead.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-own-history', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.markOwnRead(methodInput as any)
+      }),
+    deleteOwn: protectedProcedure
+      .input(notificationOwnHistoryCapability.methods.deleteOwn.input.loose())
+      .output(notificationOwnHistoryCapability.methods.deleteOwn.output)
+      .mutation(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-own-history', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.deleteOwn(methodInput as any)
+      }),
+    getOwnEntry: protectedProcedure
+      .input(notificationOwnHistoryCapability.methods.getOwnEntry.input.loose())
+      .output(notificationOwnHistoryCapability.methods.getOwnEntry.output)
+      .query(async ({ input, ctx }) => {
+        const { nodeId, ...methodInput } = input as { nodeId?: string } & Record<string, unknown>
+        const p = resolveProvider('notification-own-history', nodeId, () => getProvider(ctx), createRemoteProxy)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-argument
+        return p.getOwnEntry(methodInput as any)
+      }),
   })
 }
 

@@ -2837,6 +2837,18 @@ export const useNotificationOutputTestTarget: typeof trpc.notificationOutput.tes
 /** Generated alias around `trpc.notificationOwnHistory.getOwnHistory.useQuery`. */
 export const useNotificationOwnHistoryGetOwnHistory: typeof trpc.notificationOwnHistory.getOwnHistory.useQuery = /*#__PURE__*/ alias(() => trpc.notificationOwnHistory.getOwnHistory.useQuery)
 
+/** Generated alias around `trpc.notificationOwnHistory.getOwnUnread.useQuery`. */
+export const useNotificationOwnHistoryGetOwnUnread: typeof trpc.notificationOwnHistory.getOwnUnread.useQuery = /*#__PURE__*/ alias(() => trpc.notificationOwnHistory.getOwnUnread.useQuery)
+
+/** Generated alias around `trpc.notificationOwnHistory.markOwnRead.useMutation`. */
+export const useNotificationOwnHistoryMarkOwnRead: typeof trpc.notificationOwnHistory.markOwnRead.useMutation = /*#__PURE__*/ alias(() => trpc.notificationOwnHistory.markOwnRead.useMutation)
+
+/** Generated alias around `trpc.notificationOwnHistory.deleteOwn.useMutation`. */
+export const useNotificationOwnHistoryDeleteOwn: typeof trpc.notificationOwnHistory.deleteOwn.useMutation = /*#__PURE__*/ alias(() => trpc.notificationOwnHistory.deleteOwn.useMutation)
+
+/** Generated alias around `trpc.notificationOwnHistory.getOwnEntry.useQuery`. */
+export const useNotificationOwnHistoryGetOwnEntry: typeof trpc.notificationOwnHistory.getOwnEntry.useQuery = /*#__PURE__*/ alias(() => trpc.notificationOwnHistory.getOwnEntry.useQuery)
+
 /** Generated alias around `trpc.notificationRules.listRules.useQuery`. */
 export const useNotificationRulesListRules: typeof trpc.notificationRules.listRules.useQuery = /*#__PURE__*/ alias(() => trpc.notificationRules.listRules.useQuery)
 

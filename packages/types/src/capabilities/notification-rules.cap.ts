@@ -3300,14 +3300,27 @@ export type NcHistoryFilter = z.infer<typeof NcHistoryFilterSchema>
 /** `getOwnHistory` default page size + hard ceiling (a watch draws a short list). */
 export const NC_OWN_HISTORY_LIMIT_DEFAULT = 20
 export const NC_OWN_HISTORY_LIMIT_MAX = 50
+/** The longest search text. */
+export const NC_OWN_HISTORY_SEARCH_MAX = 200
+
+/** One media item of a notification the person was sent. */
+export const NcOwnHistoryMediaSchema = z.object({
+  kind: z.enum(['still', 'gif', 'clip', 'audio']),
+  /** `artifact:<id>`. */
+  ref: z.string().min(1),
+})
+export type NcOwnHistoryMedia = z.infer<typeof NcOwnHistoryMediaSchema>
 
 /**
  * One notification the calling person was SENT, as a small surface draws it. `id` is a stable
- * opaque keyed digest of the delivery's outbox id (`own_` + 22 base64url characters): the same for
- * the row's whole life, whether or not the hub still holds the delivery, and never the internal
- * id. `ref` is the delivery's `dlv_` reference (what live / controls / action paths take), present
- * only while the hub still holds the delivery. `thumbnail` is the `artifact:<id>` reference of the
- * delivery's still, present only while the delivery is held — never bytes.
+ * opaque keyed digest of the notification's identity (its rule and dedup reference, NOT its
+ * target): `own_` + 22 base64url characters, one per notification however many of the person's
+ * devices it reached, the same for the row's whole life and never the internal id. `ref` is the
+ * delivery's `dlv_` reference (what live / controls / action paths take), present only while the
+ * hub still holds the delivery. `thumbnail` is the `artifact:<id>` reference of its first still
+ * and `media` lists every item, both kept with the person's copy — never bytes.
+ *
+ * There is no subtitle: no notification carries one.
  */
 export const NcOwnHistoryEntrySchema = z.object({
   id: z.string(),
@@ -3320,6 +3333,18 @@ export const NcOwnHistoryEntrySchema = z.object({
   deviceId: z.number().optional(),
   kind: NcHistoryRecordKindSchema,
   thumbnail: z.string().optional(),
+  /** Has the person read it. Absent = the answer comes from a hub that keeps no read state. */
+  read: z.boolean().optional(),
+  /** Priority 5 on the rule that sent it. */
+  critical: z.boolean().optional(),
+  /** The rule's priority, 1 (lowest) to 5. */
+  priority: z.number().int().min(1).max(5).optional(),
+  /** The notifier group it reached the person through; absent when it came to them directly. */
+  group: z.object({ id: z.string().min(1), name: z.string() }).optional(),
+  ruleName: z.string().optional(),
+  trackId: z.string().min(1).optional(),
+  /** Every media item the delivery named, as `artifact:<id>` references (never bytes). */
+  media: z.array(NcOwnHistoryMediaSchema).optional(),
 })
 export type NcOwnHistoryEntry = z.infer<typeof NcOwnHistoryEntrySchema>
 
