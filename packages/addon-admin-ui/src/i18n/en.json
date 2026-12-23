@@ -8271,7 +8271,9 @@
       "manageSources": "Manage sources",
       "sourceImported": "Imported file",
       "readOnlySource": "read-only",
-      "readOnlyReconnect": "read-only: sign out and sign in again to allow edits"
+      "readOnlyReconnect": "read-only: sign out and sign in again to allow edits",
+      "unreadableSignIn": "needs a new sign-in",
+      "unreadableUnreachable": "not reachable now"
     },
     "terminal": {
       "executable": "Executable",

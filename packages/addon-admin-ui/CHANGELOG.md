@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- System > Calendars shows why a listed calendar cannot be read (new sign-in needed, not reachable)
+
 ## [0.1.162] - 2026-12-23
 
 ### Changed

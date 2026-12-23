@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A Google calendar whose account needs a new sign-in, or that Google could not answer this time, stays in the calendar list with the reason instead of disappearing
+
 ## [0.1.6] - 2026-12-20
 
 ### Changed

@@ -154,6 +154,25 @@ describe('calendars write refusals are typed answers', () => {
     expect(s.deleted).toHaveLength(0)
   })
 
+  it('a listed calendar that cannot be read says why, and the source is not called (planning#1474)', async () => {
+    const blocked = (reason: 'sign-in-required' | 'unreachable'): CalendarInfo => ({
+      ...cal('c1', []),
+      readBlocked: { reason, detail: 'blocked sentence' },
+    })
+    for (const [reason, refusal] of [
+      ['unreachable', 'source-unavailable'],
+      ['sign-in-required', 'read-only'],
+    ] as const) {
+      const s = source([blocked(reason)])
+      const r = await writerOf({ alpha: s.provider }).createEvent({
+        calendarId: 'alpha:c1',
+        event: DRAFT,
+      })
+      expect(r).toEqual({ ok: false, reason: refusal, detail: 'blocked sentence' })
+      expect(s.created).toHaveLength(0)
+    }
+  })
+
   it('not-found: an unknown source, an unknown calendar, an unstamped id', async () => {
     const s = source([cal('c1', ALL)])
     const w = writerOf({ alpha: s.provider })

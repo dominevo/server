@@ -184,7 +184,7 @@ describe('createGoogleCalendarSource', () => {
     expect(events[0]?.calendarId).toBe('google_001:b@g')
   })
 
-  it('skips disconnected brokers', async () => {
+  it('lists a calendar of a disconnected broker as blocked, without asking the account', async () => {
     const provider = createGoogleCalendarSource({
       logger,
       selectedCalendarIds: () => new Map([['google_001:a@g', 'cal_a']]),
@@ -197,7 +197,11 @@ describe('createGoogleCalendarSource', () => {
         },
       ],
     })
-    expect(await provider.listCalendars()).toEqual([])
+    const rows = await provider.listCalendars()
+    expect(rows.map((r) => [r.id, r.instanceId, r.readBlocked?.reason])).toEqual([
+      ['google_001:a@g', 'cal_a', 'sign-in-required'],
+    ])
+    expect(await provider.listEvents({ startMs: 0, endMs: 1 })).toEqual([])
   })
 
   it('two instances: a selection on A is invisible on B', async () => {

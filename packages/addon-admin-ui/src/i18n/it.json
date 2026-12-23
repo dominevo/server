@@ -8346,7 +8346,9 @@
       "manageSources": "Gestisci le sorgenti",
       "sourceImported": "File importato",
       "readOnlySource": "sola lettura",
-      "readOnlyReconnect": "sola lettura: esci e accedi di nuovo per consentire le modifiche"
+      "readOnlyReconnect": "sola lettura: esci e accedi di nuovo per consentire le modifiche",
+      "unreadableSignIn": "richiede un nuovo accesso",
+      "unreadableUnreachable": "non raggiungibile ora"
     },
     "terminal": {
       "executable": "Eseguibile",

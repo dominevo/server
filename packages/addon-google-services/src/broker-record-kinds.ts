@@ -35,6 +35,14 @@ export const googleCalendarsEntryKind = declareLinkKind({
   title: 'Google calendars',
   writeTrigger: 'an operator adds or removes a calendar an account imports',
   links: { accountId: { cap: 'broker', kind: GOOGLE_BROKER_KIND } },
-  fields: { calendarId: z.string().default('') },
+  fields: {
+    calendarId: z.string().default(''),
+    /**
+     * The calendar's own name as Google last listed it, written by the source on a good read (not
+     * a form field). It lets a calendar whose account cannot be asked still be listed by name
+     * after a hub restart.
+     */
+    calendarName: z.string().default(''),
+  },
 })
 export type GoogleCalendarBody = z.infer<typeof googleCalendarsEntryKind.schema>

@@ -68,6 +68,8 @@ import {
   buildGoogleCalendarInstances,
   GOOGLE_CALENDAR_INSTANCE_KIND,
   type GoogleCalendarOption,
+  rememberCalendarName,
+  selectedCalendarNames,
   selectedStampedIds,
 } from './google-calendar-instances.js'
 import { buildGoogleInstances, googleAccountKind } from './google-instances.js'
@@ -121,6 +123,8 @@ export class GoogleServicesAddon extends BaseAddon<GoogleServicesConfig> {
   private calendarInstances: RecordIntegrationInstances<GoogleCalendarBody> | null = null
   /** The stamped calendar ids each account imports, from the `calendars` records. */
   private calendarSelection: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map()
+  /** Per account, the name each selected calendar is listed under while the account cannot be asked. */
+  private calendarNames: ReadonlyMap<string, ReadonlyMap<string, string>> = new Map()
   /** CSRF state → { brokerId, issuedAt } for the in-flight OAuth consents. */
   private pendingStates = new Map<string, { brokerId: string; issuedAt: number }>()
   private publicOrigin: string | null = null
@@ -154,6 +158,12 @@ export class GoogleServicesAddon extends BaseAddon<GoogleServicesConfig> {
           createGoogleCalendarApi(() => this.ensureAccessToken(brokerId)),
         ),
       selectedCalendarIds: (brokerId) => this.calendarSelection.get(brokerId) ?? new Map(),
+      knownCalendarNames: (brokerId) => this.calendarNames.get(brokerId) ?? new Map(),
+      rememberCalendarName: async (instanceId, name) => {
+        if (await rememberCalendarName(records, instanceId, name)) {
+          await this.refreshCalendarSelection()
+        }
+      },
     })
 
     const smtpProvider: ISmtpProvider = createGmailSmtpProvider({
@@ -352,7 +362,14 @@ export class GoogleServicesAddon extends BaseAddon<GoogleServicesConfig> {
   private async refreshCalendarSelection(): Promise<void> {
     const calendars = this.calendarInstances
     if (calendars === null) return
-    this.calendarSelection = selectedStampedIds(await calendars.listResolved())
+    const rows = await calendars.listResolved()
+    this.calendarSelection = selectedStampedIds(rows)
+    this.calendarNames = new Map(
+      [...this.calendarSelection.keys()].map((brokerId) => [
+        brokerId,
+        selectedCalendarNames(rows, brokerId),
+      ]),
+    )
   }
 
   /** The accounts as `integration-instances`, over the same `brokers` records (planning#408 P3). */

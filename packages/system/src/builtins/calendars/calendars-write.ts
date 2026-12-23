@@ -100,6 +100,15 @@ export function createCalendarsWriter(deps: CalendarsWriterDeps): ICalendarsEdit
         const listed = await withTimeout(source.provider.listCalendars(), deps.timeoutMs)
         const info = listed.find((c) => c.id === localCalendarId)
         if (info === undefined) continue
+        if (info.readBlocked !== undefined) {
+          // Listed but unreadable (planning#1474): say so, a calendar that answers nothing is not "read-only".
+          return refused(
+            op,
+            calendarId,
+            info.readBlocked.reason === 'unreachable' ? 'source-unavailable' : 'read-only',
+            info.readBlocked.detail ?? `calendar '${calendarId}' cannot be reached right now`,
+          )
+        }
         if (info.writes.length === 0) {
           return refused(op, calendarId, 'read-only', `calendar '${calendarId}' is read-only`)
         }

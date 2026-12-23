@@ -118,4 +118,45 @@ describe('NcCalendarEventsProducer', () => {
     expect(byTarget.get('echo')?.targetSettings).toEqual({ attachment: 'none' })
     expect(byTarget.get('phone')?.priority).toBe(3)
   })
+
+  it('leaves a listed but unreadable calendar out of the digest and names it, instead of reading "no events" (planning#1474)', async () => {
+    const enqueue = vi.fn(async (_batch: EnqueueBatch) => 1)
+    const warn = vi.fn()
+    const asked: (readonly string[])[] = []
+    const producer = new NcCalendarEventsProducer({
+      store: {
+        listEnabled: () => [rule({ calendars: ['cal-a', 'cal-down'] })],
+        markGenerated: vi.fn(async () => rule({ generatedAt: WINDOW_END })),
+      } as unknown as NcCalendarEventsStore,
+      outbox: { enqueue } as unknown as NcOutbox,
+      calendars: {
+        listCalendars: async () => [
+          { id: 'cal-a' },
+          { id: 'cal-down', readBlocked: { reason: 'sign-in-required' } },
+        ],
+        listEvents: async ({ calendarIds }) => {
+          asked.push(calendarIds)
+          return [
+            {
+              id: 'e1',
+              calendarId: 'cal-a',
+              title: 'Rifiuti',
+              startMs: NOW + 3_600_000,
+              endMs: NOW + 7_200_000,
+              allDay: false,
+            },
+          ]
+        },
+      },
+      texts: new NcTextCatalog({ language: 'it' }),
+      logger: { info: vi.fn(), warn, debug: vi.fn(), error: vi.fn() } as never,
+      now: () => NOW,
+    })
+    await producer.tick()
+    expect(asked).toEqual([['cal-a']])
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('cannot be read'),
+      expect.objectContaining({ meta: expect.objectContaining({ calendarIds: ['cal-down'] }) }),
+    )
+  })
 })

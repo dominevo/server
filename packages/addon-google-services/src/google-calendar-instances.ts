@@ -52,6 +52,40 @@ export function selectedStampedIds(
   return out
 }
 
+/**
+ * The name each of one account's selected calendars is listed under while the account cannot be
+ * asked: the name Google last gave (kept on the record), else the record's own name.
+ */
+export function selectedCalendarNames(
+  rows: readonly ResolvedInstance<GoogleCalendarBody>[],
+  brokerId: string,
+): ReadonlyMap<string, string> {
+  const out = new Map<string, string>()
+  for (const row of rows) {
+    const { accountId, calendarId, calendarName, name } = row.body
+    if (!row.enabled || accountId !== brokerId || calendarId === '') continue
+    const known = calendarName !== '' ? calendarName : name
+    if (known !== '') out.set(stampCalendarId(accountId, calendarId), known)
+  }
+  return out
+}
+
+/**
+ * Keep the name Google gave a calendar on its own `calendars` record, so it outlives a restart;
+ * true when it changed the record. Goes through the record kind's store; it does not fire the instance change hook.
+ */
+export async function rememberCalendarName(
+  records: Pick<RecordsAccess, 'kind'>,
+  instanceId: string,
+  name: string,
+): Promise<boolean> {
+  const store = records.kind(googleCalendarsEntryKind)
+  const stored = await store.get(instanceId)
+  if (stored === null || stored.data.calendarName === name) return false
+  await store.patch(instanceId, { calendarName: name })
+  return true
+}
+
 export function buildGoogleCalendarInstances(
   records: Pick<RecordsAccess, 'kind' | 'owner'>,
   deps: GoogleCalendarInstancesDeps,

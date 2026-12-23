@@ -17,8 +17,14 @@ import { calendarEventsWindow } from './calendar-events-window.js'
 /** How far back a closed schedule window may still be owed. */
 const CALENDAR_EVENTS_LOOKBACK_MS = 36 * 60 * 60 * 1000
 
+/** A listed calendar; `readBlocked` present means its events cannot be read now (planning#1474). */
+export interface CalendarEventsListed {
+  readonly id: string
+  readonly readBlocked?: { readonly reason: string }
+}
+
 export interface CalendarEventsListPort {
-  listCalendars: () => Promise<readonly { readonly id: string }[]>
+  listCalendars: () => Promise<readonly CalendarEventsListed[]>
   listEvents: (input: {
     readonly calendarIds: readonly string[]
     readonly startMs: number
@@ -96,10 +102,23 @@ export class NcCalendarEventsProducer {
     if ((rule.generatedAt ?? 0) >= scheduleWindow.endMs) return 'skipped'
 
     const known = await this.deps.calendars.listCalendars()
+    const scope = { calendars: rule.calendars, calendarsExclude: rule.calendarsExclude }
+    // A listed calendar that cannot be read yields NO events, which is not "no events": it is
+    // left out of the digest (as it was when the list dropped it) and named in the log.
+    const readable = known.filter((c) => c.readBlocked === undefined)
     const calendarIds = expandCalendarScope(
-      { calendars: rule.calendars, calendarsExclude: rule.calendarsExclude },
-      known.map((c) => c.id),
+      scope,
+      readable.map((c) => c.id),
     )
+    const skipped = expandCalendarScope(
+      scope,
+      known.filter((c) => c.readBlocked !== undefined).map((c) => c.id),
+    )
+    if (skipped.length > 0) {
+      this.deps.logger.warn('calendar-events: calendars in scope cannot be read, left out', {
+        meta: { ruleId: rule.id, calendarIds: skipped },
+      })
+    }
     if (calendarIds.length === 0) {
       this.deps.logger.info('calendar-events: no calendars in scope', {
         meta: { ruleId: rule.id },

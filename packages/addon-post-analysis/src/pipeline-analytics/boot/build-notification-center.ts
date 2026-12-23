@@ -908,7 +908,10 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
             calendars: {
               listCalendars: async () => {
                 const list = await api.calendars.listCalendars.query()
-                return list.map((c) => ({ id: c.id }))
+                return list.map((c) => ({
+                  id: c.id,
+                  ...(c.readBlocked !== undefined ? { readBlocked: c.readBlocked } : {}),
+                }))
               },
               listEvents: async (input: {
                 readonly calendarIds: readonly string[]

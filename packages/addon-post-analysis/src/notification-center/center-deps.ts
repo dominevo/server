@@ -9,6 +9,7 @@ import type {
   SiteModesReading,
   SiteReading,
 } from '@dominevo/types'
+import type { CalendarEventsListed } from './calendar-events/calendar-events-producer.js'
 import type { GroupPostReader } from './group-post-history.js'
 import type { NcArtifactPublishMeta } from './artifact-index.js'
 import type { NcArtifactPublication } from './hub-artifact-plane.js'
@@ -557,7 +558,7 @@ export interface NotificationCenterDeps {
    * calendar-events producer. Absent ⇒ CRUD still works, no producer ticks.
    */
   readonly calendars?: {
-    readonly listCalendars: () => Promise<readonly { readonly id: string }[]>
+    readonly listCalendars: () => Promise<readonly CalendarEventsListed[]>
     readonly listEvents: (input: {
       readonly calendarIds: readonly string[]
       readonly startMs: number

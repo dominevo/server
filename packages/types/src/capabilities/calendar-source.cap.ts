@@ -40,6 +40,30 @@ export const CalendarWritesBlockedSchema = z.object({
 })
 export type CalendarWritesBlocked = z.infer<typeof CalendarWritesBlockedSchema>
 
+/**
+ * Why the events of a LISTED calendar cannot be read right now, so a page says it instead of
+ * dropping the row (planning#1474):
+ * - `sign-in-required`: the account behind the calendar needs a new sign-in.
+ * - `unreachable`: the source did not answer this time; it recovers on its own.
+ *
+ * A reader that meets a reason it does not know reads it as `unreachable`: a newer source never
+ * makes an older consumer reject the whole list.
+ */
+export const CalendarReadBlockedReasonSchema = z
+  .enum(['sign-in-required', 'unreachable'])
+  .catch('unreachable')
+export type CalendarReadBlockedReason = z.infer<typeof CalendarReadBlockedReasonSchema>
+
+export const CalendarReadBlockedSchema = z.object({
+  reason: CalendarReadBlockedReasonSchema,
+  /**
+   * One English operator sentence. It reaches every user who may list calendars, so it never
+   * carries an account address, a host name or a raw provider error; those go to the log.
+   */
+  detail: z.string().optional(),
+})
+export type CalendarReadBlocked = z.infer<typeof CalendarReadBlockedSchema>
+
 export const CalendarInfoSchema = z.object({
   /** Provider-local id (e.g. HA `calendar.family`). The aggregator prefixes. */
   id: z.string().min(1),
@@ -56,6 +80,12 @@ export const CalendarInfoSchema = z.object({
   writes: z.array(CalendarWriteOpSchema),
   /** Why `writes` is empty, when the source knows; absent for a calendar that is writable or unexplained. */
   writesBlocked: CalendarWritesBlockedSchema.optional(),
+  /**
+   * Present when the calendar is listed but its events cannot be read now. Absent means they can
+   * be read. A blocked row keeps its id, name and `instanceId`; `enabled` stays the operator's
+   * switch, and `writes` is empty. An EMPTY event list from a blocked calendar is not "no events".
+   */
+  readBlocked: CalendarReadBlockedSchema.optional(),
   /**
    * The `integration-instances` record that owns this calendar (the record the switch writes).
    * Every source stamps it from the record it read the calendar from, so a consumer joins on

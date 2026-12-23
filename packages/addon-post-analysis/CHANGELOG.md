@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A Correct/Wrong tap on a detection notification whose track is gone no longer boxes the whole walk on the training frame; only a box measured at the event instant is kept
+- Calendar digests leave out a calendar whose events cannot be read and log it, instead of reading it as no events
 
 ## [0.1.88] - 2026-12-23
 

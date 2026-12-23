@@ -419,7 +419,18 @@ function CalendarLegend({
                   {cal !== null && !cal.enabled
                     ? ` · ${t('systemPage.calendars.unavailableAtSource')}`
                     : ''}
-                  {cal?.writesBlocked !== undefined ? (
+                  {cal?.readBlocked !== undefined ? (
+                    <span
+                      title={cal.readBlocked.detail}
+                      data-testid={`calendars-unreadable-${cal.id}`}
+                    >
+                      {` · ${t(
+                        cal.readBlocked.reason === 'sign-in-required'
+                          ? 'systemPage.calendars.unreadableSignIn'
+                          : 'systemPage.calendars.unreadableUnreachable',
+                      )}`}
+                    </span>
+                  ) : cal?.writesBlocked !== undefined ? (
                     <span
                       title={cal.writesBlocked.detail}
                       data-testid={`calendars-readonly-${cal.id}`}

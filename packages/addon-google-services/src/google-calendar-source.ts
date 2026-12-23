@@ -121,9 +121,21 @@ export interface GoogleCalendarSourceDeps {
    * import none.
    */
   readonly selectedCalendarIds: (brokerId: string) => ReadonlyMap<string, string>
+  /**
+   * The name each selected calendar of ONE broker is listed under while the account cannot be
+   * asked (stamped id → name): what the record last remembered. Absent: such a row falls back to
+   * its calendar record's own name through the caller, never to the Google id (an address).
+   */
+  readonly knownCalendarNames?: (brokerId: string) => ReadonlyMap<string, string>
+  /** Keep the name Google gave a calendar, after a good read, so it outlives a restart. */
+  readonly rememberCalendarName?: (instanceId: string, name: string) => Promise<void>
   /** The IANA zone timed events are written in (the hub's); injectable for a spec. */
   readonly timeZone?: () => string
 }
+
+/** What an operator reads on a calendar that is listed but unreadable: no address, host or provider error. */
+const SIGN_IN_REQUIRED_DETAIL = "This calendar's Google account needs a new sign-in."
+const UNREACHABLE_DETAIL = 'Google Calendar did not answer; it is asked again on the next read.'
 
 const RECONNECT_HINT = 'Sign out and Sign in again'
 const WRITE_ROLES: ReadonlySet<string> = new Set(['writer', 'owner'])
@@ -374,10 +386,36 @@ export function createGoogleCalendarSource(
       }),
     listCalendars: async (): Promise<readonly CalendarInfo[]> => {
       const out: CalendarInfo[] = []
+      const blockedRows = (
+        account: GoogleCalendarAccountView,
+        selected: ReadonlyMap<string, string>,
+        reason: 'sign-in-required' | 'unreachable',
+      ): readonly CalendarInfo[] => {
+        const names = deps.knownCalendarNames?.(account.brokerId) ?? new Map<string, string>()
+        return [...selected].map(([stamped, instanceId]) => ({
+          id: stamped,
+          instanceId,
+          // Never the Google id: the primary calendar's id is the account address.
+          name: names.get(stamped) ?? instanceId,
+          source: 'addon' as const,
+          enabled: true,
+          writes: [],
+          ...(reason === 'sign-in-required'
+            ? { writesBlocked: { reason: 'reconnect-required' as const } }
+            : {}),
+          readBlocked: {
+            reason,
+            detail: reason === 'sign-in-required' ? SIGN_IN_REQUIRED_DETAIL : UNREACHABLE_DETAIL,
+          },
+        }))
+      }
       for (const account of deps.accounts()) {
-        if (!account.connected) continue
         const selected = deps.selectedCalendarIds(account.brokerId)
         if (selected.size === 0) continue
+        if (!account.connected) {
+          out.push(...blockedRows(account, selected, 'sign-in-required'))
+          continue
+        }
         try {
           const list = await account.api.listCalendars()
           for (const c of list) {
@@ -393,7 +431,20 @@ export function createGoogleCalendarSource(
               // Writes only where the account's grant allows them AND the calendar's role does.
               ...writesOf(account.canWriteEvents, c.accessRole),
             })
+            try {
+              await deps.rememberCalendarName?.(instanceId, c.summary)
+            } catch (err) {
+              deps.logger.warn('google calendar name not remembered', {
+                meta: {
+                  brokerId: account.brokerId,
+                  instanceId,
+                  error: err instanceof Error ? err.message : String(err),
+                },
+              })
+            }
           }
+          // A selected calendar the answering account no longer lists was deleted from the
+          // account: it is NOT unreachable, and stays omitted (the operator removes its record).
         } catch (err) {
           deps.logger.warn('google calendar listCalendars failed', {
             meta: {
@@ -401,6 +452,12 @@ export function createGoogleCalendarSource(
               error: err instanceof Error ? err.message : String(err),
             },
           })
+          // A failed token refresh marks the account as needing a sign-in: read it again.
+          const stillConnected =
+            deps.accounts().find((a) => a.brokerId === account.brokerId)?.connected ?? false
+          out.push(
+            ...blockedRows(account, selected, stillConnected ? 'unreachable' : 'sign-in-required'),
+          )
         }
       }
       return out
