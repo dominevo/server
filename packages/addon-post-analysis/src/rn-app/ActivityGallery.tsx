@@ -84,6 +84,9 @@ export function ActivityGallery({
   )
 }
 
+/** The widest the gallery grows: on a wide pane a full-width picture would push the message and the facts off the screen. */
+const GALLERY_MAX_WIDTH = 720
+
 const styles = StyleSheet.create({
-  root: { gap: SPACING.md },
+  root: { gap: SPACING.md, width: '100%', maxWidth: GALLERY_MAX_WIDTH },
 })
