@@ -3,6 +3,7 @@ import {
   type AttachmentMediaType,
   type NotificationFace,
   type NotificationGlyph,
+  type NotificationOpen,
   type FaceImage,
   faceImagePushRef,
   isDeliveryRef,
@@ -139,6 +140,8 @@ interface PlainPayload {
   readonly asleep?: boolean
   readonly deviceId?: number
   readonly tap?: { readonly type: 'NAVIGATE'; readonly value: string }
+  /** Where the phone's open button goes (planning#1441); shed with the tap, see `shrinkingSteps`. */
+  readonly open?: NotificationOpen
   readonly act?: readonly (PlainAction | TypedPlainAction)[]
   /** The hub a typed action posts to, sealed with `k`. */
   readonly h?: string
@@ -373,6 +376,7 @@ export function shrinkingSteps(
     // `h` and `k` ride with the typed entries only, so a step that sheds them sheds both.
     ...(typed !== undefined && parts.act.some(isTypedEntry) ? { h: typed.hub, k: typed.k } : {}),
     ...(parts.tap && tap !== undefined ? { tap } : {}),
+    ...(parts.tap && notification.open !== undefined ? { open: notification.open } : {}),
   })
   const body = notification.body
   const mediaCount = att.filter((item) => !isLiveEntry(item)).length

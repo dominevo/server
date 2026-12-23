@@ -42,6 +42,8 @@ import {
   resolveDeliveryParams,
   type ViewerLinkBase,
   vocabTextFor,
+  decideOpenTarget,
+  type NotificationOpen,
 } from '@dominevo/types'
 import { frameworkCatalogLookup } from '@dominevo/types/node'
 import type { BboxRect } from '../pipeline-analytics/pipeline/zones/geometry.js'
@@ -363,6 +365,8 @@ export interface NcNotificationInput {
   readonly level?: string
   readonly sound?: string
   readonly clickUrl?: string
+  /** Where the phone's open button goes, beside the tap (planning#1441); decided by `decideOpenTarget`. */
+  readonly open?: NotificationOpen
   readonly ttl?: number
   readonly tag?: string
   /** What kind of notification this is, judged by the centre (planning#1042). */
@@ -2979,6 +2983,20 @@ export class NcDispatcher {
         },
       })
     }
+    // The open button's destination (planning#1441): one pure decision, beside the tap. An authored
+    // or alert-supplied link wins; a system event opens the admin page its tap names; a detection
+    // opens the camera at the event instant.
+    const authoredUrl =
+      typeof params.clickUrl === 'string' ? params.clickUrl : (alertOpenUrl ?? undefined)
+    const open = decideOpenTarget({
+      ...(authoredUrl !== undefined ? { authoredUrl } : {}),
+      subject:
+        systemEvent !== undefined
+          ? tapUrl === null
+            ? { kind: 'none' }
+            : { kind: 'admin-page', url: tapUrl }
+          : { kind: 'camera', deviceId: subject.deviceId, atMs: subject.timestamp },
+    })
     const withLinks = (text: string): string =>
       verdictLinks === '' ? text : `${text}\n\n${verdictLinks}`
     const notification: NcNotificationInput = {
@@ -2990,6 +3008,7 @@ export class NcDispatcher {
       ...params,
       ...(delivery !== undefined ? { delivery } : {}),
       ...(clickUrl !== null && clickUrl !== undefined ? { clickUrl } : {}),
+      ...(open !== undefined ? { open } : {}),
       ...(this.deps.categoryOf !== undefined ? { category: this.deps.categoryOf(entry) } : {}),
       // No row carries a push tag (D686, D692): a notifier is one-shot.
       ...(systemEvent !== undefined

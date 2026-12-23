@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- A detection notification carries the destination of the phone's open button
+
 ## [0.1.89] - 2026-12-23
 
 ### Changed

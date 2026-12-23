@@ -2537,6 +2537,18 @@ export {
   type TaxonomyOption,
   type TaxonomyPicker,
 } from './notification/condition-taxonomy.js'
+// ── Where the phone's open button goes (planning#1441) ──────────────
+export {
+  decideOpenTarget,
+  type NotificationOpen,
+  NotificationOpenSchema,
+  OPEN_APP_CALENDAR,
+  OPEN_APP_MEDIA,
+  OPEN_APP_VIEWER,
+  type OpenInput,
+  type OpenSubject,
+} from './notification/open-target.js'
+
 // ── Notification degrade engine (pure, capability-gated) ────────────
 export {
   type PreparedAction,

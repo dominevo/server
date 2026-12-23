@@ -1825,6 +1825,24 @@ personal-devices boot removes the old `notification-bucket*` records and the `bu
   push and answers a bare 400 to `collapseId`; the hub then resends without it and, when that send succeeds, remembers for an hour (logged once per relay). The
   wire vector both sides test is `__tests__/fixtures/relay-ttl-vector.json`.
 
+## Where the phone's open button goes — `open` ([D1220](../decisions/adr-1220-the-phones-open-button-goes-where-the-hub-says-an-app-and-a-target-chosen-by-one-function.md), planning#1441)
+
+The sealed push carries `open: {app, target, icon?} | {url, icon?}` at the top level, beside `tap` (which
+stays, older apps read it). `decideOpenTarget` (`@dominevo/types`) is the one decision; the dispatcher
+and the external group post call it.
+
+| Notification | `open` |
+| --- | --- |
+| A rule-authored or sender-supplied click URL | `{url, icon: 'external-link'}` (wins over everything) |
+| A detection (a device with a camera id) | `{app: 'viewer', target: 'camera:<deviceId>@<epochMs>', icon: 'camera'}` |
+| A media library item | `{app: 'media', target: 'item:<itemId>', icon: 'film'}` (no hub producer yet) |
+| A calendar reminder | `{app: 'calendar', target: 'day:<date>' or 'event:<id>', icon: 'calendar-days'}` (no hub producer yet) |
+| A system event | `{url: <admin page>, icon: 'settings'}` |
+| A group message with no link | none: `notifications` is not an `apps.listApps` id, the app does what `tap` does |
+
+`app` is the `apps.listApps` id; the apps declare `acceptsTargets` (`viewer` `camera`, `media` `item`,
+`calendar` `day`/`event`). `open` rides every shrink step that keeps `tap` and goes with it.
+
 ## What a rule is doing right now — `nc.getRuleStatus`
 
 A discriminated union per kind, everything DERIVED and nothing stored — a

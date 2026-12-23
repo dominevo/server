@@ -32,4 +32,9 @@ describe('viewer app-source', () => {
     expect(viewer?.nav).toEqual([])
     expect(viewer?.settings?.path).toBe('/settings')
   })
+
+  it('accepts the camera landing target the open button sends (planning#1441)', async () => {
+    const [viewer] = await createViewerAppSourceProvider().listApps()
+    expect(viewer?.acceptsTargets).toEqual(['camera'])
+  })
 })

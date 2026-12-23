@@ -28,6 +28,11 @@ afterEach(() => {
 })
 
 describe('media plugin app', () => {
+  it('accepts the item landing target (planning#1441)', () => {
+    expect(buildApp('1.2.3+abc').acceptsTargets).toEqual(['item'])
+    expect(buildApp(null).acceptsTargets).toEqual(['item'])
+  })
+
   it('the Media app is the rn-plugin entry (hostApi 13), offered to viewers, and no second media entry exists', () => {
     const app = buildApp('1.2.3+abc')
     expect(AppEntrySchema.safeParse(app.entry).success).toBe(true)

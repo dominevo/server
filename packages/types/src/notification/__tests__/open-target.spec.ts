@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest'
+import { NotificationOpenSchema, decideOpenTarget } from '../open-target.js'
+
+describe('decideOpenTarget (planning#1441)', () => {
+  it('a detection opens the viewer camera at the moment, with the camera icon', () => {
+    expect(
+      decideOpenTarget({ subject: { kind: 'camera', deviceId: 42, atMs: 1_700_000_000_000 } }),
+    ).toEqual({ app: 'viewer', target: 'camera:42@1700000000000', icon: 'camera' })
+  })
+
+  it('a camera with no moment names the camera alone', () => {
+    expect(decideOpenTarget({ subject: { kind: 'camera', deviceId: 42 } })).toEqual({
+      app: 'viewer',
+      target: 'camera:42',
+      icon: 'camera',
+    })
+  })
+
+  it('names nothing for a device id that is not a camera id', () => {
+    expect(decideOpenTarget({ subject: { kind: 'camera', deviceId: 0, atMs: 5 } })).toBeUndefined()
+    expect(decideOpenTarget({ subject: { kind: 'camera', deviceId: 1.5 } })).toBeUndefined()
+  })
+
+  it('a media library item opens the media app at the item', () => {
+    expect(decideOpenTarget({ subject: { kind: 'media-item', itemId: 'it-9' } })).toEqual({
+      app: 'media',
+      target: 'item:it-9',
+      icon: 'film',
+    })
+  })
+
+  it('a calendar day and a calendar event open the calendar app', () => {
+    expect(decideOpenTarget({ subject: { kind: 'calendar-day', day: '2026-12-21' } })).toEqual({
+      app: 'calendar',
+      target: 'day:2026-12-21',
+      icon: 'calendar-days',
+    })
+    expect(decideOpenTarget({ subject: { kind: 'calendar-event', eventId: 'ev-1' } })).toEqual({
+      app: 'calendar',
+      target: 'event:ev-1',
+      icon: 'calendar-days',
+    })
+  })
+
+  it('a system event opens the admin page it taps into, as a url', () => {
+    expect(
+      decideOpenTarget({
+        subject: { kind: 'admin-page', url: 'https://hub.example.test/admin/nodes' },
+      }),
+    ).toEqual({ url: 'https://hub.example.test/admin/nodes', icon: 'settings' })
+  })
+
+  it('an authored or supplied click url wins over every subject and becomes a url', () => {
+    expect(
+      decideOpenTarget({
+        authoredUrl: 'https://example.test/x',
+        subject: { kind: 'camera', deviceId: 42, atMs: 1 },
+      }),
+    ).toEqual({ url: 'https://example.test/x', icon: 'external-link' })
+  })
+
+  it('an empty authored url is no url', () => {
+    expect(
+      decideOpenTarget({ authoredUrl: '', subject: { kind: 'camera', deviceId: 42 } }),
+    ).toEqual({ app: 'viewer', target: 'camera:42', icon: 'camera' })
+  })
+
+  it('names nothing for a notification with no subject and no url', () => {
+    expect(decideOpenTarget({ subject: { kind: 'none' } })).toBeUndefined()
+  })
+
+  it('the schema accepts both variants and refuses a target without a kind', () => {
+    expect(NotificationOpenSchema.safeParse({ app: 'media', target: 'item:1' }).success).toBe(true)
+    expect(
+      NotificationOpenSchema.safeParse({ url: 'https://example.test/', icon: 'x' }).success,
+    ).toBe(true)
+    expect(NotificationOpenSchema.safeParse({ app: 'media', target: 'nokind' }).success).toBe(false)
+    expect(NotificationOpenSchema.safeParse({ app: 'media' }).success).toBe(false)
+  })
+})

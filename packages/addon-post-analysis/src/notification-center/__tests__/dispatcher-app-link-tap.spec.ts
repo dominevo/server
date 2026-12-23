@@ -144,3 +144,49 @@ describe('the notification tap follows the notification-taps role (D709, D734)',
     expect(h.sends[0]!.notification.clickUrl).toBe('https://example.org/x')
   })
 })
+
+describe('the open target rides beside the tap (planning#1441)', () => {
+  it('a detection opens the viewer camera at the event moment, whatever the tap form', async () => {
+    const h = makeHarness(async () => ({ form: 'app', hubBaseUrl: PUBLIC }))
+    await h.dispatcher.deliver(entry())
+    expect(h.sends[0]!.notification.open).toEqual({
+      app: 'viewer',
+      target: `camera:101@${String(AT)}`,
+      icon: 'camera',
+    })
+    expect(h.sends[0]!.notification.clickUrl).toBeDefined()
+  })
+
+  it('a system event opens the admin page its tap names, as a url', async () => {
+    const h = makeHarness(async () => ({ form: 'app', hubBaseUrl: PUBLIC }))
+    await h.dispatcher.deliver(systemEntry())
+    expect(h.sends[0]!.notification.open).toEqual({
+      url: `${PUBLIC}/system/addons?node=hub`,
+      icon: 'settings',
+    })
+  })
+
+  it('an authored clickUrl wins and becomes a url open', async () => {
+    const h = makeHarness(async () => ({ form: 'app', hubBaseUrl: PUBLIC }))
+    const e = entry()
+    await h.dispatcher.deliver({
+      ...e,
+      payload: { ...e.payload, params: { clickUrl: 'https://example.org/x' } },
+    })
+    expect(h.sends[0]!.notification.open).toEqual({
+      url: 'https://example.org/x',
+      icon: 'external-link',
+    })
+  })
+
+  it('a system event whose kind has no admin page carries no open', async () => {
+    const h = makeHarness(async () => ({ form: 'app', hubBaseUrl: PUBLIC }))
+    const e = systemEntry()
+    const systemEvent = { kind: 'alarm-armed', subject: 's', data: {} } as const
+    await h.dispatcher.deliver({
+      ...e,
+      payload: { ...e.payload, subject: { ...e.payload.subject, systemEvent } },
+    })
+    expect(h.sends[0]!.notification.open).toBeUndefined()
+  })
+})

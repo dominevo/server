@@ -3,6 +3,7 @@ import { ArtifactIdSchema } from '../artifacts/artifact.js'
 import type { ConfigUISchema } from '../interfaces/config-ui.js'
 import { HexColorSchema, NotificationGlyphSchema, FaceImageSchema } from '../notification/face.js'
 import { NotificationCategorySchema } from '../notification/category.js'
+import { NotificationOpenSchema } from '../notification/open-target.js'
 import { type CapabilityDefinition, type InferProvider, method } from './capability-definition.js'
 
 /**
@@ -303,6 +304,11 @@ export const NotificationSchema = z.object({
   level: z.string().optional(),
   attachments: z.array(AttachmentSchema).optional(),
   clickUrl: z.string().optional(),
+  /**
+   * Where the phone's open button goes (planning#1441): an app and its target, or a URL. Decided by
+   * `decideOpenTarget`; `.optional()`, never a default. A kind that does not read it ignores it.
+   */
+  open: NotificationOpenSchema.optional(),
   actions: z.array(NotificationActionSchema).optional(),
   sound: z.string().optional(),
   ttl: z.number().optional(),

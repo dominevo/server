@@ -18,6 +18,8 @@ export function buildViewerApp(): AppDeclaration {
     entry: { kind: 'web', path: '/viewer/dominevo/', auth: 'session-cookie' },
     reach: { kind: 'hub' },
     adminOnly: false,
+    /** `camera:<deviceId>[@<epochMs>]` (planning#1441). */
+    acceptsTargets: ['camera'],
     nav: [],
     takesSharedSearch: true,
     settings: { label: { key: 'apps.viewer.settings', fallback: 'Settings' }, path: '/settings' },

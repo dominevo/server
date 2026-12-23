@@ -7359,6 +7359,7 @@ Enum: `"bell" \| "shield" \| "gear" \| "alarm" \| "home" \| "camera" \| "door" \
 - `level?`: `string`
 - `attachments?`: `AttachmentSchema[]`
 - `clickUrl?`: `string`
+- `open?`: `{ app: string; target: string; icon?: string } \| { url: string; icon?: string }`
 - `actions?`: `NotificationActionSchema[]`
 - `sound?`: `string`
 - `ttl?`: `number`

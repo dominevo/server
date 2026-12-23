@@ -22,4 +22,10 @@ describe('groupPostNotification', () => {
     )
     expect([n.title, n.priority, n.clickUrl]).toEqual(['T', 5, 'https://example.com/x'])
   })
+
+  it('opens a supplied click link as a url (planning#1441), and names no open without one', () => {
+    const withLink = groupPostNotification({ body: 'b', clickUrl: 'https://example.com/x' }, 'd3')
+    expect(withLink.open).toEqual({ url: 'https://example.com/x', icon: 'external-link' })
+    expect(groupPostNotification({ body: 'b' }, 'd4').open).toBeUndefined()
+  })
 })

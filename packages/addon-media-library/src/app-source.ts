@@ -34,6 +34,8 @@ export function buildApp(version: string | null): AppDeclaration {
           },
     reach: { kind: 'hub' },
     adminOnly: false,
+    /** `item:<itemId>` (planning#1441). */
+    acceptsTargets: ['item'],
     nav: [],
     takesSharedSearch: false,
     settings: null,

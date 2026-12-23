@@ -664,3 +664,66 @@ describe('media hand-over list and push meta (planning#1282 P4)', () => {
     ])
   })
 })
+
+describe('the open target in the sealed payload (planning#1441)', () => {
+  const key = phoneKey()
+  const open = { app: 'viewer', target: 'camera:42@1700000000000', icon: 'camera' } as const
+  const send = (n: CanonicalNotification) =>
+    buildRelayPush({
+      notification: n,
+      publicKeyJwk: key.jwk,
+      keyFingerprint: 'fp',
+      threadId: 'device-7',
+    })
+
+  it('seals open at the top level beside an unchanged tap', async () => {
+    const built = await send(
+      notification({ clickUrl: 'https://viewer.example.test/camera/42?at=1', open }),
+    )
+    const opened = openEnvelope(built.payload.e, key.privateKey)
+    expect(opened.open).toEqual(open)
+    expect(opened.tap).toEqual({
+      type: 'NAVIGATE',
+      value: 'https://viewer.example.test/camera/42?at=1',
+    })
+  })
+
+  it('carries a url open as {url, icon} and leaves the key out when the notification has none', async () => {
+    const withUrl = await send(
+      notification({ open: { url: 'https://example.test/x', icon: 'external-link' } }),
+    )
+    expect(openEnvelope(withUrl.payload.e, key.privateKey).open).toEqual({
+      url: 'https://example.test/x',
+      icon: 'external-link',
+    })
+    const without = await send(notification())
+    expect(openEnvelope(without.payload.e, key.privateKey)).not.toHaveProperty('open')
+  })
+
+  it('counts the open field against the relay budget', async () => {
+    // The longest body that still fits whole without `open`: the same push with `open` must trim.
+    const trimmedAt = async (length: number, withOpen: boolean): Promise<boolean> =>
+      (await send(notification({ body: 'b'.repeat(length), ...(withOpen ? { open } : {}) })))
+        .trimmed
+    let low = 100
+    let high = 3800
+    while (high - low > 1) {
+      const mid = Math.floor((low + high) / 2)
+      if (await trimmedAt(mid, false)) high = mid
+      else low = mid
+    }
+    expect(await trimmedAt(low, false)).toBe(false)
+    expect(await trimmedAt(low, true)).toBe(true)
+  })
+
+  it('gives the open field up with the tap url, before the body is cut past 200 chars', () => {
+    const steps = shrinkingPlaintexts(
+      notification({ body: 'x'.repeat(900), clickUrl: 'https://example.test/t', open }),
+    )
+    expect(steps[0]).toHaveProperty('open')
+    expect(steps.at(-1)).not.toHaveProperty('open')
+    const lastWithTap = steps.findLastIndex((plain) => 'tap' in plain)
+    const lastWithOpen = steps.findLastIndex((plain) => 'open' in plain)
+    expect(lastWithOpen).toBe(lastWithTap)
+  })
+})
