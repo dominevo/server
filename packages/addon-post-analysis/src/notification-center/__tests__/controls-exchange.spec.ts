@@ -110,8 +110,9 @@ describe('controls exchange', () => {
   it('names the attachment as controls/<dlv>, no camera and no internal id in it', () => {
     const w = setup()
     expect(controlsPathOf(w.ref)).toBe(`controls/${w.ref}`)
-    expect(controlsPathOf(w.ref)).not.toContain('12')
-    expect(controlsPathOf(w.ref)).not.toContain('d1')
+    // The reference is random base64url, so any short id can occur in it by chance:
+    // the claim is its shape, an opaque token and nothing beside it.
+    expect(controlsPathOf(w.ref)).toMatch(/^controls\/dlv_[\w-]{22}$/)
   })
 
   it('appends the version to the attachment path, and only when there is one', () => {
