@@ -46,6 +46,7 @@ describe('the bridge the bundled viewer sees (preload-viewer)', () => {
       'cancelAuthSession',
       'closeAppView',
       'forgetHubCertificate',
+      'holdKeys',
       'installUpdate',
       'migratedHubUrls',
       'onAppViewState',
@@ -89,7 +90,8 @@ describe('the bridge the bundled viewer sees (preload-viewer)', () => {
     await (api['appVersion'] as () => Promise<unknown>)()
     await (api['updateStatus'] as () => Promise<unknown>)()
     await (api['installUpdate'] as () => Promise<unknown>)()
-    expect(DESKTOP_BRIDGE_API).toBe(3)
+    await (api['holdKeys'] as (k: readonly string[]) => Promise<unknown>)(['ctrl+r'])
+    expect(DESKTOP_BRIDGE_API).toBe(4)
     expect(invoke.mock.calls.map((c) => c[0])).toEqual([
       VIEWER_IPC.browseHubs,
       VIEWER_IPC.prepareHub,
@@ -103,7 +105,9 @@ describe('the bridge the bundled viewer sees (preload-viewer)', () => {
       VIEWER_IPC.appVersion,
       VIEWER_IPC.updateStatus,
       VIEWER_IPC.installUpdate,
+      VIEWER_IPC.holdKeys,
     ])
+    expect(invoke.mock.calls.at(-1)?.[1]).toEqual(['ctrl+r'])
     expect(invoke.mock.calls[1]?.[1]).toBe('https://hub.lan')
   })
 

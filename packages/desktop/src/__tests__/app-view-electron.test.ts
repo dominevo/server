@@ -20,7 +20,13 @@ const captured: {
 const created: { webPreferences: Record<string, unknown> }[] = []
 const contentsHandlers = new Map<string, Listener>()
 const openExternal = vi.fn()
+type WillDownload = (event: { preventDefault(): void }, item: unknown) => void
+const willDownload: WillDownload[] = []
+const downloadURL = vi.fn()
 const sessionStub = {
+  on: (event: string, listener: WillDownload) => {
+    if (event === 'will-download') willDownload.push(listener)
+  },
   setCertificateVerifyProc: (h: VerifyProc) => {
     captured.verify = h
   },
@@ -43,6 +49,7 @@ vi.mock('electron', () => ({
       },
       setWindowOpenHandler: vi.fn(),
       loadURL: vi.fn(),
+      downloadURL: (url: string) => downloadURL(url),
       getURL: () => '',
       isDestroyed: () => false,
       close: vi.fn(),
@@ -70,7 +77,12 @@ async function makeHost(pinFor: (hostname: string) => string | null = () => null
     contentView: { addChildView: vi.fn(), removeChildView: vi.fn() },
     webContents: { send: vi.fn() },
   }
-  const host = createElectronAppViewHost({ window: () => win, pinFor, log })
+  const host = createElectronAppViewHost({
+    window: () => win,
+    pinFor,
+    downloadsDir: () => '/home/op/Downloads',
+    log,
+  })
   return { host, win, log }
 }
 
@@ -78,6 +90,7 @@ describe('the Electron view of a framed hub app', () => {
   beforeEach(() => {
     created.length = 0
     contentsHandlers.clear()
+    willDownload.length = 0
     captured.verify = captured.request = captured.check = null
     vi.clearAllMocks()
   })
@@ -95,6 +108,33 @@ describe('the Electron view of a framed hub app', () => {
     expect(prefs).not.toHaveProperty('preload')
     expect(fromPartition).toHaveBeenCalledWith('persist:hub-app:x')
     expect(win.contentView.addChildView).toHaveBeenCalledTimes(1)
+  })
+
+  it('saves a file of its hub through its own web contents, and nothing from elsewhere', async () => {
+    const { host } = await makeHost()
+    const handle = host.createView(TARGET)
+    host.createView(TARGET)
+    // One set of download rules per partition, however many views share it.
+    expect(willDownload).toHaveLength(1)
+    expect(handle.download(`${HUB}/api/export/e1`)).toBe(true)
+    expect(downloadURL).toHaveBeenCalledWith(`${HUB}/api/export/e1`)
+    expect(handle.download('https://evil.lan/f')).toBe(false)
+    expect(handle.download(`blob:https://evil.lan/1`)).toBe(false)
+    expect(downloadURL).toHaveBeenCalledTimes(1)
+    // A download the page starts from another origin is cancelled by the session rule.
+    const prevent = vi.fn()
+    willDownload[0]?.(
+      { preventDefault: prevent },
+      {
+        getURLChain: () => ['https://evil.lan/f'],
+        getMimeType: () => 'video/mp4',
+        getContentDisposition: () => '',
+        getFilename: () => 'f.mp4',
+        setSaveDialogOptions: vi.fn(),
+        once: vi.fn(),
+      },
+    )
+    expect(prevent).toHaveBeenCalledTimes(1)
   })
 
   it('trusts the pin held for the hostname being verified', async () => {

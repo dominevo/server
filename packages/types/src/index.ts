@@ -3645,6 +3645,7 @@ export {
 export { STALE_STAMP_CODE, StaleStampError } from './stale-stamp.js'
 export {
   DESKTOP_BRIDGE_API,
+  DESKTOP_HOLDABLE_KEYS,
   VIEWER_BRIDGE_GLOBAL,
   VIEWER_BRIDGE_KEYS,
   VIEWER_IPC,
@@ -3653,6 +3654,7 @@ export type {
   DesktopAuthSessionResult,
   DesktopBrowseHubsResult,
   DesktopForgetCertificateResult,
+  DesktopHoldableKey,
   DesktopHubSuggestion,
   DesktopInstallUpdateResult,
   DesktopPrepareHubResult,

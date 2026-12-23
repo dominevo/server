@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ai-assist: a destination carries an opaque fingerprint the save echoes
 - A thermostat or water-heater tile leads with the measured temperature and carries the current and the target temperature as separate numbers; a device that is not a container is no longer shown by one of its children
 - Camera quick controls: a thermostat and a water heater are their own families (climate, water-heater) with the tile's temperatures on the entry
+- Viewer bridge API 4: holdKeys and DESKTOP_HOLDABLE_KEYS, the keys a page may keep from the desktop window's menu
 
 ### Fixed
 

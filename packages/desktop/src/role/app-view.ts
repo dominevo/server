@@ -36,6 +36,11 @@ export interface AppViewHandle {
   destroy(): void
   /** Wire the page's events; every callback may fire any number of times. */
   wire(events: AppViewEvents): void
+  /**
+   * Save `url` as a file through the view's own session (`hub-download.ts`). False
+   * when it is not the hub's own: nothing was started.
+   */
+  download(url: string): boolean
 }
 
 export interface AppViewEvents {
@@ -129,9 +134,11 @@ export class AppViewManager {
         this.abortedInHandoff(viewId, live)
         return false
       },
-      onOpenWindow: () => {
-        // P1: a framed page opens no window, not even on its own origin (the system
-        // browser would show it signed out).
+      onOpenWindow: (url) => {
+        // A framed page opens no window, not even on its own origin (the system
+        // browser would show it signed out). What it can mean on its own origin is
+        // "give me this file": the view saves that itself, with its session.
+        if (handle.download(url)) return
         this.host.log(`[viewer] app view ${viewId} window.open refused`)
       },
       onResponse: (code) => {

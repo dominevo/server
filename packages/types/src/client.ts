@@ -306,6 +306,7 @@ export { parseAppBridgeMessage, AppBridgeMessageSchema } from './app-bridge.js'
 export type { AppBridgeMessage, AppToShellMessage, ShellToAppMessage } from './app-bridge.js'
 export {
   DESKTOP_BRIDGE_API,
+  DESKTOP_HOLDABLE_KEYS,
   VIEWER_BRIDGE_GLOBAL,
   VIEWER_BRIDGE_KEYS,
 } from './desktop/viewer-bridge.js'
@@ -313,6 +314,7 @@ export type {
   DesktopAuthSessionResult,
   DesktopBrowseHubsResult,
   DesktopForgetCertificateResult,
+  DesktopHoldableKey,
   DesktopHubSuggestion,
   DesktopInstallUpdateResult,
   DesktopPrepareHubResult,

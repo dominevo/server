@@ -11,6 +11,7 @@ import { session, shell, WebContentsView } from 'electron'
 import type { AppViewHandle, AppViewEvents, AppViewHost, AppViewTarget } from './app-view'
 import { decideAppViewPermission } from './app-view-policy'
 import { installCertificateTrust } from './cert-trust'
+import { HubDownloads } from './hub-download'
 
 /** The part of the viewer's BrowserWindow a framed view needs. */
 export interface AppViewWindow {
@@ -26,16 +27,31 @@ export interface AppViewWindow {
 export interface ElectronAppViewDeps {
   readonly window: () => AppViewWindow | null
   readonly pinFor: (hostname: string) => string | null
+  /** The folder a save dialog opens in. */
+  readonly downloadsDir: () => string
   readonly log: (message: string) => void
 }
 
 export function createElectronAppViewHost(deps: ElectronAppViewDeps): AppViewHost {
-  const trustedPartitions = new Set<string>()
+  const downloadsByPartition = new Map<string, HubDownloads>()
 
-  const ensureTrust = (partition: string, hubOrigin: string): void => {
-    if (trustedPartitions.has(partition)) return
-    trustedPartitions.add(partition)
+  /** Once per partition: permissions, certificate trust and the download rules of that hub. */
+  const ensureTrust = (partition: string, hubOrigin: string): HubDownloads => {
+    const known = downloadsByPartition.get(partition)
+    if (known !== undefined) return known
     const ses = session.fromPartition(partition)
+    // A partition is one hub origin, so that origin is all a view may save from.
+    const downloads = new HubDownloads({
+      scope: {
+        ownsUrl: (origin) => origin === hubOrigin,
+        ownsBlob: (origin) => origin === hubOrigin,
+      },
+      downloadsDir: deps.downloadsDir,
+      onNotAFile: () => deps.log('[viewer] app view window.open refused: a page, not a file'),
+      log: deps.log,
+    })
+    downloads.attach(ses)
+    downloadsByPartition.set(partition, downloads)
     // Default deny: a framed hub page gets no camera, microphone, notifications,
     // location, HID or screen capture; only the two harmless ones, on its own origin.
     ses.setPermissionRequestHandler((_contents, permission, callback, details) => {
@@ -56,6 +72,7 @@ export function createElectronAppViewHost(deps: ElectronAppViewDeps): AppViewHos
       // A refusal here is final: the trust dialog belongs to prepareHub, not to a framed page.
       onRejected: () => undefined,
     })
+    return downloads
   }
 
   return {
@@ -66,7 +83,7 @@ export function createElectronAppViewHost(deps: ElectronAppViewDeps): AppViewHos
       return { width, height }
     },
     createView: ({ partition, hubOrigin, bounds }: AppViewTarget): AppViewHandle => {
-      ensureTrust(partition, hubOrigin)
+      const downloads = ensureTrust(partition, hubOrigin)
       const win = deps.window()
       const view = new WebContentsView({
         webPreferences: {
@@ -87,6 +104,7 @@ export function createElectronAppViewHost(deps: ElectronAppViewDeps): AppViewHos
           if (owner !== null && !owner.isDestroyed()) owner.contentView.removeChildView(view)
           if (!contents.isDestroyed()) contents.close()
         },
+        download: (url) => downloads.request(url, (own) => contents.downloadURL(own)),
         wire: (events: AppViewEvents) => {
           // A main-frame navigation reaches `will-navigate` (and `will-redirect` for a hop);
           // `will-frame-navigate` also fires for the main frame, so it judges sub-frames only.

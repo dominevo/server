@@ -36,6 +36,12 @@ class FakeView implements AppViewHandle {
   wire(events: AppViewEvents): void {
     this.events = events
   }
+  readonly downloads: string[] = []
+  takesDownloads = true
+  download(url: string): boolean {
+    this.downloads.push(url)
+    return this.takesDownloads
+  }
 }
 
 function setup() {
@@ -270,11 +276,22 @@ describe('framed hub app view', () => {
     expect(views[1]?.loads).toEqual([HANDOFF, `${ORIGIN}/admin`])
   })
 
-  it('window.open from a framed page is denied and logged, even on the hub origin', () => {
+  it('window.open on the hub origin is handed to the view as a download, never to the system browser', () => {
     const { manager, views, openExternal, log } = setup()
     manager.open(request)
-    views[0]?.events?.onOpenWindow(`${ORIGIN}/admin`)
-    views[0]?.events?.onOpenWindow('https://example.com/')
+    views[0]?.events?.onOpenWindow(`${ORIGIN}/api/export/e1?token=abc`)
+    expect(views[0]?.downloads).toEqual([`${ORIGIN}/api/export/e1?token=abc`])
+    expect(openExternal).not.toHaveBeenCalled()
+    expect(log).not.toHaveBeenCalledWith(expect.stringContaining('window.open refused'))
+  })
+
+  it('window.open the view does not take as a download is denied and logged', () => {
+    const { manager, views, openExternal, log } = setup()
+    manager.open(request)
+    const view = views[0]
+    if (view !== undefined) view.takesDownloads = false
+    view?.events?.onOpenWindow('https://example.com/')
+    expect(view?.downloads).toEqual(['https://example.com/'])
     expect(openExternal).not.toHaveBeenCalled()
     expect(log).toHaveBeenCalledWith(expect.stringContaining('window.open refused'))
   })

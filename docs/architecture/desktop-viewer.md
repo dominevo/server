@@ -11,8 +11,10 @@ covers:
   - packages/desktop/src/role/viewer-update-ipc.ts
   - packages/desktop/src/role/app-view.ts
   - packages/desktop/src/role/app-view-electron.ts
+  - packages/desktop/src/role/hub-download.ts
+  - packages/desktop/src/role/key-hold.ts
   - packages/desktop/src/role-setting.ts
-last-verified: 2026-12-10
+last-verified: 2026-12-24
 ---
 
 # Desktop app and the viewer role
@@ -88,6 +90,57 @@ own session partition (`role/app-view.ts`; the Electron view is made by
 `role/app-view-electron.ts`). The view attaches no preload, so the hub's page
 never sees the shell's bridge, and the renderer holds only a view id, never a
 token or a cookie. Framed apps are the work of planning#1019, phase 1.
+
+## A file download is saved by the window
+
+A download of the hub the window is showing is saved by the window itself, in
+the session that is already signed in. The system browser has no such session,
+so handing it the address fails or asks for a sign-in. The rules are in
+`role/hub-download.ts` and none of them is the page's to decide:
+
+- **What counts as the window's own.** For the bundled viewer's window: an
+  origin `prepareHub` answered `ready` for, and a blob the bundle's page built.
+  For a framed app: the one hub origin of its view. Every redirect hop must stay
+  on that origin. Anything else is cancelled and logged.
+- **The shell never picks the path.** It sets only the starting point of the
+  system save dialog (the downloads folder and a name). The operator picks the
+  place, and the dialog asks before it replaces a file.
+- **The suggested name is reduced to a plain file name**: no directory in either
+  separator, no leading dot, no control or reserved character, no direction
+  override, no device name, at most 120 characters.
+- **A log line says how a download ended** (`saved`, `cancelled`, `failed`,
+  `refused (<reason>)`) and never carries the address, its query, a host name or
+  the file name.
+
+How a download starts, and what each start becomes:
+
+| Start | Bundled viewer's window | Framed app view |
+| --- | --- | --- |
+| `window.open` or `target=_blank` on the hub's origin | the window downloads it; a page (HTML with no `attachment`) is opened in the system browser instead | the view downloads it; a page is refused and logged |
+| a link that leaves the bundle for the hub's origin | same as above | does not apply: the view already lives on the hub |
+| an anchor with `download`, or a response with `attachment` | saved after the session rule judged it | saved after the session rule judged it |
+| a blob the page built | saved | saved |
+| a link to another site | the system browser | refused and logged |
+
+## Keys the page keeps from the menu
+
+On Windows and Linux the window's menu takes Ctrl+R (reload) and Ctrl+W (close),
+which a terminal needs. A page of the bundle declares the keys it keeps through
+the bridge: `holdKeys(keys)`. While held, the shell keeps the menu off exactly
+those key presses (`role/key-hold.ts`); the key always goes on to the page.
+
+- Only the keys in `DESKTOP_HOLDABLE_KEYS` can be held: Ctrl plus one letter,
+  with no other modifier. Ctrl+Shift+R, Alt+F4 and F11 are never held.
+- On macOS nothing is held. The menu takes Cmd shortcuts there, and those are
+  never given away.
+- Each call replaces the list, and an empty list releases. The call answers with
+  the keys the shell accepted, which is empty while the page does not have the
+  keyboard.
+- The hold ends by itself when the page navigates, reloads, crashes or loses the
+  keyboard, so a page declares again each time its terminal gets the focus.
+- The window's close button and the menu items chosen by mouse always work.
+
+A framed app view has no bridge, so a page loaded from the hub cannot hold keys.
 
 ## Updating the viewer's screens (planning#1109)
 

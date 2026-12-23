@@ -30,19 +30,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The macOS sign-in window is a normal closable window, a hung sign-in times out as failed, and the viewer can cancel a pending sign-in
 - Shell app views that open a second page after sign-in (ESPHome Builder, series scraper) no longer close with ERR_ABORTED
 - The viewer app updates its own screens from the hub it is connected to, with a rollback if the new screens do not start.
+- A file download from the hub is saved by the viewer window itself, signed in, through the system save dialog; a terminal can keep Ctrl+R and Ctrl+W on Windows and Linux
 
 ### Fixed
 
 - The desktop app now quits cleanly on SIGTERM/SIGINT and force-kills a node that announces shutdown but never exits, with a trail in shell.log
 - When the agent crashes, shell.log keeps its last error lines next to the exit code
 - Viewer: the certificate trust page now stays up until you accept it, and accepting the certificate pins it and connects instead of showing 'unreachable'
-
-
-
-
-
-
-
 
 ## [0.1.0] - 2026-10-27
 

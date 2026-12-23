@@ -12,7 +12,7 @@
  */
 
 /** Bumped when the bridge changes shape; a viewer bundle names the one it needs (`viewer-manifest.json`). */
-export const DESKTOP_BRIDGE_API = 3
+export const DESKTOP_BRIDGE_API = 4
 
 /** The property the preload defines on `window`. */
 export const VIEWER_BRIDGE_GLOBAL = 'dominevoDesktop'
@@ -36,6 +36,7 @@ export const VIEWER_BRIDGE_KEYS = [
   'onUpdateStatus',
   'installUpdate',
   'forgetHubCertificate',
+  'holdKeys',
 ] as const
 
 export type ViewerBridgeKey = (typeof VIEWER_BRIDGE_KEYS)[number]
@@ -58,6 +59,7 @@ export const VIEWER_IPC = {
   updateStatusChanged: 'dominevo:viewer:update-status-changed',
   installUpdate: 'dominevo:viewer:install-update',
   forgetHubCertificate: 'dominevo:viewer:forget-hub-certificate',
+  holdKeys: 'dominevo:viewer:hold-keys',
 } as const
 
 /** One hub found on the LAN (mDNS). */
@@ -181,6 +183,28 @@ export type DesktopForgetCertificateResult =
   | { readonly status: 'not-pinned' }
   | { readonly status: 'failed'; readonly reason: string }
 
+/**
+ * The ONLY keys a page may keep from the window's menu (bridge API 4): Ctrl plus
+ * one letter, no other modifier. They are the control letters the menu takes on
+ * Windows and Linux (reload, close, quit, minimise, and the edit commands) that a
+ * terminal needs. Nothing with Shift, Alt or a function key is on the list, so
+ * the window can always be reloaded or closed from the keyboard.
+ */
+export const DESKTOP_HOLDABLE_KEYS = [
+  'ctrl+a',
+  'ctrl+c',
+  'ctrl+m',
+  'ctrl+q',
+  'ctrl+r',
+  'ctrl+v',
+  'ctrl+w',
+  'ctrl+x',
+  'ctrl+y',
+  'ctrl+z',
+] as const
+
+export type DesktopHoldableKey = (typeof DESKTOP_HOLDABLE_KEYS)[number]
+
 export interface DesktopViewerBridge {
   readonly bridgeApi: number
   readonly shellVersion: string
@@ -217,4 +241,13 @@ export interface DesktopViewerBridge {
   installUpdate(): Promise<DesktopInstallUpdateResult>
   /** Drop the certificate pin held for a hub (`https://host[:port]`) so a CHANGED root can be reviewed and accepted again. Trusts nothing itself. */
   forgetHubCertificate(origin: string): Promise<DesktopForgetCertificateResult>
+  /**
+   * Keep these keys for the page (bridge API 4): while held, the window's menu does
+   * not take them and the page receives them as ordinary key events. Each call
+   * REPLACES the list; an empty list releases. Resolves with the keys the shell
+   * accepted: always empty on macOS, and empty when the page does not have the
+   * keyboard. The shell drops the hold by itself when the page navigates, reloads,
+   * crashes or loses the keyboard, so the page declares again on every focus.
+   */
+  holdKeys(keys: readonly DesktopHoldableKey[]): Promise<readonly DesktopHoldableKey[]>
 }
