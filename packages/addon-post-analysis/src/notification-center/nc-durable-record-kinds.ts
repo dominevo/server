@@ -182,6 +182,21 @@ export const ncDurableRecordKinds = defineRecordKinds({
         'a row is dropped 24 h after its last registration, and the oldest past 2000 rows, by the index itself',
     },
   },
+  // The frame, boxes and zones a notification showed, frozen at send so the app can answer them
+  // later (planning#1499). The frame's bytes sit in the `artifacts` class next to the retrain copies.
+  'review-sets': {
+    ...QUERIED,
+    class: 'ledger',
+    database: 'events',
+    writeTrigger:
+      'one row per (record, camera, subject) the first time an app notification with the correction tools is sent; an answer rewrites its box',
+    indexes: [{ name: 'expires', fields: ['expiresAt'] }],
+    retention: {
+      owner: 'notification-center',
+      reason:
+        'a row and its frame go 24 h after the last registration, and the oldest past 500 sets; deleted with the camera by the device-removal hook',
+    },
+  },
   artifacts: {
     ...QUERIED,
     class: 'ledger',

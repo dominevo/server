@@ -1,0 +1,164 @@
+/**
+ * The review set of one notification (planning#1499): the frame the person was shown, the boxes
+ * on it at that instant and the zones, FROZEN when the notification is sent.
+ *
+ * It belongs to the DELIVERY, not to the track: a short-lived track is deleted within seconds, and
+ * the app opens the notification minutes later. One set per (record, camera, subject track), shared
+ * by every row of that record (several people, group members, retries, several rules), so the frame
+ * is stored once and the answer to a box is one fact.
+ *
+ * Pure: this file builds the row, the store (`review-set-store.ts`) keeps it.
+ */
+import { createHash } from 'node:crypto'
+import { z } from 'zod'
+import type { NcTrackAtInstant } from './notification-image.js'
+
+/** How long a set lives after its last registration. */
+export const REVIEW_SET_TTL_MS = 24 * 3600_000
+/** The most sets held at once; the oldest go first. */
+export const REVIEW_SET_MAX = 500
+/** The most boxes one set keeps. A scene holds a handful; this bounds a busy street. */
+export const REVIEW_SET_MAX_BOXES = 32
+/** The instant tolerance a box is read with, ms. */
+export const REVIEW_SET_BOX_TOLERANCE_MS = 750
+
+const NormBoxSchema = z.object({ x: z.number(), y: z.number(), w: z.number(), h: z.number() })
+
+export const ReviewAnsweredSchema = z.object({
+  answerId: z.string().min(1),
+  at: z.number(),
+})
+export type ReviewAnswered = z.infer<typeof ReviewAnsweredSchema>
+
+export const ReviewSetBoxSchema = z.object({
+  /** Opaque and local to the set: the only id that leaves the hub. */
+  localId: z.string().min(1),
+  /** Hub-only: never serialised to an app. */
+  trackId: z.string().min(1),
+  className: z.string().min(1),
+  label: z.string().nullable(),
+  score: z.number().nullable(),
+  bbox: NormBoxSchema,
+  answered: ReviewAnsweredSchema.nullable(),
+})
+export type ReviewSetBox = z.infer<typeof ReviewSetBoxSchema>
+
+export const ReviewSetZoneSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  points: z.array(z.tuple([z.number(), z.number()])),
+})
+export type ReviewSetZone = z.infer<typeof ReviewSetZoneSchema>
+
+export const ReviewSetRowSchema = z.object({
+  id: z.string().min(1),
+  recordId: z.string().min(1),
+  deviceId: z.number().int().positive(),
+  subjectTrackId: z.string().min(1),
+  /** The instant the frame shows, epoch ms. */
+  at: z.number(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+  zones: z.array(ReviewSetZoneSchema),
+  boxes: z.array(ReviewSetBoxSchema),
+  /** The box of the notified subject; `null` when it had no box at that instant. */
+  subjectBoxId: z.string().nullable(),
+  createdAt: z.number(),
+  expiresAt: z.number(),
+})
+export type ReviewSetRow = z.infer<typeof ReviewSetRowSchema>
+
+/** What a set is keyed by: every row of one record about one subject on one camera shares it. */
+export function reviewSetKey(recordId: string, deviceId: number, subjectTrackId: string): string {
+  return `${recordId}|${deviceId}|${subjectTrackId}`
+}
+
+/** The set id: derived from the key, so a second creation finds the first. */
+export function reviewSetIdOf(key: string): string {
+  return createHash('sha256').update(key).digest('hex').slice(0, 32)
+}
+
+/** Where a set's frame lives, relative to the review-set storage location. */
+export function reviewSetBlobPath(deviceId: number, setId: string): string {
+  return `review-sets/${deviceId}/${setId}.jpg`
+}
+
+/** A zone as the zone catalogue answers it: normalised polygon points. */
+export interface ReviewZoneInput {
+  readonly id: string
+  readonly name: string
+  readonly polygon: readonly { readonly x: number; readonly y: number }[]
+}
+
+export interface BuildReviewSetInput {
+  readonly recordId: string
+  readonly deviceId: number
+  readonly subjectTrackId: string
+  readonly at: number
+  readonly width: number
+  readonly height: number
+  /** Every track at the instant; `null` = the read FAILED (not the same as no tracks). */
+  readonly tracks: readonly NcTrackAtInstant[] | null
+  /** `null` = the zone read failed. */
+  readonly zones: readonly ReviewZoneInput[] | null
+  readonly now: number
+}
+
+/** What the build left out and why: each entry is a log line the caller owes. */
+export type ReviewSetNote =
+  | 'tracks-unreadable'
+  | 'zones-unreadable'
+  | 'subject-without-box'
+  | 'boxes-capped'
+
+export interface BuiltReviewSet {
+  readonly row: ReviewSetRow
+  readonly notes: readonly ReviewSetNote[]
+}
+
+/**
+ * The row for one notification. An unreadable tracks read gives NO boxes and says so; it is never
+ * dressed as "nothing was there" (D315). The subject's box leads and is named by `subjectBoxId`.
+ */
+export function buildReviewSet(input: BuildReviewSetInput): BuiltReviewSet {
+  const notes: ReviewSetNote[] = []
+  const tracks = input.tracks ?? []
+  if (input.tracks === null) notes.push('tracks-unreadable')
+  if (input.zones === null) notes.push('zones-unreadable')
+  const subject = tracks.find((t) => t.trackId === input.subjectTrackId)
+  const ordered = subject === undefined ? tracks : [subject, ...tracks.filter((t) => t !== subject)]
+  if (input.tracks !== null && subject === undefined) notes.push('subject-without-box')
+  const kept = ordered.slice(0, REVIEW_SET_MAX_BOXES)
+  if (kept.length < ordered.length) notes.push('boxes-capped')
+  const boxes: ReviewSetBox[] = kept.map((t, i) => ({
+    localId: `b${i + 1}`,
+    trackId: t.trackId,
+    className: t.className,
+    label: t.label ?? null,
+    score: t.confidence ?? null,
+    bbox: { x: t.bbox.x, y: t.bbox.y, w: t.bbox.w, h: t.bbox.h },
+    answered: null,
+  }))
+  const id = reviewSetIdOf(reviewSetKey(input.recordId, input.deviceId, input.subjectTrackId))
+  return {
+    notes,
+    row: {
+      id,
+      recordId: input.recordId,
+      deviceId: input.deviceId,
+      subjectTrackId: input.subjectTrackId,
+      at: input.at,
+      width: input.width,
+      height: input.height,
+      zones: (input.zones ?? []).map((z) => ({
+        id: z.id,
+        name: z.name,
+        points: z.polygon.map((p): [number, number] => [p.x, p.y]),
+      })),
+      boxes,
+      subjectBoxId: subject === undefined ? null : 'b1',
+      createdAt: input.now,
+      expiresAt: input.now + REVIEW_SET_TTL_MS,
+    },
+  }
+}

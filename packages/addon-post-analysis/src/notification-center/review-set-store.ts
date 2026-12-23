@@ -1,0 +1,205 @@
+/**
+ * The durable half of the review sets (planning#1499): one row per set in the `review-sets` records
+ * kind and one frame JPEG per set in the media storage, the blob written BEFORE its row so a row
+ * never names bytes that are not there.
+ *
+ * @durable class=ledger owner=notification-center
+ *   write="the first app notification with the correction tools for a (record, camera, subject); an answered box rewrites its row"
+ *   retention="24 h after the last registration and the oldest past 500 sets, by this store; deleted with the camera by the device-removal hook"
+ */
+import type { IScopedLogger, RecordKindHandle } from '@dominevo/types'
+import type { DurableKindDeps } from '../durable/durable-wiring.js'
+import type { DurableLedgerBody } from '../durable/durable-record-body.js'
+import { collectRecordPages, RANGE_FLOOR } from '../durable/query-pages.js'
+import { KeyedCommitLock } from '../pipeline-analytics/retrain/keyed-commit-lock.js'
+import { ncDurableRecordKinds } from './nc-durable-record-kinds.js'
+import {
+  REVIEW_SET_MAX,
+  REVIEW_SET_TTL_MS,
+  type ReviewAnswered,
+  type ReviewSetRow,
+  ReviewSetRowSchema,
+} from './review-set.js'
+
+/** Where the frames live: the media storage, addressed by set. */
+export interface ReviewSetBlobs {
+  write(deviceId: number, setId: string, bytes: Buffer): Promise<void>
+  read(deviceId: number, setId: string): Promise<Buffer>
+  delete(deviceId: number, setId: string): Promise<void>
+}
+
+export interface NcReviewSetStoreDeps extends DurableKindDeps {
+  readonly logger: IScopedLogger
+  readonly blobs: ReviewSetBlobs
+  readonly now?: () => number
+}
+
+/** The most rows one sweep reads. */
+const SWEEP_SCAN_LIMIT = 5000
+
+/** What `ensure` did: the row that stands, and whether this call created it. */
+export interface EnsuredReviewSet {
+  readonly row: ReviewSetRow
+  readonly created: boolean
+}
+
+export class NcReviewSetStore {
+  private readonly rows: RecordKindHandle<DurableLedgerBody>
+  private readonly logger: IScopedLogger
+  private readonly blobs: ReviewSetBlobs
+  private readonly now: () => number
+  private readonly lock = new KeyedCommitLock<string>()
+
+  constructor(deps: NcReviewSetStoreDeps) {
+    this.rows = deps.records.kind(ncDurableRecordKinds['review-sets'])
+    this.logger = deps.logger
+    this.blobs = deps.blobs
+    this.now = deps.now ?? ((): number => Date.now())
+  }
+
+  /** Run `fn` with the set's lock held: an answer and a creation of one set never interleave. */
+  withSet<T>(setId: string, fn: () => Promise<T>): Promise<T> {
+    return this.lock.run(setId, fn)
+  }
+
+  /**
+   * Create the set unless it exists. The first caller writes the frame and the row; every later
+   * one (another recipient, a group member, a retry) only extends the expiry and gets the same row.
+   * Throws when the write failed: the caller sends without a review reference and says why.
+   */
+  ensure(built: ReviewSetRow, bytes: Buffer): Promise<EnsuredReviewSet> {
+    return this.withSet(built.id, async () => {
+      const existing = await this.read(built.id)
+      if (existing !== null) {
+        const expiresAt = Math.max(existing.expiresAt, this.now() + REVIEW_SET_TTL_MS)
+        if (expiresAt === existing.expiresAt) return { row: existing, created: false }
+        const row = { ...existing, expiresAt }
+        await this.write(row)
+        return { row, created: false }
+      }
+      await this.blobs.write(built.deviceId, built.id, bytes)
+      try {
+        await this.write(built)
+      } catch (err) {
+        await this.blobs.delete(built.deviceId, built.id).catch((cleanup: unknown) => {
+          this.logger.warn('review set frame not removed after a failed row write', {
+            tags: { deviceId: built.deviceId },
+            meta: { setId: built.id, error: String(cleanup) },
+          })
+        })
+        throw err
+      }
+      await this.trimToCap(built.id)
+      return { row: built, created: true }
+    })
+  }
+
+  /** The set, or `null` when there is none. A failed read THROWS: unreadable is not absent. */
+  get(setId: string): Promise<ReviewSetRow | null> {
+    return this.read(setId)
+  }
+
+  /** The frame of a set. */
+  readFrame(row: ReviewSetRow): Promise<Buffer> {
+    return this.blobs.read(row.deviceId, row.id)
+  }
+
+  /** Record the answer of one box. Call under {@link withSet}; `null` when the set or box is gone. */
+  async setAnswered(
+    setId: string,
+    boxId: string,
+    answered: ReviewAnswered,
+  ): Promise<ReviewSetRow | null> {
+    const row = await this.read(setId)
+    if (row === null || !row.boxes.some((b) => b.localId === boxId)) return null
+    const next: ReviewSetRow = {
+      ...row,
+      boxes: row.boxes.map((b) => (b.localId === boxId ? { ...b, answered } : b)),
+    }
+    await this.write(next)
+    return next
+  }
+
+  /** Drop expired sets (row, then frame). Returns how many went. */
+  async prune(): Promise<number> {
+    const { rows } = await collectRecordPages(
+      this.rows,
+      { where: { expiresAt: { lt: this.now() } } },
+      SWEEP_SCAN_LIMIT,
+    )
+    let removed = 0
+    for (const row of rows) {
+      if (await this.drop(row.id, row.deviceId)) removed += 1
+    }
+    return removed
+  }
+
+  /** Every set of a deleted camera: the frames first, then the rows. */
+  async removeForDevice(deviceId: number): Promise<number> {
+    // The set count is bounded by REVIEW_SET_MAX, so every row is read and the camera picked here:
+    // the engine serves a device filter only with the time order, and these rows carry no `at`.
+    const { rows } = await collectRecordPages(
+      this.rows,
+      { where: { expiresAt: { gte: RANGE_FLOOR } } },
+      SWEEP_SCAN_LIMIT,
+    )
+    let removed = 0
+    for (const row of rows) {
+      if (row.deviceId !== deviceId) continue
+      if (await this.drop(row.id, deviceId)) removed += 1
+    }
+    return removed
+  }
+
+  /** The newest {@link REVIEW_SET_MAX} stay; the rest go, and say so. */
+  private async trimToCap(keepId: string): Promise<void> {
+    const total = await this.rows.count({})
+    if (total <= REVIEW_SET_MAX) return
+    const { rows } = await collectRecordPages(
+      this.rows,
+      { where: { expiresAt: { gte: RANGE_FLOOR } } },
+      total,
+    )
+    const oldest = rows.filter((r) => r.id !== keepId).slice(0, total - REVIEW_SET_MAX)
+    for (const row of oldest) await this.drop(row.id, row.deviceId)
+    this.logger.warn('review sets over the cap: the oldest were dropped', {
+      meta: { dropped: oldest.length, cap: REVIEW_SET_MAX },
+    })
+  }
+
+  private async drop(setId: string, deviceId: number | null): Promise<boolean> {
+    return this.withSet(setId, async () => {
+      try {
+        if (deviceId !== null) await this.blobs.delete(deviceId, setId)
+        return await this.rows.delete(setId)
+      } catch (err) {
+        this.logger.warn('review set not removed', {
+          ...(deviceId !== null ? { tags: { deviceId } } : {}),
+          meta: { setId, error: String(err) },
+        })
+        return false
+      }
+    })
+  }
+
+  private async read(setId: string): Promise<ReviewSetRow | null> {
+    const stored = await this.rows.get(setId)
+    if (stored === null) return null
+    const parsed = ReviewSetRowSchema.safeParse(stored.data['row'])
+    if (!parsed.success) {
+      this.logger.warn('review set row does not parse: treated as absent', {
+        meta: { setId },
+      })
+      return null
+    }
+    return parsed.data
+  }
+
+  private async write(row: ReviewSetRow): Promise<void> {
+    await this.rows.put({
+      id: row.id,
+      deviceId: row.deviceId,
+      data: { expiresAt: row.expiresAt, createdAt: row.createdAt, row },
+    })
+  }
+}

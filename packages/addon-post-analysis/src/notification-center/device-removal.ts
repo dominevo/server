@@ -48,12 +48,19 @@ export const NC_DEVICE_ROW_KINDS: readonly NcDeviceRowKind[] = [
   // A person's inbox row carries the camera it was about (planning#1426).
   { key: 'nc-inbox', kind: ncDurableRecordKinds.inbox },
   { key: 'nc-inbox-refs', kind: ncDurableRecordKinds['inbox-refs'] },
+  // The frames a camera's review sets froze go first (`dropReviewSets`), then these rows (planning#1499).
+  { key: 'nc-review-sets', kind: ncDurableRecordKinds['review-sets'] },
 ]
 
 export interface NcDeviceRemovalDeps extends DurableKindDeps {
   readonly logger: IScopedLogger
   /** Drops the device from the in-RAM mirrors of the stores that keep one. */
   readonly evictMirrors: (deviceId: number) => void
+  /**
+   * Deletes a camera's review sets, frames AND rows (planning#1499). Run before the generic row
+   * delete, which cannot reach the frames.
+   */
+  readonly dropReviewSets?: (deviceId: number) => Promise<number>
 }
 
 /**
@@ -68,6 +75,17 @@ export async function removeNcDeviceRows(
   deps.evictMirrors(deviceId)
   const counts: Record<string, number> = {}
   let failure: unknown
+  if (deps.dropReviewSets !== undefined) {
+    try {
+      await deps.dropReviewSets(deviceId)
+    } catch (err: unknown) {
+      deps.logger.warn('notification-center review set frames not removed', {
+        tags: { deviceId },
+        meta: { error: err instanceof Error ? err.message : String(err) },
+      })
+      failure ??= err
+    }
+  }
   for (const { key, kind } of NC_DEVICE_ROW_KINDS) {
     try {
       counts[key] = await deps.records.kind(kind).deleteWhere({ deviceId })
