@@ -10,6 +10,11 @@
  * not refused the eleventh. Such a row still counts in the day of its target and among the rows
  * waiting.
  *
+ * The day of a target is counted by when a row is DUE (now, or its `notBefore`), not by when it
+ * was queued: no more than {@link RAISE_TARGET_DAY_MAX} rows come due at one target within any
+ * {@link RAISE_DAY_MS}. So reminders scheduled for tomorrow do not block what leaves today, and
+ * two days' worth cannot be made due in the same minute.
+ *
  * A place is taken BEFORE the row is written ({@link NcRaiseLimits.count}) and given back when
  * the write did not queue it ({@link NcRaiseLimits.settle}), so two raises at once cannot both
  * take the last one.
@@ -21,7 +26,7 @@ const MINUTE_MS = 60_000
 export const RAISE_ADDON_WINDOW_MAX = 30
 /** Rows leaving at once that one addon may queue for one target in {@link RAISE_WINDOW_MS}. */
 export const RAISE_TARGET_WINDOW_MAX = 10
-/** Rows one addon may queue for one target in {@link RAISE_DAY_MS}, held ones included. */
+/** Rows of one addon that may come DUE at one target within {@link RAISE_DAY_MS}, held ones included. */
 export const RAISE_TARGET_DAY_MAX = 60
 /** Rows of one addon that may be waiting at once, held ones included. */
 export const RAISE_PENDING_MAX = 200
@@ -45,19 +50,21 @@ export type NcRaiseLimitVerdict =
 /** One row an addon queued: what a counter is seeded from. */
 export interface NcRaisedMark {
   readonly targetId: string
+  /** When the row was queued. */
   readonly at: number
-  /** The row was held for later when it was queued: it is outside the two windows. */
-  readonly held?: boolean
+  /** The row was held until then when it was queued: it is outside the two windows. */
+  readonly notBefore?: number
 }
 
 /** One counted row of one target. */
 interface CountedRow {
+  /** When the row is due: the moment it was queued, or the one it was held until. */
   readonly at: number
   readonly held: boolean
 }
 
 interface AddonCounters {
-  /** The rows queued per target id, oldest first, within the last day. */
+  /** The rows queued per target id, due within the last day or ahead, earliest due first. */
   readonly byTarget: Map<string, CountedRow[]>
   /** Rows counted whose store write has not ended: waiting rows the outbox does not hold yet. */
   storing: number
@@ -65,7 +72,7 @@ interface AddonCounters {
   reportedAt: number | null
 }
 
-/** The queue times of the rows the windows judge: the ones that were not held. */
+/** The queue times of the rows the windows judge: the ones that were not held (due when queued). */
 function leavingAt(rows: readonly CountedRow[], windowStart: number): number[] {
   return rows.filter((row) => !row.held && row.at > windowStart).map((row) => row.at)
 }
@@ -80,13 +87,14 @@ export class NcRaiseLimits {
     return this.addons.has(addonId)
   }
 
-  /** Replace the counters of one addon with the rows it queued in the last day. */
+  /** Replace the counters of one addon with its rows due in the last day or ahead. */
   seed(addonId: string, marks: readonly NcRaisedMark[], now: number): void {
     const byTarget = new Map<string, CountedRow[]>()
     for (const mark of marks) {
-      if (mark.at <= now - RAISE_DAY_MS) continue
+      const due = mark.notBefore ?? mark.at
+      if (due <= now - RAISE_DAY_MS) continue
       const rows = byTarget.get(mark.targetId) ?? []
-      rows.push({ at: mark.at, held: mark.held === true })
+      rows.push({ at: due, held: mark.notBefore !== undefined })
       byTarget.set(mark.targetId, rows)
     }
     for (const rows of byTarget.values()) rows.sort((a, b) => a.at - b.at)
@@ -95,15 +103,18 @@ export class NcRaiseLimits {
 
   /**
    * May this addon queue one more row for this target now? `pending` = its rows still waiting in
-   * the outbox; `held` = this row is held for later, so the two windows do not judge it.
+   * the outbox; `notBefore` = this row is held until then, so the two windows do not judge it
+   * and its day is the one around that moment.
    */
   check(
     addonId: string,
     targetId: string,
     now: number,
     pending: number,
-    held = false,
+    notBefore?: number,
   ): NcRaiseLimitVerdict {
+    const held = notBefore !== undefined
+    const due = notBefore ?? now
     const counters = this.addons.get(addonId)
     if (counters === undefined) return ALLOWED
     this.prune(counters, now)
@@ -141,30 +152,31 @@ export class NcRaiseLimits {
         ofTargetWindow.length,
       )
     }
-    if (ofTarget.length >= RAISE_TARGET_DAY_MAX) {
-      return refusal(
-        'target-day',
-        ofTarget[ofTarget.length - RAISE_TARGET_DAY_MAX]?.at,
-        RAISE_DAY_MS,
-        now,
-        ofTarget.length,
-      )
+    const dues = ofTarget.map((row) => row.at).sort((a, b) => a - b)
+    const freeAt = dayFreeAt(dues, due)
+    if (freeAt > due) {
+      return {
+        ok: false,
+        limit: 'target-day',
+        retryAfterMs: Math.max(1, freeAt - now),
+        count: dues.filter((at) => Math.abs(at - due) < RAISE_DAY_MS).length,
+      }
     }
     return ALLOWED
   }
 
   /**
    * Take the place of one row about to be written, before its write is awaited. Every call is
-   * answered by one {@link settle} with the same addon, target and time.
+   * answered by one {@link settle} with the same addon, target and due moment.
    */
-  count(addonId: string, targetId: string, now: number, held = false): void {
+  count(addonId: string, targetId: string, now: number, notBefore?: number): void {
     const counters = this.addons.get(addonId) ?? {
       byTarget: new Map<string, CountedRow[]>(),
       storing: 0,
       reportedAt: null,
     }
     const rows = counters.byTarget.get(targetId) ?? []
-    rows.push({ at: now, held })
+    rows.push({ at: notBefore ?? now, held: notBefore !== undefined })
     counters.byTarget.set(targetId, rows)
     counters.storing += 1
     this.addons.set(addonId, counters)
@@ -172,16 +184,17 @@ export class NcRaiseLimits {
 
   /**
    * The write of a counted row ended. `queued` = it is a new row, which keeps its place; a
-   * duplicate or a failed write gives the place back.
+   * duplicate or a failed write gives the place back. `due` = the row's `notBefore`, else the
+   * `now` it was counted with.
    */
-  settle(addonId: string, targetId: string, at: number, queued: boolean): void {
+  settle(addonId: string, targetId: string, due: number, queued: boolean): void {
     const counters = this.addons.get(addonId)
     if (counters === undefined) return
     counters.storing = Math.max(0, counters.storing - 1)
     if (queued) return
     const rows = counters.byTarget.get(targetId)
     if (rows === undefined) return
-    const index = rows.findLastIndex((row) => row.at === at)
+    const index = rows.findLastIndex((row) => row.at === due)
     if (index >= 0) rows.splice(index, 1)
   }
 
@@ -205,6 +218,27 @@ export class NcRaiseLimits {
       else counters.byTarget.set(targetId, kept)
     }
   }
+}
+
+/**
+ * When a row due at `due` may be queued for a target whose other rows are due at `dues`
+ * (ascending): `due` itself when no {@link RAISE_DAY_MS} that holds it already holds
+ * {@link RAISE_TARGET_DAY_MAX} of them, else the first later moment for which that is so. Two
+ * moments are in one day when they are less than a day apart.
+ */
+function dayFreeAt(dues: readonly number[], due: number): number {
+  let at = due
+  for (let index = 0; index + RAISE_TARGET_DAY_MAX <= dues.length; index += 1) {
+    const first = dues[index]
+    const last = dues[index + RAISE_TARGET_DAY_MAX - 1]
+    if (first === undefined || last === undefined) break
+    if (Math.max(last, at) - Math.min(first, at) >= RAISE_DAY_MS) continue
+    // A full day around it: the earliest moment outside is a day after its first row, and
+    // every run of rows is judged again from there.
+    at = first + RAISE_DAY_MS
+    index = -1
+  }
+  return at
 }
 
 /** The refusal of a full window: the caller may try again once the row that filled it leaves it. */

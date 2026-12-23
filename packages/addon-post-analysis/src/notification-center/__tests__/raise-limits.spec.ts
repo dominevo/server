@@ -1,7 +1,9 @@
 /**
  * planning#1504: how many rows one addon may queue.
  *
- * Disarm: drop any one of the four checks in `NcRaiseLimits.check` and the test named after it fails.
+ * Disarm: drop any one of the four checks in `NcRaiseLimits.check` and the test named after it
+ * fails; count a held row at its queue time -> "the day its rows are DUE in" fails; judge only the
+ * day that ends at the new row -> "any one day around it" fails.
  */
 import { describe, expect, it } from 'vitest'
 import {
@@ -15,6 +17,7 @@ import {
 } from '../raise/limits.js'
 
 const T0 = 10_000_000
+const HOUR_MS = 3_600_000
 
 describe('the raise limits', () => {
   it('caps one addon over every target in the window', () => {
@@ -77,32 +80,103 @@ describe('the raise limits', () => {
 
   it('a row held for later is outside both windows, inside the day and the waiting cap', () => {
     const limits = new NcRaiseLimits()
+    const later = T0 + HOUR_MS
     for (let index = 0; index < RAISE_TARGET_DAY_MAX; index += 1) {
-      expect(limits.check('agenda', 'phone', T0, 0, true)).toEqual({ ok: true })
-      limits.count('agenda', 'phone', T0, true)
-      limits.settle('agenda', 'phone', T0, true)
+      expect(limits.check('agenda', 'phone', T0, 0, later)).toEqual({ ok: true })
+      limits.count('agenda', 'phone', T0, later)
+      limits.settle('agenda', 'phone', later, true)
     }
-    expect(limits.check('agenda', 'phone', T0 + 1, 0, true)).toMatchObject({ limit: 'target-day' })
+    expect(limits.check('agenda', 'phone', T0 + 1, 0, later)).toMatchObject({ limit: 'target-day' })
     expect(limits.check('agenda', 'phone', T0 + 1, 0)).toMatchObject({ limit: 'target-day' })
     // The windows never saw the held rows: another target is open for a row that leaves now.
     expect(limits.check('agenda', 'tablet', T0 + 1, 0)).toEqual({ ok: true })
-    expect(limits.check('agenda', 'tablet', T0 + 1, RAISE_PENDING_MAX, true)).toMatchObject({
+    expect(limits.check('agenda', 'tablet', T0 + 1, RAISE_PENDING_MAX, later)).toMatchObject({
       limit: 'pending',
     })
   })
 
-  it('a held row is seeded as held', () => {
+  it('the day of a target is the day its rows are DUE in, not the one they were queued in', () => {
+    const limits = new NcRaiseLimits()
+    const tomorrow = T0 + RAISE_DAY_MS
+    for (let index = 0; index < RAISE_TARGET_DAY_MAX; index += 1) {
+      limits.count('agenda', 'phone', T0, tomorrow + index)
+      limits.settle('agenda', 'phone', tomorrow + index, true)
+    }
+    // What leaves now is a day before them.
+    expect(limits.check('agenda', 'phone', T0, 0)).toEqual({ ok: true })
+    // One more due beside them is one too many, whenever it is asked for: before they are due,
+    // and once they were queued more than a day ago.
+    for (const now of [T0 + 1, tomorrow - 1]) {
+      expect(limits.check('agenda', 'phone', now, 0, tomorrow + HOUR_MS)).toEqual({
+        ok: false,
+        limit: 'target-day',
+        retryAfterMs: tomorrow + RAISE_DAY_MS - now,
+        count: RAISE_TARGET_DAY_MAX,
+      })
+    }
+    // A day before the first and a day after it are both outside.
+    expect(limits.check('agenda', 'phone', T0, 0, tomorrow + RAISE_DAY_MS)).toEqual({ ok: true })
+    expect(limits.check('agenda', 'phone', tomorrow + RAISE_DAY_MS, 0)).toEqual({ ok: true })
+  })
+
+  it('a row is refused when any one day around it would hold one too many', () => {
+    const limits = new NcRaiseLimits()
+    const half = RAISE_TARGET_DAY_MAX / 2
+    const before = T0 + 2 * HOUR_MS
+    const after = T0 + 22 * HOUR_MS
+    for (const due of [before, after]) {
+      for (let index = 0; index < half; index += 1) {
+        limits.count('agenda', 'phone', T0, due)
+        limits.settle('agenda', 'phone', due, true)
+      }
+    }
+    // Between the two halves: one day holds them both and the new row.
+    expect(limits.check('agenda', 'phone', T0, 0, T0 + 12 * HOUR_MS)).toEqual({
+      ok: false,
+      limit: 'target-day',
+      retryAfterMs: before + RAISE_DAY_MS - T0,
+      count: RAISE_TARGET_DAY_MAX,
+    })
+    // A day after the first half, only the second is near.
+    expect(limits.check('agenda', 'phone', T0, 0, before + RAISE_DAY_MS)).toEqual({ ok: true })
+  })
+
+  it('a row that was not stored gives back the place of the moment it was due', () => {
+    const limits = new NcRaiseLimits()
+    const later = T0 + HOUR_MS
+    for (let index = 0; index < RAISE_TARGET_DAY_MAX; index += 1) {
+      limits.count('agenda', 'phone', T0, later)
+      limits.settle('agenda', 'phone', later, index > 0)
+    }
+    expect(limits.check('agenda', 'phone', T0, 0, later)).toEqual({ ok: true })
+  })
+
+  it('a held row is seeded as held, in the day it is due in', () => {
     const limits = new NcRaiseLimits()
     limits.seed(
       'agenda',
       Array.from({ length: RAISE_ADDON_WINDOW_MAX }, () => ({
         targetId: 'phone',
         at: T0,
-        held: true,
+        notBefore: T0 + HOUR_MS,
       })),
       T0,
     )
     expect(limits.check('agenda', 'phone', T0 + 1, 0)).toEqual({ ok: true })
+    // Queued more than a day ago, due less than a day ago: still in the day of what leaves now.
+    limits.seed(
+      'agenda',
+      Array.from({ length: RAISE_TARGET_DAY_MAX }, () => ({
+        targetId: 'phone',
+        at: T0 - 30 * HOUR_MS,
+        notBefore: T0 - 10 * HOUR_MS,
+      })),
+      T0,
+    )
+    expect(limits.check('agenda', 'phone', T0, 0)).toMatchObject({
+      limit: 'target-day',
+      retryAfterMs: 14 * HOUR_MS,
+    })
   })
 
   it('a place is taken before the row is stored, and given back when it was not', () => {

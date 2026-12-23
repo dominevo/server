@@ -23,7 +23,7 @@ import type {
 } from '@dominevo/types'
 import { decideOpenTarget, errMsg } from '@dominevo/types'
 import type { NcTargetRef } from '../dispatcher.js'
-import type { NcOutbox, NcOutboxPayload } from '../outbox.js'
+import type { NcOutbox, NcOutboxPayload, NcRaiseRowResult } from '../outbox.js'
 import type { NcRaiseAddonState } from './addon-state.js'
 import { NcRaiseLimits, RAISE_DAY_MS, type NcRaiseLimitVerdict } from './limits.js'
 import {
@@ -136,6 +136,10 @@ function mediaName(mediaType: string, index: number, mime: string): string {
 export class NcRaiseProvider {
   private readonly now: () => number
   private readonly limits: NcRaiseLimits
+  /** The seed of an addon's counters while it is being read: one per addon, shared. */
+  private readonly seeding = new Map<string, Promise<void>>()
+  /** The end of the last raise or cancel on each key that still has one running. */
+  private readonly keyTails = new Map<string, Promise<void>>()
 
   constructor(private readonly deps: NcRaiseProviderDeps) {
     this.now = deps.now ?? Date.now
@@ -164,9 +168,20 @@ export class NcRaiseProvider {
       })
       return this.answerAll(input, planned.verdict)
     }
+    return this.withKey(caller, input.occurrenceKey, () =>
+      this.raisePlanned(caller, input, planned.plan),
+    )
+  }
+
+  /** Write the rows of a planned raise, one per target, under the lock of its key. */
+  private async raisePlanned(
+    caller: string,
+    input: NotificationRaiseInput,
+    plan: RaisePlan,
+  ): Promise<NotificationRaiseOutput> {
     const results: NotificationRaiseResult[] = []
     for (const [recipient, named] of input.recipients.entries()) {
-      const resolved = resolveRaiseRecipient(named, planned.plan.catalogue)
+      const resolved = resolveRaiseRecipient(named, plan.catalogue)
       if (resolved.kind !== 'targets') {
         const targetId = resolved.targetId === undefined ? {} : { targetId: resolved.targetId }
         results.push(
@@ -180,7 +195,7 @@ export class NcRaiseProvider {
         continue
       }
       for (const target of resolved.targets) {
-        results.push(await this.raiseFor(planned.plan, recipient, target))
+        results.push(await this.raiseFor(plan, recipient, target))
       }
       if (resolved.partial !== undefined) {
         // The known targets are queued; a holder that did not answer may own more of them.
@@ -191,7 +206,7 @@ export class NcRaiseProvider {
             occurrenceKey: input.occurrenceKey,
             recipient,
             queuedFor: resolved.targets.map((target) => target.id),
-            unreadable: planned.plan.catalogue.unreadable.map((holder) => holder.addonId),
+            unreadable: plan.catalogue.unreadable.map((holder) => holder.addonId),
           },
         })
       }
@@ -217,7 +232,9 @@ export class NcRaiseProvider {
     const ruleId = raiseRuleId(caller)
     const results: NotificationCancelOutput['results'] = []
     for (const occurrenceKey of input.occurrenceKeys) {
-      const answer = await this.deps.outbox.cancelRaised(ruleId, occurrenceKey)
+      const answer = await this.withKey(caller, occurrenceKey, () =>
+        this.deps.outbox.cancelRaised(ruleId, occurrenceKey),
+      )
       results.push({ occurrenceKey, status: answer.status, rows: answer.rows })
     }
     this.deps.logger.info('raised notifications cancelled by their addon', {
@@ -310,16 +327,59 @@ export class NcRaiseProvider {
   /** Seed the counters of an addon from its stored rows, once. A failed read throws: no guess. */
   private async seedLimits(caller: string, now: number): Promise<void> {
     if (this.limits.isSeeded(caller)) return
-    const rows = await this.deps.outbox.raisedSince(raiseRuleId(caller), now - RAISE_DAY_MS)
+    const running = this.seeding.get(caller)
+    if (running !== undefined) return running
+    const seed = this.seedOnce(caller, now).finally(() => {
+      this.seeding.delete(caller)
+    })
+    this.seeding.set(caller, seed)
+    return seed
+  }
+
+  private async seedOnce(caller: string, now: number): Promise<void> {
+    // A row due within the last day was queued at most one hold before that.
+    const since = now - RAISE_DAY_MS - RAISE_MAX_HOLD_MS
+    const rows = await this.deps.outbox.raisedSince(raiseRuleId(caller), since)
     this.limits.seed(
       caller,
-      rows.map((row) => ({
-        targetId: row.targetId,
-        at: row.createdAt,
-        held: row.payload.raise?.notBefore !== undefined,
-      })),
+      rows.map((row) => {
+        const notBefore = row.payload.raise?.notBefore
+        return {
+          targetId: row.targetId,
+          at: row.createdAt,
+          ...(notBefore !== undefined ? { notBefore } : {}),
+        }
+      }),
       now,
     )
+  }
+
+  /**
+   * Run one piece of work on a key of an addon after every earlier one on it has ended. A raise
+   * writes one row per target, one after another, and a cancel of its key must find all of them
+   * or none: neither runs inside the other. Work on a key waits only for work that began before
+   * it, so nothing waits in a circle, and work that throws frees the key like any other.
+   */
+  private async withKey<T>(
+    addonId: string,
+    occurrenceKey: string,
+    work: () => Promise<T>,
+  ): Promise<T> {
+    const key = `${addonId}\u0000${occurrenceKey}`
+    const earlier = this.keyTails.get(key) ?? Promise.resolve()
+    let release: () => void = () => undefined
+    const mine = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const tail = earlier.then(() => mine)
+    this.keyTails.set(key, tail)
+    await earlier
+    try {
+      return await work()
+    } finally {
+      release()
+      if (this.keyTails.get(key) === tail) this.keyTails.delete(key)
+    }
   }
 
   private async raiseFor(
@@ -336,14 +396,15 @@ export class NcRaiseProvider {
     }
     const now = this.now()
     const ruleId = raiseRuleId(raise.addonId)
-    // Held for later: outside the two ten-minute windows, inside the day and the waiting cap.
-    const held = plan.notBefore !== undefined
+    // Held for later: outside the two ten-minute windows, inside the day it is due in and the
+    // waiting cap.
+    const { notBefore } = plan
     const verdict = this.limits.check(
       raise.addonId,
       target.id,
       now,
       this.deps.outbox.raisedPendingCount(ruleId),
-      held,
+      notBefore,
     )
     if (!verdict.ok) {
       await this.reportOverLimit(plan, target, verdict, now)
@@ -356,21 +417,27 @@ export class NcRaiseProvider {
     }
     // The place is taken before the write is awaited, so a raise running beside this one sees
     // it; it is given back below unless the row is new.
-    this.limits.count(raise.addonId, target.id, now, held)
-    const answer = await this.deps.outbox.raiseRow(
-      raiseRowInput({
-        raise,
-        targetId: target.id,
-        sourceName: plan.sourceName,
-        priority: plan.priority,
-        now,
-        ...(plan.notBefore !== undefined ? { notBefore: plan.notBefore } : {}),
-        artifacts: plan.media.map((media) => media.artifact),
-      }),
-    )
-    // Only a row that is new costs allowance: raising a key again is free, and so is a row
-    // that was not stored.
-    this.limits.settle(raise.addonId, target.id, now, answer.status === 'queued')
+    this.limits.count(raise.addonId, target.id, now, notBefore)
+    let queued = false
+    let answer: NcRaiseRowResult
+    try {
+      answer = await this.deps.outbox.raiseRow(
+        raiseRowInput({
+          raise,
+          targetId: target.id,
+          sourceName: plan.sourceName,
+          priority: plan.priority,
+          now,
+          ...(notBefore !== undefined ? { notBefore } : {}),
+          artifacts: plan.media.map((media) => media.artifact),
+        }),
+      )
+      queued = answer.status === 'queued'
+    } finally {
+      // Only a row that is new costs allowance: raising a key again is free, and so is a row
+      // that was not stored, whether the write answered so or threw.
+      this.limits.settle(raise.addonId, target.id, notBefore ?? now, queued)
+    }
     if (answer.status === 'failed') {
       this.deps.logger.warn('raise not stored', { meta: { ...meta, error: answer.error } })
       return { ...base, status: 'failed', error: answer.error }
