@@ -49,7 +49,7 @@ import type {
   NcStateSummaryServiceDeps,
 } from './state-summary/state-summary-service.js'
 import type { NcBatteryCapCensusPort } from './alerts/battery-cap-census.js'
-import type { ReviewSetBlobs } from './review-set-store.js'
+import type { ContentSetBlobs, ReviewSetBlobs } from './review-set-store.js'
 import type { NcSummaryPorts } from './summary/summary-producer.js'
 import type { TimelapseRenderPorts } from './timelapse/timelapse-renderer.js'
 import type {
@@ -119,6 +119,11 @@ export interface NotificationCenterDeps {
    * says so on every send that asked for one.
    */
   readonly reviewBlobs?: ReviewSetBlobs
+  /**
+   * Where frozen notification contents are kept (planning#1502), in the store of the review sets.
+   * Absent = a notification that carries a content goes out without it, and says so.
+   */
+  readonly contentBlobs?: ContentSetBlobs
   /**
    * The addon's per-device settings (`ctx.settings`, D870): where the permanent
    * per-camera mute lives, so the central device delete takes it with the device.

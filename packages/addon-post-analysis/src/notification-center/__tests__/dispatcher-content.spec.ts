@@ -1,0 +1,164 @@
+/**
+ * planning#1502 at the dispatcher: a row whose producer handed a content (`payload.content`) is
+ * judged and frozen when the notification is made, the delivery index names it and the push names
+ * `content/<dlv>`. A refused content is logged and the push goes out without the field.
+ *
+ * Disarm: drop the `content` field of the send -> the first case fails; name the path without a
+ * frozen content -> the refused case carries it; freeze outside the app registration -> the
+ * non-app case keeps a content nobody can open.
+ */
+import { describe, expect, it } from 'vitest'
+import {
+  type LogLine,
+  makeRecordingLogger,
+} from '../../pipeline-analytics/__tests__/boot-analytics.js'
+import type { ContentSetRow } from '../content-set.js'
+import { NcDeliveryIndex } from '../delivery-index.js'
+import { NcDispatcher, type NcSendInput, type NcTargetRef } from '../dispatcher.js'
+import type { NcOutboxEntry } from '../outbox.js'
+
+const T0 = 1_792_593_648_000
+const DRAFT = {
+  tree: { kind: 'text', bind: 'event.title' },
+  data: { records: { event: { title: { t: 'text', v: 'Water the plants' } } }, collections: {} },
+}
+
+const app: NcTargetRef = {
+  id: 'tgt-1',
+  addonId: 'personal',
+  name: 'phone',
+  kind: 'dominevo-app',
+  enabled: true,
+  ownerUserId: 'u-ann',
+  liveGrant: true,
+}
+
+function entry(content?: unknown): NcOutboxEntry {
+  return {
+    id: 'rule-1:ev-1:tgt-1',
+    ruleId: 'rule-1',
+    targetId: 'tgt-1',
+    deviceId: 0,
+    recordKind: 'system-event',
+    recordId: 'ev-1',
+    status: 'pending',
+    attempts: 0,
+    nextAttemptAt: 0,
+    createdAt: T0,
+    updatedAt: T0,
+    payload: {
+      ruleName: 'Reminder',
+      delivery: 'calendar-events',
+      priority: 3,
+      media: 'none',
+      template: { title: 'Reminder', body: 'Water the plants' },
+      subject: { deviceId: 0, className: 'reminder', zones: [], timestamp: T0 },
+      ...(content === undefined ? {} : { content }),
+    },
+  }
+}
+
+function harness(target: NcTargetRef = app, members: readonly NcTargetRef[] = []) {
+  const sends: NcSendInput[] = []
+  const kept: Array<{ row: ContentSetRow; json: string }> = []
+  const logs: LogLine[] = []
+  const index = new NcDeliveryIndex(() => T0)
+  const dispatcher = new NcDispatcher({
+    logger: makeRecordingLogger(logs),
+    listTargets: async () => [target, ...members],
+    send: async (input) => {
+      sends.push(input)
+      return { success: true }
+    },
+    getMediaForOwner: async () => [],
+    getDeviceName: async () => 'Hub',
+    deliveryIndex: index,
+    contents: {
+      ensureContent: async (row, bytes) => {
+        kept.push({ row, json: bytes.toString('utf8') })
+        return { ...row, ready: true }
+      },
+    },
+    releaseCooldown: () => undefined,
+    now: () => T0,
+    sleep: async () => undefined,
+  })
+  return { dispatcher, sends, kept, logs, index }
+}
+
+describe('the content of a notification at send (planning#1502)', () => {
+  it('freezes the content once, registers it on the delivery and names content/<dlv> in the push', async () => {
+    const h = harness()
+    const e = entry(DRAFT)
+    await h.dispatcher.deliver(e)
+    expect(h.kept).toHaveLength(1)
+    expect(JSON.parse(h.kept[0]?.json ?? '')).toEqual({ v: 1, minRenderer: 1, ...DRAFT })
+    const ref = h.index.refOf(e.id)
+    expect(ref).toBeDefined()
+    expect(h.sends).toHaveLength(1)
+    expect(h.sends[0]?.notification.content).toBe(`content/${ref}`)
+    const found = h.index.lookup(ref ?? '', 'u-ann')
+    expect(found.ok && found.record.contentId).toBe(h.kept[0]?.row.id)
+  })
+
+  it('a refused content is logged and the push goes out with title and text, without the field', async () => {
+    const h = harness()
+    const e = entry({ ...DRAFT, tree: { kind: 'controls', bind: '$.controls' } })
+    await h.dispatcher.deliver(e)
+    expect(h.kept).toEqual([])
+    expect(h.sends).toHaveLength(1)
+    expect(h.sends[0]?.notification.content).toBeUndefined()
+    expect(h.sends[0]?.notification.title).toBe('Reminder')
+    const found = h.index.lookup(h.index.refOf(e.id) ?? '', 'u-ann')
+    expect(found.ok && found.record.contentId).toBeUndefined()
+    expect(
+      h.logs.find((l) => l.message.startsWith('notification content refused'))?.extras,
+    ).toMatchObject({ tags: { deviceId: 0 }, meta: { reason: 'interactive-node' } })
+  })
+
+  it('a row with no content sends as before: nothing kept, no field, no refusal line', async () => {
+    const h = harness()
+    await h.dispatcher.deliver(entry())
+    expect(h.kept).toEqual([])
+    expect(h.sends[0]?.notification.content).toBeUndefined()
+    expect(h.logs.some((l) => l.message.startsWith('notification content refused'))).toBe(false)
+  })
+
+  it('a target that is not the app keeps no content and carries no path', async () => {
+    const chat: NcTargetRef = {
+      id: 'tgt-1',
+      addonId: 'chat',
+      name: 'chat',
+      kind: 'chat',
+      enabled: true,
+    }
+    const h = harness(chat)
+    await h.dispatcher.deliver(entry(DRAFT))
+    expect(h.sends).toHaveLength(1)
+    expect(h.kept).toEqual([])
+    expect(h.sends[0]?.notification.content).toBeUndefined()
+  })
+
+  it('a group freezes one content for its app members and the push names it', async () => {
+    const group: NcTargetRef = {
+      id: 'tgt-1',
+      addonId: 'core-notifier',
+      name: 'Family',
+      kind: 'group',
+      enabled: true,
+      memberIds: ['m-a', 'm-b'],
+    }
+    const a: NcTargetRef = { ...app, id: 'm-a', ownerUserId: 'u-ann' }
+    const b: NcTargetRef = { ...app, id: 'm-b', ownerUserId: 'u-bob' }
+    const h = harness(group, [a, b])
+    const e = entry(DRAFT)
+    await h.dispatcher.deliver(e)
+    expect(h.kept).toHaveLength(1)
+    const ref = h.index.refOf(e.id) ?? ''
+    expect(h.sends[0]?.notification.content).toBe(`content/${ref}`)
+    for (const user of ['u-ann', 'u-bob']) {
+      const found = h.index.lookup(ref, user)
+      expect(found.ok && found.record.contentId, user).toBe(h.kept[0]?.row.id)
+    }
+  })
+})

@@ -5,6 +5,7 @@
  */
 
 import { reviewSetBlobsOn } from '../../notification-center/review-set-blobs.js'
+import { contentSetBlobsOn } from '../../notification-center/content-set-blobs.js'
 import type { CameraOccupancySnapshot, IScopedLogger } from '@dominevo/types'
 import {
   commandOrigin,
@@ -68,7 +69,10 @@ import { BuildNotificationCenterBase } from './build-notification-center-deps.js
 import { type NcKindBudgets, readNcTargets } from './nc-target-instances.js'
 import { sleepingCameraProbe } from './sleeping-camera-probe.js'
 import { copyVerdictFrame } from './verdict-frame-copy.js'
-import { addVerdictFrameFromBytes, addVerdictFrameFromRecording } from './verdict-recording-frame.js'
+import {
+  addVerdictFrameFromBytes,
+  addVerdictFrameFromRecording,
+} from './verdict-recording-frame.js'
 
 export class BuildNotificationCenter extends BuildNotificationCenterBase {
   /** Construct + start the Notification Center module (extractable —
@@ -128,6 +132,7 @@ export class BuildNotificationCenter extends BuildNotificationCenterBase {
       ownHistoryIdKey: () => this.deps.ownHistoryIdKey(),
       records,
       reviewBlobs: reviewSetBlobsOn(() => this.mediaLocationStorage),
+      contentBlobs: contentSetBlobsOn(() => this.mediaLocationStorage),
       deviceSettings,
       logger: logger.child('NotificationCenter'),
       // Phase 4 rule→user fan-out: the users, and per device which of them the hub's

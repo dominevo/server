@@ -205,6 +205,7 @@ import {
 } from '../notification-center/live-exchange-plane.js'
 import { mayAnswerReview, type NcReviewAccessReads } from '../notification-center/review-access.js'
 import { createReviewHandler, REVIEW_PREFIX } from '../notification-center/review-plane.js'
+import { createContentHandler, CONTENT_PREFIX } from '../notification-center/content-plane.js'
 import {
   PRUNE_SETTING_KEYS,
   type PruneWindows,
@@ -2054,7 +2055,7 @@ export default class PipelineAnalyticsAddon
   private async serveNcDeviceCredentialPlanes(center: NotificationCenter): Promise<void> {
     await this.hydrateNcDeliveryIndex()
     const serve = async (
-      prefix: 'live' | 'controls' | 'action' | 'review',
+      prefix: 'live' | 'controls' | 'action' | 'review' | 'content',
       handler: DataPlaneHandler,
     ): Promise<AddonDataPlaneHandle | null> =>
       (await this.ctx.dataPlane?.serve({
@@ -2124,7 +2125,16 @@ export default class PipelineAnalyticsAddon
         logger: this.ctx.logger.child('nc-review'),
       }),
     )
-    this.ncDeviceCredentialPlanes = [live, controls, action, review].flatMap((plane) =>
+    const content = await serve(
+      CONTENT_PREFIX,
+      createContentHandler({
+        index: this.ncDeliveryIndex,
+        content: () => center.contentPlanePorts(),
+        mayAccess: (deviceId, userId) => mayAnswerReview(accessReads, deviceId, userId),
+        logger: this.ctx.logger.child('nc-content'),
+      }),
+    )
+    this.ncDeviceCredentialPlanes = [live, controls, action, review, content].flatMap((plane) =>
       plane === null ? [] : [plane],
     )
   }

@@ -348,6 +348,13 @@ export interface NcMemberRetry {
 }
 
 export interface NcOutboxPayload {
+  /**
+   * The area of the expanded app notification the producer describes (planning#1502): a tree and
+   * the data it binds, as `NotificationContentDraft`. Typed `unknown` because the row is re-read
+   * from the store: the dispatcher judges it when the notification is made (`content-freeze.ts`)
+   * and a refused one is logged, the push then carrying title and text only.
+   */
+  readonly content?: unknown
   /** Written by a failed attempt that left members to retry; read by the next delivery. */
   readonly memberRetry?: NcMemberRetry
   readonly ruleName: string

@@ -442,6 +442,7 @@ import type { NcAlarmPanelPort, NotificationCenterDeps } from './center-deps.js'
 import { answerBox, answerForGrant, type NcReviewAnswerDeps } from './review-answers.js'
 import type { NcReviewPlanePorts } from './review-plane.js'
 import { NcReviewSetStore } from './review-set-store.js'
+import type { NcContentPlanePorts } from './content-plane.js'
 
 /** How often expired review sets are swept. */
 const REVIEW_SWEEP_INTERVAL_MS = 3600_000
@@ -906,6 +907,16 @@ export class NotificationCenter implements NcEventConsumer {
       answer: (setId, boxId, answerId, by) => answerBox(answerDeps, setId, boxId, answerId, by),
       texts: this.texts,
     }
+  }
+
+  /**
+   * What `content/<dlv>` reads (planning#1502), or `null` on a node that keeps no notification
+   * content: the plane then answers 503.
+   */
+  contentPlanePorts(): NcContentPlanePorts | null {
+    const sets = this.reviewSets
+    if (sets === null || this.deps.contentBlobs === undefined) return null
+    return { get: (id) => sets.getContent(id), read: (row) => sets.readContent(row) }
   }
 
   /** What the review answers need, or `null` on a node that has no review sets or no retrain flow. */
@@ -1454,11 +1465,15 @@ export class NotificationCenter implements NcEventConsumer {
             records: deps.records,
             logger: this.logger.child('review-sets'),
             blobs: deps.reviewBlobs,
+            ...(deps.contentBlobs !== undefined ? { contentBlobs: deps.contentBlobs } : {}),
             ...(deps.now !== undefined ? { now: deps.now } : {}),
           })
     this.dispatcher = new NcDispatcher({
       ...deps.dispatcher,
       ...(this.reviewSets !== null ? { reviewSets: this.reviewSets } : {}),
+      ...(this.reviewSets !== null && deps.contentBlobs !== undefined
+        ? { contents: this.reviewSets }
+        : {}),
       ...(deps.getPastStill !== undefined ? { getPastStill: deps.getPastStill } : {}),
       logger: this.logger.child('dispatch'),
       texts: this.texts,

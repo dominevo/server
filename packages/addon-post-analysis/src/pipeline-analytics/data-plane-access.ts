@@ -77,6 +77,8 @@ export const PIPELINE_ANALYTICS_PLANE_ACCESS = {
   action: 'viewer',
   /** The correction bar of a push (planning#1499); the delivery decides ownership, the camera access is read fresh. */
   review: 'viewer',
+  /** The area of a push its addon described (planning#1502); the delivery decides ownership. */
+  content: 'viewer',
   /** Every frame behind a marked selection — a corpus, not an item. */
   [TRAINING_EXPORT_PREFIX_REF]: 'admin',
   [RETRAIN_EXPORT_PREFIX_REF]: 'admin',

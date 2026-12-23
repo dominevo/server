@@ -54,6 +54,8 @@ export function nameMediaByDelivery<
   readonly cameraDeviceId: number
   /** The review set this delivery's correction bar answers on; absent = none. */
   readonly reviewSetId?: string
+  /** The frozen content this delivery's app area is drawn from; absent = none. */
+  readonly contentId?: string
   readonly notification: N
   readonly index: NcDeliveryIndex
   readonly onLeftOut: (kind: DeliveryMediaKind) => void
@@ -86,6 +88,7 @@ export function nameMediaByDelivery<
     cameraDeviceId: input.cameraDeviceId,
     media,
     ...(input.reviewSetId === undefined ? {} : { reviewSetId: input.reviewSetId }),
+    ...(input.contentId === undefined ? {} : { contentId: input.contentId }),
     actionCodes: (input.notification.actions ?? []).flatMap((action) => {
       const url = action.unlock?.url ?? action.url
       const code = url === undefined ? null : actionCodeOfUrl(url)

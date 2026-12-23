@@ -82,6 +82,11 @@ export interface DeliveryRegistration {
    * (planning#1499). Frozen when the push is sent; a later registration of the delivery keeps it.
    */
   readonly reviewSetId?: string
+  /**
+   * The frozen content the push's app area is drawn from (planning#1502). Frozen when the push is
+   * sent; a later registration of the delivery keeps it.
+   */
+  readonly contentId?: string
 }
 
 /** A held delivery: its registration and the one opaque reference the phone names it by. */
@@ -132,6 +137,10 @@ function liveFieldsOf(
 
 function reviewFieldOf(record: DeliveryRegistration): Pick<DeliveryRecord, 'reviewSetId'> {
   return record.reviewSetId === undefined ? {} : { reviewSetId: record.reviewSetId }
+}
+
+function contentFieldOf(record: DeliveryRegistration): Pick<DeliveryRecord, 'contentId'> {
+  return record.contentId === undefined ? {} : { contentId: record.contentId }
 }
 
 export class NcDeliveryIndex {
@@ -250,6 +259,7 @@ export class NcDeliveryIndex {
               // not erase the transport the live reference froze.
               ...liveFieldsOf(record.liveTransport === undefined ? earlier.record : record),
               ...reviewFieldOf(record.reviewSetId === undefined ? earlier.record : record),
+              ...contentFieldOf(record.contentId === undefined ? earlier.record : record),
             },
       owners: new Set([...(earlier?.owners ?? []), record.ownerUserId]),
       registeredAt: earlier?.registeredAt ?? at,

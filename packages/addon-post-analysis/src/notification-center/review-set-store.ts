@@ -13,6 +13,7 @@ import type { DurableKindDeps } from '../durable/durable-wiring.js'
 import type { DurableLedgerBody } from '../durable/durable-record-body.js'
 import { collectRecordPages, RANGE_FLOOR } from '../durable/query-pages.js'
 import { KeyedCommitLock } from '../pipeline-analytics/retrain/keyed-commit-lock.js'
+import { type ContentSetRow, ContentSetRowSchema, isContentSetId } from './content-set.js'
 import { ncDurableRecordKinds } from './nc-durable-record-kinds.js'
 import {
   REVIEW_SET_MAX,
@@ -29,9 +30,18 @@ export interface ReviewSetBlobs {
   delete(deviceId: number, setId: string): Promise<void>
 }
 
+/** Where the frozen notification contents live (planning#1502): the same storage, addressed by content id. */
+export interface ContentSetBlobs {
+  write(id: string, bytes: Buffer): Promise<void>
+  read(id: string): Promise<Buffer>
+  delete(id: string): Promise<void>
+}
+
 export interface NcReviewSetStoreDeps extends DurableKindDeps {
   readonly logger: IScopedLogger
   readonly blobs: ReviewSetBlobs
+  /** Absent on a node that freezes no notification content: `ensureContent` then throws. */
+  readonly contentBlobs?: ContentSetBlobs
   readonly now?: () => number
 }
 
@@ -48,6 +58,7 @@ export class NcReviewSetStore {
   private readonly rows: RecordKindHandle<DurableLedgerBody>
   private readonly logger: IScopedLogger
   private readonly blobs: ReviewSetBlobs
+  private readonly contentBlobs: ContentSetBlobs | undefined
   private readonly now: () => number
   private readonly lock = new KeyedCommitLock<string>()
 
@@ -55,6 +66,7 @@ export class NcReviewSetStore {
     this.rows = deps.records.kind(ncDurableRecordKinds['review-sets'])
     this.logger = deps.logger
     this.blobs = deps.blobs
+    this.contentBlobs = deps.contentBlobs
     this.now = deps.now ?? ((): number => Date.now())
   }
 
@@ -109,6 +121,53 @@ export class NcReviewSetStore {
   /** The frame of a set. */
   readFrame(row: ReviewSetRow): Promise<Buffer> {
     return this.blobs.read(row.deviceId, row.id)
+  }
+
+  /**
+   * Keep the frozen content of one delivery (planning#1502), in the order a review set is kept: the
+   * row (not ready), the answer's bytes, then the row as ready. A retry of the send finds the first
+   * content and only extends its life: what was frozen is never rewritten. Throws when the write
+   * failed: the caller sends without a content reference and says why.
+   */
+  ensureContent(built: ContentSetRow, bytes: Buffer): Promise<ContentSetRow> {
+    return this.withSet(built.id, async () => {
+      const blobs = this.contentBlobs
+      if (blobs === undefined) throw new Error('this node keeps no notification content')
+      const existing = await this.readContentRow(built.id)
+      if (existing !== null && existing.ready) {
+        const expiresAt = Math.max(existing.expiresAt, this.now() + REVIEW_SET_TTL_MS)
+        if (expiresAt === existing.expiresAt) return existing
+        const row = { ...existing, expiresAt }
+        await this.writeContentRow(row)
+        return row
+      }
+      if (existing === null) {
+        await this.writeContentRow({ ...built, ready: false })
+        await this.trimToCap(built.id)
+      }
+      const ready: ContentSetRow = { ...built, ready: true }
+      try {
+        await blobs.write(built.id, bytes)
+        await this.writeContentRow(ready)
+      } catch (err) {
+        await this.dropLocked(built.id, null)
+        throw err
+      }
+      return ready
+    })
+  }
+
+  /** The content row, or `null` when there is none, its life is over or it is not ready. A failed read THROWS. */
+  async getContent(id: string): Promise<ContentSetRow | null> {
+    const row = await this.readContentRow(id)
+    return row === null || !row.ready || row.expiresAt <= this.now() ? null : row
+  }
+
+  /** The stored answer of a content. */
+  readContent(row: ContentSetRow): Promise<Buffer> {
+    const blobs = this.contentBlobs
+    if (blobs === undefined) throw new Error('this node keeps no notification content')
+    return blobs.read(row.id)
   }
 
   /** Record the answer of one box. Call under {@link withSet}; `null` when the set or box is gone. */
@@ -184,10 +243,11 @@ export class NcReviewSetStore {
     return this.withSet(setId, () => this.dropLocked(setId, deviceId))
   }
 
-  /** The frame (a missing file is not an error) and then the row. Call under {@link withSet}. */
+  /** The frame or the content (a missing file is not an error) and then the row. Call under {@link withSet}. */
   private async dropLocked(setId: string, deviceId: number | null): Promise<boolean> {
     try {
-      if (deviceId !== null) await this.blobs.delete(deviceId, setId)
+      if (isContentSetId(setId)) await this.contentBlobs?.delete(setId)
+      else if (deviceId !== null) await this.blobs.delete(deviceId, setId)
       return await this.rows.delete(setId)
     } catch (err) {
       this.logger.warn('review set not removed', {
@@ -209,6 +269,27 @@ export class NcReviewSetStore {
       return null
     }
     return parsed.data
+  }
+
+  private async readContentRow(id: string): Promise<ContentSetRow | null> {
+    const stored = await this.rows.get(id)
+    if (stored === null) return null
+    const parsed = ContentSetRowSchema.safeParse(stored.data['row'])
+    if (!parsed.success) {
+      this.logger.warn('notification content row does not parse: treated as absent', {
+        meta: { contentId: id },
+      })
+      return null
+    }
+    return parsed.data
+  }
+
+  private async writeContentRow(row: ContentSetRow): Promise<void> {
+    await this.rows.put({
+      id: row.id,
+      ...(row.deviceId > 0 ? { deviceId: row.deviceId } : {}),
+      data: { expiresAt: row.expiresAt, createdAt: row.createdAt, row },
+    })
   }
 
   private async write(row: ReviewSetRow): Promise<void> {

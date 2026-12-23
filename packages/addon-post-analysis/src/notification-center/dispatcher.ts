@@ -62,6 +62,8 @@ import { freezeReviewSet, type NcReviewSetPort, type NcReviewSource } from './re
 import type { ReviewZoneInput } from './review-set.js'
 import { controlsPathOf, livePathOf } from './live-exchange-plane.js'
 import { reviewPathOf } from './review-plane.js'
+import { freezeNotificationContent, type NcContentSetPort } from './content-freeze.js'
+import { contentPathOf } from './content-plane.js'
 import type { NcDeliveryIndex } from './delivery-index.js'
 import { localizedRowParams } from './localized-text-params.js'
 import { isStateSummaryData } from './state-summary/state-summary-delivery.js'
@@ -389,6 +391,8 @@ export interface NcNotificationInput {
   readonly deliveryRef?: string
   /** The review exchange of this delivery, `review/<dlv>`: set only when a review set was frozen for it. */
   readonly review?: string
+  /** The content exchange of this delivery, `content/<dlv>`: set only when content was frozen for it. */
+  readonly content?: string
   /**
    * Tap-through buttons, each already carrying a minted single-use callback.
    *
@@ -674,6 +678,8 @@ export interface NcDispatcherDeps {
   readonly getZones?: (deviceId: number) => Promise<readonly ReviewZoneInput[]>
   /** Where a review set is frozen. Absent = no row freezes one, and says so. */
   readonly reviewSets?: NcReviewSetPort
+  /** Where a notification's content is frozen (planning#1502). Absent = none is, and says so. */
+  readonly contents?: NcContentSetPort
   /**
    * The hub's device template renderer (D1021), for the second pass over a
    * rule's authored text. Absent on a node without it: a rule that carries a
@@ -1483,6 +1489,8 @@ export class NcDispatcher {
       // Frozen at most once per send, by the first app recipient that registers.
       let frozen: Promise<string | undefined> | undefined
       let memberMedia: Promise<NcNotificationInput> | undefined
+      // The content is judged and frozen at most once per send, by the first app recipient too.
+      let frozenContent: Promise<string | undefined> | undefined
       const named = await this.byDeliveryId(
         entry,
         target,
@@ -1504,10 +1512,12 @@ export class NcDispatcher {
                 ).notification
                 return media
               })()),
+        () => (frozenContent ??= this.contentOf(entry)),
       )
       const deliveryRef = this.deps.deliveryIndex?.refOf(entry.id)
       // Only a delivery that froze a set names the bar; a frozen set is awaited, never re-built.
       const reviewed = frozen !== undefined && (await frozen) !== undefined
+      const withContent = frozenContent !== undefined && (await frozenContent) !== undefined
       // A retry of a group send names the members to send again; the others were handled before.
       const earlier = entry.payload.memberRetry
       const result = await this.deps.send({
@@ -1517,6 +1527,9 @@ export class NcDispatcher {
           ...named,
           ...(deliveryRef === undefined ? {} : { deliveryRef }),
           ...(reviewed && deliveryRef !== undefined ? { review: reviewPathOf(deliveryRef) } : {}),
+          ...(withContent && deliveryRef !== undefined
+            ? { content: contentPathOf(deliveryRef) }
+            : {}),
           ...(earlier === undefined
             ? {}
             : {
@@ -2696,12 +2709,25 @@ export class NcDispatcher {
     ).then((id) => id ?? undefined)
   }
 
+  /** The content of a row, judged and frozen when an app delivery is about to register (planning#1502). */
+  private contentOf(entry: NcOutboxEntry): Promise<string | undefined> {
+    return freezeNotificationContent(
+      {
+        logger: this.deps.logger,
+        ...(this.deps.contents !== undefined ? { contents: this.deps.contents } : {}),
+        now: this.now,
+      },
+      entry,
+    ).then((id) => id ?? undefined)
+  }
+
   private async byDeliveryId(
     entry: NcOutboxEntry,
     target: NcTargetRef,
     notification: NcNotificationInput,
     reviewSetOf: () => Promise<string | undefined>,
     memberMedia?: () => Promise<NcNotificationInput>,
+    contentOf: () => Promise<string | undefined> = () => Promise.resolve(undefined),
   ): Promise<NcNotificationInput> {
     const index = this.deps.deliveryIndex
     if (index === undefined) return notification
@@ -2738,6 +2764,7 @@ export class NcDispatcher {
           ownerUserId: member.ownerUserId,
           cameraDeviceId: entry.deviceId,
           ...reviewField(await reviewSetOf()),
+          ...contentField(await contentOf()),
           notification:
             memberMedia === undefined
               ? groupNotification
@@ -2761,6 +2788,7 @@ export class NcDispatcher {
       ownerUserId: target.ownerUserId,
       cameraDeviceId: entry.deviceId,
       ...reviewField(await reviewSetOf()),
+      ...contentField(await contentOf()),
       notification,
       index,
       onLeftOut: leftOut(target.id),
@@ -4869,6 +4897,10 @@ export class NcDispatcher {
 
 function reviewField(id: string | undefined): { readonly reviewSetId?: string } {
   return id === undefined ? {} : { reviewSetId: id }
+}
+
+function contentField(id: string | undefined): { readonly contentId?: string } {
+  return id === undefined ? {} : { contentId: id }
 }
 
 /** One delivery's ring frame: asked again after a miss until the deadline, kept once it lands. */
