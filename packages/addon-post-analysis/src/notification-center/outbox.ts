@@ -608,6 +608,12 @@ export interface NcOutboxPayload {
      */
     readonly bbox?: BboxRect
     /**
+     * {@link bbox} was measured at the event instant (not a track envelope).
+     * Only then do the verdict buttons freeze it; absent on every row written
+     * before this field, which freezes no box.
+     */
+    readonly bboxAtEventInstant?: true
+    /**
      * WHAT {@link label} is, when the pipeline said so — a recognised person or
      * a read plate. It picks the SENTENCE: "Alice è arrivato" and "Veicolo
      * AB123CD" are different catalog keys, and one `{{label}}` slot cannot word

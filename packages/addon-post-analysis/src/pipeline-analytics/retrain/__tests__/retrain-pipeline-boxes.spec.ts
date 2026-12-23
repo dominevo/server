@@ -120,6 +120,24 @@ describe('pipelineBoxesForFrame', () => {
     expect(boxes.map((b) => b.trackId)).toEqual(['a'])
   })
 
+  it('a verdict subject frozen without a box has no own box; its trail position and the neighbours still show', () => {
+    const walker = track({ trackId: 'walk', positions: [pos(AT - 10, 10, 10, 50, 50)] })
+    const car = track({
+      trackId: 'car',
+      className: 'car',
+      positions: [pos(AT - 10, 0, 0, 100, 100)],
+    })
+    const boxes = pipelineBoxesForFrame({
+      frame: { deviceId: 101, capturedAt: AT },
+      ownTrack: null,
+      ownSubjectBox: null,
+      verdictSubject: { trackId: 'walk', className: 'person', verdict: 'correct', at: AT },
+      neighbours: [walker, car],
+    })
+    expect(boxes.map((b) => b.trackId).sort()).toEqual(['car', 'walk'])
+    expect(boxes.some((b) => b.basis === 'verdict')).toBe(false)
+  })
+
   it('answers nothing it cannot place: no capture time, no frame size, degenerate boxes', () => {
     const noDims = track({
       trackId: 'n',

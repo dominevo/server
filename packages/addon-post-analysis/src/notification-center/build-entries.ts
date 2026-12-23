@@ -355,6 +355,7 @@ export function buildEntries(
         ...(subject.label !== undefined ? { label: subject.label } : {}),
         // Frozen for the verdict buttons (D948): where the subject was.
         ...(subject.bbox !== undefined ? { bbox: subject.bbox } : {}),
+        ...(subject.bboxAtEventInstant === true ? { bboxAtEventInstant: true } : {}),
         // Which SENTENCE this row gets — a recognised person and a read
         // plate are not the same phrase with a different noun in it.
         ...(subject.labelKind !== undefined ? { labelKind: subject.labelKind } : {}),

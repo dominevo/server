@@ -15,6 +15,7 @@ import {
   NcRuleInputSchema,
   type ObjectEvent,
   type RetrainVerdictSubject,
+  type Track,
 } from '@dominevo/types'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeTestObjectEvent } from '../../__tests__/support/events.js'
@@ -60,6 +61,8 @@ interface HarnessOptions {
   readonly noCopyPort?: boolean
   /** Author the rule as a package-event rule (both phases) instead of a detection rule. */
   readonly packageRule?: boolean
+  /** Author a track-end rule: its subject box is the track's ENVELOPE. */
+  readonly trackEndRule?: boolean
 }
 
 const centers: NotificationCenter[] = []
@@ -189,7 +192,12 @@ async function makeHarness(options: HarnessOptions = {}) {
     caller: ADMIN,
     rule: NcRuleInputSchema.parse({
       name: 'person at gate',
-      delivery: options.packageRule === true ? 'package-event' : 'immediate',
+      delivery:
+        options.packageRule === true
+          ? 'package-event'
+          : options.trackEndRule === true
+            ? 'track-end'
+            : 'immediate',
       targets: [{ targetId: 'target-1' }],
       conditions: options.packageRule === true ? {} : { classes: ['person', 'dog'] },
       throttle: { cooldownSec: 0, scope: 'rule-device' },
@@ -247,6 +255,27 @@ async function makeHarness(options: HarnessOptions = {}) {
       })
       events.push(event)
       center.onPackageEventPersisted(event, phase)
+      await vi.waitFor(() => {
+        expect(ncTable(world, 'outbox').size).toBeGreaterThan(0)
+      })
+      await center.drainNow()
+    },
+    closeTrack: async (trackId: string, envelope: NonNullable<Track['envelope']>) => {
+      const track: Track = {
+        trackId,
+        deviceId: 101,
+        className: 'person',
+        firstSeen: now - 10_000,
+        lastSeen: now,
+        positions: [],
+        snapshots: [],
+        zonesVisited: [],
+        totalDistance: 0.5,
+        state: 'left',
+        active: false,
+        envelope,
+      }
+      center.onTrackClosed(track, [])
       await vi.waitFor(() => {
         expect(ncTable(world, 'outbox').size).toBeGreaterThan(0)
       })
@@ -501,6 +530,41 @@ describe('the verdict freezes the subject the notification reported', () => {
     await tap(h, button(h, 'detection-verdict-correct')!.url!)
     expect(h.framed[0]?.subject).toBeDefined()
     expect(h.framed[0]?.subject?.bbox).toBeUndefined()
+  })
+})
+
+describe('the verdict box is frozen only when it was measured at the event instant', () => {
+  const GONE: MarkOutcome = { ok: false, reason: 'unknown-track' }
+
+  it('a track-end subject (its box is the whole walk) freezes no box; the frame still lands', async () => {
+    const h = await makeHarness({ mark: GONE, frame: { ok: true }, trackEndRule: true })
+    await h.closeTrack('trk-walk', { minX: 0.1, minY: 0.2, maxX: 0.9, maxY: 0.8 })
+    expect(h.sends).toHaveLength(1)
+    expect(await tap(h, button(h, 'detection-verdict-correct')!.url!)).toContain('Done')
+    expect(h.framed).toHaveLength(1)
+    expect(h.framed[0]?.subject).toMatchObject({ trackId: 'trk-walk', verdict: 'correct' })
+    expect(h.framed[0]?.subject?.bbox).toBeUndefined()
+  })
+
+  it('an event-instant subject keeps its box', async () => {
+    const h = await makeHarness({ mark: GONE, frame: { ok: true } })
+    await h.fire('trk-dog', { className: 'dog', bbox: DETECTION_BOX, ...DETECTION_FRAME })
+    await tap(h, button(h, 'detection-verdict-wrong')!.url!)
+    expect(h.framed[0]?.subject?.bbox).toEqual({ x: 0.5, y: 0.25, w: 0.1, h: 0.5 })
+  })
+
+  it('a delivered package keeps its box in the verdict AND in the outbox payload', async () => {
+    const h = await makeHarness({ packageRule: true, mark: GONE, frame: { ok: true } })
+    await h.firePackage('trk-parcel', 'delivered')
+    await tap(h, button(h, 'detection-verdict-wrong')!.url!)
+    expect(h.framed[0]?.subject?.bbox).toEqual({
+      x: 200 / 640,
+      y: 250 / 360,
+      w: 100 / 640,
+      h: 60 / 360,
+    })
+    const payloads = [...ncTable(h.world, 'outbox').values()].map((row) => JSON.stringify(row))
+    expect(payloads.some((row) => row.includes('"bbox"'))).toBe(true)
   })
 })
 

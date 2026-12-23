@@ -283,8 +283,12 @@ export function pipelineBoxesForFrame(input: PipelineBoxInput): readonly Retrain
   const ownId = input.frame.trackId
   const seen = new Set<string>(ownId !== undefined ? [ownId] : [])
   // The notified track is already drawn, from the frozen box: a neighbour read
-  // of the same track (it may still be alive) must not draw it twice.
-  if (input.verdictSubject !== undefined) seen.add(input.verdictSubject.trackId)
+  // of the same track (it may still be alive) must not draw it twice. A subject
+  // frozen with NO box (a track-end envelope is not a box) draws nothing, so its
+  // own trail position at the instant stays a candidate.
+  if (input.verdictSubject !== undefined && verdictBox !== null) {
+    seen.add(input.verdictSubject.trackId)
+  }
   for (const track of input.neighbours) {
     if (seen.has(track.trackId) || track.deviceId !== input.frame.deviceId) continue
     seen.add(track.trackId)

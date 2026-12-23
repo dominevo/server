@@ -60,6 +60,20 @@ describe('addVerdictFrameFromRecording', () => {
     expect(added[0]?.verdictSubject).toEqual(subject)
   })
 
+  it('stores and lists the recording frame of a verdict subject frozen without a box', async () => {
+    const { api, added } = fakeApi([col('mine', VERDICT_COLLECTION_NAME)])
+    const subject = { trackId: 'trk-walk', className: 'person', verdict: 'correct' as const }
+    expect(
+      await addVerdictFrameFromRecording(api, makeSilentLogger(), {
+        deviceId: 5,
+        epochMs: 10,
+        subject,
+      }),
+    ).toEqual({ ok: true })
+    expect(added).toHaveLength(1)
+    expect(added[0]?.verdictSubject).toEqual(subject)
+  })
+
   it('adopts an existing collection by name, case-insensitively, without creating', async () => {
     const { api, added, create } = fakeApi([col('mine', VERDICT_COLLECTION_NAME.toUpperCase())])
     await addVerdictFrameFromRecording(api, makeSilentLogger(), { deviceId: 5, epochMs: 10 })

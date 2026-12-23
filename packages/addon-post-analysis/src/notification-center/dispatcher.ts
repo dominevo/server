@@ -2610,7 +2610,12 @@ export class NcDispatcher {
         ...(entry.payload.subject.label !== undefined
           ? { label: entry.payload.subject.label }
           : {}),
-        ...(entry.payload.subject.bbox !== undefined ? { bbox: entry.payload.subject.bbox } : {}),
+        // Frozen for the verdict only when measured at the event instant: a
+        // track's envelope would box the whole walk on the recording frame.
+        ...(entry.payload.subject.bbox !== undefined &&
+        entry.payload.subject.bboxAtEventInstant === true
+          ? { bbox: entry.payload.subject.bbox }
+          : {}),
         eventAtMs: entry.payload.subject.timestamp,
         ...(sourceMedia !== undefined ? { sourceMedia } : {}),
         ...(target.maxActions !== undefined ? { maxActions: target.maxActions } : {}),
