@@ -4,7 +4,7 @@
 
 # Decisions
 
-1188 architecture decision records. One file per decision, never
+1189 architecture decision records. One file per decision, never
 edited after acceptance — a decision that turned out wrong gets a NEW record
 that supersedes it, because the reasoning that led there is the part worth
 keeping.
@@ -1203,6 +1203,7 @@ that rots.
 | D1223 | [The operator's tile choice belongs to the device and is applied once, in the tile projection](adr-1223.md) | ✅ accepted | 2026-12-23 |
 | D1225 | [A notification live view may play as low-latency HLS from one shared remux, with the WebRTC embed as the fallback](adr-1225-a-notification-live-view-may-play-as-low-latency-hls-from-one-shared-remux-with-webrtc-as-the-fallback.md) | ✅ accepted | 2026-12-23 |
 | D1228 | [Moving a calendar event copies before it deletes, and asks about losses before writing](adr-1228-moving-a-calendar-event-copies-before-it-deletes-and-asks-about-losses-before-writing.md) | ✅ accepted | 2026-12-23 |
+| D1229 | [A notification with debug tools carries a REVIEW SET (a frozen clean frame, its boxes and zones) that the app answers box by box through the hub; an answer is the same verdict as the button's](adr-1229-a-notification-with-debug-tools-carries-a-review-set-the-app-answers-box-by-box-and-the-hub-keeps-the-frozen-frame.md) | ✅ accepted | 2026-12-23 |
 
 Conventions, and why the numbering looks the way it does:
 [conventions.md](conventions.md). Adding one: copy `template.md`, take the next
