@@ -128,6 +128,7 @@ const REFUSAL_KEYS: Readonly<Record<string, string>> = {
   'not-presented': 'net.refusal.notPresented',
   'earlier-step-failed': 'net.refusal.earlierStepFailed',
   'not-applicable': 'net.refusal.notApplicable',
+  'not-delivered': 'net.refusal.notDelivered',
 }
 
 /** The catalog key of a named refusal; an unnamed one is `net.refusal.other` (the caller passes the reason). */
@@ -505,16 +506,18 @@ export interface FileCapabilities {
   readonly canUpload: boolean
 }
 
-/**
- * Byte transfers need a browser (a file picker and a download): the viewer's plugin host gives native
- * builds neither, so there the controls are not offered at all rather than failing when tapped.
- */
-export function fileCapabilities(input: {
+export interface FileCapabilityInput {
   /** The host is the caller's own: every host the app lists is (D1170). */
   readonly owner: boolean
   readonly readOnly: boolean
-  readonly web: boolean
-}): FileCapabilities {
+  /** The viewer can hand a file to the person (the browser's download, or the phone's share sheet). */
+  readonly download: boolean
+  /** The viewer can pick a file and stream it (`useKitFileUpload`). */
+  readonly upload: boolean
+}
+
+/** What the screen offers: a control the viewer cannot serve is not drawn at all rather than failing when tapped. */
+export function fileCapabilities(input: FileCapabilityInput): FileCapabilities {
   const canWrite = input.owner && !input.readOnly
-  return { canWrite, canDownload: input.web, canUpload: input.web && canWrite }
+  return { canWrite, canDownload: input.download, canUpload: input.upload && canWrite }
 }

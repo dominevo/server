@@ -257,7 +257,7 @@ export function ReadWarning({
       <Text style={[styles.warningTitle, { color: ink }]}>{title}</Text>
       {message === '' ? null : <Text style={[styles.warningText, { color: ink }]}>{message}</Text>}
       {onRetry === undefined ? null : (
-        <ActionButton label={t('net.retry')} icon="refresh" onPress={onRetry} />
+        <ActionButton label={t('net.retry')} icon="refresh-cw" onPress={onRetry} />
       )}
     </View>
   )
@@ -296,7 +296,7 @@ export function SectionRoot({
       : [
           {
             id: 'refresh',
-            icon: 'refresh',
+            icon: 'refresh-cw',
             label: t('net.refresh'),
             onPress: refresh,
             overflow: true,

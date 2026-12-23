@@ -71,6 +71,8 @@ export interface NetActions {
     toPath: string,
   ) => Promise<NetDoneResult>
   readonly removeEntry: (hostId: string, shareId: string, path: string) => Promise<NetDoneResult>
+  /** Creates one folder; a taken name is refused `exists`. */
+  readonly makeFolder: (hostId: string, shareId: string, path: string) => Promise<NetDoneResult>
   /** Copy or move between two of the caller's hosts through the hub; `conflictPolicy` is `ask` for a paste. */
   readonly startTransfer: (body: Readonly<Record<string, unknown>>) => Promise<NetTransferStart>
   readonly cancelTransfer: (jobId: string) => Promise<NetTransferDone>
@@ -117,6 +119,8 @@ export function makeNetActions(client: KitCapClient): NetActions {
       files('rename', { hostId, shareId, path, toPath }, DoneResultSchema),
     removeEntry: (hostId, shareId, path) =>
       files('remove', { hostId, shareId, path }, DoneResultSchema),
+    makeFolder: (hostId, shareId, path) =>
+      files('mkdir', { hostId, shareId, path }, DoneResultSchema),
     startTransfer: (body) => files('startTransfer', body, TransferStartSchema),
     cancelTransfer: (jobId) => files('cancelTransfer', { jobId }, TransferDoneSchema),
     retryFailed: (jobId) => files('retryFailed', { jobId }, TransferRetrySchema),

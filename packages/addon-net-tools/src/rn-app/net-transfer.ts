@@ -1,8 +1,8 @@
 /**
  * net-transfer — the browser byte path of Net tools (D1156). Files never travel through a cap method: a
  * download is `GET /addon/net-tools/download/<hostId>/<shareId>?path=`, an upload the matching `PUT` under
- * `/upload/`. Both need a browser (an anchor, a file input); the viewer's native plugin host has neither,
- * so the screens offer the controls only when `Platform.OS === 'web'`.
+ * `/upload/`. A download is delivered by the browser on the web and by the viewer's downloader on a phone;
+ * an upload goes through the kit's file upload on every platform (`net-uploads`).
  */
 export interface ShareFileAddress {
   readonly hostId: string
@@ -54,47 +54,44 @@ export interface TransferDeps {
   readonly headers: (url: string) => Record<string, string> | undefined
 }
 
+/** One file the plane agreed to send: where it is, what to call it, and the credential the request needs. */
+export interface DeliveredFile {
+  readonly url: string
+  readonly name: string
+  readonly headers: Record<string, string> | undefined
+}
+
+/** Hands the file to the person; `false` means they got nothing. */
+export type DeliverFile = (file: DeliveredFile) => Promise<boolean>
+
+export interface DownloadDeps extends TransferDeps {
+  readonly deliver: DeliverFile
+}
+
 /**
- * Asks the plane whether the file would download (a request whose refusal the app can read), then lets the
- * BROWSER fetch it: the bytes stream to disk and never sit in this app's memory.
+ * Asks the plane whether the file would download (a request whose refusal the app can read), then hands
+ * the address to `deliver`: the browser's own download on the web, the viewer's downloader on a phone.
+ * The bytes never sit in this app's memory.
  */
 export async function downloadShareFile(
-  deps: TransferDeps,
+  deps: DownloadDeps,
   address: ShareFileAddress,
   name: string,
 ): Promise<void> {
   const url = deps.hubUrl(planePath('download', address))
-  const check = await fetch(`${url}&check=1`, { headers: deps.headers(url) ?? {} })
+  const headers = deps.headers(url)
+  const check = await fetch(`${url}&check=1`, { headers: headers ?? {} })
   if (!check.ok) throw await refusalOf(check)
+  const delivered = await deps.deliver({ url, name, headers })
+  if (!delivered) throw new NetBytesError('not-delivered', 0)
+}
+
+/** The web's delivery: the BROWSER fetches the file and streams it to disk. */
+export const browserDeliver: DeliverFile = (file) => {
   const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = name
+  anchor.href = file.url
+  anchor.download = file.name
   anchor.rel = 'noopener'
   anchor.click()
-}
-
-/** Writes `file` at `address.path`. The host never overwrites: an existing name is refused `exists`. */
-export async function uploadShareFile(
-  deps: TransferDeps,
-  address: ShareFileAddress,
-  file: File,
-): Promise<void> {
-  const url = deps.hubUrl(planePath('upload', address))
-  const response = await fetch(url, {
-    method: 'PUT',
-    headers: { ...deps.headers(url), 'Content-Type': 'application/octet-stream' },
-    body: file,
-  })
-  if (!response.ok) throw await refusalOf(response)
-}
-
-/** Opens the browser's file picker; resolves with the chosen file, or `null` when the person cancelled. */
-export function pickFile(): Promise<File | null> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.addEventListener('change', () => resolve(input.files?.[0] ?? null))
-    input.addEventListener('cancel', () => resolve(null))
-    input.click()
-  })
+  return Promise.resolve(true)
 }

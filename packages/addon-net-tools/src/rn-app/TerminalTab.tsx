@@ -508,11 +508,11 @@ export function TerminalTab({
           ) : shell.phase === 'taken-over' ? (
             <ActionButton
               label={t('net.terminal.takeBack')}
-              icon="refresh"
+              icon="refresh-cw"
               onPress={() => dispatch({ type: 'take-back' })}
             />
           ) : shell.phase === 'refused' || shell.phase === 'closed' ? (
-            <ActionButton label={t('net.terminal.reconnect')} icon="refresh" onPress={reconnect} />
+            <ActionButton label={t('net.terminal.reconnect')} icon="refresh-cw" onPress={reconnect} />
           ) : null}
         </View>
       </View>

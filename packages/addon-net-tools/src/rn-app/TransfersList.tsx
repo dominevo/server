@@ -102,7 +102,7 @@ export function TransfersList({
                   {finished && job.counts.failed > 0 ? (
                     <ActionButton
                       label={t('net.transfer.retry')}
-                      icon="refresh"
+                      icon="refresh-cw"
                       onPress={() => run(() => actions.retryFailed(job.jobId))}
                     />
                   ) : null}

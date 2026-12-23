@@ -265,25 +265,41 @@ describe('files', () => {
     expect(parentOf('a/b/c')).toBe('a/b')
     expect(parentOf('a')).toBe('')
   })
-  it('writes are the owner on a writable share; transfers are the web build', () => {
-    expect(fileCapabilities({ owner: true, readOnly: false, web: true })).toEqual({
+  it('writes are the owner on a writable share; bytes follow what the viewer offers', () => {
+    expect(
+      fileCapabilities({ owner: true, readOnly: false, download: true, upload: true }),
+    ).toEqual({
       canWrite: true,
       canDownload: true,
       canUpload: true,
     })
-    expect(fileCapabilities({ owner: true, readOnly: true, web: true })).toEqual({
+    expect(fileCapabilities({ owner: true, readOnly: true, download: true, upload: true })).toEqual(
+      {
+        canWrite: false,
+        canDownload: true,
+        canUpload: false,
+      },
+    )
+    expect(
+      fileCapabilities({ owner: false, readOnly: false, download: true, upload: true }),
+    ).toEqual({
       canWrite: false,
       canDownload: true,
       canUpload: false,
     })
-    expect(fileCapabilities({ owner: false, readOnly: false, web: true })).toEqual({
-      canWrite: false,
-      canDownload: true,
-      canUpload: false,
-    })
-    expect(fileCapabilities({ owner: true, readOnly: false, web: false })).toEqual({
+    expect(
+      fileCapabilities({ owner: true, readOnly: false, download: false, upload: false }),
+    ).toEqual({
       canWrite: true,
       canDownload: false,
+      canUpload: false,
+    })
+    // A phone downloads and uploads too: each follows what the viewer offers, not the platform.
+    expect(
+      fileCapabilities({ owner: true, readOnly: false, download: true, upload: false }),
+    ).toEqual({
+      canWrite: true,
+      canDownload: true,
       canUpload: false,
     })
   })

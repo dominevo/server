@@ -1,19 +1,24 @@
 /**
- * FilesTab — the file browser of ONE share, opened from the host page: walk its folders and (on the web build)
- * download and upload. Rename / move and delete work on a share that is not read-only (the host is the
- * caller's own, D1170); every delete asks first. A refusal names its cause; an unconfirmed or changed host
- * key leads to the trust screen.
+ * FilesTab — the file browser of ONE share, opened from the host page: walk its folders, download, and
+ * upload several files at once (picked, or dropped on the list). Every row offers the same actions at every
+ * width: the row's menu on a phone, an actions column and a right click on a wide window. Rename / move,
+ * new folder and delete work on a share that is not read-only (the host is the caller's own, D1170); every
+ * delete asks first. A refusal names its cause; an unconfirmed or changed host key leads to the trust screen.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Platform, Pressable, StyleSheet, View } from 'react-native'
+import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import {
   DataList,
   DataListRow,
+  KIT_WIDE_BREAKPOINT,
+  KitDropZone,
   Section,
   useAuthHeaders,
   useConfirm,
   useHostBack,
   useHubUrl,
+  useKitTheme,
+  useMediaDownload,
   useNotice,
   Icon,
   type KitColumn,
@@ -21,11 +26,14 @@ import {
 } from '@dominevo/viewer-kit'
 import { useDataTable } from '@dominevo/ui-library/headless'
 import { rowAction } from '../shared/file-view.js'
+import { FileActions, FILE_MENU_ICON, FILE_MENU_LABEL, HAS_ACTION_SHEET } from './FileActions.js'
 import { FileInfoScreen } from './FileInfoScreen.js'
+import { FilePathBar, pathSteps } from './FilePathBar.js'
 import { HostKeyScreen } from './HostKeyScreen.js'
 import { ActionButton, ReadWarning } from './NetUi.js'
 import { PasteBar } from './PasteBar.js'
 import { PromptScreen } from './PromptScreen.js'
+import { UploadsStrip } from './UploadsStrip.js'
 import { useNetClipboard } from './NetClipboard.js'
 import { addToClip, pasteBar, pasteRequest, type ClipOperation } from './net-clipboard.js'
 import { useNetActions, type NetData } from './net-api.js'
@@ -55,14 +63,19 @@ import {
   plainColumn,
   type FileTableLabels,
 } from './net-tables.js'
-import { SPACING } from './net-tokens.js'
-import { downloadShareFile, pickFile, uploadShareFile } from './net-transfer.js'
+import { isLargeDownload, mimeOf } from './net-download.js'
+import { fileMenu, type FileMenuEntry, type FileMenuId } from './net-file-menu.js'
+import { CONTROL, ICON, RADIUS, SPACING, TYPOGRAPHY, controlHitSlop } from './net-tokens.js'
+import { browserDeliver, downloadShareFile, type DeliverFile } from './net-transfer.js'
+import { CAN_UPLOAD, useShareUploads } from './use-share-uploads.js'
+import { useRowContextMenu } from './use-row-context-menu.js'
 import { useNetLanguage, useNetT } from './use-net-t.js'
 
 type Pushed =
   | { readonly kind: 'rename'; readonly row: FileRow }
   | { readonly kind: 'key'; readonly host: NetHostRow }
   | { readonly kind: 'info'; readonly row: FileRow }
+  | { readonly kind: 'folder' }
 
 type Listing =
   | { readonly kind: 'loading' }
@@ -119,8 +132,19 @@ export function FilesTab({
   const [pasting, setPasting] = useState(false)
 
   const share: ShareChoice | undefined = choices.find((c) => c.shareId === shareId)
-  const caps = fileCapabilities({ owner: true, readOnly: share?.readOnly ?? true, web: IS_WEB })
+  const caps = fileCapabilities({
+    owner: true,
+    readOnly: share?.readOnly ?? true,
+    download: true,
+    upload: CAN_UPLOAD,
+  })
   const reload = useCallback((): void => setNonce((n) => n + 1), [])
+  const uploads = useShareUploads(reload)
+  const kitDownload = useMediaDownload()
+  const { colors } = useKitTheme()
+  const wide = useWindowDimensions().width >= KIT_WIDE_BREAKPOINT
+  /** The row whose actions sheet is open (wide windows). */
+  const [menuRow, setMenuRow] = useState<FileRow | null>(null)
 
   const screenOpen = pushed !== null
   useEffect(() => {
@@ -180,25 +204,30 @@ export function FilesTab({
         .map((c) => ({ id: c.id, label: c.label })),
     [definition],
   )
+  const rowMarker = `net-file:${hostId}/${shareId}:`
   const columns: readonly KitColumn<FileRow>[] = [
     plainColumn(definition, 'name', labels.name, 'primary', 'flex'),
     plainColumn(definition, 'size', labels.size, 'detail', 100),
     plainColumn(definition, 'modified', labels.modified, 'detail', 170),
-    // Wide mode has no row menu: the info action is a column of its own (phone reaches it from the menu).
+    // The kit's table draws no row menu, so the actions are a column of their own; its marker is also how
+    // a right click finds the row.
     {
-      id: 'info',
-      label: t('net.file.info'),
+      id: 'actions',
+      label: t('net.file.actions'),
       mobile: 'hidden',
       width: 56,
       align: 'end',
-      headerIcon: 'info',
+      headerIcon: 'ellipsis',
       cell: (row: FileRow) => (
         <Pressable
-          onPress={() => setPushed({ kind: 'info', row })}
+          onPress={() => setMenuRow(row)}
           accessibilityRole="button"
-          accessibilityLabel={t('net.file.info')}
+          accessibilityLabel={t('net.file.actionsOf', { name: row.name })}
+          hitSlop={controlHitSlop(CONTROL.sm)}
+          testID={`${rowMarker}${row.key}`}
+          style={styles.more}
         >
-          <Icon name="info" size={18} />
+          <Icon name="ellipsis" size={ICON.lg} />
         </Pressable>
       ),
     },
@@ -220,7 +249,7 @@ export function FilesTab({
   const act = (row: FileRow): void => {
     const action = rowAction(row, caps.canDownload)
     if (action === 'open-folder') setDir(joinPath(dir, row.name))
-    else if (action === 'download') download(row)
+    else if (action === 'download') void download(row)
     else setPushed({ kind: 'info', row })
   }
 
@@ -229,35 +258,39 @@ export function FilesTab({
       ? null
       : { hostId: share.hostId, shareId: share.shareId, path: joinPath(dir, name) }
 
-  const download = (row: FileRow): void => {
+  // The browser streams a download to disk itself; a phone goes through the viewer's downloader, which
+  // saves the file in the app's cache and opens the share sheet.
+  const deliver: DeliverFile = IS_WEB
+    ? browserDeliver
+    : (file) =>
+        kitDownload({
+          url: file.url,
+          fileName: file.name,
+          mime: mimeOf(file.name),
+          ...(file.headers === undefined ? {} : { headers: file.headers }),
+        })
+
+  const download = async (row: FileRow): Promise<void> => {
     const target = address(row.name)
     if (target === null) return
-    downloadShareFile({ hubUrl, headers }, target, row.name).catch((err: unknown) =>
-      notice({ title: t('net.file.downloadFailed'), message: errorText(err) }),
-    )
+    if (isLargeDownload(row.size)) {
+      const ok = await confirm({
+        title: t('net.file.largeTitle', { size: formatSize(row.size) ?? '' }),
+        message: t(IS_WEB ? 'net.file.largeMessage' : 'net.file.largeMessagePhone'),
+        confirmLabel: t('net.file.download'),
+      })
+      if (!ok) return
+    }
+    try {
+      await downloadShareFile({ hubUrl, headers, deliver }, target, row.name)
+    } catch (err: unknown) {
+      notice({ title: t('net.file.downloadFailed'), message: errorText(err) })
+    }
   }
 
   const upload = (): void => {
-    pickFile().then(
-      async (file) => {
-        if (file === null || share === undefined) return
-        if (!isEntryName(file.name)) {
-          notice({ title: t('net.file.uploadFailed'), message: t('net.file.badName') })
-          return
-        }
-        try {
-          await uploadShareFile(
-            { hubUrl, headers },
-            { hostId: share.hostId, shareId: share.shareId, path: joinPath(dir, file.name) },
-            file,
-          )
-          reload()
-        } catch (err: unknown) {
-          notice({ title: t('net.file.uploadFailed'), message: errorText(err) })
-        }
-      },
-      (err: unknown) => notice({ title: t('net.file.uploadFailed'), message: errorText(err) }),
-    )
+    if (share === undefined || uploads === null) return
+    uploads.pick({ hostId: share.hostId, shareId: share.shareId }, dir)
   }
 
   const hostLabel = hosts.find((h) => h.id === hostId)?.label ?? hostId
@@ -322,6 +355,60 @@ export function FilesTab({
     }
   }
 
+  const menuOf = (row: FileRow): readonly FileMenuEntry[] =>
+    fileMenu({
+      isFolder: row.isFolder,
+      canDownload: caps.canDownload,
+      canWrite: caps.canWrite,
+      clipboard: clipboard !== null && listing.kind === 'listed',
+    })
+  const runAction = (row: FileRow, id: FileMenuId): void => {
+    switch (id) {
+      case 'info':
+        return setPushed({ kind: 'info', row })
+      case 'download':
+        return void download(row)
+      case 'copy':
+        return clipRow(row, 'copy')
+      case 'move':
+        return clipRow(row, 'move')
+      case 'rename':
+        return setPushed({ kind: 'rename', row })
+      case 'remove':
+        return void remove(row)
+    }
+  }
+  // A right click opens the same actions as the column (web and desktop; a phone has no such event).
+  useRowContextMenu(rowMarker, IS_WEB && HAS_ACTION_SHEET && pushed === null, (key) => {
+    const row = rows.find((r) => r.key === key)
+    if (row !== undefined) setMenuRow(row)
+  })
+
+  if (pushed !== null && pushed.kind === 'folder' && share !== undefined) {
+    return (
+      <PromptScreen
+        onClose={() => setPushed(null)}
+        request={{
+          title: t('net.file.newFolder'),
+          label: t('net.file.newFolderLabel'),
+          initial: '',
+          hint: t('net.file.newFolderHint'),
+          confirmLabel: t('net.file.newFolderCreate'),
+          validate: (value) => (isEntryName(value) ? null : t('net.file.badFolderName')),
+          onSubmit: async (value) => {
+            if (!isEntryName(value)) throw new Error(t('net.file.badFolderName'))
+            const done = await actions.makeFolder(
+              share.hostId,
+              share.shareId,
+              joinPath(dir, value.trim()),
+            )
+            if (done.kind === 'refused') throw new Error(t(refusalKey(done.reason)))
+            reload()
+          },
+        }}
+      />
+    )
+  }
   if (pushed !== null && pushed.kind === 'info' && share !== undefined) {
     return (
       <FileInfoScreen
@@ -412,19 +499,113 @@ export function FilesTab({
   const refusedHost = share === undefined ? undefined : hosts.find((h) => h.id === share.hostId)
   const refusalFix = refusal === null ? null : refusalAction(refusal.reason)
 
+  // Without the kit's action sheet a wide window keeps the phone's rows: their menu is the only one there is.
+  const listMode = wide && !HAS_ACTION_SHEET ? 'rows' : 'auto'
+  const list = (
+    <DataList
+      table={shown}
+      sortColumns={sortColumns}
+      columns={columns}
+      mode={listMode}
+      keyExtractor={(row: FileRow) => row.key}
+      searchPlaceholder={t('net.file.search')}
+      emptyText={t('net.file.noMatch')}
+      state={
+        loadingShares || listing.kind === 'loading'
+          ? 'loading'
+          : listing.kind === 'failed'
+            ? 'error'
+            : 'ready'
+      }
+      error={{ message: listing.kind === 'failed' ? listing.message : '', onRetry: reload }}
+      empty={{ icon: 'archive', title: t('net.file.empty') }}
+      onRowPress={act}
+      groupBy={groupBy}
+      renderRow={(row: FileRow, fold) => (
+        <Section>
+          <DataListRow
+            title={row.name}
+            subtitle={fold.detail}
+            thumbnail={{ glyph: row.isFolder ? 'folder' : 'file' }}
+            onPress={() => act(row)}
+            menu={menuOf(row).map((entry) => ({
+              id: entry.id,
+              label: t(FILE_MENU_LABEL[entry.id]),
+              icon: FILE_MENU_ICON[entry.id],
+              destructive: entry.destructive,
+              onPress: () => runAction(row, entry.id),
+            }))}
+          />
+        </Section>
+      )}
+    />
+  )
+  const dropTarget = share === undefined ? null : { hostId: share.hostId, shareId: share.shareId }
+  // Files dragged from the computer land in the folder on screen (web and desktop; a plain wrapper on a phone).
+  const dropList =
+    typeof KitDropZone === 'function' &&
+    uploads !== null &&
+    caps.canUpload &&
+    dropTarget !== null ? (
+      <KitDropZone style={styles.fill} onFiles={(files) => uploads.add(dropTarget, dir, files)}>
+        {({ active }) => (
+          <View style={styles.fill}>
+            {list}
+            {active ? (
+              <View
+                pointerEvents="none"
+                style={[
+                  styles.drop,
+                  { borderColor: colors.primary, backgroundColor: colors.surface },
+                ]}
+              >
+                <Icon name="upload" size={ICON.lg} color={colors.primary} />
+                <Text style={[styles.dropText, { color: colors.foreground }]}>
+                  {t('net.file.dropHere', {
+                    folder: crumbs[crumbs.length - 1] ?? share?.shareLabel ?? '',
+                  })}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        )}
+      </KitDropZone>
+    ) : (
+      list
+    )
+
   return (
     <View style={styles.fill}>
       <View style={styles.fill}>
-        {crumbs.length > 0 || caps.canUpload ? (
-          <View style={styles.crumbs}>
-            {crumbs.length > 0 ? (
-              <ActionButton label={t('net.file.up')} onPress={() => setDir(parentOf(dir))} />
+        <View style={styles.bar}>
+          <FilePathBar steps={pathSteps(share?.shareLabel ?? '', crumbs)} onOpen={setDir} />
+          <View style={styles.barActions}>
+            {caps.canWrite && refusal === null ? (
+              <ActionButton
+                label={t('net.file.newFolder')}
+                icon="folder-plus"
+                onPress={() => setPushed({ kind: 'folder' })}
+              />
             ) : null}
-            {caps.canUpload ? (
-              <ActionButton label={t('net.file.upload')} icon="plus" onPress={upload} />
+            {caps.canUpload && refusal === null ? (
+              <ActionButton
+                label={t('net.file.upload')}
+                icon="upload"
+                tone="primary"
+                onPress={upload}
+              />
             ) : null}
           </View>
-        ) : null}
+        </View>
+        {uploads === null ? null : (
+          <UploadsStrip
+            items={uploads.items}
+            onCancel={uploads.cancel}
+            onRetry={uploads.retry}
+            onDismiss={uploads.dismiss}
+            onClear={uploads.clear}
+          />
+        )}
         {refusal !== null ? (
           <View style={styles.crumbs}>
             <ReadWarning
@@ -456,90 +637,7 @@ export function FilesTab({
             ) : null}
           </View>
         ) : (
-          <DataList
-            table={shown}
-            sortColumns={sortColumns}
-            columns={columns}
-            keyExtractor={(row: FileRow) => row.key}
-            searchPlaceholder={t('net.file.search')}
-            emptyText={t('net.file.noMatch')}
-            state={
-              loadingShares || listing.kind === 'loading'
-                ? 'loading'
-                : listing.kind === 'failed'
-                  ? 'error'
-                  : 'ready'
-            }
-            error={{ message: listing.kind === 'failed' ? listing.message : '', onRetry: reload }}
-            empty={{ icon: 'archive', title: t('net.file.empty') }}
-            onRowPress={act}
-            groupBy={groupBy}
-            renderRow={(row: FileRow, fold) => (
-              <Section>
-                <DataListRow
-                  title={row.name}
-                  subtitle={fold.detail}
-                  thumbnail={{ glyph: row.isFolder ? 'archive' : 'scroll-text' }}
-                  onPress={() => act(row)}
-                  menu={[
-                    {
-                      id: 'info',
-                      label: t('net.file.info'),
-                      icon: 'info',
-                      onPress: () => setPushed({ kind: 'info', row }),
-                    },
-                    ...(caps.canDownload && !row.isFolder
-                      ? [
-                          {
-                            id: 'download',
-                            label: t('net.file.download'),
-                            icon: 'download',
-                            onPress: () => download(row),
-                          },
-                        ]
-                      : []),
-                    ...(clipboard !== null && listing.kind === 'listed'
-                      ? [
-                          {
-                            id: 'copy',
-                            label: t('net.clip.copy'),
-                            icon: 'copy',
-                            onPress: () => clipRow(row, 'copy'),
-                          },
-                          ...(caps.canWrite
-                            ? [
-                                {
-                                  id: 'move',
-                                  label: t('net.clip.move'),
-                                  icon: 'folder-input',
-                                  onPress: () => clipRow(row, 'move'),
-                                },
-                              ]
-                            : []),
-                        ]
-                      : []),
-                    ...(caps.canWrite
-                      ? [
-                          {
-                            id: 'rename',
-                            label: t('net.file.rename'),
-                            icon: 'pencil',
-                            onPress: () => setPushed({ kind: 'rename', row }),
-                          },
-                          {
-                            id: 'remove',
-                            label: t('net.remove'),
-                            icon: 'trash',
-                            destructive: true,
-                            onPress: () => void remove(row),
-                          },
-                        ]
-                      : []),
-                  ]}
-                />
-              </Section>
-            )}
-          />
+          dropList
         )}
       </View>
       {bar.kind === 'ready' && share !== undefined && !share.readOnly && clipboard !== null ? (
@@ -550,6 +648,14 @@ export function FilesTab({
           onClear={() => clipboard.setClip(null)}
         />
       ) : null}
+      <FileActions
+        name={menuRow?.name ?? null}
+        entries={menuRow === null ? [] : menuOf(menuRow)}
+        onAction={(id) => {
+          if (menuRow !== null) runAction(menuRow, id)
+        }}
+        onClose={() => setMenuRow(null)}
+      />
     </View>
   )
 }
@@ -557,4 +663,29 @@ export function FilesTab({
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   crumbs: { padding: SPACING.md, gap: SPACING.sm },
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: SPACING.md,
+    paddingHorizontal: SPACING.xl,
+    paddingVertical: SPACING.sm,
+  },
+  barActions: { flexDirection: 'row', gap: SPACING.sm, flexGrow: 1, justifyContent: 'flex-end' },
+  more: { width: CONTROL.sm, height: CONTROL.sm, alignItems: 'center', justifyContent: 'center' },
+  drop: {
+    position: 'absolute',
+    top: SPACING.md,
+    left: SPACING.md,
+    right: SPACING.md,
+    bottom: SPACING.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.md,
+    borderWidth: 2,
+    borderStyle: 'dashed',
+    borderRadius: RADIUS.lg,
+    opacity: 0.94,
+  },
+  dropText: { fontSize: TYPOGRAPHY.size.lg, fontWeight: TYPOGRAPHY.weight.medium },
 })
