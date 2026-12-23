@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - AI defaults: the model for apps re-reads its verdict when a profile or provider changes, a Save withdraws an online permission that no longer applies, and the line under the online switch says that text leaves your home when it is on
 - AI defaults: the model for apps re-reads its verdict when a profile or provider changes, and the line under the online switch says that text leaves your home when it is on
 - AI defaults: the online-service switch reads off, with the reason, when the profile no longer goes where the permission was given; nothing is left pending after Discard.
+- AI defaults: the Model for apps line names the address people's text goes to, and a save is refused with a one-line notice when that address changed since the page showed it
 
 ## [0.1.163] - 2026-12-23
 

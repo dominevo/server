@@ -2449,7 +2449,10 @@
     "appsOnlineNotAllowed": "Off: apps are not served. Turn it on and people's text leaves your home for an online service.",
     "appsAllowOnline": "Allow an online service",
     "appsPresenceUnknown": "Could not check whether this hub serves apps. Reload the page to try again.",
-    "appsReadFailed": "Could not read the model for apps, so it cannot be changed here. Reload the page to try again."
+    "appsReadFailed": "Could not read the model for apps, so it cannot be changed here. Reload the page to try again.",
+    "appsTextOnlineAt": "On: people's text leaves your home and goes to {{address}}.",
+    "appsOnlineNotAllowedAt": "Off: apps are not served. Turn it on and people's text leaves your home for {{address}}.",
+    "appsAddressChanged": "The model's address has changed, so nothing was saved: check where the text goes and save again."
   },
   "logging": {
     "levels": {

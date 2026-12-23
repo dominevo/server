@@ -120,6 +120,7 @@ const INSTANCES = [
 
 interface AppsVerdictFixture {
   readonly reach: 'hub-local' | 'hub-cloud' | null
+  readonly destination: { readonly providerType: string; readonly address: string | null } | null
   readonly servedToPeople: boolean
   readonly blockedBy: 'no-profile' | 'profile-disabled' | 'cloud-not-allowed' | null
 }
@@ -260,10 +261,11 @@ export default defineFixtures({
     // The model people's apps are served with: none chosen (variants: `ai-apps-*.ts`).
     'aiAssist.getPolicy': appsPolicyView(null, false, {
       reach: null,
+      destination: null,
       servedToPeople: false,
       blockedBy: 'no-profile',
     }),
-    'mut:aiAssist.setPolicy': null,
+    'mut:aiAssist.setPolicy': { status: 'saved' },
     'llm.listRuntimeNodes': RUNTIME_NODES,
     'llm.getUsage': USAGE,
     'llm.listModelCatalog': [

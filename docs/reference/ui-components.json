@@ -26120,7 +26120,7 @@
       "kind": "component",
       "area": "composites",
       "file": "packages/ui-library/src/composites/device-card/parts/sliders.tsx",
-      "summary": "A level in one of the scene's side columns, its value under the track so a narrow column never pushes it over the drawing.",
+      "summary": "A level in one of the scene's side columns, its value under the track so a narrow column never pushes it over the drawing. The value's side padding is the smallest step: the column is about as wide as \"100%\" itself, a…",
       "props": [
         {
           "name": "value",

@@ -2524,7 +2524,10 @@
     "appsOnlineNotAllowed": "Spento: le app non sono servite. Se lo accendi, il testo delle persone esce da casa tua verso un servizio online.",
     "appsAllowOnline": "Consenti un servizio online",
     "appsPresenceUnknown": "Impossibile verificare se questo hub serve le app. Ricarica la pagina per riprovare.",
-    "appsReadFailed": "Impossibile leggere il modello per le app, quindi qui non può essere modificato. Ricarica la pagina per riprovare."
+    "appsReadFailed": "Impossibile leggere il modello per le app, quindi qui non può essere modificato. Ricarica la pagina per riprovare.",
+    "appsTextOnlineAt": "Acceso: il testo delle persone esce da casa tua e va a {{address}}.",
+    "appsOnlineNotAllowedAt": "Spento: le app non sono servite. Se lo accendi, il testo delle persone esce da casa tua verso {{address}}.",
+    "appsAddressChanged": "L'indirizzo del modello è cambiato, quindi non è stato salvato nulla: controlla dove va il testo e salva di nuovo."
   },
   "logging": {
     "levels": {

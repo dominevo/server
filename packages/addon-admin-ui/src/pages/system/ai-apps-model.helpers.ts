@@ -4,7 +4,7 @@
  * Pure. The page never decides whether a profile is an online service: that is the hub's verdict
  * on the profile it STORED, so a profile picked but not saved yet has no known reach here.
  */
-import type { AiAssistPolicy, AiAssistPolicyView } from '@dominevo/types'
+import type { AiAssistPolicyView, AiAssistPolicyWrite } from '@dominevo/types'
 
 export const APPS_POLICY_KEY = ['aiAssist', 'getPolicy'] as const
 
@@ -42,8 +42,9 @@ function nextAllowCloud(read: AiAssistPolicyView, draft: AppsModelDraft): boolea
   // Another profile starts without the permission: allowing one online service is not allowing
   // the next, and the hub would bind a permission sent with the new choice to it.
   if (!isStoredProfile(read, draft)) return false
-  // No switch, nothing to say: the hub's answer goes back as read. The hub holds the permission
-  // to the destination it was given for, so the page withdraws nothing on its own.
+  // No switch, nothing to say: the hub's answer goes back as read. There is no dormant permission
+  // for the page to withdraw: the hub itself withdraws one whose destination no longer matches,
+  // so a profile that moved reads off here and stays off when it moves back.
   return onlineSwitchShown(read, draft) ? draftAllowCloud(read, draft) : read.policy.allowCloud
 }
 
@@ -57,18 +58,25 @@ export function verdictInputsKey(inputs: readonly unknown[] | undefined): string
 
 /**
  * The whole policy a Save writes, or `null` when nothing differs from what was read. Everything
- * the page does not edit (the limits) goes back exactly as read.
+ * the page does not edit (the limits) goes back exactly as read. With the switch on it carries
+ * the destination this read showed: the hub refuses the save when the profile goes elsewhere by
+ * then, so nobody allows an address they did not see.
  */
 export function nextAppsPolicy(
   read: AiAssistPolicyView,
   draft: AppsModelDraft,
-): AiAssistPolicy | null {
+): AiAssistPolicyWrite | null {
   const picked = draftProfileId(read, draft)
   // An empty option value is the DOM's only "nothing"; the cap spells it `null`.
   const profileId = picked === '' ? null : picked
   const allowCloud = nextAllowCloud(read, draft)
   if (profileId === read.policy.profileId && allowCloud === read.policy.allowCloud) return null
-  return { ...read.policy, profileId, allowCloud }
+  return {
+    ...read.policy,
+    profileId,
+    allowCloud,
+    cloudDestination: allowCloud ? read.verdict.destination : null,
+  }
 }
 
 export type AppsModelTone = 'muted' | 'warning' | 'danger'
@@ -77,6 +85,8 @@ export interface AppsModelLine {
   readonly key: string
   readonly fallback: string
   readonly tone: AppsModelTone
+  /** What the sentence names: the address the text goes to. */
+  readonly values?: Readonly<Record<string, string>>
 }
 
 /**
@@ -116,16 +126,35 @@ export function appsModelLine(read: AiAssistPolicyView, draft: AppsModelDraft): 
       tone: 'muted',
     }
   }
-  return draftAllowCloud(read, draft)
+  const on = draftAllowCloud(read, draft)
+  const address = read.verdict.destination?.address ?? null
+  // A provider type the hub knows no address for is still "an online service", in the same line.
+  if (address === null) {
+    return on
+      ? {
+          key: 'ai.appsTextOnline',
+          fallback: "On: people's text leaves your home and goes to an online service.",
+          tone: 'muted',
+        }
+      : {
+          key: 'ai.appsOnlineNotAllowed',
+          fallback:
+            "Off: apps are not served. Turn it on and people's text leaves your home for an online service.",
+          tone: 'warning',
+        }
+  }
+  return on
     ? {
-        key: 'ai.appsTextOnline',
-        fallback: "On: people's text leaves your home and goes to an online service.",
+        key: 'ai.appsTextOnlineAt',
+        fallback: "On: people's text leaves your home and goes to {{address}}.",
         tone: 'muted',
+        values: { address },
       }
     : {
-        key: 'ai.appsOnlineNotAllowed',
+        key: 'ai.appsOnlineNotAllowedAt',
         fallback:
-          "Off: apps are not served. Turn it on and people's text leaves your home for an online service.",
+          "Off: apps are not served. Turn it on and people's text leaves your home for {{address}}.",
         tone: 'warning',
+        values: { address },
       }
 }

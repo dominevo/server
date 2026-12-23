@@ -60,7 +60,16 @@ export interface AppsModelState {
   readonly pendingCount: number
   readonly saving: boolean
   readonly error: unknown
-  /** Writes the policy when it changed; rejects when the hub refuses, and the draft stays. */
+  /**
+   * The last Save turned the online switch on for an address the profile no longer has: the hub
+   * wrote nothing, and the policy was read again. Cleared by the next edit.
+   */
+  readonly addressChanged: boolean
+  /**
+   * Writes the policy when it changed; rejects when the write fails, and the draft stays. A save
+   * the hub refuses because the address moved is not a failure: the draft is dropped, so the
+   * switch is off again in front of the address the new read shows.
+   */
   readonly save: () => Promise<void>
   readonly discard: () => void
 }
@@ -102,6 +111,7 @@ export function useAppsModel(profiles: readonly LinkableInstance[] | undefined):
       system.trpcClient.aiAssist.setPolicy.mutate(policy),
   })
   const [draft, setDraftState] = useState<AppsModelDraft>({})
+  const [addressChanged, setAddressChanged] = useState(false)
 
   const read = ((): AppsModelRead => {
     if (presence === 'absent') return { state: 'absent' }
@@ -116,17 +126,23 @@ export function useAppsModel(profiles: readonly LinkableInstance[] | undefined):
   return {
     read,
     draft,
-    setDraft: (patch) => setDraftState((prev) => ({ ...prev, ...patch })),
+    setDraft: (patch) => {
+      setAddressChanged(false)
+      setDraftState((prev) => ({ ...prev, ...patch }))
+    },
     pendingCount: next === null ? 0 : 1,
     saving: setPolicy.isPending,
     error: setPolicy.error,
+    addressChanged,
     save: async () => {
       if (next === null) return
-      await setPolicy.mutateAsync(next)
+      const result = await setPolicy.mutateAsync(next)
       await policyQuery.refetch()
       setDraftState({})
+      setAddressChanged(result.status === 'refused')
     },
     discard: () => {
+      setAddressChanged(false)
       setDraftState({})
       setPolicy.reset()
     },
@@ -206,7 +222,17 @@ export function AiAppsModelField({ apps, profiles }: AiAppsModelFieldProps): Rea
           onCheckedChange={(checked) => apps.setDraft({ allowCloud: checked })}
         />
       )}
-      <p className={`mt-1 text-xs ${TONE_CLASS[line.tone]}`}>{t(line.key, line.fallback)}</p>
+      <p className={`mt-1 break-words text-xs ${TONE_CLASS[line.tone]}`}>
+        {t(line.key, line.fallback, line.values)}
+      </p>
+      {apps.addressChanged && (
+        <p className="mt-1 text-xs text-warning" role="status">
+          {t(
+            'ai.appsAddressChanged',
+            "The model's address has changed, so nothing was saved: check where the text goes and save again.",
+          )}
+        </p>
+      )}
       {apps.error != null && <p className="mt-1 text-xs text-danger">{String(apps.error)}</p>}
     </div>
   )

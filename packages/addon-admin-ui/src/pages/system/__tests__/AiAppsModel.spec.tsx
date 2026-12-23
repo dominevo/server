@@ -7,8 +7,10 @@
  * answered never draws the picker (so it can never look like "None") and never saves.
  */
 import type {
-  AiAssistPolicy,
+  AiAssistDestination,
   AiAssistPolicyView,
+  AiAssistPolicyWrite,
+  AiAssistPolicyWriteResult,
   AiAssistVerdict,
   LlmProvider,
 } from '@dominevo/types'
@@ -31,14 +33,47 @@ const READ_LIMITS = {
   maxBatch: 13,
 } as const
 
-const LOCAL: AiAssistVerdict = { reach: 'hub-local', servedToPeople: true, blockedBy: null }
+const AT_HOME: AiAssistDestination = {
+  providerType: 'ollama',
+  address: 'http://ollama.lan:11434/v1',
+}
+const ONLINE: AiAssistDestination = {
+  providerType: 'openai-compatible',
+  address: 'https://llm.example.com/v1',
+}
+const MOVED: AiAssistDestination = {
+  providerType: 'openai-compatible',
+  address: 'https://other.example.net/v1',
+}
+const LOCAL: AiAssistVerdict = {
+  reach: 'hub-local',
+  destination: AT_HOME,
+  servedToPeople: true,
+  blockedBy: null,
+}
 const CLOUD_BLOCKED: AiAssistVerdict = {
   reach: 'hub-cloud',
+  destination: ONLINE,
   servedToPeople: false,
   blockedBy: 'cloud-not-allowed',
 }
-const CLOUD_SERVED: AiAssistVerdict = { reach: 'hub-cloud', servedToPeople: true, blockedBy: null }
-const NO_PROFILE: AiAssistVerdict = { reach: null, servedToPeople: false, blockedBy: 'no-profile' }
+const CLOUD_SERVED: AiAssistVerdict = {
+  reach: 'hub-cloud',
+  destination: ONLINE,
+  servedToPeople: true,
+  blockedBy: null,
+}
+const NO_PROFILE: AiAssistVerdict = {
+  reach: null,
+  destination: null,
+  servedToPeople: false,
+  blockedBy: 'no-profile',
+}
+const SAVED: AiAssistPolicyWriteResult = { status: 'saved' }
+const DESTINATION_CHANGED: AiAssistPolicyWriteResult = {
+  status: 'refused',
+  reason: 'destination-changed',
+}
 
 function view(
   profileId: string | null,
@@ -54,7 +89,9 @@ let mockProfiles: LinkableInstance[] = []
 const mockGetPolicy = vi.fn(
   (): Promise<AiAssistPolicyView> => Promise.resolve(view(null, NO_PROFILE)),
 )
-const mockSetPolicy = vi.fn((_p: AiAssistPolicy): Promise<void> => Promise.resolve())
+const mockSetPolicy = vi.fn(
+  (_p: AiAssistPolicyWrite): Promise<AiAssistPolicyWriteResult> => Promise.resolve(SAVED),
+)
 const mockSetDefault = vi.fn((): Promise<void> => Promise.resolve())
 const mockListProviders = vi.fn((): Promise<readonly LlmProvider[]> => Promise.resolve([]))
 
@@ -64,7 +101,10 @@ interface ErrorBoxProps {
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
-    t: (key: string, fallback?: unknown) => (typeof fallback === 'string' ? fallback : key),
+    t: (key: string, fallback?: unknown, values?: Readonly<Record<string, string>>) =>
+      typeof fallback === 'string'
+        ? fallback.replace(/\{\{(\w+)\}\}/g, (_, name: string) => values?.[name] ?? '')
+        : key,
     i18n: { language: 'en' },
   }),
 }))
@@ -141,8 +181,13 @@ function provider(baseUrl: string): LlmProvider {
 }
 
 const TEXT_OFF =
+  "Off: apps are not served. Turn it on and people's text leaves your home for https://llm.example.com/v1."
+const TEXT_ON = "On: people's text leaves your home and goes to https://llm.example.com/v1."
+const TEXT_OFF_UNNAMED =
   "Off: apps are not served. Turn it on and people's text leaves your home for an online service."
-const TEXT_ON = "On: people's text leaves your home and goes to an online service."
+const TEXT_ON_UNNAMED = "On: people's text leaves your home and goes to an online service."
+const TEXT_ADDRESS_CHANGED =
+  "The model's address has changed, so nothing was saved: check where the text goes and save again."
 
 /** Whether `later` comes after `earlier` in the document. */
 function isBelow(earlier: Element, later: Element): boolean {
@@ -158,7 +203,7 @@ beforeEach(() => {
   mockLlmPresence = 'present'
   mockProfiles = [profile('p-local', 'Local model'), profile('p-cloud', 'Cloud model')]
   mockGetPolicy.mockImplementation(() => Promise.resolve(view(null, NO_PROFILE)))
-  mockSetPolicy.mockImplementation(() => Promise.resolve())
+  mockSetPolicy.mockImplementation(() => Promise.resolve(SAVED))
   mockListProviders.mockImplementation(() => Promise.resolve([]))
 })
 
@@ -197,12 +242,32 @@ describe('Model for apps — what is shown', () => {
     expect(isBelow(toggle, screen.getByText(TEXT_ON))).toBe(true)
   })
 
+  it('names the address in the same one line, and says "an online service" when the hub has none', async () => {
+    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-cloud', CLOUD_SERVED, true)))
+    renderCard()
+    const line = await screen.findByText(TEXT_ON)
+    expect(line.tagName).toBe('P')
+    expect(screen.queryByText(TEXT_ON_UNNAMED)).toBeNull()
+    fireEvent.click(screen.getByRole('switch', { name: SWITCH }))
+    expect(screen.getByText(TEXT_OFF)).toBe(line)
+  })
+
+  it('falls back to "an online service" for a provider type whose endpoint the hub cannot name', async () => {
+    const unnamed = { ...CLOUD_SERVED, destination: { providerType: 'openai', address: null } }
+    mockGetPolicy.mockImplementation(() => Promise.resolve(view('p-cloud', unnamed, true)))
+    renderCard()
+    expect(await screen.findByText(TEXT_ON_UNNAMED)).toBeTruthy()
+    fireEvent.click(screen.getByRole('switch', { name: SWITCH }))
+    expect(screen.getByText(TEXT_OFF_UNNAMED)).toBeTruthy()
+  })
+
   it('says a switched-off profile serves nobody', async () => {
     mockProfiles = [profile('p-local', 'Local model', false)]
     mockGetPolicy.mockImplementation(() =>
       Promise.resolve(
         view('p-local', {
           reach: 'hub-local',
+          destination: AT_HOME,
           servedToPeople: false,
           blockedBy: 'profile-disabled',
         }),
@@ -281,6 +346,7 @@ describe('Model for apps — saving', () => {
         ...READ_LIMITS,
         profileId: 'p-local',
         allowCloud: false,
+        cloudDestination: null,
       }),
     )
     // Only the apps policy changed: the purpose defaults are not rewritten.
@@ -299,6 +365,7 @@ describe('Model for apps — saving', () => {
         ...READ_LIMITS,
         profileId: null,
         allowCloud: false,
+        cloudDestination: null,
       }),
     )
   })
@@ -315,7 +382,40 @@ describe('Model for apps — saving', () => {
         ...READ_LIMITS,
         profileId: 'p-cloud',
         allowCloud: true,
+        // The destination this page showed next to the switch, and nothing else.
+        cloudDestination: ONLINE,
       }),
+    )
+  })
+
+  it('a save the hub refused because the address moved: reads again, says so in one line, switch back off', async () => {
+    mockGetPolicy
+      .mockImplementationOnce(() => Promise.resolve(view('p-cloud', CLOUD_BLOCKED)))
+      .mockImplementation(() =>
+        Promise.resolve(view('p-cloud', { ...CLOUD_BLOCKED, destination: MOVED })),
+      )
+    mockSetPolicy.mockImplementation(() => Promise.resolve(DESTINATION_CHANGED))
+    renderCard()
+    fireEvent.click(await screen.findByRole('switch', { name: SWITCH }))
+    expect(screen.queryByText(TEXT_ADDRESS_CHANGED)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText(TEXT_ADDRESS_CHANGED)).toBeTruthy()
+    expect(mockGetPolicy).toHaveBeenCalledTimes(2)
+    // Nothing the administrator has not seen stays armed: the switch is off, in front of the new address.
+    expect(screen.getByRole('switch', { name: SWITCH })).toHaveAttribute('aria-checked', 'false')
+    expect(
+      screen.getByText(/leaves your home for https:\/\/other\.example\.net\/v1\./),
+    ).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+    // Turning it on again is a new decision, sent with the address now shown.
+    mockSetPolicy.mockImplementation(() => Promise.resolve(SAVED))
+    fireEvent.click(screen.getByRole('switch', { name: SWITCH }))
+    expect(screen.queryByText(TEXT_ADDRESS_CHANGED)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(mockSetPolicy).toHaveBeenLastCalledWith(
+        expect.objectContaining({ allowCloud: true, cloudDestination: MOVED }),
+      ),
     )
   })
 
@@ -334,6 +434,7 @@ describe('Model for apps — saving', () => {
         ...READ_LIMITS,
         profileId: 'p-local',
         allowCloud: false,
+        cloudDestination: null,
       }),
     )
   })
@@ -399,7 +500,19 @@ describe('nextAppsPolicy', () => {
       profileId: 'p-other',
       allowCloud: true,
     })
-    expect(next).toEqual({ ...READ_LIMITS, profileId: 'p-other', allowCloud: false })
+    expect(next).toEqual({
+      ...READ_LIMITS,
+      profileId: 'p-other',
+      allowCloud: false,
+      cloudDestination: null,
+    })
+  })
+
+  it('echoes the destination of the read with the switch on, and none with it off', () => {
+    const on = nextAppsPolicy(view('p-cloud', CLOUD_BLOCKED), { allowCloud: true })
+    expect(on).toMatchObject({ allowCloud: true, cloudDestination: ONLINE })
+    const off = nextAppsPolicy(view('p-cloud', CLOUD_SERVED, true), { allowCloud: false })
+    expect(off).toMatchObject({ allowCloud: false, cloudDestination: null })
   })
 })
 
@@ -428,6 +541,7 @@ describe('Model for apps — the verdict follows what it was computed from', () 
       Promise.resolve(
         view('p-local', {
           reach: 'hub-local',
+          destination: AT_HOME,
           servedToPeople: false,
           blockedBy: 'profile-disabled',
         }),

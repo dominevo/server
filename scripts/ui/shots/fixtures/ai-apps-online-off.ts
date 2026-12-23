@@ -13,6 +13,7 @@ export default defineFixtures({
     ...aiArea.handlers,
     'aiAssist.getPolicy': appsPolicyView('p-cloud-text', false, {
       reach: 'hub-cloud',
+      destination: { providerType: 'openai-compatible', address: 'https://llm.example.com/v1' },
       servedToPeople: false,
       blockedBy: 'cloud-not-allowed',
     }),

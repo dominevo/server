@@ -12,6 +12,7 @@ export default defineFixtures({
     ...aiArea.handlers,
     'aiAssist.getPolicy': appsPolicyView('p-local-vision', false, {
       reach: 'hub-local',
+      destination: { providerType: 'ollama', address: 'http://192.0.2.20:11434/v1' },
       servedToPeople: true,
       blockedBy: null,
     }),
