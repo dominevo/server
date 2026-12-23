@@ -16,6 +16,7 @@ import {
 import { SPACING, TYPOGRAPHY } from '../../nc-tokens.js'
 import { useNcT } from '../../use-nc-t.js'
 import { ScheduleField } from '../ConditionField.js'
+import { nextTargetOverrideEntry } from './target-override-entry.js'
 
 const INHERIT = 'inherit'
 type AttachmentChoice = NcTargetAttachment | typeof INHERIT
@@ -31,25 +32,6 @@ export interface TargetOverridesFieldsProps {
   readonly onChange: (next: NcTargetOverrides) => void
 }
 
-/** The entry after a change; `undefined` when nothing is overridden any more. */
-function nextEntry(
-  current: NcTargetOverride | undefined,
-  change: Partial<NcTargetOverride>,
-): NcTargetOverride | undefined {
-  const merged: NcTargetOverride = { ...current, ...change }
-  const clean: NcTargetOverride = {
-    ...(merged.attachment !== undefined ? { attachment: merged.attachment } : {}),
-    ...(merged.schedule !== undefined && merged.schedule.windows.length > 0
-      ? { schedule: merged.schedule }
-      : {}),
-    // The other fields the hub stores for this notifier ride through untouched.
-    ...(merged.template !== undefined ? { template: merged.template } : {}),
-    ...(merged.priority !== undefined ? { priority: merged.priority } : {}),
-    ...(merged.actions !== undefined ? { actions: merged.actions } : {}),
-  }
-  return Object.keys(clean).length === 0 ? undefined : clean
-}
-
 export function TargetOverridesFields({
   targets,
   overrides,
@@ -59,7 +41,7 @@ export function TargetOverridesFields({
   const { colors } = useKitTheme()
   if (targets.length === 0) return null
   const set = (id: string, change: Partial<NcTargetOverride>): void => {
-    const entry = nextEntry(overrides[id], change)
+    const entry = nextTargetOverrideEntry(overrides[id], change)
     const rest = Object.fromEntries(Object.entries(overrides).filter(([key]) => key !== id))
     onChange(entry === undefined ? rest : { ...rest, [id]: entry })
   }

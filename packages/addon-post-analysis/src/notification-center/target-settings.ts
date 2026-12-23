@@ -48,6 +48,8 @@ export interface NcOutboxTargetSettings {
   readonly attachment?: NcTargetAttachment
   /** `false` = no action buttons for this target. */
   readonly actions?: false
+  /** `true` = the target gets the correction tools: one boxed still, and a review set for an app (planning#1499). */
+  readonly debugTools?: true
 }
 
 /** The per-target values a row builder freezes. */
@@ -95,6 +97,7 @@ function settingsOf(override: NcTargetOverride | undefined): NcOutboxTargetSetti
   const settings: NcOutboxTargetSettings = {
     ...(override.attachment !== undefined ? { attachment: override.attachment } : {}),
     ...(override.actions === false ? { actions: false } : {}),
+    ...(override.debugTools === true ? { debugTools: true } : {}),
   }
   return Object.keys(settings).length > 0 ? settings : undefined
 }
