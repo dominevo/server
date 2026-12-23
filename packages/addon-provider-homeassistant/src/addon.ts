@@ -1541,9 +1541,6 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
     await super.onRestoreDevices(rest)
   }
 
-  /** Re-sync every currently-connected broker's adopted devices (Containers +
-   *  standalone entities). Driven by the periodic timer + the post-restore hook;
-   *  skips disconnected brokers. */
   private reconcileSweep: Promise<void> | null = null
   private reconcileSweepAgain = false
 
@@ -1554,17 +1551,23 @@ export class HaProviderAddon extends BaseDeviceProvider<HaProviderConfig> {
       return this.reconcileSweep
     }
     const run: Promise<void> = (async (): Promise<void> => {
-      do {
-        this.reconcileSweepAgain = false
-        await this.sweepConnectedBrokers()
-      } while (this.reconcileSweepAgain)
-    })().finally(() => {
-      this.reconcileSweep = null
-    })
+      try {
+        do {
+          this.reconcileSweepAgain = false
+          await this.sweepConnectedBrokers()
+        } while (this.reconcileSweepAgain)
+      } finally {
+        // In the same step as the last check, so no request falls in between.
+        this.reconcileSweep = null
+      }
+    })()
     this.reconcileSweep = run
     return run
   }
 
+  /** Re-sync every currently-connected broker's adopted devices (Containers +
+   *  standalone entities). Driven by the periodic timer + the post-restore hook;
+   *  skips disconnected brokers. */
   private async sweepConnectedBrokers(): Promise<void> {
     if (!this.registry) return
     for (const { brokerId, manager } of this.registry.listManagers()) {

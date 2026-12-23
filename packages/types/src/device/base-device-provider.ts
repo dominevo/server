@@ -634,14 +634,16 @@ export abstract class BaseDeviceProvider<
    * every caller awaits a run that STARTED after its device was built.
    */
   private runRestorePassDone(): Promise<void> {
+    // A queued run has not started yet, so it serves this request too. Asked
+    // first: between two runs `_passDoneRunning` is briefly null.
+    if (this._passDoneNext !== null) return this._passDoneNext
     if (this._passDoneRunning === null) return this.startPassDone()
-    if (this._passDoneNext === null) {
-      this._passDoneNext = this._passDoneRunning.then(() => {
-        this._passDoneNext = null
-        return this.startPassDone()
-      })
-    }
-    return this._passDoneNext
+    const next = this._passDoneRunning.then(() => {
+      this._passDoneNext = null
+      return this.startPassDone()
+    })
+    this._passDoneNext = next
+    return next
   }
 
   private startPassDone(): Promise<void> {
