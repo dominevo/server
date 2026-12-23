@@ -48,7 +48,7 @@ import { applyVerdictToDraft } from './retrain-verdict-review.js'
 
 /** What a verifier said about a box (the LLM assist's flag). */
 export interface EditorFlag {
-  readonly verdict: 'confirmed' | 'wrong-class' | 'not-an-object' | 'uncertain'
+  readonly verdict: 'confirmed' | 'wrong-class' | 'not-an-object' | 'uncertain' | 'box-imprecise'
   readonly reason: string
   readonly suggestedClass?: RetrainMacroClass
   readonly by: string

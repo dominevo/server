@@ -7,7 +7,9 @@
  *                      the operator named, its origin keeps the old one, so the
  *                      review reads "cat → dog");
  * - wrong, no class    the proposal stays a draft, flagged to review;
- * - wrong label        the class is kept, the label is flagged.
+ * - wrong label        the class is kept, the label is flagged;
+ * - box imprecise      the proposal stays a DRAFT, flagged: the object is right, the
+ *                      geometry is not, so it is never ground truth until redrawn.
  *
  * Nothing here saves or exports anything: a pre-confirmed box is unsaved work
  * (the editor opens dirty), and the operator confirms by saving.
@@ -44,6 +46,12 @@ export function applyVerdictToDraft(
       }
     case 'wrong-label':
       return { ...draft, flag: flagOf('uncertain', translate('verdictReview.wrongLabel')) }
+    case 'box-off':
+      return {
+        ...draft,
+        draft: true,
+        flag: flagOf('box-imprecise', translate('verdictReview.boxOff')),
+      }
     case 'wrong': {
       if (verdict.suggestedMacroClass === undefined) {
         return { ...draft, flag: flagOf('wrong-class', translate('verdictReview.wrong')) }

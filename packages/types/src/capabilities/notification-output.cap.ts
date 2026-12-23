@@ -210,6 +210,12 @@ export const NotificationActionSchema = z.object({
    */
   destructive: z.boolean().optional(),
   /**
+   * `true` on a Correct / Wrong answer to a detection (planning#1499): an app that can draw the
+   * review bar hides these and answers through the review exchange; every other surface keeps them.
+   * Absent on every other action.
+   */
+  verdict: z.boolean().optional(),
+  /**
    * How the tap should REACH the url.
    *
    * `navigate` (absent, and every button authored before this field) opens it:
@@ -335,6 +341,12 @@ export const NotificationSchema = z.object({
    * the delivery; no internal delivery id ever leaves the hub.
    */
   deliveryRef: z.string().optional(),
+  /**
+   * The review exchange of THIS delivery (planning#1499), `review/<dlv>`: the app that reads it
+   * draws the detection's boxes and answers them one by one. Set only on an app notification whose
+   * target carries the `debugTools` flag; absent everywhere else.
+   */
+  review: z.string().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
   /**
    * Values for the parameters the target's kind DECLARES in

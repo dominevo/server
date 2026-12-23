@@ -111,6 +111,7 @@ const VERDICT_LABEL_KEY: Readonly<Record<NcVerdictValue, string>> = {
   correct: 'button.verdict.correct',
   wrong: 'button.verdict.wrong',
   'wrong-label': 'button.verdict.wrongLabel',
+  'box-off': 'button.verdict.boxOff',
 }
 
 /** The payload prefix the intake freezes an addon event's payload under. */

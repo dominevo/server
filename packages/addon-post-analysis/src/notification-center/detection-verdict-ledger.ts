@@ -39,7 +39,7 @@ const NC_DETECTION_VERDICTS_COLUMNS = [
 export const NcDetectionVerdictRecordSchema = z.object({
   trackId: z.string().min(1),
   deviceId: z.number().int(),
-  verdict: z.enum(['correct', 'wrong', 'wrong-label']),
+  verdict: z.enum(['correct', 'wrong', 'wrong-label', 'box-off']),
   /** The class the operator said it really was. Only with `wrong`. */
   suggestedClass: z.string().min(1).optional(),
   /** Whose notification it was (the token's frozen owner), NOT who tapped. */

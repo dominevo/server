@@ -262,7 +262,8 @@ export interface NcDeviceCommandGrant extends NcActionGrantBase {
  */
 export interface NcDetectionVerdictGrant extends NcActionGrantBase {
   readonly kind: 'detection-verdict'
-  /** `wrong-label`: the macro class was right, the label / sub-label was not. */
+  /** `wrong-label`: the macro class was right, the label / sub-label was not. `box-off`: the
+   *  object and class were right, the box was imprecise (answered on the review bar only, never a button). */
   readonly verdict: NcVerdictValue
   readonly trackId: string
   readonly ruleId: string
@@ -308,7 +309,7 @@ export interface NcVerdictSourceMedia {
 }
 
 /** The verdict a button records. */
-export type NcVerdictValue = 'correct' | 'wrong' | 'wrong-label'
+export type NcVerdictValue = 'correct' | 'wrong' | 'wrong-label' | 'box-off'
 
 /**
  * What a verdict grant knows about the notified subject. `bbox` is

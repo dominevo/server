@@ -135,6 +135,15 @@ describe('sanitizeTargetOverride — an unsupported override cannot be stored', 
     })
   })
 
+  it('keeps a debugTools-only override for a kind that delivers a picture, drops it otherwise', () => {
+    expect(sanitizeTargetOverride({ debugTools: true }, ['attachments'])).toEqual({
+      debugTools: true,
+    })
+    expect(sanitizeTargetOverride({ debugTools: true }, undefined)).toEqual({ debugTools: true })
+    expect(sanitizeTargetOverride({ debugTools: true }, ['title'])).toBeUndefined()
+    expect(sanitizeTargetOverride({ debugTools: false }, ['attachments'])).toBeUndefined()
+  })
+
   it('an unknown kind keeps everything', () => {
     expect(sanitizeTargetOverride({ template: { body: 'x' }, priority: 2 }, undefined)).toEqual({
       template: { body: 'x' },

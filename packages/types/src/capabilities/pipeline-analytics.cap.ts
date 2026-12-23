@@ -8,7 +8,10 @@ import {
 import { TrackFunnelInputSchema, TrackFunnelResultSchema } from '../interfaces/track-funnel.js'
 import { TRACK_FINDING_CODES } from './schemas/track-finding-codes.js'
 import { EventSearchInputSchema, EventSearchResultSchema } from '../interfaces/event-search.js'
-import { TimelineAuditInputSchema, TimelineAuditResultSchema } from '../interfaces/timeline-audit.js'
+import {
+  TimelineAuditInputSchema,
+  TimelineAuditResultSchema,
+} from '../interfaces/timeline-audit.js'
 import { TrackReportInputSchema, TrackReportResultSchema } from '../interfaces/track-report.js'
 import {
   TrackReviewTriageInputSchema,
@@ -1661,9 +1664,11 @@ export type RetrainAnnotationDraft = z.infer<typeof RetrainAnnotationDraftSchema
  * as the retrain review reads it. `wrong-label` = the macro class was right,
  * the label / sub-label (a sub-class, a face name, a plate) was not. It is an
  * INPUT of the review, never an annotation: nothing is exported or saved
- * because of it.
+ * because of it. `box-off` = the object and its class are right, the box's
+ * geometry is not: a proposal the page keeps as a draft, never ground truth
+ * until somebody redraws or drops it (planning#1499).
  */
-export const RetrainVerdictValueSchema = z.enum(['correct', 'wrong', 'wrong-label'])
+export const RetrainVerdictValueSchema = z.enum(['correct', 'wrong', 'wrong-label', 'box-off'])
 export type RetrainVerdictValue = z.infer<typeof RetrainVerdictValueSchema>
 
 export const RetrainVerdictSchema = z.object({
@@ -1796,6 +1801,9 @@ export const RetrainFrameSchema = z.object({
   /** The notification verdict about this frame's subject: its track's, or — on
    *  a recording still landed by a verdict — the one frozen with the still. */
   verdict: RetrainVerdictSchema.optional(),
+  /** Every verdict about this frame, one per subject: a frame landed by a review answer can carry
+   *  several. `verdict` stays as the first one. */
+  verdicts: z.array(RetrainVerdictSchema).readonly().optional(),
   /** Bumped by every annotation save. A save that names a stale
    *  `expectedRevision` is refused, so two surfaces cannot overwrite each other. */
   revision: z.number().int().optional(),
@@ -2260,39 +2268,39 @@ const ObjectEventQueryInput = DeviceEventQueryInput.extend({
 
 /** The input of `listTracks`; `listDiscardedTracks` takes it plus `notifiedOnly`. */
 const ListTracksInputSchema = z.object({
-    deviceId: z.number(),
-    since: z.number().optional(),
-    until: z.number().optional(),
-    limit: z.number().optional(),
-    /** Spatial filter — only tracks whose trajectory intersects the zone
-     *  (normalized 0..1 rect or polygon). SQL-prefiltered on the persisted
-     *  envelope columns, then precisely tested per position. Tracks with
-     *  an unknown envelope (no frame dims at persist time) always match. */
-    zone: TrackZoneFilterSchema.optional(),
-    /** See {@link TrackProjectionSchema}. Default `full` (backward
-     *  compatible — omitting the field keeps today's exact behaviour). */
-    projection: TrackProjectionSchema.optional(),
-    /** Include stationary-promoted rows (parked objects handed to the
-     *  stationary registry). Default false: the timeline lists passages,
-     *  not parking records (operator decision, 2026-08-15). */
-    includeStationary: z.boolean().optional(),
-    /**
-     * Restrict to these track classes. ABSENT or EMPTY means no filter.
-     *
-     * Added 2026-09-03: the timeline's class chips filtered in the CLIENT,
-     * on a day of rows already downloaded. The zone filter had been moved
-     * here for exactly that reason — and it is also what lets the rows come
-     * back `slim` — but the class filter was left behind, so a narrow
-     * selection was still a wide read followed by a wide discard.
-     *
-     * Empty is "show all", not "nothing matches": a chip row with nothing
-     * selected is an operator who has not narrowed anything, and an empty
-     * timeline would read as a camera that saw nothing.
-     */
-    classes: z.array(z.string()).optional(),
-    /** See {@link ExcludeSourcesDoc}. */
-    excludeSources: z.array(TrackSourceSchema).optional(),
-  })
+  deviceId: z.number(),
+  since: z.number().optional(),
+  until: z.number().optional(),
+  limit: z.number().optional(),
+  /** Spatial filter — only tracks whose trajectory intersects the zone
+   *  (normalized 0..1 rect or polygon). SQL-prefiltered on the persisted
+   *  envelope columns, then precisely tested per position. Tracks with
+   *  an unknown envelope (no frame dims at persist time) always match. */
+  zone: TrackZoneFilterSchema.optional(),
+  /** See {@link TrackProjectionSchema}. Default `full` (backward
+   *  compatible — omitting the field keeps today's exact behaviour). */
+  projection: TrackProjectionSchema.optional(),
+  /** Include stationary-promoted rows (parked objects handed to the
+   *  stationary registry). Default false: the timeline lists passages,
+   *  not parking records (operator decision, 2026-08-15). */
+  includeStationary: z.boolean().optional(),
+  /**
+   * Restrict to these track classes. ABSENT or EMPTY means no filter.
+   *
+   * Added 2026-09-03: the timeline's class chips filtered in the CLIENT,
+   * on a day of rows already downloaded. The zone filter had been moved
+   * here for exactly that reason — and it is also what lets the rows come
+   * back `slim` — but the class filter was left behind, so a narrow
+   * selection was still a wide read followed by a wide discard.
+   *
+   * Empty is "show all", not "nothing matches": a chip row with nothing
+   * selected is an operator who has not narrowed anything, and an empty
+   * timeline would read as a camera that saw nothing.
+   */
+  classes: z.array(z.string()).optional(),
+  /** See {@link ExcludeSourcesDoc}. */
+  excludeSources: z.array(TrackSourceSchema).optional(),
+})
 
 const RECENT_TRACKS_DEFAULT_LIMIT = 200
 const RECENT_TRACKS_MAX_LIMIT = 1000
@@ -3049,10 +3057,7 @@ export const pipelineAnalyticsCapability = {
     /** Historical completed tracks for a device. Queried from the
      *  persisted `pipeline-analytics:tracks` collection; active tracks
      *  still in RAM are not included. */
-    listTracks: method(
-      ListTracksInputSchema,
-      z.array(TrackSchema).readonly(),
-    ),
+    listTracks: method(ListTracksInputSchema, z.array(TrackSchema).readonly()),
     /**
      * Batched cluster-wide track listing — ONE call for the events page /
      * reel first paint instead of a per-camera `listTracks` fan-out. Merges

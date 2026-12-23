@@ -169,6 +169,7 @@ export function sanitizeTargetOverride(
     ...(priority !== undefined ? { priority } : {}),
     ...(attachment !== undefined ? { attachment } : {}),
     ...(noButtons ? { actions: false } : {}),
+    ...(has('attachments') && override.debugTools === true ? { debugTools: true } : {}),
   }
   return Object.keys(next).length > 0 ? next : undefined
 }

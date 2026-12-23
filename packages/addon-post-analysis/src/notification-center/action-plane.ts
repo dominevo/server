@@ -89,6 +89,7 @@ function describeGrant(grant: NcActionGrant): string {
     case 'detection-verdict':
       if (grant.verdict === 'wrong-label')
         return 'Marked label wrong, class right — kept for retraining'
+      if (grant.verdict === 'box-off') return 'Marked box imprecise — kept for retraining'
       return grant.verdict === 'correct'
         ? 'Marked correct — kept for retraining'
         : grant.suggestedClass === undefined
@@ -183,6 +184,7 @@ function confirmPage(url: URL, what: string): string {
 function verdictQuestion(grant: NcDetectionVerdictGrant): string {
   if (grant.verdict === 'wrong-label')
     return 'Mark the label of this detection as wrong (the class is right)?'
+  if (grant.verdict === 'box-off') return 'Mark the box of this detection as imprecise?'
   if (grant.verdict === 'correct') return 'Mark this detection as correct?'
   return grant.suggestedClass === undefined
     ? 'Mark this detection as wrong?'

@@ -1411,6 +1411,13 @@ export const NcTargetOverrideSchema = z.object({
   attachment: NcTargetAttachmentSchema.optional(),
   /** `false` = no buttons for this target; `true` is the same as absent. */
   actions: z.boolean().optional(),
+  /**
+   * The correction tools of a detection notification (planning#1499). `true` = this target gets ONE
+   * still: the scene with every box and the zones, ahead of gif, clip and the rule's own picture
+   * choice; an app target also gets a review set to answer box by box. `false` is the same as absent.
+   * A group's flag sits on the group's own target id.
+   */
+  debugTools: z.boolean().optional(),
 })
 export type NcTargetOverride = z.infer<typeof NcTargetOverrideSchema>
 

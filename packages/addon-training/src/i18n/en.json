@@ -495,6 +495,7 @@
     "correct": "You answered \"correct\" — confirmed here, save to keep it.",
     "wrongClass": "You answered \"wrong\": it is {{class}} — saved as a reclassification once you confirm.",
     "wrong": "You answered \"wrong\" without saying what it was — review this box.",
-    "wrongLabel": "You answered \"wrong label, class OK\" — the class stays, check the label."
+    "wrongLabel": "You answered \"wrong label, class OK\" — the class stays, check the label.",
+    "boxOff": "You answered \"box imprecise\" — the object is right, the box is not. Redraw it before you confirm."
   }
 }
