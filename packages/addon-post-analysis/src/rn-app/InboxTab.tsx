@@ -52,7 +52,10 @@ export function InboxTab({
   cameras,
   initialRef,
   initialGroupId = null,
+  isAdmin,
 }: {
+  /** Whether the person may try to delete any stored file (the old Activity rule). */
+  readonly isAdmin: boolean
   readonly cameras: readonly NcCamera[] | undefined
   /** The group the list opens on (the group page's "history" link). */
   readonly initialGroupId?: string | null
@@ -373,6 +376,7 @@ export function InboxTab({
           }}
           onUnreadChanged={counts.reload}
           markRead={(entry) => writes.mark([entry], true)}
+          isAdmin={isAdmin}
         />
       )}
     </NcRefreshContext.Provider>

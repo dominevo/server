@@ -11,7 +11,7 @@
  */
 import { targetNameOf } from './nc-model.js'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, Text, View } from 'react-native'
 import {
   DataList,
   DataListRow,
@@ -20,6 +20,7 @@ import {
   useCapClient,
   useHubUrl,
   useKitLanguage,
+  useKitTheme,
 } from '@dominevo/viewer-kit'
 import { useDataTable, type TableFilterSelection } from '@dominevo/ui-library/headless'
 import {
@@ -54,7 +55,7 @@ import {
   type HistoryRow,
   type HistoryTableLabels,
 } from './history-table.js'
-import { SPACING } from './nc-tokens.js'
+import { RADIUS, SPACING, TYPOGRAPHY } from './nc-tokens.js'
 import type { Translate } from './i18n/index.js'
 import { useNcT } from './use-nc-t.js'
 import { useNow } from './use-now.js'
@@ -293,6 +294,9 @@ export function HistoryTab({
           />
           <DetailRow label={t('app.history.col.status')} value={statusText(t, opened)} />
           {opened.error === undefined ? null : <Muted text={opened.error} />}
+          {isAdmin && opened.payload !== undefined ? (
+            <PayloadView payload={opened.payload} />
+          ) : null}
         </SheetFrame>
       )}
     </SectionRoot>
@@ -358,6 +362,29 @@ function HistoryListRow({
   )
 }
 
+/** The payload of a system event as it was sent, shown on request (an administrator's detail). */
+function PayloadView({ payload }: { readonly payload: string }): React.JSX.Element {
+  const t = useNcT()
+  const { colors } = useKitTheme()
+  const [shown, setShown] = useState(false)
+  return (
+    <View style={styles.payload}>
+      <ActionButton
+        label={shown ? t('app.activity.payload.hide') : t('app.activity.payload.show')}
+        icon={shown ? 'eye-off' : 'eye'}
+        onPress={() => setShown((v) => !v)}
+      />
+      {shown ? (
+        <View style={[styles.payloadBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Text style={[styles.payloadText, { color: colors.foreground }]} selectable testID="nc-history-payload">
+            {payload}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  )
+}
+
 function DetailRow({
   label,
   value,
@@ -379,4 +406,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   more: { padding: SPACING.xl },
   detail: { flex: 1, gap: SPACING.sm },
+  payload: { gap: SPACING.md },
+  payloadBox: { borderWidth: 1, borderRadius: RADIUS.md, padding: SPACING.md },
+  payloadText: { fontSize: TYPOGRAPHY.size.sm },
 })

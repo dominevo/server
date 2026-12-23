@@ -21,6 +21,7 @@ import { supportsPhone } from './nc-kit-gate.js'
 import { launchForSettingsPage, launchStateKey, type NcLaunch } from './nc-launch.js'
 import { NcJumpContext } from './nc-jump.js'
 import type { NcSettingsPageId } from './nc-model.js'
+import { ExportsPage } from './ExportsPage.js'
 import { useNcLaunch } from './use-nc-launch.js'
 import * as kit from '@dominevo/viewer-kit'
 import { SCREEN_GUTTER, SPACING } from './nc-tokens.js'
@@ -92,6 +93,7 @@ export function NcPluginApp(): React.JSX.Element {
             cameras={cameras.data}
             initialRef={launch.delivery}
             initialGroupId={groupHistory}
+            isAdmin={roleOf(meData) === 'admin'}
           />
         )
       case 'groups':
@@ -129,6 +131,9 @@ export function NcPluginApp(): React.JSX.Element {
                   />
                 )
               }
+              if (id === 'exports') return (
+                  <ExportsPage isAdmin={roleOf(meData) === 'admin'} cameras={cameras} />
+                )
               return null
             }}
           />

@@ -168,4 +168,9 @@ describe('parseLaunch — a delivery open target (planning#1426, #1441)', () => 
     expect(parseLaunch({ settingsPage: 'deliveries' }, user).settingsPage).toBeNull()
     expect(parseLaunch({ settingsPage: 'deliveries' }, admin).settingsPage).toBe('deliveries')
   })
+
+  it('keeps the exports page for an admin', () => {
+    expect(parseLaunch({ settingsPage: 'exports' }, user).settingsPage).toBeNull()
+    expect(parseLaunch({ settingsPage: 'exports' }, admin).settingsPage).toBe('exports')
+  })
 })

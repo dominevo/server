@@ -82,6 +82,8 @@ export interface HistoryRow {
   /** The first artifact the delivery carried: its still is the row's picture. */
   readonly artifactId: string | undefined
   readonly age: HistoryAge
+  /** A system event's data as it was sent; an administrator's detail shows it. */
+  readonly payload: string | undefined
 }
 
 export function buildHistoryRows(
@@ -105,6 +107,7 @@ export function buildHistoryRows(
     error: e.error,
     artifactId: e.artifactIds?.[0],
     age: historyAge(e.createdAt, now),
+    payload: payloadJson(e),
   }))
 }
 
@@ -240,4 +243,10 @@ export function historyRowLine(row: HistoryRow, foldDetail: string): string {
   if (row.body === undefined) return foldDetail
   const line = row.body.replace(/\s+/g, ' ').trim()
   return line === '' ? foldDetail : line
+}
+
+/** The payload of a system event as it was sent (pretty JSON); a rule delivery keeps none. */
+export function payloadJson(entry: NcHistoryEntry): string | undefined {
+  const data = entry.subject.systemEvent?.data
+  return data === undefined ? undefined : JSON.stringify(data, null, 2)
 }

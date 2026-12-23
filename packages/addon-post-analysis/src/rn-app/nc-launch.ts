@@ -29,7 +29,7 @@ export const NO_LAUNCH: NcLaunch = {
 
 /** Every section the app has: a new `NC_SECTIONS` row is a launch target with no edit here. */
 const SECTIONS: readonly NcSectionId[] = NC_SECTIONS.map((s) => s.id)
-const PAGES: readonly NcSettingsPageId[] = ['phone', 'targets', 'snooze', 'alarm', 'deliveries']
+const PAGES: readonly NcSettingsPageId[] = ['phone', 'targets', 'snooze', 'alarm', 'deliveries', 'exports']
 const FAMILIES: readonly NcRuleFamilyId[] = ['event', 'timelapse', 'summary']
 
 function pick<T extends string>(options: readonly T[], value: string | undefined): T | null {
@@ -54,7 +54,7 @@ export function parseLaunch(
   const historyId = ctx.role === 'admin' ? filled(params['ruleHistory']) : null
   const rawPage = pick(PAGES, params['settingsPage'])
   const page =
-    (rawPage === 'alarm' || rawPage === 'deliveries') && ctx.role !== 'admin'
+    (rawPage === 'alarm' || rawPage === 'deliveries' || rawPage === 'exports') && ctx.role !== 'admin'
       ? null
       : rawPage === 'phone' && !ctx.phone
         ? null

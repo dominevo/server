@@ -14,6 +14,7 @@ import {
   HISTORY_FILTER_WHEN,
   historyAge,
   historyRowLine,
+  payloadJson,
   type HistoryTableLabels,
 } from '../history-table.js'
 
@@ -252,5 +253,20 @@ describe('a replaced delivery (planning#1481)', () => {
     )
     expect(replaced?.replacedByRule).toBe('Doorbell')
     expect(plain?.replacedByRule).toBeUndefined()
+  })
+})
+
+describe('payloadJson', () => {
+  it('is the system event data as it was sent, and nothing for a rule delivery', () => {
+    expect(payloadJson(entry('p'))).toBeUndefined()
+    const withEvent = entry('q', {
+      subject: {
+        className: 'system',
+        zones: [],
+        timestamp: NOW,
+        systemEvent: { kind: 'device-offline', subject: 's', title: 't', body: 'b', data: { a: 1 } },
+      },
+    })
+    expect(payloadJson(withEvent)).toBe(JSON.stringify({ a: 1 }, null, 2))
   })
 })

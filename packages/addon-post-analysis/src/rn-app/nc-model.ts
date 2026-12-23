@@ -66,7 +66,7 @@ export function sectionsFor(role: NcRole): readonly NcSection[] {
 
 // ── Settings: the drill-in pages of the Settings section ─────────────────────
 
-export type NcSettingsPageId = 'phone' | 'targets' | 'snooze' | 'alarm' | 'deliveries'
+export type NcSettingsPageId = 'phone' | 'targets' | 'snooze' | 'alarm' | 'deliveries' | 'exports'
 
 export interface NcSettingsPage {
   readonly id: NcSettingsPageId
@@ -110,6 +110,13 @@ export const NC_SETTINGS_PAGES: readonly NcSettingsPage[] = [
     id: 'deliveries',
     labelKey: 'app.settings.deliveries',
     icon: 'scroll-text',
+    minRole: 'admin',
+    needsPhone: false,
+  },
+  {
+    id: 'exports',
+    labelKey: 'app.settings.exports',
+    icon: 'film',
     minRole: 'admin',
     needsPhone: false,
   },

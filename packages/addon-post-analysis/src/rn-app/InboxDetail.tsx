@@ -10,11 +10,14 @@ import { StyleSheet, Text, View } from 'react-native'
 import {
   EmptyState,
   useAuthHeaders,
+  useCapClient,
+  useConfirm,
   useHubUrl,
   useKitTheme,
   useMediaDownload,
   useNotice,
 } from '@dominevo/viewer-kit'
+import { z } from 'zod'
 import { ActionSheet, ErrorState, SheetIconButton } from './kit24.js'
 import { Block, BlockSkeleton, CardRow } from './NcUi.js'
 import { SheetFrame } from './SheetFrame.js'
@@ -27,10 +30,20 @@ import {
   type InboxGalleryFormat,
 } from './inbox-gallery.js'
 import type { InboxEntry } from './inbox-schemas.js'
-import { KitMediaGallery, useShareFile, useShareMedia } from './kit-extras.js'
+import { KitMediaGallery, KitRichText, useClipboard, useShareFile, useShareMedia } from './kit-extras.js'
+import { canDeleteFiles } from './exports-model.js'
+import {
+  contentText,
+  entryExportJson,
+  entryMenuActions,
+  exportFileName,
+  formatBody,
+  type EntryMenuAction,
+} from './inbox-detail-model.js'
+import { shareText } from './share-content.js'
 import { NcAnySchema, SNOOZE_DURATIONS, buildSnoozeInput } from './nc-model.js'
 import { RADIUS, SPACING, TYPOGRAPHY } from './nc-tokens.js'
-import { useNcSend } from './nc-api.js'
+import { callNcAction, useNcSend } from './nc-api.js'
 import { useArtifactChecks } from './use-artifact-checks.js'
 import { useNcLanguage, useNcT } from './use-nc-t.js'
 
@@ -44,6 +57,8 @@ export interface InboxDetailProps {
   /** The unread counts may have moved (this entry was marked read). */
   readonly onUnreadChanged: () => void
   readonly markRead: (entry: InboxEntry) => unknown
+  /** Decides who may try to delete a stored file (the old Activity rule; the hub still refuses a file that is not theirs). */
+  readonly isAdmin: boolean
 }
 
 export function InboxDetailSheet(props: InboxDetailProps): React.JSX.Element {
@@ -98,6 +113,7 @@ function EntrySheet({
   onDelete,
   onUnreadChanged,
   markRead,
+  isAdmin,
 }: InboxDetailProps & { readonly entry: InboxEntry }): React.JSX.Element {
   const t = useNcT()
   const { colors } = useKitTheme()
@@ -105,7 +121,10 @@ function EntrySheet({
   const notice = useNotice()
   const send = useNcSend()
   const shareFile = useShareFile()
+  const clipboard = useClipboard()
   const [silence, setSilence] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const [raw, setRaw] = useState(false)
 
   // Opening marks it read, once per entry.
   const marked = useRef<string | null>(null)
@@ -145,6 +164,26 @@ function EntrySheet({
     if (done !== null) notice({ title: t('app.inbox.detail.snoozed', { minutes }) })
   }
 
+  const tell = (key: string): void => notice({ title: t(key) })
+  const copy = async (text: string): Promise<void> => {
+    if (await clipboard.copy(text)) return tell('app.activity.send.copied')
+    const outcome = await shareText(text, entry.title)
+    tell(`app.activity.send.${outcome === 'saved' ? 'saved' : outcome}`)
+  }
+  const runMenu = async (action: EntryMenuAction): Promise<void> => {
+    if (action === 'raw') setRaw((v) => !v)
+    else if (action === 'copyContent') await copy(contentText(entry.title, entry.body))
+    else if (action === 'copyJson') await copy(entryExportJson(entry, sourceLabel))
+    else {
+      const outcome = await shareFile.share({
+        name: exportFileName(entry),
+        mimeType: 'application/json',
+        text: entryExportJson(entry, sourceLabel),
+      })
+      tell(`app.activity.send.${outcome === 'downloaded' ? 'saved' : outcome}`)
+    }
+  }
+
   return (
     <SheetFrame
       title={entry.title}
@@ -168,6 +207,12 @@ function EntrySheet({
             />
           )}
           <SheetIconButton
+            icon="more-horizontal"
+            label={t('app.activity.menu.open')}
+            onPress={() => setMenu(true)}
+            testID="nc-inbox-detail-more"
+          />
+          <SheetIconButton
             icon="trash"
             tone="danger"
             label={t('app.inbox.detail.delete')}
@@ -188,10 +233,27 @@ function EntrySheet({
         </View>
       ) : null}
       {entry.body === '' ? null : (
-        <Text style={[styles.body, { color: colors.foreground }]}>{entry.body}</Text>
+        <Body body={entry.body} raw={raw} />
       )}
-      <EntryGallery entry={entry} source={sourceLabel} />
+      <EntryGallery entry={entry} source={sourceLabel} isAdmin={isAdmin} />
       <Delivery entry={entry} />
+      {menu ? (
+        <ActionSheet
+          visible
+          title={t('app.activity.menu.title')}
+          onClose={() => setMenu(false)}
+          actions={entryMenuActions(entry).map((action) => ({
+            id: action,
+            label:
+              action === 'raw'
+                ? raw
+                  ? t('app.activity.body.formatted')
+                  : t('app.activity.body.source')
+                : t(`app.activity.send.${action}`),
+            onPress: () => void runMenu(action),
+          }))}
+        />
+      ) : null}
       {silence ? (
         <ActionSheet
           visible
@@ -205,6 +267,19 @@ function EntrySheet({
         />
       ) : null}
     </SheetFrame>
+  )
+}
+
+/** The body with its markup drawn (the kit's rich text), or its stripped text on a viewer without it; `raw` shows the source. */
+function Body({ body, raw }: { readonly body: string; readonly raw: boolean }): React.JSX.Element {
+  const { colors } = useKitTheme()
+  if (!raw && KitRichText !== undefined) {
+    return <KitRichText text={body} size={TYPOGRAPHY.size.md} selectable testID="nc-inbox-detail-body" />
+  }
+  return (
+    <Text style={[styles.body, { color: colors.foreground }]} selectable testID="nc-inbox-detail-body">
+      {raw ? body : formatBody(body)}
+    </Text>
   )
 }
 
@@ -237,12 +312,16 @@ function Delivery({ entry }: { readonly entry: InboxEntry }): React.JSX.Element 
   )
 }
 
+const DeleteFileAnswerSchema = z.object({ deleted: z.boolean(), removedIds: z.array(z.string()) })
+
 function EntryGallery({
   entry,
   source,
+  isAdmin,
 }: {
   readonly entry: InboxEntry
   readonly source: string
+  readonly isAdmin: boolean
 }): React.JSX.Element | null {
   const t = useNcT()
   const language = useNcLanguage()
@@ -251,8 +330,10 @@ function EntryGallery({
   const shareMedia = useShareMedia()
   const download = useMediaDownload()
   const notice = useNotice()
+  const client = useCapClient()
+  const confirm = useConfirm()
   const ids = mediaArtifactIds(entry)
-  const { checks, retry } = useArtifactChecks(ids)
+  const { checks, retry, forget } = useArtifactChecks(ids)
   if (ids.length === 0) return null
   if (KitMediaGallery === undefined) return null
   const fmt: InboxGalleryFormat = {
@@ -272,7 +353,7 @@ function EntryGallery({
         testID="nc-inbox-gallery"
         items={inboxGalleryItems(entry, checks, fmt)}
         load="ready"
-        canDelete={false}
+        canDelete={canDeleteFiles({ fileOnly: false }, isAdmin)}
         onShare={async (item) => {
           const file = fileOfGalleryId(checks, item.id)
           if (file === undefined || item.url === undefined) return
@@ -291,7 +372,29 @@ function EntryGallery({
           })
           if (!done) notice({ title: t('app.activity.downloadFailed') })
         }}
-        onDelete={() => undefined}
+        onDelete={async (item) => {
+          const file = fileOfGalleryId(checks, item.id)
+          if (file === undefined) return
+          const ok = await confirm({
+            title: t('app.activity.deleteFileTitle'),
+            message: t('app.activity.deleteFileMessage'),
+            confirmLabel: t('app.activity.delete'),
+            destructive: true,
+          })
+          if (!ok) return
+          // A failure is thrown: the gallery says it could not delete and keeps the file in place.
+          const answer = await callNcAction(
+            client,
+            'nc.deleteArtifact',
+            { artifactId: file.id },
+            DeleteFileAnswerSchema,
+          )
+          if (!answer.deleted) {
+            notice({ title: t('app.activity.deleteRefused') })
+            return
+          }
+          forget(file.id)
+        }}
         onRetry={retry}
         onStartLive={() => undefined}
       />

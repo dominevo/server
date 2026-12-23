@@ -69,12 +69,14 @@ describe('sections by role', () => {
       'snooze',
       'alarm',
       'deliveries',
+      'exports',
     ])
     expect(settingsPagesFor('admin', false).map((p) => p.id)).toEqual([
       'targets',
       'snooze',
       'alarm',
       'deliveries',
+      'exports',
     ])
   })
   it('derives the role from the hub answer', () => {
