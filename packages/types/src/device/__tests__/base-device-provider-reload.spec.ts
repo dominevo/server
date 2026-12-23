@@ -46,7 +46,12 @@ function harness(opts: {
   /** stableId → post-swap id the hub row now carries. */
   ids: Readonly<Record<string, number>>
   rows: readonly PersistedRow[]
+  /** How many `create` calls throw before one succeeds. */
+  createFailures?: number
+  /** `loadMeta` throws (a busy store), not "no row". */
+  failLoadMeta?: boolean
 }): Harness {
+  let createFailures = opts.createFailures ?? 0
   const decommissioned: number[] = []
   const created: Array<{ stableId: string; parentDeviceId: number | null }> = []
 
@@ -62,6 +67,10 @@ function harness(opts: {
       _config: Record<string, unknown>,
       parentDeviceId: number | null = null,
     ): Promise<IDevice> => {
+      if (createFailures > 0) {
+        createFailures -= 1
+        throw new Error('hub unreachable')
+      }
       created.push({ stableId, parentDeviceId })
       return new FakeDevice(stableId) as unknown as IDevice
     },
@@ -78,6 +87,7 @@ function harness(opts: {
       },
       loadMeta: {
         query: async (input: { deviceId: number }) => {
+          if (opts.failLoadMeta) throw new Error('store busy')
           const row = opts.rows.find((r) => r.id === input.deviceId)
           if (!row) return null
           return {
@@ -102,6 +112,7 @@ function harness(opts: {
   class TestProvider extends BaseDeviceProvider {
     protected readonly addonId = 'provider-test'
     protected readonly providerName = 'test'
+    protected override readonly restoreRetryDelaysMs = [5, 5, 5]
     protected readonly deviceClasses = {
       [DeviceType.Camera]: FakeDevice as unknown as DeviceConstructor<IDevice>,
     }
@@ -202,5 +213,87 @@ describe('BaseDeviceProvider.reloadDevice', () => {
       /reload its parent/,
     )
     expect(h.created).toEqual([])
+  })
+
+  it('reads the stored row BEFORE it tears the device down: a failed read leaves it live', async () => {
+    const h = harness({
+      live: [{ id: 108, stableId: 'cam-a' }],
+      ids: { 'cam-a': 4362 },
+      rows: [cameraRow(4362, 'cam-a')],
+      failLoadMeta: true,
+    })
+
+    await expect(h.provider.reloadDevice({ stableId: 'cam-a' })).rejects.toThrow(/store busy/)
+    expect(h.decommissioned).toEqual([])
+    expect(h.created).toEqual([])
+  })
+
+  it('a row that is not there refuses before the teardown too', async () => {
+    const h = harness({
+      live: [{ id: 108, stableId: 'cam-a' }],
+      ids: { 'cam-a': 4362 },
+      rows: [],
+    })
+
+    await expect(h.provider.reloadDevice({ stableId: 'cam-a' })).rejects.toThrow(
+      /no persisted meta/,
+    )
+    expect(h.decommissioned).toEqual([])
+  })
+
+  it('an accessory child is refused before the teardown', async () => {
+    const h = harness({
+      live: [{ id: 900, stableId: 'siren' }],
+      ids: { siren: 900 },
+      rows: [
+        { id: 900, stableId: 'siren', type: DeviceType.Siren, name: 'siren', parentDeviceId: 4362 },
+      ],
+    })
+
+    await expect(h.provider.reloadDevice({ stableId: 'siren' })).rejects.toThrow(
+      /reload its parent/,
+    )
+    expect(h.decommissioned).toEqual([])
+  })
+
+  it('a create refused AFTER the teardown still throws, and the bounded retry brings the device back', async () => {
+    const h = harness({
+      live: [{ id: 108, stableId: 'cam-a' }],
+      ids: { 'cam-a': 4362 },
+      rows: [cameraRow(4362, 'cam-a')],
+      createFailures: 1,
+    })
+
+    await expect(h.provider.reloadDevice({ stableId: 'cam-a' })).rejects.toThrow(/hub unreachable/)
+    expect(h.decommissioned).toEqual([108])
+    for (let i = 0; i < 100 && h.created.length === 0; i += 1) {
+      await new Promise((r) => setTimeout(r, 5))
+    }
+    expect(h.created).toEqual([{ stableId: 'cam-a', parentDeviceId: null }])
+  })
+
+  it('a first-class child whose create is refused is retried, and the parent stays', async () => {
+    const h = harness({
+      live: [{ id: 108, stableId: 'cam-nvr' }],
+      ids: { 'cam-nvr': 4362 },
+      rows: [cameraRow(4362, 'cam-nvr'), cameraRow(700, 'cam-child', 4362)],
+    })
+    // The parent's create answers, the child's first one does not.
+    let childFailed = false
+    const devices = Reflect.get(Reflect.get(h.provider, '_ctx').kernel, 'devices')
+    const create = devices.create
+    devices.create = async (...args: Parameters<typeof create>) => {
+      if (args[0] === 'cam-child' && !childFailed) {
+        childFailed = true
+        throw new Error('hub unreachable')
+      }
+      return create(...args)
+    }
+
+    await h.provider.reloadDevice({ stableId: 'cam-nvr' })
+    for (let i = 0; i < 100 && h.created.length < 2; i += 1) {
+      await new Promise((r) => setTimeout(r, 5))
+    }
+    expect(h.created.map((c) => c.stableId)).toEqual(['cam-nvr', 'cam-child'])
   })
 })

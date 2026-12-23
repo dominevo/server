@@ -148,6 +148,17 @@ export function toDeviceSummary(device: IDevice, addonId: string): DeviceSummary
 
 // ── Base class ──────────────────────────────────────────────────────
 
+/** The persisted-row fields a reload names to the restore retry. */
+interface ReloadRow {
+  readonly id: number
+  readonly stableId: string
+  readonly type: string
+  readonly name: string
+  readonly location: string | null
+  readonly disabled: boolean
+  readonly parentDeviceId: number | null
+}
+
 /** What `deviceClassForRow` sees of a persisted row. */
 export interface DeviceClassRow {
   readonly type: string
@@ -650,9 +661,9 @@ export abstract class BaseDeviceProvider<
     if (!devices) {
       throw new Error(`${this.providerName}: kernel.devices unavailable — cannot reload`)
     }
-    const live = (await devices.getAll()).find((d) => d.stableId === stableId)
-    if (live) await devices.decommission(live.id)
-
+    // Everything that can refuse is read BEFORE the teardown: a store that does
+    // not answer, a row that is gone, an accessory child — each leaves the live
+    // device standing instead of killing it and building nothing.
     const { id } = await this.ctx.api.deviceManager.allocateDeviceId.mutate({
       addonId: this.addonId,
       stableId,
@@ -672,29 +683,77 @@ export abstract class BaseDeviceProvider<
           `"${stableId}" is an accessory child; reload its parent instead`,
       )
     }
-    await devices.create(stableId, Class, {}, meta.parentDeviceId ?? null)
+    const rows = await this.ctx.api.deviceManager.listPersistedByAddon.query({
+      addonId: this.addonId,
+    })
+    const children = rows.filter(
+      (row) => row.parentDeviceId === id && this.deviceClassForRow(row) !== undefined,
+    )
+
+    const live = (await devices.getAll()).find((d) => d.stableId === stableId)
+    if (live) await devices.decommission(live.id)
+
+    // From here the device is down. A create the hub refused (a build that
+    // could not read its stored state, D677) enters the SAME bounded retry as
+    // the boot restore, and still throws so the caller keeps its fallback.
+    const reloaded: SavedDevice = {
+      id,
+      stableId,
+      type: meta.type,
+      name: meta.name,
+      location: meta.location ?? null,
+      disabled: meta.disabled ?? false,
+      parentDeviceId: meta.parentDeviceId ?? null,
+      config: {},
+    }
+    try {
+      await devices.create(stableId, Class, {}, meta.parentDeviceId ?? null)
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err)
+      this.ctx.logger.warn(
+        'reloadDevice: create refused after the teardown — bounded retry scheduled',
+        {
+          tags: { deviceId: id, stableId },
+          meta: { error },
+        },
+      )
+      this.scheduleRestoreRetries(
+        [
+          { saved: reloaded, error },
+          ...children.flatMap((row) => {
+            const saved = this.savedOfRow(row)
+            return saved === null ? [] : [{ saved, error: `parent device ${id} not restored` }]
+          }),
+        ],
+        (saved) => this.attemptReloadCreate(saved),
+      )
+      throw err
+    }
 
     // Pass 2 of the boot restore, scoped to this parent: re-create first-class
     // children the decommission cascade tore down. Accessory children are
     // already back (the register flow re-ran `getAccessoryChildren()`), and
     // they carry no `deviceClasses` entry, so they are naturally skipped.
-    const rows = await this.ctx.api.deviceManager.listPersistedByAddon.query({
-      addonId: this.addonId,
-    })
-    for (const row of rows) {
-      if (row.parentDeviceId !== id) continue
+    for (const row of children) {
       const ChildClass = this.deviceClassForRow(row)
       if (!ChildClass) continue
       try {
         await devices.create(row.stableId, ChildClass, {}, id)
       } catch (err) {
-        this.ctx.logger.warn('reloadDevice: failed to re-create first-class child', {
-          tags: { deviceId: row.id, stableId: row.stableId },
-          meta: {
-            parentDeviceId: id,
-            error: err instanceof Error ? err.message : String(err),
+        const error = err instanceof Error ? err.message : String(err)
+        this.ctx.logger.warn(
+          'reloadDevice: failed to re-create first-class child — bounded retry scheduled',
+          {
+            tags: { deviceId: row.id, stableId: row.stableId },
+            meta: { parentDeviceId: id, error },
           },
-        })
+        )
+        const saved = this.savedOfRow(row)
+        if (saved !== null) {
+          this.scheduleRestoreRetries([{ saved, error }], (again) =>
+            this.attemptReloadCreate(again),
+          )
+        }
       }
     }
 
@@ -703,6 +762,36 @@ export abstract class BaseDeviceProvider<
       meta: { stableId, type: meta.type },
     })
     return { deviceId: id }
+  }
+
+  /** A persisted row as the restore retry names it; `null` for a type this build does not know. */
+  private savedOfRow(row: ReloadRow): SavedDevice | null {
+    const type = Object.values(DeviceType).find((known) => known === row.type)
+    if (type === undefined) return null
+    return {
+      id: row.id,
+      stableId: row.stableId,
+      type,
+      name: row.name,
+      location: row.location,
+      disabled: row.disabled,
+      parentDeviceId: row.parentDeviceId,
+      config: {},
+    }
+  }
+
+  /** One create of a reloaded device; a registry that already holds it is success. */
+  private async attemptReloadCreate(saved: SavedDevice): Promise<void> {
+    const devices = this.ctx.kernel.devices
+    if (!devices) throw new Error(`${this.providerName}: kernel.devices unavailable`)
+    const Class = this.deviceClassForRow(saved)
+    if (!Class) throw new Error(`no device class registered for type "${saved.type}"`)
+    try {
+      await devices.create(saved.stableId, Class, {}, saved.parentDeviceId)
+    } catch (err) {
+      const nowLive = await devices.getAll()
+      if (!nowLive.some((device) => device.stableId === saved.stableId)) throw err
+    }
   }
 
   // ── Subclass hooks ──────────────────────────────────────────────────
