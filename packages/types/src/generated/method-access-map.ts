@@ -6,7 +6,7 @@
  * scope+access check inside `protectedProcedure` (see
  * `server/backend/src/api/trpc/trpc.middleware.ts`).
  *
- * Coverage: 1914 method paths across 256 capabilities.
+ * Coverage: 1916 method paths across 256 capabilities.
  */
 /* eslint-disable */
 import type { MethodRole } from '../auth/user-access.js'
@@ -554,6 +554,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceTiles.getDetail': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'deviceTiles.getDeviceDesigns': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'deviceTiles.getGridPreset': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
+  'deviceTiles.getTileChoice': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceTiles.getTiles': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'deviceTiles.listGridPresets': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
   'deviceTiles.listPresets': { capName: "device-tiles", capScope: "system", addonId: null, access: "view", role: "baseline", featureId: null } as const,
@@ -564,6 +565,7 @@ export const METHOD_ACCESS_MAP: Readonly<Record<string, MethodAccessRecord>> = O
   'deviceTiles.run': { capName: "device-tiles", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'deviceTiles.runControl': { capName: "device-tiles", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'deviceTiles.saveGridPreset': { capName: "device-tiles", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
+  'deviceTiles.setTileChoice': { capName: "device-tiles", capScope: "system", addonId: null, access: "create", role: "admin", featureId: null } as const,
   'deviceTiles.unpublishDesign': { capName: "device-tiles", capScope: "system", addonId: null, access: "create", role: "baseline", featureId: null } as const,
   'deviceTransitions.getStatus': { capName: "device-transitions", capScope: "device", addonId: null, access: "view", role: "admin", featureId: null } as const,
   'deviceTransitions.getTransition': { capName: "device-transitions", capScope: "device", addonId: null, access: "view", role: "device", featureId: null } as const,
