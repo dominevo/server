@@ -2,6 +2,8 @@ import {
   type NetHost,
   NetHostInputSchema,
   type NetHostInput,
+  type NetHostUpdate,
+  NetHostUpdateSchema,
   type NetShare,
   NetShareInputSchema,
 } from '@dominevo/types'
@@ -25,8 +27,8 @@ export interface HostRegistry {
   list(owner: string): Promise<readonly NetHost[]>
   get(owner: string, hostId: string): Promise<NetHost | null>
   create(owner: string, input: NetHostInput): Promise<NetHost>
-  /** `null` when the host is not the owner's. Shares, id, owner and `createdAt` are kept. */
-  update(owner: string, hostId: string, input: NetHostInput): Promise<NetHost | null>
+  /** `null` when the host is not the owner's. Shares, id, owner and `createdAt` are kept, and so is the favourite mark when the edit does not state it. */
+  update(owner: string, hostId: string, input: NetHostUpdate): Promise<NetHost | null>
   remove(owner: string, hostId: string): Promise<boolean>
   addShare(owner: string, hostId: string, input: NetShareInput): Promise<NetShare | null>
   /** Replaces one share's fields, keeping its id; `null` when the host or the share is not the owner's. */
@@ -72,8 +74,11 @@ export function createHostRegistry(deps: HostRegistryDeps): HostRegistry {
     update: async (owner, hostId, input) => {
       const current = await get(owner, hostId)
       if (current === null) return null
+      const edit = NetHostUpdateSchema.parse(input)
       const next: NetHost = {
-        ...NetHostInputSchema.parse(input),
+        ...edit,
+        // An edit that does not mention the mark keeps it: only the owner saying so changes it.
+        favourite: edit.favourite ?? current.favourite,
         id: current.id,
         ownerUserId: current.ownerUserId,
         shares: current.shares,

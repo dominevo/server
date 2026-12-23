@@ -60,6 +60,12 @@ export const MAX_TERMINALS_PER_USER = 4
 export const MAX_TERMINALS_PER_HOST = 3
 /** A shell whose socket dropped is held this long for a re-attach. */
 export const TERMINAL_GRACE_MS = 60 * 60_000
+/**
+ * How often an attached socket is asked whether it is still there. An idle prompt writes nothing, so a
+ * device that vanished (no close, no reset) is only ever noticed by asking: a ping that is still
+ * unanswered at the next one cuts the socket, and the shell is then held like any other dropped one.
+ */
+export const TERMINAL_PING_MS = 30_000
 /** The longest device name a shell carries. */
 export const TERMINAL_DEVICE_NAME_MAX = 64
 /** The output a held shell keeps for the re-attach. */
@@ -98,6 +104,7 @@ export interface TerminalDeps {
   readonly reach?: ReachPort
   readonly nodeStreams?: AddonNodeStreams
   readonly graceMs?: number
+  readonly pingMs?: number
   readonly tailBytes?: number
   readonly maxTerminals?: number
   readonly maxTerminalsPerUser?: number
@@ -162,6 +169,8 @@ type TerminalAddress = DialAddress | AttachAddress
 
 interface Attachment {
   readonly ws: WebSocket
+  /** Stops the liveness ping of this socket; `null` once it is stopped. */
+  cancelPing: (() => void) | null
 }
 
 interface ShellExit {
@@ -200,19 +209,22 @@ function dimension(raw: string | null, fallback: number): number {
   return Number.isInteger(n) && n >= 1 && n <= TERMINAL_MAX_DIMENSION ? n : fallback
 }
 
-/** The device a client says it is: plain text, no control characters, bounded. Absent when it says nothing. */
-function deviceNameOf(raw: string | null): string | null {
+/** Control (Cc), format (Cf: direction overrides, zero-width marks) and lone-surrogate (Cs) code points. */
+const NOT_PLAIN_TEXT = /[\p{Cc}\p{Cf}\p{Cs}]/u
+
+/**
+ * The device a client says it is: plain text, bounded, cut between code points so the name never ends on
+ * half a character. Nothing that can hide or reorder what the owner reads survives. Absent when it says
+ * nothing.
+ */
+export function deviceNameOf(raw: string | null): string | null {
   if (raw === null) return null
   const plain = [...raw]
-    .filter((ch) => {
-      const code = ch.codePointAt(0) ?? 0
-      return code >= 0x20 && code !== 0x7f
-    })
+    .filter((ch) => !NOT_PLAIN_TEXT.test(ch))
     .join('')
     .trim()
-    .slice(0, TERMINAL_DEVICE_NAME_MAX)
-    .trim()
-  return plain.length === 0 ? null : plain
+  const cut = [...plain].slice(0, TERMINAL_DEVICE_NAME_MAX).join('').trim()
+  return cut.length === 0 ? null : cut
 }
 
 function parseAddress(url: string | undefined): TerminalAddress | null {
@@ -266,6 +278,7 @@ function sendTo(ws: WebSocket, control: TerminalHubFrame): void {
 export function createTerminalService(deps: TerminalDeps): TerminalService {
   const { logger } = deps
   const graceMs = deps.graceMs ?? TERMINAL_GRACE_MS
+  const pingMs = deps.pingMs ?? TERMINAL_PING_MS
   const tailBytes = deps.tailBytes ?? TERMINAL_TAIL_BYTES
   const limits: NetShellLimits = {
     perHost: deps.maxTerminalsPerHost ?? MAX_TERMINALS_PER_HOST,
@@ -314,6 +327,11 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
 
   // ---- one shell's lifecycle -------------------------------------------------------------
 
+  const stopPing = (attachment: Attachment): void => {
+    attachment.cancelPing?.()
+    attachment.cancelPing = null
+  }
+
   const touch = (s: HeldSession): void => {
     if (s.ended) return
     s.lastActivityAt = now()
@@ -328,6 +346,7 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
     sessions.delete(s.id)
     const attachment = s.attachment
     s.attachment = null
+    if (attachment !== null) stopPing(attachment)
     const fatal = !QUIET_END.has(reason)
     if (attachment !== null) {
       if (fatal || reason === 'owner-close')
@@ -387,6 +406,7 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
   /** The socket went away without a `close`: hold the shell for a re-attach. */
   const detach = (s: HeldSession): void => {
     if (s.ended || s.attachment === null) return
+    stopPing(s.attachment)
     s.attachment = null
     // A held shell gives no backpressure to the pty: the ring just overwrites.
     if (s.paused) {
@@ -463,6 +483,30 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
       else detach(s)
     }
     ws.once('close', gone)
+    // Is the device still there? A socket that is paused reads no pong, so its silence proves nothing.
+    let unanswered = false
+    ws.on('pong', () => {
+      unanswered = false
+    })
+    const ask = (): void => {
+      attachment.cancelPing = null
+      if (!current()) return
+      if (ws.isPaused || ws.readyState !== ws.OPEN) unanswered = false
+      else if (unanswered) {
+        logger.info('net-terminal: socket silent', {
+          tags: s.logTags,
+          meta: { user: s.user, session: sid(s), pingMs },
+        })
+        ws.terminate()
+        gone()
+        return
+      } else {
+        unanswered = true
+        ws.ping()
+      }
+      attachment.cancelPing = schedule(ask, pingMs)
+    }
+    attachment.cancelPing = schedule(ask, pingMs)
     // A frame over the cap makes ws emit 'error' itself: the peer broke the protocol, which is
     // not the same as it going away.
     ws.on('error', (err: Error) => {
@@ -534,7 +578,7 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
     if (sessions.size >= limits.hub) return refuse(ws, user, 'too-many-terminals', tags, startedAt)
     // Reserved now, so two dials racing through `prepare` cannot both take the last slot.
     const s = newSession(user, caller.userId, address.hostId, address.deviceName)
-    const attachment: Attachment = { ws }
+    const attachment: Attachment = { ws, cancelPing: null }
     s.attachment = attachment
     sessions.set(s.id, s)
     wireSocket(s, attachment)
@@ -620,6 +664,7 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
     const previous = s.attachment
     if (previous !== null) {
       s.attachment = null
+      stopPing(previous)
       sendTo(previous.ws, { type: 'error', reason: 'taken-over' })
       previous.ws.resume()
       if (previous.ws.readyState === previous.ws.OPEN) previous.ws.close(CLOSE_POLICY)
@@ -637,7 +682,7 @@ export function createTerminalService(deps: TerminalDeps): TerminalService {
     s.detachedUntil = null
     // The shell is on this device now: the one it was open on no longer has it.
     s.deviceName = address.deviceName
-    const attachment: Attachment = { ws }
+    const attachment: Attachment = { ws, cancelPing: null }
     s.attachment = attachment
     wireSocket(s, attachment)
     const tail = s.ring.take()

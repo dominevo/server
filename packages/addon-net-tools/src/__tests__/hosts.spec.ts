@@ -1,3 +1,5 @@
+import { netHostsCapability } from '@dominevo/types'
+import { withCapInputDefaults } from '@dominevo/types/addon'
 import { describe, expect, it } from 'vitest'
 import { ALICE, BOB, hostInput, hubFixture, shareInput } from './hub-fixture.js'
 
@@ -84,6 +86,36 @@ describe('net-hosts registry', () => {
     const theirs = await bob.createHost(hostInput({ label: 'NAS', address: '192.0.2.10' }))
     expect(theirs.favourite).toBe(false)
     expect((await bob.listHosts()).map((h) => h.favourite)).toEqual([false])
+  })
+
+  it('an edit that says nothing about the favourite keeps it, whichever way the call reaches the hub', async () => {
+    const fx = hubFixture()
+    const host = await fx.hosts.createHost(hostInput({ label: 'NAS', address: '192.0.2.10' }))
+    await fx.hosts.updateHost({ hostId: host.id, host: { ...host, favourite: true } })
+    // What a form that does not know the mark sends: the machine, and no `favourite` key at all.
+    const form = (label: string) => ({
+      hostId: host.id,
+      host: { label, address: '192.0.2.10', system: 'linux', terminal: host.terminal },
+    })
+    const input = netHostsCapability.methods.updateHost.input
+    // Through the router: the capability's own schema parses the call.
+    const viaRouter = await fx.hosts.updateHost(input.parse(form('Renamed once')))
+    expect(viaRouter).toMatchObject({ label: 'Renamed once', favourite: true })
+    // From an addon: the generated defaults are laid over the call, and nothing else parses it first.
+    const viaApi = await fx.hosts.updateHost(
+      input.parse(withCapInputDefaults('net-hosts', 'updateHost', form('Renamed twice'))),
+    )
+    expect(viaApi).toMatchObject({ label: 'Renamed twice', favourite: true })
+    // The owner taking the mark off is still an edit that says so.
+    const cleared = await fx.hosts.updateHost(
+      input.parse(
+        withCapInputDefaults('net-hosts', 'updateHost', {
+          ...form('Renamed twice'),
+          host: { ...form('Renamed twice').host, favourite: false },
+        }),
+      ),
+    )
+    expect(cleared?.favourite).toBe(false)
   })
 
   it('an identity view never carries a secret, and an edit keeps the stored one', async () => {

@@ -1346,6 +1346,8 @@ export {
   type NetHostInput,
   NetHostInputSchema,
   type NetHostKeyCheck,
+  type NetHostUpdate,
+  NetHostUpdateSchema,
   NetHostKeyCheckSchema,
   netHostsCapability,
   NetHostSchema,

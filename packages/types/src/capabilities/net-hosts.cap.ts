@@ -121,12 +121,22 @@ export const NetHostInputSchema = z.object({
   managedIntegrationId: z.string().nullable().default(null),
   terminal: NetHostTerminalSchema.default(() => NetHostTerminalSchema.parse({})),
   /**
-   * The owner keeps this machine at the top of their lists. A host is private to its owner, so the mark is
-   * that person's alone and follows them to every device.
+   * The owner marked this machine as a favourite. A host is private to its owner, so the mark is that
+   * person's alone and follows them to every device; how a list uses it is the client's choice.
    */
   favourite: z.boolean().default(false),
 })
 export type NetHostInput = z.input<typeof NetHostInputSchema>
+
+/**
+ * What an edit of a host sends. The favourite mark has NO default here: an edit that says nothing about
+ * it (a form that does not know the mark, an older client) keeps the stored one. A default would be
+ * filled in before the registry saw the call, and every such edit would clear the mark.
+ */
+export const NetHostUpdateSchema = NetHostInputSchema.extend({
+  favourite: z.boolean().optional(),
+})
+export type NetHostUpdate = z.input<typeof NetHostUpdateSchema>
 
 export const NetHostSchema = NetHostInputSchema.extend({
   id: z.string().min(1),
@@ -348,7 +358,7 @@ export const netHostsCapability = {
     }),
     /** Change one of the caller's own hosts; `null` when the id is not theirs. Changing the address or SSH port drops the pinned key. */
     updateHost: method(
-      z.object({ hostId: z.string().min(1), host: NetHostInputSchema }),
+      z.object({ hostId: z.string().min(1), host: NetHostUpdateSchema }),
       NetHostSchema.nullable(),
       { kind: 'mutation', ...OWN },
     ),

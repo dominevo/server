@@ -10,7 +10,7 @@ import {
 } from '@dominevo/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import WebSocket, { WebSocketServer } from 'ws'
-import { createTerminalService, type TerminalService } from '../hub/terminal.js'
+import { createTerminalService, deviceNameOf, type TerminalService } from '../hub/terminal.js'
 import type { IdentityVault } from '../hosts/identity-vault.js'
 import { offerShell } from '../reach/shell-offer.js'
 import type { OpenLocalShell, TerminalSize } from '../reach/ssh-shell.js'
@@ -37,6 +37,8 @@ interface FakeClock {
   now(): number
   schedule(fn: () => void, ms: number): () => void
   advance(ms: number): void
+  /** Timers still waiting. */
+  pending(): number
 }
 
 function fakeClock(): FakeClock {
@@ -57,6 +59,7 @@ function fakeClock(): FakeClock {
       timers = timers.filter((e) => e.at > t)
       for (const e of due) e.fn()
     },
+    pending: () => timers.length,
   }
 }
 
@@ -476,17 +479,91 @@ describe('terminal service', () => {
     expect(shells[0]?.closed).toBe(1)
   })
 
-  it('never ends an attached shell for silence: no clock runs while somebody is on it', async () => {
-    const clock = fakeClock()
-    const { host, lines } = await start('hub', { clock })
-    const ws = connect(`hostId=${host.id}`)
-    await opening(ws)
-    await waitFor(() => shells.length === 1)
-    clock.advance(24 * 60 * 60_000)
-    expect(service.active()).toBe(1)
-    expect(shells[0]?.closed).toBe(0)
-    expect(service.listShells('user-alice').shells[0]?.attached).toBe(true)
-    expect(lines.some((l) => l.msg === 'net-terminal: closed')).toBe(false)
+  describe('a socket that is asked whether it is still there (planning#1516)', () => {
+    const PING_MS = 30_000
+    /** One ping answered: a byte sent after the ping has reached the shell, so the pong before it was read. */
+    const answerOnePing = async (ws: WebSocket, clock: FakeClock): Promise<void> => {
+      const pinged = new Promise<void>((resolve) => ws.once('ping', () => resolve()))
+      const before = shells[0]?.stdin.length ?? 0
+      clock.advance(PING_MS)
+      await pinged
+      ws.send(Buffer.from('.'), { binary: true })
+      await waitFor(() => (shells[0]?.stdin.length ?? 0) === before + 1)
+    }
+    const dialed = async (hostId: string): Promise<WebSocket> => {
+      const ws = connect(`hostId=${hostId}`)
+      await opening(ws)
+      await waitFor(() => service.listShells('user-alice').shells.length === 1)
+      return ws
+    }
+
+    it('never cuts a socket that keeps answering, however long the prompt stays silent', async () => {
+      const clock = fakeClock()
+      const { host, lines } = await start('hub', { clock })
+      const ws = await dialed(host.id)
+      for (let i = 0; i < 6; i++) await answerOnePing(ws, clock)
+      expect(service.active()).toBe(1)
+      expect(shells[0]?.closed).toBe(0)
+      expect(service.listShells('user-alice').shells[0]?.attached).toBe(true)
+      expect(lines.some((l) => l.msg === 'net-terminal: socket silent')).toBe(false)
+      expect(lines.some((l) => l.msg === 'net-terminal: closed')).toBe(false)
+    })
+
+    it('cuts a socket that stopped answering and holds its shell for the hour like any dropped one', async () => {
+      const clock = fakeClock()
+      const { host, lines } = await start('hub', { clock })
+      const ws = await dialed(host.id)
+      // The device vanished: it reads nothing any more, and sends no close.
+      ws.pause()
+      clock.advance(PING_MS)
+      expect(service.listShells('user-alice').shells[0]?.attached).toBe(true)
+      clock.advance(PING_MS)
+      const held = service.listShells('user-alice').shells[0]
+      expect(held?.attached).toBe(false)
+      expect(held?.detachedUntil).toBe(clock.now() + 3_600_000)
+      expect(shells[0]?.closed).toBe(0)
+      expect(lines.some((l) => l.msg === 'net-terminal: socket silent')).toBe(true)
+      // Only the hour is left running: the ping of the cut socket is gone.
+      expect(clock.pending()).toBe(1)
+      clock.advance(3_600_000)
+      expect(service.active()).toBe(0)
+    })
+
+    it('stops asking when the shell ends', async () => {
+      const clock = fakeClock()
+      const { host } = await start('hub', { clock })
+      const ws = await dialed(host.id)
+      expect(clock.pending()).toBe(1)
+      const done = closed(ws)
+      ws.send(JSON.stringify({ type: 'close' }))
+      await done
+      expect(service.active()).toBe(0)
+      expect(clock.pending()).toBe(0)
+    })
+
+    it('stops asking a socket whose device dropped it', async () => {
+      const clock = fakeClock()
+      const { host } = await start('hub', { clock })
+      const ws = await dialed(host.id)
+      ws.terminate()
+      await waitFor(() => service.listShells('user-alice').shells[0]?.attached === false)
+      // The hour, and nothing else.
+      expect(clock.pending()).toBe(1)
+    })
+
+    it('stops asking the socket another device took the shell from, and asks the new one', async () => {
+      const clock = fakeClock()
+      const { host } = await start('hub', { clock })
+      const first = await dialed(host.id)
+      const sessionId = service.listShells('user-alice').shells[0]?.sessionId ?? ''
+      const gone = closed(first)
+      const second = connect(`sessionId=${sessionId}`)
+      await opening(second)
+      await gone
+      expect(clock.pending()).toBe(1)
+      for (let i = 0; i < 3; i++) await answerOnePing(second, clock)
+      expect(service.listShells('user-alice').shells[0]?.attached).toBe(true)
+    })
   })
 
   it('refuses a shell beyond the cap and frees the slot when one closes', async () => {
@@ -816,6 +893,20 @@ describe('terminal service', () => {
       expect(of(plain.sessionId)).toBeDefined()
       expect('deviceName' in (of(plain.sessionId) ?? {})).toBe(false)
       expect(of(long.sessionId)?.deviceName).toBe(`ab${'x'.repeat(62)}`)
+    })
+
+    it('a device name keeps nothing that hides or reorders what the owner reads, and never ends on half a character', () => {
+      // A direction override, a zero-width space, a C1 control and a soft hyphen: none is plain text.
+      expect(deviceNameOf('Phone\u202Egnp.exe\u200B\u0085\u00AD')).toBe('Phonegnp.exe')
+      // 63 letters then a two-unit character: the cut falls after it, not inside it.
+      const cut = deviceNameOf(`${'x'.repeat(63)}\u{1F4F1}tail`) ?? ''
+      expect([...cut]).toHaveLength(64)
+      expect(cut.endsWith('\u{1F4F1}')).toBe(true)
+      // A name cut inside a character cannot be encoded at all.
+      expect(() => encodeURIComponent(cut)).not.toThrow()
+      // Half a character sent on its own is dropped, not stored.
+      expect(deviceNameOf('a\uD83Db')).toBe('ab')
+      expect(deviceNameOf('\u200B\u202E')).toBeNull()
     })
 
     it('lets the owner list and close their shells, and nobody else', async () => {

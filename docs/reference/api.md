@@ -4519,7 +4519,7 @@
 
 ### `net-hosts` → `netHosts.*`
 
-- **Source:** `packages/types/src/capabilities/net-hosts.cap.ts:316`
+- **Source:** `packages/types/src/capabilities/net-hosts.cap.ts:326`
 - **Meta:** scope: `system` · mode: `singleton` · mount: `singleton`
 - **Archetypes:** —
 - **Provider interface:** `INetHostsProvider`
@@ -4529,7 +4529,7 @@
 | listHosts | `netHosts.listHosts` | query | protected | `{}` | `NetHostSchema[]` |
 | getHost | `netHosts.getHost` | query | protected | `{ hostId: string }` | `NetHostSchema \| null` |
 | createHost | `netHosts.createHost` | mutation | protected | `NetHostInputSchema` | `NetHostSchema` |
-| updateHost | `netHosts.updateHost` | mutation | protected | `{ hostId: string; host: NetHostInputSchema }` | `NetHostSchema \| null` |
+| updateHost | `netHosts.updateHost` | mutation | protected | `{ hostId: string; host: NetHostUpdateSchema }` | `NetHostSchema \| null` |
 | removeHost | `netHosts.removeHost` | mutation | protected | `{ hostId: string }` | `{ removed: boolean }` |
 | addShare | `netHosts.addShare` | mutation | protected | `{ hostId: string; share: NetShareInputSchema }` | `NetShareSchema \| null` |
 | updateShare | `netHosts.updateShare` | mutation | protected | `{ hostId: string; shareId: string; share: NetShareInputSchema }` | `NetShareSchema \| null` |

@@ -36,6 +36,15 @@ export interface FilesProviderDeps {
   readonly transfers: TransferApi
 }
 
+/** One file a stream is offered for. `replace` only means something for an upload. */
+interface StreamOfferInput {
+  readonly owner: string
+  readonly hostId: string
+  readonly shareId: string
+  readonly path: string
+  readonly replace?: boolean
+}
+
 export interface ShareRoute {
   readonly kind: 'route'
   readonly reachNodeId: string
@@ -283,7 +292,7 @@ export function createFilesProvider(deps: FilesProviderDeps): FilesService {
   /** Offline is asked BEFORE the route, so no keychain entry is read for a node that is not there. */
   const streamOffer = async (
     op: 'offerDownloadStream' | 'offerUploadStream',
-    input: { owner: string; hostId: string; shareId: string; path: string; replace?: boolean },
+    input: StreamOfferInput,
   ): Promise<NetFilesStreamOfferResult> => {
     const { owner, hostId, shareId, path } = input
     const host = await registry.get(owner, hostId)

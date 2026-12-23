@@ -111,7 +111,7 @@ export const CAP_INPUT_DEFAULTS: Readonly<
     "addShare": {"share":{"__nested__":{"label":null,"startPath":"","port":null,"identityId":null,"readOnly":false,"smbSigning":"required","smbEncryption":"if-offered","smbMinDialect":"SMB2"}}},
     "createHost": {"system":"other","group":null,"tags":[],"reachNodeId":"hub","macAddress":null,"identityId":null,"managedIntegrationId":null,"terminal":{"ssh":true,"mosh":false,"telnet":false,"port":22,"backspaceAsCtrlH":false,"startupSnippet":null,"agentForwarding":false,"jumpHostId":null,"proxy":null,"env":[],"charset":"utf-8","theme":"app-default"},"favourite":false},
     "testConnection": {"reachNodeId":"hub","identityId":null,"smbSigning":"required","smbEncryption":"if-offered","smbMinDialect":"SMB2"},
-    "updateHost": {"host":{"__nested__":{"system":"other","group":null,"tags":[],"reachNodeId":"hub","macAddress":null,"identityId":null,"managedIntegrationId":null,"terminal":{"ssh":true,"mosh":false,"telnet":false,"port":22,"backspaceAsCtrlH":false,"startupSnippet":null,"agentForwarding":false,"jumpHostId":null,"proxy":null,"env":[],"charset":"utf-8","theme":"app-default"},"favourite":false}}},
+    "updateHost": {"host":{"__nested__":{"system":"other","group":null,"tags":[],"reachNodeId":"hub","macAddress":null,"identityId":null,"managedIntegrationId":null,"terminal":{"ssh":true,"mosh":false,"telnet":false,"port":22,"backspaceAsCtrlH":false,"startupSnippet":null,"agentForwarding":false,"jumpHostId":null,"proxy":null,"env":[],"charset":"utf-8","theme":"app-default"}}}},
     "updateShare": {"share":{"__nested__":{"label":null,"startPath":"","port":null,"identityId":null,"readOnly":false,"smbSigning":"required","smbEncryption":"if-offered","smbMinDialect":"SMB2"}}},
   },
   "net-reach": {

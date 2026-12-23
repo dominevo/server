@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The hub can deliver a notification's own content (rows, texts, lists) once an app sends one; the phone shows it when the notification is expanded
 - A new notification-send capability lets an installed addon raise a notification for named people and cancel it by its own key; the caller addon is stamped by the transport.
 - net-hosts: a host carries favourite (default false) and a held shell carries deviceName.
+- net-hosts: updateHost takes the favourite mark as optional with no default, so an edit that does not state it keeps the stored one
 
 ### Fixed
 
