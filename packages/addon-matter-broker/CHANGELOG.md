@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Reading a Matter attribute no longer reports it as missing when it has not changed since the last report; the read now asks the device for the whole cluster.
+- Reading a Matter attribute no longer reports it as missing when it has not changed since the last report; an explicit single-attribute read now asks the device for the whole cluster (the subscription refresh stays filtered).
 
 ## [0.1.20] - 2026-12-22
 

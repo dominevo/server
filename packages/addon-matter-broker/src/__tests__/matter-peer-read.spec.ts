@@ -48,7 +48,51 @@ describe('readPeerAttributes', () => {
     })
   })
 
-  it('asks for the cluster in full even when its data version is already cached', async () => {
+  /**
+   * A device with a cached DoorLock cluster at a matching data version: like matter.js, the
+   * peer leaves a cluster out of the answer unless the request says `includeKnownVersions`.
+   */
+  function versionFilteringPeer(): { interaction: { read: (request: unknown) => unknown } } {
+    const lockState = {
+      kind: 'attr-value',
+      path: { endpointId: 1, clusterId: 0x101, attributeId: 0 },
+      value: 1,
+    }
+    return {
+      interaction: {
+        read: (request: unknown) => {
+          const full =
+            typeof request === 'object' &&
+            request !== null &&
+            'includeKnownVersions' in request &&
+            request.includeKnownVersions === true
+          const wantsLock =
+            typeof request === 'object' &&
+            request !== null &&
+            JSON.stringify(request).includes(`${0x101}`)
+          return chunks(full && wantsLock ? [lockState] : [])
+        },
+      },
+    }
+  }
+
+  it('an explicit read returns an attribute that did not change since the cached version', async () => {
+    const reports = await readPeerAttributes(versionFilteringPeer(), '7', [
+      { endpointId: 1, clusterId: 0x101 },
+    ])
+    expect(reports).toEqual([
+      { nodeId: '7', endpointId: 1, clusterId: 0x101, attributeId: 0, value: 1 },
+    ])
+  })
+
+  it('a cluster the device lacks still reads as nothing', async () => {
+    const reports = await readPeerAttributes(versionFilteringPeer(), '7', [
+      { endpointId: 1, clusterId: 0x999 },
+    ])
+    expect(reports).toEqual([])
+  })
+
+  it('the wildcard refresh stays version-filtered', async () => {
     const seen: unknown[] = []
     const peer = {
       interaction: {
@@ -58,10 +102,9 @@ describe('readPeerAttributes', () => {
         },
       },
     }
-    await readPeerAttributes(peer, '7', [{ endpointId: 1, clusterId: 0x101 }])
     await readAllPeerAttributes(peer, '7')
-    expect(seen).toHaveLength(2)
-    for (const request of seen) expect(request).toMatchObject({ includeKnownVersions: true })
+    expect(seen[0]).toMatchObject({ includeKnownVersions: false })
+    expect(await readAllPeerAttributes(versionFilteringPeer(), '7')).toEqual([])
   })
 
   it('rejects when the read fails, never answering with an empty list', async () => {

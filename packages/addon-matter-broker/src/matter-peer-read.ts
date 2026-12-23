@@ -38,21 +38,28 @@ export async function readPeerAttributes(
       endpointId: EndpointNumber(r.endpointId),
       clusterId: ClusterId(r.clusterId),
     })),
+    true,
   )
 }
 
-/** The wildcard read a subscription bootstraps with: every attribute of the node. */
+/**
+ * The wildcard read a subscription bootstraps with: every attribute of the node. It stays
+ * version-filtered: the cache already holds a cluster the device left out as unchanged, and a
+ * full resend is costly on Thread and battery nodes. No consumer treats an omitted cluster as
+ * missing (`onReport` only applies the values it is given).
+ */
 export async function readAllPeerAttributes(
   peer: unknown,
   nodeId: string,
 ): Promise<MatterAttributeReport[]> {
-  return readWith(peer, nodeId, [{}])
+  return readWith(peer, nodeId, [{}], false)
 }
 
 async function readWith(
   peer: unknown,
   nodeId: string,
   attributes: ReadonlyArray<{ endpointId?: EndpointNumber; clusterId?: ClusterId }>,
+  includeKnownVersions: boolean,
 ): Promise<MatterAttributeReport[]> {
   if (!isRecord(peer)) throw new Error('matter-broker: peer is not readable')
   const interaction = peer['interaction']
@@ -60,9 +67,9 @@ async function readWith(
     throw new Error('matter-broker: peer has no attribute read')
   }
   // matter.js injects the cached data versions into a read, and the device then leaves out
-  // every cluster whose version matches: an unchanged attribute would look absent. These
-  // reads exist to see the attribute, so ask for the clusters in full.
-  const request: ClientRead = { ...Read({ attributes: [...attributes] }), includeKnownVersions: true }
+  // every cluster whose version matches: an unchanged attribute would look absent. An
+  // explicit attribute read exists to see the attribute, so it asks for the cluster in full.
+  const request: ClientRead = { ...Read({ attributes: [...attributes] }), includeKnownVersions }
   const result: unknown = Reflect.apply(interaction['read'], interaction, [request])
   const records = await materialiseUpdate(result)
   return collectAttributeReports(nodeId, records)
